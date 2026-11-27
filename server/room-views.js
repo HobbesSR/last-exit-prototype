@@ -99,8 +99,8 @@ export function spectatorFrame(room) {
   const cutoff = Math.max(0, room.match.tick - SPECTATOR_DELAY_TICKS);
   return room.history.findLast(frame => frame.tick <= cutoff) || room.history[0] || room.match.frame();
 }
-// One entry per tick: a paused room re-broadcasts its current tick (a dev teleport), and appending each
-// of those would push the delayed frame out of the window and give spectators the present.
+// An owner can finish the match and publish another frame for the same tick.
+// Replace that tick's entry to keep the spectator delay window intact.
 export function remember(room, frame) {
   if (room.history.at(-1)?.tick === frame.tick) room.history[room.history.length - 1] = frame;
   else room.history.push(frame);

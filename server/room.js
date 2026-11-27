@@ -38,8 +38,7 @@ export const EMPTY_ROOM_GRACE_MS = 30000;
 export const MATCHMAKING_COUNTDOWN_MS = 15000;
 /** How long an unstarted (or finished) room with nobody in it is kept. */
 const UNSTARTED_ROOM_IDLE_MS = 180000;
-// How long a prepared match waits for its recording to take in the header before the room adopts it
-// anyway (#1088): a stalled sink must not hold the room back, it only risks the start's frames again.
+// Bound the time a stalled recording header can delay match adoption.
 const RECORDING_OPEN_TIMEOUT_MS = 5000;
 const MAX_SPECTATORS = 24;
 
@@ -221,10 +220,8 @@ export function createRoom({
   }
 
   /**
-   * Opens the recording as soon as the match is prepared, and waits for the writer to take in the header,
-   * which carries the whole map (#1088). Compressing a large map's header took longer than the four frames
-   * the writer's budget holds beside it, so a room that opened it at the start dropped its own first frames.
-   * The header's bytes are the same either way (26); nothing is recorded before the start.
+   * Give the writer time to compress the map header before live frames compete for queue space (26).
+   * Nothing is recorded before the start.
    */
   async function recordingOpened(match) {
     if (!isCurrent()) return match;
