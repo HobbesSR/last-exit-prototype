@@ -25,7 +25,9 @@ bounded on the shared machine. Each command runs every case in its selected tier
 isolated file budgets are unchanged. CI uses the same four; it does not size concurrency to its
 runner (Corey, 2026-11-05, #800 S5), so per-file times stay comparable across machines. The verify
 unit step gives each V8 isolate a 384 MiB old-space limit and 8 MiB semi-space limit so concurrent
-test files and their room workers can share the CI container (#1321). The dated concurrency incident
+test files and their room workers can share the CI container (#1321). The container's measured
+budget is 2,428,502,016 bytes (2.26 GiB, #1394). WASM linear memory is outside those V8 heap limits
+and its resident pages count toward both process RSS and the container's memory usage. The dated concurrency incident
 is retained in [42.3](42.3-generation-and-delegation-evidence.md#verification-cost-checkpoints).
 Use the normal scripts for integration; focused `node --test` commands remain
 available. The chain sweep's internal worker pool is separate.
@@ -479,8 +481,12 @@ Rust workspace:
 - **`verify`** (label `docker`) runs on every pull request and every push to `main`. It installs the Rust
   toolchain, because `npm test` builds the core's WASM module ([27](27-rust-path.md#the-workspace)), then runs
   `npm run check`, `npm run typecheck`, `npm test` (through `brief`, so the log gives each
-  file's wall time and the slowest files) and `npm run test:mapgen`. When `npm test` fails,
-  the job logs the container's memory events, peak and limit where available. It runs the whole fast
+  file's wall time and the slowest files) and `npm run test:mapgen`. Verify logs each root fast test
+  process's peak RSS, including its worker threads. Processes that cannot run their exit handler
+  (for example, after a kill) have no row. Child processes such as a WASM compiler are outside
+  the file's RSS. The container's memory events, peak and limit account for the whole job, including
+  those processes and overlapping tests. Use the container peak to judge headroom because per-file
+  peaks can occur at different times and can include shared pages. Verify runs the whole fast
   tier on every pull request, not only the sets a branch reaches (Corey, 2026-11-05, #800 S5);
   a slow `verify` is answered by cutting the slowest fast-tier files' cost, not by narrowing it. It is the pull request's
   check. The runner is several times slower than the development machine (42.3, 2026-11-04).
@@ -492,6 +498,8 @@ Rust workspace:
   aarch64; the x64 build is the Dockerfile's on an x64 host. The workflow
   caches the toolchain, the registry and `rust/target`, keyed on the toolchain file and `Cargo.lock`, once the runner
   offers a cache (below).
+  The `cargo test` step compiles one crate at a time and uses line tables for debug information
+  in its dev and test profiles (#1394).
   - **Its cost (2026-11-17, placeholder crates).** On the runner, the job took 40 s from start to finish. Of that,
     25 s was the checkout and 10 s was the toolchain install. Fetching `cargo-deny` and running every check and build
     took about 3 s.
