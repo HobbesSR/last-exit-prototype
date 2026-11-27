@@ -51,7 +51,7 @@ test('the browser run reports every script, a failure hiding none after it', t =
   assert.match(lines[3], /^browser: 2 ok, 1 failed, \d+ s\n  failed: b\.browser\.mjs$/);
 });
 
-test('npm run test:browser is every set\'s browser scripts', () => {
+test('the union of browser members across sets equals the discovered browser inventory', () => {
   const files = inventory().browser;
   const union = new Set(Object.keys(SETS).flatMap(name => resolve(name, 'browser', files)));
   assert.deepEqual([...union].sort(), files);
