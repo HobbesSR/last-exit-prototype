@@ -27,9 +27,11 @@ test('a room summary is plain public data: kind, phase, size, players and open p
 
 test('everyone sees named and matchmade rooms not yet started; unnamed private and live rooms only when dev tools admit everyone', async () => {
   for (const devTools of ['none', 'owner', 'all']) {
-    const h = roomHarness({ devTools, reuseMaps: true });
+    // The unnamed room only exercises listing policy. The other two go live.
+    const pendingMap = new Promise(() => {});
+    const h = roomHarness({ devTools, reuseMaps: true, generateMap: seed => seed === 9 ? generatedMap(seed) : pendingMap });
     try {
-      const priv = await h.created(9), named = await h.created(9, false, undefined, 'Night shift');
+      const priv = h.directory.createRoom(10), named = await h.created(9, false, undefined, 'Night shift');
       const player = h.peer(); player.send({ type: 'match' });
       const matchmade = player.session.room; await matchmade.ready;
       const listed = () => h.directory.list().map(room => room.id).sort();

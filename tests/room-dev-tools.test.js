@@ -3,19 +3,27 @@ import assert from 'node:assert/strict';
 import { roomHarness } from './helpers/room-harness.js';
 import { stateOf } from '../shared/simulation/tick.ts';
 
+function lobby(devTools) {
+  const pendingMap = new Promise(() => {});
+  const h = roomHarness({ devTools, generateMap: () => pendingMap });
+  return { h, room: h.directory.createRoom(9) };
+}
+
 test('the dev view follows the server policy and sees the current directed frame', async () => {
-  const closed = roomHarness({ reuseMaps: true }), shut = await closed.live();
+  // The host decides admission and advertises dev access while the map is pending.
+  const { h: closed, room: shut } = lobby('none');
   try {
-    const refused = closed.joined(shut.room, { mode: 'dev', ownerKey: shut.room.ownerKey });
+    const refused = closed.joined(shut, { mode: 'dev', ownerKey: shut.ownerKey });
     assert.match(refused.messages[0].message, /not enabled/);
-    assert.equal(shut.owner.messages.find(m => m.type === 'welcome').devTools, false, 'players are told when the dev view is off');
+    const owner = closed.joined(shut, { ownerKey: shut.ownerKey });
+    assert.equal(owner.messages.find(m => m.type === 'welcome').devTools, false, 'players are told when the dev view is off');
   } finally { await closed.service.close(); }
 
-  const owned = roomHarness({ devTools: 'owner', reuseMaps: true }), mine = await owned.live();
+  const { h: owned, room: mine } = lobby('owner');
   try {
-    assert.match(owned.joined(mine.room, { mode: 'dev' }).messages[0].message, /owner key/);
-    assert.equal(owned.joined(mine.room, { mode: 'dev', ownerKey: mine.room.ownerKey }).session.dev, true);
-    assert.equal(owned.joined(mine.room, {}).messages.find(m => m.type === 'welcome').devTools, false, 'a joiner without the key is not offered it');
+    assert.match(owned.joined(mine, { mode: 'dev' }).messages[0].message, /owner key/);
+    assert.equal(owned.joined(mine, { mode: 'dev', ownerKey: mine.ownerKey }).session.dev, true);
+    assert.equal(owned.joined(mine, {}).messages.find(m => m.type === 'welcome').devTools, false, 'a joiner without the key is not offered it');
   } finally { await owned.service.close(); }
 
   const h = roomHarness({ devTools: 'all', reuseMaps: true }), { room, owner, writer } = await h.live();
@@ -144,10 +152,10 @@ test('each connection reads state in the encoding it negotiated, and JSON only w
   } finally { await closed.service.close(); }
 
   // Under `owner` the debug encoding follows the owner key, as the dev view does.
-  const owned = roomHarness({ devTools: 'owner', reuseMaps: true }), mine = await owned.live();
+  const { h: owned, room: mine } = lobby('owner');
   try {
-    assert.equal(owned.joined(mine.room, { stateEncoding: 'json', ownerKey: mine.room.ownerKey }).messages[0].stateEncoding, 'json');
-    assert.match(owned.joined(mine.room, { stateEncoding: 'json' }).messages[0].message, /debug encoding/);
+    assert.equal(owned.joined(mine, { stateEncoding: 'json', ownerKey: mine.ownerKey }).messages[0].stateEncoding, 'json');
+    assert.match(owned.joined(mine, { stateEncoding: 'json' }).messages[0].message, /debug encoding/);
   } finally { await owned.service.close(); }
 
   const h = roomHarness({ devTools: 'all', reuseMaps: true }), { room } = await h.live();

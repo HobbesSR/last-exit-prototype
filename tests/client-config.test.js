@@ -17,7 +17,9 @@ const injected = () => { const c = structuredClone(defaultContent()); c.id = 'co
 
 test('client configuration states each owner\'s values, the server\'s default content, and nothing of a room', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-config-'));
-  const server = await createArenaServer({ replayDir: dir, generateMap: seed => Promise.resolve(generatedMap(seed)), content: injected });
+  // Configuration and room names are served before either room needs a map.
+  const pendingMap = new Promise(() => {});
+  const server = await createArenaServer({ replayDir: dir, generateMap: () => pendingMap, content: injected, roomThreads: false });
   try {
     const base = await listen(server), post = name => fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seed: 9, name }) });
     const room = await (await post('Configured')).json();

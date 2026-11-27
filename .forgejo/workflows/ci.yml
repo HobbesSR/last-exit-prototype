@@ -40,14 +40,53 @@ jobs:
       - run: npm run typecheck
       # Through the thin reporter: a line per file with its wall time, each failure, and the
       # slowest files, so the log shows where verify's time goes (docs/31, #800).
-      - id: unit
+      - name: Run fast tests and report per-file memory
         env:
           # Four test files and their room workers share the container. Size each V8 heap
           # for that concurrency instead of letting each process size it for the whole container.
           NODE_OPTIONS: --max-old-space-size=384 --max-semi-space-size=8
-        run: npm run brief -- test
-      - name: Report container memory after a unit test failure
-        if: failure() && steps.unit.outcome == 'failure'
+        run: |
+          report_unit_memory() {
+            if [ -r /sys/fs/cgroup/memory.events ] && [ -r /sys/fs/cgroup/memory.peak ]; then
+              printf '\nFast test container memory (%s)\n' "$1"
+              cat /sys/fs/cgroup/memory.events
+              printf 'memory.peak (bytes): '
+              cat /sys/fs/cgroup/memory.peak
+              awk '$1 ~ /^(anon|file|kernel)$/ { print $1 " bytes: " $2 }' /sys/fs/cgroup/memory.stat
+            fi
+          }
+          export CI_TEST_RSS_LOG
+          CI_TEST_RSS_LOG=$(mktemp)
+          pressure_log=$(mktemp)
+          bash tools/ci/sample-memory-pressure.sh > "$pressure_log" &
+          pressure_sampler=$!
+          finish_unit() {
+            kill "$pressure_sampler" 2>/dev/null || true
+            wait "$pressure_sampler" 2>/dev/null || true
+            report_unit_memory after
+            printf '\nFast test file peaks (KiB RSS, top 30 of %s)\n' "$(wc -l < "$CI_TEST_RSS_LOG")"
+            sort -nr "$CI_TEST_RSS_LOG" | sed -n '1,30p'
+            cat "$pressure_log"
+            rm -f "$CI_TEST_RSS_LOG" "$pressure_log"
+          }
+          trap finish_unit EXIT
+          export NODE_OPTIONS="$NODE_OPTIONS --import=\"$PWD/tools/ci/test-file-rss.mjs\""
+          report_unit_memory before
+          # Build artifacts and downloaded npm archives leave file pages charged
+          # to this container. Release those pages before loading the fast suite
+          # to reduce the chance of direct reclaim during timing-sensitive tests.
+          for cache_dir in rust/target "$HOME/.rustup/toolchains" "$(npm config get cache)/_cacache/content-v2"; do
+            [ -d "$cache_dir" ] || continue
+            find "$cache_dir" -type f -size +128k \
+              -exec sh -c 'for artifact do dd if="$artifact" iflag=nocache count=0 status=none || true; done' sh {} +
+          done
+          if [ -r /sys/fs/cgroup/memory.stat ]; then
+            awk '$1 == "file" { print "File cache after releasing setup pages (bytes): " $2 }' /sys/fs/cgroup/memory.stat
+          fi
+          npm run brief -- test
+      - run: npm run test:mapgen
+      - name: Report verify container memory
+        if: always()
         run: |
           for stat in memory.events memory.peak memory.max; do
             if [ -r "/sys/fs/cgroup/$stat" ]; then
@@ -55,7 +94,6 @@ jobs:
               cat "/sys/fs/cgroup/$stat"
             fi
           done
-      - run: npm run test:mapgen
 
   # The slow tier (docs/31) runs after merge, not on PRs, on its own runner queue
   # (label `slow`) so it never holds up a PR's verify. A failure files an issue per

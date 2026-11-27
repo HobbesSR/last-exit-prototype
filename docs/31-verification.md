@@ -25,7 +25,9 @@ bounded on the shared machine. Each command runs every case in its selected tier
 isolated file budgets are unchanged. CI uses the same four; it does not size concurrency to its
 runner (Corey, 2026-11-05, #800 S5), so per-file times stay comparable across machines. The verify
 unit step gives each V8 isolate a 384 MiB old-space limit and 8 MiB semi-space limit so concurrent
-test files and their room workers can share the CI container (#1321). The dated concurrency incident
+test files and their room workers can share the CI container (#1321). The container's measured
+budget is 2,428,502,016 bytes (2.26 GiB, #1394). WASM linear memory is outside those V8 heap limits
+and its resident pages count toward both process RSS and the container's memory usage. The dated concurrency incident
 is retained in [42.3](42.3-generation-and-delegation-evidence.md#verification-cost-checkpoints).
 Use the normal scripts for integration; focused `node --test` commands remain
 available. The chain sweep's internal worker pool is separate.
@@ -479,8 +481,20 @@ Rust workspace:
 - **`verify`** (label `docker`) runs on every pull request and every push to `main`. It installs the Rust
   toolchain, because `npm test` builds the core's WASM module ([27](27-rust-path.md#the-workspace)), then runs
   `npm run check`, `npm run typecheck`, `npm test` (through `brief`, so the log gives each
-  file's wall time and the slowest files) and `npm run test:mapgen`. When `npm test` fails,
-  the job logs the container's memory events, peak and limit where available. It runs the whole fast
+  file's wall time and the slowest files) and `npm run test:mapgen`. Verify logs the 30 highest peak
+  RSS readings from root fast test processes, including their worker threads. Processes that cannot
+  run their exit handler (for example, after a kill) have no row. Child processes such as a WASM
+  compiler are outside the file's RSS. The container's memory events, peak and limit account for
+  the whole job, including those processes and overlapping tests. Verify logs cgroup readings before and after the fast
+  suite. Before starting the suite, it asks Linux to release cached pages of large Rust build
+  artifacts and npm package downloads to reduce the chance of direct reclaim during timing-sensitive tests.
+  A rise in the `memory.events` `max` counter means a charge was about to exceed the hard limit
+  and triggered reclaim. Verify logs the memory breakdown and running test files when it observes
+  a rise. The container's `memory.peak` shows how close the total charge, including reclaimable file
+  cache, came to the limit. Use the sampled peaks for anonymous memory and anonymous plus kernel memory
+  to estimate pressure from those categories. One-second samples can miss brief peaks, and memory such
+  as tmpfs and dirty file-backed pages can also reduce the margin before OOM. Per-file peaks can occur
+  at different times and can include shared pages. Verify runs the whole fast
   tier on every pull request, not only the sets a branch reaches (Corey, 2026-11-05, #800 S5);
   a slow `verify` is answered by cutting the slowest fast-tier files' cost, not by narrowing it. It is the pull request's
   check. The runner is several times slower than the development machine (42.3, 2026-11-04).
@@ -490,13 +504,15 @@ Rust workspace:
   ([21.1](21.1-third-party-licenses.md#the-rust-workspace)), `cargo fmt --check`, `clippy` with warnings denied,
   `cargo test`, the core's WASM build and the edge's Linux release build. The runner is arm64, so that build is
   aarch64; the x64 build is the Dockerfile's on an x64 host. The workflow
-  caches the toolchain, the registry and `rust/target`, keyed on the toolchain file and `Cargo.lock`, once the runner
-  offers a cache (below).
+  caches the toolchain, the registry and `rust/target`, keyed on the toolchain file and `Cargo.lock`.
+  The `cargo test` step compiles one crate at a time and uses line tables for debug information
+  in its dev and test profiles. The cache key includes that profile so CI can save the rebuilt test
+  artifacts. On a miss it can restore unchanged artifacts from the former key (#1394).
   - **Its cost (2026-11-17, placeholder crates).** On the runner, the job took 40 s from start to finish. Of that,
     25 s was the checkout and 10 s was the toolchain install. Fetching `cargo-deny` and running every check and build
     took about 3 s.
-  - **No cache yet.** The runner has no cache service today: `actions/cache` warns and carries on, so every run is
-    cold. The step stays so that enabling the service in the runner's configuration needs no workflow change.
+  - **Cache availability.** The runner restored the Rust cache in run 2027. If the cache service is
+    unavailable, `actions/cache` warns and the job builds cold.
   - **Watch for growth.** The edge's crates will make the cold build the cost to watch. Once a run takes minutes,
     the remedy is a runner cache or an image with the toolchain baked in.
 - **`slow`** (label `slow`) runs `npm run test:slow` on every push to `main`, after
