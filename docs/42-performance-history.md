@@ -5,13 +5,16 @@ The current comparison points for the governing tick are the cutover pair
 projection pairs [42.79](42.79-core-frames-benchmark.md) through
 [42.83](42.83-core-projection-decision-benchmark.md). Each records its own base,
 workload and limits. For join latency, use [42.84](42.84-join-latency.md).
-For the Foundation Pass 2 test-time baseline, see Forgejo #1388.
+For test coverage and timings by set, see [31.1](31.1-test-catalogue.md).
+The second Foundation Pass's opening timing run is recorded in
+[the ledger](/corey/astra_test/issues/1388#issuecomment-19582).
 
 The tables route retained measurements, including earlier comparison inputs
 and evidence behind active contracts. The
 [pre-flip evidence archive](archive/2026-11-27-pre-flip-evidence/README.md)
-indexes superseded stage, adapter and experiment measurements, including
-server tick attribution (42.22). Its reports remain evidence of their stated
+indexes superseded stage, adapter and experiment measurements. It holds
+42.10, 42.12–42.17, 42.19, 42.22, 42.24, 42.26, 42.32, 42.38, 42.40,
+42.41 and 42.61–42.75. Its reports remain evidence of their stated
 checkpoints. The unresolved crowd slowdown and older evidence without a child
 are below.
 
@@ -81,6 +84,7 @@ are below.
 | [42.36](42.36-matched-library-experiment.md) | Matched passability and the experimental library, step by step (#849) |
 | [42.37](42.37-matched-adoption.md) | The matched libraries adopted: before/after structure, blocking, detour, dead ends, cost, placement's heavy tail (#849) |
 | [42.39](42.39-reachability-lookahead.md) | Placement's reachability lookahead: stalls it ends, bounds chosen, timing against `main` (#857) |
+| [42.43](42.43-regional-lighting.md) | Regional theatrical lighting: districts, field bounds, composition limits, adoption (#771, #878) |
 | [42.44](42.44-sparse-lighting-adoption.md) | The sparse-sides and regional-lighting adoption batch: equivalence, recaptures, cost (#895, #851, #878) |
 
 ### Map structure experiments

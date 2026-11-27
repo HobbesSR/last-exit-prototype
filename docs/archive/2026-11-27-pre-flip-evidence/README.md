@@ -34,7 +34,6 @@ children.
 | [42.38](42.38-matched-generation-cost.md) | Generation cost after the matched adoption: per-builder attribution, four exact savings (#868) |
 | [42.40](42.40-sparse-sides-experiment.md) | Sparser tile sides as a Map Lab experiment; `sparse / alternate` adopted in 42.44 (#851, #856) |
 | [42.41](42.41-set-piece-order.md) | Retired landing/evac-first experiment: matched measurements and retirement (#891, #928) |
-| [42.43](42.43-regional-lighting.md) | Regional theatrical lighting: districts, field bounds, composition limits, adoption (#771, #878) |
 | [42.61](42.61-rapier-core-adapter.md) | Rapier compiled into the Rust core behind the batched adapter against rapier.js: the physics step about halved, the whole tick unchanged within noise (#1192) |
 | [42.62](42.62-discovery-core-adapter.md) | Discovery in the Rust core, packed and unpacked per sample: about 14% cheaper, its crossing about 2% of the TypeScript's cost against 42.58's 10% budget (#1210) |
 | [42.63](42.63-phase-one-core-adapter.md) | Tick phase 1's rules in the Rust core, packed per tick: about 1.8 µs a tick, over 42.58's relative budget because the rules are tiny, and about 0.06% of the tick, accepted under 42.58's state-flip exception, which ends with the flip (#1214) (#1212) |
