@@ -485,7 +485,8 @@ Rust workspace:
   process's peak RSS, including its worker threads. Processes that cannot run their exit handler
   (for example, after a kill) have no row. Child processes such as a WASM compiler are outside
   the file's RSS. The container's memory events, peak and limit account for the whole job, including
-  those processes and overlapping tests. Use the container peak to judge headroom because per-file
+  those processes and overlapping tests. Verify also logs cgroup readings before and after the fast
+  suite. Use the container peak to judge headroom because per-file
   peaks can occur at different times and can include shared pages. Verify runs the whole fast
   tier on every pull request, not only the sets a branch reaches (Corey, 2026-11-05, #800 S5);
   a slow `verify` is answered by cutting the slowest fast-tier files' cost, not by narrowing it. It is the pull request's
@@ -496,15 +497,15 @@ Rust workspace:
   ([21.1](21.1-third-party-licenses.md#the-rust-workspace)), `cargo fmt --check`, `clippy` with warnings denied,
   `cargo test`, the core's WASM build and the edge's Linux release build. The runner is arm64, so that build is
   aarch64; the x64 build is the Dockerfile's on an x64 host. The workflow
-  caches the toolchain, the registry and `rust/target`, keyed on the toolchain file and `Cargo.lock`, once the runner
-  offers a cache (below).
+  caches the toolchain, the registry and `rust/target`, keyed on the toolchain file and `Cargo.lock`.
   The `cargo test` step compiles one crate at a time and uses line tables for debug information
-  in its dev and test profiles (#1394).
+  in its dev and test profiles. The cache key includes that profile so CI can save the rebuilt test
+  artifacts. On a miss it can restore unchanged artifacts from the former key (#1394).
   - **Its cost (2026-11-17, placeholder crates).** On the runner, the job took 40 s from start to finish. Of that,
     25 s was the checkout and 10 s was the toolchain install. Fetching `cargo-deny` and running every check and build
     took about 3 s.
-  - **No cache yet.** The runner has no cache service today: `actions/cache` warns and carries on, so every run is
-    cold. The step stays so that enabling the service in the runner's configuration needs no workflow change.
+  - **Cache availability.** The runner restored the Rust cache in run 2027. If the cache service is
+    unavailable, `actions/cache` warns and the job builds cold.
   - **Watch for growth.** The edge's crates will make the cold build the cost to watch. Once a run takes minutes,
     the remedy is a runner cache or an image with the toolchain baked in.
 - **`slow`** (label `slow`) runs `npm run test:slow` on every push to `main`, after

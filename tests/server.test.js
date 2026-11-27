@@ -154,11 +154,11 @@ test('spectators hold no slot, need the owner key, and receive the directed view
   } finally { await server.close(); await rm(dir, { recursive: true, force: true }); }
 });
 
-test('two clients share authority; replay preserves each recorded frame and survives restart', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-test-'));
-  const server = await createArenaServer({ replayDir: dir, generateMap: fastMap, wireKey: WIRE_KEY });
-  await attachTestEdge(server);
-  let restarted;
+test('HTTP room creation validates requests and lists named rooms', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-directory-'));
+  // Room metadata is available while the map is pending. These requests never join.
+  const pendingMap = new Promise(() => {});
+  const server = await createArenaServer({ replayDir: dir, generateMap: () => pendingMap, roomThreads: false });
   try {
     const base = await listen(server);
     assert.equal((await fetch(base + '/api/health')).status, 200);
@@ -174,6 +174,16 @@ test('two clients share authority; replay preserves each recorded frame and surv
     const duplicate = await post({ name: 'night shift' });
     assert.equal(duplicate.status, 409); assert.match((await duplicate.json()).error, /already called/);
     assert.deepEqual((await (await fetch(base + '/api/rooms')).json()).map(r => [r.id, r.name]), [[named.id, 'Night shift']], 'a named room is listed');
+  } finally { await server.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('two clients share authority; replay preserves each recorded frame and survives restart', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-test-'));
+  const server = await createArenaServer({ replayDir: dir, generateMap: fastMap, wireKey: WIRE_KEY });
+  let restarted;
+  try {
+    await attachTestEdge(server);
+    const base = await listen(server);
     const room = await createRoom(server, base, '{"seed":9}');
     assert.equal(room.size, '12x6');
     const a = await open(base);

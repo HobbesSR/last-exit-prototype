@@ -35,8 +35,9 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             rust/target
-          key: rust-${{ hashFiles('rust/rust-toolchain.toml', 'rust/Cargo.lock') }}
+          key: rust-line-tables-${{ hashFiles('rust/rust-toolchain.toml', 'rust/Cargo.lock') }}
           restore-keys: |
+            rust-${{ hashFiles('rust/rust-toolchain.toml', 'rust/Cargo.lock') }}
             rust-${{ hashFiles('rust/rust-toolchain.toml') }}
       # rustup only; rust-toolchain.toml then names the version, components and targets. The script
       # is shared with ci.yml's jobs and runs from the repository root.
