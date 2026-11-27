@@ -481,15 +481,20 @@ Rust workspace:
 - **`verify`** (label `docker`) runs on every pull request and every push to `main`. It installs the Rust
   toolchain, because `npm test` builds the core's WASM module ([27](27-rust-path.md#the-workspace)), then runs
   `npm run check`, `npm run typecheck`, `npm test` (through `brief`, so the log gives each
-  file's wall time and the slowest files) and `npm run test:mapgen`. Verify logs each root fast test
-  process's peak RSS, including its worker threads. Processes that cannot run their exit handler
-  (for example, after a kill) have no row. Child processes such as a WASM compiler are outside
-  the file's RSS. The container's memory events, peak and limit account for the whole job, including
-  those processes and overlapping tests. Verify logs cgroup readings before and after the fast
+  file's wall time and the slowest files) and `npm run test:mapgen`. Verify logs the 30 highest peak
+  RSS readings from root fast test processes, including their worker threads. Processes that cannot
+  run their exit handler (for example, after a kill) have no row. Child processes such as a WASM
+  compiler are outside the file's RSS. The container's memory events, peak and limit account for
+  the whole job, including those processes and overlapping tests. Verify logs cgroup readings before and after the fast
   suite. Before starting the suite, it asks Linux to release cached pages of large Rust build
-  artifacts and npm package downloads. While the fast suite hits the limit, verify samples the cgroup's memory breakdown
-  and the files running at the time. Use the container peak to judge headroom because per-file
-  peaks can occur at different times and can include shared pages. Verify runs the whole fast
+  artifacts and npm package downloads to reduce the chance of direct reclaim during timing-sensitive tests.
+  A rise in the `memory.events` `max` counter means a charge was about to exceed the hard limit
+  and triggered reclaim. Verify logs the memory breakdown and running test files when it observes
+  a rise. The container's `memory.peak` shows how close the total charge, including reclaimable file
+  cache, came to the limit. Use the sampled peaks for anonymous memory and anonymous plus kernel memory
+  to estimate pressure from those categories. One-second samples can miss brief peaks, and memory such
+  as tmpfs and dirty file-backed pages can also reduce the margin before OOM. Per-file peaks can occur
+  at different times and can include shared pages. Verify runs the whole fast
   tier on every pull request, not only the sets a branch reaches (Corey, 2026-11-05, #800 S5);
   a slow `verify` is answered by cutting the slowest fast-tier files' cost, not by narrowing it. It is the pull request's
   check. The runner is several times slower than the development machine (42.3, 2026-11-04).
