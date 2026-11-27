@@ -1,6 +1,6 @@
 # Statics-only preparation step (#1087)
 
-Owning measurement: [42.22](../../42.22-tick-cost-attribution.md#statics-only-preparation-step-1087).
+Owning measurement: [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md#statics-only-preparation-step-1087).
 
 2026-11-15, Node v24.15.0, content-7, `@dimforge/rapier2d-compat` 0.21.0. Base
 `435c883` (main); branch `claudecode/1087-statics-step`. No fixture, content or

@@ -9,7 +9,7 @@ source-bound capture is in [review-526](review-526/README.md). Each capture's
 manifest pins exact input hashes, dependency and normalized LF source hashes,
 Node version and output hashes; uncommitted measurement edits are identified by
 those source hashes, not implied to exist at the base revision. Results and the
-decision belong to [42.24](../../42.24-static-barrier.md).
+decision belong to [42.24](../../archive/2026-11-27-pre-flip-evidence/42.24-static-barrier.md).
 The generated preview is retained with LF endings for its byte digest; blank
 SVG interpolation lines are part of that generated artifact.
 

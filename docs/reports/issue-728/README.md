@@ -1,6 +1,6 @@
 # Recording worker evidence
 
-The owning measurement is [42.22](../../42.22-tick-cost-attribution.md),
+The owning measurement is [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md),
 "Recording worker (#728 stage 1)". These are measurements of the existing
 full-state format, not a delta format or multi-room capacity claim.
 

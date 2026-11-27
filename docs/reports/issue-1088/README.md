@@ -1,6 +1,6 @@
 # A starting room's own recording drops (#1088)
 
-Owning measurement: [42.22](../../42.22-tick-cost-attribution.md#recording-opened-at-preparation-1088).
+Owning measurement: [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md#recording-opened-at-preparation-1088).
 
 2026-11-15, Node v24.15.0, content-7, main `435c883`. No fixture, content, wire or
 recording schema changed.

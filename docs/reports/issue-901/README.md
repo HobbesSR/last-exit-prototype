@@ -1,6 +1,6 @@
 # Recording delta evaluation evidence (#901)
 
-The owning summary is [42.22](../../42.22-tick-cost-attribution.md), "Recording delta
+The owning summary is [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md), "Recording delta
 evaluation (#901)". These are prototype measurements for a format decision, not a
 recording format, and not server tick or capacity measurements.
 

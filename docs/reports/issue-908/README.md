@@ -1,6 +1,6 @@
 # Prepared sweep indexes and residual startup (#908, #842)
 
-Owning measurement: [42.22](../../42.22-tick-cost-attribution.md).
+Owning measurement: [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md).
 
 2026-11-14, Node v24.15.0, content-7. Base `9798a4d`; implementation
 `93569c6`; common startup harness `3eacaa7`. These are branch comparisons,

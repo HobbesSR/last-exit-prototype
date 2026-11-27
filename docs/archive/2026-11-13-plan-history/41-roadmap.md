@@ -181,7 +181,7 @@ No main lever is selected by that baseline; use matched before/after reports
 to assess a subsequent named mechanics experiment.
 
 The bounded connected static-barrier experiment (#694,
-[42.24](../../42.24-static-barrier.md); retired in #926 after park's hedge pocket
+[42.24](../2026-11-27-pre-flip-evidence/42.24-static-barrier.md); retired in #926 after park's hedge pocket
 landed in #698) supplied one opt-in pocket/detour witness and exposed
 post-siting overlay loot collisions; production builders already filter loot
 after composition, so the overlay's blocked loot did not identify a missing
@@ -196,12 +196,12 @@ shares remain high. Stop at this one-family capability: general #649 growth,
 macro boundary/portal control and other builder adoptions remain separate
 candidates, with no main lever or automatic successor selected.
 
-The bounded macro curtain experiment (#705, [42.26](../../42.26-macro-boundary.md)) shifted
+The bounded macro curtain experiment (#705, [42.26](../2026-11-27-pre-flip-evidence/42.26-macro-boundary.md)) shifted
 some long-route tails while keeping median progression nearly direct and
 empty-space shares nearly flat; it was retired (#927) after Corey's follow-up
 chose cross-region incidental joins instead (#716,
 [17.2.11](../../17.2.11-navigation-structure-direction.md)), with evidence retained in
-[42.26](../../42.26-macro-boundary.md) and [the report](../../reports/issue-705/README.md).
+[42.26](../2026-11-27-pre-flip-evidence/42.26-macro-boundary.md) and [the report](../../reports/issue-705/README.md).
 
 After the bounded macro curtain experiment (#705 / PR #713), Corey's follow-up
 selects a different missing capability: independently authored content from
