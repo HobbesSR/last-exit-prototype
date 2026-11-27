@@ -16,7 +16,7 @@ function renderDevNav() {
 
   let linksHtml = '';
   let currentPageName = 'Tools';
-  let isMicro = location.pathname.startsWith('/dev/micro');
+  const isMicro = location.pathname.startsWith('/dev/micro');
 
   for (const link of links) {
     let active = false;
@@ -50,9 +50,9 @@ function renderDevNav() {
     subNav.className = 'app-nav';
     
     const subLinks = [
-      { href: '/dev/micro', text: 'Region Builder Explorer', exact: true },
-      { href: '/dev/micro/decomposition', text: 'Decomposition', exact: true },
-      { href: '/dev/micro/generation', text: 'Generation Trace', exact: true }
+      { href: '/dev/micro', text: 'Region Builder Explorer' },
+      { href: '/dev/micro/decomposition', text: 'Decomposition' },
+      { href: '/dev/micro/generation', text: 'Generation Trace' }
     ];
     
     let subLinksHtml = '';

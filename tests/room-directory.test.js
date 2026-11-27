@@ -8,8 +8,7 @@ import { roomHarness, generatedMap } from './helpers/room-harness.js';
 import { readArena } from '../tools/room-arena.mjs';
 import { JSON_STATE_REFUSED, STALE_CLIENT_REASON, WIRE_VERSION } from '../shared/protocol.ts';
 
-// Listing, capacity and naming are about rooms, not maps, so these rooms reuse one generated map
-// (`reuseMaps`); room-service, map-generator and map-pool tests generate theirs.
+// Directory policy tests use the pregenerated arena when they need a match.
 
 test('a room summary is plain public data: kind, phase, size, players and open places by role', async () => {
   const h = roomHarness({ reuseMaps: true });
@@ -78,16 +77,22 @@ test('matchmaking fills one room until no place is open, then makes another', as
 });
 
 test(`the directory holds at most ${MAX_ROOMS} rooms, and a finished one frees its place`, async () => {
-  const h = roomHarness({ reuseMaps: true });
+  // Pending rooms count against capacity. Only the room that starts and finishes needs a match.
+  const pendingMap = Promise.withResolvers();
+  const h = roomHarness({ generateMap: seed => seed === 9 ? generatedMap(seed) : pendingMap.promise });
   try {
-    const rooms = Array.from({ length: MAX_ROOMS }, () => h.directory.createRoom(9));
+    const rooms = [h.directory.createRoom(9)];
+    for (let i = 1; i < MAX_ROOMS; i++) rooms.push(h.directory.createRoom(10));
     await rooms[0].ready;
     assert.ok(rooms.every(Boolean)); assert.equal(h.directory.hasCapacity(), false); assert.equal(h.directory.createRoom(9), null);
     const refused = h.peer(); refused.send({ type: 'match' });
     assert.match(refused.messages.at(-1).message, /All arena slots are occupied/);
     const owner = h.joined(rooms[0], { ownerKey: rooms[0].ownerKey }); owner.send({ type: 'start' }); owner.send({ type: 'finish' });
-    assert.ok(h.directory.createRoom(9));
-  } finally { await h.service.close(); }
+    assert.ok(h.directory.createRoom(10));
+  } finally {
+    await h.service.close();
+    pendingMap.resolve();
+  }
 });
 
 test('a matchmaking request the server will not serve is answered, and makes no room', async () => {

@@ -128,7 +128,6 @@ export function getCanonicalFields(fields) {
   if (!cached) {
     cached = fields
       .filter(f => f && f.bounds && typeof f.id === 'string')
-      .slice()
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     CANONICAL_FIELDS_CACHE.set(fields, cached);
   }
