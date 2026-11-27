@@ -25,7 +25,7 @@ export interface ParcelOptions {
 }
 type Parcel = { handle: ParcelHandle; area: Shape[]; assembly: CanvasAssembly | undefined; settled: boolean };
 type Operation = { kind: 'assembly'; assembly: CanvasAssembly } | { kind: 'empty'; area: Shape[] } | { kind: 'parcel'; handle: ParcelHandle };
-/** The reasons probeClaim (and so 	ryClaim) can refuse a candidate; the others arise later or elsewhere. */
+/** Reasons `probeClaim` and `tryClaim` can refuse a candidate during probing. */
 export type ProbeRefusal = 'allocation' | 'canvas' | 'budget' | 'external' | 'interior' | 'handle';
 type Refusal = ProbeRefusal | 'stale' | 'populated' | 'handoff' | 'rejected' | 'partition';
 type Failed<R extends Refusal = Refusal> = { ok: false; reason: R; counters?: ReturnType<typeof discoverCordWitness>['counters'] };

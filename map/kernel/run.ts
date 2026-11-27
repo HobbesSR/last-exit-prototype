@@ -10,8 +10,8 @@ import type { Cell } from './cell.ts';
  * columns `x - 1` and `x`, and covers rows `y` to `y + length - 1`.
  *
  * Macro's boundaries between layout regions and the SDK's interfaces between a region's
- * children are both runs. Each level finds them its own way, and `RUN_CASES` pins that
- * they agree.
+ * children are both runs. Both levels call `boundaryRuns`, and `RUN_CASES` pins its
+ * ordering and splitting rules in their test suites.
  */
 export interface Run { axis: 'h' | 'v'; x: number; y: number; length: number }
 /** Every run between one pair of owners, with `a` before `b`. */

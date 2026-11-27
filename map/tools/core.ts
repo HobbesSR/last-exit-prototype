@@ -131,7 +131,7 @@ export function batch(seedPrefix: unknown = 'batch', count: unknown = 20, params
   library?: unknown, { diagnose = false } = {}): BatchReport {
   const prefix = seedText(seedPrefix), n = Number(count);
   if (!Number.isInteger(n) || n < 1 || n > MAX_BATCH_COUNT) throw new Error(`count must be an integer from 1 to ${MAX_BATCH_COUNT}`);
-  // Both are checked once, before any map is made.
+  // Reject invalid batch inputs before the per-seed error handler.
   const resolved = chainParams(params), checked = checkedLibrary(library ?? bundledLibrary(resolved));
   const measured: Array<Record<string, number>> = [];
   const defective: BatchReport['defective'] = [];
