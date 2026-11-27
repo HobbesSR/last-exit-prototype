@@ -485,8 +485,9 @@ Rust workspace:
   process's peak RSS, including its worker threads. Processes that cannot run their exit handler
   (for example, after a kill) have no row. Child processes such as a WASM compiler are outside
   the file's RSS. The container's memory events, peak and limit account for the whole job, including
-  those processes and overlapping tests. Verify also logs cgroup readings before and after the fast
-  suite. Use the container peak to judge headroom because per-file
+  those processes and overlapping tests. Verify logs cgroup readings before and after the fast
+  suite. While the fast suite hits the limit, verify samples the cgroup's memory breakdown
+  and the files running at the time. Use the container peak to judge headroom because per-file
   peaks can occur at different times and can include shared pages. Verify runs the whole fast
   tier on every pull request, not only the sets a branch reaches (Corey, 2026-11-05, #800 S5);
   a slow `verify` is answered by cutting the slowest fast-tier files' cost, not by narrowing it. It is the pull request's

@@ -56,7 +56,19 @@ jobs:
           }
           export CI_TEST_RSS_LOG
           CI_TEST_RSS_LOG=$(mktemp)
-          trap 'report_unit_memory after; printf "\nFast test file peaks (KiB RSS, highest first)\n"; sort -nr "$CI_TEST_RSS_LOG"; rm -f "$CI_TEST_RSS_LOG"' EXIT
+          pressure_log=$(mktemp)
+          bash tools/ci/sample-memory-pressure.sh > "$pressure_log" &
+          pressure_sampler=$!
+          finish_unit() {
+            kill "$pressure_sampler" 2>/dev/null || true
+            wait "$pressure_sampler" 2>/dev/null || true
+            report_unit_memory after
+            printf '\nFast test file peaks (KiB RSS, highest first)\n'
+            sort -nr "$CI_TEST_RSS_LOG"
+            cat "$pressure_log"
+            rm -f "$CI_TEST_RSS_LOG" "$pressure_log"
+          }
+          trap finish_unit EXIT
           export NODE_OPTIONS="$NODE_OPTIONS --import=\"$PWD/tools/ci/test-file-rss.mjs\""
           report_unit_memory before
           npm run brief -- test
