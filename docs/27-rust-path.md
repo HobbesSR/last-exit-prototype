@@ -850,7 +850,7 @@ in `shared/discovery.ts` is now its adapter, through the game's binding (`shared
   browser fog and rendering queries with dedicated, batched core query interface(s) (preferring specific optimal
   interfaces for external core queries, one crossing per frame for fog/rendering), migrate remaining callers such as
   `visiblePoint`, and then remove the duplicate TypeScript copies and parity test.
-- **Cost:** [42.62](42.62-discovery-core-adapter.md). The crossing is about 2% of the TypeScript's cost.
+- **Cost:** [42.62](archive/2026-11-27-pre-flip-evidence/42.62-discovery-core-adapter.md). The crossing is about 2% of the TypeScript's cost.
 
 **Step 3, the live stores (#1211).** The ground and the traps are the game's (`s.items`, `s.traps`), and the doors are
 `s.gates`. `s.map` is the arena (`MatchMap` in `shared/types.ts`), which nothing in a match writes; its geometry is pinned once the game is prepared, as before.
@@ -886,7 +886,7 @@ and the effects' lives, then per player in roster order runs respawn, transit ar
 - **The item counters stay in TypeScript for now.** Phase 1 allocates no item IDs. `itemSerial` and `scatterSerial`
   are allocated only in phases 3 and 6 (`item-instances.ts`, the drop planner and pickups), so they move into the core
   with those phases (#1213), starting with the phase 3 loop (5c.2, #1238).
-- **Cost:** [42.63](42.63-phase-one-core-adapter.md). About 1.8 µs a tick: over 42.58's relative budget, because the
+- **Cost:** [42.63](archive/2026-11-27-pre-flip-evidence/42.63-phase-one-core-adapter.md). About 1.8 µs a tick: over 42.58's relative budget, because the
   rules are tiny, and about 0.06% of the tick. It is accepted under
   [42.58's state-flip exception](42.58-sight-core-adapter.md#the-budget), which ends with the flip (#1214).
 
@@ -919,7 +919,7 @@ The physics adapter goes before phase 3 because drops and attacks call into it (
   - **Only changes come back.** The core holds each body's damping as `f64`, with unset read as 0, and reports only what changed. `world.ts` writes those values into the body specs as `setDamping` did, so the gameplay snapshot reads the same specs.
 - **Poses come from the step's output.** The end of a body's path is its pose after the solve, so the write-back of items and actors (`p.x`, `p.y`, `movedThisTick`) reads the paths instead of one `getTransform` call per body. JavaScript still writes the records, which it owns until #1214.
 - **The tick keeps no contacts.** `step({ discardContacts: true })` builds no contact records but still enforces the 8,192-fact capacity. Gameplay has no contact damage, so the tick drained and dropped them anyway.
-- **Cost:** [42.64](42.64-phase-four-glue-core.md).
+- **Cost:** [42.64](archive/2026-11-27-pre-flip-evidence/42.64-phase-four-glue-core.md).
 
 **Step 5b.1, the world's bookkeeping (#1232, adapter version 8).** `rust/core/src/world.rs` holds what
 `shared/physics/world.ts` kept beside the engine. That is the body records (slot, generation, kind, speed cap, motor),
@@ -935,7 +935,7 @@ the same handles and slots.
   unknown dynamic body refused, in world.ts's old order before the call.
 - **The step packs nothing.** The core has the motors, caps, pushes and constraints. Its output names the dynamic
   bodies by key, followed by their paths.
-- **Cost:** [42.65](42.65-world-bookkeeping-core.md).
+- **Cost:** [42.65](archive/2026-11-27-pre-flip-evidence/42.65-world-bookkeeping-core.md).
 
 **Step 5b.2, the map's collision queries (#1233, adapter version 9).** `rust/core/src/collision.rs` answers
 `canOccupy` (`shared/movement.ts`, with `insideMap`), `lineClear` and `reachClear` (`shared/sight.ts`) bit for bit.
@@ -956,7 +956,7 @@ the same handles and slots.
   for depth on every collider of the room arena and answer for answer at the places tolerances decide, with gates
   toggled between calls. Retiring the TypeScript collision copies remains open until those remaining callers' owner and
   scope are settled (`#1222` covers `roofAt` and `litPoint`).
-- **Cost:** [42.66](42.66-collision-queries-core.md). A query costs about a quarter of the TypeScript's; the open mask,
+- **Cost:** [42.66](archive/2026-11-27-pre-flip-evidence/42.66-collision-queries-core.md). A query costs about a quarter of the TypeScript's; the open mask,
   about 0.55 µs for 421 gates, is the part to write once per batch.
 
 **Step 5b.3, the tick boundary's body work (#1234, adapter version 10).** `rust/core/src/boundary.rs` runs the body
@@ -996,7 +996,7 @@ and landing itself, in one call a tick.
 - **The loot-body test has one owner,** `loot_fits` in `placement.rs`, since step 5c.1 (#1228, review 977): the sync's
   item admission and the drop planner's search both ask it. The TypeScript placement search is gone; the parity test
   keeps it as its reference.
-- **Cost:** [42.67](42.67-boundary-core.md).
+- **Cost:** [42.67](archive/2026-11-27-pre-flip-evidence/42.67-boundary-core.md).
 
 **Step 5c.1, the drop planner's spiral search (#1228, adapter version 11).** `rust/core/src/scatter.rs` is `scatterPoint`
 (`shared/simulation/loot.ts`), with the loot-body test `physicalDropPlacementClear` was: 180 spots of the spiral, each
@@ -1020,7 +1020,7 @@ admission shares), in the TypeScript's order. `scatterInCore`
   earlier spots, on the ground and on a staged list, and counts cases that the prop test and the actor test each
   decided. Each of the prop, actor and spacing tests was sabotaged in the core and caught. Giving the spiral one owner
   again needs setup to run with the core bound.
-- **Cost:** [42.68](42.68-drop-scatter-core.md).
+- **Cost:** [42.68](archive/2026-11-27-pre-flip-evidence/42.68-drop-scatter-core.md).
 
 **Step 5c.2, phase 3 and item allocation (#1238, adapter version 13).** `phase_three.rs` runs the action loop in
 `ordered(s)` order: heading, selection, rearrangement, utility use, slot and reserve drops, reload, non-warden
@@ -1075,7 +1075,7 @@ and event and effect records in the leaf `event-records.ts`, so the core adapter
   | Pickup transfer, `tick/items.rs` (`phase_six.rs` retired in #1358) | None: `collectInstanceEquipment` and `collectAmmo` were retired (#1358); tests arrange inventories on the `Game` before the start | The core's own tests (`tick/tests/item_tests.rs`) hold each kind of pickup | Closed (#1358) |
   | Transit options and time, `tick/interaction.rs` (`phase_six.rs` retired in #1358) | `transitOptions` (the client's menu) and `transitTicks` (`tests/transit.test.js`) in `transit.ts` | `transit` covers each refused destination, plain interact's next station and a delayed arrival's tick against `transitTicks` | #1215 / #1241 for `transitTicks` cleanup; the client's menu stays a presentation copy |
 
-- **Cost:** [42.69](42.69-phase-three-core.md), under 42.58's state-flip exception; remeasure at #1214.
+- **Cost:** [42.69](archive/2026-11-27-pre-flip-evidence/42.69-phase-three-core.md), under 42.58's state-flip exception; remeasure at #1214.
 
 **Step 5d.1, the swept queries and the hook's later rules (#1229, adapter version 14).** `rust/core/src/swept.rs` is
 `geometryContact` (`shared/simulation/swept.ts`), with `firstContact` and `segmentShapeDistance` (`shape-queries.ts`).
@@ -1106,7 +1106,7 @@ Launch and cancel are phase 3's, as before.
   room arena's statics and gates, with gates toggled between calls, rotated and degenerate extra shapes, and the
   world's solid props, rotated, against `solidContact`. `solidContact` keeps that test as its only caller. A sabotaged
   prop rotation is caught.
-- **Cost:** [42.70](42.70-hook-core.md). A call costs 2–5 µs. That is less than the TypeScript for a pulling hook and
+- **Cost:** [42.70](archive/2026-11-27-pre-flip-evidence/42.70-hook-core.md). A call costs 2–5 µs. That is less than the TypeScript for a pulling hook and
   more for a flying hook's reconciliation; at most about 0.1% of the tick, under 42.58's state-flip exception.
 
 **Step 5d.2, the rest of phase 5 (#1242, adapter version 15).** `rust/core/src/combat.rs` (retired in #1358 for `tick/combat.rs` and `tick/projectile.rs`) ran projectile flight
@@ -1142,7 +1142,7 @@ adapter, deleted with `combat.ts`'s `damage` entry and `lifecycle.ts`'s `elimina
   the caster run until `combat.ts` and `combat_run` retired in #1358, skipping any inactive caster as the tick did.
   Phase 6's environment and traps called the core's damage directly since 5e.2 (#1245) until `phase_six.rs` and
   `hazards.rs` retired into `tick/` in #1358.
-- **Cost:** [42.71](42.71-phase-five-core.md).
+- **Cost:** [42.71](archive/2026-11-27-pre-flip-evidence/42.71-phase-five-core.md).
 
 **Step 5e.1, phase 6's per-actor loop (#1230, adapter version 16).** `rust/core/src/phase_six.rs` (retired in #1358 for `tick/interaction.rs` and `tick/items.rs`) ran, in `ordered(s)`
 order, each active actor's `interact`, its chosen `transit`, then, while it is still active, `advanceCharging` and
@@ -1186,7 +1186,7 @@ keys, a gladiator's transit and the sensors' reveal. `shared/simulation/phase-si
   - **The input is written in place.** It goes into a reusable typed buffer, then into the core's buffer in one copy.
 - **Two copies on purpose.** The pickup transfer and the transit rules keep TypeScript callers; see the ledger rows
   above.
-- **Cost:** [42.72](42.72-phase-six-core.md).
+- **Cost:** [42.72](archive/2026-11-27-pre-flip-evidence/42.72-phase-six-core.md).
 
 **Step 5e.2, the rest of phase 6 and phase 7 (#1245, adapter version 17).** `rust/core/src/hazards.rs` (retired in #1358 for `tick/hazards.rs`) ran
 `applyEnvironment` (the hazard wall, then the hazard areas) for each active actor in `ordered(s)` order, then `stepTraps`
@@ -1229,8 +1229,8 @@ TypeScript `applyEnvironment`, `finishMatch`, `recordRewind` and `asSeenBy` are 
   traps. An ad hoc trace did: bot matches on the fixture's two arenas with about 300 traps of all four kinds, about 85
   hazard areas and lagging gladiators. It hashed every tick's snapshot and projections, the trap records as JSON (so key
   order counts), the pending spawns and the pending impulses. Every hash matched between a pristine export of `main`
-  and this change ([42.73](42.73-phase-six-seven-core.md)).
-- **Cost:** [42.73](42.73-phase-six-seven-core.md).
+  and this change ([42.73](archive/2026-11-27-pre-flip-evidence/42.73-phase-six-seven-core.md)).
+- **Cost:** [42.73](archive/2026-11-27-pre-flip-evidence/42.73-phase-six-seven-core.md).
 
 **Step 6 is staged** under #1214, store by store, each stage passing the fixture unchanged.
 Every writing phase runs in the core, so a store can move on its own: the core keeps it, the adapters stop packing
@@ -1315,7 +1315,7 @@ other, and each is a PR in sequence. That was claudecode's proposal, which Corey
 - **What stays.** A map no game owns, such as a client's remembered gates or a tool's, has its mask written per call
   from its records, as before. The gate records still hold shape and state together: they are the mirror, which
   frames and the wire read. The shapes cross once per map, as they did.
-- **Cost:** [42.74](42.74-door-state-core.md).
+- **Cost:** [42.74](archive/2026-11-27-pre-flip-evidence/42.74-door-state-core.md).
 
 **Step 6b, the traps (#1214, adapter version 18).** `Hazards` (`hazards.rs`, retired in #1358) kept the game's traps between calls,
 and `s.traps` is their mirror. The rules did not change: they already reported each trap's writes with a mask.
@@ -1329,7 +1329,7 @@ and `s.traps` is their mirror. The rules did not change: they already reported e
   read-only field can be written only by `Object.defineProperty`, which cost about 37 µs a tick on 277 traps against
   1.3 µs for assignment. A direct write to a trap record therefore no longer reaches the rules. `traps.test.js`'s two
   writes showed this at once, and they now use `setTrap`.
-- **Cost:** [42.75](42.75-trap-state-core.md).
+- **Cost:** [42.75](archive/2026-11-27-pre-flip-evidence/42.75-trap-state-core.md).
 
 **Step 6c.1, the player store (#1214, adapter version 19).** `rust/core/src/players.rs` keeps each world's players in
 roster order, as phase 5's rows (`combat::Row`: role, status, kit, pose, heading, health, level, cooldowns, stun, rank in
@@ -1603,4 +1603,4 @@ everything that is not the engine; `rust/core/src/physics.rs` holds Rapier's set
   report, queries and lab prediction, and the jelly lab), which used rapier.js features the game never did
   (snapshots, shape casts, native springs, contact impulses). Their evidence stays in `docs/reports` and the 42.x
   documents.
-- **Cost:** [42.61](42.61-rapier-core-adapter.md).
+- **Cost:** [42.61](archive/2026-11-27-pre-flip-evidence/42.61-rapier-core-adapter.md).

@@ -1,6 +1,6 @@
 # First-use cache preparation (#1086)
 
-Owning measurement: [42.22](../../42.22-tick-cost-attribution.md).
+Owning measurement: [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md).
 Inventory: [inventory.md](inventory.md). 2026-11-14, Node v24.15.0, content-7.
 Base `dbec5da`; experimental cache moves `2717b39`, `f6e645f`, `57d6169`, `e265f31`.
 Full navigation warming was removed in `bfa638a` at Corey's direction;

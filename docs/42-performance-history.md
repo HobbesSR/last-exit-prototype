@@ -1,17 +1,25 @@
 # 42. Performance history
 
-Durable findings from completed verification passes. The narrative of each pass
-lives in its commits; only results that still constrain a decision are kept here.
+The current comparison points for the governing tick are the cutover pair
+[42.78](42.78-tick-cutover-benchmark.md) and the subsequent frame, room and
+projection pairs [42.79](42.79-core-frames-benchmark.md) through
+[42.83](42.83-core-projection-decision-benchmark.md). Each records its own base,
+workload and limits. For join latency, use [42.84](42.84-join-latency.md).
+For the Foundation Pass 2 test-time baseline, see Forgejo #1388.
 
-Load a child for the measurement it holds; the sections below this table keep the
-current unresolved slowdown and the older evidence that has no child of its own.
+The tables route retained measurements, including earlier comparison inputs
+and evidence behind active contracts. The
+[pre-flip evidence archive](archive/2026-11-27-pre-flip-evidence/README.md)
+indexes superseded stage, adapter and experiment measurements, including
+server tick attribution (42.22). Its reports remain evidence of their stated
+checkpoints. The unresolved crowd slowdown and older evidence without a child
+are below.
 
 ### Runtime and server cost
 
 | Child | Load for |
 | --- | --- |
 | [42.2](42.2-runtime-performance.md) | Runtime, privacy, crowd, rendering and live-match measurements, with historical checkpoint routes |
-| [42.22](42.22-tick-cost-attribution.md) | Server tick cost by stage and size, scaling exponents, over-budget tick classification, per-tick change fraction, physics ladder to 96x48 (#637, #655) |
 | [42.47](42.47-wire-encoding.md) | JSON versus dictionary binary and quantized binary on tuned 12x6/36x18 broadcast state (#1093): bytes, serialization CPU and limitations |
 | [42.48](42.48-input-timing.md) | Input spend policies under simulated latency, jitter and loss: arrival queue, tick-stamped jitter buffer, resimulation load (#1096); a model, not a live measurement |
 | [42.49](42.49-wire-codec-selection.md) | Codec backend comparison on the players+bodies slice (#1130): descriptor/DataView versus msgpackr records, JSON and JSON+deflate, in Node and Chrome. Covers bytes, CPU, allocation, exactness, malformed input, distinct baselines, plus the capped-packing and quantized probes |
@@ -25,21 +33,6 @@ current unresolved slowdown and the older evidence that has no child of its own.
 | [42.58](42.58-sight-core-adapter.md) | The core's first per-tick module: `visibilityPolygon` in Rust through the flat-buffer adapter against the TypeScript, the crossing's cost, and the budget it sets (#1175, stage 2) |
 | [42.59](42.59-split-delivery-under-loss.md) | Stage 3's split delivery in Chrome through the edge and a lossy relay (#1095): received and drawn frames, deltas and whole-frame recovery, staleness per profile, the ping pile-up it found, and the relay's reordering |
 | [42.60](42.60-whole-fast-frames.md) | A live player's whole fast frame on each generated size (#1095): whole and delta sizes over full bot matches against the edge's 1,100-byte fragment |
-| [42.61](42.61-rapier-core-adapter.md) | Rapier compiled into the Rust core behind the batched adapter against rapier.js: the physics step about halved, the whole tick unchanged within noise (#1192) |
-| [42.62](42.62-discovery-core-adapter.md) | Discovery in the Rust core, packed and unpacked per sample: about 14% cheaper, its crossing about 2% of the TypeScript's cost against 42.58's 10% budget (#1210) |
-| [42.63](42.63-phase-one-core-adapter.md) | Tick phase 1's rules in the Rust core, packed per tick: about 1.8 µs a tick, over 42.58's relative budget because the rules are tiny, and about 0.06% of the tick, accepted under 42.58's state-flip exception, which ends with the flip (#1214) (#1212) |
-| [42.64](42.64-phase-four-glue-core.md) | Phase 4's glue in the Rust core: floor drag over the core's own props and the pose write-back from the step's paths, both cheaper than the TypeScript (#1226) |
-| [42.65](42.65-world-bookkeeping-core.md) | The physics world's bookkeeping in the Rust core: the tick slightly cheaper and match construction about 20% cheaper, with no added crossing cost (#1232) |
-| [42.66](42.66-collision-queries-core.md) | The map's collision queries in the Rust core: about four times faster than the TypeScript per query, with the open-gate mask (about 0.55 µs on 421 gates) the cost to batch; no caller yet (#1233) |
-| [42.67](42.67-boundary-core.md) | The tick boundary's body work in the Rust core (the body sync, phase 1's queries, the pending admission, the placement search): the tick unchanged within noise once the sync packed only what it removes; the first version cost about 25 µs a tick more (#1234) |
-| [42.68](42.68-drop-scatter-core.md) | The drop planner's spiral search in the Rust core: about 2.2 µs more per search than the TypeScript, under the state-flip exception, with 7 searches in a whole bot match, so the tick is unchanged (#1228) |
-| [42.69](42.69-phase-three-core.md) | Tick phase 3 in the Rust core (#1238): conservative crossing 36–41 µs per tick, 0.771–0.874% of the whole tick under the state-flip exception; Node-only 24x12 comparison and raw results |
-| [42.70](42.70-hook-core.md) | The hook's later rules and the swept query in the Rust core (#1229): 2–5 µs a call, cheaper than the TypeScript for a pulling hook. A flying hook adds about 0.1% of the tick, under the state-flip exception |
-| [42.71](42.71-phase-five-core.md) | The rest of tick phase 5 in the Rust core (#1242): the phase about 17 µs a tick cheaper than the TypeScript; crossing about 9.9 µs, 0.21% of the tick, under the state-flip exception |
-| [42.72](42.72-phase-six-core.md) | Tick phase 6's per-actor loop in the Rust core (#1230): crossing about 28–30 µs a tick, 0.6% of the tick, under the state-flip exception, after the core took over the gate query and the input was written in place (the first version was 1.0–1.1%) |
-| [42.73](42.73-phase-six-seven-core.md) | The rest of tick phase 6 and phase 7 in the Rust core (#1245): the environment's crossing about 14–16 µs, 0.3% of the tick, under the state-flip exception; with traps the phase is about half the TypeScript's cost |
-| [42.74](42.74-door-state-core.md) | Door state in the Rust core (#1214 stage 6a): no call in a game writes a gate mask; about 3 µs a tick saved on the bench map, within run spread |
-| [42.75](42.75-trap-state-core.md) | Trap state in the Rust core (#1214 stage 6b): with 277 traps the phase's crossing fell from about 44 µs to about 25 µs a tick; no change on maps without traps |
 | [42.76](42.76-state-flip-benchmark.md) | End-of-flip tick and boundary cost against pre-6a, with and without traps (#1214) |
 | [42.77](42.77-tick-inventory-checkpoint.md) | Tick and snapshot cost at the mechanic inventory checkpoint (#1279 step 1), with a 13% unpaired timing drift on the same code |
 | [42.78](42.78-tick-cutover-benchmark.md) | Tick cutover paired against the end-of-flip checkpoint, with ground-count attribution (#1283) |
@@ -58,8 +51,6 @@ current unresolved slowdown and the older evidence that has no child of its own.
 | [42.5](42.5-portal-graph.md) | Portal graph stage 1 (#420): swept promise confirmation, table and query costs, route stretch |
 | [42.7](42.7-navigation-mesh.md) | Free-space mesh as navigation's bottom level (#422): promise confirmation, build time and memory, route costs |
 | [42.8](42.8-bot-adoption.md) | Bots planning over free-space tiles under `content-3` (#424): stalls, escapes, tick cost, route quality |
-| [42.10](42.10-sliced-replanning.md) | Repaths spread over ticks under `content-4` (#470 part 1): budget exhaustion gone, tick cost |
-| [42.13](42.13-local-repair.md) | Local route repair under `content-5` (#470 part 2): reaction to nearby changes, cost, whether #425 is needed |
 | [42.23](42.23-navigation-structure.md) | Saved-map navigation baseline at three sizes: detour, dead ends, empty space, boundary (#688) |
 
 ### Physics stages (historical)
@@ -69,13 +60,7 @@ current unresolved slowdown and the older evidence that has no child of its own.
 | [42.6](42.6-physics-comparison.md) | Physics P0 (#437): common witnesses, solver comparison, failed gates, no-go evidence |
 | [42.9](42.9-physics-remediation.md) | Rapier remediation (#451): revised gates, native springs, bounded speed and capacity proposal |
 | [42.11](42.11-physics-p1.md) | Experimental P1 (#438): room-owned worlds, paired phase traces, integration validation |
-| [42.12](42.12-physics-p2.md) | Experimental P2 (#439): actor profiles, motor surfaces, contact and lifecycle witnesses |
-| [42.14](42.14-physics-p3.md) | P3 (#440): physics privacy, engine-free body/tether playback, body-heavy serialization |
-| [42.15](42.15-physics-p4.md) | P4 (#441): bounded local prediction, scheduled network witnesses, correction and cost |
-| [42.16](42.16-physics-p5.md) | P5 (#445): opt-in physical loot/crates, floor drag, blast impulses, body-heavy baseline |
-| [42.17](42.17-physics-p6.md) | P6 (#446): capped springs/ropes and hook: attachment, cancellation, privacy, replay, browser |
 | [42.18](42.18-physics-p7.md) | P7 (#447): lab-only thrown cube, height sweep, roof/window intervals, retained playback |
-| [42.19](42.19-physics-p8.md) | P8 (#448): local body detours, drop occupancy, privacy and crowd evidence |
 | [42.20](42.20-physics-p9.md) | P9 (#449): staged integration gates, playtest tooling, measured envelopes, promotion limits |
 | [42.21](42.21-jelly-squish.md) | Lab-only native-spring jelly and compression signals (#455); gameplay decisions open |
 
@@ -91,25 +76,18 @@ current unresolved slowdown and the older evidence that has no child of its own.
 | [42.29](42.29-park-perturbable-routes.md) | Park on a live cord witness instead of frozen routes, against the old builder (#750) |
 | [42.30](42.30-park-hedge-fronts.md) | Park hedges grown as fronts with the #649 helpers; adopted in types-62 (#760) |
 | [42.31](42.31-rubble-plant-live-cord.md) | Rubble and plant on a live cord witness, and the reassessment before further rollout (#759) |
-| [42.32](42.32-cord-generation-cost.md) | Live-cord generation cost by work and builder, two exact savings (#767) |
 | [42.33](42.33-live-cord-rollout.md) | Cover, ruins, depot, hall and market on a live cord, batched commits, two more exact savings (#787) |
 | [42.34](42.34-edge-clearance.md) | What keeps unguaranteed region edges clear, per side class and builder (#836) |
 | [42.36](42.36-matched-library-experiment.md) | Matched passability and the experimental library, step by step (#849) |
 | [42.37](42.37-matched-adoption.md) | The matched libraries adopted: before/after structure, blocking, detour, dead ends, cost, placement's heavy tail (#849) |
-| [42.38](42.38-matched-generation-cost.md) | Generation cost after the matched adoption: per-builder attribution, four exact savings (#868) |
 | [42.39](42.39-reachability-lookahead.md) | Placement's reachability lookahead: stalls it ends, bounds chosen, timing against `main` (#857) |
-| [42.43](42.43-regional-lighting.md) | Regional theatrical lighting: districts, field bounds, composition limits, adoption (#771, #878) |
 | [42.44](42.44-sparse-lighting-adoption.md) | The sparse-sides and regional-lighting adoption batch: equivalence, recaptures, cost (#895, #851, #878) |
 
 ### Map structure experiments
 
 | Child | Load for |
 | --- | --- |
-| [42.24](42.24-static-barrier.md) | Retired connected static-barrier experiment: matched witnesses and adoption limits (#694, #926) |
-| [42.26](42.26-macro-boundary.md) | Retired macro curtain boundary/crossing experiment: targets and adoption limits (#705, #927) |
 | [42.35](42.35-seam-pitch-probe.md) | Macro-only portal-pitch and hinted cap clipping probe: connectivity and hunter turning limits (#761) |
-| [42.40](42.40-sparse-sides-experiment.md) | Sparser tile sides as a Map Lab experiment; `sparse / alternate` adopted in 42.44 (#851, #856) |
-| [42.41](42.41-set-piece-order.md) | Retired landing/evac-first experiment: matched measurements and retirement (#891, #928) |
 | [42.42](42.42-connectivity-skeleton-experiment.md) | Pre-fill connectivity skeleton: spanning trees, sealed pocket prevention, built detour (#883) |
 
 ### Art and presentation

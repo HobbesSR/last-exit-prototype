@@ -1,6 +1,6 @@
 # Opt-in macro boundary experiment (#705)
 
-The finding and disposition belong to [42.26](../../42.26-macro-boundary.md).
+The finding and disposition belong to [42.26](../../archive/2026-11-27-pre-flip-evidence/42.26-macro-boundary.md).
 This directory retains a separate experimental comparison, not production
 content or a new impassable-boundary contract. Historical captures in #688,
 #694 and #698 are unchanged.

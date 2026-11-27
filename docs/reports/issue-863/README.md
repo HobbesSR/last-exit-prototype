@@ -1,6 +1,6 @@
 # Item-drop and admission evidence
 
-Owning measurement: [42.22](../../42.22-tick-cost-attribution.md), "Item drops and
+Owning measurement: [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md), "Item drops and
 body admission (#863)". This is the item-drop follow-up to #635; #867 retains
 the post-follow-up multi-room capacity check.
 

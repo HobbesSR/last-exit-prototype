@@ -218,7 +218,7 @@ so old recordings play unchanged without migration. Their stage content IDs
 (`content-physics-2` to `-8`) no longer resolve through `contentById`; display metadata
 then comes from the header's embedded descriptor or the fallback in
 [22.7](22.7-content-and-presentation.md#recording-compatibility), and the stage sets
-are described in [42.12](42.12-physics-p2.md) to [42.19](42.19-physics-p8.md). The stage
+are described in [42.12](archive/2026-11-27-pre-flip-evidence/42.12-physics-p2.md) to [42.19](archive/2026-11-27-pre-flip-evidence/42.19-physics-p8.md). The stage
 identities in the history below are as recorded at the time.
 
 Before #921, without a P2 character profile the explicit experimental factory pinned
@@ -404,7 +404,7 @@ Status: proposed direction ([17.4](17.4-live-service.md) #16); nothing below is 
 
 Whole-state frames made long default-size recordings unloadable: the browser reads an archive as one
 string, and a 3,493-frame match was 565 MB, over V8's 536,870,888-character limit; a whole 36x18 match
-was 11 GB ([42.22](42.22-tick-cost-attribution.md#recording-delta-evaluation-901)). Corey adopted the
+was 11 GB ([42.22](archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md#recording-delta-evaluation-901)). Corey adopted the
 design on #901 (D1–D5, 2026-11-14). `shared/recording-format.ts` owns the form, its encoder and every reader.
 
 The archive is gzip text in lines (NDJSON). The first line is the header, which adds
@@ -503,7 +503,7 @@ The room scheduler never waits for replay storage. The writer accepts immutable
 serialized frames into a bounded queue of uncompressed pending data, including
 bytes handed to gzip but not consumed. By default the bound is the larger of 8 MiB and
 the header plus four frames of the size being appended, so it grows with the map: a
-72x36 frame is about 3.3 MiB ([42.22](42.22-tick-cost-attribution.md)). Gzip/output stream buffers
+72x36 frame is about 3.3 MiB ([42.22](archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md)). Gzip/output stream buffers
 have their own bounded high-water marks. An incoming frame that exceeds available
 queue capacity is omitted in its entirety; no command/frame fragments are written.
 The writer resumes accepting frames when capacity returns. It never retains

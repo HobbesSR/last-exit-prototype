@@ -46,7 +46,7 @@ have landing links there. See [33](33-maintenance.md) for allocation and migrati
 | [11-product-intent.md](11-product-intent.md) | Premise, the milestone's success condition, spatial and control intent, presentation target, match loops |
 | [11.1-world-and-art-direction.md](11.1-world-and-art-direction.md) | World identity, derelict urban setting, three-layer damage history, palettes, nocturnal theatrical lighting, flat 2D readability, validation criteria (#581) |
 | [12-player-requirements.md](12-player-requirements.md) | P-01 – P-16, the non-negotiable player requirements, with roles and kits |
-| [13-accepted-features.md](13-accepted-features.md) | F-01 – F-18, accepted direction and per-feature implementation status |
+| [13-accepted-features.md](13-accepted-features.md) | F-01 – F-20, accepted direction and per-feature implementation status |
 | [14-match-rules.md](14-match-rules.md) | Implemented defaults: capacities, inventory, objective, traps, timings, lifecycle |
 | [15-information-rules.md](15-information-rules.md) | What each viewer may know: sight, projections, spectators, privacy |
 | [16-deferred.md](16-deferred.md) | Settled decisions, and requirements deliberately postponed to later milestones |
@@ -75,7 +75,7 @@ have landing links there. See [33](33-maintenance.md) for allocation and migrati
 | [24.2-lossy-transport-deltas.md](24.2-lossy-transport-deltas.md) | Lossy-transport delta design (#1094): reliable slow layers plus acknowledged-baseline datagrams for fast state, sharing, overflow and quantization activation; accepted and implemented under #1095 (24.5 stage 3) |
 | [24.3-wire-data-model.md](24.3-wire-data-model.md) | Engine data model for the wire (#1139): per-field types, sources, observed value classes and prediction exactness of the live state message, historical pre-relational inventory, with #1153 adoption in 24.4 and remaining codec proposals |
 | [24.4-relational-data-model.md](24.4-relational-data-model.md) | Implemented relational data strategy, static geometry split and structured localized events (#1146, #1147, #1153): dense implicit indices versus monotonic numeric IDs, compatibility boundaries and execution sequence before #1130/#1131 |
-| [24.5-transport.md](24.5-transport.md) | Transport (#1095): WebTransport from a Rust edge (decided, 27) with a WebSocket fallback behind the session seam; server stacks, whether WebTransport is right and its WebRTC fallback, certificates, channels and four stages; stages 1 and 2 landed, stage 3's contracts have landed (the codec's deltas, Node's delivery, the edge's datagram send, the client's apply, the event window and quantization); #1095 closed at stage 3 (2026-11-19), and stage 4 is #1207 under #1173 |
+| [24.5-transport.md](24.5-transport.md) | WebTransport and WebSocket termination at the Rust edge, with Node behind the session seam. Stages 1 to 3 landed under #1095 and stage 4 under #1207. Includes transport selection, certificates, channels and delivery contracts. |
 | [25-pacing-and-rendering.md](25-pacing-and-rendering.md) | Tick pacing against real time, the receive buffer, presentation smoothing, shading |
 | [26-recording-contract.md](26-recording-contract.md) | Replay format, integrity, bounded recording, failure and recovery, playback |
 | [27-rust-path.md](27-rust-path.md) | The decided move of the backend's foundations to Rust (#1173): boundaries (edge, core, host; map generation stays in Node), the edge, the core as one WASM binary behind an adapter, the one math library both sides need, the `rust/` workspace and how its WASM loads (#1174), tests and the fixture, physics |
@@ -107,7 +107,7 @@ have landing links there. See [33](33-maintenance.md) for allocation and migrati
 | File | Holds |
 | --- | --- |
 | [41-roadmap.md](41-roadmap.md) | The order between efforts and the reason for each, with each one's tracker; the retired plans 41.1–41.3 are archived |
-| [42-performance-history.md](42-performance-history.md) | Guide to measured baselines and their limits, from completed verification passes; children 42.1–42.84 by topic (runtime, navigation, physics stages, generation, content and wire encoding) |
+| [42-performance-history.md](42-performance-history.md) | Current comparison points, unresolved crowd slowdown, retained measurements by topic and the archive route for superseded evidence |
 
 ### 5x — Map generation
 

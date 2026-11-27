@@ -1,6 +1,6 @@
 # Rooms on one loop at 36x18 (#867)
 
-Owning measurement: [42.22](../../42.22-tick-cost-attribution.md), "Rooms on one loop (#867)".
+Owning measurement: [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md), "Rooms on one loop (#867)".
 
 Main at `a837cc0` (content-7, Node v24.15.0), 2026-11-09. One production-worker map cache for
 36x18 seeds 4217 and 4218, built by `tools/perf/room-startup.mjs --maps-cache`. Its SHA-256 is in

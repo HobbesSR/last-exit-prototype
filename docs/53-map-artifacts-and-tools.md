@@ -44,7 +44,7 @@ results. Its retained complete saves can still be inspected by the structural
 low-level reader; the production tool reader and ordinary layout-only
 regeneration refuse them. It changed none of the active domains above; its
 evidence and the mixed-result limitation remain in
-[42.26](42.26-macro-boundary.md) and `docs/reports/issue-705`.
+[42.26](archive/2026-11-27-pre-flip-evidence/42.26-macro-boundary.md) and `docs/reports/issue-705`.
 
 ## One seed decides the whole map
 

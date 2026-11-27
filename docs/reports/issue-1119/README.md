@@ -1,6 +1,6 @@
 # Room startup on threads (#1119)
 
-Owning measurement: [42.22](../../42.22-tick-cost-attribution.md#room-startup-on-threads-1119).
+Owning measurement: [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md#room-startup-on-threads-1119).
 
 2026-11-15, Node v24.15.0, content-7. Base `ced6be0` (main, with #1087, #1088 and
 #1115); the harness change is `room-isolation.mjs --profile` on branch

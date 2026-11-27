@@ -32,10 +32,10 @@ and one-of-each-kit roster are tuning choices. Each selection returns an indepen
 and unknown or retired content IDs are rejected.
 
 `content-6` adds the Hook kit, so its lobby offers it alongside Warden, Specter and Striker, while the
-default roster's gladiators keep their kits. It was built from the experimental stage sets `content-physics-2` to `-8` ([42.12](42.12-physics-p2.md) to
-[42.19](42.19-physics-p8.md)), which #921 retired, and differed from the last in two values that real maps
+default roster's gladiators keep their kits. It was built from the experimental stage sets `content-physics-2` to `-8` ([42.12](archive/2026-11-27-pre-flip-evidence/42.12-physics-p2.md) to
+[42.19](archive/2026-11-27-pre-flip-evidence/42.19-physics-p8.md)), which #921 retired, and differed from the last in two values that real maps
 need and the lab's small scenes did not: ground capacity 65,536 (a 36x18 map has 8,608 items; a synthetic 72x36 measured in
-[42.22](42.22-tick-cost-attribution.md) has about 31,000. It was 16,384 while physics stopped at 36x18; no
+[42.22](archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md) has about 31,000. It was 16,384 while physics stopped at 36x18; no
 map that could start then reaches either) and `worldPhysics.dropReserve` 48, the dynamic-body
 slots that ordinary map items leave free so a player's drop can be admitted ([42.20](42.20-physics-p9.md)).
 Tuning is as it was in the experimental
@@ -60,7 +60,7 @@ walls and roofs do not muffle it. Another shot from the same cell refreshes that
 Gladiators' melee, skills and rail are silent, and so is a weapon without a range. Hearing draws no random
 number and takes no id, so it changes nothing else in a match. The ranges are pistol 8,000, rifle 10,000 and
 scattergun 12,000: deliberately detuned placeholders, far beyond what a tuned game would allow, so gladiators
-hear shots on today's maps (17.3 #26; measured in [42.22](42.22-tick-cost-attribution.md#heard-gunfire)).
+hear shots on today's maps (17.3 #26; measured in [42.22](archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md#heard-gunfire)).
 They live in content, one place, so retuning is a content change. Under `content-8` bots do not act on
 what they hear.
 

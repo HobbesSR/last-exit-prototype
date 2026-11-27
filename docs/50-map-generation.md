@@ -115,8 +115,8 @@ The completed migration ledger is retained in
   region type's strategy from `map/micro/` (`map/live.ts`;
   [22.2](22.2-map-generation.md#live-map-assembly)).
   #920 deleted the interim street maze that was in `shared/map/`.
-  Recursive execution of explored decomposition trees, and moving decomposition's
-  walled ports to portals, are still pending
+  Decomposition uses passability obligations, following retirement of its walled
+  ports in #483. Recursive execution of explored decomposition trees is pending
   ([20.5](20.5-tools-and-next-boundaries.md#next-boundaries)).
 - **mapgen:** the generation chain's macro stages (51), in
   `map/macro/src/chain/`. Its two old generators, `generateMap` and
