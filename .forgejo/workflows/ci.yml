@@ -72,15 +72,15 @@ jobs:
           trap finish_unit EXIT
           export NODE_OPTIONS="$NODE_OPTIONS --import=\"$PWD/tools/ci/test-file-rss.mjs\""
           report_unit_memory before
-          # The restored build artifacts leave file pages charged to this container.
-          # Release their cached pages so the fast suite can use that memory.
-          for cache_dir in rust/target "$HOME/.rustup/toolchains"; do
+          # Build artifacts and downloaded npm archives leave file pages charged
+          # to this container. Release those pages before loading the fast suite.
+          for cache_dir in rust/target "$HOME/.rustup/toolchains" "$(npm config get cache)/_cacache/content-v2"; do
             [ -d "$cache_dir" ] || continue
-            find "$cache_dir" -type f -size +1M \
+            find "$cache_dir" -type f -size +128k \
               -exec sh -c 'for artifact do dd if="$artifact" iflag=nocache count=0 status=none || true; done' sh {} +
           done
           if [ -r /sys/fs/cgroup/memory.stat ]; then
-            awk '$1 == "file" { print "File cache after releasing Rust artifact pages (bytes): " $2 }' /sys/fs/cgroup/memory.stat
+            awk '$1 == "file" { print "File cache after releasing setup pages (bytes): " $2 }' /sys/fs/cgroup/memory.stat
           fi
           npm run brief -- test
       - run: npm run test:mapgen
