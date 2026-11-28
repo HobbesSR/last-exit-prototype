@@ -57,8 +57,10 @@ match, or to survive more than a minute in their first matches. Outside sources 
 out-of-game help explain the mechanics and their nuances for players who would rather not
 work them out by playing.
 
-Bots are fodder that keeps the general shape of the gameplay in place, not rivals to human
-play. What each mechanic would need from them is tracked in [18](18-bot-intelligence.md),
+Bots fill matches and keep the general shape of the gameplay in place. Within the
+intelligence they have, they play as competitively as they can, and they are never weakened
+just so players can beat them. Parity with humans is not required: a bot may exceed a human
+in some respects and fall well short in others. What each mechanic would need from them is tracked in [18](18-bot-intelligence.md),
 and no entry there is a mandate ([17.8](17.8-loot-rework.md#bots-and-learning-2026-11-28)).
 
 ## Loops

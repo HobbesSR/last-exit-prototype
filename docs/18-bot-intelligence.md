@@ -2,15 +2,17 @@
 
 What bots would need to know or do to play each mechanic sensibly. This is a register,
 not a backlog. **No entry is a mandate.** It exists so that low-hanging fruit and
-critical omissions are visible when choosing bot work, without asking bots to compete
-with real human play (Corey, 2026-11-28, [17.8](17.8-loot-rework.md#bots-and-learning-2026-11-28)).
+critical omissions are visible when choosing bot work, without requiring bots to match
+real human play (Corey, 2026-11-28, [17.8](17.8-loot-rework.md#bots-and-learning-2026-11-28)).
 
 ## What bots are for
 
-Bots are fodder that keeps the general shape of a match in place: contestants explore,
-arm, fight, take damage and try to escape, and gladiators hunt. They are not meant to
-rival human skill. In a live-service setting they fill matches; they do not set the bar
-for how a mechanic is played ([11](11-product-intent.md)).
+Bots fill matches and keep their general shape in place: contestants explore, arm, fight,
+take damage and try to escape, and gladiators hunt. With whatever intelligence they have,
+they play as competitively as they can. They are never weakened just so players can beat
+them. Parity with humans is not required: a bot may outdo a human on some dimensions and
+fall well short on others ([11](11-product-intent.md#bots-and-learning)). An entry describes
+what bots would need to play a mechanic. It never describes a handicap.
 
 Bots follow the same knowledge rules as players ([15](15-information-rules.md)). Their
 current behaviour and tuning are in [14](14-match-rules.md).

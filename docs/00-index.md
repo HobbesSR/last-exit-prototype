@@ -51,7 +51,7 @@ have landing links there. See [33](33-maintenance.md) for allocation and migrati
 | [15-information-rules.md](15-information-rules.md) | What each viewer may know: sight, projections, spectators, privacy |
 | [16-deferred.md](16-deferred.md) | Settled decisions, and requirements deliberately postponed to later milestones |
 | [17-open-questions.md](17-open-questions.md) | Guide to question records: micro (17.1), map generation (17.2, including portal cord source direction in 17.2.10 and navigation structure direction in 17.2.11), product (17.3), live service (17.4), playtests (17.5), Foundation Pass (17.6), tick resolution (17.7), loot rework (17.8); verbatim answers stay in the relevant record |
-| [18-bot-intelligence.md](18-bot-intelligence.md) | Bot intelligence register: what bots would need for each mechanic, weighted critical/useful/flavour; never a mandate (bots are fodder that keeps the match's shape) |
+| [18-bot-intelligence.md](18-bot-intelligence.md) | Bot intelligence register: what bots would need for each mechanic, weighted critical/useful/flavour; never a mandate; bots play as well as their intelligence allows and are never weakened for players |
 | [19-decomposition-design.md](19-decomposition-design.md) | Accepted decomposition SDK direction: candidate assignment, generator contracts, residuals and interfaces |
 
 ### 2x — Engineering
