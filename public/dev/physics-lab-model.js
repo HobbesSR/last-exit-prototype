@@ -1,19 +1,18 @@
 import { createFrameNormalizer, bodyRelations } from '../../shared/relational-frame.ts';
+import { hypot } from '/shared/math.ts';
+import { bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { openPlayableArea } from '/shared/playable-area.ts';
-import { createGame, disposePhysics, enqueuePhysicsImpulse, setInput } from '/shared/simulation.ts';
+import { createGame, disposePhysics } from '/shared/simulation.ts';
 import { contentById } from '/shared/simulation/content.ts';
-import { admitPending } from '/shared/simulation/boundary.ts';
-import { consumeInput } from '/shared/simulation/input.ts';
-import { finishHooks, prepareHooks } from '/shared/simulation/hook.ts';
-import { phaseThree } from '/shared/simulation/phase-three.ts';
-import { physicsRuntime } from '/shared/simulation/physics-runtime.ts';
-import { uploadPlayers } from '/shared/simulation/player-store.ts';
 import { HZ } from '/shared/simulation/rules.ts';
-import { firstContact, solidBlockers } from '/shared/simulation/swept.ts';
-import { snapshot } from '/shared/simulation/visibility.ts';
+import { closedGateShapes, firstContact, staticShapes } from '/shared/simulation/swept.ts';
+import { TickBoundary } from '/shared/simulation/tick-boundary.ts';
+import { TickFrames } from '/shared/simulation/tick-frame.ts';
+import { matchSetup, TickMatch } from '/shared/simulation/tick-match.ts';
+import { stepTick } from '/shared/simulation/tick-step.ts';
 import { SQUISH, squishShell, stepSquish } from './squish-shell.js';
 
-const LAB_FORMAT = 'last-exit-physics-lab-1';
+const LAB_FORMAT = 'last-exit-physics-lab-2';
 export const TICK_HZ = HZ;
 export const TICK_MS = 1000 / HZ;
 export const MAX_TICKS = 2400;
@@ -30,43 +29,38 @@ const SLITS = [140, 90, 60, 44, 34, 28].flatMap((gap, i) => {
  */
 export const JELLY = Object.freeze({ nodes: 8, ring: 24, nodeRadius: 4, coreRadius: 12, stiffness: 2000, damping: 60, maxForce: 20000 });
 const round = value => Math.round(value * 1e4) / 1e4; // Chrome and Node trig differ in the last bits.
-function addJelly(game, at) {
-  const { world } = physicsRuntime(game);
-  world.queueAddBody({ id: 'jelly:core', kind: 'prop', shape: { kind: 'circle', radius: JELLY.coreRadius }, x: at.x, y: at.y, mass: 4, linearDamping: 2 });
+function jellyBodies(at) {
+  const bodies = [{ id: 'jelly:core', kind: 'prop', shape: { kind: 'circle', radius: JELLY.coreRadius }, x: at.x, y: at.y, mass: 4, linearDamping: 2 }];
   for (let i = 0; i < JELLY.nodes; i++) {
     const angle = i * 2 * Math.PI / JELLY.nodes;
-    world.queueAddBody({ id: `jelly:n${i}`, kind: 'prop', shape: { kind: 'circle', radius: JELLY.nodeRadius },
+    bodies.push({ id: `jelly:n${i}`, kind: 'prop', shape: { kind: 'circle', radius: JELLY.nodeRadius },
       x: at.x + round(JELLY.ring * Math.cos(angle)), y: at.y + round(JELLY.ring * Math.sin(angle)), mass: 2, linearDamping: 4 });
-    world.queueAddConstraint({ id: `jelly:s${i}`, a: 'jelly:core', b: `jelly:n${i}`, kind: 'spring', maxDistance: JELLY.ring,
-      restLength: JELLY.ring, stiffness: JELLY.stiffness, damping: JELLY.damping, maxForce: JELLY.maxForce });
   }
-  world.commitMutations();
+  return bodies;
 }
 
-// The lab drives a physics world directly. Its arbitrary spring rigs and queued test impulses
-// belong to that world, outside the match authority and its gameplay state tables.
-function stepLab(game) {
-  const runtime = physicsRuntime(game), { world } = runtime;
-  const native = world.boundaryCall();
-  game.tick++;
-  runtime.stepping = true;
+function startLab(s, props) {
+  const { setup, ids } = matchSetup(s, props);
+  // Free practice keeps the advancing hazard and extraction out of these small test arenas.
+  setup.hazardWall = null;
+  setup.state.extraction = null;
+  setup.timeLimit = MAX_TICKS + 1;
+  // All Lab actors are manual, so match setup needs no navigation world.
+  const match = new TickMatch(s, setup, ids, 0);
   try {
-    for (const p of game.players) {
-      p.cooldown = Math.max(0, p.cooldown - 1);
-      p.attackCd = Math.max(0, p.attackCd - 1);
+    if (props.length) {
+      const core = ids.propNumber.get(props[0].id);
+      for (const prop of props.slice(1))
+        match.labSpring(core, ids.propNumber.get(prop.id), JELLY.ring, JELLY.stiffness, JELLY.damping, JELLY.maxForce);
     }
-    uploadPlayers(game, runtime, native.core, native.world);
-    prepareHooks(game);
-    admitPending(game, runtime);
-    phaseThree(game, game.players.map(p => ({ input: consumeInput(p, game.tick) })));
-    const { paths, distance } = world.step();
-    for (const p of game.players) {
-      const id = `actor:${p.id}`, at = paths[id]?.at(-1);
-      if (at) { p.x = at.x; p.y = at.y; p.movedThisTick = distance[id]; }
-    }
-    uploadPlayers(game, runtime, native.core, native.world);
-    finishHooks(game, paths);
-  } finally { runtime.stepping = false; }
+    return { s, match, boundary: new TickBoundary(s, match), frames: new TickFrames(s, match, props.map(prop => prop.shape)) };
+  } catch (error) { match.dispose(); throw error; }
+}
+
+function cappedImpulse(x, y, limit) {
+  const length = hypot(x, y);
+  const scale = length > limit ? limit / length : 1;
+  return [x * scale, y * scale];
 }
 const SCENES = Object.freeze({
   A: { name: 'A · character collision and crowd', spawns: [{ x: 240, y: 400 }, { x: 350, y: 400 }, { x: 460, y: 400 }, { x: 350, y: 500 }],
@@ -99,7 +93,7 @@ export function sceneConfig(scene = 'A', seed = 449, tuning = {}) {
     if (Object.hasOwn(tuning, field)) content.actorPhysics[field] = Number(tuning[field]);
   }
   if (Object.hasOwn(tuning, 'hookCooldown')) {
-    // hookSkill reads hook.cooldownTicks; the kit table repeats the number, so keep the exported content consistent.
+    // The hook and kit tables repeat this number, so keep the exported content consistent.
     content.hook.cooldownTicks = content.kits.hook.cooldown = Number(tuning.hookCooldown);
   }
   for (const role of ['contestant', 'gladiator']) {
@@ -110,7 +104,7 @@ export function sceneConfig(scene = 'A', seed = 449, tuning = {}) {
 
 export class PhysicsLab {
   constructor() {
-    this.game = null; this.config = null; this.trace = []; this.frames = []; this.contacts = []; this.forces = []; this.selected = null; this.lastImpulse = null; this.lastCast = null;
+    this.game = null; this.session = null; this.config = null; this.trace = []; this.frames = []; this.contacts = []; this.forces = []; this.selected = null; this.lastImpulse = null; this.lastCast = null;
     // Squish is a read-only view of the latest frame: outside the recording, rederived on every tick and on import.
     this.squishTuning = { thickness: SQUISH.thickness, holdTicks: SQUISH.holdTicks };
     this.shells = new Map(); this.squishState = new Map(); this.squishEvents = [];
@@ -120,17 +114,23 @@ export class PhysicsLab {
     if (copy.content?.id !== LAB_CONTENT) throw new RangeError(`lab requires ${LAB_CONTENT}`);
     // The game takes its map's live stores (#1211), so it gets its own copy; `copy.map` stays the initial map export writes.
     const next = await createGame(copy.seed, structuredClone(copy.map), copy.content);
-    if (SCENES[copy.scene]?.jelly) addJelly(next, SCENES[copy.scene].jelly);
-    this.dispose();
+    const at = SCENES[copy.scene]?.jelly, props = at ? jellyBodies(at) : [];
     next.players.forEach(player => { player.bot = false; });
+    let session;
+    try { session = startLab(next, props); }
+    finally { disposePhysics(next); } // The setup world has handed its data to the match.
+    this.dispose();
     this.game = next;
+    this.session = session;
+    this.springs = props.map(prop => prop.id).slice(1);
+    this.impulses = new Map();
     this.config = copy;
     this.selected = next.players.find(player => player.role === 'contestant')?.id ?? next.players[0]?.id;
     this.trace = [];
     this.lastImpulse = null;
     this.lastCast = null;
     this.normalizer = createFrameNormalizer(copy.map);
-    this.frames = [this.normalizer.normalize(structuredClone(snapshot(next)))];
+    this.frames = [this.capture()];
     this.contacts = [[]];
     this.forces = [[]];
     this.squishState = new Map(); this.squishEvents = [];
@@ -138,9 +138,45 @@ export class PhysicsLab {
     return this.frame();
   }
   frame() { return this.frames.at(-1); }
+  capture() {
+    const frame = this.session.frames.frame();
+    if (this.springs.length) {
+      const bodies = bodyRelations(frame.bodies);
+      const core = this.propBody('jelly:core', bodies);
+      this.springs.forEach((node, i) => {
+        // Reserve IDs above the core's 32-bit hook IDs for the Lab's links.
+        frame.tethers.push({ id: 2 ** 32 + i, a: core.id, b: this.propBody(node, bodies).id });
+      });
+    }
+    return this.normalizer.normalize(frame);
+  }
+  propBody(id, bodies = bodyRelations(this.frame().bodies)) {
+    return bodies.byProp(this.session.match.ids.propNumber.get(id) + 1);
+  }
+  blockers() {
+    const frame = this.frame(), map = this.game.map;
+    const gates = map.gates.map((gate, i) => ({ ...gate, open: frame.gates[i].open }));
+    const props = frame.bodies.filter(body => body.owner.kind === 'prop').map(bodyShape);
+    return [...staticShapes(map, false), ...closedGateShapes(gates), ...props];
+  }
+  diagnostics() {
+    const { match } = this.session, ids = match.ids;
+    const name = ({ kind, id }) => {
+      switch (kind) {
+        case 'actor': return `actor:${ids.playerOfActor.get(id)}`;
+        case 'prop': return ids.propLabels[id].startsWith('jelly:') ? ids.propLabels[id] : `prop:${ids.propLabels[id]}`;
+        case 'gate': return `gate:${ids.gateIds[id]}`;
+        case 'geometry': return ids.geometryIds[id];
+        default: return `item:${id}`;
+      }
+    };
+    const { contacts, forces } = match.labDiagnostics();
+    this.contacts.push(contacts.map(sample => ({ ...sample, a: name(sample.a), b: name(sample.b) })));
+    this.forces.push(forces.map(({ body, ...sample }) => ({ id: name(body), ...sample })));
+  }
   /** Rebuild every active actor's shell from the current world; `advance` also steps the crush rule one tick. */
   updateShells(advance) {
-    const blockers = solidBlockers(this.game), geometry = this.game.content.actorPhysics.geometry;
+    const blockers = this.blockers(), geometry = this.game.content.actorPhysics.geometry;
     const actors = this.frame().bodies.filter(body => body.kind === 'actor').flatMap(body => {
       const player = this.frame().players.find(p => p.playerIdx === body.owner.playerIdx);
       return player?.status === 'active' ? [{ id: player.id, x: body.x, y: body.y, radius: geometry[player.role].bodyRadius }] : [];
@@ -171,23 +207,28 @@ export class PhysicsLab {
     const command = { seq: this.game.tick + 1, x: Number(input.x) || 0, y: Number(input.y) || 0,
       aim: Number(input.aim) || 0, skill: !!input.skill, attack: !!input.attack,
       interact: !!input.interact };
-    setInput(this.game, player.id, command);
-    stepLab(this.game);
+    const { boundary, match } = this.session;
+    if (this.game.phase !== 'live') throw new Error('the lab match has finished');
+    boundary.input(player.id, command);
+    for (const [id, impulse] of this.impulses) match.labImpulse(id, impulse);
+    stepTick(this.session);
+    this.impulses.clear();
     this.trace.push({ tick: this.game.tick, actorId: player.id, input: command });
-    this.frames.push(this.normalizer.normalize(structuredClone(snapshot(this.game))));
-    const world = physicsRuntime(this.game).world;
-    this.contacts.push(structuredClone(world.debugContacts()));
-    this.forces.push(structuredClone(world.debugForces()));
+    this.frames.push(this.capture());
+    this.diagnostics();
     this.updateShells(true);
     return this.frame();
   }
   impulse(value) {
     if (!this.game) throw new Error('start the lab first');
     if (this.trace.length >= MAX_ACTIONS) throw new RangeError('recording action limit reached');
-    if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) throw new RangeError('finite impulse required');
+    if (![value.x, value.y].every(n => Number.isFinite(n) && Math.abs(n) <= 1e9)) throw new RangeError('representable finite impulse required');
     const actorId = this.selected;
-    if (!this.game.players.some(p => p.id === actorId)) throw new RangeError('selected actor is unavailable');
-    enqueuePhysicsImpulse(this.game, `actor:${actorId}`, value);
+    const player = this.game.players.find(p => p.id === actorId);
+    if (!player || !this.session.boundary.active(player)) throw new RangeError('selected actor is unavailable');
+    const max = this.game.content.actorPhysics.maxImpulse;
+    const [x, y] = cappedImpulse(value.x, value.y, max), previous = this.impulses.get(actorId);
+    this.impulses.set(actorId, previous ? cappedImpulse(previous[0] + x, previous[1] + y, max) : [x, y]);
     this.trace.push({ kind: 'impulse', tick: this.game.tick, actorId, value: { ...value } });
     this.lastImpulse = { actorId, value: { ...value } };
   }
@@ -203,7 +244,7 @@ export class PhysicsLab {
     const from = { x: body.x, y: body.y };
     const to = { x: from.x + 200 * Math.cos(aim), y: from.y + 200 * Math.sin(aim) };
     const radius = this.game.content.actorPhysics.geometry[player.role].bodyRadius;
-    const fractionValue = firstContact(from, to, solidBlockers(this.game), radius);
+    const fractionValue = firstContact(from, to, this.blockers(), radius);
     const fraction = Number.isFinite(fractionValue) ? fractionValue : null;
     const point = fraction === null ? { ...to } :
       { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction };
@@ -219,6 +260,7 @@ export class PhysicsLab {
       trace: this.trace, frames: this.frames, contacts: this.contacts, forces: this.forces });
   }
   async import(record) {
+    if (record?.format === 'last-exit-physics-lab-1') throw new RangeError('this recording requires the pre-tick_step Physics Lab');
     if (record?.format !== LAB_FORMAT || !Array.isArray(record.trace) || !Array.isArray(record.frames)
       || record.trace.length > MAX_ACTIONS || record.frames.length > MAX_TICKS + 1) throw new RangeError('invalid lab recording');
     await this.start({ scene: record.scene, seed: record.seed, map: record.map, content: record.content });
@@ -244,5 +286,5 @@ export class PhysicsLab {
     this.selected = record.selected;
     return this.frame();
   }
-  dispose() { if (this.game) disposePhysics(this.game); this.game = null; }
+  dispose() { this.session?.match.dispose(); this.session = null; this.game = null; }
 }
