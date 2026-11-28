@@ -14,8 +14,8 @@ historical evidence, although the HTML is a large generated single line. Existin
 Git-blob bytes are preserved; no current claim depends on regenerating them.
 
 Original source: `test-results/hut-cords/{results.json,index.html}`. Command:
-`node tools/hut-cord-audit.mjs --seeds=4 --maps --timing` at the original tool
-revision, with pinned before hut `71a00c3` and current supporting modules. The
+`node tools/hut-cord-audit.mjs --seeds=4 --maps --timing` at `bfb28be`,
+with pinned before hut `71a00c3` and that checkout's supporting modules. The
 source tree's hut file was clean; report packaging/style changes followed.
 The exact initial browser version was not recorded.
 
@@ -30,7 +30,8 @@ review data compact. New full HTML is generated locally, rather than committed.
 retained report. The latter is the production case with the lowest retained
 non-house-yard fraction.
 
-Original source: `test-results/hut-cords-review/results.json`. Command:
+Original source: `test-results/hut-cords-review/results.json`. Run the command at
+`faf7c19`, which includes `tools/hut-cord-order.mjs`:
 
 ```powershell
 node tools/hut-cord-audit.mjs --seeds=4 --maps --timing --out=test-results/hut-cords-review
@@ -63,11 +64,18 @@ check loads rectangular seed 1 from the retained original hut-yard-2 generation,
 saves and reads a full snapshot unchanged, and verifies that omitted recovery
 refuses the current hut-yard-3 implementation.
 
-Regenerate the full current visual catalogue from retained data without building
-maps, running validators, dispatching children or taking new timings:
+To regenerate the full visual catalogue without building maps, running
+validators, dispatching children or taking new timings, resolve the retained
+report's path from the checkout holding the evidence:
 
 ```powershell
-node tools/hut-cord-audit.mjs --render-from=docs/reports/issue-647/review.json.gz --out=test-results/hut-cords-review-render
+$retainedHutReport = (Resolve-Path docs/reports/issue-647/review.json.gz).Path
+```
+
+Then run in the `faf7c19` checkout using the same shell:
+
+```powershell
+node tools/hut-cord-audit.mjs "--render-from=$retainedHutReport" --out=test-results/hut-cords-review-render
 ```
 
 The `--render-from` mode also accepts ordinary JSON, including the original

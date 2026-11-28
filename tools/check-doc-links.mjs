@@ -95,10 +95,6 @@ const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return
 
 /** Every broken local link as { file, line, target, problem }, paths relative to `base`. */
 export function checkLinks(base = root) {
-  return checkDocumentFiles(base, docFiles(base));
-}
-
-function checkDocumentFiles(base, files) {
   const cache = new Map();
   const anchorsOf = (file) => {
     if (!cache.has(file)) cache.set(file, anchors(readFileSync(file, 'utf8')));
@@ -107,7 +103,7 @@ function checkDocumentFiles(base, files) {
   const inside = (file, dir) => !path.relative(dir, file).startsWith('..');
   const archive = path.join(base, 'docs', 'archive');
   const problems = [];
-  for (const file of files) {
+  for (const file of docFiles(base)) {
     const fromArchive = inside(file, archive);
     for (const { target, line } of links(readFileSync(file, 'utf8'))) {
       const [pathPart, ...rest] = target.split('#');
@@ -127,9 +123,8 @@ function checkDocumentFiles(base, files) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const files = docFiles(root);
-  const problems = checkDocumentFiles(root, files);
+  const problems = checkLinks();
   for (const p of problems) console.log(`${p.file}:${p.line}  ${p.target}  (${p.problem})`);
-  console.log(`${problems.length} broken local link${problems.length === 1 ? '' : 's'} in ${files.length} files`);
+  console.log(`${problems.length} broken local link${problems.length === 1 ? '' : 's'} in ${docFiles().length} files`);
   process.exit(problems.length ? 1 : 0);
 }
