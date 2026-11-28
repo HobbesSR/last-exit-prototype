@@ -72,7 +72,7 @@ export type RoomCommand =
   | { op: 'profile-report'; requestId: number }
   | { op: 'close' };
 
-type RoomEvent =
+export type RoomEvent =
   | ['deliver', clientId: string, payload: number, binary: boolean]
   | ['datagram', clientId: string, payload: number]
   | ['close', clientId: string, code: number, reason: string]

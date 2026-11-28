@@ -20,7 +20,7 @@ import { fileReplayWriters } from './replay-store.js';
 import { mapHere } from './map-pack.js';
 import { asError, asPlainError, unexpectedRoomMessage } from './room-worker-contract.ts';
 
-/** @import { RoomCommand, RoomEventBatch, RoomWorkerData } from './room-worker-contract.ts' */
+/** @import { RoomCommand, RoomEvent, RoomEventBatch, RoomWorkerData } from './room-worker-contract.ts' */
 
 if (!parentPort) throw new Error('Room worker requires a parent port');
 const port = parentPort;
@@ -42,7 +42,7 @@ let scheduled = false;
 const backlog = new Map();
 let finalizing = 0, disposed = false, stopScheduler = () => {};
 
-/** @param {RoomEventBatch['events'][number]} event */
+/** @param {RoomEvent} event */
 function emit(event) {
   events.push(event);
   schedule();
