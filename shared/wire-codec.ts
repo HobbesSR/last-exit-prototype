@@ -79,7 +79,7 @@ const bad = (why: string): never => { throw new RangeError(why); };
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const wellFormed = (s: string) => !LONE_SURROGATE.test(s);
 /** A value to write as its changes against `base`, which the reader holds as baseline `id`. */
-export class Delta {
+class Delta {
   readonly id: number; readonly base: Value; readonly value: Value;
   constructor(id: number, base: Value, value: Value) { this.id = id; this.base = base; this.value = value; }
 }
