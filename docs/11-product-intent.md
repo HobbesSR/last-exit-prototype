@@ -50,6 +50,17 @@ roofs and overlapping floors on discrete collision planes; their navigation and
 transition rules remain future work. See [11.1](11.1-world-and-art-direction.md) for world design, nocturnal urban art direction, palettes, theatrical lighting, and validation criteria, [13](13-accepted-features.md) F-01 and
 F-04 for status, and [16](16-deferred.md) for what is postponed.
 
+## Bots and learning
+
+Players can jump straight in. Nobody is expected to learn every mechanic in a ten-minute
+match, or to survive more than a minute in their first matches. Outside sources and explicit
+out-of-game help explain the mechanics and their nuances for players who would rather not
+work them out by playing.
+
+Bots are fodder that keeps the general shape of the gameplay in place, not rivals to human
+play. What each mechanic would need from them is tracked in [18](18-bot-intelligence.md),
+and no entry there is a mandate ([17.8](17.8-loot-rework.md#bots-and-learning-2026-11-28)).
+
 ## Loops
 
 Moment to moment: assess nearby cover, choose a route, collect or spend a
