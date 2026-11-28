@@ -270,3 +270,15 @@ test('knowledge a scenario arranges before the start reaches the core, and only 
     assert.throws(() => matchSetup(s), /lacks/);
   } finally { match?.dispose(); disposePhysics(s); }
 });
+
+test('a rejected setup reports the Rust CodecError reason and word offset through TickMatch', async () => {
+  const s = await game();
+  try {
+    const { setup, ids } = matchSetup(s);
+    setup.bots.roster[0].rank = setup.bots.roster.length + 1;
+    assert.throws(
+      () => new TickMatch(s, setup, ids),
+      /tick-match: the core refused the match setup: invalid bot roster ordering \(word \d+\)/,
+    );
+  } finally { disposePhysics(s); }
+});

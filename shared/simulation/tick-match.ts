@@ -374,6 +374,8 @@ function knownOf(s: Game, actorOfPlayer: ReadonlyMap<PlayerId, number>, gateInde
 interface MatchExports {
   match_new(setup: number, setupLength: number, swept: number, sightIndex: number, gateSet: number,
     discoveryMap: number, discoveryIndex: number, discoveryGates: number, collision: number, roofs: number): number;
+  match_setup_error_at(): number;
+  match_setup_error_reason(out: number, cap: number): number;
   match_free(game: number): void;
   match_set_navigation(game: number, navigation: number): number;
   match_input(game: number, words: number): number;
@@ -423,7 +425,18 @@ export class TickMatch {
       new Float64Array(matchCore.memory.buffer, buffer, words.length).set(words);
       pointer = matchCore.match_new(buffer, words.length, swept, index, gates, discovery, discovery ? index : 0, discovery ? gates : 0, collision, roofs) >>> 0;
     } finally { matchCore.core_free(buffer, bytes); }
-    if (pointer === 0) throw new Error('tick-match: the core refused the match setup');
+    if (pointer === 0) {
+      const at = matchCore.match_setup_error_at() >>> 0;
+      const cap = 256;
+      const diag = matchCore.core_alloc(cap) >>> 0;
+      let reason = '';
+      try {
+        const len = matchCore.match_setup_error_reason(diag, cap) >>> 0;
+        if (len > 0) reason = new TextDecoder().decode(new Uint8Array(matchCore.memory.buffer, diag, len));
+      } finally { matchCore.core_free(diag, cap); }
+      const detail = reason ? `: ${reason} (word ${at})` : '';
+      throw new Error(`tick-match: the core refused the match setup${detail}`);
+    }
     try {
       const local = navigation === undefined ? createRuntimeNavigation(core, map) : undefined;
       try {

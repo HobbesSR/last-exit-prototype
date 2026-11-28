@@ -44,7 +44,9 @@ use std::slice;
 /// 55: retire old-world phase 5, 6, 7, hazard and gate-detail exports (#1358).
 /// 56: retire the phase-three harness and 13 other store and debug exports, and add
 /// `match_lab_spring`, `match_lab_impulse` and `match_lab_diagnostics` (#1391).
-pub const ADAPTER_VERSION: u32 = 56;
+/// 57: bounded match setup diagnostics via `match_setup_error_at` and
+/// `match_setup_error_reason` (#1416).
+pub const ADAPTER_VERSION: u32 = 57;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -964,11 +966,24 @@ pub unsafe extern "C" fn players_load(world: *mut world::World, count: usize) {
 // buffer and the map's existing handles, then driven by whole ticks. Every word layout is
 // `tick/codec.rs`'s. Output buffers belong to the match and are valid until its next call.
 
+#[derive(Clone, Copy, Default)]
+struct SetupError {
+    at: usize,
+    reason: &'static str,
+}
+
+thread_local! {
+    static LAST_SETUP_ERROR: std::cell::Cell<SetupError> = const {
+        std::cell::Cell::new(SetupError { at: 0, reason: "" })
+    };
+}
+
 /// Builds a match from `setup_len` words at `setup` (a `core_alloc` buffer JavaScript filled and
 /// frees itself), copying the map's handles: the core never aliases JavaScript's gate mask or
 /// polygon buffers. `swept`, the sight pair and the discovery triple are each null when absent.
 /// Returns null for a malformed setup, or for a sight or discovery group with only some of its
-/// handles.
+/// handles, and records the failure reason and word offset for `match_setup_error_at` /
+/// `match_setup_error_reason`.
 ///
 /// # Safety
 /// `setup` holds `setup_len` `f64`s, and each handle is null or live.
@@ -986,6 +1001,7 @@ pub unsafe extern "C" fn match_new(
     collision: *const collision::CollisionMap,
     roofs: *const discovery::DiscoveryMap,
 ) -> *mut tick::codec::LiveMatch {
+    LAST_SETUP_ERROR.set(SetupError::default());
     // SAFETY: the caller's contract; a null handle is `None`.
     let (swept, sight_index, gate_set, discovery_map, discovery_index, discovery_gates) = unsafe {
         (
@@ -1000,12 +1016,24 @@ pub unsafe extern "C" fn match_new(
     let sight = match (sight_index, gate_set) {
         (Some(index), Some(gates)) => Some((index, gates)),
         (None, None) => None,
-        _ => return std::ptr::null_mut(),
+        _ => {
+            LAST_SETUP_ERROR.set(SetupError {
+                at: 0,
+                reason: "mismatched sight handles",
+            });
+            return std::ptr::null_mut();
+        }
     };
     let discovery = match (discovery_map, discovery_index, discovery_gates) {
         (Some(map), Some(index), Some(gates)) => Some((map, index, gates)),
         (None, _, _) => None,
-        _ => return std::ptr::null_mut(),
+        _ => {
+            LAST_SETUP_ERROR.set(SetupError {
+                at: 0,
+                reason: "mismatched discovery handles",
+            });
+            return std::ptr::null_mut();
+        }
     };
     let handles = tick::codec::Handles {
         swept,
@@ -1017,8 +1045,42 @@ pub unsafe extern "C" fn match_new(
     // SAFETY: the caller's contract.
     match tick::codec::LiveMatch::new(unsafe { items(setup, setup_len) }, handles) {
         Ok(game) => Box::into_raw(Box::new(game)),
-        Err(_) => std::ptr::null_mut(),
+        Err(err) => {
+            LAST_SETUP_ERROR.set(SetupError {
+                at: err.at,
+                reason: err.what,
+            });
+            std::ptr::null_mut()
+        }
     }
+}
+
+/// Word offset of the last `match_new` failure (0 when none or before decoding).
+#[unsafe(no_mangle)]
+pub extern "C" fn match_setup_error_at() -> usize {
+    LAST_SETUP_ERROR.get().at
+}
+
+/// Copies up to `cap` UTF-8 bytes of the last `match_new` failure reason into `out` and returns
+/// the byte count written.
+///
+/// # Safety
+/// `out` points to `cap` writable bytes, or `cap` is zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn match_setup_error_reason(out: *mut u8, cap: usize) -> usize {
+    let reason = LAST_SETUP_ERROR.get().reason;
+    if cap == 0 || out.is_null() || reason.is_empty() {
+        return 0;
+    }
+    let mut len = reason.len().min(cap);
+    while len > 0 && !reason.is_char_boundary(len) {
+        len -= 1;
+    }
+    // SAFETY: the caller guarantees `out` has `cap >= len` writable bytes.
+    unsafe {
+        std::ptr::copy_nonoverlapping(reason.as_ptr(), out, len);
+    }
+    len
 }
 
 /// # Safety
@@ -1290,8 +1352,39 @@ pub unsafe extern "C" fn match_acknowledged(
 
 #[cfg(test)]
 mod tests {
+    use std::ptr::{null, null_mut};
+
     #[test]
     fn exports_the_adapter_version() {
         assert_eq!(super::adapter_version(), super::ADAPTER_VERSION);
+    }
+
+    #[test]
+    fn match_new_records_bounded_setup_error() {
+        let bad = [1.0, 2.0, -1.0];
+        let game = unsafe {
+            super::match_new(
+                bad.as_ptr(),
+                bad.len(),
+                null(),
+                null(),
+                null(),
+                null(),
+                null(),
+                null(),
+                null(),
+                null(),
+            )
+        };
+        assert_eq!(game, null_mut());
+        assert_eq!(super::match_setup_error_at(), 2);
+        let mut buf = [0u8; 64];
+        let len = unsafe { super::match_setup_error_reason(buf.as_mut_ptr(), buf.len()) };
+        assert_eq!(std::str::from_utf8(&buf[..len]).unwrap(), "not an integer");
+
+        let mut tiny = [0u8; 3];
+        let bounded = unsafe { super::match_setup_error_reason(tiny.as_mut_ptr(), tiny.len()) };
+        assert_eq!(bounded, 3);
+        assert_eq!(&tiny, b"not");
     }
 }
