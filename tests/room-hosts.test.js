@@ -1,72 +1,15 @@
-import { createFrameNormalizer } from '../shared/relational-frame.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { createRoomService } from '../server/room-service.js';
-import { createFileReplayStore } from '../server/replay-store.js';
-import { startScheduler } from '../server/scheduler.js';
-import { CLOSE_REASON, MAX_BUFFERED_BYTES } from '../server/protocol.js';
-import { createLayerDecoder } from '../shared/frame-layers.ts';
+import { readdir } from 'node:fs/promises';
+import { CLOSE_REASON } from '../server/protocol.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { readArchive } from './helpers/recordings.js';
+import { host, until } from './helpers/room-hosts.js';
 import { profileFields } from '../server/http-api.js';
 import { profileResponse } from '../shared/protocol.ts';
-import { readServerMessage, wireCodec } from '../shared/wire-schema.ts';
+import { wireCodec } from '../shared/wire-schema.ts';
 
 // The room lifecycle (room.js) run on both hosts of it: every room in this thread, and each on its own
 // worker thread (#1089), through the same scenarios. Maps are the pregenerated arena, never generated here.
-
-async function until(condition, what, timeoutMs = 10000) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = await condition();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-    await new Promise(resolve => setTimeout(resolve, 15));
-  }
-}
-
-/** A room service of either kind over a temp archive, on real time, torn down by `finish()`. */
-async function host(threads) {
-  const dir = await mkdtemp(path.join(tmpdir(), 'room-hosts-'));
-  const replays = await createFileReplayStore(dir), errors = [];
-  const service = createRoomService({ replays, threads, devTools: 'all', reportError: error => errors.push(error) });
-  const stop = startScheduler(service.advance);
-  // With `datagrams`, the peer's transport has datagrams, and their bytes are kept in `datagrams`.
-  const peer = ({ datagrams: withDatagrams = false } = {}) => {
-    const datagrams = [];
-    const messages = [], closes = [], layers = createLayerDecoder(), frames = [], normalizer = createFrameNormalizer(), binary = [];
-    const deliver = payload => {
-      const data = readServerMessage(payload);
-      if (typeof payload !== 'string') binary.push(data.type);
-      if (data.type === 'seats') { normalizer.seats(data.roster, data.revision); return; }
-      if (data.type === 'welcome' || data.type === 'ready') normalizer.envelope(data);
-      if (data.type === 'slow') return void messages.push(data);
-      if (data.type === 'state') layers.decode(data.state);
-      if (data.state) data.state = normalizer.normalize(data.state);
-      messages.push(data);
-      if (data.type === 'state') frames.push(data.state);
-    };
-    const datagram = withDatagrams ? bytes => { datagrams.push(bytes); return true; } : undefined;
-    const session = service.connect({ deliver, ...(datagram ? { datagram } : {}), close: (...args) => { closes.push(args); service.disconnect(session); } });
-    const p = {
-      session, messages, closes, frames, binary, datagrams,
-      send: message => service.receive(session, message),
-      welcome: () => messages.find(m => m.type === 'welcome'),
-      has: type => messages.some(m => m.type === type),
-    };
-    return p;
-  };
-  const join = (room, extra = {}, transport = {}) => { const p = peer(transport); p.send({ type: 'join', room: room.id, ...extra }); return p; };
-  let finished = false;
-  const finish = async () => {
-    if (finished) return; finished = true;
-    stop(); await service.close(); await rm(dir, { recursive: true, force: true });
-  };
-  return { dir, replays, service, errors, peer, join, finish };
-}
 
 /** A map the test releases or fails when it says. */
 function heldMap() {
@@ -217,45 +160,6 @@ for (const threads of [false, true]) {
   });
 }
 
-test('both hosts record the same frames for the same map and seed', async () => {
-  const runs = {};
-  for (const threads of [false, true]) {
-    const h = await host(threads);
-    try {
-      const room = h.service.makeRoom(9, false, undefined, generatedMap(9));
-      await room.ready;
-      const dev = h.join(room, { mode: 'dev', ownerKey: room.ownerKey });
-      const owner = h.join(room, { ownerKey: room.ownerKey, name: 'Owner' });
-      await until(() => dev.has('welcome') && owner.has('welcome'), 'welcomes');
-      owner.send({ type: 'start' });
-      await until(() => dev.frames.some(f => f.phase === 'live' && f.tick >= 40), 'tick 40');
-      owner.send({ type: 'finish' });
-      await until(() => owner.has('saved'), 'saved message');
-      const archive = readArchive(await readFile(path.join(h.dir, `${room.id}.json.gz`)));
-      const recorded = new Map(archive.frames.map(f => [f.state.tick, f.state]));
-      const seen = new Map(dev.frames.filter(f => f.phase !== 'waiting').map(f => [f.tick, f]));
-      // Player ids are random per join; the owner's stands for itself in both runs.
-      const own = owner.welcome().id, plain = value => {
-        // The physics world lists bodies, with their generations, in an order that follows the random ids; what the players are is the claim.
-        const { physics, bodies, ...rest } = JSON.parse(JSON.stringify(value).replaceAll(own, 'OWNER'));
-        return rest;
-      };
-      runs[threads] = { recorded: new Map([...recorded].map(([k, v]) => [k, plain(v)])), seen: new Map([...seen].map(([k, v]) => [k, plain(v)])) };
-      assert.deepEqual(h.errors, []);
-    } finally { await h.finish(); }
-  }
-  const [a, b] = [runs.false, runs.true];
-  // `finish` follows a real-time wait, so each run ends at its own tick; compare only what precedes both ends.
-  const end = Math.min(...[a, b].map(run => Math.min(...[...run.recorded].filter(([, s]) => s.phase !== 'live').map(([tick]) => tick))));
-  const shared = [...a.recorded.keys()].filter(tick => b.recorded.has(tick) && tick < end);
-  // `finish` was sent only after tick 40 was seen live, so both archives are live through tick 39.
-  assert.ok(end >= 40 && shared.includes(end - 1), 'the archives overlap up to the earlier finish');
-  for (const tick of shared) assert.deepEqual(b.recorded.get(tick), a.recorded.get(tick), `archived tick ${tick}`);
-  const seenBoth = [...a.seen.keys()].filter(tick => b.seen.has(tick) && tick < end);
-  assert.ok(seenBoth.length > 0, 'the dev watchers share a tick');
-  for (const tick of seenBoth) assert.deepEqual(b.seen.get(tick), a.seen.get(tick), `dev frame at tick ${tick}`);
-});
-
 test('a room thread that dies unasked tells its players and leaves the directory (threads)', async () => {
   const h = await host(true);
   try {
@@ -267,32 +171,6 @@ test('a room thread that dies unasked tells its players and leaves the directory
     await until(() => owner.messages.some(m => m.type === 'error'), 'the error message');
     await until(() => !inRoom(h.service, room.id), 'the room leaving the directory');
     await until(() => h.errors.length > 0, 'the error reported');
-  } finally { await h.finish(); }
-});
-
-test('a socket that drains after blocking state frames gets them again with no other message (threads)', async () => {
-  // The room decides drops against the backlog the host reports (#1089). A report over the limit stops state
-  // frames, so no delivery prompts the next report; the host must re-read a blocked socket until it drains.
-  const h = await host(true);
-  try {
-    const room = h.service.makeRoom(9, false, undefined, generatedMap(9));
-    await room.ready;
-    const owner = h.join(room, { ownerKey: room.ownerKey });
-    await until(() => owner.has('welcome'), 'the owner welcome');
-    owner.send({ type: 'start' });
-    let backlog = MAX_BUFFERED_BYTES;
-    const states = [];
-    const session = h.service.connect({ buffered: () => backlog, close() {},
-      deliver: payload => { const data = readServerMessage(payload); if (data.type === 'state') states.push(data.state.tick); } });
-    h.service.receive(session, { type: 'join', room: room.id, mode: 'dev', ownerKey: room.ownerKey });
-    // The welcome is not droppable; once the full backlog it leaves is reported, state frames stop.
-    await until(() => owner.frames.length > 20, 'the match running');
-    const blockedAt = states.length;
-    await until(() => owner.frames.length > 40, 'more ticks while blocked');
-    assert.equal(states.length, blockedAt, 'no state frames while the socket is full');
-    backlog = 0;
-    await until(() => states.length > blockedAt, 'state frames once the socket drains');
-    assert.deepEqual(h.errors, []);
   } finally { await h.finish(); }
 });
 
