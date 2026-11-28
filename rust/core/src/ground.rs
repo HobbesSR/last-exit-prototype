@@ -1,10 +1,9 @@
 //! The ground as the core keeps it (#1214, docs/27 "The state flip", step 6d).
 //!
-//! One store per world: each ground record's rule fields, in the list's order. Stage 6d.1 keeps it current. Node's
-//! ground helpers (`shared/simulation/ground-items.ts`) write each change through as they make it (`add`, `remove`,
-//! `replace`), and the adapter uploads the whole list only when Node changed it without them, as match setup and
-//! tests may (`shared/simulation/ground-store.ts`). So a tick costs only its own changes, never the map's size. The
-//! readers still pack the records they need until 6d.2.
+//! The world keeps ground records in list order and indexes them for rule lookups. Node's ground
+//! helpers (`shared/simulation/ground-items.ts`) write changes through as they make them. The
+//! adapter (`shared/simulation/ground-store.ts`) uploads the whole list after edits made outside
+//! those helpers, such as test setup.
 
 use std::collections::BTreeMap;
 
