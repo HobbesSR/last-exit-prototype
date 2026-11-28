@@ -37,18 +37,14 @@ export type PhysicsSnapshot = {
     forces: Array<{ id: string; value: Point }>; impulses: Array<{ id: string; value: Point }> };
 };
 
-/** Engine-free display/correction values. Observed actor projections omit optional motion/sleep.
- * No motors, forces, pending commands or backend settings. */
-export type LegacyPhysicsBodyView = Pick<Transform, 'x' | 'y' | 'angle'> & Partial<Pick<Transform, 'vx' | 'vy' | 'omega' | 'sleeping'>> & {
-  id: string; kind: 'actor' | 'prop'; shape: BodyShape; generation: number;
-  actorId?: string; itemId?: string | number; discontinuity?: 'placed';
-};
-export type LegacyPhysicsTetherView = { id: string; a: string; b: string };
-
 /** Match-scoped numeric presentation relations (wire v4 / recording schema 20). */
 export type PhysicsBodyOwner = { kind: 'actor'; playerIdx: PlayerIdx }
   | { kind: 'item'; itemId: ItemId } | { kind: 'prop'; propId: PropId };
-export type PhysicsBodyView = Omit<LegacyPhysicsBodyView, 'id' | 'actorId' | 'itemId'> & { id: BodyId; owner: PhysicsBodyOwner };
+/** Engine-free display and correction values. Observed actors omit optional motion and sleep state. */
+export type PhysicsBodyView = Pick<Transform, 'x' | 'y' | 'angle'> & Partial<Pick<Transform, 'vx' | 'vy' | 'omega' | 'sleeping'>> & {
+  id: BodyId; owner: PhysicsBodyOwner; kind: 'actor' | 'prop'; shape: BodyShape; generation: number;
+  discontinuity?: 'placed';
+};
 export type NumericPhysicsBody = PhysicsBodyView & Transform;
 export type PhysicsTetherView = { id: TetherId; a: BodyId; b: BodyId };
 export type NumericPhysicsTether = PhysicsTetherView;

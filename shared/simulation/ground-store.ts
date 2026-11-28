@@ -6,11 +6,10 @@ import type { PhysicsRuntime } from './physics-runtime.ts';
 import { playerById, playerIndex } from './relations.ts';
 import type { Game, GroundItem, ItemId, PlayerId } from '../types.ts';
 
-// The core's ground store (`rust/core/src/ground.rs`, #1214, docs/27 "The state flip", step 6d.1). Node's ground helpers
-// (`ground-items.ts`) write each change through as they make it, so a tick pays only for its own changes. The whole
-// list is uploaded only when it changed without them: when the store has not seen the list it starts from, as after
-// match setup, a test that replaces `s.items` or edits it raw, or `groundList`. The readers still pack the records they
-// need until 6d.2. Until 6e the records stay Node's, so the store follows Node's writes rather than the reverse.
+// The indexed ground store (`rust/core/src/ground.rs`) supplies body sync and admission during setup and for the
+// older world-based adapter. `ownGround` uploads the setup list, and the ground helpers write through individual
+// changes. Replacing or resizing the list, or requesting it for direct edits with `groundList`, triggers a full
+// upload before the next sync. Started matches keep live ground items in the tick-owned state (27.2).
 
 /** Words per record (`ground::RECORD`). */
 const RECORD = 16;

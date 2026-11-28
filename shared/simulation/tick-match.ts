@@ -493,7 +493,6 @@ export class TickMatch {
   }
   /** Routes for the private snapshot. An empty plan is distinct from an actor with no plan. */
   botRoutes() { return this.#read(this.#core.match_bot_routes(this.#live()), decodeBotRoutes); }
-  /** The cues a player hears as of the last completed tick, oldest first. */
   /**
    * What each viewer may receive at the last completed tick, decided by the core in one call (docs/27.2 "The core's
    * projection"). `held` is how many of its discovered cells the caller already holds; `stranded`, whether the room ended the
@@ -514,6 +513,7 @@ export class TickMatch {
   }
   /** Where an actor without a body stands at the start, as the frames take it from the game. */
   stand(word: number, x: number, y: number): void { this.#core.match_stand(this.#live(), word, x, y); }
+  /** The cues a player hears as of the last completed tick, oldest first. */
   heard(id: PlayerId): Cue[] { return this.#read(this.#core.match_heard(this.#live(), this.#actor(id)), decodeCues); }
   /** The last command sequence spent for the player, or null. */
   acknowledged(id: PlayerId): number | null {
