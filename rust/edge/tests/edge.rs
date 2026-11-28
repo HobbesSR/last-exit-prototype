@@ -434,7 +434,51 @@ async fn another_link_version_is_fatal() {
         .await
         .unwrap()
         .unwrap();
-    assert!(result.is_err());
+    let err = result.unwrap_err();
+    assert!(err.contains("link version is not 5"), "{err}");
+}
+
+#[tokio::test]
+async fn malformed_accept_is_fatal_with_explicit_reason() {
+    let cases: &[(&[u8], &str)] = &[
+        (
+            br#"{"link":5,"maxMessageBytes":1000}"#,
+            "invalid ACCEPT: missing \"httpPort\"",
+        ),
+        (b"{not json", "invalid ACCEPT:"),
+        (
+            br#"{"link":5,"httpPort":3000,"maxMessageBytes":1000,"extra":1}"#,
+            "invalid ACCEPT: unknown field \"extra\"",
+        ),
+        (
+            br#"{"link":5,"httpPort":0,"maxMessageBytes":1000}"#,
+            "invalid ACCEPT: \"httpPort\" must be an integer in 1..=65535",
+        ),
+        (b"\xff\xfe", "invalid ACCEPT: body is not valid UTF-8"),
+    ];
+    for (body, expected) in cases {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut config = Config::new(listener.local_addr().unwrap().to_string());
+        config.port = 0;
+        config.ws_port = 0;
+        let edge =
+            tokio::spawn(async move { run(config).await.map_err(|error| error.to_string()) });
+        let (mut stream, _) = listener.accept().await.unwrap();
+        stream
+            .write_all(&frame::encode(ACCEPT, &[body]))
+            .await
+            .unwrap();
+        let result = timeout(Duration::from_secs(5), edge)
+            .await
+            .unwrap()
+            .unwrap();
+        let err = result.unwrap_err();
+        assert!(
+            err.contains(expected),
+            "body {:?} gave {err:?}",
+            String::from_utf8_lossy(body)
+        );
+    }
 }
 
 async fn ws_connect(

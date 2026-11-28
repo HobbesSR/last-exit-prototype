@@ -84,6 +84,7 @@ impl Config {
 }
 
 /// What Node's ACCEPT frame sets.
+#[derive(Debug, PartialEq, Eq)]
 struct Params {
     http_port: u16,
     max_message_bytes: usize,
@@ -195,15 +196,310 @@ fn server_config(identity: Identity, bind: IpAddr, port: u16) -> Result<ServerCo
     Ok(config)
 }
 
-/// Reads the unsigned integer under `key` in a flat JSON object.
-fn json_u64(json: &str, key: &str) -> Option<u64> {
-    let pattern = format!("\"{key}\"");
-    let rest = json[json.find(&pattern)? + pattern.len()..].trim_start();
-    let rest = rest.strip_prefix(':')?.trim_start();
-    let end = rest
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(rest.len());
-    rest[..end].parse().ok()
+enum JsonValue {
+    Null,
+    Bool,
+    Number(Option<u64>),
+    String,
+    Array,
+    Object(Vec<(String, JsonValue)>),
+}
+
+struct JsonParser<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> JsonParser<'a> {
+    fn new(input: &'a str) -> Self {
+        Self {
+            bytes: input.as_bytes(),
+            pos: 0,
+        }
+    }
+
+    fn skip_ws(&mut self) {
+        while let Some(&b) = self.bytes.get(self.pos) {
+            if matches!(b, b' ' | b'\t' | b'\r' | b'\n') {
+                self.pos += 1;
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn peek(&mut self) -> Option<u8> {
+        self.skip_ws();
+        self.bytes.get(self.pos).copied()
+    }
+
+    fn expect(&mut self, expected: u8) -> Result<(), String> {
+        self.skip_ws();
+        if self.bytes.get(self.pos) == Some(&expected) {
+            self.pos += 1;
+            Ok(())
+        } else {
+            Err(format!(
+                "expected '{}' at byte {}",
+                expected as char, self.pos
+            ))
+        }
+    }
+
+    fn parse_string(&mut self) -> Result<String, String> {
+        self.expect(b'"')?;
+        let mut out = String::new();
+        while let Some(&b) = self.bytes.get(self.pos) {
+            self.pos += 1;
+            match b {
+                b'"' => return Ok(out),
+                b'\\' => {
+                    let esc = *self
+                        .bytes
+                        .get(self.pos)
+                        .ok_or_else(|| "unterminated escape in JSON string".to_string())?;
+                    self.pos += 1;
+                    match esc {
+                        b'"' => out.push('"'),
+                        b'\\' => out.push('\\'),
+                        b'/' => out.push('/'),
+                        b'b' => out.push('\x08'),
+                        b'f' => out.push('\x0c'),
+                        b'n' => out.push('\n'),
+                        b'r' => out.push('\r'),
+                        b't' => out.push('\t'),
+                        b'u' => {
+                            let hex = self
+                                .bytes
+                                .get(self.pos..self.pos + 4)
+                                .ok_or_else(|| "short \\u escape in JSON string".to_string())?;
+                            let hex_str = std::str::from_utf8(hex)
+                                .map_err(|_| "invalid \\u escape in JSON string".to_string())?;
+                            let code = u16::from_str_radix(hex_str, 16)
+                                .map_err(|_| "invalid \\u escape in JSON string".to_string())?;
+                            self.pos += 4;
+                            if let Some(ch) = char::from_u32(code as u32) {
+                                out.push(ch);
+                            } else {
+                                return Err("invalid Unicode scalar in JSON string".to_string());
+                            }
+                        }
+                        _ => {
+                            return Err(format!(
+                                "invalid escape '\\{}' in JSON string",
+                                esc as char
+                            ));
+                        }
+                    }
+                }
+                0x00..=0x1f => return Err("unescaped control character in JSON string".to_string()),
+                _ => {
+                    let start = self.pos - 1;
+                    let s = std::str::from_utf8(&self.bytes[start..])
+                        .or_else(|e| {
+                            std::str::from_utf8(&self.bytes[start..start + e.valid_up_to()])
+                        })
+                        .map_err(|_| "invalid UTF-8 in JSON string".to_string())?;
+                    let ch = s
+                        .chars()
+                        .next()
+                        .ok_or_else(|| "invalid UTF-8 in JSON string".to_string())?;
+                    self.pos = start + ch.len_utf8();
+                    out.push(ch);
+                }
+            }
+        }
+        Err("unterminated JSON string".to_string())
+    }
+
+    fn parse_number(&mut self) -> Result<Option<u64>, String> {
+        let start = self.pos;
+        if self.bytes.get(self.pos) == Some(&b'-') {
+            self.pos += 1;
+        }
+        match self.bytes.get(self.pos) {
+            Some(b'0') => {
+                self.pos += 1;
+                if matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                    return Err("leading zero in JSON number".to_string());
+                }
+            }
+            Some(b'1'..=b'9') => {
+                while matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                    self.pos += 1;
+                }
+            }
+            _ => return Err(format!("invalid JSON number at byte {}", self.pos)),
+        }
+        let mut is_plain_int = !self.bytes[start..].starts_with(b"-");
+        if self.bytes.get(self.pos) == Some(&b'.') {
+            is_plain_int = false;
+            self.pos += 1;
+            if !matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                return Err(format!(
+                    "invalid fraction in JSON number at byte {}",
+                    self.pos
+                ));
+            }
+            while matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                self.pos += 1;
+            }
+        }
+        if matches!(self.bytes.get(self.pos), Some(b'e' | b'E')) {
+            is_plain_int = false;
+            self.pos += 1;
+            if matches!(self.bytes.get(self.pos), Some(b'+' | b'-')) {
+                self.pos += 1;
+            }
+            if !matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                return Err(format!(
+                    "invalid exponent in JSON number at byte {}",
+                    self.pos
+                ));
+            }
+            while matches!(self.bytes.get(self.pos), Some(b'0'..=b'9')) {
+                self.pos += 1;
+            }
+        }
+        if is_plain_int {
+            let text = std::str::from_utf8(&self.bytes[start..self.pos])
+                .map_err(|_| "invalid UTF-8 in JSON number".to_string())?;
+            Ok(text.parse::<u64>().ok())
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn parse_literal(&mut self, lit: &[u8], value: JsonValue) -> Result<JsonValue, String> {
+        if self.bytes.get(self.pos..self.pos + lit.len()) == Some(lit) {
+            self.pos += lit.len();
+            Ok(value)
+        } else {
+            Err(format!("invalid JSON token at byte {}", self.pos))
+        }
+    }
+
+    fn parse_value(&mut self) -> Result<JsonValue, String> {
+        match self.peek() {
+            Some(b'{') => self.parse_object(),
+            Some(b'[') => {
+                self.pos += 1;
+                if self.peek() == Some(b']') {
+                    self.pos += 1;
+                    return Ok(JsonValue::Array);
+                }
+                loop {
+                    self.parse_value()?;
+                    match self.peek() {
+                        Some(b',') => self.pos += 1,
+                        Some(b']') => {
+                            self.pos += 1;
+                            return Ok(JsonValue::Array);
+                        }
+                        _ => return Err(format!("expected ',' or ']' at byte {}", self.pos)),
+                    }
+                }
+            }
+            Some(b'"') => self.parse_string().map(|_| JsonValue::String),
+            Some(b't') => self.parse_literal(b"true", JsonValue::Bool),
+            Some(b'f') => self.parse_literal(b"false", JsonValue::Bool),
+            Some(b'n') => self.parse_literal(b"null", JsonValue::Null),
+            Some(b'-' | b'0'..=b'9') => self.parse_number().map(JsonValue::Number),
+            Some(_) => Err(format!("unexpected character at byte {}", self.pos)),
+            None => Err("unexpected end of JSON".to_string()),
+        }
+    }
+
+    fn parse_object(&mut self) -> Result<JsonValue, String> {
+        self.expect(b'{')?;
+        let mut entries = Vec::new();
+        if self.peek() == Some(b'}') {
+            self.pos += 1;
+            return Ok(JsonValue::Object(entries));
+        }
+        loop {
+            if self.peek() != Some(b'"') {
+                return Err(format!("expected JSON object key at byte {}", self.pos));
+            }
+            let key = self.parse_string()?;
+            if entries
+                .iter()
+                .any(|(existing, _): &(String, JsonValue)| existing == &key)
+            {
+                return Err(format!("duplicate key \"{key}\""));
+            }
+            self.expect(b':')?;
+            let value = self.parse_value()?;
+            entries.push((key, value));
+            match self.peek() {
+                Some(b',') => self.pos += 1,
+                Some(b'}') => {
+                    self.pos += 1;
+                    return Ok(JsonValue::Object(entries));
+                }
+                _ => return Err(format!("expected ',' or '}}' at byte {}", self.pos)),
+            }
+        }
+    }
+}
+
+/// Validates Node's `ACCEPT` record: UTF-8 JSON object `{ link, httpPort, maxMessageBytes }` with no
+/// duplicate or unknown fields. Distinguishes an incompatible `link` version from malformed records.
+fn parse_accept(body: &[u8]) -> Result<Params, String> {
+    let json = std::str::from_utf8(body)
+        .map_err(|_| "invalid ACCEPT: body is not valid UTF-8".to_string())?;
+    let mut parser = JsonParser::new(json);
+    let value = parser
+        .parse_value()
+        .map_err(|e| format!("invalid ACCEPT: {e}"))?;
+    if parser.peek().is_some() {
+        return Err("invalid ACCEPT: trailing characters after JSON value".to_string());
+    }
+    let JsonValue::Object(entries) = value else {
+        return Err("invalid ACCEPT: expected JSON object".to_string());
+    };
+
+    let find = |name: &str| entries.iter().find(|(k, _)| k == name).map(|(_, v)| v);
+
+    let link = match find("link") {
+        None => return Err("invalid ACCEPT: missing \"link\"".to_string()),
+        Some(JsonValue::Number(Some(v))) => *v,
+        Some(_) => {
+            return Err("invalid ACCEPT: \"link\" must be a non-negative integer".to_string());
+        }
+    };
+    if link != LINK_VERSION {
+        return Err(format!("Node's link version is not {LINK_VERSION}: {json}"));
+    }
+
+    for (key, _) in &entries {
+        if !matches!(key.as_str(), "link" | "httpPort" | "maxMessageBytes") {
+            return Err(format!("invalid ACCEPT: unknown field \"{key}\""));
+        }
+    }
+
+    let http_port = match find("httpPort") {
+        None => return Err("invalid ACCEPT: missing \"httpPort\"".to_string()),
+        Some(JsonValue::Number(Some(v))) if (1..=u16::MAX as u64).contains(v) => *v as u16,
+        Some(_) => {
+            return Err("invalid ACCEPT: \"httpPort\" must be an integer in 1..=65535".to_string());
+        }
+    };
+
+    let max_message_bytes = match find("maxMessageBytes") {
+        None => return Err("invalid ACCEPT: missing \"maxMessageBytes\"".to_string()),
+        Some(JsonValue::Number(Some(v))) if *v >= 1 && *v <= usize::MAX as u64 => *v as usize,
+        Some(_) => {
+            return Err(
+                "invalid ACCEPT: \"maxMessageBytes\" must be a positive integer".to_string(),
+            );
+        }
+    };
+
+    Ok(Params {
+        http_port,
+        max_message_bytes,
+    })
 }
 
 fn ws_tls_acceptor(cert: &Path, key: &Path) -> Result<TlsAcceptor, BoxError> {
@@ -220,7 +516,7 @@ fn ws_tls_acceptor(cert: &Path, key: &Path) -> Result<TlsAcceptor, BoxError> {
 }
 
 /// Runs the edge: binds the WebTransport and WebSocket endpoints, serves sessions, and keeps the link to Node up.
-/// Returns only on a fatal error: the bind or certificate failing, or Node speaking another link version.
+/// Returns only on a fatal error: the bind or certificate failing, Node speaking another link version, or a malformed ACCEPT.
 pub async fn run(config: Config) -> Result<(), BoxError> {
     let (identity, hash, valid_until, ws_tls) = match &config.identity {
         Some((cert, key)) => (
@@ -300,7 +596,7 @@ async fn rotate(shared: Arc<Shared>, endpoint: Arc<Endpoint<Server>>, every: Dur
     }
 }
 
-/// Serves one link until it drops. `Err` is fatal (a link version Node does not share); a dropped link is `Ok`.
+/// Serves one link until it drops. `Err` is fatal (an incompatible link version or malformed ACCEPT); a dropped link is `Ok`.
 async fn serve_link(shared: &Arc<Shared>, stream: TcpStream) -> Result<(), String> {
     let _ = stream.set_nodelay(true);
     let (mut reader, mut writer) = stream.into_split();
@@ -356,20 +652,7 @@ async fn read_link(
             };
             match kind {
                 ACCEPT => {
-                    let json = String::from_utf8_lossy(&body);
-                    if json_u64(&json, "link") != Some(LINK_VERSION) {
-                        return Err(format!("Node's link version is not {LINK_VERSION}: {json}"));
-                    }
-                    let (Some(http_port), Some(max)) = (
-                        json_u64(&json, "httpPort"),
-                        json_u64(&json, "maxMessageBytes"),
-                    ) else {
-                        return Ok(());
-                    };
-                    let params = Params {
-                        http_port: http_port.min(u16::MAX as u64) as u16,
-                        max_message_bytes: max as usize,
-                    };
+                    let params = parse_accept(&body)?;
                     let _ = link.params.set(params);
                 }
                 // Nothing else is meaningful before ACCEPT.
@@ -873,14 +1156,89 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::json_u64;
+    use super::{LINK_VERSION, Params, parse_accept};
 
     #[test]
-    fn reads_numbers_from_accept() {
-        let json = r#"{"link":1, "httpPort" : 3000,"maxMessageBytes":65536}"#;
-        assert_eq!(json_u64(json, "link"), Some(1));
-        assert_eq!(json_u64(json, "httpPort"), Some(3000));
-        assert_eq!(json_u64(json, "maxMessageBytes"), Some(65536));
-        assert_eq!(json_u64(json, "missing"), None);
+    fn parses_valid_accept() {
+        let json =
+            format!(r#"{{"link":{LINK_VERSION}, "httpPort" : 3000,"maxMessageBytes":65536}}"#);
+        assert_eq!(
+            parse_accept(json.as_bytes()),
+            Ok(Params {
+                http_port: 3000,
+                max_message_bytes: 65536,
+            })
+        );
+    }
+
+    #[test]
+    fn distinguishes_version_mismatch_from_malformed_accept() {
+        let wrong_version = br#"{"link":1,"httpPort":1,"maxMessageBytes":1}"#;
+        let err = parse_accept(wrong_version).unwrap_err();
+        assert!(
+            err.starts_with(&format!("Node's link version is not {LINK_VERSION}:")),
+            "{err}"
+        );
+
+        let future_with_extra = br#"{"link":99,"extra":{"nested":[1,2]}}"#;
+        let err = parse_accept(future_with_extra).unwrap_err();
+        assert!(
+            err.starts_with(&format!("Node's link version is not {LINK_VERSION}:")),
+            "{err}"
+        );
+
+        let cases: &[(&[u8], &str)] = &[
+            (b"\xff\xfe", "not valid UTF-8"),
+            (b"{", "invalid ACCEPT:"),
+            (br#"[]"#, "expected JSON object"),
+            (
+                br#"{"link":5,"httpPort":3000,"maxMessageBytes":65536} trailing"#,
+                "trailing characters",
+            ),
+            (
+                br#"{"httpPort":3000,"maxMessageBytes":65536}"#,
+                "missing \"link\"",
+            ),
+            (
+                br#"{"link":"5","httpPort":3000,"maxMessageBytes":65536}"#,
+                "\"link\" must be a non-negative integer",
+            ),
+            (
+                br#"{"link":5,"maxMessageBytes":65536}"#,
+                "missing \"httpPort\"",
+            ),
+            (
+                br#"{"link":5,"httpPort":0,"maxMessageBytes":65536}"#,
+                "\"httpPort\" must be an integer in 1..=65535",
+            ),
+            (
+                br#"{"link":5,"httpPort":65536,"maxMessageBytes":65536}"#,
+                "\"httpPort\" must be an integer in 1..=65535",
+            ),
+            (
+                br#"{"link":5,"httpPort":3000}"#,
+                "missing \"maxMessageBytes\"",
+            ),
+            (
+                br#"{"link":5,"httpPort":3000,"maxMessageBytes":0}"#,
+                "\"maxMessageBytes\" must be a positive integer",
+            ),
+            (
+                br#"{"link":5,"httpPort":3000,"maxMessageBytes":65536,"extra":1}"#,
+                "unknown field \"extra\"",
+            ),
+            (
+                br#"{"link":5,"link":5,"httpPort":3000,"maxMessageBytes":65536}"#,
+                "duplicate key \"link\"",
+            ),
+        ];
+        for (body, expected) in cases {
+            let err = parse_accept(body).unwrap_err();
+            assert!(
+                err.contains(expected),
+                "body {:?} gave {err:?}, expected {expected:?}",
+                String::from_utf8_lossy(body)
+            );
+        }
     }
 }
