@@ -448,6 +448,10 @@ A behaviour question is answered in the smallest scene that still shows it (#697
 - **A generated region** (a real region type in a small frame) when the test depends on what generation produces.
 - **A whole live match** only when nothing smaller shows it. Live matches stay the integration check, for example
   `tools/navigation/hunter-report.mjs`; arenas do not replace them.
+- **The room policy arena** for tests that need a live match to exercise room lifecycle or
+  policy and whose assertions are independent of generated geometry and content. Pass
+  `fixtureMap: roomPolicyMap` to `roomHarness` to give each room a fresh open arena with
+  separate spawns for the roster. The shutdown tests use it to exercise live room and writer teardown.
 - **The pregenerated room arena** when a test needs a real live map but not a particular one: seed 9's live map
   and portal graph at 12 × 6, stored in `tests/fixtures/room-arena-9.v8.gz` by `tools/room-arena.mjs` (#849).
   `generatedMap(9)` in `tests/helpers/room-harness.js` reads it, so `reuseMaps` rooms and `createMatch(9, …,
