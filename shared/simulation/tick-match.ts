@@ -12,7 +12,7 @@ import { sightOf } from './sight-runtime.ts';
 import { discoveryTables } from '../discovery.ts';
 import { authoredProps } from './world-physics.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
-import { SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
+import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
 import type { Actor, ActorEntry, Presence, Window, BodyRow, SetupBody, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning, WeaponTuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
@@ -79,7 +79,7 @@ const PRESENCE: Record<PlayerStatus, Presence> = {
 
 function refuse(why: string): never { throw new RangeError(`tick-match: ${why}`); }
 
-/** A contestant's kit is inert in the old tick (skills and melee are gladiator-only, `action_combat.rs`'s `p.role == 0.0` return), and the new tick's `Kit` is `None` for them (`tick/tests.rs`). */
+/** Only gladiators bring a kit into the core match. */
 const kitOf = (p: Player): Kit | null => p.role === 'gladiator' ? p.kit : null;
 
 /**
@@ -150,7 +150,7 @@ function tuningOf(s: Game): Tuning {
   const kit = (k: Kit) => c.kits[k] ?? { damage: 0, cooldown: 0 };
   return {
     movement: {
-      // The old motor's speeds are per tick times HZ (`action_combat.rs`'s `motor`).
+      // The core motor (`tick/motor.rs`) takes speed per second, while MOVEMENT_SPEED uses speed per tick.
       motor: { baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
         boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost], stun: MOVEMENT_SPEED.stun, sneak: MOVEMENT_SPEED.sneak,
         acceleration: a.acceleration, braking: a.braking },
@@ -199,7 +199,7 @@ function setupBody(spec: BodySpec): SetupBody {
  * the setup cannot hold: one not at its start, or holding a projectile, hook, charge, transit, reload in progress, or
  * pending spawns or impulses.
  */
-export function matchSetup(s: Game): { setup: MatchSetup; ids: MatchIds } {
+export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { setup: MatchSetup; ids: MatchIds } {
   const runtime = physicsRuntime(s);
   if (!runtime) refuse('the game has no physics world (use createGame)');
   if (s.phase !== 'live') refuse(`the game's phase is ${s.phase}`);
@@ -239,7 +239,7 @@ export function matchSetup(s: Game): { setup: MatchSetup; ids: MatchIds } {
     ...s.map.chargers.map(c => ({ kind: 'charging' as const, id: c.id })), ...s.map.stations.map(t => ({ kind: 'transit' as const, id: t.id }))];
   const chargerIndex = new Map(s.map.chargers.map((c, i) => [c.id, i] as const));
   const transitIndex = new Map(s.map.stations.map((t, i) => [t.id, s.map.chargers.length + i] as const));
-  const props = authoredProps(s);
+  const props = [...authoredProps(s), ...extraProps.map(spec => ({ label: spec.id, spec }))];
   const propNumber = new Map(props.map((p, i) => [p.label, i] as const));
   // The geometry is numbered as `createGame` queued it: built, then sorted by ID.
   const geometry = buildPhysicsGeometry(s.map).sort((a, b) => compare(a.id, b.id));
@@ -390,6 +390,9 @@ interface MatchExports {
   match_admit(game: number): number;
   match_stand(game: number, actor: number, x: number, y: number): void;
   match_arrange_effect(game: number, kind: number, x: number, y: number, radius: number, expiresAt: number): number;
+  match_lab_spring(game: number): number;
+  match_lab_impulse(game: number, actor: number, x: number, y: number): number;
+  match_lab_diagnostics(game: number): number;
 }
 type MatchCore = CoreExports & MatchExports;
 
@@ -510,6 +513,30 @@ export class TickMatch {
   /** An effect arranged before the start, drawn until `expiresAt`; in the frame's order, so effect indices agree. */
   arrangeEffect(kind: number, x: number, y: number, radius: number, expiresAt: Tick): void {
     if (!this.#core.match_arrange_effect(this.#live(), kind, x, y, radius, expiresAt)) throw new RangeError('tick-match: the core refused an arranged effect');
+  }
+  /** Set up a permanent lab spring between two authored prop numbers. */
+  labSpring(a: number, b: number, rest: number, stiffness: number, damping: number, maxForce: number): void {
+    const core = this.#core, game = this.#live();
+    const input = core.match_input(game, 6) >>> 0;
+    new Float64Array(core.memory.buffer, input, 6).set([a, b, rest, stiffness, damping, maxForce]);
+    if (!core.match_lab_spring(game)) throw new RangeError('tick-match: the core refused a lab spring');
+  }
+  /** Queue a Lab-only impulse with the core's carried work for the next solve. */
+  labImpulse(actor: PlayerId, [x, y]: Point): void {
+    if (!this.#core.match_lab_impulse(this.#live(), this.#actor(actor), x, y))
+      throw new RangeError('tick-match: the core refused a lab impulse');
+  }
+  /** Read solver diagnostics on demand, outside the match's published state and recording. */
+  labDiagnostics() {
+    return this.#read(this.#core.match_lab_diagnostics(this.#live()), words => {
+      const r = new Reader(words);
+      const point = () => ({ x: r.finite(), y: r.finite() });
+      const contacts = Array.from({ length: r.count(9) }, () =>
+        ({ a: r.body(), b: r.body(), point: point(), normal: point(), distance: r.finite() }));
+      const forces = [];
+      while (!r.empty) forces.push({ body: r.body(), point: point(), force: point() });
+      return { contacts, forces };
+    });
   }
   /** Where an actor without a body stands at the start, as the frames take it from the game. */
   stand(word: number, x: number, y: number): void { this.#core.match_stand(this.#live(), word, x, y); }

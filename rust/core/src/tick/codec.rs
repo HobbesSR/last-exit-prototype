@@ -2582,6 +2582,72 @@ impl LiveMatch {
         &self.flags
     }
 
+    /// A permanent spring between two setup props, configured before the first lab tick.
+    pub fn lab_spring(&mut self) -> bool {
+        fn decode(words: &[f64]) -> Result<(u32, u32, [f64; 4])> {
+            let mut r = Reader::new(words);
+            Ok((
+                r.u32()?,
+                r.u32()?,
+                [r.finite()?, r.finite()?, r.finite()?, r.finite()?],
+            ))
+        }
+        if self.game.tick != 0 || self.input.len() != 6 {
+            return false;
+        }
+        let Ok((a, b, parameters)) = decode(&self.input) else {
+            return false;
+        };
+        if parameters[0] <= 0.0 || parameters.iter().any(|&value| value < 0.0) {
+            return false;
+        }
+        self.game.bodies.lab_spring(a, b, parameters)
+    }
+
+    /// The Lab can inject a test impulse into the carried work for its next solve.
+    /// Match command submission continues to reserve carried rows for the core.
+    pub fn lab_impulse(&mut self, actor: f64, x: f64, y: f64) -> bool {
+        let words = [actor, x, y];
+        let mut r = Reader::new(&words);
+        let (Ok(actor), Ok(impulse)) = (r.actor(), r.point()) else {
+            return false;
+        };
+        if self.game.finished
+            || !self
+                .game
+                .state()
+                .actors
+                .get(&actor)
+                .is_some_and(|actor| actor.presence == Presence::Active)
+        {
+            return false;
+        }
+        self.game.carried.push(Carried::Impulse {
+            body: BodyId::Actor(actor),
+            impulse,
+        });
+        true
+    }
+
+    /// Private final-substep samples from the match's solver, encoded only on request.
+    pub fn lab_diagnostics(&mut self) {
+        let w = &mut self.output;
+        w.clear();
+        w.push(0.0);
+        let mut contacts = 0;
+        for (a, b, sample) in self.game.bodies.lab_contacts().take(256) {
+            w.body(a);
+            w.body(b);
+            w.extend(sample);
+            contacts += 1;
+        }
+        w[0] = f64::from(contacts);
+        for (body, sample) in self.game.bodies.lab_forces() {
+            w.body(body);
+            w.extend(sample);
+        }
+    }
+
     /// Steps one tick and encodes it into the output buffer. False once the match is over.
     pub fn step(&mut self) -> bool {
         self.output.clear();

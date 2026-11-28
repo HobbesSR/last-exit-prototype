@@ -3,7 +3,7 @@ import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { createArenaServer } from '../server/index.js';
 import { listen } from './helpers/listen.js';
 
-const { server, base, browser } = await serveWithBrowser({ profileSummary: false,
+const { server, base, browser } = await serveWithBrowser({ edge: false, profileSummary: false,
   replayDir: 'test-results/physics-playtest-replays', devTools: 'all' });
 const errors = [];
 try {
@@ -49,10 +49,12 @@ try {
   await page.getByRole('button', { name: 'Step tick' }).click();
   await page.keyboard.up('KeyD');
   await page.getByRole('button', { name: 'Queue impulse' }).click();
+  assert.match(await page.locator('#status').textContent(), /queued for c0/, errors.join('\n'));
   await page.getByRole('button', { name: 'Step tick' }).click();
+  assert.match(await page.locator('#status').textContent(), /Tick 2\b/, errors.join('\n'));
   await page.getByRole('button', { name: 'Export JSON' }).click();
   const exportA = JSON.parse(await page.locator('#recording').inputValue());
-  assert.equal(exportA.format, 'last-exit-physics-lab-1');
+  assert.equal(exportA.format, 'last-exit-physics-lab-2');
   assert.equal(exportA.content.id, 'content-6');
   assert.equal(exportA.frames[0].bodies.filter(body => body.kind === 'actor').length, 4, 'A offers a four-actor crowd');
   assert.deepEqual(exportA.map.obstacles.map(obstacle => obstacle.id), ['doorway-top', 'doorway-bottom']);
@@ -68,6 +70,9 @@ try {
   const tuned = JSON.parse(await page.locator('#recording').inputValue());
   assert.equal(tuned.content.actorPhysics.acceleration, 3000);
   assert.equal(tuned.trace.length, 0);
+  await page.locator('#recording').fill(JSON.stringify({ format: 'last-exit-physics-lab-1' }));
+  await page.getByRole('button', { name: 'Import and rerun' }).click();
+  await page.waitForFunction(() => document.querySelector('#status').textContent.includes('38cbd27e'));
   await page.locator('#recording').fill(JSON.stringify(exportA));
   await page.getByRole('button', { name: 'Import and rerun' }).click();
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('retained frames match'));
@@ -75,6 +80,8 @@ try {
   const imported = JSON.parse(await page.locator('#recording').inputValue());
   assert.deepEqual(imported.frames, exportA.frames);
   assert.deepEqual(imported.trace, exportA.trace);
+  assert.deepEqual(imported.contacts, exportA.contacts);
+  assert.deepEqual(imported.forces, exportA.forces);
   await page.locator('#arena').focus();
   await page.keyboard.down('KeyD');
   await page.evaluate(() => { for (let i = 0; i < 35; i++) document.getElementById('step').click(); });
@@ -274,7 +281,10 @@ try {
       const pushed = { open: shell(240, 400), oneSide: shell(200, 342), slit: shell(600, 400),
         between: shell(240, 400, [{ x: 240 - 2 * core, y: 400, radius: core }, { x: 240 + 2 * core, y: 400, radius: core }]) };
       let state; const crushed = [0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.7, 0.62, 0.3].map(value => (state = stepSquish(state, value)).crushed);
-      const body = id => lab.frame().physics.world.bodies.find(entry => entry.spec.id === `actor:${id}`).transform;
+      const body = id => {
+        const playerIdx = lab.frame().players.find(player => player.id === id).playerIdx;
+        return lab.frame().bodies.find(entry => entry.owner.kind === 'actor' && entry.owner.playerIdx === playerIdx);
+      };
       const drive = (id, input, until, limit = 120) => { lab.selected = id; for (let i = 0; i < limit && !until(); i++) lab.tick(input); };
       drive('c0', { x: -1 }, () => body('c0').x < 14);
       const alone = lab.shells.get('c0').squeeze;
@@ -321,7 +331,7 @@ try {
     const lab = new PhysicsLab(), again = new PhysicsLab();
     try {
       await lab.start(sceneConfig('E'));
-      const body = id => lab.frame().physics.world.bodies.find(entry => entry.spec.id === id).transform;
+      const body = id => lab.propBody(id);
       const nodes = () => Array.from({ length: JELLY.nodes }, (_, i) => body(`jelly:n${i}`));
       const spokes = () => nodes().map(node => Math.hypot(node.x - body('jelly:core').x, node.y - body('jelly:core').y));
       const out = { bodies: lab.frame().bodies.length, tethers: lab.frame().tethers.length, ring: JELLY.ring, node: JELLY.nodeRadius };

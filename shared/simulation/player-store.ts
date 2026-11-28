@@ -3,17 +3,14 @@ import type { CoreExports } from '../core.ts';
 import type { PhysicsRuntime } from './physics-runtime.ts';
 import type { Game, InventoryItem, Player } from '../types.ts';
 
-// The core's player store (`rust/core/src/players.rs`, #1214, docs/27 "The state flip", step 6c). Phase 1 (6c.2),
-// phase 5's combat and phase 6's environment and traps (6c.1) read the players from it rather than from rows of their
-// own. Every write to its fields inside a tick reaches it too (6c.2): the core's runs write it as they report their
-// writes, and phase 4's poses are written from the step (`players_after_step`). So it is uploaded once a tick, by phase
-// 1, and before a converted call between ticks, where tests, tools and the between-tick commands write the records.
+// Uploads the setup world's player store (`rust/core/src/players.rs`) for standalone
+// physics synchronization and queries. The match owns its own player state after setup.
 
 type StoreExports = Pick<CoreExports, 'memory' | 'players_input' | 'players_load'>;
 const n = (value: number | null | undefined): number => typeof value === 'number' ? value : NaN;
 const code = (values: readonly string[], value: string | undefined): number => value === undefined ? NaN : values.indexOf(value);
 
-/** A carried item's ten words (`action_types::Item`), or an empty slot's, with the call's `token`. Phases 3 and 6 pack the same. */
+/** A carried item's ten words (`action_types::Item`), or an empty slot's, with the call's `token`. */
 export function appendItem(data: number[], item: InventoryItem | null, token: number): void {
   if (!item) { data.push(-1, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, 63); return; }
   const absent = ('ammo' in item && item.ammo !== undefined ? 0 : 1) | ('charge' in item && item.charge !== undefined ? 0 : 2)

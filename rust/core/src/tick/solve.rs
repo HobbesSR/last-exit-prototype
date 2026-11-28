@@ -137,6 +137,7 @@ pub(super) struct Bodies {
     solid_props: BTreeMap<BodyId, PropShape>,
     gate_specs: BTreeMap<GateId, BodySpec>,
     actor_specs: BTreeMap<ActorId, BodySpec>,
+    lab_springs: Vec<[f64; CONSTRAINT_STRIDE]>,
 }
 
 struct DynamicBody {
@@ -146,6 +147,68 @@ struct DynamicBody {
 }
 
 impl Bodies {
+    /// The lab's permanent springs use the same force solver as match tethers.
+    /// Both endpoints are setup props, whose solver slots stay live for the match.
+    pub(super) fn lab_spring(
+        &mut self,
+        a: u32,
+        b: u32,
+        [rest, stiffness, damping, max_force]: [f64; 4],
+    ) -> bool {
+        let (Some(&a), Some(&b)) = (
+            self.slots.get(&BodyId::Prop(a)),
+            self.slots.get(&BodyId::Prop(b)),
+        ) else {
+            return false;
+        };
+        if a == b || self.lab_springs.len() >= crate::world::MAX_CONSTRAINTS {
+            return false;
+        }
+        self.lab_springs.push([
+            a.into(),
+            b.into(),
+            0.0,
+            rest,
+            rest,
+            stiffness,
+            damping,
+            max_force,
+            f64::NAN,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        ]);
+        true
+    }
+
+    pub(super) fn lab_contacts(&mut self) -> impl Iterator<Item = (BodyId, BodyId, [f64; 5])> + '_ {
+        let names = &self.names;
+        self.engine
+            .debug_contacts()
+            .as_chunks::<7>()
+            .0
+            .iter()
+            .filter_map(|&[a, b, x, y, nx, ny, distance]| {
+                Some((
+                    *names.get(&(a as u32))?,
+                    *names.get(&(b as u32))?,
+                    [x, y, nx, ny, distance],
+                ))
+            })
+    }
+
+    pub(super) fn lab_forces(&mut self) -> impl Iterator<Item = (BodyId, [f64; 4])> + '_ {
+        let engine = &mut self.engine;
+        let slots = &self.slots;
+        self.dynamic.keys().map(move |&id| {
+            (
+                id,
+                engine.user_force(slots[&id]).try_into().expect("force row"),
+            )
+        })
+    }
+
     pub(super) fn seed_actor(&mut self, id: ActorId, spec: BodySpec, active: bool) {
         if active {
             self.insert(BodyId::Actor(id), spec.clone());
@@ -371,10 +434,18 @@ impl Bodies {
             input.extend_from_slice(&row);
             constraints.push(id);
         }
+        for spring in &self.lab_springs {
+            input.extend_from_slice(spring);
+        }
         *self.engine.input_vec() = input;
 
         let count = self.dynamic.len();
-        let out = self.engine.step(count, 0, impulse_count, constraints.len());
+        let out = self.engine.step(
+            count,
+            0,
+            impulse_count,
+            constraints.len() + self.lab_springs.len(),
+        );
         assert_eq!(out[0], 0.0, "Rapier rejected the tick's inputs");
         let bodies = self
             .dynamic

@@ -658,10 +658,16 @@ P8 added explicit `last-exit-0.8-physics-8` / `content-physics-8` for local dyna
 navigation and drop-placement behavior. It keeps P6's frame representation,
 schema and minimum reader; private local detours are not recorded. Old content
 and recorded poses remain unchanged.
-P9's local playtest export uses the separate `last-exit-physics-lab-1` diagnostic
-format ([42.20](42.20-physics-p9.md)), with pinned map/content, ordered actions,
-retained gameplay frames and private diagnostic samples. It is not accepted as
-a production replay and changes no schema, reader floor or rules identity.
 Flight/pending/pull transitions are stored state, not instructions to replay an
 engine. Old frames omit the new records; seek/removal follows complete captured
 lists. Private pending target/generation/force state never enters live projection.
+
+## Physics Lab diagnostic recordings
+
+The Physics Lab exports `last-exit-physics-lab-2` (#1391) with pinned map and
+content, ordered actions, retained match tick frames and private diagnostic
+samples. Import reruns the actions through the same driver and compares the
+frames exactly. `last-exit-physics-lab-1` exports ([42.20](42.20-physics-p9.md))
+require a checkout with the pre-#1391 Lab driver, such as `38cbd27e`, for exact
+reruns. These are local diagnostic formats. Production replay readers, schema
+and rules identity are separate.

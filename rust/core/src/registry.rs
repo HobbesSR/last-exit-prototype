@@ -4,7 +4,7 @@
 //! things: whether an ID is registered (`itemLabel` succeeds), which `instance-N` labels are taken (so an allocation
 //! skips their phases), and each ID's body key (`item:<label>`, interned). The core keeps exactly that: each
 //! registered ID with its body key, and the phases of the `instance-N` labels. Node uploads what it registers outside
-//! the core (`registry-store.ts`), and the core registers its own allocations itself (`World::register_allocation`).
+//! the core.
 //! The labels themselves stay in Node, which names them; a body key is all the core needs of one.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,6 +27,7 @@ impl Registry {
     }
 
     /// The body key of a registered `id`.
+    #[cfg(test)]
     pub fn key(&self, id: f64) -> Option<f64> {
         self.keys.get(&id.to_bits()).copied()
     }
@@ -42,20 +43,6 @@ impl Registry {
         if phase >= 0.0 && phase.fract() == 0.0 {
             self.reserved.insert(phase as u64);
         }
-    }
-
-    /// How many IDs are registered.
-    pub fn len(&self) -> usize {
-        self.keys.len()
-    }
-
-    /// Every registration in the upload's layout, in ID order (by bits), for tests that hold it equal to Node's.
-    pub fn dump(&self, out: &mut Vec<f64>) {
-        for (&bits, &key) in &self.keys {
-            out.extend_from_slice(&[f64::from_bits(bits), key]);
-        }
-        out.push(self.reserved.len() as f64);
-        out.extend(self.reserved.iter().map(|&p| p as f64));
     }
 }
 

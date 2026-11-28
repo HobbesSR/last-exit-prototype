@@ -159,7 +159,6 @@ pub struct World {
     /// calls into this world reuse.
     pub(crate) boundary_input: Vec<f64>,
     pub(crate) boundary_output: Vec<f64>,
-    pub(crate) actions: crate::phase_three::PhaseThree,
     pub(crate) players: crate::players::Players,
     pub(crate) ground: crate::ground::Ground,
     /// The gates' bodies as the body sync keeps them (#1214 stage 6d.2).
@@ -181,11 +180,6 @@ pub struct World {
     pub(crate) sync_config: SyncConfig,
     /// How many actor bodies the last body sync left: the runtime's `actors.size` (6d.6b).
     pub(crate) sync_actors: usize,
-    /// The projectiles in flight, in the list's order (#1214 stage 6e.3) (8 words:
-    /// id, the owner's roster index (-1 a trap), x, y, dx, dy, life, damage); `s.projectiles` is their mirror.
-    pub(crate) projectiles: Vec<[f64; 8]>,
-    /// A turret's spawns, waiting for the next tick's phase 1 (`pendingSpawns`), in the same layout.
-    pub(crate) pending_spawns: Vec<[f64; 8]>,
     /// The item registry (#1214 stage 6e.1), once Node has uploaded it; the runs read it where it is live.
     pub(crate) registry: std::rc::Rc<crate::registry::Registry>,
     pub(crate) registry_live: bool,
@@ -301,7 +295,6 @@ impl World {
             output: Vec::new(),
             boundary_input: Vec::new(),
             boundary_output: Vec::new(),
-            actions: crate::phase_three::PhaseThree::default(),
             players: crate::players::Players::default(),
             ground: crate::ground::Ground::default(),
             gate_bodies: GateBodies::default(),
@@ -313,8 +306,6 @@ impl World {
             markers: Vec::new(),
             sync_config: SyncConfig::default(),
             sync_actors: 0,
-            projectiles: Vec::new(),
-            pending_spawns: Vec::new(),
             registry: std::rc::Rc::default(),
             registry_live: false,
             interned: BTreeMap::new(),
@@ -450,39 +441,6 @@ impl World {
             .collect();
     }
 
-    /// Phase 3's hook launch (`hookSkill`): a flying hook from the caster's pose, kept in ID order.
-    pub(crate) fn launch_hook(
-        &mut self,
-        caster: usize,
-        generation: f64,
-        dx: f64,
-        dy: f64,
-        tick: f64,
-    ) {
-        let (r, e) = (&self.players.rows[caster], &self.players.extra[caster]);
-        let hook = HookRecord {
-            key: e.hook_key as Key,
-            caster: caster as f64,
-            x: r.x,
-            y: r.y,
-            dx,
-            dy,
-            travelled: 0.0,
-            started: tick,
-            phase: 0.0,
-            generation_a: generation,
-            target: f64::NAN,
-            target_key: f64::NAN,
-            generation_b: f64::NAN,
-            hit_tick: f64::NAN,
-            desired: f64::NAN,
-        };
-        let at = self
-            .hooks
-            .partition_point(|h| self.order(h.key, hook.key) == Ordering::Less);
-        self.hooks.insert(at, hook);
-    }
-
     /// An item launched since the last admission, by body key (`itemLaunches`, 6d.3): a key launched again takes the
     /// later motion and keeps its place.
     pub(crate) fn launch(&mut self, key: Key, vx: f64, vy: f64) {
@@ -492,69 +450,12 @@ impl World {
         }
     }
 
-    /// Phase 4's ground poses (#1214 stage 6e.4), from the world's last step output (call it before anything else reuses
-    /// the output): each item body's record that the step moved takes the end of the body's path, or the body's pose
-    /// where the step reported no path, written to the ground store as `replaceItem` writes it through. Returns
-    /// `id, x, y` per moved record, in the bodies' ID order, for Node's mirror.
-    pub(crate) fn item_poses_after_step(&mut self) -> Vec<f64> {
-        let step = &self.output;
-        let ends: BTreeMap<Key, (f64, f64)> = if step.len() > STEP_HEADER && step[0] == 0.0 {
-            let n = step[2] as usize;
-            let last = STEP_HEADER + n + physics::SUBSTEPS * n * 2;
-            (0..n)
-                .map(|i| {
-                    (
-                        step[STEP_HEADER + i] as Key,
-                        (step[last + 2 * i], step[last + 2 * i + 1]),
-                    )
-                })
-                .collect()
-        } else {
-            BTreeMap::new()
-        };
-        let items: Vec<Key> = self
-            .dynamic
-            .iter()
-            .copied()
-            .filter(|&k| self.id_starts_with(k, "item:"))
-            .collect();
-        let mut moved = Vec::new();
-        for key in items {
-            let Some(record) = self.ground.by_key(u64::from(key)).copied() else {
-                continue;
-            };
-            let Some((x, y)) = ends.get(&key).copied().or_else(|| self.position(key)) else {
-                continue;
-            };
-            let w = record.words;
-            if x.to_bits() == w[crate::ground::X].to_bits()
-                && y.to_bits() == w[crate::ground::Y].to_bits()
-            {
-                continue;
-            }
-            let Some((at, _)) = self.ground.find_id(w[0]) else {
-                continue;
-            };
-            let mut words = w;
-            (words[crate::ground::X], words[crate::ground::Y]) = (x, y);
-            self.replace_ground(at, &words);
-            moved.extend_from_slice(&[w[0], x, y]);
-        }
-        moved
-    }
-
     /// Take the ground record at `at` off, as `removeItem` writes it through: its key stops awaiting a body (6d.3).
     pub(crate) fn remove_ground(&mut self, at: usize) {
         if let Some(key) = self.ground.key_at(at) {
             self.stop_awaiting(key as Key);
         }
         self.ground.remove(at);
-    }
-
-    /// Put `words` where the ground record at `at` is, as `replaceItem` writes it through.
-    pub(crate) fn replace_ground(&mut self, at: usize, words: &[f64]) {
-        self.ground.input(1).copy_from_slice(words);
-        self.ground.replace(at);
     }
 
     /// Append records to the ground store, as `addItems` writes them through: each awaits a body (#1214 stage 6d.3).
@@ -568,12 +469,6 @@ impl World {
         for key in added {
             self.await_body(key as Key);
         }
-    }
-
-    pub(crate) fn cancel_hook(&mut self, caster: usize) {
-        let key = self.players.extra[caster].hook_key as Key;
-        self.hooks
-            .retain(|h| !(h.caster == caster as f64 && h.key == key));
     }
 
     /// Replace the hooks with `count` uploaded records (`HOOK_RECORD` words each) from the boundary input.
@@ -664,24 +559,6 @@ impl World {
         self.interned.insert(id.clone(), key);
         self.ids.push(id);
         self.bodies.push(None);
-        key
-    }
-
-    /// Intern an ID the core names itself: a new allocation's body key, `item:instance-<phase>` (#1214 stage 6e.1).
-    /// Node adopts it from the fact that reports the allocation.
-    pub(crate) fn intern_str(&mut self, id: &str) -> Key {
-        self.intern_units(id.encode_utf16().collect())
-    }
-
-    /// A new allocation's body key, interned.
-    pub(crate) fn allocation_key(&mut self, phase: f64) -> Key {
-        self.intern_str(&format!("item:instance-{}", phase as u64))
-    }
-
-    /// Register a run's allocation (#1214 stage 6e.1): its ID, its `instance-<phase>` label's phase and body key.
-    pub(crate) fn register_allocation(&mut self, id: f64, phase: f64) -> Key {
-        let key = self.allocation_key(phase);
-        std::rc::Rc::make_mut(&mut self.registry).insert(id, phase, f64::from(key));
         key
     }
 

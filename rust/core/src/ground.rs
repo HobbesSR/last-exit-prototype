@@ -73,14 +73,6 @@ impl Ground {
         self.enter(seq, record);
     }
 
-    /// Where the record `groundItem` names by this id lies in the list: the last that holds it, as its map keeps the
-    /// last, and that record's sequence number.
-    pub(crate) fn find_id(&self, id: f64) -> Option<(usize, u64)> {
-        let seq = *self.ids.get(&id.to_bits())?.iter().max()?;
-        let at = self.seqs.binary_search(&seq).ok()?;
-        Some((at, seq))
-    }
-
     /// The input buffer, resized for `count` records.
     pub fn input(&mut self, count: usize) -> &mut [f64] {
         self.input.resize(count * RECORD, 0.0);
@@ -165,6 +157,7 @@ impl Ground {
     }
 
     /// The store in the upload's layout, written into the input buffer, for tests that hold it equal to the list.
+    #[cfg(test)]
     pub fn dump(&mut self) -> &[f64] {
         let mut words = std::mem::take(&mut self.input);
         words.clear();

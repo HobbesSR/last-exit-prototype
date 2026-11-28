@@ -5,9 +5,6 @@
 //! records before each call (`shared/simulation/player-store.ts`), and the store reports writes
 //! back to those records.
 use crate::action_types::Item;
-use crate::math::hypot;
-use crate::physics::SUBSTEPS;
-use crate::world::STEP_HEADER;
 
 /// A player's fixed row (`Row`): role (0 contestant), status (0 active), kit, x, y, heading, hp,
 /// maxHp, shield, level, cooldown, attackCd, stun, rank in ID order, view lag (0 when unset).
@@ -21,15 +18,24 @@ pub(crate) struct Row {
     pub(crate) kit: f64,
     pub(crate) x: f64,
     pub(crate) y: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) heading: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) hp: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) max_hp: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) shield: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) level: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) cooldown: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) attack_cd: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) stun: f64,
     pub(crate) rank: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) lag: f64,
 }
 
@@ -76,19 +82,27 @@ pub const ITEM_ROW: usize = 10;
 
 /// A player's equipment (#1214 stage 6c.3c.1). Items keep their absence mask, so the records' key order survives. Each
 /// item's token names the record that mirrors it (6c.3c.2): the upload numbers the carried records in roster and slot
-/// order, and a new item takes the next token when the store takes it (`put_items`), in the order the adapter builds it.
+/// order in the upload.
 #[derive(Clone, Default)]
 pub(crate) struct Equip {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) selected: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) weapon: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) keys: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) charging: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) inventory: Option<Vec<Option<Item>>>,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) reserves: Option<[f64; 3]>,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) reload: Option<[f64; 3]>,
 }
 
 /// An empty slot's row, as `appendItem` writes it.
+#[cfg(test)]
 const EMPTY_ROW: [f64; ITEM_ROW] = [
     -1.0,
     f64::NAN,
@@ -107,42 +121,33 @@ fn item(row: &[f64]) -> Option<Item> {
     (row[0] != -1.0).then(|| Item::read(row))
 }
 
-/// Write `count` inventory rows from `rows` into slots `0..count`, as `putInventory` and phase 3's loop write them. A new
-/// item (token -1) takes the next token, in slot order, as the adapter files the record it builds.
-fn put_items(q: &mut Equip, next_token: &mut f64, rows: &[f64], count: usize) {
-    let inventory = q.inventory.get_or_insert_with(Vec::new);
-    if inventory.len() < count {
-        inventory.resize(count, None);
-    }
-    for (k, slot) in inventory.iter_mut().take(count).enumerate() {
-        *slot = item(&rows[k * ITEM_ROW..(k + 1) * ITEM_ROW]).map(|mut i| {
-            if i.token < 0.0 {
-                i.token = *next_token;
-                *next_token += 1.0;
-            }
-            i
-        });
-    }
-}
-
 /// The fields phase 1 reads beyond `Row`.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Extra {
     pub(crate) respawn_at: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) arrive_at: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) destination: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) rail_cd: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) cloak: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) revealed: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) boost: f64,
     pub(crate) key: f64,
     /// The world key of this player's hook (`hook:<id>`), interned by JavaScript, so the core names a hook it launches
     /// with the key JavaScript's table holds.
     pub(crate) hook_key: f64,
     /// `kills`, which the kill credit counts on (6e.2).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) kills: f64,
     /// Whether the player is a bot, and whether it holds a discovery memory (`p.discovery`): phase 6 reads both (6e.4).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) bot: f64,
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) discovery: f64,
 }
 
@@ -158,8 +163,6 @@ pub struct Players {
     pub(crate) equip: Vec<Equip>,
     /// The cues each player heard (`p.heard`), in roster order (#1214 stage 6e.4): phase 3 reads and writes them.
     pub(crate) heard: Vec<Vec<[f64; CUE]>>,
-    /// The token the next new item takes (`put_items`).
-    pub(crate) next_token: f64,
     input: Vec<f64>,
 }
 
@@ -215,12 +218,6 @@ impl Players {
             self.input.len(),
             "the upload ends with the last equipment"
         );
-        self.next_token = self
-            .equip
-            .iter()
-            .flat_map(|q| q.inventory.iter().flatten().flatten())
-            .map(|i| i.token + 1.0)
-            .fold(0.0, f64::max);
         for row in self.input[..count * STORE_ROW].as_chunks::<STORE_ROW>().0 {
             self.rows.push(Row::read(&row[..PLAYER_ROW]));
             self.moved.push(row[PLAYER_ROW]);
@@ -243,6 +240,7 @@ impl Players {
     }
 
     /// The store in the upload's layout, written into the upload buffer, for tests that hold it equal to a fresh upload.
+    #[cfg(test)]
     pub fn dump(&mut self) -> &[f64] {
         let mut words = std::mem::take(&mut self.input);
         words.clear();
@@ -305,176 +303,8 @@ impl Players {
         &self.input
     }
 
-    /// Phase 3's action player (`action_types::Player`) takes the store's fields, by its roster index.
-    pub(crate) fn fill_action(&self, p: &mut crate::action_types::Player) {
-        let (s, e) = (&self.rows[p.roster], &self.extra[p.roster]);
-        p.key = e.key as u32;
-        (p.role, p.status, p.kit) = (s.role, s.status, s.kit as usize);
-        (p.x, p.y, p.heading) = (s.x, s.y, s.heading);
-        (p.hp, p.max_hp, p.shield) = (s.hp, s.max_hp, s.shield);
-        (p.attack_cd, p.cooldown, p.stun, p.level) = (s.attack_cd, s.cooldown, s.stun, s.level);
-        (p.cloak, p.revealed, p.boost) = (e.cloak, e.revealed, e.boost);
-    }
-
-    /// An action player's equipment from the store: selection, weapon, reserves and reload, and the inventory when the
-    /// adapter asked for it (`inventory`), as it would have packed them.
-    pub(crate) fn fill_equipment(&self, p: &mut crate::action_types::Player, inventory: bool) {
-        let q = &self.equip[p.roster];
-        (p.selected, p.weapon, p.reserves, p.reload) = (q.selected, q.weapon, q.reserves, q.reload);
-        if inventory {
-            p.inventory = q.inventory.clone();
-        }
-    }
-
-    /// How many players the store holds.
     pub fn len(&self) -> usize {
         self.extra.len()
-    }
-
-    /// Phase 4's write-back (`tick.ts`): each active player whose body the step moved takes its path's end as its pose,
-    /// and the path's length as `movedThisTick`, summed substep by substep as `world.ts`'s `step` sums it. `step` is the
-    /// world's step output (`World::step`).
-    pub(crate) fn after_step(&mut self, step: &[f64]) {
-        if step.len() <= STEP_HEADER || step[0] != 0.0 {
-            return;
-        }
-        let n = step[2] as usize;
-        let keys = &step[STEP_HEADER..STEP_HEADER + n];
-        let base = STEP_HEADER + n;
-        for (i, (r, e)) in self.rows.iter_mut().zip(&self.extra).enumerate() {
-            if r.status != 0.0 {
-                continue;
-            }
-            let Some(b) = keys.iter().position(|&k| k == e.key) else {
-                continue;
-            };
-            let (mut x, mut y, mut travelled) = (step[base + 2 * b], step[base + 2 * b + 1], 0.0);
-            for substep in 1..=SUBSTEPS {
-                let at = base + (substep * n + b) * 2;
-                let (nx, ny) = (step[at], step[at + 1]);
-                travelled += hypot(nx - x, ny - y);
-                (x, y) = (nx, ny);
-            }
-            r.x = x;
-            r.y = y;
-            self.moved[i] = travelled;
-        }
-    }
-
-    /// Phase 3's writes to the store's fields, read from its output (`phase_three.rs`) in the order
-    /// `shared/simulation/phase-three.ts` applies them: each written player row when the mode writes rows (the loop, a
-    /// scenario attack or an elimination), then the log's reveal, elimination and kill-credit facts.
-    pub(crate) fn apply_actions(&mut self, mode: f64, out: &[f64]) {
-        const OUT_HEADER: usize = 13;
-        const ROW: usize = 24;
-        let writes = mode < 2.0 || mode == 4.0;
-        let mut at = OUT_HEADER;
-        for _ in 0..out[7] as usize {
-            let row = &out[at..at + ROW];
-            let (inventory, reserves, reload, retired) = (row[20], row[21], row[22], row[23]);
-            if writes && let Some(r) = self.rows.get_mut(row[0] as usize) {
-                r.heading = row[7];
-                r.hp = row[8];
-                r.shield = row[10];
-                r.attack_cd = row[13];
-                r.cooldown = row[14];
-                if let Some(e) = self.extra.get_mut(row[0] as usize) {
-                    e.cloak = row[15];
-                    e.boost = row[17];
-                }
-            }
-            at += ROW;
-            // The equipment, as `phase-three.ts` writes it: selection and weapon, then reserves, reload and inventory.
-            let mut q = self.equip.get_mut(row[0] as usize).filter(|_| writes);
-            if let Some(q) = q.as_mut() {
-                q.selected = row[11];
-                q.weapon = row[12];
-            }
-            if reserves != 0.0 {
-                if let Some(q) = q.as_mut() {
-                    q.reserves = Some([out[at], out[at + 1], out[at + 2]]);
-                }
-                at += 3;
-            }
-            if reload != 0.0 {
-                if let Some(q) = q.as_mut() {
-                    q.reload = Some([out[at], out[at + 1], out[at + 2]]);
-                }
-                at += 3;
-            } else if let Some(q) = q.as_mut() {
-                q.reload = None;
-            }
-            if inventory >= 0.0 {
-                if let Some(q) = q.as_mut() {
-                    put_items(q, &mut self.next_token, &out[at..], inventory as usize);
-                }
-                at += inventory as usize * ITEM_ROW;
-            }
-            at += retired as usize * ITEM_ROW;
-        }
-        // Each registration fact: id, phase, body key (#1214 stage 6e.1).
-        at += out[8] as usize * 3;
-        self.apply_action_log(&out[at..at + out[9] as usize]);
-    }
-
-    /// Phase 3's log facts that write the store (charging cleared, a reveal, an elimination, kill credit, reload
-    /// cleared), in order. A run applies each part before it syncs inside itself (#1214 stage 6e.2), so the sync reads
-    /// the eliminated target's status; each is an assignment, so `apply_actions` applying them again after is the same.
-    pub(crate) fn apply_action_log(&mut self, log: &[f64]) {
-        let out = log;
-        let (mut at, end) = (0, log.len());
-        while at < end {
-            let (op, len) = (out[at], out[at + 1] as usize);
-            let p = &out[at + 2..at + 2 + len];
-            let i = p.first().map_or(usize::MAX, |&i| i as usize);
-            match op as u32 {
-                10 => {
-                    if let Some(q) = self.equip.get_mut(i) {
-                        q.charging = -1.0;
-                    }
-                }
-                11 => {
-                    if let Some(e) = self.extra.get_mut(i) {
-                        e.revealed = p[1];
-                    }
-                }
-                3 => {
-                    // The cues a shot left a hearer: the whole list (6e.4).
-                    if let Some(h) = self.heard.get_mut(i) {
-                        *h = p[2..2 + p[1] as usize * CUE].as_chunks::<CUE>().0.to_vec();
-                    }
-                }
-                14 => {
-                    if let Some(q) = self.equip.get_mut(i) {
-                        q.reload = None;
-                    }
-                }
-                12 => {
-                    if let Some(q) = self.equip.get_mut(i) {
-                        q.charging = -1.0;
-                    }
-                    if let (Some(r), Some(e)) = (self.rows.get_mut(i), self.extra.get_mut(i)) {
-                        r.status = if p[3].is_nan() { 1.0 } else { 2.0 };
-                        if !p[3].is_nan() {
-                            e.respawn_at = p[3];
-                        }
-                    }
-                }
-                13 => {
-                    if let Some(e) = self.extra.get_mut(i) {
-                        e.kills = p[1];
-                    }
-                    if !p[2].is_nan()
-                        && let Some(r) = self.rows.get_mut(i)
-                    {
-                        r.level = p[2];
-                        r.max_hp = p[3];
-                    }
-                }
-                _ => {}
-            }
-            at += 2 + len;
-        }
     }
 }
 
