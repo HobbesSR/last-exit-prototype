@@ -106,11 +106,11 @@ export class TickFrames {
   readonly poses = new Map<string, PoseEntry>();
   readonly lives = new BodyLives();
 
-  constructor(s: Game, match: TickMatch) {
+  constructor(s: Game, match: TickMatch, extraPropShapes: readonly BodyShape[] = []) {
     this.s = s; this.match = match;
     const ctx = this.ctx = contextOf(s, match), t = templatesOf(s);
     this.#shapes = { actor: { contestant: frozenShape(t.actor.contestant.shape), gladiator: frozenShape(t.actor.gladiator.shape) },
-      loot: frozenShape(t.loot.shape), props: authoredProps(s).map(p => frozenShape(p.spec.shape)) };
+      loot: frozenShape(t.loot.shape), props: [...authoredProps(s).map(p => p.spec.shape), ...extraPropShapes].map(frozenShape) };
     const snap = match.snapshot(), at = poseMap(snap.poses);
     this.#tick = snap.tick;
     for (const e of snap.state.actors) {

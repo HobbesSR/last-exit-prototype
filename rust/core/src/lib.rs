@@ -1304,7 +1304,44 @@ pub unsafe extern "C" fn match_step(game: *mut tick::codec::LiveMatch) -> *const
     }
 }
 
-/// The word count of the last tick, snapshot, memory, cue, or bot-route output.
+/// Arrange a permanent spring in the Physics Lab's match. The six input words are the two prop
+/// IDs, rest length, stiffness, damping and force limit. Returns 1 when accepted.
+///
+/// # Safety
+/// `game` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn match_lab_spring(game: *mut tick::codec::LiveMatch) -> u32 {
+    unsafe { u32::from((*game).lab_spring()) }
+}
+
+/// Queue an actor impulse for the Physics Lab's next solve. Returns 1 when accepted.
+///
+/// # Safety
+/// `game` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn match_lab_impulse(
+    game: *mut tick::codec::LiveMatch,
+    actor: f64,
+    x: f64,
+    y: f64,
+) -> u32 {
+    unsafe { u32::from((*game).lab_impulse(actor, x, y)) }
+}
+
+/// The match solver's final-substep diagnostic samples, for the Physics Lab. The words are
+/// `match_output_len` long.
+///
+/// # Safety
+/// `game` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn match_lab_diagnostics(game: *mut tick::codec::LiveMatch) -> *const f64 {
+    unsafe {
+        (*game).lab_diagnostics();
+        (*game).output().as_ptr()
+    }
+}
+
+/// The word count of the last tick, snapshot, memory, cue, bot-route or lab output.
 ///
 /// # Safety
 /// `game` is live.
