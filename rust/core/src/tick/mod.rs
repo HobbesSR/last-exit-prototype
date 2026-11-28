@@ -662,10 +662,9 @@ impl Match {
     }
 
     /// A dev teleport's destination (24). An actor moves only while active, and only to a point inside
-    /// the bounds where it can stand: static geometry within `STATIC_TOLERANCE`, closed gates and
-    /// solid props touched but not entered, and clear of every other active actor, as the old dev
-    /// operation's occupancy rule refused. Any other body is a scenario's
-    /// arrangement and moves unchecked, as before.
+    /// the bounds where it can stand. Static geometry permits `STATIC_TOLERANCE` overlap. Closed
+    /// gates, solid props and other active actors permit contact only. Scenario teleports of other
+    /// bodies skip these checks.
     fn teleport_clear(&mut self, body: BodyId, to: Point) -> bool {
         let BodyId::Actor(actor) = body else {
             return true;
@@ -733,10 +732,8 @@ impl Match {
         );
     }
 
-    /// The opening discovery, before the first frame and the first bot intent: every active
-    /// contestant samples at its starting pose, as the old game discovers when it creates a
-    /// player (`shared/simulation/state.ts`). Tick 0 and T1's intent then agree on what each
-    /// contestant already knows.
+    /// Every active contestant samples at its starting pose so the first frame and T1's bot
+    /// intent use the same opening knowledge.
     fn open_discovery(&mut self) {
         let bodies = &mut self.bodies;
         let samples = self

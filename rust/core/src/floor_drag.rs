@@ -1,11 +1,9 @@
 //! Floor drag, phase 4's rule before the solve (docs/27 "The state flip", step 5, #1226): a loose
 //! prop's or loot's damping is its profile's, scaled by the drag of the floor it stands on.
 //!
-//! It was `applyFloorDrag` in `shared/simulation/world-physics.ts`. The surfaces arrive once per
-//! world, already in the motor's order (priority descending, then ID), and the first surface
-//! containing the body's position decides; a surface without a drag of its own scales by 1, as
-//! `?.drag ?? 1` did, without falling through to the next. The containment test is half-open,
-//! `x <= p < x + w`, in the same `f64` arithmetic.
+//! Surfaces arrive in motor order (descending priority, then ID). The first containing surface
+//! decides, including a surface with no drag of its own, which scales by 1. Containment is
+//! half-open on each axis, `x <= p < x + w`.
 
 use crate::swept::Grid;
 
@@ -84,8 +82,8 @@ mod tests {
         Floor::from_input(&[
             2.0, 3.0, 5.0, 7.0, // loot, prop
             0.0, 0.0, 10.0, 10.0, 0.5, // first in the motor's order wins
-            0.0, 0.0, 100.0, 100.0, 0.25, //
             50.0, 50.0, 10.0, 10.0, 1.0, // no drag of its own: scales by 1
+            0.0, 0.0, 100.0, 100.0, 0.25, //
         ])
     }
 
@@ -96,6 +94,9 @@ mod tests {
         assert_eq!(floor.damping(Class::Prop, 20.0, 5.0), Some([1.25, 1.75]));
         assert_eq!(floor.damping(Class::Prop, 200.0, 5.0), Some([5.0, 7.0]));
         assert_eq!(floor.damping(Class::None, 5.0, 5.0), None);
+        assert_eq!(floor.damping(Class::Prop, 55.0, 55.0), Some([5.0, 7.0]));
+        let indexed = floor.indexed();
+        assert_eq!(indexed.damping(Class::Prop, 55.0, 55.0), Some([5.0, 7.0]));
     }
 
     #[test]

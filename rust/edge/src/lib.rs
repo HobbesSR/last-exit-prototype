@@ -335,7 +335,7 @@ async fn serve_link(shared: &Arc<Shared>, stream: TcpStream) -> Result<(), Strin
     result
 }
 
-/// Reads Node's frames: ACCEPT first, then DELIVER and CLOSE for sessions.
+/// Reads Node's ACCEPT handshake, then routes DELIVER, CLOSE and SEND to sessions (24.5).
 async fn read_link(
     link: &Arc<Link>,
     reader: &mut tokio::net::tcp::OwnedReadHalf,
