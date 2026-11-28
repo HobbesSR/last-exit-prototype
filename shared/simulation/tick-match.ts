@@ -420,19 +420,20 @@ export class TickMatch {
     const discovery = s.content.discovery ? roofs : 0;
     const matchCore = core as MatchCore;
     const words = encodeSetup(setup), bytes = words.length * 8, buffer = matchCore.core_alloc(bytes) >>> 0;
+    if (buffer === 0) throw new Error('tick-match: the core refused the match setup');
     let pointer: number;
     let refused: { at: number; reason: string } | undefined;
     try {
-      if (buffer !== 0) new Float64Array(matchCore.memory.buffer, buffer, words.length).set(words);
+      new Float64Array(matchCore.memory.buffer, buffer, words.length).set(words);
       pointer = matchCore.match_new(buffer, words.length, swept, index, gates, discovery, discovery ? index : 0, discovery ? gates : 0, collision, roofs) >>> 0;
       if (pointer === 0) {
         const at = matchCore.match_setup_error_at() >>> 0;
-        const cap = buffer !== 0 ? Math.min(bytes, 256) : 0;
+        const cap = Math.min(bytes, 256);
         const len = cap > 0 ? matchCore.match_setup_error_reason(buffer, cap) >>> 0 : 0;
         const reason = len > 0 ? new TextDecoder().decode(new Uint8Array(matchCore.memory.buffer, buffer, len)) : '';
         refused = { at, reason };
       }
-    } finally { if (buffer !== 0) matchCore.core_free(buffer, bytes); }
+    } finally { matchCore.core_free(buffer, bytes); }
     if (refused) {
       const detail = refused.reason ? `: ${refused.reason} (word ${refused.at})` : '';
       throw new Error(`tick-match: the core refused the match setup${detail}`);
