@@ -413,22 +413,22 @@ a tick is `tick_begin`, Node's phase 2, then `tick_finish(intents)`, which now a
   (`*_call`). #1358 retired `combat_run`, `interactions_run`, `hazards_run`, `phase_seven_run` and their helpers.
   #1391 retired the remaining `actions_run` harness and advanced the WASM adapter to 56.
 - **<a id="dev-physics-lab-adapter"></a>Dev Physics Lab:** `/dev/physics` uses the same
-  [match tick as the room](../../#physics-lab-1391). Its setup springs and
+  [match tick as the room](../../27.2-tick-architecture.md#physics-lab-1391). Its setup springs and
   on-demand solver diagnostics are exercised by `tests/physics-playtest.browser.mjs`.
 - **At this stage, Node ran discovery after the call** (`advanceDiscovery`). A contestant stranded by the terminal
-  result stopped sampling on that tick. The [authoritative tick cutover](../../#the-cutover-3d4d)
+  result stopped sampling on that tick. The [authoritative tick cutover](../../27.2-tick-architecture.md#the-cutover-3d4d)
   retired this Node pass and kept its position after terminal resolution and rewind capture.
 - **Node applies each section** with that step's applier, now including `applyInteractions`, `applyHazards` and
   `applyFinish`. It reads a section the call did not reach (after a refusal) as empty. Phases 3 to 7 are timed as
   `sim.finish`.
 - **Removed:** `setInRunStops` and 6d.6c.2's A/B test. The tick no longer runs `phaseSix`; `phase-six.ts` itself, with
   `phase-five.ts` and `hazards.ts`, was deleted in #1358.
-- **Cost (6e.6):** the end-of-flip comparison found a repeatable whole-tick increase and boundary costs above the requested comparisons; see [42.76](../../) for the breakdown, limits and candidates. No optimization was made.
+- **Cost (6e.6):** the end-of-flip comparison found a repeatable whole-tick increase and boundary costs above the requested comparisons; see [42.76](../../42.76-state-flip-benchmark.md) for the breakdown, limits and candidates. No optimization was made.
 
 ## State flip plan and steps 2–6c.3c.1
 
 This section records the pre-cutover phases and their measurements. The live match has used
-[27.2's tick](../../#the-cutover-3d4d) since stage 3d.4d.
+[27.2's tick](../../27.2-tick-architecture.md#the-cutover-3d4d) since stage 3d.4d.
 
 **Decided 2026-11-19** (#1066). These were agent recommendations in brief 16852; Corey approved all nine
 (D1–D9) in comment 16861. The sequence is tracked under #1173.
@@ -442,17 +442,17 @@ tuned, so now is the time."
   fact-ordering rules.
 - **What follows.**
   1. A playtest checkpoint (#1280).
-  2. [27.1](../../), the mechanic inventory (#1281).
-  3. The governing design, [27.2](../../) (#1282): a state model, a shared effect
+  2. [27.1](../../27.1-tick-mechanic-inventory.md), the mechanic inventory (#1281).
+  3. The governing design, [27.2](../../27.2-tick-architecture.md) (#1282): a state model, a shared effect
      vocabulary, and stages over a frozen pre-state with one resolver and one apply.
   4. The tick built to that design (#1283). It is **built dark and cut over once** (Corey, 2026-11-22,
-     [17.7](../../) follow-ups 9–10). The new tick merges unwired. The frozen old tick keeps
+     [17.7](../../17.7-tick-resolution.md) follow-ups 9–10). The new tick merges unwired. The frozen old tick keeps
      `main` playable until one cutover PR switches to the new tick, re-baselines the fixture and triages the
-     tests ([27.2](../../#build-approach)).
+     tests ([27.2](../../27.2-tick-architecture.md#build-approach)).
   5. Phase 2 and discovery into the core (#1215).
   6. Projection and recording from the core, a test API with on-demand snapshots, and then the mirror's removal
      (#1284). For #1343, projection stays TypeScript over the core's output
-     ([27.2](../../#projection-and-knowledge-1343-1352)) until the Rust projection follow-up (#1357).
+     ([27.2](../../27.2-tick-architecture.md#projection-and-knowledge-1343-1352)) until the Rust projection follow-up (#1357).
 - **Its cost in the meantime.** The flip's measured cost (42.76) is accepted until then, and 42.76 is the
   tracker's baseline.
 - **Behaviour.** It may change where the design's conflict rules say so. The fixtures are re-baselined
@@ -542,7 +542,7 @@ tuned, so now is the time."
     library anyway."
 - **Compatibility.** The seven phases, roster order and `ordered(s)` order are kept, and
   `tests/tick-phases.test.js` stays their contract. The `Snapshot` type and the recording frame are built in Node,
-  unchanged: no schema or `WIRE_VERSION` change. Replays never resimulate ([26](../../#playback)),
+  unchanged: no schema or `WIRE_VERSION` change. Replays never resimulate ([26](../../26-recording-contract.md#playback)),
   so they are unaffected. Every step but Rapier's passes the fixture unchanged.
 - **Rapier's continuity proof (D8).** If moving Rapier moves the fixture, a bit-level proof across engines is
   impossible. Instead:
@@ -616,7 +616,7 @@ and the effects' lives, then per player in roster order runs respawn, transit ar
   with those phases (#1213), starting with the phase 3 loop (5c.2, #1238).
 - **Cost:** [42.63](../2026-11-27-pre-flip-evidence/42.63-phase-one-core-adapter.md). About 1.8 µs a tick: over 42.58's relative budget, because the
   rules are tiny, and about 0.06% of the tick. It is accepted under
-  [42.58's state-flip exception](../../#the-budget), which ends with the flip (#1214).
+  [42.58's state-flip exception](../../42.58-sight-core-adapter.md#the-budget), which ends with the flip (#1214).
 
 **Step 5 is staged** under #1213, each stage passing the fixture unchanged:
 - #1226: phase 4's glue;
@@ -942,7 +942,7 @@ TypeScript `applyEnvironment`, `finishMatch`, `recordRewind` and `asSeenBy` are 
   is admitted at the next tick's phase 1 as before. The tick no longer splices them off `s.projectiles`.
 - **`finishMatch` reports, Node writes.** The match's phase, the stranded statuses and the `match_finished` event stay
   Node's records until the flip. The call reports whether the match finished, the event's ID and who is stranded.
-  At this stage it ran after discovery and before the last sync. The live order since 6e.5c is in [27.1](../../#after-the-solve-through-publication).
+  At this stage it ran after discovery and before the last sync. The live order since 6e.5c is in [27.1](../../27.1-tick-mechanic-inventory.md#after-the-solve-through-publication).
 - **The rewind frames are the core's own.** `recordRewind` packs each player's position after the last sync, and the
   caster run reads the frames in place. `s.rewind` is gone from the game record; it never reached a snapshot or a
   recording. The window, `MAX_REWIND_TICKS`, is one constant in the core. `rewind.ts` keeps its own copy for

@@ -8,17 +8,16 @@ Current architecture reference for the Rust/Node boundaries, the `rust/` workspa
 - **Room host and map generation (Node):** hosts rooms, assembles/encodes frames and wire deltas, records replays, and runs `map/` generation.
 
 Corey's original direction is in [17.4](17.4-live-service.md) #18. The completed step-by-step state-flip (`#1066`, `#1214`) and pre-cutover port logs are archived in [the Rust tick migration history](archive/2026-11-28-rust-tick-migration/27-state-flip-history.md).
-inventories, reserves, reload, selection, weapon, keys or charging.
 
 ## Boundaries
 
-The backend has three natural cuts. They move in this order:
+The backend has three natural cuts:
 
-| Cut | What it holds | Determinism | Order |
+| Cut | What it holds | Determinism | Status |
 | --- | --- | --- | --- |
-| Network edge | Transport termination: QUIC, TLS, WebTransport sessions, datagram framing and size limits; later the WebSocket too | None. It touches no simulation, fixture or replay | First, a full conversion (#1095, [24.5](24.5-transport.md)) |
-| Core | The tick, geometry, navigation, physics ownership, projection: what each viewer may receive | The hard part (below) | Module by module through an adapter (#1175), then the state flip (#1066) |
-| Room host | Threads, scheduler, room lifecycle, delivery, recording, lobbies; encoding: the frame store's records, field lists, wire key, codec, deltas and acknowledgements | Follows the core | Last; native or hosting WASM is decided then |
+| Network edge | Transport termination: QUIC, TLS, WebTransport and WebSocket sessions, datagram framing and size limits | None. It touches no simulation, fixture or replay | Live (#1095, #1207, [24.5](24.5-transport.md)) |
+| Core | The tick, geometry, navigation, physics ownership, bots, projection: what each viewer may receive | The hard part (below) | Live through cutover (#1175, #1214, #1282, #1357); retained TS rules in #1222, #1241 |
+| Room host | Threads, scheduler, room lifecycle, delivery, recording, lobbies; encoding: the frame store's records, field lists, wire key, codec, deltas and acknowledgements | Follows the core | Node host; native or hosting WASM is a later cut |
 
 **Projection and encoding (#1357, an agent decision of 2026-11-26, comment 19240).** Projection is split between
 the core and the room host. This is boundary C of #1352. Corey's principle is the control plane in Node, and simulation
@@ -192,17 +191,11 @@ The adapter is what decides the cost. The rapier.js wrapper walks every collider
 graph cost a thread 150–200 ms to decode until #1089 packed it into buffers. Three rules follow:
 1. **Flat typed buffers, never object graphs.** Inputs and outputs live in WASM memory, and JavaScript reads
    views of them.
-2. **Leaves first, then the flip.**
-   - **Early:** pure functions with small inputs and outputs, so each adapter stays thin.
-   - **The flip:** once enough is ported, the world state moves into Rust memory and the tick crosses over.
-     JavaScript then reads a mirror rather than feeding functions. Its design was decided under #1066:
-     [The state flip](#the-state-flip).
-   - **When (Corey, 2026-11-18).** Not yet: the sight port's crossings were cheap ([42.58](42.58-sight-core-adapter.md)),
-     so #1092's deltas are built in Node behind the projection seam. The flip comes after #1092 closes, or earlier if
-     a better point appears. #1092 closed on 2026-11-19, with the deltas built (24.5 stage 3), so the flip is next,
-     starting with Rapier (#1192).
-3. **Measure early.** Port one per-tick module, measure its crossing cost against the TypeScript under the bench
-   lock, and set a budget before porting more. Crossings too costly are evidence to flip sooner.
+2. **Core-owned simulation state.** The core holds simulation state in Rust memory and runs the four-stage tick
+   ([27.2](27.2-tick-architecture.md)); Node keeps room hosting, frame assembly, and encoding, rather than feeding
+   per-phase functions or mirroring `Game` ([The state flip](#the-state-flip)).
+3. **Measure crossings.** Ported modules were benchmarked under the bench lock
+   ([42.58](42.58-sight-core-adapter.md), [42.76](42.76-state-flip-benchmark.md)).
 
 Port order is stability order:
 - **Math first;** every Rust module depends on it.
