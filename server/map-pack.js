@@ -33,6 +33,7 @@ export function packRuntimeMap(map, { deferContestant = true } = {}) {
     runtimeNavigation: packRuntimeNavigation(map, layers, { compact: deferContestant }) };
 }
 
+/** @param {any} value @returns {value is import('./room-worker-contract.ts').PackedMap} */
 export const isPackedMap = value => value?.kind === PACKED && value.bytes instanceof Uint8Array;
 
 /** The buffers to transfer with a packed map, each once: a copied or restored map's arrays may share one. */

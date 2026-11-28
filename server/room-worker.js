@@ -1,3 +1,4 @@
+// @ts-check
 // One room on its own thread (#1089): the room lifecycle (room.js) with its match, waiting yard, scheduler and
 // tick debt, and its recording worker as this thread's child, so no other room's work can delay its ticks or
 // its delivery, nor its work theirs. The host thread keeps sessions, sockets, validation, latency and the
@@ -17,17 +18,31 @@ import { createRoom } from './room.js';
 import { startScheduler } from './scheduler.js';
 import { fileReplayWriters } from './replay-store.js';
 import { mapHere } from './map-pack.js';
+import { asError, asPlainError, unexpectedRoomMessage } from './room-worker-contract.ts';
 
+/** @import { RoomCommand, RoomEvent, RoomEventBatch, RoomWorkerData } from './room-worker-contract.ts' */
+
+if (!parentPort) throw new Error('Room worker requires a parent port');
+const port = parentPort;
+/** @type {RoomWorkerData} */
 const { room: options, devTools, replays: replayOptions, replayFinishTimeoutMs, profile, wireKey } = workerData;
 profiler.enable(!!profile);
 
 const encoder = new TextEncoder();
-let events = [], payloads = [], payloadIndex = new Map(), scheduled = false, lastSummary;
+/** @type {RoomEventBatch['events']} */
+let events = [];
+/** @type {RoomEventBatch['payloads']} */
+let payloads = [];
+/** @type {Map<string | Uint8Array<ArrayBuffer>, number>} */
+let payloadIndex = new Map();
+/** @type {string | undefined} */
+let lastSummary;
+let scheduled = false;
 // The host's last report of each client's socket backlog, plus what this thread has sent it since.
 const backlog = new Map();
 let finalizing = 0, disposed = false, stopScheduler = () => {};
 
-const asPlainError = error => error instanceof Error ? { message: error.message, stack: error.stack } : { message: String(error) };
+/** @param {RoomEvent} event */
 function emit(event) {
   events.push(event);
   schedule();
@@ -46,11 +61,13 @@ function flush() {
   scheduled = false;
   report();
   if (!events.length) return;
-  const out = events, bytes = payloads;
+  /** @type {RoomEventBatch} */
+  const batch = { events, payloads };
   events = []; payloads = []; payloadIndex = new Map();
-  parentPort.postMessage({ events: out, payloads: bytes }, bytes.map(payload => payload.buffer));
+  port.postMessage(batch, batch.payloads.map(payload => payload.buffer));
 }
 
+/** @param {string} clientId @param {string | Uint8Array<ArrayBuffer>} payload @param {boolean} droppable */
 function deliver(clientId, payload, droppable) {
   const held = backlog.get(clientId) ?? 0;
   if (!deliverable(held, droppable)) return false;
@@ -67,6 +84,7 @@ function deliver(clientId, payload, droppable) {
 }
 
 // A fast frame for a session with datagrams (room-views.js): sent at once, never counted against the stream.
+/** @param {string} clientId @param {Uint8Array<ArrayBuffer>} payload */
 function datagram(clientId, payload) {
   if (!backlog.has(clientId)) return false;
   let index = payloadIndex.get(payload);
@@ -84,20 +102,43 @@ const room = createRoom({
   devTools,
   replayFinishTimeoutMs,
   wireKey,
-  reportError: error => emit(['error', asPlainError(error)]),
+  reportError,
   deliver,
   datagram,
-  closeClient: (clientId, code, reason) => { backlog.delete(clientId); emit(['close', clientId, code, reason]); },
-  onFinalization: completion => {
-    finalizing++;
-    emit(['finalizing']);
-    completion.finally(() => { finalizing--; emit(['finalized']); retireWhenDone(); });
-  },
+  closeClient,
+  onFinalization: trackFinalization,
   // The last report goes before `disposed`, since the host totals a retired room's counts from it.
-  onDispose: (_id, clientIds) => { disposed = true; report(); emit(['disposed', clientIds]); retireWhenDone(); },
+  onDispose,
 });
 
-room.onCreate(options).ready.then(() => emit(['ready']));
+/** @param {unknown} error */
+function reportError(error) { emit(['error', asPlainError(error)]); }
+
+/** @param {string} clientId @param {number} code @param {string} reason */
+function closeClient(clientId, code, reason) {
+  backlog.delete(clientId);
+  emit(['close', clientId, code, reason]);
+}
+
+/** @param {Promise<void>} completion */
+function trackFinalization(completion) {
+  finalizing++;
+  emit(['finalizing']);
+  void completion.finally(() => { finalizing--; emit(['finalized']); retireWhenDone(); });
+}
+
+/** @param {string} _id @param {string[]} clientIds */
+function onDispose(_id, clientIds) {
+  disposed = true;
+  report();
+  emit(['disposed', clientIds]);
+  retireWhenDone();
+}
+
+void room.onCreate(options).ready.then(
+  () => emit(['ready']),
+  error => { room.failMap(error); emit(['ready']); },
+);
 
 stopScheduler = startScheduler((elapsed, now) => {
   profiler.start('loop.tick');
@@ -108,10 +149,14 @@ stopScheduler = startScheduler((elapsed, now) => {
   profiler.frame();
 });
 
+/** @param {RoomCommand} message */
 function handle(message) {
   switch (message.op) {
-    case 'map': room.adoptMap(mapHere(message.map)); break;
-    case 'map-failed': room.failMap(Object.assign(new Error(message.error.message), message.error.stack ? { stack: message.error.stack } : {})); break;
+    case 'map':
+      try { room.adoptMap(mapHere(message.map)); }
+      catch (error) { room.failMap(error); }
+      break;
+    case 'map-failed': room.failMap(asError(message.error)); break;
     case 'join': {
       backlog.set(message.clientId, 0);
       const joined = room.onJoin(message.clientId, message.options, message.transport);
@@ -129,15 +174,29 @@ function handle(message) {
     case 'profile': profiler.enable(message.enabled); break;
     // This thread's profiler series, for the host's profile endpoint and summary (#1115).
     case 'profile-report': emit(['profile', message.requestId, { frames: profiler.frameCount(), series: profiler.report() }]); break;
-    case 'close':
-      stopScheduler();
-      room.close().then(() => emit(['closed']), error => { emit(['error', asPlainError(error)]); emit(['closed']); });
-      break;
+    case 'close': void closeRoom(); break;
+    default: unexpectedRoomMessage(message);
   }
 }
 
-parentPort.on('message', message => {
+async function closeRoom() {
+  stopScheduler();
+  try { await room.close(); }
+  catch (error) { reportError(error); }
+  emit(['closed']);
+}
+
+/** @param {RoomCommand} message */
+function receive(message) {
   try { handle(message); }
-  catch (error) { emit(['error', asPlainError(error)]); }
+  catch (error) {
+    // A partial join or takeover cannot be rolled back at this boundary.
+    if (message.op === 'join' || message.op === 'map' || message.op === 'map-failed') throw error;
+    reportError(error);
+    if (message.op === 'profile-report') emit(['profile', message.requestId, null]);
+  }
   schedule();
-});
+}
+
+port.on('message', receive);
+port.on('messageerror', error => { throw error; });

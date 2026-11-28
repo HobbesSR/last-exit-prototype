@@ -10,6 +10,8 @@ const throwIfAborted = signal => {
  * The writing half of the file archive: recordings into `directory`, each announced to `onPublished` with
  * its metadata once published. A room on its own thread (#1089) records through one of these, and its
  * thread tells the host's store, which lists and serves the archive, through `published`.
+ * @param {string} directory
+ * @param {(meta: import('../shared/protocol.ts').ReplayMeta) => void} [onPublished]
  */
 export function fileReplayWriters(directory, onPublished = () => {}) {
   return {

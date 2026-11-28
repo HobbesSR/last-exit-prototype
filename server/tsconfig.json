@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "lib": ["es2023", "es2024.promise"]
+  },
+  "include": ["room-thread.js", "room-worker.js", "../shared/vendor.d.ts"]
+}
