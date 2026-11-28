@@ -374,6 +374,8 @@ function knownOf(s: Game, actorOfPlayer: ReadonlyMap<PlayerId, number>, gateInde
 interface MatchExports {
   match_new(setup: number, setupLength: number, swept: number, sightIndex: number, gateSet: number,
     discoveryMap: number, discoveryIndex: number, discoveryGates: number, collision: number, roofs: number): number;
+  match_setup_error_at(): number;
+  match_setup_error_reason(out: number, cap: number): number;
   match_free(game: number): void;
   match_set_navigation(game: number, navigation: number): number;
   match_input(game: number, words: number): number;
@@ -418,12 +420,24 @@ export class TickMatch {
     const discovery = s.content.discovery ? roofs : 0;
     const matchCore = core as MatchCore;
     const words = encodeSetup(setup), bytes = words.length * 8, buffer = matchCore.core_alloc(bytes) >>> 0;
+    if (buffer === 0) throw new Error('tick-match: the core refused the match setup');
     let pointer: number;
+    let refused: { at: number; reason: string } | undefined;
     try {
       new Float64Array(matchCore.memory.buffer, buffer, words.length).set(words);
       pointer = matchCore.match_new(buffer, words.length, swept, index, gates, discovery, discovery ? index : 0, discovery ? gates : 0, collision, roofs) >>> 0;
+      if (pointer === 0) {
+        const at = matchCore.match_setup_error_at() >>> 0;
+        const cap = Math.min(bytes, 256);
+        const len = cap > 0 ? matchCore.match_setup_error_reason(buffer, cap) >>> 0 : 0;
+        const reason = len > 0 ? new TextDecoder().decode(new Uint8Array(matchCore.memory.buffer, buffer, len)) : '';
+        refused = { at, reason };
+      }
     } finally { matchCore.core_free(buffer, bytes); }
-    if (pointer === 0) throw new Error('tick-match: the core refused the match setup');
+    if (refused) {
+      const detail = refused.reason ? `: ${refused.reason} (word ${refused.at})` : '';
+      throw new Error(`tick-match: the core refused the match setup${detail}`);
+    }
     try {
       const local = navigation === undefined ? createRuntimeNavigation(core, map) : undefined;
       try {
