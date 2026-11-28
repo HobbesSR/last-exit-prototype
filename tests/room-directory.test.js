@@ -4,14 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_ROOMS } from '../server/room-directory.js';
 import { roomName, MAX_ROOM_NAME } from '../server/protocol.js';
-import { roomHarness, generatedMap } from './helpers/room-harness.js';
+import { roomHarness, generatedMap, roomPolicyMap } from './helpers/room-harness.js';
 import { readArena } from '../tools/room-arena.mjs';
 import { JSON_STATE_REFUSED, STALE_CLIENT_REASON, WIRE_VERSION } from '../shared/protocol.ts';
 
-// Directory policy tests use the pregenerated arena when they need a match.
-
 test('a room summary is plain public data: kind, phase, size, players and open places by role', async () => {
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const player = h.peer(); player.send({ type: 'match', role: 'gladiator', name: 'G' });
     const room = player.session.room; await room.ready;
@@ -29,7 +27,7 @@ test('everyone sees named and matchmade rooms not yet started; unnamed private a
   for (const devTools of ['none', 'owner', 'all']) {
     // The unnamed room only exercises listing policy. The other two go live.
     const pendingMap = new Promise(() => {});
-    const h = roomHarness({ devTools, reuseMaps: true, generateMap: seed => seed === 9 ? generatedMap(seed) : pendingMap });
+    const h = roomHarness({ devTools, fixtureMap: roomPolicyMap, generateMap: seed => seed === 9 ? roomPolicyMap(seed) : pendingMap });
     try {
       const priv = h.directory.createRoom(10), named = await h.created(9, false, undefined, 'Night shift');
       const player = h.peer(); player.send({ type: 'match' });
@@ -53,7 +51,7 @@ test('a room name is trimmed text of at most 24 characters, unique among open ro
   assert.equal(roomName({ name: '  Night   shift ' }), 'Night shift');
   assert.equal(roomName({ name: 'x'.repeat(24) }), 'x'.repeat(24)); assert.equal(roomName({ name: 'x'.repeat(25) }), false);
   assert.equal(roomName({ name: 7 }), false); assert.equal(roomName({ name: 'a\u0000b' }), false);
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const first = await h.created(9, false, undefined, 'Night shift');
     assert.equal(h.directory.nameTaken('NIGHT SHIFT'), true);
@@ -65,7 +63,7 @@ test('a room name is trimmed text of at most 24 characters, unique among open ro
 });
 
 test('matchmaking fills one room until no place is open, then makes another', async () => {
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const first = h.peer(); first.send({ type: 'match' });
     const room = first.session.room; await room.ready;
@@ -81,7 +79,7 @@ test('matchmaking fills one room until no place is open, then makes another', as
 test(`the directory holds at most ${MAX_ROOMS} rooms, and a finished one frees its place`, async () => {
   // Pending rooms count against capacity. Only the room that starts and finishes needs a match.
   const pendingMap = Promise.withResolvers();
-  const h = roomHarness({ generateMap: seed => seed === 9 ? generatedMap(seed) : pendingMap.promise });
+  const h = roomHarness({ generateMap: seed => seed === 9 ? roomPolicyMap(seed) : pendingMap.promise });
   try {
     const rooms = [h.directory.createRoom(9)];
     for (let i = 1; i < MAX_ROOMS; i++) rooms.push(h.directory.createRoom(10));
@@ -98,8 +96,9 @@ test(`the directory holds at most ${MAX_ROOMS} rooms, and a finished one frees i
 });
 
 test('a matchmaking request the server will not serve is answered, and makes no room', async () => {
+  const pendingMap = new Promise(() => {});
   for (const devTools of ['none', 'owner', 'all']) {
-    const h = roomHarness({ devTools, reuseMaps: true });
+    const h = roomHarness({ devTools, generateMap: () => pendingMap });
     try {
       // A stale page is told to reload, and JSON state needs dev tools, which only `all` grants a matchmade
       // join: it holds no owner key (24, State encoding).

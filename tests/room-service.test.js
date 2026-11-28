@@ -1,14 +1,14 @@
 import { itemLabel, ensureItemIdentity } from '../shared/item-instances.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generatedMap, roomHarness } from './helpers/room-harness.js';
+import { generatedMap, roomHarness, roomPolicyMap } from './helpers/room-harness.js';
 import { createMatch } from '../server/match.js';
 import { createGameRecord, PHYSICS_VERSION } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 
 test('three hunter places are advertised, admitted, reclaimed and recorded', async () => {
-  const h = roomHarness({ reuseMaps: true }), room = await h.created(9);
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), room = await h.created(9);
   try {
     const owner = h.joined(room, { ownerKey: room.ownerKey });
     const hunters = ['warden', 'specter', 'striker'].map(kit => h.joined(room, { role: 'gladiator', kit }));
@@ -40,11 +40,11 @@ test('three hunter places are advertised, admitted, reclaimed and recorded', asy
 });
 
 test('a player changes role and kit in the lobby, freeing their place to its roster bot, until the start', async () => {
-  const h = roomHarness({ reuseMaps: true }), room = await h.created(9);
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), room = await h.created(9);
   try {
     const owner = h.joined(room, { ownerKey: room.ownerKey, name: 'Owner' });
     const runner = h.joined(room, { name: 'Runner' }), id = runner.session.playerId;
-    const fresh = createGameRecord(9, generatedMap(9), room.content).players;
+    const fresh = createGameRecord(9, roomPolicyMap(9), room.content).players;
     const before = room.match.player(id);
     assert.equal(before.role, 'contestant');
 
@@ -84,7 +84,7 @@ test('a player changes role and kit in the lobby, freeing their place to its ros
 });
 
 test('a private match already under way admits only the role asked for', async () => {
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const { room } = await h.live();
     for (let i = 0; i < 3; i++) h.joined(room, { role: 'gladiator' });
@@ -95,7 +95,7 @@ test('a private match already under way admits only the role asked for', async (
 });
 
 test('matchmaking balances occupied fractions against three hunter places and fills all eleven slots', async () => {
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const match = role => { const p = h.peer(); p.send({ type: 'match', role }); return p; };
     const first = match('gladiator'), room = first.session.room;
@@ -132,7 +132,7 @@ test('match boundary preserves simulation output and returns detached commands, 
 });
 
 test('fake clock preserves debt, catch-up cap, every recorded tick and newest-only delivery', async () => {
-  const h = roomHarness({ reuseMaps: true }), { owner, writer, room } = await h.live(); owner.messages.length = 0;
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), { owner, writer, room } = await h.live(); owner.messages.length = 0;
   h.wake(25); assert.equal(room.match.tick, 0);
   h.wake(25); assert.equal(room.match.tick, 1);
   h.wake(450); assert.equal(room.match.tick, 6);
@@ -144,7 +144,7 @@ test('fake clock preserves debt, catch-up cap, every recorded tick and newest-on
 });
 
 test('room command recording owns each sanitized input independently of later ticks', async () => {
-  const h = roomHarness({ reuseMaps: true }), { owner, writer } = await h.live();
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), { owner, writer } = await h.live();
   owner.send({ type: 'input', seq: 1, interact: true, moveSlot: { from: 0, to: 5 }, hp: 999 });
   owner.send({ type: 'input', seq: 2, x: 1 }); h.wake(100);
   const inputs = writer.frames.slice(-2).flatMap(f => f.commands).filter(c => c.type === 'command');
@@ -159,7 +159,7 @@ test('room command recording owns each sanitized input independently of later ti
 });
 
 test('inventory gesture commands preserve source items in authoritative frames and recordings', async () => {
-  const h = roomHarness({ reuseMaps: true }), room = await h.room(), owner = h.joined(room, { ownerKey: room.ownerKey });
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), room = await h.room(), owner = h.joined(room, { ownerKey: room.ownerKey });
   const writer = h.writers.get(room.id);
   try {
     const game = room.game, player = game.players.find(p => p.id === owner.session.playerId);
@@ -198,7 +198,7 @@ test('inventory gesture commands preserve source items in authoritative frames a
 });
 
 test('fake sessions retain owner checks, spectator delay and safe live-session replacement', async () => {
-  const h = roomHarness({ reuseMaps: true }), { room, owner } = await h.live();
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), { room, owner } = await h.live();
   const denied = h.joined(room, { mode: 'spectator' }); assert.match(denied.messages[0].message, /owner key/);
   const eye = h.joined(room, { mode: 'spectator', ownerKey: room.ownerKey });
   assert.equal(eye.messages[0].state.tick, 0); assert.equal(eye.session.playerId, null);
@@ -214,7 +214,7 @@ test('fake sessions retain owner checks, spectator delay and safe live-session r
 });
 
 test('a roster is sent once per revision, and each state names the one it was projected against', async () => {
-  const h = roomHarness({ reuseMaps: true }), made = await h.room();
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), made = await h.room();
   // Each peer's raw messages in order: [type, revision] for whatever delivers a roster, and for each state (#1131).
   const ROSTERS = ['welcome', 'ready', 'seats'];
   const trail = p => p.rawMessages.filter(m => ROSTERS.includes(m.type) || m.type === 'state')

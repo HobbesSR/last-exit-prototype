@@ -7,6 +7,7 @@ import { defaultContent } from '../../shared/simulation/content.ts';
 import { attachPortalGraph, portalGraphOf } from '../../shared/navigation/portal-graph.ts';
 import { ARENA_SEED, readArena } from '../../tools/room-arena.mjs';
 import { readServerMessage } from '../../shared/wire-schema.ts';
+import { arena } from './arena.js';
 
 // These tests are about room policy with a fake clock, on the shipped content and the engine it runs (#920).
 // A physics match is built asynchronously, so a room is usable once `room.ready` settles: `room()`, `live()`
@@ -44,16 +45,25 @@ export function generatedMap(seed = 9, size = DEFAULT_LIVE_ZONE_SIZE) {
  */
 export const reusedMap = (_seed, size = DEFAULT_LIVE_ZONE_SIZE) => Promise.resolve(generatedMap(9, size));
 
+/** Open ground with a separate spawn for every seat in the shipped roster. */
+export function roomPolicyMap(seed) {
+  const spawns = Array.from({ length: 8 }, (_, i) => ({ x: 96 + i * 192, y: 96 }));
+  const hunterSpawns = Array.from({ length: 3 }, (_, i) => ({ x: 96 + i * 192, y: 1440 }));
+  return arena({ cols: 8, rows: 8, seed, spawns, hunterSpawns }).map;
+}
+
 /**
  * Fake time, peers and replay writers around a real room service and directory. `reuseMaps` is for
  * tests about room policy rather than maps: every room gets a copy of an already generated map, at
  * once as inline generation would, and a room that names no seed takes seed 9's, as from a pool.
- * Without it each room generates its own inline, or through the `generateMap` and `pool` given.
+ * `fixtureMap` supplies a fresh map to direct rooms and defaults for the directory's generator and pool.
+ * Without either option each room generates its own inline, or through the `generateMap` and `pool` given.
  */
-export function roomHarness({ finalize, reportError, reportReject = null, startWriter, generateMap, pool, reuseMaps = false, ...serviceOptions } = {}) {
-  if (reuseMaps) {
-    generateMap ??= generatedMap;
-    pool ??= { take: size => ({ seed: 9, map: generatedMap(9, size) }) };
+export function roomHarness({ finalize, reportError, reportReject = null, startWriter, generateMap, pool,
+  reuseMaps = false, fixtureMap = reuseMaps ? generatedMap : undefined, ...serviceOptions } = {}) {
+  if (fixtureMap) {
+    generateMap ??= fixtureMap;
+    pool ??= { take: size => ({ seed: 9, map: fixtureMap(9, size) }) };
   }
   let wall = 1000, monotonic = 0;
   const writers = new Map();
@@ -113,10 +123,9 @@ export function roomHarness({ finalize, reportError, reportReject = null, startW
   const joined = (room, extra = {}, transport = {}) => {
     const p = peer(transport); p.send({ type: 'join', room: room.id, ...extra }); return p;
   };
-  // A room with its match built: on a copy of the seed's shared map with `reuseMaps`, else generated inline.
-  // It never asks `generateMap`, which only the directory's rooms use: with both set, `h.room()` still takes the copy.
+  // A room with its match built. `generateMap` is only for directory rooms.
   const room = async (seed = 9) => {
-    const made = service.makeRoom(seed, false, DEFAULT_LIVE_ZONE_SIZE, reuseMaps ? generatedMap(seed) : undefined);
+    const made = service.makeRoom(seed, false, DEFAULT_LIVE_ZONE_SIZE, fixtureMap?.(seed, DEFAULT_LIVE_ZONE_SIZE));
     await made.ready; return service.rooms.get(made.id);
   };
   return { service, directory, writers, peer, joined, room,

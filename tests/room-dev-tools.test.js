@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roomHarness } from './helpers/room-harness.js';
+import { roomHarness, roomPolicyMap } from './helpers/room-harness.js';
 import { stateOf } from '../shared/simulation/tick.ts';
 
 function lobby(devTools) {
@@ -26,7 +26,7 @@ test('the dev view follows the server policy and sees the current directed frame
     assert.equal(owned.joined(mine, {}).messages.find(m => m.type === 'welcome').devTools, false, 'a joiner without the key is not offered it');
   } finally { await owned.service.close(); }
 
-  const h = roomHarness({ devTools: 'all', reuseMaps: true }), { room, owner, writer } = await h.live();
+  const h = roomHarness({ devTools: 'all', fixtureMap: roomPolicyMap }), { room, owner, writer } = await h.live();
   try {
     assert.equal(owner.messages.find(m => m.type === 'welcome').devTools, true);
     const dev = h.joined(room, { mode: 'dev' }), welcome = dev.messages[0];
@@ -46,7 +46,7 @@ test('the dev view follows the server policy and sees the current directed frame
 });
 
 test('a dev pause stops only its own room, drops owed time and leaves one mark', async () => {
-  const h = roomHarness({ devTools: 'all', reuseMaps: true }), { room, owner, writer } = await h.live(), other = await h.live();
+  const h = roomHarness({ devTools: 'all', fixtureMap: roomPolicyMap }), { room, owner, writer } = await h.live(), other = await h.live();
   try {
     const dev = h.joined(room, { mode: 'dev' });
     h.wake(100); const tick = room.match.tick;
@@ -68,7 +68,7 @@ test('a dev pause stops only its own room, drops owed time and leaves one mark',
     assert.equal(writer.marks.filter(m => m.kind === 'pause').length, 2, 'ending a paused match settles its pause');
   } finally { await h.service.close(); }
 
-  const closed = roomHarness({ devTools: 'owner', reuseMaps: true }), shut = await closed.live();
+  const closed = roomHarness({ devTools: 'owner', fixtureMap: roomPolicyMap }), shut = await closed.live();
   try {
     const guest = closed.joined(shut.room, {}), before = shut.room.match.tick;
     guest.send({ type: 'dev', action: 'pause' }); closed.wake(100);
@@ -126,7 +126,7 @@ test('a dev teleport moves any active player to open ground, is recorded, and sh
 });
 
 test('teleports in a paused room never shorten the spectator delay', async () => {
-  const h = roomHarness({ devTools: 'owner', reuseMaps: true }), { room, owner } = await h.live();
+  const h = roomHarness({ devTools: 'owner', fixtureMap: roomPolicyMap }), { room, owner } = await h.live();
   try {
     for (let i = 0; i < 100; i++) h.wake(50);
     const eye = h.joined(room, { mode: 'spectator', ownerKey: room.ownerKey });
@@ -140,7 +140,7 @@ test('teleports in a paused room never shorten the spectator delay', async () =>
 });
 
 test('each connection reads state in the encoding it negotiated, and JSON only with dev tools', async () => {
-  const closed = roomHarness({ reuseMaps: true }), shut = await closed.live();
+  const closed = roomHarness({ fixtureMap: roomPolicyMap }), shut = await closed.live();
   try {
     // Binary by default: the welcome confirms it and every state message is the codec's bytes (24.1).
     assert.equal(shut.owner.messages.find(m => m.type === 'welcome').stateEncoding, 'binary');
@@ -158,6 +158,7 @@ test('each connection reads state in the encoding it negotiated, and JSON only w
     assert.match(owned.joined(mine, { stateEncoding: 'json' }).messages[0].message, /debug encoding/);
   } finally { await owned.service.close(); }
 
+  // Compare both encodings on the same populated frames from the pregenerated arena.
   const h = roomHarness({ devTools: 'all', reuseMaps: true }), { room } = await h.live();
   try {
     const text = h.joined(room, { mode: 'dev', stateEncoding: 'json' }), bytes = h.joined(room, { mode: 'dev' });
