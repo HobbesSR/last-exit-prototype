@@ -42,7 +42,11 @@ const UNSTARTED_ROOM_IDLE_MS = 180000;
 const RECORDING_OPEN_TIMEOUT_MS = 5000;
 const MAX_SPECTATORS = 24;
 
-const byRole = count => Object.fromEntries(ROLES.map(role => [role, count(role)]));
+/** @import { JoinResult, RoomSummary, RoomWorkerData } from './room-worker-contract.ts' */
+/** @import { GameMap, Role } from '../shared/types.ts' */
+
+/** @param {(role: Role) => number} count */
+const byRole = count => /** @type {Record<Role, number>} */ (Object.fromEntries(ROLES.map(role => [role, count(role)])));
 
 /**
  * Single-room lifecycle shaped around Colyseus-style hooks (`onCreate`, `onJoin`, `onLeave`,
@@ -54,6 +58,17 @@ const byRole = count => Object.fromEntries(ROLES.map(role => [role, count(role)]
  * - Waiting-yard simulation to match handoff (`waiting` -> `match`) in `startMatch()`
  * - Reconnect / takeover and rotating `resumeKey` handling (`resumes`) in `onJoin()`
  * - Historical spectator projection and keyframe delivery in `view()` and `room-views.js`
+ * @param {{
+ *   replays?: ReturnType<typeof import('./replay-store.js').fileReplayWriters>,
+ *   devTools?: RoomWorkerData['devTools'], wallNow?: typeof Date.now, reportError?: (error: unknown) => void,
+ *   replayFinishTimeoutMs?: number | undefined, setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout,
+ *   matchFactory?: typeof createMatch, wireKey?: RoomWorkerData['wireKey'],
+ *   deliver?: (id: string, payload: string | Uint8Array<ArrayBuffer>, droppable: boolean) => boolean,
+ *   datagram?: (id: string, payload: Uint8Array<ArrayBuffer>) => boolean,
+ *   closeClient?: (id: string, code: number, reason: string) => void,
+ *   onFinalization?: (completion: Promise<void>) => void,
+ *   onDispose?: (id: string, clientIds: string[]) => void,
+ * }} [options]
  */
 export function createRoom({
   replays,
@@ -115,6 +130,8 @@ export function createRoom({
    * Initialize the room from plain creation options. `map` may be a generated map, a promise of
    * one (#258), omitted for inline generation, or deferred via `deferredMap: true` + `adoptMap`/`failMap`.
    * Returns only a plain room descriptor, never the mutable room instance.
+   * @param {Partial<RoomWorkerData['room']> & { map?: GameMap | Promise<GameMap> }} [options]
+   * @returns {{ id: string, ownerKey: string, seed: number, size: RoomWorkerData['room']['size'], name: string | null, ready: Promise<void> }}
    */
   function onCreate({
     id,
@@ -404,12 +421,14 @@ export function createRoom({
     if (state.recordingStatus) send(client, state.recordingStatus);
   }
 
+  /** @returns {Extract<JoinResult, { ok: false }>} */
   function refuseJoin(clientId, reason) {
     deliverTo(clientId, errorMessage(reason));
     return { ok: false, reason };
   }
 
   // A client that holds no slot counts against spectator capacity; `fields` say what it may see.
+  /** @returns {JoinResult} */
   function admitWatcher(clientId, fields, buildMessage) {
     if (state.spectators >= MAX_SPECTATORS) return refuseJoin(clientId, 'This arena has no spectator capacity left.');
     const client = makeClientRecord(clientId, fields);
@@ -441,6 +460,7 @@ export function createRoom({
     }));
   }
 
+  /** @returns {JoinResult} */
   function joinPlayer(clientId, owner, options, transport) {
     const asked = options.role === 'gladiator' ? 'gladiator' : 'contestant';
     // Before the start a full side falls back to the other, since the lobby lets a player change (#235).
@@ -762,7 +782,9 @@ export function createRoom({
     return state.closingPromise;
   }
 
-  /** Public summary for the room directory (`null` once finished or disposed). */
+  /** Public summary for the room directory (`null` once finished or disposed).
+   * @returns {RoomSummary | null}
+   */
   function summary() {
     if (!state || state.finished || state.disposed) return null;
     return {
