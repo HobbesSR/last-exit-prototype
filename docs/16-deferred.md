@@ -56,6 +56,10 @@ Deferred within map generation, by Corey's answers in [17](17-open-questions.md)
   Obligations are passability only.
 - **Loot as a macro concern:** "that can be added in later" (2026-09-28).
   Regions place loot.
+- **Loot novelty:** a second loot dimension beside tier, for items that are mechanically
+  novel rather than stronger, weighted only by distance from the map's horizontal centre
+  line. Leave room for it, but it waits until the "bread and butter" loot set has been
+  authored ([17.8](17.8-loot-rework.md), #1431).
 - **Primitive sets:** what declarations become physically in each part of the
   map ([52](52-map-primitives-and-library.md)).
 - **Zone-driven hazards,** and builders with no region to attach to
