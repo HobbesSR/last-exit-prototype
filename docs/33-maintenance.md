@@ -14,6 +14,7 @@ it restates something in another numbered file; if it does, link the number inst
 | --- | --- |
 | A gameplay rule, capacity, or balance number | [14](14-match-rules.md), and the F-## or P-## row it satisfies |
 | A newly accepted feature or a status change | [13](13-accepted-features.md) |
+| What bots would need in order to play a mechanic | [18](18-bot-intelligence.md), as a register entry, never a mandate |
 | An answer to an open question | The relevant record under [17](17-open-questions.md), verbatim, then the requirement row it becomes |
 | Module structure, ownership, or a contract | The relevant 2x file or decimal child; [20](20-micro-generation.md) and [22](22-ownership.md) route by concern |
 | A map generation decision: the chain, the library model, artifacts or tools | The relevant 5x file. The micro half stays in 19 and 20 |
