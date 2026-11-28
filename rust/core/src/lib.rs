@@ -4,8 +4,6 @@
 //! The WASM module uses plain exports, not wasm-bindgen: the adapter passes flat typed buffers in
 //! WASM memory (docs/27, rule 1), so there is no generated JavaScript glue to keep in step.
 
-mod action_combat;
-mod action_equipment;
 mod action_types;
 mod boundary;
 pub mod collision;
@@ -17,7 +15,6 @@ mod hooks;
 mod item_allocation;
 mod math;
 mod navigation;
-mod phase_three;
 mod physics;
 mod placement;
 mod players;
@@ -45,7 +42,7 @@ use std::slice;
 /// 51: private bot routes move from the completed tick to `match_bot_routes` (27.2, #1338).
 /// 52: the setup carries arranged knowledge for scenarios (27.2 "Test API", #1358).
 /// 55: retire old-world phase 5, 6, 7, hazard and gate-detail exports (#1358).
-pub const ADAPTER_VERSION: u32 = 55;
+pub const ADAPTER_VERSION: u32 = 56;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -789,61 +786,6 @@ pub unsafe extern "C" fn physics_solid_contact(
     unsafe { hooks::solid_contact(&mut *world, &*swept, &*gates, [ax, ay], [bx, by], radius) }
 }
 
-/// Phase 3's reusable per-world flat input (27, step 5c.2).
-/// # Safety
-/// `world` is a live world handle; returned views expire on the next growing core call.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn actions_input(world: *mut world::World, len: usize) -> *mut f64 {
-    // SAFETY: the caller owns the live world.
-    let actions = unsafe { &mut (*world).actions };
-    actions.input.resize(len, 0.0);
-    actions.input.as_mut_ptr()
-}
-/// Upload the match-pinned phase 3 rules in the input.
-/// # Safety
-/// The input holds the complete phase_three configuration layout.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn actions_configure(world: *mut world::World) {
-    // SAFETY: the caller owns the live world and complete input.
-    unsafe { (*world).actions.configure() }
-}
-/// Run phase 3, a shared attack, or a transactional drop plan. `swept` may be null unless the loop syncs its drops in
-/// the run (#1214 stage 6d.6b).
-/// # Safety
-/// All handles are live, disjoint, and the input and gate mask are complete.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn actions_run(
-    world: *mut world::World,
-    map: *mut collision::CollisionMap,
-    index: *const sight::SightIndex,
-    gates: *mut sight::GateSet,
-    swept: *const swept::SweptMap,
-) -> *const f64 {
-    // SAFETY: these handles are owned by the calling game.
-    unsafe {
-        let w = &mut *world;
-        actions_call(w, &mut *map, &*index, &mut *gates, swept.as_ref());
-        w.actions.output.as_ptr()
-    }
-}
-
-/// Phase 3 over `w.actions.input` (`actions_run`, and `tick_finish`'s phase 3): the run, then the player store takes its
-/// writes (#1214 stage 6c.2); the run applied the hooks' and shots' facts to the world itself (6d.6b, 6e.3).
-fn actions_call(
-    w: &mut world::World,
-    map: &mut collision::CollisionMap,
-    index: &sight::SightIndex,
-    gates: &mut sight::GateSet,
-    swept: Option<&swept::SweptMap>,
-) {
-    // Move the buffers out so the phase can mutate the world's bodies without aliasing its own storage.
-    let mut actions = std::mem::take(&mut w.actions);
-    actions.run(w, map, index, gates, swept);
-    w.actions = actions;
-    let mode = w.actions.input.first().copied().unwrap_or(0.0);
-    w.players.apply_actions(mode, &w.actions.output);
-}
-
 /// The lock mask, one byte per gate (`GateSet::locked`), written as the open mask is.
 /// # Safety
 /// `gates` is live.
@@ -882,39 +824,6 @@ pub unsafe extern "C" fn physics_launch(world: *mut world::World, count: usize) 
 pub unsafe extern "C" fn physics_hooks_load(world: *mut world::World, count: usize) {
     // SAFETY: the caller's contract.
     unsafe { (*world).load_hooks(count) }
-}
-/// The world's hooks in the upload's layout, written into the boundary output, for tests; the count is the output's
-/// length over `world::HOOK_RECORD`.
-/// # Safety
-/// `world` is live; the view expires on the next call into the world.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_hooks_dump(world: *mut world::World) -> *const f64 {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    let mut out = std::mem::take(&mut w.boundary_output);
-    out.clear();
-    out.push(w.hooks.len() as f64);
-    for h in &w.hooks {
-        out.extend_from_slice(&[
-            f64::from(h.key),
-            h.caster,
-            h.x,
-            h.y,
-            h.dx,
-            h.dy,
-            h.travelled,
-            h.started,
-            h.phase,
-            h.generation_a,
-            h.target,
-            h.target_key,
-            h.generation_b,
-            h.hit_tick,
-            h.desired,
-        ]);
-    }
-    w.boundary_output = out;
-    w.boundary_output.as_ptr()
 }
 /// `enqueuePhysicsImpulse` in the core, after JavaScript's validation and sync (`World::enqueue_impulse`, #1214 stage
 /// 6d.5); a refusal code, or 0.
@@ -983,47 +892,6 @@ pub unsafe extern "C" fn physics_queues_dump(world: *mut world::World) -> *const
     w.boundary_output = out;
     w.boundary_output.as_ptr()
 }
-/// Replace the projectiles and the pending spawns with `count` and `pending` rows (8 words each) from
-/// the boundary input (#1214 stage 6e.3), when Node changed its list without the facts.
-/// # Safety
-/// `world` is live and its boundary input holds the rows.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn projectiles_load(world: *mut world::World, count: usize, pending: usize) {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    let rows: Vec<[f64; 8]> = w.boundary_input[..(count + pending) * 8]
-        .as_chunks::<8>()
-        .0
-        .to_vec();
-    w.projectiles = rows[..count].to_vec();
-    w.pending_spawns = rows[count..].to_vec();
-}
-/// Phase 1: the pending spawns enter the projectiles, in order (`s.projectiles.push(...pendingSpawns)`, 6e.3).
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn projectiles_spawn(world: *mut world::World) {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    let spawns = std::mem::take(&mut w.pending_spawns);
-    w.projectiles.extend(spawns);
-}
-/// The projectiles then the pending spawns, written into the boundary output for tests: their counts, then the rows.
-/// # Safety
-/// `world` is live; the view expires on the next call into the world.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn projectiles_dump(world: *mut world::World) -> *const f64 {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    let mut out = std::mem::take(&mut w.boundary_output);
-    out.clear();
-    out.extend_from_slice(&[w.projectiles.len() as f64, w.pending_spawns.len() as f64]);
-    for row in w.projectiles.iter().chain(&w.pending_spawns) {
-        out.extend_from_slice(row);
-    }
-    w.boundary_output = out;
-    w.boundary_output.as_ptr()
-}
 /// Node's registrations (`registry::REGISTRATION` words each) from the boundary input into the world's item registry
 /// (#1214 stage 6e.1); `replace` starts it afresh. From then on the runs read it.
 /// # Safety
@@ -1041,21 +909,6 @@ pub unsafe extern "C" fn item_registry_add(world: *mut world::World, count: usiz
         registry.insert(r[0], r[1], r[2]);
     }
     w.registry_live = true;
-}
-/// The world's item registry (`Registry::dump`), written into the boundary output, for tests: the count of IDs, then
-/// `id, key` per ID by bits, then the reserved phases' count and phases.
-/// # Safety
-/// `world` is live; the view expires on the next call into the world.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn item_registry_dump(world: *mut world::World) -> *const f64 {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    let mut out = std::mem::take(&mut w.boundary_output);
-    out.clear();
-    out.push(w.registry.len() as f64);
-    w.registry.dump(&mut out);
-    w.boundary_output = out;
-    w.boundary_output.as_ptr()
 }
 /// The ground store's input buffer, resized for `count` records (`ground::Ground`, #1214 stage 6d.1).
 /// # Safety
@@ -1087,66 +940,6 @@ pub unsafe extern "C" fn ground_write(world: *mut world::World, op: u32, at: usi
         3 => w.ground.replace(at),
         _ => panic!("unknown ground write {op}"),
     }
-}
-/// The ground store in the upload's layout (`ground::Ground::dump`), for tests; the count is `ground_count`'s.
-/// # Safety
-/// `world` is live; the view expires on the next call into the store.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn ground_dump(world: *mut world::World) -> *const f64 {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).ground.dump().as_ptr() }
-}
-/// How many records the ground store holds.
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn ground_count(world: *const world::World) -> usize {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).ground.len() }
-}
-/// Phase 4's write-back to the player store, from the world's last step output (`players::Players::after_step`, #1214
-/// stage 6c.2). Call it right after `physics_step`, before any other call reuses the world's output.
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn players_after_step(world: *mut world::World) {
-    // SAFETY: the caller's contract.
-    unsafe {
-        let w = &mut *world;
-        w.players.after_step(&w.output);
-    }
-}
-/// Phase 4's ground poses from the world's last step output (`World::item_poses_after_step`, #1214 stage 6e.4), written
-/// into the boundary output: the count of moved records, then `id, x, y` each. Call it right after `players_after_step`.
-/// # Safety
-/// `world` is live; the view expires on the next call into the world.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn ground_poses_after_step(world: *mut world::World) -> *const f64 {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    let moved = w.item_poses_after_step();
-    let mut out = std::mem::take(&mut w.boundary_output);
-    out.clear();
-    out.push((moved.len() / 3) as f64);
-    out.extend_from_slice(&moved);
-    w.boundary_output = out;
-    w.boundary_output.as_ptr()
-}
-/// The player store in the upload's layout (`players::Players::dump`), for tests; the count is `players_count`'s.
-/// # Safety
-/// `world` is live; the view expires on the next call into the store.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn players_dump(world: *mut world::World) -> *const f64 {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).players.dump().as_ptr() }
-}
-/// How many players the store holds.
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn players_count(world: *const world::World) -> usize {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).players.len() }
 }
 /// The player store's upload buffer, resized to `words`: every fixed row, then each equipment (`players::Players`, #1214 stage 6c).
 /// # Safety

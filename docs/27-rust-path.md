@@ -406,13 +406,11 @@ a tick is `tick_begin`, Node's phase 2, then `tick_finish(intents)`, which now a
   The serial, the item serials and the slots are threaded through the call.
 - **Phase 7 runs in the call:** the sync, `finishMatch`, the second sync, and the rewind frame. `actions_run`,
   `combat_run`, `interactions_run`, `hazards_run` and `phase_seven_run` shared their bodies with `tick_finish`
-  (`*_call`); `combat_run`, `interactions_run`, `hazards_run`, `phase_seven_run` and their `*_call` helpers all retired in #1358 (only `actions_run` stays for the dev physics lab).
-- **<a id="dev-physics-lab-adapter"></a>Dev physics lab adapter (Corey, 2026-11-26, #1279 / #1358):**
-  `shared/simulation/phase-three.ts` and `actions_run` are intentionally retained solely as the lab-only adapter for
-  `/dev/physics` (`public/dev/physics-lab-model.js`), rather than adding lab-only seams (Scene E's spring jelly, free
-  test impulses, and solver contact/force overlays) to `tick::Match` or retiring the lab. `public/dev/physics-lab-model.js`
-  is the sole caller; `tests/physics-playtest.browser.mjs` exercises the adapter through `/dev/physics`, and production
-  matches and other tests no longer call `phaseThree` or `actions_run`.
+  (`*_call`). #1358 retired `combat_run`, `interactions_run`, `hazards_run`, `phase_seven_run` and their helpers.
+  #1391 retired the remaining `actions_run` harness and advanced the WASM adapter to 56.
+- **<a id="dev-physics-lab-adapter"></a>Dev Physics Lab:** `/dev/physics` uses the same
+  [match tick as the room](27.2-tick-architecture.md#physics-lab-1391). Its setup springs and
+  on-demand solver diagnostics are exercised by `tests/physics-playtest.browser.mjs`.
 - **At this stage, Node ran discovery after the call** (`advanceDiscovery`). A contestant stranded by the terminal
   result stopped sampling on that tick. The [authoritative tick cutover](27.2-tick-architecture.md#the-cutover-3d4d)
   retired this Node pass and kept its position after terminal resolution and rewind capture.
@@ -1064,7 +1062,7 @@ and event and effect records in the leaf `event-records.ts`, so the core adapter
 
   | Rule and core owner | Remaining TypeScript caller | Equality evidence | One owner again |
   | --- | --- | --- | --- |
-  | Phase 3 lab adapter, `phase_three.rs` (`actions_run`) | `shared/simulation/phase-three.ts` (`phaseThree`), called only by `public/dev/physics-lab-model.js` for `/dev/physics` | Rules execute in `phase_three.rs`; `tests/physics-playtest.browser.mjs` exercises the lab | Settled (Corey, 2026-11-26, #1279 / #1358): kept as lab-only adapter |
+  | Phase 3 lab adapter, `phase_three.rs` (`actions_run`) | Retired with `shared/simulation/phase-three.ts` | `tests/physics-playtest.browser.mjs` exercises the Lab on the match tick | Closed (#1391) |
   | Motor, `action_combat::motor` | Client prediction (`public/physics-prediction.js`) and the waiting-room simulation (`shared/simulation/waiting.ts`), via `movementSpeed` and `characterMotor` | `tests/fixtures/motor-parity.txt` holds one table (roles, boost/stun/sneak, zero input, surface ties) that `physics-prediction-contract` checks `characterMotor` and `movementSpeed` against and `tick/motor.rs` (`motor_matches_the_parity_table`) checks the core's `motor` against; parameters are shared | Settled (Corey, 2026-11-26, #1241): replace the duplicate TypeScript arithmetic with specific, batched core interface(s) for external callers rather than retaining parity copies |
   | Utility outcome, `action_combat::attack` | None: the bots' preview and the bare-record attack retired (#1358) | `utility-use` holds that a bot commits a use only when it applies and its cooldown allows, and the core's own tests hold the caps and refusal | Done |
   | Contestant attack/hearing, `action_combat::attack` and `phase_three.rs` | None: `combat.ts`'s `attack`, `hearing.ts`'s `hearShot`, and `action-parity` retired (#1358) | Native `tick/` combat and hearing tests and frozen characterization cover live calls | Closed (#1358) |
