@@ -79,7 +79,7 @@ const PRESENCE: Record<PlayerStatus, Presence> = {
 
 function refuse(why: string): never { throw new RangeError(`tick-match: ${why}`); }
 
-/** A contestant's kit is inert in the old tick (skills and melee are gladiator-only, `action_combat.rs`'s `p.role == 0.0` return), and the new tick's `Kit` is `None` for them (`tick/tests.rs`). */
+/** Only gladiators bring a kit into the core match. */
 const kitOf = (p: Player): Kit | null => p.role === 'gladiator' ? p.kit : null;
 
 /**
@@ -150,7 +150,7 @@ function tuningOf(s: Game): Tuning {
   const kit = (k: Kit) => c.kits[k] ?? { damage: 0, cooldown: 0 };
   return {
     movement: {
-      // The old motor's speeds are per tick times HZ (`action_combat.rs`'s `motor`).
+      // The core motor (`tick/motor.rs`) takes speed per second, while MOVEMENT_SPEED uses speed per tick.
       motor: { baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
         boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost], stun: MOVEMENT_SPEED.stun, sneak: MOVEMENT_SPEED.sneak,
         acceleration: a.acceleration, braking: a.braking },

@@ -42,6 +42,8 @@ use std::slice;
 /// 51: private bot routes move from the completed tick to `match_bot_routes` (27.2, #1338).
 /// 52: the setup carries arranged knowledge for scenarios (27.2 "Test API", #1358).
 /// 55: retire old-world phase 5, 6, 7, hazard and gate-detail exports (#1358).
+/// 56: retire the phase-three harness and 13 other store and debug exports, and add
+/// `match_lab_spring`, `match_lab_impulse` and `match_lab_diagnostics` (#1391).
 pub const ADAPTER_VERSION: u32 = 56;
 
 /// Exported to JavaScript as `adapter_version`.
@@ -1099,11 +1101,13 @@ pub unsafe extern "C" fn match_step(game: *mut tick::codec::LiveMatch) -> *const
 
 /// Arrange a permanent spring in the Physics Lab's match. The six input words are the two prop
 /// IDs, rest length, stiffness, damping and force limit. Returns 1 when accepted.
+/// Lab reruns arrange these springs during setup. Match snapshots omit them.
 ///
 /// # Safety
 /// `game` is live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn match_lab_spring(game: *mut tick::codec::LiveMatch) -> u32 {
+    // SAFETY: the caller's contract.
     unsafe { u32::from((*game).lab_spring()) }
 }
 
@@ -1118,6 +1122,7 @@ pub unsafe extern "C" fn match_lab_impulse(
     x: f64,
     y: f64,
 ) -> u32 {
+    // SAFETY: the caller's contract.
     unsafe { u32::from((*game).lab_impulse(actor, x, y)) }
 }
 
@@ -1128,6 +1133,7 @@ pub unsafe extern "C" fn match_lab_impulse(
 /// `game` is live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn match_lab_diagnostics(game: *mut tick::codec::LiveMatch) -> *const f64 {
+    // SAFETY: the caller's contract.
     unsafe {
         (*game).lab_diagnostics();
         (*game).output().as_ptr()

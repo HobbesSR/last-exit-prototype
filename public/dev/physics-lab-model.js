@@ -260,7 +260,7 @@ export class PhysicsLab {
       trace: this.trace, frames: this.frames, contacts: this.contacts, forces: this.forces });
   }
   async import(record) {
-    if (record?.format === 'last-exit-physics-lab-1') throw new RangeError('this recording requires the pre-tick_step Physics Lab');
+    if (record?.format === 'last-exit-physics-lab-1') throw new RangeError('open this v1 recording in the Physics Lab at revision 38cbd27e');
     if (record?.format !== LAB_FORMAT || !Array.isArray(record.trace) || !Array.isArray(record.frames)
       || record.trace.length > MAX_ACTIONS || record.frames.length > MAX_TICKS + 1) throw new RangeError('invalid lab recording');
     await this.start({ scene: record.scene, seed: record.seed, map: record.map, content: record.content });

@@ -36,7 +36,7 @@ pub enum EffectKind {
     Grapple,
 }
 
-/// Effect radii (`action_combat.rs` and the retired phase engines).
+/// Radii for the visual effects derived from match events.
 const SLASH: f64 = 55.0;
 const SLASH_REACH: f64 = 30.0;
 const SHOCK: f64 = 130.0;

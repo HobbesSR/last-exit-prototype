@@ -70,6 +70,9 @@ try {
   const tuned = JSON.parse(await page.locator('#recording').inputValue());
   assert.equal(tuned.content.actorPhysics.acceleration, 3000);
   assert.equal(tuned.trace.length, 0);
+  await page.locator('#recording').fill(JSON.stringify({ format: 'last-exit-physics-lab-1' }));
+  await page.getByRole('button', { name: 'Import and rerun' }).click();
+  await page.waitForFunction(() => document.querySelector('#status').textContent.includes('38cbd27e'));
   await page.locator('#recording').fill(JSON.stringify(exportA));
   await page.getByRole('button', { name: 'Import and rerun' }).click();
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('retained frames match'));
