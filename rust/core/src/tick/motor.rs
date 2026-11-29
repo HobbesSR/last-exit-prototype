@@ -85,6 +85,80 @@ pub fn motor<'a>(
     }
 }
 
+/// Batched motor query for external callers (prediction and waiting yard).
+/// Surfaces are pre-sorted by priority descending then UTF-16 ID ascending on upload.
+pub struct MotorQuery {
+    surfaces: Vec<MotorSurface>,
+    input: Vec<f64>,
+    output: Vec<f64>,
+}
+
+impl MotorQuery {
+    pub fn new(surface_words: &[f64]) -> Self {
+        let surfaces = surface_words
+            .chunks_exact(7)
+            .map(|w| MotorSurface {
+                id: String::new(),
+                priority: 0.0,
+                origin: [w[0], w[1]],
+                size: [w[2], w[3]],
+                speed: w[4],
+                traction: w[5],
+                braking: w[6],
+                drag: None,
+            })
+            .collect();
+        Self {
+            surfaces,
+            input: Vec::new(),
+            output: Vec::new(),
+        }
+    }
+
+    pub fn input(&mut self, words: usize) -> &mut [f64] {
+        self.input.resize(words, 0.0);
+        &mut self.input
+    }
+
+    pub fn run(&mut self, use_surfaces: bool, actor_count: usize) -> &[f64] {
+        assert!(self.input.len() >= 8 + actor_count * 6);
+        let tuning = MotorTuning {
+            base_speed: [self.input[0], self.input[1]],
+            boost: [self.input[2], self.input[3]],
+            stun: self.input[4],
+            sneak: self.input[5],
+            acceleration: self.input[6],
+            braking: self.input[7],
+        };
+        let surfaces: &[MotorSurface] = if use_surfaces { &self.surfaces } else { &[] };
+        self.output.clear();
+        self.output.reserve(actor_count * 3);
+        for actor in self.input[8..8 + actor_count * 6].chunks_exact(6) {
+            let flags = actor[5] as u32;
+            let result = motor(
+                &tuning,
+                surfaces,
+                MotorInput {
+                    kind: if actor[0] == 0.0 {
+                        ActorKind::Contestant
+                    } else {
+                        ActorKind::Gladiator
+                    },
+                    position: [actor[1], actor[2]],
+                    axes: [actor[3], actor[4]],
+                    boosted: (flags & 1) != 0,
+                    stunned: (flags & 2) != 0,
+                    sneak: (flags & 4) != 0,
+                },
+            );
+            self.output.push(result.velocity[0]);
+            self.output.push(result.velocity[1]);
+            self.output.push(result.acceleration);
+        }
+        &self.output
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

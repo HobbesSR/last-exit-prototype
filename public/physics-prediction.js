@@ -1,8 +1,8 @@
 import { bodyRelations, mergeGateGeometry } from '../shared/relational-frame.ts';
 import { createPhysicsWorldFactory } from '../shared/physics/world.ts';
 import { buildPhysicsGeometry, physicsGate } from '../shared/simulation/physics-geometry.ts';
-import { characterMotor } from '../shared/simulation/actor-physics.ts';
-import { movementSpeed } from '../shared/movement.ts';
+import { createMotorQuery } from '../shared/motor-core.ts';
+import { MOVEMENT_SPEED } from '../shared/movement.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { REPEAT_TICKS } from '../shared/simulation/input.ts';
 import { bodyRadius } from '../shared/physics/presentation-geometry.ts';
@@ -12,10 +12,10 @@ export { PREDICTION_LIMITS } from './physics-prediction-limits.js';
 
 /** Approximate local motor only. No simulation, inventory, damage or joint owner is imported. */
 export async function createPhysicsPrediction(map, playerId, { clock = () => performance.now(), observeStep } = {}) {
-  const factory = await createPhysicsWorldFactory();
+  const [factory, motorQuery] = await Promise.all([createPhysicsWorldFactory(), createMotorQuery(map.motorSurfaces)]);
   const geometry = buildPhysicsGeometry(map);
   // `floor` is the newest stamp a cut took from `inputs`: ticks up to it no longer count as pending.
-  let world, authority, own, motor, value, tick, receivedAt = -Infinity, floor = -1, newestSeq = -1;
+  let world, authority, own, motor, tuning, value, tick, receivedAt = -Infinity, floor = -1, newestSeq = -1;
   // `dropped` keeps what a cut took out of `inputs`: the server still spends those on their ticks, so a
   // replay steps them there, though they no longer count as pending.
   let inputs = [], frames = [], identity, held = null, retired = null, dropped = [];
@@ -60,12 +60,20 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     step(input, context); held = input;
     return steps;
   }
+  const motorTuning = m => ({
+    baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
+    boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost],
+    stun: MOVEMENT_SPEED.stun,
+    sneak: MOVEMENT_SPEED.sneak,
+    acceleration: m.acceleration,
+    braking: m.braking,
+  });
   function step(input, context) {
     // Timers precede motors on authority too. Ability activation waits for authority.
     value.boost = Math.max(0, (value.boost ?? 0) - 1);
     value.stun = Math.max(0, (value.stun ?? 0) - 1);
-    world.setMotor(worldId(own), characterMotor(motor, motor.surfaces ? map.motorSurfaces : undefined, value,
-      input.x ?? 0, input.y ?? 0, movementSpeed(value, input, HZ)));
+    world.setMotor(worldId(own), motorQuery.eval(tuning,
+      { role: value.role, x: value.x, y: value.y, input, boost: value.boost, stun: value.stun }, Boolean(motor.surfaces)));
     world.step();
     const contacts = world.drainContacts();
     Object.assign(value, world.getTransform(worldId(own))); tick++;
@@ -101,6 +109,7 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     authority = frame.players.find(p => p.id === playerId);
     own = bodyRelations(frame.bodies).byActor(authority?.playerIdx ?? playerId);
     motor = frame.predictionMotor;
+    tuning = motor && motorTuning(motor);
     receivedAt = clock(); replayed = 0;
     // Retain detached, tick-indexed projected history only. Never read render frames.
     frames.push(frame); frames = frames.slice(-PREDICTION_LIMITS.frames);
@@ -142,6 +151,6 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     else if (world) advance(inputs.at(-1), 'input');
     return value;
   }
-  return { correct, input, dispose: close, value: () => value,
+  return { correct, input, dispose: () => { close(); motorQuery.dispose(); }, value: () => value,
     stats: () => ({ reason: lastReason, replayed, rebuilds, cuts, error, tick, inputs: inputs.length, frames: frames.length }) };
 }

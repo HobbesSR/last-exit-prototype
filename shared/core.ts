@@ -8,7 +8,7 @@
  */
 
 /** The adapter contract this loader speaks: `ADAPTER_VERSION` in `rust/core/src/lib.rs`. */
-export const CORE_ADAPTER_VERSION = 59;
+export const CORE_ADAPTER_VERSION = 60;
 
 // The project's lib is ES2023 without the DOM, which is where TypeScript declares WebAssembly.
 // Both hosts have it; this names only what the loader uses.
@@ -78,6 +78,11 @@ export interface CoreExports {
   /** `geometryContact`: the first contact, Infinity when clear; `passSeeThrough` nonzero is the shot policy. */
   swept_contact(map: number, gates: number, passSeeThrough: number, ax: number, ay: number, bx: number, by: number, radius: number,
     extra: number, extraLength: number): number;
+  // Batched motor query (`rust/core/src/tick/motor.rs`, #1241).
+  motor_query_new(surfaces: number, surfaceCount: number): number;
+  motor_query_free(query: number): void;
+  motor_query_input(query: number, words: number): number;
+  motor_query_run(query: number, useSurfaces: number, actorCount: number): number;
 }
 
 /**
@@ -95,6 +100,9 @@ export interface MathParityExports extends CoreExports {
 /** The generated module holding the core's bytes; named through a variable so tsc need not find it. */
 const EMBEDDED = './core-wasm.generated.ts';
 let embedded: Promise<CoreExports> | undefined;
+let loadedCore: CoreExports | undefined;
+
+export const coreIfInitialized = (): CoreExports | undefined => loadedCore;
 
 /**
  * The process's one core: the module `tools/build-core.mjs` embeds, instantiated once and shared by
@@ -103,7 +111,7 @@ let embedded: Promise<CoreExports> | undefined;
  */
 export function initCore(): Promise<CoreExports> {
   return embedded ??= (import(EMBEDDED) as Promise<{ CORE_WASM_BASE64: string }>).then(
-    ({ CORE_WASM_BASE64 }) => loadCore(decodeBase64(CORE_WASM_BASE64)),
+    ({ CORE_WASM_BASE64 }) => loadCore(decodeBase64(CORE_WASM_BASE64)).then(core => loadedCore = core),
     error => { throw new Error(`the core module is not built (npm run core:build): ${(error as Error).message}`); });
 }
 

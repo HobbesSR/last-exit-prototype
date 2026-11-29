@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, step, snapshot, playerView, PHYSICS_VERSION } from '../shared/simulation.ts';
-import { hookSkill } from '../shared/simulation/hook.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { POTENTIAL } from '../shared/simulation/visibility.ts';
 import { minimumReaderForMatch, MIN_SCHEMA, SCHEMA } from '../shared/recording.ts';
@@ -124,7 +123,8 @@ test('live capture respects filtered hooks without mutating them and rejects det
   const game = await createGame(1, arena(), withHook);
   try {
     const r = physicsRuntime(game), caster = game.players[1];
-    hookSkill(game, caster);
+    r.hooks.push({ id: `hook:${caster.id}`, tetherId: r.identities.newTether(), casterIdx: 1, x: caster.x, y: caster.y, dx: 1, dy: 0,
+      travelled: 0, startedTick: game.tick, phase: 'flying', generationA: r.world.getGeneration(`actor:${caster.id}`) });
     r.hooks[0].targetIdx = game.players.length;
     const before = structuredClone(r.hooks);
     const filtered = capturePhysicsPresentation(game);

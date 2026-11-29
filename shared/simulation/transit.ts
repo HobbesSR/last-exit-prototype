@@ -1,7 +1,7 @@
 import { TILE } from '../movement.ts';
 import { distance } from './geometry.ts';
 import { TRANSIT_REACH } from './rules.ts';
-import type { Game, Player, Station, Vec2 } from '../types.ts';
+import type { Game, Player, Station } from '../types.ts';
 
 // Gladiator transit between stations (12 "Transit route selection", 14, #692).
 
@@ -20,10 +20,4 @@ export function transitOptions(s: Pick<Game, 'map' | 'hazardX'>, p: Player): { f
   const ahead = s.map.stations.filter(st => st.x > s.hazardX + TILE && st.id !== from.id);
   const next = ahead.find(st => st.x > p.x + TILE) ?? ahead[0];
   return next ? { from, ahead, next } : null;
-}
-
-/** Ticks a transit to `to` takes under the content: zero, the default, is instant. */
-export function transitTicks(s: Game, from: Vec2, to: Vec2): number {
-  const time = s.content.transitTime;
-  return time ? Math.max(0, Math.round(time.base + time.perUnit * distance(from, to))) : 0;
 }

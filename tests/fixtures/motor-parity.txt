@@ -1,7 +1,7 @@
-# Motor parity table (#1358): the cases the prediction motor (shared/simulation/actor-physics.ts `characterMotor`,
-# `movementSpeed`) and the core's motor (rust/core/src/tick/motor.rs `motor`) must both answer identically.
+# Motor parity table (#1358): the cases the batched WASM motor query (shared/motor-core.ts `createMotorQuery`)
+# and the core's native motor (rust/core/src/tick/motor.rs `motor`) must both answer identically.
 # Read by tests/physics-prediction-contract.test.js and by the native test `motor_matches_the_parity_table`.
-# Expected values were taken once from the authoritative core path, which agreed with characterMotor on every row.
+# Expected values were taken once from the authoritative core path.
 # Plain numbers, one record per line, so Rust reads it without a parser dependency; JS prints them round-trip.
 #
 # tuning  contestantSpeed gladiatorSpeed contestantBoost gladiatorBoost stun sneak acceleration braking
