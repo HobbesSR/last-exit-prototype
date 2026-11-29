@@ -12,8 +12,6 @@ use super::*;
 /// A content's hearing: each weapon's range and how long a cue lasts.
 #[derive(Clone, Debug)]
 pub struct Hearing {
-    /// Indexed in `WeaponKind` order.
-    pub ranges: [f64; 3],
     pub ticks: Tick,
     /// The map's extent, which bounds the discovery grid.
     pub width: f64,
@@ -37,7 +35,7 @@ impl Hearing {
         view: &ResolveView<'_>,
         effects: &mut Effects<C, P>,
         shooter: ActorId,
-        weapon: WeaponKind,
+        range: f64,
     ) {
         let start = |id: ActorId| Some(view.solved.path(BodyId::Actor(id))?[0]);
         let Some(origin) = start(shooter) else {
@@ -46,7 +44,6 @@ impl Hearing {
         let Some(at) = self.cell_centre(origin) else {
             return;
         };
-        let range = self.ranges[weapon as usize];
         let until = view.start.tick.saturating_add(self.ticks);
         for (&listener, actor) in &view.start.state.actors {
             if listener == shooter || actor.presence != Presence::Active {

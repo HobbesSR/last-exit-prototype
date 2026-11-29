@@ -404,12 +404,18 @@ fn a_shot_is_heard_in_its_tick_events_and_reaches_listeners_after_it() {
     let mut game = scenario.start(50, 60);
     let mut rules = Combat::default();
     rules.rules.hearing = Some(Hearing {
-        ranges: [1000.0; 3],
         ticks: 40,
         width: 8000.0,
         height: 2000.0,
         cell_size: 160.0,
     });
+    for kind in [
+        WeaponKind::Pistol,
+        WeaponKind::Rifle,
+        WeaponKind::Scattergun,
+    ] {
+        rules.items.catalogue.weapon_mut(kind).hearing_range = 1000.0;
+    }
     let shoot = |game: &mut Match, tick| {
         submit(
             game,

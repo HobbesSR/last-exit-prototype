@@ -4,6 +4,7 @@
 mod admission;
 mod apply;
 mod bots;
+mod catalogue;
 pub mod codec;
 mod combat;
 mod discovery;
@@ -30,7 +31,10 @@ pub use apply::{
     ActorArrival, Commit, Effects, Elimination, Event, EventPoint, Fact, HookRelease, Lifecycle,
     Rejection, Spawn, SpawnKey, StatusEffect, VitalEffect,
 };
-pub use combat::{Combat, CombatIntent, CombatRules, WeaponTuning};
+pub use catalogue::{
+    ConsumableDefinition, ItemCatalogue, ItemDefinition, ItemTuning, WeaponDefinition, WeaponTuning,
+};
+pub use combat::{Combat, CombatIntent, CombatRules};
 pub use discovery::{
     DISCOVERY_INTERVAL, DISCOVERY_RADIUS, Discovery, DiscoverySample, DoorMemory, GateObservation,
     Memory, RememberedItem,

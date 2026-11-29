@@ -1,17 +1,6 @@
-use super::{AmmoFamily, ItemId, ItemRules, Tick, WeaponKind};
+use super::{AmmoFamily, ItemCatalogue, ItemId, ItemRules, Tick, WeaponKind};
 
 pub const SLOT_COUNT: usize = 6;
-const STACK_CAPACITY: u32 = 3;
-
-impl WeaponKind {
-    pub(super) fn default_ammo_family(self) -> AmmoFamily {
-        match self {
-            Self::Pistol => AmmoFamily::Pistol,
-            Self::Rifle => AmmoFamily::Rifle,
-            Self::Scattergun => AmmoFamily::Shell,
-        }
-    }
-}
 
 pub struct MagazineTuning {
     pub family: AmmoFamily,
@@ -20,16 +9,8 @@ pub struct MagazineTuning {
 }
 
 pub struct ReloadTuning {
-    /// Indexed by weapon kind.
-    pub magazines: [MagazineTuning; 3],
     /// Indexed by ammo family.
     pub reserve_capacity: [u32; 3],
-}
-
-impl ReloadTuning {
-    pub(super) fn magazine(&self, kind: WeaponKind) -> &MagazineTuning {
-        &self.magazines[kind as usize]
-    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -154,7 +135,7 @@ impl Inventory {
         true
     }
 
-    pub(super) fn rearrange(&mut self, from: u8, to: u8) -> bool {
+    pub(super) fn rearrange(&mut self, from: u8, to: u8, catalogue: &ItemCatalogue) -> bool {
         let Some(mut source) = self.item(from) else {
             return false;
         };
@@ -167,7 +148,7 @@ impl Inventory {
             let EquipmentKind::Stack { count, .. } = &mut target.equipment.kind else {
                 unreachable!("matched stack");
             };
-            let take = available(left, *count, STACK_CAPACITY);
+            let take = available(left, *count, catalogue.consumable(kind).stack_capacity);
             if take == 0 {
                 return false;
             }
@@ -223,7 +204,7 @@ impl Inventory {
         &mut self,
         tick: Tick,
         stunned: bool,
-        tuning: Option<&ReloadTuning>,
+        rules: &ItemRules,
     ) -> Option<(WeaponKind, u32)> {
         self.cancel_changed_reload();
         if stunned {
@@ -231,14 +212,14 @@ impl Inventory {
         }
         let reload = self.reload.filter(|reload| tick >= reload.ready_at)?;
         self.reload = None;
-        let tuning = tuning?;
+        rules.reloading.as_ref()?;
         let item = self.slots[reload.slot as usize]
             .as_mut()
             .expect("validated reload");
         let EquipmentKind::Firearm { kind, rounds } = &mut item.equipment.kind else {
             return None;
         };
-        let magazine = tuning.magazine(*kind);
+        let magazine = rules.catalogue.weapon(*kind).magazine.as_ref()?;
         let reserve = &mut self.reserves[magazine.family as usize];
         let take = available(*reserve, *rounds, magazine.capacity);
         *reserve -= take;
@@ -250,10 +231,10 @@ impl Inventory {
         &mut self,
         tick: Tick,
         stunned: bool,
-        tuning: &ReloadTuning,
+        catalogue: &ItemCatalogue,
     ) -> Option<Reload> {
         let (kind, rounds, _) = self.selected_weapon()?;
-        let magazine = tuning.magazine(kind);
+        let magazine = catalogue.weapon(kind).magazine.as_ref()?;
         if stunned || self.reload.is_some() || self.reloadable_rounds(magazine, rounds) == 0 {
             return None;
         }
@@ -308,12 +289,12 @@ impl Inventory {
             })
         {
             let taken = if let Some(tuning) = &rules.reloading {
-                self.take_reserve(tuning.magazine(kind).family, rounds, tuning)?
+                self.take_reserve(rules.catalogue.weapon(kind).magazine.as_ref()?.family, rounds, tuning)?
             } else {
                 let EquipmentKind::Firearm { rounds: held, .. } = &mut existing.equipment.kind else {
                     unreachable!("matched firearm");
                 };
-                let take = available(rounds, *held, rules.weapon_capacity[kind as usize]);
+                let take = available(rounds, *held, rules.catalogue.weapon(kind).capacity);
                 *held += take;
                 take
             };
@@ -337,7 +318,11 @@ impl Inventory {
                 if matching_stacks(equipment, item.equipment).is_some()
                     && let EquipmentKind::Stack { count: held, .. } = &mut item.equipment.kind
                 {
-                    let take = available(remaining, *held, STACK_CAPACITY);
+                    let take = available(
+                        remaining,
+                        *held,
+                        rules.catalogue.consumable(kind).stack_capacity,
+                    );
                     *held += take;
                     remaining -= take;
                 }
@@ -349,7 +334,7 @@ impl Inventory {
             while remaining > 0
                 && let Some(slot) = self.slots.iter().position(Option::is_none)
             {
-                let take = remaining.min(STACK_CAPACITY);
+                let take = remaining.min(rules.catalogue.consumable(kind).stack_capacity);
                 self.insert(
                     slot,
                     id,

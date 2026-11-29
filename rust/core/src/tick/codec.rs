@@ -67,27 +67,17 @@
 //! - **hazard areas**, a section of boxes `x, y, w, h`;
 //! - the **wall** option: present, `map_width`, `grace_ticks` (3);
 //! - the **bounds** option: present, `min x, min y, max x, max y` (5), then entry x (1);
-//! - the **tuning** ([`TUNING_WORDS`] words, no section): motor (`base_speed` 2, `boost` 2, stun,
-//!   sneak, acceleration, braking), hook (range, speed, max force, stiffness, damping, pull speed,
-//!   duration, cooldown, standoff, target distance, break distance), boost duration and cooldown,
-//!   three weapons (damage, speed, life, cooldown, spread count, then [`MAX_SPREAD`] spread words),
-//!   four melee damages, Warden, Specter and respawn ticks, the hearing option (present, three
-//!   ranges, ticks, width, height, cell size), item rules (three weapon capacities, the reloading
-//!   option with three magazine records [family, capacity, reload ticks] and three reserve
-//!   capacities, heal and shield amounts, ground, optional and body capacity, drop reserve),
-//!   interaction rules (charge ticks, transit base, transit per unit), then mine
-//!   (trigger, blast, damage, world impulse, actor impulse limit), turret (range, cooldown, speed,
-//!   damage, life), flame (cycle, warn, fire, interval, range, cone, damage) and spider (leash,
-//!   acquire, step, grapple, cooldown, stun, damage);
+//! - the **tuning**: motor, hook, boost duration and cooldown, item catalogue, melee and
+//!   respawn rules, optional hearing grid and cue lifetime, optional reserve capacities, drop
+//!   capacities, transit rules and trap rules. The catalogue is a count followed by definitions:
+//!   ID (length-prefixed UTF-8 bytes), tier, a section of UTF-8 labels, kind and kind-specific
+//!   tuning. Weapon tuning includes spread (count and offsets), capacity, hearing range and
+//!   an optional magazine. Batteries carry charge ticks and consumables carry effect amount.
 //! - the **bot settings**: hearing, hunting, portals, selectable transit, then the roster, a section
 //!   of `actor, opportunistic, inventory, rank`;
 //! - the **arranged knowledge**, a section per contestant: actor, a section of surveyed cells, a
 //!   section of remembered doors `gate, open, locked`;
 //! - the **endless** flag: only the time limit ends the match (the waiting yard's, #1428).
-//!
-//! Spread is a count word plus a fixed [`MAX_SPREAD`] of 8 words, not a count-prefixed list, so the
-//! tuning stays one fixed-length block a reader can step over. A weapon with more entries fails to
-//! encode.
 //!
 //! **Motor surface IDs.** `MotorSurface.id` is a string, and only the order it gives matters:
 //! equal priorities tie by the UTF-16 order of the ID (`surface_order`). JavaScript supplies each
@@ -166,10 +156,6 @@ pub const CUE_STRIDE: usize = 4;
 pub const BODY_HEADER: usize = 2 + 23;
 pub const SURFACE_ROW: usize = 11;
 pub const MAX_SPREAD: usize = 8;
-const WEAPON_TUNING_WORDS: usize = 5 + MAX_SPREAD;
-pub const TUNING_WORDS: usize =
-    8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 8 + 22 + 3 + 5 + 5 + 7 + 7;
-
 /// Why a buffer did not decode: the word it stopped at and what was wrong.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CodecError {
@@ -2107,8 +2093,147 @@ pub(crate) fn prediction_bodies(words: &[f64]) -> Result<Vec<BodySpec>> {
     Ok(bodies)
 }
 
+fn put_text(w: &mut Vec<f64>, text: &str) {
+    w.size(text.len());
+    for byte in text.bytes() {
+        w.int(byte as u32);
+    }
+}
+
+fn get_text(r: &mut Reader) -> Result<String> {
+    let length = r.count(1)?;
+    let bytes = (0..length).map(|_| r.u8()).collect::<Result<Vec<_>>>()?;
+    String::from_utf8(bytes).or_else(|_| r.fail("invalid item catalogue text"))
+}
+
+fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
+    w.size(catalogue.0.len());
+    for (id, item) in &catalogue.0 {
+        put_text(w, id);
+        w.int(item.tier as u32);
+        w.size(item.labels.len());
+        for label in &item.labels {
+            put_text(w, label);
+        }
+        match &item.tuning {
+            ItemTuning::Weapon(weapon) => {
+                let shot = &weapon.shot;
+                assert!(shot.spread.len() <= MAX_SPREAD, "spread exceeds the codec");
+                w.int(0u32);
+                w.extend([shot.damage, shot.speed]);
+                w.int(shot.life);
+                w.int(shot.cooldown);
+                w.size(shot.spread.len());
+                w.extend(&shot.spread);
+                w.int(weapon.capacity);
+                w.push(weapon.hearing_range);
+                put_pick(w, &FAMILIES, &weapon.ammo_family);
+                put_option(w, 3, weapon.magazine.as_ref(), |w, magazine| {
+                    put_pick(w, &FAMILIES, &magazine.family);
+                    w.int(magazine.capacity);
+                    w.int(magazine.reload_ticks);
+                });
+            }
+            ItemTuning::Battery { charge_ticks } => {
+                w.int(1u32);
+                w.int(*charge_ticks);
+            }
+            ItemTuning::Consumable(tuning) => {
+                w.int(2u32);
+                w.push(tuning.amount);
+                w.int(tuning.stack_capacity);
+                w.int(tuning.cooldown);
+            }
+            ItemTuning::Tool => w.int(3u32),
+        }
+    }
+}
+
+fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
+    let (damage, speed) = (r.finite()?, r.finite()?);
+    let (life, cooldown) = (r.u32()?, r.u32()?);
+    let count = r.count(1)?;
+    if count > MAX_SPREAD {
+        return r.fail("spread count exceeds the maximum");
+    }
+    let spread = (0..count).map(|_| r.finite()).collect::<Result<Vec<_>>>()?;
+    let capacity = r.u32()?;
+    let hearing_range = r.finite()?;
+    let ammo_family = r.pick(&FAMILIES)?;
+    let magazine = r.option(3, |r| {
+        Ok(MagazineTuning {
+            family: r.pick(&FAMILIES)?,
+            capacity: r.u32()?,
+            reload_ticks: r.u32()?,
+        })
+    })?;
+    Ok(WeaponDefinition {
+        shot: WeaponTuning {
+            damage,
+            speed,
+            life,
+            cooldown,
+            spread,
+        },
+        capacity,
+        hearing_range,
+        ammo_family,
+        magazine,
+    })
+}
+
+fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
+    let count = r.count(4)?;
+    let mut entries = BTreeMap::new();
+    for _ in 0..count {
+        let id = get_text(r)?;
+        let tier = r.u8()?;
+        if id.is_empty() || !(1..=5).contains(&tier) {
+            return r.fail("invalid item catalogue ID or tier");
+        }
+        let count = r.count(1)?;
+        let labels = (0..count)
+            .map(|_| get_text(r))
+            .collect::<Result<Vec<_>>>()?;
+        let tuning = match r.u32()? {
+            0 => ItemTuning::Weapon(get_weapon_definition(r)?),
+            1 => ItemTuning::Battery {
+                charge_ticks: r.u32()?,
+            },
+            2 => {
+                let amount = r.finite()?;
+                let stack_capacity = r.u32()?;
+                if stack_capacity == 0 {
+                    return r.fail("item stack capacity must be positive");
+                }
+                ItemTuning::Consumable(ConsumableDefinition {
+                    amount,
+                    stack_capacity,
+                    cooldown: r.u32()?,
+                })
+            }
+
+            3 => ItemTuning::Tool,
+            _ => return r.fail("invalid item catalogue kind"),
+        };
+        if entries
+            .insert(
+                id,
+                ItemDefinition {
+                    tier,
+                    labels,
+                    tuning,
+                },
+            )
+            .is_some()
+        {
+            return r.fail("duplicate item catalogue ID");
+        }
+    }
+    Ok(ItemCatalogue(entries))
+}
+
 fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
-    let start = w.len();
     let m = &combat.movement;
     w.extend(m.motor.base_speed);
     w.extend(m.motor.boost);
@@ -2133,49 +2258,26 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     w.int(m.boost_duration);
     w.int(m.boost_cooldown);
     let rules = &combat.rules;
-    for weapon in &rules.weapons {
-        assert!(
-            weapon.spread.len() <= MAX_SPREAD,
-            "spread exceeds the codec"
-        );
-        w.extend([weapon.damage, weapon.speed]);
-        w.int(weapon.life);
-        w.int(weapon.cooldown);
-        w.size(weapon.spread.len());
-        let at = w.len();
-        w.extend(&weapon.spread);
-        w.pad_to(at + MAX_SPREAD);
-    }
+    put_catalogue(w, &combat.items.catalogue);
     w.extend(rules.melee_damage);
     w.int(rules.warden_cooldown);
     w.int(rules.specter_cooldown);
     w.int(rules.respawn_ticks);
-    put_option(w, 7, rules.hearing.as_ref(), |w, hearing| {
-        w.extend(hearing.ranges);
+    put_option(w, 4, rules.hearing.as_ref(), |w, hearing| {
         w.int(hearing.ticks);
         w.extend([hearing.width, hearing.height, hearing.cell_size]);
     });
     let items = &combat.items;
-    for capacity in items.weapon_capacity {
-        w.int(capacity);
-    }
-    put_option(w, 12, items.reloading.as_ref(), |w, tuning| {
-        for magazine in &tuning.magazines {
-            put_pick(w, &FAMILIES, &magazine.family);
-            w.int(magazine.capacity);
-            w.int(magazine.reload_ticks);
-        }
+    put_option(w, 3, items.reloading.as_ref(), |w, tuning| {
         for capacity in tuning.reserve_capacity {
             w.int(capacity);
         }
     });
-    w.extend([items.med_health, items.shield_amount]);
     w.size(items.drops.ground_capacity);
     w.size(items.drops.optional_body_capacity);
     w.size(items.drops.body_capacity);
     w.size(items.drops.drop_reserve);
     let i = &combat.interactions;
-    w.int(i.charge_ticks);
     w.extend([i.transit_base, i.transit_per_unit]);
     let hz = &combat.hazards;
     w.extend([
@@ -2203,7 +2305,6 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     w.int(hz.spider.cooldown);
     w.int(hz.spider.stun);
     w.push(hz.spider.damage);
-    debug_assert_eq!(w.len() - start, TUNING_WORDS);
 }
 
 #[allow(clippy::field_reassign_with_default)]
@@ -2234,33 +2335,15 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
     movement.boost_cooldown = r.u32()?;
     let movement = movement.with_surfaces(surfaces);
     let mut rules = CombatRules::default();
-    for weapon in &mut rules.weapons {
-        let (damage, speed) = (r.finite()?, r.finite()?);
-        let (life, cooldown) = (r.u32()?, r.u32()?);
-        let count = r.u32()? as usize;
-        if count > MAX_SPREAD {
-            return r.fail("spread count exceeds the maximum");
-        }
-        let spread = r.padded(MAX_SPREAD, |r| {
-            (0..count).map(|_| r.finite()).collect::<Result<Vec<_>>>()
-        })?;
-        *weapon = WeaponTuning {
-            damage,
-            speed,
-            life,
-            cooldown,
-            spread,
-        };
-    }
+    let catalogue = get_catalogue(r)?;
     for damage in &mut rules.melee_damage {
         *damage = r.finite()?;
     }
     rules.warden_cooldown = r.u32()?;
     rules.specter_cooldown = r.u32()?;
     rules.respawn_ticks = r.u32()?;
-    rules.hearing = r.option(7, |r| {
+    rules.hearing = r.option(4, |r| {
         let hearing = Hearing {
-            ranges: [r.finite()?, r.finite()?, r.finite()?],
             ticks: r.u32()?,
             width: r.finite()?,
             height: r.finite()?,
@@ -2272,22 +2355,12 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
         Ok(hearing)
     })?;
     let items = ItemRules {
-        weapon_capacity: [r.u32()?, r.u32()?, r.u32()?],
-        reloading: r.option(12, |r| {
-            let magazine = |r: &mut Reader| -> Result<MagazineTuning> {
-                Ok(MagazineTuning {
-                    family: r.pick(&FAMILIES)?,
-                    capacity: r.u32()?,
-                    reload_ticks: r.u32()?,
-                })
-            };
+        catalogue,
+        reloading: r.option(3, |r| {
             Ok(ReloadTuning {
-                magazines: [magazine(r)?, magazine(r)?, magazine(r)?],
                 reserve_capacity: [r.u32()?, r.u32()?, r.u32()?],
             })
         })?,
-        med_health: r.finite()?,
-        shield_amount: r.finite()?,
         drops: DropTuning {
             ground_capacity: r.u32()? as usize,
             optional_body_capacity: r.u32()? as usize,
@@ -2296,7 +2369,6 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
         },
     };
     let interactions = InteractionRules {
-        charge_ticks: r.u32()?,
         transit_base: r.finite()?,
         transit_per_unit: r.finite()?,
     };
@@ -2431,6 +2503,24 @@ impl Setup {
         })?;
         let entry_x = r.finite()?;
         let combat = get_tuning(&mut r, surfaces)?;
+        let ground_equipment = state.items.values().filter_map(|item| match item.loot {
+            Loot::Equipment(equipment) => Some(equipment.kind),
+            Loot::AccessKey | Loot::Ammo { .. } => None,
+        });
+        let carried_equipment = state.actors.values().flat_map(|actor| {
+            actor
+                .inventory
+                .slots
+                .iter()
+                .flatten()
+                .map(|item| item.equipment.kind)
+        });
+        if !ground_equipment
+            .chain(carried_equipment)
+            .all(|kind| combat.items.catalogue.supports(kind))
+        {
+            return r.fail("opening equipment has no matching item definition");
+        }
         let hearing = r.bool()?;
         let hunting = match r.u32()? {
             0 => super::bots::Hunting::None,

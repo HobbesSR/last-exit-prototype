@@ -726,7 +726,7 @@ fn intent(
     if contestant
         && equipment
             .cell
-            .is_some_and(|charge| charge < ctx.rules.interactions.charge_ticks)
+            .is_some_and(|charge| charge < ctx.rules.items.catalogue.charge_ticks())
         && ctx.view.state.stations.values().any(|s| {
             s.kind == StationKind::Charging
                 && distance(pos, s.position) < 55.0

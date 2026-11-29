@@ -1,4 +1,5 @@
 import type { MatchContent } from '../types.ts';
+import { SHIPPED_ITEM_IDS, SHIPPED_ITEMS } from './item-catalogue.ts';
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
 /*
@@ -51,14 +52,15 @@ function deepFreeze<T>(value: T): T {
 // is provisional.
 const CONTENT_6: MatchContent = {
   id: 'content-6',
+  itemIds: SHIPPED_ITEM_IDS,
   roster: {
     contestants: ['Mica', 'Juno', 'Patch', 'Pip', 'Nova', 'Rook', 'Echo', 'Sol'],
     gladiators: [{ name: 'IRONCLAD', kit: 'warden' }, { name: 'VESPER', kit: 'specter' }, { name: 'BLAZE', kit: 'striker' }],
   },
   weapons: {
-    pistol: { name: 'Pistol', ammo: 48, maxAmmo: 192, cooldown: 8, damage: 10, speed: 35, life: 24, spread: [0] },
-    rifle: { name: 'Rifle', ammo: 90, maxAmmo: 360, cooldown: 4, damage: 6, speed: 44, life: 28, spread: [0] },
-    scattergun: { name: 'Scattergun', ammo: 24, maxAmmo: 96, cooldown: 18, damage: 7, speed: 30, life: 12, spread: [-0.18, -0.09, 0, 0.09, 0.18] },
+    pistol: SHIPPED_ITEMS.pistol.spec,
+    rifle: SHIPPED_ITEMS.rifle.spec,
+    scattergun: SHIPPED_ITEMS.scattergun.spec,
   },
   kits: {
     warden: { name: 'Warden', color: 0xff6b70, damage: 24, cooldown: 110, skill: 'Shockwave' },
@@ -73,7 +75,7 @@ const CONTENT_6: MatchContent = {
     spider: { leash: 360, acquire: 240, step: 5, grapple: 150, cooldown: 50, stun: 30, damage: 10 },
   },
   durationTicks: 600 * 20,
-  cellChargeTicks: 5 * 20,
+  cellChargeTicks: SHIPPED_ITEMS.cell.chargeTicks,
   gladiatorRespawnTicks: 20 * 20,
   hazardGraceTicks: 60 * 20,
   // Contestants know what they have discovered (15); bots plan over free-space tiles (22.6, #424), spreading a repath
@@ -100,7 +102,7 @@ const SHIPPED: Record<string, MatchContent> = { 'content-6': CONTENT_6 };
 SHIPPED['content-7'] = { ...SHIPPED['content-6'], id: 'content-7', hunterPlanning: 'portals' };
 // Gunfire is heard (#684); otherwise content-7. Placeholders, deliberately detuned (17.3 #26): ranges far beyond a fair
 // game's, so gladiators hear shots on today's maps, set by `tools/navigation/hunter-report.mjs` (42.22); four seconds' fade.
-SHIPPED['content-8'] = { ...SHIPPED['content-7'], id: 'content-8', hearing: { ticks: 4 * 20, ranges: { pistol: 8000, rifle: 10000, scattergun: 12000 } } };
+SHIPPED['content-8'] = { ...SHIPPED['content-7'], id: 'content-8', hearing: { ticks: 4 * 20, ranges: { pistol: SHIPPED_ITEMS.pistol.hearingRange, rifle: SHIPPED_ITEMS.rifle.hearingRange, scattergun: SHIPPED_ITEMS.scattergun.hearingRange } } };
 // Bots act on what they hear, by temperament (#685, 17.3 #26); otherwise content-8.
 SHIPPED['content-9'] = { ...SHIPPED['content-8'], id: 'content-9', hearingResponse: 'temperament' };
 // Gladiators choose their transit destination (#692, 17.3 #26); otherwise content-9. Travel time scales with distance,

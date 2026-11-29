@@ -13,18 +13,7 @@ const WARDEN_STUN: Tick = 22;
 const SPECTER_REACH: f64 = 450.0;
 const SPECTER_REVEAL: Tick = 110;
 
-#[derive(Clone, Debug)]
-pub struct WeaponTuning {
-    pub damage: f64,
-    pub speed: f64,
-    pub life: Tick,
-    pub cooldown: Tick,
-    pub spread: Vec<f64>,
-}
-
 pub struct CombatRules {
-    /// Indexed in `WeaponKind` order.
-    pub weapons: [WeaponTuning; 3],
     /// Warden, Specter, Striker and Hook, in `Kit` order.
     pub melee_damage: [f64; 4],
     pub warden_cooldown: Tick,
@@ -37,29 +26,6 @@ pub struct CombatRules {
 impl Default for CombatRules {
     fn default() -> Self {
         Self {
-            weapons: [
-                WeaponTuning {
-                    damage: 10.0,
-                    speed: 35.0,
-                    life: 24,
-                    cooldown: 8,
-                    spread: vec![0.0],
-                },
-                WeaponTuning {
-                    damage: 6.0,
-                    speed: 44.0,
-                    life: 28,
-                    cooldown: 4,
-                    spread: vec![0.0],
-                },
-                WeaponTuning {
-                    damage: 7.0,
-                    speed: 30.0,
-                    life: 12,
-                    cooldown: 18,
-                    spread: vec![-0.18, -0.09, 0.0, 0.09, 0.18],
-                },
-            ],
             melee_damage: [24.0, 19.0, 29.0, 24.0],
             warden_cooldown: 110,
             specter_cooldown: 150,
@@ -178,7 +144,7 @@ impl Combat {
         if rounds == 0 {
             return None;
         }
-        let weapon = &self.rules.weapons[kind as usize];
+        let weapon = &self.items.catalogue.weapon(kind).shot;
         let aim = input.aim.unwrap_or(actor.aim);
         writes
             .inventories
@@ -241,7 +207,12 @@ impl Combat {
                 CombatIntent::Fire(actor, weapon) => {
                     effects.facts.push(Fact::ShotFired { actor, weapon });
                     if let Some(hearing) = &self.rules.hearing {
-                        hearing.resolve_into(view, effects, actor, weapon);
+                        hearing.resolve_into(
+                            view,
+                            effects,
+                            actor,
+                            self.items.catalogue.weapon(weapon).hearing_range,
+                        );
                     }
                     effects
                         .statuses
@@ -458,7 +429,8 @@ impl Mechanics for Combat {
     ) -> BTreeMap<SpawnKey, Spawn> {
         let spawns = placement::place(state, view, &self.items, placement, commit);
         let charging = std::mem::take(&mut commit.charging);
-        self.interactions.charge(state, charging, commit);
+        self.interactions
+            .charge(state, charging, &self.items, commit);
         spawns
     }
 }

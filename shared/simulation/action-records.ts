@@ -1,7 +1,7 @@
 import type { Game, GroundItem, PlayerInput } from '../types.ts';
 
-/** Utility amounts shared by the core rules and pure previews. */
-export const UTILITY_RULES = Object.freeze({ medHealth: 40, shieldAmount: 30, maxShield: 75 });
+/** Maximum shield carried by an actor. */
+export const MAX_SHIELD = 75;
 
 /** Phase 2's collected action, consumed in phase 3's stable actor order. */
 export interface ActionIntent {

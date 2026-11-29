@@ -1,3 +1,4 @@
+import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, EffectKind, Kit, WeaponType } from '../types.ts';
 
 // The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.2 "Live adapter (3d.1)"). Every
@@ -302,13 +303,12 @@ export interface MotorSurface {
   drag: number | null;
 }
 
-export interface WeaponTuning { damage: number; speed: number; life: Tick; cooldown: Tick; spread: number[] }
 export interface HookTuning {
   range: number; speed: number; maxForce: number; stiffness: number; damping: number; pullSpeed: number;
   duration: Tick; cooldown: Tick; standoff: number; targetDistance: number; breakDistance: number;
 }
-interface MagazineTuning { family: AmmoFamily; magazine: number; reloadTicks: Tick }
 export interface Tuning {
+  catalogue: readonly ItemDefinition[];
   movement: {
     motor: { baseSpeed: [number, number]; boost: [number, number]; stun: number; sneak: number; acceleration: number; braking: number };
     hook: HookTuning;
@@ -316,23 +316,17 @@ export interface Tuning {
     boostCooldown: Tick;
   };
   rules: {
-    /** Pistol, rifle, scattergun. */
-    weapons: [WeaponTuning, WeaponTuning, WeaponTuning];
     /** Warden, Specter, Striker, Hook. */
     meleeDamage: [number, number, number, number];
     wardenCooldown: Tick;
     specterCooldown: Tick;
     respawnTicks: Tick;
-    hearing: { ranges: [number, number, number]; ticks: Tick; width: number; height: number; cellSize: number } | null;
+    hearing: { ticks: Tick; width: number; height: number; cellSize: number } | null;
   };
   items: {
-    /** Pistol, rifle, scattergun. */
-    weaponCapacity: [number, number, number];
-    reloading: { magazines: [MagazineTuning, MagazineTuning, MagazineTuning]; reserveCapacity: [number, number, number] } | null;
-    medHealth: number;
-    shieldAmount: number;
+    reserveCapacity: [number, number, number] | null;
     drops: { groundCapacity: number; optionalBodyCapacity: number; bodyCapacity: number; dropReserve: number } };
-  interactions: { chargeTicks: Tick; transitBase: number; transitPerUnit: number };
+  interactions: { transitBase: number; transitPerUnit: number };
   hazards: {
     mine: { trigger: number; blast: number; damage: number; worldImpulse: number; actorImpulseLimit: number };
     turret: { range: number; cooldown: Tick; speed: number; damage: number; life: Tick };
@@ -409,8 +403,6 @@ export const EFFECT_KINDS = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail'
 export const BODY_HEADER = 2 + 23;
 export const SURFACE_ROW = 11;
 export const MAX_SPREAD = 8;
-const WEAPON_TUNING_WORDS = 5 + MAX_SPREAD;
-export const TUNING_WORDS = 8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 8 + 22 + 3 + 5 + 5 + 7 + 7;
 
 const SAFE_INTEGER = 2 ** 53;
 const PRESENCE: readonly Presence[] = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
@@ -577,37 +569,64 @@ export function putState(w: Writer, s: State): void {
   w.option(1, s.hazardX, x => w.raw(x));
 }
 
+function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
+  const encoder = new TextEncoder();
+  const string = (value: string) => {
+    const bytes = encoder.encode(value);
+    w.u32(bytes.length);
+    for (const byte of bytes) w.u32(byte);
+  };
+  w.u32(definitions.length);
+  for (const item of definitions) {
+    string(item.id);
+    w.u32(item.tier);
+    w.u32(item.labels.length);
+    for (const label of item.labels) string(label);
+    switch (item.kind) {
+      case 'weapon': {
+        const weapon = item.spec;
+        if (weapon.spread.length > MAX_SPREAD) bad('spread exceeds the codec');
+        w.u32(0);
+        w.raw(weapon.damage, weapon.speed);
+        w.u32(weapon.life); w.u32(weapon.cooldown); w.u32(weapon.spread.length);
+        w.raw(...weapon.spread);
+        w.u32(weapon.maxAmmo); w.raw(item.hearingRange); w.pick(FAMILIES, item.ammoFamily, 'family');
+        w.option(3, item.magazine ?? null, magazine => {
+          w.pick(FAMILIES, magazine.family, 'family'); w.u32(magazine.magazine); w.u32(magazine.reloadTicks);
+        });
+        break;
+      }
+      case 'battery':
+        w.u32(1); w.u32(item.chargeTicks);
+        break;
+      case 'consumable':
+        w.u32(2); w.raw(item.amount); w.u32(item.stackCapacity); w.u32(item.cooldown);
+        break;
+      case 'tool':
+        w.u32(3);
+        break;
+    }
+  }
+}
+
 function putTuning(w: Writer, t: Tuning): void {
-  const start = w.length, m = t.movement, h = m.hook;
+  const m = t.movement, h = m.hook;
   w.raw(...m.motor.baseSpeed, ...m.motor.boost, m.motor.stun, m.motor.sneak, m.motor.acceleration, m.motor.braking);
   w.raw(h.range, h.speed, h.maxForce, h.stiffness, h.damping, h.pullSpeed);
   w.u32(h.duration); w.u32(h.cooldown);
   w.raw(h.standoff, h.targetDistance, h.breakDistance);
   w.u32(m.boostDuration); w.u32(m.boostCooldown);
-  for (const weapon of t.rules.weapons) {
-    if (weapon.spread.length > MAX_SPREAD) bad('spread exceeds the codec');
-    w.raw(weapon.damage, weapon.speed);
-    w.u32(weapon.life); w.u32(weapon.cooldown); w.u32(weapon.spread.length);
-    const at = w.length;
-    w.raw(...weapon.spread);
-    w.padTo(at + MAX_SPREAD);
-  }
+  putCatalogue(w, t.catalogue);
   w.raw(...t.rules.meleeDamage);
   w.u32(t.rules.wardenCooldown); w.u32(t.rules.specterCooldown); w.u32(t.rules.respawnTicks);
-  w.option(7, t.rules.hearing, hearing => {
-    w.raw(...hearing.ranges); w.u32(hearing.ticks); w.raw(hearing.width, hearing.height, hearing.cellSize);
+  w.option(4, t.rules.hearing, hearing => {
+    w.u32(hearing.ticks); w.raw(hearing.width, hearing.height, hearing.cellSize);
   });
   const i = t.items, d = i.drops;
-  for (const capacity of i.weaponCapacity) w.u32(capacity);
-  w.option(12, i.reloading, tuning => {
-    for (const magazine of tuning.magazines) {
-      w.pick(FAMILIES, magazine.family, 'family'); w.u32(magazine.magazine); w.u32(magazine.reloadTicks);
-    }
-    for (const capacity of tuning.reserveCapacity) w.u32(capacity);
+  w.option(3, i.reserveCapacity, capacities => {
+    for (const capacity of capacities) w.u32(capacity);
   });
-  w.raw(i.medHealth, i.shieldAmount);
   w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
-  w.u32(t.interactions.chargeTicks);
   w.raw(t.interactions.transitBase, t.interactions.transitPerUnit);
   const hz = t.hazards;
   w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);
@@ -619,7 +638,6 @@ function putTuning(w: Writer, t: Tuning): void {
   w.raw(hz.spider.leash, hz.spider.acquire, hz.spider.step, hz.spider.grapple);
   w.u32(hz.spider.cooldown); w.u32(hz.spider.stun);
   w.raw(hz.spider.damage);
-  if (w.length - start !== TUNING_WORDS) bad('tuning width');
 }
 
 function putBodies(w: Writer, bodies: readonly BodyRow[]): void {

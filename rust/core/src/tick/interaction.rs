@@ -76,7 +76,6 @@ fn reach_bounds([x, y]: Point, reach: f64) -> [f64; 4] {
 }
 
 pub struct InteractionRules {
-    pub charge_ticks: Tick,
     pub transit_base: f64,
     pub transit_per_unit: f64,
 }
@@ -84,7 +83,6 @@ pub struct InteractionRules {
 impl Default for InteractionRules {
     fn default() -> Self {
         Self {
-            charge_ticks: 100,
             transit_base: 0.0,
             transit_per_unit: 0.0,
         }
@@ -245,7 +243,7 @@ impl InteractionRules {
             && id.kind == ActorKind::Contestant
             && let Some(exit) = state.extraction.filter(|exit| exit.slots > 0)
             && let Some(cell) = actor.inventory.slots.iter().flatten().find(|item| {
-                matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge >= self.charge_ticks)
+                matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge >= items.catalogue.charge_ticks())
             })
         {
             let range = distance(origin, exit.position);
@@ -271,7 +269,7 @@ impl InteractionRules {
                     if id.kind == ActorKind::Contestant && range < CHARGE_REACH =>
                 {
                     let cell = actor.inventory.slots.iter().flatten().find(|item| {
-                        matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge < self.charge_ticks)
+                        matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge < items.catalogue.charge_ticks())
                     });
                     if let Some(cell) = cell
                         && rewind.line_clear(origin, record.position)
@@ -543,7 +541,13 @@ impl InteractionRules {
         charging
     }
 
-    pub(super) fn charge(&self, state: &mut State, changes: ChargeChanges, commit: &mut Commit) {
+    pub(super) fn charge(
+        &self,
+        state: &mut State,
+        changes: ChargeChanges,
+        items: &ItemRules,
+        commit: &mut Commit,
+    ) {
         let ChargeChanges {
             starts,
             mut progress,
@@ -555,7 +559,7 @@ impl InteractionRules {
             let record = state.actors.get_mut(&actor).expect("charging claimant");
             if record.charging != Some(charge)
                 && cell_charge(record, charge.cell)
-                    .is_some_and(|amount| *amount < self.charge_ticks)
+                    .is_some_and(|amount| *amount < items.catalogue.charge_ticks())
             {
                 record.charging = Some(charge);
                 progress.remove(&actor);
@@ -571,9 +575,11 @@ impl InteractionRules {
             }
             let record = state.actors.get_mut(&actor).expect("charging actor");
             let amount = cell_charge(record, charge.cell);
-            if let Some(amount) = amount.filter(|amount| allowed && **amount < self.charge_ticks) {
+            if let Some(amount) =
+                amount.filter(|amount| allowed && **amount < items.catalogue.charge_ticks())
+            {
                 *amount += 1;
-                if *amount == self.charge_ticks {
+                if *amount == items.catalogue.charge_ticks() {
                     record.charging = None;
                     commit.facts.push(Fact::CellCharged {
                         actor,

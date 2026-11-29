@@ -10,28 +10,13 @@ use super::*;
 
 const REACH: f64 = 45.0;
 const OWNER_LOCKOUT: Tick = 20;
-const UTILITY_COOLDOWN: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
+#[derive(Default)]
 pub struct ItemRules {
-    /// Indexed by weapon kind.
-    pub weapon_capacity: [u32; 3],
+    pub catalogue: ItemCatalogue,
     pub reloading: Option<ReloadTuning>,
-    pub med_health: f64,
-    pub shield_amount: f64,
     pub drops: DropTuning,
-}
-
-impl Default for ItemRules {
-    fn default() -> Self {
-        Self {
-            weapon_capacity: [192, 360, 96],
-            reloading: None,
-            med_health: 40.0,
-            shield_amount: 30.0,
-            drops: DropTuning::default(),
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -102,9 +87,7 @@ impl ItemRules {
                 .statuses
                 .get(&Status::Stun)
                 .is_some_and(|window| window.contains(tick));
-            if let Some((weapon, rounds)) =
-                inventory.complete_reload(tick, stunned, self.reloading.as_ref())
-            {
+            if let Some((weapon, rounds)) = inventory.complete_reload(tick, stunned, self) {
                 writes.facts.push(Fact::Reloaded {
                     actor: id,
                     weapon,
@@ -181,18 +164,20 @@ impl ItemRules {
         let drops_reload_family = input.drop_ammo.is_some_and(|(family, _)| {
             inventory.selected_weapon().is_some_and(|(kind, _, _)| {
                 // Disabled reserve commands retain their input precedence.
-                let reload_family = self.reloading.as_ref().map_or_else(
-                    || kind.default_ammo_family(),
-                    |tuning| tuning.magazine(kind).family,
-                );
+                let weapon = self.catalogue.weapon(kind);
+                let reload_family = self
+                    .reloading
+                    .as_ref()
+                    .and(weapon.magazine.as_ref())
+                    .map_or(weapon.ammo_family, |magazine| magazine.family);
                 family == reload_family
             })
         });
         let reload_wins = input.reload && !drops_selected && !drops_reload_family;
         if input.reload {
             if reload_wins
-                && let Some(tuning) = &self.reloading
-                && let Some(reload) = inventory.start_reload(tick, stunned, tuning)
+                && self.reloading.is_some()
+                && let Some(reload) = inventory.start_reload(tick, stunned, &self.catalogue)
             {
                 writes.facts.push(Fact::ReloadStarted {
                     actor: id,
@@ -210,7 +195,7 @@ impl ItemRules {
         if let Some((from, to)) = input.move_slot
             && (move_selected && weapon_blocked
                 || drop_slot.is_some_and(|slot| slot == from || slot == to)
-                || !inventory.rearrange(from, to))
+                || !inventory.rearrange(from, to, &self.catalogue))
         {
             reject(&mut writes.facts, id, Rejection::MoveSlot);
         }
@@ -242,9 +227,10 @@ impl ItemRules {
             }
         {
             inventory.use_utility(slot as usize, kind, count);
-            writes
-                .weapon_ready_at
-                .insert(id, tick.saturating_add(UTILITY_COOLDOWN));
+            writes.weapon_ready_at.insert(
+                id,
+                tick.saturating_add(self.catalogue.consumable(kind).cooldown),
+            );
             intents.push(ItemIntent::Utility { actor: id, kind });
             return false;
         }
@@ -262,8 +248,12 @@ impl ItemRules {
                 ItemIntent::Drop(request) => effects.placements.push(request),
                 ItemIntent::Utility { actor, kind } => {
                     let effect = match kind {
-                        Utility::Medkit => VitalEffect::Heal(self.med_health),
-                        Utility::Shield => VitalEffect::Shield(self.shield_amount),
+                        Utility::Medkit => {
+                            VitalEffect::Heal(self.catalogue.consumable(kind).amount)
+                        }
+                        Utility::Shield => {
+                            VitalEffect::Shield(self.catalogue.consumable(kind).amount)
+                        }
                     };
                     effects.vitals.push((actor, effect));
                     effects.facts.push(Fact::UtilityUsed {
