@@ -44,7 +44,7 @@ If Windows asks, allow Node.js through the firewall on private networks. The hos
 
 - **Objective.** Find a power cell, press `E` at a charger, and stand still for five seconds to charge it. Carry it east and press `E` at extraction before time runs out or the hazard wall catches you. Contestants compete for three shared extraction slots. [Power cells](docs/14-match-rules.md#power-cells)
 - **Equipment.** Contestants have six inventory slots (`1`–`6`). Drag items to rearrange or drop them. Weapons use finite ammunition. Medkits and shields stack, and each power cell takes its own slot. [Equipment and inventory](docs/14-match-rules.md#equipment-and-inventory)
-- **Gladiators.** Choose **Warden**, **Specter**, **Striker**, or **Hook** in the lobby. Use `Q` for your kit ability and `E` at a transit station to fast-travel. If eliminated, you keep your upgrades and redeploy when a safe station is available. [Transit](docs/14-match-rules.md#transit), [redeployment](docs/14-match-rules.md#contestant-pvp-bots-spawns-and-gladiator-respawn)
+- **Gladiators.** Choose **Warden**, **Specter**, **Striker**, or **Hook** in the lobby. Use `Q` for your kit ability and `E` at a transit station to fast-travel. If eliminated, you keep your upgrades. After a short wait, you redeploy once a safe station is available. [Transit](docs/14-match-rules.md#transit), [redeployment](docs/14-match-rules.md#contestant-pvp-bots-spawns-and-gladiator-respawn)
 - **Sight.** Roofs hide actors and loot from outside. Windows pass sight and gunfire but block movement and item reach. The contestant minimap shows discovered areas. [Information rules](docs/15-information-rules.md)
 
 Full keyboard, mouse, touch, spectating, replay, and diagnostic controls are in [**README.controls.md**](README.controls.md). Authoritative match rules and selectable content sets live in [**docs/14-match-rules.md**](docs/14-match-rules.md).
@@ -71,7 +71,7 @@ The next major gameplay effort is the loot rework. Room hosting and development 
 
 - **Controls, replays, spectating, and diagnostics:** [README.controls.md](README.controls.md)
 - **Content authors (labs, tile libraries, region builders, CLI & MCP tools):** [README.authoring.md](README.authoring.md) and [map/macro/README.md](map/macro/README.md)
-- **Forking and extending the project (repository map, verification, licensing):** [README.forking.md](README.forking.md)
+- **Forking and extending the project (repository tree, verification, licensing):** [README.forking.md](README.forking.md)
 - **Maintainers' and agents' workflow:** [docs/34-forgejo-workflow.md](docs/34-forgejo-workflow.md) and [AGENTS.md](AGENTS.md)
 - **Full documentation index:** [docs/00-index.md](docs/00-index.md)
 
