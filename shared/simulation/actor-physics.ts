@@ -1,8 +1,7 @@
 import { bodyRadius } from '../movement.ts';
-import type { ActorPhysics, Game, GameMap, MotorSurface, Player, Vec2 } from '../types.ts';
-import { hypot } from '../math.ts';
+import type { ActorPhysics, GameMap, Player } from '../types.ts';
 
-export const actorRadius = (s: Game, p: Player): number => s.content.actorPhysics.geometry[p.role].bodyRadius;
+export const actorRadius = (s: { content: { actorPhysics: ActorPhysics } }, p: Player): number => s.content.actorPhysics.geometry[p.role].bodyRadius;
 
 /** Reject malformed tuning before allocating a world. */
 export function validateActorPhysics(profile: ActorPhysics, map: Omit<GameMap, 'items' | 'traps'>): void {
@@ -23,16 +22,4 @@ export function validateActorPhysics(profile: ActorPhysics, map: Omit<GameMap, '
       throw new RangeError('invalid motor surface');
     ids.add(surface.id);
   }
-}
-
-/** Prediction's motor arithmetic; physics-prediction-contract holds it equal to the core's motor. */
-export function characterMotor(profile: Pick<ActorPhysics, 'acceleration' | 'braking'>,
-  surfaces: MotorSurface[] | undefined, p: Vec2, x: number, y: number, speed: number): { x: number; y: number; accel: number } {
-  const length = Math.max(1, hypot(x, y));
-  const surface = surfaces?.filter(f => p.x >= f.x && p.x < f.x + f.w && p.y >= f.y && p.y < f.y + f.h)
-    .sort((a, b) => b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
-  const moving = x !== 0 || y !== 0;
-  const accel = moving ? profile.acceleration * (surface?.traction ?? 1)
-    : profile.braking * (surface?.braking ?? 1);
-  return { x: x / length * speed * (surface?.speed ?? 1), y: y / length * speed * (surface?.speed ?? 1), accel };
 }

@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, disposePhysics, playerView, snapshot } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { characterMotor } from '../shared/simulation/actor-physics.ts';
-import { MOVEMENT_SPEED, movementSpeed } from '../shared/movement.ts';
+import { createMotorQuery } from '../shared/motor-core.ts';
+import { MOVEMENT_SPEED } from '../shared/movement.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { openArea } from './helpers/arena.js';
 import { predictionConstants } from '../shared/simulation/physics-presentation.ts';
@@ -18,7 +18,7 @@ const content = id => ({ ...structuredClone(contentById(id)), roster: { contesta
 
 // The cases are shared with the core's motor: `rust/core/src/tick/motor.rs` `motor_matches_the_parity_table` reads the
 // same file, so neither side can move without the other.
-test('prediction motor and speed equal the shared parity table across speed modifiers, surface ties and braking', () => {
+test('batched core motor query equals the shared parity table across speed modifiers, surface ties and braking', async () => {
   const surfaces = [], rows = [];
   let tuning;
   for (const line of readFileSync(new URL('./fixtures/motor-parity.txt', import.meta.url), 'utf8').split('\n')) {
@@ -32,18 +32,30 @@ test('prediction motor and speed equal the shared parity table across speed modi
   const [contestant, gladiator, contestantBoost, gladiatorBoost, stun, sneakScale, acceleration, braking] = tuning;
   assert.deepEqual([contestant / HZ, gladiator / HZ, contestantBoost, gladiatorBoost, stun, sneakScale],
     Object.values(MOVEMENT_SPEED), 'the table is tuned like the game');
-  const profile = { acceleration, braking };
+  const motorTuning = {
+    baseSpeed: [contestant, gladiator],
+    boost: [contestantBoost, gladiatorBoost],
+    stun, sneak: sneakScale, acceleration, braking,
+  };
   assert.equal(rows.length, 64);
-  for (const row of rows) {
-    const [role, ...n] = row, [boostFlag, stunFlag, sneakFlag, x, y, px, py, speed, mx, my, accel] = n.map(Number);
-    const actor = { role, boost: boostFlag, stun: stunFlag };
-    assert.equal(movementSpeed(actor, { sneak: sneakFlag === 1 }, HZ), speed, row.join(' '));
-    assert.deepEqual(characterMotor(profile, surfaces, { x: px, y: py }, x, y, speed), { x: mx, y: my, accel }, row.join(' '));
+  const query = await createMotorQuery(surfaces);
+  try {
+    const batch = query.evalBatch(motorTuning, rows.map(row => {
+      const [role, ...n] = row, [boost, stunFlag, sneakFlag, x, y, px, py] = n.map(Number);
+      return { role, x: px, y: py, input: { x, y, sneak: sneakFlag === 1 }, boost, stun: stunFlag };
+    }));
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i], [, , , , , , , , , mx, my, accel] = row.map(Number);
+      assert.deepEqual(batch[i], { x: mx, y: my, accel }, row.join(' '));
+    }
+    // Beside the table: surfaces disabled, and the tie's winner at a fixed speed.
+    assert.deepEqual(query.eval({ ...motorTuning, baseSpeed: [200, 200], acceleration: 3600, braking: 3600 },
+      { role: 'contestant', x: 10, y: 10, input: { x: 3, y: 4 } }, false), { x: 120, y: 160, accel: 3600 });
+    assert.deepEqual(query.eval({ ...motorTuning, baseSpeed: [200, 200] },
+      { role: 'contestant', x: 10, y: 10, input: { x: 3, y: 4 } }, true), { x: 60, y: 80, accel: 840 });
+  } finally {
+    query.dispose();
   }
-  // Beside the table: no surface list at all, and the tie's winner at a fixed speed.
-  const p = { x: 10, y: 10 };
-  assert.deepEqual(characterMotor({ acceleration: 3600, braking: 3600 }, undefined, p, 3, 4, 200), { x: 120, y: 160, accel: 3600 });
-  assert.deepEqual(characterMotor(profile, surfaces, p, 3, 4, 200), { x: 60, y: 80, accel: 840 });
 });
 
 test('the match publishes only pinned motor tuning, once; no view repeats it', async () => {

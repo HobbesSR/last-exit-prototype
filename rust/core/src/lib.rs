@@ -46,7 +46,8 @@ use std::slice;
 /// `match_lab_spring`, `match_lab_impulse` and `match_lab_diagnostics` (#1391).
 /// 57: bounded match setup diagnostics via `match_setup_error_at` and
 /// `match_setup_error_reason` (#1416).
-pub const ADAPTER_VERSION: u32 = 59;
+/// 60: batched `motor_query_*` exports for prediction and the waiting yard (#1241).
+pub const ADAPTER_VERSION: u32 = 60;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -1348,6 +1349,57 @@ pub unsafe extern "C" fn match_acknowledged(
 ) -> f64 {
     // SAFETY: the caller's contract.
     unsafe { (*game).acknowledged(actor_word) }
+}
+
+/// Allocates a batched motor query (`tick::MotorQuery`) with `surface_count` pre-sorted
+/// 7-word surface rows (`x, y, w, h, speed, traction, braking`).
+///
+/// # Safety
+/// `surfaces` points to `surface_count * 7` initialized `f64`s, or `surface_count == 0`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn motor_query_new(
+    surfaces: *const f64,
+    surface_count: usize,
+) -> *mut tick::MotorQuery {
+    let words = unsafe { items(surfaces, surface_count * 7) };
+    Box::into_raw(Box::new(tick::MotorQuery::new(words)))
+}
+
+/// Frees a `MotorQuery` allocated by `motor_query_new`.
+///
+/// # Safety
+/// `query` came from `motor_query_new` and has not been freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn motor_query_free(query: *mut tick::MotorQuery) {
+    if !query.is_null() {
+        unsafe { drop(Box::from_raw(query)) }
+    }
+}
+
+/// Resizes the query's input buffer to `words` `f64`s and returns its pointer.
+///
+/// # Safety
+/// `query` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn motor_query_input(
+    query: *mut tick::MotorQuery,
+    words: usize,
+) -> *mut f64 {
+    unsafe { (*query).input(words).as_mut_ptr() }
+}
+
+/// Evaluates `actor_count` actors in `query`'s input buffer and returns the output pointer
+/// (`3 * actor_count` `f64`s: `vx, vy, accel` per actor).
+///
+/// # Safety
+/// `query` is live and its input buffer holds `8 + actor_count * 6` words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn motor_query_run(
+    query: *mut tick::MotorQuery,
+    use_surfaces: u32,
+    actor_count: usize,
+) -> *const f64 {
+    unsafe { (*query).run(use_surfaces != 0, actor_count).as_ptr() }
 }
 
 #[cfg(test)]

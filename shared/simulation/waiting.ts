@@ -1,4 +1,6 @@
-import { canOccupy, movementSpeed } from '../movement.ts';
+import { canOccupy, MOVEMENT_SPEED } from '../movement.ts';
+import { coreIfInitialized, initCore, type CoreExports } from '../core.ts';
+import { createMotorQuerySync, type MotorQuery } from '../motor-core.ts';
 import { queueInput, queueSanitizedInput, consumeInput, resetInput } from './input.ts';
 import type { SanitizedInput } from './input.ts';
 import { makePlayer } from './state.ts';
@@ -6,7 +8,6 @@ import { HZ, MAX_PLAYER_NAME } from './rules.ts';
 import { observed } from './visibility.ts';
 import { ownPlayerFields, physicsBodyFields } from './projection-contract.ts';
 import { defaultContent } from './content.ts';
-import { characterMotor } from './actor-physics.ts';
 import { buildPhysicsGeometry } from './physics-geometry.ts';
 import { PhysicsIdentities } from './physics-identities.ts';
 import { PHYSICS_VERSION } from './physics-runtime.ts';
@@ -25,6 +26,14 @@ import type { GameMap, Kit, Player, PlayerId, PlayerIdx, PlayerInput, Role, Tick
  */
 
 const ACTOR_PHYSICS = defaultContent().actorPhysics;
+const WAITING_MOTOR_TUNING = {
+  baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ] as const,
+  boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost] as const,
+  stun: MOVEMENT_SPEED.stun,
+  sneak: MOVEMENT_SPEED.sneak,
+  acceleration: ACTOR_PHYSICS.acceleration,
+  braking: ACTOR_PHYSICS.braking,
+};
 const actorRadius = (role: Role): number => ACTOR_PHYSICS.geometry[role].bodyRadius;
 /** The yard's prediction constants, sent with its map as a match's are (24.3 proposal 3). */
 export const waitingConstants = () => predictionConstants(PHYSICS_VERSION, ACTOR_PHYSICS);
@@ -46,6 +55,7 @@ export interface Waiting {
   /** How many have arrived so far, which picks the next arrival point. */
   arrivals: number;
   world: PhysicsWorld | null;
+  motor: MotorQuery | null;
   identities: PhysicsIdentities;
   /** The yard's outward body IDs (#1164): its own key, drawn by the room like a match's. */
   wire: WireIds;
@@ -64,6 +74,7 @@ export function createWaiting(map: WaitingMap, { wireKey = null }: { wireKey?: W
     roster: null,
     arrivals: 0,
     world: null,
+    motor: null,
     identities: new PhysicsIdentities(),
     wire: wireIds(wireKey),
     discontinuities: new Set(),
@@ -74,6 +85,8 @@ export function createWaiting(map: WaitingMap, { wireKey = null }: { wireKey?: W
       this.disposed = true;
       this.world?.dispose();
       this.world = null;
+      this.motor?.dispose();
+      this.motor = null;
       this.players = [];
       this.slots.clear();
       this.roster = null;
@@ -81,8 +94,9 @@ export function createWaiting(map: WaitingMap, { wireKey = null }: { wireKey?: W
     }
   };
 
-  const initWorld = () => {
+  const initWorld = (core: CoreExports) => {
     if (w.disposed) return;
+    w.motor = createMotorQuerySync(core, map.motorSurfaces);
     const world = PhysicsWorld.createSync();
     w.world = world;
     const geometry = buildPhysicsGeometry(map).sort((a, b) => compare(a.id, b.id));
@@ -91,11 +105,12 @@ export function createWaiting(map: WaitingMap, { wireKey = null }: { wireKey?: W
     for (const p of w.players) syncActorBody(w, p);
   };
 
-  if (isPhysicsInitialized()) {
-    initWorld();
+  const core = coreIfInitialized();
+  if (isPhysicsInitialized() && core) {
+    initWorld(core);
     w.ready = Promise.resolve();
   } else {
-    w.ready = initPhysics().then(initWorld);
+    w.ready = Promise.all([isPhysicsInitialized() ? Promise.resolve() : initPhysics(), initCore()]).then(([, c]) => initWorld(c));
   }
 
   return w;
@@ -210,20 +225,20 @@ export function waitingSanitizedInput(w: Waiting, id: PlayerId, input: Sanitized
 /** One tick: everyone spends one input, as in a match, and walks. Nothing else happens. */
 export function stepWaiting(w: Waiting): void {
   w.tick++;
-  if (!w.world || w.disposed) {
+  if (!w.world || !w.motor || w.disposed) {
     for (const p of w.players) {
       const input = consumeInput(p, w.tick);
       p.heading = input.aim || 0;
     }
     return;
   }
-  for (const p of w.players) {
+  const actors = w.players.map(p => {
     const input = consumeInput(p, w.tick);
     p.heading = input.aim || 0;
-    const speed = movementSpeed(p, input, HZ);
-    const motor = characterMotor(ACTOR_PHYSICS, w.map.motorSurfaces, p, input.x ?? 0, input.y ?? 0, speed);
-    w.world.setMotor(`actor:${p.id}`, motor);
-  }
+    return { role: p.role, x: p.x, y: p.y, input, boost: p.boost, stun: p.stun };
+  });
+  const motors = w.motor.evalBatch(WAITING_MOTOR_TUNING, actors);
+  for (let i = 0; i < w.players.length; i++) w.world.setMotor(`actor:${w.players[i]!.id}`, motors[i]!);
   const result = w.world.step();
   w.world.drainContacts();
   for (const p of w.players) {

@@ -1,4 +1,3 @@
-import { playerIndex } from './relations.ts';
 import { physicsRuntime } from './physics-runtime.ts';
 import type { PhysicsRuntime } from './physics-runtime.ts';
 import { playersStale, uploadPlayers } from './player-store.ts';
@@ -6,38 +5,10 @@ import { sightOf } from './sight-runtime.ts';
 import { HZ } from './rules.ts';
 import { physicsRefusal } from '../physics/world.ts';
 import type { HookState } from '../physics/types.ts';
-import type { Game, Player, PlayerIdx, Vec2 } from '../types.ts';
-import { cos, sin } from '../math.ts';
+import type { Game, PlayerIdx, Vec2 } from '../types.ts';
 
 const STEPS = 4;
-const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const actor = (id: string) => `actor:${id}`;
-
-function remove(s: Game, hook: HookState): void {
-  const r = physicsRuntime(s);
-  if (r?.world.hasConstraint(hook.id)) r.world.queueRemoveConstraint(hook.id);
-  if (r) r.hooks = r.hooks.filter(entry => entry !== hook);
-}
-
-/** Skill presses cancel any active flight/tether; only a fresh launch spends cooldown. */
-export function hookSkill(s: Game, p: Player): void {
-  const r = physicsRuntime(s), tuning = s.content.hook;
-  if (!r || p.kit !== 'hook' || p.role !== 'gladiator' || p.status !== 'active') return;
-  const casterIdx = playerIndex(s, p);
-  const active = r.hooks.find(hook => hook.casterIdx === casterIdx && hook.id === `hook:${p.id}`);
-  if (active) { remove(s, active); r.world.commitMutations(); return; }
-  if (p.cooldown > 0) return;
-  const activeJoints = r.hooks.filter(hook => r.world.hasConstraint(hook.id)).length;
-  if (r.world.counts().constraints - activeJoints + r.hooks.length >= 8) return;
-  const generationA = r.world.getGeneration(actor(p.id));
-  if (generationA === undefined) return;
-  p.cooldown = tuning.cooldownTicks;
-  const dx = cos(p.heading), dy = sin(p.heading);
-  const hook: HookState = { id: `hook:${p.id}`, tetherId: r.identities.newTether(), casterIdx, x: p.x, y: p.y, dx, dy,
-    travelled: 0, startedTick: s.tick, phase: 'flying', generationA };
-  r.hooks.push(hook);
-  r.hooks.sort((a, b) => compare(a.id, b.id));
-}
 
 // The hook's rules after launch run in the core (`rust/core/src/hooks.rs`, #1229, docs/27 step 5d.1): the records stay
 // here (D1), so each call packs the hooks and, for the tip, the actors' substep paths (the players come from the core's

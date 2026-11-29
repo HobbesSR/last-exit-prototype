@@ -3,7 +3,7 @@ import { finite } from './numbers.ts';
 import { shapeOf, bounds, nearBounds, rect } from './shape.ts';
 import { diskPenetration, prepare, segmentShapeDistance, type Prepared } from './shape-queries.ts';
 import type { Bounded, Shape } from './shape.ts';
-import type { Box, CollisionMap, Obstacle, Player, PlayerInput, Vec2, World } from './types.ts';
+import type { Box, CollisionMap, Obstacle, Player, Vec2, World } from './types.ts';
 import { hypot } from './math.ts';
 import { BUCKET, bucketBox, cellsAlong, flatGrid } from './buckets.ts';
 import { gateIndex, gateShape, gatesNear } from './gate-index.ts';
@@ -171,13 +171,6 @@ export const bodyRadius = (p: Pick<Player, 'role'>): World => p.role === 'gladia
 /** Movement distance in world units per legacy tick. Scale the base before modifiers to retain
  * the existing floating-point order when a caller needs units per second. */
 export const MOVEMENT_SPEED = Object.freeze({ contestant: 9, gladiator: 8, contestantBoost: 1.45, gladiatorBoost: 1.5, stun: 0.35, sneak: 0.55 });
-export function movementSpeed(p: Pick<Player, 'role' | 'boost' | 'stun'>, input: Pick<PlayerInput, 'sneak'>, unitScale = 1): World {
-  let speed = MOVEMENT_SPEED[p.role] * unitScale;
-  if (p.boost) speed *= p.role === 'contestant' ? MOVEMENT_SPEED.contestantBoost : MOVEMENT_SPEED.gladiatorBoost;
-  if (p.stun) speed *= MOVEMENT_SPEED.stun;
-  if (input.sneak && p.role === 'contestant') speed *= MOVEMENT_SPEED.sneak;
-  return speed;
-}
 
 /** Shared disk sliding for tools and actors with explicit body dimensions. Input is normalized here. */
 export function moveBody<T extends Vec2>(map: CollisionMap, p: T, input: { x?: number | undefined; y?: number | undefined }, radius: number, speed: number): T {
