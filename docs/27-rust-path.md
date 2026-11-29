@@ -272,7 +272,10 @@ The state flip (`#1066`, `#1214`) and subsequent governing-tick cutover (`#1282`
 
 **Dev Physics Lab:** `/dev/physics` uses the same [match tick as the room](27.2-tick-architecture.md#physics-lab-1391). Its setup springs and on-demand solver diagnostics are exercised by `tests/physics-playtest.browser.mjs`.
 
-**Item and hearing tuning.** Match setup carries the weapon and reload tables from content, utility amounts from `UTILITY_RULES`, and the hearing grid's cell size from `DISCOVERY_CELL_SIZE`. [27.2](27.2-tick-architecture.md#live-adapter-3d1) owns the setup contract.
+**Item and hearing tuning.** Match setup carries weapon, magazine, battery and consumable tuning in the
+content-selected item catalogue. Reserve capacities and hearing-grid settings are match-wide, and the
+hearing grid takes its cell size from `DISCOVERY_CELL_SIZE`. [27.2](27.2-tick-architecture.md#live-adapter-3d1)
+owns the setup contract.
 
 **Roof and fog queries (#1222, adapter 63).** The core's `Roofs::roof_at` and
 `lit_point` in `discovery.rs` own roof lookup and polygon illumination. The browser's
