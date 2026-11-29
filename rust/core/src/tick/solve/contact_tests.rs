@@ -245,3 +245,85 @@ fn corner_crowd_and_doorway_queue_stay_outside_walls() {
     assert!(end(&trace, c)[0] < end(&trace, b)[0]);
     assert!(end(&trace, d)[0] < end(&trace, c)[0]);
 }
+
+#[test]
+fn dropped_loot_passes_dynamic_bodies_and_stops_at_wall() {
+    use crate::sight::GateSet;
+    use crate::swept::SweptMap;
+    use crate::tick::placement::{DropPlan, DropTuning};
+    use crate::tick::state::{ItemId, State};
+    use crate::tick::{ClaimView, Commit};
+
+    let owner = actor(0, 0.0, 0.0, CONTESTANT);
+    let BodyId::Actor(owner_id) = owner.0 else {
+        unreachable!()
+    };
+    let mut placement_bodies = Bodies::default();
+    placement_bodies.insert(owner.0, owner.1);
+    let solved = placement_bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
+    let geometry = SweptMap::new(vec![], vec![], vec![]);
+    let gates = GateSet::new(&[], &[0], &[], &[0, 0, 0, 0, 0]);
+    let view = ClaimView {
+        tick: 0,
+        seed: 0,
+        solved: &solved,
+        geometry: &geometry,
+        bounds: None,
+        sight_gates: &gates,
+        bodies: &placement_bodies,
+    };
+    let state = State::default();
+    let reserved = BTreeMap::new();
+    let commit = Commit::default();
+    let mut loot = DropTuning::default()
+        .plan(DropPlan {
+            state: &state,
+            view,
+            reserved: &reserved,
+            commit: &commit,
+            replacing: None,
+            owner: owner_id,
+            ordinal: 0,
+            copies: 1,
+            mandatory: false,
+        })
+        .unwrap()
+        .remove(0)
+        .body
+        .unwrap();
+    assert_eq!(loot.params.groups, (LOOT_GROUP << 16) | 1);
+    loot.params.pose = [0.0, 0.0, 0.0, 180.0, 0.0, 0.0];
+    loot.params.damping = [None, None];
+    let mut other_loot = loot.clone();
+    other_loot.params.pose = [60.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    let mut prop = other_loot.clone();
+    prop.params.pose[0] = 40.0;
+    prop.params.groups = 0x0004_0007;
+    let moving = BodyId::Item(ItemId(0));
+    let barrier = wall(0, 100.0, 0.0, 3.0, 30.0);
+    let barrier_id = barrier.0;
+    let mut bodies = Bodies::default();
+    for (id, spec) in [
+        (moving, loot),
+        actor(1, 20.0, 0.0, CONTESTANT),
+        (BodyId::Prop(0), prop),
+        (BodyId::Item(ItemId(1)), other_loot),
+        barrier,
+    ] {
+        bodies.insert(id, spec);
+    }
+    let mut reached_wall = false;
+    for _ in 0..50 {
+        let solved = bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
+        for &[x, _] in solved.path(moving).unwrap() {
+            assert!(x <= 97.1, "loot crossed the wall at {x}");
+        }
+        for contact in &solved.contacts {
+            if contact.a == moving || contact.b == moving {
+                assert!(contact.a == barrier_id || contact.b == barrier_id);
+                reached_wall |= contact.kind == ContactKind::Started;
+            }
+        }
+    }
+    assert!(reached_wall, "loot failed to reach the wall");
+}

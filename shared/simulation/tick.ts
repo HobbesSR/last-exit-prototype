@@ -93,6 +93,7 @@ export function snapshot(s: Game) {
   try { return session.frames.privateFrame(); } finally { stop('sim.snapshot'); }
 }
 
+/** Disposes the in-process tick session, if one has been started for this game. */
 export function disposePhysics(s: Game): void {
   sessions.get(s)?.match.dispose();
   sessions.delete(s);

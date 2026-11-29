@@ -49,8 +49,8 @@ export interface MatchIds {
 // ---------------------------------------------------------------------------
 
 /**
- * The new tick's dynamic-body ceiling (`MAX_DYNAMIC` in `rust/core/src/world.rs`), which `DropTuning::default` takes for the
- * body and optional body capacities. The old tick has no field for either; its `worldPhysics.dropReserve` is `dropReserve`.
+ * The tick solver's dynamic-body ceiling (`MAX_DYNAMIC` in `rust/core/src/tick/solve.rs`).
+ * It sets the total and optional body capacities in match setup and Rust's `DropTuning::default`.
  */
 export const DYNAMIC_BODY_CAPACITY = 128;
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;

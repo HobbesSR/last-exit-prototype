@@ -622,7 +622,6 @@ function putTuning(w: Writer, t: Tuning): void {
   if (w.length - start !== TUNING_WORDS) bad('tuning width');
 }
 
-/** A setup's words: `Setup::encode`'s layout. */
 function putBodies(w: Writer, bodies: readonly BodyRow[]): void {
   w.u32(bodies.length);
   for (const { id, body: b } of bodies) {
@@ -644,6 +643,7 @@ export function encodePredictionBodies(bodies: readonly SetupBody[]): Float64Arr
   return Float64Array.from(w.words);
 }
 
+/** A setup's words in `Setup::encode` layout. */
 export function encodeSetup(setup: MatchSetup): Float64Array {
   const w = new Writer();
   if (!Number.isSafeInteger(setup.seed) || setup.seed < 0) bad('the seed must be a non-negative safe integer');
