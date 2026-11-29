@@ -1,3 +1,4 @@
+import { roofConcealsPoint } from './helpers/fog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGenerationContext } from '../shared/map/context.ts';
@@ -5,7 +6,7 @@ import { placeElement } from '../shared/map/element.ts';
 import { HUT } from './helpers/hut-template.js';
 import { polygon } from '../shared/shape.ts';
 import { canOccupy } from '../shared/movement.ts';
-import { roofConceals, roofGroups } from '../shared/view.ts';
+import { roofGroups } from '../shared/view.ts';
 import { realizeBuilding } from '../map/micro/sdk.ts';
 import { openArea } from './helpers/arena.js';
 
@@ -114,8 +115,8 @@ test('repeated placements of a concave roofed template keep distinct roofs, grou
   const { map } = context;
   assert.deepEqual(map.roofs.map(r => r.id), ['roofs-1.roof-1', 'roofs-2.roof-1', 'roofs-3.roof-1']);
   assert.equal(new Set(map.roofs.map(r => r.groupId)).size, 3, "one template's group never joins its other placements");
-  assert.equal(roofConceals(map, { x: 120, y: 120 }, { x: 520, y: 120 }), true, 'one instance hides another');
-  assert.equal(roofConceals(map, { x: 120, y: 120 }, { x: 140, y: 150 }), false, 'but not itself');
+  assert.equal(roofConcealsPoint(map, { x: 120, y: 120 }, { x: 520, y: 120 }), true, 'one instance hides another');
+  assert.equal(roofConcealsPoint(map, { x: 120, y: 120 }, { x: 140, y: 150 }), false, 'but not itself');
   assert.equal(map.obstacles.at(-1).id, `o${map.obstacles.length + map.gates.length - 1}`, 'roofs take nothing from the shared id serial');
 });
 
@@ -129,5 +130,5 @@ test("a region-scoped roof group joins one region's placements and no other regi
   assert.deepEqual(map.roofs.map(r => r.groupId), ['a/ring', 'a/ring', 'b/ring']);
   assert.deepEqual(groups.get(map.roofs[0].id).map(r => r.id), [map.roofs[0].id, map.roofs[1].id]);
   assert.deepEqual(groups.get(map.roofs[2].id).map(r => r.id), [map.roofs[2].id]);
-  assert.equal(roofConceals(map, { x: 20, y: 20 }, { x: 60, y: 20 }), true, 'a shared group is presentation only: rooms still hide each other');
+  assert.equal(roofConcealsPoint(map, { x: 20, y: 20 }, { x: 60, y: 20 }), true, 'a shared group is presentation only: rooms still hide each other');
 });

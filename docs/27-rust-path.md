@@ -273,6 +273,18 @@ The state flip (`#1066`, `#1214`) and subsequent governing-tick cutover (`#1282`
 
 **Item and hearing tuning.** Match setup carries the weapon and reload tables from content, utility amounts from `UTILITY_RULES`, and the hearing grid's cell size from `DISCOVERY_CELL_SIZE`. [27.2](27.2-tick-architecture.md#live-adapter-3d1) owns the setup contract.
 
+**Roof and fog queries (#1222, adapter 63).** The core's `Roofs::roof_at` and
+`lit_point` in `discovery.rs` own roof lookup and polygon illumination. The browser's
+`fog_query_run` selects the camera case using the current eye roof, casts one
+polygon against that case's remembered gates, and returns the eye roof, flat polygon,
+and concealment and illumination flags for the frame's candidate points in one call.
+The two camera cases let indoor zoom, gate memory, roof fading and fog all use the current
+eye. Only observations from the chosen camera are committed to gate memory. The
+scene draws the returned polygon and shares the flags with the world layers and minimap.
+Viewport and actor reveal/cloak policy stay with the view. The retained
+`visiblePoint` scenario helper uses the same core roof query without casting a polygon.
+The old TypeScript roof lookup, lit-point rule and roof parity check were removed.
+
 **Two copies on purpose (retained TypeScript callers).** These remaining callers still use a TypeScript rule alongside the core. Any rule change must update both implementations until the named issue resolves ownership:
 
 | Rule and core owner | Remaining TypeScript caller | Equality evidence | One owner again |
@@ -281,8 +293,7 @@ The state flip (`#1066`, `#1214`) and subsequent governing-tick cutover (`#1282`
 | Item allocation, `item_allocation.rs` | Explicitly unbound synchronous setup records (`createGameRecord`) | `item-id-allocation` checks selection, Rust operations and fork isolation | Open: as above |
 | Equipment access, validation and weapon selection, `tick::inventory` | Setup/input/HUD helpers in `shared/equipment.ts` (`carriedCell`, `syncWeapon`, `SLOT_COUNT`, `isAmmoFamily`, `sameQuality`) and `shared/item-instances.ts` | `equipment`, `item-instances`, and frozen characterization cover core actions and retained validation paths (live bots plan in the core under 4e) | Open for setup, as above; client/HUD helpers stay presentation |
 | Transit options, `tick::interaction` | `transitOptions` (the client's menu) in `transit.ts` | `transit` covers refused destinations and plain interact's next station | Client menu stays a presentation copy |
-| Collision queries (`canOccupy`, `lineClear`, `reachClear`), `collision.rs` | `shared/simulation/visibility.ts`, `shared/view.ts`, `shared/gate-query.ts`, `map/`, browser labs | `tests/collision-core.test.js` holds the two copies equal | Open until remaining callers' owner/scope are settled (`#1222` covers `roofAt` and `litPoint`) |
-| Roof and lit-point rules (`roofAt`, `litPoint`), `sight.rs` / `discovery.rs` | Browser fog/rendering (`public/arena-scene.js`, `public/frame-drawing.js`), projection, `visiblePoint` (`shared/simulation/visibility.ts`) | `tests/discovery.test.js` ("the core reads roofs as roofAt does") | `#1222` (batched core query interface(s)) |
+| Collision queries (`canOccupy`, `lineClear`, `reachClear`), `collision.rs` | `shared/simulation/visibility.ts`, `shared/view.ts`, `shared/gate-query.ts`, `map/`, browser labs | `tests/collision-core.test.js` holds the two copies equal | Open until the remaining collision callers' owner and scope are settled |
 
 ## One math library on both sides
 

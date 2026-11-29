@@ -48,7 +48,8 @@ use std::slice;
 /// `match_setup_error_reason` (#1416).
 /// 60: batched `motor_query_*` exports for prediction and the waiting yard (#1241).
 /// 62: the waiting yard's `Arrive` and `Depart` observations and the setup's `endless` flag (#1428 stage 2).
-pub const ADAPTER_VERSION: u32 = 62;
+/// 63: batched fog queries (#1222).
+pub const ADAPTER_VERSION: u32 = 63;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -250,6 +251,110 @@ pub unsafe extern "C" fn visibility_polygon(
 ) -> usize {
     // SAFETY: the caller's contract.
     unsafe { sight::visibility_polygon(&mut *index, &mut *gates, x, y, radius) }
+}
+
+/// A map's roof index and the output of its most recent fog query.
+pub struct FogQuery {
+    roofs: discovery::Roofs,
+    output: Vec<f64>,
+}
+
+/// Builds a fog query from the discovery roof and fallback building rows.
+///
+/// # Safety
+/// The pointers hold `roof_words` and `building_count * 5` doubles.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fog_query_new(
+    roofs: *const f64,
+    roof_words: usize,
+    buildings: *const f64,
+    building_count: usize,
+) -> *mut FogQuery {
+    // SAFETY: the caller's contract.
+    let roofs = unsafe {
+        discovery::Roofs::new(
+            items(roofs, roof_words),
+            items(buildings, building_count * 5),
+        )
+    };
+    Box::into_raw(Box::new(FogQuery {
+        roofs,
+        output: Vec::new(),
+    }))
+}
+
+/// # Safety
+/// `query` came from `fog_query_new` and is freed once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fog_query_free(query: *mut FogQuery) {
+    // SAFETY: the caller's contract.
+    drop(unsafe { Box::from_raw(query) });
+}
+
+/// Returns eye roof, cast point count, ray tests, then flags per point,
+/// followed by any newly cast polygon's flat `x, y, angle, length` rows. Bit 0 marks concealment and
+/// bit 1 marks geometric illumination. The result stays valid until the next query or free.
+/// If `index` is null, the supplied polygon is used instead of casting one.
+///
+/// # Safety
+/// `query` is live. If `index` is non-null it and both gate sets are live. The point and
+/// polygon buffers hold `count * 2` and `polygon_count * 4` doubles respectively.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn fog_query_run(
+    query: *mut FogQuery,
+    index: *mut sight::SightIndex,
+    outdoor_gates: *mut sight::GateSet,
+    indoor_gates: *mut sight::GateSet,
+    eye_x: f64,
+    eye_y: f64,
+    outdoor_radius: f64,
+    indoor_radius: f64,
+    xy: *const f64,
+    count: usize,
+    polygon: *const f64,
+    polygon_count: usize,
+) -> *const f64 {
+    // SAFETY: the caller's contract.
+    let (query, points, supplied_polygon) = unsafe {
+        (
+            &mut *query,
+            items(xy, count * 2),
+            items(polygon, polygon_count * 4),
+        )
+    };
+    let eye_roof = query.roofs.roof_at(eye_x, eye_y);
+    let (polygon, tests) = if index.is_null() {
+        (supplied_polygon, 0)
+    } else {
+        // SAFETY: a supplied index and both gate sets are live.
+        let index = unsafe { &mut *index };
+        let (gates, radius) = if eye_roof.is_some() {
+            (indoor_gates, indoor_radius)
+        } else {
+            (outdoor_gates, outdoor_radius)
+        };
+        // SAFETY: the selected gate set is live.
+        sight::visibility_polygon(index, unsafe { &mut *gates }, eye_x, eye_y, radius);
+        (index.points(), index.tests())
+    };
+    query.output.clear();
+    let cast_polygon = if index.is_null() { &[] } else { polygon };
+    query.output.reserve(3 + count + cast_polygon.len());
+    query.output.extend_from_slice(&[
+        eye_roof.map_or(-1.0, f64::from),
+        (cast_polygon.len() / 4) as f64,
+        f64::from(tests),
+    ]);
+    for point in points.as_chunks::<2>().0 {
+        let target_roof = query.roofs.roof_at(point[0], point[1]);
+        let concealed = target_roof.is_some() && target_roof != eye_roof;
+        let lit = discovery::lit_point(polygon, eye_x, eye_y, point[0], point[1]);
+        let flags = u32::from(concealed) | (u32::from(lit) << 1);
+        query.output.push(f64::from(flags));
+    }
+    query.output.extend_from_slice(cast_polygon);
+    query.output.as_ptr()
 }
 
 // Collision (`collision::CollisionMap`, #1233): a map's playable cells and colliders, uploaded once,
@@ -534,21 +639,6 @@ pub unsafe extern "C" fn discovery_sample(
         };
         (*map).sample(sight).as_ptr()
     }
-}
-
-/// `roofAt`'s interned id at `(x, y)`, or -1: for the parity check against `shared/view.ts`
-/// (`tests/discovery-core.test.js`), since `roofAt` keeps JavaScript callers.
-///
-/// # Safety
-/// `map` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn discovery_roof_at(
-    map: *const discovery::DiscoveryMap,
-    x: f64,
-    y: f64,
-) -> i32 {
-    // SAFETY: the caller's contract.
-    unsafe { (*map).roof_at(x, y).map_or(-1, |id| id as i32) }
 }
 
 // Physics: the world (`world::World`, #1232), its bookkeeping around Rapier's engine

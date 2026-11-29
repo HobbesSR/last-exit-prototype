@@ -1,12 +1,12 @@
+import { roofAtPoint, roofConcealsPoint, pointVisibility } from './helpers/fog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roofAt, roofConceals, roofGroups, roofOverhang, roofCellBorders, roofRevealed, stepRoofAlpha, openingDistance, buildingOpenings, ROOF_REVEAL_RANGE, ROOF_FADE_MS, ROOF_OVERHANG, playerZoom, markerScale, labelScale, seesPoint, seesActor, revealsActor, viewBounds, viewRadius, observeGates, POTENTIAL_RADIUS, MAX_VIEW_WIDTH, MAX_VIEW_HEIGHT, LABEL_SCREEN_PX, LABEL_FONT_PX, MARKER_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM } from '../shared/view.ts';
-import { litPoint } from '../shared/sight.ts';
-import { initCoreSight } from '../shared/sight-core.ts';
+import { roofGroups, roofOverhang, roofCellBorders, roofRevealed, stepRoofAlpha, openingDistance, buildingOpenings, ROOF_REVEAL_RANGE, ROOF_FADE_MS, ROOF_OVERHANG, playerZoom, markerScale, labelScale, seesActor, revealsActor, viewBounds, viewRadius, observeGates, POTENTIAL_RADIUS, MAX_VIEW_WIDTH, MAX_VIEW_HEIGHT, LABEL_SCREEN_PX, LABEL_FONT_PX, MARKER_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM } from '../shared/view.ts';
+import { FOG_LIT, initCoreSight } from '../shared/sight-core.ts';
 import { readArena } from '../tools/room-arena.mjs';
 import { hypot } from '../shared/math.ts';
 
-const { visibilityPolygon } = await initCoreSight();
+const { visibilityPolygon, fogPoints } = await initCoreSight();
 
 test('full viewport corners are visible across supported sizes and zooms within server coverage', () => {
   const eye = { x: 3000, y: 2000 }, map = { obstacles: [], gates: [] };
@@ -16,7 +16,8 @@ test('full viewport corners are visible across supported sizes and zooms within 
     const radius = viewRadius(bounds, eye);
     assert.ok(radius + 100 < POTENTIAL_RADIUS, 'network margin covers interpolation and movement');
     const polygon = visibilityPolygon(map, eye, radius);
-    for (const x of [bounds.x, bounds.x + bounds.width]) for (const y of [bounds.y, bounds.y + bounds.height]) assert.ok(litPoint(polygon, eye, x, y));
+    const corners = [bounds.x, bounds.x + bounds.width].flatMap(x => [bounds.y, bounds.y + bounds.height].map(y => ({ x, y })));
+    assert.ok(fogPoints({ buildings: [] }, eye, corners, polygon).flags.every(flag => flag === FOG_LIT));
   }
 });
 
@@ -72,21 +73,21 @@ test('sight applies concealment, viewport and reveals in the order the informati
   const contestant = { id: 'c', role: 'contestant', x: eye.x, y: eye.y, revealed: 0, cloak: 0 };
   const target = extra => ({ id: 't', role: 'contestant', x: 1200, y: 1000, revealed: 0, cloak: 0, ...extra });
 
-  assert.equal(seesPoint(sight, open, 1200, 1000), true);
-  assert.equal(seesPoint(sight, roofed, 1200, 1000), false, 'a roof conceals what is under it');
-  assert.equal(seesPoint(sight, open, 1900, 1000), false, 'beyond the lit polygon is unseen');
-  assert.equal(seesPoint(null, open, 1200, 1000), false, 'no computed sight knows nothing');
+  assert.equal(pointVisibility(sight, open)(1200, 1000), true);
+  assert.equal(pointVisibility(sight, roofed)(1200, 1000), false, 'a roof conceals what is under it');
+  assert.equal(pointVisibility(sight, open)(1900, 1000), false, 'beyond the lit polygon is unseen');
+  assert.equal(pointVisibility(null, open)(1200, 1000), false, 'no computed sight knows nothing');
 
-  assert.equal(seesActor(sight, open, contestant, target()), true);
-  assert.equal(seesActor(sight, open, contestant, target({ cloak: 6 })), false, 'cloak hides an unrevealed actor');
-  assert.equal(seesActor(sight, roofed, contestant, target()), false, 'a contestant cannot see through a roof');
+  assert.equal(seesActor(pointVisibility(sight, open), contestant, target()), true);
+  assert.equal(seesActor(pointVisibility(sight, open), contestant, target({ cloak: 6 })), false, 'cloak hides an unrevealed actor');
+  assert.equal(seesActor(pointVisibility(sight, roofed), contestant, target()), false, 'a contestant cannot see through a roof');
   // The exception, and the case the two views disagreed on before this predicate was shared.
   assert.equal(revealsActor(gladiator, target({ revealed: 12 })), true);
   assert.equal(revealsActor(contestant, target({ revealed: 12 })), false, 'only gladiators hold reveals');
-  assert.equal(seesActor(sight, roofed, gladiator, target({ revealed: 12 })), true, 'a reveal beats concealment');
-  assert.equal(seesActor(sight, roofed, gladiator, target({ revealed: 12, cloak: 8 })), true, 'a reveal beats cloak');
-  assert.equal(seesActor(null, open, gladiator, target({ revealed: 12 })), true, 'a reveal needs no sight polygon');
-  assert.equal(seesActor(sight, roofed, gladiator, target()), false, 'an unrevealed actor is still concealed');
+  assert.equal(seesActor(pointVisibility(sight, roofed), gladiator, target({ revealed: 12 })), true, 'a reveal beats concealment');
+  assert.equal(seesActor(pointVisibility(sight, roofed), gladiator, target({ revealed: 12, cloak: 8 })), true, 'a reveal beats cloak');
+  assert.equal(seesActor(pointVisibility(null, open), gladiator, target({ revealed: 12 })), true, 'a reveal needs no sight polygon');
+  assert.equal(seesActor(pointVisibility(sight, roofed), gladiator, target()), false, 'an unrevealed actor is still concealed');
 });
 
 test('roof groups join abutting rooms that share a door, and nothing else', () => {
@@ -361,25 +362,25 @@ test('declared roofs support concave and holed shapes, spatial containment, and 
   };
 
   // Inside L-shaped roof
-  assert.equal(roofAt(map, { x: 20, y: 20 })?.id, 'l-roof');
-  assert.equal(roofAt(map, { x: 60, y: 20 })?.id, 'l-roof');
-  assert.equal(roofAt(map, { x: 20, y: 60 })?.id, 'l-roof');
+  assert.equal(roofAtPoint(map, { x: 20, y: 20 })?.id, 'l-roof');
+  assert.equal(roofAtPoint(map, { x: 60, y: 20 })?.id, 'l-roof');
+  assert.equal(roofAtPoint(map, { x: 20, y: 60 })?.id, 'l-roof');
   // In the notch of the L (cell 1,1) -> outside the roof!
-  assert.equal(roofAt(map, { x: 60, y: 60 }), null);
+  assert.equal(roofAtPoint(map, { x: 60, y: 60 }), null);
   // Outside bounds
-  assert.equal(roofAt(map, { x: 200, y: 200 }), null);
+  assert.equal(roofAtPoint(map, { x: 200, y: 200 }), null);
 
   // Concealment
   // Target inside, viewer outside -> concealed
-  assert.equal(roofConceals(map, { x: 200, y: 200 }, { x: 20, y: 20 }), true);
+  assert.equal(roofConcealsPoint(map, { x: 200, y: 200 }, { x: 20, y: 20 }), true);
   // Viewer and target both inside same roof -> not concealed
-  assert.equal(roofConceals(map, { x: 60, y: 20 }, { x: 20, y: 60 }), false);
+  assert.equal(roofConcealsPoint(map, { x: 60, y: 20 }, { x: 20, y: 60 }), false);
   // Target in notch (outside), viewer inside -> not concealed
-  assert.equal(roofConceals(map, { x: 20, y: 20 }, { x: 60, y: 60 }), false);
+  assert.equal(roofConcealsPoint(map, { x: 20, y: 20 }, { x: 60, y: 60 }), false);
   // Viewer in room 1 (lRoof), target in room 2 (annexRoof) sharing groupId 'wing-1' -> concealed (sight is per-room!)
-  assert.equal(roofConceals(map, { x: 20, y: 20 }, { x: 130, y: 20 }), true);
+  assert.equal(roofConcealsPoint(map, { x: 20, y: 20 }, { x: 130, y: 20 }), true);
   // Viewer in wing-1, target in shed (shed-group) -> concealed
-  assert.equal(roofConceals(map, { x: 20, y: 20 }, { x: 20, y: 130 }), true);
+  assert.equal(roofConcealsPoint(map, { x: 20, y: 20 }, { x: 20, y: 130 }), true);
 });
 
 test('roofGroups partitions declared roofs by groupId directly', () => {
@@ -443,18 +444,18 @@ test('mixed maps with declared roofs and undeclared buildings both conceal and g
   };
 
   // Declared roof containment
-  assert.equal(roofAt(map, { x: 20, y: 20 })?.id, 'dec-1');
+  assert.equal(roofAtPoint(map, { x: 20, y: 20 })?.id, 'dec-1');
   // Declared roof notch is outdoors (not claimed by b-dec)
-  assert.equal(roofAt(map, { x: 60, y: 60 }), null);
+  assert.equal(roofAtPoint(map, { x: 60, y: 60 }), null);
   // Legacy building is indoors
-  assert.equal(roofAt(map, { x: 550, y: 550 })?.id, 'b-legacy');
+  assert.equal(roofAtPoint(map, { x: 550, y: 550 })?.id, 'b-legacy');
 
   // Both conceal an eye outside
-  assert.equal(roofConceals(map, { x: 300, y: 300 }, { x: 20, y: 20 }), true);
-  assert.equal(roofConceals(map, { x: 300, y: 300 }, { x: 550, y: 550 }), true);
+  assert.equal(roofConcealsPoint(map, { x: 300, y: 300 }, { x: 20, y: 20 }), true);
+  assert.equal(roofConcealsPoint(map, { x: 300, y: 300 }, { x: 550, y: 550 }), true);
   // Declared and legacy conceal each other
-  assert.equal(roofConceals(map, { x: 20, y: 20 }, { x: 550, y: 550 }), true);
-  assert.equal(roofConceals(map, { x: 550, y: 550 }, { x: 20, y: 20 }), true);
+  assert.equal(roofConcealsPoint(map, { x: 20, y: 20 }, { x: 550, y: 550 }), true);
+  assert.equal(roofConcealsPoint(map, { x: 550, y: 550 }, { x: 20, y: 20 }), true);
 
   // Groups contain both declared and legacy
   const groups = roofGroups(map);
@@ -474,11 +475,11 @@ test('roof geometry works with non-40 cell size and non-zero origins', () => {
   const map = { roofs: [roof], buildings: [] };
 
   // Inside cell (0, 0)
-  assert.equal(roofAt(map, { x: 123 + 24, y: 456 + 24 })?.id, 'odd-roof');
+  assert.equal(roofAtPoint(map, { x: 123 + 24, y: 456 + 24 })?.id, 'odd-roof');
   // Inside cell (0, 1)
-  assert.equal(roofAt(map, { x: 123 + 24, y: 456 + 72 })?.id, 'odd-roof');
+  assert.equal(roofAtPoint(map, { x: 123 + 24, y: 456 + 72 })?.id, 'odd-roof');
   // Just outside cell (1, 0)
-  assert.equal(roofAt(map, { x: 123 + 50, y: 456 + 24 }), null);
+  assert.equal(roofAtPoint(map, { x: 123 + 50, y: 456 + 24 }), null);
   // Just outside on the negative side
-  assert.equal(roofAt(map, { x: 120, y: 456 + 24 }), null);
+  assert.equal(roofAtPoint(map, { x: 120, y: 456 + 24 }), null);
 });

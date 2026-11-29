@@ -3,15 +3,15 @@
 // The optimisation must be exact: every vertex identical, not merely close.
 import { generatedMap } from './helpers/room-harness.js';
 import { canOccupy } from '../shared/movement.ts';
-import { litPoint, lineClear, reachClear, VISION } from '../shared/sight.ts';
-import { initCoreSight } from '../shared/sight-core.ts';
+import { lineClear, reachClear, VISION } from '../shared/sight.ts';
+import { FOG_LIT, initCoreSight } from '../shared/sight-core.ts';
 import { outline, shapeOf } from '../shared/shape.ts';
 // Exact agreement needs the same trig as shared/; Math.* differs from it in the last bit on ARM (#566).
 import { atan2, cos, sin } from '../shared/math.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { visibilityPolygon } = await initCoreSight();
+const { visibilityPolygon, fogPoints } = await initCoreSight();
 // The rays below are deliberately an independent implementation — that is what this test guards.
 // What a shape *is* is deliberately not: a second description of that is the exact defect `shape.ts`
 // exists to prevent, and this reference did carry one. It read every obstacle from raw `x/y/w/h`, so
@@ -68,7 +68,7 @@ let compared = 0, worst = 0;
   assert.ok(compared > 300, `compared ${compared} polygons`);
 });
 
-test('litPoint agrees with the fog it is derived from, to within its own edge', () => {
+test('core illumination agrees with the fog it is derived from, to within its own edge', () => {
   const depths = [];
   let samples = 0;
   const map = generatedMap(9);
@@ -77,12 +77,16 @@ test('litPoint agrees with the fog it is derived from, to within its own edge', 
       const origin = { x: map.width * (0.2 + i * 0.05), y: map.height * (row + 0.5) / 6 + (i % 3 - 1) * 170 };
       if (!canOccupy(map, origin.x, origin.y, 12)) continue; // A player can never stand inside geometry.
       const poly = visibilityPolygon(map, origin);
-      for (let k = 0; k < 400; k++) {
+      const points = Array.from({ length: 400 }, (_, k) => {
         // Offset samples from exact radius/vertex coincidences, which are boundary-ambiguous.
         const a = k * 2.39996, r = ((k % 40) + 0.37) * (VISION / 38);
-        const p = { x: origin.x + Math.cos(a) * r, y: origin.y + Math.sin(a) * r };
+        return { x: origin.x + Math.cos(a) * r, y: origin.y + Math.sin(a) * r, r };
+      });
+      const { flags } = fogPoints(map, origin, points, poly);
+      for (let k = 0; k < points.length; k++) {
+        const p = points[k];
         samples++;
-        if ((r < VISION && lineClear(map, origin, p)) === litPoint(poly, origin, p.x, p.y)) continue;
+        if ((p.r < VISION && lineClear(map, origin, p)) === !!(flags[k] & FOG_LIT)) continue;
         // Where they differ, the point must be sitting on the drawn boundary rather than deep either side.
         const angle = Math.atan2(p.y - origin.y, p.x - origin.x);
         let lo = 0, hi = poly.length - 1;
@@ -105,8 +109,8 @@ test('an eye buried in geometry lights nothing', () => {
   const wall = map.obstacles.find(o => !o.r && !o.points && !seeThrough(o) && o.w > 60 && o.w < 180 && o.h > 60 && o.h < 180);
   const inside = { x: wall.x + wall.w / 2, y: wall.y + wall.h / 2 };
   const poly = visibilityPolygon(map, inside);
-  assert.equal(litPoint(poly, inside, inside.x + 200, inside.y), false);
-  assert.equal(litPoint(poly, inside, inside.x, inside.y + 200), false);
+  const points = [{ x: inside.x + 200, y: inside.y }, { x: inside.x, y: inside.y + 200 }];
+  assert.ok(fogPoints(map, inside, points, poly).flags.every(flag => !(flag & FOG_LIT)));
 });
 
 // lineClear and reachClear look edges up by bucket (#639); every edge of the map must still give the same answer.

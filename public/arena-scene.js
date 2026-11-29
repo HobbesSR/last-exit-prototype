@@ -1,6 +1,6 @@
 import { bodyRelations } from '../shared/relational-frame.ts';
 import { sweptClear } from '/shared/movement.ts';
-import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, roofAt, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
+import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, previewGateViews, rememberGates, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
 import { bodyRadius } from '/shared/physics/presentation-geometry.ts';
 import { observe, start, stop, count, frame as endProfileFrame } from '/shared/profiler.ts';
 import { noteFrame } from '/diagnostics.js';
@@ -23,7 +23,7 @@ const EYE_TAU_MS = 31;
  * actors. The map's static drawing is in static-drawing.js, baked by tile-cache.js; the per-frame
  * layers are in frame-drawing.js, drawn by `update` in a fixed order.
  *
- * `api.sight` casts the lit polygon: the client passes the core's (`initCoreSight`, docs/27).
+ * `api.sight` casts the polygon and resolves roof and light rules in one batch (docs/27).
  */
 export function makeArenaScene(api) {
   return class ArenaScene extends Phaser.Scene {
@@ -98,9 +98,9 @@ export function makeArenaScene(api) {
      * The remembered gates as one list per map, with only `open` rewritten each frame: the caster indexes a
      * gate list once and reads open states per call, so a fresh list each frame would be indexed again.
      */
-    sightGates(remembered) {
-      const gates = this.stableGates;
-      if (gates?.length !== remembered.length) return this.stableGates = remembered.map(g => ({ ...g }));
+    sightGates(which, remembered) {
+      let gates = this.castGates[which];
+      if (gates?.length !== remembered.length) gates = this.castGates[which] = remembered.map(g => ({ ...g }));
       for (let i = 0; i < gates.length; i++) gates[i].open = remembered[i].open;
       return gates;
     }
@@ -108,7 +108,7 @@ export function makeArenaScene(api) {
       const map = api.map();
       if (!map?.obstacles) return;
       this.gateMemory = new Map(); this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
-      this.sight = null; this.visionPoints = null; this.vision.clear(); this.sightMap = { ...map }; this.stableGates = null;
+      this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => a.container.destroy()); this.actors.clear();
       // Chain starts can be right by the western edge. Follow must still centre on
       // that subject at every viewport/zoom; its authoritative position is bounded.
@@ -123,7 +123,7 @@ export function makeArenaScene(api) {
     setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear } = {}) {
       this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
       this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.background));
-      const map = api.map(); if (map?.obstacles && this.sightMap) this.recordStatic(map, new Map(this.tileCache.groups));
+      const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
     }
     /**
      * Record the map's static drawings and labels in the current palette, replacing any recorded before.
@@ -162,6 +162,7 @@ export function makeArenaScene(api) {
       }
       return best;
     }
+    get visionPoints() { return this.view.sight?.points ?? null; }
     /** The world point under the pointer. */
     pointerWorld() { const p = this.input.activePointer; return this.cameras.main.getWorldPoint(p.x, p.y); }
     /** Where the camera is now: its centre and zoom, the shape the director works in. */
@@ -171,7 +172,7 @@ export function makeArenaScene(api) {
     }
     /** Drop the smoothed eye and the old subject's gate memory, so the next frame cuts to a new subject. */
     cutTo() {
-      this.eye = null; this.sight = null; this.visionPoints = null;
+      this.eye = null; this.view.setSight(null);
       this.gateMemory?.clear(); this.rememberedGates = []; this.vision?.clear(); this.updateCamera();
     }
     updateCamera() {
@@ -222,32 +223,41 @@ export function makeArenaScene(api) {
       else { this.eye.x = Phaser.Math.Linear(this.eye.x, focus.x, ease); this.eye.y = Phaser.Math.Linear(this.eye.y, focus.y, ease); }
       return this.eye;
     }
-    /** Cut the eye's sight and lay the shade outside it; an unfogged view has no sight and no shade. */
-    updateSight(state, map, eye, fogged, zoom) {
+    /** Resolve the eye's roof, fog polygon and all draw candidates before any layer reads sight. */
+    updateSight(state, map, eye, fogged, cameraCases, points) {
       this.shade.clear();
+      this.vision.clear();
       if (!fogged || !eye) {
-        this.visionPoints = null; this.sight = null; this.vision.clear();
-        // An empty viewport observes nothing but retains known gates and unknown closed silhouettes.
+        this.view.setSight(null);
+        // An empty viewport retains known gates and unknown closed silhouettes.
         this.rememberedGates = fogged ? observeGates(map, { x: 0, y: 0 },
           { x: 0, y: 0, width: -1, height: -1 }, this.gateMemory, state.tick) : [];
+        if (fogged) {
+          this.shade.fillStyle(this.colors.shade, 0.46);
+          this.shade.fillRect(-500, -500, map.width + 1000, map.height + 1000);
+        }
+        return null;
       }
-      else {
-        start('render.vision');
-        this.viewBounds = viewBounds(eye, this.scale.width, this.scale.height, zoom);
-        this.rememberedGates = observeGates(map, eye, this.viewBounds, this.gateMemory, state.tick);
-        this.sightMap.obstacles = map.obstacles; this.sightMap.gates = this.sightGates(this.rememberedGates);
-        this.visionPoints = api.sight.visibilityPolygon(this.sightMap, eye, viewRadius(this.viewBounds, eye));
-        this.sight = { eye, bounds: this.viewBounds, points: this.visionPoints };
-        this.vision.clear(); this.vision.fillStyle(0xffffff); this.vision.fillPoints(this.visionPoints, true);
-        // Shade covers the whole arena; the inverted mask cuts the lit wedge back out of it.
-        this.shade.fillStyle(this.colors.shade, 0.46);
-        this.shade.fillRect(-500, -500, map.width + 1000, map.height + 1000);
-        stop('render.vision');
-      }
-      if (fogged && !eye) { this.shade.fillStyle(this.colors.shade, 0.46); this.shade.fillRect(-500, -500, map.width + 1000, map.height + 1000); }
+      start('render.vision');
+      const [outdoor, indoor] = cameraCases;
+      const bounds = zoom => viewBounds(eye, this.scale.width, this.scale.height, zoom);
+      const outerBounds = bounds(outdoor), innerBounds = outdoor === indoor ? outerBounds : bounds(indoor);
+      const [outerGates, innerGates] = previewGateViews(map, eye, outerBounds, innerBounds, this.gateMemory, state.tick);
+      const outerCast = { gates: this.sightGates('outdoor', outerGates), radius: viewRadius(outerBounds, eye) };
+      const innerCast = innerGates === outerGates ? outerCast
+        : { gates: this.sightGates('indoor', innerGates), radius: viewRadius(innerBounds, eye) };
+      const { roof, polygon, flags } = api.sight.fogFrame(map, eye, points, outerCast, innerCast);
+      this.rememberedGates = roof ? innerGates : outerGates;
+      rememberGates(this.rememberedGates, this.gateMemory);
+      this.view.setSight({ eye, bounds: roof ? innerBounds : outerBounds, points: polygon }, points, flags);
+      this.vision.fillStyle(0xffffff); this.vision.fillPoints(polygon, true);
+      this.shade.fillStyle(this.colors.shade, 0.46);
+      this.shade.fillRect(-500, -500, map.width + 1000, map.height + 1000);
+      stop('render.vision');
+      return roof;
     }
     /** Place, show and mark every player's sprite, making and destroying them as players come and go. */
-    drawActors(state, map, actorBodies, eye, viewer, fogged, canonicalFields, artOpts) {
+    drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts) {
       const actorGeometry = api.geometryOverlay?.();
       const ids = new Set();
       for (const rawPlayer of state.players) {
@@ -259,7 +269,7 @@ export function makeArenaScene(api) {
         // Ordinary dynamic actors, including allies, are occluded. Reveals remain an explicit exception.
         // The player whose sight this is always sees themselves, cloaked or not. In a fogged directed
         // view that is the followed player, not the viewer's own, who is shown only if in their sight.
-        const shown = !fogged || p.id === viewer?.id || seesActor(this.sight, map, viewer, p);
+        const shown = !fogged || p.id === viewer?.id || seesActor(this.view.lit, viewer, p);
         actor.container.setVisible(p.status === 'active' && shown);
         // Everyone but the viewer is drawn where the frame says, with no filter of its own. The
         // position already arrived interpolated between two authoritative states, so easing toward
@@ -328,22 +338,37 @@ export function makeArenaScene(api) {
       const rawViewer = api.directed() ? api.director.viewer() : self;
       const viewerBody = rawViewer && actorBodies.byActor(rawViewer.playerIdx ?? rawViewer.id);
       const viewer = viewerBody ? { ...rawViewer, x: viewerBody.x, y: viewerBody.y } : rawViewer;
-      // Raw frame time, not Phaser's smoothed and clamped delta, so a slow client pans as far as a fast one.
-      // Stepping indoors eases the camera a little closer; a directed camera is the director's alone.
-      const within = !api.directed() && eye && roofAt(map, eye);
-      this.insideBlend += ((within ? 1 : 0) - this.insideBlend) * (1 - Math.exp(-(rawDelta ?? delta) / 250));
-      if (Math.abs((within ? 1 : 0) - this.insideBlend) < 0.005) this.insideBlend = within ? 1 : 0;
-      start('render.camera'); this.updateCamera(); stop('render.camera');
+      // The current eye roof selects the same-frame zoom and fog radius. Prepare both options
+      // in JS so the core can classify all points before sending one result back.
       const view = this.view, camera = this.cameras.main;
-      view.map = map; view.fogged = fogged; view.now = now;
+      view.fogged = fogged; view.now = now; view.alpha = api.frameAlpha();
+      this.shots = projectShots(state.projectiles, view.alpha);
+      const points = fogged && eye ? [
+        ...state.players.map(p => actorBodies.byActor(p.playerIdx ?? p.id) ?? p),
+        ...(api.minimapPlayers?.() ?? state.players),
+        ...(state.bodies ?? []),
+        ...state.items.map(item => itemBodies.get(item.id) ?? item),
+        ...(state.hookFlights ?? []), ...(state.traps ?? []), ...this.shots, ...state.effects,
+      ] : [];
+      const directed = api.directed();
+      const ease = 1 - Math.exp(-(rawDelta ?? delta) / 250);
+      const nextBlend = target => {
+        const blend = this.insideBlend + (target - this.insideBlend) * ease;
+        return Math.abs(target - blend) < 0.005 ? target : blend;
+      };
+      const outdoor = nextBlend(0), indoor = nextBlend(1);
+      if (directed) this.updateCamera();
+      const baseZoom = playerZoom(this.scale.width, this.scale.height);
+      const zoom = blend => directed ? camera.zoom : baseZoom * (1 + (INSIDE_ZOOM - 1) * blend);
+      const roof = this.updateSight(state, map, eye, fogged, [zoom(outdoor), zoom(indoor)], points);
+      this.insideBlend = !directed && roof ? indoor : outdoor;
+      if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
       view.setCamera(this.cameraView(), camera.width, camera.height);
-      start('render.roofs'); fadeRoofs(map, this, eye, buildingOpenings(map), rawDelta ?? delta, view); stop('render.roofs');
+      start('render.roofs'); fadeRoofs(map, this, eye, roof, buildingOpenings(map), rawDelta ?? delta, view); stop('render.roofs');
       start('render.tiles'); this.tileCache.update(camera); stop('render.tiles');
-      // Sub-pixel map labels become illegible smudge below LOD_LABEL_ZOOM; hide them until the camera zooms in.
+      // Sub-pixel map labels become illegible smudge below LOD_LABEL_ZOOM.
       const showLabels = view.zoom >= LOD_LABEL_ZOOM;
       for (const label of this.labels) label.setVisible(showLabels && view.nearView(label.x, label.y));
-      this.updateSight(state, map, eye, fogged, view.zoom);
-      view.sight = this.sight;
       api.onSight?.();
       const g = this.dynamic; g.clear();
       const fixed = this.fixtures; fixed.clear();
@@ -351,7 +376,6 @@ export function makeArenaScene(api) {
       const canonicalFields = getCanonicalFields(fields);
       const artOpts = { palette: this.paletteId, lighting: this.lighting, wear: this.wear, buildingsById: this.buildingsById };
       start('render.world');
-      view.alpha = api.frameAlpha();
       // Event light (#594): only sources that pass the same `lit` rule as the shots and effects drawn
       // below may light anything. Props drawn above the layer take the same lift as the ground beneath.
       const eventLights = resolveEventLights(state, { lighting: this.lighting, lit: view.lit, inView: view.nearView, alpha: view.alpha });
@@ -368,14 +392,13 @@ export function makeArenaScene(api) {
       drawItems(g, state.items, itemBodies, view);
       drawSensors(fixed, map.sensors, view);
       drawTraps(g, state.traps || [], view);
-      this.shots = projectShots(state.projectiles, view.alpha);
       drawShots(g, this.shots, view);
       drawEffects(g, state.effects, view);
       drawHazard(fixed, state.hazardX, map);
       // Read from the frame's own record: a predicted copy of the player may not carry the latest cues.
       drawHeardCues(g, api.directed() ? [] : state.players.find(player => player.id === api.playerId())?.heard ?? [], state.tick, view);
       stop('render.world');
-      start('render.actors'); this.drawActors(state, map, actorBodies, eye, viewer, fogged, canonicalFields, artOpts); stop('render.actors');
+      start('render.actors'); this.drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts); stop('render.actors');
       stop('render.frame');
       endProfileFrame();
     }

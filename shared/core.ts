@@ -8,7 +8,7 @@
  */
 
 /** The adapter contract this loader speaks: `ADAPTER_VERSION` in `rust/core/src/lib.rs`. */
-export const CORE_ADAPTER_VERSION = 62;
+export const CORE_ADAPTER_VERSION = 63;
 
 // The project's lib is ES2023 without the DOM, which is where TypeScript declares WebAssembly.
 // Both hosts have it; this names only what the loader uses.
@@ -58,8 +58,10 @@ export interface CoreExports {
   discovery_map_free(map: number): void;
   discovery_input(map: number, len: number): number;
   discovery_sample(map: number, index: number, gates: number): number;
-  /** `roofAt`'s interned id at a point, or -1: for `tests/discovery-core.test.js`'s parity check with `shared/view.ts`. */
-  discovery_roof_at(map: number, x: number, y: number): number;
+  fog_query_new(roofs: number, roofWords: number, buildings: number, buildingCount: number): number;
+  fog_query_free(query: number): void;
+  fog_query_run(query: number, index: number, outdoorGates: number, indoorGates: number, eyeX: number, eyeY: number,
+    outdoorRadius: number, indoorRadius: number, xy: number, count: number, polygon: number, polygonCount: number): number;
   // Collision (`rust/core/src/collision.rs`, #1233), through `shared/sight-core.ts`, with sight's index and gate set.
   collision_map_new(constants: number, occupied: number, cellCount: number, colliders: number, colliderWords: number,
     offsets: number, colliderCount: number, grid: number, gridLength: number): number;

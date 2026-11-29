@@ -1,8 +1,10 @@
+import { FOG_CONCEALED } from '../sight-core.ts';
+import { sightOf } from './sight-runtime.ts';
 import { bodyRelations, hydrateFrame, compactItems, omitBodyPose as omitPose } from '../relational-frame.ts';
 import { heardBy } from './hearing.ts';
 import { playerSlot } from './relations.ts';
 import { lineClear, VISION } from '../sight.ts';
-import { POTENTIAL_RADIUS, roofConceals } from '../view.ts';
+import { POTENTIAL_RADIUS } from '../view.ts';
 import { distance } from './geometry.ts';
 import { start, stop } from '../profiler.ts';
 import { OBSERVED, frameFields, ownPlayerFields, itemFields, trapFields, projectileFields, effectFields, eventFields } from './projection-contract.ts';
@@ -36,7 +38,8 @@ export function visibleTo(s: Game, viewer: Player<ItemKey> | null | undefined, t
 }
 /** Geometric sight for a point without actor status, cloak, or reveal rules. */
 export function visiblePoint(s: Game, viewer: Vec2, target: Vec2): boolean {
-  return !roofConceals(s.map, viewer, target) && distance(viewer, target) < VISION && lineClear(s.map, viewer, target);
+  if (!(distance(viewer, target) < VISION) || !lineClear(s.map, viewer, target)) return false;
+  return !(sightOf(s).fogPoints(s.map, viewer, [target]).flags[0]! & FOG_CONCEALED);
 }
 export { OBSERVED };
 // `posed` false leaves out the pose an actor's body already carries (24.4), rather than copying it out again.

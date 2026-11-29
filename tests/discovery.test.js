@@ -26,7 +26,6 @@ import {
   discoveryTables,
 } from '../shared/discovery.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
-import { roofAt } from '../shared/view.ts';
 import { coreSight, initCoreSight } from '../shared/sight-core.ts';
 
 // Bots observe through the core's sight, as a game's do (sightOf).
@@ -448,31 +447,6 @@ test('discovery memory items match whole-list filter and preserve ground order (
   assert.deepEqual(rememberedIds, expectedIds, 'memory.items matches whole-list candidates in list order');
 });
 
-
-// The core's roof index is a port of `roofAt`, which keeps JavaScript callers (the fog, projection), so the
-// two are held equal here (#1210, docs/27): over a grid through the generated map, and at every roof cell's
-// corners and centre and every building's edges, where the open bounds and cell flooring decide.
-test('the core reads roofs as roofAt does', () => {
-  const map = generatedMap(), ids = new Map();
-  for (const r of map.roofs ?? []) if (!ids.has(r.id)) ids.set(r.id, ids.size);
-  for (const b of map.buildings ?? []) if (!ids.has(b.id)) ids.set(b.id, ids.size);
-  assert.ok(map.roofs?.length && map.buildings?.length, 'the map has roofs and buildings to compare');
-  const points = [];
-  for (let x = 0; x < map.width; x += 37) for (let y = 0; y < map.height; y += 41) points.push([x, y]);
-  for (const r of map.roofs) for (const c of r.cells) {
-    const x0 = r.origin.x + c.x * r.cellSize, y0 = r.origin.y + c.y * r.cellSize;
-    points.push([x0, y0], [x0 + r.cellSize / 2, y0 + r.cellSize / 2], [x0 + r.cellSize, y0 + r.cellSize]);
-  }
-  for (const b of map.buildings) points.push([b.x, b.y + b.h / 2], [b.x + b.w, b.y + b.h / 2], [b.x + b.w / 2, b.y + b.h / 2], [b.x + 0.5, b.y + 0.5]);
-  points.push([NaN, 10], [Infinity, Infinity], [-5, -5]);
-  let roofed = 0;
-  for (const [x, y] of points) {
-    const roof = roofAt(map, { x, y }), expected = roof ? ids.get(roof.id) : -1;
-    if (roof) roofed++;
-    assert.equal(sight.roofIdAt(map, discoveryTables, x, y), expected, `roof at ${x}, ${y}`);
-  }
-  assert.ok(roofed > 1000, `points under roofs: ${roofed}`);
-});
 
 // Resizing a sample's input may grow WASM memory and detach the old buffer, so the adapter must make its view
 // after the call (review 964 on PR #1221). A stub core grows memory inside `discovery_input`.

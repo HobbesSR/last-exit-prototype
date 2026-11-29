@@ -1,9 +1,10 @@
+import { roofConcealsPoint } from './helpers/fog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OUTSIDE, validateBuildingDesign, deriveBuildingBoundaries, placeBuildingOpenings, realizeBuilding, splitBuilding, reachableRoofGroups, createRegionMask, elementShapes } from '../map/micro/sdk.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { placeElement } from '../shared/map/element.ts';
-import { roofConceals, roofGroups } from '../shared/view.ts';
+import { roofGroups } from '../shared/view.ts';
 import { cellsOf } from './helpers/cells.js';
 
 const space = id => ({ id, area: { min: 1, max: 100 }, outside: 'prefer', tags: ['guidance'] });
@@ -257,7 +258,7 @@ test('roofs fade together where their spaces are reachable inside the building',
   const { map } = context, faded = roofGroups(map), space = new Map(map.roofs.map((r, i) => [r.id, roofed[i]]));
   const together = id => faded.get(map.roofs[roofed.indexOf(id)].id).map(r => space.get(r.id));
   assert.deepEqual([together('a'), together('b'), together('c'), together('d'), together('e')], [['a', 'b'], ['a', 'b'], ['c', 'd'], ['c', 'd'], ['e']]);
-  assert.equal(roofConceals(map, { x: 420, y: 420 }, { x: 500, y: 420 }), true, 'a fade group is presentation only: rooms still hide each other');
+  assert.equal(roofConcealsPoint(map, { x: 420, y: 420 }, { x: 500, y: 420 }), true, 'a fade group is presentation only: rooms still hide each other');
 
   // One template's roofs are its contiguous roofed cells, so a roof spanning two groups is refused.
   assert.deepEqual(realizeBuilding(design, allocation, { cellSize: 40, encloses: false, roofed, groupId: groups }).issues,

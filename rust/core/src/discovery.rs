@@ -28,7 +28,7 @@ const ROOF_BUCKET: f64 = 160.0;
 /// The words of the input header (`DiscoveryMap::input`).
 pub const HEADER: usize = 11;
 
-/// A roof as `roofAt` in `shared/view.ts` reads it.
+/// An authored roof and its occupied grid cells.
 struct Roof {
     id: u32,
     bounds: [f64; 4],
@@ -37,7 +37,7 @@ struct Roof {
     cells: BTreeSet<(i64, i64)>,
 }
 
-/// `roofAt`'s index: roofs, then the buildings no roof declares, each listed per bucket in map
+/// The roof index: roofs, then the buildings no roof declares, each listed per bucket in map
 /// order. Roof and building ids are interned to integers by the adapter, so equal ids stay equal.
 pub struct Roofs {
     roofs: Vec<Roof>,
@@ -68,7 +68,7 @@ impl Roofs {
 
     /// `roofs`: per roof `id, x, y, w, h, originX, originY, cellSize, cellCount`, then the cells'
     /// `x, y`. `buildings`: `id, x, y, w, h` per building no roof declares.
-    fn new(roof_words: &[f64], building_words: &[f64]) -> Roofs {
+    pub fn new(roof_words: &[f64], building_words: &[f64]) -> Roofs {
         let mut roofs = Vec::new();
         let mut roof_buckets = BTreeMap::new();
         let mut at = 0;
@@ -117,7 +117,7 @@ impl Roofs {
         }
     }
 
-    /// `roofAt`: the id of the roof or building over the point, or `None`. A point that is not
+    /// The id of the roof or building over the point, or `None`. A point that is not
     /// finite has no bucket in the TypeScript, so none here.
     pub fn roof_at(&self, x: f64, y: f64) -> Option<u32> {
         if !x.is_finite() || !y.is_finite() {
@@ -150,7 +150,7 @@ impl Roofs {
     }
 }
 
-/// `litPoint` in `shared/sight.ts`, over the polygon's flat `x, y, angle, length` points.
+/// Whether a point lies in a sight polygon's flat `x, y, angle, length` rows.
 pub fn lit_point(points: &[f64], ox: f64, oy: f64, x: f64, y: f64) -> bool {
     let n = points.len() / 4;
     if n < 3 {
@@ -416,11 +416,6 @@ impl DiscoveryMap {
     /// The grid's columns and rows and the cell side, for packing a sample's reach window.
     pub(crate) fn grid(&self) -> [f64; 3] {
         [self.cols, self.rows, self.cell]
-    }
-
-    /// `roofAt` over this map's roofs, for the parity check.
-    pub fn roof_at(&self, x: f64, y: f64) -> Option<u32> {
-        self.roofs.roof_at(x, y)
     }
 
     pub(crate) fn roofs(&self) -> Arc<Roofs> {

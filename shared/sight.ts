@@ -2,7 +2,7 @@ import { count } from './profiler.ts';
 import { shapeOf, bounds, edgesOf } from './shape.ts';
 import type { Edge } from './shape.ts';
 import type { Box, CollisionMap, Gate, GateId, Obstacle, Vec2, World } from './types.ts';
-import { atan2, hypot } from './math.ts';
+import { hypot } from './math.ts';
 import { BUCKET, bucketBox, cellsAlong, flatGrid } from './buckets.ts';
 import { gateIndex, gateShape } from './gate-index.ts';
 import { obstacleCache, PREPARATION_CHUNK, type ObstacleCache } from './obstacle-cache.ts';
@@ -26,7 +26,7 @@ export interface VisibilityPoint extends Vec2 {
 /**
  * What casts visibility polygons for a game: the Rust core (`sight-core.ts`, `rust/core/src/sight.rs`),
  * which `createGame` attaches to every stepping game. The TypeScript cast retired in #1175; this module
- * keeps the index the core is uploaded from, line and reach checks, and `litPoint`.
+ * keeps the index the core is uploaded from and the line and reach checks.
  */
 export interface SightCaster {
   visibilityPolygon(map: CollisionMap, origin: Vec2, radius?: World): VisibilityPoint[];
@@ -157,25 +157,4 @@ export function reachClear(map: CollisionMap, a: Vec2, b: Vec2): boolean {
   const dx = (b.x - a.x) / length, dy = (b.y - a.y) / length;
   const { windows, through } = sightIndex.get(map);
   return !someAlong(through, a, b, i => windows[i].some(edge => hitRay(a, dx, dy, edge) < length));
-}
-// Is a world point inside an already-computed visibility polygon? The vertices ascend by angle, so the
-// bracketing pair is a binary search away and the test is which side of that boundary edge the point
-// falls on. Reusing the polygon keeps the renderer's per-entity visibility exactly consistent with the
-// fog it draws, and costs a log-time lookup instead of a ray cast per entity.
-export function litPoint(points: VisibilityPoint[] | null | undefined, origin: Vec2, x: World, y: World): boolean {
-  if (!points || points.length < 3) return false;
-  const angle = atan2(y - origin.y, x - origin.x);
-  let lo: number, hi: number;
-  if (angle < points[0].angle || angle > points[points.length - 1].angle) { lo = points.length - 1; hi = 0; }
-  else {
-    lo = 0; hi = points.length - 1;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (points[mid].angle <= angle) lo = mid; else hi = mid; }
-  }
-  const a = points[lo], b = points[hi];
-  const ex = b.x - a.x, ey = b.y - a.y;
-  const side = ex * (y - a.y) - ey * (x - a.x), inner = ex * (origin.y - a.y) - ey * (origin.x - a.x);
-  // A degenerate boundary edge means the wedge has no interior — an eye buried in geometry collapses
-  // the whole polygon to a point — so nothing in it is lit.
-  if (inner === 0) return false;
-  return side === 0 || side > 0 === inner > 0;
 }
