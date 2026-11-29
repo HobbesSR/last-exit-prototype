@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createGame, disposePhysics, step } from '../shared/simulation.ts';
+import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
 import { matchSetup, TickMatch, createTickMatch } from '../shared/simulation/tick-match.ts';
@@ -145,22 +145,47 @@ test('the match snapshot at tick 0 is the setup state', async () => {
   });
 });
 
-test('two contestants arranged on one point: the first in ID order keeps it and the other is placed clear of it', async () => {
-  const s = await game();
-  let match;
-  try {
-    const [first, second] = s.players, spot = { x: first.x, y: first.y };
-    // The spawn point is clear; put both contestants on it.
-    second.x = spot.x; second.y = spot.y;
-    const { setup, ids } = matchSetup(s);
-    match = new TickMatch(s, setup, ids);
-    // The opening snapshot, before any step: the placement, not the solver, separates them.
-    const poses = match.snapshot().poses;
-    const at = p => poses.find(q => q.body.kind === 'actor' && q.body.id === ids.actorOfPlayer.get(p.id)).at;
-    const [x0, y0] = at(first), [x1, y1] = at(second);
-    assert.deepEqual([x0, y0], [spot.x, spot.y], 'the first in ID order keeps its point');
-    assert.ok(Math.hypot(x1 - x0, y1 - y0) >= actorRadius(s, first) + actorRadius(s, second), 'the other stands clear of it');
-  } finally { match?.dispose(); disposePhysics(s); }
+/** The match's opening poses, before any step: the placement, not the solver, decides them. */
+const openingAt = (match, ids, p) => match.snapshot().poses.find(q => q.body.kind === 'actor' && q.body.id === ids.actorOfPlayer.get(p.id)).at;
+
+test('two contestants arranged on one point: the first roster place keeps it, whoever joined, with or without a bot roster', async () => {
+  for (const roster of ['kept', 'empty']) {
+    const s = await game();
+    let match;
+    try {
+      const [first, second] = s.players, spot = { x: first.x, y: first.y };
+      // Joins relabel both places so their labels sort the other way: the order is the places', as the old setup
+      // world placed them at `createGame`, before anyone joined (review 1205).
+      joinGame(s, 'zz', 'contestant'); joinGame(s, 'aa', 'contestant');
+      assert.deepEqual([first.id, second.id], ['zz', 'aa']);
+      second.x = spot.x; second.y = spot.y;
+      const { setup, ids } = matchSetup(s);
+      // The bot roster is optional in the setup; the placement takes its order from the actors themselves.
+      if (roster === 'empty') setup.bots.roster = [];
+      match = new TickMatch(s, setup, ids);
+      const a = openingAt(match, ids, first), b = openingAt(match, ids, second);
+      assert.deepEqual(a, [spot.x, spot.y], `${roster}: the first roster place keeps its point`);
+      assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) >= actorRadius(s, first) + actorRadius(s, second), `${roster}: the other stands clear of it`);
+    } finally { match?.dispose(); disposePhysics(s); }
+  }
+});
+
+test('the opening discovery samples where the placement put an actor, not where it was arranged', async () => {
+  // Arranged inside the closed door d0, the second contestant is placed beside it; what it knows at tick 0 must be what
+  // a contestant arranged at that spot knows (review 1205: discovery ran before the placement).
+  const opening = async at => {
+    const s = await game();
+    const second = s.players[1];
+    second.x = at.x; second.y = at.y;
+    const { setup, ids } = matchSetup(s), match = new TickMatch(s, setup, ids);
+    try { return { at: openingAt(match, ids, second), memory: match.memory(second.id) }; }
+    finally { match.dispose(); disposePhysics(s); }
+  };
+  const door = { x: 413, y: 327 }, moved = await opening(door);
+  assert.notDeepEqual(moved.at, [door.x, door.y], 'the door refuses the arranged spot');
+  const placed = await opening({ x: moved.at[0], y: moved.at[1] });
+  assert.deepEqual(placed.at, moved.at);
+  assert.deepEqual(moved.memory, placed.memory, 'the opening discovery is that of the placed spot');
 });
 
 test('folding each step changes into the tick-0 snapshot reproduces the match snapshot', async () => {

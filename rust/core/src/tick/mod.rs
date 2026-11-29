@@ -227,6 +227,7 @@ pub struct Scenario {
     hazard_wall: Option<hazards::Wall>,
     discovery: Option<discovery::Sampler>,
     known: BTreeMap<ActorId, Memory>,
+    planner: Option<bots::Planner>,
 }
 
 impl Scenario {
@@ -298,7 +299,22 @@ impl Scenario {
         self
     }
 
-    pub fn start(mut self, seed: u64, time_limit: Tick) -> Match {
+    /// The live adapter's bot planner, which holds the map's collision upload the opening placement asks.
+    pub(in crate::tick) fn planner(&mut self, planner: bots::Planner) -> &mut Self {
+        self.planner = Some(planner);
+        self
+    }
+
+    /// Start a scenario whose opening placement cannot fail: one without a collision map places nothing.
+    pub fn start(self, seed: u64, time_limit: Tick) -> Match {
+        self.try_start(seed, time_limit)
+            .unwrap_or_else(|actor| panic!("no legal opening placement for {actor:?}"))
+    }
+
+    /// Build the match: the bodies, then the opening placement (`placement::place_opening`, #1428), then the opening
+    /// discovery from where the actors stand, then (in test builds) the mirror of that opening state. Returns the first
+    /// actor with no legal opening spot.
+    pub fn try_start(mut self, seed: u64, time_limit: Tick) -> Result<Match, ActorId> {
         let ids = Ids::from_state(&self.state);
         let sites = interaction::Sites::new(&self.state);
         let mut bodies = Bodies::default();
@@ -364,16 +380,17 @@ impl Scenario {
             sampler: self.discovery,
             memory,
             cues: hearing::Cues::default(),
-            bots: bots::Planner::default(),
+            bots: self.planner.unwrap_or_default(),
             #[cfg(test)]
             mirror: None,
         };
+        placement::place_opening(&mut game)?;
         game.open_discovery();
         #[cfg(test)]
         {
             game.mirror = Some(game.snapshot());
         }
-        game
+        Ok(game)
     }
 }
 
