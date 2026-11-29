@@ -78,7 +78,12 @@
 //!   interaction rules (charge ticks, transit base, transit per unit), then mine
 //!   (trigger, blast, damage, world impulse, actor impulse limit), turret (range, cooldown, speed,
 //!   damage, life), flame (cycle, warn, fire, interval, range, cone, damage) and spider (leash,
-//!   acquire, step, grapple, cooldown, stun, damage).
+//!   acquire, step, grapple, cooldown, stun, damage);
+//! - the **bot settings**: hearing, hunting, portals, selectable transit, then the roster, a section
+//!   of `actor, opportunistic, inventory, rank`;
+//! - the **arranged knowledge**, a section per contestant: actor, a section of surveyed cells, a
+//!   section of remembered doors `gate, open, locked`;
+//! - the **endless** flag: only the time limit ends the match (the waiting yard's, #1428).
 //!
 //! Spread is a count word plus a fixed [`MAX_SPREAD`] of 8 words, not a count-prefixed list, so the
 //! tuning stays one fixed-length block a reader can step over. A weapon with more entries fails to
@@ -99,7 +104,7 @@
 //! | Event | id, tick, fact tag, fact payload ([`FACT_PAYLOAD`] 6) |
 //! | Inbound | [`INBOUND_STRIDE`] 32: tag (Command 0, Observation 1, Carried 2), payload (31) |
 //! | Command payload | actor, source, tick, seq, input ([`INPUT_WORDS`] 27) |
-//! | Observation payload | tag (ViewLag 0, InputLead 1, Join 2, Leave 3, Teleport 4), then actor and ticks; actor and kit option (2); actor; body and `to` |
+//! | Observation payload | tag (ViewLag 0, InputLead 1, Join 2, Leave 3, Teleport 4, Arrive 5, Depart 6), then actor and ticks; actor and kit option (2); actor; body and `to`; actor, `at` and aim; actor |
 //! | Carried payload | tag (Impulse 0, KillReward 1, GateObserved 2), then body and impulse; actor; actor, gate, open, locked |
 //! | Input | movement, aim option (2), sneak, attack, utility slot option (2), skill, interact, target option (present, tag Extraction 0, Station 1, Gate 2, Item 3, value), slot option (2), move slot option (present, from, to), drop option (present, tag Selected 0 or Slot 1, slot), reload, drop-ammo option (present, family, count), transit option (2) |
 //! | Discontinuity | [`DISCONTINUITY_STRIDE`] 4: tag (Placed 0, Warped 1, Removed 2, DevWarped 3), body, request (zero padding except DevWarped) |
@@ -1632,6 +1637,16 @@ pub fn put_inbound(w: &mut Vec<f64>, inbound: &Inbound) {
                     w.body(body);
                     w.point(to);
                 }
+                Observation::Arrive { actor, at, aim } => {
+                    w.int(5u32);
+                    w.actor(actor);
+                    w.point(at);
+                    w.push(aim);
+                }
+                Observation::Depart { actor } => {
+                    w.int(6u32);
+                    w.actor(actor);
+                }
             }
         }
         Inbound::Carried(carried) => {
@@ -1694,6 +1709,12 @@ pub fn get_inbound(r: &mut Reader) -> Result<Inbound> {
                     body: r.body()?,
                     to: r.point()?,
                 },
+                5 => Observation::Arrive {
+                    actor: r.actor()?,
+                    at: r.point()?,
+                    aim: r.finite()?,
+                },
+                6 => Observation::Depart { actor: r.actor()? },
                 _ => return r.fail("unknown observation tag"),
             }),
             2 => Inbound::Carried(match r.u32()? {
@@ -1953,6 +1974,8 @@ pub struct Setup {
     /// Arranged knowledge per contestant, in actor order: surveyed cells and remembered doors
     /// (`Scenario::know`). Empty for a room.
     pub known: Vec<Known>,
+    /// Only the time limit ends the match (`Scenario::endless`): the waiting yard's (#1428).
+    pub endless: bool,
 }
 
 /// One contestant's arranged knowledge in a setup.
@@ -2355,6 +2378,7 @@ impl Setup {
                 w.flag(door.locked);
             }
         }
+        w.flag(self.endless);
         w
     }
 
@@ -2452,6 +2476,7 @@ impl Setup {
                 gates,
             });
         }
+        let endless = r.bool()?;
         if !r.is_empty() {
             return r.fail("trailing words");
         }
@@ -2468,6 +2493,7 @@ impl Setup {
             bots,
             combat,
             known,
+            endless,
         })
     }
 
@@ -2494,6 +2520,9 @@ impl Setup {
         }
         if let Some([x0, y0, x1, y1]) = self.bounds {
             scenario.bounds([x0, y0], [x1, y1]);
+        }
+        if self.endless {
+            scenario.endless();
         }
         if let Some(swept) = handles.swept {
             scenario.geometry(std::sync::Arc::new(swept.clone()));

@@ -1,46 +1,56 @@
-import { canOccupy, MOVEMENT_SPEED } from '../movement.ts';
-import { coreIfInitialized, initCore, type CoreExports } from '../core.ts';
-import { createMotorQuerySync, type MotorQuery } from '../motor-core.ts';
-import { queueInput, queueSanitizedInput, consumeInput, resetInput } from './input.ts';
+import { queueInput, queueSanitizedInput, consumeInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
+import { createGame } from './game.ts';
 import { makePlayer } from './state.ts';
-import { HZ, MAX_PLAYER_NAME } from './rules.ts';
+import { MAX_PLAYER_NAME, PHYSICS_VERSION } from './rules.ts';
 import { observed } from './visibility.ts';
 import { ownPlayerFields, physicsBodyFields } from './projection-contract.ts';
 import { defaultContent } from './content.ts';
-import { buildPhysicsGeometry } from './physics-geometry.ts';
-import { PhysicsIdentities } from './physics-identities.ts';
-import { PHYSICS_VERSION } from './rules.ts';
 import { predictionConstants } from './physics-presentation.ts';
+import { rollMargin } from './tick-boundary.ts';
+import { actorWord, bodyKey, emptyInput } from './tick-codec.ts';
+import { matchSetup, TickMatch } from './tick-match.ts';
+import { BodyLives } from './tick-records.ts';
+import { templatesOf } from './world-physics.ts';
 import { wireIds, type WireIdKey, type WireIds } from './wire-ids.ts';
-import { initPhysics, isPhysicsInitialized, PhysicsWorld } from '../physics/world.ts';
-import type { PhysicsBodyView } from '../physics/types.ts';
-import type { GameMap, Kit, Player, PlayerId, PlayerIdx, PlayerInput, Role, Tick } from '../types.ts';
+import type { DecodedTick, Inbound, Observation, PoseEntry } from './tick-codec.ts';
+import type { BodyShape, PhysicsBodyView } from '../physics/types.ts';
+import type { GameMap, Kit, MatchContent, Player, PlayerId, PlayerIdx, PlayerInput, Role, Tick } from '../types.ts';
 
 /**
  * Where people wait before a match starts (#236, 22.5): a small simulation of its own that the room runs
- * until the start. Movement only, stepped on a Rapier world using default actor physics (#975). Nobody
- * can be harmed and there are no bots. It shares no state, IDs or randomness with the match and is never
- * recorded, so the match, its recording and the fixture are the same with or without it. At the start
- * everyone moves to the match's own spawns.
+ * until the start. Movement only, on the core's match tick with default actor physics (#1428 stage 2): an
+ * endless match with no extraction, hazard, loot or bots, whose actors are the yard's seats. A seat is absent
+ * until someone takes it (`Arrive`, placed at the nearest clear spot) and absent again when they go (`Depart`).
+ * Nobody can be harmed: only movement, aim and sneak reach the core. It shares no state, IDs or randomness with
+ * the match and is never recorded, so the match, its recording and the fixture are the same with or without it.
+ * At the start everyone moves to the match's own spawns.
  */
 
 const ACTOR_PHYSICS = defaultContent().actorPhysics;
-const WAITING_MOTOR_TUNING = {
-  baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ] as const,
-  boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost] as const,
-  stun: MOVEMENT_SPEED.stun,
-  sneak: MOVEMENT_SPEED.sneak,
-  acceleration: ACTOR_PHYSICS.acceleration,
-  braking: ACTOR_PHYSICS.braking,
-};
-const actorRadius = (role: Role): number => ACTOR_PHYSICS.geometry[role].bodyRadius;
 /** The yard's prediction constants, sent with its map as a match's are (24.3 proposal 3). */
 export const waitingConstants = () => predictionConstants(PHYSICS_VERSION, ACTOR_PHYSICS);
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+/** The largest tick the core counts to: the yard runs until the start, never to a time limit. */
+const YARD_TIME_LIMIT = 2 ** 32 - 1;
 
 /** A waiting area: a map with no exit, entry or objectives, since nothing happens there but walking. */
 export type WaitingMap = Omit<GameMap, 'exit' | 'entry'>;
+
+/** How many people of each role the yard has seats for: the room's roster. */
+export interface WaitingCapacity { contestants: number; gladiators: number }
+
+/** The yard's match: the core's, what it last reported of each seat, and the tick it started at. */
+interface YardMatch {
+  match: TickMatch;
+  /** The yard's tick when the match started at its tick 0. */
+  base: Tick;
+  shapes: Record<Role, BodyShape>;
+  lives: BodyLives;
+  /** Each seated body's last pose, by actor word. */
+  poses: Map<number, PoseEntry>;
+  /** Actor words active as of the last completed tick. */
+  active: Set<number>;
+}
 
 export interface Waiting {
   tick: Tick;
@@ -49,98 +59,146 @@ export interface Waiting {
   players: Player[];
   /** Each waiting player's slot (`playerIdx`): fixed for as long as they stay, with gaps where people left. */
   slots: Map<PlayerId, PlayerIdx>;
+  /** Each player's seat in the yard's match, an actor word; none until the match is ready or a seat is free. */
+  seats: Map<PlayerId, number>;
+  /** Seats given up since the last step, which the core frees at its end, so none is taken again before then. */
+  released: Set<number>;
+  /**
+   * Input taken while a person's seat was still arriving, which the core could not spend: it becomes their command on
+   * the first tick their body is in, unless a newer one is due then.
+   */
+  carried: Map<PlayerId, PlayerInput>;
+  capacity: WaitingCapacity;
   /** The roster `waitingSeats` last built, kept until someone arrives, changes or leaves, so an unchanged yard
    * hands out the same array and its serialized seats message is reused (server/room-views.js). */
   roster: WaitingSeat[] | null;
   /** How many have arrived so far, which picks the next arrival point. */
   arrivals: number;
-  world: PhysicsWorld | null;
-  motor: MotorQuery | null;
-  identities: PhysicsIdentities;
+  core: YardMatch | null;
   /** The yard's outward body IDs (#1164): its own key, drawn by the room like a match's. */
   wire: WireIds;
-  discontinuities: Set<string>;
   ready: Promise<void>;
   disposed: boolean;
   dispose(): void;
 }
 
-export function createWaiting(map: WaitingMap, { wireKey = null }: { wireKey?: WireIdKey | null } = {}): Waiting {
+/** The yard's content: default actor physics, a roster sized to the room's, and nothing to discover. */
+function yardContent(capacity: WaitingCapacity): MatchContent {
+  const content = structuredClone(defaultContent()), kits = content.roster.gladiators.map(g => g.kit);
+  content.roster = { contestants: Array.from({ length: capacity.contestants }, (_, i) => `seat-${i}`),
+    gladiators: Array.from({ length: capacity.gladiators }, (_, i) => ({ name: `seat-${i}`, kit: kits[i % kits.length]! })) };
+  content.discovery = false;
+  return content;
+}
+
+/** Start the yard's match: every seat absent, no extraction, wall, loot or bots, and only the time limit to end it. */
+async function startYard(map: WaitingMap, capacity: WaitingCapacity): Promise<{ match: TickMatch; shapes: Record<Role, BodyShape> }> {
+  const spawns = structuredClone(map.spawns);
+  // The setup reads an entry and exit, which the yard lacks; the extraction is dropped below, so they stand nowhere real.
+  const game = await createGame(0, { ...structuredClone(map), hunterSpawns: spawns, entry: spawns[0]!, exit: spawns[0]! } as GameMap,
+    yardContent(capacity));
+  const { setup, ids } = matchSetup(game);
+  setup.timeLimit = YARD_TIME_LIMIT;
+  setup.endless = true;
+  setup.hazardWall = null;
+  setup.state.extraction = null;
+  setup.state.items = [];
+  setup.bots = { ...setup.bots!, roster: [] };
+  for (const entry of setup.state.actors) entry.actor = { ...entry.actor, presence: 'pending', respawnAt: null, bot: false };
+  // Nobody is a bot, so the match needs no navigation.
+  const match = new TickMatch(game, setup, ids, 0);
+  const t = templatesOf(game);
+  return { match, shapes: { contestant: t.actor.contestant.shape, gladiator: t.actor.gladiator.shape } };
+}
+
+export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { wireKey?: WireIdKey | null; capacity?: WaitingCapacity } = {}): Waiting {
+  const roster = defaultContent().roster;
   const w: Waiting = {
     tick: 0,
     map,
     players: [],
     slots: new Map(),
+    seats: new Map(),
+    released: new Set(),
+    carried: new Map(),
+    capacity: capacity ?? { contestants: roster.contestants.length, gladiators: roster.gladiators.length },
     roster: null,
     arrivals: 0,
-    world: null,
-    motor: null,
-    identities: new PhysicsIdentities(),
+    core: null,
     wire: wireIds(wireKey),
-    discontinuities: new Set(),
     ready: null!,
     disposed: false,
     dispose() {
       if (this.disposed) return;
       this.disposed = true;
-      this.world?.dispose();
-      this.world = null;
-      this.motor?.dispose();
-      this.motor = null;
+      this.core?.match.dispose();
+      this.core = null;
       this.players = [];
       this.slots.clear();
+      this.seats.clear();
+      this.carried.clear();
       this.roster = null;
-      this.discontinuities.clear();
     }
   };
-
-  const initWorld = (core: CoreExports) => {
-    if (w.disposed) return;
-    w.motor = createMotorQuerySync(core, map.motorSurfaces);
-    const world = PhysicsWorld.createSync();
-    w.world = world;
-    const geometry = buildPhysicsGeometry(map).sort((a, b) => compare(a.id, b.id));
-    for (const body of geometry) world.queueAddBody({ ...body, mapGeometry: true });
-    world.commitMutations();
-    for (const p of w.players) syncActorBody(w, p);
-  };
-
-  const core = coreIfInitialized();
-  if (isPhysicsInitialized() && core) {
-    initWorld(core);
-    w.ready = Promise.resolve();
-  } else {
-    w.ready = Promise.all([isPhysicsInitialized() ? Promise.resolve() : initPhysics(), initCore()]).then(([, c]) => initWorld(c));
-  }
-
+  w.ready = startYard(map, w.capacity).then(({ match, shapes }) => {
+    if (w.disposed) { match.dispose(); return; }
+    const core: YardMatch = { match, base: w.tick, shapes, lives: new BodyLives(), poses: new Map(), active: new Set() };
+    match.follow(t => follow(w, core, t));
+    w.core = core;
+    // Those who arrived while the match was being built take their seats where they were shown.
+    seatAll(w);
+  });
   return w;
 }
 
-function syncActorBody(w: Waiting, p: Player, oldRole?: Role): void {
-  if (!w.world || w.disposed) return;
-  const bodyId = `actor:${p.id}`;
-  const radius = actorRadius(p.role);
-  if (w.world.getTransform(bodyId)) {
-    if (oldRole === p.role) {
-      w.world.setTransform(bodyId, { x: p.x, y: p.y, angle: 0 });
-      w.discontinuities.add(bodyId);
-      return;
-    }
-    w.world.queueRemoveBody(bodyId);
+/** Take one completed tick: who is active, where each body stands, its lifetime, and each person's place and aim. */
+function follow(w: Waiting, core: YardMatch, t: DecodedTick): void {
+  for (const e of t.changes.actors) if (e.actor.presence === 'active') core.active.add(e.word); else core.active.delete(e.word);
+  for (const marker of t.discontinuities) if (marker.kind === 'removed' && marker.body.kind === 'actor') core.poses.delete(marker.body.id);
+  core.lives.take(t.discontinuities);
+  for (const pose of t.changes.poses) if (pose.body.kind === 'actor') core.poses.set(pose.body.id, pose);
+  const aims = new Map(t.changes.actors.map(e => [e.word, e.actor.aim] as const));
+  for (const p of w.players) {
+    const word = w.seats.get(p.id);
+    if (word === undefined) continue;
+    const pose = core.poses.get(word);
+    if (pose) { p.x = pose.at[0]; p.y = pose.at[1]; }
+    const aim = aims.get(word);
+    if (aim !== undefined) p.heading = aim;
   }
-  w.world.queueAddBody({
-    id: bodyId,
-    kind: 'actor',
-    shape: { kind: 'circle', radius },
-    x: p.x,
-    y: p.y,
-    mass: 1,
-    friction: 0,
-    restitution: 0,
-    maxSpeed: ACTOR_PHYSICS.maxSpeed
-  });
-  w.world.commitMutations();
-  w.discontinuities.add(bodyId);
+}
+
+/** Queue observation rows for the yard's next tick. */
+function observe(w: Waiting, ...observations: Observation[]): void {
+  const core = w.core;
+  if (!core || w.disposed || !observations.length) return;
+  const rows: Inbound[] = observations.map(observation => ({ type: 'observation', observation }));
+  if (!core.match.submit(w.tick + 1 - core.base, rows).every(Boolean)) throw new Error('waiting: the yard refused an observation');
+}
+
+/** Give `p` the lowest free seat of its role, if any, and bring its body in at its place. */
+function seat(w: Waiting, p: Player): void {
+  if (!w.core || w.seats.has(p.id)) return;
+  const taken = new Set([...w.seats.values(), ...w.released]);
+  const count = p.role === 'gladiator' ? w.capacity.gladiators : w.capacity.contestants;
+  for (let i = 0; i < count; i++) {
+    const word = actorWord(p.role, i);
+    if (taken.has(word)) continue;
+    w.seats.set(p.id, word);
+    // The body faces the person's own way, not the seat's last occupant's.
+    observe(w, { kind: 'arrive', actor: word, at: [p.x, p.y], aim: p.heading });
+    return;
+  }
+}
+const seatAll = (w: Waiting) => { for (const p of w.players) seat(w, p); };
+
+/** Give up `id`'s seat: its body leaves at the end of the next tick. */
+function unseat(w: Waiting, id: PlayerId): void {
+  const word = w.seats.get(id);
+  if (word === undefined) return;
+  w.seats.delete(id);
+  w.released.add(word);
+  observe(w, { kind: 'depart', actor: word });
 }
 
 /**
@@ -161,15 +219,12 @@ export function changeWaiting(w: Waiting, id: PlayerId, role: Role, kit: Kit): P
   return old ? place(w, id, role, kit, old.name, true) : null;
 }
 
-// Someone already there keeps where they stand, unless a bigger body no longer fits there.
+// Someone already there keeps where they stand: a new role's body enters at the nearest clear spot to it.
 function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, continuing: boolean): Player {
   const old = w.players.find(p => p.id === id);
-  const oldRole = old?.role;
   const p = makePlayer(id, name.slice(0, MAX_PLAYER_NAME), role, kit, 0);
   p.bot = false; resetInput(p);
-  const arrival = () => w.map.spawns[w.arrivals++ % w.map.spawns.length]!;
-  const larger = !!old && actorRadius(role) > actorRadius(old.role);
-  const at = old && (!larger || canOccupy(w.map, old.x, old.y, actorRadius(role))) ? old : arrival();
+  const at = old ?? w.map.spawns[w.arrivals++ % w.map.spawns.length]!;
   p.x = at.x; p.y = at.y;
   if (old) {
     p.heading = old.heading;
@@ -177,6 +232,9 @@ function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, con
     // Timing metadata only when present, so an unstamped waiting player carries no trace of it.
     if (continuing) for (const key of ['inputMargin', 'inputMarginNext', 'inputLeadTicks'] as const) if (old[key] !== undefined) p[key] = old[key];
     w.players[w.players.indexOf(old)] = p;
+    if (!continuing) w.carried.delete(id);
+    if (old.role !== role) unseat(w, id);
+    else if (!continuing && w.seats.has(id)) observe(w, { kind: 'join', actor: w.seats.get(id)! });
   } else {
     w.players.push(p);
     let slot = 0;
@@ -185,20 +243,16 @@ function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, con
     w.slots.set(id, slot as PlayerIdx);
   }
   w.roster = null;
-  syncActorBody(w, p, oldRole);
+  seat(w, p);
   return p;
 }
 
 export function leaveWaiting(w: Waiting, id: PlayerId): void {
   w.players = w.players.filter(p => p.id !== id);
   w.slots.delete(id);
+  w.carried.delete(id);
   w.roster = null;
-  const bodyId = `actor:${id}`;
-  w.discontinuities.delete(bodyId);
-  if (w.world && !w.disposed && w.world.getTransform(bodyId)) {
-    w.world.queueRemoveBody(bodyId);
-    w.world.commitMutations();
-  }
+  unseat(w, id);
 }
 
 const slotOf = (w: Waiting, id: PlayerId): PlayerIdx => w.slots.get(id)!;
@@ -210,7 +264,7 @@ export function waitingSeats(w: Waiting): WaitingSeat[] {
     ...(p.seat !== undefined ? { seat: p.seat } : {}) })).sort((a, b) => a.playerIdx - b.playerIdx);
 }
 
-/** Queue one input from someone waiting; false when it is refused. Only movement and aim are read. */
+/** Queue one input from someone waiting; false when it is refused. Only movement, aim and sneak are spent. */
 export function waitingInput(w: Waiting, id: PlayerId, input: PlayerInput | null | undefined): boolean {
   const p = w.players.find(p => p.id === id);
   return !!p && !!queueInput(p, input, w.tick);
@@ -222,34 +276,46 @@ export function waitingSanitizedInput(w: Waiting, id: PlayerId, input: Sanitized
   return !!p && !!queueSanitizedInput(p, input, w.tick);
 }
 
-/** One tick: everyone spends one input, as in a match, and walks. Nothing else happens. */
+/**
+ * One tick: each seated person's due input goes to the core as a match's would, the core walks everyone, and what it
+ * spent is acknowledged on each connection. Nothing else happens. Until the match is ready, input is spent standing still.
+ * A person whose seat is still freeing or arriving cannot spend this tick, so their due input is carried to the first
+ * tick their body is in, and the
+ * connection keeps its acknowledgement across the change of seat.
+ */
 export function stepWaiting(w: Waiting): void {
   w.tick++;
-  if (!w.world || !w.motor || w.disposed) {
-    for (const p of w.players) {
-      const input = consumeInput(p, w.tick);
-      p.heading = input.aim || 0;
-    }
+  const core = w.core;
+  if (!core || w.disposed) {
+    for (const p of w.players) p.heading = consumeInput(p, w.tick).aim || 0;
     return;
   }
-  const actors = w.players.map(p => {
-    const input = consumeInput(p, w.tick);
-    p.heading = input.aim || 0;
-    return { role: p.role, x: p.x, y: p.y, input, boost: p.boost, stun: p.stun };
-  });
-  const motors = w.motor.evalBatch(WAITING_MOTOR_TUNING, actors);
-  for (let i = 0; i < w.players.length; i++) w.world.setMotor(`actor:${w.players[i]!.id}`, motors[i]!);
-  const result = w.world.step();
-  w.world.drainContacts();
+  const tick = w.tick - core.base, rows: Inbound[] = [];
   for (const p of w.players) {
-    const at = w.world.getTransform(`actor:${p.id}`);
-    if (at) {
-      p.x = at.x;
-      p.y = at.y;
-      p.movedThisTick = result.distance[`actor:${p.id}`] ?? 0;
-    }
+    // Taken for everyone first: a person still waiting for a seat to free, or for its body to arrive, keeps it.
+    const due = takeQueued(p, w.tick), held = w.carried.get(p.id);
+    const input = held && (!due || (due.seq ?? -1) <= (held.seq ?? -1)) ? held : due;
+    const word = w.seats.get(p.id);
+    if (word === undefined || !core.active.has(word)) { if (input) w.carried.set(p.id, input); continue; }
+    w.carried.delete(p.id);
+    if (input) rows.push({ type: 'command', command: { actor: word, source: 'player', tick, seq: input.seq!,
+      input: { ...emptyInput(), movement: [input.x ?? 0, input.y ?? 0], aim: input.aim ?? null, sneak: input.sneak === true } } });
   }
-  w.discontinuities.clear();
+  core.match.submit(tick, rows);
+  core.match.step();
+  // As a match's receive boundary acknowledges (`tick-boundary.ts`), by seat rather than roster label.
+  for (const p of w.players) {
+    // A seat the core has spent nothing for yet (a new one, after a resume's reset or a role change) keeps what the
+    // connection last had acknowledged.
+    const word = w.seats.get(p.id), sequence = (word === undefined ? null : core.match.acknowledgedActor(word)) ?? p.lastSeq;
+    if (sequence !== p.lastSeq) p.inputStalled = 0;
+    else if (word !== undefined && core.active.has(word)) p.inputStalled = (p.inputStalled ?? 0) + 1;
+    p.lastSeq = sequence;
+    rollMargin(p);
+  }
+  w.released.clear();
+  // Anyone left without a seat while one was being freed takes it now.
+  seatAll(w);
 }
 
 /**
@@ -259,19 +325,22 @@ export function stepWaiting(w: Waiting): void {
  * in sight.
  */
 export function waitingView(w: Waiting, id: PlayerId) {
-  const viewer = w.players.find(p => p.id === id);
-  const actors = new Map(w.players.map(p => [`actor:${p.id}`, slotOf(w, p.id)]));
-  const bodies: PhysicsBodyView[] = (w.world && !w.disposed ? w.world.snapshot({ includeStatic: false }).bodies : [])
-    .filter(b => b.spec.kind === 'actor' && actors.has(b.spec.id))
-    .map(b => physicsBodyFields({
-      id: w.identities.body(w.world!.bodyLifetime(b.spec.id)!),
+  const viewer = w.players.find(p => p.id === id), core = w.core;
+  const bodies: PhysicsBodyView[] = [];
+  if (core && !w.disposed) for (const p of [...w.players].sort((a, b) => slotOf(w, a.id) - slotOf(w, b.id))) {
+    const word = w.seats.get(p.id), pose = word === undefined ? undefined : core.poses.get(word);
+    if (!pose || !core.active.has(word!)) continue;
+    const key = bodyKey(pose.body), life = core.lives.get(key)!;
+    bodies.push(physicsBodyFields({
+      id: life.id,
       kind: 'actor',
-      shape: b.spec.shape,
-      ...b.transform,
-      generation: b.generation,
-      owner: { kind: 'actor', playerIdx: actors.get(b.spec.id)! },
-      ...(w.discontinuities.has(b.spec.id) ? { discontinuity: 'placed' as const } : {})
-    }, b.spec.id === `actor:${id}`, w.wire));
+      shape: core.shapes[p.role],
+      x: pose.at[0], y: pose.at[1], angle: pose.angle, vx: pose.velocity[0], vy: pose.velocity[1],
+      generation: life.generation,
+      owner: { kind: 'actor', playerIdx: slotOf(w, p.id) },
+      ...(core.lives.placed(key) ? { discontinuity: 'placed' as const } : {})
+    }, p.id === id, w.wire));
+  }
 
   // A player with a body carries its pose there only (24.4): records are built without it, as in a match.
   const bodyPlayers = new Set(bodies.map(body => body.owner.kind === 'actor' ? body.owner.playerIdx : undefined));

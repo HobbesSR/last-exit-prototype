@@ -536,8 +536,10 @@ export class TickMatch {
   /** The cues a player hears as of the last completed tick, oldest first. */
   heard(id: PlayerId): Cue[] { return this.#read(this.#core.match_heard(this.#live(), this.#actor(id)), decodeCues); }
   /** The last command sequence spent for the player, or null. */
-  acknowledged(id: PlayerId): number | null {
-    const seq = this.#core.match_acknowledged(this.#live(), this.#actor(id));
+  acknowledged(id: PlayerId): number | null { return this.acknowledgedActor(this.#actor(id)); }
+  /** The last command sequence spent for an actor word, for a caller that seats people itself (the waiting yard). */
+  acknowledgedActor(word: number): number | null {
+    const seq = this.#core.match_acknowledged(this.#live(), word);
     return seq < 0 ? null : seq;
   }
   /** Whether `dispose` has freed the match, after which nothing can be asked of it. */

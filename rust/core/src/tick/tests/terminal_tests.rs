@@ -327,3 +327,122 @@ fn discovery_rotates_through_active_contestants_and_learns_gate_attempts_next_ti
     // Canonical contestant index i samples when (tick + i) is a multiple of the interval.
     assert_eq!(sampled, [(8, D), (9, A), (10, C)]);
 }
+
+#[test]
+fn an_endless_match_takes_arrivals_and_departures_and_never_finishes_early() {
+    // The waiting yard's roster (#1428): A stands, C is absent with its body spec, and A's departure frees its own spot
+    // for C in the same tick.
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 10.0);
+    // C's seat was last held by someone facing another way.
+    scenario.state.actors.insert(
+        C,
+        Actor {
+            aim: 2.0,
+            ..actor(Presence::Pending)
+        },
+    );
+    scenario.body(BodyId::Actor(C), body(300.0));
+    scenario.state.actors.insert(D, actor(Presence::Pending));
+    scenario.body(BodyId::Actor(D), body(600.0));
+    scenario.endless();
+    let mut game = scenario.start(50, 100);
+    let rules = Combat::default();
+    let observe = |game: &mut Match, tick: Tick, observation: Observation| {
+        assert!(game.submit(tick, Inbound::Observation(observation)));
+    };
+    assert!(
+        game.snapshot()
+            .poses
+            .iter()
+            .all(|pose| *pose.0 != BodyId::Actor(C))
+    );
+
+    observe(&mut game, 1, Observation::Depart { actor: A });
+    observe(
+        &mut game,
+        1,
+        Observation::Arrive {
+            actor: C,
+            at: [10.0, 0.0],
+            aim: 0.0,
+        },
+    );
+    // Neither applies twice: an absent actor cannot depart, nor an active one arrive.
+    observe(
+        &mut game,
+        1,
+        Observation::Arrive {
+            actor: A,
+            at: [500.0, 0.0],
+            aim: 0.0,
+        },
+    );
+    let swapped = game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&A].presence, Presence::Pending);
+    assert_eq!(game.state().actors[&C].presence, Presence::Active);
+    assert_eq!(swapped.changes.poses[&BodyId::Actor(C)].at, [10.0, 0.0]);
+    assert!(
+        swapped
+            .discontinuities
+            .contains(&Discontinuity::Removed(BodyId::Actor(A)))
+    );
+    assert!(
+        swapped
+            .discontinuities
+            .contains(&Discontinuity::Placed(BodyId::Actor(C)))
+    );
+    assert!(!swapped.changes.poses.contains_key(&BodyId::Actor(A)));
+
+    // With no contestant left, an endless match still runs; an arrival onto an occupied spot takes the nearest clear one.
+    // A seat reused after its occupant aimed elsewhere faces the newcomer's way.
+    assert_eq!(game.state().actors[&C].aim, 0.0);
+    assert_eq!(swapped.changes.poses[&BodyId::Actor(C)].angle, 0.0);
+    observe(&mut game, 2, Observation::Depart { actor: C });
+    let empty = game.step(&rules).unwrap();
+    assert!(!has(&empty, Fact::Finished));
+    assert!(
+        game.state()
+            .actors
+            .values()
+            .all(|actor| actor.presence == Presence::Pending)
+    );
+    observe(
+        &mut game,
+        3,
+        Observation::Arrive {
+            actor: A,
+            at: [10.0, 0.0],
+            aim: 0.0,
+        },
+    );
+    observe(
+        &mut game,
+        3,
+        Observation::Arrive {
+            actor: C,
+            at: [10.0, 0.0],
+            aim: 0.0,
+        },
+    );
+    // An arrival cancelled by a departure in the same tick never enters.
+    observe(
+        &mut game,
+        3,
+        Observation::Arrive {
+            actor: D,
+            at: [400.0, 0.0],
+            aim: 0.0,
+        },
+    );
+    observe(&mut game, 3, Observation::Depart { actor: D });
+    let both = game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&D].presence, Presence::Pending);
+    let [a, c] = [A, C].map(|id| both.changes.poses[&BodyId::Actor(id)].at);
+    // Test bodies have radius 1.
+    assert!(
+        crate::math::hypot(a[0] - c[0], a[1] - c[1]) >= 2.0,
+        "{a:?} and {c:?} overlap"
+    );
+    assert!(game.step(&rules).is_some());
+}
