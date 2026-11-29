@@ -1,0 +1,57 @@
+import { itemRoll, qualityFromWeights, spatialMix, virtualZone } from '../loot-tiers.ts';
+import type { GameMap, Vec2 } from '../types.ts';
+import type { ItemDefinition } from './item-catalogue.ts';
+
+type TierWeights = readonly [number, number, number, number, number];
+type TierTable = readonly [TierWeights, TierWeights, TierWeights, TierWeights, TierWeights];
+
+const starterWeights = [1, 0, 0, 0, 0] as const;
+
+/** Rows follow spatial mixes 1–5. Columns give weights for item tiers 1–5. */
+export const LOOT_TIER_TABLES = {
+  general: [
+    [70, 25, 5, 0, 0],
+    [35, 45, 18, 2, 0],
+    [10, 30, 40, 18, 2],
+    [1, 10, 30, 45, 15],
+    [1, 0, 10, 40, 50],
+  ],
+  starter: [starterWeights, starterWeights, starterWeights, starterWeights, starterWeights],
+} as const satisfies Record<string, TierTable>;
+
+export interface LootSite extends Vec2 {
+  /** Stable within the map, available before any item gets an instance ID. */
+  id: string;
+  table: string;
+  labels: readonly string[];
+}
+
+/** Resolve one loot draw from the selected content catalogue, which has unique definition IDs. */
+export function rollLoot(
+  catalogue: readonly ItemDefinition[], map: Pick<GameMap, 'width' | 'height'>, seed: number, site: LootSite,
+): ItemDefinition | undefined {
+  if (!Object.hasOwn(LOOT_TIER_TABLES, site.table)) throw new RangeError(`Unknown loot tier table: ${site.table}`);
+  const table = LOOT_TIER_TABLES[site.table as keyof typeof LOOT_TIER_TABLES];
+  const weights = table[spatialMix(virtualZone(map, site)) - 1]!;
+  const labels = new Set(site.labels);
+  const pools = new Map<number, ItemDefinition[]>();
+  for (const item of catalogue) {
+    if (!item.labels.some(label => labels.has(label))) continue;
+    const pool = pools.get(item.tier);
+    if (pool) pool.push(item);
+    else pools.set(item.tier, [item]);
+  }
+
+  const availableWeights = weights.map((weight, index) => pools.has(index + 1) ? weight : 0);
+  if (!availableWeights.some(weight => weight > 0)) return undefined;
+  const tier = qualityFromWeights(availableWeights, itemRoll(seed, JSON.stringify([site.id, 'tier'])));
+  const pool = pools.get(tier)!;
+  // Sort by stable ID without relying on the catalogue order or the host locale.
+  pool.sort((a, b) => {
+    if (a.id < b.id) return -1;
+    if (a.id > b.id) return 1;
+    return 0;
+  });
+  const itemIndex = Math.floor(itemRoll(seed, JSON.stringify([site.id, 'item'])) * pool.length);
+  return pool[itemIndex];
+}

@@ -318,6 +318,23 @@ bottom). Its catalogue is empty until special items are authored, so nothing is
 placed by it. Danger reads the same selector but owns its own curves and safety
 reservations. The chain places no traps yet (16), so no danger curve is defined.
 
+### Loot tables (#1466)
+
+The resolver in `shared/simulation/loot-tables.ts` takes the match content's item catalogue, the
+map dimensions and seed, and a site's stable map ID, world position, table name and loot labels.
+It selects the named table's row at the site's 5×5 mix. The `general` table shifts toward higher
+tiers as the mix rises and gives tier 1 positive weight everywhere so the current catalogue can
+supply loot in every zone. The `starter` table gives all its weight to tier 1 at every position.
+
+Each definition that matches any site label enters its own tier's pool once. The resolver removes
+weights for empty pools, draws the tier, then draws uniformly from that tier's pool in definition-ID
+order. A site with zero eligible weight yields no item. An unknown table name is an authoring error.
+The tier and item draws use separate keys derived from the match seed and site ID. The caller can
+resolve a site later with the same inputs and get the same definition regardless of other rolls.
+
+Stage 4 of #1431 connects the menu and resolver to live placement and chooses when to materialize
+the results. Current matches keep using their existing loot seeding.
+
 ### Reloading (L2, #444; `content-ammo-1` retired #1427)
 
 `content-ammo-1` retired under #1427, while the reload and reserve mechanics stay in the core

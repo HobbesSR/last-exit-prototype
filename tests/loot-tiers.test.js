@@ -7,6 +7,8 @@ import { generatedMap } from './helpers/room-harness.js';
 import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, itemRoll, STARTER_RESERVE } from '../shared/loot-tiers.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems, itemId as registerId } from './helpers/item-identity.js';
+import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { LOOT_TIER_TABLES, rollLoot } from '../shared/simulation/loot-tables.ts';
 
 const MIXES = [[70, 25, 5, 0, 0], [35, 45, 18, 2, 0], [10, 30, 40, 18, 2], [0, 10, 30, 45, 15], [0, 0, 10, 40, 50]];
 const arena = () => ({ width: 600, height: 400,
@@ -110,4 +112,87 @@ test('the same match replays to identical quality-bearing frames', async t => {
   const frames = await run();
   assert.deepEqual(await run(), frames);
   assert.ok(JSON.parse(frames[0]).items.filter(i => i.kind === 'weapon' && i.quality > 1).length > 0);
+});
+
+const lootItem = (id, tier, labels) => ({ kind: 'tool', id, tier, labels });
+const lootSite = (id, table = 'general', labels = ['weapon'], x = 250, y = 250) => ({ id, table, labels, x, y });
+
+test('general loot follows the spatial mix and chooses a tier before sampling its catalogue size', () => {
+  const catalogue = [1, 2, 3, 4, 5].map(tier => lootItem(`tier-${tier}`, tier, ['weapon']));
+  const map = { width: 500, height: 500 };
+  const seeds = Array.from({ length: 64 }, (_, seed) => seed);
+  for (const [col, mix] of [1, 2, 3, 4, 5].entries()) {
+    const counts = [0, 0, 0, 0, 0];
+    for (const seed of seeds) {
+      const siteId = `zone-${col}`;
+      const item = rollLoot(catalogue, map, seed, lootSite(siteId, 'general', ['weapon'], col * 100 + 50, 250));
+      assert.ok(item, `mix ${mix} has eligible loot`);
+      const expectedTier = qualityFromWeights(LOOT_TIER_TABLES.general[mix - 1], itemRoll(seed, JSON.stringify([siteId, 'tier'])));
+      assert.equal(item.tier, expectedTier, `position in mix ${mix} selects its configured tier`);
+      counts[item.tier - 1]++;
+    }
+    const weights = LOOT_TIER_TABLES.general[mix - 1];
+    for (const [tier, weight] of weights.entries()) {
+      if (!weight) assert.equal(counts[tier], 0, `mix ${mix} never selects zero-weight tier ${tier + 1}`);
+    }
+    assert.ok(counts.reduce((sum, count) => sum + count, 0) === seeds.length);
+  }
+
+  const manyTierOne = Array.from({ length: 20 }, (_, i) => lootItem(`a-${String(i).padStart(2, '0')}`, 1, ['weapon']));
+  const weightedByTier = [...manyTierOne, lootItem('b', 2, ['weapon'])];
+  for (const seed of seeds) {
+    const item = rollLoot(weightedByTier, map, seed, lootSite('tier-first', 'general', ['weapon'], 50, 250));
+    const availableWeights = LOOT_TIER_TABLES.general[0].map((weight, index) => index < 2 ? weight : 0);
+    const expectedTier = qualityFromWeights(availableWeights, itemRoll(seed, JSON.stringify(['tier-first', 'tier'])));
+    assert.equal(item.tier, expectedTier);
+  }
+
+  const middleSite = lootSite('fixed-x-middle', 'general', ['weapon'], 50, 250);
+  const edgeSite = lootSite(middleSite.id, 'general', ['weapon'], 50, 50);
+  const rowSeed = seeds.find(seed => qualityFromWeights(LOOT_TIER_TABLES.general[0], itemRoll(seed, JSON.stringify([middleSite.id, 'tier'])))
+    !== qualityFromWeights(LOOT_TIER_TABLES.general[2], itemRoll(seed, JSON.stringify([edgeSite.id, 'tier']))));
+  assert.notEqual(
+    rollLoot(catalogue, map, rowSeed, middleSite).tier,
+    rollLoot(catalogue, map, rowSeed, edgeSite).tier,
+    'moving vertically at a fixed x changes the selected row mix',
+  );
+});
+
+test('loot labels form a union, with each matching definition included once', () => {
+  const catalogue = [
+    lootItem('a', 1, ['weapon', 'ranged']),
+    lootItem('b', 1, ['weapon']),
+  ];
+  const site = lootSite('union', 'starter', ['weapon', 'ranged']);
+  const matching = catalogue.slice().sort((a, b) => a.id < b.id ? -1 : 1);
+  for (let seed = 0; seed < 20; seed++) {
+    const item = rollLoot(catalogue, { width: 500, height: 500 }, seed, site);
+    assert.equal(item.id, matching[Math.floor(itemRoll(seed, JSON.stringify(['union', 'item'])) * matching.length)].id);
+  }
+});
+
+test('loot returns undefined without eligible weight, rejects unknown tables, and is order independent', () => {
+  const catalogue = [lootItem('a', 1, ['weapon']), lootItem('z', 2, ['weapon']), lootItem('y', 2, ['weapon'])];
+  const map = { width: 500, height: 500 };
+  assert.equal(rollLoot(catalogue, map, 7, lootSite('empty', 'starter', ['battery'])), undefined);
+  assert.equal(rollLoot([lootItem('tier-five', 5, ['weapon'])], map, 7, lootSite('zero-weight', 'starter')), undefined);
+  assert.equal(rollLoot([lootItem('tier-three', 3, ['weapon'])], map, 7, lootSite('sparse-positive', 'general', ['weapon'], 50, 250))?.tier, 3);
+  assert.throws(() => rollLoot(catalogue, map, 7, lootSite('unknown', 'missing')), RangeError);
+
+  const siteA = lootSite('stable-a'), siteB = lootSite('stable-b');
+  for (let seed = 0; seed < 20; seed++) {
+    const firstA = rollLoot(catalogue, map, seed, siteA);
+    rollLoot(catalogue.slice().reverse(), map, seed, siteB);
+    const secondA = rollLoot(catalogue.slice().reverse(), map, seed, siteA);
+    assert.equal(secondA.id, firstA.id);
+  }
+});
+
+test('shipped content has tier-one loot available to the starter table', () => {
+  const catalogue = itemCatalogue(defaultContent());
+  assert.ok(catalogue.some(item => item.tier === 1));
+  const item = rollLoot(catalogue, { width: 500, height: 500 }, 17, lootSite('starter-site', 'starter', ['weapon']));
+  assert.equal(item?.tier, 1);
+  const farZone = rollLoot(catalogue, { width: 500, height: 500 }, 17, lootSite('far-zone', 'general', ['weapon'], 450, 250));
+  assert.equal(farZone?.tier, 1);
 });
