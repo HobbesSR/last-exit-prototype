@@ -1,8 +1,9 @@
+import { pointVisibility, roofConcealsPoint } from './helpers/fog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bodyRadius, bodyShape } from '../shared/physics/presentation-geometry.ts';
 import { outline } from '../shared/shape.ts';
-import { seesShape, createShapeVisibility } from '../shared/view.ts';
+import { createShapeVisibility } from '../shared/view.ts';
 
 const eye = { x: 0, y: 0 };
 const corners = [{ x: -10, y: -10 }, { x: 10, y: -10 },
@@ -11,7 +12,9 @@ const sight = { eye, bounds: { x: -10, y: -10, width: 20, height: 20 },
   points: corners.map(point => ({ ...point, angle: Math.atan2(point.y, point.x), length: Math.hypot(point.x, point.y) })) };
 const map = { buildings: [] };
 const body = (x, y, shape, angle = 0) => ({ x, y, shape, angle });
-const seesBody = (sight, map, value) => seesShape(sight, map, bodyShape(value));
+const shapeQuery = (sight, map) => createShapeVisibility(sight,
+  (x, y) => roofConcealsPoint(map, sight.eye, { x, y }), pointVisibility(sight, map));
+const seesBody = (sight, map, value) => shapeQuery(sight, map)(bodyShape(value));
 
 test('body radius and rotated vertices share the renderer geometry', () => {
   assert.equal(bodyRadius({ kind: 'circle', radius: 7 }), 7);
@@ -43,10 +46,10 @@ test('camera coverage and center roof concealment still restrict props', () => {
 });
 
 test('one prepared frame handles many shapes and rejects disjoint sight/camera intersections', () => {
-  const query = createShapeVisibility(sight, map);
+  const query = shapeQuery(sight, map);
   for (const x of [12, 20, 0, 13, -12]) {
     const shape = bodyShape(body(x, 0, { kind: 'circle', radius: 3 }));
-    assert.equal(query(shape), seesShape(sight, map, shape));
+    assert.equal(query(shape), shapeQuery(sight, map)(shape));
   }
   const disjoint = { ...sight, bounds: { x: -100, y: -5, width: 10, height: 10 } };
   assert.equal(seesBody(disjoint, map, body(-25, 0, { kind: 'circle', radius: 40 })), false,

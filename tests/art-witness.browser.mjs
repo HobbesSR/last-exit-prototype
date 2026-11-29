@@ -518,6 +518,8 @@ try {
 
   await page.evaluate(async ({ witnessData, viewport, playZoom }) => {
     const { makeArenaScene } = await import('/arena-scene.js');
+    const profiler = await import('/shared/profiler.ts');
+    profiler.enable();
     const f = window.witness = {
       map: witnessData.map,
       state: witnessData.state,
@@ -2808,6 +2810,9 @@ try {
       assert.equal(c.gateStatus, 'pass', `${c.theme} ${c.kind} on ${c.surface} satisfies Tier 2 fill and edge separation (#770)`);
     }
   }
+  const fogProfile = await page.evaluate(async () => (await import('/shared/profiler.ts')).report()
+    .filter(row => row.name === 'calls.visibilityPolygon' || row.name === 'fog.miss').map(row => row.name));
+  assert.deepEqual(fogProfile, ['calls.visibilityPolygon'], 'fogged frames cast and every draw lookup has a batch result');
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({
     passed: true,

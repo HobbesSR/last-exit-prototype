@@ -1,11 +1,18 @@
 import { playableAreaFromCells } from '../../shared/playable-area.ts';
 import { placeElement } from '../../shared/map/element.ts';
 import { createGenerationContext } from '../../shared/map/context.ts';
-import { pointInRoof } from '../../shared/view.ts';
 import { regionalLightingFields } from './lighting.ts';
 import type { BaseGenerationContext } from '../../shared/map/context.ts';
-import type { CollisionMap, NodeId, PlayableArea, Vec2 } from '../../shared/types.ts';
+import type { CollisionMap, NodeId, PlayableArea, Roof, Vec2 } from '../../shared/types.ts';
 import type { BuiltMap, RegionElement } from './types.ts';
+
+// Authored loot sites inherit the building of the stamped roof cell they land in.
+function roofContainsSite(roof: Roof, x: number, y: number): boolean {
+  const { bounds, origin, cellSize, cells } = roof;
+  if (x <= bounds.x || x >= bounds.x + bounds.w || y <= bounds.y || y >= bounds.y + bounds.h) return false;
+  const cx = Math.floor((x - origin.x) / cellSize), cy = Math.floor((y - origin.y) / cellSize);
+  return cells.some(c => c.x === cx && c.y === cy);
+}
 
 /** Emit elements and loot through the same element/shape emission as normal arena content. */
 function stamp(context: BaseGenerationContext, elements: readonly RegionElement[], loot: readonly Vec2[], origin: Vec2, nodeId: NodeId): void {
@@ -20,7 +27,7 @@ function stamp(context: BaseGenerationContext, elements: readonly RegionElement[
     const building = context.map.buildings.slice(firstBuilding).find(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
     let buildingId = building?.id;
     if (!buildingId && context.map.roofs?.length) {
-      const roof = context.map.roofs.find(r => pointInRoof(r, { x, y }));
+      const roof = context.map.roofs.find(r => roofContainsSite(r, x, y));
       if (roof?.buildingId) buildingId = roof.buildingId;
     }
     context.spots.push({ x, y, nodeId, ...(buildingId ? { buildingId } : {}) });

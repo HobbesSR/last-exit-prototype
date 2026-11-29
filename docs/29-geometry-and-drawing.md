@@ -82,7 +82,7 @@ in its last bits (#668).
 occupancy queries serve placement and planning (`movePlayer` moved every body in contents 1 to 5,
 and was retired in #975 when the waiting yard moved onto Rapier). Since #1184 it owns collision alone:
 
-- **Sight casting** is `shared/sight.ts`: `lineClear`, `reachClear`, `litPoint` and `seeThrough`,
+- **Line and reach queries** in `shared/sight.ts` include `lineClear`, `reachClear` and `seeThrough`,
   over its own index of the edges that block sight and the see-through obstacles that stop hands. It
   imports nothing from collision. `visibilityPolygon` is the Rust core's (`rust/core/src/sight.rs`,
   through `shared/sight-core.ts`), uploaded from that index; the TypeScript cast retired in #1175 (27).
@@ -136,10 +136,10 @@ of edges and not on the order they are met in: the angles are sorted by value, a
 least hit over its active spans.
 
 `visibilityPolygon` sweeps rays in ascending angle over an active set of segments, keeping each
-vertex's angle so `litPoint` can answer per-entity visibility with a binary search instead of a fresh
-ray. What a viewer may *know* — reveals, cloak, roof concealment — is a gameplay rule and lives in
-`shared/view.ts` as `seesPoint`/`seesActor`, which the world renderer and the minimap both call. They
-used to implement it separately and had drifted; see [15](15-information-rules.md) for the rule.
+vertex's angle so the core can classify a point with a binary search over the drawn boundary.
+The [batched fog query](27-rust-path.md#the-state-flip) supplies the polygon, roof concealment
+and illumination together. The world renderer and minimap share those results and the viewport
+and actor policy in `shared/view.ts` (see [15](15-information-rules.md)).
 
 ## What the physics system added, and what it still lacks
 

@@ -103,7 +103,8 @@ export function discoveryTables(map: DiscoveryMap): DiscoveryTables {
   }
   const constants = Float64Array.of(cols, rows, DISCOVERY_CELL_SIZE, DISCOVERY_VIEW.halfWidth, DISCOVERY_VIEW.halfHeight, BEACON_RADIUS);
   const beacons = Float64Array.from(landmarks(map).flatMap(l => [l.x, l.y, cellIndexAt(map, l.x, l.y)]));
-  return { constants, inside, landmarks: beacons, ...roofTables(map) };
+  const { roofs, buildings } = roofTables(map);
+  return { constants, inside, landmarks: beacons, roofs, buildings };
 }
 
 /** The input header's words: `rust/core/src/discovery.rs`'s `HEADER`. */

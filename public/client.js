@@ -232,12 +232,14 @@ function playerEnded() {
   const id = room.playerId(), own = room.liveState()?.players?.find(p => p.id === id) || state?.players?.find(p => p.id === id);
   return own && (own.status !== 'active' || state?.phase === 'finished');
 }
+let minimapPending = false;
 function updateHUD() {
+  minimapPending = !!scene;
   devView.labelLeave(playerEnded);
   hudController.render({ state, arenaMap, playerId: room.playerId(), view: currentView(), savedReplay: room.savedReplay(),
     presentation: displayPresentation(), hz: replayController.active() ? replayController.hz() : HZ,
     selection: inputController.selection(), transit: transitChoices(),
-    visibility: { directed: directed(), fogged: directed() && director.fog() && !!director.followId(), viewer: director.viewer(), sight: scene?.sight },
+    visibility: { directed: directed(), fogged: directed() && director.fog() && !!director.followId(), viewer: director.viewer(), deferMinimap: minimapPending },
     discovery: room.discovered()
   });
   showPlayerHud();
@@ -286,9 +288,15 @@ const ArenaScene = makeArenaScene({
     }
     replayController.renderFrame();
   },
+  minimapPlayers: () => (directed() ? presentationFrame() : state)?.players,
   onSight: () => {
-    if (directed()) hudController.drawMinimap({ state: presentationFrame(), arenaMap, playerId: room.playerId(),
-      visibility: { directed: true, fogged: director.fog() && !!director.followId(), viewer: director.viewer(), sight: scene?.sight } });
+    const isDirected = directed();
+    if (!isDirected && !minimapPending) return;
+    minimapPending = false;
+    hudController.drawMinimap({ state: isDirected ? presentationFrame() : state, arenaMap, playerId: room.playerId(),
+      visibility: { directed: isDirected, fogged: isDirected && director.fog() && !!director.followId(),
+        viewer: director.viewer(), lit: scene?.view.lit },
+      discovery: room.discovered(), transit: transitChoices() });
   }
 });
 // Diagnostic reports ride beside inputs but are metadata: the server records them as marks on the

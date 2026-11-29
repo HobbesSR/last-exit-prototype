@@ -1,3 +1,4 @@
+import { roofConcealsPoint } from './helpers/fog.mjs';
 import { startGame } from '../shared/simulation/tick.ts';
 import { itemId } from './helpers/item-identity.js';
 import test from 'node:test';
@@ -9,7 +10,7 @@ import { ItemMemory } from '../shared/simulation/bot-memory.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { lineClear, reachClear } from '../shared/sight.ts';
-import { buildingAt, roofConceals } from '../shared/view.ts';
+import { buildingAt } from '../shared/view.ts';
 import { carriedCell } from '../shared/equipment.ts';
 import { openField } from './helpers/arena.js';
 import { everywhere, now, stagePhysics } from './helpers/scenario.js';
@@ -46,9 +47,9 @@ const INSIDE = { x: HALL.x + 125, y: HALL.y + 60 }, OUTSIDE = { x: HALL.x + 125,
 test('building roofs hide interiors outside, while windows pass sight and bullets but block movement and hands', () => {
   const map = hall(), b = map.buildings[0];
   assert.equal(buildingAt(map, INSIDE)?.id, b.id);
-  assert.equal(roofConceals(map, OUTSIDE, INSIDE), true);
-  assert.equal(roofConceals(map, INSIDE, INSIDE), false);
-  assert.equal(roofConceals(map, INSIDE, OUTSIDE), false);
+  assert.equal(roofConcealsPoint(map, OUTSIDE, INSIDE), true);
+  assert.equal(roofConcealsPoint(map, INSIDE, INSIDE), false);
+  assert.equal(roofConcealsPoint(map, INSIDE, OUTSIDE), false);
   assert.equal(lineClear(map, INSIDE, OUTSIDE), true);
   assert.equal(reachClear(map, INSIDE, OUTSIDE), false);
   assert.equal(canOccupy(map, b.x + 125, b.y + 9, 2, false, true), true);

@@ -1,6 +1,7 @@
+import { roofConcealsPoint } from '../helpers/fog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roofConceals, roofGroups } from '../../shared/view.ts';
+import { roofGroups } from '../../shared/view.ts';
 import { generateLiveMap } from '../../map/live.ts';
 
 // Moved from tests/view.test.js (#849): it builds two live maps, so it is slow-tier work (31).
@@ -59,8 +60,8 @@ test('live map: roofs have unique ids, take no shared serials, and declare multi
     for (let i = 0; i < Math.min(samplePoints.length, 20); i++) {
       for (let j = i + 1; j < Math.min(samplePoints.length, 20); j++) {
         const a = samplePoints[i], b = samplePoints[j];
-        assert.equal(roofConceals(map, a.pt, b.pt), true, `roof ${a.id} conceals roof ${b.id}`);
-        assert.equal(roofConceals(map, b.pt, a.pt), true, `roof ${b.id} conceals roof ${a.id}`);
+        assert.equal(roofConcealsPoint(map, a.pt, b.pt), true, `roof ${a.id} conceals roof ${b.id}`);
+        assert.equal(roofConcealsPoint(map, b.pt, a.pt), true, `roof ${b.id} conceals roof ${a.id}`);
       }
     }
   }

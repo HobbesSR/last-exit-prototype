@@ -1,8 +1,10 @@
+import { FOG_CONCEALED } from '../sight-core.ts';
+import { sightOf } from './sight-runtime.ts';
 import { bodyRelations, hydrateFrame, compactItems, omitBodyPose as omitPose } from '../relational-frame.ts';
 import { heardBy } from './hearing.ts';
 import { playerSlot } from './relations.ts';
 import { lineClear, VISION } from '../sight.ts';
-import { POTENTIAL_RADIUS, roofConceals } from '../view.ts';
+import { POTENTIAL_RADIUS } from '../view.ts';
 import { distance } from './geometry.ts';
 import { start, stop } from '../profiler.ts';
 import { OBSERVED, frameFields, ownPlayerFields, itemFields, trapFields, projectileFields, effectFields, eventFields } from './projection-contract.ts';
@@ -27,16 +29,16 @@ export function couldSee(viewer: Player<ItemKey> | null | undefined, target: Pla
   if (viewer.role === 'gladiator' && target.revealed > 0) return true;
   return distance(viewer, target) < POTENTIAL;
 }
-// True line of sight. This stays authoritative and drives gameplay — bot targeting, ability reach,
-// hit resolution — none of which may depend on anything a client says.
+/** Authoritative actor sight. The geometric path uses the roof adapter attached by createGame. */
 export function visibleTo(s: Game, viewer: Player<ItemKey> | null | undefined, target: Player<ItemKey>): boolean {
   if (!viewer || viewer.id === target.id || target.status !== 'active') return true;
   if (viewer.role === 'gladiator' && target.revealed > 0) return true;
   return !target.cloak && visiblePoint(s, viewer, target);
 }
-/** Geometric sight for a point without actor status, cloak, or reveal rules. */
+/** Geometric point sight through the roof adapter attached by createGame, independent of actor policy. */
 export function visiblePoint(s: Game, viewer: Vec2, target: Vec2): boolean {
-  return !roofConceals(s.map, viewer, target) && distance(viewer, target) < VISION && lineClear(s.map, viewer, target);
+  if (!(distance(viewer, target) < VISION) || !lineClear(s.map, viewer, target)) return false;
+  return !(sightOf(s).fogPoints(s.map, viewer, [target]).flags[0]! & FOG_CONCEALED);
 }
 export { OBSERVED };
 // `posed` false leaves out the pose an actor's body already carries (24.4), rather than copying it out again.

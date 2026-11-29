@@ -1,4 +1,4 @@
-import { lineClear, litPoint } from './sight.ts';
+import { lineClear } from './sight.ts';
 import { bounds as shapeBounds, nearBounds, polygon, clipPolygonToRect } from './shape.ts';
 import { contains, overlaps, prepare, type Prepared } from './shape-queries.ts';
 import type { Shape } from './shape.ts';
@@ -9,7 +9,7 @@ import { hypot } from './math.ts';
 /** A gate as last seen, kept per client so an unobserved gate is drawn stale rather than current. */
 export type RememberedGate = Gate & { lastSeenTick: Tick };
 /** The map fields roof concealment reads. */
-type RoofMap = Pick<GameMap, 'buildings'> & { roofs?: Roof[] | undefined; playableArea?: PlayableArea | undefined };
+export type RoofMap = Pick<GameMap, 'buildings'> & { roofs?: Roof[] | undefined; playableArea?: PlayableArea | undefined };
 
 // Bound camera coverage on very large displays so potential visibility stays finite.
 // Physical screen pixels never grant an unbounded view of the arena.
@@ -57,13 +57,34 @@ export function viewRadius(bounds: ViewBounds, eye: Vec2): World {
 
 // Memory is presentation-only. Collision and server outcomes use the actual gates.
 // Unknown gates are drawn as closed, muted and marked '?', never as secretly current.
-export function observeGates(map: CollisionMap, eye: Vec2, bounds: ViewBounds, memory: Map<GateId, RememberedGate>, tick: Tick): ObservedGate[] {
-  return map.gates.map(gate => {
-    const visible = inViewport(bounds, gate.x, gate.y) && lineClear(map, eye, gate, gate.id);
-    if (visible) memory.set(gate.id, { ...gate, lastSeenTick: tick });
+export function previewGateViews(map: CollisionMap, eye: Vec2, outdoor: ViewBounds, indoor: ViewBounds,
+  memory: ReadonlyMap<GateId, RememberedGate>, tick: Tick): [ObservedGate[], ObservedGate[]] {
+  const out: ObservedGate[] = [], inside: ObservedGate[] = outdoor === indoor ? out : [];
+  for (const gate of map.gates) {
+    const inOutdoor = inViewport(outdoor, gate.x, gate.y);
+    const inIndoor = outdoor === indoor ? inOutdoor : inViewport(indoor, gate.x, gate.y);
+    const clear = (inOutdoor || inIndoor) && lineClear(map, eye, gate, gate.id);
     const remembered = memory.get(gate.id);
-    return { ...(remembered || { ...gate, open: false }), known: !!remembered, stale: !visible };
-  });
+    const stale = { ...(remembered || { ...gate, open: false }), known: !!remembered, stale: true };
+    const seen = clear ? { ...gate, lastSeenTick: tick, known: true, stale: false } : stale;
+    out.push(inOutdoor ? seen : stale);
+    if (inside !== out) inside.push(inIndoor ? seen : stale);
+  }
+  return [out, inside];
+}
+
+export function rememberGates(gates: readonly ObservedGate[], memory: Map<GateId, RememberedGate>): void {
+  for (const gate of gates) {
+    if (gate.stale) continue;
+    const { known, stale, ...remembered } = gate;
+    memory.set(gate.id, remembered as RememberedGate);
+  }
+}
+
+export function observeGates(map: CollisionMap, eye: Vec2, bounds: ViewBounds, memory: Map<GateId, RememberedGate>, tick: Tick): ObservedGate[] {
+  const [gates] = previewGateViews(map, eye, bounds, bounds, memory, tick);
+  rememberGates(gates, memory);
+  return gates;
 }
 /** One viewer's computed sight: where they look from, what the camera covers, and the lit polygon. */
 export interface Sight {
@@ -74,41 +95,40 @@ export interface Sight {
 // Entities are shown slightly beyond the camera edge so one does not pop as it enters frame.
 const ENTITY_MARGIN: World = 30;
 
-// What a viewer may know is a gameplay rule, not a rendering detail — see docs/15. The world view and
-// the minimap both ask this one predicate, so they cannot disagree about what is seen.
-export function seesPoint(sight: Sight | null | undefined, map: RoofMap, x: World, y: World, margin: World = ENTITY_MARGIN): boolean {
-  if (!sight) return false; // No computed sight knows nothing; a directed view is the caller's decision.
-  return !roofConceals(map, sight.eye, { x, y })
-    && inViewport(sight.bounds, x, y, margin)
-    && litPoint(sight.points, sight.eye, x, y);
+// Fog flags returned by the core for each sampled point.
+export const FOG_CONCEALED = 1;
+export const FOG_LIT = 2;
+export type PointLit = (x: World, y: World) => boolean;
+
+/** The world view and minimap share this viewport and fog policy (15). */
+export function pointIsLit(sight: Sight | null | undefined,
+  flagAt: (x: World, y: World) => number | undefined, x: World, y: World): boolean {
+  return !!sight && inViewport(sight.bounds, x, y, ENTITY_MARGIN) && flagAt(x, y) === FOG_LIT;
 }
 /** Gladiator sensor and scan reveals are the documented exception to concealment and to cloak. */
 export function revealsActor(viewer: Player | null | undefined, actor: Player): boolean {
   return viewer?.role === 'gladiator' && actor.revealed > 0;
 }
-export function seesActor(sight: Sight | null | undefined, map: RoofMap, viewer: Player | null | undefined, actor: Player): boolean {
+export function seesActor(lit: PointLit, viewer: Player | null | undefined, actor: Player): boolean {
   if (revealsActor(viewer, actor)) return true;
   if (actor.cloak) return false;
-  return seesPoint(sight, map, actor.x, actor.y);
+  return lit(actor.x, actor.y);
 }
 
 /** Shape visibility has the same viewport/roof policy as points, with a visible edge sufficient.
  * The shape anchor keeps the existing prop center's roof-concealment meaning. */
-export function seesShape(sight: Sight | null | undefined, map: RoofMap, shape: Shape): boolean {
-  return createShapeVisibility(sight, map)(shape);
-}
-
-/** One fogged frame's shape query. Prepare its lit camera coverage lazily, once for all props. */
-export function createShapeVisibility(sight: Sight | null | undefined, map: RoofMap): (shape: Shape) => boolean {
+/** Prepare one frame's lit camera coverage lazily, once for all props. */
+export function createShapeVisibility(sight: Sight | null | undefined,
+  concealed: PointLit, lit: PointLit): (shape: Shape) => boolean {
   let regions: { shape: Shape; target: Prepared; box: ReturnType<typeof shapeBounds> }[] | undefined;
   return shape => {
     if (!sight || sight.points.length < 3) return false;
     const box = shapeBounds(shape), x = box.x + box.w / 2, y = box.y + box.h / 2;
     // Reject off-camera props before preparing them or touching the sight boundary.
     if (!inViewport(sight.bounds, x, y, ENTITY_MARGIN + hypot(box.w, box.h) / 2)
-      || roofConceals(map, sight.eye, shape)) return false;
+      || concealed(shape.x, shape.y)) return false;
     const target = prepare(shape);
-    if (contains(shape, shape.x, shape.y, target) && seesPoint(sight, map, shape.x, shape.y)) return true;
+    if (contains(shape, shape.x, shape.y, target) && lit(shape.x, shape.y)) return true;
     if (!regions) {
       regions = [];
       const camera = { x: sight.bounds.x - ENTITY_MARGIN, y: sight.bounds.y - ENTITY_MARGIN,
@@ -130,15 +150,6 @@ export function buildingAt(map: RoofMap, point: Vec2): Building | null {
   return map.buildings?.find(b => point.x > b.x && point.x < b.x + b.w && point.y > b.y && point.y < b.y + b.h) || null;
 }
 
-export function pointInRoof(roof: Roof, point: Vec2, cellSet?: Set<string>): boolean {
-  if (point.x <= roof.bounds.x || point.x >= roof.bounds.x + roof.bounds.w
-    || point.y <= roof.bounds.y || point.y >= roof.bounds.y + roof.bounds.h) return false;
-  const cx = Math.floor((point.x - roof.origin.x) / roof.cellSize);
-  const cy = Math.floor((point.y - roof.origin.y) / roof.cellSize);
-  if (cellSet) return cellSet.has(`${cx},${cy}`);
-  return roof.cells.some(c => c.x === cx && c.y === cy);
-}
-
 interface PhysicalBox {
   roofId?: string | undefined;
   x0: number;
@@ -150,8 +161,6 @@ interface PhysicalBox {
 interface RoofIndex {
   coveredBuildingIds: Set<string>;
   bucketSize: number;
-  roofBuckets: Map<string, Roof[]>;
-  buildingBuckets: Map<string, Building[]>;
   roofCellSets: WeakMap<Roof, Set<string>>;
   obstacleBuckets: Map<string, PhysicalBox[]>;
 }
@@ -181,8 +190,6 @@ function getRoofIndex(map: RoofMap): RoofIndex {
     for (const r of roofs) {
       if (r.buildingId) coveredBuildingIds.add(r.buildingId);
     }
-    const roofBuckets = new Map<string, Roof[]>();
-    const buildingBuckets = new Map<string, Building[]>();
     const roofCellSets = new WeakMap<Roof, Set<string>>();
     const obstacleBuckets = new Map<string, PhysicalBox[]>();
 
@@ -196,18 +203,16 @@ function getRoofIndex(map: RoofMap): RoofIndex {
         bucketOver(obstacleBuckets, box.x0, box.y0, box.x1, box.y1, box);
       }
       roofCellSets.set(roof, set);
-      bucketOver(roofBuckets, roof.bounds.x, roof.bounds.y, roof.bounds.x + roof.bounds.w, roof.bounds.y + roof.bounds.h, roof);
     }
 
     // A building no roof declares is its own roof.
     for (const b of map.buildings || []) {
       if (coveredBuildingIds.has(b.id)) continue;
       const box: PhysicalBox = { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
-      bucketOver(buildingBuckets, box.x0, box.y0, box.x1, box.y1, b);
       bucketOver(obstacleBuckets, box.x0, box.y0, box.x1, box.y1, box);
     }
 
-    index = { coveredBuildingIds, bucketSize: ROOF_BUCKET, roofBuckets, buildingBuckets, roofCellSets, obstacleBuckets };
+    index = { coveredBuildingIds, bucketSize: ROOF_BUCKET, roofCellSets, obstacleBuckets };
     roofIndexCache.set(map, index);
   }
   return index;
@@ -369,56 +374,31 @@ export function roofCellBorders(roof: Roof, cell: Cell, map: RoofMap): CellBorde
   };
 }
 
-export function roofAt(map: RoofMap, point: Vec2): Roof | Building | null {
-  if (!map) return null;
-  const index = getRoofIndex(map);
-  const bx = Math.floor(point.x / index.bucketSize);
-  const by = Math.floor(point.y / index.bucketSize);
-  const bucketKey = `${bx},${by}`;
-
-  const roofCandidates = index.roofBuckets.get(bucketKey);
-  if (roofCandidates) {
-    for (const roof of roofCandidates) {
-      const cellSet = index.roofCellSets.get(roof);
-      if (pointInRoof(roof, point, cellSet)) return roof;
-    }
-  }
-
-  const bCandidates = index.buildingBuckets.get(bucketKey);
-  if (bCandidates) {
-    for (const b of bCandidates) {
-      if (point.x > b.x && point.x < b.x + b.w && point.y > b.y && point.y < b.y + b.h) return b;
-    }
-  }
-
-  return null;
-}
-
 /**
- * The roofs `roofAt` reads, flat, for the Rust core's port of it (`rust/core/src/discovery.rs`, #1210):
- * per roof `id, x, y, w, h, originX, originY, cellSize, cellCount` and its cells' `x, y`; then per building
- * no roof declares, `id, x, y, w, h`. Ids are interned in that order, so equal ids get equal numbers.
+ * Core roof tables. Roof rows carry id, bounds, grid origin, cell size and the cell coordinates;
+ * buildings with no authored roof carry id and bounds. Equal IDs share a row key.
  */
-export function roofTables(map: RoofMap): { roofs: Float64Array; buildings: Float64Array } {
-  const ids = new Map<string, number>(), id = (key: string) => ids.get(key) ?? ids.set(key, ids.size).get(key)!;
-  const index = getRoofIndex(map), roofs: number[] = [], buildings: number[] = [];
+export function roofTables(map: RoofMap): { roofs: Float64Array; buildings: Float64Array; members: (Roof | Building)[] } {
+  const ids = new Map<string, number>(), members: (Roof | Building)[] = [];
+  const key = (member: Roof | Building) => {
+    const existing = ids.get(member.id);
+    if (existing !== undefined) return existing;
+    ids.set(member.id, members.length);
+    return members.push(member) - 1;
+  };
+  const roofs: number[] = [], buildings: number[] = [];
+  const covered = new Set<string>();
   for (const r of map.roofs || []) {
-    roofs.push(id(r.id), r.bounds.x, r.bounds.y, r.bounds.w, r.bounds.h, r.origin.x, r.origin.y, r.cellSize, r.cells.length);
+    if (r.buildingId) covered.add(r.buildingId);
+    roofs.push(key(r), r.bounds.x, r.bounds.y, r.bounds.w, r.bounds.h, r.origin.x, r.origin.y, r.cellSize, r.cells.length);
     for (const c of r.cells) roofs.push(c.x, c.y);
   }
-  for (const b of map.buildings || []) if (!index.coveredBuildingIds.has(b.id)) buildings.push(id(b.id), b.x, b.y, b.w, b.h);
-  return { roofs: Float64Array.from(roofs), buildings: Float64Array.from(buildings) };
-}
-
-export function roofConceals(map: RoofMap, eye: Vec2, point: Vec2): boolean {
-  const targetRoof = roofAt(map, point);
-  if (!targetRoof) return false;
-  const eyeRoof = roofAt(map, eye);
-  return !eyeRoof || eyeRoof.id !== targetRoof.id;
+  for (const b of map.buildings || []) if (!covered.has(b.id)) buildings.push(key(b), b.x, b.y, b.w, b.h);
+  return { roofs: Float64Array.from(roofs), buildings: Float64Array.from(buildings), members };
 }
 
 // ---------------------------------------------------------------------------
-// Roof presentation. Cosmetic only: none of this changes `roofConceals` or what a viewer may know.
+// Roof presentation. Cosmetic only: the core decides what a viewer may know.
 // ---------------------------------------------------------------------------
 
 /** How far apart two walls may sit and still count as one shared edge (wall thickness is thinner). */

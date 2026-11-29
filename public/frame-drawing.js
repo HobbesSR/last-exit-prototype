@@ -1,5 +1,7 @@
+import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
-import { seesPoint, seesActor, roofAt, roofRevealed, stepRoofAlpha, openingDistance, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
+import { count } from '/shared/profiler.ts';
+import { pointIsLit, seesActor, roofRevealed, stepRoofAlpha, openingDistance, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
 import { outline } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { sampleSpatialLight, resolvePropAppearance } from './appearance.js';
@@ -14,18 +16,30 @@ const COLORS = { access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, shield: 0xa3
 
 /**
  * What every layer asks of the frame: where the camera is, how detailed to draw, and the two culling
- * rules. One instance lives on the scene and is refilled each frame, so `update` allocates nothing for
- * it; `nearView` and `lit` are bound once and can be handed on as plain functions.
+ * rules. One instance lives on the scene. The camera and fog results are refreshed each frame, and
+ * `nearView` and `lit` can be handed on as plain functions.
  */
 export class FrameView {
   constructor() {
-    this.map = null; this.sight = null; this.fogged = false; this.now = 0; this.alpha = 0;
+    this.sight = null; this.fogFlags = new Map(); this.fogged = false; this.now = 0; this.alpha = 0;
     this.cx = 0; this.cy = 0; this.zoom = 1; this.halfWidth = 0; this.halfHeight = 0; this.lowLod = false; this.medLod = false;
     /** Whether a point lies within the camera's view plus a margin. */
     this.nearView = (x, y, margin = 400) => Math.abs(x - this.cx) < this.halfWidth + margin && Math.abs(y - this.cy) < this.halfHeight + margin;
-    // The server sends a wider set than the eye can reach, so the renderer resolves the geometry.
-    // Sight itself is a shared rule; an unfogged view opts out of it rather than reimplementing it.
-    this.lit = (x, y) => !this.fogged || seesPoint(this.sight, this.map, x, y);
+    const flagAt = (x, y) => {
+      const flags = this.fogFlags.get(`${x},${y}`);
+      if (flags === undefined) count('fog.miss');
+      return flags;
+    };
+    this.concealed = (x, y) => ((flagAt(x, y) ?? FOG_CONCEALED) & FOG_CONCEALED) !== 0;
+    this.lit = (x, y) => !this.fogged || pointIsLit(this.sight, flagAt, x, y);
+  }
+  setSight(sight, points = [], flags = []) {
+    this.sight = sight;
+    this.fogFlags.clear();
+    for (let i = 0; i < points.length; i++) {
+      const { x, y } = points[i];
+      this.fogFlags.set(`${x},${y}`, flags[i]);
+    }
   }
   /** Take the camera's centre and zoom for this frame. */
   setCamera({ x, y, zoom }, width, height) {
@@ -42,11 +56,10 @@ export class FrameView {
 /**
  * Step every roof's fade. A roof is either revealed (inside its group, or at one of its openings) or
  * covered, and fades between the two at a constant rate. This is cosmetic: concealment is still
- * decided by `roofConceals`. Every roof on the map steps, near the view or not, so this grows with
+ * decided by the core. Every roof on the map steps, near the view or not, so this grows with
  * map size.
  */
-export function fadeRoofs(map, { roofs, roofMembers, coveredBuildingIds }, eye, openings, fadeMs, view) {
-  const inside = eye && roofAt(map, eye);
+export function fadeRoofs(map, { roofs, roofMembers, coveredBuildingIds }, eye, inside, openings, fadeMs, view) {
   const insideMembers = inside ? (roofMembers.get(inside.id) || [inside]) : [];
   const insideGroupIds = new Set(insideMembers.map(m => 'groupId' in m ? m.groupId : m.id));
   const insideIds = new Set(insideMembers.map(m => m.id));
@@ -79,13 +92,13 @@ export function fadeRoofs(map, { roofs, roofMembers, coveredBuildingIds }, eye, 
  * rule as the sprite they join.
  */
 export function visibleBodies(state, playersById, viewer, view) {
-  const propVisible = createShapeVisibility(view.sight, view.map);
+  const propVisible = createShapeVisibility(view.sight, view.concealed, view.lit);
   return new Map((state.bodies || []).filter(body => {
     if (body.kind !== 'actor') return !view.fogged || propVisible(bodyShape(body));
     const player = playersById.get(body.owner?.kind === 'actor' ? body.owner.playerIdx : body.actorId);
     if (!player || player.status !== 'active') return false;
     const atBody = { ...player, x: body.x, y: body.y };
-    return !view.fogged || player.id === viewer?.id || seesActor(view.sight, view.map, viewer, atBody);
+    return !view.fogged || player.id === viewer?.id || seesActor(view.lit, viewer, atBody);
   }).map(body => [body.id, body]));
 }
 
