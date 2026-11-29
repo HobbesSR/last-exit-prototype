@@ -98,7 +98,7 @@ impl Front {
             let Some(cell) = cell else {
                 continue;
             };
-            if !matches!(cell.equipment.kind, EquipmentKind::Cell { charge } if charge >= ctx.rules.interactions.charge_ticks)
+            if !matches!(cell.equipment.kind, EquipmentKind::Cell { charge } if charge >= ctx.rules.items.catalogue.charge_ticks())
                 || !self.charged.insert(cell.id)
             {
                 continue;
@@ -752,8 +752,7 @@ mod tests {
             -80.0,
             3,
             Some(Rc::clone(&nav)),
-            |s, _, rules| {
-                rules.interactions.charge_ticks = 100;
+            |s, _, _rules| {
                 s.state.stations.insert(
                     StationId(0),
                     Station {
@@ -1067,8 +1066,7 @@ mod tests {
             -80.0,
             3,
             Some(nav),
-            |s, _, rules| {
-                rules.interactions.charge_ticks = 100;
+            |s, _, _rules| {
                 s.state.stations.insert(
                     StationId(0),
                     Station {
@@ -1182,8 +1180,7 @@ mod tests {
         let c = contestant_id(0);
         let mut front = Front::default();
         let mut sweep = Sweep::default();
-        let arrange = |s: &mut Scenario, rules: &mut Combat| {
-            rules.interactions.charge_ticks = 100;
+        let arrange = |s: &mut Scenario, _rules: &mut Combat| {
             s.state.stations.insert(
                 StationId(0),
                 Station {

@@ -428,7 +428,12 @@ fn projectile_allocation_and_expiry_use_the_firing_tick_and_spread_order() {
     equip(&mut scenario, A, WeaponKind::Scattergun, 2);
     let mut game = scenario.start(10, 10);
     let mut rules = Combat::default();
-    rules.rules.weapons[WeaponKind::Scattergun as usize].life = 3;
+    rules
+        .items
+        .catalogue
+        .weapon_mut(WeaponKind::Scattergun)
+        .shot
+        .life = 3;
     submit(
         &mut game,
         A,

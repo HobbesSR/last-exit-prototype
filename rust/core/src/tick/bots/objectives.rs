@@ -204,7 +204,9 @@ impl EquipmentIntent {
             if applies {
                 view.input.utility_slot = Some(utility as u8);
                 if kind == Utility::Medkit {
-                    view.hp = (view.hp + ctx.rules.items.med_health).min(actor.max_hp);
+                    view.hp = (view.hp
+                        + ctx.rules.items.catalogue.consumable(Utility::Medkit).amount)
+                        .min(actor.max_hp);
                 }
                 if count <= 1 {
                     view.inventory.slots[utility] = None;
@@ -241,9 +243,9 @@ fn is_cell(loot: Loot) -> bool {
 }
 
 fn reloadable(ctx: &Context<'_>, inventory: &Inventory, item: EquipmentKind) -> bool {
-    ctx.rules.items.reloading.as_ref().is_some_and(|tuning| {
+    ctx.rules.items.reloading.as_ref().is_some_and(|_| {
         matches!(item, EquipmentKind::Firearm { kind, rounds }
-        if inventory.reloadable_rounds(tuning.magazine(kind), rounds) > 0)
+        if ctx.rules.items.catalogue.weapon(kind).magazine.as_ref().is_some_and(|magazine| inventory.reloadable_rounds(magazine, rounds) > 0))
     })
 }
 
@@ -270,9 +272,14 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     let items = &ctx.rules.items;
     let refill = |kind: WeaponKind, rounds| {
         if let Some(tuning) = &items.reloading {
-            inventory.reserve_room(tuning.magazine(kind).family, tuning) > 0
+            items
+                .catalogue
+                .weapon(kind)
+                .magazine
+                .as_ref()
+                .is_some_and(|magazine| inventory.reserve_room(magazine.family, tuning) > 0)
         } else {
-            rounds < items.weapon_capacity[kind as usize]
+            rounds < items.catalogue.weapon(kind).capacity
         }
     };
     match loot {
@@ -294,7 +301,7 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
                         && (empty
                             || matches.clone().any(|i| {
                                 matches!(i.equipment.kind,
-                        EquipmentKind::Stack { kind: held, count } if held == kind && count < 3)
+                        EquipmentKind::Stack { kind: held, count } if held == kind && count < items.catalogue.consumable(kind).stack_capacity)
                             }))
                 }
                 EquipmentKind::Firearm { kind, rounds } => {
@@ -354,7 +361,7 @@ pub(super) fn choose(
     let mut goal = (exit, false, None);
     let charged = equip
         .cell
-        .is_some_and(|charge| charge >= ctx.rules.interactions.charge_ticks);
+        .is_some_and(|charge| charge >= ctx.rules.items.catalogue.charge_ticks());
     let objective = if equip.cell.is_none() {
         items
             .iter()

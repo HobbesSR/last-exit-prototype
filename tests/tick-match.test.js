@@ -51,6 +51,11 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     assert.deepEqual(setup.state.traps[1].trap.kind, { kind: 'spider', home: [1260, 310], target: null });
     assert.equal(setup.state.traps[0].trap.readyAt, s.tick + 3);
     assert.equal(setup.tuning.items.drops.dropReserve, 48);
+    assert.deepEqual(setup.tuning.catalogue.map(item => item.id), s.content.itemIds);
+    const rifle = setup.tuning.catalogue.find(item => item.id === 'rifle');
+    assert.equal(rifle.tier, 1);
+    assert.ok(rifle.labels.includes('weapon'));
+    assert.deepEqual(rifle.magazine, s.content.reloading.weapons.rifle);
     assert.deepEqual(setup.bounds, [0, 0, s.map.width, s.map.height]);
     assert.deepEqual(setup.state.items.map(x => x.item.loot.kind).slice(0, 4), ['equipment', 'equipment', 'accessKey', 'ammo']);
     // Every body row is there.
@@ -315,6 +320,13 @@ test('a rejected setup reports the Rust CodecError reason and word offset throug
   const s = await game();
   try {
     const { setup, ids } = matchSetup(s);
+    const catalogue = setup.tuning.catalogue;
+    setup.tuning.catalogue = catalogue.filter(item => item.id !== 'rifle');
+    assert.throws(
+      () => new TickMatch(s, setup, ids),
+      /the core refused the match setup: opening equipment has no matching item definition/,
+    );
+    setup.tuning.catalogue = catalogue;
     setup.bots.roster[0].rank = setup.bots.roster.length + 1;
     assert.throws(
       () => new TickMatch(s, setup, ids),

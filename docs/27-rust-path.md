@@ -364,7 +364,7 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
   - **When.** `initCore` instantiates once per process (per thread in the server's room workers), memoized, before
     anything that uses the core.
   - **The first call.** The loader reads `adapter_version` before anything else. That is the version of the contract
-    between the module and its adapter. The live match's `match_*` exports and setup layouts through adapter version 65 are owned in
+    between the module and its adapter. The live match's `match_*` exports and setup layouts through adapter version 66 are owned in
     [27.2](27.2-tick-architecture.md#live-adapter-3d1).
   - **The loader** is `shared/core.ts`'s `loadCore`. It takes the bytes and checks the version; `initCore` and
     tests that build their own module both call it.

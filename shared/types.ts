@@ -214,6 +214,8 @@ export interface MatchContent {
     contestants: string[];
     gladiators: { name: string; kit: Kit }[];
   };
+  /** Equipment definitions enabled for match setup. Older callers use the shipped selection. */
+  itemIds?: readonly string[];
   weapons: Record<WeaponType, WeaponSpec>;
   kits: Record<Kit, KitSpec>;
   traps: TrapContent;

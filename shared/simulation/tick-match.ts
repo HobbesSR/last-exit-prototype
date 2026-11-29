@@ -1,8 +1,9 @@
+import { itemCatalogue } from './item-catalogue.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
 import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec } from '../physics/types.ts';
-import { UTILITY_RULES } from './action-records.ts';
+import { MAX_SHIELD } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
 import { sightOf } from './sight-runtime.ts';
@@ -10,7 +11,7 @@ import { authoredProps, templatesOf } from './body-templates.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
 import type { Actor, ActorEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
-  Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning, WeaponTuning } from './tick-codec.ts';
+  Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
 
@@ -115,13 +116,10 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
 
 function tuningOf(s: Game): Tuning {
   const c = s.content, a = c.actorPhysics, h = c.hook, t = c.traps;
-  const weapon = (type: WeaponType): WeaponTuning => {
-    const w = c.weapons[type];
-    return { damage: w.damage, speed: w.speed, life: w.life, cooldown: w.cooldown, spread: [...w.spread] };
-  };
   // The fixed table includes codes for kits this content may not offer.
   const kit = (k: Kit) => c.kits[k] ?? { damage: 0, cooldown: 0 };
   return {
+    catalogue: itemCatalogue(c),
     movement: {
       // The core motor (`tick/motor.rs`) takes speed per second, while MOVEMENT_SPEED uses speed per tick.
       motor: { baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
@@ -134,25 +132,17 @@ function tuningOf(s: Game): Tuning {
       boostCooldown: kit('striker').cooldown,
     },
     rules: {
-      weapons: [weapon('pistol'), weapon('rifle'), weapon('scattergun')],
       meleeDamage: [kit('warden').damage, kit('specter').damage, kit('striker').damage, kit('hook').damage],
       wardenCooldown: kit('warden').cooldown,
       specterCooldown: kit('specter').cooldown,
       respawnTicks: c.gladiatorRespawnTicks,
-      hearing: c.hearing ? { ranges: [c.hearing.ranges.pistol ?? 0, c.hearing.ranges.rifle ?? 0, c.hearing.ranges.scattergun ?? 0],
-        ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
+      hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },
     items: {
-      weaponCapacity: [c.weapons.pistol.maxAmmo, c.weapons.rifle.maxAmmo, c.weapons.scattergun.maxAmmo],
-      reloading: c.reloading ? {
-        magazines: [c.reloading.weapons.pistol, c.reloading.weapons.rifle, c.reloading.weapons.scattergun],
-        reserveCapacity: [c.reloading.reserves.pistol, c.reloading.reserves.rifle, c.reloading.reserves.shell],
-      } : null,
-      medHealth: UTILITY_RULES.medHealth,
-      shieldAmount: UTILITY_RULES.shieldAmount,
+      reserveCapacity: c.reloading ? [c.reloading.reserves.pistol, c.reloading.reserves.rifle, c.reloading.reserves.shell] : null,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },
-    interactions: { chargeTicks: c.cellChargeTicks, transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0 },
+    interactions: { transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0 },
     hazards: {
       mine: { trigger: t.mine.trigger, blast: t.mine.blast, damage: t.mine.damage, worldImpulse: c.worldPhysics.maxImpulse, actorImpulseLimit: a.maxImpulse },
       turret: { ...t.turret },
@@ -233,7 +223,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
     const source = p.aggressor === undefined ? undefined : actorOfPlayer.get(p.aggressor);
     const actor: Actor = {
       presence: PRESENCE[p.status], kit: kitOf(p), level: p.level, kills: p.kills,
-      hp: p.hp, maxHp: p.maxHp, shield: p.shield, maxShield: UTILITY_RULES.maxShield,
+      hp: p.hp, maxHp: p.maxHp, shield: p.shield, maxShield: MAX_SHIELD,
       aim: p.heading, sneak: p.input.sneak ?? false, viewLag: p.viewLagTicks ?? 0,
       inventory: { slots, selected: p.selectedSlot ?? 0, reserves: [p.reserves?.pistol ?? 0, p.reserves?.rifle ?? 0, p.reserves?.shell ?? 0], keys: p.keys, reload: null },
       charging: null, respawnAt: p.respawnAt ?? null, transit: null, bot: p.bot,

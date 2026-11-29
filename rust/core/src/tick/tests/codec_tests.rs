@@ -993,9 +993,8 @@ fn surface(key: u32, priority: f64, drag: Option<f64>) -> MotorSurface {
 }
 
 fn sample_setup() -> Setup {
-    let mut spread = CombatRules {
+    let rules = CombatRules {
         hearing: Some(Hearing {
-            ranges: [100.0, 200.0, 300.0],
             ticks: 40,
             width: 960.0,
             height: 480.0,
@@ -1003,7 +1002,38 @@ fn sample_setup() -> Setup {
         }),
         ..CombatRules::default()
     };
-    spread.weapons[2].spread = vec![-0.1, 0.0, 0.1];
+    let mut catalogue = ItemCatalogue::default();
+    for (kind, capacity, hearing_range, family, rounds, reload_ticks) in [
+        (WeaponKind::Pistol, 140, 100.0, AmmoFamily::Shell, 9, 18),
+        (WeaponKind::Rifle, 340, 200.0, AmmoFamily::Rifle, 24, 34),
+        (
+            WeaponKind::Scattergun,
+            100,
+            300.0,
+            AmmoFamily::Pistol,
+            8,
+            31,
+        ),
+    ] {
+        let weapon = catalogue.weapon_mut(kind);
+        weapon.capacity = capacity;
+        weapon.hearing_range = hearing_range;
+        weapon.magazine = Some(MagazineTuning {
+            family,
+            capacity: rounds,
+            reload_ticks,
+        });
+    }
+    catalogue.weapon_mut(WeaponKind::Scattergun).shot.spread = vec![-0.1, 0.0, 0.1];
+    catalogue.0.get_mut("cell").unwrap().tuning = ItemTuning::Battery { charge_ticks: 21 };
+    let shield = catalogue.0.get_mut("shield").unwrap();
+    shield.tier = 3;
+    shield.labels = vec!["d\u{e9}fense".into(), "consumable".into()];
+    shield.tuning = ItemTuning::Consumable(ConsumableDefinition {
+        amount: 25.0,
+        stack_capacity: 4,
+        cooldown: 17,
+    });
     let mut movement = Movement::default().with_surfaces(vec![
         surface(2, 1.0, None),
         surface(1, 1.0, Some(0.5)),
@@ -1012,31 +1042,12 @@ fn sample_setup() -> Setup {
     movement.boost_duration = 61;
     let combat = Combat {
         movement,
-        rules: spread,
+        rules,
         items: ItemRules {
-            weapon_capacity: [140, 340, 100],
+            catalogue,
             reloading: Some(ReloadTuning {
-                magazines: [
-                    MagazineTuning {
-                        family: AmmoFamily::Shell,
-                        capacity: 9,
-                        reload_ticks: 18,
-                    },
-                    MagazineTuning {
-                        family: AmmoFamily::Rifle,
-                        capacity: 24,
-                        reload_ticks: 34,
-                    },
-                    MagazineTuning {
-                        family: AmmoFamily::Pistol,
-                        capacity: 8,
-                        reload_ticks: 31,
-                    },
-                ],
                 reserve_capacity: [60, 100, 40],
             }),
-            med_health: 35.0,
-            shield_amount: 25.0,
             drops: DropTuning {
                 ground_capacity: 99,
                 optional_body_capacity: 7,
@@ -1045,7 +1056,6 @@ fn sample_setup() -> Setup {
             },
         },
         interactions: InteractionRules {
-            charge_ticks: 21,
             transit_base: 1.5,
             transit_per_unit: 0.25,
         },
@@ -1103,7 +1113,24 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         .map(|s| s.id.as_str())
         .collect();
     assert_eq!(ids, ["0000000000", "0000000001", "0000000002"]);
-    assert_eq!(back.combat.rules.weapons[2].spread, [-0.1, 0.0, 0.1]);
+    let items = &back.combat.items.catalogue;
+    assert_eq!(
+        items.weapon(WeaponKind::Scattergun).shot.spread,
+        [-0.1, 0.0, 0.1]
+    );
+    assert_eq!(
+        items
+            .weapon(WeaponKind::Pistol)
+            .magazine
+            .as_ref()
+            .unwrap()
+            .family,
+        AmmoFamily::Shell
+    );
+    assert_eq!(items.charge_ticks(), 21);
+    assert_eq!(items.consumable(Utility::Shield).amount, 25.0);
+    assert_eq!(items.0["shield"].tier, 3);
+    assert_eq!(items.0["shield"].labels, ["d\u{e9}fense", "consumable"]);
     assert_eq!(back.wall, Some((960.0, 5)));
 }
 
