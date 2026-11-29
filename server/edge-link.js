@@ -135,8 +135,9 @@ export function attachEdgeLink({ service, port = 0, host = '127.0.0.1', httpPort
         if (type !== FRAME.EDGE) return drop();
         const edge = readEdge(body);
         if (!edge || edge.link !== LINK_VERSION) return drop();
-        link.accepted = true; info = { webTransport: edge.webTransport, webSocket: edge.webSocket };
         const http = typeof httpPort === 'function' ? httpPort() : httpPort;
+        if (!(Number.isInteger(http) && http >= 1 && http <= 65535)) return drop();
+        link.accepted = true; info = { webTransport: edge.webTransport, webSocket: edge.webSocket };
         send(encodeFrame(FRAME.ACCEPT, encoder.encode(JSON.stringify({ link: LINK_VERSION, httpPort: http, maxMessageBytes: MAX_MESSAGE_BYTES }))));
         return;
       }

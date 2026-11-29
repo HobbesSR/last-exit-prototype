@@ -24,6 +24,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createMapGenerator } from '../../server/map-generator.js';
 import { createFileReplayStore } from '../../server/replay-store.js';
 import { createRoomService } from '../../server/room-service.js';
+import { createServer } from 'node:http';
 import { attachEdgeLink } from '../../server/edge-link.js';
 import { startScheduler } from '../../server/scheduler.js';
 import { spawnEdge } from '../../tests/helpers/edge.js';
@@ -70,13 +71,30 @@ async function loadMaps() {
 function clientWorker() {
   const worker = new Worker(new URL('./startup-client.mjs', import.meta.url));
   const pending = new Map(), receipts = [], errors = [];
-  let next = 0, closing = false;
+  let next = 0, closing = false, exited = false, exitError = null, settledReady = false;
+  let rejectReady;
+  const failAll = err => {
+    exited = true;
+    exitError ??= err;
+    for (const request of pending.values()) request.reject(err);
+    pending.clear();
+    if (!settledReady) {
+      settledReady = true;
+      rejectReady?.(err);
+    }
+  };
   const ready = new Promise((resolve, reject) => {
-    worker.on('error', reject);
-    worker.on('exit', code => { if (!closing) errors.push(`client worker exited (${code})`); });
+    rejectReady = reject;
+    worker.on('error', err => { errors.push(String(err)); failAll(err); });
+    worker.on('exit', code => {
+      const err = exitError ?? new Error(`client worker exited (${code})`);
+      if (!closing) errors.push(err.message);
+      failAll(err);
+    });
     worker.on('message', message => {
-      if (message.event === 'ready') resolve();
-      else if (message.event === 'receipt') receipts.push(message.atMs - performance.timeOrigin);
+      if (message.event === 'ready') {
+        if (!settledReady) { settledReady = true; resolve(); }
+      } else if (message.event === 'receipt') receipts.push(message.atMs - performance.timeOrigin);
       else if (message.event === 'error') errors.push(message.error);
       else {
         const request = pending.get(message.id); pending.delete(message.id);
@@ -84,10 +102,31 @@ function clientWorker() {
       }
     });
   });
-  const rpc = (method, fields = {}) => new Promise((resolve, reject) => {
-    const id = ++next; pending.set(id, { resolve, reject }); worker.postMessage({ id, method, ...fields });
-  });
-  return { ready, rpc, receipts, errors, async close() { try { await rpc('close'); } finally { closing = true; await worker.terminate(); } } };
+  const rpc = (method, fields = {}) => {
+    if (exited) return Promise.reject(exitError ?? new Error('client worker exited'));
+    return new Promise((resolve, reject) => {
+      const id = ++next; pending.set(id, { resolve, reject }); worker.postMessage({ id, method, ...fields });
+    });
+  };
+  let closePromise = null;
+  return {
+    ready,
+    rpc,
+    receipts,
+    errors,
+    close() {
+      if (!closePromise) {
+        closePromise = (async () => {
+          if (!exited) {
+            try { await rpc('close'); } catch {}
+          }
+          closing = true;
+          await worker.terminate();
+        })();
+      }
+      return closePromise;
+    },
+  };
 }
 
 const gapsOf = (times, from, to) => {
@@ -170,12 +209,19 @@ async function runPair(index, [mapA, mapB]) {
   const service = createRoomService({ replays, devTools: 'all', threads: host === 'threads', reportError: error => errors.push(String(error)) });
   if (profile) service.setProfiling(true);
   const profiles = { A: {}, B: {} }, thread = descriptor => service.rooms.get(descriptor.id);
-  const edgeLink = attachEdgeLink({ service, port: 0, httpPort: 0 });
-  await edgeLink.listening;
-  const edge = await spawnEdge({ edgeLink });
-  const url = `ws://127.0.0.1:${edgeLink.info().webSocket.port}/arena`;
-  const stopScheduler = startScheduler(service.advance), clients = clientWorker();
+  let http = null, edgeLink = null, edge = null, stopScheduler = null, clients = null;
   try {
+    http = createServer((_req, res) => { res.writeHead(404); res.end(); });
+    await new Promise((resolve, reject) => {
+      http.once('error', reject);
+      http.listen(0, '127.0.0.1', () => { http.off('error', reject); resolve(); });
+    });
+    edgeLink = attachEdgeLink({ service, port: 0, httpPort: http.address().port });
+    await edgeLink.listening;
+    edge = await spawnEdge({ edgeLink });
+    const url = `ws://127.0.0.1:${edgeLink.info().webSocket.port}/arena`;
+    stopScheduler = startScheduler(service.advance);
+    clients = clientWorker();
     await clients.ready;
     const aFrom = performance.now(), aCpu = process.cpuUsage();
     const a = service.makeRoom(seed, false, size, copyPacked(mapA));
@@ -216,8 +262,9 @@ async function runPair(index, [mapA, mapB]) {
     stopScheduler();
     await service.close();
     await clients.close();
-    await edge.stop();
-    await edgeLink.close();
+    await edge.stop(); edge = null;
+    await edgeLink.close(); edgeLink = null;
+    await new Promise(resolve => http.close(() => resolve())); http = null;
     const metas = await Promise.all((await readdir(dir)).filter(f => f.endsWith('.meta.json')).map(async f => JSON.parse(await readFile(path.join(dir, f), 'utf8'))));
     const recorder = metas.map(meta => ({ room: meta.id === a.id ? 'A' : 'B', frames: meta.frames, droppedFrames: meta.recording?.droppedFrames ?? 0 }));
     return {
@@ -229,8 +276,12 @@ async function runPair(index, [mapA, mapB]) {
       recorder, errors: [...errors, ...clients.errors],
     };
   } finally {
-    stopScheduler();
+    stopScheduler?.();
     await service.close().catch(() => {});
+    await clients?.close().catch(() => {});
+    await edge?.stop().catch(() => {});
+    await edgeLink?.close().catch(() => {});
+    if (http?.listening) await new Promise(resolve => http.close(() => resolve()));
     await rm(dir, { recursive: true, force: true });
   }
 }

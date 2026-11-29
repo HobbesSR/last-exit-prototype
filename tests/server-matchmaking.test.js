@@ -12,9 +12,9 @@ test('matchmaking separates private rooms, honors available preferences, falls b
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-match-'));
   // Matchmaking, not generation: every room, the private one and the matchmade one, plays seed 9's map.
   const server = await createArenaServer({ replayDir: dir, generateMap: reusedMap, roomThreads: false });
-  await attachTestEdge(server);
   try {
     const base = await listen(server);
+    await attachTestEdge(server);
     const privateRoom = await createRoom(server, base, '{"seed":9}');
     const clients = [], welcomes = [];
     for (const role of ['gladiator', 'gladiator', 'gladiator', 'gladiator', 'contestant', 'any']) {
