@@ -360,3 +360,128 @@ test('over WebTransport, server datagrams arrive as binary messages, and acknowl
   assert.deepEqual(sent().at(-1), { ack: 42, inputs: [] });
   socket.close();
 });
+
+test('malformed transport offers are rejected against the shared offer rules without constructing invalid transports', async () => {
+  // Valid CA-issued WebTransport offer (certificateHash: null) still works.
+  const CaTransport = fakeTransport();
+  const caSocket = opener({
+    WebTransport: CaTransport,
+    fetchConfig: async () => ({ webTransport: { port: 4433, certificateHash: null }, webSocket: { port: 4434, tls: false } }),
+  })();
+  await next(caSocket, 'open');
+  assert.equal(caSocket.transport, 'webtransport');
+  assert.deepEqual(CaTransport.made[0].options, {});
+  caSocket.close();
+
+  // Malformed webTransport offer falls back to valid webSocket without constructing WebTransport, and stays on WS.
+  for (const badWt of [
+    { port: 0, certificateHash: null },
+    { port: 4433, certificateHash: 'not-hex' },
+    { port: 4433 },
+    { port: 4433, certificateHash: null, extra: 1 },
+    'https://bad',
+  ]) {
+    const Transport = fakeTransport();
+    let fetches = 0;
+    const open = opener({
+      WebTransport: Transport,
+      fetchConfig: async () => { fetches++; return { webTransport: badWt, webSocket: { port: 4434, tls: false } }; },
+    });
+    const first = open();
+    for (let i = 0; i < 50 && !FakeWebSocket.made.length; i++) await new Promise(r => setTimeout(r, 2));
+    assert.equal(Transport.made.length, 0, `no WebTransport constructed for ${JSON.stringify(badWt)}`);
+    assert.equal(first.transport, 'websocket');
+    assert.equal(FakeWebSocket.made[0].url, 'ws://arena.test:4434/arena');
+    const second = open();
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(second.transport, 'websocket');
+    assert.equal(fetches, 1, 'fallback keeps the cached WebSocket offer');
+  }
+
+  // Forced ?transport=wt with a malformed webTransport offer fails cleanly and forgets the cached offer.
+  let wtFetches = 0;
+  const WtTransport = fakeTransport();
+  const forcedWt = opener({
+    WebTransport: WtTransport,
+    location: { ...location, search: '?transport=wt' },
+    fetchConfig: async () => {
+      wtFetches++;
+      return wtFetches === 1
+        ? { webTransport: { port: 70000, certificateHash: null }, webSocket: { port: 4434, tls: false } }
+        : offer;
+    },
+  });
+  const failedWt = forcedWt();
+  const wtEvents = [];
+  failedWt.addEventListener('error', () => wtEvents.push('error'));
+  failedWt.addEventListener('close', e => wtEvents.push(['close', e.code, e.reason, e.wasClean]));
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(WtTransport.made.length, 0);
+  assert.equal(FakeWebSocket.made.length, 0);
+  assert.equal(failedWt.readyState, 3);
+  assert.deepEqual(wtEvents, ['error', ['close', 1006, '', false]]);
+  const retriedWt = forcedWt();
+  await next(retriedWt, 'open');
+  assert.equal(wtFetches, 2, 'forced wt failure clears cached offer');
+  assert.equal(retriedWt.transport, 'webtransport');
+  retriedWt.close();
+
+  // Malformed webSocket offers and non-object payloads fail cleanly without constructing WebSocket, and clear cache.
+  for (const badPayload of [
+    { webTransport: null, webSocket: { port: 0, tls: false } },
+    { webTransport: null, webSocket: { port: 4434, tls: 'no' } },
+    { webTransport: null, webSocket: { port: 4434 } },
+    { webTransport: null, webSocket: { port: 4434, tls: false, extra: true } },
+    ['not', 'an', 'object'],
+  ]) {
+    let wsFetches = 0;
+    const open = opener({
+      WebTransport: undefined,
+      fetchConfig: async () => { wsFetches++; return wsFetches === 1 ? badPayload : offer; },
+    });
+    const sock = open();
+    const events = [];
+    sock.addEventListener('error', () => events.push('error'));
+    sock.addEventListener('close', e => events.push(['close', e.code, e.reason, e.wasClean]));
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(FakeWebSocket.made.length, 0, `no WebSocket constructed for ${JSON.stringify(badPayload)}`);
+    assert.equal(sock.readyState, 3);
+    assert.deepEqual(events, ['error', ['close', 1006, '', false]]);
+    open();
+    for (let i = 0; i < 50 && !FakeWebSocket.made.length; i++) await new Promise(r => setTimeout(r, 2));
+    assert.equal(wsFetches, 2, 'invalid ws offer clears cached config');
+    assert.equal(FakeWebSocket.made.length, 1);
+  }
+});
+
+test('synchronous WebSocket construction failure routes through normal error/close handling and clears cached config', async () => {
+  let throws = true, fetches = 0;
+  class ThrowingWebSocket extends FakeWebSocket {
+    constructor(url) {
+      if (throws) throw new DOMException('Blocked', 'SecurityError');
+      super(url);
+    }
+  }
+  const open = opener({
+    WebTransport: undefined,
+    WebSocket: ThrowingWebSocket,
+    fetchConfig: async () => { fetches++; return offer; },
+  });
+  const first = open();
+  const events = [];
+  first.addEventListener('error', () => events.push('error'));
+  first.addEventListener('close', e => events.push(['close', e.code, e.reason, e.wasClean]));
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(first.transport, null);
+  assert.equal(first.readyState, 3);
+  assert.deepEqual(events, ['error', ['close', 1006, '', false]]);
+
+  throws = false;
+  const second = open(), opened = next(second, 'open');
+  for (let i = 0; i < 50 && !FakeWebSocket.made.length; i++) await new Promise(r => setTimeout(r, 2));
+  assert.equal(fetches, 2, 'constructor failure clears cached offer for the next attempt');
+  assert.equal(second.transport, 'websocket');
+  FakeWebSocket.made[0].dispatchEvent(new Event('open'));
+  await opened;
+  assert.equal(second.readyState, 1);
+});
