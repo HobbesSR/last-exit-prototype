@@ -16,6 +16,7 @@ import { createWaiting, enterWaiting, leaveWaiting, waitingView } from '../share
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { createMatch } from '../server/match.js';
 import { contentById } from '../shared/simulation/content.ts';
+import { withReloading } from './helpers/reloading-content.js';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 
 // Keyed outward IDs (#1164, 24.4). One literal key, passed in: never a mocked random source.
@@ -127,15 +128,7 @@ function compare(identity, keyed, coverage, label) {
  * the air and a hook in flight.
  */
 async function stagedScene(observe) {
-  const content = { ...structuredClone(contentById('content-7')), discovery: false,
-    reloading: {
-      weapons: {
-        pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
-        rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
-        scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
-      },
-      reserves: { pistol: 72, rifle: 120, shell: 30 },
-    },
+  const content = { ...withReloading(), discovery: false,
     roster: { contestants: ['A', 'B'], gladiators: [{ name: 'G', kit: 'hook' }] } };
   const map = { width: 800, height: 400, playableArea: openArea(800, 400, 100), obstacles: [], gates: [], hazards: [],
     spawns: [{ x: 120, y: 200 }, { x: 220, y: 300 }, { x: 600, y: 200 }], stations: [], chargers: [], sensors: [], items: [],

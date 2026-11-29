@@ -9,6 +9,7 @@ import { startGame } from '../shared/simulation/tick.ts';
 import { openArea } from './helpers/arena.js';
 import { now } from './helpers/scenario.js';
 import { identifyItems, itemId, itemLabel } from './helpers/item-identity.js';
+import { withReloading } from './helpers/reloading-content.js';
 
 // #655 stage 1 (22.1 "Frames"): frames share the ground list and its records, and a change replaces only what it touches.
 const arena = items => ({ width: 600, height: 400,
@@ -16,15 +17,7 @@ const arena = items => ({ width: 600, height: 400,
   obstacles: [], gates: [], hazards: [], spawns: [{ x: 120, y: 200 }, { x: 400, y: 200 }],
   stations: [], chargers: [], sensors: [], items, traps: [],
   buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] });
-const content = (reloading = true) => ({ ...structuredClone(contentById('content-7')),
-  ...(reloading ? { reloading: {
-    weapons: {
-      pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
-      rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
-      scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
-    },
-    reserves: { pistol: 72, rifle: 120, shell: 30 },
-  } } : {}),
+const content = (reloading = true) => ({ ...withReloading(contentById('content-7'), reloading),
   roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
 const pile = (id, x, count = 20) => ({ id, kind: 'ammo', family: 'pistol', count, x, y: 300 });
 const scenario = items => identifyItems({ items, players: [] });

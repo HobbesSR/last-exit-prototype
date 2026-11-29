@@ -14,17 +14,10 @@ import { readArchive } from './helpers/recordings.js';
 import { generatedMap, roomHarness } from './helpers/room-harness.js';
 import { arena } from './helpers/arena.js';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { withReloading } from './helpers/reloading-content.js';
 
 async function optInRoom(durationTicks) {
-  const content = structuredClone(contentById('content-7'));
-  content.reloading = {
-    weapons: {
-      pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
-      rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
-      scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
-    },
-    reserves: { pistol: 72, rifle: 120, shell: 30 },
-  };
+  const content = withReloading(contentById('content-7'));
   content.roster = { contestants: ['C0', 'C1'], gladiators: [{ name: 'G', kit: 'striker' }] };
   if (durationTicks !== undefined) content.durationTicks = durationTicks;
   const h = roomHarness({ devTools: 'owner', content: () => content, generateMap: seed => arena({

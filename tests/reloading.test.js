@@ -13,24 +13,17 @@ import { openArea } from './helpers/arena.js';
 import { readArchive } from './helpers/recordings.js';
 import { identifyItems, registeredItemId as itemId, itemLabel } from './helpers/item-identity.js';
 import { now } from './helpers/scenario.js';
+import { reloadingRules, withReloading } from './helpers/reloading-content.js';
 
-const RELOADING = {
-  weapons: {
-    pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
-    rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
-    scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
-  },
-  reserves: { pistol: 72, rifle: 120, shell: 30 },
-};
-const AMMO = { ...contentById('content-7'), reloading: RELOADING };
+const AMMO = withReloading(contentById('content-7'));
 const arena = () => ({ width: 600, height: 400,
   playableArea: openArea(600, 400, 100),
   obstacles: [], gates: [], hazards: [], spawns: [{ x: 120, y: 200 }, { x: 400, y: 200 }],
   stations: [], chargers: [], sensors: [], items: [], traps: [],
   buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] });
-const content = (reloading = RELOADING) => ({ ...structuredClone(contentById('content-7')), ...(reloading ? { reloading: structuredClone(reloading) } : {}), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
+const content = (reloading = reloadingRules()) => ({ ...withReloading(contentById('content-7'), false), ...(reloading ? { reloading: structuredClone(reloading) } : {}), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
 /** A physics match on the arena, disposed when test `t` ends. */
-async function fixture(t, reloading = RELOADING, map = arena()) {
+async function fixture(t, reloading = reloadingRules(), map = arena()) {
   const s = await createGame(17, map, content(reloading));
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
