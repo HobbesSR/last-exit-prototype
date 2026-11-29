@@ -49,7 +49,8 @@ use std::slice;
 /// 60: batched `motor_query_*` exports for prediction and the waiting yard (#1241).
 /// 62: the waiting yard's `Arrive` and `Depart` observations and the setup's `endless` flag (#1428 stage 2).
 /// 63: batched fog queries (#1222).
-pub const ADAPTER_VERSION: u32 = 63;
+/// 64: bounded prediction islands use the tick solver (#1428 stage 3).
+pub const ADAPTER_VERSION: u32 = 64;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -1440,6 +1441,55 @@ pub unsafe extern "C" fn match_acknowledged(
 ) -> f64 {
     // SAFETY: the caller's contract.
     unsafe { (*game).acknowledged(actor_word) }
+}
+
+/// Builds a bounded prediction island from the same body rows as match setup. The core copies them.
+///
+/// # Safety
+/// `words` points to `len` initialized f64 values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prediction_new(
+    words: *const f64,
+    len: usize,
+) -> *mut tick::PredictionIsland {
+    let words = unsafe { items(words, len) };
+    tick::codec::prediction_bodies(words)
+        .ok()
+        .and_then(tick::PredictionIsland::new)
+        .map_or(std::ptr::null_mut(), |island| {
+            Box::into_raw(Box::new(island))
+        })
+}
+
+/// # Safety
+/// `island` came from `prediction_new` and has not been freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prediction_free(island: *mut tick::PredictionIsland) {
+    drop(unsafe { Box::from_raw(island) });
+}
+
+/// Returns the seven pose words, then the contact count and optional four-word contact rows.
+///
+/// # Safety
+/// `island` came from `prediction_new` and has not been freed. The output remains valid until
+/// the next step or until the island is freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prediction_step(
+    island: *mut tick::PredictionIsland,
+    x: f64,
+    y: f64,
+    acceleration: f64,
+    observe: u32,
+) -> *const f64 {
+    unsafe { &mut *island }
+        .step(
+            tick::Motor {
+                velocity: [x, y],
+                acceleration,
+            },
+            observe != 0,
+        )
+        .as_ptr()
 }
 
 /// Allocates a batched motor query (`tick::MotorQuery`) with `surface_count` pre-sorted

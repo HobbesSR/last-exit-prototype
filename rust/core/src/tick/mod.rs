@@ -53,7 +53,9 @@ pub use order::{actor_from_word, actor_word, contest_score, scatter_score};
 pub use output::{Changes, Discontinuity, Pose, Snapshot};
 pub use placement::DropTuning;
 pub use rewind::{RewindFrame, RewindHistory, Rewound};
-pub use solve::{BeforeSolve, BodySpec, Contact, ContactKind, Motor, Path, Solved, Tether};
+pub use solve::{
+    BeforeSolve, BodySpec, Contact, ContactKind, Motor, Path, PredictionIsland, Solved, Tether,
+};
 pub use state::*;
 
 use std::collections::{BTreeMap, BTreeSet};

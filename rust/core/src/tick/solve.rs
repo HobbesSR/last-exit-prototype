@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::floor_drag::Floor;
 use crate::hooks::prop_shape;
 use crate::physics::{
-    self, BodyParams, CONSTRAINT_STRIDE, DYNAMIC_STRIDE, EVENT_STRIDE, HEADER, KIND_PROP,
-    KIND_STATIC, LOOT_GROUP, PUSH_STRIDE, SUBSTEPS,
+    self, BodyParams, CONSTRAINT_STRIDE, DYNAMIC_STRIDE, EVENT_STRIDE, HEADER, KIND_ACTOR,
+    KIND_PROP, KIND_STATIC, LOOT_GROUP, PUSH_STRIDE, SUBSTEPS,
 };
 use crate::swept::Shape;
 use crate::world::PropShape;
@@ -508,6 +508,77 @@ impl Bodies {
             contacts,
             solid_props: self.props(),
         }
+    }
+}
+
+/// One authoritative actor pose and the fixed footprints it may collide with during replay.
+pub struct PredictionIsland {
+    bodies: Bodies,
+    actor: BodyId,
+    output: Vec<f64>,
+}
+
+impl PredictionIsland {
+    pub(crate) fn new(specs: Vec<BodySpec>) -> Option<Self> {
+        let mut bodies = Bodies::default();
+        let mut actor = None;
+        for (index, spec) in specs.into_iter().enumerate() {
+            // Prediction has no match identities. Ordinals preserve the host's footprint order.
+            let id = BodyId::Geometry(index as u32);
+            match spec.params.kind {
+                KIND_ACTOR if actor.is_none() && !spec.params.map_geometry => actor = Some(id),
+                KIND_STATIC => {}
+                _ => return None,
+            }
+            bodies.insert(id, spec);
+        }
+        Some(Self {
+            bodies,
+            actor: actor?,
+            output: Vec::new(),
+        })
+    }
+
+    pub(crate) fn step(&mut self, motor: Motor, observe: bool) -> &[f64] {
+        let solved = self.bodies.step(
+            &BTreeMap::from([(self.actor, motor)]),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        let pose = self.bodies.pose(self.actor).expect("island actor");
+        self.output.clear();
+        self.output.extend([
+            pose.at[0],
+            pose.at[1],
+            pose.angle,
+            pose.velocity[0],
+            pose.velocity[1],
+            pose.spin,
+            if pose.sleeping { 1.0 } else { 0.0 },
+            if observe {
+                solved.contacts.len() as f64
+            } else {
+                0.0
+            },
+        ]);
+        if observe {
+            for contact in solved.contacts {
+                let (BodyId::Geometry(a), BodyId::Geometry(b)) = (contact.a, contact.b) else {
+                    unreachable!("island body IDs");
+                };
+                self.output.extend([
+                    f64::from(contact.substep),
+                    f64::from(a),
+                    f64::from(b),
+                    if contact.kind == ContactKind::Started {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                ]);
+            }
+        }
+        &self.output
     }
 }
 

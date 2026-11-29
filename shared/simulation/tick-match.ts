@@ -1,6 +1,6 @@
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
-import { templateRow } from '../physics/world.ts';
+import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec } from '../physics/types.ts';
 import { UTILITY_RULES } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
@@ -9,7 +9,7 @@ import { sightOf } from './sight-runtime.ts';
 import { authoredProps, templatesOf } from './world-physics.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
-import type { Actor, ActorEntry, Presence, Window, BodyRow, SetupBody, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
+import type { Actor, ActorEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning, WeaponTuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
@@ -160,18 +160,6 @@ function tuningOf(s: Game): Tuning {
       spider: { ...t.spider },
     },
   };
-}
-
-/**
- * A spec as the setup carries it. `templateRow` validates the spec and derives its row (shape dimensions, collision
- * groups, loot flag) as the old world admits it; this is the one place that reads that row's layout (`world.rs`
- * `pending_from`: the key, 21 words, then the vertices), and an unset damping, NaN there, becomes null.
- */
-function setupBody(spec: BodySpec): SetupBody {
-  const row = templateRow(spec), v = (i: number) => row[i]!, unset = (x: number) => Number.isNaN(x) ? null : x;
-  return { kind: v(1), mapGeometry: v(2) !== 0, shape: v(3), a: v(4), b: v(5), pose: [v(6), v(7), v(8), v(9), v(10), v(11)],
-    material: [v(12), v(13), v(14)], damping: [unset(v(15)), unset(v(16))], groups: v(17), loot: v(18) !== 0,
-    speedLimit: v(19), tipRadius: v(20), vertices: Array.from(row.subarray(22, 22 + 2 * v(21))) };
 }
 
 /**

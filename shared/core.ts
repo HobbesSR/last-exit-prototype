@@ -8,7 +8,7 @@
  */
 
 /** The adapter contract this loader speaks: `ADAPTER_VERSION` in `rust/core/src/lib.rs`. */
-export const CORE_ADAPTER_VERSION = 63;
+export const CORE_ADAPTER_VERSION = 64;
 
 // The project's lib is ES2023 without the DOM, which is where TypeScript declares WebAssembly.
 // Both hosts have it; this names only what the loader uses.
@@ -80,6 +80,10 @@ export interface CoreExports {
   /** `geometryContact`: the first contact, Infinity when clear; `passSeeThrough` nonzero is the shot policy. */
   swept_contact(map: number, gates: number, passSeeThrough: number, ax: number, ay: number, bx: number, by: number, radius: number,
     extra: number, extraLength: number): number;
+  // Bounded local prediction islands (`rust/core/src/tick/solve.rs`, #1428).
+  prediction_new(words: number, length: number): number;
+  prediction_free(island: number): void;
+  prediction_step(island: number, x: number, y: number, acceleration: number, observe: number): number;
   // Batched motor query (`rust/core/src/tick/motor.rs`, #1241).
   motor_query_new(surfaces: number, surfaceCount: number): number;
   motor_query_free(query: number): void;
