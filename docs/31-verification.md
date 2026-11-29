@@ -333,11 +333,15 @@ npm run brief -- test:set rooms --slow       # fast and slow files
 npm run brief -- test:set physics --browser  # then its browser scripts, one at a time
 node tests/sets.mjs browser micro           # browser scripts alone: these sets' (or set:word), or every set's with none named
 node tests/sets.mjs list                     # sets, member counts and recorded time
-node tests/sets.mjs changed                  # the sets whose sources this branch touched
+node tests/sets.mjs changed                  # the sets whose sources or tests this branch touched
 ```
 
 A set is the inner loop's unit when no single file is narrow enough, and `changed` suggests which
-sets a branch reaches. Sources overlap where code is shared (`map/kernel/` prompts `macro` and
+sets a branch reaches. Catalogued tests suggest their owning sets, so `tests/doc-links.test.js`
+suggests `tooling` and `tests/sight-core.browser.mjs` suggests `geometry`. Other paths use the source
+globs. Each matching set appears once. The suggested command adds `--slow` or `--browser` when a
+changed catalogue entry belongs to that tier. Those flags apply to all sets in the command.
+Sources overlap where code is shared (`map/kernel/` prompts `macro` and
 `micro`), and a set's sources are where its own code lives, not everything it imports: through the
 shared registries almost every file imports almost everything (a change under `shared/physics`
 reaches 221 of the 246 fast files' imports on 2026-11-04), so selection by import graph would select the whole tier.
