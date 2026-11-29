@@ -11,7 +11,7 @@ import { rollMargin } from './tick-boundary.ts';
 import { actorWord, bodyKey, emptyInput } from './tick-codec.ts';
 import { matchSetup, TickMatch } from './tick-match.ts';
 import { BodyLives } from './tick-records.ts';
-import { templatesOf } from './world-physics.ts';
+import { templatesOf } from './body-templates.ts';
 import { wireIds, type WireIdKey, type WireIds } from './wire-ids.ts';
 import type { DecodedTick, Inbound, Observation, PoseEntry } from './tick-codec.ts';
 import type { BodyShape, PhysicsBodyView } from '../physics/types.ts';

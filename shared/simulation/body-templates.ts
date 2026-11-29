@@ -6,7 +6,7 @@ import { hypot } from '../math.ts';
 const order = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
 /** Reject authoring before allocating a solver. All numbers are match-pinned tuning. */
-export function validateWorldPhysics(content: MatchContent, map: Omit<GameMap, 'items' | 'traps'>): void {
+export function validateBodyTemplates(content: MatchContent, map: Omit<GameMap, 'items' | 'traps'>): void {
   const profile = content.worldPhysics;
   if (!profile) throw new RangeError('world physics profile required');
   if (!content.itemInstances || !content.actorPhysics) throw new RangeError('world physics requires item instances and actor physics');

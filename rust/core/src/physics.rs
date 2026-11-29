@@ -1,16 +1,12 @@
-//! Rapier compiled into the core (docs/27 "Physics", #1192), behind `shared/physics/world.ts`.
+//! Rapier compiled into the core (docs/27 "Physics", #1192), through `tick/solve.rs`.
 //!
-//! `world.rs` keeps everything that is not the engine: the records, the command queues, the
-//! commit order, generations and every ordering by ID (#1232). This module holds Rapier's sets and
-//! does what rapier.js did for it, with the same parameters and in the same order, so a world built
-//! by the same calls steps the same way. Bodies are addressed by *slot*, a small index `world.rs`
-//! maps to its keys; a collider's `user_data` is its slot, so events name slots, never handles.
+//! `Bodies` in `tick/solve.rs` owns body identities and the order of the engine inputs. This module
+//! holds Rapier's sets. `Bodies` maps each body ID to an engine slot. A collider stores that slot in
+//! `user_data` so contact events can be resolved back to body IDs.
 //!
-//! One `step` is one call: all four substeps, with the motors, queued forces and impulses, the
-//! bounded constraints and the speed caps world.ts used to apply between rapier.js calls, run here
-//! from one flat input buffer. Values are converted exactly as the adapter converted them: world
-//! units are divided by `SCALE` in `f64` and rounded once to Rapier's `f32`, and what comes back is
-//! widened to `f64` before it is scaled.
+//! One `step` runs all four substeps from one flat input buffer, with motors, forces and impulses,
+//! bounded constraints, and speed caps. World units are divided by `SCALE` in `f64` and rounded
+//! once to Rapier's `f32`. Results are widened to `f64` before scaling back to world units.
 
 use crate::floor_drag::{self, Floor};
 use crate::math;
@@ -24,7 +20,7 @@ pub const SCALE: f64 = 40.0;
 pub const SUBSTEPS: usize = 4;
 pub const DT: f64 = 0.0125;
 
-/// Values per entry of each section of the step's input (`world.rs` writes them).
+/// Values per entry in each section of the step input written by `Bodies`.
 pub const DYNAMIC_STRIDE: usize = 7;
 pub const PUSH_STRIDE: usize = 3;
 pub const CONSTRAINT_STRIDE: usize = 13;
@@ -33,20 +29,17 @@ pub const EVENT_STRIDE: usize = 4;
 /// The step's output header: status, failing dynamic index, event count, broken constraint count.
 pub const HEADER: usize = 4;
 
-/// `step`'s status: ok, or a nonfinite speed found by the cap (as world.ts's `capSpeeds` threw).
+/// The step stops if a speed cap finds a nonfinite linear or angular speed.
 pub const STEP_NONFINITE_SPEED: u32 = 1;
 pub const STEP_NONFINITE_ANGULAR: u32 = 2;
 
-/// Body kinds, as world.ts encodes them.
+/// Body kinds used by the tick body codec.
 pub const KIND_STATIC: u32 = 0;
 pub const KIND_ACTOR: u32 = 1;
 pub const KIND_PROP: u32 = 2;
-/// The loot collision group's membership bit (world.ts's `LOOT_GROUP`): a prop in it is loot.
+/// The loot collision group's membership bit: a prop in it is loot.
 pub const LOOT_GROUP: u32 = 0x0008;
-/// Values per row of `apply_floor_drag`'s output: `slot, changed, linear, angular`, where
-/// `changed` has bit 1 for linear and bit 2 for angular.
-pub const DRAG_STRIDE: usize = 4;
-/// Shapes, as world.ts encodes them.
+/// Shapes used by the tick body codec.
 pub const SHAPE_CIRCLE: u32 = 0;
 pub const SHAPE_BOX: u32 = 1;
 
@@ -57,7 +50,7 @@ struct Slot {
     map_geometry: bool,
     /// Which damping profile floor drag applies to the body.
     drag: floor_drag::Class,
-    /// The damping last set, `[linear, angular]`, unset read as 0 as world.ts's spec did.
+    /// The damping last set, `[linear, angular]`, with zero as the default.
     damping: [f64; 2],
 }
 
@@ -107,7 +100,7 @@ impl EventHandler for Events {
     fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
-/// One room's physics: Rapier's sets plus the slot table `world.rs` addresses them by.
+/// Rapier's sets and the slot table that `Bodies` uses to address them.
 pub struct World {
     parameters: IntegrationParameters,
     pipeline: PhysicsPipeline,
@@ -125,14 +118,12 @@ pub struct World {
     geometry: Option<RigidBodyHandle>,
     slots: Vec<Option<Slot>>,
     free_slots: Vec<u32>,
-    ropes: Vec<Option<ImpulseJointHandle>>,
-    free_ropes: Vec<u32>,
-    /// The floors and damping profiles floor drag reads, once world.ts has sent them.
+    /// The floors and damping profiles for this solve.
     floor: Option<Floor>,
     /// The live slots floor drag applies to, in slot order: at most the dynamic bodies, never the
     /// map's thousands of colliders.
     dragged: Vec<u32>,
-    /// The input: rows JavaScript writes through `input`, or a step's, written by `world.rs`.
+    /// Step input rows written by `Bodies`.
     input: Vec<f64>,
     /// The last result: a step's, a pose's or the debug contacts'.
     output: Vec<f64>,
@@ -249,8 +240,6 @@ impl World {
             geometry: None,
             slots: Vec::new(),
             free_slots: Vec::new(),
-            ropes: Vec::new(),
-            free_ropes: Vec::new(),
             floor: None,
             dragged: Vec::new(),
             input: Vec::new(),
@@ -267,9 +256,9 @@ impl World {
         &mut self.bodies[handle]
     }
 
-    /// Adds a body and its collider, as world.ts's `add` did through rapier.js; returns its slot,
-    /// or `None` for a convex shape Rapier cannot hull. `a` is a circle's radius or a box's half
-    /// width, `b` a box's half height; `vertices` a convex shape's `x, y` pairs.
+    /// Adds a body and its collider and returns its slot, or `None` if Rapier cannot build the
+    /// convex hull. `a` is a circle's radius or a box's half width, `b` is a box's half height,
+    /// and `vertices` holds a convex shape's `x, y` pairs.
     pub fn add_body(
         &mut self,
         params: &BodyParams,
@@ -386,58 +375,12 @@ impl World {
         self.body_mut(slot).wake_up(true);
     }
 
-    /// A native centre rope between two bodies (world.ts's legacy constraint); returns its index.
-    pub fn add_rope(&mut self, a: u32, b: u32, max_distance: f64) -> u32 {
-        let joint = RopeJointBuilder::new(metres(max_distance))
-            .local_anchor1(Vector::ZERO)
-            .local_anchor2(Vector::ZERO);
-        let handle = self
-            .joints
-            .insert(self.slot(a).body, self.slot(b).body, joint, true);
-        let index = self.free_ropes.pop().unwrap_or(self.ropes.len() as u32);
-        if index as usize == self.ropes.len() {
-            self.ropes.push(Some(handle));
-        } else {
-            self.ropes[index as usize] = Some(handle);
-        }
-        index
-    }
-
-    /// Removes a rope, waking its bodies. A rope whose body was removed is already gone.
-    pub fn remove_rope(&mut self, index: u32) {
-        if let Some(handle) = self.ropes[index as usize].take() {
-            self.joints.remove(handle, true);
-        }
-        self.free_ropes.push(index);
-    }
-
-    pub fn set_damping(&mut self, slot: u32, angular: bool, value: f64) {
-        if let Some(entry) = self.slots[slot as usize].as_mut() {
-            entry.damping[usize::from(angular)] = value;
-        }
-        let body = self.body_mut(slot);
-        if angular {
-            body.set_angular_damping(value as Real);
-        } else {
-            body.set_linear_damping(value as Real);
-        }
-    }
-
-    /// Takes the floors and damping profiles from the input buffer (`Floor::from_input`'s layout).
-    pub fn set_floor(&mut self) {
-        self.use_floor(Floor::from_input(&self.input));
-    }
-
     pub(crate) fn use_floor(&mut self, floor: Floor) {
         self.floor = Some(floor);
     }
 
-    /// Floor drag over every dynamic prop, before the solve (`floor_drag`). A damping is set only
-    /// when it changes, which never wakes a sleeper. Returns the changes as `DRAG_STRIDE` rows in
-    /// slot order, for `world.rs` to name; nothing when no floor was sent.
-    pub fn apply_floor_drag(&mut self) -> &[f64] {
-        let mut output = std::mem::take(&mut self.output);
-        output.clear();
+    /// Floor drag over every dynamic prop before the solve. Changing damping leaves sleepers asleep.
+    pub fn apply_floor_drag(&mut self) {
         if let Some(floor) = &self.floor {
             for &slot in &self.dragged {
                 let Some(entry) = self.slots[slot as usize].as_mut() else {
@@ -449,28 +392,15 @@ impl World {
                     continue;
                 };
                 let body = &mut self.bodies[entry.body];
-                let mut changed = 0u8;
                 if entry.damping[0] != next[0] {
                     body.set_linear_damping(next[0] as Real);
-                    changed |= 1;
                 }
                 if entry.damping[1] != next[1] {
                     body.set_angular_damping(next[1] as Real);
-                    changed |= 2;
                 }
-                if changed != 0 {
-                    entry.damping = next;
-                    output.extend_from_slice(&[
-                        f64::from(slot),
-                        f64::from(changed),
-                        next[0],
-                        next[1],
-                    ]);
-                }
+                entry.damping = next;
             }
         }
-        self.output = output;
-        &self.output
     }
 
     /// An explicit teleport: the pose, at rest, awake.
@@ -514,13 +444,6 @@ impl World {
         self.output.clear();
         self.output.extend_from_slice(&values);
         &self.output
-    }
-
-    /// Sets a body's linear velocity directly, for tests that need a speed no spec admits.
-    #[cfg(test)]
-    pub fn set_velocity_for_test(&mut self, slot: u32, vx: f64) {
-        self.body_mut(slot)
-            .set_linvel(Vector::new(vx as Real, 0.0), true);
     }
 
     /// The body's position and its external force accumulator, in world units.
@@ -585,33 +508,16 @@ impl World {
         );
     }
 
-    /// One native step over a world of static bodies only, to build the broad phase; returns the
-    /// events it produced, which world.ts refuses.
-    pub fn prepare(&mut self) -> usize {
-        self.native_step();
-        self.events.take().len()
-    }
-
-    /// Resizes the input buffer to `len` values and returns it, for world.ts to fill.
-    pub fn input(&mut self, len: usize) -> &mut [f64] {
+    #[cfg(test)]
+    fn input(&mut self, len: usize) -> &mut [f64] {
         self.input.clear();
         self.input.resize(len, 0.0);
         &mut self.input
     }
 
-    /// The input as JavaScript last filled it.
-    pub fn input_values(&self) -> &[f64] {
-        &self.input
-    }
-
-    /// The input buffer itself, for `world.rs` to fill a step's rows.
+    /// Rows filled by the tick solver.
     pub fn input_vec(&mut self) -> &mut Vec<f64> {
         &mut self.input
-    }
-
-    /// The damping last set, `[linear, angular]`, unset read as 0.
-    pub fn damping(&self, slot: u32) -> [f64; 2] {
-        self.slot(slot).damping
     }
 
     fn cap_speeds(&mut self, dynamics: &[f64]) -> Result<(), (u32, usize)> {
@@ -643,7 +549,7 @@ impl World {
         Ok(())
     }
 
-    /// A body's anchor in world units and its velocity there, as world.ts's `at` and `velocity`.
+    /// A body's anchor in world units and its velocity there.
     fn anchor(&self, slot: u32, lx: f64, ly: f64) -> Anchor {
         let body = &self.bodies[self.slot(slot).body];
         let angle = f64::from(body.rotation().angle());
@@ -732,7 +638,7 @@ impl World {
     ///
     /// Returns the output: the header, each dynamic body's position before the first substep and
     /// after each one, then the events (`substep, slot a, slot b, started`), then the indices of the
-    /// constraints that broke. A nonfinite speed stops the step, as world.ts's throw did.
+    /// constraints that broke. A nonfinite speed stops the step.
     pub fn step(
         &mut self,
         dynamic_count: usize,
@@ -806,7 +712,7 @@ impl World {
     }
 
     /// Every touching pair's manifold points: `slot 1, slot 2, x, y, nx, ny, distance`, the normal
-    /// pointing from the first collider to the second, in world units. `world.rs` names, orders and caps them.
+    /// pointing from the first collider to the second, in world units. `Bodies` maps slots to IDs.
     pub fn debug_contacts(&mut self) -> &[f64] {
         self.output.clear();
         for pair in self.narrow_phase.contact_pairs() {

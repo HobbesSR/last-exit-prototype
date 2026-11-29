@@ -2,7 +2,7 @@ import { createFrameNormalizer, bodyRelations } from '../../shared/relational-fr
 import { hypot } from '/shared/math.ts';
 import { bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { openPlayableArea } from '/shared/playable-area.ts';
-import { createGame, disposePhysics } from '/shared/simulation.ts';
+import { createGame } from '/shared/simulation.ts';
 import { contentById } from '/shared/simulation/content.ts';
 import { HZ } from '/shared/simulation/rules.ts';
 import { closedGateShapes, firstContact, staticShapes } from '/shared/simulation/swept.ts';
@@ -116,9 +116,7 @@ export class PhysicsLab {
     const next = await createGame(copy.seed, structuredClone(copy.map), copy.content);
     const at = SCENES[copy.scene]?.jelly, props = at ? jellyBodies(at) : [];
     next.players.forEach(player => { player.bot = false; });
-    let session;
-    try { session = startLab(next, props); }
-    finally { disposePhysics(next); } // The setup world has handed its data to the match.
+    const session = startLab(next, props);
     this.dispose();
     this.game = next;
     this.session = session;

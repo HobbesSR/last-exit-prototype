@@ -226,9 +226,8 @@ Port order is stability order:
     `tests/visibility.test.js`, an independent brute-force cast on the room arena. **Limitation:** unlike math,
     no Rust-native test computes the sight digest; it is checked through the adapter only.
   - **How the game reaches it (Corey, 2026-11-18, #1175).** Loading and choosing are kept apart:
-    - **Loading is per process.** `initCoreSight()` (`shared/sight-core.ts`) binds the process's one core once, as
-      `initPhysics` (`shared/physics/world.ts`) binds it for physics. It decides nothing.
-    - **Choosing is per game.** `createGame`, already async and already giving each game its physics world,
+    - **Loading is per process.** `initCoreSight()` (`shared/sight-core.ts`) binds the process's one core once, and binds it without choosing per-game state.
+    - **Choosing is per game.** `createGame`, already async,
       awaits it and attaches it beside physics (`shared/simulation/sight-runtime.ts`). That is a side table, so
       snapshots and replays never carry it, and none of `createGame`'s callers supply it.
     - **The tick passes it.** `discover()` takes the game's core binding, `sightOf(s)`, for every contestant,
@@ -365,7 +364,7 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
   - **When.** `initCore` instantiates once per process (per thread in the server's room workers), memoized, before
     anything that uses the core.
   - **The first call.** The loader reads `adapter_version` before anything else. That is the version of the contract
-    between the module and its adapter. The live match's `match_*` exports and setup layouts through adapter version 59 are owned in
+    between the module and its adapter. The live match's `match_*` exports and setup layouts through adapter version 65 are owned in
     [27.2](27.2-tick-architecture.md#live-adapter-3d1).
   - **The loader** is `shared/core.ts`'s `loadCore`. It takes the bytes and checks the version; `initCore` and
     tests that build their own module both call it.
@@ -434,8 +433,8 @@ evidence.
 Why it comes first (D2, #1066). This text used to say Rapier waits for the flip, because the tick calls the world
 many times a tick and the move would only trade the wrapper's crossings for the adapter's. The wrapper's cost is
 not its crossings, though: rapier.js re-syncs its handle maps per collider on `step` (PR #731), while a crossing
-costs 0.03 µs ([42.58](42.58-sight-core-adapter.md)). `shared/physics/world.ts` is already a queue-and-commit
-interface, so the adapter batches behind it. Going first also isolates the one decided recapture, and the world
+costs 0.03 µs ([42.58](42.58-sight-core-adapter.md)). The then-current `shared/physics/world.ts` offered a queue-and-commit
+interface, so the adapter batched behind it. Going first also isolates the one decided recapture, and the world
 has to leave JavaScript before the state can.
 
 Two checks the move needs, which the core's own guards do not give. Both were done before any adapter (#1192, first
@@ -469,8 +468,9 @@ PR); the results follow each:
     allow-list and recorded in 21.1. The core's WASM has its `components.json` entry, and the npm package's record
     retired with the package (#1192).
 
-**The adapter (#1192, adapter version 4).** `shared/physics/world.ts` keeps its queue-and-commit interface and
-everything that is not the engine; `rust/core/src/physics.rs` holds Rapier's sets. The tick stays in TypeScript.
+**The initial adapter (#1192, adapter version 4).** `shared/physics/world.ts` kept its queue-and-commit interface and
+`rust/core/src/physics.rs` held Rapier's sets while the tick stayed in TypeScript. The match tick now owns the
+solver and the old world adapter was retired in #1428 stage 4.
 - **What crosses, and how often.** One call commits each body or constraint and one reads each pose, as rapier.js's
   calls did. A step is one call: it runs all four substeps, with the motors, queued forces and impulses, bounded
   constraints and speed caps the adapter used to apply between rapier.js calls. Its input is one flat buffer the
@@ -484,8 +484,9 @@ everything that is not the engine; `rust/core/src/physics.rs` holds Rapier's set
   the core's port of `shared/math.ts` (`hypot`, `sin`, `cos`), bit-equal to what the adapter called.
 - **The fixture did not move.** `behavior-physics-1.v8.gz` passed unchanged: the scripted snapshots and both bot
   matches. The decided recapture (D8) was not needed. rapier.js 0.21.0 was built from the same parry2d and nalgebra.
-- **Client prediction** (`public/physics-prediction.js`) builds its worlds through the same adapter, so it runs
-  the same core as the server with no change of its own. The browser loads the core before its scene.
+- **Client prediction** (`public/physics-prediction.js`) builds a correction-local island through
+  `shared/physics/prediction-core.ts` and the core `prediction_*` exports. It reuses the match solver
+  for one actor and fixed visible proxies ([29.2](29.2-physics-state-networking.md#prediction-and-reconciliation)).
 - **Retired with rapier.js:** the P0 comparison lab's engine harness (`tools/physics/rapier.mjs`, its runner,
   report, queries and lab prediction, and the jelly lab), which used rapier.js features the game never did
   (snapshots, shape casts, native springs, contact impulses). Their evidence stays in `docs/reports` and the 42.x

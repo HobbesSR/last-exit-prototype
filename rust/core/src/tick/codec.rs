@@ -2089,6 +2089,24 @@ fn get_body_spec(r: &mut Reader) -> Result<(BodyId, BodySpec)> {
     ))
 }
 
+/// Read the same body rows as match setup, using only island-local ordinals.
+pub(crate) fn prediction_bodies(words: &[f64]) -> Result<Vec<BodySpec>> {
+    let mut r = Reader::new(words);
+    let count = r.count(BODY_HEADER)?;
+    let mut bodies = Vec::with_capacity(count);
+    for index in 0..count {
+        let (id, spec) = get_body_spec(&mut r)?;
+        if id != BodyId::Geometry(index as u32) {
+            return r.fail("not an island-local body ID");
+        }
+        bodies.push(spec);
+    }
+    if !r.is_empty() {
+        return r.fail("trailing prediction bodies");
+    }
+    Ok(bodies)
+}
+
 fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     let start = w.len();
     let m = &combat.movement;

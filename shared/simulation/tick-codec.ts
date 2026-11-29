@@ -622,15 +622,9 @@ function putTuning(w: Writer, t: Tuning): void {
   if (w.length - start !== TUNING_WORDS) bad('tuning width');
 }
 
-/** A setup's words: `Setup::encode`'s layout. */
-export function encodeSetup(setup: MatchSetup): Float64Array {
-  const w = new Writer();
-  if (!Number.isSafeInteger(setup.seed) || setup.seed < 0) bad('the seed must be a non-negative safe integer');
-  w.u32(Math.floor(setup.seed / 2 ** 32)); w.u32(setup.seed % 2 ** 32);
-  w.u32(setup.timeLimit);
-  putState(w, setup.state);
-  w.u32(setup.bodies.length);
-  for (const { id, body: b } of setup.bodies) {
+function putBodies(w: Writer, bodies: readonly BodyRow[]): void {
+  w.u32(bodies.length);
+  for (const { id, body: b } of bodies) {
     const start = w.length;
     w.body(id); w.u32(b.kind); w.flag(b.mapGeometry); w.u32(b.shape); w.raw(b.a, b.b, ...b.pose, ...b.material);
     for (const damping of b.damping) w.option(1, damping, value => w.raw(value));
@@ -640,6 +634,23 @@ export function encodeSetup(setup: MatchSetup): Float64Array {
     if (w.length - start !== BODY_HEADER) bad('a body header overran its layout');
     w.raw(...b.vertices);
   }
+}
+
+/** Prediction uses the same body specs, with island-local IDs in insertion order. */
+export function encodePredictionBodies(bodies: readonly SetupBody[]): Float64Array {
+  const w = new Writer();
+  putBodies(w, bodies.map((body, id) => ({ id: { kind: 'geometry', id }, body })));
+  return Float64Array.from(w.words);
+}
+
+/** A setup's words in `Setup::encode` layout. */
+export function encodeSetup(setup: MatchSetup): Float64Array {
+  const w = new Writer();
+  if (!Number.isSafeInteger(setup.seed) || setup.seed < 0) bad('the seed must be a non-negative safe integer');
+  w.u32(Math.floor(setup.seed / 2 ** 32)); w.u32(setup.seed % 2 ** 32);
+  w.u32(setup.timeLimit);
+  putState(w, setup.state);
+  putBodies(w, setup.bodies);
   w.u32(setup.motorSurfaces.length);
   for (const f of setup.motorSurfaces) {
     w.u32(f.idRank); w.raw(f.priority); w.point(f.origin); w.point(f.size); w.raw(f.speed, f.traction, f.braking);

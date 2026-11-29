@@ -6,7 +6,7 @@ import { seeThrough } from '../sight.ts';
 import { bucketBox, eachCellIn, Visited } from '../buckets.ts';
 import type { BodyDefinition } from '../physics/types.ts';
 import { bodyShape } from '../physics/presentation-geometry.ts';
-import { authoredProps } from './world-physics.ts';
+import { authoredProps } from './body-templates.ts';
 import type { Box, CollisionMap, Game, Gate, Vec2 } from '../types.ts';
 
 // Swept queries against actors and geometry: physical projectiles and the hook tip/tether ask the same questions,

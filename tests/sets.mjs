@@ -15,8 +15,8 @@ import { buildCore } from '../tools/build-core.mjs';
 //   node tests/sets.mjs browser [set|set:word ...]  browser scripts alone: every set's (npm run test:browser) or these
 //   node tests/sets.mjs list                     sets, member counts and recorded time
 //   node tests/sets.mjs changed [base]           sets whose sources or tests this branch touched
-// Members are file stems (`physics-world` is tests/physics-world.test.js, tests/slow/…, or
-// tests/physics-world.browser.mjs), or a prefix ending in `*` for a family that shares one.
+// Members are file stems (`physics-prediction` matches tests/physics-prediction.test.js and
+// tests/physics-prediction.browser.mjs), or a prefix ending in `*` for a family that shares one.
 // A browser script drives Chrome: *.browser.mjs or .mts in BROWSER_DIRS, and tests/browser.mjs. A script
 // in another directory is found only once its directory joins BROWSER_DIRS. Why each set's slow and browser members exist is 31's per-set table.
 

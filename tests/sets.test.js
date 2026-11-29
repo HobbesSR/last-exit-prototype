@@ -32,7 +32,7 @@ test('a selector narrows a set by name, and an unknown set is refused', () => {
 test('changed paths map to the sets they should prompt', () => {
   assert.deepEqual(selectionForChanges(['map/micro/strategies/depot.ts']), { sets: ['micro'], flags: [] });
   // The engine also prompts simulation, which owns the frozen physics characterization (#920).
-  assert.deepEqual(selectionForChanges(['shared/physics/world.ts']), { sets: ['simulation', 'physics'], flags: [] });
+  assert.deepEqual(selectionForChanges(['shared/physics/body-spec.ts']), { sets: ['simulation', 'physics'], flags: [] });
   assert.deepEqual(selectionForChanges(['shared/relational-frame.ts']), { sets: ['client', 'simulation', 'physics', 'rooms'], flags: [] });
   assert.deepEqual(selectionForChanges(['map/kernel/scale.ts']), { sets: ['macro', 'micro'], flags: [] });
   assert.deepEqual(selectionForChanges(['server/room-service.js', 'public/palette.js']), { sets: ['client', 'rooms'], flags: [] });
@@ -55,7 +55,7 @@ test('changed test paths prompt their catalog owners and tiers', () => {
   assert.deepEqual(selectionForChanges([
     'tests/room-hosts-delivery.test.js', 'tests/sight-core.browser.mjs',
     'tests/doc-links.test.js', 'tests/slow/room-hosts.test.js', 'tests/doc-links.test.js',
-    'tests/browser.mjs', 'tests/slow/room-hosts.test.js', 'shared/physics/world.ts',
+    'tests/browser.mjs', 'tests/slow/room-hosts.test.js', 'shared/physics/body-spec.ts',
   ]), { sets: ['tooling', 'geometry', 'simulation', 'physics', 'rooms'], flags: ['--slow', '--browser'] });
 });
 

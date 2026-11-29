@@ -114,9 +114,9 @@ Assumptions, evidence and open promotion choices are in [42.21](../../docs/42.21
 
 ## Experimental P1 evidence (#438)
 
-The production adapter now lives in `shared/physics/`, separately from these lab
-implementations. Run focused tests with `npm run test:physics` and the actual
-shared adapter's Chrome witness with `node tests/physics-world.browser.mjs`.
+The Physics Lab and prediction both step the Rust core's tick solver. Run focused
+tests with `npm run test:physics` and the prediction island's Node/Chrome equality
+witness with `node tests/physics-world.browser.mjs`.
 
 `bench-integration.mjs`, with `bench-characters.mjs`, took the machine benchmark
 lock and ran a short seeded whole-match sample sequentially. Both benched the old-world combat run and retired

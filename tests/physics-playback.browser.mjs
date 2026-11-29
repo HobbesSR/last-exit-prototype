@@ -39,7 +39,7 @@ try {
     }
     scene.update(performance.now(), 16);
     return { calls, actorX: scene.actors.get('self').container.x,
-      engineLoaded: performance.getEntriesByType('resource').some(entry => /physics\/world\.ts|physics-world/i.test(entry.name)) };
+      predictionLoaded: performance.getEntriesByType('resource').some(entry => /physics-prediction\.js|physics\/prediction-core\.ts/i.test(entry.name)) };
   });
   assert.ok(result.calls.some(([method, args]) => method === 'fillCircle' && args[0] === 550 && args[1] === 400), 'visible circle uses recorded pose');
   assert.ok(result.calls.some(([method, args]) => method === 'fillPoints' && args.length), 'rotated box uses recorded shape');
@@ -48,7 +48,7 @@ try {
   assert.equal(result.actorX, 520, 'actor art uses the authoritative body position');
   assert.ok(result.calls.some(([method, args]) => (method === 'fillRect' || method === 'fillRoundedRect') && args[0] >= 638 && args[0] <= 650 && args[1] >= 388 && args[1] <= 400), 'item art uses its linked body position');
   assert.ok(!result.calls.some(([, args]) => args.includes(4000) || args.includes(2500)), 'hidden body and rope are withheld');
-  assert.equal(result.engineLoaded, false);
+  assert.equal(result.predictionLoaded, false);
   const edge = await page.evaluate(() => {
     const { map, state } = window.fixture, scene = window.scene;
     map.obstacles.push({ id: 'edge-wall', kind: 'wall', x: 700, y: 300, w: 10, h: 200 });

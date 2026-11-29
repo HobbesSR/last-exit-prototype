@@ -1,5 +1,6 @@
 import { bodyRelations, mergeGateGeometry } from '../shared/relational-frame.ts';
-import { createPhysicsWorldFactory } from '../shared/physics/world.ts';
+import { initCore } from '../shared/core.ts';
+import { createPredictionIsland } from '../shared/physics/prediction-core.ts';
 import { buildPhysicsGeometry, physicsGate } from '../shared/simulation/physics-geometry.ts';
 import { createMotorQuery } from '../shared/motor-core.ts';
 import { MOVEMENT_SPEED } from '../shared/movement.ts';
@@ -12,26 +13,26 @@ export { PREDICTION_LIMITS } from './physics-prediction-limits.js';
 
 /** Approximate local motor only. No simulation, inventory, damage or joint owner is imported. */
 export async function createPhysicsPrediction(map, playerId, { clock = () => performance.now(), observeStep } = {}) {
-  const [factory, motorQuery] = await Promise.all([createPhysicsWorldFactory(), createMotorQuery(map.motorSurfaces)]);
+  const [core, motorQuery] = await Promise.all([initCore(), createMotorQuery(map.motorSurfaces)]);
   const geometry = buildPhysicsGeometry(map);
   // `floor` is the newest stamp a cut took from `inputs`: ticks up to it no longer count as pending.
-  let world, authority, own, motor, tuning, value, tick, receivedAt = -Infinity, floor = -1, newestSeq = -1;
+  let island, authority, own, motor, tuning, value, tick, receivedAt = -Infinity, floor = -1, newestSeq = -1;
   // `dropped` keeps what a cut took out of `inputs`: the server still spends those on their ticks, so a
   // replay steps them there, though they no longer count as pending.
   let inputs = [], frames = [], identity, held = null, retired = null, dropped = [];
   const poses = new Map();
   let lastReason = 'initial', replayed = 0, rebuilds = 0, cuts = 0, error = 0;
-  const close = () => { world?.dispose(); world = null; };
+  const close = () => { island?.dispose(); island = null; };
   // Entire maximum-speed replay horizon, including speculative contact distance.
   const near = body => {
     const reach = bodyRadius(own.shape) + motor.maxSpeed * PREDICTION_LIMITS.replay / HZ + 48;
     const radius = bodyRadius(body.shape);
     return Math.abs(body.x - own.x) <= reach + radius && Math.abs(body.y - own.y) <= reach + radius;
   };
-  // Prediction-world names come from owners, never from wire body IDs: those are keyed per match (#1164),
-  // and the world orders bodies by name, so naming by ID would make insertion order and contact order,
+  // Island names come from owners, never from wire body IDs: those are keyed per match (#1164),
+  // and the island orders bodies by name, so naming by ID would make insertion order and contact order,
   // and possibly results, differ from match to match. Unowned (legacy) bodies keep their own ID.
-  const worldId = b => b.owner?.kind === 'actor' ? `actor:${b.owner.playerIdx}` : b.owner?.kind === 'prop' ? `prop:${b.owner.propId}` : String(b.id);
+  const bodyName = b => b.owner?.kind === 'actor' ? `actor:${b.owner.playerIdx}` : b.owner?.kind === 'prop' ? `prop:${b.owner.propId}` : String(b.id);
   const proxiesFor = frame => frame.bodies.filter(b => b.id !== own.id && b.owner?.kind !== 'item' && b.itemId === undefined && near(b));
   // Inputs are reconciled by their stamps (#1096): the frame for tick T has spent, or discarded,
   // everything stamped T or earlier, and will spend each later stamp on its own tick.
@@ -72,15 +73,14 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     // Timers precede motors on authority too. Ability activation waits for authority.
     value.boost = Math.max(0, (value.boost ?? 0) - 1);
     value.stun = Math.max(0, (value.stun ?? 0) - 1);
-    world.setMotor(worldId(own), motorQuery.eval(tuning,
-      { role: value.role, x: value.x, y: value.y, input, boost: value.boost, stun: value.stun }, Boolean(motor.surfaces)));
-    world.step();
-    const contacts = world.drainContacts();
-    Object.assign(value, world.getTransform(worldId(own))); tick++;
+    const intent = motorQuery.eval(tuning,
+      { role: value.role, x: value.x, y: value.y, input, boost: value.boost, stun: value.stun }, Boolean(motor.surfaces));
+    const { pose, contacts } = island.step(intent);
+    Object.assign(value, pose); tick++;
     poses.set(tick, { x: value.x, y: value.y });
     while (poses.size > PREDICTION_LIMITS.frames) poses.delete(poses.keys().next().value);
     // Notify after publishing the completed pose/tick. Ordinary prediction does no debug contact query.
-    if (observeStep) observeStep({ tick, seq: input.seq, context, contacts: structuredClone(contacts) });
+    if (observeStep) observeStep({ tick, seq: input.seq, context, contacts });
   }
   function rebuild(frame) {
     close();
@@ -89,14 +89,13 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     const statics = [...geometry, ...mergeGateGeometry(map, frame.gates).filter(g => !g.open).map(physicsGate)].filter(near);
     const proxies = proxiesFor(frame);
     if (statics.length > PREDICTION_LIMITS.statics || proxies.length > PREDICTION_LIMITS.proxies) return cut('capacity');
-    world = factory(); rebuilds++;
+    rebuilds++;
     try {
-      const bodies = [...statics, ...proxies.map(b => ({ id: `proxy:${worldId(b)}`, kind: 'static', shape: b.shape, x: b.x, y: b.y, angle: b.angle, friction: 0 })),
-        { id: worldId(own), kind: 'actor', shape: own.shape, x: own.x, y: own.y, angle: own.angle, vx: own.vx, vy: own.vy,
+      const bodies = [...statics, ...proxies.map(b => ({ id: `proxy:${bodyName(b)}`, kind: 'static', shape: b.shape, x: b.x, y: b.y, angle: b.angle, friction: 0 })),
+        { id: bodyName(own), kind: 'actor', shape: own.shape, x: own.x, y: own.y, angle: own.angle, vx: own.vx, vy: own.vy,
           friction: 0, restitution: 0, mass: 1, maxSpeed: motor.maxSpeed }];
       bodies.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-      for (const body of bodies) world.queueAddBody(body);
-      world.commitMutations();
+      island = createPredictionIsland(core, bodies, Boolean(observeStep));
       value = { ...authority, x: own.x, y: own.y }; tick = frame.tick;
       held = retired;
       for (const input of pending()) replayed += advance(input, 'replay');
@@ -147,8 +146,8 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     if (inputs.length > PREDICTION_LIMITS.inputs) { cut('input-cap'); return value; }
     if (clock() - receivedAt > PREDICTION_LIMITS.staleMs) { cut('stale-authority'); return value; }
     if (span() > PREDICTION_LIMITS.replay) { cut('replay-cap'); return value; }
-    if (world && back) rebuild(frames.at(-1));
-    else if (world) advance(inputs.at(-1), 'input');
+    if (island && back) rebuild(frames.at(-1));
+    else if (island) advance(inputs.at(-1), 'input');
     return value;
   }
   return { correct, input, dispose: () => { close(); motorQuery.dispose(); }, value: () => value,

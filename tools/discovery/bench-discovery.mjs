@@ -1,5 +1,5 @@
 // Discovery's cost inside the tick (#1210, docs/42.62): the same seeded live match as
-// tools/physics/bench-step.mjs (content-7, seed 4217, the default live size, bots), 1,000 ticks after
+// the #1192 whole-tick benchmark (content-7, seed 4217, the default live size, bots), 1,000 ticks after
 // 100 of warmup, three games per run, under the machine bench lock. It reads the profiler's
 // `sim.discovery` per tick. Inside it, it times the visibility polygon when discovery asks for one
 // (the TypeScript rule), or the core's sample when discovery runs there (#1210): the time from the

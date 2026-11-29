@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
+use super::solve::MAX_DYNAMIC;
 use crate::collision::can_occupy;
 use crate::math::{cos, hypot, sin};
 use crate::physics::{BodyParams, KIND_PROP, LOOT_GROUP, SHAPE_CIRCLE};
-use crate::world::MAX_DYNAMIC;
 
 use super::interaction::RAIL_COOLDOWN;
 use super::*;

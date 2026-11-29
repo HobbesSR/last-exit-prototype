@@ -80,10 +80,10 @@ try {
     }
     return { measured, browser: navigator.userAgent, rendererType: window.game.renderer.type,
       viewport: { width: scene.cameras.main.width, height: scene.cameras.main.height, zoom: scene.cameras.main.zoom },
-      engineLoaded: performance.getEntriesByType('resource').some(entry => /rapier|physics-world/i.test(entry.name)) };
+      predictionLoaded: performance.getEntriesByType('resource').some(entry => /physics-prediction\.js|physics\/prediction-core\.ts/i.test(entry.name)) };
   }, { warmup: WARMUP, samples: SAMPLES });
   assert.deepEqual(errors, [], 'browser page errors');
-  assert.equal(result.engineLoaded, false, 'playback must not load the physics engine');
+  assert.equal(result.predictionLoaded, false, 'playback must not load the prediction solver');
   const [baseline, mixed, hidden] = result.measured;
   assert.deepEqual(result.measured.map(entry => entry.bodies), [0, 128, 128]);
   assert.ok(result.measured.every(entry => entry.sightEdges > 0), 'all cases must compute fogged sight');

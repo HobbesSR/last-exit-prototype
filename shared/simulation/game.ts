@@ -6,7 +6,7 @@ import { initItemAllocation } from '../item-allocation-core.ts';
 import { attachSight } from './sight-runtime.ts';
 import { ownDoors } from './doors.ts';
 import { validateActorPhysics } from './actor-physics.ts';
-import { validateWorldPhysics } from './world-physics.ts';
+import { validateBodyTemplates } from './body-templates.ts';
 import { PHYSICS_VERSION } from './rules.ts';
 import { buildPhysicsGeometry } from './physics-geometry.ts';
 import { prepareBotGates } from './bot-routes.ts';
@@ -39,7 +39,7 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   sight.prepareCollision(s.map);
   if (yieldControl) await yieldControl();
   validateActorPhysics(s.content.actorPhysics, s.map);
-  validateWorldPhysics(s.content, s.map);
+  validateBodyTemplates(s.content, s.map);
   // One door list: the records mirror the doors' state, which the core keeps (`doors.ts`), and collision and sight
   // read the same records as geometry.
   if (s.gates !== s.map.gates) throw new RangeError('gates must be the map gate list');
