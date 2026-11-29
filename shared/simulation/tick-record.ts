@@ -65,6 +65,8 @@ export function recordedInbound(ids: MatchIds, inbound: readonly Inbound[]): Rec
       case 'join': return { type: 'observation', kind: o.kind, id: player(o.actor), ...(o.kit === undefined ? {} : { kit: o.kit }) };
       case 'leave': return { type: 'observation', kind: o.kind, id: player(o.actor) };
       case 'teleport': return { type: 'observation', kind: 'teleport', body: body(o.body), x: o.to[0], y: o.to[1] };
+      // The waiting yard's seat rows: a match never sends them, and the yard is never recorded.
+      case 'arrive': case 'depart': throw new RangeError(`tick-record: a match never records an ${o.kind}`);
     }
   };
   const carried = (c: Carried): RecordedCommand => {

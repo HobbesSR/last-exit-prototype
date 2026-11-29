@@ -161,7 +161,11 @@ export type Observation =
   | { kind: 'inputLead'; actor: number; ticks: Tick }
   | { kind: 'join'; actor: number; kit?: Kit; botLabel?: BotLabel }
   | { kind: 'leave'; actor: number }
-  | { kind: 'teleport'; body: BodyRef; to: Point };
+  | { kind: 'teleport'; body: BodyRef; to: Point }
+  /** An absent actor enters at the nearest clear spot to `at`; the waiting yard's arrivals (#1428). */
+  | { kind: 'arrive'; actor: number; at: Point }
+  /** An active actor leaves at the end of the tick and becomes absent; the waiting yard's departures (#1428). */
+  | { kind: 'depart'; actor: number };
 export type Carried =
   | { kind: 'impulse'; body: BodyRef; impulse: Point }
   | { kind: 'killReward'; actor: number }
@@ -360,6 +364,8 @@ export interface MatchSetup {
    * discovery. Surveyed cells and remembered doors only (`Scenario::know`). A room arranges none.
    */
   known?: readonly KnownSetup[];
+  /** Only the time limit ends the match, never an escape or the last contestant's loss: the waiting yard's (#1428). */
+  endless?: boolean;
 }
 
 export interface KnownSetup {
@@ -663,6 +669,7 @@ export function encodeSetup(setup: MatchSetup): Float64Array {
     w.u32(known.gates.length);
     for (const g of known.gates) { w.u32(g.gate); w.flag(g.open); w.flag(g.locked); }
   }
+  w.flag(setup.endless ?? false);
   return Float64Array.from(w.words);
 }
 
@@ -700,6 +707,8 @@ function putInbound(w: Writer, inbound: Inbound): void {
         break;
       case 'leave': w.u32(3); w.actor(o.actor); break;
       case 'teleport': w.u32(4); w.body(o.body); w.point(o.to); break;
+      case 'arrive': w.u32(5); w.actor(o.actor); w.point(o.at); break;
+      case 'depart': w.u32(6); w.actor(o.actor); break;
     }
   } else {
     const c = inbound.carried;
@@ -1004,7 +1013,9 @@ function getInbound(r: Reader): Inbound {
       const observation: Observation = kind === 0 ? { kind: 'viewLag', actor: r.actor(), ticks: r.u32() }
         : kind === 1 ? { kind: 'inputLead', actor: r.actor(), ticks: r.u32() }
           : kind === 2 ? getJoin(r) : kind === 3 ? { kind: 'leave', actor: r.actor() }
-            : kind === 4 ? { kind: 'teleport', body: r.body(), to: r.point() } : r.fail('unknown observation tag');
+            : kind === 4 ? { kind: 'teleport', body: r.body(), to: r.point() }
+              : kind === 5 ? { kind: 'arrive', actor: r.actor(), at: r.point() }
+                : kind === 6 ? { kind: 'depart', actor: r.actor() } : r.fail('unknown observation tag');
       return { type: 'observation', observation };
     }
     if (tag === 2) {

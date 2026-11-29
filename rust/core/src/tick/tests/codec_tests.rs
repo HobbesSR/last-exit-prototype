@@ -693,6 +693,11 @@ fn every_inbound() -> Vec<Inbound> {
             body: BodyId::Actor(A),
             to: [3.0, 4.0],
         }),
+        Inbound::Observation(Observation::Arrive {
+            actor: C,
+            at: [5.0, -6.0],
+        }),
+        Inbound::Observation(Observation::Depart { actor: B }),
         Inbound::Carried(Carried::Impulse {
             body: BodyId::Item(ItemId(2)),
             impulse: [1.0, -1.0],
@@ -911,6 +916,7 @@ fn a_richer_snapshot_decodes_as_setup_tables() {
         known: Vec::new(),
         bounds: None,
         combat: Combat::default(),
+        endless: false,
     };
     assert_eq!(
         Setup::decode(&setup.encode()).unwrap().state,
@@ -1073,6 +1079,7 @@ fn sample_setup() -> Setup {
         known: Vec::new(),
         bounds: Some([0.0, 0.0, 1000.0, 500.0]),
         combat,
+        endless: true,
     }
 }
 

@@ -92,6 +92,11 @@ pub(super) fn place(
     }
     let mut full = false;
     requests.extend(
+        std::mem::take(&mut commit.arrivals)
+            .into_iter()
+            .map(|(actor, at)| Request::Activate(actor, ActorArrival::Arrival(at))),
+    );
+    requests.extend(
         std::mem::take(&mut commit.instant_rails)
             .into_iter()
             .map(|(actor, ride)| Request::InstantRail(actor, ride)),
@@ -115,6 +120,9 @@ pub(super) fn place(
                 let radius = body.radius();
                 let to = match arrival {
                     ActorArrival::Respawn => respawn_position(&field, radius),
+                    ActorArrival::Arrival(at) => {
+                        nearest_position(at, |point| field.clear(point, radius))
+                    }
                     ActorArrival::Transit(destination) => {
                         let origin = state.stations.get(&destination).map_or_else(
                             || state.actors[&id].transit.expect("due arrival").origin,
@@ -133,6 +141,7 @@ pub(super) fn place(
                         commit.deadlines.insert(id, Deadlines::default());
                     }
                     ActorArrival::Transit(_) => set_rail_cooldown(state, view.tick, commit, id),
+                    ActorArrival::Arrival(_) => (),
                 }
             }
             Request::InstantRail(id, ride) => {

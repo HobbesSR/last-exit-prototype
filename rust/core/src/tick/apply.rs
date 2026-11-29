@@ -88,6 +88,8 @@ pub enum Spawn {
 pub enum ActorArrival {
     Respawn,
     Transit(StationId),
+    /// An absent actor entering near a point (`Observation::Arrive`).
+    Arrival(Point),
 }
 
 /// The source and its canonical local ordinal identify a placement, independently of where
@@ -362,6 +364,8 @@ pub struct Commit {
     pub facts: Vec<Fact>,
     pub(super) charging: super::interaction::ChargeChanges,
     pub(super) instant_rails: Vec<(ActorId, super::Transit)>,
+    /// Absent actors entering at the nearest clear spot to a point (`Observation::Arrive`).
+    pub(super) arrivals: Vec<(ActorId, Point)>,
 }
 
 #[derive(Debug)]
@@ -796,6 +800,7 @@ pub(super) fn sync(
                     destination,
                 });
             }
+            ActorArrival::Arrival(_) => {}
         }
     }
     for (id, (item, body)) in additions.items {

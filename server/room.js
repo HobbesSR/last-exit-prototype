@@ -174,7 +174,8 @@ export function createRoom({
       resumes: new Map(),
       ...viewEncoders(),
       // Where players walk until the start (#236): its own simulation, never recorded, gone once the match starts.
-      waiting: createWaiting(waitingYard(), { wireKey: drawWireKey() }),
+      waiting: createWaiting(waitingYard(), { wireKey: drawWireKey(),
+        capacity: { contestants: lobby.capacity('contestant'), gladiators: lobby.capacity('gladiator') } }),
       waitingDebt: 0,
       startRequested: false,
       startsAt: undefined,

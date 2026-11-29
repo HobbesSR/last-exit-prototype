@@ -21,6 +21,9 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
   try {
     const a = enterWaiting(w, 'a', 'contestant', 'warden', 'Ada'), start = { x: a.x, y: a.y };
     enterWaiting(w, 'b', 'gladiator', 'striker', 'Bo');
+    assert.equal(waitingView(w, 'b').bodies.length, 0, 'bodies enter on the next tick');
+    stepWaiting(w);
+    assert.deepEqual({ x: w.players[0].x, y: w.players[0].y }, start, 'placed at its arrival point');
     for (let seq = 0; seq < 5; seq++) assert.equal(waitingInput(w, 'a', { seq, x: 1, y: 0, attack: true }), true);
     assert.equal(waitingInput(w, 'a', { seq: 2, x: 1 }), false, 'a stale input is refused');
     assert.equal(waitingInput(w, 'nobody', { seq: 9, x: 1 }), false);
@@ -29,15 +32,6 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     assert.ok(walked.x > start.x, 'moved east'); assert.equal(walked.lastSeq, 4, 'the queue holds four, so the first was dropped');
     assert.equal(walked.hp, walked.maxHp, 'an attack does nothing here');
     walked.inputLeadTicks = 5;
-
-    assert.equal(changeWaiting(w, 'nobody', 'gladiator', 'specter'), null);
-    changeWaiting(w, 'a', 'gladiator', 'specter');
-    const changed = w.players.find(p => p.id === 'a');
-    assert.equal(changed.inputLeadTicks, 5, 'a same-connection role/kit change keeps the measured input lead');
-    assert.deepEqual({ x: changed.x, y: changed.y, role: changed.role, kit: changed.kit, lastSeq: changed.lastSeq }, { x: walked.x, y: walked.y, role: 'gladiator', kit: 'specter', lastSeq: 4 });
-    assert.equal(waitingInput(w, 'a', { seq: 5, tick: w.tick + 1 + changed.inputLeadTicks + 1 }), false, 'a stamp beyond the preserved lead is refused');
-    assert.equal(waitingInput(w, 'a', { seq: 6, tick: w.tick + 1 + changed.inputLeadTicks }), true, 'the preserved lead remains the accepted boundary');
-    assert.equal(w.players.length, 2, 'the same person, not another');
 
     const view = waitingView(w, 'b');
     assert.equal(view.phase, 'waiting');
@@ -52,6 +46,7 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     const otherBody = view.bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === 0);
     assert.ok(otherBody);
     assert.equal(otherBody.vx, undefined);
+    assert.ok(otherBody.vx === undefined && view.bodies.every(b => b.discontinuity === undefined), 'placed only on the tick they entered');
 
     assert.deepEqual(view.players.map(p => p.playerIdx), [0]);
     assert.equal(view.players[0].inputQueue, undefined, 'others are described as a match describes them');
@@ -59,26 +54,28 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     assert.equal(view.self.x, undefined, 'a player with a body has no duplicate pose');
     assert.equal(view.players[0].x, undefined);
 
-    // Simulate initialization and a partial capture without creating another physics world.
-    const world = w.world;
-    try {
-      w.world = null;
-      const bodyless = waitingView(w, 'b');
-      assert.deepEqual({ x: bodyless.self.x, y: bodyless.self.y }, { x: w.players[1].x, y: w.players[1].y });
-      assert.deepEqual({ x: bodyless.players[0].x, y: bodyless.players[0].y }, { x: w.players[0].x, y: w.players[0].y });
-      const snapshot = world.snapshot({ includeStatic: false });
-      w.world = {
-        snapshot: () => ({ ...snapshot, bodies: snapshot.bodies.filter(b => b.spec.id === 'actor:b') }),
-        bodyLifetime: id => world.bodyLifetime(id)
-      };
-      const partial = waitingView(w, 'b');
-      assert.equal(partial.self.x, undefined);
-      assert.deepEqual({ x: partial.players[0].x, y: partial.players[0].y }, { x: w.players[0].x, y: w.players[0].y });
-    } finally { w.world = world; }
+    assert.equal(changeWaiting(w, 'nobody', 'gladiator', 'specter'), null);
+    changeWaiting(w, 'a', 'gladiator', 'specter');
+    const changed = w.players.find(p => p.id === 'a');
+    assert.equal(changed.inputLeadTicks, 5, 'a same-connection role/kit change keeps the measured input lead');
+    assert.deepEqual({ x: changed.x, y: changed.y, role: changed.role, kit: changed.kit, lastSeq: changed.lastSeq }, { x: walked.x, y: walked.y, role: 'gladiator', kit: 'specter', lastSeq: 4 });
+    assert.equal(waitingInput(w, 'a', { seq: 5, tick: w.tick + 1 + changed.inputLeadTicks + 1 }), false, 'a stamp beyond the preserved lead is refused');
+    assert.equal(waitingInput(w, 'a', { seq: 6, tick: w.tick + 1 + changed.inputLeadTicks }), true, 'the preserved lead remains the accepted boundary');
+    assert.equal(w.players.length, 2, 'the same person, not another');
+
+    // Until the next tick a's new body is not in, so it is described with its place; b keeps its body.
+    const between = waitingView(w, 'b');
+    assert.deepEqual(between.bodies.map(b => b.owner.playerIdx), [1]);
+    assert.deepEqual({ x: between.players[0].x, y: between.players[0].y }, { x: walked.x, y: walked.y });
+    stepWaiting(w);
+    const placed = waitingView(w, 'b').bodies.find(b => b.owner.playerIdx === 0);
+    assert.equal(placed.discontinuity, 'placed', 'a new role is a new body');
+    assert.equal(placed.shape.radius, 16.25, "with the new role's radius");
     leaveWaiting(w, 'a');
     assert.deepEqual(w.players.map(p => p.id), ['b']);
-    const viewAfterLeave = waitingView(w, 'b');
-    assert.equal(viewAfterLeave.bodies.length, 1);
+    assert.equal(waitingView(w, 'b').bodies.length, 1, 'only the people still there are drawn');
+    stepWaiting(w);
+    assert.deepEqual(w.core.match.snapshot().poses.map(p => p.body.kind), ['actor'], "and the leaver's body is gone");
   } finally {
     w.dispose();
   }
@@ -205,18 +202,21 @@ test('position continuity against obstacles uses actual physics radius (#975 rev
     assert.equal(currentG().y, stopped.y);
     assert.equal(w.arrivals, arrivalsBefore);
 
-    // Contestant placed tight against obstacle where contestant (11.2875) fits but gladiator (16.25) cannot.
-    // Container bottom edge is at y=220; place contestant at y=233.
+    // A contestant (11.2875) walks up to the next container, where a gladiator (16.25) does not fit. Changing role
+    // brings the bigger body in at the nearest clear spot, not at another arrival point.
+    enterWaiting(w, 'd', 'contestant', 'warden', 'D');
     const c = enterWaiting(w, 'c', 'contestant', 'warden', 'C');
-    c.x = 330;
-    c.y = 233;
-    w.world.setTransform('actor:c', { x: 330, y: 233, angle: 0 });
-    // Changing role to gladiator cannot fit in the 13 unit gap (needs 16.25), so it teleports to arrival point.
-    const arrivalsBeforeTeleport = w.arrivals;
-    const changed = changeWaiting(w, 'c', 'gladiator', 'striker');
-    assert.equal(w.arrivals, arrivalsBeforeTeleport + 1);
-    assert.notEqual(changed.y, 233);
-    assert.notEqual(w.players.find(p => p.id === 'c').y, 233);
+    assert.deepEqual({ x: c.x, y: c.y }, { x: 630, y: 300 }, 'under the second container');
+    for (let seq = 0; seq < 60; seq++) { waitingInput(w, 'c', { seq, x: 0, y: -1 }); stepWaiting(w); }
+    const tight = { ...w.players.find(p => p.id === 'c') };
+    assert.ok(tight.y - 220 < 12, 'a contestant stands closer than a gladiator can');
+    const arrivalsBeforeChange = w.arrivals;
+    changeWaiting(w, 'c', 'gladiator', 'striker');
+    stepWaiting(w);
+    const changed = w.players.find(p => p.id === 'c');
+    assert.equal(w.arrivals, arrivalsBeforeChange);
+    assert.ok(changed.y - 220 >= 16.25, `clear of the container at ${changed.y}`);
+    assert.ok(Math.hypot(changed.x - tight.x, changed.y - tight.y) <= 12, 'near where they stood');
   } finally {
     w.dispose();
   }
@@ -227,7 +227,9 @@ test('waiting slots last for the yard: a leaver leaves a gap and the next arriva
   await w.ready;
   try {
     for (const id of ['a', 'b', 'c']) enterWaiting(w, id, 'contestant', 'warden', id.toUpperCase());
+    stepWaiting(w);
     leaveWaiting(w, 'b');
+    stepWaiting(w);
     const slots = () => Object.fromEntries(waitingSeats(w).map(s => [s.id, s.playerIdx]));
     assert.deepEqual(slots(), { a: 0, c: 2 }, 'c keeps its slot in the roster');
     assert.equal(waitingSeats(w), waitingSeats(w), 'an unchanged yard hands out the same roster, so its seats message is reused');

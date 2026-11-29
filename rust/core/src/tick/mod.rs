@@ -228,6 +228,7 @@ pub struct Scenario {
     discovery: Option<discovery::Sampler>,
     known: BTreeMap<ActorId, Memory>,
     planner: Option<bots::Planner>,
+    endless: bool,
 }
 
 impl Scenario {
@@ -296,6 +297,12 @@ impl Scenario {
             map_width,
             grace_ticks,
         });
+        self
+    }
+
+    /// A match only its time limit ends (`Match::endless`): the waiting yard, where people come and go (#1428).
+    pub fn endless(&mut self) -> &mut Self {
+        self.endless = true;
         self
     }
 
@@ -371,6 +378,8 @@ impl Scenario {
             hazard_map,
             seed,
             time_limit,
+            endless: self.endless,
+            roster: Roster::default(),
             tick: 0,
             ids,
             input: InputState::default(),
@@ -394,6 +403,20 @@ impl Scenario {
     }
 }
 
+/// What a tick's observations hand on: dev teleports already applied, and the roster changes the apply makes.
+struct Observed {
+    teleported: Vec<(BodyId, u32)>,
+    arrivals: Vec<(ActorId, Point)>,
+    departures: Vec<ActorId>,
+}
+
+/// The arrivals and departures a tick applies, in observation order: set by the step for its apply, empty between ticks.
+#[derive(Default)]
+struct Roster {
+    arrivals: Vec<(ActorId, Point)>,
+    departures: Vec<ActorId>,
+}
+
 /// How far a teleported body may sit inside static geometry: `canOccupy`'s tolerance
 /// (`shared/movement.ts`), so a point exactly one radius from a wall stays legal.
 const STATIC_TOLERANCE: f64 = 0.01;
@@ -410,6 +433,9 @@ pub struct Match {
     hazard_map: hazards::HazardMap,
     seed: u64,
     time_limit: Tick,
+    /// Only the time limit ends it: no escape or loss of the last contestant does (the waiting yard, #1428).
+    endless: bool,
+    roster: Roster,
     tick: Tick,
     ids: Ids,
     input: InputState,
@@ -505,7 +531,11 @@ impl Match {
         let generated =
             bot_rules.map_or_else(Vec::new, |rules| bots::collect(self, rules, tick, &inbound));
         let start = output::Before::new(&self.state);
-        let teleported = self.observe(&inbound);
+        let Observed {
+            teleported,
+            arrivals,
+            departures,
+        } = self.observe(&inbound);
         for &(body, _) in &teleported {
             if let BodyId::Actor(actor) = body {
                 self.bots.clear_route(actor);
@@ -599,6 +629,10 @@ impl Match {
             &intents,
         );
         intake_facts.extend(writes.facts);
+        self.roster = Roster {
+            arrivals,
+            departures,
+        };
         let (mut changes, mut discontinuities) =
             self.apply(tick, mechanics, &solved, effects, intake_facts, start);
         for (body, request) in teleported {
@@ -637,9 +671,13 @@ impl Match {
 
     /// Observations enter as recorded inbound records, never as writes between ticks (27.2
     /// Boundary). Input lead is the receive boundary's and changes no match state. A dev
-    /// teleport moves its body before the solve and returns it as a discontinuity.
-    fn observe(&mut self, inbound: &[Inbound]) -> Vec<(BodyId, u32)> {
+    /// teleport moves its body before the solve and returns it as a discontinuity. Arrivals and
+    /// departures (the waiting yard's, #1428) are handed to the apply, which places and removes
+    /// them with the tick's other lifecycle changes.
+    fn observe(&mut self, inbound: &[Inbound]) -> Observed {
         let mut teleported = Vec::new();
+        let mut arrivals = Vec::new();
+        let mut departures = Vec::new();
         let mut request = 0u32;
         for entry in inbound {
             let Inbound::Observation(observation) = *entry else {
@@ -674,9 +712,31 @@ impl Match {
                         teleported.push((body, ordinal));
                     }
                 }
+                Observation::Arrive { actor, at } => {
+                    let absent = self.state.actors.get(&actor).is_some_and(|record| {
+                        record.presence == Presence::Pending && record.respawn_at.is_none()
+                    });
+                    if absent && at[0].is_finite() && at[1].is_finite() {
+                        // A later arrival of the same actor in the tick replaces an earlier one.
+                        arrivals.retain(|&(other, _)| other != actor);
+                        arrivals.push((actor, at));
+                    }
+                }
+                Observation::Depart { actor } => {
+                    if self.state.active(actor) {
+                        departures.push(actor);
+                    } else {
+                        // Leaving before an arrival in the same tick has placed it cancels the arrival.
+                        arrivals.retain(|&(other, _)| other != actor);
+                    }
+                }
             }
         }
-        teleported
+        Observed {
+            teleported,
+            arrivals,
+            departures,
+        }
     }
 
     /// A dev teleport's destination (24). An actor moves only while active, and only to a point inside
@@ -885,6 +945,7 @@ impl Match {
         mut facts: Vec<Fact>,
         start: output::Before,
     ) -> (Changes, Vec<Discontinuity>) {
+        let roster = std::mem::take(&mut self.roster);
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
         let deaths = apply::merge(&mut self.state, self.seed, tick, &mut effects);
         let mut commit = Commit {
@@ -899,6 +960,31 @@ impl Match {
                 .presence = Presence::Eliminated;
             facts.push(Fact::Eliminated { actor: death.actor });
         }
+        // A departure leaves as an elimination does, without its event: inactive from here, so it neither claims nor
+        // holds a spot in this tick's placement, and the sync removes its body. One whose presence the tick already
+        // changes keeps that change.
+        let presence_set: BTreeSet<_> = commit
+            .lifecycle
+            .iter()
+            .filter_map(|effect| match *effect {
+                Lifecycle::SetPresence { actor, .. } => Some(actor),
+                _ => None,
+            })
+            .collect();
+        for actor in roster.departures {
+            if self.state.active(actor) && !presence_set.contains(&actor) {
+                self.state
+                    .actors
+                    .get_mut(&actor)
+                    .expect("departing actor")
+                    .presence = Presence::Pending;
+                commit.lifecycle.push(Lifecycle::SetPresence {
+                    actor,
+                    presence: Presence::Pending,
+                });
+            }
+        }
+        commit.arrivals = roster.arrivals;
         apply::credit_eliminations(&mut self.state, self.seed, tick, &deaths, &mut commit);
         mechanics.eliminations(
             self.view(tick),
@@ -983,7 +1069,8 @@ impl Match {
         let contestant_active = self.state.actors.iter().any(|(id, actor)| {
             id.kind == ActorKind::Contestant && actor.presence == Presence::Active
         });
-        self.finished = tick == self.time_limit || slots_spent || !contestant_active;
+        self.finished =
+            tick == self.time_limit || (!self.endless && (slots_spent || !contestant_active));
         if self.finished {
             let stranded = self
                 .state

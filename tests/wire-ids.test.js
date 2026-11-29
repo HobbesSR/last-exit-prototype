@@ -12,7 +12,7 @@ import { atan2 } from '../shared/math.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
 import { now } from './helpers/scenario.js';
-import { createWaiting, enterWaiting, leaveWaiting, waitingView } from '../shared/simulation/waiting.ts';
+import { createWaiting, enterWaiting, leaveWaiting, stepWaiting, waitingView } from '../shared/simulation/waiting.ts';
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { createMatch } from '../server/match.js';
 import { contentById } from '../shared/simulation/content.ts';
@@ -174,8 +174,9 @@ test('the waiting yard keys its own body IDs', async () => {
   await Promise.all([plain.ready, keyed.ready]);
   try {
     for (const w of [plain, keyed]) {
-      enterWaiting(w, 'a', 'contestant', 'warden', 'Ada'); enterWaiting(w, 'b', 'gladiator', 'striker', 'Bo');
-      leaveWaiting(w, 'a'); enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
+      // Bodies enter and leave on the yard's next tick, so a's second body is a later lifetime.
+      enterWaiting(w, 'a', 'contestant', 'warden', 'Ada'); enterWaiting(w, 'b', 'gladiator', 'striker', 'Bo'); stepWaiting(w);
+      leaveWaiting(w, 'a'); stepWaiting(w); enterWaiting(w, 'a', 'contestant', 'warden', 'Ada'); stepWaiting(w);
     }
     const identity = waitingView(plain, 'b'), view = waitingView(keyed, 'b');
     assert.ok(identity.bodies.length === 2);
