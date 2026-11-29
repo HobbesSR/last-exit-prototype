@@ -15,7 +15,7 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
   const [factory, motorQuery] = await Promise.all([createPhysicsWorldFactory(), createMotorQuery(map.motorSurfaces)]);
   const geometry = buildPhysicsGeometry(map);
   // `floor` is the newest stamp a cut took from `inputs`: ticks up to it no longer count as pending.
-  let world, authority, own, motor, value, tick, receivedAt = -Infinity, floor = -1, newestSeq = -1;
+  let world, authority, own, motor, tuning, value, tick, receivedAt = -Infinity, floor = -1, newestSeq = -1;
   // `dropped` keeps what a cut took out of `inputs`: the server still spends those on their ticks, so a
   // replay steps them there, though they no longer count as pending.
   let inputs = [], frames = [], identity, held = null, retired = null, dropped = [];
@@ -72,7 +72,7 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     // Timers precede motors on authority too. Ability activation waits for authority.
     value.boost = Math.max(0, (value.boost ?? 0) - 1);
     value.stun = Math.max(0, (value.stun ?? 0) - 1);
-    world.setMotor(worldId(own), motorQuery.eval(motorTuning(motor),
+    world.setMotor(worldId(own), motorQuery.eval(tuning,
       { role: value.role, x: value.x, y: value.y, input, boost: value.boost, stun: value.stun }, Boolean(motor.surfaces)));
     world.step();
     const contacts = world.drainContacts();
@@ -109,6 +109,7 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     authority = frame.players.find(p => p.id === playerId);
     own = bodyRelations(frame.bodies).byActor(authority?.playerIdx ?? playerId);
     motor = frame.predictionMotor;
+    tuning = motor && motorTuning(motor);
     receivedAt = clock(); replayed = 0;
     // Retain detached, tick-indexed projected history only. Never read render frames.
     frames.push(frame); frames = frames.slice(-PREDICTION_LIMITS.frames);

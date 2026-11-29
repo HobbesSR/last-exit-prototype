@@ -24,7 +24,7 @@ const PHASES = ['flying', 'pending', 'pulling'] as const;
 /**
  * The hooks are the core's (#1214 stage 6d.4): the world keeps them, the rules and phase 3's launch and cancel change
  * them there, and `r.hooks` is their mirror, applied from the same facts. The list is uploaded whole only when it changed
- * without those facts: a scenario's `hookSkill`, or a test's edit. Each list the core matches is remembered.
+ * without those facts (a test's edit). Each list the core matches is remembered.
  */
 const seenHooks = new WeakMap<PhysicsRuntime, { list: readonly HookState[]; length: number }>();
 /** The mirror now matches the core's hooks. */
@@ -52,7 +52,7 @@ export function syncHooks(r: PhysicsRuntime): void {
 function runHooks(s: Game, mode: number, paths?: Record<string, Vec2[]>): void {
   const r = physicsRuntime(s);
   if (!r) return;
-  // First, so a list emptied outside the facts (a scenario's `hookSkill` cancelling the last hook) empties the core's too
+  // First, so a list emptied by a test edit empties the core's too
   // (review 1000); an unchanged list costs a comparison.
   syncHooks(r);
   if (!r.hooks.length) { r.world.commitMutations(); return; }

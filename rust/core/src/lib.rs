@@ -1381,10 +1381,7 @@ pub unsafe extern "C" fn motor_query_free(query: *mut tick::MotorQuery) {
 /// # Safety
 /// `query` is live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn motor_query_input(
-    query: *mut tick::MotorQuery,
-    words: usize,
-) -> *mut f64 {
+pub unsafe extern "C" fn motor_query_input(query: *mut tick::MotorQuery, words: usize) -> *mut f64 {
     unsafe { (*query).input(words).as_mut_ptr() }
 }
 
