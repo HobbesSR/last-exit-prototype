@@ -204,7 +204,7 @@ impl EquipmentIntent {
             if applies {
                 view.input.utility_slot = Some(utility as u8);
                 if kind == Utility::Medkit {
-                    view.hp = (view.hp + 40.0).min(actor.max_hp);
+                    view.hp = (view.hp + ctx.rules.items.med_health).min(actor.max_hp);
                 }
                 if count <= 1 {
                     view.inventory.slots[utility] = None;
@@ -241,9 +241,10 @@ fn is_cell(loot: Loot) -> bool {
 }
 
 fn reloadable(ctx: &Context<'_>, inventory: &Inventory, item: EquipmentKind) -> bool {
-    ctx.rules.items.reloading
-        && matches!(item, EquipmentKind::Firearm { kind, rounds }
-        if inventory.reloadable_rounds(kind, rounds) > 0)
+    ctx.rules.items.reloading.as_ref().is_some_and(|tuning| {
+        matches!(item, EquipmentKind::Firearm { kind, rounds }
+        if inventory.reloadable_rounds(tuning.magazine(kind), rounds) > 0)
+    })
 }
 
 fn accessible(ctx: &Context<'_>, memory: Option<&Memory>, item: &GroundItem, keys: u32) -> bool {
@@ -266,18 +267,20 @@ fn accessible(ctx: &Context<'_>, memory: Option<&Memory>, item: &GroundItem, key
 
 fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     let inventory = &equip.inventory;
+    let items = &ctx.rules.items;
     let refill = |kind: WeaponKind, rounds| {
-        if ctx.rules.items.reloading {
-            inventory.reserve_room(kind.family()) > 0
+        if let Some(tuning) = &items.reloading {
+            inventory.reserve_room(tuning.magazine(kind).family, tuning) > 0
         } else {
-            rounds < inventory::weapon_capacity(kind)
+            rounds < items.weapon_capacity[kind as usize]
         }
     };
     match loot {
         Loot::AccessKey => true,
-        Loot::Ammo { family, .. } => {
-            ctx.rules.items.reloading && inventory.reserve_room(family) > 0
-        }
+        Loot::Ammo { family, .. } => items
+            .reloading
+            .as_ref()
+            .is_some_and(|tuning| inventory.reserve_room(family, tuning) > 0),
         Loot::Equipment(source) => {
             let empty = inventory.slots.iter().any(Option::is_none);
             let matches = inventory

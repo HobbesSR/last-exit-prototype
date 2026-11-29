@@ -13,10 +13,25 @@ const OWNER_LOCKOUT: Tick = 20;
 const UTILITY_COOLDOWN: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
-#[derive(Default)]
 pub struct ItemRules {
-    pub reloading: bool,
+    /// Indexed by weapon kind.
+    pub weapon_capacity: [u32; 3],
+    pub reloading: Option<ReloadTuning>,
+    pub med_health: f64,
+    pub shield_amount: f64,
     pub drops: DropTuning,
+}
+
+impl Default for ItemRules {
+    fn default() -> Self {
+        Self {
+            weapon_capacity: [192, 360, 96],
+            reloading: None,
+            med_health: 40.0,
+            shield_amount: 30.0,
+            drops: DropTuning::default(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -87,7 +102,9 @@ impl ItemRules {
                 .statuses
                 .get(&Status::Stun)
                 .is_some_and(|window| window.contains(tick));
-            if let Some((weapon, rounds)) = inventory.complete_reload(tick, stunned) {
+            if let Some((weapon, rounds)) =
+                inventory.complete_reload(tick, stunned, self.reloading.as_ref())
+            {
                 writes.facts.push(Fact::Reloaded {
                     actor: id,
                     weapon,
@@ -150,7 +167,7 @@ impl ItemRules {
         }
         if let Some((family, requested)) = input.drop_ammo {
             let count = requested.min(inventory.reserves[family as usize]);
-            if self.reloading && count > 0 {
+            if self.reloading.is_some() && count > 0 {
                 intents.push(ItemIntent::Drop(DropRequest {
                     owner: id,
                     source: DropSource::Reserve { family, count },
@@ -162,14 +179,20 @@ impl ItemRules {
         }
         let drops_selected = drop_slot == Some(selected);
         let drops_reload_family = input.drop_ammo.is_some_and(|(family, _)| {
-            inventory
-                .selected_weapon()
-                .is_some_and(|(kind, _, _)| family == kind.family())
+            inventory.selected_weapon().is_some_and(|(kind, _, _)| {
+                // Disabled reserve commands retain their input precedence.
+                let reload_family = self.reloading.as_ref().map_or_else(
+                    || kind.default_ammo_family(),
+                    |tuning| tuning.magazine(kind).family,
+                );
+                family == reload_family
+            })
         });
         let reload_wins = input.reload && !drops_selected && !drops_reload_family;
         if input.reload {
             if reload_wins
-                && let Some(reload) = inventory.start_reload(tick, stunned, self.reloading)
+                && let Some(tuning) = &self.reloading
+                && let Some(reload) = inventory.start_reload(tick, stunned, tuning)
             {
                 writes.facts.push(Fact::ReloadStarted {
                     actor: id,
@@ -239,8 +262,8 @@ impl ItemRules {
                 ItemIntent::Drop(request) => effects.placements.push(request),
                 ItemIntent::Utility { actor, kind } => {
                     let effect = match kind {
-                        Utility::Medkit => VitalEffect::Heal(40.0),
-                        Utility::Shield => VitalEffect::Shield(30.0),
+                        Utility::Medkit => VitalEffect::Heal(self.med_health),
+                        Utility::Shield => VitalEffect::Shield(self.shield_amount),
                     };
                     effects.vitals.push((actor, effect));
                     effects.facts.push(Fact::UtilityUsed {
@@ -347,7 +370,7 @@ impl ItemRules {
                 }
                 let mut draft = record.inventory;
                 let fits = draft
-                    .take(id, item.lineage.unwrap_or(id), item.loot, self.reloading)
+                    .take(id, item.lineage.unwrap_or(id), item.loot, self)
                     .is_some();
                 let swap = if full
                     && !record.bot
@@ -381,7 +404,7 @@ impl ItemRules {
     fn swap_fits(&self, mut draft: Inventory, id: ItemId, item: GroundItem) -> bool {
         draft.remove(draft.selected as usize);
         draft
-            .take(id, item.lineage.unwrap_or(id), item.loot, self.reloading)
+            .take(id, item.lineage.unwrap_or(id), item.loot, self)
             .is_some_and(|transfer| transfer.remaining.is_none())
     }
 
@@ -492,7 +515,7 @@ impl ItemRules {
             claim.item,
             item.lineage.unwrap_or(claim.item),
             item.loot,
-            self.reloading,
+            self,
         ) else {
             return false;
         };

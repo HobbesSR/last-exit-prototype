@@ -408,6 +408,7 @@ fn a_shot_is_heard_in_its_tick_events_and_reaches_listeners_after_it() {
         ticks: 40,
         width: 8000.0,
         height: 2000.0,
+        cell_size: 160.0,
     });
     let shoot = |game: &mut Match, tick| {
         submit(
@@ -442,9 +443,9 @@ fn a_shot_is_heard_in_its_tick_events_and_reaches_listeners_after_it() {
         })
         .collect();
     // The shooter's cell centre, to the one listener in range; not the shooter or the far gladiator.
-    assert_eq!(heard, [(C, [96.0, 96.0], 41)]);
+    assert_eq!(heard, [(C, [80.0, 80.0], 41)]);
     let cue = Cue {
-        at: [96.0, 96.0],
+        at: [80.0, 80.0],
         tick: 1,
         until: 41,
     };

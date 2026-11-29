@@ -1,5 +1,4 @@
-import { AMMO_FAMILIES, WEAPONS } from '../enum-tables.ts';
-import { DISCOVERY_CELL_SIZE } from '../discovery.ts';
+import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
 import { templateRow } from '../physics/world.ts';
 import type { BodySpec } from '../physics/types.ts';
@@ -9,7 +8,6 @@ import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { physicsRuntime } from './physics-runtime.ts';
 import { HZ, OVERDRIVE_TICKS } from './rules.ts';
 import { sightOf } from './sight-runtime.ts';
-import { discoveryTables } from '../discovery.ts';
 import { authoredProps } from './world-physics.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
@@ -57,12 +55,6 @@ export interface MatchIds {
  * body and optional body capacities. The old tick has no field for either; its `worldPhysics.dropReserve` is `dropReserve`.
  */
 export const DYNAMIC_BODY_CAPACITY = 128;
-/** `ItemRules`' and `Inventory`'s baked tables (`tick/inventory.rs`, `tick/combat.rs`), which content must equal. */
-const BAKED = Object.freeze({
-  weaponCapacity: [192, 360, 96], magazine: [12, 30, 6], reserveCapacity: [72, 120, 30], reloadTicks: [20, 30, 30],
-  discoveryCell: 192,
-});
-
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
 /** Encode the label-dependent bot ties when a persistent seat gets its current label. */
@@ -123,22 +115,6 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
   }
 }
 
-/** Refuse content the new tick bakes constants for, where they differ from the content's own. */
-function checkBaked(s: Game): void {
-  const c = s.content;
-  WEAPONS.forEach((type, i) => {
-    if (c.weapons[type].maxAmmo !== BAKED.weaponCapacity[i]) refuse(`${type} maxAmmo ${c.weapons[type].maxAmmo} differs from the new tick's ${BAKED.weaponCapacity[i]}`);
-    const reload = c.reloading?.weapons[type];
-    if (reload && (reload.magazine !== BAKED.magazine[i] || reload.reloadTicks !== BAKED.reloadTicks[i] || reload.family !== AMMO_FAMILIES[i]))
-      refuse(`${type} reloading differs from the new tick's baked magazine, reload time or family`);
-  });
-  AMMO_FAMILIES.forEach((family, i) => {
-    if (c.reloading && c.reloading.reserves[family] !== BAKED.reserveCapacity[i]) refuse(`${family} reserve capacity differs from the new tick's ${BAKED.reserveCapacity[i]}`);
-  });
-  if (DISCOVERY_CELL_SIZE !== BAKED.discoveryCell) refuse('the discovery cell size differs from the new tick\'s');
-  if (UTILITY_RULES.medHealth !== 40 || UTILITY_RULES.shieldAmount !== 30) refuse('utility amounts differ from the new tick\'s');
-}
-
 function tuningOf(s: Game): Tuning {
   const c = s.content, a = c.actorPhysics, h = c.hook, t = c.traps;
   const weapon = (type: WeaponType): WeaponTuning => {
@@ -166,9 +142,16 @@ function tuningOf(s: Game): Tuning {
       specterCooldown: kit('specter').cooldown,
       respawnTicks: c.gladiatorRespawnTicks,
       hearing: c.hearing ? { ranges: [c.hearing.ranges.pistol ?? 0, c.hearing.ranges.rifle ?? 0, c.hearing.ranges.scattergun ?? 0],
-        ticks: c.hearing.ticks, width: s.map.width, height: s.map.height } : null,
+        ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },
-    items: { reloading: c.reloading !== undefined,
+    items: {
+      weaponCapacity: [c.weapons.pistol.maxAmmo, c.weapons.rifle.maxAmmo, c.weapons.scattergun.maxAmmo],
+      reloading: c.reloading ? {
+        magazines: [c.reloading.weapons.pistol, c.reloading.weapons.rifle, c.reloading.weapons.scattergun],
+        reserveCapacity: [c.reloading.reserves.pistol, c.reloading.reserves.rifle, c.reloading.reserves.shell],
+      } : null,
+      medHealth: UTILITY_RULES.medHealth,
+      shieldAmount: UTILITY_RULES.shieldAmount,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },
     interactions: { chargeTicks: c.cellChargeTicks, transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0 },
@@ -206,7 +189,6 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   if (s.projectiles.length) refuse('a projectile is in flight');
   if (runtime.hooks.length) refuse('a hook is in flight');
   if (runtime.pendingSpawns.length || runtime.pendingImpulses.length || runtime.pendingAttachments.length) refuse('spawns, impulses or attachments are pending');
-  checkBaked(s);
 
   const tick = s.tick;
   // --- Identities --------------------------------------------------------

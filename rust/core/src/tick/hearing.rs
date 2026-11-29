@@ -9,9 +9,6 @@
 
 use super::*;
 
-/// The discovery grid's cell side (`DISCOVERY_CELL_SIZE` in `shared/discovery.ts`).
-const CELL: f64 = 192.0;
-
 /// A content's hearing: each weapon's range and how long a cue lasts.
 #[derive(Clone, Debug)]
 pub struct Hearing {
@@ -21,6 +18,7 @@ pub struct Hearing {
     /// The map's extent, which bounds the discovery grid.
     pub width: f64,
     pub height: f64,
+    pub cell_size: f64,
 }
 
 impl Hearing {
@@ -29,7 +27,8 @@ impl Hearing {
         if x < 0.0 || y < 0.0 || x >= self.width || y >= self.height {
             return None;
         }
-        let centre = |v: f64| (v / CELL).floor() * CELL + CELL / 2.0;
+        let cell = self.cell_size;
+        let centre = |v: f64| (v / cell).floor() * cell + cell / 2.0;
         Some([centre(x), centre(y)])
     }
 

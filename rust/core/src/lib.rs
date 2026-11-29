@@ -46,7 +46,7 @@ use std::slice;
 /// `match_lab_spring`, `match_lab_impulse` and `match_lab_diagnostics` (#1391).
 /// 57: bounded match setup diagnostics via `match_setup_error_at` and
 /// `match_setup_error_reason` (#1416).
-pub const ADAPTER_VERSION: u32 = 58;
+pub const ADAPTER_VERSION: u32 = 59;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
