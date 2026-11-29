@@ -387,10 +387,9 @@ pub(super) fn choose(
     };
     let item_rules = &ctx.rules.items;
     let ordinary_slots = &equip.inventory.slots[..item_rules.ordinary_slot_count()];
-    let battery_drop_slot = if objective.is_some()
-        && equip.cell.is_none()
-        && ordinary_slots.iter().all(Option::is_some)
-    {
+    let pursuing_battery = objective.is_some() && equip.cell.is_none();
+    let free_slots = ordinary_slots.iter().filter(|item| item.is_none()).count();
+    let battery_drop_slot = if pursuing_battery && free_slots == 0 {
         ordinary_slots
             .iter()
             .position(|item| {
@@ -412,7 +411,7 @@ pub(super) fn choose(
     if let Some(slot) = battery_drop_slot {
         equip.input.drop = Some(DropSlot::Slot(slot as u8));
     }
-    let loot = if item_rules.dedicated_tool_slot && battery_drop_slot.is_some() {
+    let loot = if item_rules.dedicated_tool_slot && pursuing_battery && free_slots <= 1 {
         None
     } else if actor.charging.is_none() && enemy.is_none_or(|d| d > 250.0) {
         if let Some(slot) = battery_drop_slot {

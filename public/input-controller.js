@@ -11,8 +11,9 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
   let moveFrom = null, pendingMove = null, dragDropSource = null;
   const slotCount = () => getPlayer()?.inventory?.length ?? SLOT_COUNT;
   const validSlot = (index, count) => Number.isInteger(index) && index >= 0 && index < count;
-  const canMove = (from, to, count) => from !== to && validSlot(from, count) && validSlot(to, count)
-    && (count !== TOOL_LAYOUT_SLOT_COUNT || (from !== TOOL_SLOT && to !== TOOL_SLOT));
+  const canArrangeSlot = (index, count) => validSlot(index, count)
+    && (count !== TOOL_LAYOUT_SLOT_COUNT || index !== TOOL_SLOT);
+  const canMove = (from, to, count) => from !== to && canArrangeSlot(from, count) && canArrangeSlot(to, count);
   function selectSlot(index) {
     const count = slotCount();
     if (!validSlot(index, count)) return;
@@ -25,7 +26,8 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
   }
   function toggleArrange() {
     const me = getPlayer();
-    moveFrom = moveFrom === null && me?.inventory?.[me.selectedSlot] ? me.selectedSlot : null;
+    moveFrom = moveFrom === null && me?.inventory?.[me.selectedSlot]
+      && canArrangeSlot(me.selectedSlot, me.inventory.length) ? me.selectedSlot : null;
     onSelectionChange();
   }
   // Drag gestures are translated into the existing, server-validated one-shot intents.

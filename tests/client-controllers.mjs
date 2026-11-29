@@ -198,6 +198,9 @@ export async function checkClientControllers(browser, base) {
       gesture(slot(0), 'pointerdown', 10, 10, 76, 'touch'); gesture(slot(0), 'pointermove', 28, 10, 76, 'touch'); gesture(slot(0), 'pointerup', 28, 10, 76, 'touch');
       dedicatedLayout.toolMove = collect(false).moveSlot;
       document.elementFromPoint = elementFromPoint;
+      inputPlayer.inventory[4] = { kind: 'tool' };
+      inputPlayer.selectedSlot = 4;
+      key('KeyM'); dedicatedLayout.toolArrangeSource = input.selection().moveFrom;
       // A new connection with the lobby still open drops the last room's countdown (#994).
       const { createLobbyController } = await import('/lobby-controller.js');
       const lobby = createLobbyController({ getRoomId: () => 'a', getPlayerId: () => null, isOwner: () => false, getPresentation: () => null,
@@ -227,6 +230,7 @@ export async function checkClientControllers(browser, base) {
     assert.equal(result.dedicatedLayout.sixthIntent, undefined);
     assert.equal(result.dedicatedLayout.toolIntent, 4);
     assert.equal(result.dedicatedLayout.toolMove, undefined);
+    assert.equal(result.dedicatedLayout.toolArrangeSource, null);
     for (const action of ['skill', 'interact', 'drop', 'attack']) assert.equal(result.first[action], true);
     assert.equal(result.second.attack, true); assert.equal(result.second.skill, false); assert.equal(result.second.interact, false); assert.equal(result.second.drop, false); assert.equal(result.second.slot, undefined);
     for (const name of ['blurred', 'blocked', 'afterBlocked', 'reset', 'dialog', 'hidden', 'destroyed']) {

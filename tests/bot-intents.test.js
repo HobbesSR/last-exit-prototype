@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
+import { contentById } from '../shared/simulation/content.ts';
 import { arena } from './helpers/arena.js';
 import { stagePhysics } from './helpers/scenario.js';
 import { identifyItems } from './helpers/item-identity.js';
@@ -30,4 +31,27 @@ test('a bot walking to a cell with a full inventory commits the slot to discard'
   const { input } = stepGame(s).inbound.find(row => row.type === 'command' && row.command.source === 'bot' && row.command.actor === actor).command;
   assert.deepEqual(input.drop, { kind: 'slot', slot: 1 });
   assert.ok(input.movement[0] > 0.9, 'toward the cell');
+});
+
+test('a bot keeps its last ordinary slot open while pursuing a battery', async t => {
+  const { map } = arena({ cols: 4, rows: 3, items: [
+    { id: 'wanted-cell', kind: 'cell', x: 400, y: 200, charge: 0 },
+    { id: 'near-rifle', kind: 'weapon', weaponType: 'rifle', x: 210, y: 325, ammo: 10 },
+  ] });
+  const { s, players: [bot] } = await stagePhysics(map, {
+    content: { ...contentById('content-13'), discovery: false },
+    actors: [{ role: 'contestant', x: 200, y: 200 }],
+  });
+  t.after(() => disposePhysics(s));
+  for (let i = 0; i < 4; i++) {
+    bot.inventory[i] = { kind: 'weapon', weaponType: 'pistol', ammo: 5, instanceId: `held-${i}` };
+  }
+  identifyItems(s);
+  const { match } = startGame(s), actor = match.ids.actorOfPlayer.get(bot.id);
+  const botInput = () => stepGame(s).inbound.find(row => row.type === 'command'
+    && row.command.source === 'bot' && row.command.actor === actor).command.input;
+  assert.deepEqual(botInput().drop, { kind: 'slot', slot: 3 });
+  const next = botInput();
+  assert.ok(next.movement[0] > 0.9, 'continues east to the battery, past the closer rifle to the south');
+  assert.ok(Math.abs(next.movement[1]) < 0.1);
 });
