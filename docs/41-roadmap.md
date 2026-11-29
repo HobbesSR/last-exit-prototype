@@ -33,5 +33,5 @@ Gameplay and content advance in light iterations alongside system hardening, pri
 - **Multi-floor collision planes (`#1075`):** overlapping floors and ramps wait on transition, navigation and sight design ([16](16-deferred.md), [17.3](17.3-product-gameplay.md) #6).
 - **Deformable bodies and squish (`#455`):** lab prototype stays isolated until damage, teammate and visual rules are decided ([17.3](17.3-product-gameplay.md) #18).
 - **Non-rectangular building footprints (`#860`):** L/U/T wings wait on authorship direction ([17.2.11](17.2.11-navigation-structure-direction.md)).
-- **Navigation warming breadth (`#1105`):** amortized contestant tile warming; the `#1087`/`#1089` measurements it waited on are done.
+- **Navigation warming breadth (`#1105`):** amortized contestant tile warming; the `#1087`/`#1089` measurements it waited on are done (deferred in #1421's register).
 - **Waiting-yard emotes (`#265`, `#268`):** social polish parked behind core loop and system hardening.
