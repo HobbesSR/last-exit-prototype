@@ -373,7 +373,8 @@ test('malformed transport offers are rejected against the shared offer rules wit
   assert.deepEqual(CaTransport.made[0].options, {});
   caSocket.close();
 
-  // Malformed webTransport offer falls back to valid webSocket without constructing WebTransport, and stays on WS.
+  // Malformed webTransport offer falls back to valid webSocket without constructing WebTransport, and stays on WS
+  // even if a later WebSocket failure refreshes the offer to include a valid WebTransport offer.
   for (const badWt of [
     { port: 0, certificateHash: null },
     { port: 4433, certificateHash: 'not-hex' },
@@ -385,7 +386,10 @@ test('malformed transport offers are rejected against the shared offer rules wit
     let fetches = 0;
     const open = opener({
       WebTransport: Transport,
-      fetchConfig: async () => { fetches++; return { webTransport: badWt, webSocket: { port: 4434, tls: false } }; },
+      fetchConfig: async () => {
+        fetches++;
+        return fetches === 1 ? { webTransport: badWt, webSocket: { port: 4434, tls: false } } : offer;
+      },
     });
     const first = open();
     for (let i = 0; i < 50 && !FakeWebSocket.made.length; i++) await new Promise(r => setTimeout(r, 2));
@@ -396,6 +400,14 @@ test('malformed transport offers are rejected against the shared offer rules wit
     await new Promise(r => setTimeout(r, 5));
     assert.equal(second.transport, 'websocket');
     assert.equal(fetches, 1, 'fallback keeps the cached WebSocket offer');
+    // Force a WS close while CONNECTING to clear the cached offer; the third open re-fetches a valid WT offer
+    // but still stays on WebSocket because fellBack is page-wide.
+    FakeWebSocket.made[0].dispatchEvent(new Event('close'));
+    const third = open();
+    for (let i = 0; i < 50 && FakeWebSocket.made.length < 3; i++) await new Promise(r => setTimeout(r, 2));
+    assert.equal(fetches, 2);
+    assert.equal(Transport.made.length, 0, 'page stays on WebSocket after fallback even with a fresh valid WT offer');
+    assert.equal(third.transport, 'websocket');
   }
 
   // Forced ?transport=wt with a malformed webTransport offer fails cleanly and forgets the cached offer.
@@ -484,4 +496,35 @@ test('synchronous WebSocket construction failure routes through normal error/clo
   FakeWebSocket.made[0].dispatchEvent(new Event('open'));
   await opened;
   assert.equal(second.readyState, 1);
+});
+
+test('overlapping failed sockets do not evict a newer offer request', async () => {
+  let fetches = 0;
+  class RacingWebSocket extends FakeWebSocket {
+    constructor(url) {
+      if (url.includes(':4431/')) throw new DOMException('Blocked', 'SecurityError');
+      super(url);
+    }
+  }
+  const open = opener({
+    WebTransport: undefined,
+    WebSocket: RacingWebSocket,
+    fetchConfig: async () => {
+      const n = ++fetches;
+      await new Promise(r => setTimeout(r, 5));
+      return { webTransport: null, webSocket: { port: 4430 + n, tls: false } };
+    },
+  });
+  const s1 = open(), s2 = open();
+  const retries = [];
+  for (const sock of [s1, s2]) {
+    sock.addEventListener('error', () => {
+      retries.push(open());
+    });
+  }
+  for (let i = 0; i < 50 && FakeWebSocket.made.length < 2; i++) await new Promise(r => setTimeout(r, 2));
+  assert.equal(fetches, 2, 'both retries share the single refresh fetch');
+  assert.equal(retries.length, 2);
+  assert.equal(FakeWebSocket.made[0].url, 'ws://arena.test:4432/arena');
+  assert.equal(FakeWebSocket.made[1].url, 'ws://arena.test:4432/arena');
 });
