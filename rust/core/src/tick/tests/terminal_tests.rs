@@ -334,7 +334,14 @@ fn an_endless_match_takes_arrivals_and_departures_and_never_finishes_early() {
     // for C in the same tick.
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 10.0);
-    scenario.state.actors.insert(C, actor(Presence::Pending));
+    // C's seat was last held by someone facing another way.
+    scenario.state.actors.insert(
+        C,
+        Actor {
+            aim: 2.0,
+            ..actor(Presence::Pending)
+        },
+    );
     scenario.body(BodyId::Actor(C), body(300.0));
     scenario.state.actors.insert(D, actor(Presence::Pending));
     scenario.body(BodyId::Actor(D), body(600.0));
@@ -358,6 +365,7 @@ fn an_endless_match_takes_arrivals_and_departures_and_never_finishes_early() {
         Observation::Arrive {
             actor: C,
             at: [10.0, 0.0],
+            aim: 0.0,
         },
     );
     // Neither applies twice: an absent actor cannot depart, nor an active one arrive.
@@ -367,6 +375,7 @@ fn an_endless_match_takes_arrivals_and_departures_and_never_finishes_early() {
         Observation::Arrive {
             actor: A,
             at: [500.0, 0.0],
+            aim: 0.0,
         },
     );
     let swapped = game.step(&rules).unwrap();
@@ -386,6 +395,9 @@ fn an_endless_match_takes_arrivals_and_departures_and_never_finishes_early() {
     assert!(!swapped.changes.poses.contains_key(&BodyId::Actor(A)));
 
     // With no contestant left, an endless match still runs; an arrival onto an occupied spot takes the nearest clear one.
+    // A seat reused after its occupant aimed elsewhere faces the newcomer's way.
+    assert_eq!(game.state().actors[&C].aim, 0.0);
+    assert_eq!(swapped.changes.poses[&BodyId::Actor(C)].angle, 0.0);
     observe(&mut game, 2, Observation::Depart { actor: C });
     let empty = game.step(&rules).unwrap();
     assert!(!has(&empty, Fact::Finished));
@@ -401,6 +413,7 @@ fn an_endless_match_takes_arrivals_and_departures_and_never_finishes_early() {
         Observation::Arrive {
             actor: A,
             at: [10.0, 0.0],
+            aim: 0.0,
         },
     );
     observe(
@@ -409,6 +422,7 @@ fn an_endless_match_takes_arrivals_and_departures_and_never_finishes_early() {
         Observation::Arrive {
             actor: C,
             at: [10.0, 0.0],
+            aim: 0.0,
         },
     );
     // An arrival cancelled by a departure in the same tick never enters.
@@ -418,6 +432,7 @@ fn an_endless_match_takes_arrivals_and_departures_and_never_finishes_early() {
         Observation::Arrive {
             actor: D,
             at: [400.0, 0.0],
+            aim: 0.0,
         },
     );
     observe(&mut game, 3, Observation::Depart { actor: D });

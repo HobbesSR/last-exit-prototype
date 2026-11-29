@@ -88,8 +88,11 @@ pub enum Spawn {
 pub enum ActorArrival {
     Respawn,
     Transit(StationId),
-    /// An absent actor entering near a point (`Observation::Arrive`).
-    Arrival(Point),
+    /// An absent actor entering near a point, facing an aim (`Observation::Arrive`).
+    Arrival {
+        at: Point,
+        aim: f64,
+    },
 }
 
 /// The source and its canonical local ordinal identify a placement, independently of where
@@ -364,8 +367,8 @@ pub struct Commit {
     pub facts: Vec<Fact>,
     pub(super) charging: super::interaction::ChargeChanges,
     pub(super) instant_rails: Vec<(ActorId, super::Transit)>,
-    /// Absent actors entering at the nearest clear spot to a point (`Observation::Arrive`).
-    pub(super) arrivals: Vec<(ActorId, Point)>,
+    /// Absent actors entering at the nearest clear spot to a point, facing an aim (`Observation::Arrive`).
+    pub(super) arrivals: Vec<(ActorId, Point, f64)>,
 }
 
 #[derive(Debug)]
@@ -800,7 +803,8 @@ pub(super) fn sync(
                     destination,
                 });
             }
-            ActorArrival::Arrival(_) => {}
+            // The newcomer faces its own way, not the seat's last occupant's.
+            ActorArrival::Arrival { aim, .. } => record.aim = aim,
         }
     }
     for (id, (item, body)) in additions.items {

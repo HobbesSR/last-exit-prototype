@@ -168,6 +168,46 @@ test('a resume replacing a live connection starts the yard input afresh, where t
   } finally { await h.service.close(); }
 });
 
+test('a role change carries a next-tick input across placement and keeps the acknowledgement (review 1207)', async () => {
+  const w = createWaiting(waitingYard());
+  await w.ready;
+  try {
+    enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
+    stepWaiting(w);
+    for (let seq = 0; seq < 4; seq++) { assert.equal(waitingInput(w, 'a', { seq, tick: w.tick + 1, x: 1 }), true); stepWaiting(w); }
+    assert.equal(w.players[0].lastSeq, 3);
+    // Seq 4 is stamped for the tick the new seat is still arriving in.
+    assert.equal(waitingInput(w, 'a', { seq: 4, tick: w.tick + 1, x: 0, y: 1 }), true);
+    changeWaiting(w, 'a', 'gladiator', 'specter');
+    stepWaiting(w);
+    const arrived = { ...w.players[0] };
+    assert.equal(arrived.lastSeq, 3, 'the placement frame keeps what the connection had acknowledged');
+    stepWaiting(w);
+    assert.equal(w.players[0].lastSeq, 4, 'the carried input is spent on the first tick the body is in');
+    for (let i = 0; i < 3; i++) stepWaiting(w);
+    assert.ok(w.players[0].y > arrived.y, 'and walks the way it asked');
+  } finally { w.dispose(); }
+});
+
+test("a reused seat faces its newcomer's way, not its last occupant's (review 1207)", async () => {
+  const w = createWaiting(waitingYard());
+  await w.ready;
+  try {
+    enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
+    stepWaiting(w);
+    waitingInput(w, 'a', { seq: 0, tick: w.tick + 1, aim: 2 });
+    stepWaiting(w);
+    assert.equal(w.players[0].heading, 2);
+    leaveWaiting(w, 'a');
+    stepWaiting(w);
+    const n = enterWaiting(w, 'n', 'contestant', 'warden', 'Nia');
+    assert.equal(w.seats.get('n'), 0, 'the seat a held');
+    stepWaiting(w);
+    assert.equal(n.heading, 0);
+    assert.equal(waitingView(w, 'n').bodies[0].angle, 0);
+  } finally { w.dispose(); }
+});
+
 test('position continuity against obstacles uses actual physics radius (#975 review 771, 773)', async () => {
   const w = createWaiting(waitingYard());
   await w.ready;

@@ -379,7 +379,6 @@ impl Scenario {
             seed,
             time_limit,
             endless: self.endless,
-            roster: Roster::default(),
             tick: 0,
             ids,
             input: InputState::default(),
@@ -406,15 +405,22 @@ impl Scenario {
 /// What a tick's observations hand on: dev teleports already applied, and the roster changes the apply makes.
 struct Observed {
     teleported: Vec<(BodyId, u32)>,
-    arrivals: Vec<(ActorId, Point)>,
+    arrivals: Vec<(ActorId, Point, f64)>,
     departures: Vec<ActorId>,
 }
 
-/// The arrivals and departures a tick applies, in observation order: set by the step for its apply, empty between ticks.
-#[derive(Default)]
+/// The arrivals and departures a tick applies, in observation order.
 struct Roster {
-    arrivals: Vec<(ActorId, Point)>,
+    arrivals: Vec<(ActorId, Point, f64)>,
     departures: Vec<ActorId>,
+}
+
+/// What a tick's intake hands its apply besides the effects: the intake's facts, the state before the tick, and the
+/// roster changes its observations made.
+struct Intaken {
+    facts: Vec<Fact>,
+    start: output::Before,
+    roster: Roster,
 }
 
 /// How far a teleported body may sit inside static geometry: `canOccupy`'s tolerance
@@ -435,7 +441,6 @@ pub struct Match {
     time_limit: Tick,
     /// Only the time limit ends it: no escape or loss of the last contestant does (the waiting yard, #1428).
     endless: bool,
-    roster: Roster,
     tick: Tick,
     ids: Ids,
     input: InputState,
@@ -629,12 +634,20 @@ impl Match {
             &intents,
         );
         intake_facts.extend(writes.facts);
-        self.roster = Roster {
-            arrivals,
-            departures,
-        };
-        let (mut changes, mut discontinuities) =
-            self.apply(tick, mechanics, &solved, effects, intake_facts, start);
+        let (mut changes, mut discontinuities) = self.apply(
+            tick,
+            mechanics,
+            &solved,
+            effects,
+            Intaken {
+                facts: intake_facts,
+                start,
+                roster: Roster {
+                    arrivals,
+                    departures,
+                },
+            },
+        );
         for (body, request) in teleported {
             if let Some(pose) = self.bodies.pose(body) {
                 changes.poses.insert(body, pose);
@@ -676,7 +689,7 @@ impl Match {
     /// them with the tick's other lifecycle changes.
     fn observe(&mut self, inbound: &[Inbound]) -> Observed {
         let mut teleported = Vec::new();
-        let mut arrivals = Vec::new();
+        let mut arrivals: Vec<(ActorId, Point, f64)> = Vec::new();
         let mut departures = Vec::new();
         let mut request = 0u32;
         for entry in inbound {
@@ -712,14 +725,14 @@ impl Match {
                         teleported.push((body, ordinal));
                     }
                 }
-                Observation::Arrive { actor, at } => {
+                Observation::Arrive { actor, at, aim } => {
                     let absent = self.state.actors.get(&actor).is_some_and(|record| {
                         record.presence == Presence::Pending && record.respawn_at.is_none()
                     });
-                    if absent && at[0].is_finite() && at[1].is_finite() {
+                    if absent && at[0].is_finite() && at[1].is_finite() && aim.is_finite() {
                         // A later arrival of the same actor in the tick replaces an earlier one.
-                        arrivals.retain(|&(other, _)| other != actor);
-                        arrivals.push((actor, at));
+                        arrivals.retain(|&(other, ..)| other != actor);
+                        arrivals.push((actor, at, aim));
                     }
                 }
                 Observation::Depart { actor } => {
@@ -727,7 +740,7 @@ impl Match {
                         departures.push(actor);
                     } else {
                         // Leaving before an arrival in the same tick has placed it cancels the arrival.
-                        arrivals.retain(|&(other, _)| other != actor);
+                        arrivals.retain(|&(other, ..)| other != actor);
                     }
                 }
             }
@@ -942,10 +955,13 @@ impl Match {
         mechanics: &M,
         solved: &Solved,
         mut effects: Effects<M::Claim, M::Placement>,
-        mut facts: Vec<Fact>,
-        start: output::Before,
+        intaken: Intaken,
     ) -> (Changes, Vec<Discontinuity>) {
-        let roster = std::mem::take(&mut self.roster);
+        let Intaken {
+            mut facts,
+            start,
+            roster,
+        } = intaken;
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
         let deaths = apply::merge(&mut self.state, self.seed, tick, &mut effects);
         let mut commit = Commit {

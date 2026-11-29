@@ -696,6 +696,7 @@ fn every_inbound() -> Vec<Inbound> {
         Inbound::Observation(Observation::Arrive {
             actor: C,
             at: [5.0, -6.0],
+            aim: 1.25,
         }),
         Inbound::Observation(Observation::Depart { actor: B }),
         Inbound::Carried(Carried::Impulse {

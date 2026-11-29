@@ -162,8 +162,8 @@ export type Observation =
   | { kind: 'join'; actor: number; kit?: Kit; botLabel?: BotLabel }
   | { kind: 'leave'; actor: number }
   | { kind: 'teleport'; body: BodyRef; to: Point }
-  /** An absent actor enters at the nearest clear spot to `at`; the waiting yard's arrivals (#1428). */
-  | { kind: 'arrive'; actor: number; at: Point }
+  /** An absent actor enters at the nearest clear spot to `at`, facing `aim`; the waiting yard's arrivals (#1428). */
+  | { kind: 'arrive'; actor: number; at: Point; aim: number }
   /** An active actor leaves at the end of the tick and becomes absent; the waiting yard's departures (#1428). */
   | { kind: 'depart'; actor: number };
 export type Carried =
@@ -707,7 +707,7 @@ function putInbound(w: Writer, inbound: Inbound): void {
         break;
       case 'leave': w.u32(3); w.actor(o.actor); break;
       case 'teleport': w.u32(4); w.body(o.body); w.point(o.to); break;
-      case 'arrive': w.u32(5); w.actor(o.actor); w.point(o.at); break;
+      case 'arrive': w.u32(5); w.actor(o.actor); w.point(o.at); w.raw(o.aim); break;
       case 'depart': w.u32(6); w.actor(o.actor); break;
     }
   } else {
@@ -1014,7 +1014,7 @@ function getInbound(r: Reader): Inbound {
         : kind === 1 ? { kind: 'inputLead', actor: r.actor(), ticks: r.u32() }
           : kind === 2 ? getJoin(r) : kind === 3 ? { kind: 'leave', actor: r.actor() }
             : kind === 4 ? { kind: 'teleport', body: r.body(), to: r.point() }
-              : kind === 5 ? { kind: 'arrive', actor: r.actor(), at: r.point() }
+              : kind === 5 ? { kind: 'arrive', actor: r.actor(), at: r.point(), aim: r.finite() }
                 : kind === 6 ? { kind: 'depart', actor: r.actor() } : r.fail('unknown observation tag');
       return { type: 'observation', observation };
     }

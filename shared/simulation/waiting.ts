@@ -63,6 +63,11 @@ export interface Waiting {
   seats: Map<PlayerId, number>;
   /** Seats given up since the last step, which the core frees at its end, so none is taken again before then. */
   released: Set<number>;
+  /**
+   * Input taken while a person's seat was still arriving, which the core could not spend: it becomes their command on
+   * the first tick their body is in, unless a newer one is due then.
+   */
+  carried: Map<PlayerId, PlayerInput>;
   capacity: WaitingCapacity;
   /** The roster `waitingSeats` last built, kept until someone arrives, changes or leaves, so an unchanged yard
    * hands out the same array and its serialized seats message is reused (server/room-views.js). */
@@ -115,6 +120,7 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
     slots: new Map(),
     seats: new Map(),
     released: new Set(),
+    carried: new Map(),
     capacity: capacity ?? { contestants: roster.contestants.length, gladiators: roster.gladiators.length },
     roster: null,
     arrivals: 0,
@@ -130,6 +136,7 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
       this.players = [];
       this.slots.clear();
       this.seats.clear();
+      this.carried.clear();
       this.roster = null;
     }
   };
@@ -178,7 +185,8 @@ function seat(w: Waiting, p: Player): void {
     const word = actorWord(p.role, i);
     if (taken.has(word)) continue;
     w.seats.set(p.id, word);
-    observe(w, { kind: 'arrive', actor: word, at: [p.x, p.y] });
+    // The body faces the person's own way, not the seat's last occupant's.
+    observe(w, { kind: 'arrive', actor: word, at: [p.x, p.y], aim: p.heading });
     return;
   }
 }
@@ -224,6 +232,7 @@ function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, con
     // Timing metadata only when present, so an unstamped waiting player carries no trace of it.
     if (continuing) for (const key of ['inputMargin', 'inputMarginNext', 'inputLeadTicks'] as const) if (old[key] !== undefined) p[key] = old[key];
     w.players[w.players.indexOf(old)] = p;
+    if (!continuing) w.carried.delete(id);
     if (old.role !== role) unseat(w, id);
     else if (!continuing && w.seats.has(id)) observe(w, { kind: 'join', actor: w.seats.get(id)! });
   } else {
@@ -241,6 +250,7 @@ function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, con
 export function leaveWaiting(w: Waiting, id: PlayerId): void {
   w.players = w.players.filter(p => p.id !== id);
   w.slots.delete(id);
+  w.carried.delete(id);
   w.roster = null;
   unseat(w, id);
 }
@@ -269,6 +279,8 @@ export function waitingSanitizedInput(w: Waiting, id: PlayerId, input: Sanitized
 /**
  * One tick: each seated person's due input goes to the core as a match's would, the core walks everyone, and what it
  * spent is acknowledged on each connection. Nothing else happens. Until the match is ready, input is spent standing still.
+ * A seat still arriving cannot spend this tick, so its due input is carried to the first tick its body is in, and the
+ * connection keeps its acknowledgement across the change of seat.
  */
 export function stepWaiting(w: Waiting): void {
   w.tick++;
@@ -280,8 +292,11 @@ export function stepWaiting(w: Waiting): void {
   const tick = w.tick - core.base, rows: Inbound[] = [];
   for (const p of w.players) {
     const word = w.seats.get(p.id);
-    if (word === undefined || !core.active.has(word)) continue;
-    const input = takeQueued(p, w.tick);
+    if (word === undefined) continue;
+    const due = takeQueued(p, w.tick), held = w.carried.get(p.id);
+    const input = held && (!due || (due.seq ?? -1) <= (held.seq ?? -1)) ? held : due;
+    if (!core.active.has(word)) { if (input) w.carried.set(p.id, input); continue; }
+    w.carried.delete(p.id);
     if (input) rows.push({ type: 'command', command: { actor: word, source: 'player', tick, seq: input.seq!,
       input: { ...emptyInput(), movement: [input.x ?? 0, input.y ?? 0], aim: input.aim ?? null, sneak: input.sneak === true } } });
   }
@@ -289,7 +304,9 @@ export function stepWaiting(w: Waiting): void {
   core.match.step();
   // As a match's receive boundary acknowledges (`tick-boundary.ts`), by seat rather than roster label.
   for (const p of w.players) {
-    const word = w.seats.get(p.id), sequence = word === undefined ? -1 : core.match.acknowledgedActor(word) ?? -1;
+    // A seat the core has spent nothing for yet (a new one, after a resume's reset or a role change) keeps what the
+    // connection last had acknowledged.
+    const word = w.seats.get(p.id), sequence = (word === undefined ? null : core.match.acknowledgedActor(word)) ?? p.lastSeq;
     if (sequence !== p.lastSeq) p.inputStalled = 0;
     else if (word !== undefined && core.active.has(word)) p.inputStalled = (p.inputStalled ?? 0) + 1;
     p.lastSeq = sequence;

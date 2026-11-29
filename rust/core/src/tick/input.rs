@@ -95,11 +95,12 @@ pub enum Observation {
         body: BodyId,
         to: Point,
     },
-    /// An absent actor (pending, with no respawn due) enters the match at the nearest clear spot to `at`, through the
-    /// tick's placement. The waiting yard's arrivals (#1428); a match never sends it.
+    /// An absent actor (pending, with no respawn due) enters the match at the nearest clear spot to `at`, facing
+    /// `aim`, through the tick's placement. The waiting yard's arrivals (#1428); a match never sends it.
     Arrive {
         actor: ActorId,
         at: Point,
+        aim: f64,
     },
     /// An active actor leaves the match at the end of the tick, as an elimination would but with no event, and
     /// becomes absent (pending, with no respawn). The waiting yard's departures (#1428); a match never sends it.

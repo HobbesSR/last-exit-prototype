@@ -104,7 +104,7 @@
 //! | Event | id, tick, fact tag, fact payload ([`FACT_PAYLOAD`] 6) |
 //! | Inbound | [`INBOUND_STRIDE`] 32: tag (Command 0, Observation 1, Carried 2), payload (31) |
 //! | Command payload | actor, source, tick, seq, input ([`INPUT_WORDS`] 27) |
-//! | Observation payload | tag (ViewLag 0, InputLead 1, Join 2, Leave 3, Teleport 4, Arrive 5, Depart 6), then actor and ticks; actor and kit option (2); actor; body and `to`; actor and `at`; actor |
+//! | Observation payload | tag (ViewLag 0, InputLead 1, Join 2, Leave 3, Teleport 4, Arrive 5, Depart 6), then actor and ticks; actor and kit option (2); actor; body and `to`; actor, `at` and aim; actor |
 //! | Carried payload | tag (Impulse 0, KillReward 1, GateObserved 2), then body and impulse; actor; actor, gate, open, locked |
 //! | Input | movement, aim option (2), sneak, attack, utility slot option (2), skill, interact, target option (present, tag Extraction 0, Station 1, Gate 2, Item 3, value), slot option (2), move slot option (present, from, to), drop option (present, tag Selected 0 or Slot 1, slot), reload, drop-ammo option (present, family, count), transit option (2) |
 //! | Discontinuity | [`DISCONTINUITY_STRIDE`] 4: tag (Placed 0, Warped 1, Removed 2, DevWarped 3), body, request (zero padding except DevWarped) |
@@ -1637,10 +1637,11 @@ pub fn put_inbound(w: &mut Vec<f64>, inbound: &Inbound) {
                     w.body(body);
                     w.point(to);
                 }
-                Observation::Arrive { actor, at } => {
+                Observation::Arrive { actor, at, aim } => {
                     w.int(5u32);
                     w.actor(actor);
                     w.point(at);
+                    w.push(aim);
                 }
                 Observation::Depart { actor } => {
                     w.int(6u32);
@@ -1711,6 +1712,7 @@ pub fn get_inbound(r: &mut Reader) -> Result<Inbound> {
                 5 => Observation::Arrive {
                     actor: r.actor()?,
                     at: r.point()?,
+                    aim: r.finite()?,
                 },
                 6 => Observation::Depart { actor: r.actor()? },
                 _ => return r.fail("unknown observation tag"),
