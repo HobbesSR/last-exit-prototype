@@ -13,17 +13,18 @@ import { openArea } from './helpers/arena.js';
 import { readArchive } from './helpers/recordings.js';
 import { identifyItems, registeredItemId as itemId, itemLabel } from './helpers/item-identity.js';
 import { now } from './helpers/scenario.js';
+import { reloadingRules, withReloading } from './helpers/reloading-content.js';
 
-const AMMO = contentById('content-ammo-1');
+const AMMO = withReloading(contentById('content-7'));
 const arena = () => ({ width: 600, height: 400,
   playableArea: openArea(600, 400, 100),
   obstacles: [], gates: [], hazards: [], spawns: [{ x: 120, y: 200 }, { x: 400, y: 200 }],
   stations: [], chargers: [], sensors: [], items: [], traps: [],
   buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] });
-const content = (id = 'content-ammo-1') => ({ ...structuredClone(contentById(id)), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
+const content = (reloading = reloadingRules()) => ({ ...withReloading(contentById('content-7'), false), ...(reloading ? { reloading: structuredClone(reloading) } : {}), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
 /** A physics match on the arena, disposed when test `t` ends. */
-async function fixture(t, id, map = arena()) {
-  const s = await createGame(17, map, content(id));
+async function fixture(t, reloading = reloadingRules(), map = arena()) {
+  const s = await createGame(17, map, content(reloading));
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
   return { s, p: s.players[0], q: s.players[1] };
@@ -34,13 +35,13 @@ const step = s => { identifyItems(s); return stepRaw(s); };
 const snapshot = s => { identifyItems(s); return snapshotRaw(s); };
 const tick = (s, p, input = {}) => { setInput(s, p.id, { seq: ++seq, ...input }); step(s); };
 
-test('reloading is opt-in on the one physics rules version, requires item instances and leaves loot-1 without reserves', async t => {
+test('reloading is opt-in on the one physics rules version, requires item instances and leaves non-reloading content without reserves', async t => {
   const { s, p } = await fixture(t);
   assert.equal(s.version, PHYSICS_VERSION);
   assert.deepEqual(p.reserves, { pistol: 0, rifle: 0, shell: 0 });
-  const { s: loot } = await fixture(t, 'content-loot-1');
-  assert.equal(loot.version, PHYSICS_VERSION);
-  assert.equal(loot.players[0].reserves, undefined);
+  const { s: plain } = await fixture(t, null);
+  assert.equal(plain.version, PHYSICS_VERSION);
+  assert.equal(plain.players[0].reserves, undefined);
   assert.throws(() => createGameRecord(17, arena(), { ...content(), itemInstances: undefined }), /item instances required/);
 });
 
@@ -160,7 +161,7 @@ test('the owner sees reserves and reload progress; other players and older conte
   assert.ok(shown, 'the med kit on the ground is shown');
   frame.items = frame.items.filter(item => item.id !== shown.id);
   assert.ok(!playerView(s, frame, q.id).items.some(item => item.id === shown.id), 'an item removed in place is not');
-  const plain = createGameRecord(17, arena(), content('content-7'));
+  const plain = createGameRecord(17, arena(), content(null));
   assert.equal(Object.hasOwn(snapshot(plain).players[0], 'reserves'), false);
 });
 

@@ -18,6 +18,7 @@ import { playerView, projectView, viewSourceOf } from '../shared/simulation/visi
 import { createFrameEncoder, createRecordingReader } from '../shared/recording-format.ts';
 import { SCHEMA } from '../shared/recording.ts';
 import { arena } from './helpers/arena.js';
+import { withReloading } from './helpers/reloading-content.js';
 import { checkFrame, checkKnowledge, checkProjection, checkRecords } from './helpers/tick-frame.js';
 import { now } from './helpers/scenario.js';
 
@@ -49,7 +50,7 @@ async function game(adjust = () => {}) {
       { id: 'i2', kind: 'access', x: 360, y: 400 }, { id: 'i3', kind: 'ammo', family: 'shell', count: 5, x: 390, y: 400 }],
     traps: [{ id: 't0', kind: 'mine', x: 1200, y: 300, homeX: 1200, homeY: 300, heading: 0, offset: 0, cooldown: 3, spent: false }],
     spawns: [{ x: 150, y: 300 }, { x: 200, y: 300 }], hunterSpawns: [{ x: 500, y: 300 }] });
-  const c = structuredClone(contentById('content-ammo-1'));
+  const c = withReloading(contentById('content-7'));
   c.roster = { contestants: ['C0', 'C1'], gladiators: [{ name: 'G', kit: 'striker' }] };
   adjust(c);
   return createGame(11, map, c);
@@ -472,7 +473,7 @@ test("the core's projection keeps arranged effects aligned and redecides when a 
   const { map } = arena({ cols: 14, rows: 3, seed: 11,
     items: [{ id: 'i0', kind: 'med', x: 160, y: 290 }],
     spawns: [{ x: 150, y: 290 }, { x: 2500, y: 290 }], hunterSpawns: [{ x: 1300, y: 290 }] });
-  const c = structuredClone(contentById('content-ammo-1'));
+  const c = withReloading(contentById('content-7'));
   c.roster = { contestants: ['C0', 'C1'], gladiators: [{ name: 'G', kit: 'striker' }] };
   const s = await createGame(11, map, c);
   try {

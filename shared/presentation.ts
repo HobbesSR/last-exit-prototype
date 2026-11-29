@@ -94,7 +94,17 @@ export function readPresentation(value: unknown, expectedContentId?: string): Co
   });
 }
 
+/**
+ * Labels for retired physics-era content sets (`content-loot-1`, `content-ammo-1`, #1427):
+ * both descended from `content-7` and shared its display metadata.
+ */
+const RETIRED: ReadonlyMap<string, ContentPresentation> = new Map(
+  ['content-loot-1', 'content-ammo-1'].map(contentId => [contentId, freeze({ ...describeContent(contentById('content-7')), contentId })]),
+);
+
 function retained(contentId: string): ContentPresentation | null {
+  const retired = RETIRED.get(contentId);
+  if (retired) return retired;
   try { return describeContent(contentById(contentId)); } catch { return null; }
 }
 

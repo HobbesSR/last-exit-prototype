@@ -174,15 +174,10 @@ impl Combat {
         let tick = command.tick;
         let id = command.actor;
         let inventory = writes.inventories.get(&id).unwrap_or(&actor.inventory);
-        let (kind, rounds, quality) = inventory.selected_weapon()?;
+        let (kind, rounds, _) = inventory.selected_weapon()?;
         if rounds == 0 {
             return None;
         }
-        let multiplier = if self.items.quality_damage {
-            [1.0, 1.08, 1.16, 1.24, 1.32][usize::from(quality.clamp(1, 5) - 1)]
-        } else {
-            1.0
-        };
         let weapon = &self.rules.weapons[kind as usize];
         let aim = input.aim.unwrap_or(actor.aim);
         writes
@@ -199,7 +194,7 @@ impl Combat {
                 source: Entity::Actor(id),
                 position,
                 velocity: [cos(angle) * weapon.speed, sin(angle) * weapon.speed],
-                damage: weapon.damage * multiplier,
+                damage: weapon.damage,
                 active_from: tick,
                 expires_at: tick.saturating_add(weapon.life.saturating_sub(1)),
             };

@@ -34,8 +34,6 @@ export interface Context {
   grid: { cols: number; rows: number };
   /** Whether the content keeps discovery. Off, contestants keep no memory, as the old game attaches none. */
   discovery: boolean;
-  /** Tiered content displays weapon quality even at its base tier. */
-  weaponQuality: boolean;
 }
 
 /** The context of a match set up from `s`, read from the game as the loader left it, before the first step. */
@@ -44,7 +42,7 @@ export function contextOf(s: Game, match: TickMatch): Context {
   for (const item of s.items) metadata.set(item.id, { nodeId: item.nodeId, tier: item.tier });
   const shapes = new Map(s.players.map((p, slot) => [match.ids.actorAtSlot[slot]!, { inventory: p.inventory !== undefined, reserves: p.reserves !== undefined }] as const));
   return { ids: match.ids, metadata, shapes, grid: discoveryGrid(s.map),
-    discovery: s.content.discovery === true, weaponQuality: s.content.lootTiers !== undefined };
+    discovery: s.content.discovery === true };
 }
 
 export const remaining = (deadline: Tick, tick: Tick): Tick => Math.max(0, deadline - tick);
@@ -60,26 +58,26 @@ function set<T extends object, K extends keyof T>(target: T, key: K, value: T[K]
   if (value === undefined) delete target[key]; else target[key] = value;
 }
 
-function equipmentFields(e: Equipment, weaponQuality: boolean): Pick<InventoryItem, 'kind'> & Record<string, unknown> {
-  const quality = e.quality === 1 && !(weaponQuality && e.kind.kind === 'firearm') ? {} : { quality: e.quality };
+function equipmentFields(e: Equipment): Pick<InventoryItem, 'kind'> & Record<string, unknown> {
+  const quality = e.quality === 1 ? {} : { quality: e.quality };
   switch (e.kind.kind) {
     case 'firearm': return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
     case 'cell': return { kind: 'cell', charge: e.kind.charge, ...quality };
     case 'stack': return { kind: e.kind.utility === 'medkit' ? 'med' : 'shield', count: e.kind.count, ...quality };
   }
 }
-function lootFields(loot: Loot, weaponQuality: boolean): Record<string, unknown> {
+function lootFields(loot: Loot): Record<string, unknown> {
   switch (loot.kind) {
     case 'accessKey': return { kind: 'access' };
     case 'ammo': return { kind: 'ammo', family: loot.family, count: loot.count };
-    case 'equipment': return equipmentFields(loot.equipment, weaponQuality);
+    case 'equipment': return equipmentFields(loot.equipment);
   }
 }
-const carriedOf = (c: CarriedItem, weaponQuality: boolean): InventoryItem => ({ ...equipmentFields(c.equipment, weaponQuality), instanceId: c.id, lineageId: c.lineage }) as InventoryItem;
+const carriedOf = (c: CarriedItem): InventoryItem => ({ ...equipmentFields(c.equipment), instanceId: c.id, lineageId: c.lineage }) as InventoryItem;
 
 /** A ground record at `at`: its body's pose when placed, else where it waits. */
 export function groundOf(ctx: Context, id: number, item: CoreGround, at: Point): GroundItem {
-  const record = { id, x: at[0], y: at[1], ...lootFields(item.loot, ctx.weaponQuality) } as GroundItem & Record<string, unknown>;
+  const record = { id, x: at[0], y: at[1], ...lootFields(item.loot) } as GroundItem & Record<string, unknown>;
   if (item.lineage !== null) record.lineageId = item.lineage as never;
   if (item.droppedBy !== null) record.droppedBy = ctx.ids.playerOfActor.get(item.droppedBy);
   if (item.pickupReadyAt > 0) record.pickupAfter = item.pickupReadyAt;
@@ -97,7 +95,7 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   set(p, 'viewLagTicks', a.viewLag > 0 ? a.viewLag : undefined);
   const inv = a.inventory;
   if (shape.inventory) {
-    p.inventory = inv.slots.map(slot => slot ? carriedOf(slot, ctx.weaponQuality) : null);
+    p.inventory = inv.slots.map(slot => slot ? carriedOf(slot) : null);
     p.selectedSlot = inv.selected;
     const item = p.inventory[inv.selected];
     p.weapon = item?.kind === 'weapon' ? WEAPON_ORDER.indexOf(item.weaponType) + 1 : 0;

@@ -6,6 +6,7 @@ import { physicsRuntime } from '../shared/simulation/physics-runtime.ts';
 import { matchSetup, TickMatch, createTickMatch } from '../shared/simulation/tick-match.ts';
 import { emptyInput, foldChanges } from '../shared/simulation/tick-codec.ts';
 import { arena } from './helpers/arena.js';
+import { withReloading } from './helpers/reloading-content.js';
 
 // The loader half of the live adapter (27.2 "Live adapter (3d.1)"): a small real game, mapped into the new tick's setup.
 // One game serves the mapping assertions; the refusals each mutate it, so they share it too (it is only read from).
@@ -24,8 +25,8 @@ async function game() {
     traps: [{ id: 't0', kind: 'mine', x: 1200, y: 300, homeX: 1200, homeY: 300, heading: 0, offset: 0, cooldown: 3, spent: false },
       { id: 't1', kind: 'spider', x: 1250, y: 300, homeX: 1260, homeY: 310, heading: 1, offset: 0, cooldown: 0, spent: false }],
     spawns: [{ x: 150, y: 300 }, { x: 200, y: 300 }], hunterSpawns: [{ x: 1000, y: 300 }] });
-  // The ammo content (reloading, weapon quality), so ammo loot is valid.
-  const content = structuredClone(contentById('content-ammo-1'));
+  // Arrange reloading directly so ammo loot is valid.
+  const content = withReloading(contentById('content-7'));
   content.roster = { contestants: ['C0', 'C1'], gladiators: [{ name: 'G', kit: 'striker' }] };
   return createGame(11, map, content);
 }

@@ -354,7 +354,7 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
     anything that uses the core.
   - **The first call.** The loader reads `adapter_version` before anything else. That is the version of the contract
     between the module and its adapter; the live match's `match_*` exports and their adapter bumps (including
-    `match_setup_error_at`/`match_setup_error_reason` at version 57) are owned in
+    `match_setup_error_at`/`match_setup_error_reason` at version 57, and `ItemRules` dropping `qualityDamage` at version 58) are owned in
     [27.2](27.2-tick-architecture.md#live-adapter-3d1).
   - **The loader** is `shared/core.ts`'s `loadCore`. It takes the bytes and checks the version; `initCore` and
     tests that build their own module both call it.

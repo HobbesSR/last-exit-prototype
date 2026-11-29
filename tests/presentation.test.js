@@ -66,6 +66,7 @@ test('recording headers resolve embedded, retained and unknown display in order'
   assert.deepEqual(resolve({ contentId: 'future-9', presentation: embedded }), ['embedded', 'future-9']);
   assert.equal(resolveRecordingPresentation({ contentId: 'future-9', presentation: embedded }).presentation.weapons[0].name, 'Future pistol');
   assert.deepEqual(resolve({ contentId: 'content-7' }), ['retained', 'content-7']);
+  assert.deepEqual(resolve({ contentId: 'content-loot-1' }), ['retained', 'content-loot-1']);
   assert.deepEqual(resolve({ contentId: 'content-ammo-1' }), ['retained', 'content-ammo-1']);
   assert.deepEqual(resolve({ contentId: 'content-7', presentation: embedded }), ['retained', 'content-7'], 'a mismatched descriptor is ignored');
   assert.deepEqual(resolve({ contentId: 'content-ammo-1', presentation: { contentId: 'content-ammo-1' } }), ['retained', 'content-ammo-1'], 'so is an invalid one');

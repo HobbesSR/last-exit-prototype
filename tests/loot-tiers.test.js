@@ -4,17 +4,17 @@ import { createGameRecord, createGame, disposePhysics, setInput, stateOf, step a
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { now } from './helpers/scenario.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, itemRoll, assignWeaponQualities, qualityDamage, STARTER_RESERVE } from '../shared/loot-tiers.ts';
+import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, itemRoll, STARTER_RESERVE } from '../shared/loot-tiers.ts';
 import { openArea } from './helpers/arena.js';
-import { identifyItems, itemLabel, registeredItemId as itemId, itemId as registerId } from './helpers/item-identity.js';
+import { identifyItems, itemId as registerId } from './helpers/item-identity.js';
 
-const LOOT = contentById('content-loot-1');
+const MIXES = [[70, 25, 5, 0, 0], [35, 45, 18, 2, 0], [10, 30, 40, 18, 2], [0, 10, 30, 45, 15], [0, 0, 10, 40, 50]];
 const arena = () => ({ width: 600, height: 400,
   playableArea: openArea(600, 400, 100),
   obstacles: [], gates: [], hazards: [], spawns: [{ x: 120, y: 200 }, { x: 400, y: 200 }],
   stations: [], chargers: [], sensors: [], items: [], traps: [],
   buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] });
-const content = (id = 'content-loot-1') => ({ ...structuredClone(contentById(id)), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
+const content = () => ({ ...structuredClone(contentById('content-7')), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
 /** A physics match on the arena (or `map`), disposed when test `t` ends. */
 const fixture = async (t, map) => {
   const s = await createGame(17, map ?? arena(), content());
@@ -44,7 +44,7 @@ test('boundary mapping: edges clamp into the outer zone, a map without extent is
 
 test('weighted draws match each mix over many samples and never pick a zero weight', () => {
   const N = 20000;
-  for (const weights of LOOT.lootTiers.mixes) {
+  for (const weights of MIXES) {
     const counts = [0, 0, 0, 0, 0], total = weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < N; i++) counts[qualityFromWeights(weights, itemRoll(4217, `item-${i}`)) - 1]++;
     for (const [q, w] of weights.entries()) {
@@ -61,56 +61,26 @@ test('item rolls are keyed by seed and id, not by order', () => {
   const rollId = registerId(item, 'item-4');
   assert.equal(itemRoll(9, rollId), itemRoll(9, rollId));
   assert.notEqual(itemRoll(9, rollId), itemRoll(10, rollId));
-  const map = arena(), weapons = [0, 1, 2, 3].map(i => ({ id: `item-${i}`, kind: 'weapon', weaponType: 'rifle', x: 590, y: 5 + i }));
-  const a = { seed: 5, content: LOOT, map, items: structuredClone(weapons) };
-  const b = { seed: 5, content: LOOT, map, items: structuredClone(weapons).reverse() };
-  identifyItems(a); identifyItems(b);
-  assignWeaponQualities(a); assignWeaponQualities(b);
-  const byId = s => Object.fromEntries(s.items.map(i => [itemLabel(s, i.id), i.quality]));
-  assert.deepEqual(byId(a), byId(b));
 });
 
-test('a live chain map: virtual columns are the generator zone tiers, only quality is added, the spawn kit is quality 1, and weapon quality rises with mix', () => {
+test('a live chain map: virtual columns are the generator zone tiers and default content assigns no quality', () => {
   const map = generatedMap(), loot = map.items.filter(item => item.nodeId);
   assert.ok(loot.length > 0, 'the map has generated loot'); // its amount is placeholder tuning (#1126), never asserted
   for (const item of loot) assert.equal(virtualZone(map, item).col + 1, item.tier, `${item.id} at ${item.x},${item.y}`);
-  // Item setup needs no engine, so the shared constructor stands in for a match.
   const plain = createGameRecord(9, structuredClone(map), defaultContent());
-  const s = createGameRecord(9, map, contentById('content-loot-1')), byMix = [[], [], [], [], []];
-  let kit = 0;
-  for (const [i, item] of s.items.entries()) {
-    assert.deepEqual({ ...item, quality: undefined }, { ...plain.items[i], quality: undefined }, 'only quality is added');
-    if (item.kind !== 'weapon') { assert.equal(item.quality, undefined); continue; }
-    if (s.map.spawns.some(sp => Math.hypot(item.x - sp.x, item.y - sp.y) <= STARTER_RESERVE)) { kit++; assert.equal(item.quality, 1, 'spawn kit'); }
-    else if (item.nodeId) byMix[spatialMix(virtualZone(s.map, item)) - 1].push(item.quality);
-  }
-  assert.ok(kit > 0, 'the map has a spawn kit');
-  // Non-entry regions in mix 1 roll loot too, and the #530 layouts place weapons there. Every sampled quality must be
-  // possible under that mix's weights, regardless of the chosen layout (#530).
-  for (const [mixIndex, qualities] of byMix.entries()) for (const quality of qualities)
-    assert.ok(Number.isInteger(quality) && quality >= 1 && quality <= 5 && LOOT.lootTiers.mixes[mixIndex][quality - 1] > 0,
-      `mix ${mixIndex + 1} sampled unsupported quality ${quality}`);
-  const means = byMix.slice(1).map(q => q.reduce((a, b) => a + b, 0) / q.length);
-  // A floor, so no mean is one roll. It is not a content target: denser region content leaves fewer clear
-  // loot sites, while the stored seed-9 arena still leaves enough weapons per mix for means to rise (#759).
-  assert.ok(byMix.slice(1).every(q => q.length >= 5), `weapons per mix: ${byMix.map(q => q.length)}`);
-  for (let i = 1; i < means.length; i++) assert.ok(means[i] > means[i - 1], `mean quality rises over mixes 2..5: ${means.map(m => m.toFixed(2))}`);
+  assert.ok(plain.items.every(i => i.quality === undefined));
+  assert.ok(plain.items.some(i => i.kind === 'weapon' && plain.map.spawns.some(sp => Math.hypot(i.x - sp.x, i.y - sp.y) <= STARTER_RESERVE)));
 });
 
 test('weapon quality is explicit: the default content assigns none and consumes the same RNG and item ids', () => {
   const map = arena();
   for (let i = 0; i < 6; i++) map.items.push({ id: `w-${i}`, kind: 'weapon', weaponType: 'rifle', x: 130 + i * 70, y: 40 + i * 60 });
   const plain = createGameRecord(4217, structuredClone(map), defaultContent());
-  const tiered = createGameRecord(4217, structuredClone(map), contentById('content-loot-1'));
   assert.ok(plain.items.every(i => i.quality === undefined));
-  assert.ok(tiered.items.filter(i => i.kind === 'weapon').every(i => Number.isInteger(i.quality)));
-  assert.equal(tiered.rng, plain.rng);
-  assert.equal(tiered.itemSerial, plain.itemSerial);
-  assert.equal(qualityDamage(plain.content, { quality: 5 }), 1);
   assert.throws(() => createGameRecord(1, arena(), { ...content(), itemInstances: undefined }), /item instances required/);
 });
 
-test('an authored quality is kept; quality scales damage only', async t => {
+test('an authored quality is kept without scaling damage', async t => {
   const map = arena();
   map.items.push({ id: 'rifle-q4', kind: 'weapon', weaponType: 'rifle', x: 120, y: 200, quality: 4 });
   const { s, p } = await fixture(t, map);
@@ -118,12 +88,12 @@ test('an authored quality is kept; quality scales damage only', async t => {
   // A pickup needs a tick that spends an input.
   setInput(s, p.id, { seq: 0 }); step(s);
   const carried = now(s, p).inventory.find(Boolean);
-  assert.deepEqual([carried.instanceId, carried.quality], [itemId(s, 'rifle-q4'), 4]);
+  assert.deepEqual([carried.instanceId, carried.quality], [registerId(s, 'rifle-q4'), 4]);
   setInput(s, p.id, { seq: 1, attack: true, aim: 0 }); step(s);
   const rifle = s.content.weapons.rifle;
   const { projectiles } = stateOf(s);
   assert.equal(projectiles.length, rifle.spread.length);
-  assert.ok(projectiles.every(b => b.damage === rifle.damage * 1.24), `damage ${projectiles.map(b => b.damage)}`);
+  assert.ok(projectiles.every(b => b.damage === rifle.damage), `damage ${projectiles.map(b => b.damage)}`);
   assert.equal(now(s, p).attackCd, rifle.cooldown);
 });
 
@@ -132,12 +102,12 @@ test('an authored quality is kept; quality scales damage only', async t => {
 test('the same match replays to identical quality-bearing frames', async t => {
   const run = async () => {
     const map = arena();
-    for (let i = 0; i < 6; i++) map.items.push({ id: `w-${i}`, kind: 'weapon', weaponType: 'scattergun', x: 130 + i * 70, y: 40 + i * 60 });
+    for (let i = 0; i < 6; i++) map.items.push({ id: `w-${i}`, kind: 'weapon', weaponType: 'scattergun', x: 130 + i * 70, y: 40 + i * 60, quality: (i % 5) + 1 });
     const { s, p } = await fixture(t, map), frames = [];
     for (let i = 0; i < 30; i++) { setInput(s, p.id, { seq: i + 1, x: 1, attack: i % 5 === 0, aim: 0 }); step(s); frames.push(JSON.stringify(snapshot(s))); }
     return frames;
   };
   const frames = await run();
   assert.deepEqual(await run(), frames);
-  assert.ok(JSON.parse(frames[0]).items.filter(i => i.kind === 'weapon').every(i => Number.isInteger(i.quality)));
+  assert.ok(JSON.parse(frames[0]).items.filter(i => i.kind === 'weapon' && i.quality > 1).length > 0);
 });

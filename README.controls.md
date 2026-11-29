@@ -12,8 +12,8 @@ Up: [README.md](README.md). Match rules and tuning defaults live in [docs/14-mat
 | Select equipment slot | `1` to `6` | Slot buttons |
 | Move / merge item | Drag between slots, or `M` then destination `1`–`6` | Drag between slots, or **Move / merge** then destination slot |
 | Drop equipment | Drag a slot onto the arena canvas, or `G` for selected slot | Drag a slot onto the arena canvas, or **Drop selected** |
-| Reload (`content-ammo-1` only) | `R` | **Reload** button |
-| Drop reserve ammo (`content-ammo-1` only) | Click a reserve chip | Tap a reserve chip |
+| Reload (when reloading is enabled) | `R` | **Reload** button |
+| Drop reserve ammo (when reloading is enabled) | Click a reserve chip | Tap a reserve chip |
 | Gladiator kit ability | `Q` | **Ability** button |
 | Interact (door / charge cell / extract / transit) | `E` (or click a destination ring in `content-10`+) | **Hand** button (or tap a destination ring) |
 | Sneak | Hold `Shift` | Hold **Stealth** (footprints) button |

@@ -6,6 +6,7 @@ import { contentById } from '../shared/simulation/content.ts';
 import { inputLeadFrom } from '../shared/simulation/input.ts';
 import { viewLagFrom } from '../shared/simulation/rewind.ts';
 import { arena } from './helpers/arena.js';
+import { withReloading } from './helpers/reloading-content.js';
 
 // The new tick's room-facing match (27.2 "The room-facing match (3d.3)"): what it records with each frame,
 // and that its frames record and project. The adapter's own checks are tick-adapter.test.js.
@@ -13,7 +14,7 @@ import { arena } from './helpers/arena.js';
 async function newMatch() {
   const { map } = arena({ cols: 6, rows: 4, seed: 5, spawns: [{ x: 150, y: 300 }, { x: 200, y: 300 }], hunterSpawns: [{ x: 500, y: 300 }],
     items: [{ id: 'i0', kind: 'med', x: 300, y: 400 }] });
-  const c = structuredClone(contentById('content-ammo-1'));
+  const c = withReloading(contentById('content-7'));
   c.roster = { contestants: ['C0', 'C1'], gladiators: [{ name: 'G', kit: 'striker' }] };
   return createMatch(5, 'small', map, c, {});
 }

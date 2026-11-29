@@ -1007,7 +1007,6 @@ fn sample_setup() -> Setup {
         rules: spread,
         items: ItemRules {
             reloading: true,
-            quality_damage: true,
             drops: DropTuning {
                 ground_capacity: 99,
                 optional_body_capacity: 7,

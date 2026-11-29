@@ -9,7 +9,6 @@ import { defaultContent } from './content.ts';
 import { clearRoute } from './geometry.ts';
 import { createDiscovery, attachDiscovery, discover } from '../discovery.ts';
 import { initializeItemInstances } from '../item-instances.ts';
-import { assignWeaponQualities } from '../loot-tiers.ts';
 import { loadMapWeapons, seedAmmo } from './ammo.ts';
 import type { Game, GameMap, ItemAllocator, ItemId, Kit, MatchMap, Player, PlayerId, PlayerInput, Role } from '../types.ts';
 import type { CoreSight } from '../sight-core.ts';
@@ -59,7 +58,6 @@ export function createGameRecord(seed: number, map: GameMap, content = defaultCo
   s.content = Object.freeze({ ...content, itemInstances });
   const rest = loadMapWeapons(s);
   initializeItemInstances(s);
-  assignWeaponQualities(s);
   seedAmmo(s, rest);
   if (content.discovery) {
     for (const p of s.players) {

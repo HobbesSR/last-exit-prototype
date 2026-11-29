@@ -60,7 +60,7 @@ export const DYNAMIC_BODY_CAPACITY = 128;
 /** `ItemRules`' and `Inventory`'s baked tables (`tick/inventory.rs`, `tick/combat.rs`), which content must equal. */
 const BAKED = Object.freeze({
   weaponCapacity: [192, 360, 96], magazine: [12, 30, 6], reserveCapacity: [72, 120, 30], reloadTicks: [20, 30, 30],
-  qualityDamage: [1, 1.08, 1.16, 1.24, 1.32], discoveryCell: 192,
+  discoveryCell: 192,
 });
 
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
@@ -135,7 +135,6 @@ function checkBaked(s: Game): void {
   AMMO_FAMILIES.forEach((family, i) => {
     if (c.reloading && c.reloading.reserves[family] !== BAKED.reserveCapacity[i]) refuse(`${family} reserve capacity differs from the new tick's ${BAKED.reserveCapacity[i]}`);
   });
-  if (c.lootTiers && !BAKED.qualityDamage.every((m, i) => c.lootTiers!.damage[i] === m)) refuse('loot tier damage differs from the new tick\'s multipliers');
   if (DISCOVERY_CELL_SIZE !== BAKED.discoveryCell) refuse('the discovery cell size differs from the new tick\'s');
   if (UTILITY_RULES.medHealth !== 40 || UTILITY_RULES.shieldAmount !== 30) refuse('utility amounts differ from the new tick\'s');
 }
@@ -169,7 +168,7 @@ function tuningOf(s: Game): Tuning {
       hearing: c.hearing ? { ranges: [c.hearing.ranges.pistol ?? 0, c.hearing.ranges.rifle ?? 0, c.hearing.ranges.scattergun ?? 0],
         ticks: c.hearing.ticks, width: s.map.width, height: s.map.height } : null,
     },
-    items: { reloading: c.reloading !== undefined, qualityDamage: c.lootTiers !== undefined,
+    items: { reloading: c.reloading !== undefined,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },
     interactions: { chargeTicks: c.cellChargeTicks, transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0 },

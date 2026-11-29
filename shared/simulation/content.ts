@@ -98,20 +98,6 @@ const CONTENT_6: MatchContent = {
 const SHIPPED: Record<string, MatchContent> = { 'content-6': CONTENT_6 };
 // Gladiators plan trips across regions over the portal graph, a leg at a time (#682); otherwise content-6.
 SHIPPED['content-7'] = { ...SHIPPED['content-6'], id: 'content-7', hunterPlanning: 'portals' };
-// Weapon quality (L1; #443, 14) over the shipped set, selectable and not the default (#920); the weights and damage-only multipliers are 41.1's provisional proposal.
-SHIPPED['content-loot-1'] = { ...SHIPPED['content-7'], id: 'content-loot-1', lootTiers: {
-  mixes: [[70, 25, 5, 0, 0], [35, 45, 18, 2, 0], [10, 30, 40, 18, 2], [0, 10, 30, 45, 15], [0, 0, 10, 40, 50]],
-  damage: [1, 1.08, 1.16, 1.24, 1.32],
-} };
-// Reloading (L2; #444, 14) over weapon quality. Magazines, reserves and times are 41.1's placeholders; the user will rebalance ammo (17.3 Q4).
-SHIPPED['content-ammo-1'] = { ...SHIPPED['content-loot-1'], id: 'content-ammo-1', reloading: {
-  weapons: {
-    pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
-    rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
-    scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
-  },
-  reserves: { pistol: 72, rifle: 120, shell: 30 },
-} };
 // Gunfire is heard (#684); otherwise content-7. Placeholders, deliberately detuned (17.3 #26): ranges far beyond a fair
 // game's, so gladiators hear shots on today's maps, set by `tools/navigation/hunter-report.mjs` (42.22); four seconds' fade.
 SHIPPED['content-8'] = { ...SHIPPED['content-7'], id: 'content-8', hearing: { ticks: 4 * 20, ranges: { pistol: 8000, rifle: 10000, scattergun: 12000 } } };

@@ -49,8 +49,8 @@ test('shipped content ids return independent deeply frozen copies, and retired i
   assert.ok(Object.isFrozen(six.roster.gladiators[0]));
   assert.throws(() => { six.roster.gladiators.push({ name: 'NOPE', kit: 'warden' }); }, TypeError);
   assert.deepEqual(current.roster, six.roster);
-  // The legacy mover's sets are retired (#920); recordings that name them are labelled from presentation.ts.
-  for (const id of ['content-1', 'content-5', 'content-equipment-1', 'missing-content']) assert.throws(() => contentById(id), RangeError, id);
+  // The legacy mover's sets and the deprecated loot/ammo forks (#920, #1427) are retired; recordings that name them are labelled from presentation.ts.
+  for (const id of ['content-1', 'content-5', 'content-equipment-1', 'content-loot-1', 'content-ammo-1', 'missing-content']) assert.throws(() => contentById(id), RangeError, id);
 });
 
 test('compatibility exports are detached copies of the shipped tables', () => {
