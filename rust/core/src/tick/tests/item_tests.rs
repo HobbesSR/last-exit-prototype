@@ -1,5 +1,28 @@
 use super::*;
 
+fn reloading_tuning() -> ReloadTuning {
+    ReloadTuning {
+        magazines: [
+            MagazineTuning {
+                family: AmmoFamily::Pistol,
+                capacity: 12,
+                reload_ticks: 20,
+            },
+            MagazineTuning {
+                family: AmmoFamily::Rifle,
+                capacity: 30,
+                reload_ticks: 30,
+            },
+            MagazineTuning {
+                family: AmmoFamily::Shell,
+                capacity: 6,
+                reload_ticks: 30,
+            },
+        ],
+        reserve_capacity: [72, 120, 30],
+    }
+}
+
 fn add_actor(scenario: &mut Scenario, id: ActorId, x: f64) {
     scenario.state.actors.insert(id, actor(Presence::Active));
     scenario.body(BodyId::Actor(id), body(x));
@@ -335,7 +358,7 @@ fn duplicate_magazines_and_loose_ammo_fill_reserves_without_changing_loaded_roun
     );
     let mut game = scenario.start(30, 10);
     let mut rules = Combat::default();
-    rules.items.reloading = true;
+    rules.items.reloading = Some(reloading_tuning());
     let tick = game.step(&rules).unwrap();
     for (actor, item, count) in [(A, weapon, 2), (C, ammo, 5)] {
         assert!(has(&tick, Fact::Pickup { actor, item, count }));
@@ -459,7 +482,7 @@ fn reload_completes_before_fire_and_matching_drops_win_over_new_reloads() {
         .reserves = [4, 7, 0];
     let mut game = scenario.start(31, 30);
     let mut rules = Combat::default();
-    rules.items.reloading = true;
+    rules.items.reloading = Some(reloading_tuning());
     submit(
         &mut game,
         A,
@@ -668,7 +691,7 @@ fn bodiless_death_drops_keep_value_and_are_claimable_next_tick() {
         },
     );
     let mut rules = Combat::default();
-    rules.items.reloading = true;
+    rules.items.reloading = Some(reloading_tuning());
     rules.items.drops.ground_capacity = 0;
     rules.items.drops.body_capacity = 3; // One free slot cannot admit an overlapping fallback.
     let tick = game.step(&rules).unwrap();
@@ -737,7 +760,9 @@ fn a_utility_charge_is_spent_before_damage_and_heal_merge() {
             },
         );
     }
-    let tick = game.step(&Combat::default()).unwrap();
+    let mut rules = Combat::default();
+    rules.items.med_health = 35.0;
+    let tick = game.step(&rules).unwrap();
     assert!(has(
         &tick,
         Fact::UtilityUsed {
@@ -753,7 +778,7 @@ fn a_utility_charge_is_spent_before_damage_and_heal_merge() {
         }
     ));
     assert!(game.state().active(A));
-    assert_eq!(game.state().actors[&A].hp, 26.0);
+    assert_eq!(game.state().actors[&A].hp, 21.0);
     assert!(game.state().actors[&A].inventory.selected_item().is_none());
 }
 
@@ -792,11 +817,12 @@ fn pickups(tick: &CompletedTick) -> usize {
 fn a_duplicate_firearm_tops_up_to_capacity_and_the_rest_stays_on_the_ground() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 20.0);
-    equip(&mut scenario, A, 0, 10, pistol(190));
+    equip(&mut scenario, A, 0, 10, pistol(140));
     let spare = ItemId(40);
     add_loot(&mut scenario, spare, 24.0, loot(pistol(7)));
     let mut game = scenario.start(30, 10);
-    let rules = Combat::default();
+    let mut rules = Combat::default();
+    rules.items.weapon_capacity[WeaponKind::Pistol as usize] = 142;
     let tick = game.step(&rules).unwrap();
     assert!(has(
         &tick,
@@ -812,7 +838,7 @@ fn a_duplicate_firearm_tops_up_to_capacity_and_the_rest_stays_on_the_ground() {
         ItemId(10),
         "the carried instance keeps its identity"
     );
-    assert_eq!(held[0].unwrap().equipment.kind, pistol(192));
+    assert_eq!(held[0].unwrap().equipment.kind, pistol(142));
     assert_eq!(
         held.iter().flatten().count(),
         1,
@@ -971,7 +997,7 @@ fn death_drops_every_reserve_family_and_the_magazines_and_ends_a_reload() {
         },
     );
     let mut rules = Combat::default();
-    rules.items.reloading = true;
+    rules.items.reloading = Some(reloading_tuning());
     rules.items.drops.ground_capacity = 0;
     rules.items.drops.body_capacity = 3;
     let tick = game.step(&rules).unwrap();
@@ -1033,7 +1059,7 @@ fn ammo_fills_a_reserve_with_six_full_slots_and_a_full_reserve_leaves_the_pile()
     );
     let mut game = scenario.start(30, 10);
     let mut rules = Combat::default();
-    rules.items.reloading = true;
+    rules.items.reloading = Some(reloading_tuning());
     let tick = game.step(&rules).unwrap();
     assert!(has(
         &tick,
@@ -1076,7 +1102,7 @@ fn an_interaction_never_swaps_out_the_selected_item_for_a_duplicate_firearm() {
         add_loot(&mut scenario, spare, 23.0, loot(pistol(7)));
         let mut game = scenario.start(30, 10);
         let mut rules = Combat::default();
-        rules.items.reloading = reloading;
+        rules.items.reloading = reloading.then(reloading_tuning);
         submit(
             &mut game,
             A,

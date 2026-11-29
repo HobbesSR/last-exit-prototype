@@ -72,8 +72,10 @@
 //!   duration, cooldown, standoff, target distance, break distance), boost duration and cooldown,
 //!   three weapons (damage, speed, life, cooldown, spread count, then [`MAX_SPREAD`] spread words),
 //!   four melee damages, Warden, Specter and respawn ticks, the hearing option (present, three
-//!   ranges, ticks, width, height), item rules (reloading, quality damage, ground, optional and
-//!   body capacity, drop reserve), interaction rules (charge ticks, transit base, transit per unit), then mine
+//!   ranges, ticks, width, height, cell size), item rules (three weapon capacities, the reloading
+//!   option with three magazine records [family, capacity, reload ticks] and three reserve
+//!   capacities, heal and shield amounts, ground, optional and body capacity, drop reserve),
+//!   interaction rules (charge ticks, transit base, transit per unit), then mine
 //!   (trigger, blast, damage, world impulse, actor impulse limit), turret (range, cooldown, speed,
 //!   damage, life), flame (cycle, warn, fire, interval, range, cone, damage) and spider (leash,
 //!   acquire, step, grapple, cooldown, stun, damage).
@@ -161,7 +163,7 @@ pub const SURFACE_ROW: usize = 11;
 pub const MAX_SPREAD: usize = 8;
 const WEAPON_TUNING_WORDS: usize = 5 + MAX_SPREAD;
 pub const TUNING_WORDS: usize =
-    8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 7 + 5 + 3 + 5 + 5 + 7 + 7;
+    8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 8 + 22 + 3 + 5 + 5 + 7 + 7;
 
 /// Why a buffer did not decode: the word it stopped at and what was wrong.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -2107,13 +2109,26 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     w.int(rules.warden_cooldown);
     w.int(rules.specter_cooldown);
     w.int(rules.respawn_ticks);
-    put_option(w, 6, rules.hearing.as_ref(), |w, hearing| {
+    put_option(w, 7, rules.hearing.as_ref(), |w, hearing| {
         w.extend(hearing.ranges);
         w.int(hearing.ticks);
-        w.extend([hearing.width, hearing.height]);
+        w.extend([hearing.width, hearing.height, hearing.cell_size]);
     });
     let items = &combat.items;
-    w.flag(items.reloading);
+    for capacity in items.weapon_capacity {
+        w.int(capacity);
+    }
+    put_option(w, 12, items.reloading.as_ref(), |w, tuning| {
+        for magazine in &tuning.magazines {
+            put_pick(w, &FAMILIES, &magazine.family);
+            w.int(magazine.capacity);
+            w.int(magazine.reload_ticks);
+        }
+        for capacity in tuning.reserve_capacity {
+            w.int(capacity);
+        }
+    });
+    w.extend([items.med_health, items.shield_amount]);
     w.size(items.drops.ground_capacity);
     w.size(items.drops.optional_body_capacity);
     w.size(items.drops.body_capacity);
@@ -2202,16 +2217,36 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
     rules.warden_cooldown = r.u32()?;
     rules.specter_cooldown = r.u32()?;
     rules.respawn_ticks = r.u32()?;
-    rules.hearing = r.option(6, |r| {
-        Ok(Hearing {
+    rules.hearing = r.option(7, |r| {
+        let hearing = Hearing {
             ranges: [r.finite()?, r.finite()?, r.finite()?],
             ticks: r.u32()?,
             width: r.finite()?,
             height: r.finite()?,
-        })
+            cell_size: r.finite()?,
+        };
+        if hearing.cell_size <= 0.0 {
+            return r.fail("hearing cell size must be positive");
+        }
+        Ok(hearing)
     })?;
     let items = ItemRules {
-        reloading: r.bool()?,
+        weapon_capacity: [r.u32()?, r.u32()?, r.u32()?],
+        reloading: r.option(12, |r| {
+            let magazine = |r: &mut Reader| -> Result<MagazineTuning> {
+                Ok(MagazineTuning {
+                    family: r.pick(&FAMILIES)?,
+                    capacity: r.u32()?,
+                    reload_ticks: r.u32()?,
+                })
+            };
+            Ok(ReloadTuning {
+                magazines: [magazine(r)?, magazine(r)?, magazine(r)?],
+                reserve_capacity: [r.u32()?, r.u32()?, r.u32()?],
+            })
+        })?,
+        med_health: r.finite()?,
+        shield_amount: r.finite()?,
         drops: DropTuning {
             ground_capacity: r.u32()? as usize,
             optional_body_capacity: r.u32()? as usize,

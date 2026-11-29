@@ -79,13 +79,30 @@ test('a completed reload transfers min(missing, reserve) once and keeps unused l
   for (let i = 0; i < 25; i++) tick(s, p);
   assert.deepEqual([now(s, p).inventory[0].ammo, now(s, p).reserves.pistol], [12, 13], 'transferred once; no auto-reload');
 
-  const short = await fixture(t);
-  short.p.inventory[0] = pistol(5); short.p.reserves.pistol = 3;
-  tick(short.s, short.p, { reload: true });
-  for (let i = 0; i < 20; i++) tick(short.s, short.p);
-  assert.deepEqual([now(short.s, short.p).inventory[0].ammo, now(short.s, short.p).reserves.pistol], [8, 0], 'a short reserve loads what it has');
-  tick(short.s, short.p, { reload: true });
-  assert.equal(now(short.s, short.p).reload, null, 'nothing to load: no reload starts');
+  const tuning = reloadingRules();
+  tuning.weapons.pistol = { family: 'shell', magazine: 7, reloadTicks: 2 };
+  tuning.reserves.shell = 4;
+  const map = arena();
+  map.items.push({ id: 'shells', kind: 'ammo', family: 'shell', count: 10, x: 140, y: 200 });
+  const custom = await fixture(t, tuning, map);
+  custom.p.inventory[0] = pistol(2); custom.p.reserves.pistol = 3;
+  tick(custom.s, custom.p, { interact: true });
+  assert.equal(now(custom.s, custom.p).reserves.shell, 4);
+  assert.equal(stateOf(custom.s).items.find(item => item.family === 'shell').count, 6);
+  tick(custom.s, custom.p, { reload: true });
+  tick(custom.s, custom.p);
+  assert.equal(now(custom.s, custom.p).inventory[0].ammo, 2);
+  tick(custom.s, custom.p);
+  const partial = now(custom.s, custom.p);
+  assert.deepEqual([partial.inventory[0].ammo, partial.reserves.pistol, partial.reload], [6, 3, null],
+    'a short reserve loads what it has from the configured family');
+  tick(custom.s, custom.p, { reload: true });
+  tick(custom.s, custom.p);
+  tick(custom.s, custom.p);
+  const loaded = now(custom.s, custom.p);
+  assert.deepEqual([loaded.inventory[0].ammo, loaded.reserves.pistol, loaded.reload], [7, 3, null]);
+  tick(custom.s, custom.p, { reload: true });
+  assert.equal(now(custom.s, custom.p).reload, null, 'a full magazine cannot reload');
 });
 
 test('movement continues while reloading, and the reload completes on the move', async t => {

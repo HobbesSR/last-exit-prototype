@@ -1,19 +1,34 @@
-use super::{AmmoFamily, ItemId, Tick, WeaponKind};
+use super::{AmmoFamily, ItemId, ItemRules, Tick, WeaponKind};
 
 pub const SLOT_COUNT: usize = 6;
 const STACK_CAPACITY: u32 = 3;
-const WEAPON_CAPACITY: [u32; 3] = [192, 360, 96];
-const MAGAZINE_CAPACITY: [u32; 3] = [12, 30, 6];
-const RESERVE_CAPACITY: [u32; 3] = [72, 120, 30];
-const RELOAD_TICKS: [Tick; 3] = [20, 30, 30];
 
 impl WeaponKind {
-    pub fn family(self) -> AmmoFamily {
+    pub(super) fn default_ammo_family(self) -> AmmoFamily {
         match self {
             Self::Pistol => AmmoFamily::Pistol,
             Self::Rifle => AmmoFamily::Rifle,
             Self::Scattergun => AmmoFamily::Shell,
         }
+    }
+}
+
+pub struct MagazineTuning {
+    pub family: AmmoFamily,
+    pub capacity: u32,
+    pub reload_ticks: Tick,
+}
+
+pub struct ReloadTuning {
+    /// Indexed by weapon kind.
+    pub magazines: [MagazineTuning; 3],
+    /// Indexed by ammo family.
+    pub reserve_capacity: [u32; 3],
+}
+
+impl ReloadTuning {
+    pub(super) fn magazine(&self, kind: WeaponKind) -> &MagazineTuning {
+        &self.magazines[kind as usize]
     }
 }
 
@@ -91,21 +106,17 @@ impl Transfer {
     }
 }
 
-pub(super) fn weapon_capacity(kind: WeaponKind) -> u32 {
-    WEAPON_CAPACITY[kind as usize]
-}
-
 impl Inventory {
-    pub(super) fn reloadable_rounds(&self, kind: WeaponKind, rounds: u32) -> u32 {
+    pub(super) fn reloadable_rounds(&self, magazine: &MagazineTuning, rounds: u32) -> u32 {
         available(
-            self.reserves[kind.family() as usize],
+            self.reserves[magazine.family as usize],
             rounds,
-            MAGAZINE_CAPACITY[kind as usize],
+            magazine.capacity,
         )
     }
 
-    pub(super) fn reserve_room(&self, family: AmmoFamily) -> u32 {
-        RESERVE_CAPACITY[family as usize].saturating_sub(self.reserves[family as usize])
+    pub(super) fn reserve_room(&self, family: AmmoFamily, tuning: &ReloadTuning) -> u32 {
+        tuning.reserve_capacity[family as usize].saturating_sub(self.reserves[family as usize])
     }
 
     pub fn selected_item(&self) -> Option<CarriedItem> {
@@ -212,6 +223,7 @@ impl Inventory {
         &mut self,
         tick: Tick,
         stunned: bool,
+        tuning: Option<&ReloadTuning>,
     ) -> Option<(WeaponKind, u32)> {
         self.cancel_changed_reload();
         if stunned {
@@ -219,14 +231,16 @@ impl Inventory {
         }
         let reload = self.reload.filter(|reload| tick >= reload.ready_at)?;
         self.reload = None;
+        let tuning = tuning?;
         let item = self.slots[reload.slot as usize]
             .as_mut()
             .expect("validated reload");
         let EquipmentKind::Firearm { kind, rounds } = &mut item.equipment.kind else {
             return None;
         };
-        let reserve = &mut self.reserves[kind.family() as usize];
-        let take = available(*reserve, *rounds, MAGAZINE_CAPACITY[*kind as usize]);
+        let magazine = tuning.magazine(*kind);
+        let reserve = &mut self.reserves[magazine.family as usize];
+        let take = available(*reserve, *rounds, magazine.capacity);
         *reserve -= take;
         *rounds += take;
         Some((*kind, take))
@@ -236,21 +250,17 @@ impl Inventory {
         &mut self,
         tick: Tick,
         stunned: bool,
-        enabled: bool,
+        tuning: &ReloadTuning,
     ) -> Option<Reload> {
         let (kind, rounds, _) = self.selected_weapon()?;
-        if !enabled
-            || stunned
-            || self.reload.is_some()
-            || rounds >= MAGAZINE_CAPACITY[kind as usize]
-            || self.reserves[kind.family() as usize] == 0
-        {
+        let magazine = tuning.magazine(kind);
+        if stunned || self.reload.is_some() || self.reloadable_rounds(magazine, rounds) == 0 {
             return None;
         }
         let reload = Reload {
             slot: self.selected,
             item: self.selected_item()?.id,
-            ready_at: tick.saturating_add(RELOAD_TICKS[kind as usize]),
+            ready_at: tick.saturating_add(magazine.reload_ticks),
         };
         self.reload = Some(reload);
         Some(reload)
@@ -268,7 +278,7 @@ impl Inventory {
         id: ItemId,
         lineage: ItemId,
         loot: Loot,
-        reloading: bool,
+        rules: &ItemRules,
     ) -> Option<Transfer> {
         let equipment = match loot {
             Loot::AccessKey => {
@@ -276,7 +286,7 @@ impl Inventory {
                 return Some(Transfer::whole(1));
             }
             Loot::Ammo { family, count } => {
-                let taken = self.take_reserve(family, count, reloading)?;
+                let taken = self.take_reserve(family, count, rules.reloading.as_ref()?)?;
                 return Some(if taken == count {
                     Transfer::whole(taken)
                 } else {
@@ -297,13 +307,13 @@ impl Inventory {
                     && matches!(item.equipment.kind, EquipmentKind::Firearm { kind: held, .. } if held == kind)
             })
         {
-            let taken = if reloading {
-                self.take_reserve(kind.family(), rounds, true)?
+            let taken = if let Some(tuning) = &rules.reloading {
+                self.take_reserve(tuning.magazine(kind).family, rounds, tuning)?
             } else {
                 let EquipmentKind::Firearm { rounds: held, .. } = &mut existing.equipment.kind else {
                     unreachable!("matched firearm");
                 };
-                let take = available(rounds, *held, WEAPON_CAPACITY[kind as usize]);
+                let take = available(rounds, *held, rules.weapon_capacity[kind as usize]);
                 *held += take;
                 take
             };
@@ -391,11 +401,16 @@ impl Inventory {
         }
     }
 
-    fn take_reserve(&mut self, family: AmmoFamily, count: u32, enabled: bool) -> Option<u32> {
+    fn take_reserve(
+        &mut self,
+        family: AmmoFamily,
+        count: u32,
+        tuning: &ReloadTuning,
+    ) -> Option<u32> {
         let index = family as usize;
+        let take = count.min(self.reserve_room(family, tuning));
         let reserve = &mut self.reserves[index];
-        let take = available(count, *reserve, RESERVE_CAPACITY[index]);
-        if !enabled || take == 0 {
+        if take == 0 {
             return None;
         }
         *reserve += take;

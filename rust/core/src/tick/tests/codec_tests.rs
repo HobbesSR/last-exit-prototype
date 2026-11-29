@@ -992,6 +992,7 @@ fn sample_setup() -> Setup {
             ticks: 40,
             width: 960.0,
             height: 480.0,
+            cell_size: 160.0,
         }),
         ..CombatRules::default()
     };
@@ -1006,7 +1007,29 @@ fn sample_setup() -> Setup {
         movement,
         rules: spread,
         items: ItemRules {
-            reloading: true,
+            weapon_capacity: [140, 340, 100],
+            reloading: Some(ReloadTuning {
+                magazines: [
+                    MagazineTuning {
+                        family: AmmoFamily::Shell,
+                        capacity: 9,
+                        reload_ticks: 18,
+                    },
+                    MagazineTuning {
+                        family: AmmoFamily::Rifle,
+                        capacity: 24,
+                        reload_ticks: 34,
+                    },
+                    MagazineTuning {
+                        family: AmmoFamily::Pistol,
+                        capacity: 8,
+                        reload_ticks: 31,
+                    },
+                ],
+                reserve_capacity: [60, 100, 40],
+            }),
+            med_health: 35.0,
+            shield_amount: 25.0,
             drops: DropTuning {
                 ground_capacity: 99,
                 optional_body_capacity: 7,

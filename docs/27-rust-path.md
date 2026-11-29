@@ -271,7 +271,7 @@ The state flip (`#1066`, `#1214`) and subsequent governing-tick cutover (`#1282`
 
 **Dev Physics Lab:** `/dev/physics` uses the same [match tick as the room](27.2-tick-architecture.md#physics-lab-1391). Its setup springs and on-demand solver diagnostics are exercised by `tests/physics-playtest.browser.mjs`.
 
-**Baked vs. configured tuning:** `actions_configure` is gone. `tick/items.rs` currently bakes utility amounts (`40` health, `30` shield), and `shared/simulation/tick-match.ts` (`checkBaked`) checks equality against `UTILITY_RULES` and content tables (`#1424` tracks carrying the remaining constants in `Tuning`).
+**Item and hearing tuning.** Match setup carries the weapon and reload tables from content, utility amounts from `UTILITY_RULES`, and the hearing grid's cell size from `DISCOVERY_CELL_SIZE`. [27.2](27.2-tick-architecture.md#live-adapter-3d1) owns the setup contract.
 
 **Two copies on purpose (retained TypeScript callers).** These remaining callers still use a TypeScript rule alongside the core. Any rule change must update both implementations until the named issue resolves ownership:
 
@@ -353,8 +353,7 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
   - **When.** `initCore` instantiates once per process (per thread in the server's room workers), memoized, before
     anything that uses the core.
   - **The first call.** The loader reads `adapter_version` before anything else. That is the version of the contract
-    between the module and its adapter; the live match's `match_*` exports and their adapter bumps (including
-    `match_setup_error_at`/`match_setup_error_reason` at version 57, and `ItemRules` dropping `qualityDamage` at version 58) are owned in
+    between the module and its adapter. The live match's `match_*` exports and setup layouts through adapter version 59 are owned in
     [27.2](27.2-tick-architecture.md#live-adapter-3d1).
   - **The loader** is `shared/core.ts`'s `loadCore`. It takes the bytes and checks the version; `initCore` and
     tests that build their own module both call it.

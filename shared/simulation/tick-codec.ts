@@ -303,6 +303,7 @@ export interface HookTuning {
   range: number; speed: number; maxForce: number; stiffness: number; damping: number; pullSpeed: number;
   duration: Tick; cooldown: Tick; standoff: number; targetDistance: number; breakDistance: number;
 }
+interface MagazineTuning { family: AmmoFamily; magazine: number; reloadTicks: Tick }
 export interface Tuning {
   movement: {
     motor: { baseSpeed: [number, number]; boost: [number, number]; stun: number; sneak: number; acceleration: number; braking: number };
@@ -318,9 +319,14 @@ export interface Tuning {
     wardenCooldown: Tick;
     specterCooldown: Tick;
     respawnTicks: Tick;
-    hearing: { ranges: [number, number, number]; ticks: Tick; width: number; height: number } | null;
+    hearing: { ranges: [number, number, number]; ticks: Tick; width: number; height: number; cellSize: number } | null;
   };
-  items: { reloading: boolean;
+  items: {
+    /** Pistol, rifle, scattergun. */
+    weaponCapacity: [number, number, number];
+    reloading: { magazines: [MagazineTuning, MagazineTuning, MagazineTuning]; reserveCapacity: [number, number, number] } | null;
+    medHealth: number;
+    shieldAmount: number;
     drops: { groundCapacity: number; optionalBodyCapacity: number; bodyCapacity: number; dropReserve: number } };
   interactions: { chargeTicks: Tick; transitBase: number; transitPerUnit: number };
   hazards: {
@@ -398,7 +404,7 @@ export const BODY_HEADER = 2 + 23;
 export const SURFACE_ROW = 11;
 export const MAX_SPREAD = 8;
 const WEAPON_TUNING_WORDS = 5 + MAX_SPREAD;
-export const TUNING_WORDS = 8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 7 + 5 + 3 + 5 + 5 + 7 + 7;
+export const TUNING_WORDS = 8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 8 + 22 + 3 + 5 + 5 + 7 + 7;
 
 const SAFE_INTEGER = 2 ** 53;
 const PRESENCE: readonly Presence[] = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
@@ -582,9 +588,18 @@ function putTuning(w: Writer, t: Tuning): void {
   }
   w.raw(...t.rules.meleeDamage);
   w.u32(t.rules.wardenCooldown); w.u32(t.rules.specterCooldown); w.u32(t.rules.respawnTicks);
-  w.option(6, t.rules.hearing, hearing => { w.raw(...hearing.ranges); w.u32(hearing.ticks); w.raw(hearing.width, hearing.height); });
+  w.option(7, t.rules.hearing, hearing => {
+    w.raw(...hearing.ranges); w.u32(hearing.ticks); w.raw(hearing.width, hearing.height, hearing.cellSize);
+  });
   const i = t.items, d = i.drops;
-  w.flag(i.reloading);
+  for (const capacity of i.weaponCapacity) w.u32(capacity);
+  w.option(12, i.reloading, tuning => {
+    for (const magazine of tuning.magazines) {
+      w.pick(FAMILIES, magazine.family, 'family'); w.u32(magazine.magazine); w.u32(magazine.reloadTicks);
+    }
+    for (const capacity of tuning.reserveCapacity) w.u32(capacity);
+  });
+  w.raw(i.medHealth, i.shieldAmount);
   w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
   w.u32(t.interactions.chargeTicks);
   w.raw(t.interactions.transitBase, t.interactions.transitPerUnit);

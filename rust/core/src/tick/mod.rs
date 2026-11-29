@@ -43,7 +43,8 @@ pub use input::{
 };
 pub use interaction::{InteractionClaim, InteractionIntent, InteractionRules};
 pub use inventory::{
-    CarriedItem, Equipment, EquipmentKind, Inventory, Loot, Reload, SLOT_COUNT, Utility,
+    CarriedItem, Equipment, EquipmentKind, Inventory, Loot, MagazineTuning, Reload, ReloadTuning,
+    SLOT_COUNT, Utility,
 };
 pub use items::{DropRequest, ItemClaim, ItemIntent, ItemRules};
 pub use motor::{MotorSurface, MotorTuning};
