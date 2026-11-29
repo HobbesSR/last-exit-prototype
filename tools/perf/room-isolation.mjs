@@ -88,7 +88,19 @@ function clientWorker() {
   const rpc = (method, fields = {}) => new Promise((resolve, reject) => {
     const id = ++next; pending.set(id, { resolve, reject }); worker.postMessage({ id, method, ...fields });
   });
-  return { ready, rpc, receipts, errors, async close() { try { await rpc('close'); } finally { closing = true; await worker.terminate(); } } };
+  let closePromise = null;
+  return {
+    ready,
+    rpc,
+    receipts,
+    errors,
+    close() {
+      if (!closePromise) {
+        closePromise = (async () => { try { await rpc('close'); } finally { closing = true; await worker.terminate(); } })();
+      }
+      return closePromise;
+    },
+  };
 }
 
 const gapsOf = (times, from, to) => {
