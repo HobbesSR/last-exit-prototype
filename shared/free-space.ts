@@ -1,7 +1,6 @@
-import ClipperLib from 'clipper-lib';
 import { IndexHeap } from './index-heap.ts';
 import { outline, rect, shapeOf, type Shape } from './shape.ts';
-import { CLIP_SCALE, canonicalRings, clipPath, strictlySimpleClipper, triangulateRings } from './shape-construction.ts';
+import { CLIP_SCALE, canonicalRings, clipPath, clipRings, offsetRings, triangulateRings, type Rings } from './shape-construction.ts';
 import { gateShape } from './gate-index.ts';
 import { playableAreaOf } from './playable-area.ts';
 import type { Box, CollisionMap, Vec2, World } from './types.ts';
@@ -53,29 +52,16 @@ export function triangulateFreeSpace(within: readonly Shape[], open: readonly Sh
 }
 
 /** `within ∩ open − blocked`, eroded by `clearance`, as strictly simple integer rings. */
-function erodedRings(within: readonly Shape[], open: readonly Shape[], blocked: readonly Shape[], clearance: World): ClipperLib.Paths {
-  const { PolyType, ClipType, PolyFillType, JoinType, EndType } = ClipperLib;
-  const area: ClipperLib.Paths = [], free: ClipperLib.Paths = [], eroded: ClipperLib.Paths = [], tidy: ClipperLib.Paths = [];
-  const meet = new ClipperLib.Clipper();
-  meet.AddPaths(within.map(clipPath), PolyType.ptSubject, true);
-  meet.AddPaths(open.map(clipPath), PolyType.ptClip, true);
-  meet.Execute(ClipType.ctIntersection, area, PolyFillType.pftNonZero, PolyFillType.pftNonZero);
-  const cut = new ClipperLib.Clipper();
-  cut.AddPaths(area, PolyType.ptSubject, true);
-  cut.AddPaths(blocked.map(clipPath), PolyType.ptClip, true);
-  cut.Execute(ClipType.ctDifference, free, PolyFillType.pftNonZero, PolyFillType.pftNonZero);
-  const erode = new ClipperLib.ClipperOffset(2, ARC_TOLERANCE * SCALE);
-  erode.AddPaths(free, JoinType.jtRound, EndType.etClosedPolygon);
-  erode.Execute(eroded, -(clearance + ERODE_MARGIN) * SCALE);
+function erodedRings(within: readonly Shape[], open: readonly Shape[], blocked: readonly Shape[], clearance: World): Rings {
+  const area = clipRings('intersection', within.map(clipPath), open.map(clipPath));
+  const free = clipRings('difference', area, blocked.map(clipPath));
+  const eroded = offsetRings(free, -(clearance + ERODE_MARGIN) * SCALE, ARC_TOLERANCE * SCALE);
   // Strictly simple: rings may share a vertex but never touch another ring's edge, as the triangulation requires.
-  const simple = strictlySimpleClipper();
-  simple.AddPaths(eroded, PolyType.ptSubject, true);
-  simple.Execute(ClipType.ctUnion, tidy, PolyFillType.pftNonZero, PolyFillType.pftNonZero);
-  return tidy.filter(ring => ring.length >= 3);
+  return clipRings('union', eroded, [], { strict: true }).filter(ring => ring.length >= 3);
 }
 
 /** The rings' triangulation, in world units, with a locator. */
-function meshOf(rings: ClipperLib.Paths, clearance: World): FreeSpace {
+function meshOf(rings: Rings, clearance: World): FreeSpace {
   const mesh = triangulateRings(rings);
   if (!mesh) return emptySpace(clearance);
   const points = Float64Array.from(mesh.coords, v => v / SCALE);
@@ -408,14 +394,14 @@ function readFreeSpaceTile(map: CollisionMap, box: Box, clearance: World, cacheT
   const window = { x: box.x - reach, y: box.y - reach, w: box.w + 2 * reach, h: box.h + 2 * reach };
   const blocked = nearInBucketOrder(cache.buckets, window).map(i => shapeOf(map.obstacles[i]!));
   const eroded = erodedRings([rect(window.x, window.y, window.w, window.h)], openGround(map, window), blocked, clearance);
-  let pieces: { rings: ClipperLib.Paths; gates: string[] }[] = [{ rings: clip(eroded, [clipPath(rect(box.x, box.y, box.w, box.h))], ClipperLib.ClipType.ctIntersection), gates: [] }];
+  let pieces: { rings: Rings; gates: string[] }[] = [{ rings: clip('intersection', eroded, [clipPath(rect(box.x, box.y, box.w, box.h))]), gates: [] }];
   // A door matters wherever a disk of the clearance would meet it closed: its outline widened by the erosion, squared off.
   for (const door of doors ?? widenedDoors(map, clearance)) {
     if (!meets(door.zone, box)) continue;
     const zone = [clipPath(rect(door.zone.x, door.zone.y, door.zone.w, door.zone.h))];
     pieces = pieces.flatMap(piece => [
-      { rings: clip(piece.rings, zone, ClipperLib.ClipType.ctDifference), gates: piece.gates },
-      { rings: clip(piece.rings, zone, ClipperLib.ClipType.ctIntersection), gates: [...piece.gates, door.id] },
+      { rings: clip('difference', piece.rings, zone), gates: piece.gates },
+      { rings: clip('intersection', piece.rings, zone), gates: [...piece.gates, door.id] },
     ]).filter(piece => piece.rings.length);
   }
   const rings = sharePoints(pieces.map(piece => canonicalRings(piece.rings)));
@@ -486,12 +472,9 @@ function unpackTile(packed: PackedTiles, box: Box, clearance: World): FreeTile |
   };
 }
 
-function clip(subject: ClipperLib.Paths, by: ClipperLib.Paths, type: ClipperLib.ClipType): ClipperLib.Paths {
-  const out: ClipperLib.Paths = [], clipper = strictlySimpleClipper();
-  clipper.AddPaths(subject, ClipperLib.PolyType.ptSubject, true);
-  clipper.AddPaths(by, ClipperLib.PolyType.ptClip, true);
-  clipper.Execute(type, out, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
-  return out.filter(ring => ring.length >= 3);
+/** A strictly simple cut on the grid, without degenerate rings. */
+function clip(kind: 'intersection' | 'difference', subject: Rings, by: Rings): Rings {
+  return clipRings(kind, subject, by, { strict: true }).filter(ring => ring.length >= 3);
 }
 
 /**
@@ -499,7 +482,7 @@ function clip(subject: ClipperLib.Paths, by: ClipperLib.Paths, type: ClipperLib.
  * meet along a stretch have the same points along it and their triangles join edge to edge. A door's
  * zone side can lie along a wall's eroded edge, which would otherwise meet it in a T.
  */
-function sharePoints(pieces: readonly ClipperLib.Paths[]): ClipperLib.Paths[] {
+function sharePoints(pieces: readonly Rings[]): Rings[] {
   if (pieces.length < 2) return [...pieces];
   return pieces.map((rings, i) => {
     const others = pieces.flatMap((other, j) => j === i ? [] : other.flat());

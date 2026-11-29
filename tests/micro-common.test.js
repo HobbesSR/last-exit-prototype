@@ -94,3 +94,10 @@ test('only the shape queries import the SAT library', () => {
   const users = reachedFrom('shared').filter(([, reached]) => reached.includes('sat')).map(([file]) => file);
   assert.deepEqual(users, ['shared/shape-queries.ts']);
 });
+
+// Shape construction is the only caller of the clipper, so a change of version or library touches one
+// file; the free-space index stays on the grid through its ring operations (22, #1186).
+test('only shape construction imports the clipper', () => {
+  const users = ['shared', 'map'].flatMap(dir => reachedFrom(dir)).filter(([, reached]) => reached.includes('clipper-lib')).map(([file]) => file);
+  assert.deepEqual(users, ['shared/shape-construction.ts']);
+});

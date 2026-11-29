@@ -20,6 +20,8 @@ import { cos, hypot } from './math.ts';
  * become polygons circumscribed a grid step wide of them, taken from the grid.
  */
 export const CLIP_SCALE = 256;
+/** A point on the construction grid, `CLIP_SCALE` steps per world unit. */
+export interface GridPoint { X: number; Y: number }
 /** World units per bucket when splitting ring edges at the vertices that lie on them. */
 const SPLIT_BUCKET = 64;
 
@@ -35,7 +37,7 @@ const edgesOf = (points: readonly Vec2[], path: ClipperLib.Path): InputEdge[] =>
 const emptySnap = (): Snap => ({ x: new Map(), y: new Map(), points: new Map(), edges: [] });
 
 /** A shape's outline as one integer ring, wound one way, so overlapping shapes add under the non-zero rule. */
-export function clipPath(shape: Shape): ClipperLib.Path {
+export function clipPath(shape: Shape): GridPoint[] {
   return ringOf(shape.kind === 'circle'
     // Circumscribed: each side touches the circle, so the polygon covers it.
     ? outline({ ...shape, r: shape.r / cos(Math.PI / CIRCLE_SEGMENTS) })
@@ -181,18 +183,53 @@ function screenedSimplePolygons(this: SimplePass): void {
 }
 
 /** A clipper whose output is strictly simple: rings may share a vertex but never touch another ring's edge. */
-export function strictlySimpleClipper(): ClipperLib.Clipper {
+function strictlySimpleClipper(): ClipperLib.Clipper {
   const clipper = new ClipperLib.Clipper();
   clipper.StrictlySimple = true;
   (clipper as unknown as { DoSimplePolygons: typeof screenedSimplePolygons }).DoSimplePolygons = screenedSimplePolygons;
   return clipper;
 }
 
-function execute(type: ClipperLib.ClipType, subject: ClipperLib.Paths, by: ClipperLib.Paths, fill = ClipperLib.PolyFillType.pftNonZero): ClipperLib.Paths {
-  const out: ClipperLib.Paths = [], clipper = new ClipperLib.Clipper();
+function execute(type: ClipperLib.ClipType, subject: ClipperLib.Paths, by: ClipperLib.Paths, fill = ClipperLib.PolyFillType.pftNonZero,
+  clipper = new ClipperLib.Clipper()): ClipperLib.Paths {
+  const out: ClipperLib.Paths = [];
   clipper.AddPaths(subject, ClipperLib.PolyType.ptSubject, true);
   clipper.AddPaths(by, ClipperLib.PolyType.ptClip, true);
   clipper.Execute(type, out, fill, ClipperLib.PolyFillType.pftNonZero);
+  return out;
+}
+
+/**
+ * Integer rings on the construction grid. This module is the clipper's only caller (22, #1186); a
+ * caller that stays on the grid, as the free-space index does (22.6.1), works on rings through the
+ * operations below. The type is the grid's, not the clipper's, so it holds if the clipper changes.
+ */
+export type Rings = GridPoint[][];
+
+const CLIP_TYPES = {
+  union: ClipperLib.ClipType.ctUnion,
+  intersection: ClipperLib.ClipType.ctIntersection,
+  difference: ClipperLib.ClipType.ctDifference,
+} as const;
+
+/**
+ * `subject` with `by` united, intersected or taken away, both under the non-zero rule. The result
+ * stays on the grid: no corner is put back where it truly is, as a construction's are. Strict
+ * output is strictly simple: rings may share a vertex but never touch another ring's edge.
+ */
+export function clipRings(kind: keyof typeof CLIP_TYPES, subject: Rings, by: Rings, { strict = false } = {}): Rings {
+  return execute(CLIP_TYPES[kind], subject, by, ClipperLib.PolyFillType.pftNonZero, strict ? strictlySimpleClipper() : new ClipperLib.Clipper());
+}
+
+/**
+ * Rings offset by `delta` grid steps, grown when positive and shrunk when negative, with round
+ * joins whose arcs fall within `arcTolerance` steps of true. A construction's margin is mitred
+ * instead (`subtract`).
+ */
+export function offsetRings(rings: Rings, delta: number, arcTolerance: number): Rings {
+  const out: Rings = [], offset = new ClipperLib.ClipperOffset(2, arcTolerance);
+  offset.AddPaths(rings, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
+  offset.Execute(out, delta);
   return out;
 }
 
@@ -373,7 +410,7 @@ function rectangleOf(points: readonly Vec2[]): Shape | undefined {
  * dropped, each ring started at its least point (by y, then x), and the rings sorted by it.
  * The clipper's own order follows its inputs', which would let geometry elsewhere change a tile.
  */
-export function canonicalRings(rings: ClipperLib.Paths): ClipperLib.Paths {
+export function canonicalRings(rings: Rings): Rings {
   const out: ClipperLib.Paths = [];
   for (const ring of rings) {
     let points = ring;
@@ -410,7 +447,7 @@ export interface RingMesh {
  * rings have fewer than three distinct points. The free-space index (22.6) meshes its ground
  * with it, and the convex breakdown merges its triangles.
  */
-export function triangulateRings(rings: ClipperLib.Paths): RingMesh | undefined {
+export function triangulateRings(rings: Rings): RingMesh | undefined {
   // Vertices, deduplicated, and the rings' edges between them.
   const index = new Map<string, number>(), coords: number[] = [];
   const vertex = (p: ClipperLib.IntPoint) => {

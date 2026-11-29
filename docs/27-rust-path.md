@@ -255,7 +255,9 @@ The adapter's shape, as the sight port settled it (adapter version 3):
 - **One function, not one scalar, per crossing:** a crossing returns a whole polygon, never a point.
 - **After it,** navigation ([22.6](22.6-hierarchical-navigation.md)) and the shape queries
   (`shared/shape-queries.ts`, [29](29-geometry-and-drawing.md)).
-  - **Before navigation:** settle whether the free-space mesh's clipping has one owner (#1186).
+  - **Free-space tiles are built in Node,** beside map generation, and the core reads them built (above), so
+    their clipping and triangulation are not part of a port. The clipper has one caller, shape construction
+    (#1186).
 
 Each module must match the current tests bit for bit before its TypeScript version is deleted. The TypeScript is
 deleted once its JavaScript callers have moved too. Until then, a module whose callers remain is kept on purpose,
