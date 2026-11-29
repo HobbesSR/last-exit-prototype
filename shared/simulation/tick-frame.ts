@@ -1,9 +1,8 @@
-import { templatesOf } from './boundary.ts';
-import { authoredProps } from './world-physics.ts';
+import { authoredProps, templatesOf } from './world-physics.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
 import { shareGatePublication } from './frame-gates.ts';
-import { addItemsFromCore, groundItem, indexGround, publishItems, removeItem, replaceItem, shareItemPublication } from './ground-items.ts';
+import { addItems, groundItem, indexGround, publishItems, removeItem, replaceItem, shareItemPublication } from './ground-items.ts';
 import { bodyKey, bodyOrder, PRESENTS_NOTHING } from './tick-codec.ts';
 import { event } from './event-records.ts';
 import { BodyLives, contextOf, groundOf, participantOf, present, projectileOf, writeActor, writeTrap } from './tick-records.ts';
@@ -128,7 +127,7 @@ export class TickFrames {
     };
     for (const item of s.items) if (byId.has(item.id)) place(item.id, [item.x, item.y]);
     for (const id of [...byId.keys()]) place(id);
-    addItemsFromCore(this.#ground as Game, ground);
+    addItems(this.#ground as Game, ...ground);
     // Published first, so the records are frozen and enter their cells now; a mutable record would wait loose and move
     // to its cell on the first query, one search of the loose list per record (review 1102).
     indexGround(publishItems(this.#ground as Game));
@@ -179,7 +178,7 @@ export class TickFrames {
     if (c.extraction) this.#slots = c.extraction.slots;
     if (c.hazardX !== null) this.#hazardX = c.hazardX;
     for (const gone of c.removed) {
-      if (gone.kind === 'item') { const item = groundItem(ground, gone.id as ItemId); if (item) removeItem(ground, item, true); }
+      if (gone.kind === 'item') { const item = groundItem(ground, gone.id as ItemId); if (item) removeItem(ground, item); }
       else if (gone.kind === 'projectile') this.#projectiles.delete(gone.id);
       else if (gone.kind === 'hook') this.hooks.delete(gone.id);
     }
@@ -188,14 +187,14 @@ export class TickFrames {
     const changed = new Map(c.items.map(e => [e.id, e.item] as const));
     for (const pose of c.poses) if (pose.body.kind === 'item' && !changed.has(pose.body.id)) {
       const old = groundItem(ground, pose.body.id as ItemId);
-      if (old && (old.x !== pose.at[0] || old.y !== pose.at[1])) replaceItem(ground, old, { ...old, x: pose.at[0], y: pose.at[1] }, true);
+      if (old && (old.x !== pose.at[0] || old.y !== pose.at[1])) replaceItem(ground, old, { ...old, x: pose.at[0], y: pose.at[1] });
     }
     for (const [id, record] of changed) {
       const old = groundItem(ground, id as ItemId), pose = at.get(`item:${id}`);
       const position = record.unplacedAt ?? pose ?? (old ? [old.x, old.y] as Point : undefined);
       if (!position) throw new RangeError(`tick-frame: ground item ${id} is placed with no pose`);
       const next = groundOf(ctx, id, record, position);
-      if (old) replaceItem(ground, old, next, true); else addItemsFromCore(ground, [next]);
+      if (old) replaceItem(ground, old, next); else addItems(ground, next);
       this.#serial(id);
     }
     for (const e of c.projectiles) this.#projectiles.set(e.id, e.projectile);
@@ -213,7 +212,7 @@ export class TickFrames {
   /** A roster place's outward label changed: ground records name their dropper by label, so they follow it. */
   relabel(previous: Player['id'], next: Player['id']): void {
     const ground = this.#ground as Game;
-    for (const item of [...ground.items]) if (item.droppedBy === previous) replaceItem(ground, item, { ...item, droppedBy: next }, true);
+    for (const item of [...ground.items]) if (item.droppedBy === previous) replaceItem(ground, item, { ...item, droppedBy: next });
   }
 
   /** A scenario's event on the last completed tick's frame, as if the tick had produced it: tests arrange with it. */

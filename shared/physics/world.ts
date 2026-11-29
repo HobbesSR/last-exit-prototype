@@ -71,7 +71,7 @@ export interface PhysicsExports {
   physics_solid_props(world: number): number;
   physics_pending(world: number): number;
   physics_constraint_keys(world: number): number;
-  // The tick boundary (`rust/core/src/boundary.rs`, #1234), driven by `shared/simulation/boundary.ts`.
+  // The tick boundary (`rust/core/src/boundary.rs`, #1234): no TypeScript caller since #1428 stage 1, which stopped building the setup world; stage 4 deletes it.
   physics_boundary_input(world: number, length: number): number;
   physics_boundary_output(world: number): number;
   // The whole body sync and its match-pinned settings (#1214 stage 6d.6).
@@ -79,7 +79,7 @@ export interface PhysicsExports {
   physics_sync_configure(world: number): void;
   physics_admit_pending(world: number, index: number, gates: number): void;
   physics_place(world: number, collision: number, gates: number): void;
-  // The drop planner's spiral search (`rust/core/src/scatter.rs`, #1228), driven by `scatterInCore` in boundary.ts.
+  // The drop planner's spiral search (`rust/core/src/scatter.rs`, #1228): no TypeScript caller since #1428 stage 1, which stopped building the setup world; stage 4 deletes it.
   physics_scatter(world: number, collision: number, index: number, gates: number): void;
   physics_hooks(world: number, swept: number, gates: number): void;
   // `solidContact` with the world's solid props, for the parity check (tests/swept-core.test.js).
@@ -87,7 +87,7 @@ export interface PhysicsExports {
 }
 
 // The process's one core, bound once, as sight binds it (`shared/sight-core.ts`). Worlds are made
-// synchronously after it: a room's world is made inside `createGame`, and the client's prediction
+// synchronously after it: the waiting yard's world, and the client's prediction, which
 // makes a fresh world per correction.
 let core: (CoreExports & PhysicsExports) | undefined;
 let initialization: Promise<void> | undefined;
@@ -207,7 +207,7 @@ function validateBody(input: BodySpec): BodySpec {
 
 /**
  * The row `world.rs` queues a body from, keyed `key`: one owner of the layout, for `queueAddBody` and for the
- * templates the core's own callers queue from (`shared/simulation/boundary.ts`).
+ * templates the core's boundary queued from (`rust/core/src/boundary.rs`).
  */
 function bodyRow(spec: BodySpec, key: number, row: Float64Array = new Float64Array(BODY_ROW + (spec.shape.kind === 'convex' ? spec.shape.vertices.length * 2 : 0))): Float64Array {
   const shape = spec.shape;
@@ -412,8 +412,8 @@ export class PhysicsWorld {
     this.dirty = false;
   }
 
-  // The tick boundary in the core (`shared/simulation/boundary.ts`, #1234) runs rules that queue, commit and
-  // teleport inside one call. These take what it reports into the records, in the order it reports them.
+  // The tick boundary in the core (`rust/core/src/boundary.rs`, #1234) runs rules that queue, commit and
+  // teleport inside one call. These took what it reported into the records: no TypeScript caller since #1428 stage 1, which stopped building the setup world; stage 4 deletes it.
   /** The core and this world's handle, for a boundary call; views of its output follow the adapter's rules. */
   boundaryCall(): { core: CoreExports & PhysicsExports; world: number } { this.ensure(); return { core: this.core, world: this.native }; }
   /** The ID's key, interned the first time it is seen. */

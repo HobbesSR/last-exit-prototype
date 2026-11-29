@@ -8,7 +8,7 @@ import { createReplayWriter } from '../../server/replay-writer.js';
 import { createLayerEncoder } from '../../shared/frame-layers.ts';
 import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 import { SCHEMA } from '../../shared/recording.ts';
-import { PHYSICS_VERSION } from '../../shared/simulation/physics-runtime.ts';
+import { PHYSICS_VERSION } from '../../shared/simulation/rules.ts';
 
 await acquireMachineLock('bench');
 const out = process.argv[2] ?? 'test-results/physics-440-serialization.json';

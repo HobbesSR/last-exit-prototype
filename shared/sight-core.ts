@@ -71,7 +71,7 @@ export interface CoreSight extends SightCaster {
   colliderDepth(map: CollisionMap, i: number, x: World, y: World, radius: World): number;
   /**
    * The map's collision upload, sight index and gate set, for a core call that queries them many times
-   * (`shared/simulation/boundary.ts`, #1234). Every caller is a game's, whose gate set holds its doors' state
+   * (the match's opening placement and ticks, `tick-match.ts`). Every caller is a game's, whose gate set holds its doors' state
    * (`ownGates`), so nothing is written.
    */
   queryHandles(map: CollisionMap): { core: CoreExports; collision: Handle; index: Handle; gates: Handle };
@@ -86,7 +86,7 @@ export interface CoreSight extends SightCaster {
   /** One owned gate's state as the core holds it: for tests that hold the mirror equal to it. */
   readGate(map: CollisionMap, index: number): { open: boolean; locked: 0 | 1 | 2 };
   /**
-   * The map's swept upload (`rust/core/src/swept.rs`, #1229), for the hook's rules (`shared/simulation/hook.ts`), which pair
+   * The map's swept upload (`rust/core/src/swept.rs`, #1229), for the match's hook rules (`rust/core/src/tick/hook.rs`), which pair
    * it with `queryHandles`' gate set. Built only when first asked or by `prepareSwept`, so no call that never sweeps builds it.
    */
   sweptHandle(map: CollisionMap): Handle;

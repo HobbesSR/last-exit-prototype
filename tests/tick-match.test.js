@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createGame, disposePhysics, step } from '../shared/simulation.ts';
+import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { physicsRuntime } from '../shared/simulation/physics-runtime.ts';
+import { actorRadius } from '../shared/simulation/actor-physics.ts';
 import { matchSetup, TickMatch, createTickMatch } from '../shared/simulation/tick-match.ts';
 import { emptyInput, foldChanges } from '../shared/simulation/tick-codec.ts';
 import { arena } from './helpers/arena.js';
@@ -31,7 +31,7 @@ async function game() {
   return createGame(11, map, content);
 }
 
-test('a game maps to a setup whose IDs and bodies match the old world', async () => {
+test('a game maps to a setup whose IDs and bodies follow the arrangement', async () => {
   const s = await game();
   try {
     const { setup, ids } = matchSetup(s);
@@ -53,7 +53,7 @@ test('a game maps to a setup whose IDs and bodies match the old world', async ()
     assert.equal(setup.tuning.items.drops.dropReserve, 48);
     assert.deepEqual(setup.bounds, [0, 0, s.map.width, s.map.height]);
     assert.deepEqual(setup.state.items.map(x => x.item.loot.kind).slice(0, 4), ['equipment', 'equipment', 'accessKey', 'ammo']);
-    // Every body row is there, and the count is the old world's committed bodies (an open gate has none there).
+    // Every body row is there.
     const kinds = new Map();
     for (const { id } of setup.bodies) kinds.set(id.kind, (kinds.get(id.kind) ?? 0) + 1);
     assert.equal(kinds.get('actor'), s.players.length);
@@ -63,8 +63,6 @@ test('a game maps to a setup whose IDs and bodies match the old world', async ()
     assert.equal(kinds.get('prop'), 2);
     assert.equal(kinds.get('gate'), 2);
     assert.equal(kinds.get('geometry'), ids.geometryIds.length);
-    const old = physicsRuntime(s).world.snapshot().bodies.filter(b => !b.spec.id.startsWith('item:')).length;
-    assert.equal(setup.bodies.length - s.gates.filter(g => g.open).length, old);
     // Bodies carry their spec's fields: whole vertex pairs, and an unset damping is null, never NaN.
     for (const { body } of setup.bodies) {
       assert.equal(body.vertices.length % 2, 0);
@@ -94,7 +92,7 @@ test('countdowns become deadlines and windows at the game\'s tick', async () => 
 test('a game that is not at its start, or holds what the state cannot, is refused', async () => {
   const s = await game();
   try {
-    const [c] = s.players, r = physicsRuntime(s);
+    const [c] = s.players;
     const refused = (change, undo, pattern) => {
       change();
       try { assert.throws(() => matchSetup(s), pattern); } finally { undo(); }
@@ -102,8 +100,6 @@ test('a game that is not at its start, or holds what the state cannot, is refuse
     refused(() => { s.phase = 'finished'; }, () => { s.phase = 'live'; }, /phase/);
     refused(() => { s.tick = 5; }, () => { s.tick = 0; }, /not its start/);
     refused(() => { s.projectiles.push({}); }, () => { s.projectiles.length = 0; }, /projectile/);
-    refused(() => { r.hooks.push({}); }, () => { r.hooks.length = 0; }, /hook/);
-    refused(() => { r.pendingImpulses.push({}); }, () => { r.pendingImpulses.length = 0; }, /pending/);
     refused(() => { c.charging = 'c0'; }, () => { delete c.charging; }, /charging/);
     refused(() => { c.transit = { to: 's0', arriveAt: 9 }; }, () => { delete c.transit; }, /transit/);
     refused(() => { c.reload = { slot: 0, instanceId: 1, until: 9 }; }, () => { c.reload = null; }, /reload/);
@@ -147,6 +143,49 @@ test('the match snapshot at tick 0 is the setup state', async () => {
     assert.ok(at('prop', 0) && at('prop', 1));
     assert.ok(!snap.poses.some(p => p.body.kind === 'item'));
   });
+});
+
+/** The match's opening poses, before any step: the placement, not the solver, decides them. */
+const openingAt = (match, ids, p) => match.snapshot().poses.find(q => q.body.kind === 'actor' && q.body.id === ids.actorOfPlayer.get(p.id)).at;
+
+test('two contestants arranged on one point: the first roster place keeps it, whoever joined, with or without a bot roster', async () => {
+  for (const roster of ['kept', 'empty']) {
+    const s = await game();
+    let match;
+    try {
+      const [first, second] = s.players, spot = { x: first.x, y: first.y };
+      // Joins relabel both places so their labels sort the other way: the order is the places', as the old setup
+      // world placed them at `createGame`, before anyone joined (review 1205).
+      joinGame(s, 'zz', 'contestant'); joinGame(s, 'aa', 'contestant');
+      assert.deepEqual([first.id, second.id], ['zz', 'aa']);
+      second.x = spot.x; second.y = spot.y;
+      const { setup, ids } = matchSetup(s);
+      // The bot roster is optional in the setup; the placement takes its order from the actors themselves.
+      if (roster === 'empty') setup.bots.roster = [];
+      match = new TickMatch(s, setup, ids);
+      const a = openingAt(match, ids, first), b = openingAt(match, ids, second);
+      assert.deepEqual(a, [spot.x, spot.y], `${roster}: the first roster place keeps its point`);
+      assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) >= actorRadius(s, first) + actorRadius(s, second), `${roster}: the other stands clear of it`);
+    } finally { match?.dispose(); disposePhysics(s); }
+  }
+});
+
+test('the opening discovery samples where the placement put an actor, not where it was arranged', async () => {
+  // Arranged inside the closed door d0, the second contestant is placed beside it; what it knows at tick 0 must be what
+  // a contestant arranged at that spot knows (review 1205: discovery ran before the placement).
+  const opening = async at => {
+    const s = await game();
+    const second = s.players[1];
+    second.x = at.x; second.y = at.y;
+    const { setup, ids } = matchSetup(s), match = new TickMatch(s, setup, ids);
+    try { return { at: openingAt(match, ids, second), memory: match.memory(second.id) }; }
+    finally { match.dispose(); disposePhysics(s); }
+  };
+  const door = { x: 413, y: 327 }, moved = await opening(door);
+  assert.notDeepEqual(moved.at, [door.x, door.y], 'the door refuses the arranged spot');
+  const placed = await opening({ x: moved.at[0], y: moved.at[1] });
+  assert.deepEqual(placed.at, moved.at);
+  assert.deepEqual(moved.memory, placed.memory, 'the opening discovery is that of the placed spot');
 });
 
 test('folding each step changes into the tick-0 snapshot reproduces the match snapshot', async () => {

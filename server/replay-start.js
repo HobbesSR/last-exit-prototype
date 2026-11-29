@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { PHYSICS_VERSION } from '../shared/simulation/physics-runtime.ts';
+import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { BOT_PLANNER_VERSION, createMatch } from './match.js';
 

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame, disposePhysics, setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { physicsRuntime } from '../shared/simulation/physics-runtime.ts';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { identifyItems } from './helpers/item-identity.js';
 import { now } from './helpers/scenario.js';
@@ -19,16 +18,15 @@ async function room(content = contentById('content-6')) {
   p.inventory[0] = { kind: 'weapon', weaponType: 'pistol', ammo: 48, instanceId: 'held-1', lineageId: 'held-1' };
   identifyItems(s);
   p.selectedSlot = 0;
-  return { s, r: physicsRuntime(s), p };
+  return { s, p };
 }
 
 test('content without a reserve fills the world with map items, so no drop can be admitted', async () => {
   const noReserve = structuredClone(contentById('content-6'));
   delete noReserve.worldPhysics.dropReserve;
-  const { s, r, p } = await room(noReserve);
+  const { s, p } = await room(noReserve);
   try {
     assert.ok(s.items.length > 128, 'a real map has more items than the world has slots');
-    assert.equal(r.world.canAddBodies(1), false, 'the world is full at tick 0');
     // The refusal itself is the core's (`item_tests.rs`, `an_optional_drop_with_no_body_slot_or_no_clear_spot_is_refused_and_keeps_the_inventory`).
     // Here the content's own sizing is what leaves no slot: the player's drop, played on the started match, changes nothing.
     const held = p.inventory[0].weaponType;
@@ -40,10 +38,9 @@ test('content without a reserve fills the world with map items, so no drop can b
 });
 
 test('the shipped content leaves a reserve, so a player can drop and the item gets a body', async () => {
-  const { s, r, p } = await room();
+  const { s, p } = await room();
   try {
-    const reserve = s.content.worldPhysics.dropReserve, free = () => 128 - r.world.counts().dynamic;
-    assert.ok(reserve > 0 && free() >= reserve, `ordinary items leave the reserve free: ${free()} of ${reserve}`);
+    assert.ok(s.content.worldPhysics.dropReserve > 0, 'the content reserves body slots for drops');
     const held = p.inventory[0].instanceId;
     setInput(s, p.id, { seq: 1, drop: true }); step(s);
     assert.equal(now(s, p).inventory[0], null, 'the drop empties the slot');

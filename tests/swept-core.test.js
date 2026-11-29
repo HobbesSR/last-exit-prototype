@@ -139,44 +139,6 @@ test('the core reads degenerate segments and repeated points as SAT does', () =>
   assert.ok(found > 0 && clear > 0, `found ${found}, clear ${clear}`);
 });
 
-test('the core reads the world\'s solid props as solidContact does, rotated and moved', async () => {
-  const { createGame, disposePhysics } = await import('../shared/simulation.ts');
-  const { contentById } = await import('../shared/simulation/content.ts');
-  const { physicsRuntime } = await import('../shared/simulation/physics-runtime.ts');
-  const { sightOf } = await import('../shared/simulation/sight-runtime.ts');
-  const { solidContact } = await import('../shared/simulation/swept.ts');
-  const { openArea } = await import('./helpers/arena.js');
-  const map = { seed: 439, width: 800, height: 800, playableArea: openArea(800, 800, 100), buildings: [], obstacles: [], gates: [],
-    hazards: [], gaps: [], stations: [], chargers: [], sensors: [], items: [], traps: [], entry: { x: 80, y: 400 }, exit: { x: 750, y: 400 },
-    spawns: [{ x: 250, y: 700 }], hunterSpawns: [{ x: 150, y: 700 }] };
-  const content = structuredClone(contentById('content-6'));
-  content.roster = { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'hook' }] };
-  const s = await createGame(439, map, content);
-  try {
-    const world = physicsRuntime(s).world, next = random(1229), sweeps = [];
-    const props = [[300, 300, 0], [420, 300, 0.7], [540, 300, -2.3], [300, 450, Math.PI / 2], [450, 450, 1e-9], [600, 450, 3]];
-    props.forEach(([x, y], i) => world.queueAddBody({ id: `prop:p${i}`, kind: 'prop', shape: { kind: 'box', hx: 10 + i, hy: 15 }, x, y, mass: 1 }));
-    world.commitMutations();
-    props.forEach(([x, y, angle], i) => world.setTransform(`prop:p${i}`, { x, y, angle }));
-    for (const [x, y] of props) for (let k = 0; k < 40; k++) {
-      const angle = next() * Math.PI * 2, reach = 10 + next() * 30, from = 40 + next() * 40;
-      const a = { x: x + Math.cos(angle) * from, y: y + Math.sin(angle) * from };
-      sweeps.push([a, { x: x + Math.cos(angle) * (from - reach * 3), y: y + Math.sin(angle) * (from - reach * 3) }, RADII[k % RADII.length]]);
-      sweeps.push([a, { x: a.x + Math.sin(angle) * 80, y: a.y - Math.cos(angle) * 80 }, RADII[k % RADII.length]]);
-    }
-    const { core, world: native } = world.boundaryCall(), misses = [];
-    let found = 0, clear = 0;
-    for (const [a, b, radius] of sweeps) {
-      const handles = sightOf(s).queryHandles(s.map), swept = sightOf(s).sweptHandle(s.map);
-      const want = solidContact(s, a, b, radius), got = core.physics_solid_contact(native, swept, handles.gates, a.x, a.y, b.x, b.y, radius);
-      if (want === Infinity) clear++; else found++;
-      if (!Object.is(want, got) && misses.push({ a, b, radius, want, got }) >= 5) break;
-    }
-    assert.deepEqual(misses, [], 'core and TypeScript differ on the world\'s props');
-    assert.ok(found > 50 && clear > 50, `both sides exercised (found ${found}, clear ${clear})`);
-  } finally { disposePhysics(s); }
-});
-
 test('a map spread over the same obstacles gets its own upload when its extent, playable area or gates differ', () => {
   const map = generatedMap(), next = random(1243);
   const box = bounds(staticShapes(map, false)[0]);

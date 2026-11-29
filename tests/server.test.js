@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createArenaServer, EMPTY_ROOM_GRACE_MS } from '../server/index.js';
 import { WIRE_VERSION } from '../server/protocol.js';
 import { VERSION } from '../shared/simulation/rules.ts';
-import { PHYSICS_VERSION } from '../shared/simulation/physics-runtime.ts';
+import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { listen } from './helpers/listen.js';
 import { attachTestEdge, next, open, createRoom, readSocketMessage } from './helpers/arena-socket.js';
 import { createLayerDecoder } from '../shared/frame-layers.ts';

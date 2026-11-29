@@ -1,8 +1,5 @@
 import { canOccupy } from '../movement.ts';
-import { physicsRuntime } from './physics-runtime.ts';
-import type { PhysicsRuntime } from './physics-runtime.ts';
-import type { Game, GroundItem, MatchContent, GameMap, Vec2 } from '../types.ts';
-import type { PhysicsWorld } from '../physics/world.ts';
+import type { Game, MatchContent, GameMap } from '../types.ts';
 import type { BodySpec } from '../physics/types.ts';
 import { hypot } from '../math.ts';
 
@@ -36,7 +33,7 @@ export function validateWorldPhysics(content: MatchContent, map: Omit<GameMap, '
     && (!Number.isFinite(surface.drag) || surface.drag < 0 || surface.drag > 1)) throw new RangeError('invalid floor drag');
 }
 
-/** The authored props' body specs in admission (ID) order, each with its authored label: one builder for the old world's admission and the new tick's loader. */
+/** The authored props' body specs in ID order, each with its authored label: what the match's setup admits. */
 export function authoredProps(s: Game): Array<{ label: string; spec: BodySpec }> {
   const profile = s.content.worldPhysics;
   return [...s.map.physicsProps ?? []].sort((a, b) => order(a.id, b.id)).map(prop => ({ label: prop.id,
@@ -45,38 +42,21 @@ export function authoredProps(s: Game): Array<{ label: string; spec: BodySpec }>
       linearDamping: profile.prop.linearDamping, angularDamping: profile.prop.angularDamping } }));
 }
 
-export function addAuthoredProps(s: Game, r: PhysicsRuntime): void {
-  for (const { spec } of authoredProps(s)) r.world.queueAddBody(spec);
-  r.world.commitMutations();
-}
-
-export function launchPhysicalDrops(s: Game, items: GroundItem[], from: Vec2): void {
-  const r = physicsRuntime(s), speed = s.content.worldPhysics.loot.dropSpeed;
-  if (!r) return;
-  for (const item of items) {
-    const dx = item.x - from.x, dy = item.y - from.y, length = hypot(dx, dy);
-    r.itemLaunches.set(item.id, { x: length ? dx / length * speed : 0, y: length ? dy / length * speed : 0 });
+/** The specs a match's actor and loot bodies are built from: fixed by its pinned content. */
+export interface Templates { actor: Record<'contestant' | 'gladiator', BodySpec>; loot: BodySpec }
+const templates = new WeakMap<Game['content'], Templates>();
+export function templatesOf(s: Game): Templates {
+  let cached = templates.get(s.content);
+  if (!cached) {
+    const actor = (role: 'contestant' | 'gladiator'): BodySpec => ({ id: 'template', kind: 'actor',
+      shape: { kind: 'circle', radius: s.content.actorPhysics.geometry[role].bodyRadius }, x: 0, y: 0, mass: 1, friction: 0, restitution: 0,
+      maxSpeed: s.content.actorPhysics.maxSpeed });
+    const profile = s.content.worldPhysics.loot;
+    const loot: BodySpec = { id: 'template', kind: 'prop', collisionProfile: 'loot', shape: { kind: 'circle', radius: profile.radius },
+      x: 0, y: 0, mass: profile.mass, friction: 0, restitution: 0, linearDamping: profile.linearDamping, angularDamping: profile.angularDamping,
+      vx: 0, vy: 0 };
+    cached = { actor: { contestant: actor('contestant'), gladiator: actor('gladiator') }, loot };
+    templates.set(s.content, cached);
   }
-  r.synchronize();
-}
-
-/** The floors and profiles each world was last given, so they cross once per match rather than once per tick. */
-const floors = new WeakMap<PhysicsWorld, { surfaces: GameMap['motorSurfaces']; profile: MatchContent['worldPhysics'] }>();
-/**
- * Floor drag runs in the core (`rust/core/src/floor_drag.rs`, #1226): a prop's damping is its profile's scaled by the
- * drag of the first floor containing it, in the motor's priority/ID order. Damping changes never wake a sleeper.
- */
-export function applyFloorDrag(s: Game, r: PhysicsRuntime): void {
-  ensureFloor(s, r);
-  r.world.applyFloorDrag();
-}
-
-/** Hand the world its floors and profiles, once per match. */
-function ensureFloor(s: Game, r: PhysicsRuntime): void {
-  const profile = s.content.worldPhysics, surfaces = s.map.motorSurfaces, sent = floors.get(r.world);
-  if (!sent || sent.surfaces !== surfaces || sent.profile !== profile) {
-    r.world.setFloor([...surfaces ?? []].sort((a, b) => b.priority - a.priority || order(a.id, b.id))
-      .map(f => ({ x: f.x, y: f.y, w: f.w, h: f.h, drag: f.drag ?? 1 })), profile.loot, profile.prop);
-    floors.set(r.world, { surfaces, profile });
-  }
+  return cached;
 }

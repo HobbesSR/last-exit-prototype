@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { scriptedTrace } from './characterization-physics-scenarios.js';
 import { assertWireDomain, wireIds, WIRE_ID_BITS, WIRE_ID_DOMAINS, WIRE_ID_LIMIT } from '../shared/simulation/wire-ids.ts';
 import { WIRE_ID_FIELDS } from '../shared/simulation/projection-contract.ts';
-import { createGame, disposePhysics, playerView, setInput, snapshot, step, synchronizePhysics } from '../shared/simulation.ts';
+import { createGame, disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
 import { teleport } from '../shared/simulation/dev.ts';
 import { atan2 } from '../shared/math.ts';
 import { openArea } from './helpers/arena.js';
@@ -138,7 +138,6 @@ async function stagedScene(observe) {
     const [a, b, g] = s.players;
     for (const p of s.players) { p.bot = false; p.input = {}; }
     for (const [p, at] of [[a, { x: 120, y: 200 }], [b, { x: 220, y: 300 }], [g, { x: 600, y: 200 }]]) teleport(s, p.id, at.x, at.y);
-    synchronizePhysics(s);
     const pistol = (ammo, id) => ({ kind: 'weapon', weaponType: 'pistol', ammo, instanceId: id, lineageId: id });
     a.inventory[0] = pistol(5, 'a-gun'); a.reserves.pistol = 20;
     b.inventory[0] = pistol(12, 'b-gun');

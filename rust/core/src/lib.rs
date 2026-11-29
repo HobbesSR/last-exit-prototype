@@ -47,7 +47,7 @@ use std::slice;
 /// 57: bounded match setup diagnostics via `match_setup_error_at` and
 /// `match_setup_error_reason` (#1416).
 /// 60: batched `motor_query_*` exports for prediction and the waiting yard (#1241).
-pub const ADAPTER_VERSION: u32 = 60;
+pub const ADAPTER_VERSION: u32 = 61;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

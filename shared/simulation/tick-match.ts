@@ -3,12 +3,10 @@ import { MOVEMENT_SPEED } from '../movement.ts';
 import { templateRow } from '../physics/world.ts';
 import type { BodySpec } from '../physics/types.ts';
 import { UTILITY_RULES } from './action-records.ts';
-import { templatesOf } from './boundary.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
-import { physicsRuntime } from './physics-runtime.ts';
-import { HZ, OVERDRIVE_TICKS } from './rules.ts';
+import { HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
 import { sightOf } from './sight-runtime.ts';
-import { authoredProps } from './world-physics.ts';
+import { authoredProps, templatesOf } from './world-physics.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
 import type { Actor, ActorEntry, Presence, Window, BodyRow, SetupBody, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
@@ -177,18 +175,17 @@ function setupBody(spec: BodySpec): SetupBody {
 }
 
 /**
- * Map a freshly created game into the new tick's setup and the ID maps that go with it. Throws a `RangeError` for a game
- * the setup cannot hold: one not at its start, or holding a projectile, hook, charge, transit, reload in progress, or
- * pending spawns or impulses.
+ * Map a game `createGame` built, as arranged before its start, into the new tick's setup and the ID maps that go with it.
+ * It reads the map, the roster and the content directly: no physics world exists before the start, and the core admits
+ * every opening body itself (`place_opening` for the active actors, phase 1's placement for the ground items, #1428).
+ * Throws a `RangeError` for a game the setup cannot hold: one not at its start, or holding a projectile, charge, transit
+ * or reload in progress.
  */
 export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { setup: MatchSetup; ids: MatchIds } {
-  const runtime = physicsRuntime(s);
-  if (!runtime) refuse('the game has no physics world (use createGame)');
+  if (s.version !== PHYSICS_VERSION) refuse('the game was not built by createGame');
   if (s.phase !== 'live') refuse(`the game's phase is ${s.phase}`);
   if (s.tick !== 0) refuse(`the game is at tick ${s.tick}, not its start`);
   if (s.projectiles.length) refuse('a projectile is in flight');
-  if (runtime.hooks.length) refuse('a hook is in flight');
-  if (runtime.pendingSpawns.length || runtime.pendingImpulses.length || runtime.pendingAttachments.length) refuse('spawns, impulses or attachments are pending');
 
   const tick = s.tick;
   // --- Identities --------------------------------------------------------
@@ -256,7 +253,8 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       deadlines: { skillReadyAt: deadline(tick, p.cooldown), weaponReadyAt: deadline(tick, p.attackCd), transitReadyAt: deadline(tick, p.railCd) },
       statuses,
     };
-    // Every actor's spec: the core gives only active ones a body now, and admits the rest from it on a respawn or arrival.
+    // Every actor's spec: the core gives only active ones a body now, placed where the game put it or nearest it
+    // (`place_opening`), and admits the rest from it on a respawn or arrival.
     bodies.push({ id: { kind: 'actor', id: word }, body: setupBody({ ...t.actor[p.role], x: p.x, y: p.y }) });
     return { kind: p.role, seat: word % 2 ** 32, word, actor };
   }).sort((a, b) => a.word - b.word);

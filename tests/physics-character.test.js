@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PHYSICS_VERSION, createGame, disposePhysics, enqueuePhysicsAttachment, enqueuePhysicsImpulse,
-  setInput, snapshot, stateOf, step, synchronizePhysics } from '../shared/simulation.ts';
+import { PHYSICS_VERSION, createGame, disposePhysics,
+  setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { teleport } from '../shared/simulation/dev.ts';
 import { setDoor } from '../shared/simulation/doors.ts';
-import { physicsRuntime } from '../shared/simulation/physics-runtime.ts';
 import { openArea } from './helpers/arena.js';
 
 function parts(contestants = 2, contentId = 'content-6') {
@@ -32,7 +31,8 @@ async function game(parts = undefined) {
 
 const physicsParts = parts();
 const byId = s => Object.fromEntries(s.players.map(p => [p.id, p]));
-const body = (s, id) => snapshot(s).physics.world.bodies.find(b => b.spec.id === `actor:${id}`);
+/** An actor's body in the started match's frame. */
+const body = (s, id) => snapshot(s).bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === s.players.findIndex(p => p.id === id));
 const input = (s, id, fields) => assert.ok(setInput(s, id, { seq: s.tick + 1, ...fields }));
 
 // The projectile hit envelope (the contestant's 15 and the gladiator's 26, wider than the movement bodies) is held by
@@ -43,7 +43,8 @@ test('content-6 pins measured narrow bodies and keeps the hurt radius', async ()
   try {
     assert.equal(p2.version, PHYSICS_VERSION);
     assert.throws(() => { p2.map.motorSurfaces = []; }, TypeError, 'an absent floor list is pinned too');
-    assert.deepEqual([body(p2, 'c0').spec.shape.radius, body(p2, 'g0').spec.shape.radius], [11.2875, 16.25]);
+    step(p2);
+    assert.deepEqual([body(p2, 'c0').shape.radius, body(p2, 'g0').shape.radius], [11.2875, 16.25]);
     assert.deepEqual([p2.content.actorPhysics.geometry.contestant.hurtRadius,
       p2.content.actorPhysics.geometry.gladiator.hurtRadius], [12, 23]);
   } finally { disposePhysics(p2); }
@@ -87,19 +88,17 @@ test('overlapping floor surfaces choose priority and stable ID for speed, tracti
 });
 
 test('gate closure defers for an occupied footprint and succeeds after the actor leaves', async () => {
-  const { map, content } = parts(1);
-  map.gates = [{ id: 'door', x: 300, y: 400, w: 24, h: 60, open: true, kind: 'gate' }];
-  const s = await game({ map, content });
-  try {
-    assert.deepEqual(teleport(s, 'c0', 300, 400), { x: 300, y: 400 });
-    setDoor(s, 0, { open: false }); synchronizePhysics(s);
-    assert.equal(s.map.gates[0].open, true);
-    assert.equal(physicsRuntime(s).world.hasBody('gate:door'), false);
-    assert.deepEqual(teleport(s, 'c0', 200, 400), { x: 200, y: 400 });
-    setDoor(s, 0, { open: false }); synchronizePhysics(s);
-    assert.equal(s.map.gates[0].open, false);
-    assert.equal(physicsRuntime(s).world.hasBody('gate:door'), true);
-  } finally { disposePhysics(s); }
+  // The refusal is the core's, once the match is started; each case arranges its own actor before the start.
+  for (const [at, open, why] of [[300, true, 'the occupied footprint refuses the close'], [276, false, 'the close succeeds once the actor is off the footprint']]) {
+    const { map, content } = parts(1);
+    map.gates = [{ id: 'door', x: 300, y: 400, w: 24, h: 60, open: true, kind: 'door' }];
+    const s = await game({ map, content });
+    try {
+      assert.deepEqual(teleport(s, 'c0', at, 400), { x: at, y: 400 });
+      setInput(s, 'c0', { seq: 1, interact: true }); step(s);
+      assert.equal(stateOf(s).gates[0].open, open, why);
+    } finally { disposePhysics(s); }
+  }
 });
 
 test('door interaction respects narrow body clearance and solid prop occupancy', async () => {
@@ -173,7 +172,11 @@ test('blocked transit preserves cooldown; a valid landing clears motion and cons
 test('an impossible initial placement is refused', async () => {
   const { map, content } = parts(1);
   map.playableArea.rows = [];
-  await assert.rejects(() => game({ map, content }), /no legal physics placement/);
+  // The game builds; the core refuses at the start, when it places the opening bodies.
+  const s = await game({ map, content });
+  try {
+    assert.throws(() => step(s), /no legal opening placement/);
+  } finally { disposePhysics(s); }
 });
 
 test('missing actor physics and invalid motor surfaces are rejected during creation', async () => {

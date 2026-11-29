@@ -6,7 +6,6 @@ import { TickFrames } from './tick-frame.ts';
 import type { FrameRecords } from './tick-frame.ts';
 import { createTickMatch } from './tick-match.ts';
 import { stepTick } from './tick-step.ts';
-import { disposePhysics as disposeSetup } from './physics-runtime.ts';
 import { projectView, registerViewSource, snapshot as setupSnapshot, viewSourceOf, type ViewSource } from './visibility.ts';
 import { wireIds } from './wire-ids.ts';
 import type { WireIds } from './wire-ids.ts';
@@ -97,5 +96,4 @@ export function snapshot(s: Game) {
 export function disposePhysics(s: Game): void {
   sessions.get(s)?.match.dispose();
   sessions.delete(s);
-  disposeSetup(s);
 }

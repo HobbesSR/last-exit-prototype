@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::collision::can_occupy;
 use crate::math::{cos, hypot, sin};
 use crate::physics::{BodyParams, KIND_PROP, LOOT_GROUP, SHAPE_CIRCLE};
 use crate::world::MAX_DYNAMIC;
@@ -185,6 +186,67 @@ pub(super) fn place(
     reserved
 }
 
+/// The order the opening placement takes actors in: the lexical order of the labels a room's roster places hold before
+/// anyone joins (`c0`, `c1`, `c10`, `c2`, …, then `g0`, …; `rosterBot` in `shared/simulation/state.ts`), which is the
+/// order the old world's first body sync placed them in when `createGame` built the match. It depends on the roster
+/// place alone, never on who has joined it or the bot roster's ranks, so seating before the start changes nothing.
+fn opening_order(id: &ActorId) -> (u8, String) {
+    let letter = match id.kind {
+        ActorKind::Contestant => b'c',
+        ActorKind::Gladiator => b'g',
+    };
+    (letter, id.seat.to_string())
+}
+
+/// The opening placement (#1428): each active actor's body, in `opening_order`, where the setup put it or nearest it,
+/// clear of the map (`can_occupy`, the gates as they start), of the actors placed before it, and of every solid prop.
+/// It is the rule the old world's first body sync applied when `createGame` built a match, and it runs before the
+/// opening discovery samples. Returns the first actor with no legal spot. A match without a collision map (a native
+/// scenario) is left as its setup put it.
+pub(super) fn place_opening(game: &mut Match) -> Result<(), ActorId> {
+    let mut order: Vec<ActorId> = game
+        .state
+        .actors
+        .keys()
+        .copied()
+        .filter(|&id| game.state.active(id))
+        .collect();
+    order.sort_by_cached_key(opening_order);
+    let Some(map) = game.bots.map.collision.as_mut() else {
+        return Ok(());
+    };
+    let mut gates = (*game.sight_gates).clone();
+    let mut placed: Vec<(Point, f64)> = Vec::new();
+    for id in order {
+        let body = BodyId::Actor(id);
+        // The setup's own position, not the body's read back through the engine's single precision: the old sync
+        // searched from the record, and a ring spot built from a rounded origin can land a unit in the last place away.
+        let (Some(spec), Some(radius)) =
+            (game.bodies.actor_spec(id), game.bodies.dynamic_radius(body))
+        else {
+            continue;
+        };
+        let origin = [spec.params.pose[0], spec.params.pose[1]];
+        let bodies = &mut game.bodies;
+        let mut free = |point: Point| {
+            can_occupy(map, &mut gates, point[0], point[1], radius, false, false)
+                && placed
+                    .iter()
+                    .all(|&(at, other)| distance(point, at) >= radius + other)
+                && !bodies.overlaps_solid_prop(radius, point)
+        };
+        let Some(to) = nearest_position(origin, &mut free) else {
+            return Err(id);
+        };
+        if to != origin {
+            let angle = game.bodies.angle(body).unwrap_or(0.0);
+            game.bodies.warp(body, to, angle);
+        }
+        placed.push((to, radius));
+    }
+    Ok(())
+}
+
 fn set_rail_cooldown(state: &State, tick: Tick, commit: &mut Commit, id: ActorId) {
     commit
         .deadlines
@@ -244,7 +306,9 @@ pub(super) fn rail_landing(
     nearest_position(destination, |point| field.clear(point, radius))
 }
 
-fn nearest_position(origin: Point, clear: impl Fn(Point) -> bool) -> Option<Point> {
+/// The origin, or else the first clear spot on 24 rings of 32, 4 units apart, from angle 0 counterclockwise: the one
+/// candidate search the opening placement, a respawn and a rail landing share, each with its own clearance.
+fn nearest_position(origin: Point, mut clear: impl FnMut(Point) -> bool) -> Option<Point> {
     if clear(origin) {
         return Some(origin);
     }
@@ -533,5 +597,34 @@ fn loot_body([x, y]: Point, [vx, vy]: Point) -> BodySpec {
         vertices: Vec::new(),
         speed_limit: 384.0,
         tip_radius: 0.0,
+    }
+}
+
+#[cfg(test)]
+mod opening_order_tests {
+    use super::*;
+
+    #[test]
+    fn opening_order_is_the_default_labels_lexical_order() {
+        let actor = |kind, seat| ActorId { kind, seat };
+        let mut ids = vec![
+            actor(ActorKind::Gladiator, 0),
+            actor(ActorKind::Contestant, 2),
+            actor(ActorKind::Contestant, 10),
+            actor(ActorKind::Contestant, 1),
+            actor(ActorKind::Gladiator, 1),
+        ];
+        ids.sort_by_cached_key(opening_order);
+        // As `c1`, `c10`, `c2`, `g0`, `g1` sort as strings.
+        assert_eq!(
+            ids,
+            vec![
+                actor(ActorKind::Contestant, 1),
+                actor(ActorKind::Contestant, 10),
+                actor(ActorKind::Contestant, 2),
+                actor(ActorKind::Gladiator, 0),
+                actor(ActorKind::Gladiator, 1),
+            ]
+        );
     }
 }

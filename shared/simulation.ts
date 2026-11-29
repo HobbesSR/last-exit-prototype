@@ -4,10 +4,10 @@ export { VERSION, HZ, DURATION, CELL_CHARGE_TICKS, GLADIATOR_RESPAWN_TICKS, HAZA
 export { createGameRecord, joinGame, setInput } from './simulation/state.ts';
 export { POTENTIAL, couldSee, visibleTo, playerView } from './simulation/visibility.ts';
 import type { Game } from './types.ts';
-import { PHYSICS_VERSION } from './simulation/physics-runtime.ts';
+import { PHYSICS_VERSION } from './simulation/rules.ts';
 import { stepGame } from './simulation/tick.ts';
-export { createGame, synchronizePhysics } from './simulation/game.ts';
-export { enqueuePhysicsImpulse, enqueuePhysicsAttachment, PHYSICS_VERSION } from './simulation/physics-runtime.ts';
+export { createGame } from './simulation/game.ts';
+export { PHYSICS_VERSION } from './simulation/rules.ts';
 export { currentViews, disposePhysics, snapshot, stateOf } from './simulation/tick.ts';
 
 /**
