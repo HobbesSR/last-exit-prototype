@@ -75,6 +75,35 @@ fn cell(charge: u32) -> EquipmentKind {
     EquipmentKind::Cell { charge }
 }
 
+#[test]
+fn dedicated_tool_slot_does_not_expand_ordinary_pickup_capacity() {
+    let rules = ItemRules {
+        dedicated_tool_slot: true,
+        ..ItemRules::default()
+    };
+    let mut inventory = Inventory::default();
+    for id in 1..=4 {
+        assert!(
+            inventory
+                .take(ItemId(id), ItemId(id), loot(cell(id)), &rules)
+                .is_some()
+        );
+    }
+    assert!(
+        inventory
+            .take(ItemId(5), ItemId(5), loot(cell(0)), &rules)
+            .is_none()
+    );
+    assert_eq!(&inventory.slots[4..], &[None, None]);
+    inventory.remove(2);
+    assert!(
+        inventory
+            .take(ItemId(5), ItemId(5), loot(cell(0)), &rules)
+            .is_some()
+    );
+    assert_eq!(inventory.slots[2].unwrap().id, ItemId(5));
+}
+
 fn nominate(game: &mut Match, actor: ActorId, item: ItemId) {
     submit(
         game,

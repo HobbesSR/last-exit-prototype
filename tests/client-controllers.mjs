@@ -25,7 +25,8 @@ export async function checkClientControllers(browser, base) {
       const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
       freeze(state); freeze(arenaMap);
       let selectionChanges = 0, fullscreenActions = 0, replayActions = 0;
-      const input = createInputController({ getPlayer: () => me, onSelectionChange: () => selectionChanges++, onToggleFullscreen: () => fullscreenActions++, onToggleReplay: () => replayActions++ });
+      let inputPlayer = me;
+      const input = createInputController({ getPlayer: () => inputPlayer, onSelectionChange: () => selectionChanges++, onToggleFullscreen: () => fullscreenActions++, onToggleReplay: () => replayActions++ });
       const hud = createHUDController({ selectSlot: input.selectSlot, arrange: input.toggleArrange, skill: input.skill, interact: input.interact, drop: input.drop, moveSlot: input.moveSlot, dropSlot: input.dropSlot, cancelPointerFire: () => input.setPointerFire(false), toggleFullscreen: () => fullscreenActions++ });
       const key = code => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
       const collect = blocked => input.collectIntent({ blocked, pointerAim: 0.75 });
@@ -188,6 +189,18 @@ export async function checkClientControllers(browser, base) {
       document.elementFromPoint = elementFromPoint;
       $('arrange-item').click(); $('equipment-slots').children[5].click(); $('drop-item').click(); $('interact').click(); $('fullscreen-toggle').click(); key('KeyF');
       const clicked = collect(false);
+      inputPlayer = { ...me, inventory: me.inventory.slice(0, 5) };
+      render({ state: { ...state, players: [inputPlayer, state.players[1]] } });
+      const dedicatedLayout = { sixthHidden: slot(5).hidden, toolLabel: slot(4).ariaLabel };
+      key('Digit6'); dedicatedLayout.sixthIntent = collect(false).slot;
+      key('Digit5'); dedicatedLayout.toolIntent = collect(false).slot;
+      document.elementFromPoint = () => slot(4);
+      gesture(slot(0), 'pointerdown', 10, 10, 76, 'touch'); gesture(slot(0), 'pointermove', 28, 10, 76, 'touch'); gesture(slot(0), 'pointerup', 28, 10, 76, 'touch');
+      dedicatedLayout.toolMove = collect(false).moveSlot;
+      document.elementFromPoint = elementFromPoint;
+      inputPlayer.inventory[4] = { kind: 'tool' };
+      inputPlayer.selectedSlot = 4;
+      key('KeyM'); dedicatedLayout.toolArrangeSource = input.selection().moveFrom;
       // A new connection with the lobby still open drops the last room's countdown (#994).
       const { createLobbyController } = await import('/lobby-controller.js');
       const lobby = createLobbyController({ getRoomId: () => 'a', getPlayerId: () => null, isOwner: () => false, getPresentation: () => null,
@@ -202,7 +215,7 @@ export async function checkClientControllers(browser, base) {
       input.destroy(); hud.destroy(); key('KeyD'); key('KeyF'); $('fullscreen-toggle').click(); $('drop-item').click();
       const destroyed = collect(false);
       return { first, second, blurred, arranged, blocked, afterBlocked, reset, dialog, hidden, clicked, countingDown, afterReset, draggedMove, draggedDrop, cancelledDrag, tappedSlot, cancelledGestures, pinnedDrop, afterPinnedDrop, blockedDragDrop, destroyed,
-        dots: { visible, noSight, cloaked, roof, revealedUnderRoof, outsideViewport, directed }, slots, minimapDiscovery, replayTimers,
+        dots: { visible, noSight, cloaked, roof, revealedUnderRoof, outsideViewport, directed }, slots, dedicatedLayout, minimapDiscovery, replayTimers,
         deathOutcomeVisible, deathOutcomeHiddenInDev, deathOutcomeHiddenInReplay, deathOutcomeRestored,
         beforeDestroy, afterDestroy: { selectionChanges, fullscreenActions, replayActions }, buttonsAfterDestroy: $('equipment-slots').children.length,
         sneakReleaseCancelled: sneakRelease.defaultPrevented };
@@ -212,6 +225,12 @@ export async function checkClientControllers(browser, base) {
     assert.equal(result.deathOutcomeHiddenInReplay, true, 'death outcome dialogue is hidden in replay view');
     assert.equal(result.deathOutcomeRestored, true, 'death outcome dialogue is restored when leaving dev view');
     assert.equal(result.first.x, 1); assert.equal(result.first.aim, 0.75); assert.equal(result.first.slot, 5);
+    assert.equal(result.dedicatedLayout.sixthHidden, true);
+    assert.match(result.dedicatedLayout.toolLabel, /^Tool slot:/);
+    assert.equal(result.dedicatedLayout.sixthIntent, undefined);
+    assert.equal(result.dedicatedLayout.toolIntent, 4);
+    assert.equal(result.dedicatedLayout.toolMove, undefined);
+    assert.equal(result.dedicatedLayout.toolArrangeSource, null);
     for (const action of ['skill', 'interact', 'drop', 'attack']) assert.equal(result.first[action], true);
     assert.equal(result.second.attack, true); assert.equal(result.second.skill, false); assert.equal(result.second.interact, false); assert.equal(result.second.drop, false); assert.equal(result.second.slot, undefined);
     for (const name of ['blurred', 'blocked', 'afterBlocked', 'reset', 'dialog', 'hidden', 'destroyed']) {

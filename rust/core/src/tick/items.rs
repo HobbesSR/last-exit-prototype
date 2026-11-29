@@ -17,6 +17,7 @@ pub struct ItemRules {
     pub catalogue: ItemCatalogue,
     pub reloading: Option<ReloadTuning>,
     pub drops: DropTuning,
+    pub dedicated_tool_slot: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -67,6 +68,14 @@ fn reject(facts: &mut Vec<Fact>, actor: ActorId, reason: Rejection) {
 }
 
 impl ItemRules {
+    pub(super) fn ordinary_slot_count(&self) -> usize {
+        if self.dedicated_tool_slot {
+            4
+        } else {
+            SLOT_COUNT
+        }
+    }
+
     pub(super) fn prepare(
         &self,
         view: &IntakeView<'_>,
@@ -195,12 +204,18 @@ impl ItemRules {
         if let Some((from, to)) = input.move_slot
             && (move_selected && weapon_blocked
                 || drop_slot.is_some_and(|slot| slot == from || slot == to)
+                || usize::from(from) >= self.ordinary_slot_count()
+                || usize::from(to) >= self.ordinary_slot_count()
                 || !inventory.rearrange(from, to, &self.catalogue))
         {
             reject(&mut writes.facts, id, Rejection::MoveSlot);
         }
         if let Some(slot) = input.slot
-            && (weapon_blocked || move_selected || !inventory.select(slot))
+            && (weapon_blocked
+                || move_selected
+                || usize::from(slot)
+                    >= self.ordinary_slot_count() + usize::from(self.dedicated_tool_slot)
+                || !inventory.select(slot))
         {
             reject(&mut writes.facts, id, Rejection::SelectSlot);
         }
@@ -331,7 +346,9 @@ impl ItemRules {
         if actor.kind != ActorKind::Contestant || record.presence != Presence::Active {
             return Vec::new();
         }
-        let full = record.inventory.slots.iter().all(Option::is_some);
+        let full = record.inventory.slots[..self.ordinary_slot_count()]
+            .iter()
+            .all(Option::is_some);
         if nominated.is_none() && (!full || record.bot) {
             return Vec::new();
         }

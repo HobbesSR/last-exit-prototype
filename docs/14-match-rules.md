@@ -247,7 +247,7 @@ Each cell occupies one of the six ordinary equipment slots and never stacks; car
 
 ## Equipment and inventory
 
-Equipment has six mixed slots. 1–6 or slot buttons select equipment; fire/use activates it. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement; choose a destination with a number key or slot button. Matching medkit/shield stacks combine up to three; other items swap. Medkits restore 40 HP and shields restore 30 (75 maximum). Each cell takes one slot and never stacks.
+Default content has six mixed slots. Inventory rework content (`content-13`, #1462) has four ordinary slots and a dedicated tool slot, which stays empty until the tools stage. The number keys and slot buttons select equipment, and fire/use activates it. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit/shield stacks combine up to three and other items swap. Medkits restore 40 HP and shields restore 30 (75 maximum). Each cell takes one ordinary slot and never stacks.
 
 Drag an occupied slot at least eight screen pixels to another slot to move,
 swap or merge it. Release over the arena canvas to drop that source item beside

@@ -43,7 +43,7 @@ use std::slice;
 /// 63: batched fog queries (#1222).
 /// 64: bounded prediction islands use the tick solver (#1428 stage 3).
 /// 65: retire the old World exports (#1428 stage 4).
-pub const ADAPTER_VERSION: u32 = 66;
+pub const ADAPTER_VERSION: u32 = 67;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

@@ -1,4 +1,5 @@
 import { $ } from '/ui.js';
+import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 
 // Device state and one-shot intent only. No socket, sequence, prediction or authoritative writes.
 export function createInputController({ getPlayer, onSelectionChange, onToggleFullscreen, onToggleReplay, onMarkLag }) {
@@ -8,27 +9,38 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
   let selectedSlot;
   let pulseDrop = false, pulseReload = false, pendingAmmoDrop = null, pendingTransit = null;
   let moveFrom = null, pendingMove = null, dragDropSource = null;
-  const validSlot = index => Number.isInteger(index) && index >= 0 && index < 6;
+  const slotCount = () => getPlayer()?.inventory?.length ?? SLOT_COUNT;
+  const validSlot = (index, count) => Number.isInteger(index) && index >= 0 && index < count;
+  const canArrangeSlot = (index, count) => validSlot(index, count)
+    && (count !== TOOL_LAYOUT_SLOT_COUNT || index !== TOOL_SLOT);
+  const canMove = (from, to, count) => from !== to && canArrangeSlot(from, count) && canArrangeSlot(to, count);
   function selectSlot(index) {
-    if (moveFrom !== null) { pendingMove = { from: moveFrom, to: index }; moveFrom = null; }
+    const count = slotCount();
+    if (!validSlot(index, count)) return;
+    if (moveFrom !== null) {
+      if (canMove(moveFrom, index, count)) pendingMove = { from: moveFrom, to: index };
+      moveFrom = null;
+      onSelectionChange();
+    }
     else selectedSlot = index;
   }
   function toggleArrange() {
     const me = getPlayer();
-    moveFrom = moveFrom === null && me?.inventory?.[me.selectedSlot] ? me.selectedSlot : null;
+    moveFrom = moveFrom === null && me?.inventory?.[me.selectedSlot]
+      && canArrangeSlot(me.selectedSlot, me.inventory.length) ? me.selectedSlot : null;
     onSelectionChange();
   }
   // Drag gestures are translated into the existing, server-validated one-shot intents.
   // Include the source selection so an unselected item can be moved or dropped.
   function moveSlot(from, to) {
     const me = getPlayer();
-    if (!validSlot(from) || !validSlot(to) || from === to || !me?.inventory?.[from]) return;
+    if (!canMove(from, to, slotCount()) || !me?.inventory?.[from]) return;
     selectedSlot = from; pendingMove = { from, to }; moveFrom = null;
     onSelectionChange();
   }
   function dropSlot(from) {
     const me = getPlayer();
-    if (!validSlot(from) || !me?.inventory?.[from]) return;
+    if (!validSlot(from, slotCount()) || !me?.inventory?.[from]) return;
     // A world drop must not be preceded by a queued rearrange in the same input.
     selectedSlot = from; pendingMove = null; moveFrom = null; dragDropSource = from; pulseDrop = true;
     onSelectionChange();

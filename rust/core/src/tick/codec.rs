@@ -2268,6 +2268,7 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
         w.extend([hearing.width, hearing.height, hearing.cell_size]);
     });
     let items = &combat.items;
+    w.flag(items.dedicated_tool_slot);
     put_option(w, 3, items.reloading.as_ref(), |w, tuning| {
         for capacity in tuning.reserve_capacity {
             w.int(capacity);
@@ -2356,6 +2357,7 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
     })?;
     let items = ItemRules {
         catalogue,
+        dedicated_tool_slot: r.bool()?,
         reloading: r.option(3, |r| {
             Ok(ReloadTuning {
                 reserve_capacity: [r.u32()?, r.u32()?, r.u32()?],
@@ -2503,6 +2505,16 @@ impl Setup {
         })?;
         let entry_x = r.finite()?;
         let combat = get_tuning(&mut r, surfaces)?;
+        if combat.items.dedicated_tool_slot
+            && state.actors.values().any(|actor| {
+                let ordinary = combat.items.ordinary_slot_count();
+                let inventory = &actor.inventory;
+                usize::from(inventory.selected) > ordinary
+                    || inventory.slots[ordinary..].iter().any(Option::is_some)
+            })
+        {
+            return r.fail("invalid opening inventory for the dedicated tool layout");
+        }
         let ground_equipment = state.items.values().filter_map(|item| match item.loot {
             Loot::Equipment(equipment) => Some(equipment.kind),
             Loot::AccessKey | Loot::Ammo { .. } => None,

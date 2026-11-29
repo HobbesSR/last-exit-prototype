@@ -1,7 +1,7 @@
 import { indexRoster, playerById } from './relations.ts';
 import { assertEnumKeys, KITS, WEAPONS } from '../enum-tables.ts';
 import { WORLD_WIDTH, WORLD_HEIGHT } from '../map.ts';
-import { SLOT_COUNT } from '../equipment.ts';
+import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '../equipment.ts';
 import { DEFAULT_KIT, INITIAL_ESCAPE_SLOTS, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
 import { queueInput, queueSanitizedInput, resetInput } from './input.ts';
 import type { SanitizedInput } from './input.ts';
@@ -44,7 +44,8 @@ export function createGameRecord(seed: number, map: GameMap, content = defaultCo
     }
   }
   indexRoster(s.players);
-  for (const p of s.players) if (p.role === 'contestant') { p.inventory = Array(SLOT_COUNT).fill(null); p.selectedSlot = 0; }
+  const inventorySlots = content.dedicatedToolSlot ? TOOL_LAYOUT_SLOT_COUNT : SLOT_COUNT;
+  for (const p of s.players) if (p.role === 'contestant') { p.inventory = Array(inventorySlots).fill(null); p.selectedSlot = 0; }
   s.players.filter(p => p.role === 'contestant').forEach((p, i) => Object.assign(p, map.spawns[i]));
   s.players.filter(p => p.role === 'gladiator').forEach((p, i) => {
     const station = map.hunterSpawns?.[i] ?? map.stations.at(-1 - i) ?? map.exit; p.x = station.x; p.y = station.y;
