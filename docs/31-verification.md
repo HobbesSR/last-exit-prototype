@@ -337,9 +337,10 @@ node tests/sets.mjs changed                  # the sets whose sources or tests t
 ```
 
 A set is the inner loop's unit when no single file is narrow enough, and `changed` suggests which
-sets a branch reaches. It uses both source paths and the root catalogue's fast, slow, and browser
-test ownership. A change to `tests/doc-links.test.js` alone suggests `tooling`. Each matching set
-appears once. Use `--slow` or `--browser` when you want to run those tiers of a suggested set.
+sets a branch reaches. Catalogued tests suggest their owning sets, so `tests/doc-links.test.js`
+suggests `tooling` and `tests/sight-core.browser.mjs` suggests `geometry`. Other paths use the source
+globs. Each matching set appears once. The suggested command adds `--slow` or `--browser` when a
+changed catalogue entry belongs to that tier. Those flags apply to all sets in the command.
 Sources overlap where code is shared (`map/kernel/` prompts `macro` and
 `micro`), and a set's sources are where its own code lives, not everything it imports: through the
 shared registries almost every file imports almost everything (a change under `shared/physics`

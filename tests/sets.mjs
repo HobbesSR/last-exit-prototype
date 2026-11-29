@@ -146,17 +146,27 @@ function testTier(file) {
     (BROWSER_DIRS.includes(dir) && /\.browser\.m[jt]s$/.test(file))) return 'browser';
 }
 
-/** Sets whose sources or catalogued tests include one of `changed` (repository paths with forward slashes). */
-export function setsFor(changed) {
-  const owners = new Set();
+/** Sets and extra tiers suggested by changed repository paths with forward slashes. */
+export function selectionForChanges(changed) {
+  const names = Object.keys(SETS);
+  const selected = new Set();
+  const tiers = new Set();
   for (const file of changed) {
     const tier = testTier(file);
-    if (tier) {
-      for (const name of membership([file], tier).get(file)) owners.add(name);
+    const owners = tier ? membership([file], tier).get(file) : [];
+    if (owners.length) {
+      for (const name of owners) selected.add(name);
+      tiers.add(tier);
+      continue;
+    }
+    for (const name of names) {
+      if (SETS[name].sources.some(glob => path.matchesGlob(file, glob))) selected.add(name);
     }
   }
-  return Object.keys(SETS).filter(name => owners.has(name) ||
-    changed.some(file => SETS[name].sources.some(glob => path.matchesGlob(file, glob))));
+  return {
+    sets: names.filter(name => selected.has(name)),
+    flags: ['slow', 'browser'].filter(tier => tiers.has(tier)).map(tier => `--${tier}`),
+  };
 }
 
 const USAGE = 'usage: node tests/sets.mjs <set|set:word ...> [--slow] [--browser] | browser [set|set:word ...] | list | changed [base]';
@@ -185,8 +195,8 @@ async function main(args) {
     const git = a => execFileSync('git', a, { encoding: 'utf8' }).split('\0').filter(Boolean);
     const diff = ref => git(['diff', '--name-only', '--no-renames', '-z', ref]);
     const changed = [...diff(`${base}...HEAD`), ...diff('HEAD'), ...git(['ls-files', '-z', '--others', '--exclude-standard'])];
-    const sets = setsFor(changed);
-    console.log(sets.length ? `sets touched since ${base}: ${sets.join(' ')}\n  npm run brief -- test:set ${sets.join(' ')}` : `no set's sources or tests changed since ${base}`);
+    const { sets, flags: tierFlags } = selectionForChanges(changed);
+    console.log(sets.length ? `sets touched since ${base}: ${sets.join(' ')}\n  npm run brief -- test:set ${[...sets, ...tierFlags].join(' ')}` : `no set's sources or tests changed since ${base}`);
     return 0;
   }
   const budgetMode = process.env.BUILD_BUDGETS;

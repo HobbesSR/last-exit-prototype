@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SETS, inventory, matches, membership, resolve, runBrowser, setsFor, stem } from './sets.mjs';
+import { SETS, inventory, matches, membership, resolve, runBrowser, selectionForChanges, stem } from './sets.mjs';
 
 // The catalog stays complete as files are added (31, "Test sets"): a new test file names its set.
 test('every unit and browser test file belongs to exactly one set', () => {
@@ -30,36 +30,40 @@ test('a selector narrows a set by name, and an unknown set is refused', () => {
 });
 
 test('changed paths map to the sets they should prompt', () => {
-  assert.deepEqual(setsFor(['map/micro/strategies/depot.ts']), ['micro']);
+  assert.deepEqual(selectionForChanges(['map/micro/strategies/depot.ts']), { sets: ['micro'], flags: [] });
   // The engine also prompts simulation, which owns the frozen physics characterization (#920).
-  assert.deepEqual(setsFor(['shared/physics/world.ts']), ['simulation', 'physics']);
-  assert.deepEqual(setsFor(['shared/relational-frame.ts']), ['client', 'simulation', 'physics', 'rooms']);
-  assert.deepEqual(setsFor(['map/kernel/scale.ts']).sort(), ['macro', 'micro']);
-  assert.deepEqual(setsFor(['server/room-service.js', 'public/palette.js']).sort(), ['client', 'rooms']);
+  assert.deepEqual(selectionForChanges(['shared/physics/world.ts']), { sets: ['simulation', 'physics'], flags: [] });
+  assert.deepEqual(selectionForChanges(['shared/relational-frame.ts']), { sets: ['client', 'simulation', 'physics', 'rooms'], flags: [] });
+  assert.deepEqual(selectionForChanges(['map/kernel/scale.ts']), { sets: ['macro', 'micro'], flags: [] });
+  assert.deepEqual(selectionForChanges(['server/room-service.js', 'public/palette.js']), { sets: ['client', 'rooms'], flags: [] });
   // The tracked notices file's real name (#1042): a notices-only change selects tooling.
-  assert.deepEqual(setsFor(['THIRD-PARTY-NOTICES.txt']), ['tooling']);
-  assert.deepEqual(setsFor(['README.md']), []);
+  assert.deepEqual(selectionForChanges(['THIRD-PARTY-NOTICES.txt']), { sets: ['tooling'], flags: [] });
+  assert.deepEqual(selectionForChanges(['README.md']), { sets: [], flags: [] });
+  // Runner paths still match source patterns when they are not catalogued tests.
+  assert.deepEqual(selectionForChanges(['tests/sets.mjs']), { sets: ['tooling'], flags: [] });
 });
 
-test('changed test paths prompt their catalog owners as well as source owners', () => {
-  assert.deepEqual(setsFor(['tests/doc-links.test.js']), ['tooling']);
-  assert.deepEqual(setsFor(['tests/slow/room-hosts.test.js']), ['rooms']);
-  assert.deepEqual(setsFor(['tests/room-hosts-delivery.test.js']), ['rooms']);
-  assert.deepEqual(setsFor(['tests/sight-core.browser.mjs']), ['tooling', 'geometry']);
-  assert.deepEqual(setsFor(['map/tools/tests/placeables.browser.mts']), ['macro']);
+test('changed test paths prompt their catalog owners and tiers', () => {
+  assert.deepEqual(selectionForChanges(['tests/doc-links.test.js']), { sets: ['tooling'], flags: [] });
+  assert.deepEqual(selectionForChanges(['tests/slow/room-hosts.test.js']), { sets: ['rooms'], flags: ['--slow'] });
+  assert.deepEqual(selectionForChanges(['tests/room-hosts-delivery.test.js']), { sets: ['rooms'], flags: [] });
+  assert.deepEqual(selectionForChanges(['tests/sight-core.browser.mjs']), { sets: ['geometry'], flags: ['--browser'] });
+  assert.deepEqual(selectionForChanges(['tests/browser.mjs']), { sets: ['rooms'], flags: ['--browser'] });
+  assert.deepEqual(selectionForChanges(['map/tools/tests/placeables.browser.mts']), { sets: ['macro'], flags: ['--browser'] });
   // Matching a catalog pattern does not require the changed file to still exist.
-  assert.deepEqual(setsFor(['tests/physics-removed.test.js']), ['physics']);
-  assert.deepEqual(setsFor([
+  assert.deepEqual(selectionForChanges(['tests/physics-removed.test.js']), { sets: ['physics'], flags: [] });
+  assert.deepEqual(selectionForChanges([
     'tests/room-hosts-delivery.test.js', 'tests/sight-core.browser.mjs',
     'tests/doc-links.test.js', 'tests/slow/room-hosts.test.js', 'tests/doc-links.test.js',
-  ]), ['tooling', 'geometry', 'rooms']);
+    'tests/browser.mjs', 'tests/slow/room-hosts.test.js', 'shared/physics/world.ts',
+  ]), { sets: ['tooling', 'geometry', 'simulation', 'physics', 'rooms'], flags: ['--slow', '--browser'] });
 });
 
 test('test ownership requires the catalog tier directory and extension', () => {
-  assert.deepEqual(setsFor(['tests/slow/doc-links.test.js']), []);
-  assert.deepEqual(setsFor(['tests/slow/room-hosts-delivery.test.js']), []);
-  assert.deepEqual(setsFor(['tests/nested/doc-links.test.js']), []);
-  assert.deepEqual(setsFor(['tests/doc-links.js']), []);
+  assert.deepEqual(selectionForChanges(['tests/slow/doc-links.test.js']), { sets: [], flags: [] });
+  assert.deepEqual(selectionForChanges(['tests/slow/room-hosts-delivery.test.js']), { sets: [], flags: [] });
+  assert.deepEqual(selectionForChanges(['tests/nested/doc-links.test.js']), { sets: [], flags: [] });
+  assert.deepEqual(selectionForChanges(['tests/doc-links.js']), { sets: [], flags: [] });
 });
 
 test('the browser run reports every script, a failure hiding none after it', t => {
