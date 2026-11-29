@@ -4,13 +4,13 @@ Up: [README.md](README.md). This quick-start guide is for content authors buildi
 
 ## Starting the Developer Portal
 
-Start the dev server from the repository root:
+Install the prerequisites in the [host quick start](README.md#quick-start-host-and-client), then start the dev server from the repository root.
 
 ```powershell
 npm run dev
 ```
 
-Open `http://127.0.0.1:3100/dev` (or your worktree's configured `PORT` in `.env.local`). All browser labs share a top navigation bar and run directly against the TypeScript source without a separate build step.
+Open `/dev` on the URL printed by the server. The labs share a navigation bar.
 
 ## Browser Labs Catalog
 
@@ -22,7 +22,7 @@ Owned by [docs/53.1-map-lab-and-tools.md](docs/53.1-map-lab-and-tools.md) and [d
 | **`/dev/micro` — Region Builder Explorer** | Interactive workbench for individual micro region strategies (`depot`, `compound`, `block`, `hut`, `park`, `plant`, `ruins`, `market`, etc.) over example shapes or `#brief=` links exported from the Map Lab. Inspect building design graphs, space allocations, spans, roofs, and portal clearance routes, and walk the collision geometry as either role (`WASD`, `E` for doors). | [20.5](docs/20.5-tools-and-next-boundaries.md), [54](docs/54-region-types.md), [56](docs/56-buildings.md) |
 | **`/dev/micro/decomposition` — Decomposition Inspector** | Visualizes polyomino region partitioning, neck cuts, candidate footprints, residual scoring, and bounded recursive allocation trees in **Flat** and **Tree** modes. | [19](docs/19-decomposition-design.md), [20.4](docs/20.4-hierarchical-generation.md), [20.5](docs/20.5-tools-and-next-boundaries.md) |
 | **`/dev/micro/generation` — Generation Trace** | Step-by-step walkthrough of a decomposing `block` region across *Region → Decomposition → Generated → Walk* stages. | [20.5](docs/20.5-tools-and-next-boundaries.md), [20.3.5](docs/20.3.5-district-and-core-element-builders.md) |
-| **`/dev/physics` — Physics Playtest** | Local browser workbench for character contact and doorway crowd squeezes, pushable rotated crates and physical loot, the gladiator hook tether, and isolated squish/jelly prototypes, with solver overlays and deterministic JSON trace export/rerun. | [42.20](docs/42.20-physics-p9.md), [29.1](docs/29.1-physics-design.md) |
+| **`/dev/physics` — Physics Playtest** | Local browser workbench for character contact and doorway crowd squeezes, pushable rotated crates and physical loot, the gladiator hook tether, and isolated squish/jelly prototypes, with solver overlays and JSON trace export/rerun. It uses the match tick in a local simulation. | [27.2](docs/27.2-tick-architecture.md#physics-lab-1391), [26](docs/26-recording-contract.md#physics-lab-diagnostic-recordings), [29.1](docs/29.1-physics-design.md) |
 
 ## Command-Line and MCP Tools
 
@@ -59,5 +59,6 @@ node map/tools/cli.mts sweep --check map/tools/fixtures/chain-baseline.json --ty
 ## Authoring Workflow and Content Rules
 
 1. **Understand the two halves:** Macro generation (`map/macro/`, [map/macro/README.md](map/macro/README.md)) places tiles, resolves regions, proves macro reachability, and emits `RegionBrief` records. Micro generation (`map/micro/`) fills each region brief and keeps its portal passability promises. What both share lives in `map/kernel/` ([50](docs/50-map-generation.md)).
-2. **Edit authored data as files or export from the labs:** Bundled tile and set-piece libraries live in `map/macro/content/` (`diamond-12x6.json`, `diamond-24x12.json`, `diamond-36x18.json`, and their versioned `@version.json` modules; [52](docs/52-map-primitives-and-library.md), [52.1](docs/52.1-perimeter-authoring.md), [55](docs/55-zone-plans.md)). Region strategies live in `map/micro/strategies/`, building designs in `map/micro/building/`, and placeables in `map/micro/placeables/` ([54](docs/54-region-types.md), [56](docs/56-buildings.md), [20](docs/20-micro-generation.md)). Match tuning presets (`content-6`–`content-12`) live in `shared/simulation/content.ts` ([14](docs/14-match-rules.md)).
-3. **Verify and batch content changes:** While iterating on one region builder, follow the [brief-cache capture and replay steps](docs/53-map-artifacts-and-tools.md#replaying-one-region-type). Changes that move generated maps by default follow the one-bump-per-batch policy in [docs/31-verification.md](docs/31-verification.md#content-changes-one-bump-per-batch) and [docs/53-map-artifacts-and-tools.md](docs/53-map-artifacts-and-tools.md).
+2. **Edit authored data as files or export from the labs.** For bundled tile and set-piece libraries in `map/macro/content/`, start with the [map library](docs/52-map-primitives-and-library.md), [perimeter authoring](docs/52.1-perimeter-authoring.md), and [zone plans](docs/55-zone-plans.md). For the micro builders in `map/micro/`, see [region types](docs/54-region-types.md), [buildings](docs/56-buildings.md), and [placeables](docs/20.8-placeables.md).
+3. **Tune items through match setup.** Presets live in `shared/simulation/content.ts`. The numbered docs cover [current defaults](docs/14-match-rules.md), the [retired loot preset and tier damage multiplier](docs/14-match-rules.md#weapon-quality-l1-443-retired-1427), the [retired ammo preset](docs/14-match-rules.md#reloading-l2-444-content-ammo-1-retired-1427), and [how match setup carries item tuning](docs/27.2-tick-architecture.md#live-adapter-3d1).
+4. **Verify and batch content changes.** While iterating on one region builder, follow the [brief-cache capture and replay steps](docs/53-map-artifacts-and-tools.md#replaying-one-region-type). Changes to default generated maps follow the [one-bump-per-batch policy](docs/31-verification.md#content-changes-one-bump-per-batch).
