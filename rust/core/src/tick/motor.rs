@@ -96,7 +96,9 @@ pub struct MotorQuery {
 impl MotorQuery {
     pub fn new(surface_words: &[f64]) -> Self {
         let surfaces = surface_words
-            .chunks_exact(7)
+            .as_chunks::<7>()
+            .0
+            .iter()
             .map(|w| MotorSurface {
                 id: String::new(),
                 priority: 0.0,
@@ -133,7 +135,7 @@ impl MotorQuery {
         let surfaces: &[MotorSurface] = if use_surfaces { &self.surfaces } else { &[] };
         self.output.clear();
         self.output.reserve(actor_count * 3);
-        for actor in self.input[8..8 + actor_count * 6].chunks_exact(6) {
+        for actor in self.input[8..8 + actor_count * 6].as_chunks::<6>().0 {
             let flags = actor[5] as u32;
             let result = motor(
                 &tuning,
