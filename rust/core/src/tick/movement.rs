@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 
+use super::solve::MAX_CONSTRAINTS;
 use crate::floor_drag::{Floor, SURFACE_STRIDE};
 use crate::math::{cos, sin};
 use crate::swept::Grid;
-use crate::world::MAX_CONSTRAINTS;
 
 use super::hook;
 use super::motor::{MotorInput, motor, surface_order};

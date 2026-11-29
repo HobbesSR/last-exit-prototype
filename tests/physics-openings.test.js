@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { elementShapes } from '../map/micro/geometry.ts';
 import { buildPhysicsGeometry } from '../shared/simulation/physics-geometry.ts';
-import { createPhysicsWorld } from '../shared/physics/world.ts';
+import { initCore } from '../shared/core.ts';
+import { createPredictionIsland } from '../shared/physics/prediction-core.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { openArea } from './helpers/arena.js';
 
 // A 40-unit wall split by a 32-unit slit, as the street generator authored its shortcuts before #920
 // retired it: narrower than a gladiator's body, wider than a contestant's.
+const core = await initCore();
 const SLIT = 32, WALL = 40;
 const slitMap = () => {
   const x = 500, y = 500, rect = (id, top, bottom) => ({ id, x: x - WALL / 2, y: top, w: WALL, h: bottom - top, kind: 'ruin-wall' });
@@ -20,17 +22,14 @@ test('a 32-unit slit admits contestants and blocks gladiators', async () => {
   const map = slitMap(), gap = map.gaps[0];
   const specs = buildPhysicsGeometry(map);
   for (const [role, profile] of Object.entries(contentById('content-6').actorPhysics.geometry)) {
-    const world = await createPhysicsWorld();
+    const island = createPredictionIsland(core, [{ id: role, kind: 'actor', x: gap.x - 60, y: gap.y,
+      shape: { kind: 'circle', radius: profile.bodyRadius }, friction: 0, restitution: 0 }, ...specs], false);
     try {
-      for (const spec of specs) world.queueAddBody(spec);
-      world.queueAddBody({ id: role, kind: 'actor', x: gap.x - 60, y: gap.y,
-        shape: { kind: 'circle', radius: profile.bodyRadius }, friction: 0, restitution: 0 });
-      world.commitMutations(); world.setMotor(role, { x: 180, y: 0, accel: 3600 });
-      for (let tick = 0; tick < 16; tick++) world.step();
-      const end = world.getTransform(role);
+      let end;
+      for (let tick = 0; tick < 16; tick++) end = island.step({ x: 180, y: 0, accel: 3600 }).pose;
       if (role === 'contestant') assert.ok(end.x > gap.x + 30, 'contestant crosses the slit');
       else assert.ok(end.x < gap.x - 20, 'gladiator stays on its original side');
-    } finally { world.dispose(); }
+    } finally { island.dispose(); }
   }
 });
 
@@ -38,23 +37,18 @@ test('narrow actors at the speed cap cannot cross a playable-mask hole', async (
   const map = { width: 800, height: 800, obstacles: [], gates: [], playableArea: { cellSize: 100,
     rows: Array.from({ length: 8 }, (_, y) => ({ y, runs: y >= 2 && y < 6 ? [[0, 3], [4, 8]] : [[0, 8]] })) } };
   for (const [role, profile] of Object.entries(contentById('content-6').actorPhysics.geometry)) {
-    const world = await createPhysicsWorld();
+    const island = createPredictionIsland(core, [{ id: role, kind: 'actor', x: 240, y: 400, maxSpeed: 600,
+      shape: { kind: 'circle', radius: profile.bodyRadius }, friction: 0, restitution: 0 }, ...buildPhysicsGeometry(map)], false);
     try {
-      for (const spec of buildPhysicsGeometry(map)) world.queueAddBody(spec);
-      world.queueAddBody({ id: role, kind: 'actor', x: 240, y: 400, maxSpeed: 600,
-        shape: { kind: 'circle', radius: profile.bodyRadius }, friction: 0, restitution: 0 });
-      world.commitMutations(); world.setMotor(role, { x: 600, y: 0, accel: 3600 });
+      let end;
       for (let tick = 0; tick < 20; tick++) {
-        const { paths } = world.step();
-        for (const p of paths[role]) {
-          assert.ok(p.x < 300, 'centre never enters or crosses the void');
-          assert.ok(p.x + profile.bodyRadius <= 300.5, 'temporary static penetration stays bounded');
-        }
+        end = island.step({ x: 600, y: 0, accel: 3600 }).pose;
+        assert.ok(end.x < 300, 'centre never enters or crosses the void at a tick boundary');
+        assert.ok(end.x + profile.bodyRadius <= 300.5, 'static penetration stays bounded at a tick boundary');
       }
-      world.setMotor(role, { x: 0, y: 0, accel: 3600 });
-      for (let tick = 0; tick < 4; tick++) world.step();
-      assert.ok(world.getTransform(role).x + profile.bodyRadius <= 300.05, 'static penetration recovers');
-    } finally { world.dispose(); }
+      for (let tick = 0; tick < 4; tick++) end = island.step({ x: 0, y: 0, accel: 3600 }).pose;
+      assert.ok(end.x + profile.bodyRadius <= 300.05, 'static penetration recovers');
+    } finally { island.dispose(); }
   }
 });
 
@@ -78,22 +72,22 @@ test('both narrow role bodies traverse actual authored hut doors in all orientat
     const map = { width: 240, height: 240, obstacles, gates: [],
       playableArea: openArea(240, 240, 40) };
     for (const [role, profile] of Object.entries(geometry)) {
-      const world = await createPhysicsWorld();
+      const offset = 25;
+      const start = { x: centre.x - (vertical ? direction * offset : 0), y: centre.y - (vertical ? 0 : direction * offset) };
+      const island = createPredictionIsland(core, [{ id: role, kind: 'actor', shape: { kind: 'circle', radius: profile.bodyRadius },
+        ...start, mass: 1, friction: 0, restitution: 0 }, ...buildPhysicsGeometry(map)], false);
       try {
-        for (const spec of buildPhysicsGeometry(map)) world.queueAddBody(spec);
-        const offset = 25;
-        const start = { x: centre.x - (vertical ? direction * offset : 0), y: centre.y - (vertical ? 0 : direction * offset) };
-        world.queueAddBody({ id: role, kind: 'actor', shape: { kind: 'circle', radius: profile.bodyRadius },
-          ...start, mass: 1, friction: 0, restitution: 0 });
-        world.commitMutations();
-        world.setMotor(role, { x: vertical ? direction * 160 : 0, y: vertical ? 0 : direction * 160, accel: 3600 });
-        let distance = 0;
-        for (let tick = 0; tick < 7; tick++) distance += world.step().distance[role];
-        const end = world.getTransform(role);
+        const motor = { x: vertical ? direction * 160 : 0, y: vertical ? 0 : direction * 160, accel: 3600 };
+        let distance = 0, previous = start, end;
+        for (let tick = 0; tick < 7; tick++) {
+          end = island.step(motor).pose;
+          distance += Math.hypot(end.x - previous.x, end.y - previous.y);
+          previous = end;
+        }
         const progress = vertical ? (end.x - centre.x) * direction : (end.y - centre.y) * direction;
         assert.ok(progress > 20, `${seed} ${role} crosses authored opening: ${progress}`);
-        assert.ok(Math.abs(distance - (progress + offset)) < 0.01, 'distance records actual straight path');
-      } finally { world.dispose(); }
+        assert.ok(Math.abs(distance - (progress + offset)) < 0.01, 'tick positions follow a straight path');
+      } finally { island.dispose(); }
     }
   }
   assert.equal(sides.size, 4, 'all door orientations witnessed');

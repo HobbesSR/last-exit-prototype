@@ -12,23 +12,23 @@ const KIND = { static: 0, actor: 1, prop: 2 } as const;
 const SHAPE = { circle: 0, box: 1, convex: 2 } as const;
 const solidMask = STATIC_GROUP | ACTOR_GROUP | PROP_GROUP;
 const packGroups = (membership: number, mask: number): number => (membership << 16) | mask;
-export const finite = (n: number | undefined, fallback = 0): number => {
+const finite = (n: number | undefined, fallback = 0): number => {
   const value = n ?? fallback;
   if (!Number.isFinite(value) || Math.abs(value) > MAX_MAGNITUDE)
     throw new TypeError('physics value must be finite and within representable bounds');
   return value;
 };
-export const positive = (n: number | undefined, fallback?: number): number => {
+const positive = (n: number | undefined, fallback?: number): number => {
   const value = finite(n, fallback);
   if (value <= 0) throw new RangeError('physics value must be positive');
   return value;
 };
-export const nonnegative = (n: number | undefined, fallback = 0): number => {
+const nonnegative = (n: number | undefined, fallback = 0): number => {
   const value = finite(n, fallback);
   if (value < 0) throw new RangeError('physics value must be nonnegative');
   return value;
 };
-export const dimension = (n: number | undefined): number => {
+const dimension = (n: number | undefined): number => {
   const value = positive(n);
   if (value < 1e-6) throw new RangeError('physics dimension must be at least 1e-6');
   return value;
@@ -38,12 +38,12 @@ const mass = (n: number | undefined): number => {
   if (value < 1e-6 || value > 1e6) throw new RangeError('physics mass must be within 1e-6..1e6');
   return value;
 };
-export const vector = (value: Point): Point => ({ x: finite(value.x), y: finite(value.y) });
-export const validId = (id: string): string => {
+const vector = (value: Point): Point => ({ x: finite(value.x), y: finite(value.y) });
+const validId = (id: string): string => {
   if (typeof id !== 'string' || !id.length) throw new TypeError('physics ID must be a nonempty string');
   return id;
 };
-export function shapeRadii(shape: BodySpec['shape']): { minimum: number; tip: number } {
+function shapeRadii(shape: BodySpec['shape']): { minimum: number; tip: number } {
   if (shape.kind === 'circle') return { minimum: shape.radius, tip: 0 };
   if (shape.kind === 'box') return { minimum: Math.min(shape.hx, shape.hy), tip: hypot(shape.hx, shape.hy) };
   return {
@@ -55,7 +55,7 @@ export function shapeRadii(shape: BodySpec['shape']): { minimum: number; tip: nu
   };
 }
 
-export function validateBody(input: BodySpec): BodySpec {
+function validateBody(input: BodySpec): BodySpec {
   validId(input.id);
   if (!['actor', 'prop', 'static'].includes(input.kind)) throw new TypeError('invalid body kind');
   const shape = input.shape;

@@ -8,7 +8,7 @@ import { TickBoundary } from '../shared/simulation/tick-boundary.ts';
 import { matchSetup, TickMatch } from '../shared/simulation/tick-match.ts';
 import { stepTick } from '../shared/simulation/tick-step.ts';
 import { TickFrames } from '../shared/simulation/tick-frame.ts';
-import { templatesOf } from '../shared/simulation/world-physics.ts';
+import { templatesOf } from '../shared/simulation/body-templates.ts';
 import { openArea } from './helpers/arena.js';
 
 // The match's solve keeps fast bodies inside the map (#1428 stage 1, review 1205): loot against mask holes, the outer

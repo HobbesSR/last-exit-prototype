@@ -5,27 +5,19 @@
 //! WASM memory (docs/27, rule 1), so there is no generated JavaScript glue to keep in step.
 
 mod action_types;
-mod boundary;
 pub mod collision;
 pub mod discovery;
 mod drop_planner;
 mod floor_drag;
-mod ground;
-mod hooks;
 mod item_allocation;
 mod math;
 mod navigation;
 mod physics;
-mod placement;
-mod players;
-mod registry;
 mod runtime_map;
 pub mod runtime_navigation;
-mod scatter;
 pub mod sight;
 pub mod swept;
 pub mod tick;
-pub mod world;
 
 use std::alloc::{Layout, alloc, dealloc};
 use std::slice;
@@ -50,7 +42,8 @@ use std::slice;
 /// 62: the waiting yard's `Arrive` and `Depart` observations and the setup's `endless` flag (#1428 stage 2).
 /// 63: batched fog queries (#1222).
 /// 64: bounded prediction islands use the tick solver (#1428 stage 3).
-pub const ADAPTER_VERSION: u32 = 64;
+/// 65: retire the old World exports (#1428 stage 4).
+pub const ADAPTER_VERSION: u32 = 65;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -235,6 +228,15 @@ pub unsafe extern "C" fn gate_set_free(gates: *mut sight::GateSet) {
 pub unsafe extern "C" fn gate_set_open(gates: *mut sight::GateSet) -> *mut u8 {
     // SAFETY: the caller's contract.
     unsafe { (*gates).open.as_mut_ptr() }
+}
+
+/// The lock mask, one byte per gate (`GateSet::locked`), written as the open mask is.
+/// # Safety
+/// `gates` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gate_set_locked(gates: *mut sight::GateSet) -> *mut u8 {
+    // SAFETY: the caller's contract.
+    unsafe { (*gates).locked.as_mut_ptr() }
 }
 
 /// `visibilityPolygon` from `(x, y)` within `radius`; returns the point count. The points are at
@@ -640,419 +642,6 @@ pub unsafe extern "C" fn discovery_sample(
         };
         (*map).sample(sight).as_ptr()
     }
-}
-
-// Physics: the world (`world::World`, #1232), its bookkeeping around Rapier's engine
-// (`physics::World`, #1192), driven by `shared/physics/world.ts`. A world is a handle; bodies,
-// constraints and pushes are named by interned keys. Rows go in through `physics_input`; results
-// are left in the world's output buffer, which JavaScript reads through a view made after the call.
-// Negative returns are `world::E_*` refusals.
-
-/// Defines an export that takes a live world first and forwards to its method.
-macro_rules! world_export {
-    ($(#[$doc:meta])* $name:ident($($arg:ident: $ty:ty),*) -> $ret:ty = |$w:ident| $body:expr) => {
-        $(#[$doc])*
-        ///
-        /// # Safety
-        /// `world` came from `physics_world_new` and is live.
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $name(world: *mut world::World, $($arg: $ty),*) -> $ret {
-            // SAFETY: the caller's contract.
-            let $w = unsafe { &mut *world };
-            $body
-        }
-    };
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn physics_world_new() -> *mut world::World {
-    Box::into_raw(Box::new(world::World::new()))
-}
-
-/// # Safety
-/// `world` came from `physics_world_new` and is freed once.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_world_free(world: *mut world::World) {
-    // SAFETY: the caller's contract.
-    drop(unsafe { Box::from_raw(world) });
-}
-
-world_export!(
-    /// The input buffer, resized to `len` `f64`s, for the call that reads rows.
-    physics_input(len: usize) -> *mut f64 = |w| w.input(len).as_mut_ptr()
-);
-world_export!(
-    /// The output buffer, as the last call left it.
-    physics_output() -> *const f64 = |w| w.output().as_ptr()
-);
-world_export!(
-    /// Interns the ID whose UTF-16 code units fill the input; returns its key.
-    physics_intern() -> u32 = |w| w.intern()
-);
-world_export!(physics_check_queue() -> i32 = |w| w.check_queue());
-world_export!(
-    /// Queues the body whose row fills the input (`world::World::queue_add_body`).
-    physics_queue_add_body() -> i32 = |w| w.queue_add_body()
-);
-world_export!(physics_queue_remove_body(key: u32) -> i32 = |w| w.queue_remove_body(key));
-world_export!(
-    /// Queues the constraint whose row fills the input (`world::World::queue_add_constraint`).
-    physics_queue_add_constraint() -> i32 = |w| w.queue_add_constraint()
-);
-world_export!(physics_queue_remove_constraint(key: u32) -> i32 = |w| w.queue_remove_constraint(key));
-world_export!(
-    /// Queues a force (`impulse` 0) or an impulse.
-    physics_queue_push(impulse: u32, key: u32, x: f64, y: f64) -> i32 =
-        |w| w.queue_push(impulse != 0, key, x, y)
-);
-world_export!(physics_can_add_bodies(count: usize) -> u32 = |w| u32::from(w.can_add_bodies(count)));
-world_export!(
-    /// Applies the queues: 0 or `E_INVALID_CONVEX`. The output holds the facts' count, then the
-    /// `kind, key` facts of whatever was done.
-    physics_commit() -> i32 = |w| w.commit()
-);
-world_export!(physics_has_constraint(key: u32) -> u32 = |w| u32::from(w.has_constraint(key)));
-world_export!(
-    /// The body's generation, or -1.
-    physics_generation(key: u32) -> f64 = |w| w.generation(key)
-);
-world_export!(
-    physics_set_motor(key: u32, x: f64, y: f64, accel: f64) -> i32 = |w| w.set_motor(key, x, y, accel)
-);
-world_export!(
-    /// Returns which damping changed: bit 1 linear, bit 2 angular.
-    physics_set_damping(key: u32, linear: f64, angular: f64) -> i32 = |w| w.set_damping(key, linear, angular)
-);
-world_export!(
-    physics_set_transform(key: u32, x: f64, y: f64, angle: f64) -> i32 =
-        |w| w.set_transform(key, x, y, angle)
-);
-world_export!(
-    /// The body's pose, seven `f64`s in the output; 0 when it has none.
-    physics_transform(key: u32) -> u32 = |w| u32::from(w.transform(key))
-);
-world_export!(physics_overlaps_prop(r: f64, x: f64, y: f64) -> u32 = |w| u32::from(w.overlaps_prop(r, x, y)));
-world_export!(
-    physics_overlaps_dynamic_box(hx: f64, hy: f64, x: f64, y: f64) -> u32 =
-        |w| u32::from(w.overlaps_dynamic_box(hx, hy, x, y))
-);
-world_export!(
-    /// `actors, dynamic, static, constraints` in the output.
-    physics_counts() -> u32 = |w| { w.counts(); 4 }
-);
-world_export!(physics_prepare_statics() -> i32 = |w| w.prepare_statics());
-world_export!(
-    /// Takes the floors and damping profiles from the input (`floor_drag::Floor::from_input`).
-    physics_set_floor() -> u32 = |w| { w.set_floor(); 0 }
-);
-world_export!(
-    /// Floor drag; returns the count of `key, changed, linear, angular` rows in the output.
-    physics_floor_drag() -> usize = |w| w.apply_floor_drag()
-);
-world_export!(
-    /// One tick (`world::World::step`); returns a pointer to its output.
-    physics_step(discard_contacts: u32) -> *const f64 = |w| w.step(discard_contacts != 0).as_ptr()
-);
-world_export!(physics_drain_contacts() -> usize = |w| w.drain_contacts());
-world_export!(physics_debug_forces() -> usize = |w| w.debug_forces());
-world_export!(physics_debug_contacts() -> usize = |w| w.debug_contacts());
-world_export!(
-    /// `world::SNAPSHOT_STRIDE` rows in ID order; returns their count.
-    physics_snapshot(include_static: u32) -> usize = |w| w.snapshot(include_static != 0)
-);
-world_export!(physics_solid_props() -> usize = |w| w.solid_props());
-world_export!(physics_pending() -> u32 = |w| { w.pending(); 0 });
-world_export!(physics_constraint_keys() -> usize = |w| w.constraint_keys());
-
-// The tick boundary (`boundary::*`, #1234), driven by `shared/simulation/boundary.ts`: the body sync,
-// phase 1's pending admission and the placement search. Each reads the world's boundary input and
-// leaves its header and log in the world's boundary output.
-
-world_export!(
-    /// The boundary input, resized to `len` `f64`s.
-    physics_boundary_input(len: usize) -> *mut f64 = |w| {
-        w.boundary_input.resize(len, 0.0);
-        w.boundary_input.as_mut_ptr()
-    }
-);
-world_export!(
-    /// The boundary output, as the last boundary call left it.
-    physics_boundary_output() -> *const f64 = |w| w.boundary_output.as_ptr()
-);
-
-/// The whole body sync (`boundary::synchronize`, #1214 stage 6d.6).
-///
-/// # Safety
-/// `world`, `map`, `gates` and `swept` are live, and `gates` is the map's gate set with its open mask written.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_sync(
-    world: *mut world::World,
-    map: *mut collision::CollisionMap,
-    gates: *mut sight::GateSet,
-    swept: *const swept::SweptMap,
-) {
-    // SAFETY: the caller's contract.
-    unsafe { boundary::synchronize(&mut *world, &mut *map, &mut *gates, &*swept) }
-}
-
-/// The sync's match-pinned settings from the boundary input (`World::configure_sync`, #1214 stage 6d.6).
-///
-/// # Safety
-/// `world` is live and its boundary input holds the settings.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_sync_configure(world: *mut world::World) {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).configure_sync() }
-}
-
-/// Phase 1's pending admission (`boundary::admit_pending`).
-///
-/// # Safety
-/// `world`, `index` and `gates` are live, and `gates` is the map's gate set with its open mask written.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_admit_pending(
-    world: *mut world::World,
-    index: *const sight::SightIndex,
-    gates: *const sight::GateSet,
-) {
-    // SAFETY: the caller's contract.
-    unsafe { boundary::admit_pending(&mut *world, &*index, &*gates) }
-}
-
-/// The placement search (`boundary::place`).
-///
-/// # Safety
-/// As `physics_sync`, without the swept map.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_place(
-    world: *mut world::World,
-    map: *mut collision::CollisionMap,
-    gates: *mut sight::GateSet,
-) {
-    // SAFETY: the caller's contract.
-    unsafe { boundary::place(&mut *world, &mut *map, &mut *gates) }
-}
-
-/// The drop planner's spiral search (`boundary::scatter`).
-///
-/// # Safety
-/// `world`, `map`, `index` and `gates` are live, and `gates` is the map's gate set with its open mask
-/// written.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_scatter(
-    world: *mut world::World,
-    map: *mut collision::CollisionMap,
-    index: *const sight::SightIndex,
-    gates: *mut sight::GateSet,
-) {
-    // SAFETY: the caller's contract.
-    unsafe { boundary::scatter(&mut *world, &mut *map, &*index, &mut *gates) }
-}
-
-/// The hook's rules after launch (`hooks::run`, #1229): `prepareHooks`, `finishHooks` or
-/// `reconcileHooks` by the input's mode, over the world's boundary input and output.
-///
-/// # Safety
-/// `world`, `swept` and `gates` are live, and `gates` is the map's gate set with its open mask written.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_hooks(
-    world: *mut world::World,
-    swept: *const swept::SweptMap,
-    gates: *const sight::GateSet,
-) {
-    // SAFETY: the caller's contract.
-    unsafe { hooks::run(&mut *world, &*swept, &*gates) }
-}
-
-/// `solidContact` (`hooks::solid_contact`) with the world's solid props, for the parity check.
-///
-/// # Safety
-/// As `physics_hooks`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_solid_contact(
-    world: *mut world::World,
-    swept: *const swept::SweptMap,
-    gates: *const sight::GateSet,
-    ax: f64,
-    ay: f64,
-    bx: f64,
-    by: f64,
-    radius: f64,
-) -> f64 {
-    // SAFETY: the caller's contract.
-    unsafe { hooks::solid_contact(&mut *world, &*swept, &*gates, [ax, ay], [bx, by], radius) }
-}
-
-/// The lock mask, one byte per gate (`GateSet::locked`), written as the open mask is.
-/// # Safety
-/// `gates` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gate_set_locked(gates: *mut sight::GateSet) -> *mut u8 {
-    // SAFETY: the caller's contract.
-    unsafe { (*gates).locked.as_mut_ptr() }
-}
-/// The gates' keys and closed bodies' rows, from the boundary input, once per world (`World::load_gates`, #1214 stage
-/// 6d.2).
-/// # Safety
-/// `world` is live and its boundary input holds `count` gate rows.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_gates_load(world: *mut world::World, count: usize) {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).load_gates(count) }
-}
-/// Items launched since the last admission (`world::World::launches`, #1214 stage 6d.3): `count` rows of key, vx, vy
-/// from the boundary input. A key launched again takes the later motion.
-/// # Safety
-/// `world` is live and its boundary input holds `count` rows.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_launch(world: *mut world::World, count: usize) {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    for k in 0..count {
-        let r = &w.boundary_input[k * 3..k * 3 + 3];
-        let (key, vx, vy) = (r[0] as world::Key, r[1], r[2]);
-        w.launch(key, vx, vy);
-    }
-}
-/// Replace the world's hooks with `count` records from the boundary input (`World::load_hooks`, #1214 stage 6d.4).
-/// # Safety
-/// `world` is live and its boundary input holds `count` records.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_hooks_load(world: *mut world::World, count: usize) {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).load_hooks(count) }
-}
-/// `enqueuePhysicsImpulse` in the core, after JavaScript's validation and sync (`World::enqueue_impulse`, #1214 stage
-/// 6d.5); a refusal code, or 0.
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_enqueue_impulse(
-    world: *mut world::World,
-    key: u32,
-    x: f64,
-    y: f64,
-    limit: f64,
-) -> i32 {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).enqueue_impulse(key, x, y, limit) }
-}
-/// `enqueuePhysicsAttachment` in the core (`World::enqueue_attachment`); a refusal code, or 0.
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_enqueue_attachment(
-    world: *mut world::World,
-    key: u32,
-    a: u32,
-    b: u32,
-    max: f64,
-) -> i32 {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).enqueue_attachment(key, a, b, max) }
-}
-/// The sync's last step: drop pending entries whose bodies changed generation (`World::filter_pending`).
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_filter_pending(world: *mut world::World) {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).filter_pending() }
-}
-/// The pending queues, for JavaScript's mirror, written into the boundary output: the impulse and attachment counts,
-/// then `key, x, y, generation` per impulse and `key, a, b, max distance, generation a, generation b` per attachment.
-/// # Safety
-/// `world` is live; the view expires on the next call into the world.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn physics_queues_dump(world: *mut world::World) -> *const f64 {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    let mut out = std::mem::take(&mut w.boundary_output);
-    out.clear();
-    out.extend_from_slice(&[
-        w.pending_impulses.len() as f64,
-        w.pending_attachments.len() as f64,
-    ]);
-    for p in &w.pending_impulses {
-        out.extend_from_slice(&[f64::from(p.0), p.1, p.2, p.3]);
-    }
-    for p in &w.pending_attachments {
-        out.extend_from_slice(&[
-            f64::from(p.key),
-            f64::from(p.a),
-            f64::from(p.b),
-            p.max_distance,
-            p.generation_a,
-            p.generation_b,
-        ]);
-    }
-    w.boundary_output = out;
-    w.boundary_output.as_ptr()
-}
-/// Node's registrations (`registry::REGISTRATION` words each) from the boundary input into the world's item registry
-/// (#1214 stage 6e.1); `replace` starts it afresh. From then on the runs read it.
-/// # Safety
-/// `world` is live and its boundary input holds `count` registrations.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn item_registry_add(world: *mut world::World, count: usize, replace: u32) {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    let rows: Vec<f64> = w.boundary_input[..count * registry::REGISTRATION].to_vec();
-    if replace != 0 {
-        w.registry = std::rc::Rc::default();
-    }
-    let registry = std::rc::Rc::make_mut(&mut w.registry);
-    for r in rows.chunks(registry::REGISTRATION) {
-        registry.insert(r[0], r[1], r[2]);
-    }
-    w.registry_live = true;
-}
-/// The ground store's input buffer, resized for `count` records (`ground::Ground`, #1214 stage 6d.1).
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn ground_input(world: *mut world::World, count: usize) -> *mut f64 {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).ground.input(count).as_mut_ptr() }
-}
-/// The ground store's write: 0 replaces the store with the input, 1 appends the input, 2 removes the record at `at`,
-/// 3 puts the input's one record at `at` (`ground::Ground`).
-/// # Safety
-/// `world` is live and the input holds what the write reads.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn ground_write(world: *mut world::World, op: u32, at: usize) {
-    // SAFETY: the caller's contract.
-    let w = unsafe { &mut *world };
-    // The keys awaiting a body follow the ground (#1214 stage 6d.3).
-    match op {
-        0 => {
-            w.ground.load();
-            w.rebuild_waiting();
-        }
-        1 => {
-            let words = w.ground.input_words().to_vec();
-            w.add_ground(&words);
-        }
-        2 => w.remove_ground(at),
-        3 => w.ground.replace(at),
-        _ => panic!("unknown ground write {op}"),
-    }
-}
-/// The player store's upload buffer, resized to `words`: every fixed row, then each equipment (`players::Players`, #1214 stage 6c).
-/// # Safety
-/// `world` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn players_input(world: *mut world::World, words: usize) -> *mut f64 {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).players.input(words).as_mut_ptr() }
-}
-/// Replace the player store with its upload buffer.
-/// # Safety
-/// `world` is live and its upload buffer holds `count` players.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn players_load(world: *mut world::World, count: usize) {
-    // SAFETY: the caller's contract.
-    unsafe { (*world).players.load(count) }
 }
 
 // The new tick's live adapter (27.2 "Live adapter (3d.1)"). A match is built once from a setup

@@ -1,4 +1,4 @@
-import { authoredProps, templatesOf } from './world-physics.ts';
+import { authoredProps, templatesOf } from './body-templates.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
 import { shareGatePublication } from './frame-gates.ts';

@@ -1,16 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::floor_drag::Floor;
-use crate::hooks::prop_shape;
+use crate::math::{cos, sin};
 use crate::physics::{
     self, BodyParams, CONSTRAINT_STRIDE, DYNAMIC_STRIDE, EVENT_STRIDE, HEADER, KIND_ACTOR,
     KIND_PROP, KIND_STATIC, LOOT_GROUP, PUSH_STRIDE, SUBSTEPS,
 };
 use crate::swept::Shape;
-use crate::world::PropShape;
 
 use super::output::Pose;
 use super::state::{ActorId, BodyId, GateId, HookId, Point};
+
+/// Tick admission counts non-actor moving bodies separately from roster seats.
+pub(super) const MAX_DYNAMIC: usize = 128;
+pub(super) const MAX_CONSTRAINTS: usize = 8;
 
 #[derive(Clone)]
 pub struct BodySpec {
@@ -140,6 +143,44 @@ pub(super) struct Bodies {
     lab_springs: Vec<[f64; CONSTRAINT_STRIDE]>,
 }
 
+/// A solid prop's collider as needed by the tick's swept queries.
+struct PropShape {
+    shape: u32,
+    a: f64,
+    b: f64,
+    vertices: Vec<f64>,
+}
+
+/// `bodyShape` (`shared/physics/presentation-geometry.ts`) of a solid prop at its pose.
+fn prop_shape(shape: &PropShape, x: f64, y: f64, angle: f64) -> Shape {
+    if shape.shape == physics::SHAPE_CIRCLE {
+        return Shape::Circle { x, y, r: shape.a };
+    }
+    let points: Vec<[f64; 2]> = if shape.shape == physics::SHAPE_BOX {
+        let (hx, hy) = (shape.a, shape.b);
+        vec![[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
+    } else {
+        shape.vertices.as_chunks::<2>().0.to_vec()
+    };
+    // `transform(polygon(0, 0, points), x, y, angle)`: `!angle` keeps the points.
+    if angle == 0.0 || angle.is_nan() {
+        return Shape::Polygon {
+            x: 0.0 + x,
+            y: 0.0 + y,
+            points,
+        };
+    }
+    let (c, s) = (cos(angle), sin(angle));
+    Shape::Polygon {
+        x: 0.0 + x,
+        y: 0.0 + y,
+        points: points
+            .iter()
+            .map(|p| [p[0] * c - p[1] * s, p[0] * s + p[1] * c])
+            .collect(),
+    }
+}
+
 struct DynamicBody {
     speed_limit: f64,
     tip_radius: f64,
@@ -161,7 +202,7 @@ impl Bodies {
         ) else {
             return false;
         };
-        if a == b || self.lab_springs.len() >= crate::world::MAX_CONSTRAINTS {
+        if a == b || self.lab_springs.len() >= MAX_CONSTRAINTS {
             return false;
         }
         self.lab_springs.push([
@@ -592,3 +633,6 @@ fn pose_of(words: &[f64]) -> Pose {
         sleeping: words[6] != 0.0,
     }
 }
+
+#[cfg(test)]
+mod contact_tests;

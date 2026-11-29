@@ -1,0 +1,247 @@
+use super::*;
+use crate::math::hypot;
+use crate::tick::state::ActorKind;
+
+const CONTESTANT: f64 = 11.2875;
+const GLADIATOR: f64 = 16.25;
+
+type Trace = Vec<BTreeMap<BodyId, Path>>;
+
+fn actor(seat: u32, x: f64, y: f64, radius: f64) -> (BodyId, BodySpec) {
+    (
+        BodyId::Actor(ActorId {
+            kind: ActorKind::Contestant,
+            seat,
+        }),
+        BodySpec {
+            params: BodyParams {
+                kind: KIND_ACTOR,
+                map_geometry: false,
+                pose: [x, y, 0.0, 0.0, 0.0, 0.0],
+                material: [1.0, 0.0, 0.0],
+                damping: [None, None],
+                groups: 0x0002_0007,
+            },
+            shape: physics::SHAPE_CIRCLE,
+            dimensions: [radius, 0.0],
+            vertices: Vec::new(),
+            speed_limit: 0.8 * radius.min(12.0) / 0.0125,
+            tip_radius: 0.0,
+        },
+    )
+}
+
+fn wall(id: u32, x: f64, y: f64, hx: f64, hy: f64) -> (BodyId, BodySpec) {
+    (
+        BodyId::Geometry(id),
+        BodySpec {
+            params: BodyParams {
+                kind: KIND_STATIC,
+                map_geometry: false,
+                pose: [x, y, 0.0, 0.0, 0.0, 0.0],
+                material: [1.0, 0.0, 0.0],
+                damping: [None, None],
+                groups: 0x0001_000f,
+            },
+            shape: physics::SHAPE_BOX,
+            dimensions: [hx, hy],
+            vertices: Vec::new(),
+            speed_limit: 0.8 * hx.min(hy).min(12.0) / 0.0125,
+            tip_radius: hypot(hx, hy),
+        },
+    )
+}
+
+fn simulate(
+    mut specs: Vec<(BodyId, BodySpec)>,
+    drives: &[(BodyId, f64, f64)],
+    ticks: usize,
+    gate: bool,
+) -> Trace {
+    // The old mutation queue committed in stable ID order, independently of insertion order.
+    specs.sort_by_key(|(id, _)| *id);
+    let actors: Vec<_> = specs
+        .iter()
+        .filter(|(_, s)| s.params.kind == KIND_ACTOR)
+        .cloned()
+        .collect();
+    let walls: Vec<_> = specs
+        .iter()
+        .filter(|(_, s)| s.params.kind == KIND_STATIC)
+        .cloned()
+        .collect();
+    let mut bodies = Bodies::default();
+    for (id, spec) in specs {
+        bodies.insert(id, spec);
+    }
+    let motors = drives
+        .iter()
+        .map(|&(id, x, y)| {
+            (
+                id,
+                Motor {
+                    velocity: [x, y],
+                    acceleration: 3600.0,
+                },
+            )
+        })
+        .collect();
+    let mut trace = Vec::new();
+    for tick in 0..ticks {
+        let solved = bodies.step(&motors, &BTreeMap::new(), &BTreeMap::new());
+        let paths: BTreeMap<_, _> = actors
+            .iter()
+            .map(|(id, _)| (*id, *solved.path(*id).unwrap()))
+            .collect();
+        for (i, (id, spec)) in actors.iter().enumerate() {
+            for substep in 0..=SUBSTEPS {
+                let p = paths[id][substep];
+                assert!(
+                    p[0].is_finite() && p[1].is_finite(),
+                    "{id:?} finite at tick {tick} substep {substep}"
+                );
+                if !gate {
+                    continue;
+                }
+                for (other, other_spec) in &actors[i + 1..] {
+                    let q = paths[other][substep];
+                    let penetration = spec.dimensions[0] + other_spec.dimensions[0]
+                        - hypot(p[0] - q[0], p[1] - q[1]);
+                    assert!(
+                        penetration <= 0.501,
+                        "{id:?}/{other:?} penetration {penetration} at tick {tick} substep {substep}"
+                    );
+                }
+                for (wall_id, wall) in &walls {
+                    let dx = ((p[0] - wall.params.pose[0]).abs() - wall.dimensions[0]).max(0.0);
+                    let dy = ((p[1] - wall.params.pose[1]).abs() - wall.dimensions[1]).max(0.0);
+                    assert!(
+                        hypot(dx, dy) >= spec.dimensions[0] - 0.501,
+                        "{id:?} crosses {wall_id:?} at tick {tick} substep {substep}"
+                    );
+                }
+            }
+        }
+        trace.push(paths);
+    }
+    trace
+}
+
+fn closest(trace: &Trace, a: BodyId, b: BodyId) -> f64 {
+    trace
+        .iter()
+        .flat_map(|paths| paths[&a].iter().zip(paths[&b].iter()))
+        .map(|(p, q)| hypot(p[0] - q[0], p[1] - q[1]))
+        .fold(f64::INFINITY, f64::min)
+}
+
+fn end(trace: &Trace, id: BodyId) -> Point {
+    trace.last().unwrap()[&id][SUBSTEPS]
+}
+
+#[test]
+fn head_on_and_glancing_actors_contact_and_slide() {
+    let left = actor(0, -45.0, 0.0, CONTESTANT);
+    let right = actor(1, 45.0, 0.0, CONTESTANT);
+    let (a, b) = (left.0, right.0);
+    let trace = simulate(
+        vec![left, right],
+        &[(a, 180.0, 0.0), (b, -180.0, 0.0)],
+        18,
+        true,
+    );
+    assert!(closest(&trace, a, b) < 2.0 * CONTESTANT + 0.8);
+    assert!(end(&trace, a)[0] < end(&trace, b)[0]);
+    let moving = actor(1, -35.0, 15.0, CONTESTANT);
+    let blocker = actor(0, 0.0, 0.0, CONTESTANT);
+    let (a, b) = (moving.0, blocker.0);
+    let trace = simulate(
+        vec![moving, blocker],
+        &[(a, 180.0, 0.0), (b, 0.0, 0.0)],
+        14,
+        true,
+    );
+    assert!(closest(&trace, a, b) < 2.0 * CONTESTANT + 0.8);
+    assert!(end(&trace, a)[1] > 15.0);
+}
+
+#[test]
+fn mixed_radii_use_sum_of_footprints() {
+    let contestant = actor(0, -45.0, 0.0, CONTESTANT);
+    let gladiator = actor(1, 45.0, 0.0, GLADIATOR);
+    let (a, b) = (contestant.0, gladiator.0);
+    let trace = simulate(
+        vec![contestant, gladiator],
+        &[(a, 180.0, 0.0), (b, -160.0, 0.0)],
+        18,
+        true,
+    );
+    assert!(closest(&trace, a, b) < CONTESTANT + GLADIATOR + 0.8);
+    assert!(end(&trace, a)[0] < end(&trace, b)[0]);
+}
+
+#[test]
+fn coincident_centres_have_stable_id_outcomes() {
+    let specs = vec![
+        actor(0, 0.0, 0.0, CONTESTANT),
+        actor(1, 0.0, 0.0, CONTESTANT),
+        actor(2, 0.0, 0.0, CONTESTANT),
+    ];
+    let drives: Vec<_> = specs.iter().map(|(id, _)| (*id, 0.0, 0.0)).collect();
+    let mut reversed = specs.clone();
+    reversed.reverse();
+    // Initial overlap is intentional, so only finiteness and stable ordering are checked.
+    assert_eq!(
+        simulate(specs, &drives, 12, false),
+        simulate(reversed, &drives, 12, false)
+    );
+}
+
+#[test]
+fn corner_crowd_and_doorway_queue_stay_outside_walls() {
+    let actors = vec![
+        actor(0, -40.0, 30.0, CONTESTANT),
+        actor(1, -64.0, 30.0, CONTESTANT),
+        actor(2, -88.0, 30.0, CONTESTANT),
+    ];
+    let drives: Vec<_> = actors.iter().map(|(id, _)| (*id, 180.0, 180.0)).collect();
+    let mut specs = vec![
+        wall(0, 0.0, 0.0, 3.0, 80.0),
+        wall(1, -40.0, 80.0, 43.0, 3.0),
+    ];
+    specs.extend(actors);
+    let trace = simulate(specs, &drives, 24, true);
+    for paths in trace {
+        for path in paths.values() {
+            for p in path {
+                assert!(p[0] < -3.0 && p[1] < 77.0, "crowd crossed a wall");
+            }
+        }
+    }
+    let blocker = actor(0, 25.0, 0.0, CONTESTANT);
+    let first = actor(1, -25.0, 0.0, CONTESTANT);
+    let second = actor(2, -49.0, 0.0, CONTESTANT);
+    let third = actor(3, -73.0, 0.0, CONTESTANT);
+    let (a, b, c, d) = (blocker.0, first.0, second.0, third.0);
+    let trace = simulate(
+        vec![
+            wall(0, 0.0, -65.0, 3.0, 50.0),
+            wall(1, 0.0, 65.0, 3.0, 50.0),
+            blocker,
+            first,
+            second,
+            third,
+        ],
+        &[
+            (a, 0.0, 0.0),
+            (b, 180.0, 0.0),
+            (c, 180.0, 0.0),
+            (d, 180.0, 0.0),
+        ],
+        30,
+        true,
+    );
+    assert!(end(&trace, b)[0] < end(&trace, a)[0]);
+    assert!(end(&trace, c)[0] < end(&trace, b)[0]);
+    assert!(end(&trace, d)[0] < end(&trace, c)[0]);
+}

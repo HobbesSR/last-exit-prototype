@@ -8,7 +8,7 @@
  */
 
 /** The adapter contract this loader speaks: `ADAPTER_VERSION` in `rust/core/src/lib.rs`. */
-export const CORE_ADAPTER_VERSION = 64;
+export const CORE_ADAPTER_VERSION = 65;
 
 // The project's lib is ES2023 without the DOM, which is where TypeScript declares WebAssembly.
 // Both hosts have it; this names only what the loader uses.
@@ -38,19 +38,6 @@ export interface CoreExports {
   gate_set_free(gates: number): void;
   gate_set_open(gates: number): number;
   gate_set_locked(gates: number): number;
-  // The player store (`rust/core/src/players.rs`, #1214 stage 6c): no TypeScript caller since #1428 stage 1, which stopped building the setup world; stage 4 deletes it.
-  players_input(world: number, words: number): number;
-  players_load(world: number, count: number): void;
-  // The ground store (`rust/core/src/ground.rs`, #1214 stage 6d.1): no TypeScript caller since #1428 stage 1, which stopped building the setup world; stage 4 deletes it.
-  ground_input(world: number, count: number): number;
-  ground_write(world: number, op: number, at: number): void;
-  // The world's hooks (`world::HookRecord`, #1214 stage 6d.4): no TypeScript caller since #1428 stage 1, which stopped building the setup world; stage 4 deletes it.
-  physics_hooks_load(world: number, count: number): void;
-  // The pending queues (#1214 stage 6d.5): no TypeScript caller since #1428 stage 1, which stopped building the setup world; stage 4 deletes it.
-  physics_enqueue_impulse(world: number, key: number, x: number, y: number, limit: number): number;
-  physics_enqueue_attachment(world: number, key: number, a: number, b: number, max: number): number;
-  physics_filter_pending(world: number): void;
-  physics_queues_dump(world: number): number;
   visibility_polygon(index: number, gates: number, x: number, y: number, radius: number): number;
   // Discovery (`rust/core/src/discovery.rs`), driven by `shared/discovery.ts` through `shared/sight-core.ts`.
   discovery_map_new(constants: number, inside: number, cellCount: number, landmarks: number, landmarkCount: number,
@@ -112,7 +99,7 @@ export const coreIfInitialized = (): CoreExports | undefined => loadedCore;
 
 /**
  * The process's one core: the module `tools/build-core.mjs` embeds, instantiated once and shared by
- * every caller, as `initPhysics` shares it with physics. Node and the browser import it the same way, so neither
+ * every caller. Node and the browser import it the same way, so neither
  * host supplies the bytes. It only loads; which sight a game uses is given to the game (`createGame`).
  */
 export function initCore(): Promise<CoreExports> {

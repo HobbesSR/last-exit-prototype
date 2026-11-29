@@ -6,7 +6,7 @@ import { UTILITY_RULES } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
 import { sightOf } from './sight-runtime.ts';
-import { authoredProps, templatesOf } from './world-physics.ts';
+import { authoredProps, templatesOf } from './body-templates.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
 import type { Actor, ActorEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
