@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { contentById } from '../shared/simulation/content.ts';
-import { synchronizePhysics } from '../shared/simulation.ts';
 import { arena } from './helpers/arena.js';
 import { ensureItemIdentity } from '../shared/item-instances.ts';
 
@@ -31,7 +30,6 @@ try {
     ensureItemIdentity(game, weapon);
     Object.assign(player, { x: positions[i], y: 600, inventory: [weapon, null, null, null, null, null], selectedSlot: 0 });
   });
-  synchronizePhysics(game);
   await start.click();
   await page.waitForFunction(() => window.arenaDebug().phase === 'live' && window.arenaDebug().me?.id, null, { timeout: 120000 });
   for (const id of shooters) assert.ok(state.match.acceptInput(id, { seq: 1, tick: state.match.tick + 1, attack: true, aim: 0 }));

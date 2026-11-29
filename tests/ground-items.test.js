@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGameRecord, createGame, disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { physicsRuntime } from '../shared/simulation/physics-runtime.ts';
 import { scatterPoint } from '../shared/simulation/loot.ts';
-import { addItems, admitItem, framedItems, groundItem, groundList, groundPosition, itemsJson, itemsNear, poseItems, publishItems, removeItem, replaceItem, unadmittedItems } from '../shared/simulation/ground-items.ts';
+import { addItems, framedItems, groundItem, groundList, groundPosition, itemsJson, itemsNear, poseItems, publishItems, removeItem, replaceItem } from '../shared/simulation/ground-items.ts';
 import { startGame } from '../shared/simulation/tick.ts';
 import { openArea } from './helpers/arena.js';
 import { now } from './helpers/scenario.js';
@@ -57,32 +56,6 @@ test('body ownership lookup stays independent of ground size after helper remova
   assert.equal(groundItem(s, itemId(s, 'raw-replacement')), s.items[0], 'same-id raw replacement reads the indexed record');
   groundList(s).splice(0, 1, identifiedPile(s, 'scenario', 150));
   assert.equal(groundItem(s, itemId(s, 'scenario')), s.items[0], 'arbitrary edits through groundList invalidate lookup');
-});
-
-test('pending physical items keep id order across publication, admission, edits and scenario setup (#863)', () => {
-  const s = scenario(['z', 'b', 'a', 'm'].map(id => pile(id, 300)));
-  const admitted = new Set([`item:${itemLabel(s, itemId(s, 'b'))}`]);
-  const pending = () => [...unadmittedItems(s, admitted)];
-  assert.deepEqual(labels(s, pending()), ['a', 'm', 'z']);
-  const frame = publishItems(s);
-  addItems(s, identifiedPile(s, 'c', 200));
-  const moved = { ...s.items[0], x: 100 };
-  replaceItem(s, s.items[0], moved);
-  removeItem(s, s.items.find(i => i.id === itemId(s, 'm')));
-  assert.equal(groundItem(s, itemId(s, 'c')), s.items.at(-1));
-  assert.deepEqual(labels(s, pending()), ['a', 'c', 'z']);
-  assert.equal(pending().at(-1), moved);
-  const visited = [];
-  for (const item of unadmittedItems(s, admitted)) {
-    visited.push(itemLabel(s, item.id)); admitted.add(`item:${itemLabel(s, item.id)}`); admitItem(s, item);
-  }
-  assert.deepEqual(visited, ['a', 'c', 'z'], 'admitting the current item never skips its successor');
-  assert.deepEqual(pending(), []);
-  assert.deepEqual(labels(s, frame), ['z', 'b', 'a', 'm']);
-  s.items.push(identifiedPile(s, 'raw', 250));
-  assert.deepEqual(labels(s, pending()), ['raw'], 'a direct scenario push rebuilds the pending list');
-  groundList(s).splice(0, 1, identifiedPile(s, 'scenario', 250));
-  assert.deepEqual(labels(s, pending()), ['raw', 'scenario'], 'groundList allows arbitrary same-length scenario edits');
 });
 
 test('scatter over the live grid equals the whole-list stand-in scan, including staged points (#863)', () => {
@@ -238,7 +211,6 @@ test('physics writes back only the item bodies that moved', async () => {
     let seq = 0;
     const tick = () => { for (const p of s.players) setInput(s, p.id, { seq: ++seq }); step(s); return snapshot(s); };
     const settled = tick();
-    assert.ok(physicsRuntime(s).items.has('item:w'), 'the item has a body');
     assert.equal(tick().items, settled.items, 'a resting item body leaves the shared list untouched');
   } finally { disposePhysics(s); }
 });

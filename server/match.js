@@ -1,7 +1,7 @@
 import { hydrateFrame, mergeGateGeometry } from '../shared/relational-frame.ts';
 import { TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { playerSlot, seatMetadata } from '../shared/simulation/relations.ts';
-import { createGameRecord, createGame, disposePhysics, joinGame, snapshot, synchronizePhysics } from '../shared/simulation.ts';
+import { createGameRecord, createGame, disposePhysics, joinGame, snapshot } from '../shared/simulation.ts';
 import { projectView, viewSourceOf } from '../shared/simulation/visibility.ts';
 import { inputLeadFrom, MAX_INPUT_LEAD_TICKS, resetInput } from '../shared/simulation/input.ts';
 import { changeSeat, wholeMap } from '../shared/simulation/state.ts';
@@ -42,7 +42,7 @@ function openSlots(game, statuses, role) {
   const status = statuses();
   return game.players.flatMap((p, slot) => p.bot && p.role === role && status[slot] === 'active' ? [slot] : []);
 }
-function seatsOf(game, reconcile = () => {}, statuses = () => game.players.map(p => p.status)) {
+function seatsOf(game, statuses = () => game.players.map(p => p.status)) {
   const capacity = role => role === 'gladiator' ? game.content.roster.gladiators.length : game.content.roster.contestants.length;
   const openPlaces = role => openSlots(game, statuses, role).length;
   const seats = {
@@ -61,9 +61,9 @@ function seatsOf(game, reconcile = () => {}, statuses = () => game.players.map(p
       const share = role => game.players.filter(p => p.role === role && !p.bot).length / capacity(role);
       return roles.sort((a, b) => share(a) - share(b))[0];
     },
-    join(id, role, kit, name) { const player = joinGame(game, id, role, kit, name); reconcile(); return identity(player); },
+    join(id, role, kit, name) { return identity(joinGame(game, id, role, kit, name)); },
     /** A joined player's change of role or kit before the start (#235), or null when that role is full. */
-    choose(id, role, kit) { const player = changeSeat(game, id, role, kit); reconcile(); return identity(player); },
+    choose(id, role, kit) { return identity(changeSeat(game, id, role, kit)); },
     resume(id) {
       const p = connectionPlayer(game, id);
       if (!p) return null;
@@ -140,7 +140,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
   let live, spent = [], botWords = new Float64Array(), discontinuities = [], disposedFrame;
   // After the start the game holds the roster and the receive boundary's state, never the match's status (27.2 "Test API").
   const statuses = () => (disposedFrame?.players ?? live?.frames.players() ?? game.players).map(p => p.status);
-  const seats = seatsOf(game, () => synchronizePhysics(game), statuses);
+  const seats = seatsOf(game, statuses);
   const started = () => {
     if (disposedFrame) throw new Error('match disposed');
     if (!live) {

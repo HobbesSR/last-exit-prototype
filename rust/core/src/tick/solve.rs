@@ -256,6 +256,15 @@ impl Bodies {
         })
     }
 
+    /// Whether a disk meets a solid prop, as the old world's `overlaps_prop` asked its engine (#1428).
+    pub(super) fn overlaps_solid_prop(&mut self, radius: f64, [x, y]: Point) -> bool {
+        self.engine.propagate();
+        self.solid_props.keys().any(|id| {
+            self.engine
+                .intersects(self.slots[id], physics::SHAPE_CIRCLE, radius, 0.0, x, y)
+        })
+    }
+
     pub(super) fn insert(&mut self, id: BodyId, spec: BodySpec) {
         assert!(!self.slots.contains_key(&id), "body ID already in use");
         let [a, b] = spec.dimensions;

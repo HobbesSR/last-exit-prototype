@@ -10,7 +10,7 @@ import type { Effect, Game, Gate, GateState, GateIdx, GroundItem, HeardCue, Item
 import { publishItems, framedItems, shareItemPublication } from './ground-items.ts';
 import { publishGates, publishedGates, shareGatePublication } from './frame-gates.ts';
 import { settledLayer } from '../frame-layers.ts';
-import { authorizePresentation, capturePhysicsPresentation, presentationFields, type AuthorizedPresentation, type PhysicsPresentation } from './physics-presentation.ts';
+import { authorizePresentation, presentationFields, type AuthorizedPresentation, type PhysicsPresentation } from './physics-presentation.ts';
 import { assertWireDomain, wireCache, wireIds, type WireIds } from './wire-ids.ts';
 // The reach the server transmits within. Generous on purpose: it carries everything that could become
 // visible before the next update — through cover clearing, a cloak dropping, a scan reveal, or simply
@@ -215,13 +215,13 @@ function tetherState(frame: Snapshot, viewer: Player<ItemKey> & { playerIdx: Pla
 }
 /** What a frame's physics presentation holds: the old world's capture, or the new tick's, which has no private `physics`. */
 export type FramePresentation = Omit<PhysicsPresentation, 'physics'> & { physics?: PhysicsPresentation['physics'] };
+/** An unstarted game's frame: its arrangement, with no physics presentation, since no body exists before the start. */
 export function snapshot(s: Game): Snapshot {
-  // Inclusive; presentation timing accumulates numeric capture and physical item pose publication.
   start('sim.snapshot');
-  try { return frameOf(s, capturePhysicsPresentation(s)); }
+  try { return frameOf(s, undefined); }
   finally { stop('sim.snapshot'); }
 }
-/** The game's frame with `captured` as its physics presentation (`snapshot` captures the old world's). */
+/** The game's frame with `captured` as its physics presentation, when it has one. */
 function frameOf(s: Game, captured: FramePresentation | undefined): Snapshot {
   try {
     const physics = captured?.physics;

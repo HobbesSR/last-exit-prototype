@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::collision::can_occupy;
 use crate::math::{cos, hypot, sin};
 use crate::physics::{BodyParams, KIND_PROP, LOOT_GROUP, SHAPE_CIRCLE};
 use crate::world::MAX_DYNAMIC;
@@ -183,6 +184,63 @@ pub(super) fn place(
         }
     }
     reserved
+}
+
+/// The opening placement (#1428): each active actor's body, in its label's lexical order, where the setup put it or
+/// nearest it, clear of the map (`can_occupy`, the gates as they start), of the actors placed before it, and of every
+/// solid prop. It is the rule the old world's first body sync applied when `createGame` built a match. Returns the
+/// first actor with no legal spot. A match without a collision map (a native scenario) is left as its setup put it.
+pub(super) fn place_opening(game: &mut Match) -> Result<(), ActorId> {
+    let order = game.bots.lexical().to_vec();
+    let Some(map) = game.bots.map.collision.as_mut() else {
+        return Ok(());
+    };
+    let mut gates = (*game.sight_gates).clone();
+    let mut placed: Vec<(Point, f64)> = Vec::new();
+    for id in order {
+        if !game.state.active(id) {
+            continue;
+        }
+        let body = BodyId::Actor(id);
+        let (Some(origin), Some(radius)) =
+            (game.bodies.position(body), game.bodies.dynamic_radius(body))
+        else {
+            continue;
+        };
+        let bodies = &mut game.bodies;
+        let mut free = |point: Point| {
+            can_occupy(map, &mut gates, point[0], point[1], radius, false, false)
+                && placed
+                    .iter()
+                    .all(|&(at, other)| distance(point, at) >= radius + other)
+                && !bodies.overlaps_solid_prop(radius, point)
+        };
+        // As `nearest_position`, with a predicate that needs the map mutably.
+        let to = if free(origin) {
+            Some(origin)
+        } else {
+            (1..=24).find_map(|ring| {
+                (0..32).find_map(|sample| {
+                    let angle = f64::from(sample) * std::f64::consts::PI / 16.0;
+                    let distance = f64::from(ring) * 4.0;
+                    let point = [
+                        origin[0] + cos(angle) * distance,
+                        origin[1] + sin(angle) * distance,
+                    ];
+                    free(point).then_some(point)
+                })
+            })
+        };
+        let Some(to) = to else {
+            return Err(id);
+        };
+        if to != origin {
+            let angle = game.bodies.angle(body).unwrap_or(0.0);
+            game.bodies.warp(body, to, angle);
+        }
+        placed.push((to, radius));
+    }
+    Ok(())
 }
 
 fn set_rail_cooldown(state: &State, tick: Tick, commit: &mut Commit, id: ActorId) {

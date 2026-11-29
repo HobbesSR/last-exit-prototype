@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { synchronizePhysics } from '../shared/simulation.ts';
 import { createMatch } from '../server/match.js';
 import { broadcast, remember, viewEncoders } from '../server/room-views.js';
 import { contentById } from '../shared/simulation/content.ts';
@@ -18,6 +17,7 @@ test('wire self/observed records use numeric relations, one pose and dynamic-onl
   const match = await createMatch(1153, undefined, scene(), content());
   try {
     match.join('session', 'contestant', 'runner', 'First');
+    match.advance(); // the core's frames carry pose on bodies; an unstarted game's carry it on the records
     const captured = match.snapshot(), view = match.project(captured, 'session');
     assert.equal(view.self.playerIdx, 0);
     assert.deepEqual(view.players.map(p => p.playerIdx), [1]);
@@ -32,13 +32,17 @@ test('wire self/observed records use numeric relations, one pose and dynamic-onl
     const map = match.payloadMap('live');
     assert.equal(map.gates[0].gateIdx, 0); assert.equal(map.gates[0].x, 700);
     assert.equal(match.seatMetadata(captured)[0].name, 'First');
-    match.diagnosticState.players[0].status = 'eliminated';
-    // A capture with no active actor body retains its explicit fallback pose.
-    synchronizePhysics(match.diagnosticState);
-    const bodyless = match.snapshot();
+  } finally { match.dispose(); }
+  // A capture with no active actor body retains its explicit fallback pose: the core gives only active actors a body at the start.
+  const out = await createMatch(1153, undefined, scene(), content());
+  try {
+    out.join('session', 'contestant', 'runner', 'First');
+    out.diagnosticState.players[0].status = 'eliminated';
+    out.advance();
+    const bodyless = out.snapshot();
     assert.equal(bodyless.bodies.some(b => b.owner.kind === 'actor' && b.owner.playerIdx === 0), false);
     assert.equal(bodyless.players[0].x, 200);
-  } finally { match.dispose(); }
+  } finally { out.dispose(); }
 });
 
 test('seat updates follow the selected historical tick and precede its state', async () => {

@@ -3,9 +3,7 @@ import assert from 'node:assert/strict';
 import { createMatch } from '../server/match.js';
 import { createRoomService } from '../server/room-service.js';
 import { contentById } from '../shared/simulation/content.ts';
-import { createGame, step, snapshot, disposePhysics, PHYSICS_VERSION, playerView, enqueuePhysicsImpulse, setInput } from '../shared/simulation.ts';
-import { physicsRuntime } from '../shared/simulation/physics-runtime.ts';
-import { admitPending } from '../shared/simulation/boundary.ts';
+import { createGame, step, snapshot, disposePhysics, PHYSICS_VERSION, playerView, setInput } from '../shared/simulation.ts';
 import { staticShapes } from '../shared/simulation/swept.ts';
 import { insideMap } from '../shared/playable-area.ts';
 import { stringifyWithMap } from '../server/map-payload.js';
@@ -22,11 +20,8 @@ const arena = (x = 0, y = 0) => ({ width: x + 600, height: y + 400, playableArea
 test('experimental match owns, isolates and disposes its world while retaining detached final frames', async () => {
   const a = await createMatch(1, undefined, arena(), content());
   const b = await createMatch(1, undefined, arena(), content());
-  const world = physicsRuntime(a.diagnosticState).world;
   try {
     a.join('human', 'contestant'); b.join('human', 'contestant');
-    assert.deepEqual(a.snapshot().physics.world.bodies.map(b => b.spec.id), ['actor:human'], 'join reconciles IDs before tick zero capture');
-    assert.equal(a.snapshot().physics.world.bodies.some(b => b.spec.kind === 'static'), false);
     a.acceptInput('human', { x: 1, seq: 1 }); a.advance();
     assert.equal(a.version, PHYSICS_VERSION);
     assert.equal(b.tick, 0);
@@ -34,11 +29,10 @@ test('experimental match owns, isolates and disposes its world while retaining d
     assert.equal(a.snapshot().physics, undefined);
     assert.equal('physics' in a.project(a.snapshot(), 'human'), false, 'private engine state never enters live projection');
     a.dispose(); a.dispose();
-    assert.throws(() => world.counts(), /disposed/);
     assert.throws(() => a.advance(), /disposed/);
     const frame = a.snapshot(); frame.players[0].hp = 0;
     assert.equal(a.snapshot().players[0].hp, 100);
-    assert.equal(physicsRuntime(b.diagnosticState).world.counts().actors, 1);
+    assert.equal(b.snapshot().players.length, 1);
   } finally { a.dispose(); b.dispose(); }
 });
 
@@ -48,7 +42,6 @@ test('room composition awaits explicit physics factory, stamps pinned rules and 
     replays: { start(h) { header = h; return { append() { return true; }, finish() { return {}; } }; } } });
   const created = service.makeRoom(1, false, undefined, arena()), room = service.rooms.get(created.id);
   await created.ready;
-  const world = physicsRuntime(room.game).world;
   const peer = service.connect({ deliver() { return true; }, close() {} });
   // Match admission and room creation share the public room protocol.
   service.receive(peer, { type: 'join', room: room.id, ownerKey: room.ownerKey, role: 'contestant', name: 'Test' });
@@ -56,7 +49,6 @@ test('room composition awaits explicit physics factory, stamps pinned rules and 
   service.receive(peer, { type: 'start' });
   await service.close();
   assert.equal(header.version, PHYSICS_VERSION);
-  assert.throws(() => world.counts(), /disposed/);
 });
 
 test('prepared map payloads match detached map queries at live and historical boundaries', async () => {
@@ -92,7 +84,7 @@ test('prepared map payloads match detached map queries at live and historical bo
     check('live', stripped(match.map()));
     const delayed = check('spectator', stripped(match.map(), { gates: match.map().gates.map((g, i) => ({ ...g, ...old.gates[i] })), items: old.items }), old);
     assert.equal(delayed.gates[0].open, false);
-    assert.equal('x' in delayed.items[0], false, 'captured physical pose is carried only by its body');
+    assert.equal(delayed.items[0].x, 400, 'an unstarted frame has no bodies, so its item keeps the pose it was captured at');
     assert.deepEqual(delayed.traps, []);
     assert.equal('physicsProps' in delayed, false);
     assert.equal(initial.gates[0].open, false);
@@ -193,8 +185,6 @@ test('cooperative physics preparation yields between static geometry batches wit
     assert.ok(opportunities > 1, 'preparation yielded to timer callbacks');
     assert.equal(synchronous.tick, 0);
     assert.equal(cooperative.tick, 0, 'preparation never steps the match');
-    const bodies = game => physicsRuntime(game).world.snapshot({ includeStatic: true }).bodies.map(({ spec, generation }) => [spec.id, generation]);
-    assert.deepEqual(bodies(cooperative), bodies(synchronous), 'native body generation order is unchanged');
     for (const policy of [true, false]) assert.deepEqual(staticShapes(cooperative.map, policy), staticShapes(synchronous.map, policy), 'sweep source order differs from native ID order');
     assert.deepEqual(snapshot(cooperative), snapshot(synchronous), 'initial captured frames are unchanged');
 
@@ -226,11 +216,8 @@ test('a ready server match has both sweep indexes on its exact map before its fi
 });
 
 test('room shutdown during cooperative construction awaits and disposes the unadopted world', async () => {
-  let world;
-  const factory = (...args) => createMatch(...args).then(match => {
-    world = physicsRuntime(match.diagnosticState).world;
-    return match;
-  });
+  let built;
+  const factory = (...args) => createMatch(...args).then(match => { built = match; return match; });
   const service = createRoomService({ content, matchFactory: factory,
     replays: { start() { return { append() { return true; }, finish() { return {}; } }; } } });
   const created = service.makeRoom(1, false, undefined, arena()), room = service.rooms.get(created.id);
@@ -242,11 +229,11 @@ test('room shutdown during cooperative construction awaits and disposes the unad
   const firstClose = service.close();
   assert.equal(service.close(), firstClose, 'repeated close shares the pending shutdown');
   await firstClose;
-  assert.ok(world, 'factory completed while close awaited initialization');
+  assert.ok(built, 'factory completed while close awaited initialization');
   assert.equal(room.match, null, 'closing room never adopts the completed match');
   assert.equal(room.started, false, 'deferred start is not run after close');
   assert.equal(messages.some(message => message.type === 'ready'), false, 'no ready frame is sent for the unadopted match');
-  assert.throws(() => world.counts(), /disposed/);
+  assert.throws(() => built.advance(), /disposed/);
   await created.ready;
 });
 
@@ -261,25 +248,7 @@ test('mask contact remains contained at a distant live-map corner without leakin
     }
     const frame = snapshot(s);
     assert.equal('physics' in playerView(s, frame, p.id), false);
-    assert.equal(physicsRuntime(s).world.settings.exactCheckpoint, 'unsupported');
     assert.equal(frame.physics, undefined);
     assert.ok(frame.bodies.some(body => body.owner.kind === 'actor'));
-  } finally { disposePhysics(s); }
-});
-
-test('pending effects reject invalid values and cannot act on a teleported generation', async () => {
-  const s = await createGame(1, arena(), content());
-  try {
-    const p = s.players[0]; p.bot = false;
-    const r = physicsRuntime(s), id = `actor:${p.id}`;
-    assert.throws(() => enqueuePhysicsImpulse(s, id, { x: 1e308, y: 0 }), /representable/);
-    assert.equal(r.pendingImpulses.length, 0);
-    enqueuePhysicsImpulse(s, id, { x: 100, y: 0 });
-    const previous = r.world.getGeneration(id);
-    r.world.setTransform(id, { x: p.x, y: p.y, angle: 0 });
-    assert.notEqual(r.world.getGeneration(id), previous);
-    admitPending(s, r);
-    assert.equal(r.pendingImpulses.length, 0);
-    assert.equal(r.world.step().distance[id], 0);
   } finally { disposePhysics(s); }
 });

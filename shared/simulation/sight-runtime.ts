@@ -1,7 +1,7 @@
 import type { CoreSight } from '../sight-core.ts';
 import type { Game } from '../types.ts';
 
-// Which sight a stepping game casts with, beside its physics world (`physics-runtime.ts`): an engine the
+// Which sight a game casts with: an engine the
 // game runs on, kept off the record so snapshots and replays never carry it. `createGame` attaches it.
 const games = new WeakMap<Game, CoreSight>();
 

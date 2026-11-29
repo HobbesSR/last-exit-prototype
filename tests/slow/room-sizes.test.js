@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zoneSizeName } from '../../map/live.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
-import { PHYSICS_VERSION } from '../../shared/simulation/physics-runtime.ts';
+import { PHYSICS_VERSION } from '../../shared/simulation/rules.ts';
 import { playsToItsEnd, selectedSizes } from '../helpers/room-sizes.js';
 
 // The shipped default (#523) is physics content, so this is the room a player gets. Sizes follow ROOM_SIZES

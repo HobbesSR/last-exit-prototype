@@ -6,7 +6,7 @@ import { seeThrough } from '../sight.ts';
 import { bucketBox, eachCellIn, Visited } from '../buckets.ts';
 import type { BodyDefinition } from '../physics/types.ts';
 import { bodyShape } from '../physics/presentation-geometry.ts';
-import { physicsRuntime } from './physics-runtime.ts';
+import { authoredProps } from './world-physics.ts';
 import type { Box, CollisionMap, Game, Gate, Vec2 } from '../types.ts';
 
 // Swept queries against actors and geometry: physical projectiles and the hook tip/tether ask the same questions,
@@ -158,12 +158,10 @@ export function geometryContact(map: CollisionMap, passSeeThrough: boolean, a: V
   return firstContact(a, b, shapes, radius);
 }
 
-/** Solid props in the physics world (not loot), as query shapes. */
+/** The authored solid props where a game arranged before its start holds them, as query shapes. A started match's are
+ * the core's (`tick/solve.rs`). */
 function solidProps(game: Game): Shape[] {
-  const props = physicsRuntime(game)?.world.snapshot({ includeStatic: false }).bodies
-    .filter(body => body.spec.kind === 'prop' && body.spec.collisionProfile !== 'loot') ?? [];
-  // Specs, including an unrotated convex body's vertices, are frozen: shared with the world, never edited.
-  return props.map(({ spec, transform }) => bodyShape({ ...transform, shape: spec.shape }));
+  return authoredProps(game).map(({ spec }) => bodyShape({ x: spec.x, y: spec.y, angle: spec.angle ?? 0, shape: spec.shape }));
 }
 
 /**

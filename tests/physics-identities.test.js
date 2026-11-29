@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, disposePhysics, setInput, step, snapshot, playerView } from '../shared/simulation.ts';
+import { createGame, disposePhysics, step, snapshot, playerView, stateOf } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { physicsRuntime, physicsState } from '../shared/simulation/physics-runtime.ts';
-import { capturePhysicsPresentation } from '../shared/simulation/physics-presentation.ts';
 import { POTENTIAL } from '../shared/simulation/visibility.ts';
 import { arena } from './helpers/arena.js';
 
@@ -15,53 +13,20 @@ const fixture = (cols = 8) => ({
     entry: { x: 80, y: 400 }, exit: { x: 750, y: 400 },
     spawns: [{ x: 250, y: 400 }], hunterSpawns: [{ x: 150, y: 400 }] }).map,
 });
-const capture = s => capturePhysicsPresentation(s);
+/** A body of the started match's frame by its owner. */
 const byLabel = (p, label) => p.bodies.find(b => label === 'actor:c0' ? b.owner.kind === 'actor' && b.owner.playerIdx === 0 : label === 'actor:g0' ? b.owner.kind === 'actor' && b.owner.playerIdx === 1 : label.startsWith('item:') ? b.owner.kind === 'item' : b.owner.kind === 'prop');
-
-test('body lifetime survives transforms and damping but committed re-admission mints a new id', async () => {
-  const { map, content } = fixture(), s = await createGame(446, map, content);
-  try {
-    const r = physicsRuntime(s), w = r.world, initial = capture(s), serial = s.serial;
-    const actor = byLabel(initial, 'actor:c0'), prop = byLabel(initial, 'prop:crate');
-    assert.ok(actor && prop);
-    const lifetime = w.bodyLifetime('actor:c0'), generation = w.getGeneration('actor:c0');
-    w.setTransform('actor:c0', { x: 260, y: 400, angle: 0 });
-    w.setDamping('actor:c0', 2, 2);
-    assert.notEqual(w.getGeneration('actor:c0'), generation);
-    assert.equal(w.bodyLifetime('actor:c0'), lifetime);
-    assert.equal(byLabel(capture(s), 'actor:c0').id, actor.id);
-    const link = { id: 'link', a: 'actor:c0', b: 'prop:crate', maxDistance: 200 };
-    w.queueAddConstraint(link); w.commitMutations();
-    const firstLink = capture(s).tethers[0];
-    w.queueRemoveConstraint('link'); w.commitMutations();
-    w.queueAddConstraint(link); w.commitMutations();
-    assert.ok(capture(s).tethers[0].id > firstLink.id, 'ordinary constraint re-admission has a fresh identity');
-    for (const label of ['actor:c0', 'item:loot', 'prop:crate']) {
-      const spec = physicsState(s).world.bodies.find(b => b.spec.id === label).spec;
-      const before = byLabel(capture(s), label);
-      w.queueRemoveBody(label); w.commitMutations();
-      w.queueAddBody(spec); w.commitMutations();
-      const after = byLabel(capture(s), label);
-      assert.ok(after.id > before.id, `${label} is a new body even when the gap was not captured`);
-      if (label === 'prop:crate') assert.deepEqual(after.owner, before.owner);
-    }
-    const spec = physicsState(s).world.bodies.find(b => b.spec.id === 'prop:crate').spec;
-    const before = byLabel(capture(s), 'prop:crate');
-    w.queueRemoveBody(spec.id); w.queueAddBody(spec); w.commitMutations();
-    assert.ok(byLabel(capture(s), spec.id).id > before.id, 'same-commit replacement also has a fresh lifetime');
-    assert.equal(s.serial, serial);
-  } finally { disposePhysics(s); }
-});
 
 test('typed owners and captured relations survive metadata changes and viewer visibility', async () => {
   const { map, content } = fixture(Math.ceil((POTENTIAL + 1000) / 100)), s = await createGame(446, map, content);
   try {
-    const p = capture(s), actor = byLabel(p, 'actor:c0'), item = byLabel(p, 'item:loot'), prop = byLabel(p, 'prop:crate');
+    for (const q of s.players) q.bot = false;
+    step(s);
+    const frame = snapshot(s), p = frame, actor = byLabel(p, 'actor:c0'), prop = byLabel(p, 'prop:crate');
     assert.deepEqual(actor.owner, { kind: 'actor', playerIdx: 0 });
-    assert.equal(item.owner.kind, 'item'); assert.equal(prop.owner.kind, 'prop');
-    assert.ok(Number.isInteger(item.owner.itemId) && Number.isInteger(prop.owner.propId));
+    assert.equal(prop.owner.kind, 'prop');
+    assert.ok(Number.isInteger(prop.owner.propId));
+    assert.ok(Number.isInteger(stateOf(s).items[0].id), 'a resting item is carried by its record, not a body');
     const retained = structuredClone(p);
-    const frame = snapshot(s);
     const visible = playerView(s, frame, 'c0');
     assert.ok(visible.bodies.some(b => b.id === prop.id));
 
@@ -70,26 +35,14 @@ test('typed owners and captured relations survive metadata changes and viewer vi
       assert.deepEqual(view.bodies.map(b => b.id), p.bodies.map(b => b.id),
         'all authorized viewers share the match capture identities');
     }
-    const world = physicsRuntime(s).world;
-    const propId = prop.id;
-    const viewer = s.players.find(p => p.id === 'c0');
-    world.setTransform('prop:crate', { x: viewer.x + POTENTIAL + 100, y: viewer.y, angle: 0 });
-    const outside = snapshot(s);
-    assert.equal(playerView(s, outside, 'c0').bodies.some(b => b.id === prop.id), false,
-      'a prop outside potential range is hidden');
-    world.setTransform('prop:crate', { x: 350, y: 400, angle: 0 });
-    const returned = snapshot(s);
-    const returnedView = playerView(s, returned, 'c0');
-    const returnedProp = returnedView.bodies.find(b => b.id === prop.id);
-    assert.ok(returnedProp, 'the same prop becomes visible again on reentry');
-    assert.equal(returnedProp.id, propId,
-      'the reappearing prop retains its captured numeric BodyId');
-    const again = capture(s);
-    assert.equal(byLabel(again, 'prop:crate').id, prop.id);
-    assert.equal(byLabel(again, 'actor:c0').id, actor.id);
+    // A prop outside potential range is hidden from the viewer, and the stored frame is not rewritten by the view.
+    const viewer = s.players.find(q => q.id === 'c0');
+    const outside = structuredClone(frame);
+    Object.assign(outside.bodies.find(b => b.id === prop.id), { x: viewer.x + POTENTIAL + 100, y: viewer.y });
+    assert.equal(playerView(s, outside, 'c0').bodies.some(b => b.id === prop.id), false, 'a prop outside potential range is hidden');
+    assert.equal(playerView(s, frame, 'c0').bodies.find(b => b.id === prop.id).id, prop.id, 'the same prop is visible again in the frame it was in');
     s.players[0].id = 'renamed';
     assert.deepEqual(structuredClone(p), retained, 'metadata changes cannot rewrite captured relations');
     assert.equal(retained.bodies.find(b => b.id === actor.id).owner.playerIdx, 0);
-    assert.equal(retained.bodies.find(b => b.id === item.id).owner.itemId, item.owner.itemId);
   } finally { disposePhysics(s); }
 });

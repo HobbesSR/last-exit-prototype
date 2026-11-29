@@ -1,11 +1,7 @@
-import type { NumericPhysicsBody, NumericPhysicsTether, NumericHookFlight, PhysicsBodyOwner, PhysicsGameplayState, PhysicsTetherView } from '../physics/types.ts';
-import type { Game, GroundItem, ItemKey, PlayerIdx, Snapshot, Player, Vec2 } from '../types.ts';
+import type { NumericPhysicsBody, NumericPhysicsTether, NumericHookFlight, PhysicsGameplayState, PhysicsTetherView } from '../physics/types.ts';
+import type { GroundItem, ItemKey, PlayerIdx, Snapshot, Player, Vec2 } from '../types.ts';
 import { physicsBodyFields, physicsHookFlightFields, physicsTetherFields } from './projection-contract.ts';
-import { physicsRuntime, physicsState } from './physics-runtime.ts';
-import { start, stop } from '../profiler.ts';
 import { bodyRadius } from '../physics/presentation-geometry.ts';
-import { itemIdForLabel } from '../item-instances.ts';
-import { groundItem } from './ground-items.ts';
 import { wireIds, type WireIds } from './wire-ids.ts';
 
 /**
@@ -28,61 +24,6 @@ export interface PhysicsPresentation {
   bodies: NumericPhysicsBody[];
   tethers: NumericPhysicsTether[];
   hookFlights?: NumericHookFlight[];
-}
-
-/** Capture the live world and its identity relations synchronously, before any view filtering.
- * Detached/private states are not inputs: retain this result and adapt it for historical use. */
-export function capturePhysicsPresentation(s: Game): PhysicsPresentation | undefined {
-  if (arguments.length !== 1) throw new TypeError('capturePhysicsPresentation accepts only a live game; retain its result for historical use');
-  const r = physicsRuntime(s);
-  if (!r) return undefined;
-  start('sim.snapshot.world');
-  let physics: PhysicsGameplayState;
-  try { physics = physicsState(s)!; }
-  finally { stop('sim.snapshot.world'); }
-  start('sim.snapshot.presentation');
-  const actors = new Map(s.players.map((p, i) => [`actor:${p.id}`, i as PlayerIdx]));
-  const placed = new Set(physics.discontinuities?.filter(d => d.kind === 'placed').map(d => d.id));
-  const byKey = new Map<string, NumericPhysicsBody>();
-  const bodies: NumericPhysicsBody[] = [];
-  for (const b of physics.world.bodies) {
-    if (b.spec.kind === 'static') continue;
-    const playerIdx = actors.get(b.spec.id);
-    let owner: PhysicsBodyOwner;
-    if (b.spec.kind === 'actor') {
-      if (playerIdx === undefined) continue;
-      owner = { kind: 'actor', playerIdx };
-    } else if (b.spec.id.startsWith('item:')) {
-      const itemId = itemIdForLabel(s, b.spec.id.slice(5));
-      if (itemId === undefined || !groundItem(s, itemId)) continue;
-      owner = { kind: 'item', itemId };
-    } else owner = { kind: 'prop', propId: r.identities.prop(b.spec.id) };
-    const lifetime = r.world.bodyLifetime(b.spec.id)!;
-    const id = r.identities.body(lifetime);
-    const body: NumericPhysicsBody = { id, kind: b.spec.kind, shape: b.spec.shape, ...b.transform, generation: b.generation, owner,
-      ...(placed.has(b.spec.id) ? { discontinuity: 'placed' as const } : {}) };
-    bodies.push(body); byKey.set(b.spec.id, body);
-  }
-  const hooks = new Map(r.hooks.map(hook => [hook.id, hook]));
-  const tetherId = (key: string, lifetime: object) => {
-    const hook = hooks.get(key);
-    const id = hook ? hook.tetherId : r.identities.tether(lifetime);
-    return id;
-  };
-  const tethers: NumericPhysicsTether[] = physics.world.constraints.flatMap(c => {
-    const a = byKey.get(c.a), b = byKey.get(c.b);
-    return a && b ? [{ id: tetherId(c.id, c), a: a.id, b: b.id }] : [];
-  });
-  const actorBodies = new Map(bodies.flatMap(body => body.owner.kind === 'actor' ? [[body.owner.playerIdx, body] as const] : []));
-  const hookFlights = physics.hooks?.flatMap(hook => {
-    const source = hooks.get(hook.id)!;
-    const a = actorBodies.get(source.casterIdx);
-    return hook.phase === 'flying' && a?.owner.kind === 'actor'
-      ? [{ id: tetherId(hook.id, hook), a: a.id, casterIdx: a.owner.playerIdx, x: hook.x, y: hook.y }] : [];
-  });
-  const captured = { physics, physicsProfile: s.version, bodies, tethers, ...(hookFlights ? { hookFlights } : {}) };
-  stop('sim.snapshot.presentation');
-  return captured;
 }
 
 /** The physics presentation a viewer may receive of a frame: its bodies, tethers and hook flights, in the frame's order. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRoomService } from '../server/room-service.js';
 import { contentById } from '../shared/simulation/content.ts';
 import { createLayerDecoder } from '../shared/frame-layers.ts';
-import { PHYSICS_VERSION, physicsRuntime } from '../shared/simulation/physics-runtime.ts';
+import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { SPECTATOR_DELAY_TICKS } from '../server/room-views.js';
 import { openArea } from './helpers/arena.js';
 import { readServerMessage } from '../shared/wire-schema.ts';
@@ -41,8 +41,6 @@ test('physics room pins mode at creation, withholds hidden dynamics, delays spec
     const welcome = owner.messages.find(message => message.type === 'welcome');
     assert.ok(welcome?.resumeKey);
 
-    const game = room.match.diagnosticState;
-    const runtime = physicsRuntime(game);
     // Mode/version fields are untrusted protocol data. The room's creation-time factory owns both.
     owner.send({ type: 'start', mode: 'legacy', version: 'forged-version', contentId: 'content-1' });
     assert.equal(room.started, true);
@@ -82,9 +80,9 @@ test('physics room pins mode at creation, withholds hidden dynamics, delays spec
     assert.equal(resumed.messages.findLast(message => message.type === 'welcome').constants.physicsProfile, VERSION);
     assert.equal(keyframe.bodies.all.some(body => body.owner.kind === 'prop'), false);
 
-    const world = runtime.world;
+    const match = room.match;
     resumed.send({ type: 'finish' });
-    assert.throws(() => world.counts(), /disposed/);
+    assert.throws(() => match.advance(), /disposed/);
   } finally {
     await service.close();
   }

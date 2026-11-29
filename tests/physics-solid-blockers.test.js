@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { attachPhysics } from '../shared/simulation/physics-runtime.ts';
+import { contentById } from '../shared/simulation/content.ts';
 import { firstContact, solidBlockers, staticShapes } from '../shared/simulation/swept.ts';
-import { createPhysicsWorld } from '../shared/physics/world.ts';
 
 function fixture() {
   const map = { width: 300, height: 200,
@@ -12,13 +11,8 @@ function fixture() {
       { y: 0, runs: [[0, 3]] }, { y: 1, runs: [[0, 1], [2, 3]] },
     ] },
   };
-  return { map };
+  return { map, content: contentById('content-6') };
 }
-
-const body = (id, kind, shape, x, y, angle = 0, collisionProfile) => ({
-  spec: { id, kind, shape, collisionProfile },
-  transform: { x, y, angle },
-});
 
 test('solid blockers retain static mask and gate policy in query order', () => {
   const game = fixture();
@@ -35,55 +29,29 @@ test('solid blockers retain static mask and gate policy in query order', () => {
     'opening the gate immediately removes it');
 });
 
-test('current solid prop poses block; actors and sensor loot do not', () => {
+test('authored solid props block at their authored poses, rotated as authored', () => {
   const game = fixture();
   game.map.gates[0].open = true;
-  const bodies = [
-    body('actor:a', 'actor', { kind: 'circle', radius: 12 }, 50, 60),
-    body('loot:a', 'prop', { kind: 'circle', radius: 12 }, 75, 60, 0, 'loot'),
-    body('round', 'prop', { kind: 'circle', radius: 8 }, 100, 60),
-    body('box', 'prop', { kind: 'box', hx: 20, hy: 5 }, 150, 60, Math.PI / 2),
-    body('convex', 'prop', { kind: 'convex', vertices: [
-      { x: -12, y: -10 }, { x: 12, y: -10 }, { x: 0, y: 12 },
-    ] }, 200, 60, Math.PI / 2),
-  ];
-  let snapshotOptions;
-  attachPhysics(game, { world: { snapshot(options) { snapshotOptions = options; return { bodies }; } } });
+  // The profile's prop is a 24 by 12 half-extent box.
+  game.map.physicsProps = [{ id: 'flat', profile: 'crate', x: 100, y: 60, angle: 0 }, { id: 'turned', profile: 'crate', x: 150, y: 60, angle: Math.PI / 2 }];
   let shapes = solidBlockers(game);
-  assert.deepEqual(snapshotOptions, { includeStatic: false });
-  assert.deepEqual(shapes.slice(-3).map(shape => shape.kind), ['circle', 'polygon', 'polygon']);
-  assert.equal(firstContact({ x: 40, y: 60 }, { x: 85, y: 60 }, shapes, 0), Infinity,
-    'neither the actor nor sensor loot blocks');
-  assert.equal(firstContact({ x: 85, y: 60 }, { x: 115, y: 60 }, shapes, 0) < Infinity, true,
-    'solid circle blocks at its solved pose');
-  assert.equal(firstContact({ x: 145, y: 75 }, { x: 155, y: 75 }, shapes, 0) < Infinity, true,
-    'rotated box reaches above its short unrotated half extent');
-  assert.equal(firstContact({ x: 185, y: 60 }, { x: 215, y: 60 }, shapes, 0) < Infinity, true,
-    'rotated convex prop blocks');
-  bodies[2].transform.x = 120;
+  assert.deepEqual(shapes.slice(-2).map(shape => shape.kind), ['polygon', 'polygon']);
+  assert.equal(firstContact({ x: 60, y: 60 }, { x: 70, y: 60 }, shapes, 0), Infinity, 'clear ground before the prop');
+  assert.equal(firstContact({ x: 70, y: 60 }, { x: 90, y: 60 }, shapes, 0) < Infinity, true, 'the flat crate blocks');
+  assert.equal(firstContact({ x: 145, y: 85 }, { x: 145, y: 95 }, shapes, 0), Infinity, 'beyond the turned crate');
+  assert.equal(firstContact({ x: 145, y: 75 }, { x: 145, y: 55 }, shapes, 0) < Infinity, true,
+    'a turned box reaches above its short unrotated half extent');
+  game.map.physicsProps[0].x = 120;
   shapes = solidBlockers(game);
-  assert.equal(firstContact({ x: 85, y: 60 }, { x: 105, y: 60 }, shapes, 0), Infinity,
-    'the next query sees the new prop pose');
+  assert.equal(firstContact({ x: 78, y: 60 }, { x: 90, y: 60 }, shapes, 0), Infinity, 'the next query sees the new pose');
 });
 
-test('queries preserve cached statics and real world snapshots isolate zero-angle convex vertices', async () => {
+test('queries preserve cached statics', () => {
   const game = fixture();
-  const vertices = [{ x: -4, y: -4 }, { x: 4, y: -4 }, { x: 0, y: 4 }];
-  const world = await createPhysicsWorld();
-  try {
-    world.queueAddBody({ id: 'triangle', kind: 'prop', shape: { kind: 'convex', vertices }, x: 170, y: 50 });
-    world.commitMutations();
-    attachPhysics(game, { world });
-    const cached = staticShapes(game.map, false);
-    const original = structuredClone(cached);
-    const before = solidBlockers(game);
-    assert.strictEqual(before[0], cached[0], 'static descriptors remain borrowed from the cache');
-    firstContact({ x: 10, y: 30 }, { x: 50, y: 30 }, before, 0);
-    assert.deepEqual(staticShapes(game.map, false), original);
-    // A body's spec is frozen and shared, so a query result cannot edit the world through it (#655).
-    assert.throws(() => { before.at(-1).points[0].x = -999; }, TypeError);
-    assert.notEqual(solidBlockers(game).at(-1).points[0].x, -999);
-    assert.deepEqual(world.snapshot().bodies[0].spec.shape.vertices[0], { x: -4, y: -4 });
-    assert.deepEqual(vertices[0], { x: -4, y: -4 });
-  } finally { world.dispose(); }
+  const cached = staticShapes(game.map, false);
+  const original = structuredClone(cached);
+  const before = solidBlockers(game);
+  assert.strictEqual(before[0], cached[0], 'static descriptors remain borrowed from the cache');
+  firstContact({ x: 10, y: 30 }, { x: 50, y: 30 }, before, 0);
+  assert.deepEqual(staticShapes(game.map, false), original);
 });

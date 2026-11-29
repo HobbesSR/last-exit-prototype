@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, disposePhysics, playerView, snapshot } from '../shared/simulation.ts';
+import { createGame, disposePhysics, playerView, snapshot, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createMotorQuery } from '../shared/motor-core.ts';
 import { MOVEMENT_SPEED } from '../shared/movement.ts';
@@ -64,8 +64,9 @@ test('the match publishes only pinned motor tuning, once; no view repeats it', a
   tuned.actorPhysics.maxImpulse = 777;
   const game = await createGame(1, arena(), tuned);
   try {
+    step(game);
     const frame = snapshot(game), id = frame.players[0].id;
-    frame.physics = { ...frame.physics, secret: 'private-setting' };
+    frame.secretSetting = 'private-setting';
     const own = playerView(game, frame, id);
     // Sent with the map in welcome and ready (server/match.js `constants`), built from the match's content.
     const { predictionMotor } = predictionConstants(game.version, game.content.actorPhysics);
@@ -74,11 +75,12 @@ test('the match publishes only pinned motor tuning, once; no view repeats it', a
     assert.equal(JSON.stringify(predictionMotor).includes('777'), false);
     assert.equal(JSON.stringify(own).includes('private-setting'), false);
     for (const view of [own, playerView(game, frame, 'missing')]) assert.equal(Object.hasOwn(view, 'predictionMotor'), false);
-    frame.physics.world.constraints.push({ id: 'private-tether', a: `actor:${id}`, b: 'hidden-endpoint', maxDistance: 100 });
+    const ownBody = frame.bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === 0).id;
+    frame.tethers = [{ id: 7, a: ownBody, b: 987654 }]; // the far endpoint is on no body of the frame
     const tethered = playerView(game, frame, id);
     assert.equal(tethered.predictionTethered, true, 'own fallback survives omission of a hidden tether endpoint');
     assert.deepEqual(tethered.tethers, []);
-    assert.equal(JSON.stringify(tethered).includes('hidden-endpoint'), false);
+    assert.equal(JSON.stringify(tethered).includes('987654'), false);
     assert.equal(Object.hasOwn(playerView(game, frame, 'missing'), 'predictionTethered'), false);
   } finally { disposePhysics(game); }
 

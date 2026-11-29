@@ -1,4 +1,3 @@
-import { itemLabel } from '../item-instances.ts';
 import type { Game, GroundItem, ItemId, ItemKey, Vec2 } from '../types.ts';
 
 // The ground list follows the shared-frame model (#655, 22.1 "Frames"): a published frame holds `s.items`
@@ -12,61 +11,6 @@ const indexes = new WeakMap<readonly GroundItem[], Map<ItemId, number>>();
 const records = new WeakMap<readonly GroundItem[], Map<ItemId, GroundItem>>();
 /** Lists a frame holds. Marked, not frozen: V8 walks a frozen array more slowly in `filter` and `JSON.stringify`. */
 const published = new WeakSet<readonly object[]>();
-
-/**
- * Who follows the live list's changes: the core's ground store (`ground-store.ts`, #1214 stage 6d.1). Each helper reports
- * its change with the list and length it started from, so the follower can tell whether it had seen that list.
- * `groundList` reports that raw edits may follow.
- */
-export interface GroundSink {
-  add(before: readonly GroundItem[], length: number, items: readonly GroundItem[]): void;
-  remove(before: readonly GroundItem[], length: number, at: number): void;
-  replace(before: readonly GroundItem[], length: number, at: number, next: GroundItem): void;
-  /** Records the core added to its store itself (#1214 stage 6d.6b): the store needs no write, only to follow the list. */
-  adopted(before: readonly GroundItem[], length: number): void;
-  edited(): void;
-}
-const sinks = new WeakMap<Game, GroundSink>();
-/** Follow `s`'s ground changes; `createGame` attaches the core's store (`ownGround`). */
-export function attachGroundSink(s: Game, sink: GroundSink): void { sinks.set(s, sink); }
-
-/** Only logical items awaiting a body, ordered by id; carried across the live list's copies. */
-interface Admission { admitted: ReadonlySet<string>; items: GroundItem[]; size: number }
-const admissions = new WeakMap<readonly GroundItem[], Admission>();
-function admissionPosition(s: Game, items: readonly GroundItem[], id: ItemId): number {
-  let lo = 0, hi = items.length;
-  while (lo < hi) { const mid = (lo + hi) >>> 1; if (itemLabel(s, items[mid]!.id) < itemLabel(s, id)) lo = mid + 1; else hi = mid; }
-  return lo;
-}
-function admissionOf(s: Game, admitted: ReadonlySet<string>): Admission {
-  const list = s.items;
-  let pending = admissions.get(list);
-  // Scenario setup may replace the list or edit its length without the ground-list helpers.
-  if (!pending || pending.admitted !== admitted || pending.size !== list.length) {
-    pending = { admitted, size: list.length, items: list.filter(item => !admitted.has(`item:${itemLabel(s, item.id)}`))
-      .sort((a, b) => itemLabel(s, a.id) < itemLabel(s, b.id) ? -1 : itemLabel(s, a.id) > itemLabel(s, b.id) ? 1 : 0) };
-    admissions.set(list, pending);
-  }
-  return pending;
-}
-
-/** Awaiting-body items in id order. Removing the yielded item from admission keeps iteration at its successor. */
-export function* unadmittedItems(s: Game, admitted: ReadonlySet<string>): Generator<GroundItem> {
-  const pending = admissionOf(s, admitted);
-  for (let at = 0; at < pending.items.length;) {
-    const item = pending.items[at]!;
-    yield item;
-    if (pending.items[at] === item) at++;
-  }
-}
-
-/** A successful body admission takes this item out of the pending order. */
-export function admitItem(s: Game, item: GroundItem): void {
-  const pending = admissions.get(s.items);
-  if (!pending) return;
-  const at = admissionPosition(s, pending.items, item.id);
-  if (pending.items[at]?.id === item.id) pending.items.splice(at, 1);
-}
 
 /**
  * Records by coarse cell, so a rule that reaches a few units looks at a few cells instead of the whole map (#641).
@@ -173,13 +117,11 @@ function inOrder(grid: Grid, items: GroundItem[]): GroundItem[] {
 
 function writable(s: Game): GroundItem[] {
   const list = s.items;
-  if (admissions.get(list)?.size !== list.length) admissions.delete(list);
   if (records.get(list)?.size !== list.length) records.delete(list);
   if (!published.has(list)) return list;
-  const copy = list.slice(), index = indexes.get(list), grid = grids.get(list), admission = admissions.get(list), byId = records.get(list);
+  const copy = list.slice(), index = indexes.get(list), grid = grids.get(list), byId = records.get(list);
   if (index) indexes.set(copy, index);
   if (grid) { grids.delete(list); grids.set(copy, grid); }
-  if (admission) { admissions.delete(list); admissions.set(copy, admission); }
   if (byId) { records.delete(list); records.set(copy, byId); }
   return s.items = copy;
 }
@@ -191,39 +133,23 @@ function writable(s: Game): GroundItem[] {
  * otherwise leave the ID-to-record cache stale.
  */
 export function groundList(s: Game): GroundItem[] {
-  sinks.get(s)?.edited();
   const list = writable(s);
-  indexes.delete(list); grids.delete(list); admissions.delete(list); records.delete(list);
+  indexes.delete(list); grids.delete(list); records.delete(list);
   return list;
 }
 
 /** Put records on the ground, after everything already there. */
-export function addItems(s: Game, ...items: GroundItem[]): void { add(s, items, false); }
-/**
- * Put records the core already added to its ground store on the ground (#1214 stage 6d.6b): a drop phase 3 synced in its
- * own run. The list and its indexes change as `addItems` changes them; nothing is written through.
- */
-export function addItemsFromCore(s: Game, items: GroundItem[]): void { add(s, items, true); }
-function add(s: Game, items: GroundItem[], fromCore: boolean): void {
-  const before = s.items, length = before.length;
-  const list = writable(s), grid = grids.get(list), index = indexes.get(list), pending = admissions.get(list);
+export function addItems(s: Game, ...items: GroundItem[]): void {
+  const list = writable(s), grid = grids.get(list), index = indexes.get(list);
   if (index) for (let i = 0; i < items.length; i++) index.set(items[i]!.id, list.length + i);
   list.push(...items);
   const byId = records.get(list);
   if (byId) for (const item of items) byId.set(item.id, item);
   if (grid) for (const item of items) enter(grid, item);
-  if (pending) {
-    for (const item of items) if (!pending.admitted.has(`item:${itemLabel(s, item.id)}`))
-      pending.items.splice(admissionPosition(s, pending.items, item.id), 0, item);
-    pending.size = list.length;
-  }
-  if (fromCore) sinks.get(s)?.adopted(before, length);
-  else sinks.get(s)?.add(before, length, items);
 }
 
 /** Take a record off the ground; later records keep their order. Returns where it was, which is now where the next one is. */
-export function removeItem(s: Game, item: GroundItem, fromCore = false): number {
-  const before = s.items, length = before.length;
+export function removeItem(s: Game, item: GroundItem): number {
   const list = writable(s), hinted = indexes.get(list)?.get(item.id);
   const at = hinted !== undefined && list[hinted] === item ? hinted : list.indexOf(item);
   if (at < 0) throw new Error(`ground item ${item.id} is not on the ground`);
@@ -231,12 +157,6 @@ export function removeItem(s: Game, item: GroundItem, fromCore = false): number 
   list.splice(at, 1);
   records.get(list)?.delete(item.id);
   leave(list, item);
-  admitItem(s, item);
-  const pending = admissions.get(list);
-  if (pending) pending.size = list.length;
-  // A record the core took off its store itself (#1214 stage 6d.6c.2) is not written through.
-  if (fromCore) sinks.get(s)?.adopted(before, length);
-  else sinks.get(s)?.remove(before, length, at);
   return at;
 }
 
@@ -297,7 +217,7 @@ export function groundPosition(s: Game, id: ItemId): number | undefined {
   let index = positions(list), at = index.get(id);
   // A list edited in place without groundList (a test arranging a scenario) is indexed again.
   if (index.size !== list.length || at !== undefined && list[at]?.id !== id) {
-    indexes.delete(list); admissions.delete(list); records.delete(list); index = positions(list); at = index.get(id);
+    indexes.delete(list); records.delete(list); index = positions(list); at = index.get(id);
   }
   return at;
 }
@@ -321,24 +241,15 @@ export function groundItem(s: Game, id: ItemId): GroundItem | undefined {
 }
 
 /** Put `next` where `item` is on the ground. The id stays: the position index is carried across. */
-export function replaceItem(s: Game, item: GroundItem, next: GroundItem, fromCore = false): void {
+export function replaceItem(s: Game, item: GroundItem, next: GroundItem): void {
   if (next.id !== item.id) throw new Error(`replacing ground item ${item.id} with ${next.id}`);
-  const before = s.items, length = before.length;
   const list = writable(s), hinted = indexes.get(list)?.get(item.id);
   const at = hinted !== undefined && list[hinted] === item ? hinted : list.indexOf(item);
   if (at < 0) throw new Error(`ground item ${item.id} is not on the ground`);
   list[at] = next;
   records.get(list)?.set(next.id, next);
-  const pending = admissions.get(list);
-  if (pending) {
-    const pos = admissionPosition(s, pending.items, item.id);
-    if (pending.items[pos]?.id === item.id) pending.items[pos] = next;
-  }
   const order = leave(list, item);
   if (order !== undefined) enter(grids.get(list)!, next, order);
-  // A record the core replaced in its store itself (#1214 stage 6d.6c.2) is not written through.
-  if (fromCore) sinks.get(s)?.adopted(before, length);
-  else sinks.get(s)?.replace(before, length, at, next);
 }
 
 /** Freeze the ground list and its new records for frames to share. Free when nothing changed since the last frame. */

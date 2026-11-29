@@ -6,8 +6,6 @@ import { POTENTIAL } from '../shared/simulation/visibility.ts';
 import { minimumReaderForMatch, MIN_SCHEMA, SCHEMA } from '../shared/recording.ts';
 import { createMatch } from '../server/match.js';
 import { createRoomService } from '../server/room-service.js';
-import { capturePhysicsPresentation } from '../shared/simulation/physics-presentation.ts';
-import { physicsRuntime } from '../shared/simulation/physics-runtime.ts';
 import { createLayerEncoder } from '../shared/frame-layers.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
@@ -20,39 +18,39 @@ const body = (id, x, y, shape = { kind: 'circle', radius: 5 }, extra = {}) => ({
 test('a moving loot body changes recorded and projected item layers without mutating gameplay during capture', async () => {
   const game = await createGame(1, arena(), content());
   try {
-    game.items.push({ id: 'loot', kind: 'cell', charge: 100, x: 300, y: 200 });
+    const me = game.players[0]; me.bot = false;
+    me.inventory[0] = { kind: 'cell', charge: 100, instanceId: 'held', lineageId: 'held' };
     identifyItems(game);
-    const world = physicsRuntime(game).world;
-    world.queueAddBody({ id: 'item:loot', kind: 'prop', shape: { kind: 'circle', radius: 5 }, x: 300, y: 200 });
-    world.commitMutations();
-    const encoder = createLayerEncoder(), initial = encoder.encode(playerView(game, snapshot(game), game.players[0].id));
-    world.setTransform('item:loot', { x: 350, y: 220, angle: 1 });
-    const captured = snapshot(game), projected = playerView(game, captured, game.players[0].id);
+    me.selectedSlot = 0;
+    setInput(game, me.id, { seq: 1, drop: true }); step(game);
+    const encoder = createLayerEncoder(), initial = encoder.encode(playerView(game, snapshot(game), me.id));
+    const before = snapshot(game).bodies.find(b => b.owner.kind === 'item');
+    let moved, captured, projected;
+    for (let seq = 2; seq < 12; seq++) {
+      setInput(game, me.id, { seq }); step(game);
+      captured = snapshot(game); projected = playerView(game, captured, me.id);
+      moved = encoder.encode(projected);
+      if (moved.bodies.changes?.set?.some(b => b.owner.kind === 'item')) break;
+    }
+    const now = captured.bodies.find(b => b.owner.kind === 'item');
+    assert.ok(now.x !== before.x || now.y !== before.y, 'the dropped loot body moved');
     assert.equal('x' in captured.items[0], false);
-    assert.deepEqual([captured.bodies.find(b => b.owner.kind === 'item').x, captured.bodies.find(b => b.owner.kind === 'item').y], [350, 220]);
     assert.equal('x' in projected.items[0], false);
-    assert.equal(game.items[0].x, 300, 'snapshot is read-only');
-    const moved = encoder.encode(projected);
     assert.equal(moved.items.k, initial.items.k);
     assert.equal(moved.items.changes.set, undefined, 'physical movement changes only the body layer');
-    assert.equal(moved.bodies.changes.set.find(b => b.owner.kind === 'item').x, 350);
   } finally { disposePhysics(game); }
 });
 
 test('real physics snapshot is detached and its public body is a closed display value', async () => {
   const game = await createGame(1, arena(), content());
   try {
+    step(game);
     const frame = snapshot(game), own = frame.players[0], view = playerView(game, frame, own.id);
     assert.equal(frame.version, PHYSICS_VERSION);
-    assert.ok(frame.physics?.world);
-    assert.equal('settings' in frame.physics, false);
-    assert.equal('profile' in frame.physics, false);
-    assert.equal('pending' in frame.physics.world, false);
-    assert.equal(frame.physics.world.bodies.some(b => b.spec.kind === 'static'), false);
+    assert.equal(frame.physics, undefined);
     assert.equal(frame.bodies.some(b => b.kind === 'static'), false);
     assert.equal(frame.bodies.length, 1);
     assert.deepEqual(frame.bodies[0].owner, { kind: 'actor', playerIdx: own.playerIdx });
-    assert.equal(frame.bodies[0].generation, frame.physics.world.bodies[0].generation);
     assert.equal(view.physics, undefined);
     assert.equal(Object.hasOwn(view, 'physicsProfile'), false, 'a match constant, sent with the map');
     // The view is the recorded body less the angular velocity and sleep no client reads (#1131 stage 3).
@@ -60,18 +58,13 @@ test('real physics snapshot is detached and its public body is a closed display 
     assert.deepEqual(view.tethers, []);
     frame.bodies[0].vx = 999;
     assert.notEqual(snapshot(game).bodies[0].vx, 999);
-    const world = physicsRuntime(game).world, spec = frame.physics.world.bodies[0].spec;
-    world.queueAddBody({ ...spec, id: 'actor:missing' });
-    world.queueAddBody({ ...spec, id: 'item:missing', kind: 'prop' });
-    world.commitMutations();
-    assert.deepEqual(capturePhysicsPresentation(game).bodies.map(b => b.id), [frame.bodies[0].id],
-      'stale actor/item bodies cannot become unassociated public props');
   } finally { disposePhysics(game); }
 });
 
 test('projection gates actors, prop bounds, item associations and both tether endpoints from the stored frame', async () => {
   const game = await createGame(1, arena(), content());
   try {
+    step(game);
     const frame = snapshot(game), own = frame.players[0];
     own.x = 100; own.y = 200;
     const near = { ...own, id: 'near', playerIdx: 1, x: 110, y: 200, status: 'active' };
@@ -87,7 +80,7 @@ test('projection gates actors, prop bounds, item associations and both tether en
     const loot = body('item:loot', 120, 200, undefined, { owner: { kind: 'item', itemId: 'loot' } });
     const hiddenLoot = body('item:hidden-loot', POTENTIAL + 500, 200, undefined, { owner: { kind: 'item', itemId: 'hidden-loot' } });
     const orphan = body('item:orphan', 120, 200, undefined, { owner: { kind: 'item', itemId: 'orphan' } });
-    frame.physics = { ...frame.physics, secret: 'settings-secret' };
+    frame.secretSetting = 'settings-secret';
     frame.bodies = [ownBody, nearBody, farBody, edge, hidden, loot, hiddenLoot, orphan];
     frame.tethers = [{ id: 'shown', a: ownBody.id, b: nearBody.id, anchor: 'private' }, { id: 'hidden', a: ownBody.id, b: farBody.id }, { id: 'orphan', a: ownBody.id, b: orphan.id }];
     const view = playerView(game, frame, own.id);
@@ -114,35 +107,6 @@ test('projection gates actors, prop bounds, item associations and both tether en
     game.players[0].x = far.x; game.players[0].y = far.y;
     const delayed = playerView(game, frame, own.id);
     assert.deepEqual(delayed.bodies.map(b => b.id), view.bodies.map(b => b.id));
-  } finally { disposePhysics(game); }
-});
-
-test('live capture respects filtered hooks without mutating them and rejects detached state inputs', async () => {
-  const withHook = content();
-  withHook.roster.gladiators = [{ name: 'G', kit: 'hook' }];
-  const game = await createGame(1, arena(), withHook);
-  try {
-    const r = physicsRuntime(game), caster = game.players[1];
-    r.hooks.push({ id: `hook:${caster.id}`, tetherId: r.identities.newTether(), casterIdx: 1, x: caster.x, y: caster.y, dx: 1, dy: 0,
-      travelled: 0, startedTick: game.tick, phase: 'flying', generationA: r.world.getGeneration(`actor:${caster.id}`) });
-    r.hooks[0].targetIdx = game.players.length;
-    const before = structuredClone(r.hooks);
-    const filtered = capturePhysicsPresentation(game);
-    assert.deepEqual(filtered.physics.hooks, []);
-    assert.deepEqual(filtered.hookFlights, [], 'an omitted stale target cannot reappear as a live flight');
-    assert.deepEqual(snapshot(game).hookFlights, []);
-    assert.deepEqual(r.hooks, before, 'capture leaves hook fields and reserved identities untouched');
-
-    r.hooks[0].targetIdx = undefined;
-    const flying = capturePhysicsPresentation(game), retained = structuredClone(flying);
-    assert.equal(flying.hookFlights[0].id, r.hooks[0].tetherId);
-    assert.equal(flying.hookFlights[0].x, flying.physics.hooks[0].x);
-    for (const state of [flying.physics, structuredClone(flying.physics), { ...flying.physics, hooks: [] }])
-      assert.throws(() => capturePhysicsPresentation(game, state), /accepts only a live game/);
-    r.hooks[0].x += 10;
-    r.hooks[0].phase = 'pending';
-    assert.deepEqual(capturePhysicsPresentation(game).hookFlights, []);
-    assert.deepEqual(flying, retained, 'retained flights keep the captured coordinates and phase');
   } finally { disposePhysics(game); }
 });
 

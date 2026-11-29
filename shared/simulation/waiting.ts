@@ -10,7 +10,7 @@ import { ownPlayerFields, physicsBodyFields } from './projection-contract.ts';
 import { defaultContent } from './content.ts';
 import { buildPhysicsGeometry } from './physics-geometry.ts';
 import { PhysicsIdentities } from './physics-identities.ts';
-import { PHYSICS_VERSION } from './physics-runtime.ts';
+import { PHYSICS_VERSION } from './rules.ts';
 import { predictionConstants } from './physics-presentation.ts';
 import { wireIds, type WireIdKey, type WireIds } from './wire-ids.ts';
 import { initPhysics, isPhysicsInitialized, PhysicsWorld } from '../physics/world.ts';

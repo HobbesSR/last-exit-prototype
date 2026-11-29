@@ -12,7 +12,7 @@ import { wireIds } from '../shared/simulation/wire-ids.ts';
 import { startGame } from '../shared/simulation/tick.ts';
 import { stepTick } from '../shared/simulation/tick-step.ts';
 import { BodyLives } from '../shared/simulation/tick-records.ts';
-import { templatesOf } from '../shared/simulation/boundary.ts';
+import { templatesOf } from '../shared/simulation/world-physics.ts';
 import { TickFrames } from '../shared/simulation/tick-frame.ts';
 import { playerView, projectView, viewSourceOf } from '../shared/simulation/visibility.ts';
 import { createFrameEncoder, createRecordingReader } from '../shared/recording-format.ts';

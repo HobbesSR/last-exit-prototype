@@ -4,7 +4,7 @@ import { renderedPlayerView as playerView } from './helpers/relational.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
-import { createGameRecord, createGame, disposePhysics, PHYSICS_VERSION, setInput, stateOf, step as stepRaw, snapshot as snapshotRaw, synchronizePhysics } from '../shared/simulation.ts';
+import { createGameRecord, createGame, disposePhysics, PHYSICS_VERSION, setInput, stateOf, step as stepRaw, snapshot as snapshotRaw } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { allocateItemId, commitItemAllocation, forkItemAllocation, itemIdForLabel, itemLabel, registerItemLabel } from '../shared/item-instances.ts';
 import { SCHEMA, minimumReaderForMatch, recordingFit } from '../shared/recording.ts';
@@ -82,7 +82,6 @@ test('E swap is atomic at capacity and a successful swap cannot repick its own d
     const incoming = ground('incoming', 'cell', { charge: 73 });
     s.items.push(incoming);
     identifyItems(s);
-    synchronizePhysics(s); // Admit the staged pickup before a split-stack swap commits its outgoing copies.
     const before = structuredClone({ inventory: p.inventory, items: s.items, itemSerial: s.itemSerial });
     setInput(s, p.id, { seq: 1, interact: true }); step(s);
     const after = stateOf(s), me = now(s, p);

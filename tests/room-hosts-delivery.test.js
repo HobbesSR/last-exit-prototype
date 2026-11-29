@@ -60,7 +60,7 @@ test('the profile endpoint reports each threaded room\'s own series (#1115)', as
     assert.equal(payload.roomProfiles.length, 1);
     const [own] = payload.roomProfiles, names = new Set(own.series.map(s => s.name));
     assert.equal(own.id, room.id);
-    assert.ok(own.frames > 0 && names.has('loop.tick') && names.has('sim.tickPacing') && names.has('prepare.staticsStep'), [...names].join());
+    assert.ok(own.frames > 0 && names.has('loop.tick') && names.has('sim.tickPacing') && names.has('prepare.sweptGates'), [...names].join());
     assert.ok(own.effectiveHz > 0 && payload.effectiveHz > 0, 'pacing from the room thread');
     assert.ok(!payload.series.some(s => s.name === 'sim.tickPacing'), 'the host thread paces no room itself');
 

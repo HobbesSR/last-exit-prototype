@@ -2539,6 +2539,16 @@ impl LiveMatch {
         let (scenario, rules, seed, time_limit) = setup.into_scenario(handles);
         let mut game = scenario.start(seed, time_limit);
         game.bots = planner;
+        if super::placement::place_opening(&mut game).is_err() {
+            return Err(CodecError {
+                at: 0,
+                what: "no legal opening placement for an actor",
+            });
+        }
+        #[cfg(test)]
+        {
+            game.mirror = Some(game.snapshot());
+        }
         let start = game.snapshot();
         let mut presented =
             super::presentation::Presentation::start(&start.state, &start.poses, radii);

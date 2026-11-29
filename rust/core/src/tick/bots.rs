@@ -89,6 +89,11 @@ impl Planner {
         }
     }
 
+    /// The roster's actors in their labels' lexical order.
+    pub(super) fn lexical(&self) -> &[ActorId] {
+        &self.lexical
+    }
+
     pub fn new(
         settings: Settings,
         entry_x: f64,
