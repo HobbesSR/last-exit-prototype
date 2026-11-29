@@ -204,7 +204,7 @@ impl EquipmentIntent {
             if applies {
                 view.input.utility_slot = Some(utility as u8);
                 if kind == Utility::Medkit {
-                    view.hp = (view.hp + 40.0).min(actor.max_hp);
+                    view.hp = (view.hp + ctx.rules.items.med_health).min(actor.max_hp);
                 }
                 if count <= 1 {
                     view.inventory.slots[utility] = None;
