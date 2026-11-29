@@ -273,6 +273,27 @@ test('a malformed frame drops the link and its sessions, and a new edge may then
   await waitFor(() => bad.closed && link.info() === null, 'a malformed certificate hash refused');
 });
 
+test('an EDGE before HTTP binds is dropped without ACCEPT and succeeds once HTTP is ready', async t => {
+  const service = stubService();
+  let port = undefined;
+  const link = attachEdgeLink({ service, port: 0, httpPort: () => port });
+  await link.listening;
+  const edges = [];
+  t.after(async () => { for (const e of edges) e.end(); await link.close(); });
+  const edge = async () => { const e = await fakeEdge(link.port); edges.push(e); return e; };
+
+  const early = await edge(); early.hello();
+  await waitFor(() => early.closed, 'early EDGE dropped before HTTP binds');
+  assert.equal(early.frames.length, 0);
+  assert.equal(link.info(), null);
+
+  port = 4321;
+  const ready = await edge(); ready.hello();
+  const accept = await ready.next(FRAME.ACCEPT);
+  assert.deepEqual(JSON.parse(accept.body.toString()), { link: LINK_VERSION, httpPort: 4321, maxMessageBytes: MAX_MESSAGE_BYTES });
+  assert.ok(link.info() !== null);
+});
+
 test('client configuration offers WebTransport and WebSocket while an edge is linked, and through a real server a session gets a welcome path', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-edge-'));
   const server = await createArenaServer({ replayDir: dir, roomThreads: false, edgeLink: 0, generateMap: () => new Promise(() => {}) });

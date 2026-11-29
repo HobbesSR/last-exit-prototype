@@ -47,6 +47,9 @@ const FLUSH_WAIT: Duration = Duration::from_secs(2);
 const CERT_DAYS: u32 = 13;
 /// The largest link frame body accepted from Node.
 const LINK_MAX_BODY: usize = 32 << 20;
+/// Maximum size and JSON nesting depth for Node's `ACCEPT` control record.
+const ACCEPT_MAX_BYTES: usize = 64 * 1024;
+const ACCEPT_MAX_DEPTH: usize = 16;
 /// WebSocket close codes the edge uses on its own.
 const CLOSE_NORMAL: u16 = 1000;
 const CLOSE_GOING_AWAY: u16 = 1001;
@@ -208,6 +211,7 @@ enum JsonValue {
 struct JsonParser<'a> {
     bytes: &'a [u8],
     pos: usize,
+    depth: usize,
 }
 
 impl<'a> JsonParser<'a> {
@@ -215,6 +219,7 @@ impl<'a> JsonParser<'a> {
         Self {
             bytes: input.as_bytes(),
             pos: 0,
+            depth: 0,
         }
     }
 
@@ -269,20 +274,33 @@ impl<'a> JsonParser<'a> {
                         b'r' => out.push('\r'),
                         b't' => out.push('\t'),
                         b'u' => {
-                            let hex = self
-                                .bytes
-                                .get(self.pos..self.pos + 4)
-                                .ok_or_else(|| "short \\u escape in JSON string".to_string())?;
-                            let hex_str = std::str::from_utf8(hex)
-                                .map_err(|_| "invalid \\u escape in JSON string".to_string())?;
-                            let code = u16::from_str_radix(hex_str, 16)
-                                .map_err(|_| "invalid \\u escape in JSON string".to_string())?;
-                            self.pos += 4;
-                            if let Some(ch) = char::from_u32(code as u32) {
-                                out.push(ch);
+                            let code = self.parse_hex4()?;
+                            let ch = if (0xD800..=0xDBFF).contains(&code) {
+                                if self.bytes.get(self.pos..self.pos + 2) != Some(b"\\u") {
+                                    return Err(
+                                        "invalid UTF-16 surrogate in JSON string".to_string()
+                                    );
+                                }
+                                self.pos += 2;
+                                let low = self.parse_hex4()?;
+                                if !(0xDC00..=0xDFFF).contains(&low) {
+                                    return Err(
+                                        "invalid UTF-16 surrogate in JSON string".to_string()
+                                    );
+                                }
+                                let scalar = 0x10000
+                                    + (((code as u32 - 0xD800) << 10) | (low as u32 - 0xDC00));
+                                char::from_u32(scalar).ok_or_else(|| {
+                                    "invalid Unicode scalar in JSON string".to_string()
+                                })?
+                            } else if (0xDC00..=0xDFFF).contains(&code) {
+                                return Err("invalid UTF-16 surrogate in JSON string".to_string());
                             } else {
-                                return Err("invalid Unicode scalar in JSON string".to_string());
-                            }
+                                char::from_u32(code as u32).ok_or_else(|| {
+                                    "invalid Unicode scalar in JSON string".to_string()
+                                })?
+                            };
+                            out.push(ch);
                         }
                         _ => {
                             return Err(format!(
@@ -310,6 +328,23 @@ impl<'a> JsonParser<'a> {
             }
         }
         Err("unterminated JSON string".to_string())
+    }
+
+    fn parse_hex4(&mut self) -> Result<u16, String> {
+        let end = self
+            .pos
+            .checked_add(4)
+            .ok_or_else(|| "short \\u escape in JSON string".to_string())?;
+        let hex = self
+            .bytes
+            .get(self.pos..end)
+            .ok_or_else(|| "short \\u escape in JSON string".to_string())?;
+        let hex_str = std::str::from_utf8(hex)
+            .map_err(|_| "invalid \\u escape in JSON string".to_string())?;
+        let code = u16::from_str_radix(hex_str, 16)
+            .map_err(|_| "invalid \\u escape in JSON string".to_string())?;
+        self.pos = end;
+        Ok(code)
     }
 
     fn parse_number(&mut self) -> Result<Option<u64>, String> {
@@ -383,22 +418,31 @@ impl<'a> JsonParser<'a> {
         match self.peek() {
             Some(b'{') => self.parse_object(),
             Some(b'[') => {
+                if self.depth >= ACCEPT_MAX_DEPTH {
+                    return Err(format!("JSON nesting exceeds {ACCEPT_MAX_DEPTH} levels"));
+                }
+                self.depth += 1;
                 self.pos += 1;
-                if self.peek() == Some(b']') {
+                let result = if self.peek() == Some(b']') {
                     self.pos += 1;
-                    return Ok(JsonValue::Array);
-                }
-                loop {
-                    self.parse_value()?;
-                    match self.peek() {
-                        Some(b',') => self.pos += 1,
-                        Some(b']') => {
-                            self.pos += 1;
-                            return Ok(JsonValue::Array);
+                    Ok(JsonValue::Array)
+                } else {
+                    loop {
+                        if let Err(err) = self.parse_value() {
+                            break Err(err);
                         }
-                        _ => return Err(format!("expected ',' or ']' at byte {}", self.pos)),
+                        match self.peek() {
+                            Some(b',') => self.pos += 1,
+                            Some(b']') => {
+                                self.pos += 1;
+                                break Ok(JsonValue::Array);
+                            }
+                            _ => break Err(format!("expected ',' or ']' at byte {}", self.pos)),
+                        }
                     }
-                }
+                };
+                self.depth -= 1;
+                result
             }
             Some(b'"') => self.parse_string().map(|_| JsonValue::String),
             Some(b't') => self.parse_literal(b"true", JsonValue::Bool),
@@ -411,41 +455,54 @@ impl<'a> JsonParser<'a> {
     }
 
     fn parse_object(&mut self) -> Result<JsonValue, String> {
-        self.expect(b'{')?;
-        let mut entries = Vec::new();
-        if self.peek() == Some(b'}') {
-            self.pos += 1;
-            return Ok(JsonValue::Object(entries));
+        if self.depth >= ACCEPT_MAX_DEPTH {
+            return Err(format!("JSON nesting exceeds {ACCEPT_MAX_DEPTH} levels"));
         }
-        loop {
-            if self.peek() != Some(b'"') {
-                return Err(format!("expected JSON object key at byte {}", self.pos));
+        self.depth += 1;
+        let result = (|| {
+            self.expect(b'{')?;
+            let mut entries = Vec::new();
+            if self.peek() == Some(b'}') {
+                self.pos += 1;
+                return Ok(JsonValue::Object(entries));
             }
-            let key = self.parse_string()?;
-            if entries
-                .iter()
-                .any(|(existing, _): &(String, JsonValue)| existing == &key)
-            {
-                return Err(format!("duplicate key \"{key}\""));
-            }
-            self.expect(b':')?;
-            let value = self.parse_value()?;
-            entries.push((key, value));
-            match self.peek() {
-                Some(b',') => self.pos += 1,
-                Some(b'}') => {
-                    self.pos += 1;
-                    return Ok(JsonValue::Object(entries));
+            loop {
+                if self.peek() != Some(b'"') {
+                    return Err(format!("expected JSON object key at byte {}", self.pos));
                 }
-                _ => return Err(format!("expected ',' or '}}' at byte {}", self.pos)),
+                let key = self.parse_string()?;
+                if entries
+                    .iter()
+                    .any(|(existing, _): &(String, JsonValue)| existing == &key)
+                {
+                    return Err(format!("duplicate key \"{key}\""));
+                }
+                self.expect(b':')?;
+                let value = self.parse_value()?;
+                entries.push((key, value));
+                match self.peek() {
+                    Some(b',') => self.pos += 1,
+                    Some(b'}') => {
+                        self.pos += 1;
+                        return Ok(JsonValue::Object(entries));
+                    }
+                    _ => return Err(format!("expected ',' or '}}' at byte {}", self.pos)),
+                }
             }
-        }
+        })();
+        self.depth -= 1;
+        result
     }
 }
 
 /// Validates Node's `ACCEPT` record: UTF-8 JSON object `{ link, httpPort, maxMessageBytes }` with no
 /// duplicate or unknown fields. Distinguishes an incompatible `link` version from malformed records.
 fn parse_accept(body: &[u8]) -> Result<Params, String> {
+    if body.len() > ACCEPT_MAX_BYTES {
+        return Err(format!(
+            "invalid ACCEPT: record exceeds {ACCEPT_MAX_BYTES} bytes"
+        ));
+    }
     let json = std::str::from_utf8(body)
         .map_err(|_| "invalid ACCEPT: body is not valid UTF-8".to_string())?;
     let mut parser = JsonParser::new(json);
@@ -1187,6 +1244,32 @@ mod tests {
             "{err}"
         );
 
+        let future_with_surrogate = br#"{"link":99,"note":"\ud83d\ude80"}"#;
+        let err = parse_accept(future_with_surrogate).unwrap_err();
+        assert!(
+            err.starts_with(&format!("Node's link version is not {LINK_VERSION}:")),
+            "{err}"
+        );
+
+        let zero_version = br#"{"link":0,"httpPort":3000,"maxMessageBytes":65536}"#;
+        let err = parse_accept(zero_version).unwrap_err();
+        assert!(
+            err.starts_with(&format!("Node's link version is not {LINK_VERSION}:")),
+            "{err}"
+        );
+
+        let deep_json = format!(
+            "{{\"link\":5,\"extra\":{}1{}}}",
+            "[".repeat(16),
+            "]".repeat(16)
+        );
+        let err = parse_accept(deep_json.as_bytes()).unwrap_err();
+        assert!(err.contains("JSON nesting exceeds 16 levels"), "{err}");
+
+        let oversize = vec![b' '; 64 * 1024 + 1];
+        let err = parse_accept(&oversize).unwrap_err();
+        assert!(err.contains("record exceeds 65536 bytes"), "{err}");
+
         let cases: &[(&[u8], &str)] = &[
             (b"\xff\xfe", "not valid UTF-8"),
             (b"{", "invalid ACCEPT:"),
@@ -1201,6 +1284,14 @@ mod tests {
             ),
             (
                 br#"{"link":"5","httpPort":3000,"maxMessageBytes":65536}"#,
+                "\"link\" must be a non-negative integer",
+            ),
+            (
+                br#"{"link":-1,"httpPort":3000,"maxMessageBytes":65536}"#,
+                "\"link\" must be a non-negative integer",
+            ),
+            (
+                br#"{"link":5.0,"httpPort":3000,"maxMessageBytes":65536}"#,
                 "\"link\" must be a non-negative integer",
             ),
             (
@@ -1226,6 +1317,10 @@ mod tests {
             (
                 br#"{"link":5,"httpPort":3000,"maxMessageBytes":65536,"extra":1}"#,
                 "unknown field \"extra\"",
+            ),
+            (
+                br#"{"link":5,"httpPort":3000,"maxMessageBytes":65536,"note":"\ud800"}"#,
+                "invalid UTF-16 surrogate",
             ),
             (
                 br#"{"link":5,"link":5,"httpPort":3000,"maxMessageBytes":65536}"#,

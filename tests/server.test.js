@@ -33,13 +33,13 @@ const fastMap = reusedMap;
 test('abandoned live rooms keep a reconnect grace then stop simulation and finalize their replay', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-abandoned-'));
   const server = await createArenaServer({ replayDir: dir, generateMap: fastMap, roomThreads: false });
-  await attachTestEdge(server);
   const until = async predicate => {
     const deadline = Date.now() + 5000;
     while (!await predicate()) { assert.ok(Date.now() < deadline, 'condition timed out'); await new Promise(r => setTimeout(r, 15)); }
   };
   try {
     const base = await listen(server);
+    await attachTestEdge(server);
     const created = await createRoom(server, base, '{"seed":9}');
     const ws = await open(base);
     const welcome = next(ws, 'welcome'); ws.send(JSON.stringify({ type: 'join', room: created.id, ownerKey: created.ownerKey })); await welcome;
@@ -86,9 +86,9 @@ test('a room created with no seed is answered with a pooled map\'s seed, and hea
 test('resume credentials restore the same player even while the previous socket is open', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-resume-'));
   const server = await createArenaServer({ replayDir: dir, generateMap: fastMap, roomThreads: false });
-  await attachTestEdge(server);
   try {
     const base = await listen(server);
+    await attachTestEdge(server);
     const room = await createRoom(server, base, '{"seed":9}');
     const join = async extra => {
       const ws = await open(base);
@@ -111,9 +111,9 @@ test('resume credentials restore the same player even while the previous socket 
 test('spectators hold no slot, need the owner key, and receive the directed view', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-spectator-'));
   const server = await createArenaServer({ replayDir: dir, generateMap: fastMap, roomThreads: false });
-  await attachTestEdge(server);
   try {
     const base = await listen(server);
+    await attachTestEdge(server);
     const room = await createRoom(server, base, '{"seed":9}');
     const denied = await open(base);
     const refusal = next(denied, 'error'); denied.send(JSON.stringify({ type: 'join', room: room.id, mode: 'spectator' }));
@@ -182,8 +182,8 @@ test('two clients share authority; replay preserves each recorded frame and surv
   const server = await createArenaServer({ replayDir: dir, generateMap: fastMap, wireKey: WIRE_KEY });
   let restarted;
   try {
-    await attachTestEdge(server);
     const base = await listen(server);
+    await attachTestEdge(server);
     const room = await createRoom(server, base, '{"seed":9}');
     assert.equal(room.size, '12x6');
     const a = await open(base);
