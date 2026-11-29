@@ -199,11 +199,6 @@ export interface MatchContent {
   /** L0 item ownership; optional drops stop at this logical ground-entry limit. */
   itemInstances: { groundCapacity: number };
   /**
-   * Explicit L1 selection (14 "Weapon quality"); `mixes[m - 1]` weighs
-   * qualities 1..5 for spatial mix m; `damage[q - 1]` multiplies a quality-q weapon's damage.
-   */
-  lootTiers?: { mixes: number[][]; damage: number[] } | undefined;
-  /**
    * Explicit L2 selection (14 "Reloading"); a weapon's `ammo` is then its
    * loaded magazine, at most `magazine`; reloads move rounds from the player's family reserve.
    */

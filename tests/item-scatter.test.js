@@ -13,7 +13,15 @@ import { identifyItems, registeredItemId as itemId } from './helpers/item-identi
 // are the old allocator's reservation/allocation counts (24.4), not the new counter.
 function fixture() {
   const { map } = arena({ cols: 6, rows: 4, cellSize: 100, spawns: [{ x: 120, y: 200 }] });
-  const content = { ...structuredClone(contentById('content-ammo-1')),
+  const content = { ...structuredClone(contentById('content-7')),
+    reloading: {
+      weapons: {
+        pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
+        rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
+        scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
+      },
+      reserves: { pistol: 72, rifle: 120, shell: 30 },
+    },
     roster: { contestants: ['A'], gladiators: [] }, discovery: false };
   const s = createGameRecord(17, map, content);
   return { s, p: s.players[0] };

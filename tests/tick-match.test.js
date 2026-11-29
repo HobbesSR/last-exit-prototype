@@ -24,8 +24,16 @@ async function game() {
     traps: [{ id: 't0', kind: 'mine', x: 1200, y: 300, homeX: 1200, homeY: 300, heading: 0, offset: 0, cooldown: 3, spent: false },
       { id: 't1', kind: 'spider', x: 1250, y: 300, homeX: 1260, homeY: 310, heading: 1, offset: 0, cooldown: 0, spent: false }],
     spawns: [{ x: 150, y: 300 }, { x: 200, y: 300 }], hunterSpawns: [{ x: 1000, y: 300 }] });
-  // The ammo content (reloading, weapon quality), so ammo loot is valid.
-  const content = structuredClone(contentById('content-ammo-1'));
+  // Arrange reloading directly so ammo loot is valid.
+  const content = structuredClone(contentById('content-7'));
+  content.reloading = {
+    weapons: {
+      pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
+      rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
+      scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
+    },
+    reserves: { pistol: 72, rifle: 120, shell: 30 },
+  };
   content.roster = { contestants: ['C0', 'C1'], gladiators: [{ name: 'G', kit: 'striker' }] };
   return createGame(11, map, content);
 }

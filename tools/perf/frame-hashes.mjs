@@ -28,7 +28,7 @@ const cache = args.has('maps-cache') ? deserialize(await readFile(args.get('maps
 const [zoneWidth, zoneHeight] = (args.get('size') ?? '12x6').split('x').map(Number);
 const size = liveZoneSize({ zoneWidth, zoneHeight });
 if (!size) { console.error('unknown --size'); process.exit(2); }
-const contents = (args.get('contents') ?? 'content-6,content-7,content-ammo-1,content-loot-1').split(',');
+const contents = (args.get('contents') ?? 'content-6,content-7,content-12').split(',');
 const seeds = (args.get('seeds') ?? '4217,11,902').split(',').map(Number);
 const views = args.has('views');
 if (cache && (cache.size !== `${zoneWidth}x${zoneHeight}` || contents.some(id => id !== cache.content)))

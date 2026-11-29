@@ -1,6 +1,4 @@
-import { itemLabel } from './item-instances.ts';
-import type { Game, GameMap, InventoryItem, MatchContent, Vec2 } from './types.ts';
-import { hypot } from './math.ts';
+import type { GameMap, Vec2 } from './types.ts';
 
 /**
  * The shared spatial reward/danger selector (F-12, F-15; 14 "Weapon quality").
@@ -59,22 +57,3 @@ export function itemRoll(seed: number, id: string): number {
 
 /** The spawn kit is placed within this distance of a contestant spawn and stays quality 1. */
 export const STARTER_RESERVE = 100;
-
-/**
- * Give each map weapon that has no quality one drawn from its spatial mix. Positions, tier metadata
- * and every other item are untouched, so spawn, charger and reach reservations hold as generated.
- */
-export function assignWeaponQualities(s: Game): void {
-  const mixes = s.content.lootTiers?.mixes;
-  if (!mixes) return;
-  for (const item of s.items) {
-    if (item.kind !== 'weapon' || item.quality !== undefined) continue;
-    const starter = s.map.spawns.some(spawn => hypot(item.x - spawn.x, item.y - spawn.y) <= STARTER_RESERVE);
-    item.quality = starter ? 1 : qualityFromWeights(mixes[spatialMix(virtualZone(s.map, item)) - 1]!, itemRoll(s.seed, itemLabel(s, item.id)));
-  }
-}
-
-/** The damage multiplier a carried weapon's quality earns; 1 without L1 content. */
-export function qualityDamage(content: Pick<MatchContent, 'lootTiers'>, item: Pick<InventoryItem, 'quality'>): number {
-  return content.lootTiers?.damage[(item.quality ?? 1) - 1] ?? 1;
-}

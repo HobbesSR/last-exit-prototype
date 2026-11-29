@@ -320,7 +320,7 @@ export interface Tuning {
     respawnTicks: Tick;
     hearing: { ranges: [number, number, number]; ticks: Tick; width: number; height: number } | null;
   };
-  items: { reloading: boolean; qualityDamage: boolean;
+  items: { reloading: boolean;
     drops: { groundCapacity: number; optionalBodyCapacity: number; bodyCapacity: number; dropReserve: number } };
   interactions: { chargeTicks: Tick; transitBase: number; transitPerUnit: number };
   hazards: {
@@ -398,7 +398,7 @@ export const BODY_HEADER = 2 + 23;
 export const SURFACE_ROW = 11;
 export const MAX_SPREAD = 8;
 const WEAPON_TUNING_WORDS = 5 + MAX_SPREAD;
-export const TUNING_WORDS = 8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 7 + 6 + 3 + 5 + 5 + 7 + 7;
+export const TUNING_WORDS = 8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 7 + 5 + 3 + 5 + 5 + 7 + 7;
 
 const SAFE_INTEGER = 2 ** 53;
 const PRESENCE: readonly Presence[] = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
@@ -584,7 +584,7 @@ function putTuning(w: Writer, t: Tuning): void {
   w.u32(t.rules.wardenCooldown); w.u32(t.rules.specterCooldown); w.u32(t.rules.respawnTicks);
   w.option(6, t.rules.hearing, hearing => { w.raw(...hearing.ranges); w.u32(hearing.ticks); w.raw(hearing.width, hearing.height); });
   const i = t.items, d = i.drops;
-  w.flag(i.reloading); w.flag(i.qualityDamage);
+  w.flag(i.reloading);
   w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
   w.u32(t.interactions.chargeTicks);
   w.raw(t.interactions.transitBase, t.interactions.transitPerUnit);

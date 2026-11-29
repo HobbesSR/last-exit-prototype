@@ -16,7 +16,16 @@ const arena = items => ({ width: 600, height: 400,
   obstacles: [], gates: [], hazards: [], spawns: [{ x: 120, y: 200 }, { x: 400, y: 200 }],
   stations: [], chargers: [], sensors: [], items, traps: [],
   buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] });
-const content = id => ({ ...structuredClone(contentById(id)), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
+const content = (reloading = true) => ({ ...structuredClone(contentById('content-7')),
+  ...(reloading ? { reloading: {
+    weapons: {
+      pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
+      rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
+      scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
+    },
+    reserves: { pistol: 72, rifle: 120, shell: 30 },
+  } } : {}),
+  roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
 const pile = (id, x, count = 20) => ({ id, kind: 'ammo', family: 'pistol', count, x, y: 300 });
 const scenario = items => identifyItems({ items, players: [] });
 const identifiedPile = (s, label, x, count) => pile(itemId(s, label), x, count);
@@ -85,13 +94,13 @@ test('pending physical items keep id order across publication, admission, edits 
 
 test('scatter over the live grid equals the whole-list stand-in scan, including staged points (#863)', () => {
   const items = Array.from({ length: 700 }, (_, i) => ({ ...pile(`s${i}`, (i * 131) % 600), y: (i * 79) % 400 }));
-  const s = createGameRecord(17, arena(items), content('content-ammo-1'));
+  const s = createGameRecord(17, arena(items), content());
   publishItems(s);
   const compare = (origin, phase, points = []) => assert.deepEqual(scatterPoint(s, origin, phase, s.items, points),
     scatterPoint(s, origin, phase, s.items.slice(), points));
   for (let phase = 0; phase < 24; phase++) compare({ x: 120 + phase * 15, y: 200 }, phase, [{ x: 156, y: 200 }]);
   // The stand-in deliberately excludes pickups during a swap; it must not query their live grid entries.
-  const clear = createGameRecord(17, arena([pile('blocker', 336)]), content('content-ammo-1'));
+  const clear = createGameRecord(17, arena([pile('blocker', 336)]), content());
   replaceItem(clear, clear.items[0], { ...clear.items[0], y: 200 });
   publishItems(clear);
   const origin = { x: 300, y: 200 }, first = { x: 336, y: 200 };
@@ -102,7 +111,7 @@ test('scatter over the live grid equals the whole-list stand-in scan, including 
 });
 
 test('an unchanged ground is shared between frames, frozen, and never cloned', () => {
-  const s = createGameRecord(17, arena([pile('a', 300), pile('b', 500)]), content('content-ammo-1'));
+  const s = createGameRecord(17, arena([pile('a', 300), pile('b', 500)]), content());
   for (const p of s.players) p.bot = false;
   const runtimeItems = s.items;
   const first = snapshot(s), second = snapshot(s);
@@ -122,7 +131,7 @@ test('an unchanged ground is shared between frames, frozen, and never cloned', (
 test('a partial pickup replaces only its own record; published frames keep what they showed', async () => {
   // The pickup is the core's (`rust/core/src/tick/tests/item_tests.rs`); this holds what the frames do with it. The
   // reserve is arranged on the game before the start, and the player is moved to the pile by the dev teleport.
-  const s = await createGame(17, arena([pile('near', 120), pile('far', 500)]), content('content-ammo-1'));
+  const s = await createGame(17, arena([pile('near', 120), pile('far', 500)]), content());
   const p = s.players[0];
   for (const q of s.players) q.bot = false;
   p.x = 300; p.y = 300; p.reserves.pistol = 60;
@@ -141,7 +150,7 @@ test('a partial pickup replaces only its own record; published frames keep what 
 });
 
 test('adding to a published ground copies the list once and leaves the frame alone', () => {
-  const s = createGameRecord(17, arena([pile('a', 300)]), content('content-ammo-1'));
+  const s = createGameRecord(17, arena([pile('a', 300)]), content());
   const frame = snapshot(s);
   const runtimeRecord = s.items[0];
   groundList(s).push(identifiedPile(s, 'b', 400));
@@ -213,7 +222,7 @@ test('a viewer\'s items through the grid are exactly the whole-list filter, for 
 });
 
 test('an unchanged record projects to one shared object in every view and frame; a replaced one projects anew', () => {
-  const s = createGameRecord(17, arena([pile('a', 300), pile('b', 500)]), content('content-ammo-1'));
+  const s = createGameRecord(17, arena([pile('a', 300), pile('b', 500)]), content());
   for (const p of s.players) p.bot = false;
   const viewers = [null, ...s.players.map(p => p.id)];
   const first = snapshot(s), directed = playerView(s, first, null).items;

@@ -15,13 +15,13 @@ Explicit `content-equipment-1` selected intentional identity/atomic-transfer/pla
 `last-exit-0.8-equipment-1`; defaults before #523 retained `last-exit-0.7`. Playback consumes
 stored item/inventory states, never allocates IDs or resimulates transfers. Persisting the
 allocation counter retains the history of IDs no longer present in the current frame. See [14](14-match-rules.md).
-Explicit `content-loot-1` and `content-ammo-1` descend from the shipped set and
-record under the one physics rules version (#920); archives made before that name
-`last-exit-0.8-loot-1` and `last-exit-0.8-ammo-1` and stay readable, since playback
-never resimulates. L2 (#444) raises the writer schema to **13**: frames of
-`content-ammo-1` carry player `reserves` and `reload`, `ammo` ground items and
-`reload`/`dropAmmo` commands; older readers ignore the fields and draw an ammo
-pickup as an unknown item, so `minSchema` stays at 10.
+Retired `content-loot-1` and `content-ammo-1` (#1427; display labels retained in `shared/presentation.ts`)
+descended from the shipped set and recorded under the one physics rules version (#920); archives
+made before that name `last-exit-0.8-loot-1` and `last-exit-0.8-ammo-1` and stay readable, since
+playback never resimulates. L2 (#444) raises the writer schema to **13**: frames of `content-ammo-1`
+(or reloading content) carry player `reserves` and `reload`, `ammo` ground items and `reload`/`dropAmmo`
+commands; older readers ignore the fields and draw an ammo pickup as an unknown item, so `minSchema`
+stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
 core tick and use the same archive contract below. Default content is `content-12` (#1303) under

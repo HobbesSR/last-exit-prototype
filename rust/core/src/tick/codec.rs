@@ -161,7 +161,7 @@ pub const SURFACE_ROW: usize = 11;
 pub const MAX_SPREAD: usize = 8;
 const WEAPON_TUNING_WORDS: usize = 5 + MAX_SPREAD;
 pub const TUNING_WORDS: usize =
-    8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 7 + 6 + 3 + 5 + 5 + 7 + 7;
+    8 + 11 + 2 + 3 * WEAPON_TUNING_WORDS + 4 + 3 + 7 + 5 + 3 + 5 + 5 + 7 + 7;
 
 /// Why a buffer did not decode: the word it stopped at and what was wrong.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -2114,7 +2114,6 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     });
     let items = &combat.items;
     w.flag(items.reloading);
-    w.flag(items.quality_damage);
     w.size(items.drops.ground_capacity);
     w.size(items.drops.optional_body_capacity);
     w.size(items.drops.body_capacity);
@@ -2213,7 +2212,6 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
     })?;
     let items = ItemRules {
         reloading: r.bool()?,
-        quality_damage: r.bool()?,
         drops: DropTuning {
             ground_capacity: r.u32()? as usize,
             optional_body_capacity: r.u32()? as usize,

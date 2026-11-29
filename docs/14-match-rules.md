@@ -298,57 +298,33 @@ is bounded by the match's finite admitted loot quantity; repeated transfers do
 not grow it. World physics reserves drop bodies separately (`worldPhysics.dropReserve`) and keeps this logical fallback when
 body admission fails; L0 identity/transfer rules themselves create no bodies or joints.
 
-### Weapon quality (L1, #443)
+### Weapon quality (L1, #443; retired #1427)
 
-`contentById('content-loot-1')` is `content-7` (the shipped set until #1303) plus weapon
-quality, on the physics engine and its one rules version (#920). It is selectable
-and not the default. It requires item instances (L0), which already keep quality
-through pickup, drop, death, snapshots and schema-11 recordings, and never merge
-or refill across qualities (an omitted quality is 1). Default rooms and the frozen
-fixtures are unchanged; content without L1 preserves quality without applying its damage multipliers.
+`content-loot-1` and its damage-only quality multiplier (`1.00/1.08/1.16/1.24/1.32`) and
+content-only tier mixes retired under #1427 ([17.8](17.8-loot-rework.md) LR2). Item instances (L0)
+still keep `quality` through pickup, drop, death, snapshots and schema-11 recordings, and never
+merge or refill across qualities (an omitted quality is 1), without multiplying weapon damage.
+Old recordings that name `content-loot-1` keep their display labels in `shared/presentation.ts`.
 
-At match creation each map weapon without a quality gets one; other kinds get
-none. A weapon within 100 units of a contestant spawn is the spawn kit and is
-quality 1. Every other weapon draws from its spatial mix, keyed by the match
-seed and the item's id, so the roll consumes no match RNG and does not depend on
-item order. Positions, map `tier` metadata and every other item are unchanged,
-so spawn, charger and reach reservations hold as generated. Map `tier` is the
-generator's zone column; quality is the weapon's own statistic, and only quality
-changes play.
-
-The spatial selector (`shared/loot-tiers.ts`) splits the map's bounding
-rectangle into five virtual columns and rows. Points on or past an edge clamp
+The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits
+the map's bounding rectangle into five virtual columns and rows. Points on or past an edge clamp
 into the outer zone, and a map without extent is column 0, middle row. Mix =
 column + 1 + distance from the middle row (0/1/2), capped at 5. A live chain
 map's frame is the diamond plan's 5 x 5 zone grid, so its columns are the zones'
-tiers; any other map gets the same proportional split of its rectangle. On a live map, mix 1 is the entry zone, which rolls
-no loot, so only the spawn kit is there. Provisional weights for qualities 1..5 (17.3 Q10):
-
-| Mix | Q1 | Q2 | Q3 | Q4 | Q5 |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 70 | 25 | 5 | 0 | 0 |
-| 2 | 35 | 45 | 18 | 2 | 0 |
-| 3 | 10 | 30 | 40 | 18 | 2 |
-| 4 | 0 | 10 | 30 | 45 | 15 |
-| 5 | 0 | 0 | 10 | 40 | 50 |
-
-Quality multiplies a shot's damage by 1.00/1.08/1.16/1.24/1.32, unrounded;
-cooldown, ammunition, speed and range are unchanged. These are tuning
-assumptions (17.3 Q10), not a balance claim. Population tests check that higher
-mixes give higher quality on average; an individual pickup need not improve.
+tiers; any other map gets the same proportional split of its rectangle.
 
 Novelty is a separate vertical axis (0 in the middle row, 2 at the top and
 bottom). Its catalogue is empty until special items are authored, so nothing is
 placed by it. Danger reads the same selector but owns its own curves and safety
 reservations. The chain places no traps yet (16), so no danger curve is defined.
 
-### Reloading (L2, #444)
+### Reloading (L2, #444; `content-ammo-1` retired #1427)
 
-`contentById('content-ammo-1')` is `content-loot-1` plus reloads, on the physics
-engine and its one rules version (#920). It is selectable and not the default. It
-requires item instances (L0). Default rooms and the frozen fixtures are unchanged.
-R sends the reload intent in every match, but only this content performs reloads; M moves/merges
-everywhere. The physics tick drops reserve ammo and advances the reload among each
+`content-ammo-1` retired under #1427, while the reload and reserve mechanics stay in the core
+(`tick/inventory.rs`, `tick/items.rs`) without shipped content to switch them on
+([17.8](17.8-loot-rework.md) LR1). Default rooms and the frozen fixtures are unchanged.
+R sends the reload intent in every match, but only content with `reloading` performs reloads;
+M moves/merges everywhere. The physics tick drops reserve ammo and advances the reload among each
 player's actions, after the slot drop and before attack; a dropped reserve pickup
 is a physical item like any other drop, and an optional drop is refused when no
 body can be admitted for it.

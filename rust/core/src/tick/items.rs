@@ -16,7 +16,6 @@ const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 #[derive(Default)]
 pub struct ItemRules {
     pub reloading: bool,
-    pub quality_damage: bool,
     pub drops: DropTuning,
 }
 

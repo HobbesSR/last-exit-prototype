@@ -13,7 +13,15 @@ import { arena } from './helpers/arena.js';
 async function newMatch() {
   const { map } = arena({ cols: 6, rows: 4, seed: 5, spawns: [{ x: 150, y: 300 }, { x: 200, y: 300 }], hunterSpawns: [{ x: 500, y: 300 }],
     items: [{ id: 'i0', kind: 'med', x: 300, y: 400 }] });
-  const c = structuredClone(contentById('content-ammo-1'));
+  const c = structuredClone(contentById('content-7'));
+  c.reloading = {
+    weapons: {
+      pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
+      rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
+      scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
+    },
+    reserves: { pistol: 72, rifle: 120, shell: 30 },
+  };
   c.roster = { contestants: ['C0', 'C1'], gladiators: [{ name: 'G', kit: 'striker' }] };
   return createMatch(5, 'small', map, c, {});
 }
