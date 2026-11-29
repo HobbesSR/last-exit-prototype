@@ -289,7 +289,9 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
             .as_ref()
             .is_some_and(|tuning| inventory.reserve_room(family, tuning) > 0),
         Loot::Equipment(source) => {
-            let empty = inventory.slots.iter().any(Option::is_none);
+            let empty = inventory.slots[..items.ordinary_slot_count()]
+                .iter()
+                .any(Option::is_none);
             let matches = inventory
                 .slots
                 .iter()
@@ -383,11 +385,15 @@ pub(super) fn choose(
     } else {
         None
     };
-    let loot = if actor.charging.is_none() && enemy.is_none_or(|d| d > 250.0) {
-        if objective.is_some()
-            && equip.cell.is_none()
-            && equip.inventory.slots.iter().all(Option::is_some)
-            && let Some(slot) = equip.inventory.slots.iter().position(|item| {
+    let item_rules = &ctx.rules.items;
+    let ordinary_slots = &equip.inventory.slots[..item_rules.ordinary_slot_count()];
+    let battery_drop_slot = if objective.is_some()
+        && equip.cell.is_none()
+        && ordinary_slots.iter().all(Option::is_some)
+    {
+        ordinary_slots
+            .iter()
+            .position(|item| {
                 item.is_some_and(|item| match item.equipment.kind {
                     EquipmentKind::Firearm { rounds, .. } => {
                         rounds == 0 && !reloadable(ctx, &actor.inventory, item.equipment.kind)
@@ -395,8 +401,21 @@ pub(super) fn choose(
                     _ => true,
                 })
             })
-        {
-            equip.input.drop = Some(DropSlot::Slot(slot as u8));
+            .or_else(|| {
+                item_rules
+                    .dedicated_tool_slot
+                    .then_some(ordinary_slots.len() - 1)
+            })
+    } else {
+        None
+    };
+    if let Some(slot) = battery_drop_slot {
+        equip.input.drop = Some(DropSlot::Slot(slot as u8));
+    }
+    let loot = if item_rules.dedicated_tool_slot && battery_drop_slot.is_some() {
+        None
+    } else if actor.charging.is_none() && enemy.is_none_or(|d| d > 250.0) {
+        if let Some(slot) = battery_drop_slot {
             equip.inventory.slots[slot] = None;
         }
         items
@@ -410,20 +429,6 @@ pub(super) fn choose(
             .min_by(|a, b| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
             .map(|&(id, at, _)| (at, false, Some(id)))
     } else {
-        if objective.is_some()
-            && equip.cell.is_none()
-            && equip.inventory.slots.iter().all(Option::is_some)
-            && let Some(slot) = equip.inventory.slots.iter().position(|item| {
-                item.is_some_and(|item| match item.equipment.kind {
-                    EquipmentKind::Firearm { rounds, .. } => {
-                        rounds == 0 && !reloadable(ctx, &actor.inventory, item.equipment.kind)
-                    }
-                    _ => true,
-                })
-            })
-        {
-            equip.input.drop = Some(DropSlot::Slot(slot as u8));
-        }
         None
     };
     if let Some(objective) = objective {

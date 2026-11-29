@@ -13,6 +13,7 @@
 #equipment-slots button.dragging{border-color:#c5f16f;color:#c5f16f;opacity:.78}
 body.inventory-dragging,#equipment-slots button.dragging{user-select:none}
 #equipment-slots button.empty-ammo{color:#ff8b97}
+#equipment-slots button.tool-slot{margin-inline-start:7px;border-style:dashed}
 #arrange-item{position:absolute;bottom:178px;left:calc(50% + 4px);min-height:28px;font-size:10px}
 #equipment-slots button.selected{border-color:#ffe98a;color:#ffe98a;background:#3b4245}
 #drop-item{position:absolute;bottom:178px;right:calc(50% + 4px);min-height:28px;font-size:10px}

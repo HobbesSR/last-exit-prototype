@@ -26,7 +26,7 @@ const STATUS: Record<Actor['presence'], PlayerStatus> = {
 /** What a ground record carries that the core does not: generation metadata, kept by ID. */
 type Metadata = Pick<GroundItem, 'nodeId' | 'tier'>;
 /** Per player, whether it started with the optional records the core always has. */
-interface Shape { inventory: boolean; reserves: boolean }
+interface Shape { inventorySlots: number; reserves: boolean }
 
 /** What the mapping needs besides the core's records: the IDs and what the start fixed. */
 export interface Context {
@@ -40,7 +40,7 @@ export interface Context {
 export function contextOf(s: Game, match: TickMatch): Context {
   const metadata = new Map<number, Metadata>();
   for (const item of s.items) metadata.set(item.id, { nodeId: item.nodeId, tier: item.tier });
-  const shapes = new Map(s.players.map((p, slot) => [match.ids.actorAtSlot[slot]!, { inventory: p.inventory !== undefined, reserves: p.reserves !== undefined }] as const));
+  const shapes = new Map(s.players.map((p, slot) => [match.ids.actorAtSlot[slot]!, { inventorySlots: p.inventory?.length ?? 0, reserves: p.reserves !== undefined }] as const));
   return { ids: match.ids, metadata, shapes, grid: discoveryGrid(s.map),
     discovery: s.content.discovery === true };
 }
@@ -94,8 +94,8 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   p.level = a.level; p.kills = a.kills; p.hp = a.hp; p.maxHp = a.maxHp; p.shield = a.shield; p.heading = a.aim; p.bot = a.bot;
   set(p, 'viewLagTicks', a.viewLag > 0 ? a.viewLag : undefined);
   const inv = a.inventory;
-  if (shape.inventory) {
-    p.inventory = inv.slots.map(slot => slot ? carriedOf(slot) : null);
+  if (shape.inventorySlots > 0) {
+    p.inventory = inv.slots.slice(0, shape.inventorySlots).map(slot => slot ? carriedOf(slot) : null);
     p.selectedSlot = inv.selected;
     const item = p.inventory[inv.selected];
     p.weapon = item?.kind === 'weapon' ? WEAPON_ORDER.indexOf(item.weaponType) + 1 : 0;

@@ -112,6 +112,7 @@ SHIPPED['content-10'] = { ...SHIPPED['content-9'], id: 'content-10', transit: 's
 SHIPPED['content-11'] = { ...SHIPPED['content-10'], id: 'content-11', hunting: 'sweep' };
 // Gladiator bots sweep coarse waypoints along an estimated contestant front, repel each other when targetless, and goalkeep at the exit once evidence places a contestant further right (#681, 17.3 #26); otherwise content-11.
 SHIPPED['content-12'] = { ...SHIPPED['content-11'], id: 'content-12', hunting: 'front' };
+SHIPPED['content-13'] = { ...SHIPPED['content-12'], id: 'content-13', dedicatedToolSlot: true };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

@@ -332,7 +332,9 @@ impl Inventory {
             }
             let mut split_slots = Vec::new();
             while remaining > 0
-                && let Some(slot) = self.slots.iter().position(Option::is_none)
+                && let Some(slot) = self.slots[..rules.ordinary_slot_count()]
+                    .iter()
+                    .position(Option::is_none)
             {
                 let take = remaining.min(rules.catalogue.consumable(kind).stack_capacity);
                 self.insert(
@@ -366,7 +368,9 @@ impl Inventory {
                 split_slots,
             });
         }
-        let slot = self.slots.iter().position(Option::is_none)?;
+        let slot = self.slots[..rules.ordinary_slot_count()]
+            .iter()
+            .position(Option::is_none)?;
         self.insert(slot, id, lineage, equipment);
         Some(Transfer::whole(1))
     }

@@ -139,6 +139,7 @@ function tuningOf(s: Game): Tuning {
       hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },
     items: {
+      dedicatedToolSlot: c.dedicatedToolSlot ?? false,
       reserveCapacity: c.reloading ? [c.reloading.reserves.pistol, c.reloading.reserves.rifle, c.reloading.reserves.shell] : null,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },

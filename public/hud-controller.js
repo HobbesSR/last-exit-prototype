@@ -3,7 +3,7 @@ import { playableAreaRects } from '/shared/playable-area.ts';
 import { nearbyGate } from '/shared/gate-query.ts';
 import { INITIAL_ESCAPE_SLOTS } from '/shared/simulation/rules.ts';
 import { seesActor } from '/shared/view.ts';
-import { carriedCell, SLOT_COUNT } from '/shared/equipment.ts';
+import { carriedCell, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { slotPresentation } from '/equipment-ui.js';
 import * as profiler from '/shared/profiler.ts';
@@ -185,8 +185,12 @@ export function createHUDController(actions) {
       
       setHidden($('equipment-slots'), gladiator || !isPlay);
       setHidden($('skill'), !gladiator);
+      const slotCount = me.inventory?.length ?? SLOT_COUNT;
       for (const button of $('equipment-slots').children) {
         const index = Number(button.dataset.slot), item = me.inventory?.[index];
+        const toolSlot = slotCount === TOOL_LAYOUT_SLOT_COUNT && index === TOOL_SLOT;
+        setHidden(button, index >= slotCount);
+        button.classList.toggle('tool-slot', toolSlot);
         const display = slotPresentation(item, chargeTicks, presentation);
         if (button.dataset.item !== display.key) {
           button.innerHTML = '<span class="slot-number">' + (index + 1) + '</span>' + display.glyph + '<span class="slot-count">' + display.count + '</span>';
@@ -197,7 +201,8 @@ export function createHUDController(actions) {
         button.dataset.occupied = String(!!item);
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
         
-        const ariaLabel = 'Slot ' + (index + 1) + ': ' + display.name + (display.count ? ' ' + display.count : '');
+        const slotLabel = toolSlot ? 'Tool slot' : 'Slot ' + (index + 1);
+        const ariaLabel = slotLabel + ': ' + display.name + (display.count ? ' ' + display.count : '');
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
         
         const title = display.name + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : '');

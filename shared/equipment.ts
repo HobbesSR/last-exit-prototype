@@ -3,6 +3,9 @@ import { AMMO_FAMILIES as AMMO_ORDER, WEAPONS as WEAPON_ORDER } from './enum-tab
 import type { AmmoFamily, CellItem, InventoryItem, Player, WeaponSpec, WeaponType } from './types.ts';
 
 export const SLOT_COUNT = 6;
+export const ORDINARY_SLOT_COUNT = 4;
+export const TOOL_SLOT = ORDINARY_SLOT_COUNT;
+export const TOOL_LAYOUT_SLOT_COUNT = ORDINARY_SLOT_COUNT + 1;
 /** L2 reserve families, in their fixed drop and display order. */
 export const AMMO_FAMILIES: readonly AmmoFamily[] = AMMO_ORDER;
 export const isAmmoFamily = (value: unknown): value is AmmoFamily => AMMO_FAMILIES.includes(value as AmmoFamily);

@@ -34,6 +34,48 @@ const ground = (id, kind, fields = {}) => ({ id, kind, x: 120, y: 200, ...fields
 const step = s => { identifyItems(s); return stepRaw(s); };
 const snapshot = s => { identifyItems(s); return snapshotRaw(s); };
 
+test('content-13 keeps the dedicated tool slot empty through setup and input', async t => {
+  const s = await createGame(17, arena(), { ...contentById('content-13'),
+    roster: { contestants: ['A'], gladiators: [] } });
+  t.after(() => disposePhysics(s));
+  const p = s.players[0];
+  p.bot = false;
+  p.inventory[0] = { kind: 'med', count: 1, instanceId: 'opening-medkit' };
+  identifyItems(s);
+  startGame(s);
+
+  setInput(s, p.id, { seq: 1, moveSlot: { from: 0, to: 4 } });
+  step(s);
+  assert.equal(now(s, p).inventory.length, 5);
+  assert.equal(now(s, p).inventory[0]?.kind, 'med');
+  assert.equal(now(s, p).inventory[4], null);
+
+  setInput(s, p.id, { seq: 2, slot: 5 });
+  step(s);
+  assert.equal(now(s, p).selectedSlot, 0);
+
+  setInput(s, p.id, { seq: 3, slot: 4 });
+  step(s);
+  assert.equal(now(s, p).selectedSlot, 4);
+});
+
+test('a content-13 bot gives up a loaded weapon to keep a battery', async t => {
+  const map = { ...arena(), items: [ground('battery', 'cell', { charge: 0 })] };
+  const s = await createGame(17, map, { ...contentById('content-13'), discovery: false,
+    roster: { contestants: ['A'], gladiators: [] } });
+  t.after(() => disposePhysics(s));
+  const p = s.players[0];
+  for (let i = 0; i < 4; i++) {
+    p.inventory[i] = { kind: 'weapon', weaponType: 'pistol', ammo: 5, instanceId: `bot-pistol-${i}` };
+  }
+  identifyItems(s);
+  startGame(s);
+  for (let i = 0; i < 12; i++) step(s);
+  assert.equal(now(s, p).inventory.filter(item => item?.kind === 'weapon').length, 3);
+  assert.equal(now(s, p).inventory.filter(item => item?.kind === 'cell').length, 1);
+  assert.equal(now(s, p).inventory[4], null);
+});
+
 test('item instances are required on match content and initialize a counter without consuming RNG', async t => {
   assert.throws(() => createGameRecord(17, arena(), { ...content(), itemInstances: undefined }), /item instances required/);
   const { s } = await fixture(t);

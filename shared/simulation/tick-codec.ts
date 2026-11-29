@@ -324,6 +324,7 @@ export interface Tuning {
     hearing: { ticks: Tick; width: number; height: number; cellSize: number } | null;
   };
   items: {
+    dedicatedToolSlot?: boolean;
     reserveCapacity: [number, number, number] | null;
     drops: { groundCapacity: number; optionalBodyCapacity: number; bodyCapacity: number; dropReserve: number } };
   interactions: { transitBase: number; transitPerUnit: number };
@@ -623,6 +624,7 @@ function putTuning(w: Writer, t: Tuning): void {
     w.u32(hearing.ticks); w.raw(hearing.width, hearing.height, hearing.cellSize);
   });
   const i = t.items, d = i.drops;
+  w.flag(i.dedicatedToolSlot ?? false);
   w.option(3, i.reserveCapacity, capacities => {
     for (const capacity of capacities) w.u32(capacity);
   });

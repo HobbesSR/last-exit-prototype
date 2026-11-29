@@ -61,6 +61,10 @@ the dropped fields are removed ([report](reports/issue-1344/frame-continuity.md)
 below) reconstructs schema 26 archives only, since it compares the opening frame exactly. Schema 25 archives are still
 playable.
 
+Inventory rework content (`content-13`, #1462) records five positions, with an initially empty dedicated tool
+slot last. Playback renders the inventory array stored in each frame. Default activation and the wire and
+recording version decisions are queued with the fixture recapture in #1463.
+
 ## Schema 25: planner portal graph for replay setup (#1284)
 
 `setup.portalGraph` records the portal graph in the validated primary runtime navigation package

@@ -190,6 +190,8 @@ export interface WorldPhysics {
  * because this file is the vocabulary every layer reads and must not import back out of one.
  */
 export interface MatchContent {
+  /** Use four ordinary inventory slots plus an empty dedicated tool slot. */
+  dedicatedToolSlot?: boolean;
   /** Names the content set in a recording header. Changes when any value below changes. */
   id: string;
   actorPhysics: ActorPhysics;

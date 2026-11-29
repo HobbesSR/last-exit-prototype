@@ -1045,6 +1045,7 @@ fn sample_setup() -> Setup {
         rules,
         items: ItemRules {
             catalogue,
+            dedicated_tool_slot: true,
             reloading: Some(ReloadTuning {
                 reserve_capacity: [60, 100, 40],
             }),
