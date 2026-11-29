@@ -95,12 +95,15 @@ export interface Sight {
 // Entities are shown slightly beyond the camera edge so one does not pop as it enters frame.
 const ENTITY_MARGIN: World = 30;
 
-// What a viewer may know is a gameplay rule, not a rendering detail — see docs/15. The world view and
-// the minimap both ask this one predicate, so they cannot disagree about what is seen.
-export function inSightViewport(sight: Sight, x: World, y: World): boolean {
-  return inViewport(sight.bounds, x, y, ENTITY_MARGIN);
-}
+// A point is visible only when the core marks it lit and clear of roof concealment.
+export const FOG_LIT = 2;
 export type PointLit = (x: World, y: World) => boolean;
+
+/** The world view and minimap share this viewport and fog policy (15). */
+export function pointIsLit(sight: Sight | null | undefined,
+  flagAt: (x: World, y: World) => number | undefined, x: World, y: World): boolean {
+  return !!sight && inViewport(sight.bounds, x, y, ENTITY_MARGIN) && flagAt(x, y) === FOG_LIT;
+}
 /** Gladiator sensor and scan reveals are the documented exception to concealment and to cloak. */
 export function revealsActor(viewer: Player | null | undefined, actor: Player): boolean {
   return viewer?.role === 'gladiator' && actor.revealed > 0;

@@ -29,14 +29,13 @@ export function couldSee(viewer: Player<ItemKey> | null | undefined, target: Pla
   if (viewer.role === 'gladiator' && target.revealed > 0) return true;
   return distance(viewer, target) < POTENTIAL;
 }
-// True line of sight. This stays authoritative and drives gameplay — bot targeting, ability reach,
-// hit resolution — none of which may depend on anything a client says.
+/** Authoritative actor sight. The geometric path uses the roof adapter attached by createGame. */
 export function visibleTo(s: Game, viewer: Player<ItemKey> | null | undefined, target: Player<ItemKey>): boolean {
   if (!viewer || viewer.id === target.id || target.status !== 'active') return true;
   if (viewer.role === 'gladiator' && target.revealed > 0) return true;
   return !target.cloak && visiblePoint(s, viewer, target);
 }
-/** Geometric sight for a point without actor status, cloak, or reveal rules. */
+/** Geometric point sight through the roof adapter attached by createGame, independent of actor policy. */
 export function visiblePoint(s: Game, viewer: Vec2, target: Vec2): boolean {
   if (!(distance(viewer, target) < VISION) || !lineClear(s.map, viewer, target)) return false;
   return !(sightOf(s).fogPoints(s.map, viewer, [target]).flags[0]! & FOG_CONCEALED);

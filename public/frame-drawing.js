@@ -1,6 +1,7 @@
-import { FOG_CONCEALED, FOG_LIT } from '/shared/sight-core.ts';
+import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
-import { inSightViewport, seesActor, roofRevealed, stepRoofAlpha, openingDistance, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
+import { count } from '/shared/profiler.ts';
+import { pointIsLit, seesActor, roofRevealed, stepRoofAlpha, openingDistance, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
 import { outline } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { sampleSpatialLight, resolvePropAppearance } from './appearance.js';
@@ -24,9 +25,13 @@ export class FrameView {
     this.cx = 0; this.cy = 0; this.zoom = 1; this.halfWidth = 0; this.halfHeight = 0; this.lowLod = false; this.medLod = false;
     /** Whether a point lies within the camera's view plus a margin. */
     this.nearView = (x, y, margin = 400) => Math.abs(x - this.cx) < this.halfWidth + margin && Math.abs(y - this.cy) < this.halfHeight + margin;
-    this.concealed = (x, y) => ((this.fogFlags.get(`${x},${y}`) ?? FOG_CONCEALED) & FOG_CONCEALED) !== 0;
-    this.lit = (x, y) => !this.fogged || !!this.sight && inSightViewport(this.sight, x, y)
-      && this.fogFlags.get(`${x},${y}`) === FOG_LIT;
+    const flagAt = (x, y) => {
+      const flags = this.fogFlags.get(`${x},${y}`);
+      if (flags === undefined) count('fog.miss');
+      return flags;
+    };
+    this.concealed = (x, y) => ((flagAt(x, y) ?? FOG_CONCEALED) & FOG_CONCEALED) !== 0;
+    this.lit = (x, y) => !this.fogged || pointIsLit(this.sight, flagAt, x, y);
   }
   setSight(sight, points = [], flags = []) {
     this.sight = sight;
