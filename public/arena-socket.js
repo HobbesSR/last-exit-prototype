@@ -14,7 +14,7 @@
 // if it had come on the stream. `acknowledge(tick)` names the newest fast frame the page holds; it rides the next
 // input datagram, or goes alone when no input has gone lately. On a WebSocket it does nothing.
 
-import { INPUT_DATAGRAM_INPUTS, MAX_MESSAGE_BYTES } from '../shared/protocol.ts';
+import { INPUT_DATAGRAM_INPUTS, isWebSocketOffer, isWebTransportOffer, MAX_MESSAGE_BYTES } from '../shared/protocol.ts';
 import { DATAGRAM_HEADER_BYTES, MAX_FAST_FRAGMENTS } from '../shared/fast-state.ts';
 
 const CONNECTING = 0, OPEN = 1, CLOSING = 2, CLOSED = 3;
@@ -153,15 +153,25 @@ export function createArenaSocketOpener(env = {}) {
   const fetchOffer = env.fetchTransport ?? env.fetchConfig ?? (() => readJson('/api/transport'));
   let configPromise = null, fellBack = false;
 
+  function invalidateConfig(target) {
+    if (configPromise === target) configPromise = null;
+  }
+
   // Once per page; an unreachable or empty answer is forgotten so a later socket asks again.
   function config() {
-    configPromise ??= Promise.resolve()
-      .then(fetchOffer)
-      .catch(() => null)
-      .then(value => {
-        if (value === null || typeof value !== 'object') configPromise = null;
-        return value ?? null;
-      });
+    if (!configPromise) {
+      const attempt = Promise.resolve()
+        .then(fetchOffer)
+        .catch(() => null)
+        .then(value => {
+          if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+            invalidateConfig(attempt);
+            return null;
+          }
+          return value;
+        });
+      configPromise = attempt;
+    }
     return configPromise;
   }
 
@@ -187,15 +197,22 @@ export function createArenaSocketOpener(env = {}) {
     });
     socket.CONNECTING = CONNECTING; socket.OPEN = OPEN; socket.CLOSING = CLOSING; socket.CLOSED = CLOSED;
 
-    function useWebSocket(wsOffer) {
+    function useWebSocket(wsOffer, offerPromise) {
       const location = where();
       const protocol = wsOffer.tls ? 'wss' : 'ws';
-      const ws = new (WS())(`${protocol}://${location.hostname}:${wsOffer.port}/arena`);
+      let ws;
+      try {
+        ws = new (WS())(`${protocol}://${location.hostname}:${wsOffer.port}/arena`);
+      } catch {
+        invalidateConfig(offerPromise);
+        fail();
+        return;
+      }
       underlying = ws; transport = 'websocket'; ws.binaryType = binaryType;
       ws.addEventListener('open', () => { if (readyState !== CONNECTING) return; readyState = OPEN; socket.dispatchEvent(event('open')); });
       ws.addEventListener('message', e => socket.dispatchEvent(event('message', { data: e.data })));
-      ws.addEventListener('error', () => { if (readyState === CONNECTING) configPromise = null; socket.dispatchEvent(event('error')); });
-      ws.addEventListener('close', e => { if (readyState === CONNECTING) configPromise = null; settle(e.code, e.reason, e.wasClean); });
+      ws.addEventListener('error', () => { if (readyState === CONNECTING) invalidateConfig(offerPromise); socket.dispatchEvent(event('error')); });
+      ws.addEventListener('close', e => { if (readyState === CONNECTING) invalidateConfig(offerPromise); settle(e.code, e.reason, e.wasClean); });
       if (wantClose) ws.close(...wantClose);
       socket.send = data => ws.send(data);
       socket.sendInput = socket.send;
@@ -340,23 +357,25 @@ export function createArenaSocketOpener(env = {}) {
       if (wantClose) { settle(1006, '', false); return; }
       const expired = raced === TIMED_OUT;
       const loaded = expired ? null : raced;
-      const offer = loaded?.webTransport ?? null;
+      const rawOffer = loaded?.webTransport ?? null;
+      const offer = isWebTransportOffer(rawOffer) ? rawOffer : null;
       const choice = chooseTransport({ forced, webTransport: offer, available: !!WT(), fellBack: fellBack || expired });
       if (choice === 'wt') {
-        if (!offer || !WT()) { configPromise = null; fail(); return; }
+        if (!offer || !WT()) { invalidateConfig(pending); fail(); return; }
         if (await useWebTransport(offer, deadline === null ? null : remaining())) return;
         // The edge may have restarted or rotated its certificate: forget the cached offer when staying on
         // WebTransport or aborted, while a page falling back keeps its WebSocket offer without re-fetching.
-        if (wantClose) { configPromise = null; settle(1006, '', false); return; }
-        if (forced === 'wt') { configPromise = null; fail(); return; }
+        if (wantClose) { invalidateConfig(pending); settle(1006, '', false); return; }
+        if (forced === 'wt') { invalidateConfig(pending); fail(); return; }
         fellBack = true;
       }
-      if (expired) fellBack = true;
+      if (expired || (rawOffer !== null && !offer && forced === null && !!WT())) fellBack = true;
       const resolved = expired ? await pending : loaded;
       if (wantClose) { settle(1006, '', false); return; }
-      const wsOffer = resolved?.webSocket ?? null;
-      if (!wsOffer) { configPromise = null; fail(); return; }
-      useWebSocket(wsOffer);
+      const rawWsOffer = resolved?.webSocket ?? null;
+      const wsOffer = isWebSocketOffer(rawWsOffer) ? rawWsOffer : null;
+      if (!wsOffer) { invalidateConfig(pending); fail(); return; }
+      useWebSocket(wsOffer, pending);
     })();
     return socket;
   };
