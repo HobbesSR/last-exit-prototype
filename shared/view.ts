@@ -95,7 +95,8 @@ export interface Sight {
 // Entities are shown slightly beyond the camera edge so one does not pop as it enters frame.
 const ENTITY_MARGIN: World = 30;
 
-// A point is visible only when the core marks it lit and clear of roof concealment.
+// Fog flags returned by the core for each sampled point.
+export const FOG_CONCEALED = 1;
 export const FOG_LIT = 2;
 export type PointLit = (x: World, y: World) => boolean;
 

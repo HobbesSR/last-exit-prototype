@@ -44,8 +44,7 @@ export interface FogResult {
   flags: Uint8Array;
   polygon: VisibilityPoint[];
 }
-export const FOG_CONCEALED = 1;
-export { FOG_LIT } from './view.ts';
+export { FOG_CONCEALED, FOG_LIT } from './view.ts';
 
 export interface DiscoveryTables { constants: Float64Array; inside: Uint8Array; landmarks: Float64Array; roofs: Float64Array; buildings: Float64Array }
 
