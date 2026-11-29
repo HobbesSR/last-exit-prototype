@@ -171,17 +171,19 @@ async function runPair(index, [mapA, mapB]) {
   const service = createRoomService({ replays, devTools: 'all', threads: host === 'threads', reportError: error => errors.push(String(error)) });
   if (profile) service.setProfiling(true);
   const profiles = { A: {}, B: {} }, thread = descriptor => service.rooms.get(descriptor.id);
-  const http = createServer((_req, res) => { res.writeHead(404); res.end(); });
-  await new Promise((resolve, reject) => {
-    http.once('error', reject);
-    http.listen(0, '127.0.0.1', () => { http.off('error', reject); resolve(); });
-  });
-  const edgeLink = attachEdgeLink({ service, port: 0, httpPort: http.address().port });
-  await edgeLink.listening;
-  const edge = await spawnEdge({ edgeLink });
-  const url = `ws://127.0.0.1:${edgeLink.info().webSocket.port}/arena`;
-  const stopScheduler = startScheduler(service.advance), clients = clientWorker();
+  let http = null, edgeLink = null, edge = null, stopScheduler = null, clients = null;
   try {
+    http = createServer((_req, res) => { res.writeHead(404); res.end(); });
+    await new Promise((resolve, reject) => {
+      http.once('error', reject);
+      http.listen(0, '127.0.0.1', () => { http.off('error', reject); resolve(); });
+    });
+    edgeLink = attachEdgeLink({ service, port: 0, httpPort: http.address().port });
+    await edgeLink.listening;
+    edge = await spawnEdge({ edgeLink });
+    const url = `ws://127.0.0.1:${edgeLink.info().webSocket.port}/arena`;
+    stopScheduler = startScheduler(service.advance);
+    clients = clientWorker();
     await clients.ready;
     const aFrom = performance.now(), aCpu = process.cpuUsage();
     const a = service.makeRoom(seed, false, size, copyPacked(mapA));
@@ -222,9 +224,9 @@ async function runPair(index, [mapA, mapB]) {
     stopScheduler();
     await service.close();
     await clients.close();
-    await edge.stop();
-    await edgeLink.close();
-    await new Promise(resolve => http.close(() => resolve()));
+    await edge.stop(); edge = null;
+    await edgeLink.close(); edgeLink = null;
+    await new Promise(resolve => http.close(() => resolve())); http = null;
     const metas = await Promise.all((await readdir(dir)).filter(f => f.endsWith('.meta.json')).map(async f => JSON.parse(await readFile(path.join(dir, f), 'utf8'))));
     const recorder = metas.map(meta => ({ room: meta.id === a.id ? 'A' : 'B', frames: meta.frames, droppedFrames: meta.recording?.droppedFrames ?? 0 }));
     return {
@@ -236,9 +238,12 @@ async function runPair(index, [mapA, mapB]) {
       recorder, errors: [...errors, ...clients.errors],
     };
   } finally {
-    stopScheduler();
+    stopScheduler?.();
     await service.close().catch(() => {});
-    if (http.listening) await new Promise(resolve => http.close(() => resolve()));
+    await clients?.close().catch(() => {});
+    await edge?.stop().catch(() => {});
+    await edgeLink?.close().catch(() => {});
+    if (http?.listening) await new Promise(resolve => http.close(() => resolve()));
     await rm(dir, { recursive: true, force: true });
   }
 }
