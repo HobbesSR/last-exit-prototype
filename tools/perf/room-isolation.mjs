@@ -71,13 +71,30 @@ async function loadMaps() {
 function clientWorker() {
   const worker = new Worker(new URL('./startup-client.mjs', import.meta.url));
   const pending = new Map(), receipts = [], errors = [];
-  let next = 0, closing = false;
+  let next = 0, closing = false, exited = false, exitError = null, settledReady = false;
+  let rejectReady;
+  const failAll = err => {
+    exited = true;
+    exitError ??= err;
+    for (const request of pending.values()) request.reject(err);
+    pending.clear();
+    if (!settledReady) {
+      settledReady = true;
+      rejectReady?.(err);
+    }
+  };
   const ready = new Promise((resolve, reject) => {
-    worker.on('error', reject);
-    worker.on('exit', code => { if (!closing) errors.push(`client worker exited (${code})`); });
+    rejectReady = reject;
+    worker.on('error', err => { errors.push(String(err)); failAll(err); });
+    worker.on('exit', code => {
+      const err = exitError ?? new Error(`client worker exited (${code})`);
+      if (!closing) errors.push(err.message);
+      failAll(err);
+    });
     worker.on('message', message => {
-      if (message.event === 'ready') resolve();
-      else if (message.event === 'receipt') receipts.push(message.atMs - performance.timeOrigin);
+      if (message.event === 'ready') {
+        if (!settledReady) { settledReady = true; resolve(); }
+      } else if (message.event === 'receipt') receipts.push(message.atMs - performance.timeOrigin);
       else if (message.event === 'error') errors.push(message.error);
       else {
         const request = pending.get(message.id); pending.delete(message.id);
@@ -85,9 +102,12 @@ function clientWorker() {
       }
     });
   });
-  const rpc = (method, fields = {}) => new Promise((resolve, reject) => {
-    const id = ++next; pending.set(id, { resolve, reject }); worker.postMessage({ id, method, ...fields });
-  });
+  const rpc = (method, fields = {}) => {
+    if (exited) return Promise.reject(exitError ?? new Error('client worker exited'));
+    return new Promise((resolve, reject) => {
+      const id = ++next; pending.set(id, { resolve, reject }); worker.postMessage({ id, method, ...fields });
+    });
+  };
   let closePromise = null;
   return {
     ready,
@@ -96,7 +116,13 @@ function clientWorker() {
     errors,
     close() {
       if (!closePromise) {
-        closePromise = (async () => { try { await rpc('close'); } finally { closing = true; await worker.terminate(); } })();
+        closePromise = (async () => {
+          if (!exited) {
+            try { await rpc('close'); } catch {}
+          }
+          closing = true;
+          await worker.terminate();
+        })();
       }
       return closePromise;
     },
