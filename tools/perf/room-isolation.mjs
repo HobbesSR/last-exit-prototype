@@ -24,6 +24,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createMapGenerator } from '../../server/map-generator.js';
 import { createFileReplayStore } from '../../server/replay-store.js';
 import { createRoomService } from '../../server/room-service.js';
+import { createServer } from 'node:http';
 import { attachEdgeLink } from '../../server/edge-link.js';
 import { startScheduler } from '../../server/scheduler.js';
 import { spawnEdge } from '../../tests/helpers/edge.js';
@@ -170,7 +171,12 @@ async function runPair(index, [mapA, mapB]) {
   const service = createRoomService({ replays, devTools: 'all', threads: host === 'threads', reportError: error => errors.push(String(error)) });
   if (profile) service.setProfiling(true);
   const profiles = { A: {}, B: {} }, thread = descriptor => service.rooms.get(descriptor.id);
-  const edgeLink = attachEdgeLink({ service, port: 0, httpPort: 0 });
+  const http = createServer((_req, res) => { res.writeHead(404); res.end(); });
+  await new Promise((resolve, reject) => {
+    http.once('error', reject);
+    http.listen(0, '127.0.0.1', () => { http.off('error', reject); resolve(); });
+  });
+  const edgeLink = attachEdgeLink({ service, port: 0, httpPort: http.address().port });
   await edgeLink.listening;
   const edge = await spawnEdge({ edgeLink });
   const url = `ws://127.0.0.1:${edgeLink.info().webSocket.port}/arena`;
@@ -218,6 +224,7 @@ async function runPair(index, [mapA, mapB]) {
     await clients.close();
     await edge.stop();
     await edgeLink.close();
+    await new Promise(resolve => http.close(() => resolve()));
     const metas = await Promise.all((await readdir(dir)).filter(f => f.endsWith('.meta.json')).map(async f => JSON.parse(await readFile(path.join(dir, f), 'utf8'))));
     const recorder = metas.map(meta => ({ room: meta.id === a.id ? 'A' : 'B', frames: meta.frames, droppedFrames: meta.recording?.droppedFrames ?? 0 }));
     return {
@@ -231,6 +238,7 @@ async function runPair(index, [mapA, mapB]) {
   } finally {
     stopScheduler();
     await service.close().catch(() => {});
+    if (http.listening) await new Promise(resolve => http.close(() => resolve()));
     await rm(dir, { recursive: true, force: true });
   }
 }

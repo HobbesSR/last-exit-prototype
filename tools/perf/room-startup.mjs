@@ -69,18 +69,18 @@ const rpc = (method, fields = {}) => new Promise((resolve, reject) => {
   clientWorker.postMessage({ id, method, ...fields });
 });
 async function openSockets() {
+  http = createServer((_request, response) => { response.writeHead(404); response.end(); });
+  http.on('error', error => errors.push(String(error)));
+  await new Promise((resolve, reject) => {
+    http.once('error', reject);
+    http.listen(0, '127.0.0.1', () => { http.off('error', reject); resolve(); });
+  });
   if (hasLegacyWs) {
-    http = createServer((_request, response) => { response.writeHead(404); response.end(); });
     wss = attachWebSockets(http, service);
     wss.on('error', error => errors.push(String(error)));
-    http.on('error', error => errors.push(String(error)));
-    await new Promise((resolve, reject) => {
-      http.once('error', reject);
-      http.listen(0, '127.0.0.1', () => { http.off('error', reject); resolve(); });
-    });
     socketUrl = `ws://127.0.0.1:${http.address().port}`;
   } else {
-    edgeLink = attachEdgeLink({ service, port: 0, httpPort: 0 });
+    edgeLink = attachEdgeLink({ service, port: 0, httpPort: http.address().port });
     await edgeLink.listening;
     edge = await spawnEdge({ edgeLink });
     socketUrl = `ws://127.0.0.1:${edgeLink.info().webSocket.port}/arena`;

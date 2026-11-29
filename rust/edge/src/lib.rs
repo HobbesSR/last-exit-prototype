@@ -339,6 +339,9 @@ impl<'a> JsonParser<'a> {
             .bytes
             .get(self.pos..end)
             .ok_or_else(|| "short \\u escape in JSON string".to_string())?;
+        if !hex.iter().all(|b| b.is_ascii_hexdigit()) {
+            return Err("invalid \\u escape in JSON string".to_string());
+        }
         let hex_str = std::str::from_utf8(hex)
             .map_err(|_| "invalid \\u escape in JSON string".to_string())?;
         let code = u16::from_str_radix(hex_str, 16)
@@ -1321,6 +1324,10 @@ mod tests {
             (
                 br#"{"link":5,"httpPort":3000,"maxMessageBytes":65536,"note":"\ud800"}"#,
                 "invalid UTF-16 surrogate",
+            ),
+            (
+                br#"{"\u+06cink":5,"httpPort":3000,"maxMessageBytes":65536}"#,
+                "invalid \\u escape",
             ),
             (
                 br#"{"link":5,"link":5,"httpPort":3000,"maxMessageBytes":65536}"#,
