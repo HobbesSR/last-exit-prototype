@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ClipperLib from 'clipper-lib';
-import { construct, convexPieces, disjoint, strictlySimpleClipper } from '../shared/shape-construction.ts';
+import { clipRings, construct, convexPieces, disjoint } from '../shared/shape-construction.ts';
 import { circle, convex, outline, polygon, rect, transform } from '../shared/shape.ts';
 import { sharesArea } from '../shared/shape-queries.ts';
 
@@ -165,7 +165,7 @@ test('the screened strictly simple pass matches Clipper whether or not a ring re
   try {
     for (const [rings, fallback] of [...repeating.map(r => [r, true]), ...clean.map(r => [r, false])]) {
       runs = 0;
-      const screened = union(strictlySimpleClipper(), rings);
+      const screened = clipRings('union', rings.map(r => r.map(pt)), [], { strict: true });
       assert.equal(runs > 0, fallback, "Clipper's own pass runs exactly when a ring repeats a point");
       assert.deepEqual(screened, union(plain(), rings));
     }
