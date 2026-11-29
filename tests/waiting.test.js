@@ -189,6 +189,33 @@ test('a role change carries a next-tick input across placement and keeps the ack
   } finally { w.dispose(); }
 });
 
+test('a role change into a seat freed in the same tick carries its due input until the body is in (review 1208)', async () => {
+  const w = createWaiting(waitingYard(), { capacity: { contestants: 1, gladiators: 1 } });
+  await w.ready;
+  try {
+    enterWaiting(w, 'g', 'gladiator', 'striker', 'Gus'); enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
+    stepWaiting(w);
+    assert.equal(waitingInput(w, 'a', { seq: 0, tick: w.tick + 1, x: 1 }), true);
+    stepWaiting(w);
+    assert.equal(w.players.find(p => p.id === 'a').lastSeq, 0);
+    // The only gladiator seat is released by the leave and free only after the next step.
+    leaveWaiting(w, 'g');
+    assert.equal(waitingInput(w, 'a', { seq: 1, tick: w.tick + 1, x: 0, y: 1 }), true);
+    changeWaiting(w, 'a', 'gladiator', 'specter');
+    const a = () => w.players.find(p => p.id === 'a');
+    stepWaiting(w);
+    assert.equal(w.seats.get('a'), 2 ** 32, 'seated in the freed gladiator seat after the step that frees it');
+    assert.equal(a().lastSeq, 0, 'the acknowledgement holds while the seat frees');
+    stepWaiting(w);
+    assert.equal(a().lastSeq, 0, 'and while the body arrives');
+    const arrived = a().y;
+    stepWaiting(w);
+    assert.equal(a().lastSeq, 1, 'the carried stamp is spent on the first tick the body is in');
+    for (let i = 0; i < 3; i++) stepWaiting(w);
+    assert.ok(a().y > arrived, 'and walks the way it asked');
+  } finally { w.dispose(); }
+});
+
 test("a reused seat faces its newcomer's way, not its last occupant's (review 1207)", async () => {
   const w = createWaiting(waitingYard());
   await w.ready;

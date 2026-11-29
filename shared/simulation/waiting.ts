@@ -279,7 +279,8 @@ export function waitingSanitizedInput(w: Waiting, id: PlayerId, input: Sanitized
 /**
  * One tick: each seated person's due input goes to the core as a match's would, the core walks everyone, and what it
  * spent is acknowledged on each connection. Nothing else happens. Until the match is ready, input is spent standing still.
- * A seat still arriving cannot spend this tick, so its due input is carried to the first tick its body is in, and the
+ * A person whose seat is still freeing or arriving cannot spend this tick, so their due input is carried to the first
+ * tick their body is in, and the
  * connection keeps its acknowledgement across the change of seat.
  */
 export function stepWaiting(w: Waiting): void {
@@ -291,11 +292,11 @@ export function stepWaiting(w: Waiting): void {
   }
   const tick = w.tick - core.base, rows: Inbound[] = [];
   for (const p of w.players) {
-    const word = w.seats.get(p.id);
-    if (word === undefined) continue;
+    // Taken for everyone first: a person still waiting for a seat to free, or for its body to arrive, keeps it.
     const due = takeQueued(p, w.tick), held = w.carried.get(p.id);
     const input = held && (!due || (due.seq ?? -1) <= (held.seq ?? -1)) ? held : due;
-    if (!core.active.has(word)) { if (input) w.carried.set(p.id, input); continue; }
+    const word = w.seats.get(p.id);
+    if (word === undefined || !core.active.has(word)) { if (input) w.carried.set(p.id, input); continue; }
     w.carried.delete(p.id);
     if (input) rows.push({ type: 'command', command: { actor: word, source: 'player', tick, seq: input.seq!,
       input: { ...emptyInput(), movement: [input.x ?? 0, input.y ?? 0], aim: input.aim ?? null, sneak: input.sneak === true } } });
