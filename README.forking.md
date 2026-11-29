@@ -18,14 +18,18 @@ Up: [README.md](README.md). Start with the [host quick start](README.md#quick-st
 - **Match and prediction.** Node prepares match setup from the map, roster, and content. The core creates the live match and admits the opening bodies. The match, waiting yard, and Physics Lab use the same tick. Browser prediction runs through the core's tick solver. [27.2](docs/27.2-tick-architecture.md#the-cutover-3d4d)
 - **Visibility.** The core owns shared roof-concealment and lit-point queries. The browser uses them alongside its own rendering and roof fades. [27](docs/27-rust-path.md#the-state-flip), [29.4](docs/29.4-drawing.md)
 - **Transport.** The browser validates WebTransport and WebSocket offers before opening a connection. On the local Node link, the edge reconnects on ordinary link loss and exits on a malformed or incompatible `ACCEPT`. [24.5](docs/24.5-transport.md#the-link), [operational limits](docs/28-operational-limits.md)
-- **Build and ownership.** Node runs TypeScript through type stripping. `npm run core:build` builds the WASM module with Cargo, and the dev and test entry points build it automatically. Check the enforced import boundaries before moving code across subsystems. [27](docs/27-rust-path.md#the-workspace), [23](docs/23-types.md), [22](docs/22-ownership.md)
+
+## Before Changing Shared Code
+
+- **Build.** Node runs TypeScript through type stripping. `npm run core:build` builds the WASM module with Cargo. `npm run dev` and `npm run dev:lan` build it through their pre-scripts, and test suites build it through global setup. [27](docs/27-rust-path.md#the-workspace), [23](docs/23-types.md)
+- **Ownership.** Before moving code, check the subsystem contracts and enforced import boundaries in [22](docs/22-ownership.md).
 - **Compatibility.** Preserve fixed-tick order, input ordering, RNG and item ID allocation, and replay compatibility. The frozen characterization fixture guards those contracts across refactors. [27.2](docs/27.2-tick-architecture.md#determinism), [26](docs/26-recording-contract.md), [fixture policy](docs/31-verification.md#the-frozen-fixture)
 
 ## Verification
 
 Run `npm run check`, `npm run typecheck`, and `npm run brief -- test` for JavaScript and TypeScript changes. For a docs-only change, run `node tools/check-doc-links.mjs` and `npm run brief -- test:set tooling`. Use `node tests/sets.mjs changed` to find suggested test sets for your branch.
 
-Use the [changed-area table](docs/31-verification.md#choosing-checks-by-changed-area) to select Rust, map generation, slow, and browser checks. For timings and benchmarks, follow the [benchmark and machine-lock guide](docs/31.2-benchmarks-and-timing-tools.md).
+Use the [changed-area table](docs/31-verification.md#choosing-checks-by-changed-area) to select Rust, map generation, slow, and browser checks. The macro generator has its own suite, `npm run brief -- test:mapgen`. For timings and benchmarks, follow the [benchmark and machine-lock guide](docs/31.2-benchmarks-and-timing-tools.md).
 
 ## Licensing and Third-Party Notices
 
