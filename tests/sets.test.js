@@ -41,6 +41,27 @@ test('changed paths map to the sets they should prompt', () => {
   assert.deepEqual(setsFor(['README.md']), []);
 });
 
+test('changed test paths prompt their catalog owners as well as source owners', () => {
+  assert.deepEqual(setsFor(['tests/doc-links.test.js']), ['tooling']);
+  assert.deepEqual(setsFor(['tests/slow/room-hosts.test.js']), ['rooms']);
+  assert.deepEqual(setsFor(['tests/room-hosts-delivery.test.js']), ['rooms']);
+  assert.deepEqual(setsFor(['tests/sight-core.browser.mjs']), ['tooling', 'geometry']);
+  assert.deepEqual(setsFor(['map/tools/tests/placeables.browser.mts']), ['macro']);
+  // Matching a catalog pattern does not require the changed file to still exist.
+  assert.deepEqual(setsFor(['tests/physics-removed.test.js']), ['physics']);
+  assert.deepEqual(setsFor([
+    'tests/room-hosts-delivery.test.js', 'tests/sight-core.browser.mjs',
+    'tests/doc-links.test.js', 'tests/slow/room-hosts.test.js', 'tests/doc-links.test.js',
+  ]), ['tooling', 'geometry', 'rooms']);
+});
+
+test('test ownership requires the catalog tier directory and extension', () => {
+  assert.deepEqual(setsFor(['tests/slow/doc-links.test.js']), []);
+  assert.deepEqual(setsFor(['tests/slow/room-hosts-delivery.test.js']), []);
+  assert.deepEqual(setsFor(['tests/nested/doc-links.test.js']), []);
+  assert.deepEqual(setsFor(['tests/doc-links.js']), []);
+});
+
 test('the browser run reports every script, a failure hiding none after it', t => {
   const ran = [], lines = [];
   t.mock.method(console, 'log', line => lines.push(line));

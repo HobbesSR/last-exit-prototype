@@ -14,7 +14,7 @@ import { buildCore } from '../tools/build-core.mjs';
 //   npm run brief -- test:set physics --browser  then its browser scripts, one at a time
 //   node tests/sets.mjs browser [set|set:word ...]  browser scripts alone: every set's (npm run test:browser) or these
 //   node tests/sets.mjs list                     sets, member counts and recorded time
-//   node tests/sets.mjs changed [base]           sets whose sources this branch touched
+//   node tests/sets.mjs changed [base]           sets whose sources or tests this branch touched
 // Members are file stems (`physics-world` is tests/physics-world.test.js, tests/slow/…, or
 // tests/physics-world.browser.mjs), or a prefix ending in `*` for a family that shares one.
 // A browser script drives Chrome: *.browser.mjs or .mts in BROWSER_DIRS, and tests/browser.mjs. A script
@@ -135,9 +135,28 @@ export function resolve(selector, tier, files = inventory()[tier]) {
   return files.filter(file => (SETS[name][tier] ?? []).some(p => matches(p, stem(file))) && (!word || stem(file).includes(word)));
 }
 
-/** Sets whose sources include one of `changed` (repository paths with forward slashes). */
+/** The inventory tier for a repository path, including paths of deleted tests. */
+function testTier(file) {
+  const dir = path.posix.dirname(file);
+  if (file.endsWith('.test.js')) {
+    if (dir === FAST_DIR) return 'fast';
+    if (dir === SLOW_DIR) return 'slow';
+  }
+  if (file === `${FAST_DIR}/browser.mjs` ||
+    (BROWSER_DIRS.includes(dir) && /\.browser\.m[jt]s$/.test(file))) return 'browser';
+}
+
+/** Sets whose sources or catalogued tests include one of `changed` (repository paths with forward slashes). */
 export function setsFor(changed) {
-  return Object.keys(SETS).filter(name => changed.some(file => SETS[name].sources.some(glob => path.matchesGlob(file, glob))));
+  const owners = new Set();
+  for (const file of changed) {
+    const tier = testTier(file);
+    if (tier) {
+      for (const name of membership([file], tier).get(file)) owners.add(name);
+    }
+  }
+  return Object.keys(SETS).filter(name => owners.has(name) ||
+    changed.some(file => SETS[name].sources.some(glob => path.matchesGlob(file, glob))));
 }
 
 const USAGE = 'usage: node tests/sets.mjs <set|set:word ...> [--slow] [--browser] | browser [set|set:word ...] | list | changed [base]';
@@ -163,10 +182,11 @@ async function main(args) {
   }
   if (names[0] === 'changed') {
     const base = names[1] ?? 'forgejo/main';
-    const git = a => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
-    const changed = [...new Set([...git(['diff', '--name-only', `${base}...HEAD`]), ...git(['diff', '--name-only', 'HEAD']), ...git(['ls-files', '--others', '--exclude-standard'])])];
+    const git = a => execFileSync('git', a, { encoding: 'utf8' }).split('\0').filter(Boolean);
+    const diff = ref => git(['diff', '--name-only', '--no-renames', '-z', ref]);
+    const changed = [...diff(`${base}...HEAD`), ...diff('HEAD'), ...git(['ls-files', '-z', '--others', '--exclude-standard'])];
     const sets = setsFor(changed);
-    console.log(sets.length ? `sets touched since ${base}: ${sets.join(' ')}\n  npm run brief -- test:set ${sets.join(' ')}` : `no set's sources changed since ${base}`);
+    console.log(sets.length ? `sets touched since ${base}: ${sets.join(' ')}\n  npm run brief -- test:set ${sets.join(' ')}` : `no set's sources or tests changed since ${base}`);
     return 0;
   }
   const budgetMode = process.env.BUILD_BUDGETS;
