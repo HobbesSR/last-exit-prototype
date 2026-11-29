@@ -1,6 +1,6 @@
 # Controls, Replays, and Diagnostics
 
-Up: [README.md](README.md). Match rules and tuning defaults live in [docs/14-match-rules.md](docs/14-match-rules.md); visibility and spectator rules live in [docs/15-information-rules.md](docs/15-information-rules.md) and [docs/24-networking-privacy.md](docs/24-networking-privacy.md).
+Up: [README.md](README.md). See the numbered docs for [match rules and tuning defaults](docs/14-match-rules.md), [visibility rules](docs/15-information-rules.md), and [spectator privacy](docs/24-networking-privacy.md).
 
 ## Match Controls
 
@@ -15,12 +15,14 @@ Up: [README.md](README.md). Match rules and tuning defaults live in [docs/14-mat
 | Reload (when reloading is enabled) | `R` | **Reload** button |
 | Drop reserve ammo (when reloading is enabled) | Click a reserve chip | Tap a reserve chip |
 | Gladiator kit ability | `Q` | **Ability** button |
-| Interact (door / charge cell / extract / transit) | `E` (or click a destination ring in `content-10`+) | **Hand** button (or tap a destination ring) |
+| Interact (door / charge cell / extract / transit) | `E`, or click a transit destination ring when destination selection is enabled | **Hand** button, or tap a transit destination ring when destination selection is enabled |
 | Sneak | Hold `Shift` | Hold **Stealth** (footprints) button |
 | Fullscreen | `F` | Fullscreen button |
 | Toggle In-Match Dev View (`npm run dev`) | `` ` `` (backquote) or top-bar telescope button | Top-bar telescope button |
 | Toggle Profiler Overlay | `P` (or append `?profile=1`) | Append `?profile=1` |
 | Flag lag in the replay | `B` or top-bar flag button | Top-bar flag button |
+
+Reloading and reserve ammunition are disabled in the default content. See [14](docs/14-match-rules.md) for the optional rules.
 
 ### Inventory Gestures
 
@@ -32,7 +34,7 @@ Drag an occupied slot at least eight pixels to another slot to move, swap, or me
 - **In-Match Dev View (`--dev-tools=all|owner`):** Press `` ` `` (backquote) or click the telescope button in the top bar (or open `?room=<id>&dev`) to step into an undelayed, unfogged whole-arena overview:
   - Drag or use `WASD` to pan; scroll the mouse wheel to zoom (`0` resets to the whole arena).
   - Click any player or bot to follow them in their own sight (`V` toggles their fog of war; `Esc` stops following).
-  - Press `T` to teleport the followed actor to the cursor, or `Space` to pause and resume the room.
+  - Press `T` to teleport the followed actor, or your own actor when stepped out, to the cursor. Press `Space` to pause and resume the room.
 
 ## Replays
 
