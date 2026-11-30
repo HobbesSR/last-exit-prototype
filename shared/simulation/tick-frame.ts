@@ -1,3 +1,4 @@
+import { CONTAINER_BODIES } from './containers.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
@@ -72,7 +73,7 @@ export class TickFrames {
   readonly s: Game;
   readonly match: TickMatch;
   readonly ctx: Context;
-  readonly #shapes: { actor: Record<'contestant' | 'gladiator', Shape>; loot: Shape; props: Shape[] };
+  readonly #shapes: { actor: Record<'contestant' | 'gladiator', Shape>; loot: Shape; props: Shape[]; containers: Shape[] };
   #tick: Tick;
   /** The last actor record received per actor word, and where each actor last stood. */
   readonly #actors = new Map<number, Actor>();
@@ -112,7 +113,8 @@ export class TickFrames {
     this.s = s; this.match = match;
     const ctx = this.ctx = contextOf(s, match), t = templatesOf(s);
     this.#shapes = { actor: { contestant: frozenShape(t.actor.contestant.shape), gladiator: frozenShape(t.actor.gladiator.shape) },
-      loot: frozenShape(t.loot.shape), props: [...authoredProps(s).map(p => p.spec.shape), ...extraPropShapes].map(frozenShape) };
+      loot: frozenShape(t.loot.shape), props: [...authoredProps(s).map(p => p.spec.shape), ...extraPropShapes].map(frozenShape),
+      containers: (s.map.containers ?? []).map(c => frozenShape({ kind: 'box', hx: CONTAINER_BODIES[c.kind].hx, hy: CONTAINER_BODIES[c.kind].hy } as BodyShape)) };
     const snap = match.snapshot(), at = poseMap(snap.poses);
     this.#tick = snap.tick;
     for (const e of snap.state.actors) {
@@ -398,6 +400,11 @@ export class TickFrames {
         const shape = this.#shapes.props[body.id];
         if (!shape) throw new RangeError(`tick-frame: prop ${body.id} is not authored`);
         return { kind: 'prop', shape, owner: { kind: 'prop', propId: body.id + 1 as PropId } };
+      }
+      case 'container': {
+        const shape = this.#shapes.containers[body.id], kind = this.s.map.containers?.[body.id]?.kind;
+        if (!shape || !kind) throw new RangeError(`tick-frame: container ${body.id} is not on the map`);
+        return { kind: 'prop', shape, owner: { kind: 'container', containerId: body.id, variant: kind, opened: this.#opened[body.id] ?? false } };
       }
       default: return null;
     }

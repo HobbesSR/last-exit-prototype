@@ -1,7 +1,8 @@
 // Engine-free joins shared by projections, discovery, live drawing and replay.
 // Captured records are immutable: unchanged values keep their source identity.
 type Id = string | number;
-type Owner = { kind: 'actor'; playerIdx: number } | { kind: 'item'; itemId: Id } | { kind: 'prop'; propId: Id };
+type Owner = { kind: 'actor'; playerIdx: number } | { kind: 'item'; itemId: Id } | { kind: 'prop'; propId: Id }
+  | { kind: 'container'; containerId: Id; variant: string; opened: boolean };
 type Row = Record<string, unknown> & {
   id?: Id | undefined; playerIdx?: number | undefined; gateIdx?: number | undefined; owner?: Owner | undefined; actorId?: Id | undefined; itemId?: Id | undefined;
   x?: number | undefined; y?: number | undefined; a?: Id | undefined; b?: Id | undefined; casterId?: Id | undefined; casterIdx?: number | undefined;

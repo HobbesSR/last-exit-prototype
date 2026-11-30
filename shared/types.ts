@@ -694,6 +694,8 @@ export interface SlotMove {
  */
 export type InputTarget = { kind: 'extraction' } | { kind: 'gate'; gateIdx: GateIdx } | { kind: 'station'; id: StationId | ChargerId }
   | { kind: 'item'; id: number }
+  /** A loot container by its number in map order, as its physics body's owner names it (#1468). */
+  | { kind: 'container'; id: number }
   /**
    * The sanitizer's mark for a pressed interact whose nomination was malformed (27.2 R8). The button is cleared beside it,
    * so the old tick, which reads no target, does nothing; the new tick's core rejects it. Queue admission keeps it; from the

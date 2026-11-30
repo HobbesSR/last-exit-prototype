@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::output::{Changes, Discontinuity, Pose};
 use super::presentation::Presentation;
 use super::{
-    ActorId, ActorKind, BodyId, BodySpec, Entity, HookId, HookPhase, ItemId, Point, Presence,
-    ProjectileId, State, Status, TrapId,
+    ActorId, ActorKind, BodyId, BodySpec, ContainerId, Entity, HookId, HookPhase, ItemId, Point,
+    Presence, ProjectileId, State, Status, TrapId,
 };
 use crate::math::hypot;
 use crate::physics::{SHAPE_BOX, SHAPE_CIRCLE};
@@ -98,6 +98,8 @@ impl<K: Copy + Ord> Grid<K> {
 pub struct Radii {
     loot: Option<f64>,
     props: BTreeMap<u32, f64>,
+    /// Loot containers (#1468) are drawn bodies admitted as props are.
+    containers: BTreeMap<u32, f64>,
 }
 
 impl Radii {
@@ -112,6 +114,9 @@ impl Radii {
                 }
                 BodyId::Prop(prop) => {
                     radii.props.insert(prop, radius(spec));
+                }
+                BodyId::Container(container) => {
+                    radii.containers.insert(container.0, radius(spec));
                 }
                 _ => {}
             }
@@ -145,19 +150,25 @@ pub(super) struct Spatial {
     /// Where each ground item is: its body, or where it is stored without one.
     items: Grid<ItemId>,
     props: Grid<u32>,
+    containers: Grid<u32>,
     traps: Grid<TrapId>,
     loot_radius: f64,
     prop_radius: BTreeMap<u32, f64>,
     widest_prop: f64,
+    container_radius: BTreeMap<u32, f64>,
+    widest_container: f64,
 }
 
 impl Spatial {
     pub(super) fn start(state: &State, poses: &BTreeMap<BodyId, Pose>, radii: Radii) -> Self {
         let widest_prop = radii.props.values().copied().fold(0.0, f64::max);
+        let widest_container = radii.containers.values().copied().fold(0.0, f64::max);
         let mut space = Self {
             loot_radius: radii.loot.unwrap_or(LOOT_RADIUS),
             prop_radius: radii.props,
             widest_prop,
+            container_radius: radii.containers,
+            widest_container,
             ..Self::default()
         };
         for (&body, pose) in poses {
@@ -179,6 +190,7 @@ impl Spatial {
         match body {
             BodyId::Actor(_) | BodyId::Item(_) => {}
             BodyId::Prop(prop) => self.props.set(prop, at),
+            BodyId::Container(container) => self.containers.set(container.0, at),
             _ => return,
         }
         self.poses.insert(body, at);
@@ -213,8 +225,10 @@ impl Spatial {
         for &marker in discontinuities {
             if let Discontinuity::Removed(body) = marker {
                 self.poses.remove(&body);
-                if let BodyId::Prop(prop) = body {
-                    self.props.remove(prop);
+                match body {
+                    BodyId::Prop(prop) => self.props.remove(prop),
+                    BodyId::Container(container) => self.containers.remove(container.0),
+                    _ => {}
                 }
             }
         }
@@ -326,6 +340,12 @@ impl Presentation {
             let radius = space.prop_radius.get(&id).copied().unwrap_or(0.0);
             if near(space.props.position(id), radius) {
                 bodies.insert(BodyId::Prop(id));
+            }
+        }
+        for id in space.containers.around(from, reach, space.widest_container) {
+            let radius = space.container_radius.get(&id).copied().unwrap_or(0.0);
+            if near(space.containers.position(id), radius) {
+                bodies.insert(BodyId::Container(ContainerId(id)));
             }
         }
         let has_body = |actor: ActorId| space.poses.contains_key(&BodyId::Actor(actor));
@@ -458,6 +478,7 @@ mod tests {
         Radii {
             loot: Some(6.0),
             props: BTreeMap::from([(0, 20.0)]),
+            containers: BTreeMap::from([(0, 20.0)]),
         }
     }
 
@@ -563,6 +584,28 @@ mod tests {
         let seen = presented.admit(&state, V, REACH, false);
         assert_eq!(seen.bodies, vec![BodyId::Actor(V), BodyId::Prop(0)]);
         let gone = [Discontinuity::Removed(BodyId::Prop(0))];
+        tick(&mut presented, &state, &Changes::default(), &gone);
+        let seen = presented.admit(&state, V, REACH, false);
+        assert_eq!(seen.bodies, vec![BodyId::Actor(V)]);
+    }
+
+    #[test]
+    fn a_container_body_reaches_by_its_radius_like_a_prop() {
+        let (state, mut presented) = world(5000.0);
+        let mut changes = Changes::default();
+        changes
+            .poses
+            .insert(BodyId::Container(ContainerId(0)), pose([REACH + 19.0, 0.0]));
+        changes
+            .poses
+            .insert(BodyId::Container(ContainerId(1)), pose([REACH + 19.0, 0.0]));
+        tick(&mut presented, &state, &changes, &[]);
+        let seen = presented.admit(&state, V, REACH, false);
+        assert_eq!(
+            seen.bodies,
+            vec![BodyId::Actor(V), BodyId::Container(ContainerId(0))]
+        );
+        let gone = [Discontinuity::Removed(BodyId::Container(ContainerId(0)))];
         tick(&mut presented, &state, &Changes::default(), &gone);
         let seen = presented.admit(&state, V, REACH, false);
         assert_eq!(seen.bodies, vec![BodyId::Actor(V)]);

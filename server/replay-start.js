@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { CORE_FRAMES_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { HZ } from '../shared/simulation/rules.ts';
@@ -16,7 +16,7 @@ export async function reconstructReplayStart(archive) {
   if (archive.setup?.items === undefined) throw new RangeError('Missing replay setup.items');
   if (!Array.isArray(archive.setup.items)) throw new RangeError('Invalid replay setup.items');
   if (archive.setup.portalGraph === undefined) throw new RangeError('Missing replay setup.portalGraph');
-  if (archive.schema !== TICK_RECORDING_SCHEMA) throw new RangeError(`Unsupported replay schema: ${archive.schema}`);
+  if (!Number.isSafeInteger(archive.schema) || archive.schema < CORE_FRAMES_SCHEMA || archive.schema > TICK_RECORDING_SCHEMA) throw new RangeError(`Unsupported replay schema: ${archive.schema}`);
   if (archive.version !== PHYSICS_VERSION) throw new RangeError(`Unsupported replay rules: ${archive.version}`);
   if (archive.botPlannerVersion !== BOT_PLANNER_VERSION) {
     throw new RangeError(`Unsupported replay bot planner: ${archive.botPlannerVersion}`);

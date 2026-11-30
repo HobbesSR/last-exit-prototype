@@ -45,6 +45,7 @@ export function targetOf(ids: MatchIds, t: InputTarget, wire: WireIds): Target |
       try { id = wire.internal(t.id, 'item'); } catch { return null; }
       return Number.isSafeInteger(id) && id >= 0 && id <= 0xffffffff ? { kind: 'item', id } : null;
     }
+    case 'container': return t.id < ids.containerIds.length ? { kind: 'container', id: t.id } : null;
     case 'unresolved': return null;
   }
 }

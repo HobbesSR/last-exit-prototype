@@ -42,7 +42,7 @@ export const SETS = {
   client: {
     about: 'what the browser draws and how it presents and buffers frames',
     fast: ['appearance', 'event-light', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder'],
-    browser: ['art-witness', 'overhead', 'dev-view'],
+    browser: ['art-witness', 'overhead', 'dev-view', 'containers'],
     sources: ['public/**', 'shared/relational-frame.ts'],
   },
   simulation: {
@@ -70,7 +70,7 @@ export const SETS = {
   rooms: {
     about: 'the server: rooms, matchmaking, recording and replay, the map pool and live-map wiring',
     fast: ['server', 'server-*', 'match', 'room-*', 'recording', 'recording-failure', 'recording-format', 'replay-*', 'waiting', 'shutdown', 'http-json',
-      'client-config', 'edge-link', 'edge-contract', 'latency', 'map-pool', 'map-generator', 'live-map', 'live-map-adapter', 'wire-codec', 'fast-delta', 'fast-delivery'],
+      'client-config', 'edge-link', 'edge-contract', 'latency', 'map-pool', 'map-generator', 'live-map', 'live-map-adapter', 'wire-codec', 'fast-delta', 'fast-delivery', 'loot-container-room'],
     slow: ['live-map', 'live-map-adapter', 'live-recipe', 'map-generator', 'room-arena', 'room-hosts', 'room-sizes'],
     browser: ['browser', 'default-room', 'wire-codec', 'edge'],
     sources: ['server/**', 'rust/edge/**', 'public/arena-socket.js', 'shared/recording.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'map/live*.ts'],

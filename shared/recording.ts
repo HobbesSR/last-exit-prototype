@@ -21,9 +21,15 @@
  */
 
 /** The recording schema the default tick writes. */
-export const SCHEMA = 26;
+export const SCHEMA = 27;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
+/**
+ * The first schema whose frames the core's output builds (26, #1344). Replay reconstruction compares the opening frame
+ * exactly, so it reads this schema up to `TICK_RECORDING_SCHEMA`: 27 only adds container bodies (#1468), which a
+ * schema 26 archive never holds.
+ */
+export const CORE_FRAMES_SCHEMA = 26;
 /**
  * The oldest schema this build can read: the first with both cell-masked chain maps and the
  * engine-free physics presentation every match now records.
