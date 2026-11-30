@@ -582,6 +582,8 @@ impl Match {
             bodies: &bodies,
         };
         let intents = mechanics.intake(before, &inbound, &commands, &mut writes);
+        // The snapshot shares the solid-prop shapes; releasing it lets the solve redraw them in place.
+        drop(bodies);
         for (id, aim) in writes.aim {
             if let Some(actor) = self.state.actors.get_mut(&id) {
                 actor.aim = aim;

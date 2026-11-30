@@ -46,7 +46,7 @@ are below.
 | [42.82](42.82-projection-from-core-output-benchmark.md) | Projection from the core's output and a knowledge cache, eleven viewers, paired against its base: projection and encoding unchanged, memory refresh 0.05 → 0.02 ms (#1343) |
 | [42.83](42.83-core-projection-decision-benchmark.md) | The core decides each player view (#1357, stage 1b), eleven viewers, paired against its base: decision plus assembly equals the TypeScript projection; flat from 12x6 to 24x12 |
 | [42.84](42.84-join-latency.md) | WebTransport join latency vs WebSocket TCP delay proxy (#1201): `ready` (`658 KB`, 98.5% uncompressed `map` JSON) drops to `37.5 KB/s` (`17.1 s`) on `wifi` and `18.8 KB/s` (`34.1 s`) on `poor`, and `124.2 KB/s` (`5.2 s`) on `poor-lossless` behind QUIC CWND and `SEND_WINDOW` |
-| [42.85](42.85-body-ceiling.md) | Moving bodies in the core's step (#1469): linear and flat in map size; sleeping about 0.9 µs a crate per tick, awake about 11.5 µs; 512 awake crates 5.8–6.1 ms p50 |
+| [42.85](42.85-body-ceiling.md) | Moving bodies in the core's step (#1469): linear in bodies, map size confounded in one run per cell (sleeping loot 0.27–0.38 ms at 512); a sleeper 0.9 µs a crate per tick, 0.08 µs once the solve visits only bodies that can move; sustained-awake crates about 11.5 µs, 512 of them 5.8–6.1 ms p50 |
 
 ### Navigation
 

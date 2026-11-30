@@ -142,6 +142,9 @@ pub(super) struct Bodies {
     prop_shapes: Arc<Vec<Shape>>,
     /// Each solid prop's place in `prop_shapes`.
     prop_index: BTreeMap<BodyId, usize>,
+    /// Solid props posed since their shapes were drawn. They are redrawn when the shapes are next read, not while a
+    /// tick's `Solved` still shares the list.
+    stale: BTreeSet<BodyId>,
     gate_specs: BTreeMap<GateId, BodySpec>,
     actor_specs: BTreeMap<ActorId, BodySpec>,
     lab_springs: Vec<[f64; CONSTRAINT_STRIDE]>,
@@ -399,7 +402,9 @@ impl Bodies {
     pub(super) fn warp(&mut self, id: BodyId, to: Point, angle: f64) {
         if let Some(&slot) = self.slots.get(&id) {
             self.engine.set_pose(slot, to[0], to[1], angle);
-            self.redraw_prop(id);
+            if self.solid_props.contains_key(&id) {
+                self.stale.insert(id);
+            }
         }
     }
 
@@ -416,6 +421,7 @@ impl Bodies {
     }
 
     pub(super) fn before_solve(&mut self) -> BeforeSolve {
+        self.redraw_stale();
         let positions = self
             .dynamic
             .keys()
@@ -453,14 +459,31 @@ impl Bodies {
             .collect();
     }
 
-    /// One solid prop's shape, after it moved.
+    /// One solid prop's shape, after it may have moved. An unchanged shape leaves the shared list alone, and a changed
+    /// one is written in place while nothing else holds the list.
     fn redraw_prop(&mut self, id: BodyId) {
         let Some(shape) = self.solid_props.get(&id) else {
             return;
         };
         let index = self.prop_index[&id];
         let pose = self.engine.pose_words(self.slots[&id]);
-        Arc::make_mut(&mut self.prop_shapes)[index] = prop_shape(shape, pose[0], pose[1], pose[2]);
+        let drawn = prop_shape(shape, pose[0], pose[1], pose[2]);
+        if self.prop_shapes[index] != drawn {
+            Arc::make_mut(&mut self.prop_shapes)[index] = drawn;
+        }
+    }
+
+    /// Where the shared solid-prop list lives, so a test can see whether a redraw copied it.
+    #[cfg(test)]
+    pub(super) fn prop_shapes_list(&self) -> *const Vec<Shape> {
+        Arc::as_ptr(&self.prop_shapes)
+    }
+
+    /// Redraw the props posed since they were drawn.
+    fn redraw_stale(&mut self) {
+        for id in std::mem::take(&mut self.stale) {
+            self.redraw_prop(id);
+        }
     }
 
     pub(super) fn use_floor(&mut self, floor: Floor) {
@@ -593,9 +616,8 @@ impl Bodies {
             .iter()
             .map(|&i| constraints[i as usize])
             .collect();
-        for id in bodies_moved(&bodies, &self.solid_props) {
-            self.redraw_prop(id);
-        }
+        self.stale.extend(bodies_moved(&bodies, &self.solid_props));
+        self.redraw_stale();
         Solved {
             bodies,
             broken,

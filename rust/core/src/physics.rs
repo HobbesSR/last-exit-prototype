@@ -878,6 +878,7 @@ mod body_cost_probe;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
 
     fn prop(world: &mut World, x: f64, vx: f64) -> u32 {
         let params = BodyParams {
@@ -891,6 +892,79 @@ mod tests {
         world
             .add_body(&params, SHAPE_CIRCLE, 12.0, 0.0, &[])
             .expect("a ball")
+    }
+
+    /// One tick with `rows` as motorless rows; the visited bodies' rows of the output, by slot.
+    fn tick_rows(world: &mut World, rows: &[u32]) -> BTreeMap<u32, Vec<f64>> {
+        let input = world.input(rows.len() * DYNAMIC_STRIDE);
+        for (i, &slot) in rows.iter().enumerate() {
+            input[i * DYNAMIC_STRIDE..(i + 1) * DYNAMIC_STRIDE].copy_from_slice(&[
+                f64::from(slot),
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ]);
+        }
+        let out = world.step(rows.len(), 0, 0, 0);
+        assert_eq!(out[0], 0.0, "the step failed");
+        out[HEADER..HEADER + out[4] as usize * STEPPED_STRIDE]
+            .chunks(STEPPED_STRIDE)
+            .map(|row| (row[0] as u32, row.to_vec()))
+            .collect()
+    }
+
+    #[test]
+    fn a_sleeper_left_out_of_the_step_wakes_on_contact_as_it_would_inside_it() {
+        // `inside` gives the resting ball a row every tick, as the step did before #1469; `outside` leaves it to the
+        // engine, which visits it only once the moving ball's contact wakes it.
+        let build = || {
+            let mut world = World::new();
+            let rest = prop(&mut world, 0.0, 0.0);
+            let moving = prop(&mut world, -600.0, 100.0);
+            world.set_limits(rest, 768.0, 0.0);
+            world.set_limits(moving, 768.0, 0.0);
+            (world, rest, moving)
+        };
+        let (mut inside, rest, moving) = build();
+        let (mut outside, ..) = build();
+        let (mut slept, mut woke) = (false, false);
+        for tick in 0..200 {
+            tick_rows(&mut inside, &[rest, moving]);
+            let rows = tick_rows(&mut outside, &[]);
+            for slot in [rest, moving] {
+                assert_eq!(
+                    inside.pose_words(slot).map(f64::to_bits),
+                    outside.pose_words(slot).map(f64::to_bits),
+                    "slot {slot} at tick {tick}"
+                );
+            }
+            match rows.get(&rest) {
+                None => slept = true,
+                Some(row) if slept && !woke => {
+                    woke = true;
+                    // It starts asleep at its rest pose and stays there until the substep that wakes it. The path
+                    // ends at its pose, which the comparison above holds to the inside world's.
+                    let start = &row[1..8];
+                    assert_eq!(start[6], 1.0, "the woken ball starts asleep");
+                    let path: Vec<[f64; 2]> = row[8..].chunks(2).map(|p| [p[0], p[1]]).collect();
+                    assert_eq!(path[0], [start[0], start[1]]);
+                    assert_eq!(*path.last().unwrap(), {
+                        let words = outside.pose_words(rest);
+                        [words[0], words[1]]
+                    });
+                }
+                Some(_) => {}
+            }
+        }
+        assert!(
+            slept && woke,
+            "the ball slept ({slept}) and was woken ({woke})"
+        );
+        assert!(
+            outside.pose_words(rest)[0] > 0.0,
+            "the struck ball moved on"
+        );
     }
 
     fn run() -> Vec<u64> {

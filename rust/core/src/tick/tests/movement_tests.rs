@@ -382,3 +382,40 @@ fn indexed_floor_drag_and_stable_rapier_contacts_reach_the_tick() {
     };
     assert!(run(true) > run(false));
 }
+
+#[test]
+fn a_tick_redraws_a_moving_crate_without_copying_the_sleepers_shapes() {
+    // Review 1234: the intake's snapshot shares the solid-prop list. Held through the solve, it made the first
+    // redraw copy every sleeping crate's shape.
+    let mut scenario = Scenario::default();
+    // A contestant far off keeps the match running.
+    scenario.state.actors.insert(A, actor(Presence::Active));
+    scenario.body(BodyId::Actor(A), body(5000.0));
+    for (id, x, vx) in [(0, 0.0, 0.0), (1, 200.0, 0.0), (2, -6000.0, 100.0)] {
+        let mut prop = body(x);
+        prop.params.kind = KIND_PROP;
+        prop.params.pose[3] = vx;
+        scenario.body(BodyId::Prop(id), prop);
+    }
+    let mut game = scenario.start(4217, 400);
+    let movement = Movement::default();
+    for _ in 0..120 {
+        game.step(&movement).expect("a tick");
+    }
+    assert!(
+        game.bodies.pose(BodyId::Prop(0)).unwrap().sleeping,
+        "the resting crate sleeps"
+    );
+    assert!(
+        !game.bodies.pose(BodyId::Prop(2)).unwrap().sleeping,
+        "the moving crate is awake"
+    );
+    let list = game.bodies.prop_shapes_list();
+    let tick = game.step(&movement).expect("a tick");
+    drop(tick);
+    assert_eq!(
+        game.bodies.prop_shapes_list(),
+        list,
+        "the tick copied the shape list"
+    );
+}
