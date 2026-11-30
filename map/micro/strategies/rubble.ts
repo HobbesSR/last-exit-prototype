@@ -11,6 +11,7 @@ import type { Shape } from '../../../shared/shape.ts';
 import type { ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for rubble debris fields (`rubble`, 11.1 §5.5, 54).
@@ -96,6 +97,10 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
 
   const walls = commitPerimeterWalls(canvas, perimeterWalls(brief, { label: 'hint-wall', kind: 'ruin-wall', avoid: [...approaches, ...debris], appearance: RUBBLE_DEBRIS_WEATHERED }), { passOver: true });
   const elements = [...canvas.elements];
-  const loot = cellLoot(brief, createRegionMask(brief), [...debris, ...walls.shapes], 3);
+  const loot = isExplicitLootMode(brief)
+    ? (brief.cells.length >= 30 && draw(brief.seed, 0, 0, 3) < 0.35
+        ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['weapon', 'consumable'], spots: ['alcove'], minEnclosure: 2, count: 1 }])
+        : [])
+    : cellLoot(brief, createRegionMask(brief), [...debris, ...walls.shapes], 3);
   return builtRegion(brief, elements, loot, [], { squeezeDebris, hintWalls: walls.shapes.length });
 }

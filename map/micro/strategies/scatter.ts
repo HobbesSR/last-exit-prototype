@@ -14,6 +14,7 @@ import { compareCells } from '../../kernel/cell.ts';
 import { buildOpen } from './open.ts';
 import { draw } from '../random.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode } from '../loot.ts';
 export { draw } from '../random.ts';
 
 /** A piece `sitePiecesPerCell` may try at a cell: its name for the label, and how to place it at the origin. */
@@ -48,6 +49,7 @@ export function sitePiecesPerCell(canvas: SitingCanvas,random: RegionRandom, den
 /** A themed fill too fragmented for structures can still offer zone loot in its usable patches. */
 export function unfilledRegion(brief: RegionBrief, channel: number): BuiltRegion {
   const result = buildOpen(brief);
+  if (isExplicitLootMode(brief)) return result;
   result.loot = cellLoot(brief, createFillMask(brief), [], channel);
   result.manifest.loot = result.loot.length;
   return result;

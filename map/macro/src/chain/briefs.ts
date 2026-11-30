@@ -168,6 +168,9 @@ export const briefs: MacroStages["briefs"] = (layout, resolved, layoutRegions, z
     const hints = hintedRuns(cells, resolved, owners, self);
     if (hints.length) brief.hints = hints;
     if (rule.params) brief.parameters = { ...rule.params };
+    if (library.lootContainers === true && brief.parameters?.lootContainers === undefined) {
+      brief.parameters = { ...brief.parameters, lootContainers: true };
+    }
     if (rule.coreElements) brief.coreElements = Object.fromEntries(Object.entries(rule.coreElements).map(([kind, count]) =>
       [kind, resolveCount(count, layout.params)])) as Partial<Record<CoreElementKind, number>>;
     return brief;

@@ -3,9 +3,10 @@ import { circle, rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { elementShapes, findRegionRoute, shapesOverlap } from '../geometry.ts';
-import { rng } from '../random.ts';
+import { draw, rng } from '../random.ts';
 import { boundaryBoxFilter, boxesAgainstHints, hintedCells } from '../hints.ts';
 import { ROUTED_PORTAL_LIMIT, liveCord, portalApproaches, sitePiecesPerCell, withPerimeterWalls } from './scatter.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import { microMetrics } from '../metrics.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { COVER_PIECE, COVER_PIECES, type CoverPieceName } from '../placeables/cover-piece.ts';
@@ -154,7 +155,17 @@ function densityOf(brief: RegionBrief): number {
  */
 export function buildCover(brief: RegionBrief): BuiltRegion {
   // Walls go last, so the fallback still runs when the lattice placed nothing (#852).
-  return withPerimeterWalls(brief, fallbackCover(brief, sitedCover(brief).region, densityOf(brief)), 'Cover');
+  const result = withPerimeterWalls(brief, fallbackCover(brief, sitedCover(brief).region, densityOf(brief)), 'Cover');
+  if (!isExplicitLootMode(brief)) return result;
+  const loot = placeExplicitLoot(brief, result.elements, [
+    ...(brief.cells.length >= 72
+      ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: 1 }]
+      : []),
+    ...(brief.cells.length >= 24 && draw(brief.seed, 0, 0, 701) < 0.35
+      ? [{ id: 'supply', table: 'general' as const, labels: ['weapon', 'consumable', 'battery'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: 1 }]
+      : []),
+  ]);
+  return builtRegion(brief, result.elements, loot, result.coreElements);
 }
 
 /**
@@ -208,15 +219,18 @@ export function sitedCover(brief: RegionBrief): { region: BuiltRegion } {
   const placed: SitingCanvas = coordinator ?? canvas;
 
   const zones = new Map(brief.zones.flatMap(zone => zone.cells.map(c => [`${c.x},${c.y}`, zone] as const)));
-  const lootRandom = rng(brief.seed, `${brief.id}:cover-loot`), loot: LootSite[] = [];
-  const lootOwned = new Set(brief.cells.map(c => `${c.x},${c.y}`));
-  const standing = (x: number, y: number) => {
-    for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (!lootOwned.has(`${i},${j}`)) return false;
-    return placed.spaced(cellBox(x - 1, y - 1, 3, 3));
-  };
-  for (const cell of cells) {
-    const zone = zones.get(`${cell.x},${cell.y}`)!, roll = lootRandom.next(), jx = lootRandom.next(), jy = lootRandom.next();
-    if (roll < zone.lootChance && standing(cell.x, cell.y)) loot.push({ x: (cell.x + 0.35 + jx * 0.3) * size, y: (cell.y + 0.35 + jy * 0.3) * size, tier: zone.tier });
+  const loot: LootSite[] = [];
+  if (!isExplicitLootMode(brief)) {
+    const lootRandom = rng(brief.seed, `${brief.id}:cover-loot`);
+    const lootOwned = new Set(brief.cells.map(c => `${c.x},${c.y}`));
+    const standing = (x: number, y: number) => {
+      for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (!lootOwned.has(`${i},${j}`)) return false;
+      return placed.spaced(cellBox(x - 1, y - 1, 3, 3));
+    };
+    for (const cell of cells) {
+      const zone = zones.get(`${cell.x},${cell.y}`)!, roll = lootRandom.next(), jx = lootRandom.next(), jy = lootRandom.next();
+      if (roll < zone.lootChance && standing(cell.x, cell.y)) loot.push({ x: (cell.x + 0.35 + jx * 0.3) * size, y: (cell.y + 0.35 + jy * 0.3) * size, tier: zone.tier });
+    }
   }
 
   const elements = [...placed.elements];

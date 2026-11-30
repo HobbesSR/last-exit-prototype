@@ -15,6 +15,8 @@ export type { Cell, Hint, HintStated, RegionMask, RegionRandom, BuiltRegion, Por
 // Placement.
 export { spreadPoints } from './placement.ts';
 export type { SpreadPointOptions, SpreadPointResult } from './placement.ts';
+export { createLootField, findStructureCentres, findAlcoveSpots, findHallwayEndSpots, placeExplicitLoot, isExplicitLootMode } from './loot.ts';
+export type { LootCandidate, LootField, LootFieldOptions, LootPlacementRequest, LootSpotKind } from './loot.ts';
 
 // Portals.
 export { portalStands, validatePortalReach } from './portals.ts';

@@ -8,6 +8,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for `departure` extraction thresholds & hunter launch apparatus (11.1 §5.2, §5.5, 54).
@@ -173,13 +174,19 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
       } : {}),
     };
   } : undefined;
-  const { elements, loot } = coverAround(brief, [
+  const { elements, loot: legacyLoot } = coverAround(brief, [
     ...exits.map(point => ({ ...point, radius: clearance.contestant })),
     ...hunters.map(point => ({ ...point, radius: clearance.hunter })),
   ], root, {
     pieceAppearance: (_piece, index) => index % 2 === 0 ? DEPARTURE_CIVIC_COVER_APPEARANCE : DEPARTURE_HUNTER_RIG_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),
   });
+  const loot = isExplicitLootMode(brief)
+    ? placeExplicitLoot(brief, elements, [
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'cover'], count: 1 },
+        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: 1 },
+      ], { coreElements })
+    : legacyLoot;
 
   return builtRegion(brief, elements, loot, coreElements);
 }

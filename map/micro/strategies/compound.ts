@@ -22,6 +22,7 @@ import { createBuilderCanvas } from '../canvas.ts';
 import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
 import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import { buildCompoundCourt } from './compound-court.ts';
 import { buildCompoundExterior } from './compound-exterior.ts';
 
@@ -343,7 +344,13 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   const pieces: Shape[] = elements.flatMap(element => elementShapes(element, true));
   delegateYard(brief, [site, ...exterior.boxes], [...steps, ...exterior.steps], elements, context, observeYard);
   brief = context.brief;
-  const loot = cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
+  const loot = isExplicitLootMode(brief)
+    ? placeExplicitLoot(brief, elements, [
+        { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: 2 },
+        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: 2 },
+      ])
+    : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
   return builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length });
 }
 
@@ -400,7 +407,8 @@ function yardOffers(brief: RegionBrief, reserved: Set<string>, diagnostics: Comp
       const hasFillPocket = cells.some(c => [0, 1, 2].every(dy => [0, 1, 2].every(dx =>
         c.x + dx < x + w && c.y + dy < y + h && fill.has(c.x + dx, c.y + dy))));
       if (!hasFillPocket) { diagnostics.filtered++; continue; }
-      offers.push({ key: `yard:${id}`, cells, type: 'cover', reasonTags: ['unused-exterior-yard'] });
+      offers.push({ key: `yard:${id}`, cells, type: 'cover', reasonTags: ['unused-exterior-yard'],
+        ...(brief.parameters?.lootContainers === true ? { parameters: { lootContainers: true } } : {}) });
       if (offers.length === 48) return offers;
     }
   }
