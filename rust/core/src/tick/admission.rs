@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::output::{Changes, Discontinuity, Pose};
 use super::presentation::Presentation;
 use super::{
-    ActorId, ActorKind, BodyId, BodySpec, ContainerId, Entity, HookId, HookPhase, ItemId, Point, Presence,
-    ProjectileId, State, Status, TrapId,
+    ActorId, ActorKind, BodyId, BodySpec, ContainerId, Entity, HookId, HookPhase, ItemId, Point,
+    Presence, ProjectileId, State, Status, TrapId,
 };
 use crate::math::hypot;
 use crate::physics::{SHAPE_BOX, SHAPE_CIRCLE};

@@ -35,7 +35,7 @@ test('the opt-in room records spent inputs and keeps the same actor through a li
   const { h, room, owner, dev, spectator, writer } = await optInRoom();
   try {
     const first = writer.frames[0];
-    assert.equal(writer.header.schema, 26);
+    assert.equal(writer.header.schema, 27);
     assert.equal(writer.header.setup.portalGraph, null);
     assert.equal(writer.header.botPlannerVersion, 1);
     assert.deepEqual(first.commands.map(c => c.type), ['join', 'start']);
@@ -263,7 +263,7 @@ test('the threaded host archives authored loot and the planner graph beside stor
     service.receive(owner, { type: 'finish' });
     await waitFor(events.get('saved').promise);
     const archive = readArchive(await readFile(path.join(dir, `${room.id}.json.gz`)));
-    assert.equal(archive.schema, 26);
+    assert.equal(archive.schema, 27);
     assert.ok(archive.setup.items.length > 0, 'the generated setup includes authored loot');
     assert.deepEqual(archive.setup.items, authoredItems);
     const { owner: graphOwner } = portalGraphOf(map);
@@ -342,6 +342,10 @@ test('a graphless replay restores the opening seats and measurements and reports
   await assert.rejects(reconstructReplayStart({ ...archive, schema: 24, setup: { items: archive.setup.items } }),
     /Missing replay setup\.portalGraph/);
   await assert.rejects(reconstructReplayStart({ ...archive, frames: [] }), /Missing replay opening frame/);
+  // Schema 27 only adds container bodies (#1468), so a schema 26 archive still rebuilds; others are refused.
+  const older = await reconstructReplayStart({ ...archive, schema: 26 });
+  older.dispose();
+  for (const schema of [25, 28]) await assert.rejects(reconstructReplayStart({ ...archive, schema }), /Unsupported replay schema/);
   await assert.rejects(reconstructReplayStart({ ...archive, version: 'last-exit-0.7' }), /Unsupported replay rules/);
   await assert.rejects(reconstructReplayStart({ ...archive, contentId: 'missing-content' }), /Unknown content id/);
   await assert.rejects(reconstructReplayStart({ ...archive, botPlannerVersion: 2 }), /Unsupported replay bot planner/);

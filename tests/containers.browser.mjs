@@ -40,13 +40,29 @@ try {
     // Off camera, nothing is drawn; a lowered level of detail and a plain body still draw.
     draw([body(5, 'gun-case', false, 5000, 5000, 0)]); const offscreen = calls - drawn;
     drawContainers(g, new Map([{ ...closedStar[1], x: 160, y: 90, id: 6 }].map(b => [b.id, b])), { ...view, lowLod: true });
-    return { looks, drawn, offscreen };
+    // The HUD's open hint reads only the cases the view shows (#1468, review 1230). A sight boundary stops at a wall at
+    // x = 150: the case at 130 is seen, the one at 175 is hidden though both are in reach of a contestant at 145.
+    const { visibleBodies, openableCase } = await import('/frame-drawing.js');
+    const me = { x: 145, y: 100 };
+    const seenCase = body(7, 'gun-case', false, 130, 100, 0)[1], hiddenCase = body(8, 'gun-case', false, 175, 100, 0)[1];
+    const sightTo = wall => {
+      const points = [{ x: 0, y: 0 }, { x: wall, y: 0 }, { x: wall, y: 200 }, { x: 0, y: 200 }];
+      const inside = (x, y) => x >= 0 && x <= wall && y >= 0 && y <= 200;
+      return { fogged: true, sight: { eye: me, points, bounds: { x: 0, y: 0, width: 400, height: 200 } }, concealed: () => false, lit: inside };
+    };
+    const shown = (wall, cases) => [...visibleBodies({ bodies: cases }, new Map(), null, sightTo(wall)).values()];
+    const hint = (wall, cases) => openableCase(shown(wall, cases), me)?.id ?? null;
+    const hud = { behindWall: hint(150, [hiddenCase]), seenBeside: hint(150, [hiddenCase, seenCase]), wallGone: hint(400, [hiddenCase]),
+      openedIgnored: hint(400, [{ ...hiddenCase, owner: { ...hiddenCase.owner, opened: true } }]) };
+    return { looks, drawn, offscreen, hud };
   });
   assert.ok(result.drawn > 20, 'all four draw');
   assert.equal(result.offscreen, 0, 'an off-camera container is skipped');
   const kinds = Object.values(result.looks);
   assert.equal(new Set(kinds).size, 4, 'closed and opened, gun and starred, all look different');
+  assert.deepEqual(result.hud, { behindWall: null, seenBeside: 7, wallGone: 8, openedIgnored: null },
+    'the open hint names only a shown, unopened case in reach');
   await page.screenshot({ path: 'test-results/containers.png', clip: { x: 0, y: 0, width: 640, height: 360 } });
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, browser: browser.version(), checks: ['four looks drawn and distinct', 'off-camera skipped', 'no page errors'] }));
+  console.log(JSON.stringify({ passed: true, browser: browser.version(), checks: ['four looks drawn and distinct', 'off-camera skipped', 'hint only for shown cases', 'no page errors'] }));
 } finally { await browser.close(); await server.close(); }

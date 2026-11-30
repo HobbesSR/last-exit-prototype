@@ -43,6 +43,15 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 27: loot containers (#1468)
+
+A frame's physics bodies may include loot containers. Their owner is `{ kind: 'container', containerId, variant, opened }`,
+with `containerId` the container's number in map order and `variant` `gun-case` or `starred-case`. A recording's map
+keeps `GameMap.containers`, including each container's table and labels, which the live public payload withholds. The
+change is additive, so the reader floor stays 20. A reader built before it shows a container as an unowned prop body.
+Replay reconstruction (`server/replay-start.js`) accepts schemas 26 and 27 (`CORE_FRAMES_SCHEMA` up to
+`TICK_RECORDING_SCHEMA`). A schema 26 archive holds no containers, so its frames are unchanged under 27.
+
 ## Schema 26: frames from the core's output (#1344)
 
 Frames are built from the core's completed ticks by the frame store (`shared/simulation/tick-frame.ts`,
@@ -303,6 +312,7 @@ The schema history, with the sections that explain each step:
 
 | Schema | Added | `minSchema` written |
 | --- | --- | --- |
+| 27 | Loot container bodies and the map's containers (#1468) | unchanged |
 | 26 | Frames built from the core's output: fixed player field order, no receive-boundary internals (#1344) | unchanged |
 | 25 | Exact planner portal graph in `setup.portalGraph` (#1284) | unchanged |
 | 24 | Authored loot in `setup.items` (#1284) | unchanged |

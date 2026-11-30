@@ -102,6 +102,17 @@ export function visibleBodies(state, playersById, viewer, view) {
   }).map(body => [body.id, body]));
 }
 
+/** How near a contestant's centre must be to a container's to open it: the core's `CONTAINER_REACH` (#1468). */
+export const CONTAINER_REACH = 60;
+
+/**
+ * The unopened loot container a contestant could open, among the cases this view decided to show (`visibleBodies`),
+ * so the HUD never hints at a case the arena hides behind a wall or roof. A hint only: the core decides (#1468).
+ */
+export function openableCase(cases, me) {
+  return cases.find(b => b.owner?.kind === 'container' && !b.owner.opened && Math.hypot(b.x - me.x, b.y - me.y) < CONTAINER_REACH);
+}
+
 export function drawTethers(g, tethers, bodies, { fogged, lit, nearView }) {
   for (const tether of tethers) {
     const a = bodies.get(tether.a), b = bodies.get(tether.b);

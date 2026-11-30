@@ -385,6 +385,8 @@ export function makeArenaScene(api) {
       count('work.eventLights', eventLights.length);
       const playersById = new Map(state.players.map(player => [player.playerIdx ?? player.id, player]));
       const bodies = visibleBodies(state, playersById, viewer, view);
+      // The cases this view shows; the HUD's open hint reads these, never the admitted bodies (#1468).
+      this.visibleCases = [...bodies.values()].filter(body => body.owner?.kind === 'container');
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);

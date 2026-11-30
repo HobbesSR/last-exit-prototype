@@ -32,7 +32,8 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
   // Island names come from owners, never from wire body IDs: those are keyed per match (#1164),
   // and the island orders bodies by name, so naming by ID would make insertion order and contact order,
   // and possibly results, differ from match to match. Unowned (legacy) bodies keep their own ID.
-  const bodyName = b => b.owner?.kind === 'actor' ? `actor:${b.owner.playerIdx}` : b.owner?.kind === 'prop' ? `prop:${b.owner.propId}` : String(b.id);
+  const bodyName = b => b.owner?.kind === 'actor' ? `actor:${b.owner.playerIdx}` : b.owner?.kind === 'prop' ? `prop:${b.owner.propId}`
+    : b.owner?.kind === 'container' ? `container:${b.owner.containerId}` : String(b.id);
   const proxiesFor = frame => frame.bodies.filter(b => b.id !== own.id && b.owner?.kind !== 'item' && b.itemId === undefined && near(b));
   // Inputs are reconciled by their stamps (#1096): the frame for tick T has spent, or discarded,
   // everything stamped T or earlier, and will spend each later stamp on its own tick.

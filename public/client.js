@@ -240,7 +240,7 @@ function updateHUD() {
     presentation: displayPresentation(), hz: replayController.active() ? replayController.hz() : HZ,
     selection: inputController.selection(), transit: transitChoices(),
     visibility: { directed: directed(), fogged: directed() && director.fog() && !!director.followId(), viewer: director.viewer(), deferMinimap: minimapPending },
-    discovery: room.discovered()
+    discovery: room.discovered(), visibleCases: scene?.visibleCases ?? []
   });
   showPlayerHud();
 }

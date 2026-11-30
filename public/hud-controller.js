@@ -6,6 +6,7 @@ import { seesActor } from '/shared/view.ts';
 import { carriedCell, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { slotPresentation } from '/equipment-ui.js';
+import { openableCase } from '/frame-drawing.js';
 import * as profiler from '/shared/profiler.ts';
 import { $, HZ, kitName, kitSkill, tickRate, time, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
 
@@ -132,7 +133,7 @@ export function createHUDController(actions) {
     if (e.target.closest('[data-tip]')) e.preventDefault();
   });
   // `presentation` is the displayed match's content descriptor, null when unknown; `hz` its tick rate.
-  function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
+  function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, visibleCases = [], presentation = SHIPPED_PRESENTATION, hz = HZ }) {
     const me = state.players.find(p => p.id === playerId) || (view === 'replay' ? state.players[0] : null);
     // Every countdown divides by the displayed match's rate, never the shipped HZ (#427).
     const rate = tickRate(hz);
@@ -250,8 +251,8 @@ export function createHUDController(actions) {
       const nearbyDoor = nearbyGate(arenaMap, me, { accepts: g => g.kind === 'door', order: 'map' });
       if (nearbyDoor) setText($('interact-label'), nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN');
       
-      // An unopened loot container in reach (60, as the core's interaction reads it); gladiators cannot open one (#1468).
-      const nearbyCase = !gladiator && !nearbyDoor && (state.bodies || []).some(b => b.owner?.kind === 'container' && !b.owner.opened && Math.hypot(b.x - me.x, b.y - me.y) < 60);
+      // An unopened loot container in reach among the cases the arena shows; gladiators cannot open one (#1468).
+      const nearbyCase = !gladiator && !nearbyDoor && !!openableCase(visibleCases, me);
       if (nearbyCase) setText($('interact-label'), 'OPEN');
       const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : nearbyCase ? 'Open case (E)' : 'Use / charge / extract / transit (E)';
       if ($('interact').dataset.tip !== interactTip) $('interact').dataset.tip = interactTip;
