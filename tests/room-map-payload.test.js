@@ -41,6 +41,7 @@ test('static JSON is prepared privately; dynamic fields and extensions are fresh
     buildings: [], obstacles: [], gates: [gate('g', false)], hazards: [], gaps: [], stations: [],
     chargers: [], sensors: [], items: [item('i', 1)], traps: [{ id: 't', x: 2 }],
     entry: { x: 0, y: 1 }, exit: { x: 19, y: 1 }, spawns: [], physicsProps: [{ id: 'crate', x: 2, y: 3 }],
+    containers: [{ id: 'case', x: 4, y: 3, kind: 'gun-case', table: 'general', labels: ['weapon'] }],
     extension: { label: 'first' }
   };
   const prepared = await prepareMapPayload(map, async () => {});
@@ -71,6 +72,9 @@ test('static JSON is prepared privately; dynamic fields and extensions are fresh
   const recording = read({ ...map, items: [item('i', 2)], gates: [gate('g', false)], traps: [{ id: 't' }] });
   assert.equal(Object.hasOwn(publicView, 'physicsProps'), false);
   assert.equal(Object.hasOwn(recording, 'physicsProps'), true);
+  // A container's place and roll are the server's: players learn of one only through its projected body (#1468).
+  assert.equal(Object.hasOwn(publicView, 'containers'), false);
+  assert.equal(Object.hasOwn(recording, 'containers'), true);
   assert.equal(Object.hasOwn(publicView, 'traps'), true);
   assert.equal(publicView.traps.length, 0);
 });

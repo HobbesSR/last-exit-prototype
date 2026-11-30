@@ -344,7 +344,10 @@ item catalogue. A container is a pushable floor body, not an item. Actors push i
 like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hooks or to placement
 clearance, so its own contents can land where it stands. Its body dimensions and mass are
 placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps
-whether each container is open (`TickFrames` records). Containers count against the 128 dynamic-body guard for now.
+whether each container is open (`TickFrames` records). A container lying in a doorway keeps a gate from closing, as a crate does. Containers count against
+the 128 dynamic-body guard for now. The setup refuses a map whose opening (active actors, placed items,
+props and containers) holds more moving bodies than the guard. The map payload sent to players never
+includes the container list or its rolls. A player learns of a container only through its body.
 Simulating bodies only near activity, and measuring a higher guard, are #1469.
 
 An active contestant opens an unopened container within reach (60 units, a placeholder) and line

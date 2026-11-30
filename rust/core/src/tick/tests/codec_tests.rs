@@ -1403,3 +1403,52 @@ fn arranged_knowledge_names_contestants_in_actor_order_and_gates_of_the_map() {
     );
     assert!(!refused(vec![know(C, vec![]), know(A, vec![])]));
 }
+
+#[test]
+fn a_setup_whose_opening_exceeds_the_dynamic_body_ceiling_is_refused() {
+    // The sample's actors and static bodies, with the rest of the opening made of `count` containers.
+    let with_cases = |count: usize| {
+        let mut setup = sample_setup();
+        setup.state.containers.clear();
+        setup.state.items.clear();
+        setup.bodies.retain(|(id, spec)| {
+            matches!(id, BodyId::Actor(_)) || spec.params.kind == crate::physics::KIND_STATIC
+        });
+        for i in 0..count as u32 {
+            let id = ContainerId(i);
+            setup.state.containers.insert(
+                id,
+                Container {
+                    kind: ContainerKind::GunCase,
+                    opened: false,
+                    roll: ContainerRoll {
+                        key: format!("case-{i}"),
+                        weights: [1.0, 0.0, 0.0, 0.0, 0.0],
+                        labels: vec!["weapon".into()],
+                    },
+                },
+            );
+            let mut case = body(f64::from(i) * 40.0);
+            case.params.kind = crate::physics::KIND_PROP;
+            setup.bodies.push((BodyId::Container(id), case));
+        }
+        setup
+    };
+    let base = with_cases(0);
+    let active = base
+        .bodies
+        .iter()
+        .filter(|(id, _)| matches!(id, BodyId::Actor(actor) if base.state.active(*actor)))
+        .count();
+    let room = super::super::solve::MAX_DYNAMIC - active;
+    assert!(
+        Setup::decode(&with_cases(room).encode()).is_ok(),
+        "at the ceiling"
+    );
+    assert_eq!(
+        Setup::decode(&with_cases(room + 1).encode())
+            .err()
+            .map(|e| e.what),
+        Some("the opening holds more moving bodies than the dynamic-body ceiling")
+    );
+}

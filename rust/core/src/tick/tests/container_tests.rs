@@ -196,3 +196,36 @@ fn an_impulse_moves_a_container_and_it_is_no_solid_prop() {
     assert!(tick.changes.poses.contains_key(&BodyId::Container(CASE)));
     assert!(game.position(BodyId::Container(CASE)).unwrap()[0] > 0.0);
 }
+
+#[test]
+fn a_case_pushed_into_an_open_gate_keeps_it_from_closing() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    let gate = GateId(0);
+    scenario.state.gates.insert(
+        gate,
+        Gate {
+            building: None,
+            open: true,
+            door: true,
+            position: [70.0, 0.0],
+            ..Gate::default()
+        },
+    );
+    let mut door = body(70.0);
+    door.params.kind = crate::physics::KIND_STATIC;
+    door.shape = SHAPE_BOX;
+    door.dimensions = [2.0, 20.0];
+    scenario.body(BodyId::Gate(gate), door);
+    // The case lies across the doorway: not a solid prop, but a body the closing door would pass through.
+    add_container(&mut scenario, CASE, 70.0, WEAPONS, "weapon");
+    let mut game = scenario.start(50, 10);
+    open(&mut game, A, 1, Some(Target::Gate(gate)));
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(tick.changes.events.iter().any(|event| event.fact
+        == Fact::Rejected {
+            actor: A,
+            reason: Rejection::GateOccupied(gate)
+        }));
+    assert!(game.state().gates[&gate].open);
+}

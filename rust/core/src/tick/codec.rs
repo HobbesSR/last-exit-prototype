@@ -2628,6 +2628,25 @@ impl Setup {
         {
             return r.fail("the containers and their body rows disagree");
         }
+        // The opening's moving bodies as `try_start` inserts them, held to the ceiling every later placement keeps
+        // (`placement.rs`): active actors, placed items, props and containers. Unplaced items wait for placement.
+        let opening_dynamic = bodies
+            .iter()
+            .filter(|(id, spec)| {
+                spec.params.kind != crate::physics::KIND_STATIC
+                    && match id {
+                        BodyId::Actor(actor) => state.active(*actor),
+                        BodyId::Item(item) => state
+                            .items
+                            .get(item)
+                            .is_none_or(|item| item.unplaced_at.is_none()),
+                        _ => true,
+                    }
+            })
+            .count();
+        if opening_dynamic > super::solve::MAX_DYNAMIC {
+            return r.fail("the opening holds more moving bodies than the dynamic-body ceiling");
+        }
         let count = r.count(SURFACE_ROW)?;
         let surfaces = (0..count)
             .map(|_| get_surface(&mut r))

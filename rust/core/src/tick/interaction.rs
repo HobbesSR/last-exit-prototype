@@ -741,7 +741,7 @@ fn gate_occupied(state: &State, view: ClaimView<'_>, gate: GateId) -> bool {
             hypot(px - px.clamp(x, x + w), py - py.clamp(y, y + h))
                 < view.solved.radius(body).expect("solved actor")
         })
-        || view.bodies.props_overlap_box(bounds)
+        || view.bodies.floor_bodies_overlap_box(bounds)
 }
 
 fn reject(commit: &mut Commit, actor: ActorId, reason: Rejection) {
