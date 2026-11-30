@@ -424,7 +424,7 @@ impl<'a> Field<'a> {
                 point,
                 point,
                 radius,
-                &self.view.solved.solid_props,
+                self.view.solved.solid_props,
                 |index| self.gate_open(index),
             )
             .is_finite()

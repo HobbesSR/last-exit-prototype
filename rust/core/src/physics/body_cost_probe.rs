@@ -2,9 +2,9 @@
 //!
 //! A timing probe, not a test: `cargo test --release -p last-exit-core body_cost -- --ignored --nocapture`, from
 //! `rust/`. Four worlds hold the same 11 moving actors and static map. Three also hold the same crates at rest:
-//! - `full` steps them as the tick does today: every crate is a dynamic row, so the wrapper's per-substep passes
-//!   (motors, speed caps, positions) visit it;
-//! - `skip` leaves them asleep in Rapier, but out of the rows;
+//! - `full` gives every crate a row, as the tick did before #1469, so the step's per-substep passes (motors, speed
+//!   caps, positions) visit it;
+//! - `skip` leaves them asleep in Rapier and out of the rows, as the tick does now: the step visits only the awake;
 //! - `disabled` turns their bodies off (`RigidBody::set_enabled(false)`), out of the rows;
 //! - `removed` has no crates.
 //!
@@ -41,7 +41,11 @@ fn body(
         damping,
         groups,
     };
-    world.add_body(&params, shape, a, b, &[]).expect("a body")
+    let slot = world.add_body(&params, shape, a, b, &[]).expect("a body");
+    if kind != KIND_STATIC {
+        world.set_limits(slot, 768.0, 0.0);
+    }
+    slot
 }
 
 /// A world of `statics` boxes on a 100-unit grid, 11 actors in one corner and `crates` crates at rest between the
@@ -94,8 +98,6 @@ fn tick(world: &mut World, actors: &[u32], rows: &[u32], tick: usize) {
             if moving { speed } else { 0.0 },
             0.0,
             if moving { 2000.0 } else { 0.0 },
-            768.0,
-            0.0,
         ]);
     }
     let out = world.step(count, 0, 0, 0);

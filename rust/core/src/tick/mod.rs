@@ -59,7 +59,8 @@ pub use output::{Changes, Discontinuity, Pose, Snapshot};
 pub use placement::DropTuning;
 pub use rewind::{RewindFrame, RewindHistory, Rewound};
 pub use solve::{
-    BeforeSolve, BodySpec, Contact, ContactKind, Motor, Path, PredictionIsland, Solved, Tether,
+    AfterSolve, BeforeSolve, BodySpec, Contact, ContactKind, Motor, Path, PredictionIsland, Solved,
+    Tether,
 };
 pub use state::*;
 
@@ -120,7 +121,7 @@ pub struct Intake {
 
 pub struct ResolveView<'a> {
     pub start: View<'a>,
-    pub solved: &'a Solved,
+    pub solved: AfterSolve<'a>,
     pub launched_projectiles: &'a BTreeMap<(ActorId, u32), Projectile>,
     history: &'a RewindHistory,
 }
@@ -145,7 +146,7 @@ impl<'a> ResolveView<'a> {
 pub struct ClaimView<'a> {
     pub tick: Tick,
     pub seed: u64,
-    pub solved: &'a Solved,
+    pub solved: AfterSolve<'a>,
     pub geometry: &'a SweptMap,
     pub bounds: Option<[f64; 4]>,
     sight_gates: &'a GateSet,
@@ -634,7 +635,7 @@ impl Match {
         let effects = mechanics.resolve(
             ResolveView {
                 start: self.view(tick),
-                solved: &solved,
+                solved: AfterSolve::new(&solved, &self.bodies),
                 launched_projectiles: &writes.projectiles,
                 history: &self.history,
             },
@@ -1026,7 +1027,7 @@ impl Match {
         let view = ClaimView {
             tick,
             seed: self.seed,
-            solved,
+            solved: AfterSolve::new(solved, &self.bodies),
             geometry: &self.geometry,
             bounds: self.bounds,
             sight_gates: &self.sight_gates,
@@ -1083,7 +1084,7 @@ impl Match {
         self.carried.extend(
             apply::impulses(effects.impulses)
                 .into_iter()
-                .filter(|(body, _)| solved.path(*body).is_some() && !removed.contains(body))
+                .filter(|(body, _)| self.bodies.is_dynamic(*body) && !removed.contains(body))
                 .map(|(body, impulse)| Carried::Impulse { body, impulse }),
         );
         let mut synced = vec![synced];

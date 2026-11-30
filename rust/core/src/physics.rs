@@ -21,13 +21,16 @@ pub const SUBSTEPS: usize = 4;
 pub const DT: f64 = 0.0125;
 
 /// Values per entry in each section of the step input written by `Bodies`.
-pub const DYNAMIC_STRIDE: usize = 7;
+pub const DYNAMIC_STRIDE: usize = 5;
 pub const PUSH_STRIDE: usize = 3;
 pub const CONSTRAINT_STRIDE: usize = 13;
 /// Values per output event.
 pub const EVENT_STRIDE: usize = 4;
-/// The step's output header: status, failing dynamic index, event count, broken constraint count.
-pub const HEADER: usize = 4;
+/// The step's output header: status, failing row index, event count, broken constraint count, stepped bodies.
+pub const HEADER: usize = 5;
+/// Values per stepped body in the step's output: slot, the pose before the step (`pose`'s seven words), then its
+/// position before the first substep and after each one.
+pub const STEPPED_STRIDE: usize = 1 + 7 + 2 * (SUBSTEPS + 1);
 
 /// The step stops if a speed cap finds a nonfinite linear or angular speed.
 pub const STEP_NONFINITE_SPEED: u32 = 1;
@@ -52,9 +55,16 @@ struct Slot {
     drag: floor_drag::Class,
     /// The damping last set, `[linear, angular]`, with zero as the default.
     damping: [f64; 2],
+    /// The speed cap and the radius of its rotation's tip (`set_limits`); none until set.
+    limit: f64,
+    tip: f64,
 }
 
 type Event = (ColliderHandle, ColliderHandle, bool);
+
+/// A body a step visits: its slot, its pose before the step, and its position before the first substep and after
+/// each one.
+type Visit = (u32, [f64; 7], [[f64; 2]; SUBSTEPS + 1]);
 
 /// Collision events in the order Rapier reports them, as rapier.js's event queue kept them.
 #[derive(Default)]
@@ -120,9 +130,15 @@ pub struct World {
     free_slots: Vec<u32>,
     /// The floors and damping profiles for this solve.
     floor: Option<Floor>,
-    /// The live slots floor drag applies to, in slot order: at most the dynamic bodies, never the
-    /// map's thousands of colliders.
-    dragged: Vec<u32>,
+    /// The pose words of each body a step left asleep, by slot: the pose it keeps until something wakes it. A step
+    /// visits only the bodies Rapier holds awake, the rows it is given and the bodies woken during it (#1469).
+    rest: std::collections::BTreeMap<u32, [f64; 7]>,
+    /// Bodies added, posed or woken since the last step. Rapier's active set learns of them only inside its next
+    /// step, so a step visits them from its start.
+    touched: std::collections::BTreeSet<u32>,
+    /// The step that last visited each slot, so a body woken mid-step joins once.
+    visited: Vec<u32>,
+    steps: u32,
     /// Step input rows written by `Bodies`.
     input: Vec<f64>,
     /// The last result: a step's, a pose's or the debug contacts'.
@@ -241,7 +257,10 @@ impl World {
             slots: Vec::new(),
             free_slots: Vec::new(),
             floor: None,
-            dragged: Vec::new(),
+            rest: std::collections::BTreeMap::new(),
+            touched: std::collections::BTreeSet::new(),
+            visited: Vec::new(),
+            steps: 0,
             input: Vec::new(),
             output: Vec::new(),
         }
@@ -270,6 +289,7 @@ impl World {
         let [x, y, angle, vx, vy, omega] = params.pose;
         let [mass, friction, restitution] = params.material;
         let mut collider = shape(shape_kind, a, b, vertices)?;
+        let slot = self.free_slots.pop().unwrap_or(self.slots.len() as u32);
         let body = if params.map_geometry {
             *self
                 .geometry
@@ -281,6 +301,7 @@ impl World {
                 RigidBodyBuilder::dynamic()
             };
             let mut builder = builder
+                .user_data(u128::from(slot))
                 .translation(vector(x, y))
                 .rotation(angle as Real)
                 .linvel(vector(vx, vy))
@@ -302,7 +323,6 @@ impl World {
         if params.map_geometry {
             collider = collider.translation(vector(x, y)).rotation(angle as Real);
         }
-        let slot = self.free_slots.pop().unwrap_or(self.slots.len() as u32);
         let collider = collider
             .mass(mass as Real)
             .friction(friction as Real)
@@ -330,15 +350,16 @@ impl World {
             map_geometry: params.map_geometry,
             drag,
             damping: params.damping.map(|value| value.unwrap_or(0.0)),
+            limit: f64::INFINITY,
+            tip: 0.0,
         });
+        if !params.map_geometry && params.kind != KIND_STATIC {
+            self.touched.insert(slot);
+        }
         if slot as usize == self.slots.len() {
             self.slots.push(entry);
         } else {
             self.slots[slot as usize] = entry;
-        }
-        if drag != floor_drag::Class::None {
-            let at = self.dragged.partition_point(|&other| other < slot);
-            self.dragged.insert(at, slot);
         }
         Some(slot)
     }
@@ -368,10 +389,28 @@ impl World {
         }
         self.slots[slot as usize] = None;
         self.free_slots.push(slot);
-        self.dragged.retain(|&other| other != slot);
+        self.rest.remove(&slot);
+        self.touched.remove(&slot);
+    }
+
+    /// The speed cap a step holds the body to, and the radius at which its rotation counts against it.
+    pub fn set_limits(&mut self, slot: u32, limit: f64, tip: f64) {
+        let entry = self.slots[slot as usize]
+            .as_mut()
+            .expect("a live physics slot");
+        (entry.limit, entry.tip) = (limit, tip);
+    }
+
+    /// Have the next step visit a moving body from its start.
+    fn touch(&mut self, slot: u32) {
+        if self.bodies[self.slot(slot).body].is_dynamic() {
+            self.touched.insert(slot);
+        }
     }
 
     pub fn wake(&mut self, slot: u32) {
+        self.rest.remove(&slot);
+        self.touch(slot);
         self.body_mut(slot).wake_up(true);
     }
 
@@ -379,32 +418,52 @@ impl World {
         self.floor = Some(floor);
     }
 
-    /// Floor drag over every dynamic prop before the solve. Changing damping leaves sleepers asleep.
+    /// Floor drag over every awake or newly touched dynamic prop before the solve, in slot order. A sleeper was dragged where it lies
+    /// as it fell asleep (`step`), and nothing moves it until it wakes, so its damping is already the floor's.
     pub fn apply_floor_drag(&mut self) {
-        if let Some(floor) = &self.floor {
-            for &slot in &self.dragged {
-                let Some(entry) = self.slots[slot as usize].as_mut() else {
-                    continue;
-                };
-                let p = self.bodies[entry.body].translation();
-                let (x, y) = (f64::from(p.x) * SCALE, f64::from(p.y) * SCALE);
-                let Some(next) = floor.damping(entry.drag, x, y) else {
-                    continue;
-                };
-                let body = &mut self.bodies[entry.body];
-                if entry.damping[0] != next[0] {
-                    body.set_linear_damping(next[0] as Real);
-                }
-                if entry.damping[1] != next[1] {
-                    body.set_angular_damping(next[1] as Real);
-                }
-                entry.damping = next;
-            }
+        if self.floor.is_none() {
+            return;
         }
+        let mut awake: Vec<u32> = self
+            .islands
+            .active_bodies()
+            .map(|handle| self.bodies[handle].user_data as u32)
+            .chain(self.touched.iter().copied())
+            .collect();
+        awake.sort_unstable();
+        awake.dedup();
+        for slot in awake {
+            self.drag(slot);
+        }
+    }
+
+    /// Floor drag on one body at its current position. Changing damping leaves a sleeper asleep.
+    fn drag(&mut self, slot: u32) {
+        let Some(floor) = &self.floor else {
+            return;
+        };
+        let Some(entry) = self.slots[slot as usize].as_mut() else {
+            return;
+        };
+        let p = self.bodies[entry.body].translation();
+        let (x, y) = (f64::from(p.x) * SCALE, f64::from(p.y) * SCALE);
+        let Some(next) = floor.damping(entry.drag, x, y) else {
+            return;
+        };
+        let body = &mut self.bodies[entry.body];
+        if entry.damping[0] != next[0] {
+            body.set_linear_damping(next[0] as Real);
+        }
+        if entry.damping[1] != next[1] {
+            body.set_angular_damping(next[1] as Real);
+        }
+        entry.damping = next;
     }
 
     /// An explicit teleport: the pose, at rest, awake.
     pub fn set_pose(&mut self, slot: u32, x: f64, y: f64, angle: f64) {
+        self.rest.remove(&slot);
+        self.touch(slot);
         let body = self.body_mut(slot);
         body.set_translation(vector(x, y), true);
         body.set_rotation(Rotation::new(angle as Real), true);
@@ -414,10 +473,18 @@ impl World {
 
     /// `x, y, angle, vx, vy, omega, sleeping` in world units, in the output.
     pub fn pose(&mut self, slot: u32) -> &[f64] {
+        let values = self.pose_words(slot);
+        self.output.clear();
+        self.output.extend_from_slice(&values);
+        &self.output
+    }
+
+    /// `pose`'s words, read without the output buffer.
+    pub fn pose_words(&self, slot: u32) -> [f64; 7] {
         let entry = self.slot(slot);
         let body = &self.bodies[entry.body];
         let sleeping = f64::from(u8::from(body.is_sleeping()));
-        let values = if entry.map_geometry {
+        if entry.map_geometry {
             let collider = &self.colliders[entry.collider];
             let p = collider.translation();
             [
@@ -440,10 +507,7 @@ impl World {
                 f64::from(body.angvel()),
                 sleeping,
             ]
-        };
-        self.output.clear();
-        self.output.extend_from_slice(&values);
-        &self.output
+        }
     }
 
     /// The body's position and its external force accumulator, in world units.
@@ -522,7 +586,7 @@ impl World {
 
     fn cap_speeds(&mut self, dynamics: &[f64]) -> Result<(), (u32, usize)> {
         for (index, entry) in dynamics.as_chunks::<DYNAMIC_STRIDE>().0.iter().enumerate() {
-            let (limit, tip) = (entry[5], entry[6]);
+            let Slot { limit, tip, .. } = self.slot(entry[0] as u32);
             let body = self.body_mut(entry[0] as u32);
             let v = body.linvel();
             let (vx, vy) = (f64::from(v.x), f64::from(v.y));
@@ -596,14 +660,6 @@ impl World {
         }
     }
 
-    fn push_positions(&self, dynamics: &[f64], output: &mut Vec<f64>) {
-        for entry in dynamics.as_chunks::<DYNAMIC_STRIDE>().0 {
-            let p = self.bodies[self.slot(entry[0] as u32).body].translation();
-            output.push(f64::from(p.x) * SCALE);
-            output.push(f64::from(p.y) * SCALE);
-        }
-    }
-
     fn motors(&mut self, dynamics: &[f64]) {
         for entry in dynamics.as_chunks::<DYNAMIC_STRIDE>().0 {
             let body = self.body_mut(entry[0] as u32);
@@ -632,13 +688,18 @@ impl World {
 
     /// One game tick: `SUBSTEPS` native steps with the input's motors, forces, impulses and
     /// bounded constraints. The input holds, in order: `dynamic_count` rows of `slot, has motor,
-    /// motor x, motor y, accel, speed limit, tip radius`; `force_count` and `impulse_count` rows of
-    /// `slot, x, y`; `constraint_count` rows of `slot a, slot b, rope, max distance, rest length,
-    /// stiffness, damping, max force, break distance (NaN for none), anchor a x, y, anchor b x, y`.
+    /// motor x, motor y, accel`; `force_count` and `impulse_count` rows of `slot, x, y`;
+    /// `constraint_count` rows of `slot a, slot b, rope, max distance, rest length, stiffness, damping,
+    /// max force, break distance (NaN for none), anchor a x, y, anchor b x, y`.
     ///
-    /// Returns the output: the header, each dynamic body's position before the first substep and
-    /// after each one, then the events (`substep, slot a, slot b, started`), then the indices of the
-    /// constraints that broke. A nonfinite speed stops the step.
+    /// The step visits the input's rows, then every other body Rapier holds awake, in slot order, then any body woken
+    /// during a substep, from that substep on. A sleeping body is left alone: Rapier skips it, its speed is zero and
+    /// it keeps its pose, so visiting it would change nothing (#1469). A body that ends the step asleep keeps its pose
+    /// in `rest`, which a later step's path for it starts from if something wakes it.
+    ///
+    /// Returns the output: the header, then for each visited body its slot, pose before the step and position before
+    /// the first substep and after each one (`STEPPED_STRIDE`), then the events (`substep, slot a, slot b, started`),
+    /// then the indices of the constraints that broke. A nonfinite speed stops the step.
     pub fn step(
         &mut self,
         dynamic_count: usize,
@@ -652,14 +713,30 @@ impl World {
         let (impulses, rest) = rest.split_at(impulse_count * PUSH_STRIDE);
         let constraints = &rest[..constraint_count * CONSTRAINT_STRIDE];
         let mut broken = vec![false; constraint_count];
-        let mut output = std::mem::take(&mut self.output);
-        output.clear();
-        output.resize(HEADER, 0.0);
+        self.steps = self.steps.wrapping_add(1);
+        self.visited.resize(self.slots.len(), 0);
+        let mut rows: Vec<f64> = dynamics.to_vec();
+        let mut visited: Vec<Visit> = Vec::new();
+        for entry in dynamics.as_chunks::<DYNAMIC_STRIDE>().0 {
+            self.visit(entry[0] as u32, None, &mut visited);
+        }
+        let mut awake: Vec<u32> = self
+            .islands
+            .active_bodies()
+            .map(|handle| self.bodies[handle].user_data as u32)
+            .chain(std::mem::take(&mut self.touched))
+            .filter(|&slot| self.visited[slot as usize] != self.steps)
+            .collect();
+        awake.sort_unstable();
+        awake.dedup();
+        for slot in awake {
+            self.visit(slot, None, &mut visited);
+            rows.extend_from_slice(&[f64::from(slot), 0.0, 0.0, 0.0, 0.0]);
+        }
         let mut events = Vec::new();
-        self.push_positions(dynamics, &mut output);
         let mut status = Ok(());
         for substep in 0..SUBSTEPS {
-            self.motors(dynamics);
+            self.motors(&rows);
             for entry in forces.as_chunks::<PUSH_STRIDE>().0 {
                 self.body_mut(entry[0] as u32)
                     .add_force(vector(entry[1], entry[2]), true);
@@ -671,10 +748,22 @@ impl World {
                 }
             }
             self.bounded_constraints(constraints, &mut broken);
-            status = self.cap_speeds(dynamics);
+            status = self.cap_speeds(&rows);
             if status.is_ok() {
                 self.native_step();
-                status = self.cap_speeds(dynamics);
+                // A body this substep woke joins from here: it lay still until now, at its rest pose.
+                let mut woken: Vec<u32> = self
+                    .islands
+                    .active_bodies()
+                    .map(|handle| self.bodies[handle].user_data as u32)
+                    .filter(|&slot| self.visited[slot as usize] != self.steps)
+                    .collect();
+                woken.sort_unstable();
+                for slot in woken {
+                    self.visit(slot, Some(substep), &mut visited);
+                    rows.extend_from_slice(&[f64::from(slot), 0.0, 0.0, 0.0, 0.0]);
+                }
+                status = self.cap_speeds(&rows);
             }
             if status.is_err() {
                 break;
@@ -690,11 +779,36 @@ impl World {
                     ]);
                 }
             }
-            self.push_positions(dynamics, &mut output);
+            for (slot, _, path) in &mut visited {
+                let p = self.bodies[self.slots[*slot as usize]
+                    .expect("a live physics slot")
+                    .body]
+                    .translation();
+                path[substep + 1] = [f64::from(p.x) * SCALE, f64::from(p.y) * SCALE];
+            }
         }
+        // A body left asleep keeps its pose, and its floor drag is set where it lies, as the next tick's drag would.
+        for &(slot, ..) in &visited {
+            let words = self.pose_words(slot);
+            if words[6] != 0.0 {
+                self.rest.insert(slot, words);
+                self.drag(slot);
+            } else {
+                self.rest.remove(&slot);
+            }
+        }
+        let mut output = std::mem::take(&mut self.output);
+        output.clear();
+        output.resize(HEADER, 0.0);
         if let Err((code, index)) = status {
             output[0] = f64::from(code);
             output[1] = index as f64;
+        }
+        output[4] = visited.len() as f64;
+        for (slot, start, path) in &visited {
+            output.push(f64::from(*slot));
+            output.extend_from_slice(start);
+            output.extend(path.iter().flatten());
         }
         output[2] = (events.len() / EVENT_STRIDE) as f64;
         output.extend_from_slice(&events);
@@ -709,6 +823,21 @@ impl World {
         self.input = input;
         self.output = output;
         &self.output
+    }
+
+    /// Visit a body this step: from the start, at its current pose, or, woken during a substep, from its rest pose,
+    /// still until then. Each substep writes its position after that substep.
+    fn visit(&mut self, slot: u32, woken_after: Option<usize>, visited: &mut Vec<Visit>) {
+        self.visited[slot as usize] = self.steps;
+        let start = match woken_after {
+            None => self.pose_words(slot),
+            Some(_) => self
+                .rest
+                .get(&slot)
+                .copied()
+                .expect("a body woken mid-step was left asleep at rest"),
+        };
+        visited.push((slot, start, [[start[0], start[1]]; SUBSTEPS + 1]));
     }
 
     /// Every touching pair's manifold points: `slot 1, slot 2, x, y, nx, ny, distance`, the normal
@@ -770,6 +899,8 @@ mod tests {
             prop(&mut world, -40.0, 400.0),
             prop(&mut world, 40.0, -400.0),
         );
+        world.set_limits(a, 768.0, 0.0);
+        world.set_limits(b, 768.0, 0.0);
         let mut all = Vec::new();
         for _ in 0..30 {
             let input = world.input(2 * DYNAMIC_STRIDE);
@@ -779,8 +910,6 @@ mod tests {
                     0.0,
                     0.0,
                     0.0,
-                    0.0,
-                    768.0,
                     0.0,
                 ]);
             }

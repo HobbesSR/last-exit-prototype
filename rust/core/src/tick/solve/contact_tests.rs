@@ -266,7 +266,7 @@ fn dropped_loot_passes_dynamic_bodies_and_stops_at_wall() {
     let view = ClaimView {
         tick: 0,
         seed: 0,
-        solved: &solved,
+        solved: super::AfterSolve::new(&solved, &placement_bodies),
         geometry: &geometry,
         bounds: None,
         sight_gates: &gates,
@@ -315,7 +315,8 @@ fn dropped_loot_passes_dynamic_bodies_and_stops_at_wall() {
     let mut reached_wall = false;
     for _ in 0..50 {
         let solved = bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
-        for &[x, _] in solved.path(moving).unwrap() {
+        // A step leaves the loot out once it sleeps against the wall.
+        for &[x, _] in solved.path(moving).into_iter().flatten() {
             assert!(x <= 97.1, "loot crossed the wall at {x}");
         }
         for contact in &solved.contacts {

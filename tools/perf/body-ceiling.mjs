@@ -74,6 +74,8 @@ function bodies(s, kind, count, awake, rng) {
   });
 }
 
+/** The instrumented core's marks, in mark order (tests/bench-body-attribution.py). */
+const STAGES = ['bots', 'beforeSolve', 'solve', 'resolve', 'apply', 'output', 'core'];
 const quantile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 const round = v => Math.round(v * 1000) / 1000;
 
@@ -93,6 +95,9 @@ async function cell(map, size, kind, count, awake) {
   const isBench = (pose) => pose.body.kind === 'prop' && match.ids.propLabels[pose.body.id]?.startsWith('bench-');
   try {
     for (let t = 0; t < (awake ? 10 : warmup); t++) match.core.step();
+    // An instrumented core (tests/bench-body-attribution.py) accumulates its stage marks here.
+    const marks = globalThis.__bodyMarks;
+    marks?.fill(0);
     const times = [];
     let awakeSum = 0, samples = 0;
     for (let t = 0; t < ticks; t++) {
@@ -108,7 +113,8 @@ async function cell(map, size, kind, count, awake) {
     const mean = times.reduce((a, b) => a + b, 0) / times.length;
     return { size, kind, count, condition: awake ? 'awake' : 'asleep', ticks, actors: s.players.length,
       staticObstacles: s.map.obstacles.length, meanMs: round(mean), p50Ms: round(quantile(times, 0.5)), p95Ms: round(quantile(times, 0.95)),
-      p99Ms: round(quantile(times, 0.99)), maxMs: round(times.at(-1)), awakeShare: samples ? round(awakeSum / samples) : null };
+      p99Ms: round(quantile(times, 0.99)), maxMs: round(times.at(-1)), awakeShare: samples ? round(awakeSum / samples) : null,
+      ...(marks ? { stagesMs: Object.fromEntries(STAGES.map((name, i) => [name, round(marks[i] / ticks)])) } : {}) };
   } finally { match.core.dispose(); disposePhysics(s); }
 }
 
@@ -142,7 +148,9 @@ try {
     if (count === 0 && (awake || kind !== kinds[0])) continue;
     const row = await cell(maps[size], size, kind, count, awake);
     results.push(row);
-    console.log(`${size} ${kind.padEnd(5)} ${row.condition.padEnd(6)} ${String(count).padStart(4)}: mean ${row.meanMs} p50 ${row.p50Ms} p95 ${row.p95Ms} p99 ${row.p99Ms} ms, awake ${row.awakeShare ?? '-'}`);
+    console.log(`${size} ${kind.padEnd(5)} ${row.condition.padEnd(6)} ${String(count).padStart(4)}: mean ${row.meanMs} p50 ${row.p50Ms} p95 ${row.p95Ms} p99 ${row.p99Ms} ms, awake ${row.awakeShare ?? '-'}`
+      + (row.stagesMs ? `
+    stages ${JSON.stringify(row.stagesMs)}` : ''));
   }
 } finally {
   const contention = lock.contention();

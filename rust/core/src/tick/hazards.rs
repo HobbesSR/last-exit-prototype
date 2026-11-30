@@ -194,7 +194,7 @@ impl HazardRules {
 
 struct Targets<'a, 'b> {
     start: View<'a>,
-    solved: &'a Solved,
+    solved: AfterSolve<'a>,
     sight: Rewound<'a>,
     actors: &'b [(ActorId, Point)],
 }
