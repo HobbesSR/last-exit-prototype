@@ -1405,7 +1405,7 @@ fn arranged_knowledge_names_contestants_in_actor_order_and_gates_of_the_map() {
 }
 
 #[test]
-fn a_setup_whose_opening_exceeds_the_dynamic_body_ceiling_is_refused() {
+fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
     // The sample's actors and static bodies, with the rest of the opening made of `count` containers.
     let with_cases = |count: usize| {
         let mut setup = sample_setup();
@@ -1440,7 +1440,8 @@ fn a_setup_whose_opening_exceeds_the_dynamic_body_ceiling_is_refused() {
         .iter()
         .filter(|(id, _)| matches!(id, BodyId::Actor(actor) if base.state.active(*actor)))
         .count();
-    let room = super::super::solve::MAX_DYNAMIC - active;
+    // The setup's own body capacity is the ceiling, and the solver's hard guard caps it (#1469).
+    let room = base.combat.items.drops.body_limit() - active;
     assert!(
         Setup::decode(&with_cases(room).encode()).is_ok(),
         "at the ceiling"
@@ -1450,5 +1451,17 @@ fn a_setup_whose_opening_exceeds_the_dynamic_body_ceiling_is_refused() {
             .err()
             .map(|e| e.what),
         Some("the opening holds more moving bodies than the dynamic-body ceiling")
+    );
+    // A capacity beyond the hard guard is held to the guard.
+    let wide = |count: usize| {
+        let mut setup = with_cases(count);
+        setup.combat.items.drops.body_capacity = 4 * super::super::solve::MAX_DYNAMIC;
+        setup
+    };
+    let room = super::super::solve::MAX_DYNAMIC - active;
+    assert!(Setup::decode(&wide(room).encode()).is_ok(), "at the guard");
+    assert!(
+        Setup::decode(&wide(room + 1).encode()).is_err(),
+        "past the guard"
     );
 }

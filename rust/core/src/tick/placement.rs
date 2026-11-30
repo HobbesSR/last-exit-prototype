@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::solve::MAX_DYNAMIC;
+use super::solve::{BODY_CAPACITY, MAX_DYNAMIC};
 use crate::collision::can_occupy;
 use crate::math::{cos, hypot, sin};
 use crate::physics::{BodyParams, KIND_PROP, LOOT_GROUP, SHAPE_CIRCLE};
@@ -487,8 +487,8 @@ impl Default for DropTuning {
     fn default() -> Self {
         Self {
             ground_capacity: 65_536,
-            optional_body_capacity: MAX_DYNAMIC,
-            body_capacity: MAX_DYNAMIC,
+            optional_body_capacity: BODY_CAPACITY,
+            body_capacity: BODY_CAPACITY,
             drop_reserve: 0,
         }
     }
@@ -512,7 +512,7 @@ pub(super) struct DropSpot {
 }
 
 impl DropTuning {
-    fn body_limit(&self) -> usize {
+    pub(super) fn body_limit(&self) -> usize {
         self.body_capacity.min(MAX_DYNAMIC)
     }
 

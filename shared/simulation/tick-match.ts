@@ -55,8 +55,8 @@ export interface MatchIds {
 // ---------------------------------------------------------------------------
 
 /**
- * The tick solver's dynamic-body ceiling (`MAX_DYNAMIC` in `rust/core/src/tick/solve.rs`).
- * It sets the total and optional body capacities in match setup and Rust's `DropTuning::default`.
+ * The live body capacity: the total and optional body capacities in match setup, and `BODY_CAPACITY` in
+ * `rust/core/src/tick/solve.rs` (Rust's `DropTuning::default`). The core's hard guard, `MAX_DYNAMIC`, caps any setup's (29.2 Bounds).
  */
 export const DYNAMIC_BODY_CAPACITY = 128;
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;

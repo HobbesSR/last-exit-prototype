@@ -11,8 +11,11 @@ use crate::swept::Shape;
 use super::output::Pose;
 use super::state::{ActorId, BodyId, GateId, HookId, Point};
 
-/// Tick admission counts non-actor moving bodies separately from roster seats.
-pub(super) const MAX_DYNAMIC: usize = 128;
+/// The hard guard on moving bodies (active actors included) that no setup's body capacity can exceed.
+pub(super) const MAX_DYNAMIC: usize = 1024;
+/// The live body capacity a match runs with unless its setup names another (`DYNAMIC_BODY_CAPACITY` in
+/// `shared/simulation/tick-match.ts`). A guard, not a measured limit (#1469).
+pub(super) const BODY_CAPACITY: usize = 128;
 pub(super) const MAX_CONSTRAINTS: usize = 8;
 
 #[derive(Clone)]
