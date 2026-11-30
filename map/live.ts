@@ -6,7 +6,7 @@ import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter
 import { createGenerationContext } from '../shared/map/context.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { spatialMix, virtualZone } from '../shared/loot-tiers.ts';
-import { checkContainerIds } from '../shared/simulation/containers.ts';
+import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
@@ -199,11 +199,13 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     const containers: Container[] = [];
     for (const [i, spot] of context.spots.entries()) {
       const site = lootSites[i]!;
-      if (site.table === undefined) continue;
+      if (site.table === undefined) throw new RangeError(`Live loot site ${i} (${spot.nodeId ?? 'unknown'}) lacks a table in explicit loot mode.`);
       const id = site.id ?? `${spot.nodeId ?? 'region'}:loot-${i}`;
       const labels = [...(site.labels ?? [])];
       const table = site.table as LootTableName;
       if (site.kind !== undefined) {
+        const { hx, hy } = CONTAINER_BODIES[site.kind];
+        if (!canOccupy(map, spot.x, spot.y, Math.min(hx, hy))) throw new Error(`Live container ${id} is obstructed at ${spot.x},${spot.y}.`);
         containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels });
         continue;
       }

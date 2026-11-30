@@ -3,7 +3,8 @@ import { createFillMask, elementShapes, shapesOverlap } from '../geometry.ts';
 import { reachPerimeter } from '../perimeter-reach.ts';
 import { createProspectiveParcels, type ProspectiveParcels } from '../prospective-parcels.ts';
 import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
-import { hunterClearance, portalStands } from '../portals.ts';
+import { portalApproaches } from '../portals.ts';
+export { portalApproaches };
 import { microMetrics } from '../metrics.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { BuiltRegion, LootSite, RegionBrief, RegionMask, RegionRandom } from '../types.ts';
@@ -69,28 +70,6 @@ export function fraction(brief: RegionBrief, type: string, key: string, fallback
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)
     throw new RangeError(`${type} ${key} must be a number from 0 to 1.`);
   return value;
-}
-
-/**
- * A strip over every portal's stands and its threshold crossing: the fixed access anchors
- * (20.10) that stay clear while cords move. One portal carries no route obligation, so it
- * protects nothing. `type` names the region type in what it throws.
- */
-export function portalApproaches(brief: RegionBrief, type: string): Shape[] {
-  const radius = hunterClearance(brief.cellSize), stands = portalStands(brief);
-  const kept: Shape[] = [];
-  if (stands.length < 2) return kept;
-  for (const { portal, points } of stands) {
-    if (!points.length) throw new Error(`${type} portal ${portal.id} is too short for a hunter.`);
-    // One strip covers every stand and its threshold crossing, without a
-    // protection shape per half-cell sample on a long portal.
-    const line = (portal.axis === 'h' ? portal.y : portal.x) * brief.cellSize;
-    const start = (portal.axis === 'h' ? portal.x : portal.y) * brief.cellSize;
-    kept.push(portal.axis === 'h'
-      ? rect(start, line - radius, portal.length * brief.cellSize, 2 * radius)
-      : rect(line - radius, start, 2 * radius, portal.length * brief.cellSize));
-  }
-  return kept;
 }
 
 /** Portal-count limit for cover/plant routing and the optional withPerimeterWalls pass.

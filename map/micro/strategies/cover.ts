@@ -125,6 +125,7 @@ const AISLE = CELL_SCALE.doorway;
 const DENSITY = 0.55;
 /** The most pieces in one slot's cluster. */
 const CLUSTER = 3;
+const CHANNEL = { loot: 701 };
 
 /** The pieces a cluster draws from (`COVER_PIECE`), with their footprints in cells and their chance. */
 const PIECES = ([['crate', 0.5], ['barrier', 0.35], ['container', 0.15]] as const)
@@ -161,11 +162,11 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
     ...(brief.cells.length >= 72
       ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: 1 }]
       : []),
-    ...(brief.cells.length >= 24 && draw(brief.seed, 0, 0, 701) < 0.35
+    ...(brief.cells.length >= 24 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35
       ? [{ id: 'supply', table: 'general' as const, labels: ['weapon', 'consumable', 'battery'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: 1 }]
       : []),
   ]);
-  return builtRegion(brief, result.elements, loot, result.coreElements);
+  return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
 }
 
 /**

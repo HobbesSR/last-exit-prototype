@@ -6,7 +6,7 @@ import { checkedPortals } from './limits.ts';
 import { createAccessMask, createRegionMask, findRegionRoute, travelClear, validShape } from './geometry.ts';
 import type { Shape } from '../../shared/shape.ts';
 import type { Vec2 } from '../../shared/types.ts';
-import type { Cell, Portal, RegionRoute } from './types.ts';
+import type { Cell, Portal, RegionBrief, RegionRoute } from './types.ts';
 import type { Run } from '../kernel/run.ts';
 
 /** A brief's region: its cells at `cellSize` world units, with the kernel's body scale. */
@@ -69,6 +69,28 @@ export function portalStands(region: PortalRegion): PortalStands[] {
 export function portalEntranceBlocks({ axis, x, y, length }: Portal): Cell[] {
   return Array.from({ length: Math.max(0, length - 1) }, (_, i) =>
     axis === 'h' ? { x: x + i, y: y - 1 } : { x: x - 1, y: y + i });
+}
+
+/**
+ * A strip over every portal's stands and its threshold crossing: the fixed access anchors
+ * (20.10) that stay clear while cords move. One portal carries no route obligation, so it
+ * protects nothing. `type` names the region type in what it throws.
+ */
+export function portalApproaches(brief: PortalRegion | RegionBrief, type: string): Shape[] {
+  const radius = hunterClearance(brief.cellSize), stands = portalStands(brief);
+  const kept: Shape[] = [];
+  if (stands.length < 2) return kept;
+  for (const { portal, points } of stands) {
+    if (!points.length) throw new Error(`${type} portal ${portal.id} is too short for a hunter.`);
+    // One strip covers every stand and its threshold crossing, without a
+    // protection shape per half-cell sample on a long portal.
+    const line = (portal.axis === 'h' ? portal.y : portal.x) * brief.cellSize;
+    const start = (portal.axis === 'h' ? portal.x : portal.y) * brief.cellSize;
+    kept.push(portal.axis === 'h'
+      ? rect(start, line - radius, portal.length * brief.cellSize, 2 * radius)
+      : rect(line - radius, start, 2 * radius, portal.length * brief.cellSize));
+  }
+  return kept;
 }
 
 /**

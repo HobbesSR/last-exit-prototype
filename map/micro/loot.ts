@@ -6,9 +6,8 @@ import type { LootTableName } from '../../shared/simulation/loot-tables.ts';
 import type { Vec2 } from '../../shared/types.ts';
 import { createRegionMask, shapesOverlap } from './geometry.ts';
 import { microMetrics } from './metrics.ts';
-import { portalStands } from './portals.ts';
+import { portalApproaches, portalStands } from './portals.ts';
 import { draw } from './random.ts';
-import { portalApproaches } from './strategies/scatter.ts';
 import type { RegionBrief, RegionElement, RegionMask } from './types.ts';
 
 export type LootSpotKind = 'structure-centre' | 'alcove' | 'hallway-end' | 'cover';

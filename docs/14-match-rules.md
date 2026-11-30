@@ -366,15 +366,8 @@ placed by the next tick's ordinary placement. A weapon arrives with its content'
 and a cell uncharged. An empty draw opens the container and spills nothing. The core holds the draw
 (`rust/core/src/tick/loot.rs`), bit-equal to `drawLoot` in `shared/simulation/loot-tables.ts`.
 
-Builder placement of containers and naked spawn points (#1468 slice 2) currently lives behind the
-off-by-default `lootContainers` library flag (Map Lab World toggle). When off, generation and live
-maps are unchanged (`cellLoot` and `LIVE_LOOT`). When on, `LootSite` carries `id`, `table`, `labels`
-and optional `kind`; SDK helpers (`map/micro/loot.ts`) prune candidates against obstacles, doorway
-clearances, portal approaches, core elements and `CONTAINER_BODIES` footprints, preferring longer
-portal paths, alcoves, hallway ends and structure centres; and `map/live.ts` forwards containers
-into `GameMap.containers` and resolves naked points with `rollLoot` (omitting `roofCellsPerItem`
-filler). Per-region quotas stay bounded so a 12×6 live map fits within the 128 dynamic-body
-guard until #1476 raises it.
+Builder placement of containers and naked spawn points is currently an off-by-default experiment
+behind the Map Lab `lootContainers` toggle ([17.8](17.8-loot-rework.md#slice-2-working-assumptions-1468-2026-11-30), [53.1](53.1-map-lab-and-tools.md#tools)); seed 9's opening fits the 128 guard while #1476 owns raising it.
 
 ### Reloading (L2, #444; `content-ammo-1` retired #1427)
 

@@ -19,7 +19,7 @@ export { createLootField, findStructureCentres, findAlcoveSpots, findHallwayEndS
 export type { LootCandidate, LootField, LootFieldOptions, LootPlacementRequest, LootSpotKind } from './loot.ts';
 
 // Portals.
-export { portalStands, validatePortalReach } from './portals.ts';
+export { portalApproaches, portalStands, validatePortalReach } from './portals.ts';
 export type { PortalReachInput, PortalReachOptions, PortalReachResult, PortalJoin, PortalStands } from './portals.ts';
 
 // Hints and perimeter walls.
