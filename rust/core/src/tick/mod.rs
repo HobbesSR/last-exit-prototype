@@ -15,6 +15,7 @@ mod input;
 mod interaction;
 mod inventory;
 mod items;
+mod loot;
 mod motor;
 mod movement;
 mod order;

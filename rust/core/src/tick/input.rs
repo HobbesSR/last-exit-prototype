@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::state::{ActorId, BodyId, GateId, ItemId, Kit, Point, StationId, Tick};
+use super::state::{ActorId, BodyId, ContainerId, GateId, ItemId, Kit, Point, StationId, Tick};
 
 const REPEAT_TICKS: Tick = 10;
 
@@ -10,6 +10,7 @@ pub enum Target {
     Station(StationId),
     Gate(GateId),
     Item(ItemId),
+    Container(ContainerId),
     /// A nomination the receive boundary could not map: malformed, or naming nothing on the
     /// map. It is never eligible, so a pressed interact is rejected and, under R8, nothing
     /// else is tried.

@@ -259,6 +259,30 @@ fn rich_state() -> State {
             },
         );
     }
+    for (n, (kind, opened, labels)) in [
+        (
+            ContainerKind::GunCase,
+            false,
+            vec!["weapon".to_owned(), "pistol".to_owned()],
+        ),
+        (ContainerKind::StarredCase, true, vec![]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        state.containers.insert(
+            ContainerId(n as u32),
+            Container {
+                kind,
+                opened,
+                roll: ContainerRoll {
+                    key: format!("case-{n}"),
+                    weights: [0.0, 1.5, 0.0, 2.0, 0.25],
+                    labels,
+                },
+            },
+        );
+    }
     state.extraction = Some(Extraction {
         position: [50.0, 60.0],
         slots: 3,
@@ -280,9 +304,9 @@ fn state_round_trip(state: &State) -> State {
 fn every_row_has_its_documented_stride() {
     let state = rich_state();
     let base = encoded(|w| put_state(w, &State::default())).len();
-    // An empty state is seven empty sections, the extraction option, an empty sensor section
+    // An empty state is eight empty sections, the extraction option, an empty sensor section
     // and the hazard wall's option (present, x).
-    assert_eq!(base, 7 + EXTRACTION_WORDS + 1 + 2);
+    assert_eq!(base, 8 + EXTRACTION_WORDS + 1 + 2);
     let mut one = State::default();
     one.actors.insert(A, state.actors[&A].clone());
     assert_eq!(encoded(|w| put_state(w, &one)).len() - base, ACTOR_STRIDE);
@@ -475,6 +499,10 @@ fn every_fact() -> Vec<Fact> {
             b: BodyId::Geometry(7),
             kind: ContactKind::Stopped,
         }),
+        Fact::ContainerOpened {
+            actor: A,
+            container: ContainerId(2),
+        },
         Fact::Finished,
     ];
     for reason in [
@@ -506,6 +534,7 @@ fn every_fact() -> Vec<Fact> {
         Rejection::Interaction(Some(Target::Gate(GateId(3)))),
         Rejection::Interaction(Some(Target::Item(ItemId(6)))),
         Rejection::Interaction(Some(Target::Unresolved)),
+        Rejection::Interaction(Some(Target::Container(ContainerId(7)))),
         Rejection::GateLocked(GateId(1)),
         Rejection::GateOccupied(GateId(2)),
         Rejection::GateContested(GateId(3)),
@@ -533,6 +562,7 @@ fn every_event_and_entity_round_trips() {
         Entity::Geometry(4),
         Entity::Gate(GateId(5)),
         Entity::Station(StationId(6)),
+        Entity::Container(ContainerId(8)),
         Entity::Match,
     ]
     .into_iter()
@@ -568,6 +598,7 @@ fn changes_round_trip_every_field() {
         hooks: state.hooks.clone(),
         gates: state.gates.clone(),
         traps: state.traps.clone(),
+        containers: state.containers.clone(),
         extraction: state.extraction,
         hazard_x: Some(-80.0),
         removed: vec![
@@ -578,6 +609,7 @@ fn changes_round_trip_every_field() {
         poses: BTreeMap::from([
             (BodyId::Actor(A), at([1.0, 2.0])),
             (BodyId::Item(ItemId(4)), at([3.0, 4.0])),
+            (BodyId::Container(ContainerId(1)), at([3.5, 4.5])),
             (
                 BodyId::Prop(5),
                 Pose {
@@ -648,6 +680,7 @@ fn every_input() -> Vec<Input> {
         Target::Extraction,
         Target::Station(StationId(1)),
         Target::Item(ItemId(2)),
+        Target::Container(ContainerId(3)),
         Target::Unresolved,
     ] {
         inputs.push(Input {
@@ -1369,4 +1402,53 @@ fn arranged_knowledge_names_contestants_in_actor_order_and_gates_of_the_map() {
         "a gate the map lacks"
     );
     assert!(!refused(vec![know(C, vec![]), know(A, vec![])]));
+}
+
+#[test]
+fn a_setup_whose_opening_exceeds_the_dynamic_body_ceiling_is_refused() {
+    // The sample's actors and static bodies, with the rest of the opening made of `count` containers.
+    let with_cases = |count: usize| {
+        let mut setup = sample_setup();
+        setup.state.containers.clear();
+        setup.state.items.clear();
+        setup.bodies.retain(|(id, spec)| {
+            matches!(id, BodyId::Actor(_)) || spec.params.kind == crate::physics::KIND_STATIC
+        });
+        for i in 0..count as u32 {
+            let id = ContainerId(i);
+            setup.state.containers.insert(
+                id,
+                Container {
+                    kind: ContainerKind::GunCase,
+                    opened: false,
+                    roll: ContainerRoll {
+                        key: format!("case-{i}"),
+                        weights: [1.0, 0.0, 0.0, 0.0, 0.0],
+                        labels: vec!["weapon".into()],
+                    },
+                },
+            );
+            let mut case = body(f64::from(i) * 40.0);
+            case.params.kind = crate::physics::KIND_PROP;
+            setup.bodies.push((BodyId::Container(id), case));
+        }
+        setup
+    };
+    let base = with_cases(0);
+    let active = base
+        .bodies
+        .iter()
+        .filter(|(id, _)| matches!(id, BodyId::Actor(actor) if base.state.active(*actor)))
+        .count();
+    let room = super::super::solve::MAX_DYNAMIC - active;
+    assert!(
+        Setup::decode(&with_cases(room).encode()).is_ok(),
+        "at the ceiling"
+    );
+    assert_eq!(
+        Setup::decode(&with_cases(room + 1).encode())
+            .err()
+            .map(|e| e.what),
+        Some("the opening holds more moving bodies than the dynamic-body ceiling")
+    );
 }

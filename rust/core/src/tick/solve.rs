@@ -284,8 +284,14 @@ impl Bodies {
         (spec.shape == physics::SHAPE_BOX).then_some([x - hx, y - hy, hx * 2.0, hy * 2.0])
     }
 
-    pub(super) fn props_overlap_box(&self, [x, y, w, h]: [f64; 4]) -> bool {
-        self.solid_props.keys().any(|id| {
+    /// Whether a box meets a body that physically fills it: a solid prop or a container. Gate occupancy asks this; a
+    /// container is left out of `solid_props` (sight, hooks, spill clearance) but still keeps a gate from closing on it.
+    pub(super) fn floor_bodies_overlap_box(&self, [x, y, w, h]: [f64; 4]) -> bool {
+        let containers = self
+            .slots
+            .keys()
+            .filter(|id| matches!(id, BodyId::Container(_)));
+        self.solid_props.keys().chain(containers).any(|id| {
             self.engine.intersects(
                 self.slots[id],
                 physics::SHAPE_BOX,
@@ -325,7 +331,12 @@ impl Bodies {
                 },
             );
         }
-        if spec.params.kind == KIND_PROP && spec.params.groups >> 16 != LOOT_GROUP {
+        // A container is a pushable prop that nothing else treats as solid: it blocks no sight, hook or placement, so
+        // the item it opens lands where it stands (#1468).
+        if spec.params.kind == KIND_PROP
+            && spec.params.groups >> 16 != LOOT_GROUP
+            && !matches!(id, BodyId::Container(_))
+        {
             self.solid_props.insert(
                 id,
                 PropShape {

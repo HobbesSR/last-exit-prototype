@@ -19,8 +19,8 @@
 //! - An **actor** is one word, [`actor_word`](super::actor_word): `(kind << 32) | seat`.
 //! - An **entity** is `(tag, value)`, a **body** the same with the tags that name a body.
 //!   Entity tags: Actor 0 (value: actor word), Item 1, Projectile 2, Hook 3, Gate 4, Trap 5,
-//!   Station 6, Prop 7, Geometry 8, Match 9 (value 0). A body uses Actor, Item, Gate, Prop and
-//!   Geometry, with the same numbers.
+//!   Station 6, Prop 7, Geometry 8, Match 9 (value 0), Container 10. A body uses Actor, Item, Gate, Prop,
+//!   Geometry and Container, with the same numbers.
 //! - A **point** is `x, y`.
 //! - **Fieldless enums** are the index in their declaration order: presence (Pending, Active,
 //!   Eliminated, Escaped, Transit, Stranded), kit (Warden, Specter, Striker, Hook), weapon (Pistol,
@@ -43,12 +43,13 @@
 //! | Gate | [`GATE_STRIDE`] 8 | id, open, locked, door, position, building option (2) |
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
+//! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
 //! | Extraction option | [`EXTRACTION_WORDS`] 4 | present, position, slots |
 //!
 //! # State tables
 //!
 //! The one table encoding, shared by setup, the change list and the snapshot: actors, ground
-//! items, projectiles, hooks, gates, traps and stations (each a section), the extraction option,
+//! items, projectiles, hooks, gates, traps, stations and containers (each a section), the extraction option,
 //! the sensors (a section of points) and the `hazard_x` option. A snapshot's tables therefore decode as a
 //! valid setup's tables.
 //!
@@ -90,13 +91,13 @@
 //! | Value | Words |
 //! | --- | --- |
 //! | Snapshot | tick, state tables, poses (a section of [`POSE_STRIDE`] 9: body, position, angle, velocity, spin, sleeping flag) |
-//! | Changes | actors, items, projectiles, hooks, gates, traps (sections of the state rows), extraction option, `hazard_x` option (present, value), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
+//! | Changes | actors, items, projectiles, hooks, gates, traps, containers (sections of the state rows), extraction option, `hazard_x` option (present, value), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
 //! | Event | id, tick, fact tag, fact payload ([`FACT_PAYLOAD`] 6) |
 //! | Inbound | [`INBOUND_STRIDE`] 32: tag (Command 0, Observation 1, Carried 2), payload (31) |
 //! | Command payload | actor, source, tick, seq, input ([`INPUT_WORDS`] 27) |
 //! | Observation payload | tag (ViewLag 0, InputLead 1, Join 2, Leave 3, Teleport 4, Arrive 5, Depart 6), then actor and ticks; actor and kit option (2); actor; body and `to`; actor, `at` and aim; actor |
 //! | Carried payload | tag (Impulse 0, KillReward 1, GateObserved 2), then body and impulse; actor; actor, gate, open, locked |
-//! | Input | movement, aim option (2), sneak, attack, utility slot option (2), skill, interact, target option (present, tag Extraction 0, Station 1, Gate 2, Item 3, value), slot option (2), move slot option (present, from, to), drop option (present, tag Selected 0 or Slot 1, slot), reload, drop-ammo option (present, family, count), transit option (2) |
+//! | Input | movement, aim option (2), sneak, attack, utility slot option (2), skill, interact, target option (present, tag Extraction 0, Station 1, Gate 2, Item 3, Unresolved 4, Container 5, value), slot option (2), move slot option (present, from, to), drop option (present, tag Selected 0 or Slot 1, slot), reload, drop-ammo option (present, family, count), transit option (2) |
 //! | Discontinuity | [`DISCONTINUITY_STRIDE`] 4: tag (Placed 0, Warped 1, Removed 2, DevWarped 3), body, request (zero padding except DevWarped) |
 //! | Gate observation | [`GATE_OBSERVATION_STRIDE`] 4: actor, gate, open, locked |
 //! | Discovery sample | [`SAMPLE_STRIDE`] 3: actor, eye |
@@ -118,7 +119,7 @@
 //! 22 MeleeSwung, 23 WardenPulsed, 24 SpecterScanned (actor); 25 HookFired (owner);
 //! 26 HookAttached (owner, target); 27 HookReleased (owner, reason); 28 MineExploded (trap);
 //! 29 SpiderGrappled (trap, target, at x, y); 30 Heard (listener, at x, y, until); 31 Contact
-//! (substep, body a, body b, kind); 32 Finished. A rejection's reason tags are: SkillCooldown 0,
+//! (substep, body a, body b, kind); 32 Finished; 33 ContainerOpened (actor, container). A rejection's reason tags are: SkillCooldown 0,
 //! HookCapacity 1, Drop 2, DropAmmo 3 (family), Reload 4, SelectSlot 5, MoveSlot 6, Pickup 7
 //! (item), Swap 8 (item), Interaction 9 (present, target tag, value), GateLocked 10,
 //! GateOccupied 11, GateContested 12 (gate), Transit 13 (station).
@@ -140,6 +141,8 @@ pub const HOOK_STRIDE: usize = 9;
 pub const GATE_STRIDE: usize = 8;
 pub const TRAP_STRIDE: usize = 10;
 pub const STATION_STRIDE: usize = 4;
+/// A container row's fixed words: id, kind, opened, weights (5), the key's length and the label count.
+pub const CONTAINER_MIN_STRIDE: usize = 10;
 pub const EXTRACTION_WORDS: usize = 4;
 pub const POSE_STRIDE: usize = 9;
 pub const FACT_PAYLOAD: usize = 6;
@@ -328,6 +331,7 @@ impl<'a> Reader<'a> {
             7 => Entity::Prop(id(self)?),
             8 => Entity::Geometry(id(self)?),
             9 => Entity::Match,
+            10 => Entity::Container(ContainerId(id(self)?)),
             _ => return self.fail("unknown entity tag"),
         })
     }
@@ -343,6 +347,7 @@ impl<'a> Reader<'a> {
             Entity::Prop(id) => BodyId::Prop(id),
             Entity::Gate(id) => BodyId::Gate(id),
             Entity::Geometry(id) => BodyId::Geometry(id),
+            Entity::Container(id) => BodyId::Container(id),
             _ => return self.fail("not a body"),
         })
     }
@@ -394,6 +399,7 @@ impl Put for Vec<f64> {
             Entity::Prop(id) => (7, id.into()),
             Entity::Geometry(id) => (8, id.into()),
             Entity::Match => (9, 0),
+            Entity::Container(id) => (10, id.0.into()),
         };
         self.int(tag);
         self.int(id);
@@ -924,6 +930,58 @@ fn get_station(r: &mut Reader) -> Result<(StationId, Station)> {
     ))
 }
 
+const CONTAINER_KINDS: [ContainerKind; 2] = [ContainerKind::GunCase, ContainerKind::StarredCase];
+
+fn put_container(w: &mut Vec<f64>, id: ContainerId, container: &Container) {
+    w.int(id.0);
+    put_pick(w, &CONTAINER_KINDS, &container.kind);
+    w.flag(container.opened);
+    w.extend(container.roll.weights);
+    put_text(w, &container.roll.key);
+    w.size(container.roll.labels.len());
+    for label in &container.roll.labels {
+        put_text(w, label);
+    }
+}
+
+fn get_container(r: &mut Reader) -> Result<(ContainerId, Container)> {
+    let id = ContainerId(r.u32()?);
+    let kind = r.pick(&CONTAINER_KINDS)?;
+    let opened = r.bool()?;
+    let mut weights = [0.0; 5];
+    for weight in &mut weights {
+        *weight = r.finite()?;
+        if *weight < 0.0 {
+            return r.fail("negative tier weight");
+        }
+    }
+    let key = get_text(r)?;
+    // The key goes into the draw's JSON text unescaped, so it is printable ASCII without a quote or backslash.
+    if key.is_empty()
+        || !key
+            .bytes()
+            .all(|b| (0x20..0x7f).contains(&b) && b != b'"' && b != 0x5c)
+    {
+        return r.fail("invalid container key");
+    }
+    let count = r.count(1)?;
+    let labels = (0..count)
+        .map(|_| get_text(r))
+        .collect::<Result<Vec<_>>>()?;
+    Ok((
+        id,
+        Container {
+            kind,
+            opened,
+            roll: ContainerRoll {
+                key,
+                weights,
+                labels,
+            },
+        },
+    ))
+}
+
 fn put_extraction(w: &mut Vec<f64>, extraction: Option<Extraction>) {
     put_option(w, EXTRACTION_WORDS - 1, extraction, |w, e| {
         w.point(e.position);
@@ -977,6 +1035,7 @@ pub fn put_state(w: &mut Vec<f64>, state: &State) {
     put_table(w, &state.gates, put_gate);
     put_table(w, &state.traps, put_trap);
     put_table(w, &state.stations, put_station);
+    put_table(w, &state.containers, put_container);
     put_extraction(w, state.extraction);
     w.size(state.sensors.len());
     for &sensor in &state.sensors {
@@ -993,6 +1052,7 @@ pub fn get_state(r: &mut Reader) -> Result<State> {
     let gates = get_table(r, GATE_STRIDE, get_gate)?;
     let traps = get_table(r, TRAP_STRIDE, get_trap)?;
     let stations = get_table(r, STATION_STRIDE, get_station)?;
+    let containers = get_table(r, CONTAINER_MIN_STRIDE, get_container)?;
     let extraction = get_extraction(r)?;
     let count = r.count(2)?;
     let sensors = (0..count).map(|_| r.point()).collect::<Result<Vec<_>>>()?;
@@ -1004,6 +1064,7 @@ pub fn get_state(r: &mut Reader) -> Result<State> {
         gates,
         traps,
         stations,
+        containers,
         extraction,
         sensors,
         hazard_x: r.option(1, |r| r.finite())?,
@@ -1296,6 +1357,11 @@ fn put_fact(w: &mut Vec<f64>, fact: Fact) {
             w.body(contact.b);
             put_pick(w, &CONTACTS, &contact.kind);
         }
+        Fact::ContainerOpened { actor, container } => {
+            w.int(33u32);
+            w.actor(actor);
+            w.int(container.0);
+        }
         Fact::Finished => w.int(32u32),
     }
     w.pad_to(start + 1 + FACT_PAYLOAD);
@@ -1419,6 +1485,10 @@ fn get_fact(r: &mut Reader) -> Result<Fact> {
                 kind: r.pick(&CONTACTS)?,
             }),
             32 => Fact::Finished,
+            33 => Fact::ContainerOpened {
+                actor: r.actor()?,
+                container: ContainerId(r.u32()?),
+            },
             _ => return r.fail("unknown fact tag"),
         })
     })
@@ -1445,6 +1515,7 @@ pub fn put_changes(w: &mut Vec<f64>, changes: &Changes) {
     put_table(w, &changes.hooks, put_hook);
     put_table(w, &changes.gates, put_gate);
     put_table(w, &changes.traps, put_trap);
+    put_table(w, &changes.containers, put_container);
     put_extraction(w, changes.extraction);
     put_option(w, 1, changes.hazard_x, |w, x| w.push(x));
     w.size(changes.removed.len());
@@ -1465,6 +1536,7 @@ pub fn get_changes(r: &mut Reader) -> Result<Changes> {
     let hooks = get_table(r, HOOK_STRIDE, get_hook)?;
     let gates = get_table(r, GATE_STRIDE, get_gate)?;
     let traps = get_table(r, TRAP_STRIDE, get_trap)?;
+    let containers = get_table(r, CONTAINER_MIN_STRIDE, get_container)?;
     let extraction = get_extraction(r)?;
     let hazard_x = r.option(1, |r| r.finite())?;
     let count = r.count(2)?;
@@ -1481,6 +1553,7 @@ pub fn get_changes(r: &mut Reader) -> Result<Changes> {
         hooks,
         gates,
         traps,
+        containers,
         extraction,
         hazard_x,
         removed,
@@ -1498,6 +1571,7 @@ fn put_target(w: &mut Vec<f64>, target: Target) {
         Target::Gate(id) => (2, id.0),
         Target::Item(id) => (3, id.0),
         Target::Unresolved => (4, 0),
+        Target::Container(id) => (5, id.0),
     };
     w.int(tag);
     w.int(id);
@@ -1512,6 +1586,7 @@ fn get_target(r: &mut Reader) -> Result<Target> {
         2 => Target::Gate(GateId(id)),
         3 => Target::Item(ItemId(id)),
         4 => Target::Unresolved,
+        5 => Target::Container(ContainerId(id)),
         _ => return r.fail("unknown target tag"),
     })
 }
@@ -2126,6 +2201,7 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                 w.size(shot.spread.len());
                 w.extend(&shot.spread);
                 w.int(weapon.capacity);
+                w.int(weapon.ammo);
                 w.push(weapon.hearing_range);
                 put_pick(w, &FAMILIES, &weapon.ammo_family);
                 put_option(w, 3, weapon.magazine.as_ref(), |w, magazine| {
@@ -2158,6 +2234,7 @@ fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
     }
     let spread = (0..count).map(|_| r.finite()).collect::<Result<Vec<_>>>()?;
     let capacity = r.u32()?;
+    let ammo = r.u32()?;
     let hearing_range = r.finite()?;
     let ammo_family = r.pick(&FAMILIES)?;
     let magazine = r.option(3, |r| {
@@ -2176,6 +2253,7 @@ fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
             spread,
         },
         capacity,
+        ammo,
         hearing_range,
         ammo_family,
         magazine,
@@ -2231,6 +2309,54 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
         }
     }
     Ok(ItemCatalogue(entries))
+}
+
+/// The words `loot_draw` reads: the seed's low word, the five tier weights, a section of label texts, the key text and
+/// the catalogue (`put_catalogue`). A parity check of `loot::draw_loot` against `drawLoot` only.
+pub fn put_loot_draw(
+    w: &mut Vec<f64>,
+    seed: u32,
+    weights: [f64; 5],
+    labels: &[String],
+    key: &str,
+    catalogue: &ItemCatalogue,
+) {
+    w.int(seed);
+    w.extend(weights);
+    w.size(labels.len());
+    for label in labels {
+        put_text(w, label);
+    }
+    put_text(w, key);
+    put_catalogue(w, catalogue);
+}
+
+/// The index, in catalogue ID order, of the definition `loot::draw_loot` picks; -1 for none and -2 for words that do
+/// not decode.
+pub fn loot_draw(words: &[f64]) -> f64 {
+    let read = || -> Result<f64> {
+        let mut r = Reader::new(words);
+        let seed = r.u32()?;
+        let mut weights = [0.0; 5];
+        for weight in &mut weights {
+            *weight = r.finite()?;
+        }
+        let count = r.count(1)?;
+        let labels = (0..count)
+            .map(|_| get_text(&mut r))
+            .collect::<Result<Vec<_>>>()?;
+        let key = get_text(&mut r)?;
+        let catalogue = get_catalogue(&mut r)?;
+        if !r.is_empty() {
+            return r.fail("trailing words");
+        }
+        Ok(
+            super::loot::draw_loot(&catalogue, seed, &key, &weights, &labels)
+                .and_then(|(id, _)| catalogue.0.keys().position(|other| other == id))
+                .map_or(-1.0, |index| index as f64),
+        )
+    };
+    read().unwrap_or(-2.0)
 }
 
 fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
@@ -2489,6 +2615,37 @@ impl Setup {
                 return r.fail("duplicate body ID");
             }
             bodies.push((id, spec));
+        }
+        let container_bodies = seen
+            .iter()
+            .filter(|body| matches!(body, BodyId::Container(_)))
+            .count();
+        if container_bodies != state.containers.len()
+            || !state
+                .containers
+                .keys()
+                .all(|&id| seen.contains(&BodyId::Container(id)))
+        {
+            return r.fail("the containers and their body rows disagree");
+        }
+        // The opening's moving bodies as `try_start` inserts them, held to the ceiling every later placement keeps
+        // (`placement.rs`): active actors, placed items, props and containers. Unplaced items wait for placement.
+        let opening_dynamic = bodies
+            .iter()
+            .filter(|(id, spec)| {
+                spec.params.kind != crate::physics::KIND_STATIC
+                    && match id {
+                        BodyId::Actor(actor) => state.active(*actor),
+                        BodyId::Item(item) => state
+                            .items
+                            .get(item)
+                            .is_none_or(|item| item.unplaced_at.is_none()),
+                        _ => true,
+                    }
+            })
+            .count();
+        if opening_dynamic > super::solve::MAX_DYNAMIC {
+            return r.fail("the opening holds more moving bodies than the dynamic-body ceiling");
         }
         let count = r.count(SURFACE_ROW)?;
         let surfaces = (0..count)

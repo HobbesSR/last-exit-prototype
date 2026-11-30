@@ -333,8 +333,35 @@ unknown table name is an authoring error.
 The tier and item draws use separate keys derived from the match seed and site ID. The caller can
 resolve a site later with the same inputs and get the same definition regardless of other rolls.
 
-Stage 4 of #1431 connects the menu and resolver to live placement and chooses when to materialize
-the results. Current matches keep using their existing loot seeding.
+Containers (below) roll through the resolver when opened. Live placement still uses the existing
+loot seeding until #1468's later slices connect builders to the menu.
+
+### Containers (#1468)
+
+A map may place loot containers (`GameMap.containers`): a `gun-case` or a larger `starred-case`
+(17.8 LR8), each naming a tier table and loot labels. The ammo canister waits for ammunition in the
+item catalogue. A container is a pushable floor body, not an item. Actors push it and blasts move it,
+like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hooks or to placement
+clearance, so its own contents can land where it stands. Its body dimensions and mass are
+placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps
+whether each container is open (`TickFrames` records). A container lying in a doorway keeps a gate from closing, as a crate does. Containers count against
+the 128 dynamic-body guard for now. The setup refuses a map whose opening (active actors, placed items,
+props and containers) holds more moving bodies than the guard. The map payload sent to players never
+includes the container list or its rolls. A player learns of a container only through its body.
+Simulating bodies only near activity, and measuring a higher guard, are #1469.
+
+An active contestant opens an unopened container within reach (60 units, a placeholder) and line
+of sight by interacting with it, or nominating it. The open is instant, with no channel. Gladiators cannot open containers. When several
+contestants open the same container in one tick, the seeded contest picks one winner, and the
+others are rejected. An opened container stays where it is, shown open, and never opens again
+(17.8 C1 to C4).
+
+Contents are rolled at the open, never before. The draw is keyed by the match seed and the
+container's stable map ID, uses the tier weights its table has at its placed position, and the
+union of its labels. One draw yields one ground item, spilled at the container's position and
+placed by the next tick's ordinary placement. A weapon arrives with its content's starting rounds
+and a cell uncharged. An empty draw opens the container and spills nothing. The core holds the draw
+(`rust/core/src/tick/loot.rs`), bit-equal to `drawLoot` in `shared/simulation/loot-tables.ts`.
 
 ### Reloading (L2, #444; `content-ammo-1` retired #1427)
 

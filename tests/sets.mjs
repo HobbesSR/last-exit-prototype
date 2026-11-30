@@ -47,7 +47,7 @@ export const SETS = {
   },
   simulation: {
     about: 'game rules, items, bots, navigation, sight and projections, and the legacy generator',
-    fast: ['simulation', 'player-relations', 'boundary-core', 'tick-match', 'tick-adapter', 'new-tick-match', 'characterization-physics', 'equipment', 'loot-tiers', 'item-*', 'ground-items', 'cache-preparation', 'traps', 'transit',
+    fast: ['simulation', 'player-relations', 'boundary-core', 'tick-match', 'tick-adapter', 'new-tick-match', 'characterization-physics', 'equipment', 'loot-tiers', 'loot-containers', 'item-*', 'ground-items', 'cache-preparation', 'traps', 'transit',
       'utility-use', 'hearing', 'hearing-bots', 'hunting', 'hunter-planning', 'discovery', 'visibility', 'view', 'view-items',
       'projection-contract', 'presentation', 'frame-gates', 'frame-layers', 'rewind', 'reloading', 'input-queue', 'input-clock',
       'movement-preparation', 'bot-discovery', 'bot-memory', 'navigation-knowledge', 'core-navigation', 'map-boundary', 'route', 'boundaries', 'arena', 'playability',

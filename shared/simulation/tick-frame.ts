@@ -57,6 +57,8 @@ export interface FrameRecords {
   items: GroundItem[];
   projectiles: ReturnType<typeof projectileOf>[];
   gates: { open: boolean; locked: boolean }[];
+  /** Each map container's state, by core ID (`MatchIds.containerIds`); its place is its body's pose (#1468). */
+  containers: { opened: boolean }[];
   traps: Trap[];
   slots: number;
   hazardX: number;
@@ -83,6 +85,7 @@ export class TickFrames {
   readonly #traps: CoreTrap[] = [];
   readonly #gates: { open: boolean; locked: boolean }[];
   #gateList: GateState[] | null = null;
+  readonly #opened: boolean[];
   #slots: number;
   #hazardX: number;
   #phase: Game['phase'];
@@ -136,6 +139,8 @@ export class TickFrames {
     for (const e of snap.state.traps) this.#traps[e.id] = e.trap;
     this.#gates = s.gates.map(() => ({ open: false, locked: false }));
     for (const e of snap.state.gates) this.#gates[e.id] = { open: e.gate.open, locked: e.gate.locked };
+    this.#opened = ctx.ids.containerIds.map(() => false);
+    for (const e of snap.state.containers ?? []) this.#opened[e.id] = e.container.opened;
     this.#slots = snap.state.extraction?.slots ?? s.slots;
     this.#hazardX = snap.state.hazardX ?? s.hazardX;
     this.#phase = s.phase;
@@ -174,6 +179,7 @@ export class TickFrames {
       this.#gates[e.id] = { open: e.gate.open, locked: e.gate.locked };
       this.#gateList = null;
     }
+    for (const e of c.containers ?? []) this.#opened[e.id] = e.container.opened;
     for (const e of c.traps) this.#traps[e.id] = e.trap;
     if (c.extraction) this.#slots = c.extraction.slots;
     if (c.hazardX !== null) this.#hazardX = c.hazardX;
@@ -305,6 +311,7 @@ export class TickFrames {
       items: [...this.#ground.items],
       projectiles: [...this.#projectiles].sort((a, b) => a[0] - b[0]).map(([id, p]) => projectileOf(ctx, id, p, tick)),
       gates: this.#gates.map(g => ({ ...g })),
+      containers: this.#opened.map(opened => ({ opened })),
       traps: this.#trapBase.map((base, i) => this.#trap(base, this.#traps[i], tick)),
       slots: this.#slots, hazardX: this.#hazardX,
     };
@@ -323,6 +330,7 @@ export class TickFrames {
       items: snap.state.items.map(e => groundOf(ctx, e.id, e.item, e.item.unplacedAt ?? at.get(`item:${e.id}`)!)),
       projectiles: snap.state.projectiles.map(e => projectileOf(ctx, e.id, e.projectile, tick)),
       gates: snap.state.gates.map(e => ({ open: e.gate.open, locked: e.gate.locked })),
+      containers: ctx.ids.containerIds.map((_, i) => ({ opened: snap.state.containers?.find(e => e.id === i)?.container.opened ?? false })),
       traps: snap.state.traps.map(e => this.#trap(this.#trapBase[e.id]!, e.trap, tick)),
       slots: snap.state.extraction?.slots ?? this.#slots, hazardX: snap.state.hazardX ?? this.#hazardX,
     };

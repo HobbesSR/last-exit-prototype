@@ -4,9 +4,9 @@ use super::input::{Carried, Inbound};
 use super::inventory::Utility;
 use super::solve::{Bodies, BodySpec, Contact};
 use super::state::{
-    ActorId, ActorKind, Aggression, BodyId, Deadlines, Entity, GroundItem, Hook, HookId, HookPhase,
-    ItemId, Point, Presence, Projectile, ProjectileId, State, Status, Tick, Trap, TrapId,
-    WeaponKind, Window,
+    ActorId, ActorKind, Aggression, BodyId, ContainerId, Deadlines, Entity, GroundItem, Hook,
+    HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId, State, Status, Tick,
+    Trap, TrapId, WeaponKind, Window,
 };
 use super::{AmmoFamily, actor_word, contest_score};
 use super::{GateId, StationId, Target};
@@ -202,6 +202,11 @@ pub enum Fact {
         item: ItemId,
         count: u32,
     },
+    /// A contestant opened a container (#1468); whatever it rolled is placed as a ground item in the same tick.
+    ContainerOpened {
+        actor: ActorId,
+        container: ContainerId,
+    },
     /// `slots` is what remains after this escape's slot, so each escape keeps its own count
     /// through canonical event order.
     Escaped {
@@ -297,6 +302,7 @@ impl Fact {
             | Self::ReloadStarted { actor, .. }
             | Self::Reloaded { actor, .. }
             | Self::Pickup { actor, .. }
+            | Self::ContainerOpened { actor, .. }
             | Self::Escaped { actor, .. }
             | Self::ChargingStarted { actor, .. }
             | Self::ChargingStopped { actor, .. }

@@ -14,7 +14,15 @@ macro_rules! ids {
     };
 }
 
-ids!(ItemId, ProjectileId, HookId, GateId, TrapId, StationId);
+ids!(
+    ItemId,
+    ProjectileId,
+    HookId,
+    GateId,
+    TrapId,
+    StationId,
+    ContainerId
+);
 
 /// The order of these variants is the actor-kind order in 27.2 A6.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -36,6 +44,8 @@ pub enum BodyId {
     Prop(u32),
     Gate(GateId),
     Geometry(u32),
+    /// A loot container (#1468): a pushable dynamic body, numbered by its map order.
+    Container(ContainerId),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -49,6 +59,7 @@ pub enum Entity {
     Station(StationId),
     Prop(u32),
     Geometry(u32),
+    Container(ContainerId),
     Match,
 }
 
@@ -60,6 +71,7 @@ impl From<BodyId> for Entity {
             BodyId::Prop(id) => Self::Prop(id),
             BodyId::Gate(id) => Self::Gate(id),
             BodyId::Geometry(id) => Self::Geometry(id),
+            BodyId::Container(id) => Self::Container(id),
         }
     }
 }
@@ -261,6 +273,30 @@ pub struct Transit {
     pub arrive_at: Tick,
 }
 
+/// How a container looks (17.8 LR8).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ContainerKind {
+    GunCase,
+    StarredCase,
+}
+
+/// What a container rolls when it opens (F-24, F-25): its map ID keys the draw, `weights` are its named table's tier
+/// weights at its position, and `labels` the union of the labels an item must carry (`loot::draw_loot`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContainerRoll {
+    pub key: String,
+    pub weights: [f64; 5],
+    pub labels: Vec<String>,
+}
+
+/// A loot container (#1468). Its position is its body's; it opens once, instantly, and stays opened.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Container {
+    pub kind: ContainerKind,
+    pub opened: bool,
+    pub roll: ContainerRoll,
+}
+
 /// Geometry belongs to the map and physics. These tables hold discrete match state.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
@@ -271,6 +307,7 @@ pub struct State {
     pub gates: BTreeMap<GateId, Gate>,
     pub traps: BTreeMap<TrapId, Trap>,
     pub stations: BTreeMap<StationId, Station>,
+    pub containers: BTreeMap<ContainerId, Container>,
     pub extraction: Option<Extraction>,
     pub sensors: Vec<Point>,
     /// The advancing wall's x, or none for a match without a wall.

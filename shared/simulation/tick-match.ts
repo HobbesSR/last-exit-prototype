@@ -8,12 +8,14 @@ import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
 import { sightOf } from './sight-runtime.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
+import { checkContainerIds, containerBody } from './containers.ts';
+import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
-import type { Actor, ActorEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
+import type { Actor, ActorEntry, ContainerEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
-import type { ChargerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
+import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
 
 // The loader half of the live adapter (docs/27.2 "Live adapter (3d.1)"): a freshly created `Game` mapped into the new
 // tick's record shapes (`rust/core/src/tick/state.rs`) and the setup a `tick::Match` starts from. It produces plain
@@ -40,6 +42,9 @@ export interface MatchIds {
   /** Prop number to authored label, in the old world's admission (ID) order. */
   propNumber: ReadonlyMap<string, number>;
   propLabels: readonly string[];
+  /** Container number (the core's ID) to the map's ID, in map order: `containerIds[i]` is container `i`. */
+  containerIndex: ReadonlyMap<ContainerId, number>;
+  containerIds: readonly ContainerId[];
   /** Geometry number to body ID, in `buildPhysicsGeometry`'s order after `createGame`'s ID sort. */
   geometryNumber: ReadonlyMap<string, number>;
   geometryIds: readonly string[];
@@ -198,6 +203,10 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   const transitIndex = new Map(s.map.stations.map((t, i) => [t.id, s.map.chargers.length + i] as const));
   const props = [...authoredProps(s), ...extraProps.map(spec => ({ label: spec.id, spec }))];
   const propNumber = new Map(props.map((p, i) => [p.label, i] as const));
+  // Containers are numbered in map order; the ID is also the key their contents are drawn under.
+  const mapContainers = s.map.containers ?? [];
+  checkContainerIds(mapContainers);
+  const containerIds = mapContainers.map(c => c.id), containerIndex = new Map(containerIds.map((id, i) => [id, i] as const));
   // The geometry is numbered as `createGame` queued it: built, then sorted by ID.
   const geometry = buildPhysicsGeometry(s.map).sort((a, b) => compare(a.id, b.id));
   const geometryNumber = new Map(geometry.map((g, i) => [g.id, i] as const));
@@ -259,6 +268,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
 
   // --- Props, gates, geometry --------------------------------------------
   props.forEach(({ spec }, i) => bodies.push({ id: { kind: 'prop', id: i }, body: setupBody(spec) }));
+  mapContainers.forEach((container, i) => bodies.push({ id: { kind: 'container', id: i }, body: setupBody(containerBody(container)) }));
   // A gate's body is its closed shape, as `uploadGateBodies` builds it; the new tick removes an open gate's.
   s.gates.forEach((gate, i) => bodies.push({ id: { kind: 'gate', id: i }, body: setupBody(physicsGate({ ...gate, open: false })) }));
   geometry.forEach((g, i) => bodies.push({ id: { kind: 'geometry', id: i }, body: setupBody({ ...g, mapGeometry: true }) }));
@@ -281,7 +291,9 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
     ...s.map.chargers.map(c => ({ kind: 'charging' as const, position: pointOf(c) })),
     ...s.map.stations.map(st => ({ kind: 'transit' as const, position: pointOf(st) }))].map((station, id) => ({ id, station }));
 
-  const state: State = { actors, items, projectiles: [], hooks: [], gates, traps, stations,
+  const containers: ContainerEntry[] = mapContainers.map((c, id) => ({ id, container: { kind: c.kind, opened: false,
+    roll: { key: c.id, weights: siteWeights(s.map, c), labels: [...c.labels] } } }));
+  const state: State = { actors, items, projectiles: [], hooks: [], gates, traps, stations, ...(containers.length ? { containers } : {}),
     extraction: { position: pointOf(s.map.exit), slots: s.slots }, sensors: s.map.sensors.map(pointOf), hazardX: s.hazardX };
 
   // --- Floors ------------------------------------------------------------
@@ -307,7 +319,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
           ...botLabel(playerOfActor.values(), p.id), inventory: p.inventory !== undefined })) },
       tuning: tuningOf(s), known: knownOf(s, actorOfPlayer, gateIndex) },
     ids: { actorAtSlot, slotOfActor, actorOfPlayer, playerOfActor, bindPlayer, buildingIds, gateIndex, gateIds, trapIndex, trapIds, chargerIndex, transitIndex, stations: stationList,
-      propNumber, propLabels: props.map(p => p.label), geometryNumber, geometryIds: geometry.map(g => g.id) },
+      propNumber, propLabels: props.map(p => p.label), containerIndex, containerIds, geometryNumber, geometryIds: geometry.map(g => g.id) },
   };
 }
 

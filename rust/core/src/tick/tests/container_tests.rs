@@ -1,0 +1,231 @@
+use super::*;
+use crate::physics::{KIND_PROP, SHAPE_BOX};
+
+const CASE: ContainerId = ContainerId(0);
+const WEAPONS: [f64; 5] = [1.0, 0.0, 0.0, 0.0, 0.0];
+
+fn add_actor(scenario: &mut Scenario, id: ActorId, x: f64) {
+    scenario.state.actors.insert(id, actor(Presence::Active));
+    scenario.body(BodyId::Actor(id), body(x));
+}
+
+/// A closed container at `x` that rolls from the default catalogue, with a body shaped like a placeholder case.
+fn add_container(scenario: &mut Scenario, id: ContainerId, x: f64, weights: [f64; 5], label: &str) {
+    scenario.state.containers.insert(
+        id,
+        Container {
+            kind: ContainerKind::GunCase,
+            opened: false,
+            roll: ContainerRoll {
+                key: format!("case-{}", id.0),
+                weights,
+                labels: vec![label.to_owned()],
+            },
+        },
+    );
+    let mut case = body(x);
+    case.params.kind = KIND_PROP;
+    case.params.groups = (0x0004 << 16) | 0x0007;
+    case.params.material = [4.0, 0.5, 0.0];
+    case.shape = SHAPE_BOX;
+    case.dimensions = [18.0, 8.0];
+    scenario.body(BodyId::Container(id), case);
+}
+
+fn open(game: &mut Match, actor: ActorId, tick: Tick, target: Option<Target>) {
+    submit(
+        game,
+        actor,
+        tick,
+        u64::from(tick),
+        Input {
+            interact: true,
+            target,
+            ..Input::default()
+        },
+    );
+}
+
+fn opened(tick: &CompletedTick) -> Vec<(ActorId, ContainerId)> {
+    tick.changes
+        .events
+        .iter()
+        .filter_map(|event| match event.fact {
+            Fact::ContainerOpened { actor, container } => Some((actor, container)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn rejected(tick: &CompletedTick, actor: ActorId, target: Option<Target>) -> bool {
+    tick.changes.events.iter().any(|event| {
+        event.fact
+            == Fact::Rejected {
+                actor,
+                reason: Rejection::Interaction(target),
+            }
+    })
+}
+
+#[test]
+fn a_contestant_opens_a_container_and_its_roll_lands_as_a_ground_item() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    add_container(&mut scenario, CASE, 55.0, WEAPONS, "weapon");
+    let mut game = scenario.start(50, 10);
+    open(&mut game, A, 1, None);
+    let tick = game.step(&Combat::default()).unwrap();
+    assert_eq!(opened(&tick), vec![(A, CASE)]);
+    assert!(game.state().containers[&CASE].opened);
+    assert!(tick.changes.containers[&CASE].opened);
+    // The roll is a firearm at the container's place, and the placement admits its body in the next tick.
+    let [(&id, item)] = game.state().items.iter().collect::<Vec<_>>()[..] else {
+        panic!("one ground item");
+    };
+    let at = tick.solved.position(BodyId::Container(CASE)).unwrap();
+    assert_eq!(item.unplaced_at, Some(at));
+    let Loot::Equipment(Equipment {
+        kind: EquipmentKind::Firearm { rounds, .. },
+        quality,
+    }) = item.loot
+    else {
+        panic!("a weapon: {:?}", item.loot);
+    };
+    assert_eq!((rounds > 0, quality), (true, 1));
+    assert!(tick.changes.events.iter().any(|event| event.fact
+        == Fact::Placed {
+            source: Entity::Container(CASE),
+            placed: Entity::Item(id)
+        }));
+    game.step(&Combat::default()).unwrap();
+    assert!(game.position(BodyId::Item(id)).is_some());
+    assert_eq!(game.state().items[&id].unplaced_at, None);
+}
+
+#[test]
+fn an_opened_container_stays_and_cannot_be_opened_again() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    add_container(&mut scenario, CASE, 55.0, WEAPONS, "weapon");
+    let mut game = scenario.start(50, 10);
+    open(&mut game, A, 1, None);
+    game.step(&Combat::default()).unwrap();
+    for (tick, target) in [(2, Some(Target::Container(CASE))), (3, None)] {
+        open(&mut game, A, tick, target);
+        let result = game.step(&Combat::default()).unwrap();
+        assert!(opened(&result).is_empty());
+        assert!(rejected(&result, A, target));
+        assert_eq!(game.state().items.len(), 1);
+    }
+    assert!(game.position(BodyId::Container(CASE)).is_some());
+}
+
+#[test]
+fn a_gladiator_cannot_open_one_and_a_distant_contestant_cannot_either() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, B, 0.0);
+    add_actor(&mut scenario, A, -200.0);
+    add_container(&mut scenario, CASE, 55.0, WEAPONS, "weapon");
+    let mut game = scenario.start(50, 10);
+    let target = Some(Target::Container(CASE));
+    open(&mut game, B, 1, target);
+    open(&mut game, A, 1, target);
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(opened(&tick).is_empty());
+    assert!(rejected(&tick, B, target) && rejected(&tick, A, target));
+    assert!(!game.state().containers[&CASE].opened);
+    assert!(game.state().items.is_empty());
+}
+
+#[test]
+fn two_contestants_in_one_tick_leave_one_winner_the_same_every_run() {
+    let run = |seed| {
+        let mut scenario = Scenario::default();
+        add_actor(&mut scenario, A, 0.0);
+        add_actor(&mut scenario, C, 10.0);
+        add_container(&mut scenario, CASE, 55.0, WEAPONS, "weapon");
+        let mut game = scenario.start(seed, 10);
+        let target = Some(Target::Container(CASE));
+        open(&mut game, A, 1, target);
+        open(&mut game, C, 1, target);
+        let tick = game.step(&Combat::default()).unwrap();
+        let winners = opened(&tick);
+        assert_eq!(winners.len(), 1);
+        let loser = if winners[0].0 == A { C } else { A };
+        assert!(rejected(&tick, loser, target));
+        assert_eq!(game.state().items.len(), 1);
+        winners[0].0
+    };
+    let winners: Vec<_> = (0..16).map(run).collect();
+    assert_eq!(winners, (0..16).map(run).collect::<Vec<_>>());
+    assert!(winners.contains(&A) && winners.contains(&C));
+}
+
+#[test]
+fn an_empty_roll_opens_the_container_and_places_nothing() {
+    for (weights, label) in [([0.0; 5], "weapon"), (WEAPONS, "nothing-carries-this")] {
+        let mut scenario = Scenario::default();
+        add_actor(&mut scenario, A, 0.0);
+        add_container(&mut scenario, CASE, 55.0, weights, label);
+        let mut game = scenario.start(50, 10);
+        open(&mut game, A, 1, None);
+        let tick = game.step(&Combat::default()).unwrap();
+        assert_eq!(opened(&tick), vec![(A, CASE)]);
+        assert!(game.state().items.is_empty());
+    }
+}
+
+#[test]
+fn an_impulse_moves_a_container_and_it_is_no_solid_prop() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, -300.0);
+    add_container(&mut scenario, CASE, 0.0, WEAPONS, "weapon");
+    let mut prop = body(500.0);
+    prop.params.kind = KIND_PROP;
+    prop.shape = SHAPE_BOX;
+    prop.dimensions = [18.0, 8.0];
+    scenario.body(BodyId::Prop(0), prop);
+    let mut game = scenario.start(50, 10);
+    // Only the crate is a solid prop: the container is in none of the sight, hook or placement lists.
+    assert_eq!(game.bodies.before_solve().solid_props.len(), 1);
+    game.carried.push(Carried::Impulse {
+        body: BodyId::Container(CASE),
+        impulse: [400.0, 0.0],
+    });
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(tick.changes.poses.contains_key(&BodyId::Container(CASE)));
+    assert!(game.position(BodyId::Container(CASE)).unwrap()[0] > 0.0);
+}
+
+#[test]
+fn a_case_pushed_into_an_open_gate_keeps_it_from_closing() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    let gate = GateId(0);
+    scenario.state.gates.insert(
+        gate,
+        Gate {
+            building: None,
+            open: true,
+            door: true,
+            position: [70.0, 0.0],
+            ..Gate::default()
+        },
+    );
+    let mut door = body(70.0);
+    door.params.kind = crate::physics::KIND_STATIC;
+    door.shape = SHAPE_BOX;
+    door.dimensions = [2.0, 20.0];
+    scenario.body(BodyId::Gate(gate), door);
+    // The case lies across the doorway: not a solid prop, but a body the closing door would pass through.
+    add_container(&mut scenario, CASE, 70.0, WEAPONS, "weapon");
+    let mut game = scenario.start(50, 10);
+    open(&mut game, A, 1, Some(Target::Gate(gate)));
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(tick.changes.events.iter().any(|event| event.fact
+        == Fact::Rejected {
+            actor: A,
+            reason: Rejection::GateOccupied(gate)
+        }));
+    assert!(game.state().gates[&gate].open);
+}

@@ -4,6 +4,7 @@ use crate::physics::{BodyParams, KIND_ACTOR, SHAPE_CIRCLE};
 mod admission_tests;
 mod codec_tests;
 mod combat_tests;
+mod container_tests;
 mod hazard_tests;
 mod hazard_trap_tests;
 mod interaction_tests;

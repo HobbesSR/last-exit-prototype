@@ -81,6 +81,8 @@ export type StationId = Brand<string, 'StationId'>;
 export type ChargerId = Brand<string, 'ChargerId'>;
 export type SensorId = Brand<string, 'SensorId'>;
 export type TrapId = Brand<string, 'TrapId'>;
+/** A loot container's stable map ID; its contents are keyed by it (F-24). */
+export type ContainerId = Brand<string, 'ContainerId'>;
 /** Block-graph node key, formatted `"<col>,<row>"`. */
 export type NodeId = Brand<string, 'NodeId'>;
 /** Serial number shared by projectiles, effects and events, drawn from `Game.serial`. */
@@ -584,6 +586,20 @@ export interface Charger extends Vec2 {
 export interface Sensor extends Vec2 {
   id: SensorId;
 }
+/** How a container looks (17.8 LR8). The ammo canister waits for ammunition in the item catalogue (#1468). */
+export type ContainerKind = 'gun-case' | 'starred-case';
+/**
+ * A builder-placed loot container (F-24, #1468). A contestant opens it once, instantly, and it stays, shown open.
+ * Its contents are rolled when it opens, from its named tier table at its position and the union of its labels (F-25).
+ */
+export interface Container extends Vec2 {
+  id: ContainerId;
+  kind: ContainerKind;
+  table: import('./simulation/loot-tables.ts').LootTableName;
+  labels: readonly string[];
+  /** The region that placed it, when one did. */
+  nodeId?: NodeId | undefined;
+}
 
 export interface Trap extends Vec2 {
   id: TrapId;
@@ -631,6 +647,8 @@ export interface GameMap<I extends ItemKey = ItemLabel> {
   gaps: Vec2[];
   stations: Station[];
   chargers: Charger[];
+  /** Loot containers; absent or empty on maps that place none (#1468). */
+  containers?: Container[] | undefined;
   sensors: Sensor[];
   items: GroundItem<I>[];
   traps: Trap[];

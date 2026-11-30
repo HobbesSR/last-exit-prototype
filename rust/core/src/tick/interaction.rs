@@ -12,6 +12,8 @@ const EXTRACTION_REACH: f64 = 65.0;
 const CHARGE_REACH: f64 = 70.0;
 const TRANSIT_REACH: f64 = 70.0;
 const GATE_REACH: f64 = 85.0;
+/// How near an actor's centre must be to a container's to open it (a placeholder, like the other reaches).
+const CONTAINER_REACH: f64 = 60.0;
 const SENSOR_REACH: f64 = 180.0;
 const CHARGE_JITTER: f64 = 0.05;
 const REVEAL_TICKS: Tick = 65;
@@ -21,6 +23,7 @@ const TARGET_CONTEST: u64 = 0x696e_7472_0000_0000;
 const SLOT_CONTEST: u64 = 0x6578_6974_0000_0000;
 const GATE_CONTEST: u64 = 0x6761_7465_0000_0000;
 const RAIL_CONTEST: u64 = 0x7261_696c_0000_0000;
+const CONTAINER_CONTEST: u64 = 0x636f_6e74_0000_0000;
 
 /// Immutable lookup tables for authored interactables and sensors.
 pub(super) struct Sites {
@@ -130,6 +133,7 @@ pub enum InteractionClaim {
         can_pay: bool,
     },
     Rail(Transit),
+    Container(ContainerId),
 }
 
 impl From<ItemClaim> for InteractionClaim {
@@ -332,6 +336,35 @@ impl InteractionRules {
                 consider(Target::Item(claim.item), 2, claim.distance, claim.into());
             }
         }
+        // Containers move, so they are looked up at their solved positions rather than in `Sites`' static grid: a scan
+        // of the map's containers per interact gesture, which only a pressed interact pays (slice 1 of #1468).
+        if id.kind == ActorKind::Contestant {
+            let named = match nomination {
+                Some(Target::Container(container)) => Some(container),
+                _ => None,
+            };
+            if nomination.is_none() || named.is_some() {
+                let low = named.unwrap_or(ContainerId(0));
+                let high = named.unwrap_or(ContainerId(u32::MAX));
+                for (&container, record) in state.containers.range(low..=high) {
+                    if record.opened {
+                        continue;
+                    }
+                    let Some(at) = view.solved.position(BodyId::Container(container)) else {
+                        continue;
+                    };
+                    let range = distance(origin, at);
+                    if range < CONTAINER_REACH && rewind.line_clear(origin, at) {
+                        consider(
+                            Target::Container(container),
+                            2,
+                            range,
+                            InteractionClaim::Container(container),
+                        );
+                    }
+                }
+            }
+        }
         let hash = |target| {
             let word = match target {
                 Target::Extraction => 0,
@@ -339,6 +372,7 @@ impl InteractionRules {
                 Target::Gate(id) => (2 << 32) | u64::from(id.0),
                 Target::Item(id) => (3 << 32) | u64::from(id.0),
                 Target::Unresolved => 4 << 32,
+                Target::Container(id) => (5 << 32) | u64::from(id.0),
             };
             contest_score(
                 view.start.seed,
@@ -407,6 +441,7 @@ impl InteractionRules {
         let mut extraction = Vec::new();
         let mut gates = BTreeMap::<GateId, Vec<_>>::new();
         let mut rails = Vec::new();
+        let mut containers = BTreeMap::<ContainerId, Vec<ActorId>>::new();
         let mut pickups = Vec::new();
         let mut charging = ChargeChanges::default();
         for (actor, claim) in claims {
@@ -419,6 +454,7 @@ impl InteractionRules {
                     gates.entry(id).or_default().push((actor, open, can_pay))
                 }
                 InteractionClaim::Rail(ride) => rails.push((actor, ride)),
+                InteractionClaim::Container(id) => containers.entry(id).or_default().push(actor),
                 InteractionClaim::StartCharge(charge) => {
                     charging.starts.insert(actor, charge);
                 }
@@ -535,6 +571,65 @@ impl InteractionRules {
                 });
             }
         }
+        for (container, mut attempts) in containers {
+            attempts.sort_unstable_by_key(|&actor| {
+                rank(CONTAINER_CONTEST ^ u64::from(container.0), actor)
+            });
+            let record = state
+                .containers
+                .get_mut(&container)
+                .expect("claimed container");
+            let (winner, losers) = if record.opened {
+                (None, &attempts[..])
+            } else {
+                (Some(attempts[0]), &attempts[1..])
+            };
+            if let Some(actor) = winner {
+                record.opened = true;
+                commit
+                    .facts
+                    .push(Fact::ContainerOpened { actor, container });
+                let roll = &record.roll;
+                let at = view
+                    .solved
+                    .position(BodyId::Container(container))
+                    .expect("claimed container body");
+                if let Some((definition, item)) = loot::draw_loot(
+                    &items.catalogue,
+                    view.seed as u32,
+                    &roll.key,
+                    &roll.weights,
+                    &roll.labels,
+                ) && let Some(loot) = loot::loot_of(&items.catalogue, definition, item)
+                {
+                    placement.reserved.insert(
+                        SpawnKey {
+                            source: Entity::Container(container),
+                            ordinal: 0,
+                        },
+                        Spawn::Item {
+                            id: None,
+                            item: GroundItem {
+                                building: None,
+                                loot,
+                                lineage: None,
+                                unplaced_at: Some(at),
+                                dropped_by: None,
+                                pickup_ready_at: view.tick,
+                            },
+                            body: None,
+                        },
+                    );
+                }
+            }
+            for &actor in losers {
+                reject(
+                    commit,
+                    actor,
+                    Rejection::Interaction(Some(Target::Container(container))),
+                );
+            }
+        }
         pickups.retain(|(actor, _)| state.active(*actor));
         items.settle_claims(state, view, pickups, placement, commit);
         commit.instant_rails = instant;
@@ -646,7 +741,7 @@ fn gate_occupied(state: &State, view: ClaimView<'_>, gate: GateId) -> bool {
             hypot(px - px.clamp(x, x + w), py - py.clamp(y, y + h))
                 < view.solved.radius(body).expect("solved actor")
         })
-        || view.bodies.props_overlap_box(bounds)
+        || view.bodies.floor_bodies_overlap_box(bounds)
 }
 
 fn reject(commit: &mut Commit, actor: ActorId, reason: Rejection) {

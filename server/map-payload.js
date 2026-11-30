@@ -3,7 +3,7 @@
 // Keep unknown fields on the uncached path until their ownership is established.
 const STATIC = new Set(['seed', 'generator', 'width', 'height', 'playableArea', 'buildings',
   'roofs', 'decals', 'appearance', 'obstacles', 'hazards', 'gaps', 'stations', 'chargers', 'sensors',
-  'entry', 'exit', 'spawns', 'hunterSpawns', 'physicsProps', 'motorSurfaces']);
+  'entry', 'exit', 'spawns', 'hunterSpawns', 'physicsProps', 'motorSurfaces', 'containers']);
 const DYNAMIC = new Set(['items', 'gates', 'traps']);
 const encodedMaps = new WeakMap();
 const warnedFields = new Set();
@@ -70,7 +70,8 @@ export async function prepareMapPayload(map, pause) {
           (publicMap || cached.traps === source.traps && cached.physicsProps === source.physicsProps)) return cached.value;
       const copy = {}, parts = [];
       for (const key of Object.keys(source)) {
-        if (publicMap && key === 'physicsProps') continue;
+        // Containers are server-side: players learn of one only through its projected body, and never its roll (#1468).
+        if (publicMap && (key === 'physicsProps' || key === 'containers')) continue;
         const prepared = fixed.get(key);
         const value = prepared ? prepared.value : key === 'items' || key === 'gates'
           ? Object.freeze(source[key].map(record => deeplyFrozen(record) ? record : freeze(structuredClone(record))))
