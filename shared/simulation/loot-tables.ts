@@ -48,7 +48,7 @@ export function rollLoot(
   let tier = 0;
   if (availableWeights.some(weight => weight > 0)) {
     tier = qualityFromWeights(availableWeights, itemRoll(seed, JSON.stringify([site.id, 'tier'])));
-  } else if (site.table === 'general') {
+  } else {
     // Fall back below the row's tier range when the matching catalogue is sparse.
     const firstWeightedIndex = weights.findIndex(weight => weight > 0);
     tier = weights.findLastIndex((_, index) => index < firstWeightedIndex && pools.has(index + 1)) + 1;

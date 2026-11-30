@@ -139,8 +139,13 @@ test('general loot follows the spatial mix and chooses a tier before sampling it
   }
 
   const boundarySite = lootSite('column-boundary', 'general', ['weapon'], 100, 250);
-  assert.equal(rollLoot(catalogue, map, 0, { ...boundarySite, x: 99.999 }).tier, 1);
-  assert.equal(rollLoot(catalogue, map, 0, boundarySite).tier, 2);
+  for (const seed of seeds) {
+    const draw = itemRoll(seed, JSON.stringify([boundarySite.id, 'tier']));
+    assert.equal(rollLoot(catalogue, map, seed, { ...boundarySite, x: 99.999 }).tier,
+      qualityFromWeights(LOOT_TIER_TABLES.general[0], draw), 'just before the edge uses mix 1');
+    assert.equal(rollLoot(catalogue, map, seed, boundarySite).tier,
+      qualityFromWeights(LOOT_TIER_TABLES.general[1], draw), 'the edge itself uses mix 2');
+  }
 
   const manyTierOne = Array.from({ length: 20 }, (_, i) => lootItem(`a-${String(i).padStart(2, '0')}`, 1, ['weapon']));
   const weightedByTier = [...manyTierOne, lootItem('b', 2, ['weapon'])];

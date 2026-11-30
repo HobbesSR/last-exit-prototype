@@ -326,7 +326,7 @@ It selects the named table's row at the site's 5×5 mix. The `general` table shi
 tiers as the mix rises. The `starter` table gives all its weight to tier 1 at every position.
 
 Each definition that matches any site label enters its own tier's pool once. The resolver removes
-weights for empty pools and draws the tier. If no weighted tier has a match, `general` uses the
+weights for empty pools and draws the tier. If no weighted tier has a match, the resolver uses the
 closest matching tier below the row's lowest weighted tier. Sites with no eligible tier yield no
 item. The resolver draws uniformly from the selected tier's pool in definition-ID order. An
 unknown table name is an authoring error.
