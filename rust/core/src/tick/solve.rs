@@ -325,7 +325,12 @@ impl Bodies {
                 },
             );
         }
-        if spec.params.kind == KIND_PROP && spec.params.groups >> 16 != LOOT_GROUP {
+        // A container is a pushable prop that nothing else treats as solid: it blocks no sight, hook or placement, so
+        // the item it opens lands where it stands (#1468).
+        if spec.params.kind == KIND_PROP
+            && spec.params.groups >> 16 != LOOT_GROUP
+            && !matches!(id, BodyId::Container(_))
+        {
             self.solid_props.insert(
                 id,
                 PropShape {

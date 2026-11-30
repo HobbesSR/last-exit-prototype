@@ -2,7 +2,7 @@ import { itemRoll, qualityFromWeights, spatialMix, virtualZone } from '../loot-t
 import type { GameMap, Vec2 } from '../types.ts';
 import type { ItemDefinition } from './item-catalogue.ts';
 
-type TierWeights = readonly [number, number, number, number, number];
+export type TierWeights = readonly [number, number, number, number, number];
 type TierTable = readonly [TierWeights, TierWeights, TierWeights, TierWeights, TierWeights];
 
 const starterWeights = [1, 0, 0, 0, 0] as const;
@@ -32,10 +32,24 @@ export interface LootSite extends Vec2 {
 export function rollLoot(
   catalogue: readonly ItemDefinition[], map: Pick<GameMap, 'width' | 'height'>, seed: number, site: LootSite,
 ): ItemDefinition | undefined {
+  return drawLoot(catalogue, seed, site.id, siteWeights(map, site), site.labels);
+}
+
+/** The named table's tier weights at a site's position: the row for its 5×5 spatial mix (LR6). */
+export function siteWeights(map: Pick<GameMap, 'width' | 'height'>, site: Vec2 & Pick<LootSite, 'table'>): TierWeights {
   if (!Object.hasOwn(LOOT_TIER_TABLES, site.table)) throw new RangeError(`Unknown loot tier table: ${site.table}`);
-  const table = LOOT_TIER_TABLES[site.table];
-  const weights = table[spatialMix(virtualZone(map, site)) - 1]!;
-  const labels = new Set(site.labels);
+  return LOOT_TIER_TABLES[site.table][spatialMix(virtualZone(map, site)) - 1]!;
+}
+
+/**
+ * Draw one item for a site from its tier weights and labels, keyed by seed and site ID. The Rust core holds a
+ * bit-equal copy for containers rolled when opened (`rust/core/src/tick/loot.rs`; 27's two-copies table).
+ */
+export function drawLoot(
+  catalogue: readonly ItemDefinition[], seed: number, id: string, weights: readonly number[], siteLabels: readonly string[],
+): ItemDefinition | undefined {
+  const site = { id };
+  const labels = new Set(siteLabels);
   const pools = new Map<number, ItemDefinition[]>();
   for (const item of catalogue) {
     if (!item.labels.some(label => labels.has(label))) continue;

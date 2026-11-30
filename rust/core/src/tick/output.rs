@@ -16,8 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::apply::{Event, Fact, Lifecycle, Synced};
 use super::solve::{Bodies, Solved};
 use super::{
-    Actor, ActorId, BodyId, Entity, Extraction, Gate, GateId, GroundItem, Hook, HookId, ItemId,
-    Point, Projectile, ProjectileId, State, Tick, Trap, TrapId,
+    Actor, ActorId, BodyId, Container, ContainerId, Entity, Extraction, Gate, GateId, GroundItem,
+    Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick, Trap, TrapId,
 };
 
 /// A body that moved without the solver, so a viewer must not interpolate across it.
@@ -52,6 +52,8 @@ pub struct Changes {
     pub hooks: BTreeMap<HookId, Hook>,
     pub gates: BTreeMap<GateId, Gate>,
     pub traps: BTreeMap<TrapId, Trap>,
+    /// Containers that opened in the tick.
+    pub containers: BTreeMap<ContainerId, Container>,
     /// Present when the remaining slots changed.
     pub extraction: Option<Extraction>,
     /// Present when the wall moved.
@@ -84,6 +86,7 @@ impl Snapshot {
         state.hooks.extend(changes.hooks.clone());
         state.gates.extend(changes.gates.clone());
         state.traps.extend(changes.traps.clone());
+        state.containers.extend(changes.containers.clone());
         if changes.extraction.is_some() {
             state.extraction = changes.extraction;
         }
@@ -146,6 +149,7 @@ pub(super) struct Touched {
     items: BTreeSet<ItemId>,
     gates: BTreeSet<GateId>,
     traps: BTreeSet<TrapId>,
+    containers: BTreeSet<ContainerId>,
 }
 
 impl Touched {
@@ -178,6 +182,9 @@ impl Touched {
                 }
                 Fact::GateChanged { gate, .. } => {
                     self.gates.insert(gate);
+                }
+                Fact::ContainerOpened { container, .. } => {
+                    self.containers.insert(container);
                 }
                 _ => {}
             }
@@ -247,6 +254,12 @@ pub(super) fn changes(
     let items = named(&touched.items, &state.items, &mut removed, Entity::Item);
     let gates = named(&touched.gates, &state.gates, &mut removed, Entity::Gate);
     let traps = named(&touched.traps, &state.traps, &mut removed, Entity::Trap);
+    let containers = named(
+        &touched.containers,
+        &state.containers,
+        &mut removed,
+        Entity::Container,
+    );
     removed.sort_unstable();
 
     let mut discontinuities = Vec::new();
@@ -292,6 +305,7 @@ pub(super) fn changes(
         hooks,
         gates,
         traps,
+        containers,
         extraction: (state.extraction != before.extraction)
             .then_some(state.extraction)
             .flatten(),
@@ -326,6 +340,15 @@ fn check_complete(before: &State, after: &State, changes: &Changes) {
     full(
         "traps",
         changed(&before.traps, &after.traps, &mut removed, Entity::Trap) != changes.traps,
+    );
+    full(
+        "containers",
+        changed(
+            &before.containers,
+            &after.containers,
+            &mut removed,
+            Entity::Container,
+        ) != changes.containers,
     );
     full("stations", before.stations != after.stations);
     full("sensors", before.sensors != after.sensors);

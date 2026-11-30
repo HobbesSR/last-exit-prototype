@@ -1,7 +1,7 @@
 import { emptyInput } from './tick-codec.ts';
 import type { BodyRef, BotLabel, Carried, Command, Inbound, Input, Observation, Target } from './tick-codec.ts';
 import type { MatchIds } from './tick-match.ts';
-import type { GateId, Kit, PlayerId, Tick } from '../types.ts';
+import type { ContainerId, GateId, Kit, PlayerId, Tick } from '../types.ts';
 
 // What a frame on the new tick's path records as its `commands` (docs/26 "Schema 22", 27.2 Boundary): T's inbound queue as
 // the core spent it, one recorded command per row, in the queue's order, less the first-class bots' commands. The three
@@ -19,7 +19,7 @@ import type { GateId, Kit, PlayerId, Tick } from '../types.ts';
 
 type Recorded<T extends string, F> = { type: T } & F;
 export type RecordedBody = string;
-export type RecordedTarget = { kind: 'extraction' | 'unresolved' } | { kind: 'station' | 'gate'; id: string } | { kind: 'item'; id: number };
+export type RecordedTarget = { kind: 'extraction' | 'unresolved' } | { kind: 'station' | 'gate' | 'container'; id: string } | { kind: 'item'; id: number };
 /** An input with its empty fields left out, and its station and target indices as authored IDs. */
 export type RecordedInput = Partial<Omit<Input, 'target' | 'transit'>> & { target?: RecordedTarget; transit?: string };
 export type RecordedCommand =
@@ -49,7 +49,7 @@ export function recordedInbound(ids: MatchIds, inbound: readonly Inbound[]): Rec
     return s.id;
   };
   const target = (t: Target): RecordedTarget => t.kind === 'extraction' || t.kind === 'unresolved' || t.kind === 'item' ? t
-    : { kind: t.kind, id: t.kind === 'gate' ? ids.gateIds[t.id]! : station(t.id) };
+    : { kind: t.kind, id: t.kind === 'gate' ? ids.gateIds[t.id]! : t.kind === 'container' ? ids.containerIds[t.id]! : station(t.id) };
   const input = (i: Input): RecordedInput => {
     const out: Record<string, unknown> = {};
     for (const key of Object.keys(i) as (keyof Input)[]) {
@@ -102,7 +102,7 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
     const split = label.indexOf(':'), kind = label.slice(0, split), rest = label.slice(split + 1);
     if (kind === 'actor') return { kind, id: actor(rest as PlayerId) };
     if (kind === 'prop') return { kind, id: ids.propNumber.get(rest) ?? number(rest, 'prop') };
-    if (kind === 'item' || kind === 'gate' || kind === 'geometry') return { kind, id: number(rest, kind) };
+    if (kind === 'item' || kind === 'gate' || kind === 'geometry' || kind === 'container') return { kind, id: number(rest, kind) };
     throw new RangeError(`tick-record: invalid body ${label}`);
   };
   const station = (id: string): number => {
@@ -113,6 +113,11 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
   const target = (t: RecordedTarget): Target => {
     if (!('id' in t) || t.kind === 'item') return t as Target;
     if (t.kind === 'station') return { kind: 'station', id: station(t.id) };
+    if (t.kind === 'container') {
+      const container = ids.containerIndex.get(t.id as ContainerId);
+      if (container === undefined) throw new RangeError(`tick-record: no container ${t.id}`);
+      return { kind: 'container', id: container };
+    }
     const gate = ids.gateIndex.get(t.id as GateId);
     if (gate === undefined) throw new RangeError(`tick-record: no gate ${t.id}`);
     return { kind: 'gate', id: gate };

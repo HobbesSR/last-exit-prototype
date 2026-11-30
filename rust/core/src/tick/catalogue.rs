@@ -15,6 +15,8 @@ pub struct WeaponTuning {
 pub struct WeaponDefinition {
     pub shot: WeaponTuning,
     pub capacity: u32,
+    /// The rounds a firearm holds when it first appears on the ground: the content's `ammo`.
+    pub ammo: u32,
     pub hearing_range: f64,
     pub ammo_family: AmmoFamily,
     pub magazine: Option<MagazineTuning>,
@@ -135,10 +137,10 @@ impl Default for ItemCatalogue {
                 spread: vec![-0.18, -0.09, 0.0, 0.09, 0.18],
             },
         ];
-        for ((kind, capacity, ammo_family), shot) in [
-            (WeaponKind::Pistol, 192, AmmoFamily::Pistol),
-            (WeaponKind::Rifle, 360, AmmoFamily::Rifle),
-            (WeaponKind::Scattergun, 96, AmmoFamily::Shell),
+        for ((kind, capacity, ammo, ammo_family), shot) in [
+            (WeaponKind::Pistol, 192, 48, AmmoFamily::Pistol),
+            (WeaponKind::Rifle, 360, 90, AmmoFamily::Rifle),
+            (WeaponKind::Scattergun, 96, 24, AmmoFamily::Shell),
         ]
         .into_iter()
         .zip(shots)
@@ -151,6 +153,7 @@ impl Default for ItemCatalogue {
                     tuning: ItemTuning::Weapon(WeaponDefinition {
                         shot,
                         capacity,
+                        ammo,
                         hearing_range: 0.0,
                         ammo_family,
                         magazine: None,

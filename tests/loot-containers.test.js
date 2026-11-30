@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
+import { contentById } from '../shared/simulation/content.ts';
+import { initCore } from '../shared/core.ts';
+import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { drawLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
+import { encodeLootDraw } from '../shared/simulation/tick-codec.ts';
+import { matchSetup } from '../shared/simulation/tick-match.ts';
+import { openArea } from './helpers/arena.js';
+
+// Loot containers (#1468 slice 1): the core draws what a container holds when it opens, bit-equal to `drawLoot`
+// (`rust/core/src/tick/loot.rs`, 27's two-copies table), and a contestant's interact opens one in a real match.
+
+const generator = seed => () => {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+test('the core\'s container draw equals drawLoot over random keys, weights, labels and sparse catalogues', async () => {
+  const core = await initCore();
+  const random = generator(1468);
+  const pick = list => list[Math.floor(random() * list.length)];
+  const labelPool = ['weapon', 'pistol', 'battery', 'consumable', 'health', 'shield', 'x'];
+  const keyChars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_./:!#$%&\'()*+,;<=>?@[]^{|}~';
+  let none = 0, fallback = 0;
+  for (let n = 0; n < 400; n++) {
+    const catalogue = Array.from({ length: 1 + Math.floor(random() * 9) }, (_, i) => ({ kind: 'tool', id: `${pick(['a', 'b', 'Zed', 'item'])}-${i}`,
+      tier: 1 + Math.floor(random() * 5), labels: labelPool.filter(() => random() < 0.4) }));
+    // Dense rows, sparse rows, and rows with nothing weighted.
+    const weights = Array.from({ length: 5 }, () => random() < 0.45 ? 0 : Math.floor(random() * 100) / (random() < 0.3 ? 7 : 1));
+    const labels = labelPool.filter(() => random() < 0.5);
+    const key = Array.from({ length: 1 + Math.floor(random() * 12) }, () => pick([...keyChars])).join('');
+    const seed = Math.floor(random() * 2 ** 40);
+    const expected = drawLoot(catalogue, seed, key, weights, labels);
+    const words = encodeLootDraw(seed, weights, labels, key, catalogue), bytes = words.length * 8, pointer = core.core_alloc(bytes) >>> 0;
+    let index;
+    try {
+      new Float64Array(core.memory.buffer, pointer, words.length).set(words);
+      index = core.loot_draw(pointer, words.length);
+    } finally { core.core_free(pointer, bytes); }
+    const ids = catalogue.map(item => item.id).sort();
+    assert.equal(index, expected ? ids.indexOf(expected.id) : -1, `case ${n}: ${JSON.stringify({ seed, key, weights, labels })}`);
+    if (!expected) none++;
+    else if (weights.findIndex(w => w > 0) >= 0 && !weights.some((w, i) => w > 0 && catalogue.some(item => item.tier === i + 1 && item.labels.some(l => labels.includes(l))))) fallback++;
+  }
+  // The generated cases reach both the empty draw and the sparse fallback.
+  assert.ok(none > 10 && fallback > 5, `none ${none}, fallback ${fallback}`);
+});
+
+const arena = containers => ({ width: 600, height: 400, playableArea: openArea(600, 400, 100), obstacles: [], gates: [], hazards: [],
+  spawns: [{ x: 120, y: 200 }, { x: 500, y: 100 }], stations: [], chargers: [], sensors: [], items: [], traps: [], buildings: [],
+  exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [], containers });
+const content = () => ({ ...structuredClone(contentById('content-7')), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
+const container = (id, x, y, kind = 'gun-case') => ({ id, x, y, kind, table: 'starter', labels: ['weapon'] });
+
+test('a contestant opens a container through the match: the frames record it and the roll lies on the ground', async t => {
+  const s = await createGame(17, arena([container('case-1', 160, 200), container('case-2', 400, 300, 'starred-case')]), content());
+  t.after(() => disposePhysics(s));
+  for (const p of s.players) { p.bot = false; p.input = {}; }
+  const { ids, setup } = matchSetup(s);
+  assert.deepEqual(ids.containerIds, ['case-1', 'case-2']);
+  assert.equal(ids.containerIndex.get('case-2'), 1);
+  assert.deepEqual(setup.state.containers.map(c => [c.id, c.container.kind, c.container.opened, c.container.roll.key]),
+    [[0, 'gun-case', false, 'case-1'], [1, 'starred-case', false, 'case-2']]);
+  assert.deepEqual(setup.state.containers[0].container.roll.weights, siteWeights(s.map, s.map.containers[0]));
+  assert.equal(setup.bodies.filter(b => b.id.kind === 'container').length, 2);
+
+  const [a] = s.players;
+  setInput(s, a.id, { seq: 1, interact: true });
+  step(s);
+  assert.deepEqual(stateOf(s).containers, [{ opened: true }, { opened: false }]);
+  const expected = drawLoot(itemCatalogue(s.content), s.seed, 'case-1', siteWeights(s.map, s.map.containers[0]), ['weapon']);
+  const rolled = stateOf(s).items;
+  assert.equal(rolled.length, 1);
+  assert.equal(rolled[0].kind, 'weapon');
+  assert.equal(rolled[0].weaponType, expected.id);
+  assert.equal(rolled[0].ammo, expected.spec.ammo);
+  assert.ok(Math.hypot(rolled[0].x - 160, rolled[0].y - 200) < 40, 'it lies where the container stood');
+  // Opened once: a second interact opens nothing more, and the other container stays shut.
+  setInput(s, a.id, { seq: 2, interact: true });
+  step(s);
+  assert.deepEqual(stateOf(s).containers, [{ opened: true }, { opened: false }]);
+});
+
+test('container IDs the setup cannot carry are refused', async t => {
+  for (const containers of [[container('a', 160, 200), container('a', 400, 300)], [container('say "hi"', 160, 200)], [container('', 160, 200)], [container('café', 160, 200)]]) {
+    const s = await createGame(17, arena(containers), content());
+    try { assert.throws(() => matchSetup(s), RangeError); } finally { disposePhysics(s); }
+  }
+  void t;
+});

@@ -1,5 +1,5 @@
 import type { ItemDefinition } from './item-catalogue.ts';
-import type { AmmoFamily, EffectKind, Kit, WeaponType } from '../types.ts';
+import type { AmmoFamily, ContainerKind, EffectKind, Kit, WeaponType } from '../types.ts';
 
 // The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.2 "Live adapter (3d.1)"). Every
 // constant here has the Rust name and value, and every row is written and read in the order its module documentation gives.
@@ -86,10 +86,10 @@ export interface GroundItem {
 }
 export interface GroundEntry { id: number; item: GroundItem }
 
-export type EntityKind = 'actor' | 'item' | 'projectile' | 'hook' | 'gate' | 'trap' | 'station' | 'prop' | 'geometry' | 'match';
+export type EntityKind = 'actor' | 'item' | 'projectile' | 'hook' | 'gate' | 'trap' | 'station' | 'prop' | 'geometry' | 'match' | 'container';
 /** An entity: `id` is the actor word for an actor and 0 for the match. */
 export interface Entity { kind: EntityKind; id: number }
-export type BodyKind = 'actor' | 'item' | 'prop' | 'gate' | 'geometry';
+export type BodyKind = 'actor' | 'item' | 'prop' | 'gate' | 'geometry' | 'container';
 export interface BodyRef extends Entity { kind: BodyKind }
 
 export interface Projectile { source: Entity; position: Point; velocity: Point; damage: number; activeFrom: Tick; expiresAt: Tick }
@@ -111,6 +111,11 @@ export type TrapKind =
 export interface Trap { position: Point; heading: number; readyAt: Tick; kind: TrapKind }
 export interface TrapEntry { id: number; trap: Trap }
 
+/** What a container rolls when it opens: `ContainerRoll`. The key is its map ID and `weights` its table's tier weights at its place. */
+export interface ContainerRoll { key: string; weights: readonly [number, number, number, number, number]; labels: readonly string[] }
+export interface CoreContainer { kind: ContainerKind; opened: boolean; roll: ContainerRoll }
+export interface ContainerEntry { id: number; container: CoreContainer }
+
 export interface Station { kind: 'charging' | 'transit'; position: Point }
 export interface StationEntry { id: number; station: Station }
 export interface Extraction { position: Point; slots: number }
@@ -123,6 +128,8 @@ export interface State {
   gates: GateEntry[];
   traps: TrapEntry[];
   stations: StationEntry[];
+  /** Loot containers by core number (map order); their positions are their bodies'. Absent when the match has none. */
+  containers?: ContainerEntry[];
   extraction: Extraction | null;
   sensors: Point[];
   /** The advancing wall's x, or null for a match without a wall. */
@@ -137,7 +144,7 @@ export interface Snapshot { tick: Tick; state: State; poses: PoseEntry[] }
 
 /** `unresolved` is a nomination the receive boundary could not map (27.2 R8): the core rejects it, pressed, and tries nothing else. */
 export type Target = { kind: 'extraction' } | { kind: 'station'; id: number } | { kind: 'gate'; id: number } | { kind: 'item'; id: number }
-  | { kind: 'unresolved' };
+  | { kind: 'container'; id: number } | { kind: 'unresolved' };
 export type DropSlot = { kind: 'selected' } | { kind: 'slot'; slot: number };
 export interface Input {
   movement: Point;
@@ -210,6 +217,7 @@ export type Fact =
   | { kind: 'chargingStarted'; actor: number; station: number }
   | { kind: 'chargingStopped'; actor: number; station: number }
   | { kind: 'cellCharged'; actor: number; station: number }
+  | { kind: 'containerOpened'; actor: number; container: number }
   | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
   | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean }
   | { kind: 'transitDeparted'; actor: number; station: number }
@@ -235,6 +243,8 @@ export interface Changes {
   hooks: HookEntry[];
   gates: GateEntry[];
   traps: TrapEntry[];
+  /** Containers that opened in the tick. Absent when none did. */
+  containers?: ContainerEntry[];
   /** Present when the remaining slots changed. */
   extraction: Extraction | null;
   /** Present when the wall moved. */
@@ -384,6 +394,8 @@ export const HOOK_STRIDE = 9;
 export const GATE_STRIDE = 8;
 export const TRAP_STRIDE = 10;
 export const STATION_STRIDE = 4;
+/** A container row's fixed words: id, kind, opened, weights (5), the key's length and the label count. */
+export const CONTAINER_MIN_STRIDE = 10;
 export const EXTRACTION_WORDS = 4;
 export const POSE_STRIDE = 9;
 export const FACT_PAYLOAD = 6;
@@ -416,9 +428,10 @@ const SOURCES: readonly CommandSource[] = ['player', 'bot'];
 const CONTACTS: readonly ('started' | 'stopped')[] = ['started', 'stopped'];
 const STATUSES: readonly Status[] = ['boost', 'cloak', 'reveal', 'stun'];
 const RELEASES: readonly HookRelease[] = ['cancelled', 'expired', 'obstructed', 'friendlyContact', 'range', 'standoff', 'separation', 'endpointGone', 'relocated'];
-const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match'];
-const BODY_KINDS: readonly BodyKind[] = ['actor', 'item', 'prop', 'gate', 'geometry'];
-const TARGETS: readonly Target['kind'][] = ['extraction', 'station', 'gate', 'item', 'unresolved'];
+const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container'];
+const BODY_KINDS: readonly BodyKind[] = ['actor', 'item', 'prop', 'gate', 'geometry', 'container'];
+const TARGETS: readonly Target['kind'][] = ['extraction', 'station', 'gate', 'item', 'unresolved', 'container'];
+const CONTAINER_KINDS: readonly ContainerKind[] = ['gun-case', 'starred-case'];
 
 /** `actor_word` (`tick/order.rs`): `(kind << 32) | seat`, as a plain number. */
 export const actorWord = (kind: 'contestant' | 'gladiator', seat: number): number => (kind === 'contestant' ? 0 : 1) * 2 ** 32 + seat;
@@ -552,6 +565,14 @@ function putHook(w: Writer, e: HookEntry): void {
   w.padTo(start + 6);
   w.u32(e.hook.expiresAt);
 }
+function putContainer(w: Writer, e: ContainerEntry): void {
+  const c = e.container, encoder = new TextEncoder();
+  const text = (value: string) => { const bytes = encoder.encode(value); w.u32(bytes.length); for (const byte of bytes) w.u32(byte); };
+  w.u32(e.id); w.pick(CONTAINER_KINDS, c.kind, 'container kind'); w.flag(c.opened); w.raw(...c.roll.weights);
+  text(c.roll.key);
+  w.u32(c.roll.labels.length);
+  for (const label of c.roll.labels) text(label);
+}
 function putExtraction(w: Writer, e: Extraction | null): void { w.option(EXTRACTION_WORDS - 1, e, x => { w.point(x.position); w.u32(x.slots); }); }
 function putTable<T>(w: Writer, rows: readonly T[], put: (row: T) => void): void { w.u32(rows.length); for (const row of rows) put(row); }
 
@@ -564,6 +585,7 @@ export function putState(w: Writer, s: State): void {
   putTable(w, s.gates, e => putGate(w, e));
   putTable(w, s.traps, e => putTrap(w, e));
   putTable(w, s.stations, e => putStation(w, e));
+  putTable(w, s.containers ?? [], e => putContainer(w, e));
   putExtraction(w, s.extraction);
   w.u32(s.sensors.length);
   for (const p of s.sensors) w.point(p);
@@ -591,7 +613,7 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
         w.raw(weapon.damage, weapon.speed);
         w.u32(weapon.life); w.u32(weapon.cooldown); w.u32(weapon.spread.length);
         w.raw(...weapon.spread);
-        w.u32(weapon.maxAmmo); w.raw(item.hearingRange); w.pick(FAMILIES, item.ammoFamily, 'family');
+        w.u32(weapon.maxAmmo); w.u32(weapon.ammo); w.raw(item.hearingRange); w.pick(FAMILIES, item.ammoFamily, 'family');
         w.option(3, item.magazine ?? null, magazine => {
           w.pick(FAMILIES, magazine.family, 'family'); w.u32(magazine.magazine); w.u32(magazine.reloadTicks);
         });
@@ -608,6 +630,22 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
         break;
     }
   }
+}
+
+/**
+ * The words the core's parity-only `loot_draw` export reads (`put_loot_draw`): the seed's low word, the five tier
+ * weights, the labels, the key and the catalogue. The index it answers is in catalogue ID order (UTF-8 byte order).
+ */
+export function encodeLootDraw(seed: number, weights: readonly number[], labels: readonly string[], key: string, catalogue: readonly ItemDefinition[]): Float64Array {
+  const w = new Writer(), encoder = new TextEncoder();
+  const text = (value: string) => { const bytes = encoder.encode(value); w.u32(bytes.length); for (const byte of bytes) w.u32(byte); };
+  w.u32(seed % 2 ** 32);
+  w.raw(...weights);
+  w.u32(labels.length);
+  for (const label of labels) text(label);
+  text(key);
+  putCatalogue(w, catalogue);
+  return Float64Array.from(w.words);
 }
 
 function putTuning(w: Writer, t: Tuning): void {
@@ -919,6 +957,16 @@ function getTrap(r: Reader): TrapEntry {
   return { id, trap: { position, heading, readyAt, kind } };
 }
 function getStation(r: Reader): StationEntry { return { id: r.u32(), station: { kind: r.pick(STATION_KINDS), position: r.point() } }; }
+function getText(r: Reader): string {
+  const bytes = Uint8Array.from({ length: r.count(1) }, () => r.u32());
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+function getContainer(r: Reader): ContainerEntry {
+  const id = r.u32(), kind = r.pick(CONTAINER_KINDS), opened = r.bool();
+  const weights = [r.finite(), r.finite(), r.finite(), r.finite(), r.finite()] as const, key = getText(r);
+  const labels = Array.from({ length: r.count(1) }, () => getText(r));
+  return { id, container: { kind, opened, roll: { key, weights, labels } } };
+}
 function getExtraction(r: Reader): Extraction | null { return r.option(EXTRACTION_WORDS - 1, () => ({ position: r.point(), slots: r.u32() })); }
 function getTable<T extends { id: number } | { word: number }>(r: Reader, stride: number, get: () => T): T[] {
   const count = r.count(stride), rows: T[] = [];
@@ -934,10 +982,12 @@ export function getState(r: Reader): State {
   const actors = getTable(r, ACTOR_STRIDE, () => getActor(r)), items = getTable(r, ITEM_STRIDE, () => getItem(r));
   const projectiles = getTable(r, PROJECTILE_STRIDE, () => getProjectile(r)), hooks = getTable(r, HOOK_STRIDE, () => getHook(r));
   const gates = getTable(r, GATE_STRIDE, () => getGate(r)), traps = getTable(r, TRAP_STRIDE, () => getTrap(r));
-  const stations = getTable(r, STATION_STRIDE, () => getStation(r)), extraction = getExtraction(r);
+  const stations = getTable(r, STATION_STRIDE, () => getStation(r)), containers = getTable(r, CONTAINER_MIN_STRIDE, () => getContainer(r));
+  const extraction = getExtraction(r);
   const count = r.count(2), sensors: Point[] = [];
   for (let i = 0; i < count; i++) sensors.push(r.point());
-  return { actors, items, projectiles, hooks, gates, traps, stations, extraction, sensors, hazardX: r.option(1, () => r.finite()) };
+  // Absent, not empty, for a match with no containers, so a snapshot of one is what it was before containers.
+  return { actors, items, projectiles, hooks, gates, traps, stations, ...(containers.length ? { containers } : {}), extraction, sensors, hazardX: r.option(1, () => r.finite()) };
 }
 export function decodeSnapshot(words: ArrayLike<number>): Snapshot {
   const r = new Reader(words), tick = r.u32(), state = getState(r), poses = getPoses(r);
@@ -1008,6 +1058,7 @@ function getFact(r: Reader): Fact {
       case 30: return { kind: 'heard', listener: r.actor(), at: r.point(), until: r.u32() };
       case 31: return { kind: 'contact', substep: r.u32(), a: r.body(), b: r.body(), contact: r.pick(CONTACTS) };
       case 32: return { kind: 'finished' };
+      case 33: return { kind: 'containerOpened', actor: r.actor(), container: r.u32() };
       default: return r.fail('unknown fact tag');
     }
   });
@@ -1017,6 +1068,7 @@ function getChanges(r: Reader): Changes {
   const actors = getTable(r, ACTOR_STRIDE, () => getActor(r)), items = getTable(r, ITEM_STRIDE, () => getItem(r));
   const projectiles = getTable(r, PROJECTILE_STRIDE, () => getProjectile(r)), hooks = getTable(r, HOOK_STRIDE, () => getHook(r));
   const gates = getTable(r, GATE_STRIDE, () => getGate(r)), traps = getTable(r, TRAP_STRIDE, () => getTrap(r));
+  const containers = getTable(r, CONTAINER_MIN_STRIDE, () => getContainer(r));
   const extraction = getExtraction(r), hazardX = r.option(1, () => r.finite());
   let count = r.count(2);
   const removed: Entity[] = [];
@@ -1025,7 +1077,7 @@ function getChanges(r: Reader): Changes {
   count = r.count(EVENT_STRIDE);
   const events: GameEvent[] = [];
   for (let i = 0; i < count; i++) events.push(getEvent(r));
-  return { actors, items, projectiles, hooks, gates, traps, extraction, hazardX, removed, poses, events };
+  return { actors, items, projectiles, hooks, gates, traps, ...(containers.length ? { containers } : {}), extraction, hazardX, removed, poses, events };
 }
 
 function getInput(r: Reader): Input {
@@ -1176,8 +1228,8 @@ function upsert<T>(rows: readonly T[], changed: readonly T[], idOf: (row: T) => 
   for (const row of changed) byId.set(idOf(row), row);
   return [...byId.values()].sort((a, b) => idOf(a) - idOf(b));
 }
-const BODY_RANK: Record<BodyKind, number> = { actor: 0, item: 1, prop: 2, gate: 3, geometry: 4 };
-/** Bodies in `BodyId` order: actor, item, prop, gate, geometry, then ID. */
+const BODY_RANK: Record<BodyKind, number> = { actor: 0, item: 1, prop: 2, gate: 3, geometry: 4, container: 5 };
+/** Bodies in `BodyId` order: actor, item, prop, gate, geometry, container, then ID. */
 export const bodyOrder = (a: BodyRef, b: BodyRef): number => BODY_RANK[a.kind] - BODY_RANK[b.kind] || a.id - b.id;
 /** A body's key in a map: `kind:id`. */
 export const bodyKey = (body: BodyRef): string => `${body.kind}:${body.id}`;
@@ -1198,8 +1250,10 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
     else if (gone.kind === 'hook') hooks = hooks.filter(e => e.id !== gone.id);
     else throw new RangeError(`tick-codec: ${gone.kind} is never removed`);
   }
+  const containers = upsert(s.containers ?? [], changes.containers ?? [], e => e.id);
   const state: State = { actors: upsert(s.actors, changes.actors, e => e.word), items, projectiles, hooks,
     gates: upsert(s.gates, changes.gates, e => e.id), traps: upsert(s.traps, changes.traps, e => e.id), stations: s.stations,
+    ...(containers.length ? { containers } : {}),
     extraction: changes.extraction ?? s.extraction, sensors: s.sensors, hazardX: changes.hazardX ?? s.hazardX };
   const poses = new Map(snapshot.poses.map(p => [bodyKey(p.body), p] as const));
   for (const marker of discontinuities) if (marker.kind === 'removed') poses.delete(bodyKey(marker.body));

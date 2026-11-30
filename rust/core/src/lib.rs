@@ -43,12 +43,26 @@ use std::slice;
 /// 63: batched fog queries (#1222).
 /// 64: bounded prediction islands use the tick solver (#1428 stage 3).
 /// 65: retire the old World exports (#1428 stage 4).
-pub const ADAPTER_VERSION: u32 = 67;
+/// 68: loot containers (#1468): a container table in the state tables, `Container` bodies, entities and targets, the
+/// `ContainerOpened` fact, the catalogue's initial rounds, and the parity-only `loot_draw` export.
+pub const ADAPTER_VERSION: u32 = 68;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
 pub extern "C" fn adapter_version() -> u32 {
     ADAPTER_VERSION
+}
+
+/// The loot draw a container makes (`tick::loot::draw_loot`), exported for tests/loot-containers.test.js's parity check
+/// against `drawLoot` only: the index of the drawn definition in catalogue ID order, -1 for none, -2 for words that do not
+/// decode (`tick::codec::loot_draw`).
+///
+/// # Safety
+/// `words` points at `len` `f64` words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loot_draw(words: *const f64, len: usize) -> f64 {
+    // SAFETY: the caller's contract.
+    tick::codec::loot_draw(unsafe { items(words, len) })
 }
 
 // The math, exported per scalar for the parity check against shared/math.ts only. The crate's

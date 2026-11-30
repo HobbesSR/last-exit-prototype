@@ -8,7 +8,7 @@
  */
 
 /** The adapter contract this loader speaks: `ADAPTER_VERSION` in `rust/core/src/lib.rs`. */
-export const CORE_ADAPTER_VERSION = 67;
+export const CORE_ADAPTER_VERSION = 68;
 
 // The project's lib is ES2023 without the DOM, which is where TypeScript declares WebAssembly.
 // Both hosts have it; this names only what the loader uses.
@@ -88,6 +88,11 @@ export interface MathParityExports extends CoreExports {
   math_atan(x: number): number;
   math_atan2(y: number, x: number): number;
   math_hypot(x: number, y: number): number;
+}
+
+/** The container loot draw, exported for tests/loot-containers.test.js's parity check with `drawLoot` only. */
+export interface LootParityExports extends CoreExports {
+  loot_draw(words: number, length: number): number;
 }
 
 /** The generated module holding the core's bytes; named through a variable so tsc need not find it. */
