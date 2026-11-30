@@ -138,6 +138,10 @@ test('general loot follows the spatial mix and chooses a tier before sampling it
     assert.ok(counts.reduce((sum, count) => sum + count, 0) === seeds.length);
   }
 
+  const boundarySite = lootSite('column-boundary', 'general', ['weapon'], 100, 250);
+  assert.equal(rollLoot(catalogue, map, 0, { ...boundarySite, x: 99.999 }).tier, 1);
+  assert.equal(rollLoot(catalogue, map, 0, boundarySite).tier, 2);
+
   const manyTierOne = Array.from({ length: 20 }, (_, i) => lootItem(`a-${String(i).padStart(2, '0')}`, 1, ['weapon']));
   const weightedByTier = [...manyTierOne, lootItem('b', 2, ['weapon'])];
   for (const seed of seeds) {
@@ -151,6 +155,7 @@ test('general loot follows the spatial mix and chooses a tier before sampling it
   const edgeSite = lootSite(middleSite.id, 'general', ['weapon'], 50, 50);
   const rowSeed = seeds.find(seed => qualityFromWeights(LOOT_TIER_TABLES.general[0], itemRoll(seed, JSON.stringify([middleSite.id, 'tier'])))
     !== qualityFromWeights(LOOT_TIER_TABLES.general[2], itemRoll(seed, JSON.stringify([edgeSite.id, 'tier']))));
+  assert.ok(rowSeed !== undefined, 'a seed distinguishes the middle and edge mixes');
   assert.notEqual(
     rollLoot(catalogue, map, rowSeed, middleSite).tier,
     rollLoot(catalogue, map, rowSeed, edgeSite).tier,
@@ -188,11 +193,16 @@ test('loot returns undefined without eligible weight, rejects unknown tables, an
   }
 });
 
-test('shipped content has tier-one loot available to the starter table', () => {
+test('starter uses tier one and general can fall back to the closest lower tier', () => {
   const catalogue = itemCatalogue(defaultContent());
-  assert.ok(catalogue.some(item => item.tier === 1));
-  const item = rollLoot(catalogue, { width: 500, height: 500 }, 17, lootSite('starter-site', 'starter', ['weapon']));
+  const map = { width: 500, height: 500 };
+  const item = rollLoot(catalogue, map, 17, lootSite('starter-site', 'starter', ['weapon']));
   assert.equal(item?.tier, 1);
-  const farZone = rollLoot(catalogue, { width: 500, height: 500 }, 17, lootSite('far-zone', 'general', ['weapon'], 450, 250));
-  assert.equal(farZone?.tier, 1);
+  const farSite = lootSite('far-zone', 'general', ['weapon'], 450, 250);
+  assert.equal(rollLoot(catalogue, map, 17, farSite)?.tier, 1);
+
+  const sparse = [lootItem('low', 1, ['weapon']), lootItem('nearest', 2, ['weapon'])];
+  assert.equal(rollLoot(sparse, map, 17, farSite)?.id, 'nearest');
+  const nearSite = { ...farSite, x: 50 };
+  assert.equal(rollLoot([lootItem('above-range', 5, ['weapon'])], map, 17, nearSite), undefined);
 });

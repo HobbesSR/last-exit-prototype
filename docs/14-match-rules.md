@@ -323,12 +323,13 @@ reservations. The chain places no traps yet (16), so no danger curve is defined.
 The resolver in `shared/simulation/loot-tables.ts` takes the match content's item catalogue, the
 map dimensions and seed, and a site's stable map ID, world position, table name and loot labels.
 It selects the named table's row at the site's 5×5 mix. The `general` table shifts toward higher
-tiers as the mix rises and gives tier 1 positive weight everywhere so the current catalogue can
-supply loot in every zone. The `starter` table gives all its weight to tier 1 at every position.
+tiers as the mix rises. The `starter` table gives all its weight to tier 1 at every position.
 
 Each definition that matches any site label enters its own tier's pool once. The resolver removes
-weights for empty pools, draws the tier, then draws uniformly from that tier's pool in definition-ID
-order. A site with zero eligible weight yields no item. An unknown table name is an authoring error.
+weights for empty pools and draws the tier. If no weighted tier has a match, `general` uses the
+closest matching tier below the row's lowest weighted tier. Sites with no eligible tier yield no
+item. The resolver draws uniformly from the selected tier's pool in definition-ID order. An
+unknown table name is an authoring error.
 The tier and item draws use separate keys derived from the match seed and site ID. The caller can
 resolve a site later with the same inputs and get the same definition regardless of other rolls.
 

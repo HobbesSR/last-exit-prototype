@@ -13,16 +13,18 @@ export const LOOT_TIER_TABLES = {
     [70, 25, 5, 0, 0],
     [35, 45, 18, 2, 0],
     [10, 30, 40, 18, 2],
-    [1, 10, 30, 45, 15],
-    [1, 0, 10, 40, 50],
+    [0, 10, 30, 45, 15],
+    [0, 0, 10, 40, 50],
   ],
   starter: [starterWeights, starterWeights, starterWeights, starterWeights, starterWeights],
 } as const satisfies Record<string, TierTable>;
 
+export type LootTableName = keyof typeof LOOT_TIER_TABLES;
+
 export interface LootSite extends Vec2 {
   /** Stable within the map, available before any item gets an instance ID. */
   id: string;
-  table: string;
+  table: LootTableName;
   labels: readonly string[];
 }
 
@@ -31,7 +33,7 @@ export function rollLoot(
   catalogue: readonly ItemDefinition[], map: Pick<GameMap, 'width' | 'height'>, seed: number, site: LootSite,
 ): ItemDefinition | undefined {
   if (!Object.hasOwn(LOOT_TIER_TABLES, site.table)) throw new RangeError(`Unknown loot tier table: ${site.table}`);
-  const table = LOOT_TIER_TABLES[site.table as keyof typeof LOOT_TIER_TABLES];
+  const table = LOOT_TIER_TABLES[site.table];
   const weights = table[spatialMix(virtualZone(map, site)) - 1]!;
   const labels = new Set(site.labels);
   const pools = new Map<number, ItemDefinition[]>();
@@ -43,8 +45,15 @@ export function rollLoot(
   }
 
   const availableWeights = weights.map((weight, index) => pools.has(index + 1) ? weight : 0);
-  if (!availableWeights.some(weight => weight > 0)) return undefined;
-  const tier = qualityFromWeights(availableWeights, itemRoll(seed, JSON.stringify([site.id, 'tier'])));
+  let tier = 0;
+  if (availableWeights.some(weight => weight > 0)) {
+    tier = qualityFromWeights(availableWeights, itemRoll(seed, JSON.stringify([site.id, 'tier'])));
+  } else if (site.table === 'general') {
+    // Fall back below the row's tier range when the matching catalogue is sparse.
+    const firstWeightedIndex = weights.findIndex(weight => weight > 0);
+    tier = weights.findLastIndex((_, index) => index < firstWeightedIndex && pools.has(index + 1)) + 1;
+  }
+  if (tier === 0) return undefined;
   const pool = pools.get(tier)!;
   // Sort by stable ID without relying on the catalogue order or the host locale.
   pool.sort((a, b) => {
