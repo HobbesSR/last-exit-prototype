@@ -266,7 +266,7 @@ fn dropped_loot_passes_dynamic_bodies_and_stops_at_wall() {
     let view = ClaimView {
         tick: 0,
         seed: 0,
-        solved: &solved,
+        solved: super::AfterSolve::new(&solved, &placement_bodies),
         geometry: &geometry,
         bounds: None,
         sight_gates: &gates,
@@ -315,7 +315,8 @@ fn dropped_loot_passes_dynamic_bodies_and_stops_at_wall() {
     let mut reached_wall = false;
     for _ in 0..50 {
         let solved = bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
-        for &[x, _] in solved.path(moving).unwrap() {
+        // A step leaves the loot out once it sleeps against the wall.
+        for &[x, _] in solved.path(moving).into_iter().flatten() {
             assert!(x <= 97.1, "loot crossed the wall at {x}");
         }
         for contact in &solved.contacts {
@@ -326,4 +327,82 @@ fn dropped_loot_passes_dynamic_bodies_and_stops_at_wall() {
         }
     }
     assert!(reached_wall, "loot failed to reach the wall");
+    // Asleep against the wall, the loot is out of the step's rows, and the stages read it where it lies.
+    let solved = bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
+    assert!(
+        solved.path(moving).is_none(),
+        "the resting loot was visited"
+    );
+    let [x, _] = AfterSolve::new(&solved, &bodies)
+        .position(moving)
+        .expect("the resting loot's position");
+    assert!(x > 60.0 && x <= 97.1, "the resting loot lies at {x}");
+}
+
+/// A solid crate at `x`, moving along x at `vx` with no damping or friction.
+fn solid_crate(id: u32, x: f64, vx: f64) -> (BodyId, BodySpec) {
+    (
+        BodyId::Prop(id),
+        BodySpec {
+            params: BodyParams {
+                kind: KIND_PROP,
+                map_geometry: false,
+                pose: [x, 0.0, 0.0, vx, 0.0, 0.0],
+                material: [2.0, 0.0, 0.0],
+                damping: [None, None],
+                groups: 0x0004_0007,
+            },
+            shape: physics::SHAPE_BOX,
+            dimensions: [24.0, 12.0],
+            vertices: Vec::new(),
+            speed_limit: 768.0,
+            tip_radius: 0.0,
+        },
+    )
+}
+
+#[test]
+fn a_moving_crate_redraws_its_own_shape_in_place_beside_sleepers() {
+    // Review 1234: a redraw must not copy every sleeping crate's shape. With no snapshot held, the shared list is
+    // written in place, and only the moving crate's entry changes.
+    let mut bodies = Bodies::default();
+    for (id, spec) in [
+        solid_crate(0, 0.0, 0.0),
+        solid_crate(1, 200.0, 0.0),
+        solid_crate(2, -4000.0, 120.0),
+    ] {
+        bodies.insert(id, spec);
+    }
+    let none = BTreeMap::new();
+    for _ in 0..120 {
+        bodies.step(&BTreeMap::new(), &none, &BTreeMap::new());
+    }
+    assert!(
+        bodies.pose(BodyId::Prop(0)).unwrap().sleeping,
+        "the resting crate sleeps"
+    );
+    assert!(
+        !bodies.pose(BodyId::Prop(2)).unwrap().sleeping,
+        "the moving crate is awake"
+    );
+    let (list, before) = (
+        Arc::as_ptr(&bodies.prop_shapes),
+        bodies.prop_shapes.to_vec(),
+    );
+    let solved = bodies.step(&BTreeMap::new(), &none, &BTreeMap::new());
+    drop(solved);
+    assert_eq!(
+        Arc::as_ptr(&bodies.prop_shapes),
+        list,
+        "the shape list was copied"
+    );
+    assert_eq!(
+        bodies.prop_shapes[..2],
+        before[..2],
+        "a sleeper's shape changed"
+    );
+    assert_ne!(
+        bodies.prop_shapes[2], before[2],
+        "the moving crate's shape stayed"
+    );
 }

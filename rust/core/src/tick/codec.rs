@@ -2628,7 +2628,7 @@ impl Setup {
         {
             return r.fail("the containers and their body rows disagree");
         }
-        // The opening's moving bodies as `try_start` inserts them, held to the ceiling every later placement keeps
+        // The opening's moving bodies as `try_start` inserts them, held to the body capacity every later placement keeps
         // (`placement.rs`): active actors, placed items, props and containers. Unplaced items wait for placement.
         let opening_dynamic = bodies
             .iter()
@@ -2644,9 +2644,6 @@ impl Setup {
                     }
             })
             .count();
-        if opening_dynamic > super::solve::MAX_DYNAMIC {
-            return r.fail("the opening holds more moving bodies than the dynamic-body ceiling");
-        }
         let count = r.count(SURFACE_ROW)?;
         let surfaces = (0..count)
             .map(|_| get_surface(&mut r))
@@ -2662,6 +2659,9 @@ impl Setup {
         })?;
         let entry_x = r.finite()?;
         let combat = get_tuning(&mut r, surfaces)?;
+        if opening_dynamic > combat.items.drops.body_limit() {
+            return r.fail("the opening holds more moving bodies than the dynamic-body ceiling");
+        }
         if combat.items.dedicated_tool_slot
             && state.actors.values().any(|actor| {
                 let ordinary = combat.items.ordinary_slot_count();

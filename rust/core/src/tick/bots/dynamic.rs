@@ -129,7 +129,7 @@ impl Detour {
                 });
             }
         }
-        for shape in &ctx.bodies.solid_props {
+        for shape in ctx.bodies.solid_props.iter() {
             let at = origin(shape);
             if distance(pos, at) <= RANGE && ctx.visible_point(pos, at) {
                 bodies.push(Body {

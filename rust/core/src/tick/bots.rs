@@ -923,7 +923,7 @@ mod tests {
         }
         let mut game = scenario.start(1, 10);
         let mut bodies = game.bodies.before_solve();
-        bodies.solid_props = props;
+        bodies.solid_props = std::sync::Arc::new(props);
         let (planner, rules) = (Planner::default(), Combat::default());
         let ctx = Context {
             view: game.view(tick),

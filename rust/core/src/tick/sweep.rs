@@ -38,7 +38,7 @@ pub(super) fn first_actor_contact(
         let Some(path) = view.solved.path(BodyId::Actor(id)) else {
             continue;
         };
-        let Some(toi) = path_contact(from, to, path, hit_radius(id.kind == ActorKind::Gladiator))
+        let Some(toi) = path_contact(from, to, &path, hit_radius(id.kind == ActorKind::Gladiator))
         else {
             continue;
         };

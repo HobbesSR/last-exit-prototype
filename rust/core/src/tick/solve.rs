@@ -1,18 +1,22 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use crate::floor_drag::Floor;
 use crate::math::{cos, sin};
 use crate::physics::{
     self, BodyParams, CONSTRAINT_STRIDE, DYNAMIC_STRIDE, EVENT_STRIDE, HEADER, KIND_ACTOR,
-    KIND_PROP, KIND_STATIC, LOOT_GROUP, PUSH_STRIDE, SUBSTEPS,
+    KIND_PROP, KIND_STATIC, LOOT_GROUP, PUSH_STRIDE, STEPPED_STRIDE, SUBSTEPS,
 };
 use crate::swept::Shape;
 
 use super::output::Pose;
 use super::state::{ActorId, BodyId, GateId, HookId, Point};
 
-/// Tick admission counts non-actor moving bodies separately from roster seats.
-pub(super) const MAX_DYNAMIC: usize = 128;
+/// The hard guard on moving bodies (active actors included) that no setup's body capacity can exceed.
+pub(super) const MAX_DYNAMIC: usize = 1024;
+/// The live body capacity a match runs with unless its setup names another (`DYNAMIC_BODY_CAPACITY` in
+/// `shared/simulation/tick-match.ts`). A guard, not a measured limit (#1469).
+pub(super) const BODY_CAPACITY: usize = 128;
 pub(super) const MAX_CONSTRAINTS: usize = 8;
 
 #[derive(Clone)]
@@ -72,7 +76,7 @@ pub struct Contact {
 #[derive(Default)]
 pub struct BeforeSolve {
     positions: BTreeMap<BodyId, Point>,
-    pub solid_props: Vec<Shape>,
+    pub solid_props: Arc<Vec<Shape>>,
 }
 
 impl BeforeSolve {
@@ -86,12 +90,11 @@ pub struct Solved {
     bodies: BTreeMap<BodyId, SolvedBody>,
     broken: BTreeSet<HookId>,
     pub contacts: Vec<Contact>,
-    pub solid_props: Vec<Shape>,
+    pub solid_props: Arc<Vec<Shape>>,
 }
 
 struct SolvedBody {
     path: Path,
-    radius: f64,
     /// The pose before the step, which a change list compares the committed one with.
     start: Pose,
 }
@@ -99,10 +102,6 @@ struct SolvedBody {
 impl Solved {
     pub(super) fn bodies(&self) -> impl Iterator<Item = BodyId> + '_ {
         self.bodies.keys().copied()
-    }
-
-    pub(super) fn radius(&self, id: BodyId) -> Option<f64> {
-        self.bodies.get(&id).map(|body| body.radius)
     }
 
     pub fn path(&self, id: BodyId) -> Option<&Path> {
@@ -138,6 +137,14 @@ pub(super) struct Bodies {
     names: BTreeMap<u32, BodyId>,
     dynamic: BTreeMap<BodyId, DynamicBody>,
     solid_props: BTreeMap<BodyId, PropShape>,
+    /// Every solid prop's shape at its pose, in body order: the list sight, hooks and placement test. A step redraws
+    /// only the props it visited, since a sleeper keeps its pose (#1469).
+    prop_shapes: Arc<Vec<Shape>>,
+    /// Each solid prop's place in `prop_shapes`.
+    prop_index: BTreeMap<BodyId, usize>,
+    /// Solid props posed since their shapes were drawn. They are redrawn when the shapes are next read, not while a
+    /// tick's `Solved` still shares the list.
+    stale: BTreeSet<BodyId>,
     gate_specs: BTreeMap<GateId, BodySpec>,
     actor_specs: BTreeMap<ActorId, BodySpec>,
     lab_springs: Vec<[f64; CONSTRAINT_STRIDE]>,
@@ -182,8 +189,6 @@ fn prop_shape(shape: &PropShape, x: f64, y: f64, angle: f64) -> Shape {
 }
 
 struct DynamicBody {
-    speed_limit: f64,
-    tip_radius: f64,
     radius: f64,
 }
 
@@ -322,11 +327,11 @@ impl Bodies {
         self.slots.insert(id, slot);
         self.names.insert(slot, id);
         if spec.params.kind != KIND_STATIC {
+            self.engine
+                .set_limits(slot, spec.speed_limit, spec.tip_radius);
             self.dynamic.insert(
                 id,
                 DynamicBody {
-                    speed_limit: spec.speed_limit,
-                    tip_radius: spec.tip_radius,
                     radius: spec.radius(),
                 },
             );
@@ -346,6 +351,7 @@ impl Bodies {
                     vertices: spec.vertices,
                 },
             );
+            self.redraw_props();
         }
     }
 
@@ -356,8 +362,10 @@ impl Bodies {
         };
         self.dynamic.remove(&id);
         self.names.remove(&slot);
-        self.solid_props.remove(&id);
         self.engine.remove_body(slot);
+        if self.solid_props.remove(&id).is_some() {
+            self.redraw_props();
+        }
         true
     }
 
@@ -367,6 +375,15 @@ impl Bodies {
         ids.into_iter()
             .filter_map(|id| Some((id, self.pose(id)?)))
             .collect()
+    }
+
+    /// A moving body's position read in place, for one the solve left asleep.
+    fn resting_position(&self, id: BodyId) -> Option<Point> {
+        if !self.dynamic.contains_key(&id) {
+            return None;
+        }
+        let words = self.engine.pose_words(self.slots[&id]);
+        Some([words[0], words[1]])
     }
 
     pub(super) fn dynamic_radius(&self, id: BodyId) -> Option<f64> {
@@ -385,6 +402,9 @@ impl Bodies {
     pub(super) fn warp(&mut self, id: BodyId, to: Point, angle: f64) {
         if let Some(&slot) = self.slots.get(&id) {
             self.engine.set_pose(slot, to[0], to[1], angle);
+            if self.solid_props.contains_key(&id) {
+                self.stale.insert(id);
+            }
         }
     }
 
@@ -401,6 +421,7 @@ impl Bodies {
     }
 
     pub(super) fn before_solve(&mut self) -> BeforeSolve {
+        self.redraw_stale();
         let positions = self
             .dynamic
             .keys()
@@ -415,14 +436,54 @@ impl Bodies {
         }
     }
 
-    fn props(&mut self) -> Vec<Shape> {
-        self.solid_props
+    fn props(&self) -> Arc<Vec<Shape>> {
+        Arc::clone(&self.prop_shapes)
+    }
+
+    /// Every solid prop's shape, after a prop joins or leaves.
+    fn redraw_props(&mut self) {
+        let shapes = self
+            .solid_props
             .iter()
             .map(|(&id, shape)| {
-                let pose = self.engine.pose(self.slots[&id]);
+                let pose = self.engine.pose_words(self.slots[&id]);
                 prop_shape(shape, pose[0], pose[1], pose[2])
             })
-            .collect()
+            .collect();
+        self.prop_shapes = Arc::new(shapes);
+        self.prop_index = self
+            .solid_props
+            .keys()
+            .enumerate()
+            .map(|(index, &id)| (id, index))
+            .collect();
+    }
+
+    /// One solid prop's shape, after it may have moved. An unchanged shape leaves the shared list alone, and a changed
+    /// one is written in place while nothing else holds the list.
+    fn redraw_prop(&mut self, id: BodyId) {
+        let Some(shape) = self.solid_props.get(&id) else {
+            return;
+        };
+        let index = self.prop_index[&id];
+        let pose = self.engine.pose_words(self.slots[&id]);
+        let drawn = prop_shape(shape, pose[0], pose[1], pose[2]);
+        if self.prop_shapes[index] != drawn {
+            Arc::make_mut(&mut self.prop_shapes)[index] = drawn;
+        }
+    }
+
+    /// Where the shared solid-prop list lives, so a test can see whether a redraw copied it.
+    #[cfg(test)]
+    pub(super) fn prop_shapes_list(&self) -> *const Vec<Shape> {
+        Arc::as_ptr(&self.prop_shapes)
+    }
+
+    /// Redraw the props posed since they were drawn.
+    fn redraw_stale(&mut self) {
+        for id in std::mem::take(&mut self.stale) {
+            self.redraw_prop(id);
+        }
     }
 
     pub(super) fn use_floor(&mut self, floor: Floor) {
@@ -436,17 +497,30 @@ impl Bodies {
         tethers: &BTreeMap<HookId, Tether>,
     ) -> Solved {
         self.engine.apply_floor_drag();
-        let starts: Vec<Pose> = self
-            .dynamic
+        // Rows for the bodies this tick drives: motors, impulses and tether and spring ends. The engine adds every
+        // other awake body itself, and leaves sleepers out (#1469).
+        let mut driven: BTreeSet<BodyId> = motors
             .keys()
-            .map(|id| pose_of(self.engine.pose(self.slots[id])))
+            .chain(impulses.keys())
+            .copied()
+            .filter(|id| self.dynamic.contains_key(id))
             .collect();
+        for tether in tethers.values() {
+            driven.extend(
+                [tether.a, tether.b]
+                    .into_iter()
+                    .filter(|id| self.dynamic.contains_key(id)),
+            );
+        }
+        for spring in &self.lab_springs {
+            driven.extend([spring[0], spring[1]].map(|slot| self.names[&(slot as u32)]));
+        }
         let mut input = std::mem::take(self.engine.input_vec());
         input.clear();
-        input.reserve(self.dynamic.len() * DYNAMIC_STRIDE + impulses.len() * PUSH_STRIDE);
-        for (&id, body) in &self.dynamic {
+        input.reserve(driven.len() * DYNAMIC_STRIDE + impulses.len() * PUSH_STRIDE);
+        for id in &driven {
             let (enabled, x, y, acceleration) =
-                motors.get(&id).map_or((0.0, 0.0, 0.0, 0.0), |motor| {
+                motors.get(id).map_or((0.0, 0.0, 0.0, 0.0), |motor| {
                     (
                         1.0,
                         motor.velocity[0],
@@ -454,15 +528,7 @@ impl Bodies {
                         motor.acceleration,
                     )
                 });
-            input.extend_from_slice(&[
-                f64::from(self.slots[&id]),
-                enabled,
-                x,
-                y,
-                acceleration,
-                body.speed_limit,
-                body.tip_radius,
-            ]);
+            input.extend_from_slice(&[f64::from(self.slots[id]), enabled, x, y, acceleration]);
         }
         let mut impulse_count = 0;
         for (&id, &[x, y]) in impulses {
@@ -500,35 +566,31 @@ impl Bodies {
         }
         *self.engine.input_vec() = input;
 
-        let count = self.dynamic.len();
         let out = self.engine.step(
-            count,
+            driven.len(),
             0,
             impulse_count,
             constraints.len() + self.lab_springs.len(),
         );
         assert_eq!(out[0], 0.0, "Rapier rejected the tick's inputs");
-        let bodies = self
-            .dynamic
+        let count = out[4] as usize;
+        let bodies = out[HEADER..HEADER + count * STEPPED_STRIDE]
+            .as_chunks::<STEPPED_STRIDE>()
+            .0
             .iter()
-            .enumerate()
-            .zip(starts)
-            .map(|((index, (&id, body)), start)| {
-                let path = std::array::from_fn(|substep| {
-                    let at = HEADER + (substep * count + index) * 2;
-                    [out[at], out[at + 1]]
-                });
+            .map(|row| {
+                let id = self.names[&(row[0] as u32)];
+                let path = std::array::from_fn(|i| [row[8 + 2 * i], row[9 + 2 * i]]);
                 (
                     id,
                     SolvedBody {
                         path,
-                        radius: body.radius,
-                        start,
+                        start: pose_of(&row[1..8]),
                     },
                 )
             })
             .collect();
-        let event_start = HEADER + (SUBSTEPS + 1) * count * 2;
+        let event_start = HEADER + count * STEPPED_STRIDE;
         let event_end = event_start + out[2] as usize * EVENT_STRIDE;
         let mut contacts: Vec<_> = out[event_start..event_end]
             .as_chunks::<EVENT_STRIDE>()
@@ -554,12 +616,67 @@ impl Bodies {
             .iter()
             .map(|&i| constraints[i as usize])
             .collect();
+        self.stale.extend(bodies_moved(&bodies, &self.solid_props));
+        self.redraw_stale();
         Solved {
             bodies,
             broken,
             contacts,
             solid_props: self.props(),
         }
+    }
+}
+
+/// What a tick's stages read after the solve: the paths of the bodies the solve visited and, for every other moving
+/// body, where it lies. A sleeper the solve left out (#1469) lay still, so its path stays at its pose.
+#[derive(Clone, Copy)]
+pub struct AfterSolve<'a> {
+    moved: &'a Solved,
+    bodies: &'a Bodies,
+    pub solid_props: &'a [Shape],
+    pub contacts: &'a [Contact],
+}
+
+impl<'a> AfterSolve<'a> {
+    pub(super) fn new(moved: &'a Solved, bodies: &'a Bodies) -> Self {
+        Self {
+            moved,
+            bodies,
+            solid_props: &moved.solid_props,
+            contacts: &moved.contacts,
+        }
+    }
+
+    /// Every moving body, in body order.
+    pub(super) fn bodies(&self) -> impl Iterator<Item = BodyId> + 'a {
+        self.bodies.dynamic.keys().copied()
+    }
+
+    pub(super) fn radius(&self, id: BodyId) -> Option<f64> {
+        self.bodies.dynamic_radius(id)
+    }
+
+    pub fn path(&self, id: BodyId) -> Option<Path> {
+        self.moved.path(id).copied().or_else(|| {
+            let at = self.bodies.resting_position(id)?;
+            Some([at; SUBSTEPS + 1])
+        })
+    }
+
+    pub fn position(&self, id: BodyId) -> Option<Point> {
+        self.moved
+            .position(id)
+            .or_else(|| self.bodies.resting_position(id))
+    }
+
+    pub(super) fn distance_travelled(&self, id: BodyId) -> Option<f64> {
+        self.moved
+            .distance_travelled(id)
+            .or_else(|| self.bodies.is_dynamic(id).then_some(0.0))
+    }
+
+    pub fn tether_broke(&self, id: HookId) -> bool {
+        self.moved.tether_broke(id)
     }
 }
 
@@ -632,6 +749,18 @@ impl PredictionIsland {
         }
         &self.output
     }
+}
+
+/// The visited solid props, whose shapes the step may have moved.
+fn bodies_moved(
+    bodies: &BTreeMap<BodyId, SolvedBody>,
+    props: &BTreeMap<BodyId, PropShape>,
+) -> Vec<BodyId> {
+    bodies
+        .keys()
+        .copied()
+        .filter(|id| props.contains_key(id))
+        .collect()
 }
 
 /// The engine's `x, y, angle, vx, vy, omega, sleeping` words as a pose.

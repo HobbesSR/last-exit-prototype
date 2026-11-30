@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{ActorId, BodyId, GateId, ItemId, Point, Solved, Tick, View};
+use super::{ActorId, AfterSolve, BodyId, GateId, ItemId, Point, Tick, View};
 
 /// Half a second at 20 Hz: the bounded rewind window (`shared/simulation/rewind.ts`).
 pub const MAX_REWIND_TICKS: usize = 10;
@@ -70,7 +70,7 @@ impl RewindHistory {
 /// Eligibility view at the clamped requested tick. Current activity is checked by the caller.
 pub struct Rewound<'a> {
     view: View<'a>,
-    solved: &'a Solved,
+    solved: AfterSolve<'a>,
     history: &'a RewindHistory,
     /// The requested tick, when history holds its frame. Otherwise every query is current.
     target: Option<(Tick, &'a RewindFrame)>,
@@ -79,7 +79,7 @@ pub struct Rewound<'a> {
 impl<'a> Rewound<'a> {
     pub(super) fn new(
         view: View<'a>,
-        solved: &'a Solved,
+        solved: AfterSolve<'a>,
         history: &'a RewindHistory,
         view_lag: Tick,
     ) -> Self {
