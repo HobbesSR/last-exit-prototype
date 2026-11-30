@@ -744,6 +744,9 @@ impl World {
 }
 
 #[cfg(test)]
+mod body_cost_probe;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
