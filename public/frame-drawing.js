@@ -132,7 +132,7 @@ export function drawHookFlights(g, flights, bodies, { fogged, lit, nearView }) {
 export function drawProps(g, bodies, items, fields, artOpts, eventLights, { nearView }) {
   const drawnItems = new Set(items.map(item => item.id));
   for (const body of bodies.values()) {
-    if (body.kind !== 'prop' || (body.owner?.kind === 'item' && drawnItems.has(body.owner.itemId)) || (body.itemId != null && drawnItems.has(body.itemId))) continue;
+    if (body.kind !== 'prop' || body.owner?.kind === 'container' || (body.owner?.kind === 'item' && drawnItems.has(body.owner.itemId)) || (body.itemId != null && drawnItems.has(body.itemId))) continue;
     const shape = body.shape;
     if (!nearView(body.x, body.y, bodyRadius(shape))) continue;
     const propLight = sampleSpatialLight(fields, body.x, body.y, artOpts);
@@ -144,6 +144,55 @@ export function drawProps(g, bodies, items, fields, artOpts, eventLights, { near
     } else {
       const points = outline(bodyShape(body));
       g.fillPoints(points, true); g.strokePoints(points, true);
+    }
+  }
+}
+
+const CASES = {
+  'gun-case': { body: 0x4a5a52, edge: 0xb9c7b8, lid: 0x5d6f66, latch: 0xd8c27a, inner: 0x1f2a26 },
+  'starred-case': { body: 0x5a3f66, edge: 0xf2d27a, lid: 0x74508a, latch: 0xffe08a, inner: 0x24182c },
+};
+const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.4 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; });
+
+/** A rounded box's outline in the body's own frame: corners cut at `cut`, so a case reads as rounded when turned. */
+function roundedBox(hx, hy, cut, dy = 0) {
+  return [[-hx + cut, -hy + dy], [hx - cut, -hy + dy], [hx, -hy + cut + dy], [hx, hy - cut + dy], [hx - cut, hy + dy], [-hx + cut, hy + dy], [-hx, hy - cut + dy], [-hx, -hy + cut + dy]];
+}
+
+/**
+ * Loot containers (#1468): a gun case, or a larger starred one, drawn at the body's live pose. Closed, a lid with
+ * latches and a handle; opened, an empty dark tray with its lid dropped beside it. Only bodies the view may show reach here.
+ */
+export function drawContainers(g, bodies, { nearView, lowLod }) {
+  for (const body of bodies.values()) {
+    const owner = body.owner;
+    if (owner?.kind !== 'container' || body.shape.kind !== 'box') continue;
+    const { hx, hy } = body.shape;
+    if (!nearView(body.x, body.y, hx + hy)) continue;
+    const look = CASES[owner.variant] ?? CASES['gun-case'], cos = Math.cos(body.angle), sin = Math.sin(body.angle);
+    const world = points => points.map(([x, y]) => ({ x: body.x + cos * x - sin * y, y: body.y + sin * x + cos * y }));
+    const fill = (points, color, alpha = 1) => { g.fillStyle(color, alpha); g.fillPoints(world(points), true); };
+    const stroke = (points, color, width = 2) => { g.lineStyle(width, color, 1); g.strokePoints(world(points), true); };
+    const hull = roundedBox(hx, hy, Math.min(hx, hy) * 0.4);
+    g.fillStyle(0x10191a, 0.28); g.fillPoints(world(roundedBox(hx, hy, Math.min(hx, hy) * 0.4).map(([x, y]) => [x + 2, y + 3])), true);
+    if (owner.opened) {
+      fill(hull, look.body); fill(roundedBox(hx - 3, hy - 3, Math.min(hx, hy) * 0.3), look.inner); stroke(hull, look.edge, 1.5);
+      // The lid, fallen open beside the tray.
+      const lid = roundedBox(hx, hy * 0.5, hy * 0.25, hy * 1.7);
+      fill(lid, look.lid, 0.9); stroke(lid, look.edge, 1.5);
+      continue;
+    }
+    fill(hull, look.body); stroke(hull, look.edge);
+    if (lowLod) continue;
+    fill(roundedBox(hx - 4, hy - 4, Math.min(hx, hy) * 0.3), look.lid);
+    g.lineStyle(1.5, look.edge, 0.9);
+    const seam = world([[0, -hy + 2], [0, hy - 2]]); g.lineBetween(seam[0].x, seam[0].y, seam[1].x, seam[1].y);
+    for (const side of [-1, 1]) fill([[side * hx * 0.5 - 2, -hy * 0.35], [side * hx * 0.5 + 2, -hy * 0.35], [side * hx * 0.5 + 2, hy * 0.35], [side * hx * 0.5 - 2, hy * 0.35]], look.latch);
+    if (owner.variant === 'starred-case') {
+      const size = hy * 0.62;
+      fill(STAR.map(([x, y]) => [x * size, y * size]), look.latch); stroke(STAR.map(([x, y]) => [x * size, y * size]), look.edge, 1);
+    } else {
+      fill([[-hx * 0.2, -hy - 2], [hx * 0.2, -hy - 2], [hx * 0.2, -hy + 1], [-hx * 0.2, -hy + 1]], look.edge);
     }
   }
 }

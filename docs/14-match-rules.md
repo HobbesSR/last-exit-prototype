@@ -351,7 +351,9 @@ includes the container list or its rolls. A player learns of a container only th
 Simulating bodies only near activity, and measuring a higher guard, are #1469.
 
 An active contestant opens an unopened container within reach (60 units, a placeholder) and line
-of sight by interacting with it, or nominating it. The open is instant, with no channel. Gladiators cannot open containers. When several
+of sight by interacting with it, or nominating it. A targetless interact picks the nearest eligible container, as it does items and gates, so the client
+needs no nomination of its own. The HUD shows OPEN and "Open case (E)" when an unopened container is
+within reach. That hint is a proximity guess for contestants only, and the core decides. The open is instant, with no channel. Gladiators cannot open containers. When several
 contestants open the same container in one tick, the seeded contest picks one winner, and the
 others are rejected. An opened container stays where it is, shown open, and never opens again
 (17.8 C1 to C4).

@@ -106,6 +106,7 @@ function sanitizeTarget(t: unknown): InputTarget | undefined {
   if (kind === 'gate' && safeInteger(gateIdx) && gateIdx >= 0) return { kind, gateIdx: gateIdx as GateIdx };
   if (kind === 'station' && typeof id === 'string' && id.length > 0 && id.length <= MAX_ID) return { kind, id: id as StationId | ChargerId };
   if (kind === 'item' && safeInteger(id) && id >= 0 && id < (1 << WIRE_ID_BITS)) return { kind, id };
+  if (kind === 'container' && safeInteger(id) && id >= 0 && id <= 0xffffffff) return { kind, id };
   return undefined;
 }
 

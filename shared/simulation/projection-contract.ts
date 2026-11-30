@@ -88,7 +88,9 @@ const TETHER_IDS = idList(WIRE_ID_FIELDS.tether), FLIGHT_IDS = idList(WIRE_ID_FI
 export function physicsBodyFields(body: PhysicsBodyView, full = true, wire: WireIds = IDENTITY): PhysicsBodyView {
   const { id, kind, x, y, angle, vx, vy, generation } = body;
   const owner = body.owner.kind === 'actor' ? { kind: 'actor' as const, playerIdx: body.owner.playerIdx }
-    : body.owner.kind === 'item' ? { kind: 'item' as const, itemId: body.owner.itemId } : { kind: 'prop' as const, propId: body.owner.propId };
+    : body.owner.kind === 'item' ? { kind: 'item' as const, itemId: body.owner.itemId }
+    : body.owner.kind === 'container' ? { kind: 'container' as const, containerId: body.owner.containerId, variant: body.owner.variant, opened: body.owner.opened }
+    : { kind: 'prop' as const, propId: body.owner.propId };
   const result: PhysicsBodyView = { id, kind, shape: physicsShapeFields(body.shape), x, y, angle,
     // Velocity for bodies the viewer predicts; angular velocity and sleep had no reader (#1131 stage 3, 17.4 #17).
     ...(full ? { vx, vy } : {}), generation, owner,

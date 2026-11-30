@@ -89,7 +89,7 @@ const BODY: RecordDef = { fields: [
   // Only for bodies the viewer predicts: its own actor and every non-actor (physicsBodyFields `full`).
   { name: 'vx', type: 'f32m', optional: true }, { name: 'vy', type: 'f32m', optional: true },
   { name: 'generation', type: 'uint' },
-  { name: 'owner', type: { union: 'kind', variants: { actor: 'OwnerActor', item: 'OwnerItem', prop: 'OwnerProp' } } },
+  { name: 'owner', type: { union: 'kind', variants: { actor: 'OwnerActor', item: 'OwnerItem', prop: 'OwnerProp', container: 'OwnerContainer' } } },
   { name: 'discontinuity', type: oneOf(['placed']), optional: true },
 ] };
 
@@ -169,6 +169,7 @@ export const STATE_SCHEMA: Schema = Object.freeze({
     OwnerActor: { fields: [{ name: 'playerIdx', type: 'uint' }] },
     OwnerItem: { fields: [{ name: 'itemId', type: 'uint' }] },
     OwnerProp: { fields: [{ name: 'propId', type: 'uint' }] },
+    OwnerContainer: { fields: [{ name: 'containerId', type: 'uint' }, { name: 'variant', type: oneOf(['gun-case', 'starred-case']) }, { name: 'opened', type: 'bool' }] },
     Tether: { fields: [{ name: 'id', type: 'uint' }, { name: 'a', type: 'uint' }, { name: 'b', type: 'uint' }] },
     HookFlight: HOOK_FLIGHT, ...FAST_RECORDS,
   },

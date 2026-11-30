@@ -250,7 +250,10 @@ export function createHUDController(actions) {
       const nearbyDoor = nearbyGate(arenaMap, me, { accepts: g => g.kind === 'door', order: 'map' });
       if (nearbyDoor) setText($('interact-label'), nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN');
       
-      const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : 'Use / charge / extract / transit (E)';
+      // An unopened loot container in reach (60, as the core's interaction reads it); gladiators cannot open one (#1468).
+      const nearbyCase = !gladiator && !nearbyDoor && (state.bodies || []).some(b => b.owner?.kind === 'container' && !b.owner.opened && Math.hypot(b.x - me.x, b.y - me.y) < 60);
+      if (nearbyCase) setText($('interact-label'), 'OPEN');
+      const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : nearbyCase ? 'Open case (E)' : 'Use / charge / extract / transit (E)';
       if ($('interact').dataset.tip !== interactTip) $('interact').dataset.tip = interactTip;
       
       setHidden($('sneak'), gladiator);

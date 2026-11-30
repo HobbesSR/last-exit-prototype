@@ -11,7 +11,7 @@ import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import {
-  FrameView, fadeRoofs, visibleBodies, drawTethers, drawHookFlights, drawProps, drawGates, drawItems,
+  FrameView, fadeRoofs, visibleBodies, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
 
@@ -388,6 +388,7 @@ export function makeArenaScene(api) {
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);
+      drawContainers(g, bodies, view);
       drawGates(fixed, fogged ? this.rememberedGates : state.gates, view);
       drawItems(g, state.items, itemBodies, view);
       drawSensors(fixed, map.sensors, view);
