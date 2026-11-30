@@ -11,7 +11,7 @@ import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import {
-  FrameView, fadeRoofs, visibleBodies, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
+  FrameView, fadeRoofs, visibleBodies, openableCase, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
 
@@ -385,8 +385,11 @@ export function makeArenaScene(api) {
       count('work.eventLights', eventLights.length);
       const playersById = new Map(state.players.map(player => [player.playerIdx ?? player.id, player]));
       const bodies = visibleBodies(state, playersById, viewer, view);
-      // The cases this view shows; the HUD's open hint reads these, never the admitted bodies (#1468).
-      this.visibleCases = [...bodies.values()].filter(body => body.owner?.kind === 'container');
+      // The open hint follows this draw's visibility (#1468): a case the drawn player could open among the cases shown,
+      // never the admitted bodies. The HUD hears only when it changes.
+      const hintCase = !api.directed() && self ? openableCase([...bodies.values()], self) : undefined;
+      const caseHint = hintCase !== undefined;
+      if (caseHint !== this.caseHint) { this.caseHint = caseHint; api.onCaseHint?.(caseHint); }
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);

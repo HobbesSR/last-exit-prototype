@@ -6,7 +6,6 @@ import { seesActor } from '/shared/view.ts';
 import { carriedCell, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { slotPresentation } from '/equipment-ui.js';
-import { openableCase } from '/frame-drawing.js';
 import * as profiler from '/shared/profiler.ts';
 import { $, HZ, kitName, kitSkill, tickRate, time, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
 
@@ -132,8 +131,10 @@ export function createHUDController(actions) {
   listen(document, 'contextmenu', e => {
     if (e.target.closest('[data-tip]')) e.preventDefault();
   });
+  /** The interact button's last full render (label, tip, whether a case hint may take it) and the arena's case hint. */
+  let interact = null, caseHint = false;
   // `presentation` is the displayed match's content descriptor, null when unknown; `hz` its tick rate.
-  function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, visibleCases = [], presentation = SHIPPED_PRESENTATION, hz = HZ }) {
+  function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
     const me = state.players.find(p => p.id === playerId) || (view === 'replay' ? state.players[0] : null);
     // Every countdown divides by the displayed match's rate, never the shipped HZ (#427).
     const rate = tickRate(hz);
@@ -251,11 +252,10 @@ export function createHUDController(actions) {
       const nearbyDoor = nearbyGate(arenaMap, me, { accepts: g => g.kind === 'door', order: 'map' });
       if (nearbyDoor) setText($('interact-label'), nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN');
       
-      // An unopened loot container in reach among the cases the arena shows; gladiators cannot open one (#1468).
-      const nearbyCase = !gladiator && !nearbyDoor && !!openableCase(visibleCases, me);
-      if (nearbyCase) setText($('interact-label'), 'OPEN');
-      const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : nearbyCase ? 'Open case (E)' : 'Use / charge / extract / transit (E)';
-      if ($('interact').dataset.tip !== interactTip) $('interact').dataset.tip = interactTip;
+      const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : 'Use / charge / extract / transit (E)';
+      // A loot case's hint comes from the arena's draw (`setCaseHint`), laid over this when no door claims the button (#1468).
+      interact = { label: $('interact-label').textContent, tip: interactTip, caseEligible: !gladiator && !nearbyDoor };
+      showInteract();
       
       setHidden($('sneak'), gladiator);
       setHidden($('hazard-warning'), !isPlay || me.x - state.hazardX > 230);
@@ -406,8 +406,18 @@ export function createHUDController(actions) {
       }
     }
   }
+  /** The interact button: the last render's label and tip, or the case hint when the arena reports one and nothing outranks it. */
+  function showInteract() {
+    if (!interact) return;
+    const onCase = caseHint && interact.caseEligible;
+    setText($('interact-label'), onCase ? 'OPEN' : interact.label);
+    const tip = onCase ? 'Open case (E)' : interact.tip;
+    if ($('interact').dataset.tip !== tip) $('interact').dataset.tip = tip;
+  }
   return {
     drawMinimap,
+    /** Whether the arena's latest draw shows an unopened case the player could open (#1468). */
+    setCaseHint(value) { if (caseHint === value) return; caseHint = value; showInteract(); },
     render(props) {
       if (!props.state) return;
       profiler.start('render.hud');

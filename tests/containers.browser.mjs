@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
+import { contentById } from '../shared/simulation/content.ts';
+import { arena } from './helpers/arena.js';
 
 // The loot container drawing (#1468): both kinds, closed and opened and turned, drawn through the client's own
 // `drawContainers` onto a canvas standing in for Phaser's Graphics. It draws without error, the closed and opened
 // looks differ, and a container is not drawn when it is off camera. The picture is left in test-results/containers.png.
 await mkdir('test-results', { recursive: true });
-const { server, base, browser } = await serveWithBrowser({ replayDir: 'test-results/containers-browser-replays' });
+// A live room on a small map with one gun case beside the player's spawn: the HUD's hint follows the arena's draws.
+const caseMap = () => {
+  const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 900, y: 300 }] });
+  map.containers = [{ id: 'case-a', x: 540, y: 300, kind: 'gun-case', table: 'starter', labels: ['weapon'] }];
+  return map;
+};
+const { server, base, browser } = await serveWithBrowser({ replayDir: 'test-results/containers-browser-replays', roomThreads: false,
+  content: () => ({ ...structuredClone(contentById('content-7')), roster: { contestants: ['A', 'B'], gladiators: [] } }), generateMap: caseMap });
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   const errors = []; collectBrowserErrors(page, errors);
@@ -63,6 +72,32 @@ try {
   assert.deepEqual(result.hud, { behindWall: null, seenBeside: 7, wallGone: 8, openedIgnored: null },
     'the open hint names only a shown, unopened case in reach');
   await page.screenshot({ path: 'test-results/containers.png', clip: { x: 0, y: 0, width: 640, height: 360 } });
+
+  // The real wiring (review 1231): the scene reports its draw's case hint to the HUD (`onCaseHint`). With the case in
+  // reach and in sight the button reads OPEN; E opens it and the hint clears. At every sample the button agrees with
+  // the scene's latest draw, since no state message path writes the case hint any more.
+  const live = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  collectBrowserErrors(live, errors);
+  await live.goto(`${base}/?seed=4218`);
+  const start = live.getByRole('button', { name: 'Start match', exact: true });
+  await start.waitFor({ state: 'visible', timeout: 60000 });
+  const room = server.rooms.get(new URL(live.url()).searchParams.get('room'));
+  await room.ready;
+  const me = room.game.players.find(p => !p.bot);
+  Object.assign(me, { x: 500, y: 300 });
+  await start.click();
+  await live.waitForFunction(() => window.arenaDebug().phase === 'live' && window.arenaDebug().me?.id, null, { timeout: 120000 });
+  const button = () => live.evaluate(() => ({ label: document.getElementById('interact-label').textContent,
+    tip: document.getElementById('interact').dataset.tip, hint: window.arenaDebug().caseHint }));
+  await live.waitForFunction(() => window.arenaDebug().caseHint && document.getElementById('interact-label').textContent === 'OPEN', null, { timeout: 10000 });
+  const shown = await button();
+  assert.deepEqual(shown, { label: 'OPEN', tip: 'Open case (E)', hint: true });
+  await live.keyboard.press('e');
+  await live.waitForFunction(() => !window.arenaDebug().caseHint, null, { timeout: 10000 });
+  const samples = [];
+  for (let i = 0; i < 10; i++) { samples.push(await button()); await live.waitForTimeout(50); }
+  for (const sample of samples) assert.equal(sample.label === 'OPEN', sample.hint, `the button agrees with the draw: ${JSON.stringify(sample)}`);
+  assert.ok(samples.every(sample => !sample.hint && sample.tip !== 'Open case (E)'), 'an opened case is never advertised');
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, browser: browser.version(), checks: ['four looks drawn and distinct', 'off-camera skipped', 'hint only for shown cases', 'no page errors'] }));
+  console.log(JSON.stringify({ passed: true, browser: browser.version(), checks: ['four looks drawn and distinct', 'off-camera skipped', 'hint only for shown cases', 'live hint follows the draw and clears on open', 'no page errors'] }));
 } finally { await browser.close(); await server.close(); }
