@@ -576,6 +576,8 @@ library, placement or strategies never moves this fixture: those move the chain'
 `map/tools/fixtures/chain-baseline.json`, and `REGION_TYPES_VERSION`
 ([53](53-map-artifacts-and-tools.md)). Only simulation and projection changes (bot behaviour, state
 added to a player, or a field added to a live projection) and a physics rules version move the traces.
+The arenas themselves are regenerated after a significant map batch, as a physics recapture
+([Content changes, step 5](#content-changes-one-bump-per-batch)).
 Map diversity stays covered by `slow/live-map.test.js`, which routes bots to completion over generated
 chain maps. The fixture records its content and rules version, and the fast test checks both first;
 see [14](14-match-rules.md) for the content and [26](26-recording-contract.md) for the version decisions.
@@ -658,6 +660,25 @@ unavoidable (#759 moved rubble and plant off frozen routes this way). Don't merg
 measurement document and its status (measured, awaiting decision, adopted). The first agent
 with something for a batch opens it if none is open; later ones add to it. Agents propose what
 to adopt; Corey decides and says when to cut the batch.
+
+**5. Stored maps refresh after a significant map batch.** Corey's rule (2026-12-01): "once we've
+finished a batch of significant map changes then any generated maps for any system should be
+refreshed." Corey says whether a batch counts as significant; region redesigns (#1482) and
+containers placed by default (#1468) are the expected cases. Tests keep stored maps so that
+generation moving on doesn't move them between batches. After such a batch, they are regenerated
+from the new output, so they don't drift from what live maps look like. The batch's adoption PR
+regenerates the stored maps whose refresh moves no physics evidence:
+- the pregenerated room arena, `tests/fixtures/room-arena-9.v8.gz` (`tools/room-arena.mjs`);
+- the larger sizes' briefs, `tests/fixtures/large-briefs.json.gz` (`tools/large-briefs.mjs`),
+  when the batch moved macro;
+- the chain sweep, which the adoption PR recaptures anyway (step 2).
+
+The frozen fixture's arenas also refresh, but a new arena moves every trace, so the refresh is a
+physics recapture. It goes into the open "Physics recapture batch" issue
+([The frozen fixture](#the-frozen-fixture)) and lands at its next cut. The scripted scene was
+checked by hand on seed 4217's arena, so that recapture checks each label again on the new arena.
+Briefs that pin a particular case are witnesses, not stand-ins for a live map, and stay as they are:
+the compound and hall briefs, `park-pocket-briefs`, `micro-depot-routing` and `route-start-cases`.
 
 **Checking which kind of change you have:** classify a change by what it is meant to do to the
 default output, not by the sweep alone. The sweep covers a fixed corpus of seeds and parameters

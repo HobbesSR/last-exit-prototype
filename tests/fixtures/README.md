@@ -92,7 +92,9 @@ recorded-state or wire change, is named for its new checkpoint, and costs the co
 evidence, so it is a decision rather than a step. Such changes wait in the open "Physics recapture
 batch" issue and land together with one recapture ([31](../../docs/31-verification.md#the-frozen-fixture)). A physics rules version change is one: the fast
 test fails on the stored `version` first. Because the fixture carries its own arenas, a change to
-generation alone never moves the traces. To recapture, run `node tools/capture-physics-fixture.mjs --checkpoint=<name>`, which builds the object
+generation alone never moves the traces. The arenas themselves are regenerated with `traceArenas()`
+only after a significant map batch, and that is a recapture too
+([31, Content changes step 5](../../docs/31-verification.md#content-changes-one-bump-per-batch)). To recapture, run `node tools/capture-physics-fixture.mjs --checkpoint=<name>`, which builds the object
 above from the scenario module: `traceArenas()` (or the previous fixture's `arenas`, carried
 forward unless the arenas themselves are meant to change), one `await botTrace(seed, arenas[seed])`
 per exported seed, and `JSON.parse(JSON.stringify(await scriptedTrace(arenas[4217])))`, with
