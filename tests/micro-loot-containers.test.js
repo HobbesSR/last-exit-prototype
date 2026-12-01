@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { REGION_TYPES, buildRegion } from '../map/micro/region-types.ts';
 import { composeRegions } from '../map/micro/compose.ts';
-import { createLootField, elementShapes, findAlcoveSpots, findHallwayEndSpots, findStructureCentres, shapesOverlap } from '../map/micro/sdk.ts';
+import { areaLootCount, createLootField, elementShapes, findAlcoveSpots, findHallwayEndSpots, findStructureCentres, shapesOverlap } from '../map/micro/sdk.ts';
 import { CHAIN_LIBRARY, generate, validateLibrary } from '../map/chain.ts';
 import { LIVE_LOOT, liveMapFromBuilt } from '../map/live.ts';
 import { rect } from '../shared/shape.ts';
@@ -153,4 +153,24 @@ test('with the toggle off, generation is unchanged; with it on, liveMapFromBuilt
   setInput(game, contestant.id, { seq: 1, interact: true });
   step(game);
   assert.equal(stateOf(game).containers[0].opened, true, 'contestant opens generated container in match');
+});
+
+test('areaLootCount and large explicit regions scale loot counts upward with region area', () => {
+  assert.equal(areaLootCount(0, 200, 1, 5), 1);
+  assert.equal(areaLootCount(100, 200, 1, 5), 1);
+  assert.equal(areaLootCount(650, 200, 1, 5), 3);
+  assert.equal(areaLootCount(2000, 200, 1, 5), 5);
+
+  const smallDepot = buildRegion(chainBrief({
+    id: 'small-depot', seed: 3, type: 'depot', cells: cellsOf(12, 12),
+    portals: [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }],
+    parameters: { density: 1, lootContainers: true },
+  }));
+  const largeDepot = buildRegion(chainBrief({
+    id: 'large-depot', seed: 3, type: 'depot', cells: cellsOf(32, 30),
+    portals: [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }],
+    parameters: { density: 1, lootContainers: true },
+  }));
+  assert.ok(largeDepot.loot.length > smallDepot.loot.length,
+    `expected large depot (${largeDepot.loot.length}) to place more loot than small depot (${smallDepot.loot.length})`);
 });

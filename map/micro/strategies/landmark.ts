@@ -6,7 +6,7 @@ import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
 import { draw, rng } from '../random.ts';
 import { builtRegion } from '../result.ts';
-import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import type { BuildingObserver } from '../building/trace.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { cellLoot, liveCord, unfilledRegion } from './scatter.ts';
@@ -71,8 +71,8 @@ export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): B
   const loot = isExplicitLootMode(brief)
     ? placeExplicitLoot(brief, elements, [
         { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: 1 },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: 2 },
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 500, 1, 3) },
+        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 6) },
       ])
     : cellLoot(brief, mask, elements.flatMap(element => elementShapes(element, true)), CHANNEL.loot);
   return builtRegion(brief, elements, loot, [], { landmarks: 1 });

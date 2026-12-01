@@ -7,7 +7,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for `charging` competition power rigs (11.1 §5.2, §5.5, 54).
@@ -167,7 +167,7 @@ export function buildCharging(brief: RegionBrief): BuiltRegion {
   const coreElements = chargers.map(point => ({ kind: 'charger' as const, ...point }));
   const loot = isExplicitLootMode(brief)
     ? placeExplicitLoot(brief, elements, [
-        { id: 'battery', table: 'general', labels: ['battery', 'consumable'], spots: ['alcove', 'cover'], count: 1 },
+        { id: 'battery', table: 'general', labels: ['battery', 'consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) },
       ], { coreElements })
     : legacyLoot;
 

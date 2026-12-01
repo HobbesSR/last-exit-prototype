@@ -19,7 +19,7 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
@@ -266,8 +266,8 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   const pieces: Shape[] = elements.flatMap(element => elementShapes(element, true));
   const loot = isExplicitLootMode(brief)
     ? placeExplicitLoot(brief, elements, [
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: 1 },
-        { id: 'supply', table: 'general', labels: ['battery', 'consumable'], spots: ['hallway-end', 'alcove', 'cover'], count: 2 },
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 400, 1, 3) },
+        { id: 'supply', table: 'general', labels: ['battery', 'consumable'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 2, 6) },
       ])
     : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
   return builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates });

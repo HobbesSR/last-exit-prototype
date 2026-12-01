@@ -70,6 +70,15 @@ export function isExplicitLootMode(brief: RegionBrief): boolean {
   return brief.parameters?.lootContainers === true;
 }
 
+/**
+ * Temporary area-scaled quota helper (#1468): maps a region's cell area to a bounded site count
+ * between `min` and `max` until per-region authorship defines dedicated densities.
+ */
+export function areaLootCount(cells: number, cellsPerSite: number, min = 0, max = Infinity): number {
+  if (cellsPerSite <= 0 || cells <= 0) return Math.min(max, min);
+  return Math.min(max, Math.max(min, Math.floor(cells / cellsPerSite)));
+}
+
 function safeSiteId(raw: string): string {
   return raw.replace(/[^\x20\x21\x23-\x5b\x5d-\x7e]/g, '_');
 }

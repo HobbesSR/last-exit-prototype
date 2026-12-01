@@ -6,7 +6,7 @@ import { elementShapes, findRegionRoute, shapesOverlap } from '../geometry.ts';
 import { draw, rng } from '../random.ts';
 import { boundaryBoxFilter, boxesAgainstHints, hintedCells } from '../hints.ts';
 import { ROUTED_PORTAL_LIMIT, liveCord, portalApproaches, sitePiecesPerCell, withPerimeterWalls } from './scatter.ts';
-import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import { microMetrics } from '../metrics.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { COVER_PIECE, COVER_PIECES, type CoverPieceName } from '../placeables/cover-piece.ts';
@@ -160,10 +160,10 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
   if (!isExplicitLootMode(brief)) return result;
   const loot = placeExplicitLoot(brief, result.elements, [
     ...(brief.cells.length >= 72
-      ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: 1 }]
+      ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 450, 1, 3) }]
       : []),
-    ...(brief.cells.length >= 24 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35
-      ? [{ id: 'supply', table: 'general' as const, labels: ['weapon', 'consumable', 'battery'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: 1 }]
+    ...(brief.cells.length >= 144 || (brief.cells.length >= 24 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35)
+      ? [{ id: 'supply', table: 'general' as const, labels: ['weapon', 'consumable', 'battery'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: areaLootCount(brief.cells.length, 220, 1, 5) }]
       : []),
   ]);
   return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
