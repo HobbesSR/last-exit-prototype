@@ -348,7 +348,7 @@ whether each container is open (`TickFrames` records). A container lying in a do
 the 128 live dynamic-body capacity (`DYNAMIC_BODY_CAPACITY`, [29.2](29.2-physics-state-networking.md#bounds)) for now. The setup refuses a map whose opening (active actors, placed items,
 props and containers) holds more moving bodies than that capacity (within the core's hard guard `MAX_DYNAMIC`, 1,024). The map payload sent to players never
 includes the container list or its rolls. A player learns of a container only through its body.
-Simulating bodies only near activity, and measuring a higher guard, are #1469.
+#1469 measured what bodies cost (42.85). Raising the live capacity, and whether bodies far from activity leave the simulation, are #1476.
 
 An active contestant opens an unopened container within reach (60 units, a placeholder) and line
 of sight by interacting with it, or nominating it. A targetless interact picks the nearest eligible container, as it does items and gates, so the client

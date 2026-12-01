@@ -16,7 +16,7 @@ and evidence behind active contracts. The
 indexes superseded stage, adapter and experiment measurements. It holds
 42.10, 42.12–42.17, 42.19, 42.22, 42.24, 42.26, 42.32, 42.38, 42.40,
 42.41 and 42.61–42.75. Its reports remain evidence of their stated
-checkpoints. The unresolved crowd slowdown and older evidence without a child
+checkpoints. The crowd slowdown, closed unreproduced, and older evidence without a child
 are below.
 
 ### Runtime and server cost
@@ -104,7 +104,7 @@ are below.
 | [42.46](42.46-room-threads.md) | Room threads (#1089): the active room's delivery gaps while a second room prepares and starts, threaded against inline, at 12x6 and 36x18 |
 | [42.53](42.53-relational-projections.md) | Relational projection continuity, compatibility and verification (#1153) |
 
-The current unresolved slowdown is recorded below.
+The crowd slowdown, closed unreproduced, is recorded below.
 
 The original measurement preamble applied to the records moved from this page:
 
@@ -431,7 +431,7 @@ not paired benchmarks.
 
 Moved to [Completed checkpoints](42.2-runtime-performance.md#completed-checkpoints).
 
-## The reported slowdown is still open
+## The reported slowdown was not reproduced
 
 The user reports severe slowdown when many bots or players are nearby, including
 off-screen. None of these short synthetic runs reproduced it. Off-screen culling and
@@ -453,10 +453,11 @@ the page, in that browser session, is the leading guess. It is an inference: the
 client profile, so its own per-frame JavaScript cost is unmeasured, and the synthetic sessions
 (0.3 to 0.7 ms) do not stand in for it. Application-side causes stay unresolved.
 
-Still missing: a capture taken during the symptom, with the client profile on (`P`) and the new
-`renderer` and `crowd` fields, plus `chrome://gpu` and the match's replay, and confirmation that the
-affected device is the development machine. Next step: the user follows the 42.2 procedure the next
-time it happens.
+**Closed unreproduced (2026-12-01).** #549 closed with no fix and no known cause. No second capture
+came in five weeks, and the tick rebuild and the Rust core have since replaced most of the code it
+ran on. If the slowdown recurs, follow the 42.2 capture procedure and file a new issue with the
+capture. What it should hold: the client profile on (`P`) with the `renderer` and `crowd` fields,
+`chrome://gpu`, the match's replay, and the device it happened on.
 
 Along the way #549 found and fixed a separate client cost of large maps: the roof fade scanned every
 gate and obstacle per roof per frame, 13–14 ms a frame at 36 × 18. That is not the reported slowdown.

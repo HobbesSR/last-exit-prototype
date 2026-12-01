@@ -109,7 +109,7 @@ have landing links there. See [33](33-maintenance.md) for allocation and migrati
 | File | Holds |
 | --- | --- |
 | [41-roadmap.md](41-roadmap.md) | The order between efforts and the reason for each, with each one's tracker; the retired plans 41.1–41.3 are archived |
-| [42-performance-history.md](42-performance-history.md) | Current comparison points, unresolved crowd slowdown, retained measurements by topic and the archive route for superseded evidence |
+| [42-performance-history.md](42-performance-history.md) | Current comparison points, the crowd slowdown (closed unreproduced), retained measurements by topic and the archive route for superseded evidence |
 
 ### 5x — Map generation
 
