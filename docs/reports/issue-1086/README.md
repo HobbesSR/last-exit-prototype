@@ -4,7 +4,7 @@ Owning measurement: [42.22](../../archive/2026-11-27-pre-flip-evidence/42.22-tic
 Inventory: [inventory.md](inventory.md). 2026-11-14, Node v24.15.0, content-7.
 Base `dbec5da`; experimental cache moves `2717b39`, `f6e645f`, `57d6169`, `e265f31`.
 Full navigation warming was removed in `bfa638a` at Corey's direction;
-#1105 owns its separate decision. No content/version/fixture change. The first 12x6 branch run used the earlier
+#1105 was the follow-up for that decision; it closed as stale on 2026-12-01, since these measurements predate the Rust core. No content/version/fixture change. The first 12x6 branch run used the earlier
 cold-only preparation profiler spans; subsequent runs use local elapsed-time
 events so live frame boundaries cannot erase asynchronous preparation spans.
 
