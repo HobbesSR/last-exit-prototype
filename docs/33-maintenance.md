@@ -47,7 +47,7 @@ The #380 ownership decision separates current contracts from dated observations:
 | Replay format/read floor, simulation meaning and content selection | [26](26-recording-contract.md), with gameplay defaults in [14](14-match-rules.md) |
 | Complete fixture lineage, digests and reconstruction | [Fixture README](../tests/fixtures/README.md); [31](31-verification.md) owns verification policy |
 | Catalogue intent, status, fallback and type-specific obligations | [54](54-region-types.md); implementation mechanics in [20.3](20.3-builders-decomposition.md), margins in [20.6](20.6-passable-margins.md), delegation in 20.7 |
-| Current unresolved slowdown status | [42](42-performance-history.md#the-reported-slowdown-is-still-open) |
+| Crowd slowdown status (closed unreproduced) | [42](42-performance-history.md#the-reported-slowdown-was-not-reproduced) |
 | Runtime measurements | [42.2](42.2-runtime-performance.md) |
 | Generation, delegation and verification-cost evidence | [42.3](42.3-generation-and-delegation-evidence.md) |
 | Dated chain captures | [42.4](42.4-chain-checkpoint-history.md) |
