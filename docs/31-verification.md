@@ -677,8 +677,21 @@ The frozen fixture's arenas also refresh, but a new arena moves every trace, so 
 physics recapture. It goes into the open "Physics recapture batch" issue
 ([The frozen fixture](#the-frozen-fixture)) and lands at its next cut. The scripted scene was
 checked by hand on seed 4217's arena, so that recapture checks each label again on the new arena.
-Briefs that pin a particular case are witnesses, not stand-ins for a live map, and stay as they are:
-the compound and hall briefs, `park-pocket-briefs`, `micro-depot-routing` and `route-start-cases`.
+Briefs that pin a particular case are witnesses, not stand-ins for a live map: the compound and hall
+briefs, `park-pocket-briefs`, `micro-depot-routing` and `route-start-cases`. Regenerating one could
+lose the case it holds, so each is reviewed instead. Corey (2026-12-01): "we should consider the intent of the test, whether it is
+still relevant, whether there is a better way to test it now, and how difficult it is to create a
+new version with the new output, and take the best path that considers the answers to all those
+things." The outcomes are:
+- **Keep it** when its intent still holds and its input still reaches the case. A deliberate break
+  of the code it guards should fail it.
+- **Rebuild its input** from the new output, or as a synthetic brief, when the intent holds but
+  the old input no longer reaches the case.
+- **Test it another way** when a general check now covers the intent better.
+- **Retire it, with its fixture and README entry,** when the intent no longer applies, for example
+  when it held a past measurement or a defect that can no longer occur.
+
+The batch's adoption PR states the outcome and reason for each witness the batch moved.
 
 **Checking which kind of change you have:** classify a change by what it is meant to do to the
 default output, not by the sweep alone. The sweep covers a fixed corpus of seeds and parameters
