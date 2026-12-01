@@ -2411,6 +2411,18 @@ try {
   await page.locator("#librarySource").selectOption("bundled");
   await generateIn("lab-mobile");
   await page.screenshot({ path: `${OUT}/mobile.png`, fullPage: true });
+
+  // The #1468 loot-containers Lab toggle is off by default and switches on container & naked placement when chosen.
+  assert.equal(await page.locator("#lootContainers").inputValue(), "off");
+  await page.locator("#mode").selectOption("playground");
+  await page.locator("#zoneWidth").fill("2");
+  await page.locator("#zoneHeight").fill("1");
+  await page.locator("#lootContainers").selectOption("on");
+  assert.equal(await layer("loot").isChecked(), true, "turning on loot containers shows the Loot layer");
+  await generateIn("lab-containers");
+  const containerSnap = await snapshot();
+  assert.ok(containerSnap.loot && containerSnap.loot.total > 0, "container toggle generates explicit loot sites");
+  await page.locator("#lootContainers").selectOption("off");
   assert.deepEqual(errors, []);
   console.log("Map Lab browser checks passed: chain maps and their layers, saves equal to the core's, read-back, the diagnostic, drill-down, routes, playing a map in the game, and chain library authoring.");
 } finally {

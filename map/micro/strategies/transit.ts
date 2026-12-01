@@ -7,6 +7,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for `transit` civic rail/commuter stations with imposed
@@ -148,8 +149,13 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
     guardAppearance: TRANSIT_WARP_GUARD_APPEARANCE,
     ...(!cover.elements.length && transitPlatformAppearance ? { guardElementAppearance: transitPlatformAppearance } : {}),
   });
-  const { elements, loot } = cover;
+  const { elements, loot: legacyLoot } = cover;
   const coreElements = warps.map(point => ({ kind: 'warp' as const, ...point }));
+  const loot = isExplicitLootMode(brief)
+    ? (brief.cells.length >= 36
+        ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: 1 }], { coreElements })
+        : [])
+    : legacyLoot;
 
   return builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {});
 }

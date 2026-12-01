@@ -5,6 +5,7 @@ import { MARKET_STALL } from '../placeables/market-stall.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
 import { draw, rng } from '../random.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
@@ -133,6 +134,11 @@ export function buildMarket(brief: RegionBrief): BuiltRegion {
   if (!stalls) return unfilledRegion(brief, CHANNEL.loot);
   const elements = [...coordinator.elements];
 
-  const loot = cellLoot(brief, createRegionMask(brief), elements.flatMap(e => elementShapes(e, true)), CHANNEL.loot);
+  const loot = isExplicitLootMode(brief)
+    ? placeExplicitLoot(brief, elements, [
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: 1 },
+        { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'hallway-end', 'cover'], count: 2 },
+      ])
+    : cellLoot(brief, createRegionMask(brief), elements.flatMap(e => elementShapes(e, true)), CHANNEL.loot);
   return builtRegion(brief, elements, loot, [], { stalls, awnings: roofed ? stalls : 0 });
 }

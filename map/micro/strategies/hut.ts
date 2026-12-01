@@ -23,6 +23,7 @@ import { createBuilderCanvas } from '../canvas.ts';
 import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
 import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 
 /** The one-space house's box in cells (54, proposed). */
 const BOX = 4;
@@ -260,6 +261,15 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   const shapes = elements.flatMap(e => elementShapes(e, true)), radius = microMetrics({ cellSize: size, bodyProfile: 'cell' }).lootRadius;
   delegateYard(brief, sites, elements, context, observeYard);
   brief = context.brief;
+  if (isExplicitLootMode(brief)) {
+    const multiRoom = sites.some(s => s.house.details.design.spaces.length > 1);
+    const loot = placeExplicitLoot(brief, elements, [
+      ...(multiRoom ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }] : []),
+      { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: multiRoom ? 1 : Math.min(2, sites.length) },
+      { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'structure-centre', 'cover'], count: 1 },
+    ]);
+    return builtRegion(brief, elements, loot);
+  }
   const zones = new Map(brief.zones.flatMap(zone => zone.cells.map(c => [`${c.x},${c.y}`, zone] as const)));
   const lootRandom = rng(brief.seed, `${brief.id}:hut-loot`), loot: LootSite[] = [];
   const ownedMask = createRegionMask(brief);
@@ -310,7 +320,8 @@ function peripheralOffers(brief: RegionBrief, reserved: Set<string>, diagnostics
     if (!complete) continue;
     diagnostics.considered++;
     if (patch.some(c => reserved.has(`${c.x},${c.y}`))) { diagnostics.filtered++; continue; }
-    offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'] });
+    offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'],
+      ...(brief.parameters?.lootContainers === true ? { parameters: { lootContainers: true } } : {}) });
     if (offers.length === 36) break;
   }
   return offers;

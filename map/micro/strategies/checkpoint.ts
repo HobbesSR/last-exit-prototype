@@ -16,6 +16,7 @@ import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, Portal, RegionBrief, RegionElement } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for checkpoint guard posts and chicane barriers (11.1 §5.5, 54).
@@ -341,7 +342,12 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
   });
 
   const placed = [...canvas.elements];
-  const loot = cellLoot(brief, createRegionMask(brief), placed.flatMap(element => elementShapes(element, true)), CHANNEL.loot);
+  const loot = isExplicitLootMode(brief)
+    ? placeExplicitLoot(brief, placed, [
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: 1 },
+        { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: 1 },
+      ])
+    : cellLoot(brief, createRegionMask(brief), placed.flatMap(element => elementShapes(element, true)), CHANNEL.loot);
   return builtRegion(brief, placed, loot, [], { barriers: barriers.length, posts, designed, infillCrates });
 }
 

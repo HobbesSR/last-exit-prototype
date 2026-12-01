@@ -6,6 +6,7 @@ import type { PlacedSlot, SetPieceInstance } from "../../macro/src/chain/types.t
 import type { RegionBrief } from "../../kernel/contract.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
 import type { RegionElement } from "../../micro/types.ts";
+import { CONTAINER_BODIES } from "../../../shared/simulation/containers.ts";
 import { designsNotUsed, drawAllocation, drawDesignGraph, drawOpenings, drawSpans, guidanceNotMet, traceSummary } from "../../micro/building/draw.ts";
 import type { BuildingTrace } from "../../micro/building/trace.ts";
 import type { RouteMeasure } from "../routes.ts";
@@ -549,15 +550,43 @@ export function createLayers(state: LayerContext): Layer[] {
     { ...partLayer("roofs", "Roofs", "roof"), on: false, opacity: 0.6 },
     {
       id: "loot", pass: "marks", label: "Loot", stage: "built", on: false, opacity: 1,
-      legend: () => [["loot", "#f2ca55"]],
+      legend: () => [["loot / naked point", "#f2ca55"], ["gun case", "#58c4dd"], ["starred case", "#ff7eb6"]],
       paint: (g, v, px) => {
         const { cellSize } = v.built;
-        g.fillStyle = "#f2ca55";
         for (const region of v.built.regions)
           for (const loot of region.loot) {
-            dot(g, loot.x / cellSize, loot.y / cellSize, Math.max(0.15, 2 * px));
-            g.fill();
+            const cx = loot.x / cellSize, cy = loot.y / cellSize;
+            if (loot.kind === "gun-case" || loot.kind === "starred-case") {
+              const body = CONTAINER_BODIES[loot.kind];
+              const hx = Math.max(0.28, body.hx / cellSize), hy = Math.max(0.16, body.hy / cellSize);
+              g.fillStyle = loot.kind === "starred-case" ? "#ff7eb6" : "#58c4dd";
+              g.fillRect(cx - hx, cy - hy, 2 * hx, 2 * hy);
+              g.strokeStyle = "#0b1015";
+              g.lineWidth = px;
+              g.strokeRect(cx - hx, cy - hy, 2 * hx, 2 * hy);
+              if (loot.kind === "starred-case") {
+                dot(g, cx, cy, Math.max(0.12, 1.8 * px));
+                g.fillStyle = "#f2ca55";
+                g.fill();
+              }
+            } else {
+              g.fillStyle = "#f2ca55";
+              dot(g, cx, cy, Math.max(0.15, 2 * px));
+              g.fill();
+            }
           }
+      },
+      inspect: (v, { built, x, y }) => {
+        if (!built?.loot.some((item) => item.table !== undefined)) return [];
+        const gun = built.loot.filter((item) => item.kind === "gun-case").length;
+        const starred = built.loot.filter((item) => item.kind === "starred-case").length;
+        const naked = built.loot.length - gun - starred;
+        const size = v.built.cellSize;
+        const here = built.loot.filter((item) => Math.floor(item.x / size) === x && Math.floor(item.y / size) === y);
+        return [
+          `Loot sites: ${gun} gun case${gun === 1 ? "" : "s"}, ${starred} starred case${starred === 1 ? "" : "s"}, ${naked} naked`,
+          ...here.map((item) => `  ${item.kind ?? "naked"} (${item.table}: ${(item.labels ?? []).join(", ")}) [${item.id ?? ""}]`),
+        ];
       },
     },
     {

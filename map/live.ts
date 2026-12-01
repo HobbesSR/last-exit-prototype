@@ -6,14 +6,18 @@ import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter
 import { createGenerationContext } from '../shared/map/context.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { spatialMix, virtualZone } from '../shared/loot-tiers.ts';
+import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
+import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { rollLoot } from '../shared/simulation/loot-tables.ts';
+import type { LootTableName } from '../shared/simulation/loot-tables.ts';
 import { MAX_ARENA_SEED, isArenaSeed } from '../shared/simulation/rules.ts';
 import { firstDifference } from './micro/difference.ts';
 import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 import type { ChainMap, ChainParams } from './macro/src/chain/types.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
-import type { BuildingId, ChargerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2, WeaponType } from '../shared/types.ts';
+import type { BuildingId, ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2, WeaponType } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
 const LIVE_MAP_VERSION = 'chain-live-2';
@@ -85,8 +89,16 @@ export function liveChainParams(content: MatchContent = defaultContent(), size: 
   return chainParams({ mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: 1, contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length });
 }
 
-export function generateLiveMap(seed: number, content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE, loot: LiveLoot = LIVE_LOOT): GameMap {
-  const chain = generate(seed, liveChainParams(content, size), undefined, DEFAULT_CELL_SIZE);
+export function generateLiveMap(
+  seed: number,
+  content: MatchContent = defaultContent(),
+  size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
+  loot: LiveLoot = LIVE_LOOT,
+  options?: { lootContainers?: boolean },
+): GameMap {
+  const params = liveChainParams(content, size);
+  const library = options?.lootContainers ? { ...bundledLibrary(params), lootContainers: true } : undefined;
+  const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   return liveMapFromBuilt(seed, composeRegions(chain.results), content, loot);
 }
 
@@ -180,8 +192,45 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     }
     if (!placed) throw new Error(`Live map cannot place starting ${kind}.`);
   }
-  // stampBuiltMap preserves loot order, so retain tier and building ownership by index.
-  const tiers = built.regions.flatMap(r => r.loot.map(site => site.tier));
+  // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
+  const lootSites = built.regions.flatMap(r => r.loot);
+  if (lootSites.some(site => site.table !== undefined)) {
+    const catalogue = itemCatalogue(content);
+    const containers: Container[] = [];
+    for (const [i, spot] of context.spots.entries()) {
+      const site = lootSites[i]!;
+      if (site.table === undefined) throw new RangeError(`Live loot site ${i} (${spot.nodeId ?? 'unknown'}) lacks a table in explicit loot mode.`);
+      const id = site.id ?? `${spot.nodeId ?? 'region'}:loot-${i}`;
+      const labels = [...(site.labels ?? [])];
+      const table = site.table as LootTableName;
+      if (site.kind !== undefined) {
+        const { hx, hy } = CONTAINER_BODIES[site.kind];
+        if (!canOccupy(map, spot.x, spot.y, Math.min(hx, hy))) throw new Error(`Live container ${id} is obstructed at ${spot.x},${spot.y}.`);
+        containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels });
+        continue;
+      }
+      const rolled = rollLoot(catalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
+      if (!rolled) continue;
+      const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
+        : rolled.kind === 'battery' ? 'cell'
+        : rolled.kind === 'consumable' ? (rolled.id === 'medkit' ? 'med' : 'shield')
+        : undefined;
+      if (!itemKind) continue;
+      context.place(spot.x, spot.y, itemKind, {
+        tier: rolled.tier,
+        ...(rolled.kind === 'weapon' ? { weaponType: rolled.id } : {}),
+        ...(rolled.kind === 'battery' ? { charge: 0 } : {}),
+        ...(spot.buildingId ? { buildingId: spot.buildingId } : {}),
+        ...(spot.nodeId ? { nodeId: spot.nodeId } : {}),
+      }, 0);
+    }
+    if (containers.length) {
+      checkContainerIds(containers);
+      map.containers = containers;
+    }
+    return map as GameMap;
+  }
+  const tiers = lootSites.map(site => site.tier ?? 1);
   const placeLoot = (spot: Vec2, extra: { tier: number; nodeId?: NodeId | undefined; buildingId?: BuildingId | undefined }, separation?: number) => {
     const kind = lootKind(loot, spatialMix(virtualZone(map, spot)), context.random());
     const weaponType = kind === 'weapon' ? WEAPON_TYPES[Math.floor(context.random() * WEAPON_TYPES.length)]! : undefined;

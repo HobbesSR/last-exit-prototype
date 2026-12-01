@@ -14,6 +14,7 @@ import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/typ
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 
@@ -243,7 +244,12 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   const infillCrates = crates.flush().filter(Boolean).length;
   const elements = [...canvas.elements];
   const lootPieces = infillCrates ? elements.flatMap(element => elementShapes(element, true)) : [...pieces, ...hinted.shapes];
-  const loot = cellLoot(brief, createRegionMask(brief), lootPieces, CHANNEL.loot);
+  const loot = isExplicitLootMode(brief)
+    ? placeExplicitLoot(brief, elements, [
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], count: Math.min(2, Math.max(1, rooms)) },
+        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: 1 },
+      ])
+    : cellLoot(brief, createRegionMask(brief), lootPieces, CHANNEL.loot);
   return builtRegion(brief, elements, loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates });
 }
 

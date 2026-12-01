@@ -137,17 +137,21 @@ function recipeParams(): ChainParams {
   return chainParams(raw);
 }
 
-/** The library World and Placement both use: the chosen source, then the experimental skeleton (#883) if on. */
+/** The library World and Placement both use: the chosen source, then any active lab toggles (#883, #1468). */
 function chosenLibrary(): unknown {
   const skeleton = select("skeleton").value;
-  // "Off" is stated, so it also clears a skeleton a Chain Library draft authored (review 721).
-  const withSkeleton = ({ connectivitySkeleton: _, ...library }: ChainLibrary): ChainLibrary => skeleton === "off" ? library : { ...library,
-    connectivitySkeleton: { algorithm: skeleton as SkeletonAlgorithm, extraOpenShare: Number(select("skeletonExtraOpen").value) || 0, shortcutPriority: true } };
-  if (select("librarySource").value === "bundled") return withSkeleton(bundledLibrary(recipeParams()));
+  const lootContainers = select("lootContainers").value === "on";
+  // "Off" is stated, so it also clears any toggle a Chain Library draft authored (review 721).
+  const withToggles = ({ connectivitySkeleton: _, lootContainers: __, ...library }: ChainLibrary): ChainLibrary => ({
+    ...library,
+    ...(skeleton !== "off" ? { connectivitySkeleton: { algorithm: skeleton as SkeletonAlgorithm, extraOpenShare: Number(select("skeletonExtraOpen").value) || 0, shortcutPriority: true } } : {}),
+    ...(lootContainers ? { lootContainers: true } : {}),
+  });
+  if (select("librarySource").value === "bundled") return withToggles(bundledLibrary(recipeParams()));
   const draft = chainDraft();
   const checked = validateLibrary(draft);
   if (!checked.valid) throw new Error(`the Chain Library tab's draft isn't valid for the game: ${checked.errors.join("; ")}`);
-  return withSkeleton(draft as ChainLibrary);
+  return withToggles(draft as ChainLibrary);
 }
 
 let solveWorker: Worker | null = null;
@@ -209,6 +213,7 @@ function useRoomRecipe(): void {
   select("librarySource").value = "bundled";
   select("skeleton").value = "off";
   select("skeletonExtraOpen").disabled = true;
+  select("lootContainers").value = "off";
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
   generateMap();
@@ -757,6 +762,16 @@ input("load").onchange = async () => {
 $("generate").onclick = generateMap;
 /** The extra-open share (#883) applies only with a skeleton. */
 select("skeleton").onchange = () => { select("skeletonExtraOpen").disabled = select("skeleton").value === "off"; };
+/** Show the Loot layer automatically when turning on container placement (#1468). */
+select("lootContainers").onchange = () => {
+  const lootLayer = LAYERS.find((l) => l.id === "loot");
+  if (select("lootContainers").value === "on" && lootLayer && !lootLayer.on) {
+    lootLayer.on = true;
+    input("layer-loot").checked = true;
+    renderLegends();
+    draw();
+  }
+};
 select("zoneSize").onchange = () => {
   const library = CHAIN_LIBRARIES.find((l) => sizeKey(l.zoneWidth, l.zoneHeight) === select("zoneSize").value);
   if (!library) return;
@@ -871,6 +886,12 @@ window.mapLab = Object.freeze({
     briefs: views?.briefs.length ?? 0,
     builtRegions: views?.built.regions.length ?? 0,
     parts: parts ? { ...parts.count } : null,
+    loot: views ? (() => {
+      const all = views.built.regions.flatMap((r) => r.loot);
+      const gunCases = all.filter((l) => l.kind === "gun-case").length;
+      const starredCases = all.filter((l) => l.kind === "starred-case").length;
+      return { total: all.length, containers: gunCases + starredCases, gunCases, starredCases, naked: all.length - gunCases - starredCases };
+    })() : null,
     sites: views?.built.regions.reduce((sum, region) => sum + region.coreElements.length, 0) ?? 0,
     report: check ? { valid: check.valid, defects: check.defects.length, coreElements: check.coreElements } : null,
     diagnosing: !!diagnoseWorker,

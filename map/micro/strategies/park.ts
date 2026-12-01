@@ -17,6 +17,7 @@ import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/typ
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { BuiltRegion, Cell, RegionBrief, RegionElement } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import { siteParkPocket } from './park-pocket.ts';
 
 /**
@@ -221,7 +222,18 @@ export function buildPark(brief: RegionBrief): BuiltRegion {
   perimeterWallsIfAsked(brief, canvas, 'Park');
   const elements = [...canvas.elements];
   const pieces: Shape[] = elements.flatMap(element => elementShapes(element, true));
-  const loot = cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
+  const loot = isExplicitLootMode(brief)
+    ? placeExplicitLoot(brief, elements, [
+        ...(pocket.envelope
+          ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'cover'] as const, minEnclosure: 2, count: 1 }]
+          : brief.cells.length >= 96
+            ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: 1 }]
+            : []),
+        ...(brief.cells.length >= 36 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35
+          ? [{ id: 'supply', table: 'general' as const, labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: 1 }]
+          : []),
+      ])
+    : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
   return builtRegion(brief, elements, loot, [], { trees, clumps, ...(pocket.envelope ? { pockets: 1 } : {}), ...(grown ?? {}) });
 }
 

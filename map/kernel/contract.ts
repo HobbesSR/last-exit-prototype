@@ -87,7 +87,19 @@ export interface RegionBrief {
 /** A point in world units, in the frame where cell (x, y) spans [x, x + 1) × [y, y + 1) times `cellSize`. */
 export interface Site { x: number; y: number }
 export interface CoreElementSite extends Site { kind: CoreElementKind }
-export interface LootSite extends Site { tier: number }
+export type LootContainerKind = 'gun-case' | 'starred-case';
+export interface LootSite extends Site {
+  /** Legacy zone tier when no explicit table is named (#1468). */
+  tier?: number;
+  /** Stable site ID within the map; printable ASCII without `"` or `\`. */
+  id?: string;
+  /** Named tier table (`'general' | 'starter'`, `shared/simulation/loot-tables.ts`). */
+  table?: string;
+  /** Union of loot labels passed to the resolver. */
+  labels?: readonly string[];
+  /** Present when placing a container rather than a naked spawn point. */
+  kind?: LootContainerKind;
+}
 
 /**
  * What a strategy returns. Geometry is the game's (`Element`), so macro can read the rest,
