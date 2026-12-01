@@ -22,7 +22,7 @@ import { createBuilderCanvas } from '../canvas.ts';
 import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
 import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
 import { builtRegion } from '../result.ts';
-import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import { buildCompoundCourt } from './compound-court.ts';
 import { buildCompoundExterior } from './compound-exterior.ts';
 
@@ -347,8 +347,8 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   const loot = isExplicitLootMode(brief)
     ? placeExplicitLoot(brief, elements, [
         { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: 2 },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: 2 },
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: areaLootCount(brief.cells.length, 450, 2, 4) },
+        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 8) },
       ])
     : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
   return builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length });

@@ -7,7 +7,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for `transit` civic rail/commuter stations with imposed
@@ -153,7 +153,7 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
   const coreElements = warps.map(point => ({ kind: 'warp' as const, ...point }));
   const loot = isExplicitLootMode(brief)
     ? (brief.cells.length >= 36
-        ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: 1 }], { coreElements })
+        ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) }], { coreElements })
         : [])
     : legacyLoot;
 

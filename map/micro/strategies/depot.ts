@@ -15,7 +15,7 @@ import type { Placed } from '../placeables/placeable.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { builtRegion } from '../result.ts';
-import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
 import { hunterBlockFits, floodHunterYard } from '../yard.ts';
@@ -219,8 +219,8 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   const loot = isExplicitLootMode(brief)
     ? placeExplicitLoot(brief, elements, [
         ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, count: 1 }] : []),
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], count: 2 },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: 2 },
+        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 600, 2, 5) },
+        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 12) },
       ])
     : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
   return builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates });

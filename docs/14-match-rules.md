@@ -345,8 +345,8 @@ like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hoo
 clearance, so its own contents can land where it stands. Its body dimensions and mass are
 placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps
 whether each container is open (`TickFrames` records). A container lying in a doorway keeps a gate from closing, as a crate does. Containers count against
-the 128 dynamic-body guard for now. The setup refuses a map whose opening (active actors, placed items,
-props and containers) holds more moving bodies than the guard. The map payload sent to players never
+the 128 live dynamic-body capacity (`DYNAMIC_BODY_CAPACITY`, [29.2](29.2-physics-state-networking.md#bounds)) for now. The setup refuses a map whose opening (active actors, placed items,
+props and containers) holds more moving bodies than that capacity (within the core's hard guard `MAX_DYNAMIC`, 1,024). The map payload sent to players never
 includes the container list or its rolls. A player learns of a container only through its body.
 #1469 measured what bodies cost (42.85). Raising the live capacity, and whether bodies far from activity leave the simulation, are #1476.
 
@@ -367,7 +367,7 @@ and a cell uncharged. An empty draw opens the container and spills nothing. The 
 (`rust/core/src/tick/loot.rs`), bit-equal to `drawLoot` in `shared/simulation/loot-tables.ts`.
 
 Builder placement of containers and naked spawn points is currently an off-by-default experiment
-behind the Map Lab `lootContainers` toggle ([17.8](17.8-loot-rework.md#slice-2-working-assumptions-1468-2026-11-30), [53.1](53.1-map-lab-and-tools.md#tools)); seed 9's opening fits the 128 guard while #1476 owns raising it.
+behind the Map Lab `lootContainers` toggle ([17.8](17.8-loot-rework.md#slice-2-working-assumptions-1468-2026-11-30), [53.1](53.1-map-lab-and-tools.md#tools)); only `12×6` openings fit `DYNAMIC_BODY_CAPACITY` (128) on tested seeds while larger maps wait on #1476 to raise it.
 
 ### Reloading (L2, #444; `content-ammo-1` retired #1427)
 
