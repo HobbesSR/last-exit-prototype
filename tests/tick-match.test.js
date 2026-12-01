@@ -208,7 +208,7 @@ test('folding each step changes into the tick-0 snapshot reproduces the match sn
 });
 
 test('items are admitted by T1 under the reserve rule, and the match ends at its time limit', async () => {
-  // Room for two loot bodies: 128 slots less 3 actors, 2 props and the reserve.
+  // Room for two loot bodies: nine slots less three actors, two props and a two-body reserve.
   await live(match => {
     const first = match.step();
     assert.equal(first.tick, 1);
@@ -220,7 +220,12 @@ test('items are admitted by T1 under the reserve rule, and the match ends at its
     while (match.step()) steps++;
     assert.equal(steps, 40);
     assert.equal(match.step(), null);
-  }, setup => { setup.tuning.items.drops.dropReserve = 128 - 5 - 2; setup.timeLimit = 40; setup.hazardWall.graceTicks = 10; });
+  }, setup => {
+    setup.tuning.items.drops.bodyCapacity = 9;
+    setup.tuning.items.drops.dropReserve = 2;
+    setup.timeLimit = 40;
+    setup.hazardWall.graceTicks = 10;
+  });
 });
 
 test('a queued client command and derived bot commands each spend one input per seat', async () => {

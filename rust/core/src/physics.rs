@@ -285,6 +285,7 @@ impl World {
         a: f64,
         b: f64,
         vertices: &[f64],
+        sleeping: bool,
     ) -> Option<u32> {
         let [x, y, angle, vx, vy, omega] = params.pose;
         let [mass, friction, restitution] = params.material;
@@ -298,7 +299,7 @@ impl World {
             let builder = if params.kind == KIND_STATIC {
                 RigidBodyBuilder::fixed()
             } else {
-                RigidBodyBuilder::dynamic()
+                RigidBodyBuilder::dynamic().sleeping(sleeping)
             };
             let mut builder = builder
                 .user_data(u128::from(slot))
@@ -890,7 +891,7 @@ mod tests {
             groups: (0x0004 << 16) | 0x0007,
         };
         world
-            .add_body(&params, SHAPE_CIRCLE, 12.0, 0.0, &[])
+            .add_body(&params, SHAPE_CIRCLE, 12.0, 0.0, &[], false)
             .expect("a ball")
     }
 
@@ -1024,7 +1025,7 @@ mod tests {
         };
         assert!(
             world
-                .add_body(&params, 2, 0.0, 0.0, &[0.0, 0.0, 1.0, 0.0, 2.0, 0.0])
+                .add_body(&params, 2, 0.0, 0.0, &[0.0, 0.0, 1.0, 0.0, 2.0, 0.0], false)
                 .is_none()
         );
     }

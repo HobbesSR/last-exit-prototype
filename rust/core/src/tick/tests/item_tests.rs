@@ -177,6 +177,53 @@ fn a_killed_claimant_cannot_take_loot_and_death_drops_enter_on_the_next_tick() {
 }
 
 #[test]
+fn opening_loot_starts_asleep_and_a_redropped_pickup_starts_awake() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    let near = ItemId(40);
+    let far = ItemId(41);
+    for (id, x) in [(near, 20.0), (far, 200.0)] {
+        scenario.state.items.insert(
+            id,
+            GroundItem {
+                loot: loot(pistol(5)),
+                unplaced_at: Some([x, 0.0]),
+                ..pending_item()
+            },
+        );
+    }
+    let mut game = scenario.start(30, 10);
+    nominate(&mut game, A, near);
+    let rules = Combat::default();
+    let tick = game.step(&rules).unwrap();
+    assert!(has(
+        &tick,
+        Fact::Pickup {
+            actor: A,
+            item: near,
+            count: 1
+        }
+    ));
+    let opening = game.snapshot();
+    assert!(!opening.poses.contains_key(&BodyId::Item(near)));
+    assert!(opening.poses[&BodyId::Item(far)].sleeping);
+    submit(
+        &mut game,
+        A,
+        2,
+        2,
+        Input {
+            drop: Some(DropSlot::Selected),
+            ..Input::default()
+        },
+    );
+    game.step(&rules).unwrap();
+    let pose = game.snapshot().poses[&BodyId::Item(near)];
+    assert!(!pose.sleeping);
+    assert!(pose.velocity.iter().any(|&speed| speed != 0.0));
+}
+
+#[test]
 fn a_nominated_claim_outranks_a_closer_automatic_pickup() {
     for bodied in [false, true] {
         let mut scenario = Scenario::default();

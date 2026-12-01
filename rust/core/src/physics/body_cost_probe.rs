@@ -41,7 +41,9 @@ fn body(
         damping,
         groups,
     };
-    let slot = world.add_body(&params, shape, a, b, &[]).expect("a body");
+    let slot = world
+        .add_body(&params, shape, a, b, &[], false)
+        .expect("a body");
     if kind != KIND_STATIC {
         world.set_limits(slot, 768.0, 0.0);
     }

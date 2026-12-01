@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame, disposePhysics, setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
+import { emptyInput } from '../shared/simulation/tick-codec.ts';
+import { matchSetup, TickMatch } from '../shared/simulation/tick-match.ts';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { identifyItems } from './helpers/item-identity.js';
 import { now } from './helpers/scenario.js';
 
-// A real 12x6 map has hundreds of ground items and the world has 128 dynamic bodies for actors, props and loot.
-// Without a reserve the items take every slot at tick 0 and a player's voluntary drop has nowhere to go (#523).
+// A real 12x6 map has hundreds of ground items. Give the first case a 128-body budget to exercise
+// saturation: without a reserve the opening loot takes every available slot (#523).
 const map = generateLiveMap(4217, contentById('content-6'), DEFAULT_LIVE_ZONE_SIZE);
 
 // A world without a drop reserve is content-6 with the field absent.
@@ -25,16 +27,24 @@ test('content without a reserve fills the world with map items, so no drop can b
   const noReserve = structuredClone(contentById('content-6'));
   delete noReserve.worldPhysics.dropReserve;
   const { s, p } = await room(noReserve);
+  let match;
   try {
-    assert.ok(s.items.length > 128, 'a real map has more items than the world has slots');
-    // The refusal itself is the core's (`item_tests.rs`, `an_optional_drop_with_no_body_slot_or_no_clear_spot_is_refused_and_keeps_the_inventory`).
-    // Here the content's own sizing is what leaves no slot: the player's drop, played on the started match, changes nothing.
-    const held = p.inventory[0].weaponType;
-    step(s); // the first tick admits the map's items, which take every slot
-    setInput(s, p.id, { seq: 1, drop: true }); step(s);
-    assert.equal(now(s, p).inventory[0]?.weaponType, held, 'an optional drop with no slot preserves the inventory');
-    assert.equal(stateOf(s).items.some(item => item.droppedBy === p.id), false);
-  } finally { disposePhysics(s); }
+    const { setup, ids } = matchSetup(s);
+    setup.tuning.items.drops.bodyCapacity = 128;
+    const actor = ids.actorOfPlayer.get(p.id);
+    match = new TickMatch(s, setup, ids);
+    match.step();
+    const full = match.snapshot();
+    assert.equal(full.poses.length, setup.tuning.items.drops.bodyCapacity, 'opening loot fills the configured budget');
+    const held = full.state.actors.find(row => row.word === actor).actor.inventory.slots[0];
+    assert.ok(held);
+    const input = { ...emptyInput(), drop: { kind: 'selected' } };
+    assert.deepEqual(match.submit(2, [{ type: 'command', command: { actor, source: 'player', tick: 2, seq: 1, input } }]), [true]);
+    match.step();
+    const after = match.snapshot();
+    assert.deepEqual(after.state.actors.find(row => row.word === actor).actor.inventory.slots[0], held);
+    assert.equal(after.state.items.some(row => row.item.droppedBy === actor), false);
+  } finally { match?.dispose(); disposePhysics(s); }
 });
 
 test('the shipped content leaves a reserve, so a player can drop and the item gets a body', async () => {
