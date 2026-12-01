@@ -7,6 +7,7 @@
 // joined player would not, so this is the bot room's cost plus the views.
 //
 // --size=12x6 --content=<id> --seed --ticks --rooms --clients=<player views> --spectators --no-record
+// --arena-9 uses the frozen 12x6 seed-9 arena; --loot-containers enables experimental containers on generated maps.
 // --wire-key=none projects internal IDs; by default each room draws a key, as production does (#1164).
 // --tile=CxR repeats the --size map on a CxR grid at the same density (tests/helpers/tile-map.js), for sizes the
 // protocol does not serve. --out=<file.json> keeps the raw per-tick series.
@@ -15,6 +16,7 @@
 // functions; --heap-interval=<bytes> sets the mean sampling interval (default 32768). Sampling slows every stage, so
 // a profiled run's times are not comparable with an unprofiled run's.
 import { readFile, writeFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { Writable } from 'node:stream';
 import { PerformanceObserver } from 'node:perf_hooks';
 import v8 from 'node:v8';
@@ -28,23 +30,30 @@ import { contentById, CONTENT_ID } from '../shared/simulation/content.ts';
 import { prebuiltTiles } from '../shared/simulation/bot-routes.ts';
 import { adoptPackedTiles } from '../shared/free-space.ts';
 import { createMatch } from '../server/match.js';
+import { botCommandDigest } from '../server/bot-recording.js';
+import { framesOf } from '../shared/simulation/tick.ts';
 import { randomWireIdKey } from '../server/wire-key.js';
 import { remember, broadcast, viewEncoders } from '../server/room-views.js';
 import { createReplayWriter } from '../server/replay-writer.js';
-import { SCHEMA, minimumReaderForMatch } from '../shared/recording.ts';
+import { minimumReaderForMatch } from '../shared/recording.ts';
 import { tileMap } from './helpers/tile-map.js';
 import { cliArgs } from './helpers/args.js';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 
 const args = cliArgs();
 const number = (key, fallback) => Number(args.get(key) ?? fallback);
-const seed = number('seed', 4217), ticks = number('ticks', DURATION), roomCount = number('rooms', 1);
+const frozenArena = args.has('arena-9'), lootContainers = args.has('loot-containers');
+const seed = number('seed', frozenArena ? 9 : 4217), ticks = number('ticks', DURATION), roomCount = number('rooms', 1);
 const clients = number('clients', 1), spectators = number('spectators', 0), recording = !args.has('no-record');
 const budget = 1000 / HZ;
-const [zoneWidth, zoneHeight] = (args.get('size') ?? zoneSizeName(DEFAULT_LIVE_ZONE_SIZE)).split('x').map(Number);
+const [zoneWidth, zoneHeight] = (args.get('size') ?? (frozenArena ? '12x6' : zoneSizeName(DEFAULT_LIVE_ZONE_SIZE))).split('x').map(Number);
 const size = liveZoneSize({ zoneWidth, zoneHeight });
 if (!size) { console.error(`--size must be one of ${LIVE_ZONE_SIZES.map(zoneSizeName).join(', ')}`); process.exit(2); }
 const [columns, rows] = (args.get('tile') ?? '1x1').split('x').map(Number);
+if (frozenArena && (seed !== 9 || zoneSizeName(size) !== '12x6' || roomCount !== 1 || columns !== 1 || rows !== 1 || lootContainers))
+  throw new Error('--arena-9 requires one untiled 12x6 room, seed 9, without --loot-containers');
+if (args.has('maps-cache') && (frozenArena || lootContainers))
+  throw new Error('--maps-cache supports standard generated maps; remove it to use --arena-9 or --loot-containers');
 const label = columns * rows > 1 ? `${zoneWidth * columns}x${zoneHeight * rows} (${zoneSizeName(size)} tiled ${columns}x${rows})` : zoneSizeName(size);
 const baseContent = contentById(args.get('content') ?? CONTENT_ID);
 // Reuse one production-worker map for sequential comparisons, as frame-hashes and room-startup do.
@@ -56,10 +65,23 @@ if (cache && (cache.size !== zoneSizeName(size) || cache.content !== baseContent
 if (args.get('heap-profile') === '1') { console.error('--heap-profile needs a file: --heap-profile=<file.heapprofile>'); process.exit(2); }
 
 const lock = await acquireMachineLock('bench');
+const arena = frozenArena
+  ? v8.deserialize(gunzipSync(await readFile(new URL('./fixtures/behavior-physics-1.v8.gz', import.meta.url)))).arenas[9]
+  : undefined;
 const discard = () => new Writable({ write(_chunk, _encoding, done) { done(); } });
+const populationTicks = new Set([1, 10, 30, 60, 100, 200, 400, 600]);
+function population(match) {
+  const byKind = {}, awakeByKind = {};
+  for (const { body, sleeping } of framesOf(match.diagnosticState).poses.values()) {
+    byKind[body.kind] = (byKind[body.kind] ?? 0) + 1;
+    if (!sleeping) awakeByKind[body.kind] = (awakeByKind[body.kind] ?? 0) + 1;
+  }
+  return { byKind, awakeByKind };
+}
 async function buildRoom(i) {
   const entry = cache ? structuredClone(cache.maps[seed + i - cache.seed]) : undefined;
-  let map = entry?.map ?? generateLiveMap(seed + i, baseContent, size);
+  let map = arena ? structuredClone(arena.map) : entry?.map ?? generateLiveMap(seed + i, baseContent, size, undefined, { lootContainers });
+  if (arena) attachPortalGraph(map, structuredClone(arena.graph));
   if (entry?.navigation) attachPortalGraph(map, entry.navigation);
   for (const packed of entry?.tiles ?? []) adoptPackedTiles(map, packed);
   let content = baseContent;
@@ -73,17 +95,24 @@ async function buildRoom(i) {
   for (const packed of prebuiltTiles(map, content)) adoptPackedTiles(map, packed);
   const tilesMs = performance.now() - built;
   const match = await createMatch(seed + i, size, map, content, { wireKey: args.get('wire-key') === 'none' ? null : randomWireIdKey() });
+  match.start();
+  const openingFrame = match.frame();
   const room = { match, history: [], clients: new Set(), ...viewEncoders(), items: match.diagnosticState.items.length, obstacles: map.obstacles.length, tilesMs };
   const players = match.diagnosticState.players;
   for (let c = 0; c < clients; c++) room.clients.add({ playerId: players[c % players.length].id, deliver: () => true });
   for (let c = 0; c < spectators; c++) room.clients.add({ playerId: undefined, deliver: () => true });
   if (recording) {
-    const fullMap = match.map();
-    room.writer = createReplayWriter({ header: { version: match.version, schema: SCHEMA, minSchema: minimumReaderForMatch(), contentId: match.contentId, id: `bench-${i}`, seed: seed + i, hz: HZ, createdAt: 0, map: fullMap },
+    const header = {
+      version: match.version, schema: match.recordingSchema, minSchema: minimumReaderForMatch(),
+      contentId: match.contentId, id: `bench-${i}`, seed: seed + i, hz: HZ, createdAt: 0,
+      map: match.payloadMap('recording'), setup: match.recordingSetup(), botPlannerVersion: match.botPlannerVersion,
+    };
+    room.writer = createReplayWriter({ header,
       output: discard(), publish: async () => {}, onError: error => { throw error; } });
-    room.writer.append(match.snapshot(), [{ type: 'start' }]);
+    room.writer.append(openingFrame, [{ type: 'start' }]);
   }
-  remember(room, match.snapshot());
+  remember(room, openingFrame);
+  room.populations = { 0: population(match) };
   return room;
 }
 const rooms = [];
@@ -108,21 +137,32 @@ for (let tick = 0; tick < ticks; tick++) {
   const before = performance.now();
   for (const room of rooms) {
     if (room.match.phase !== 'live') continue;
+    profiler.start('sim.advance');
     const state = room.match.advance();
-    if (room.writer) { profiler.start('loop.record'); room.writer.append(state, []); profiler.stop('loop.record'); }
+    profiler.stop('sim.advance');
+    if (room.writer) {
+      profiler.start('loop.record');
+      room.writer.append(state, room.match.spent(), botCommandDigest(room.match.botCommands()));
+      profiler.stop('loop.record');
+    }
     profiler.start('loop.remember'); remember(room, state); profiler.stop('loop.remember');
     profiler.start('loop.broadcast'); broadcast(room, state); profiler.stop('loop.broadcast');
   }
   const after = performance.now();
   starts.push(before); totals.push(after - before); frames.push(profiler.frame()); tickNumbers.push(rooms[0].match.tick);
+  for (const room of rooms) {
+    if (populationTicks.has(room.match.tick) && !Object.hasOwn(room.populations, room.match.tick))
+      room.populations[room.match.tick] = population(room.match);
+    if (room.writer?.failed) throw room.writer.failed;
+  }
   completed = tick + 1;
   if (tick % 250 === 0) memory.push({ tick, heapMB: process.memoryUsage().heapUsed / 2 ** 20, rssMB: process.memoryUsage().rss / 2 ** 20 });
-  if (rooms.every(r => r.match.phase !== 'live')) break;
   // Unpaced, the loop would outrun compression and the writer would drop frames, which a 20 Hz server does not.
   // Drain between ticks, outside the measured interval, so every frame is recorded as it would be live.
   const drainStarted = performance.now();
-  while (rooms.some(r => r.writer?.blocked)) await new Promise(resolve => setTimeout(resolve, 1));
+  while (rooms.some(r => r.writer?.blocked && !r.writer.failed)) await new Promise(resolve => setTimeout(resolve, 1));
   drains.push(performance.now() - drainStarted);
+  if (rooms.every(r => r.match.phase !== 'live')) break;
 }
 const heap = inspector ? (await inspector.post('HeapProfiler.stopSampling')).profile : undefined;
 const cpu = process.cpuUsage(cpuStarted), wallMs = performance.now() - runStarted;
@@ -132,13 +172,15 @@ observer.disconnect();
 const historyBytes = rooms.map(r => v8.serialize(r.history).byteLength);
 const stateBytes = rooms.map(r => v8.serialize(r.history.at(-1)).byteLength);
 const droppedFrames = rooms.map(r => r.writer?.droppedFrames ?? 0);
+const recordingFailure = rooms.find(r => r.writer?.failed)?.writer.failed;
 for (const room of rooms) { room.writer?.abort(new Error('bench finished')); room.match.dispose(); }
+if (recordingFailure) throw recordingFailure;
 if (droppedFrames.some(Boolean)) { console.error(`recorder dropped frames (${droppedFrames.join('/')}): the run does not measure healthy recording`); process.exit(1); }
 
 // Attribute: every tick's series, the top-level stages that partition it, and what no timer covers.
 const names = [...new Set(frames.flatMap(f => Object.keys(f ?? {})))].sort();
 const series = Object.fromEntries(names.map(name => [name, frames.map(f => f?.[name] ?? 0)]));
-const TOP = ['sim.step', 'sim.snapshot', 'loop.record', 'loop.remember', 'loop.broadcast'];
+const TOP = ['sim.advance', 'loop.record', 'loop.remember', 'loop.broadcast'];
 const untimed = totals.map((t, i) => t - TOP.reduce((sum, name) => sum + (series[name]?.[i] ?? 0), 0));
 const stats = values => {
   const sorted = [...values].sort((a, b) => a - b), at = q => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
@@ -153,7 +195,8 @@ const stages = Object.fromEntries([...names, 'untimed'].map(name => {
 }));
 // Ticks over budget: the stages that took them there and any collection that overlapped them.
 const gcIn = (i) => gc.filter(e => e.at < starts[i] + totals[i] && e.at + e.ms > starts[i]);
-const leaves = names.filter(n => !counted(n) && !['sim.step', 'sim.snapshot', 'loop.broadcast'].includes(n));
+// Keep the whole advance because the core has no child stage timers here.
+const leaves = names.filter(n => !counted(n) && n !== 'loop.broadcast');
 const over = totals.flatMap((t, i) => t <= budget ? [] : [{
   index: i, tick: tickNumbers[i], ms: t,
   top: Object.fromEntries([...TOP, 'untimed'].map(n => [n, n === 'untimed' ? untimed[i] : series[n]?.[i] ?? 0])),
@@ -190,8 +233,8 @@ if (heap) {
 const contention = lock.contention();
 lock.release();
 const result = {
-  meta: { seed, content: baseContent.id, size: label, rooms: roomCount, clients, spectators, recording, ticks: completed, node: process.version,
-    items: rooms.map(r => r.items), obstacles: rooms.map(r => r.obstacles), tilesMs: rooms.map(r => r.tilesMs) },
+  meta: { seed, content: baseContent.id, size: label, frozenArena, lootContainers, rooms: roomCount, clients, spectators, recording, ticks: completed, node: process.version,
+    items: rooms.map(r => r.items), obstacles: rooms.map(r => r.obstacles), tilesMs: rooms.map(r => r.tilesMs), populations: rooms.map(r => r.populations) },
   tick: { ...tickStats, over: over.length }, stages, over,
   run: { wallMs, cpuMs: (cpu.user + cpu.system) / 1000, userCpuMs: cpu.user / 1000, systemCpuMs: cpu.system / 1000, contention },
   recorder: { droppedFrames, drainMs: stats(drains) },
