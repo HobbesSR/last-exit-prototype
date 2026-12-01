@@ -576,6 +576,8 @@ library, placement or strategies never moves this fixture: those move the chain'
 `map/tools/fixtures/chain-baseline.json`, and `REGION_TYPES_VERSION`
 ([53](53-map-artifacts-and-tools.md)). Only simulation and projection changes (bot behaviour, state
 added to a player, or a field added to a live projection) and a physics rules version move the traces.
+The arenas themselves are regenerated after a significant map batch, as a physics recapture
+([Content changes, step 5](#content-changes-one-bump-per-batch)).
 Map diversity stays covered by `slow/live-map.test.js`, which routes bots to completion over generated
 chain maps. The fixture records its content and rules version, and the fast test checks both first;
 see [14](14-match-rules.md) for the content and [26](26-recording-contract.md) for the version decisions.
@@ -634,6 +636,8 @@ strategy option) whose default leaves the output exactly as it is.
 - updates the pins and tests that move with the new output;
 - bumps `REGION_TYPES_VERSION` once, recaptures the sweep last (53, "Proving a change") and
   updates 53's version row and baseline provenance;
+- when Corey counts the batch as significant, refreshes the stored maps and reviews the witness
+  briefs (step 5);
 - records the result in the experiments' 42.x documents;
 - **corridor re-check rule (#865):** when region content becomes more obstructive (an adoption batch that adds detours or dead ends), re-run `tools/navigation/corridor-report.mjs` and compare against the [historical corridor baseline](archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md#gladiators-plan-over-the-portal-graph-682) (median 1.002–1.015, worst 1.081). If the worst ratio grows materially, the upgrade path is lazily learned crossing lengths.
 An experiment Corey doesn't adopt stays switched off, or is removed in its own PR, which needs
@@ -658,6 +662,38 @@ unavoidable (#759 moved rubble and plant off frozen routes this way). Don't merg
 measurement document and its status (measured, awaiting decision, adopted). The first agent
 with something for a batch opens it if none is open; later ones add to it. Agents propose what
 to adopt; Corey decides and says when to cut the batch.
+
+**5. Stored maps refresh after a significant map batch.** Corey's rule (2026-12-01): "once we've
+finished a batch of significant map changes then any generated maps for any system should be
+refreshed." Corey says whether a batch counts as significant; region redesigns (#1482) and
+containers placed by default (#1468) are the expected cases. Tests keep stored maps so that
+generation moving on doesn't move them between batches. After such a batch, they are regenerated
+from the new output, so they don't drift from what live maps look like. The batch's adoption PR
+regenerates the stored maps whose refresh moves no physics evidence:
+- the pregenerated room arena, `tests/fixtures/room-arena-9.v8.gz` (`tools/room-arena.mjs`);
+- the larger sizes' briefs, `tests/fixtures/large-briefs.json.gz` (`tools/large-briefs.mjs`),
+  when the batch moved macro;
+- the chain sweep, which the adoption PR recaptures anyway (step 2).
+
+The frozen fixture's arenas also refresh, but a new arena moves every trace, so the refresh is a
+physics recapture. It goes into the open "Physics recapture batch" issue
+([The frozen fixture](#the-frozen-fixture)) and lands at its next cut. The scripted scene was
+checked by hand on seed 4217's arena, so that recapture checks each label again on the new arena.
+Briefs that pin a particular case are witnesses, not stand-ins for a live map: the compound and hall
+briefs, `park-pocket-briefs`, `micro-depot-routing` and `route-start-cases`. Regenerating one could
+lose the case it holds, so each is reviewed instead. Corey (2026-12-01): "we should consider the intent of the test, whether it is
+still relevant, whether there is a better way to test it now, and how difficult it is to create a
+new version with the new output, and take the best path that considers the answers to all those
+things." The outcomes are:
+- **Keep it** when its intent still holds and its input still reaches the case. A deliberate break
+  of the code it guards should fail it.
+- **Rebuild its input** from the new output, or as a synthetic brief, when the intent holds but
+  the old input no longer reaches the case.
+- **Test it another way** when a general check now covers the intent better.
+- **Retire it, with its fixture and README entry,** when the intent no longer applies, for example
+  when it held a past measurement or a defect that can no longer occur.
+
+The batch's adoption PR states the outcome and reason for each witness the batch moved.
 
 **Checking which kind of change you have:** classify a change by what it is meant to do to the
 default output, not by the sweep alone. The sweep covers a fixed corpus of seeds and parameters
