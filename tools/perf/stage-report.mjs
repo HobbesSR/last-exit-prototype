@@ -7,7 +7,7 @@ const dir = process.argv[2], summaryOut = process.argv[3];
 const runs = {};
 for (const file of (await readdir(dir)).filter(f => f.endsWith('.json'))) runs[file.slice(0, -5)] = JSON.parse(await readFile(path.join(dir, file), 'utf8'));
 const STAGES = ['sim.bots', 'sim.repath', 'sim.move', 'sim.solve', 'sim.poses', 'sim.sync', 'sim.itemSync', 'sim.actions', 'sim.pickups', 'sim.projectiles',
-  'sim.environment', 'sim.discovery', 'sim.rewind', 'step.other', 'sim.snapshot.world', 'sim.snapshot.presentation', 'sim.snapshot.clone',
+  'sim.environment', 'sim.discovery', 'sim.rewind', 'step.other', 'sim.snapshot.world', 'sim.snapshot.presentation', 'sim.snapshot.clone', 'sim.advance',
   'sim.playerView', 'loop.encode', 'loop.serialize', 'loop.record', 'loop.remember', 'untimed'];
 const STEP_CHILDREN = ['sim.bots', 'sim.move', 'sim.solve', 'sim.poses', 'sim.sync', 'sim.actions', 'sim.pickups', 'sim.projectiles', 'sim.environment', 'sim.discovery', 'sim.rewind'];
 const pct = (v, q) => { const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
@@ -15,13 +15,14 @@ const mean = v => v.reduce((a, b) => a + b, 0) / (v.length || 1);
 function stageSeries(run, name) {
   const { series, untimed } = run.raw;
   if (name === 'untimed') return untimed;
-  if (name === 'step.other') return series['sim.step'].map((t, i) => t - STEP_CHILDREN.reduce((s, c) => s + (series[c]?.[i] ?? 0), 0));
+  if (name === 'step.other') return series['sim.step']?.map((t, i) => t - STEP_CHILDREN.reduce((s, c) => s + (series[c]?.[i] ?? 0), 0));
   return series[name];
 }
 function table(run) {
   const tickMean = run.tick.mean;
-  return Object.fromEntries(STAGES.filter(n => n === 'untimed' || n === 'step.other' || run.raw.series[n]).map(n => {
-    const v = stageSeries(run, n); return [n, { mean: mean(v), p99: pct(v, 0.99), share: mean(v) / tickMean }];
+  return Object.fromEntries(STAGES.flatMap(n => {
+    const v = stageSeries(run, n);
+    return v ? [[n, { mean: mean(v), p99: pct(v, 0.99), share: mean(v) / tickMean }]] : [];
   }));
 }
 const f = v => v === undefined ? '-' : v.toFixed(2);
