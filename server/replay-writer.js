@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import { isSettledLayer } from '../shared/frame-layers.ts';
 import { itemsJson } from '../shared/simulation/ground-items.ts';
 import { gatesJson } from '../shared/simulation/frame-gates.ts';
 import { stringifyWithMap } from './map-payload.js';
@@ -14,9 +15,9 @@ const asError = error => error instanceof Error ? error : new Error(String(error
 const aborted = signal => { if (signal?.aborted) throw asError(signal.reason || 'Replay recording was aborted'); };
 
 // A frame as its state's top-level keys with their JSON, and its commands' JSON, from which the worker
-// stores a keyframe or a delta (26, shared/recording-format.ts). The ground items and gates come from the
-// JSON their owners keep (#655): they are most of each frame and nearly always unchanged. `kept(key, list)`
-// gives that JSON and its length for a list under a key in KEPT; the worker is sent it only when it changed,
+// stores a keyframe or a delta (26, shared/recording-format.ts). Reuse ground item and gate JSON from their
+// owners (#655) and body JSON while the published list is shared (#1374). `kept(key, list)` gives that JSON
+// and its length for a kept list; the worker is sent it only when it changed,
 // so an entry for a kept list carries `null` for its JSON. Keys go in the same order and undefined values are
 // left out, as JSON.stringify does. `bytes` is the UTF-8 length of the frame's full line, which the queue
 // charges whatever the worker stores.
@@ -29,9 +30,15 @@ function frameParts(state, commands, kept, referenceKept = false, botCommandDige
   const entries = [];
   let bytes = 0;
   for (const key of Object.keys(state)) {
+    const value = state[key];
     // Kept keys are plain ASCII words, so the key and its quotes and colon are 3 + length bytes.
-    if (KEPT.has(key) && Array.isArray(state[key])) { const list = kept(key, state[key]); entries.push([key, referenceKept ? null : list.json]); bytes += 3 + key.length + list.bytes; continue; }
-    const json = JSON.stringify(state[key]);
+    if (Array.isArray(value) && (KEPT.has(key) || (key === 'bodies' && isSettledLayer(value)))) {
+      const list = kept(key, value);
+      entries.push([key, referenceKept ? null : list.json]);
+      bytes += 3 + key.length + list.bytes;
+      continue;
+    }
+    const json = JSON.stringify(value);
     if (json === undefined) continue;
     entries.push([key, json]); bytes += Buffer.byteLength(JSON.stringify(key)) + 1 + Buffer.byteLength(json);
   }
@@ -83,9 +90,21 @@ export function createReplayWriter({ header, output, outputPath, publish, onErro
   // Retained bytes stay charged until the worker's gzip write acknowledges them: a frame's full line,
   // which bounds both the message the worker holds and the record it stores.
   const fits = bytes => queuedBytes + bytes <= (queueBytes ?? Math.max(DEFAULT_QUEUE_BYTES, headerBytes + DEFAULT_QUEUE_FRAMES * bytes));
-  const last = { items: { json: undefined, bytes: 0 }, gates: { json: undefined, bytes: 0 } }, sent = {};
+  const last = {
+    items: { json: undefined, bytes: 0 },
+    gates: { json: undefined, bytes: 0 },
+    bodies: { list: undefined, json: undefined, bytes: 0 },
+  }, sent = {};
   const keptText = (key, list) => {
-    const json = key === 'items' ? itemsJson(list) : gatesJson(list), text = last[key];
+    const text = last[key];
+    let json;
+    if (key === 'bodies') {
+      if (text.list === list) return text;
+      json = JSON.stringify(list);
+      text.list = list;
+    } else {
+      json = key === 'items' ? itemsJson(list) : gatesJson(list);
+    }
     if (json !== text.json) { text.json = json; text.bytes = Buffer.byteLength(json); }
     return text;
   };

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { botCommandDigest } from '../server/bot-recording.js';
 import { createReplayWriter, frameLine, MAX_DIAGNOSTIC_MARKS } from '../server/replay-writer.js';
+import { settledLayer } from '../shared/frame-layers.ts';
 import { createGame, disposePhysics, snapshot, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { generatedMap } from './helpers/room-harness.js';
@@ -20,9 +21,10 @@ test('replay writer preserves frame JSON, command ownership, integrity and idemp
   const output = new Writable({ write(chunk, _encoding, next) { chunks.push(Buffer.from(chunk)); next(); } });
   const header = { version: 'last-exit-0.6', id: 'abcdef12', seed: 9, hz: 20, createdAt: 100, map: { nodes: [] } };
   const writer = createReplayWriter({ header, output, publish: async meta => published.push(meta), onError: e => errors.push(e) });
-  const state = { tick: 0, phase: 'live' }, commands = [{ type: 'input', input: { interact: true } }];
+  const state = { tick: 0, phase: 'live', bodies: [{ id: 1, x: 2 }] }, commands = [{ type: 'input', input: { interact: true } }];
   const expected = [{ state: structuredClone(state), commands: structuredClone(commands) }];
   writer.append(state, commands); state.tick = 1; commands[0].input.interact = false;
+  state.bodies[0].x = 3;
   expected.push({ state: structuredClone(state), commands: [] }); writer.append(state, []);
   const first = writer.finish({ ticks: 1, escaped: 0 });
   assert.equal(writer.finish({ ticks: 999, escaped: 3 }), first);
@@ -245,29 +247,42 @@ test('frames are written byte for byte as JSON.stringify writes them, with the g
   assert.ok(lines.filter(line => line.startsWith('{"delta":')).length > lines.length / 2, 'most frames are deltas');
   assert.ok(replay.checkpoints.length >= 4, 'each keyframe interval closes with a checkpoint');
   assert.equal(meta.sha256, storedDigest(chunks));
-  const kept = (key, list) => { const json = key === 'items' ? itemsJson(list) : gatesJson(list); return { json, bytes: Buffer.byteLength(json) }; };
+  const kept = (key, list) => {
+    const json = key === 'items' ? itemsJson(list) : key === 'gates' ? gatesJson(list) : JSON.stringify(list);
+    return { json, bytes: Buffer.byteLength(json) };
+  };
   for (const { state, commands } of records) {
     const { line, bytes } = frameLine(state, commands, kept);
     assert.equal(bytes, Buffer.byteLength(line));
   }
 });
 
-test('an omitted kept-list update cannot replace the last retained worker state', async () => {
+test('an omitted kept-list update cannot replace the last retained worker state', async t => {
   const chunks = [];
   const writer = createReplayWriter({ header: { id: 'kept-gap' }, queueBytes: 1200,
     output: new Writable({ write(chunk, _encoding, next) { chunks.push(Buffer.from(chunk)); next(); } }),
     publish: async () => {}, onError: () => {} });
-  const initial = { tick: 0, items: [{ id: 'old', name: '雪' }], gates: [{ id: 'door', open: false }] };
+  let finished = false;
+  t.after(() => { if (!finished) writer.abort(); });
+  const initial = { tick: 0, items: [{ id: 'old', name: '雪' }], gates: [{ id: 'door', open: false }], bodies: [Object.freeze({ id: 1, x: 2 })] };
+  settledLayer(initial.bodies);
   assert.equal(writer.append(initial, []), true);
-  const changed = { tick: 1, items: [{ id: 'new', name: 'é' }], gates: [{ id: 'door', open: true }] };
-  assert.equal(writer.append({ ...changed, payload: 'x'.repeat(2000) }, []), false);
+  let bodyReads = 0;
+  const bodies = [Object.freeze({ id: 1, get x() { bodyReads++; return 3; } })];
+  settledLayer(bodies);
+  const changed = { tick: 2, items: [{ id: 'new', name: 'é' }], gates: [{ id: 'door', open: true }], bodies };
+  assert.equal(writer.append({ ...changed, tick: 1, payload: 'x'.repeat(2000) }, []), false);
   // Resume using the very same list objects as the rejected append. The worker must receive them now.
   const deadline = Date.now() + 4000;
   while (writer.blocked && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 2));
   assert.equal(writer.blocked, false);
   assert.equal(writer.append(changed, []), true);
-  const meta = await writer.finish({ ticks: 1 });
-  const frames = [{ state: initial, commands: [] }, { state: changed, commands: [] }];
+  assert.equal(writer.append({ ...changed, tick: 3 }, []), true);
+  assert.equal(bodyReads, 1, 'the same published body list is serialized once across dropped and retained frames');
+  const meta = await writer.finish({ ticks: 3 });
+  finished = true;
+  const frames = [initial, { ...changed, bodies: [{ id: 1, x: 3 }] }, { ...changed, tick: 3, bodies: [{ id: 1, x: 3 }] }]
+    .map(state => ({ state, commands: [] }));
   const replay = readArchive(chunks);
   assert.deepEqual(replay.frames, frames);
   assert.equal(meta.sha256, storedDigest(chunks));
