@@ -102,9 +102,11 @@ or external library are needed. An optional supplied library must match too.
 Any other wire version (including 1–7) is refused with one message naming the
 version found and the supported version (`8`), directing the caller to
 regenerate the map from its seed. None is migrated.
-Macro version 3 (20.6) derives fill cells, known-clear access context and
-internal guaranteed runs. The wire format remains version 8; its macro field
-refuses version 2 Layouts because their derived briefs would differ.
+Macro version 3 (20.6) derived fill cells, known-clear access context and
+internal guaranteed runs. Macro version 4 (#1468 slice 3) derives zones without
+a loot chance and briefs without the `lootContainers` parameter. The wire format
+remains version 8; its macro field refuses version 2 and 3 Layouts because their
+derived briefs would differ, before any stored results are read.
 Library schema 3 and module schema 1 are retained for the optional hint value
 ([51.4](51.4-resolution.md)); fingerprints still cover all authored content.
 - Its Layout goes through this form: slot positions, designs and
