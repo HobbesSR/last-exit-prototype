@@ -52,7 +52,7 @@ if (!size) { console.error(`--size must be one of ${LIVE_ZONE_SIZES.map(zoneSize
 const [columns, rows] = (args.get('tile') ?? '1x1').split('x').map(Number);
 if (frozenArena && (seed !== 9 || zoneSizeName(size) !== '12x6' || roomCount !== 1 || columns !== 1 || rows !== 1 ))
   throw new Error('--arena-9 requires one untiled 12x6 room, seed 9');
-if (args.has('maps-cache') && (frozenArena ))
+if (args.has('maps-cache') && frozenArena)
   throw new Error('--maps-cache supports standard generated maps; remove it to use --arena-9');
 const label = columns * rows > 1 ? `${zoneWidth * columns}x${zoneHeight * rows} (${zoneSizeName(size)} tiled ${columns}x${rows})` : zoneSizeName(size);
 const baseContent = contentById(args.get('content') ?? CONTENT_ID);

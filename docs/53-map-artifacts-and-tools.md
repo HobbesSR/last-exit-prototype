@@ -20,7 +20,7 @@ their own compatibility rules in [20.7](20.7-builder-delegation.md).
 | --- | --- | --- |
 | Region strategy content | `types-68` | `REGION_TYPES_VERSION` in `map/micro/region-types.ts`; changes saved build identity and sweep results; explicit loot placement as the only mode at 4× density, with zone loot chance retired (#1468 slice 3, [17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)), over regional lighting at map emission (#878), the sparse-sides libraries (`common-primitives@7`, #851, #895), architectural appearance kits (#770), `landmark` (#769) and the matched libraries of #849 |
 | Chain wire | `8` | `CHAIN_WIRE_VERSION` in `map/macro/src/chain/saving.ts`; any other wire version is refused with one message naming the version found, the supported version, and to regenerate from its seed |
-| Macro algorithm | `3` | `MACRO_VERSION` in `map/macro/src/chain/map.ts`; macro 2 Layouts are refused under wire 8 because derived briefs differ |
+| Macro algorithm | `4` | `MACRO_VERSION` in `map/macro/src/chain/map.ts`; macro 2 and 3 Layouts are refused under wire 8 because derived briefs differ (macro 4: zones no longer carry a loot chance, #1468 slice 3) |
 | Resolved Chain Library schema | `3` | `CHAIN_LIBRARY_VERSION` in `map/macro/src/chain/library.ts`; embedded library content and fingerprint must match |
 | Library module schema | `1` | [51.4](51.4-resolution.md); optional module hints do not change the flattened library fingerprint rule |
 | Region result | `region-2` | `map/kernel/contract.ts` and the wire reader; stored result format |

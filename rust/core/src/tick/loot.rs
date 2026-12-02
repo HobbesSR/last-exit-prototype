@@ -111,6 +111,7 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tick::{AmmoFamily, MagazineTuning};
 
     #[test]
     fn the_roll_is_the_documented_hash() {
@@ -124,6 +125,43 @@ mod tests {
             h ^= h >> 16;
             f64::from(h) / 4_294_967_296.0
         });
+    }
+
+    /// A container's weapon holds the content's rounds, capped at one full magazine when reloading is on (17.8, #1468 slice 3).
+    #[test]
+    fn a_spawned_weapon_holds_at_most_one_magazine() {
+        let rounds = |catalogue: &ItemCatalogue| match loot_of(
+            catalogue,
+            "pistol",
+            &catalogue.0["pistol"],
+        ) {
+            Some(Loot::Equipment(Equipment {
+                kind: EquipmentKind::Firearm { rounds, .. },
+                ..
+            })) => rounds,
+            _ => panic!("a pistol spawns as a firearm"),
+        };
+        let mut catalogue = ItemCatalogue::default();
+        let start = catalogue.weapon(WeaponKind::Pistol).ammo;
+        assert_eq!(
+            rounds(&catalogue),
+            start,
+            "without reloading a weapon holds its starting rounds"
+        );
+        assert!(
+            start > 12,
+            "the content's pistol starts with more than a magazine"
+        );
+        catalogue.weapon_mut(WeaponKind::Pistol).magazine = Some(MagazineTuning {
+            family: AmmoFamily::Pistol,
+            capacity: 12,
+            reload_ticks: 20,
+        });
+        assert_eq!(
+            rounds(&catalogue),
+            12,
+            "with reloading it holds one magazine and nothing more"
+        );
     }
 
     #[test]
