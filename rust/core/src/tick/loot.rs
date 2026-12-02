@@ -85,11 +85,15 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
             .into_iter()
             .find(|kind| kind.definition_id() == id)?;
             debug_assert!(catalogue.supports(EquipmentKind::Firearm { kind, rounds: 0 }));
+            // A spawned weapon holds at most one full magazine when reloading is on, and nothing spills
+            // beside it (17.8, slice 3 adoption answers); without reloading it holds the content's rounds.
+            let rounds = catalogue
+                .weapon(kind)
+                .magazine
+                .as_ref()
+                .map_or(weapon.ammo, |magazine| weapon.ammo.min(magazine.capacity));
             Some(equipment(
-                EquipmentKind::Firearm {
-                    kind,
-                    rounds: weapon.ammo,
-                },
+                EquipmentKind::Firearm { kind, rounds },
                 item.tier,
             ))
         }

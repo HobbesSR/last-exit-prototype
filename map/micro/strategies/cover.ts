@@ -6,12 +6,11 @@ import { elementShapes, findRegionRoute, shapesOverlap } from '../geometry.ts';
 import { draw, rng } from '../random.ts';
 import { boundaryBoxFilter, boxesAgainstHints, hintedCells } from '../hints.ts';
 import { ROUTED_PORTAL_LIMIT, liveCord, portalApproaches, sitePiecesPerCell, withPerimeterWalls } from './scatter.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
-import { microMetrics } from '../metrics.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { COVER_PIECE, COVER_PIECES, type CoverPieceName } from '../placeables/cover-piece.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import type { BuiltRegion, LootSite, RegionBrief, RegionElement } from '../types.ts';
+import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import type { ExecutionBuilder } from '../delegation-execute.ts';
 import { commitEach, createBuilderCanvas, mergeAssemblies } from '../canvas.ts';
 import type { BuilderCanvas, SitingCanvas } from '../canvas.ts';
@@ -150,14 +149,12 @@ function densityOf(brief: RegionBrief): number {
  * the first piece in each eligible slot. When the lattice places nothing, as in a one-tile
  * region, single pieces are sited cell by cell instead (#717). A region too small for a piece stays clear.
  *
- * Loot rolls each cell's chance and takes the cell's tier (52, "Tier zones"). It lands at a
- * cell whose neighbours are all owned and free of cover, so it has standing room. Cover sites
+ * Cover sites
  * no core elements; any the brief lists are left for the report to name (51 stage 8).
  */
 export function buildCover(brief: RegionBrief): BuiltRegion {
   // Walls go last, so the fallback still runs when the lattice placed nothing (#852).
   const result = withPerimeterWalls(brief, fallbackCover(brief, sitedCover(brief).region, densityOf(brief)), 'Cover');
-  if (!isExplicitLootMode(brief)) return result;
   const loot = placeExplicitLoot(brief, result.elements, [
     ...(brief.cells.length >= 72
       ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 450, 1, 3) }]
@@ -216,26 +213,11 @@ export function sitedCover(brief: RegionBrief): { region: BuiltRegion } {
     }
   }
   staged?.flush();
-  // Loot and the result read what the cord kept.
+  // The result reads what the cord kept.
   const placed: SitingCanvas = coordinator ?? canvas;
 
-  const zones = new Map(brief.zones.flatMap(zone => zone.cells.map(c => [`${c.x},${c.y}`, zone] as const)));
-  const loot: LootSite[] = [];
-  if (!isExplicitLootMode(brief)) {
-    const lootRandom = rng(brief.seed, `${brief.id}:cover-loot`);
-    const lootOwned = new Set(brief.cells.map(c => `${c.x},${c.y}`));
-    const standing = (x: number, y: number) => {
-      for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (!lootOwned.has(`${i},${j}`)) return false;
-      return placed.spaced(cellBox(x - 1, y - 1, 3, 3));
-    };
-    for (const cell of cells) {
-      const zone = zones.get(`${cell.x},${cell.y}`)!, roll = lootRandom.next(), jx = lootRandom.next(), jy = lootRandom.next();
-      if (roll < zone.lootChance && standing(cell.x, cell.y)) loot.push({ x: (cell.x + 0.35 + jx * 0.3) * size, y: (cell.y + 0.35 + jy * 0.3) * size, tier: zone.tier });
-    }
-  }
-
   const elements = [...placed.elements];
-  return { region: builtRegion(brief, elements, loot) };
+  return { region: builtRegion(brief, elements, []) };
 }
 
 /**
@@ -258,6 +240,11 @@ function commitPieces(brief: RegionBrief, canvas: BuilderCanvas, elements: reado
  */
 export interface ClearSite { x: number; y: number; radius: number; reach?: number }
 
+/** The room each site keeps clear, as shapes for loot placement to avoid (`placeExplicitLoot`'s `avoid`). */
+export function standingRoom(sites: readonly ClearSite[]): Shape[] {
+  return sites.map(site => circle(site.x, site.y, site.radius));
+}
+
 export interface CoverFacilityOptions {
   pieceAppearance?: ((piece: RegionElement, index: number) => ObstacleAppearance | undefined) | undefined;
   firstElementAppearance?: ((piece: RegionElement) => ElementAppearance | undefined) | undefined;
@@ -266,13 +253,12 @@ export interface CoverFacilityOptions {
 }
 
 /**
- * `buildCover`'s pieces and loot, less any that would claim a site's standing room. A piece
+ * `buildCover`'s pieces, less any that would claim a site's standing room. A piece
  * that would cut a site's route from `root` is dropped too, so a core element region keeps
  * its sites reachable from its first portal. Dropping cover can't break a portal route.
  */
 export function coverAround(brief: RegionBrief, sites: readonly ClearSite[], root?: { x: number; y: number },
-  facility?: CoverFacilityOptions): Pick<BuiltRegion, 'elements' | 'loot'> {
-  const lootRadius = microMetrics({ cellSize: brief.cellSize, bodyProfile: 'cell' }).lootRadius;
+  facility?: CoverFacilityOptions): Pick<BuiltRegion, 'elements'> {
   const discs = sites.map(site => circle(site.x, site.y, site.radius));
   const { region: cover } = sitedCover(brief);
   const canvas = approachCanvas(brief), blockers: Shape[] = [];
@@ -297,8 +283,7 @@ export function coverAround(brief: RegionBrief, sites: readonly ClearSite[], roo
       },
     };
   });
-  const loot = cover.loot.filter(site => !discs.some(disc => shapesOverlap(circle(site.x, site.y, lootRadius), disc)));
-  return { elements, loot };
+  return { elements };
 }
 
 /**
@@ -306,13 +291,13 @@ export function coverAround(brief: RegionBrief, sites: readonly ClearSite[], roo
  * does, one container is added there, if the region has room. Like `buildCover`'s clusters,
  * it keeps `AISLE` clear cells from every other piece and leaves portal approaches clear. It never cuts `site`'s route from `root`,
  * and up to `ROUTED_PORTAL_LIMIT` portals it stands only where a live cord still joins every portal stand (20.10, #787).
- * Loot it would cover is dropped. The pick among places that qualify is seeded.
+ * The pick among places that qualify is seeded.
  *
  * It only adds: if a fresh cord now refuses any of the given cover (the search's own
  * non-monotonicity), the cover is returned unchanged and `guardsSkipped` counts it, which
  * callers put in the manifest so a sweep shows it (#787).
  */
-export type NearCover = Pick<BuiltRegion, 'elements' | 'loot'> & { readonly guardsSkipped?: number };
+export type NearCover = Pick<BuiltRegion, 'elements'> & { readonly guardsSkipped?: number };
 export function coverNear(brief: RegionBrief, cover: NearCover, site: ClearSite, within: number,
   root?: { x: number; y: number }, facility?: Pick<CoverFacilityOptions, 'guardAppearance' | 'guardElementAppearance'>): NearCover {
   const size = brief.cellSize, disc = circle(site.x, site.y, site.radius), near = circle(site.x, site.y, site.radius + within);
@@ -354,14 +339,12 @@ export function coverNear(brief: RegionBrief, cover: NearCover, site: ClearSite,
   for (const element of rng(brief.seed, `${brief.id}:cover-near`).shuffle(places)) {
     const shapes = elementShapes(element);
     if (root && !findRegionRoute(canvas.access, [...blockers, ...shapes], root, site, site.reach ?? site.radius)) continue;
-    const lootRadius = microMetrics({ cellSize: size, bodyProfile: 'cell' }).lootRadius;
     // On the cord a refusal means the guard would leave a portal without a cord; it is passed over.
     if (!canvas.commit({ elements: [element] })) {
       if (routed) continue;
       throw new Error(`Region ${brief.id}: the canvas refused cover's guard, which its siting accepted.`);
     }
-    return { ...cover, elements: [...cover.elements, element],
-      loot: cover.loot.filter(loot => !shapes.some(shape => shapesOverlap(shape, circle(loot.x, loot.y, lootRadius)))) };
+    return { ...cover, elements: [...cover.elements, element] };
   }
   return cover;
 }

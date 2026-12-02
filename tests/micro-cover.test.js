@@ -1,15 +1,16 @@
+import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
-import { elementShapes } from '../map/micro/geometry.ts';
+import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { bounds } from '../shared/shape.ts';
 import { portalMargin } from '../map/micro/hints.ts';
 import { cellsOf } from './helpers/cells.js';
 import { assertWithinBudget } from './helpers/budget.js';
 
 const brief = (id, seed, cells, portals, extra = {}) => ({ id, seed, type: 'cover', cellSize: 40, cells,
-  zones: [{ tier: 2, bonus: 0, lootChance: 0.2, cells }], portals, ...extra });
+  zones: [{ tier: 2, bonus: 0, cells }], portals, ...extra });
 
 /** Masks with portals on several sides: an L, a ring around a hole, and a long field. */
 const MASKS = {
@@ -89,14 +90,10 @@ test('cover is deterministic in its seed', () => {
   assert.notDeepEqual(buildRegion(brief('ell', 9, cells, portals)).elements, buildRegion(brief('ell', 10, cells, portals)).elements);
 });
 
-test('loot follows each cell\'s chance and tier, on standing room clear of cover', () => {
-  const cells = cellsOf(40, 20), left = cells.filter(c => c.x < 20), right = cells.filter(c => c.x >= 20);
-  const result = buildRegion({ ...brief('zoned', 3, cells, []), zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: left }, { tier: 4, bonus: 0, lootChance: 1, cells: right }] });
-  assert.ok(result.loot.length > 100 && result.loot.every(l => l.x >= 20 * 40 && l.tier === 4), 'loot only in the sure zone, at its tier');
-  const disc = l => ({ x: l.x - 27, y: l.y - 27, w: 54, h: 54 });
-  const pieces = blockers(result).map(bounds), apart = (a, b) => a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h;
-  assert.ok(result.loot.every(l => pieces.every(p => apart(disc(l), p))), 'no loot under cover');
-  assert.equal(new Set(result.loot.map(l => `${Math.floor(l.x / 40)},${Math.floor(l.y / 40)}`)).size, result.loot.length, 'one loot per cell');
+test('loot sites name a table and stand clear of cover', () => {
+  const result = buildRegion(brief('zoned', 3, cellsOf(40, 20), []));
+  assert.ok(result.loot.length > 0 && result.loot.every(l => typeof l.table === 'string'), 'loot exists and names its table');
+  assert.ok(result.loot.every(l => blockers(result).every(shape => !shapesOverlap(lootShape(l, 27), shape))), 'no loot under cover');
   assert.equal(result.manifest.loot, result.loot.length);
   assert.equal(result.manifest.obstacles, result.elements.length);
 });

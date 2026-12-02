@@ -65,16 +65,19 @@ const DIRS = [
   { dx: -1, dy: 0, bit: 8 },
 ] as const;
 
-/** Whether the brief asks builders to place explicit containers and naked spawn points (#1468). */
-export function isExplicitLootMode(brief: RegionBrief): boolean {
-  return brief.parameters?.lootContainers === true;
-}
+/**
+ * How many times denser loot is than the area quotas builders state (#1468 slice 3, 17.8): Corey chose 4×
+ * over slice 2's density. A stand-in until a region's accepted area sets its loot target (#1483).
+ */
+export const LOOT_DENSITY = 4;
 
 /**
  * Temporary area-scaled quota helper (#1468): maps a region's cell area to a bounded site count
- * between `min` and `max` until per-region authorship defines dedicated densities.
+ * between `min` and `max` until per-region authorship defines dedicated densities. The quota a builder
+ * states (one site per `cellsPerSite` cells, clamped to `min`–`max`) is scaled by {@link LOOT_DENSITY}.
  */
 export function areaLootCount(cells: number, cellsPerSite: number, min = 0, max = Infinity): number {
+  min *= LOOT_DENSITY; max *= LOOT_DENSITY; cellsPerSite /= LOOT_DENSITY;
   if (cellsPerSite <= 0 || cells <= 0) return Math.min(max, min);
   return Math.min(max, Math.max(min, Math.floor(cells / cellsPerSite)));
 }

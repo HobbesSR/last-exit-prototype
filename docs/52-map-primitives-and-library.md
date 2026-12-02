@@ -256,8 +256,8 @@ inside it: loot tier, hazard, and the bonus or novelty axis. The zone grid, the
 mask, each zone's tier and bonus, and zone sizes are the zone plan's (55).
 Zones are derived from the params and are never stored.
 
-- **Loot:** `lootChance` rises by tier, and a brief carries it per cell, so a
-  region spanning two zones is richer at the end nearer the exit.
+- **Loot:** zones carry no loot chance. Each explicit loot site names a tier table, and the
+  game reweights it at the site's position ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)).
 - **Bonus and hazard** aren't folded in yet, and how tier and bonus combine is
   17 M16.
 

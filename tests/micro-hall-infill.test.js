@@ -12,7 +12,7 @@ import { cellsOf } from './helpers/cells.js';
 const size = 40;
 const cells = cellsOf(30, 30, (x, y) => y < 14 || x < 14);
 const brief = (owned = cells, extra = {}) => ({ id: 'hall-infill', seed: 7, type: 'hall', cellSize: size, cells: owned,
-  zones: [{ tier: 3, bonus: 0, lootChance: 1, cells: owned }], portals: [],
+  zones: [{ tier: 3, bonus: 0, cells: owned }], portals: [],
   hints: [{ axis: 'h', x: 0, y: 0, length: 30 }], ...extra });
 const crates = r => r.elements.filter(e => e.label.startsWith('hall-infill-crate-'));
 const primary = r => r.elements.filter(e => e.label === 'hall' || e.label.startsWith('hint-wall-'));

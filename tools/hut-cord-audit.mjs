@@ -236,7 +236,7 @@ async function main() {
         { id: `n${i}`, axis: 'h', x: i, y: 0, length: 2 }, { id: `s${i}`, axis: 'h', x: i, y: 172, length: 2 },
         { id: `w${i}`, axis: 'v', x: 0, y: i, length: 2 }, { id: `e${i}`, axis: 'v', x: 172, y: i, length: 2 });
       const macroBrief = { id: 'field', seed: 3, type: 'hut', cellSize: 40, cells: owned, portals,
-        zones: [{ tier: 3, bonus: 0, lootChance: 0.5, cells: owned }] };
+        zones: [{ tier: 3, bonus: 0, cells: owned }] };
       const timeMacro = fn => { const start = performance.now(); const node = fn(macroBrief); return { ms: performance.now() - start,
         children: node.children?.length ?? 0, house: house(flattenDelegationResult(node))[0] }; };
       timeMacro(old.buildHutGeneration); timeMacro(buildHutGeneration);

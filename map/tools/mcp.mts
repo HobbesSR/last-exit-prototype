@@ -19,7 +19,7 @@ interface Request {
 }
 type Args = Record<string, unknown>;
 
-const params = { type: 'object', description: 'mode, zoneWidth, zoneHeight, exitCount, contestantCount, hunterCount, lootChance, lootTierStep; omitted ones take the game defaults' };
+const params = { type: 'object', description: 'mode, zoneWidth, zoneHeight, exitCount, contestantCount, hunterCount; omitted ones take the game defaults' };
 const library = { type: 'object', description: "a library for the generation chain (version 3); when omitted, the bundled library authored for the params' zone size" };
 const diagnose = { type: 'boolean', description: "also run the game's per-region portal check, about a minute a game map" };
 const tools = [

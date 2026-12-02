@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIVE_LOOT, generateLiveMap, liveChainParams, liveMapFromBuilt, liveRecipeMismatch, LIVE_ZONE_SIZES } from '../../map/live.ts';
+import { generateLiveMap, liveChainParams, liveMapFromBuilt, liveRecipeMismatch, LIVE_ZONE_SIZES } from '../../map/live.ts';
 import { generate, generateMacro } from '../../map/chain.ts';
 import { mapViews } from '../../map/macro/src/chain/map.ts';
 import { chainMapToBson, chainMapToJson, decodeChainMap, readChainMap } from '../../map/macro/src/chain/saving.ts';
@@ -63,7 +63,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-2');
+  assert.equal(map.generator, 'chain-live-3');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
@@ -75,13 +75,9 @@ test('a chain live map supplies usable authored sites and retained loot metadata
     for (const site of sites) assert.ok(canOccupy(map, site.x, site.y, radius), `site at ${site.x},${site.y}`);
   for (const spawn of map.spawns)
     assert.ok(map.items.some(item => item.kind === 'weapon' && item.weaponType === 'pistol' && distance(item, spawn) <= 100), 'starter pistol');
-  // The early cell is a tuning switch (#1126); whether it is on is placeholder tuning, but switched on it reaches every start.
-  const kitted = liveMapFromBuilt(1, liveBuilt(), content, { ...LIVE_LOOT, starterCell: true });
-  for (const spawn of kitted.spawns) assert.ok(kitted.items.some(item => item.kind === 'cell' && distance(item, spawn) <= 100), 'early cell');
   assert.ok(map.items.every(item => item.kind !== 'weapon' || ['pistol', 'rifle', 'scattergun'].includes(item.weaponType)));
   const owned = [...map.chargers, ...map.stations, ...map.items.filter(item => item.nodeId)];
   assert.ok(new Set(owned.map(site => site.nodeId)).size > 1, 'sites retain distinct region ownership');
-  assert.ok(map.items.some(item => Number.isInteger(item.tier) && item.tier >= 1), 'micro loot tier survives runtime conversion');
 });
 
 test('JSON map transfer keeps the mask and both roles can move from authored starts', () => {
@@ -98,7 +94,7 @@ test('JSON map transfer keeps the mask and both roles can move from authored sta
   }
 });
 
-test('each live site and item keeps its own source region, place and tier', () => {
+test('each live site and item keeps its own source region and place', () => {
   const map = live(), built = liveBuilt();
   const { origin } = builtMapFrame(built), regions = new Map(built.regions.map(region => [region.brief.id, region]));
   const world = site => `${site.x + origin.x},${site.y + origin.y}`;
@@ -112,7 +108,6 @@ test('each live site and item keeps its own source region, place and tier', () =
   for (const item of loot) {
     const source = regions.get(item.nodeId)?.loot.find(spot => world(spot) === `${item.x},${item.y}`);
     assert.ok(source, `${item.id} at ${item.x},${item.y} is a loot site of ${item.nodeId}`);
-    assert.equal(item.tier, source.tier, `${item.id} keeps its site's tier`);
   }
 });
 

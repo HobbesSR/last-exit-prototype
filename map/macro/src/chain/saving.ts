@@ -113,10 +113,6 @@ function validateLayoutParams(params: unknown): void {
     throw new Error(`layout.params.zoneHeight must be a positive integer, not ${String(p.zoneHeight)}`);
   const countError = countParamsProblem(p as ChainParams);
   if (countError) throw new Error(`layout.params.${countError}`);
-  if (typeof p.lootChance !== "number" || !Number.isFinite(p.lootChance))
-    throw new Error(`layout.params.lootChance must be a finite number, not ${String(p.lootChance)}`);
-  if (typeof p.lootTierStep !== "number" || !Number.isFinite(p.lootTierStep))
-    throw new Error(`layout.params.lootTierStep must be a finite number, not ${String(p.lootTierStep)}`);
 }
 
 function unpackLayout(wire: WireLayout, name: (id: number) => string): Layout {

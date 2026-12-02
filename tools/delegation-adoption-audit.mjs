@@ -94,7 +94,7 @@ for (const shape of shapes) for (const type of ['compound', 'depot']) {
   const cells = rectCells(shape.w, shape.h, shape.keep), runs = [];
   for (let seed = 1; seed <= seeds; seed++) {
     const brief = { id: `${type}-${seed}`, seed, type, cellSize: 40, cells,
-      zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }], portals: [
+      zones: [{ tier: 1, bonus: 0, cells }], portals: [
         { id: 'west', axis: 'v', x: 0, y: 8, length: 2 },
         { id: 'east', axis: 'v', x: shape.w, y: 8, length: 2 }] };
     const start = performance.now(), result = buildRegion(brief), buildMs = round(performance.now() - start);

@@ -1,3 +1,4 @@
+import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -131,20 +132,15 @@ test('a hut is deterministic in its seed', () => {
   assert.ok(sites.size > 1, 'seeds move the house');
 });
 
-test('loot follows each cell\'s zone, one per cell, clear of the walls and the door', () => {
+test('loot sites name a table, lie in the region and clear the walls and the door', () => {
   const [cells, portals] = MASKS.yard, mask = createRegionMask({ cells, cellSize: SIZE });
-  const inner = cells.filter(c => c.x >= 5), outer = cells.filter(c => c.x < 5);
-  const zones = [{ tier: 4, bonus: 0, lootChance: 1, cells: inner }, { tier: 1, bonus: 0, lootChance: 0, cells: outer }];
   let inside = 0;
   for (const seed of SEEDS) {
-    const result = buildRegion(brief('yard', seed, cells, portals, { zones })), shapes = blockers(result, true), building = house(result);
-    const keys = result.loot.map(l => `${Math.floor(l.x / SIZE)},${Math.floor(l.y / SIZE)}`);
-    assert.equal(new Set(keys).size, keys.length);
+    const result = buildRegion(brief('yard', seed, cells, portals)), shapes = blockers(result, true), building = house(result);
     assert.ok(result.loot.length);
     for (const loot of result.loot) {
-      assert.equal(loot.tier, 4);
-      assert.ok(loot.x >= 5 * SIZE);
-      const disc = circle(loot.x, loot.y, 27);
+      assert.equal(typeof loot.table, 'string');
+      const disc = lootShape(loot, 27);
       assert.ok(mask.contains(disc) && !shapes.some(shape => overlaps(disc, shape)));
       if (loot.x > building.x && loot.x < building.x + building.template.w && loot.y > building.y && loot.y < building.y + building.template.h) inside++;
     }

@@ -37,7 +37,7 @@ const cellsOf = (w, h, include = () => true) => Array.from({ length: w * h }, (_
   .filter(cell => include(cell.x, cell.y));
 const brief = (id, seed, w, h, include, portals, parameters = {}) => {
   const cells = cellsOf(w, h, include);
-  return { id, seed, type: 'ruins', cellSize, cells, zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }], portals, parameters };
+  return { id, seed, type: 'ruins', cellSize, cells, zones: [{ tier: 1, bonus: 0, cells }], portals, parameters };
 };
 const rectPortals = (w, h) => [
   { id: 'west', axis: 'v', x: 0, y: Math.floor(h / 2) - 1, length: 2 },

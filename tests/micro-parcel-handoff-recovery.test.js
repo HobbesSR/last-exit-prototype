@@ -15,7 +15,7 @@ const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + 
 const input = () => {
   const owned = cells(0, 0, 14, 10);
   return { id: 'handoff', type: 'parent', seed: 646, cellSize: 40, cells: owned,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: owned }],
+    zones: [{ tier: 1, bonus: 0, cells: owned }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 4, length: 2 }, { id: 'east', axis: 'v', x: 14, y: 4, length: 2 }] };
 };
 const must = result => { assert.equal(result.ok, true, JSON.stringify(result)); return result; };

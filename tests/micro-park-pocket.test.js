@@ -26,7 +26,7 @@ const tryPocket = brief => {
   return { result, canvas };
 };
 const synthetic = (cells, portals = []) => ({ id: 'pocket-test', seed: 1, type: 'park', cellSize: 40, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 0, cells }], portals });
+  zones: [{ tier: 3, bonus: 0, cells }], portals });
 
 test('saved park pocket retains fill, portal and hunter access after scatter', () => {
   const brief = SAVED.briefs['park@372,150'];

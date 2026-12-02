@@ -23,7 +23,7 @@ const CELL_SIZE = 4;
 const ENGINES: MapEngines = {
   ...STUB_ENGINES,
   build: (brief) => ({ ...stubBuild(brief), elements: [{ kind: "rock", x: brief.cells[0]!.x, y: brief.cells[0]!.y, r: 0.5 }],
-    loot: [{ x: brief.cells[0]!.x * CELL_SIZE, y: brief.cells[0]!.y * CELL_SIZE, tier: 1 }], manifest: { rocks: 1 } }),
+    loot: [{ x: brief.cells[0]!.x * CELL_SIZE, y: brief.cells[0]!.y * CELL_SIZE, table: "general" }], manifest: { rocks: 1 } }),
 };
 const maps = new Map(SEEDS.map((seed) => [seed, generateChainMap(seed, GAME, LIBRARY, CELL_SIZE, ENGINES)]));
 const MAP = maps.get(SEEDS[0]!)!;
@@ -167,8 +167,6 @@ test("malformed layout and build fields are refused by field name", () => {
   bad((c) => { (c.layout.params as unknown as Record<string, unknown>).zoneWidth = undefined; }, /layout\.params\.zoneWidth must be a positive integer/);
   bad((c) => { c.layout.params.zoneHeight = 1.5; }, /layout\.params\.zoneHeight must be a positive integer/);
   bad((c) => { c.layout.params.exitCount = -1; }, /layout\.params\.exitCount must be a whole number/);
-  bad((c) => { c.layout.params.lootChance = Number.NaN; }, /layout\.params\.lootChance must be a finite number/);
-  bad((c) => { (c.layout.params as unknown as Record<string, unknown>).lootTierStep = "0.1"; }, /layout\.params\.lootTierStep must be a finite number/);
 
   bad((c) => { (c.layout.slots as unknown as Record<string, unknown>).col = undefined; }, /layout\.slots\.col is missing packed integer data/);
   bad((c) => { (c.layout.slots.col as unknown as Record<string, unknown>).v = null; }, /layout\.slots\.col must be packed integer data, not null/);

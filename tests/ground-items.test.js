@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGameRecord, createGame, disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { scatterPoint } from '../shared/simulation/loot.ts';
 import { addItems, framedItems, groundItem, groundList, groundPosition, itemsJson, itemsNear, poseItems, publishItems, removeItem, replaceItem } from '../shared/simulation/ground-items.ts';
 import { startGame } from '../shared/simulation/tick.ts';
 import { openArea } from './helpers/arena.js';
@@ -56,24 +55,6 @@ test('body ownership lookup stays independent of ground size after helper remova
   assert.equal(groundItem(s, itemId(s, 'raw-replacement')), s.items[0], 'same-id raw replacement reads the indexed record');
   groundList(s).splice(0, 1, identifiedPile(s, 'scenario', 150));
   assert.equal(groundItem(s, itemId(s, 'scenario')), s.items[0], 'arbitrary edits through groundList invalidate lookup');
-});
-
-test('scatter over the live grid equals the whole-list stand-in scan, including staged points (#863)', () => {
-  const items = Array.from({ length: 700 }, (_, i) => ({ ...pile(`s${i}`, (i * 131) % 600), y: (i * 79) % 400 }));
-  const s = createGameRecord(17, arena(items), content());
-  publishItems(s);
-  const compare = (origin, phase, points = []) => assert.deepEqual(scatterPoint(s, origin, phase, s.items, points),
-    scatterPoint(s, origin, phase, s.items.slice(), points));
-  for (let phase = 0; phase < 24; phase++) compare({ x: 120 + phase * 15, y: 200 }, phase, [{ x: 156, y: 200 }]);
-  // The stand-in deliberately excludes pickups during a swap; it must not query their live grid entries.
-  const clear = createGameRecord(17, arena([pile('blocker', 336)]), content());
-  replaceItem(clear, clear.items[0], { ...clear.items[0], y: 200 });
-  publishItems(clear);
-  const origin = { x: 300, y: 200 }, first = { x: 336, y: 200 };
-  assert.deepEqual(scatterPoint(clear, origin, 0, []), first);
-  assert.notDeepEqual(scatterPoint(clear, origin, 0, clear.items), first);
-  addItems(clear, { ...pile('nan', NaN), y: NaN });
-  assert.equal(scatterPoint(clear, origin, 0, clear.items), undefined, 'non-finite records still block every candidate');
 });
 
 test('an unchanged ground is shared between frames, frozen, and never cloned', () => {

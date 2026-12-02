@@ -15,7 +15,7 @@ import { cellsOf as rectangle } from './helpers/cells.js';
 
 const SIZE = 40;
 const input = (id, cells, portals = [], extra = {}) => ({ id, seed: 3, type: 'hut', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 0, cells }], portals, ...extra });
+  zones: [{ tier: 3, bonus: 0, cells }], portals, ...extra });
 const broad = () => input('concave-yard', rectangle(28, 12, (x, y) => y < 8 || x < 18), [
   { id: 'north', axis: 'h', x: 2, y: 0, length: 3 },
   { id: 'west', axis: 'v', x: 0, y: 7, length: 3 },
@@ -97,8 +97,8 @@ test('split inherited fill accepts individual cover without losing ownership or 
 test('canonical cells, portals, and zones give the same real hut delegation', () => {
   const original = broad(), reversed = structuredClone(original);
   original.zones = [
-    { tier: 1, bonus: 0, lootChance: 0, cells: original.cells.filter(cell => cell.x < 14) },
-    { tier: 3, bonus: 0, lootChance: 0, cells: original.cells.filter(cell => cell.x >= 14) },
+    { tier: 1, bonus: 0, cells: original.cells.filter(cell => cell.x < 14) },
+    { tier: 3, bonus: 0, cells: original.cells.filter(cell => cell.x >= 14) },
   ];
   reversed.zones = structuredClone(original.zones);
   reversed.cells.reverse();

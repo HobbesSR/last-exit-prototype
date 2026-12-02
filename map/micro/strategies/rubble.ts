@@ -1,7 +1,7 @@
 import { rect } from '../../../shared/shape.ts';
 import { RUBBLE_DEBRIS } from '../placeables/rubble-debris.ts';
 import { expectPlaced } from '../placeables/placeable.ts';
-import { unfilledRegion, cellLoot, fraction, portalApproaches } from './scatter.ts';
+import { unfilledRegion, fraction, portalApproaches } from './scatter.ts';
 import { draw, rng } from '../random.ts';
 import { createFillMask, createRegionMask } from '../geometry.ts';
 import { commitPerimeterWalls, perimeterWalls } from '../perimeter-reach.ts';
@@ -11,7 +11,7 @@ import type { Shape } from '../../../shared/shape.ts';
 import type { ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for rubble debris fields (`rubble`, 11.1 §5.5, 54).
@@ -59,7 +59,7 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
   const ownedMask = createRegionMask(brief);
   const spanX = ownedMask.bounds.w / brief.cellSize, spanY = ownedMask.bounds.h / brief.cellSize;
   // The catalogue's shape need is proposed; open is the last resort (17 M24).
-  if (!mask.cells.length || brief.cells.length < 12 || Math.min(spanX, spanY) < 3) return unfilledRegion(brief, 3);
+  if (!mask.cells.length || brief.cells.length < 12 || Math.min(spanX, spanY) < 3) return unfilledRegion(brief);
 
   // Portal approaches are the fixed anchors; the coordinator keeps a live cord witness to
   // every stand and refuses a commit that would leave none (20.10).
@@ -97,10 +97,8 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
 
   const walls = commitPerimeterWalls(canvas, perimeterWalls(brief, { label: 'hint-wall', kind: 'ruin-wall', avoid: [...approaches, ...debris], appearance: RUBBLE_DEBRIS_WEATHERED }), { passOver: true });
   const elements = [...canvas.elements];
-  const loot = isExplicitLootMode(brief)
-    ? (brief.cells.length >= 144 || (brief.cells.length >= 30 && draw(brief.seed, 0, 0, 3) < 0.45)
-        ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['weapon', 'consumable'], spots: ['alcove'], minEnclosure: 2, count: areaLootCount(brief.cells.length, 160, 1, 3) }])
-        : [])
-    : cellLoot(brief, createRegionMask(brief), [...debris, ...walls.shapes], 3);
+  const loot = brief.cells.length >= 144 || (brief.cells.length >= 30 && draw(brief.seed, 0, 0, 3) < 0.45)
+    ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['weapon', 'consumable'], spots: ['alcove'], minEnclosure: 2, count: areaLootCount(brief.cells.length, 160, 1, 3) }])
+    : [];
   return builtRegion(brief, elements, loot, [], { squeezeDebris, hintWalls: walls.shapes.length });
 }

@@ -81,7 +81,7 @@ test('hints are checked as input: runs on the perimeter that avoid the portals',
   assert.match(hintErrors({ ...region, hints: [{ axis: 'h', x: 0, y: 6, length: 2 }, { axis: 'h', x: 2, y: 6, length: 1 }] }).join(';'), /overlaps a portal/);
   assert.match(hintErrors({ ...region, hints: 'wall' })[0], /bounded list/);
   assert.match(hintErrors({ ...region, hints: [{ axis: 'x', x: 0, y: 0, length: 1 }] })[0], /not a run/);
-  const brief = { id: 'r', seed: 1, type: 'open', cellSize: 40, cells: region.cells, zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: region.cells }], ...region };
+  const brief = { id: 'r', seed: 1, type: 'open', cellSize: 40, cells: region.cells, zones: [{ tier: 1, bonus: 0, cells: region.cells }], ...region };
   assert.deepEqual(briefErrors(brief), []);
   assert.match(briefErrors({ ...brief, hints: [{ axis: 'v', x: 3, y: 1, length: 2 }] }).join(';'), /perimeter/);
 });

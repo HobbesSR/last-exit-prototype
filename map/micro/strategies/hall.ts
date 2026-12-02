@@ -1,7 +1,7 @@
 import { rect, bounds } from '../../../shared/shape.ts';
 import { HALL_PILLAR, HALL_PILLAR_INSET as INSET } from '../placeables/hall-pillar.ts';
 import { expectPlaced } from '../placeables/placeable.ts';
-import { unfilledRegion, cellLoot, liveCord, portalApproaches } from './scatter.ts';
+import { unfilledRegion, liveCord, portalApproaches } from './scatter.ts';
 import { draw, rng } from '../random.ts';
 import { createAccessMask, createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
 import { perimeterWalls } from '../perimeter-reach.ts';
@@ -12,7 +12,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import type { BuiltRegion, RegionBrief, RegionMask } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 
@@ -134,7 +134,7 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
 
   const mask = createFillMask(brief), size = brief.cellSize;
   const box = largestRectangle(mask, MIN_SIDE);
-  if (!box) return unfilledRegion(brief, CHANNEL.loot);
+  if (!box) return unfilledRegion(brief);
 
   const approaches = portalApproaches(brief, 'Hall'), canvas = liveCord(brief, 'Hall');
   const staggerRows = draw(brief.seed, 0, 0, CHANNEL.axis) < 0.5;
@@ -218,19 +218,17 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
   });
   const infillCrates = crates.flush().filter(Boolean).length;
   const elements = [...canvas.elements];
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        ...(roofed
-          ? [
-              { id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove', 'cover'] as const, count: 1 },
-              ...(brief.cells.length >= 600
-                ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 600, 1, 2) }]
-                : []),
-            ]
-          : [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 450, 1, 3) }]),
-        { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 6) },
-      ])
-    : cellLoot(brief, createRegionMask(brief), elements.flatMap(element => elementShapes(element, true)), CHANNEL.loot);
+  const loot = placeExplicitLoot(brief, elements, [
+    ...(roofed
+      ? [
+          { id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove', 'cover'] as const, count: 1 },
+          ...(brief.cells.length >= 600
+            ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 600, 1, 2) }]
+            : []),
+        ]
+      : [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 450, 1, 3) }]),
+    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 6) },
+  ]);
   return builtRegion(brief, elements, loot, [], { pillars: keptPillars.length, hintWalls: hintWalls.length,
     ...(hall.some(e => e.label !== 'hall') ? { wings: hall.filter(e => e.label !== 'hall').length } : {}),
     infillCrates });

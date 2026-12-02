@@ -17,7 +17,7 @@ for (const type of types) {
   let failed = 0;
   for (let seed = 1; seed <= seeds; seed++) {
     try {
-      const brief = { id: `${type}-${seed}`, seed, type, cellSize: 40, cells, zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }], portals };
+      const brief = { id: `${type}-${seed}`, seed, type, cellSize: 40, cells, zones: [{ tier: 1, bonus: 0, cells }], portals };
       reports.push(measureFill(brief, buildRegion(brief).elements, min));
     } catch { failed++; }
   }

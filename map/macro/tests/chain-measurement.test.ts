@@ -172,7 +172,7 @@ test("metrics are counted from the built map", () => {
   const layout = hand({ "1,1": "arrival-west" }, [instance("entry", "start", [1, 1])]);
   const found = derive(layout, HAND);
   const results = briefs(layout, resolution(layout, HAND), found, chainZones(layout.params), HAND, CELL_SIZE).map((brief) =>
-    ({ ...stubBuild(brief), elements: [1, 2, 3], loot: [{ x: 0, y: 0, tier: 1 }] }));
+    ({ ...stubBuild(brief), elements: [1, 2, 3], loot: [{ x: 0, y: 0, table: "general" }] }));
   const report = measurement(stubCompose(results), proof(found), layout, HAND);
   assert.deepEqual(report.defects, []);
   assert.deepEqual(report.metrics, { regions: 2, cells: 36, portals: 1, elements: 6, coreElementSites: layout.params.contestantCount, loot: 2 });

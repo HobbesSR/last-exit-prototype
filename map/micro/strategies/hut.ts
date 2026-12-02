@@ -1,8 +1,7 @@
 import type { Side } from '../port-terms.ts';
-import { circle, rect } from '../../../shared/shape.ts';
+import { rect } from '../../../shared/shape.ts';
 import { rng } from '../random.ts';
-import { createAccessMask, createFillMask, createRegionMask, elementShapes, shapesOverlap } from '../geometry.ts';
-import { microMetrics } from '../metrics.ts';
+import { createAccessMask, createFillMask, createRegionMask } from '../geometry.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
 import { hunterBlockFits, floodHunterYard } from '../yard.ts';
 import { boxesAgainstHints } from '../hints.ts';
@@ -11,7 +10,7 @@ import type { HouseDetails } from '../placeables/house.ts';
 import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
 import type { BuildingObserver } from '../building/trace.ts';
-import type { BuiltRegion, LootSite, RegionBrief, RegionElement } from '../types.ts';
+import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
@@ -23,7 +22,7 @@ import { createBuilderCanvas } from '../canvas.ts';
 import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
 import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /** The one-space house's box in cells (54, proposed). */
 const BOX = 4;
@@ -165,8 +164,7 @@ const houseFor = (w: number, h: number, door: Side, spaces: number, size: number
  * as well as the portals. Stop at the first no-fit search or eight houses, then offer unused
  * yard lobes without changing the houses.
  *
- * Loot rolls each cell's chance and takes the cell's tier (52, "Tier zones"), where a loot
- * disc stands clear of the walls and the door. A hut sites no core elements; any the brief
+ * A hut sites no core elements; any the brief
  * lists are left for the report to name (51 stage 8).
  *
  * `observe`, when given, sees the house's design, allocation and realization (`BuildingTrace`).
@@ -258,28 +256,14 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
     return context.empty('hut has no house with a reachable doorstep');
   }
   const elements = [...canvas.elements];
-  const shapes = elements.flatMap(e => elementShapes(e, true)), radius = microMetrics({ cellSize: size, bodyProfile: 'cell' }).lootRadius;
   delegateYard(brief, sites, elements, context, observeYard);
   brief = context.brief;
-  if (isExplicitLootMode(brief)) {
-    const multiRoom = sites.some(s => s.house.details.design.spaces.length > 1);
-    const loot = placeExplicitLoot(brief, elements, [
-      ...(multiRoom ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }] : []),
-      { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: multiRoom ? areaLootCount(brief.cells.length, 450, 1, 3) : Math.max(1, Math.min(sites.length, areaLootCount(brief.cells.length, 240, 1, 3))) },
-      { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 6) },
-    ]);
-    return builtRegion(brief, elements, loot);
-  }
-  const zones = new Map(brief.zones.flatMap(zone => zone.cells.map(c => [`${c.x},${c.y}`, zone] as const)));
-  const lootRandom = rng(brief.seed, `${brief.id}:hut-loot`), loot: LootSite[] = [];
-  const ownedMask = createRegionMask(brief);
-  for (const cell of ownedMask.cells) {
-    const zone = zones.get(`${cell.x},${cell.y}`)!, roll = lootRandom.next(), jx = lootRandom.next(), jy = lootRandom.next();
-    if (roll >= zone.lootChance) continue;
-    const x = (cell.x + 0.35 + jx * 0.3) * size, y = (cell.y + 0.35 + jy * 0.3) * size, disc = circle(x, y, radius);
-    if (ownedMask.contains(disc) && !shapes.some(shape => shapesOverlap(disc, shape))) loot.push({ x, y, tier: zone.tier });
-  }
-
+  const multiRoom = sites.some(s => s.house.details.design.spaces.length > 1);
+  const loot = placeExplicitLoot(brief, elements, [
+    ...(multiRoom ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }] : []),
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: multiRoom ? areaLootCount(brief.cells.length, 450, 1, 3) : Math.max(1, Math.min(sites.length, areaLootCount(brief.cells.length, 240, 1, 3))) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 6) },
+  ]);
   return builtRegion(brief, elements, loot);
 }
 
@@ -320,8 +304,7 @@ function peripheralOffers(brief: RegionBrief, reserved: Set<string>, diagnostics
     if (!complete) continue;
     diagnostics.considered++;
     if (patch.some(c => reserved.has(`${c.x},${c.y}`))) { diagnostics.filtered++; continue; }
-    offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'],
-      ...(brief.parameters?.lootContainers === true ? { parameters: { lootContainers: true } } : {}) });
+    offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'] });
     if (offers.length === 36) break;
   }
   return offers;

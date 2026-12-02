@@ -14,7 +14,7 @@ import { CHAIN_LIBRARY } from '../../map/chain.ts';
  * default count on the map it diagnoses, so each claim reads a map some file already
  * generates (#807).
  */
-export const GAME = { zoneWidth: 12, zoneHeight: 6, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0.04, lootTierStep: 0.09 };
+export const GAME = { zoneWidth: 12, zoneHeight: 6, exitCount: 2, contestantCount: 8, hunterCount: 3 };
 export const ENGINES = { version: REGION_TYPES_VERSION, build: brief => buildRegion(brief), compose: composeRegions };
 export const LIBRARY = CHAIN_LIBRARY;
 

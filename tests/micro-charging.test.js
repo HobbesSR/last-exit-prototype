@@ -1,3 +1,4 @@
+import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -11,7 +12,7 @@ const SIZE = 40;
 const { clearance, lootRadius } = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' });
 const brief = (id, seed, cells, portals = [], extra = {}) => ({
   id, seed, type: 'charging', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 1, cells }], portals,
+  zones: [{ tier: 3, bonus: 0, cells }], portals,
   coreElements: { charger: 1 }, ...extra,
 });
 const blockersOf = result => result.elements.flatMap(elementShapes);
@@ -27,7 +28,7 @@ function assertStation(result, label, standing = 2, expectCover = true) {
     assert.ok(mask.contains(circle(charger.x, charger.y, clearance.contestant)), `${label}: the charger fits inside owned cells`);
     const room = circle(charger.x, charger.y, standing * SIZE);
     assert.ok(blockers.every(shape => !shapesOverlap(room, shape)), `${label}: cover clears the standing room`);
-    assert.ok(result.loot.every(loot => !shapesOverlap(room, circle(loot.x, loot.y, lootRadius))), `${label}: loot clears the standing room`);
+    assert.ok(result.loot.every(loot => !shapesOverlap(room, lootShape(loot, lootRadius))), `${label}: loot clears the standing room`);
     if (expectCover) assert.ok(blockers.some(shape => shapesOverlap(circle(charger.x, charger.y, (standing + 2) * SIZE), shape)), `${label}: cover stands near the standing room`);
     if (root) assert.ok(findRegionRoute(access, blockers, root, charger, clearance.contestant), `${label}: the charger is reached from the first portal`);
   }

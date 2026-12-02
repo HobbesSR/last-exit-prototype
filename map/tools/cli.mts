@@ -17,7 +17,7 @@ import type { Reach } from './sweep-briefs.mts';
 import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 import { measureNavigationStructure } from './navigation-structure.ts';
 
-const PARAM_FLAGS = '[--mode game|playground] [--zone-width N --zone-height N] [--exits N --contestants N --hunters N] [--loot-chance X --loot-tier-step X]';
+const PARAM_FLAGS = '[--mode game|playground] [--zone-width N --zone-height N] [--exits N --contestants N --hunters N]';
 const HELP = `last-exit-map: maps from the generation chain (51), built by the game's region types
 
 Commands:
@@ -34,7 +34,7 @@ Commands:
 Without --library, a map uses the bundled library authored for its zone size: ${CHAIN_LIBRARIES.map((l) => `${l.zoneWidth} x ${l.zoneHeight}`).join(', ')}.
 --diagnose runs the game's per-region portal check beside the report. It takes about a minute on a game map.`;
 
-const PARAMS = ['mode', 'zoneWidth', 'zoneHeight', 'exits', 'contestants', 'hunters', 'lootChance', 'lootTierStep'];
+const PARAMS = ['mode', 'zoneWidth', 'zoneHeight', 'exits', 'contestants', 'hunters'];
 
 function options(args: string[]): Record<string, string> {
   const result: Record<string, string> = {};

@@ -4,8 +4,6 @@ import { createGameRecord } from '../shared/simulation/state.ts';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { allocateItemId, initializeItemInstances } from '../shared/item-instances.ts';
-import { seedAmmo } from '../shared/simulation/ammo.ts';
-import { scatterPoint } from '../shared/simulation/loot.ts';
 import { arena } from './helpers/arena.js';
 import { identifyItems, registeredItemId as itemId } from './helpers/item-identity.js';
 import { withReloading } from './helpers/reloading-content.js';
@@ -24,8 +22,8 @@ const scatterPhase = s => s.scatterSerial;
 const allocationState = s => structuredClone({ itemSerial: s.itemSerial, scatterSerial: s.scatterSerial, registry: s.itemIdentities });
 
 // The live drops, pickups and swaps are the core's, which places by its own seeded score rather than these phases
-// (`rust/core/src/tick/tests/item_tests.rs`); what remains is the setup path: identity initialization and `seedAmmo`.
-test('scatter follows legacy carried reservations and seed ammo', () => {
+// (`rust/core/src/tick/tests/item_tests.rs`); what remains is the setup path: identity initialization.
+test('scatter follows legacy carried reservations', () => {
   const { s, p } = fixture();
   s.items.push({ id: 'item-999', kind: 'med', count: 1, x: 500, y: 300 });
   p.inventory[0] = { kind: 'weapon', weaponType: 'pistol', ammo: 12, instanceId: 'instance-7' };
@@ -35,15 +33,6 @@ test('scatter follows legacy carried reservations and seed ammo', () => {
   initializeItemInstances(s);
   assert.equal(scatterPhase(s), 9, 'map-placed item IDs do not reserve legacy phases');
   assert.equal(p.inventory[1].instanceId, itemId(s, 'instance-8'));
-
-  // Deliberately separate the namespaces: geometry must keep using phase 9.
-  s.itemSerial = 100;
-  const weapon = { id: 'item-1000', kind: 'weapon', weaponType: 'pistol', ammo: 12, x: 300, y: 200 };
-  s.items.push(weapon);
-  const seeded = scatterPoint(s, weapon, 9, s.items);
-  seedAmmo(s, new Map([[weapon, 4]]));
-  assert.deepEqual(pose(s.items.at(-1)), seeded);
-  assert.equal(scatterPhase(s), 10);
 });
 
 test('occupied legacy allocations preserve their skipped phase and malformed counters fail', () => {

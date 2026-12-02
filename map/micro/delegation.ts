@@ -100,8 +100,8 @@ function canonicalBrief(input: RegionBrief, checkedCells: boolean): RegionBrief 
   if (brief.internalGuaranteed) brief.internalGuaranteed = orderRuns(brief.internalGuaranteed);
   const zones = new Map<string, RegionBrief['zones'][number]>();
   for (const zone of brief.zones) {
-    const k = JSON.stringify([zone.tier, zone.bonus, zone.lootChance]);
-    if (!zones.has(k)) zones.set(k, { tier: zone.tier, bonus: zone.bonus, lootChance: zone.lootChance, cells: [] });
+    const k = JSON.stringify([zone.tier, zone.bonus]);
+    if (!zones.has(k)) zones.set(k, { tier: zone.tier, bonus: zone.bonus, cells: [] });
     for (const cell of zone.cells) {
       zones.get(k)!.cells.push(cell);
     }

@@ -1,15 +1,15 @@
 import { rect } from '../../../shared/shape.ts';
-import { createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
+import { createFillMask } from '../geometry.ts';
 import { LANDMARK_KINDS, LANDMARK_SITE } from '../placeables/landmark-site.ts';
 import type { LandmarkDetails, LandmarkKind } from '../placeables/landmark-site.ts';
 import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
 import { draw, rng } from '../random.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import type { BuildingObserver } from '../building/trace.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
-import { cellLoot, liveCord, unfilledRegion } from './scatter.ts';
+import { liveCord, unfilledRegion } from './scatter.ts';
 
 /** Per-choice draw channels, so no choice shifts another. */
 const CHANNEL = { kind: 1, site: 2, seed: 3, loot: 4 };
@@ -40,8 +40,7 @@ function requestedKind(brief: RegionBrief): LandmarkKind | undefined {
 export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
   const asked = requestedKind(brief);
   const size = brief.cellSize, fill = createFillMask(brief);
-  if (!fill.cells.length) return unfilledRegion(brief, CHANNEL.loot);
-  const mask = createRegionMask(brief);
+  if (!fill.cells.length) return unfilledRegion(brief);
   const x0 = Math.round(fill.bounds.x / size), y0 = Math.round(fill.bounds.y / size);
   const W = Math.round(fill.bounds.w / size), H = Math.round(fill.bounds.h / size);
   const order = asked ? [asked] : rng(brief.seed, `${brief.id}:landmark-kind`).shuffle(LANDMARK_KINDS);
@@ -64,16 +63,14 @@ export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): B
   }
 
   const elements = [...coordinator.elements];
-  if (!built || !elements.length) return unfilledRegion(brief, CHANNEL.loot);
+  if (!built || !elements.length) return unfilledRegion(brief);
   const { details } = built.placed;
   if (observe) observe({ label: `landmark-${built.kind}`, origin: { x: elements[0].x, y: elements[0].y },
     cellSize: size, design: details.design, allocation: details.allocation, realization: details.realization });
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 500, 1, 3) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 6) },
-      ])
-    : cellLoot(brief, mask, elements.flatMap(element => elementShapes(element, true)), CHANNEL.loot);
+  const loot = placeExplicitLoot(brief, elements, [
+    { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 500, 1, 3) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 6) },
+  ]);
   return builtRegion(brief, elements, loot, [], { landmarks: 1 });
 }

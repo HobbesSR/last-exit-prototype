@@ -1,9 +1,9 @@
 import { rect } from '../../../shared/shape.ts';
 import type { BuildingObserver } from '../building/trace.ts';
 import { largestRectangle } from './hall.ts';
-import { unfilledRegion, cellLoot, fraction, liveCord } from './scatter.ts';
+import { unfilledRegion, fraction, liveCord } from './scatter.ts';
 import { draw } from '../random.ts';
-import { createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
+import { createFillMask } from '../geometry.ts';
 import { boxesAgainstHints, hintedCells } from '../hints.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { SitingCanvas } from '../canvas.ts';
@@ -15,7 +15,7 @@ import type { Placed } from '../placeables/placeable.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
 import { hunterBlockFits, floodHunterYard } from '../yard.ts';
@@ -104,8 +104,8 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   if (typeof room !== 'number' || !Number.isInteger(room) || room < MIN_ROOM || room > MAX_ROOM)
     throw new RangeError(`Depot roomCells must be a whole number of cells from ${MIN_ROOM} to ${MAX_ROOM}.`);
   const mask = createFillMask(brief), size = brief.cellSize;
-  if (!mask.cells.length) return unfilledRegion(brief, CHANNEL.loot);
-  if (!largestRectangle(mask, MIN_SIDE)) return unfilledRegion(brief, CHANNEL.loot);
+  if (!mask.cells.length) return unfilledRegion(brief);
+  if (!largestRectangle(mask, MIN_SIDE)) return unfilledRegion(brief);
   // Lines run along u. `alongX` maps (u, v) to (x, y), or else to (y, x).
   const alongX = draw(brief.seed, 0, 0, CHANNEL.axis) < 0.5;
   const cells = [...mask.cells].map(c => alongX ? { u: c.x, v: c.y } : { u: c.y, v: c.x });
@@ -215,13 +215,10 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   const infillCrates = crates.flush().filter(Boolean).length;
 
   const elements = [...canvas.elements];
-  const pieces: Shape[] = elements.flatMap(element => elementShapes(element, true));
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, count: 1 }] : []),
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 600, 2, 5) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 12) },
-      ])
-    : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
+  const loot = placeExplicitLoot(brief, elements, [
+    ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, count: 1 }] : []),
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 600, 2, 5) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 12) },
+  ]);
   return builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates });
 }

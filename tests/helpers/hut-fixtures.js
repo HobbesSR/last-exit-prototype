@@ -7,7 +7,7 @@ import { cellsOf } from './cells.js';
 /** Hut fixtures shared by tests/micro-hut.test.js and tests/slow/micro-hut-sweeps.test.js (#807). */
 export const SIZE = 40;
 export const brief = (id, seed, cells, portals, extra = {}) => ({ id, seed, type: 'hut', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 0.5, cells }], portals, ...extra });
+  zones: [{ tier: 3, bonus: 0, cells }], portals, ...extra });
 
 /** 52's worked case, then masks with portals on several sides: a yard, an L, and a ring around a hole. */
 export const MASKS = {
@@ -32,7 +32,7 @@ export const blockers = (result, doors = false) => result.elements.flatMap(eleme
 export function assertSmallHouses(seeds) {
   for (const [w, h] of [[6, 6], [7, 7], [7, 6], [6, 7]]) for (const cellSize of [1, 7, 40, 53]) for (const seed of seeds) {
     const cells = cellsOf(w, h), at = `${w}x${h} size ${cellSize} seed ${seed}`;
-    const result = buildRegion({ id: 'one-space', seed, type: 'hut', cellSize, cells, zones: [{ tier: 3, bonus: 0, lootChance: 0.5, cells }],
+    const result = buildRegion({ id: 'one-space', seed, type: 'hut', cellSize, cells, zones: [{ tier: 3, bonus: 0, cells }],
       portals: [{ id: 's', axis: 'h', x: 0, y: h, length: 2 }] });
     const building = house(result);
     assert.ok(building, at);

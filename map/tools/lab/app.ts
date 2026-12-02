@@ -137,15 +137,13 @@ function recipeParams(): ChainParams {
   return chainParams(raw);
 }
 
-/** The library World and Placement both use: the chosen source, then any active lab toggles (#883, #1468). */
+/** The library World and Placement both use: the chosen source, then any active lab toggles (#883). */
 function chosenLibrary(): unknown {
   const skeleton = select("skeleton").value;
-  const lootContainers = select("lootContainers").value === "on";
   // "Off" is stated, so it also clears any toggle a Chain Library draft authored (review 721).
-  const withToggles = ({ connectivitySkeleton: _, lootContainers: __, ...library }: ChainLibrary): ChainLibrary => ({
+  const withToggles = ({ connectivitySkeleton: _, ...library }: ChainLibrary): ChainLibrary => ({
     ...library,
     ...(skeleton !== "off" ? { connectivitySkeleton: { algorithm: skeleton as SkeletonAlgorithm, extraOpenShare: Number(select("skeletonExtraOpen").value) || 0, shortcutPriority: true } } : {}),
-    ...(lootContainers ? { lootContainers: true } : {}),
   });
   if (select("librarySource").value === "bundled") return withToggles(bundledLibrary(recipeParams()));
   const draft = chainDraft();
@@ -213,7 +211,6 @@ function useRoomRecipe(): void {
   select("librarySource").value = "bundled";
   select("skeleton").value = "off";
   select("skeletonExtraOpen").disabled = true;
-  select("lootContainers").value = "off";
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
   generateMap();
@@ -762,16 +759,6 @@ input("load").onchange = async () => {
 $("generate").onclick = generateMap;
 /** The extra-open share (#883) applies only with a skeleton. */
 select("skeleton").onchange = () => { select("skeletonExtraOpen").disabled = select("skeleton").value === "off"; };
-/** Show the Loot layer automatically when turning on container placement (#1468). */
-select("lootContainers").onchange = () => {
-  const lootLayer = LAYERS.find((l) => l.id === "loot");
-  if (select("lootContainers").value === "on" && lootLayer && !lootLayer.on) {
-    lootLayer.on = true;
-    input("layer-loot").checked = true;
-    renderLegends();
-    draw();
-  }
-};
 select("zoneSize").onchange = () => {
   const library = CHAIN_LIBRARIES.find((l) => sizeKey(l.zoneWidth, l.zoneHeight) === select("zoneSize").value);
   if (!library) return;

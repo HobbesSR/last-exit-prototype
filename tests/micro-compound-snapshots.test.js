@@ -8,7 +8,7 @@ import { cellsOf } from './helpers/cells.js';
 
 const SIZE = 40;
 const brief = (id, cells, portals, extra = {}) => ({ id, seed: 1, type: 'compound', cellSize: SIZE, cells,
-  zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }], portals, ...extra });
+  zones: [{ tier: 1, bonus: 0, cells }], portals, ...extra });
 const concave = () => brief('compound-concave', cellsOf(40, 34, (x, y) => y < 20 || x < 20), [
   { id: 'west', axis: 'v', x: 0, y: 8, length: 2 },
   { id: 'east', axis: 'v', x: 40, y: 8, length: 2 },

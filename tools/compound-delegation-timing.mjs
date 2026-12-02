@@ -44,7 +44,7 @@ const cellsOf = (w, h, keep = () => true) => Array.from({ length: w * h }, (_, i
 function directBrief(shape, seed) {
   const cells = cellsOf(40, 34, shape === 'concave' ? (x, y) => y < 20 || x < 20 : () => true);
   return { id: `compound-${seed}`, seed, type: 'compound', cellSize: 40, cells,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }], portals: [
+    zones: [{ tier: 1, bonus: 0, cells }], portals: [
       { id: 'west', axis: 'v', x: 0, y: 8, length: 2 },
       { id: 'east', axis: 'v', x: 40, y: 8, length: 2 }] };
 }
@@ -58,7 +58,7 @@ function macroBrief() {
     { id: `e${y}`, axis: 'v', x: 200, y, length: 2 });
   if (portals.length !== 170) throw new Error('Macro portal fixture changed.');
   return { id: 'macro', seed: 3, type: 'compound', cellSize: 40, cells,
-    zones: [{ tier: 3, bonus: 0, lootChance: 0.4, cells }], portals, parameters: { gates: 4 } };
+    zones: [{ tier: 3, bonus: 0, cells }], portals, parameters: { gates: 4 } };
 }
 
 const lock = await acquireMachineLock('bench');

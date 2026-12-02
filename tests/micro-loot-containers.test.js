@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { REGION_TYPES, buildRegion } from '../map/micro/region-types.ts';
 import { composeRegions } from '../map/micro/compose.ts';
 import { areaLootCount, createLootField, elementShapes, findAlcoveSpots, findHallwayEndSpots, findStructureCentres, shapesOverlap } from '../map/micro/sdk.ts';
-import { CHAIN_LIBRARY, generate, validateLibrary } from '../map/chain.ts';
-import { LIVE_LOOT, liveMapFromBuilt } from '../map/live.ts';
+import { liveMapFromBuilt } from '../map/live.ts';
 import { rect } from '../shared/shape.ts';
 import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
@@ -33,14 +32,6 @@ const CORE = {
 
 const STRUCTURE_TYPES = new Set(['hut', 'depot', 'compound', 'ruins', 'checkpoint', 'plant', 'hall', 'market', 'landmark']);
 
-test('library validation accepts boolean lootContainers and rejects non-boolean values', () => {
-  assert.equal(validateLibrary({ ...CHAIN_LIBRARY, lootContainers: true }).valid, true);
-  assert.equal(validateLibrary({ ...CHAIN_LIBRARY, lootContainers: false }).valid, true);
-  const bad = validateLibrary({ ...CHAIN_LIBRARY, lootContainers: 'containers' });
-  assert.equal(bad.valid, false);
-  assert.ok(bad.errors.some(e => e.includes('lootContainers must be a boolean')));
-});
-
 test('SDK longer-path spot helpers find structure centres, alcoves and hallway ends clear of walls and gates', () => {
   const hutBrief = chainBrief({
     id: 'sdk-hut', seed: 7, type: 'hut', cells: cellsOf(14, 10),
@@ -68,7 +59,7 @@ test('SDK longer-path spot helpers find structure centres, alcoves and hallway e
     'depot exposes alcove or hallway-end candidates');
 });
 
-test('every region builder places valid, constraint-clear explicit loot sites when lootContainers is enabled', () => {
+test('every region builder places valid, constraint-clear explicit loot sites', () => {
   const fixture = chainFixtures().find(f => f.roomy);
   for (const type of Object.keys(REGION_TYPES)) {
     let containers = 0;
@@ -77,7 +68,7 @@ test('every region builder places valid, constraint-clear explicit loot sites wh
       id: `${type}-${fixture.name}`,
       seed: 1,
       type,
-      parameters: { ...FORCED[type], lootContainers: true },
+      parameters: FORCED[type],
       coreElements: CORE[type],
     });
     const checked = checkBrief(brief);
@@ -107,20 +98,12 @@ test('every region builder places valid, constraint-clear explicit loot sites wh
   }
 });
 
-test('with the toggle off, generation is unchanged; with it on, liveMapFromBuilt emits containers and resolves naked points', async t => {
-  const legacy = generate('quick-1', { mode: 'playground', zoneWidth: 2, zoneHeight: 1 });
-  for (const region of legacy.results) {
-    for (const site of region.loot) {
-      assert.equal(site.kind, undefined);
-      assert.equal(site.table, undefined);
-    }
-  }
-
+test('liveMapFromBuilt emits containers and resolves naked points', async t => {
   // Compose a compact live-compatible map across 11 small regions without paying for a 12x6 layout solve.
   const shift = (cells, ox, oy) => cells.map(c => ({ x: c.x + ox, y: c.y + oy }));
   const make = (id, type, ox, oy, w, h, coreElements, extra = {}) => buildRegion(chainBrief({
     id, seed: 11, type, cellSize: 48, cells: shift(cellsOf(w, h), ox, oy), playable: shift(cellsOf(w, h), ox, oy),
-    parameters: { ...extra, lootContainers: true }, coreElements,
+    parameters: extra, coreElements,
   }));
   const regions = [
     make('arr', 'arrival', 0, 0, 10, 10, { spawn: 2 }),
@@ -136,7 +119,7 @@ test('with the toggle off, generation is unchanged; with it on, liveMapFromBuilt
     discovery: false,
     roster: { contestants: ['A', 'B'], gladiators: ['H1'] },
   };
-  const map = liveMapFromBuilt(11, composeRegions(regions), content, LIVE_LOOT);
+  const map = liveMapFromBuilt(11, composeRegions(regions), content);
   assert.ok(Array.isArray(map.containers) && map.containers.length > 0, 'live map places containers');
   assert.ok(map.containers.some(c => c.kind === 'gun-case'), 'places gun cases');
   assert.ok(map.containers.some(c => c.kind === 'starred-case'), 'places starred cases');
@@ -156,20 +139,21 @@ test('with the toggle off, generation is unchanged; with it on, liveMapFromBuilt
 });
 
 test('areaLootCount and large explicit regions scale loot counts upward with region area', () => {
-  assert.equal(areaLootCount(0, 200, 1, 5), 1);
-  assert.equal(areaLootCount(100, 200, 1, 5), 1);
-  assert.equal(areaLootCount(650, 200, 1, 5), 3);
-  assert.equal(areaLootCount(2000, 200, 1, 5), 5);
+  // The quota's values are stand-in (LOOT_DENSITY scales them); what holds is that it grows with area within its bounds.
+  const counts = [0, 100, 650, 2000].map(area => areaLootCount(area, 200, 1, 5));
+  assert.deepEqual(counts, [...counts].sort((a, b) => a - b), 'the quota never falls as area grows');
+  assert.ok(counts[0] >= 1 && counts.at(-1) > counts[0], 'a larger area has a larger quota');
+  assert.ok(counts.at(-1) <= areaLootCount(1e9, 200, 1, 5), 'the quota is bounded');
 
   const smallDepot = buildRegion(chainBrief({
     id: 'small-depot', seed: 3, type: 'depot', cells: cellsOf(12, 12),
     portals: [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }],
-    parameters: { density: 1, lootContainers: true },
+    parameters: { density: 1 },
   }));
   const largeDepot = buildRegion(chainBrief({
     id: 'large-depot', seed: 3, type: 'depot', cells: cellsOf(32, 30),
     portals: [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }],
-    parameters: { density: 1, lootContainers: true },
+    parameters: { density: 1 },
   }));
   assert.ok(largeDepot.loot.length > smallDepot.loot.length,
     `expected large depot (${largeDepot.loot.length}) to place more loot than small depot (${smallDepot.loot.length})`);

@@ -5,7 +5,6 @@ import { composeRegions } from './micro/compose.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { canOccupy } from '../shared/movement.ts';
-import { spatialMix, virtualZone } from '../shared/loot-tiers.ts';
 import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
@@ -17,49 +16,11 @@ import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 import type { ChainMap, ChainParams } from './macro/src/chain/types.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
-import type { BuildingId, ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2, WeaponType } from '../shared/types.ts';
+import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-2';
+const LIVE_MAP_VERSION = 'chain-live-3';
 const TRANSIT_STATION_COUNT = 6;
-/**
- * Interim loot tuning for play rounds (#1126). Every value is a placeholder so that there is loot to
- * play with: none is a requirement, and no test asserts one (14 "Live chain maps"). Keys are out of
- * the pool until locked doors exist.
- */
-export interface LiveLoot {
-  /** The share of generated loot sites that get an item. Sites under a roof are always kept. */
-  keep: number;
-  /**
-   * Roof cells per extra item placed on clear ground under roofs, a stand-in for builders putting loot
-   * indoors and off the open path. A roof gets cells / this, the fraction as a chance of one more.
-   */
-  roofCellsPerItem: number;
-  /** The share of kept sites that hold a cell, for spatial mixes 1..5 (`shared/loot-tiers.ts`): rarer at the left and the middle row. */
-  cellShare: readonly number[];
-  /** How the sites that hold no cell divide among the other kinds. */
-  others: Readonly<Partial<Record<ItemKind, number>>>;
-  /** Whether each contestant start also gets an uncharged cell nearby. Off, so a cell takes searching. */
-  starterCell: boolean;
-}
-export const LIVE_LOOT: Readonly<LiveLoot> = Object.freeze({
-  keep: 0.1,
-  roofCellsPerItem: 20,
-  cellShare: Object.freeze([0, 0.02, 0.04, 0.07, 0.1]),
-  others: Object.freeze({ weapon: 3, med: 1, shield: 1 }),
-  starterCell: false,
-});
-
-/** The kind a kept site holds, from one draw `u` in [0, 1). */
-function lootKind(loot: LiveLoot, mix: number, u: number): ItemKind {
-  const cell = loot.cellShare[mix - 1] ?? 0;
-  if (u < cell) return 'cell';
-  const others = Object.entries(loot.others) as [ItemKind, number][], total = others.reduce((sum, [, w]) => sum + w, 0);
-  let at = (u - cell) / (1 - cell) * total;
-  for (const [kind, w] of others) { if (at < w) return kind; at -= w; }
-  return others.findLast(([, w]) => w > 0)![0];
-}
-const WEAPON_TYPES: readonly WeaponType[] = ['pistol', 'rifle', 'scattergun'];
 const STARTER_DIRECTIONS: readonly (readonly [number, number])[] = [
   [1, 0],
   [Math.SQRT1_2, Math.SQRT1_2],
@@ -93,13 +54,9 @@ export function generateLiveMap(
   seed: number,
   content: MatchContent = defaultContent(),
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
-  loot: LiveLoot = LIVE_LOOT,
-  options?: { lootContainers?: boolean },
 ): GameMap {
-  const params = liveChainParams(content, size);
-  const library = options?.lootContainers ? { ...bundledLibrary(params), lootContainers: true } : undefined;
-  const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
-  return liveMapFromBuilt(seed, composeRegions(chain.results), content, loot);
+  const chain = generate(seed, liveChainParams(content, size), undefined, DEFAULT_CELL_SIZE);
+  return liveMapFromBuilt(seed, composeRegions(chain.results), content);
 }
 
 /** The room seed a chain seed names: the number it spells exactly, when a room accepts it. */
@@ -146,7 +103,7 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
 }
 
 /** Accept completed region results; keep their geometry and site coordinates authoritative. */
-export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent(), loot: LiveLoot = LIVE_LOOT): GameMap {
+export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent()): GameMap {
   const context = createGenerationContext(seed), { map } = context;
   const { width, height, origin } = builtMapFrame(built);
   map.width = width; map.height = height; map.generator = LIVE_MAP_VERSION;
@@ -179,80 +136,53 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   if (map.stations.length !== TRANSIT_STATION_COUNT) throw new Error(`Live map needs ${TRANSIT_STATION_COUNT} authored transit sites.`);
   map.stations.sort((a, b) => a.x - b.x || a.y - b.y);
 
-  // The starter pistol, and the early cell when the tuning keeps it, on nearby collision-clear ground.
-  for (const spawn of spawns) for (const kind of loot.starterCell ? ['weapon', 'cell'] as const : ['weapon'] as const) {
+  // The starter pistol on nearby collision-clear ground: a spawn guarantee, not a loot draw.
+  for (const spawn of spawns) {
     let placed = false;
     for (const radius of [40, 60, 80, 100, 0]) {
       for (const [dx, dy] of STARTER_DIRECTIONS) {
         const x = spawn.x + dx * radius, y = spawn.y + dy * radius;
-        if (!context.place(x, y, kind, kind === 'weapon' ? { weaponType: 'pistol', tier: 1 } : { charge: 0, tier: 1 })) continue;
+        if (!context.place(x, y, 'weapon', { weaponType: 'pistol', tier: 1 })) continue;
         placed = true; break;
       }
       if (placed) break;
     }
-    if (!placed) throw new Error(`Live map cannot place starting ${kind}.`);
+    if (!placed) throw new Error('Live map cannot place a starting weapon.');
   }
+  // Every loot site names its table (#1468): a container is rolled when opened, a naked spawn point here.
   // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
   const lootSites = built.regions.flatMap(r => r.loot);
-  if (lootSites.some(site => site.table !== undefined)) {
-    const catalogue = itemCatalogue(content);
-    const containers: Container[] = [];
-    for (const [i, spot] of context.spots.entries()) {
-      const site = lootSites[i]!;
-      if (site.table === undefined) throw new RangeError(`Live loot site ${i} (${spot.nodeId ?? 'unknown'}) lacks a table in explicit loot mode.`);
-      const id = site.id ?? `${spot.nodeId ?? 'region'}:loot-${i}`;
-      const labels = [...(site.labels ?? [])];
-      const table = site.table as LootTableName;
-      if (site.kind !== undefined) {
-        const { hx, hy } = CONTAINER_BODIES[site.kind];
-        if (!canOccupy(map, spot.x, spot.y, Math.min(hx, hy))) throw new Error(`Live container ${id} is obstructed at ${spot.x},${spot.y}.`);
-        containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels });
-        continue;
-      }
-      const rolled = rollLoot(catalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
-      if (!rolled) continue;
-      const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
-        : rolled.kind === 'battery' ? 'cell'
-        : rolled.kind === 'consumable' ? (rolled.id === 'medkit' ? 'med' : 'shield')
-        : undefined;
-      if (!itemKind) continue;
-      context.place(spot.x, spot.y, itemKind, {
-        tier: rolled.tier,
-        ...(rolled.kind === 'weapon' ? { weaponType: rolled.id } : {}),
-        ...(rolled.kind === 'battery' ? { charge: 0 } : {}),
-        ...(spot.buildingId ? { buildingId: spot.buildingId } : {}),
-        ...(spot.nodeId ? { nodeId: spot.nodeId } : {}),
-      }, 0);
-    }
-    if (containers.length) {
-      checkContainerIds(containers);
-      map.containers = containers;
-    }
-    return map as GameMap;
-  }
-  const tiers = lootSites.map(site => site.tier ?? 1);
-  const placeLoot = (spot: Vec2, extra: { tier: number; nodeId?: NodeId | undefined; buildingId?: BuildingId | undefined }, separation?: number) => {
-    const kind = lootKind(loot, spatialMix(virtualZone(map, spot)), context.random());
-    const weaponType = kind === 'weapon' ? WEAPON_TYPES[Math.floor(context.random() * WEAPON_TYPES.length)]! : undefined;
-    return context.place(spot.x, spot.y, kind, { tier: extra.tier, ...(weaponType ? { weaponType } : {}),
-      ...(kind === 'cell' ? { charge: 0 } : {}), ...(extra.buildingId ? { buildingId: extra.buildingId } : {}), ...(extra.nodeId ? { nodeId: extra.nodeId } : {}) }, separation);
-  };
+  const catalogue = itemCatalogue(content);
+  const containers: Container[] = [];
   for (const [i, spot] of context.spots.entries()) {
-    if (!spot.buildingId && context.random() >= loot.keep) continue;
-    placeLoot(spot, { tier: tiers[i]!, nodeId: spot.nodeId, buildingId: spot.buildingId }, 0);
-  }
-  // Extra loot under roofs, on clear cells drawn in a seeded order; the place's spacing keeps items apart.
-  // The adapter places these, not a region, so they name no region (`nodeId` marks a region's own loot site).
-  for (const roof of map.roofs ?? []) {
-    const share = roof.cells.length / loot.roofCellsPerItem;
-    let wanted = Math.floor(share) + (context.random() < share % 1 ? 1 : 0);
-    const cells = [...roof.cells];
-    for (let n = cells.length - 1; n > 0; n--) { const j = Math.floor(context.random() * (n + 1)); [cells[n], cells[j]] = [cells[j]!, cells[n]!]; }
-    for (const cell of cells) {
-      if (wanted <= 0) break;
-      const spot = { x: roof.origin.x + (cell.x + 0.5) * roof.cellSize, y: roof.origin.y + (cell.y + 0.5) * roof.cellSize };
-      if (placeLoot(spot, { tier: virtualZone(map, spot).col + 1, buildingId: roof.buildingId })) wanted--;
+    const site = lootSites[i]!;
+    const id = site.id ?? `${spot.nodeId ?? 'region'}:loot-${i}`;
+    const labels = [...(site.labels ?? [])];
+    const table = site.table as LootTableName;
+    if (site.kind !== undefined) {
+      const { hx, hy } = CONTAINER_BODIES[site.kind];
+      if (!canOccupy(map, spot.x, spot.y, Math.min(hx, hy))) throw new Error(`Live container ${id} is obstructed at ${spot.x},${spot.y}.`);
+      containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels });
+      continue;
     }
+    const rolled = rollLoot(catalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
+    if (!rolled) continue;
+    const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
+      : rolled.kind === 'battery' ? 'cell'
+      : rolled.kind === 'consumable' ? (rolled.id === 'medkit' ? 'med' : 'shield')
+      : undefined;
+    if (!itemKind) continue;
+    context.place(spot.x, spot.y, itemKind, {
+      tier: rolled.tier,
+      ...(rolled.kind === 'weapon' ? { weaponType: rolled.id } : {}),
+      ...(rolled.kind === 'battery' ? { charge: 0 } : {}),
+      ...(spot.buildingId ? { buildingId: spot.buildingId } : {}),
+      ...(spot.nodeId ? { nodeId: spot.nodeId } : {}),
+    }, 0);
+  }
+  if (containers.length) {
+    checkContainerIds(containers);
+    map.containers = containers;
   }
   return map as GameMap;
 }

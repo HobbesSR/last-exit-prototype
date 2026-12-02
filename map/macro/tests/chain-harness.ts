@@ -8,7 +8,7 @@ import type { ChainLibrary } from "../src/chain/library.ts";
 import { chainParams } from "../src/chain/params.ts";
 
 /** The 12 x 6 game params the macro tests generate at: two exits, eight contestants, three hunters. */
-export const GAME = chainParams({ lootChance: 0.04, lootTierStep: 0.09 });
+export const GAME = chainParams();
 
 /** The stored placement library the macro tests place with (tests/fixtures/chain-placement-library.json). */
 export const LIBRARY = JSON.parse(readFileSync(new URL("./fixtures/chain-placement-library.json", import.meta.url), "utf8")) as ChainLibrary;

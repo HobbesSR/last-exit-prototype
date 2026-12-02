@@ -15,7 +15,7 @@ import { builtMapCollision, builtMapFrame } from '../map/micro/adapter.ts';
 import { canOccupy, moveBody } from '../shared/movement.ts';
 
 const PARAMS = { mode: 'playground', zoneWidth: 1, zoneHeight: 1,
-  exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0, lootTierStep: 0 };
+  exitCount: 2, contestantCount: 8, hunterCount: 3 };
 const CLEAR = ['clear-rubble-bank', 'clear-rubble-bend', 'clear-rubble-center'];
 const tile = id => CHAIN_LIBRARY.tiles.find(design => design.id === id);
 

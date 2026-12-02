@@ -13,10 +13,10 @@ use super::output::Pose;
 use super::state::{ActorId, BodyId, GateId, HookId, ItemId, Point, State};
 
 /// The hard guard on moving bodies (active actors included) that no setup's body capacity can exceed.
-pub(super) const MAX_DYNAMIC: usize = 2048;
+pub(super) const MAX_DYNAMIC: usize = 8192;
 /// The live body capacity a match runs with unless its setup names another (`DYNAMIC_BODY_CAPACITY` in
 /// `shared/simulation/tick-match.ts`). A guard, not a measured limit (#1469).
-pub(super) const BODY_CAPACITY: usize = 2048;
+pub(super) const BODY_CAPACITY: usize = 8192;
 pub(super) const MAX_CONSTRAINTS: usize = 8;
 
 #[derive(Clone)]

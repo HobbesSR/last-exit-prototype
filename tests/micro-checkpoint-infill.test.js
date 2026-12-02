@@ -28,7 +28,7 @@ const baseline = {
 };
 const input = (name, seed, cells = shapes[name][0], portals = shapes[name][1]) => ({
   id: name, seed, type: 'checkpoint', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 0.4, cells }], portals,
+  zones: [{ tier: 3, bonus: 0, cells }], portals,
 });
 const primary = result => result.elements.filter(e => !e.label.startsWith('checkpoint-infill-crate-'));
 const crates = result => result.elements.filter(e => e.label.startsWith('checkpoint-infill-crate-'));

@@ -38,7 +38,7 @@ try {
     { id: `n${i}`, axis: 'h', x: i, y: 0, length: 2 }, { id: `s${i}`, axis: 'h', x: i, y: 172, length: 2 },
     { id: `w${i}`, axis: 'v', x: 0, y: i, length: 2 }, { id: `e${i}`, axis: 'v', x: 172, y: i, length: 2 });
   const brief = { id: 'field', seed: 3, type: 'hut', cellSize: 40, cells,
-    zones: [{ tier: 3, bonus: 0, lootChance: 0.5, cells }], portals };
+    zones: [{ tier: 3, bonus: 0, cells }], portals };
   const times = { houseOnly: [], reviewed: [], revised: [] };
   const totalCpuMs = { houseOnly: 0, reviewed: 0, revised: 0 };
   for (let i = 0; i < 3; i++) {

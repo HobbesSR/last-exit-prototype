@@ -1,3 +1,4 @@
+import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -94,16 +95,16 @@ test('blocks are deterministic and independent of the order of the brief\'s cell
 test('blocks roll loot by zone and keep every site clear of geometry', () => {
   const [cells, portals] = MASKS.deep;
   const input = brief('deep', 11, cells, portals);
-  input.zones = [{ tier: 2, bonus: 0, lootChance: 1, cells: cells.filter(c => c.y < 30) },
-    { tier: 5, bonus: 0, lootChance: 0, cells: cells.filter(c => c.y >= 30) }];
+  input.zones = [{ tier: 2, bonus: 0, cells: cells.filter(c => c.y < 30) },
+    { tier: 5, bonus: 0, cells: cells.filter(c => c.y >= 30) }];
   const result = buildRegion(input), mask = createRegionMask(input);
   const shapes = result.elements.flatMap(element => elementShapes(element, true));
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).lootRadius;
   assert.ok(result.loot.length > 0);
   assert.equal(result.manifest.loot, result.loot.length);
   for (const site of result.loot) {
-    assert.ok(site.tier === 2 && site.y < 30 * SIZE);
-    const disc = circle(site.x, site.y, radius);
+    assert.ok(typeof site.table === 'string');
+    const disc = lootShape(site, radius);
     assert.ok(mask.contains(disc));
     assert.ok(shapes.every(shape => !shapesOverlap(disc, shape)));
   }

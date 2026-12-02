@@ -32,7 +32,7 @@ test('default rectangle, L and hole keep their 24 x 18 cells and side portals', 
   const brief = regionExample();
   assert.equal(brief.seed, 4217);
   assert.equal(brief.cellSize, 40);
-  assert.deepEqual(brief.zones, [{ tier: 2, bonus: 0, lootChance: 0.04, cells: brief.cells }]);
+  assert.deepEqual(brief.zones, [{ tier: 2, bonus: 0, cells: brief.cells }]);
 });
 
 test('all shapes stay connected and carry valid external portal runs at varied sizes', () => {

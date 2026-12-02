@@ -323,7 +323,7 @@ reservations. The chain places no traps yet (16), so no danger curve is defined.
 The resolver in `shared/simulation/loot-tables.ts` takes the match content's item catalogue, the
 map dimensions and seed, and a site's stable map ID, world position, table name and loot labels.
 It selects the named table's row at the site's 5×5 mix. The `general` table shifts toward higher
-tiers as the mix rises. The `starter` table gives all its weight to tier 1 at every position.
+tiers as the mix rises. The `starter` table gives all its weight to tier 1 at every position. Keys (access) are not in the item catalogue, so no table draws one until locked doors exist.
 
 Each definition that matches any site label enters its own tier's pool once. The resolver removes
 weights for empty pools and draws the tier. If no weighted tier has a match, the resolver uses the
@@ -333,8 +333,7 @@ unknown table name is an authoring error.
 The tier and item draws use separate keys derived from the match seed and site ID. The caller can
 resolve a site later with the same inputs and get the same definition regardless of other rolls.
 
-Containers (below) roll through the resolver when opened. Live placement still uses the existing
-loot seeding until #1468's later slices connect builders to the menu.
+Containers (below) roll through the resolver when opened. Builders place every loot site explicitly (`placeExplicitLoot`, `map/micro/loot.ts`), and a naked spawn point rolls through the resolver at generation ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)).
 
 ### Containers (#1468)
 
@@ -345,7 +344,7 @@ like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hoo
 clearance, so its own contents can land where it stands. Its body dimensions and mass are
 placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps
 whether each container is open (`TickFrames` records). A container lying in a doorway keeps a gate from closing, as a crate does. Containers count against
-the 2,048 live dynamic-body capacity (`DYNAMIC_BODY_CAPACITY`, [29.2](29.2-physics-state-networking.md#bounds)). The setup refuses a map whose opening (active actors, placed items,
+the 8,192 live dynamic-body capacity (`DYNAMIC_BODY_CAPACITY`, [29.2](29.2-physics-state-networking.md#bounds)). The setup refuses a map whose opening (active actors, placed items,
 props and containers) holds more moving bodies than that capacity. Opening containers and loose
 map loot start asleep when their bodies enter physics (#1476). The map payload sent to players never
 includes the container list or its rolls. A player learns of a container only through its body.
@@ -363,12 +362,11 @@ others are rejected. An opened container stays where it is, shown open, and neve
 Contents are rolled at the open, never before. The draw is keyed by the match seed and the
 container's stable map ID, uses the tier weights its table has at its placed position, and the
 union of its labels. One draw yields one ground item, spilled at the container's position and
-placed by the next tick's ordinary placement. A weapon arrives with its content's starting rounds
+placed by the next tick's ordinary placement. A weapon arrives with at most one full magazine when the content enables reloading, otherwise with its content's starting rounds,
 and a cell uncharged. An empty draw opens the container and spills nothing. The core holds the draw
 (`rust/core/src/tick/loot.rs`), bit-equal to `drawLoot` in `shared/simulation/loot-tables.ts`.
 
-Builder placement of containers and naked spawn points is currently an off-by-default experiment
-behind the Map Lab `lootContainers` toggle ([17.8](17.8-loot-rework.md#slice-2-working-assumptions-1468-2026-11-30), [53.1](53.1-map-lab-and-tools.md#tools)). The tested `36×18` opening fits the 2,048 capacity ([42.86](42.86-live-body-capacity.md)).
+Builders place containers and naked spawn points explicitly through `placeExplicitLoot`, and there is no loot placement toggle ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A bench at about 3.5× density held 6,100 to 6,250 live dynamic bodies on `36×18`, with a tick of about 31 ms mean and 43 ms p99 against a 50 ms budget. Capacity above about 6,250 bodies is unmeasured.
 
 ### Reloading (L2, #444; `content-ammo-1` retired #1427)
 
@@ -392,10 +390,7 @@ Provisional numbers (the user will rebalance, 17.3 Q4):
 | Rifle | rifle | 30 | 120 | 30 ticks (1.5 s) |
 | Scattergun | shell | 6 | 30 | 30 ticks (1.5 s), whole magazine |
 
-At match creation each map weapon keeps at most one full magazine; any rounds
-above that become an `ammo` pickup of its family beside it, so a pistol's 48 is
-12 loaded plus a 36-round pickup. Nothing is counted twice and nothing is lost.
-Contestants start with empty reserves.
+At match creation each map weapon keeps at most one full magazine when the content enables reloading, and nothing is placed beside it: a pistol with 48 rounds holds 12. No shipped content enables reloading yet; turning it on, with ammo types and sources, is #1487. Contestants start with empty reserves.
 
 Ammo pickups are collected by walking over them, even with six full slots. They
 add what fits under the reserve cap; the remainder stays on the ground under the
@@ -426,7 +421,7 @@ Mine radius is 65 with a 120-unit blast and 45 damage; actual movement above 0.5
 
 ## Contestant PvP, bots, spawns and gladiator respawn
 
-Contestants can damage each other with projectiles. Bots retaliate immediately; roughly one third have an opportunistic temperament and may initiate fights after 30 seconds within 180 units, expanding to 320 units after two minutes. They avoid shooting directly through a third contestant and seek collision-clear space away from hunters within 170 units while returning fire. Starts are spread by the arrival strategy across its region, with a pistol within 100 units of every start. No start gets a cell, so a cell takes searching; `LIVE_LOOT.starterCell` restores an uncharged one within 100 units (#1126). The former street map's four-block, 400-unit separation is not a promise of the chain map. These distances/times are provisional balance values.
+Contestants can damage each other with projectiles. Bots retaliate immediately; roughly one third have an opportunistic temperament and may initiate fights after 30 seconds within 180 units, expanding to 320 units after two minutes. They avoid shooting directly through a third contestant and seek collision-clear space away from hunters within 170 units while returning fire. Starts are spread by the arrival strategy across its region, with a pistol within 100 units of every start, a spawn guarantee rather than a loot draw. No start gets a cell, so a cell takes searching. The former street map's four-block, 400-unit separation is not a promise of the chain map. These distances/times are provisional balance values.
 
 Contestant bots search rather than know (15, #230). With no known cell, or no known charger for an uncharged cell, or an unknown exit for a charged one, a bot heads for the frontier of what it has seen: the unseen discovery cell next to a seen one that is nearest, with each unit of lead toward the exit worth half a unit of distance, and at least 300 units ahead of the wall. It keeps that target until the cell is discovered, and gives a frontier cell up for good when it cannot be routed to, when the bot has stood inside it for a sample (10 ticks) and still not seen it, or when it is not approached by 16 units within 6 seconds. Coming near is not arriving: a roofed cell stays concealed until the bot is under the roof. An item it stops approaching the same way, such as one seen through a window, is set aside for 30 seconds. Live maps carry three chargers, one per band along the map (52, 55). These are provisional tuning values. Gladiators killed during a live match wait 20 seconds, then return at a valid transit station ahead of the wall and at least 1,000 units from active contestants; if none is safe, redeployment waits. Earned upgrades are retained.
 
@@ -469,7 +464,7 @@ The match finishes when all extraction slots are used, no active contestants rem
 
 ## Live chain maps
 
-Live matches use `chain-live-2` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-3` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. One physical extraction
 site shares the existing three slots. Core sites supply contestant starts,
@@ -485,34 +480,7 @@ The cell-profile contestant-only passage balance is a separate tuning pass;
 the live profile does not claim that the hunter is blocked by every
 1.5-cell squeeze (52).
 
-Every spawn value in this paragraph is a placeholder, so that there is loot to play with: none is
-a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05,
-[17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)).
-Generated loot uses its authoritative site and tier metadata. #214 lowers the
-default gradient from 0.015 plus 0.034 per tier to 0.012 plus 0.027: the more
-varied fill paints more regions that roll loot, so the roughly 20% reduction
-keeps item supply near the earlier budget. Explicit caller overrides still apply.
-The 12-seed comparison against the implemented margin policy still increases mean
-loot by about 10% (52); this is a content balance change, not exact supply preservation.
-Each region type
-rolls a loot chance per cell that starts at 0.012 in tier 1 and rises 0.027 a
-tier (`DEFAULT_CHAIN_PARAMS`); `open` rolls none (54). S5's bigger set pieces
-(#170) put a type that rolls loot on about 55% of the map, up from 13%, so the
-old 0.04 and 0.09 were scaled by 0.37 to keep about 950 sites per live map
-(Corey, 2026-10-04). The live adapter keeps a tenth of those sites, and every one inside a
-building, then adds one item per 20 roof cells on clear ground under roofs, as a stand-in
-for loot indoors and off the open path (`LIVE_LOOT` in `map/live.ts`; Corey, 2026-11-15, #1126).
-Over seeds 1 to 20 a map averaged 911 items before this tuning, 301 of them cells and under 2%
-of sites inside buildings; after it, 190 items, 55% of them under roofs and 14 of them cells.
-A placed item is a cell with a probability set by its spatial mix
-(the selector under "Weapon quality"): 0, 2, 4, 7 and 10% for mixes 1 to 5, so cells grow
-commoner toward the right and away from the middle row. The rest split weapon 3, medkit 1,
-shield 1. Keys (access) are out of the pool until locked doors exist. A weapon
-selects pistol, rifle or scattergun equally. Cells start uncharged. Tier metadata
-does not change weapon statistics or inventory rules; weapon quality is the
-explicit L1 selection above. Traps, sensors and locked-door authoring remain deferred
-for the chain (16), so this library emits none of them. Their existing simulation
-mechanics still apply to stored legacy maps.
+Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, [17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (4, four times slice 2's density), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls. Cells start uncharged. Tier metadata does not change weapon statistics or inventory rules; weapon quality is the explicit L1 selection above. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
 
 ## Hook profile (#446)
 

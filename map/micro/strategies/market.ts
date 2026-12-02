@@ -1,15 +1,15 @@
 import { rect } from '../../../shared/shape.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import { createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
+import { createFillMask, createRegionMask } from '../geometry.ts';
 import { MARKET_STALL } from '../placeables/market-stall.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
 import { draw, rng } from '../random.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
-import { cellLoot, liveCord, unfilledRegion } from './scatter.ts';
+import { liveCord, unfilledRegion } from './scatter.ts';
 
 const AISLE = CELL_SCALE.doorway;
 const DEPTH = 2;
@@ -98,7 +98,7 @@ export function buildMarket(brief: RegionBrief): BuiltRegion {
     throw new RangeError('Market spacing must be a whole number of cells, at least 4.');
   const roofed = brief.parameters?.roofed ?? true;
   if (typeof roofed !== 'boolean') throw new TypeError('Market roofed must be true or false.');
-  if (!createFillMask(brief).cells.length) return unfilledRegion(brief, CHANNEL.loot);
+  if (!createFillMask(brief).cells.length) return unfilledRegion(brief);
   const coordinator = liveCord(brief, 'Market'), staged = coordinator.stage(), canvas = staged.canvas;
   const size = brief.cellSize, bounds = createRegionMask(brief).bounds;
   const alongX = bounds.w >= bounds.h, length = Math.min(4, spacing - AISLE);
@@ -131,14 +131,12 @@ export function buildMarket(brief: RegionBrief): BuiltRegion {
       throw new Error('Market stall failed its canvas commit.');
   }
   const stalls = staged.flush().filter(Boolean).length;
-  if (!stalls) return unfilledRegion(brief, CHANNEL.loot);
+  if (!stalls) return unfilledRegion(brief);
   const elements = [...coordinator.elements];
 
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 600, 1, 4) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 10) },
-      ])
-    : cellLoot(brief, createRegionMask(brief), elements.flatMap(e => elementShapes(e, true)), CHANNEL.loot);
+  const loot = placeExplicitLoot(brief, elements, [
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 600, 1, 4) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 10) },
+  ]);
   return builtRegion(brief, elements, loot, [], { stalls, awnings: roofed ? stalls : 0 });
 }

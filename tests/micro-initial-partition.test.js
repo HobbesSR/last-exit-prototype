@@ -4,7 +4,7 @@ import { prepareDelegation, prepareInitialPartition, validateBriefPartition } fr
 
 const cells = (x, width) => Array.from({ length: width * 6 }, (_, i) => ({ x: x + i % width, y: Math.floor(i / width) }));
 const brief = (id, owned, portals = []) => ({ id, seed: id === 'parent' ? 7 : 19, type: 'open', cellSize: 40,
-  cells: owned, zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: owned }], portals });
+  cells: owned, zones: [{ tier: 1, bonus: 0, cells: owned }], portals });
 const crossing = { id: 'authored-frontage', axis: 'v', x: 3, y: 2, length: 2 };
 const parent = brief('parent', cells(0, 6));
 const left = brief('planner/left', cells(0, 3), [crossing]);

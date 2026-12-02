@@ -21,8 +21,8 @@ import { makeZones } from "./zones.ts";
 
 /** The tier zones a layout's params give (`makeZones`), in cell units. */
 export function chainZones(params: ChainParams): Zone[] {
-  return makeZones(params).map(({ id, tier, bonus, lootChance, cells: [x0, y0, x1, y1] }) =>
-    ({ id, tier, bonus, lootChance, cells: { x0, y0, x1, y1 } }));
+  return makeZones(params).map(({ id, tier, bonus, cells: [x0, y0, x1, y1] }) =>
+    ({ id, tier, bonus, cells: { x0, y0, x1, y1 } }));
 }
 
 /** A layout portal as a brief carries it: its run and id, without the regions on each side. */
@@ -152,7 +152,7 @@ export const briefs: MacroStages["briefs"] = (layout, resolved, layoutRegions, z
       if (list) list.push(cell); else zoned.set(zone, [cell]);
     }
     const zoneContext: ZoneContext[] = zones.filter((zone) => zoned.has(zone))
-      .map((zone) => ({ tier: zone.tier, bonus: zone.bonus, lootChance: zone.lootChance, cells: zoned.get(zone)! }));
+      .map((zone) => ({ tier: zone.tier, bonus: zone.bonus, cells: zoned.get(zone)! }));
 
     const brief: RegionBrief = {
       id: region.id,
@@ -168,9 +168,6 @@ export const briefs: MacroStages["briefs"] = (layout, resolved, layoutRegions, z
     const hints = hintedRuns(cells, resolved, owners, self);
     if (hints.length) brief.hints = hints;
     if (rule.params) brief.parameters = { ...rule.params };
-    if (library.lootContainers === true && brief.parameters?.lootContainers === undefined) {
-      brief.parameters = { ...brief.parameters, lootContainers: true };
-    }
     if (rule.coreElements) brief.coreElements = Object.fromEntries(Object.entries(rule.coreElements).map(([kind, count]) =>
       [kind, resolveCount(count, layout.params)])) as Partial<Record<CoreElementKind, number>>;
     return brief;

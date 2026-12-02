@@ -11,7 +11,7 @@ import { cellsOf } from './helpers/cells.js';
 
 const S = 40;
 const make = (cells, extra = {}) => ({ id: 'wings', seed: 7, type: 'hall', cellSize: S, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 1, cells }], portals: [], ...extra });
+  zones: [{ tier: 3, bonus: 0, cells }], portals: [], ...extra });
 const wing = r => r.elements.filter(e => e.label.startsWith('hall-wing-'));
 const hall = r => r.elements.filter(e => e.label === 'hall' || e.label.startsWith('hall-wing-'));
 const extent = e => [e.x / S, e.y / S, e.template.w / S, e.template.h / S];

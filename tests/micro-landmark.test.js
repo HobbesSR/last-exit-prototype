@@ -87,7 +87,7 @@ test('the block district generates landmark lots from a seeded plan', () => {
   const cells = [];
   for (let y = 0; y < 30; y++) for (let x = 0; x < 40; x++) cells.push({ x, y });
   const brief = { id: 'block-landmarks', seed: 1, type: 'block', cellSize: SIZE, cells,
-    zones: [{ tier: 2, bonus: 0, lootChance: 0.04, cells }],
+    zones: [{ tier: 2, bonus: 0, cells }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 12, length: 3 }, { id: 'east', axis: 'v', x: 40, y: 12, length: 3 }] };
   const plan = planBlock(brief);
   assert.ok(plan.lots.some(lot => lot.type === 'landmark'), 'a landmark lot is planned');

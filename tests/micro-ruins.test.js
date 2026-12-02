@@ -1,3 +1,4 @@
+import { lootShape, nakedSites } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -8,7 +9,7 @@ import { circle } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
 import { briefOf, SIZE, SMALL_MASKS } from './helpers/region-masks.js';
 
-const brief = briefOf('ruins', 0.5);
+const brief = briefOf('ruins');
 
 /** A yard, a wide field, an L, and a ring around a hole, with portals on several sides (shared with hall). */
 const MASKS = SMALL_MASKS;
@@ -56,10 +57,9 @@ test('every room keeps a doorway, so nothing is sealed off from a contestant', (
     // No decay: every wall but the doorways stands, the hardest case for getting in.
     // Loot on every cell marks the free ground, rooms' insides included.
     const input = brief(name, seed, cells, portals, { density: 1, decay: 0 });
-    input.zones[0].lootChance = 1;
     const result = buildRegion(input), mask = createRegionMask(input), access = createAccessMask(input), shapes = blockers(result);
     const from = portalStands(input)[0].points[0];
-    for (const site of result.loot.filter((_, i) => i % 7 === 0))
+    for (const site of nakedSites(result.loot).filter((_, i) => i % 7 === 0))
       assert.ok(findRegionRoute(access, shapes, from, site, radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
   }
 });
@@ -67,14 +67,14 @@ test('every room keeps a doorway, so nothing is sealed off from a contestant', (
 test('ruins roll loot by zone and keep every site clear of geometry', () => {
   const [cells, portals] = MASKS.field;
   const input = brief('field', 11, cells, portals, { density: 1, decay: 0.5 });
-  input.zones = [{ tier: 2, bonus: 0, lootChance: 1, cells: cells.filter(c => c.y < 9) },
-    { tier: 5, bonus: 0, lootChance: 0, cells: cells.filter(c => c.y >= 9) }];
+  input.zones = [{ tier: 2, bonus: 0, cells: cells.filter(c => c.y < 9) },
+    { tier: 5, bonus: 0, cells: cells.filter(c => c.y >= 9) }];
   const result = buildRegion(input), mask = createRegionMask(input), shapes = blockers(result);
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).lootRadius;
   assert.ok(result.loot.length > 0);
   for (const site of result.loot) {
-    assert.ok(site.tier === 2 && site.y < 9 * SIZE);
-    const disc = circle(site.x, site.y, radius);
+    assert.ok(typeof site.table === 'string');
+    const disc = lootShape(site, radius);
     assert.ok(mask.contains(disc));
     assert.ok(shapes.every(shape => !shapesOverlap(disc, shape)));
   }

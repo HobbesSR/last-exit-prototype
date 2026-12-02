@@ -26,7 +26,7 @@ function entries() {
   for (const type of Object.keys(REGION_TYPES)) for (const [shape, cells] of Object.entries(shapes)) for (const seed of seeds) {
     const key = `${type}/${shape}/${seed}`;
     const brief = { id: key, seed, type, cellSize: 40, cells, portals: [],
-      zones: [{ tier: 3, bonus: 0, lootChance: 0.4, cells }] };
+      zones: [{ tier: 3, bonus: 0, cells }] };
     try { out[key] = digest(buildRegion(brief)); }
     catch (error) { out[key] = { error: error instanceof Error ? error.message : String(error) }; }
   }

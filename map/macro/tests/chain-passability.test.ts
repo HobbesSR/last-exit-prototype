@@ -30,7 +30,7 @@ function library(a: PassabilityPrescription | undefined, b: PassabilityPrescript
 }
 const layout: Layout = { seed: "passability", library: "hand", setPieces: [],
   params: { mode: "playground", zoneWidth: 1, zoneHeight: 1, exitCount: 1, contestantCount: 1,
-    hunterCount: 1, lootChance: 0, lootTierStep: 0 },
+    hunterCount: 1 },
   slots: [{ col: 0, row: 0, design: "left", orientation: 0 }, { col: 1, row: 0, design: "right", orientation: 0 }] };
 function grid(right = ["right"]): WfcGrid {
   return [{ x: 0, y: 0, domain: [option("left")], links: [] },

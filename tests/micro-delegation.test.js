@@ -15,8 +15,8 @@ const policy = extra => ({ receiving: () => null, ...extra });
 const offer = (key, owned, extra = {}) => ({ key, cells: owned, type: 'open', ...extra });
 function brief(owned = cells(0, 0, 9, 6), extra = {}) {
   return { id: 'parent', seed: 271, type: 'hut', cellSize: 40, cells: owned,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: owned.filter(c => c.x < 5) },
-      { tier: 3, bonus: 2, lootChance: 0.25, cells: owned.filter(c => c.x >= 5) }].filter(z => z.cells.length),
+    zones: [{ tier: 1, bonus: 0, cells: owned.filter(c => c.x < 5) },
+      { tier: 3, bonus: 2, cells: owned.filter(c => c.x >= 5) }].filter(z => z.cells.length),
     portals: [], ...extra };
 }
 const allBriefs = result => [result.retained, ...result.children.map(c => c.brief)];

@@ -3,7 +3,7 @@ import { cellsOf } from './cells.js';
 /** The block fixtures that micro-block's tests share. */
 export const SIZE = 40;
 export const brief = (id, seed, cells, portals) => ({ id, seed, type: 'block', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 0.3, cells }], portals });
+  zones: [{ tier: 3, bonus: 0, cells }], portals });
 
 /** A wide field, an L, a ring around a hole and a deep block, with portals on several sides. */
 export const MASKS = {

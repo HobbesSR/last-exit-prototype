@@ -8,7 +8,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for `departure` extraction thresholds & hunter launch apparatus (11.1 §5.2, §5.5, 54).
@@ -174,19 +174,17 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
       } : {}),
     };
   } : undefined;
-  const { elements, loot: legacyLoot } = coverAround(brief, [
+  const { elements } = coverAround(brief, [
     ...exits.map(point => ({ ...point, radius: clearance.contestant })),
     ...hunters.map(point => ({ ...point, radius: clearance.hunter })),
   ], root, {
     pieceAppearance: (_piece, index) => index % 2 === 0 ? DEPARTURE_CIVIC_COVER_APPEARANCE : DEPARTURE_HUNTER_RIG_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),
   });
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 320, 1, 2) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 4) },
-      ], { coreElements })
-    : legacyLoot;
+  const loot = placeExplicitLoot(brief, elements, [
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 320, 1, 2) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 4) },
+  ], { coreElements });
 
   return builtRegion(brief, elements, loot, coreElements);
 }

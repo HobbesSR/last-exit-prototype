@@ -7,7 +7,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for `arrival` civic transit plazas (11.1 §5.2, §5.5, 54).
@@ -149,15 +149,13 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
       },
     };
   } : undefined;
-  const { elements, loot: legacyLoot } = coverAround(brief, points.map(point => ({ ...point, radius })), root, {
+  const { elements } = coverAround(brief, points.map(point => ({ ...point, radius })), root, {
     pieceAppearance: () => ARRIVAL_COVER_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),
   });
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        { id: 'starter', table: 'starter', labels: ['weapon', 'consumable'], spots: ['alcove', 'cover'], count: Math.min(2, Math.max(1, Math.floor(points.length / 4))) },
-      ], { coreElements })
-    : legacyLoot;
+  const loot = placeExplicitLoot(brief, elements, [
+    { id: 'starter', table: 'starter', labels: ['weapon', 'consumable'], spots: ['alcove', 'cover'], count: Math.min(2, Math.max(1, Math.floor(points.length / 4))) },
+  ], { coreElements });
 
   return builtRegion(brief, elements, loot, coreElements);
 }

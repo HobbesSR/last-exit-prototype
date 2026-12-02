@@ -7,7 +7,7 @@
 // joined player would not, so this is the bot room's cost plus the views.
 //
 // --size=12x6 --content=<id> --seed --ticks --rooms --clients=<player views> --spectators --no-record
-// --arena-9 uses the frozen 12x6 seed-9 arena; --loot-containers enables experimental containers on generated maps.
+// --arena-9 uses the frozen 12x6 seed-9 arena.
 // --wire-key=none projects internal IDs; by default each room draws a key, as production does (#1164).
 // --tile=CxR repeats the --size map on a CxR grid at the same density (tests/helpers/tile-map.js), for sizes the
 // protocol does not serve. --out=<file.json> keeps the raw per-tick series.
@@ -42,7 +42,7 @@ import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 
 const args = cliArgs();
 const number = (key, fallback) => Number(args.get(key) ?? fallback);
-const frozenArena = args.has('arena-9'), lootContainers = args.has('loot-containers');
+const frozenArena = args.has('arena-9');
 const seed = number('seed', frozenArena ? 9 : 4217), ticks = number('ticks', DURATION), roomCount = number('rooms', 1);
 const clients = number('clients', 1), spectators = number('spectators', 0), recording = !args.has('no-record');
 const budget = 1000 / HZ;
@@ -50,10 +50,10 @@ const [zoneWidth, zoneHeight] = (args.get('size') ?? (frozenArena ? '12x6' : zon
 const size = liveZoneSize({ zoneWidth, zoneHeight });
 if (!size) { console.error(`--size must be one of ${LIVE_ZONE_SIZES.map(zoneSizeName).join(', ')}`); process.exit(2); }
 const [columns, rows] = (args.get('tile') ?? '1x1').split('x').map(Number);
-if (frozenArena && (seed !== 9 || zoneSizeName(size) !== '12x6' || roomCount !== 1 || columns !== 1 || rows !== 1 || lootContainers))
-  throw new Error('--arena-9 requires one untiled 12x6 room, seed 9, without --loot-containers');
-if (args.has('maps-cache') && (frozenArena || lootContainers))
-  throw new Error('--maps-cache supports standard generated maps; remove it to use --arena-9 or --loot-containers');
+if (frozenArena && (seed !== 9 || zoneSizeName(size) !== '12x6' || roomCount !== 1 || columns !== 1 || rows !== 1 ))
+  throw new Error('--arena-9 requires one untiled 12x6 room, seed 9');
+if (args.has('maps-cache') && (frozenArena ))
+  throw new Error('--maps-cache supports standard generated maps; remove it to use --arena-9');
 const label = columns * rows > 1 ? `${zoneWidth * columns}x${zoneHeight * rows} (${zoneSizeName(size)} tiled ${columns}x${rows})` : zoneSizeName(size);
 const baseContent = contentById(args.get('content') ?? CONTENT_ID);
 // Reuse one production-worker map for sequential comparisons, as frame-hashes and room-startup do.
@@ -80,7 +80,7 @@ function population(match) {
 }
 async function buildRoom(i) {
   const entry = cache ? structuredClone(cache.maps[seed + i - cache.seed]) : undefined;
-  let map = arena ? structuredClone(arena.map) : entry?.map ?? generateLiveMap(seed + i, baseContent, size, undefined, { lootContainers });
+  let map = arena ? structuredClone(arena.map) : entry?.map ?? generateLiveMap(seed + i, baseContent, size);
   if (arena) attachPortalGraph(map, structuredClone(arena.graph));
   if (entry?.navigation) attachPortalGraph(map, entry.navigation);
   for (const packed of entry?.tiles ?? []) adoptPackedTiles(map, packed);
@@ -233,7 +233,7 @@ if (heap) {
 const contention = lock.contention();
 lock.release();
 const result = {
-  meta: { seed, content: baseContent.id, size: label, frozenArena, lootContainers, rooms: roomCount, clients, spectators, recording, ticks: completed, node: process.version,
+  meta: { seed, content: baseContent.id, size: label, frozenArena, rooms: roomCount, clients, spectators, recording, ticks: completed, node: process.version,
     items: rooms.map(r => r.items), obstacles: rooms.map(r => r.obstacles), tilesMs: rooms.map(r => r.tilesMs), populations: rooms.map(r => r.populations) },
   tick: { ...tickStats, over: over.length }, stages, over,
   run: { wallMs, cpuMs: (cpu.user + cpu.system) / 1000, userCpuMs: cpu.user / 1000, systemCpuMs: cpu.system / 1000, contention },

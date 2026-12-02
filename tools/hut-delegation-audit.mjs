@@ -39,8 +39,8 @@ function options(argv) {
 
 const rectangle = (w, h, keep = () => true) => Array.from({ length: w * h }, (_, n) => ({ x: n % w, y: Math.floor(n / w) }))
   .filter(({ x, y }) => keep(x, y));
-const briefOf = (id, cells, portals, seed, lootChance = 0.5) => ({ id, seed, type: 'hut', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance, cells }], portals });
+const briefOf = (id, cells, portals, seed) => ({ id, seed, type: 'hut', cellSize: SIZE, cells,
+  zones: [{ tier: 3, bonus: 0, cells }], portals });
 
 const CASES = [
   { id: 'small-6x6', cells: rectangle(6, 6), portals: [{ id: 'south', axis: 'h', x: 1, y: 6, length: 2 }] },
@@ -49,7 +49,7 @@ const CASES = [
   ] },
   { id: 'concave-yard-28x12', cells: rectangle(28, 12, (x, y) => y < 8 || x < 18), portals: [
     { id: 'north', axis: 'h', x: 2, y: 0, length: 3 }, { id: 'west', axis: 'v', x: 0, y: 7, length: 3 },
-  ], lootChance: 0 },
+  ] },
   { id: 'ell-12x12', cells: rectangle(12, 12, (x, y) => y < 6 || x < 6), portals: [
     { id: 'east', axis: 'v', x: 12, y: 2, length: 2 }, { id: 'south', axis: 'h', x: 1, y: 12, length: 3 },
     { id: 'corner', axis: 'h', x: 7, y: 6, length: 4 },
@@ -144,7 +144,7 @@ async function directAudit(seedCount) {
       const beforeSamples = [], afterSamples = [];
       const delegation = emptyDelegation(), preparation = emptyPreparationAudit(), preparationTimes = [];
       for (let seed = 1; seed <= seedCount; seed++) {
-        const brief = briefOf(shape.id, shape.cells, shape.portals, seed, shape.lootChance ?? 0.5);
+        const brief = briefOf(shape.id, shape.cells, shape.portals, seed);
         let started = performance.now();
         const before = baseline.buildHut(brief);
         beforeSamples.push(resultSummary(before, performance.now() - started));

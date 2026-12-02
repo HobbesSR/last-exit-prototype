@@ -1,3 +1,4 @@
+import { lootShape, nakedSites } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -9,7 +10,7 @@ import { bounds, circle } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
 import { briefOf, SIZE, SMALL_MASKS } from './helpers/region-masks.js';
 
-const brief = briefOf('hall', 0.5);
+const brief = briefOf('hall');
 
 /** A yard, a wide field, an L, and a ring around a hole, with portals on several sides (shared with ruins). */
 const MASKS = SMALL_MASKS;
@@ -102,7 +103,7 @@ test('a roofed hall walls its hints, and its lone pillar stands where the cord p
   const cells = cellsOf(8, 6);
   const portals = [{ id: 'west', axis: 'v', x: 0, y: 2, length: 2 }, { id: 'east', axis: 'v', x: 8, y: 2, length: 2 }];
   const result = buildRegion({ ...brief('hinted', 1, cells, portals, { roofed: true }),
-    zones: [{ tier: 3, bonus: 0, lootChance: 0, cells }], hints: [{ axis: 'h', x: 0, y: 0, length: 8 }] });
+    zones: [{ tier: 3, bonus: 0, cells }], hints: [{ axis: 'h', x: 0, y: 0, length: 8 }] });
   // A frozen route once took the pillar away; the live cord bends round it (#787).
   assert.deepEqual([result.manifest.structures, result.manifest.pillars, result.manifest.hintWalls], [1, 1, 1]);
   assert.equal(result.elements[0].template.encloses, true);
@@ -112,10 +113,9 @@ test('every aisle is open to a contestant', () => {
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).clearance.contestant;
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS.slice(0, 3)) {
     const input = brief(name, seed, cells, portals, { spacing: 4 });
-    input.zones[0].lootChance = 1;
     const result = buildRegion(input), access = createAccessMask(input), shapes = blockers(result);
     const from = portalStands(input)[0].points[0];
-    for (const site of result.loot.filter((_, i) => i % 7 === 0))
+    for (const site of nakedSites(result.loot).filter((_, i) => i % 7 === 0))
       assert.ok(findRegionRoute(access, shapes, from, site, radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
   }
 });
@@ -123,14 +123,14 @@ test('every aisle is open to a contestant', () => {
 test('halls roll loot by zone and keep every site clear of pillars', () => {
   const [cells, portals] = MASKS.field;
   const input = brief('field', 11, cells, portals);
-  input.zones = [{ tier: 2, bonus: 0, lootChance: 1, cells: cells.filter(c => c.y < 9) },
-    { tier: 5, bonus: 0, lootChance: 0, cells: cells.filter(c => c.y >= 9) }];
+  input.zones = [{ tier: 2, bonus: 0, cells: cells.filter(c => c.y < 9) },
+    { tier: 5, bonus: 0, cells: cells.filter(c => c.y >= 9) }];
   const result = buildRegion(input), mask = createRegionMask(input), shapes = blockers(result);
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).lootRadius;
   assert.ok(result.loot.length > 0);
   for (const site of result.loot) {
-    assert.ok(site.tier === 2 && site.y < 9 * SIZE);
-    const disc = circle(site.x, site.y, radius);
+    assert.ok(typeof site.table === 'string');
+    const disc = lootShape(site, radius);
     assert.ok(mask.contains(disc));
     assert.ok(shapes.every(shape => !shapesOverlap(disc, shape)));
   }

@@ -16,7 +16,7 @@ const cells = cellsOf(32, 24);
 const portals = [{ id: 'west', axis: 'v', x: 0, y: 9, length: 3 },
   { id: 'east', axis: 'v', x: 32, y: 12, length: 3 }];
 const brief = (owned = cells, density = 0.8, shed = 1) => ({ id: 'plant-infill', seed: 7, type: 'plant', cellSize: SIZE,
-  cells: owned, zones: [{ tier: 3, bonus: 0, lootChance: 1, cells: owned }], portals, parameters: { density, shed } });
+  cells: owned, zones: [{ tier: 3, bonus: 0, cells: owned }], portals, parameters: { density, shed } });
 const crates = result => result.elements.filter(e => e.label.startsWith('plant-infill-crate-'));
 const primary = result => result.elements.filter(e => !e.label.startsWith('plant-infill-crate-'));
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -90,7 +90,7 @@ test('plant infill retains primary-accessible side lobes across narrow necks', (
     const entrances = [{ id: 'west', axis: 'v', x: 0, y: 10, length: 2 },
       ...multiple ? [{ id: 'north', axis: 'h', x: 5, y: 0, length: 2 }] : []];
     const input = { ...brief(owned, 0.8, 0), seed, portals: entrances,
-      zones: [{ tier: 3, bonus: 0, lootChance: 0.4, cells: owned }] };
+      zones: [{ tier: 3, bonus: 0, cells: owned }] };
     const result = buildRegion(input), access = createAccessMask(input), start = portalStands(input)[0].points[0];
     const original = primary(result).flatMap(e => elementShapes(e));
     const final = result.elements.flatMap(e => elementShapes(e));

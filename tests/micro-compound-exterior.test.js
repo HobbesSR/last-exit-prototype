@@ -1,3 +1,4 @@
+import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -69,7 +70,7 @@ for (const name of ['field', 'ell']) test(`${name} exterior house has clear bypa
   }
   const lootRadius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).lootRadius;
   assert.ok(result.loot.length, 'the exclusion check exercises generated loot');
-  for (const loot of result.loot) assert.ok(placed.every(s => !shapesOverlap(circle(loot.x, loot.y, lootRadius), s)), 'loot clears all walls and doors');
+  for (const loot of result.loot) assert.ok(placed.every(s => !shapesOverlap(lootShape(loot, lootRadius), s)), 'loot clears all walls and doors');
 });
 
 test('an odd-width fallback retains every collar cell and reachable exterior standing point', () => {
@@ -120,8 +121,8 @@ test('compact yard declines an exterior house', () => {
 // because it passed with that sort and the mask's both removed (#822).
 test('outbuilding is deterministic under reversed cells, portals and zones', () => {
   const input = make('field');
-  input.zones = [{ tier: 1, bonus: 0, lootChance: 0.2, cells: input.cells.filter(c => c.x < 20) },
-    { tier: 2, bonus: 0, lootChance: 0.3, cells: input.cells.filter(c => c.x >= 20) }];
+  input.zones = [{ tier: 1, bonus: 0, cells: input.cells.filter(c => c.x < 20) },
+    { tier: 2, bonus: 0, cells: input.cells.filter(c => c.x >= 20) }];
   const first = buildRegion(input), reversed = buildRegion({ ...input, cells: [...input.cells].reverse(), portals: [...input.portals].reverse(),
     zones: [...input.zones].reverse().map(z => ({ ...z, cells: [...z.cells].reverse() })) });
   assert.ok(first.elements.some(e => e.label === 'compound-outbuilding'));

@@ -20,7 +20,8 @@ test('params take the game defaults, and refuse what placement cannot use', () =
   assert.deepEqual(chainParams({ exits: '3', contestants: 24 }), { ...chainParams(), exitCount: 3, contestantCount: 24 });
   assert.throws(() => chainParams({ mode: 'arena' }), /mode must be game or playground/);
   assert.throws(() => chainParams({ zoneWidth: 2.5 }), /zoneWidth must be a whole number/);
-  assert.throws(() => chainParams({ lootChance: -1 }), /lootChance must be a number of at least 0/);
+  assert.throws(() => chainParams({ lootChance: 0.1 }), /lootChance is not a map param/);
+  assert.throws(() => chainParams({ lootTierStep: 0.1 }), /lootTierStep is not a map param/);
   assert.throws(() => chainParams({ columns: 4 }), /columns is not a map param/);
   assert.throws(() => generate('x', SMALL, { version: 2 }), /invalid library/);
 });

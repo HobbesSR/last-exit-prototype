@@ -38,8 +38,7 @@ function contractErrors(brief: RegionBrief): string[] {
   if (!brief.cells.length) return [...errors, "cells"];
   const cells = new Set(brief.cells.map(key)), zoned = new Set<string>();
   for (const zone of brief.zones) {
-    if (!Number.isInteger(zone.tier) || zone.tier < 1 || zone.tier > 5 || !Number.isInteger(zone.bonus) || zone.bonus < 0
-      || !(zone.lootChance >= 0 && zone.lootChance <= 1)) errors.push(`zone ${zone.tier}/${zone.bonus}`);
+    if (!Number.isInteger(zone.tier) || zone.tier < 1 || zone.tier > 5 || !Number.isInteger(zone.bonus) || zone.bonus < 0) errors.push(`zone ${zone.tier}/${zone.bonus}`);
     for (const cell of zone.cells) {
       if (!cells.has(key(cell)) || zoned.has(key(cell))) errors.push(`zone cell ${key(cell)}`);
       zoned.add(key(cell));
@@ -153,8 +152,8 @@ test("a hand-placed brief has global cells, its class rule's parameters, and the
   // The open side holds the same portal, so both briefs name it alike.
   assert.deepEqual(list.find((b) => b.id === "open@6,6")!.portals, hut.portals);
   // Zone 1,1 is tier 2, bonus 1 in the five-by-five zone grid.
-  assert.deepEqual(hut.zones.map(({ tier, bonus, lootChance }) => ({ tier, bonus, lootChance })),
-    [{ tier: 2, bonus: 1, lootChance: GAME.lootChance + GAME.lootTierStep }]);
+  assert.deepEqual(hut.zones.map(({ tier, bonus }) => ({ tier, bonus })),
+    [{ tier: 2, bonus: 1 }]);
   assert.deepEqual(list.map(contractErrors), [[], []]);
 });
 

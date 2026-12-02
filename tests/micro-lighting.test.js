@@ -28,7 +28,7 @@ function fixture(seedOffset = 0) {
     const built = region(`region-${String(index).padStart(2, '0')}`, index + 11 + seedOffset, types[index], cells, extra);
     if (index === 0) {
       built.elements.push({ label: 'test-hut', x: 12000, y: 6000, template: HUT });
-      built.loot.push({ x: 12125, y: 6125, tier: 1 });
+      built.loot.push({ x: 12125, y: 6125, table: 'general' });
     }
     regions.push(built);
   }

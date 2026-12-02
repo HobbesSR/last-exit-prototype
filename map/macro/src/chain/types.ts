@@ -41,9 +41,6 @@ export interface ChainParams {
   contestantCount: number;
   /** Resolves a core element count of `hunterCount`: one hunter spawn per hunter (52). */
   hunterCount: number;
-  /** Loot chance in tier 1, and the step added per tier above it. */
-  lootChance: number;
-  lootTierStep: number;
 }
 
 export type Orientation = 0 | 90 | 180 | 270;
@@ -65,7 +62,6 @@ export interface Zone {
   id: string;
   tier: number;
   bonus: number;
-  lootChance: number;
   cells: CellBounds;
 }
 

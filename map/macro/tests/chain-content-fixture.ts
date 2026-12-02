@@ -23,7 +23,7 @@ export const SIZES = [
 
 type Size = typeof SIZES[number];
 const gameParams = (library: ChainLibrary): ChainParams => ({
-  zoneWidth: library.zoneWidth, zoneHeight: library.zoneHeight, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0.04, lootTierStep: 0.09,
+  zoneWidth: library.zoneWidth, zoneHeight: library.zoneHeight, exitCount: 2, contestantCount: 8, hunterCount: 3,
 });
 
 export function checkGameLayouts({ library: LIBRARY, quotas: QUOTAS, seeds }: Size): void {

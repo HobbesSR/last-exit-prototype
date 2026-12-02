@@ -12,7 +12,7 @@ function brief(type = 'depot', seed = 4217) {
   const cells = [];
   for (let y = 0; y < 18; y++) for (let x = 0; x < 24; x++) cells.push({ x, y });
   return { id: 'r1', seed, type, cellSize: 40, cells,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0.5, cells: cells.filter(c => c.x < 12) }, { tier: 3, bonus: 1, lootChance: 1, cells: cells.filter(c => c.x >= 12) }],
+    zones: [{ tier: 1, bonus: 0, cells: cells.filter(c => c.x < 12) }, { tier: 3, bonus: 1, cells: cells.filter(c => c.x >= 12) }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'east', axis: 'v', x: 24, y: 8, length: 3 }] };
 }
 const blockersOf = result => result.elements.flatMap(e => elementShapes(e));
@@ -116,14 +116,15 @@ test('portal stands cover the whole portal from inside the region', () => {
   assert.equal(portalStands({ ...brief(), portals: [{ id: 'short', axis: 'v', x: 0, y: 2, length: 1 }] })[0].points.length, 0);
 });
 
-test('loot follows each cell\'s zone: its chance, then its tier', () => {
-  const chance = lootChance => brief().zones.map(z => ({ ...z, lootChance }));
+test('loot sites name a table and lie inside the region', () => {
   let looted = 0;
   for (const type of Object.keys(REGION_TYPES)) for (const seed of [1, 2]) {
-    assert.deepEqual(buildRegion({ ...brief(type, seed), zones: chance(0) }).loot, [], `${type} seed ${seed}`);
-    const result = buildRegion(brief(type, seed));
-    for (const spot of result.loot) assert.equal(spot.tier, spot.x < 480 ? 1 : 3, `${type} seed ${seed}`);
-    looted += result.loot.length;
+    const input = brief(type, seed), cells = new Set(input.cells.map(c => `${c.x},${c.y}`));
+    for (const spot of buildRegion(input).loot) {
+      assert.equal(typeof spot.table, 'string', `${type} seed ${seed}`);
+      assert.ok(cells.has(`${Math.floor(spot.x / 40)},${Math.floor(spot.y / 40)}`), `${type} seed ${seed} site is in the region`);
+      looted++;
+    }
   }
   assert.ok(looted > 0, 'the briefs exercise loot');
 });

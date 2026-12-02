@@ -5,7 +5,7 @@ import { canonicalDelegationBrief, canonicalPreparedDelegationBrief, prepareDele
 
 const brief = () => ({
   id: 'one', type: 'open', seed: 7, cellSize: 40, cells: [{ x: 0, y: 0 }],
-  zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: [{ x: 0, y: 0 }] }], portals: [],
+  zones: [{ tier: 1, bonus: 0, cells: [{ x: 0, y: 0 }] }], portals: [],
 });
 
 test('dispatch and delegation reject invalid scales and portal placement before execution', () => {
@@ -36,7 +36,7 @@ test('dispatch and delegation reject invalid scales and portal placement before 
 
 test('dispatch preserves input order while delegation alone canonicalizes and derives margins', () => {
   const cells = [{ x: 1, y: 0 }, { x: 0, y: 0 }];
-  const zone = { tier: 1, bonus: 0, lootChance: 0 };
+  const zone = { tier: 1, bonus: 0 };
   const input = { ...brief(), cells, zones: cells.map(c => ({ ...zone, cells: [c] })),
     portals: [{ id: 'short', axis: 'h', x: 0, y: 0, length: 1 }] };
   const before = structuredClone(input);

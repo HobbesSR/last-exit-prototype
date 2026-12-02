@@ -2073,7 +2073,7 @@ try {
   for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) {
     const cells = Array.from({ length: 100 }, (_, i) => ({ x: col * 10 + i % 10, y: row * 10 + Math.floor(i / 10) }));
     lightingRegions.push(buildLightingRegion({ id: `lighting-${col}-${row}`, seed: 771, type: ['open', 'park', 'rubble'][col],
-      cellSize: 40, cells, zones: [{ tier: 2, bonus: 0, lootChance: 0, cells }], portals: [] }));
+      cellSize: 40, cells, zones: [{ tier: 2, bonus: 0, cells }], portals: [] }));
   }
   const lightingContext = createGenerationContext(771);
   stampLightingMap(lightingContext, composeLightingRegions(lightingRegions), { x: 0, y: 0 });

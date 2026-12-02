@@ -9,7 +9,7 @@ import { cellsOf } from './helpers/cells.js';
 
 const SIZE = 40;
 const brief = (id, seed, cells, portals) => ({ id, seed, type: 'checkpoint', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 0.4, cells }], portals });
+  zones: [{ tier: 3, bonus: 0, cells }], portals });
 
 const MASKS = {
   lane: [cellsOf(30, 6), [{ id: 'west', axis: 'v', x: 0, y: 1, length: 3 }, { id: 'east', axis: 'v', x: 30, y: 2, length: 3 }]],

@@ -1,3 +1,4 @@
+import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -11,7 +12,7 @@ import { cellsOf } from './helpers/cells.js';
 const size = 40;
 const cells = cellsOf(30, 30, (x, y) => y < 14 || x < 14);
 const brief = (seed = 7, owned = cells, extra = {}) => ({ id: 'ruins-infill', seed, type: 'ruins', cellSize: size, cells: owned,
-  zones: [{ tier: 3, bonus: 0, lootChance: 1, cells: owned }], portals: [],
+  zones: [{ tier: 3, bonus: 0, cells: owned }], portals: [],
   hints: [{ axis: 'h', x: 0, y: 0, length: 30 }], ...extra });
 const crates = r => r.elements.filter(e => e.label.startsWith('ruins-infill-crate-'));
 const primary = r => r.elements.filter(e => !e.label.startsWith('ruins-infill-crate-'));
@@ -56,7 +57,7 @@ test('infill respects all eligible slots, bypass rings, spacing, and loot cleara
     }
     const shapes = result.elements.flatMap(e => elementShapes(e, true));
     const radius = microMetrics({ cellSize: size, bodyProfile: 'cell' }).lootRadius;
-    for (const site of result.loot) assert.ok(shapes.every(shape => !shapesOverlap(circle(site.x, site.y, radius), shape)));
+    for (const site of result.loot) assert.ok(shapes.every(shape => !shapesOverlap(lootShape(site, radius), shape)));
   }
 });
 

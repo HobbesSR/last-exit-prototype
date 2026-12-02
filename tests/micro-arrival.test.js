@@ -10,7 +10,7 @@ import { cellsOf } from './helpers/cells.js';
 const SIZE = 40;
 const brief = (id, seed, cells, portals = [], extra = {}) => ({
   id, seed, type: 'arrival', cellSize: SIZE, cells,
-  zones: [{ tier: 2, bonus: 0, lootChance: 1, cells }], portals,
+  zones: [{ tier: 2, bonus: 0, cells }], portals,
   coreElements: { spawn: 8 }, ...extra,
 });
 const blockersOf = result => result.elements.flatMap(elementShapes);
