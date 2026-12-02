@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGameRecord, snapshot, playerView } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
+import { physicsBodyFields } from '../shared/simulation/projection-contract.ts';
+import { wireIds } from '../shared/simulation/wire-ids.ts';
 import { generatedMap } from './helpers/room-harness.js';
 
 test('unlisted internal fields stay out of own, other-player and directed frame projections', () => {
@@ -23,4 +25,46 @@ test('unlisted internal fields stay out of own, other-player and directed frame 
   }
   assert.equal(playerView(game, frame, me.id).self.inventory[0].ammo, 7);
   assert.equal(frame.players[0].serverSecret, 'private', 'projection does not edit recorded state');
+});
+
+test('immutable physics body projections are shared only for the same mapping and visibility', () => {
+  const vertices = [Object.freeze({ x: 1, y: 2 }), Object.freeze({ x: 3, y: 4 })];
+  const shape = Object.freeze({ kind: 'convex', vertices: Object.freeze(vertices) });
+  const body = Object.freeze({ id: 7, kind: 'prop', shape, x: 10, y: 20, angle: 0, vx: 4, vy: 5,
+    generation: 1, owner: Object.freeze({ kind: 'item', itemId: 9 }) });
+  const firstWire = wireIds([1, 2, 3, 4]), secondWire = wireIds([5, 6, 7, 8]);
+  const full = physicsBodyFields(body, true, firstWire);
+  const observed = physicsBodyFields(body, false, firstWire);
+  const other = physicsBodyFields(body, true, secondWire);
+  assert.strictEqual(physicsBodyFields(body, true, firstWire), full);
+  assert.strictEqual(physicsBodyFields(body, false, firstWire), observed);
+  assert.notStrictEqual(full, observed);
+  assert.notStrictEqual(full, other);
+  assert.equal(full.id, firstWire.id(body.id, 'body'));
+  assert.equal(full.owner.itemId, firstWire.id(body.owner.itemId, 'item'));
+  assert.equal(other.id, secondWire.id(body.id, 'body'));
+  assert.equal(other.owner.itemId, secondWire.id(body.owner.itemId, 'item'));
+  assert.equal(full.vx, 4);
+  assert.equal('vx' in observed, false);
+  assert.ok(Object.isFrozen(full) && Object.isFrozen(full.owner) && Object.isFrozen(full.shape));
+  assert.ok(Object.isFrozen(full.shape.vertices) && full.shape.vertices.every(Object.isFrozen));
+});
+
+test('physics bodies with mutable nested data are reprojected', () => {
+  const vertex = { x: 1, y: 2 };
+  const vertices = [vertex];
+  const shape = Object.freeze({ kind: 'convex', vertices });
+  const owner = { kind: 'item', itemId: 9 };
+  const body = Object.freeze({ id: 7, kind: 'prop', shape, x: 10, y: 20, angle: 0, generation: 1, owner });
+  const first = physicsBodyFields(body);
+  vertex.x = 8; owner.itemId = 12;
+  const second = physicsBodyFields(body);
+  assert.notStrictEqual(first, second);
+  assert.equal(second.shape.vertices[0].x, 8);
+  assert.equal(second.owner.itemId, 12);
+  Object.freeze(owner); Object.freeze(vertices);
+  const third = physicsBodyFields(body);
+  vertex.x = 11;
+  assert.equal(physicsBodyFields(body).shape.vertices[0].x, 11);
+  assert.notStrictEqual(physicsBodyFields(body), third);
 });

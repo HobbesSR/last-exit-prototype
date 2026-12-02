@@ -1,5 +1,5 @@
 import type { NumericPhysicsBody, NumericPhysicsTether, NumericHookFlight, PhysicsGameplayState, PhysicsTetherView } from '../physics/types.ts';
-import type { GroundItem, ItemKey, PlayerIdx, Snapshot, Player, Vec2 } from '../types.ts';
+import type { BodyId, GroundItem, ItemKey, PlayerIdx, Snapshot, Player, Vec2 } from '../types.ts';
 import { physicsBodyFields, physicsHookFlightFields, physicsTetherFields } from './projection-contract.ts';
 import { bodyRadius } from '../physics/presentation-geometry.ts';
 import { wireIds, type WireIds } from './wire-ids.ts';
@@ -46,8 +46,11 @@ export function authorizePresentation(frame: Snapshot, viewer: (Player<ItemKey> 
     return !viewer || inRange({ x: body.x, y: body.y, radius: bodyRadius(body.shape) });
   });
   // Authorization reads internal IDs; only the projected records carry outward ones (#1164).
-  const ids = new Set(bodies.map(body => body.id));
-  const actorIds = new Set(bodies.filter(body => body.owner.kind === 'actor' && authorizedPlayers.has(body.owner.playerIdx)).map(body => body.id));
+  const ids = new Set<BodyId>(), actorIds = new Set<BodyId>();
+  for (const body of bodies) {
+    ids.add(body.id);
+    if (body.owner.kind === 'actor') actorIds.add(body.id);
+  }
   // Omit the whole tether when either endpoint is unauthorized. Never send hidden IDs/anchors.
   const tethers = (frame.tethers ?? []).filter(t => ids.has(t.a) && ids.has(t.b));
   const hookFlights = frame.hookFlights?.filter(hook => actorIds.has(hook.a) && inRange({ x: hook.x, y: hook.y }));
