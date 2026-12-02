@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createGame, disposePhysics, stateOf } from '../../shared/simulation.ts';
 import { stepGame } from '../../shared/simulation/tick.ts';
 import { contentById } from '../../shared/simulation/content.ts';
+import { itemCatalogue } from '../../shared/simulation/item-catalogue.ts';
+import { drawLoot, siteWeights } from '../../shared/simulation/loot-tables.ts';
 import { generatedMap } from '../helpers/room-harness.js';
 import { rounds } from '../helpers/rounds.js';
 import { withReloading } from '../helpers/reloading-content.js';
@@ -15,9 +17,15 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
   // The game is the start's arrangement until it is stepped; after that the rounds are the core's records.
   const total = g => ['pistol', 'rifle', 'shell'].reduce((n, family) => n + rounds(g, family), 0);
   const start = total(s);
-  // A container is rolled when opened (#1468 slice 3), so its item's rounds enter the match then: an item with an ID
-  // never seen before that no one dropped. A drop keeps its item's ID.
-  const known = new Set([...s.items.map(item => item.id), ...s.players.flatMap(p => (p.inventory ?? []).flatMap(item => item ? [item.id] : []))]);
+  // A container is rolled when opened (#1468 slice 3), so its rounds enter the match then. Each opening is credited
+  // with the roll the catalogue says it holds, not with what appeared, so an extra or overfilled item stays visible:
+  // a rolled weapon holds at most one magazine when reloading is on (`rust/core/src/tick/loot.rs`, `loot_of`).
+  const catalogue = itemCatalogue(s.content), opened = new Set();
+  const expectedRounds = index => {
+    const site = s.map.containers[index];
+    const item = drawLoot(catalogue, s.seed, site.id, siteWeights(s.map, site), site.labels);
+    return item?.kind === 'weapon' ? Math.min(item.spec.ammo, s.content.reloading.weapons[item.id].magazine) : 0;
+  };
   let reloads = 0, shots = 0, released = 0;
   for (let i = 0; i < 1500 && s.phase === 'live'; i++) {
     const tick = stepGame(s);
@@ -25,14 +33,11 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
       // The core emits one shot fact per spent round, including scattergun volleys.
       if (fact.kind === 'shotFired') shots++;
       else if (fact.kind === 'reloaded') reloads++;
-    }
-    const fresh = tick.changes.items.filter(e => !known.has(e.id));
-    if (fresh.length === 0) continue;
-    const state = stateOf(s), byId = new Map(state.items.map(item => [item.id, item]));
-    for (const e of fresh) {
-      const item = byId.get(e.id);
-      known.add(e.id);
-      if (item && item.droppedBy === undefined) released += total({ content: s.content, items: [item], players: [] });
+      else if (fact.kind === 'containerOpened') {
+        assert.equal(opened.has(fact.container), false, `container ${fact.container} opens once`);
+        opened.add(fact.container);
+        released += expectedRounds(fact.container);
+      }
     }
   }
   assert.ok(reloads > 0, 'some bot reloaded');

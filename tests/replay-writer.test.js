@@ -215,9 +215,12 @@ test('frames are written byte for byte as JSON.stringify writes them, with the g
   t.after(() => { if (!finished) writer.abort(); });
   const records = [];
   // Each frame waits for the last to drain, as a live room's tick gap lets it: the queue's size is not under test here,
-  // and a room's frames outgrow it when appended back to back (#1468 slice 3).
+  // and a room's frames outgrow it when appended back to back (#1468 slice 3). A worker that stops acknowledging
+  // fails the test at a deadline rather than hanging it.
   const append = async (state, commands) => {
-    while (writer.blocked && !writer.failed) await new Promise(resolve => setTimeout(resolve, 1));
+    const deadline = Date.now() + 4000;
+    while (writer.blocked && !writer.failed && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 1));
+    assert.equal(writer.blocked, false, 'the writer drained its queue before the deadline');
     records.push({ state, commands }); assert.equal(writer.append(state, commands), true);
   };
   assert.ok(s.map.gates.length, 'the game has gates to record');
