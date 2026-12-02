@@ -27,7 +27,7 @@ stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
 core tick and use the same archive contract below. Default content is `content-12` (#1303) under
-`last-exit-0.8-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
+`last-exit-0.9-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
@@ -220,8 +220,8 @@ update carries independent unchanged-gameplay/private-PhysicsWorld evidence.
 
 ## Physics rules version (#921)
 
-Every match built by `createGame` records the one physics rules version,
-`last-exit-0.8-physics`, and requires `actorPhysics`, `itemInstances`, `worldPhysics`,
+Every match built by `createGame` records the current physics rules version,
+`last-exit-0.9-physics`, and requires `actorPhysics`, `itemInstances`, `worldPhysics`,
 `hook`, `kits.hook` and `dynamicNavigation: true` (#976); legacy-mover matches recorded
 `last-exit-0.7`. Earlier schema 10+ recordings retain whichever physics features their content
 selected, identified in the header's content ID. Recordings written before
@@ -235,6 +235,13 @@ then comes from the header's embedded descriptor or the fallback in
 [22.7](22.7-content-and-presentation.md#recording-compatibility), and the stage sets
 are described in [42.12](archive/2026-11-27-pre-flip-evidence/42.12-physics-p2.md) to [42.19](archive/2026-11-27-pre-flip-evidence/42.19-physics-p8.md). The stage
 identities in the history below are as recorded at the time.
+
+For #1476, opening loose map loot and containers enter the solver asleep. The rules version advances
+from `last-exit-0.8-physics` to `last-exit-0.9-physics` because the new behavior can change a
+resimulated trace. Reconstruction requires the current rules version. Stored-frame playback remains
+available for older supported archives. Body capacity already has a field in the core setup codec,
+and sleep uses existing body state. Wire and recording schemas, the reader floor, and content IDs
+stay as before.
 
 Before #921, without a P2 character profile the explicit experimental factory pinned
 `last-exit-0.8-physics-1`; normal matches

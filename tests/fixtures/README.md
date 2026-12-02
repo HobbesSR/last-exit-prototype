@@ -3,7 +3,7 @@
 ## Physics behavior baseline (#920)
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the live engine does: `content-7` matches under
-`last-exit-0.8-physics`, built by `createGame`. It is `v8.serialize` of
+`last-exit-0.9-physics`, built by `createGame`. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 
@@ -25,7 +25,17 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1344-core-frames` builds frames from the core's output
+Current checkpoint `1476-opening-loot-asleep` captures #1476 under `last-exit-0.9-physics`.
+Opening map loot now enters asleep and live capacity is 2,048. This standalone recapture lets
+#1468 slice 3 validate its large maps ahead of #1463. The 20 scripted captures match the old
+fixture after normalizing the rules version. Both bot traces differ, and their match lengths and
+stored arenas match the preceding capture. The arenas' serialized SHA-256 is
+`be9ea312c4da5f9b390e49da96e9f724fc09f9fd9e5ebe8c99c764d9303a9ee5`. Gzip SHA-256
+`55bf7f4d324e4c305d1f9b8c2429ee59a5a4189e53d0c584f849fabb03d88bbc`. Scripted JSON
+SHA-256 `214cf3ecbe9477bc37d1d9067ee3e5ac14da9342a2533b159a0bcba6fe5544ba`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1476-opening-loot-asleep`.
+
+Previous checkpoint `1344-core-frames` builds frames from the core's output
 ([27.2](../../docs/27.2-tick-architecture.md#frames-3d3), recording schema 26), under Corey's 2026-11-25 decision that
 checks follow the architecture ([31](../../docs/31-verification.md#the-frozen-fixture)). The simulation is unchanged:
 each bot match runs the same ticks, and `tools/frame-continuity.mjs` showed the core's opening snapshot, every completed

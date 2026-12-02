@@ -332,7 +332,7 @@ impl Scenario {
     pub fn try_start(mut self, seed: u64, time_limit: Tick) -> Result<Match, ActorId> {
         let ids = Ids::from_state(&self.state);
         let sites = interaction::Sites::new(&self.state);
-        let mut bodies = Bodies::default();
+        let mut bodies = Bodies::for_opening(&self.state);
         for (id, spec) in self.body_specs {
             if let BodyId::Actor(actor) = id {
                 bodies.seed_actor(actor, spec, self.state.active(actor));

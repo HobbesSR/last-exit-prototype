@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-12` (#1303) under `last-exit-0.8-physics` rules: the physics engine, described in the
+`content-12` (#1303) under `last-exit-0.9-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -345,10 +345,11 @@ like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hoo
 clearance, so its own contents can land where it stands. Its body dimensions and mass are
 placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps
 whether each container is open (`TickFrames` records). A container lying in a doorway keeps a gate from closing, as a crate does. Containers count against
-the 128 live dynamic-body capacity (`DYNAMIC_BODY_CAPACITY`, [29.2](29.2-physics-state-networking.md#bounds)) for now. The setup refuses a map whose opening (active actors, placed items,
-props and containers) holds more moving bodies than that capacity (within the core's hard guard `MAX_DYNAMIC`, 1,024). The map payload sent to players never
+the 2,048 live dynamic-body capacity (`DYNAMIC_BODY_CAPACITY`, [29.2](29.2-physics-state-networking.md#bounds)). The setup refuses a map whose opening (active actors, placed items,
+props and containers) holds more moving bodies than that capacity. Opening containers and loose
+map loot start asleep when their bodies enter physics (#1476). The map payload sent to players never
 includes the container list or its rolls. A player learns of a container only through its body.
-#1469 measured what bodies cost (42.85). Raising the live capacity, and whether bodies far from activity leave the simulation, are #1476.
+#1469 measured what bodies cost (42.85). Admission under sustained body pressure remains open in #1301.
 
 An active contestant opens an unopened container within reach (60 units, a placeholder) and line
 of sight by interacting with it, or nominating it. A targetless interact picks the nearest eligible container, as it does items and gates, so the client
@@ -367,7 +368,7 @@ and a cell uncharged. An empty draw opens the container and spills nothing. The 
 (`rust/core/src/tick/loot.rs`), bit-equal to `drawLoot` in `shared/simulation/loot-tables.ts`.
 
 Builder placement of containers and naked spawn points is currently an off-by-default experiment
-behind the Map Lab `lootContainers` toggle ([17.8](17.8-loot-rework.md#slice-2-working-assumptions-1468-2026-11-30), [53.1](53.1-map-lab-and-tools.md#tools)); only `12×6` openings fit `DYNAMIC_BODY_CAPACITY` (128) on tested seeds while larger maps wait on #1476 to raise it.
+behind the Map Lab `lootContainers` toggle ([17.8](17.8-loot-rework.md#slice-2-working-assumptions-1468-2026-11-30), [53.1](53.1-map-lab-and-tools.md#tools)). The tested `36×18` opening fits the 2,048 capacity ([42.86](42.86-live-body-capacity.md)).
 
 ### Reloading (L2, #444; `content-ammo-1` retired #1427)
 

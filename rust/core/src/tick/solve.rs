@@ -10,13 +10,13 @@ use crate::physics::{
 use crate::swept::Shape;
 
 use super::output::Pose;
-use super::state::{ActorId, BodyId, GateId, HookId, Point};
+use super::state::{ActorId, BodyId, GateId, HookId, ItemId, Point, State};
 
 /// The hard guard on moving bodies (active actors included) that no setup's body capacity can exceed.
-pub(super) const MAX_DYNAMIC: usize = 1024;
+pub(super) const MAX_DYNAMIC: usize = 2048;
 /// The live body capacity a match runs with unless its setup names another (`DYNAMIC_BODY_CAPACITY` in
 /// `shared/simulation/tick-match.ts`). A guard, not a measured limit (#1469).
-pub(super) const BODY_CAPACITY: usize = 128;
+pub(super) const BODY_CAPACITY: usize = 2048;
 pub(super) const MAX_CONSTRAINTS: usize = 8;
 
 #[derive(Clone)]
@@ -136,6 +136,9 @@ pub(super) struct Bodies {
     slots: BTreeMap<BodyId, u32>,
     names: BTreeMap<u32, BodyId>,
     dynamic: BTreeMap<BodyId, DynamicBody>,
+    /// Opening loose loot that has yet to get its first body. A pickup can retire a record
+    /// before admission, and the same item ID can later return as a drop.
+    opening_loot: BTreeSet<ItemId>,
     solid_props: BTreeMap<BodyId, PropShape>,
     /// Every solid prop's shape at its pose, in body order: the list sight, hooks and placement test. A step redraws
     /// only the props it visited, since a sleeper keeps its pose (#1469).
@@ -193,6 +196,18 @@ struct DynamicBody {
 }
 
 impl Bodies {
+    pub(super) fn for_opening(state: &State) -> Self {
+        let opening_loot = state
+            .items
+            .iter()
+            .filter_map(|(&id, item)| item.dropped_by.is_none().then_some(id))
+            .collect();
+        Self {
+            opening_loot,
+            ..Self::default()
+        }
+    }
+
     /// The lab's permanent springs use the same force solver as match tethers.
     /// Both endpoints are setup props, whose solver slots stay live for the match.
     pub(super) fn lab_spring(
@@ -320,9 +335,21 @@ impl Bodies {
     pub(super) fn insert(&mut self, id: BodyId, spec: BodySpec) {
         assert!(!self.slots.contains_key(&id), "body ID already in use");
         let [a, b] = spec.dimensions;
+        let sleeping = match id {
+            BodyId::Container(_) => true,
+            BodyId::Item(item) => self.opening_loot.remove(&item),
+            _ => false,
+        };
         let slot = self
             .engine
-            .add_body(&spec.params, spec.shape, a, b, &spec.vertices)
+            .add_body(
+                &spec.params,
+                spec.shape,
+                a,
+                b,
+                &spec.vertices,
+                sleeping && spec.params.pose[3..].iter().all(|&speed| speed == 0.0),
+            )
             .expect("validated body shape");
         self.slots.insert(id, slot);
         self.names.insert(slot, id);
@@ -357,6 +384,9 @@ impl Bodies {
 
     /// Whether the body was in the world.
     pub(super) fn remove(&mut self, id: BodyId) -> bool {
+        if let BodyId::Item(item) = id {
+            self.opening_loot.remove(&item);
+        }
         let Some(slot) = self.slots.remove(&id) else {
             return false;
         };

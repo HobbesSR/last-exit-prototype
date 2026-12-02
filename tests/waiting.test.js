@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generatedMap, roomHarness } from './helpers/room-harness.js';
+import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { createWaiting, enterWaiting, changeWaiting, leaveWaiting, waitingInput, waitingSanitizedInput, stepWaiting, waitingView, waitingSeats, waitingConstants } from '../shared/simulation/waiting.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -37,7 +38,7 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     assert.equal(view.phase, 'waiting');
     // The yard's prediction constants come with its map, not in each frame (24.3 proposal 3).
     assert.equal(Object.hasOwn(view, 'physicsProfile') || Object.hasOwn(view, 'predictionMotor'), false);
-    assert.deepEqual(waitingConstants(), { physicsProfile: 'last-exit-0.8-physics', predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 600, surfaces: true } });
+    assert.deepEqual(waitingConstants(), { physicsProfile: PHYSICS_VERSION, predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 600, surfaces: true } });
     assert.equal(view.bodies.length, 2);
     const ownBody = view.bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === 1);
     assert.ok(ownBody);

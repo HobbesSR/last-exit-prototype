@@ -73,6 +73,7 @@ fn a_contestant_opens_a_container_and_its_roll_lands_as_a_ground_item() {
     add_actor(&mut scenario, A, 0.0);
     add_container(&mut scenario, CASE, 55.0, WEAPONS, "weapon");
     let mut game = scenario.start(50, 10);
+    assert!(game.snapshot().poses[&BodyId::Container(CASE)].sleeping);
     open(&mut game, A, 1, None);
     let tick = game.step(&Combat::default()).unwrap();
     assert_eq!(opened(&tick), vec![(A, CASE)]);
@@ -98,7 +99,7 @@ fn a_contestant_opens_a_container_and_its_roll_lands_as_a_ground_item() {
             placed: Entity::Item(id)
         }));
     game.step(&Combat::default()).unwrap();
-    assert!(game.position(BodyId::Item(id)).is_some());
+    assert!(!game.snapshot().poses[&BodyId::Item(id)].sleeping);
     assert_eq!(game.state().items[&id].unplaced_at, None);
 }
 
