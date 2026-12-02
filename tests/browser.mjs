@@ -136,7 +136,7 @@ try {
   await page.keyboard.press('Digit1');
   await page.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   assert.equal(await page.locator('#equipment-slots button').count(), 6);
-  assert.ok(await page.locator('#equipment-slots button svg').count() > 0, 'equipment uses icons');
+  assert.ok(await page.locator('#equipment-slots button :is(svg, img.slot-art)').count() > 0, 'equipment uses icons');
   await page.getByRole('button', { name: 'Move or merge selected item', exact: true }).click();
   await page.locator('#equipment-slots button').nth(5).click();
   await page.waitForFunction(() => window.arenaDebug().me.inventory[5]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 5);

@@ -1,0 +1,185 @@
+{
+  "baseRef": "90ad07127b37d7f08b871dec1a65f1353019361f",
+  "pickups": 240,
+  "reuse": {
+    "position": 626,
+    "sameImage": true,
+    "sameTexture": true,
+    "sharedCell": true,
+    "distinctWeapons": true,
+    "textureAdds": 0
+  },
+  "samples": [
+    {
+      "baseline": true,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "frames": 240,
+      "visibleImages": null,
+      "series": [
+        {
+          "name": "render.delta",
+          "unit": "ms",
+          "scope": "event",
+          "samples": 240,
+          "calls": 240,
+          "mean": 33.12458333273729,
+          "p50": 33.09999990463257,
+          "p95": 36.5,
+          "max": 42.200000047683716
+        },
+        {
+          "name": "render.draw",
+          "unit": "ms",
+          "scope": "frame",
+          "samples": 239,
+          "calls": 1,
+          "mean": 32.08410041601588,
+          "p50": 32,
+          "p95": 35.39999985694885,
+          "max": 41.09999990463257
+        },
+        {
+          "name": "render.frame",
+          "unit": "ms",
+          "scope": "frame",
+          "samples": 240,
+          "calls": 1,
+          "mean": 0.7991666674613953,
+          "p50": 0.7999999523162842,
+          "p95": 1,
+          "max": 1.5
+        }
+      ]
+    },
+    {
+      "baseline": false,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "frames": 240,
+      "visibleImages": 240,
+      "series": [
+        {
+          "name": "render.delta",
+          "unit": "ms",
+          "scope": "event",
+          "samples": 240,
+          "calls": 240,
+          "mean": 33.9004166662693,
+          "p50": 34,
+          "p95": 36.39999985694885,
+          "max": 41.80000019073486
+        },
+        {
+          "name": "render.draw",
+          "unit": "ms",
+          "scope": "frame",
+          "samples": 239,
+          "calls": 1,
+          "mean": 32.8405857744576,
+          "p50": 32.90000009536743,
+          "p95": 35.200000047683716,
+          "max": 40.200000047683716
+        },
+        {
+          "name": "render.frame",
+          "unit": "ms",
+          "scope": "frame",
+          "samples": 240,
+          "calls": 1,
+          "mean": 0.8179166644811631,
+          "p50": 0.7999999523162842,
+          "p95": 1,
+          "max": 1.3999998569488525
+        }
+      ]
+    },
+    {
+      "baseline": false,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "frames": 240,
+      "visibleImages": 240,
+      "series": [
+        {
+          "name": "render.delta",
+          "unit": "ms",
+          "scope": "event",
+          "samples": 240,
+          "calls": 240,
+          "mean": 33.903750000397366,
+          "p50": 34,
+          "p95": 36.200000047683716,
+          "max": 42.799999952316284
+        },
+        {
+          "name": "render.draw",
+          "unit": "ms",
+          "scope": "frame",
+          "samples": 239,
+          "calls": 1,
+          "mean": 32.83138076032056,
+          "p50": 32.90000009536743,
+          "p95": 35,
+          "max": 41.5
+        },
+        {
+          "name": "render.frame",
+          "unit": "ms",
+          "scope": "frame",
+          "samples": 240,
+          "calls": 1,
+          "mean": 0.8120833228031794,
+          "p50": 0.7999999523162842,
+          "p95": 1,
+          "max": 2.6000001430511475
+        }
+      ]
+    },
+    {
+      "baseline": true,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "frames": 240,
+      "visibleImages": null,
+      "series": [
+        {
+          "name": "render.delta",
+          "unit": "ms",
+          "scope": "event",
+          "samples": 240,
+          "calls": 240,
+          "mean": 32.75166666706403,
+          "p50": 32.799999952316284,
+          "p95": 35.39999985694885,
+          "max": 40.60000014305115
+        },
+        {
+          "name": "render.draw",
+          "unit": "ms",
+          "scope": "frame",
+          "samples": 239,
+          "calls": 1,
+          "mean": 31.710460259824618,
+          "p50": 31.700000047683716,
+          "p95": 34,
+          "max": 39.299999952316284
+        },
+        {
+          "name": "render.frame",
+          "unit": "ms",
+          "scope": "frame",
+          "samples": 240,
+          "calls": 1,
+          "mean": 0.7937499900658925,
+          "p50": 0.7999999523162842,
+          "p95": 1.0999999046325684,
+          "max": 1.7999999523162842
+        }
+      ]
+    }
+  ],
+  "contention": {
+    "wallMs": 46428.4399,
+    "selfCpuMs": 5375,
+    "otherBusyShare": 0.1184,
+    "contended": false,
+    "threshold": 0.25
+  }
+}

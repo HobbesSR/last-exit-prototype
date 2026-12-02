@@ -10,6 +10,7 @@ import { sampleSpatialLight, getCanonicalFields, actorBaseTint, resolveActorTint
 import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
+import { PICKUP_ART, PickupImages } from './pickup-art.js';
 import {
   FrameView, fadeRoofs, visibleBodies, openableCase, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
@@ -35,6 +36,7 @@ export function makeArenaScene(api) {
       this.load.svg('gladiator', '/assets/warden-body.svg', { width: 100, height: 100 });
       this.load.svg('gladiator-identity', '/assets/warden-identity.svg', { width: 100, height: 100 });
       this.load.svg('gladiator-visor', '/assets/warden-visor.svg', { width: 100, height: 100 });
+      for (const { texture, url } of PICKUP_ART.values()) this.load.svg(texture, url);
     }
     create() {
       this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME; this.lighting = true; this.wear = true;
@@ -51,7 +53,10 @@ export function makeArenaScene(api) {
       // with the terrain there, and below actors and items, whose identity colors it must not tint.
       this.eventLight = this.add.graphics().setBlendMode('ADD');
       // Static tile textures are inserted at index 0, beneath everything here.
-      this.world.add([this.decor, this.fixtures, this.eventLight, this.shade, this.dynamic]);
+      const pickupLayer = this.add.container(0, 0);
+      this.pickupImages = new PickupImages(this, pickupLayer);
+      this.foreground = this.add.graphics();
+      this.world.add([this.decor, this.fixtures, this.eventLight, this.shade, this.dynamic, pickupLayer, this.foreground]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -110,6 +115,7 @@ export function makeArenaScene(api) {
       this.gateMemory = new Map(); this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => a.container.destroy()); this.actors.clear();
+      this.pickupImages.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
       // that subject at every viewport/zoom; its authoritative position is bounded.
       this.cameras.main.removeBounds();
@@ -326,7 +332,10 @@ export function makeArenaScene(api) {
       start('render.frame'); if (rawDelta !== null) observe('render.delta', rawDelta);
       api.onFrame(delta);
       const state = api.state(), map = api.map(), rawSelf = api.self();
-      if (!state || !map) { stop('render.frame'); endProfileFrame(); return; }
+      if (!state || !map) {
+        this.pickupImages.begin(); this.pickupImages.end();
+        stop('render.frame'); endProfileFrame(); return;
+      }
       const actorBodies = bodyRelations(state.bodies);
       const itemBodies = { get: actorBodies.byItem };
       const selfBody = rawSelf && actorBodies.byActor(rawSelf.playerIdx ?? rawSelf.id);
@@ -371,6 +380,7 @@ export function makeArenaScene(api) {
       for (const label of this.labels) label.setVisible(showLabels && view.nearView(label.x, label.y));
       api.onSight?.();
       const g = this.dynamic; g.clear();
+      const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
       const fields = map.appearance?.lighting?.fields || [];
       const canonicalFields = getCanonicalFields(fields);
@@ -395,14 +405,16 @@ export function makeArenaScene(api) {
       drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);
       drawContainers(g, bodies, view);
       drawGates(fixed, fogged ? this.rememberedGates : state.gates, view);
-      drawItems(g, state.items, itemBodies, view);
+      this.pickupImages.begin();
+      drawItems(g, state.items, itemBodies, view, this.pickupImages);
+      this.pickupImages.end();
       drawSensors(fixed, map.sensors, view);
-      drawTraps(g, state.traps || [], view);
-      drawShots(g, this.shots, view);
-      drawEffects(g, state.effects, view);
+      drawTraps(foreground, state.traps || [], view);
+      drawShots(foreground, this.shots, view);
+      drawEffects(foreground, state.effects, view);
       drawHazard(fixed, state.hazardX, map);
       // Read from the frame's own record: a predicted copy of the player may not carry the latest cues.
-      drawHeardCues(g, api.directed() ? [] : state.players.find(player => player.id === api.playerId())?.heard ?? [], state.tick, view);
+      drawHeardCues(foreground, api.directed() ? [] : state.players.find(player => player.id === api.playerId())?.heard ?? [], state.tick, view);
       stop('render.world');
       start('render.actors'); this.drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts); stop('render.actors');
       stop('render.frame');
