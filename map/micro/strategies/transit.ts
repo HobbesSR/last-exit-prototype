@@ -1,4 +1,4 @@
-import { coverAround, coverNear, type NearCover } from './cover.ts';
+import { coverAround, coverNear, standingRoom, type NearCover } from './cover.ts';
 import { createAccessMask, createRegionMask, findRegionRoute } from '../geometry.ts';
 import { microMetrics } from '../metrics.ts';
 import { spreadPoints } from '../placement.ts';
@@ -7,7 +7,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for `transit` civic rail/commuter stations with imposed
@@ -149,13 +149,11 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
     guardAppearance: TRANSIT_WARP_GUARD_APPEARANCE,
     ...(!cover.elements.length && transitPlatformAppearance ? { guardElementAppearance: transitPlatformAppearance } : {}),
   });
-  const { elements, loot: legacyLoot } = cover;
+  const { elements } = cover;
   const coreElements = warps.map(point => ({ kind: 'warp' as const, ...point }));
-  const loot = isExplicitLootMode(brief)
-    ? (brief.cells.length >= 36
-        ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) }], { coreElements })
-        : [])
-    : legacyLoot;
+  const loot = brief.cells.length >= 36
+    ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) }], { coreElements, avoid: standingRoom(sites) })
+    : [];
 
   return builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {});
 }

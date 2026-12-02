@@ -1,3 +1,4 @@
+import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -47,15 +48,15 @@ test('a 24 by 18 yard keeps an intermediate ring size between its portals', () =
 test('compounds roll loot by zone and keep every site clear of walls and doors', () => {
   const [cells, portals] = MASKS.field;
   const input = brief('field', 11, cells, portals);
-  input.zones = [{ tier: 2, bonus: 0, lootChance: 1, cells: cells.filter(c => c.y < 17) },
-    { tier: 5, bonus: 0, lootChance: 0, cells: cells.filter(c => c.y >= 17) }];
+  input.zones = [{ tier: 2, bonus: 0, cells: cells.filter(c => c.y < 17) },
+    { tier: 5, bonus: 0, cells: cells.filter(c => c.y >= 17) }];
   const result = build(input), mask = createRegionMask(input);
   const shapes = result.elements.flatMap(element => elementShapes(element, true));
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).lootRadius;
   assert.ok(result.loot.length > 0);
   for (const site of result.loot) {
-    assert.ok(site.tier === 2 && site.y < 17 * SIZE);
-    const disc = circle(site.x, site.y, radius);
+    assert.ok(typeof site.table === 'string');
+    const disc = lootShape(site, radius);
     assert.ok(mask.contains(disc));
     assert.ok(shapes.every(shape => !shapesOverlap(disc, shape)));
   }

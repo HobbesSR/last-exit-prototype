@@ -81,7 +81,7 @@ type Detour = { median: number | null; p90: number | null; shareAbove1_5: number
 const maps = [];
 for (const width of widths) for (const n of seeds) {
   const seed = `size-${width}-${n}`;
-  const params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: .04, lootTierStep: .09 };
+  const params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3 };
   const t0 = performance.now();
   const map = macroOnly ? generateMacro(seed, params, libraryFor(width)) : generate(seed, params, libraryFor(width), 48);
   const seconds = (performance.now() - t0) / 1000;

@@ -17,7 +17,7 @@ import { cellsOf } from './helpers/cells.js';
 
 const SIZE = 40;
 const brief = (id, cells, portals, extra = {}) => ({ id, seed: 1, type: 'compound', cellSize: SIZE, cells,
-  zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }], portals, ...extra });
+  zones: [{ tier: 1, bonus: 0, cells }], portals, ...extra });
 const concave = () => brief('compound-concave', cellsOf(40, 34, (x, y) => y < 20 || x < 20), [
   { id: 'west', axis: 'v', x: 0, y: 8, length: 2 },
   { id: 'east', axis: 'v', x: 40, y: 8, length: 2 },
@@ -169,8 +169,8 @@ test('individual cover fits the narrow exterior witness that rejected clusters',
 test('compound delegation is canonical across cell, portal and zone order', () => {
   const original = concave();
   original.zones = [
-    { tier: 1, bonus: 0, lootChance: 0, cells: original.cells.filter(cell => cell.x < 20) },
-    { tier: 3, bonus: 0, lootChance: 0, cells: original.cells.filter(cell => cell.x >= 20) },
+    { tier: 1, bonus: 0, cells: original.cells.filter(cell => cell.x < 20) },
+    { tier: 3, bonus: 0, cells: original.cells.filter(cell => cell.x >= 20) },
   ];
   const reversed = structuredClone(original);
   reversed.cells.reverse();
@@ -188,7 +188,7 @@ test('a broad macro yard retains ownership at the portal capacity guard', () => 
     { id: `w${y}`, axis: 'v', x: 0, y, length: 2 }, { id: `e${y}`, axis: 'v', x: 200, y, length: 2 });
   let diagnostics;
   const node = buildCompoundGeneration(brief('macro', cells, portals,
-    { seed: 3, parameters: { gates: 4 }, zones: [{ tier: 3, bonus: 0, lootChance: 0.4, cells }] }),
+    { seed: 3, parameters: { gates: 4 }, zones: [{ tier: 3, bonus: 0, cells }] }),
     { observeYard: value => diagnostics = value });
   assert.equal(diagnostics.outcome, 'portal-capacity');
   assert.equal(diagnostics.considered, 0);

@@ -7,7 +7,7 @@ import { cellsOf } from './helpers/cells.js';
 
 const SIZE = 40;
 const brief = (type, seed, cells, portals) => ({ id: 'drafted', seed, type, cellSize: SIZE, cells,
-  zones: [{ tier: 2, bonus: 0, lootChance: 0.4, cells }], portals });
+  zones: [{ tier: 2, bonus: 0, cells }], portals });
 
 /** A field and an L, with portals on several sides. */
 const MASKS = {

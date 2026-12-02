@@ -59,7 +59,7 @@ test('both narrow role bodies traverse actual authored hut doors in all orientat
   for (let seed = 1; seed <= 16; seed++) {
     const cells = Array.from({ length: 36 }, (_, i) => ({ x: i % 6, y: Math.floor(i / 6) }));
     const result = buildRegion({ id: 'p2-door', seed, type: 'hut', cellSize: 40, cells,
-      zones: [{ tier: 3, bonus: 0, lootChance: 0.5, cells }], portals: [] });
+      zones: [{ tier: 3, bonus: 0, cells }], portals: [] });
     const house = result.elements.find(e => e.template.encloses);
     const gate = house.template.parts.find(p => p.part === 'gate');
     assert.equal(Math.max(gate.w, gate.h), 80);

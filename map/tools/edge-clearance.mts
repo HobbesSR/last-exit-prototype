@@ -209,7 +209,7 @@ for (const width of widths) for (const n of seeds) {
     map = readMap(JSON.parse(text)); source = `saved ${saved} ${hash(text)}`;
   } else {
     const t0 = performance.now();
-    map = generate(seed, { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: .04, lootTierStep: .09 }, undefined, 48);
+    map = generate(seed, { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3 }, undefined, 48);
     source = `generated ${hash(chainMapToJson(map))}`;
     console.error(`${seed}: generated in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   }

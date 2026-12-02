@@ -124,7 +124,7 @@ test("completed seam classes and crossing guarantees agree with actual resolutio
     if (!passabilityFits(a, b)) continue;
     const lib = library(tile("left", leftClass, { "v:6,0": { passability: a } }), tile("right", rightClass, { "v:0,0": { passability: b } }));
     const layout: Layout = { seed: "partial", library: "hand", setPieces: [],
-      params: { mode: "playground", zoneWidth: 1, zoneHeight: 1, exitCount: 1, contestantCount: 1, hunterCount: 1, lootChance: 0, lootTierStep: 0 },
+      params: { mode: "playground", zoneWidth: 1, zoneHeight: 1, exitCount: 1, contestantCount: 1, hunterCount: 1 },
       slots: slots.map((slot, i) => ({ col: slot.x, row: slot.y, design: i ? "right" : "left", orientation: 0 })) };
     const resolved = resolution(layout, lib);
     for (const entry of placementSeams(lib, slots, placed("left", "right"))) {

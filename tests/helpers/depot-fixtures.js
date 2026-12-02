@@ -1,8 +1,10 @@
+import { nakedSites } from './loot-shape.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRegion } from '../../map/micro/region-types.ts';
-import { createAccessMask, elementShapes, findRegionRoute } from '../../map/micro/geometry.ts';
+import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap } from '../../map/micro/geometry.ts';
 import { microMetrics } from '../../map/micro/metrics.ts';
+import { circle } from '../../shared/shape.ts';
 import { validatePortalReach } from '../../map/micro/portals.ts';
 import { standNear } from './stands.js';
 import { briefOf, SIZE, MASKS } from './region-masks.js';
@@ -46,11 +48,15 @@ export function assertDepotAccess(seeds) {
       const shapes = result.elements.flatMap(element => elementShapes(element));
       const near = standNear(input);
       const first = result.elements.find(element => element.label.startsWith('depot-warehouse'));
-      const indoors = first ? result.loot.filter(site => site.x > first.x && site.x < first.x + first.template.w
-        && site.y > first.y && site.y < first.y + first.template.h) : [];
-      if (first) assert.ok(indoors.length > 0, `${name} ${seed}: loot indoors`);
+      const inside = site => site.x > first.x && site.x < first.x + first.template.w && site.y > first.y && site.y < first.y + first.template.h;
+      // Indoor probes are clear floor inside the first warehouse: cell centres a contestant fits on, whether or not
+      // loot landed there (#1468 slice 3). Only naked points are walked to; a case is a body.
+      const floor = input.cells.map(c => ({ x: (c.x + 0.5) * SIZE, y: (c.y + 0.5) * SIZE }))
+        .filter(p => first && inside(p) && !shapes.some(shape => shapesOverlap(circle(p.x, p.y, radius), shape)));
+      const indoors = floor.filter((_, i) => i % Math.max(1, Math.floor(floor.length / 4)) === 0).slice(0, 4);
+      if (first) assert.ok(indoors.length > 0, `${name} ${seed}: clear floor indoors`);
       const every = Math.ceil(result.loot.length / 8);
-      for (const site of [...indoors, ...result.loot.filter((_, i) => i % every === 0)])
+      for (const site of [...indoors, ...nakedSites(result.loot).filter((_, i) => i % every === 0)])
         assert.ok(findRegionRoute(access, shapes, near(site), site, radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
     }
 }

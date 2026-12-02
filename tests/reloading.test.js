@@ -51,7 +51,7 @@ test('gladiators carry no reserves', () => {
   assert.equal(s.players.find(q => q.role === 'gladiator').reserves, undefined);
 });
 
-test('spawn migration splits each map weapon into a full magazine and an ammo pickup, never duplicating', () => {
+test('a map weapon is capped at one magazine and no ammo pickup spills beside it (17.8)', () => {
   const map = arena();
   map.items.push({ id: 'kit', kind: 'weapon', weaponType: 'pistol', x: 140, y: 200 },
     { id: 'rifle', kind: 'weapon', weaponType: 'rifle', ammo: 90, x: 300, y: 120 },
@@ -59,11 +59,9 @@ test('spawn migration splits each map weapon into a full magazine and an ammo pi
   const s = createGameRecord(17, map, content());
   const byId = Object.fromEntries(s.items.map(item => [itemLabel(s, item.id), item]));
   assert.deepEqual([byId.kit.ammo, byId.rifle.ammo, byId.shotty.ammo], [12, 30, 4]);
-  const piles = s.items.filter(item => item.kind === 'ammo');
-  assert.deepEqual(piles.map(item => [item.family, item.count]), [['pistol', 36], ['rifle', 60]]);
-  assert.ok(piles.every(item => typeof item.id === 'number' && item.id > 0 && itemLabel(s, item.id).startsWith('instance-') && item.lineageId === item.id));
-  // Totals are exactly today's pickup rounds: 48 pistol, 90 rifle, 4 shells.
-  assert.deepEqual(['pistol', 'rifle', 'shell'].map(family => rounds(s, family)), [48, 90, 4]);
+  assert.deepEqual(s.items.filter(item => item.kind === 'ammo'), [], 'no ammo pickup is created');
+  assert.ok(s.players.filter(q => q.role === 'contestant').every(q => Object.values(q.reserves ?? {}).every(n => n === 0)), 'reserves start empty');
+  assert.deepEqual(['pistol', 'rifle', 'shell'].map(family => rounds(s, family)), [12, 30, 4]);
 });
 
 test('a completed reload transfers min(missing, reserve) once and keeps unused loaded rounds', async t => {

@@ -25,8 +25,6 @@ export interface MapZone {
   tier: number;
   /** The novelty axis, from the plan. */
   bonus: number;
-  /** Chance that a spaced slot inside this zone carries loot. Rises with tier. */
-  lootChance: number;
   /** Inclusive bounds in tile units. */
   tiles: Box;
   /** Inclusive bounds in cell units. */
@@ -43,7 +41,7 @@ export interface MaskCell {
 }
 
 /** What zones are made from. */
-export type ZoneParams = Pick<ChainParams, "zoneWidth" | "zoneHeight" | "lootChance" | "lootTierStep">;
+export type ZoneParams = Pick<ChainParams, "zoneWidth" | "zoneHeight">;
 
 /** Every occupied zone of the plan, with its extent in both tiles and cells. */
 export function makeZones(p: ZoneParams, plan: ZonePlan = zonePlan(p)): MapZone[] {
@@ -60,9 +58,6 @@ export function makeZones(p: ZoneParams, plan: ZonePlan = zonePlan(p)): MapZone[
         row,
         tier,
         bonus: plan.bonus(col, row),
-        // Loot rises with horizontal progress. The bonus axis is deliberately
-        // not folded in until the diagram's combination rule is settled.
-        lootChance: Math.min(1, Math.max(0, p.lootChance + (tier - 1) * p.lootTierStep)),
         tiles: [x0, y0, x1, y1],
         cells: [x0 * CHAIN_TILE_SIZE, y0 * CHAIN_TILE_SIZE, (x1 + 1) * CHAIN_TILE_SIZE - 1, (y1 + 1) * CHAIN_TILE_SIZE - 1],
       });

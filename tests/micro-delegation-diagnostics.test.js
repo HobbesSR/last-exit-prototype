@@ -6,7 +6,7 @@ import { rect } from '../shared/shape.ts';
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
 const owned = cells(0, 0, 9, 6);
 const parent = { id: 'parent', seed: 271, type: 'hut', cellSize: 40, cells: owned,
-  zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: owned }], portals: [] };
+  zones: [{ tier: 1, bonus: 0, cells: owned }], portals: [] };
 const patch = { key: 'side', type: 'open', cells: cells(7, 0, 2, 6) };
 const policy = extra => ({ receiving: () => null, ...extra });
 

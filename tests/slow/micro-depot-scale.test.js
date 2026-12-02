@@ -14,7 +14,7 @@ test('a macro-sized depot with hundreds of portals builds with few cord searches
   const w = 200, h = 150, cells = cellsOf(w, h), portals = [];
   for (let x = 2; x < w - 4; x += 4) portals.push({ id: `n${x}`, axis: 'h', x, y: 0, length: 2 }, { id: `s${x}`, axis: 'h', x, y: h, length: 2 });
   for (let y = 2; y < h - 4; y += 4) portals.push({ id: `w${y}`, axis: 'v', x: 0, y, length: 2 }, { id: `e${y}`, axis: 'v', x: w, y, length: 2 });
-  const brief = { id: 'macro', seed: 3, type: 'depot', cellSize: 40, cells, zones: [{ tier: 3, bonus: 0, lootChance: 0.4, cells }], portals };
+  const brief = { id: 'macro', seed: 3, type: 'depot', cellSize: 40, cells, zones: [{ tier: 3, bonus: 0, cells }], portals };
   const before = { ...cordWork }, started = performance.now();
   const result = buildRegion(brief);
   assertWithinBudget(performance.now() - started, 12000, 'macro depot built');

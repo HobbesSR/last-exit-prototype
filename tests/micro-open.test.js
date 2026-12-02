@@ -8,7 +8,7 @@ function brief(seed) {
   const cells = [];
   for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) if (y < 6 || x < 6) cells.push({ x, y });
   return { id: 'ell', seed, type: 'open', cellSize: 40, cells,
-    zones: [{ tier: 2, bonus: 0, lootChance: 1, cells }],
+    zones: [{ tier: 2, bonus: 0, cells }],
     portals: [{ id: 'east', axis: 'v', x: 12, y: 2, length: 2 }, { id: 'south', axis: 'h', x: 1, y: 12, length: 3 },
       { id: 'corner', axis: 'h', x: 7, y: 6, length: 4 }] };
 }

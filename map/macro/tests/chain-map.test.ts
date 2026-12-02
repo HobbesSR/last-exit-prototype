@@ -23,7 +23,7 @@ const CELL_SIZE = 4;
 const ENGINES: MapEngines = {
   ...STUB_ENGINES,
   build: (brief) => ({ ...stubBuild(brief), elements: [{ kind: "rock", x: brief.cells[0]!.x, y: brief.cells[0]!.y, r: 0.5 }],
-    loot: [{ x: brief.cells[0]!.x * CELL_SIZE, y: brief.cells[0]!.y * CELL_SIZE, tier: 1 }], manifest: { rocks: 1 } }),
+    loot: [{ x: brief.cells[0]!.x * CELL_SIZE, y: brief.cells[0]!.y * CELL_SIZE, table: "general" }], manifest: { rocks: 1 } }),
 };
 const maps = new Map(SEEDS.map((seed) => [seed, generateChainMap(seed, GAME, LIBRARY, CELL_SIZE, ENGINES)]));
 const MAP = maps.get(SEEDS[0]!)!;
@@ -93,9 +93,11 @@ test("every version mismatch is refused by name", () => {
       new RegExp(`unsupported wire version ${version}; this reader takes wire version ${CHAIN_WIRE_VERSION}; regenerate the map from its seed`));
   }
   assert.throws(() => decodeChainMap({ ...wire, layout: { ...wire.layout, macro: MACRO_VERSION + 1 } }, LIBRARY),
-    /placed by macro version 4, and this reader's stages are version 3/);
-  assert.throws(() => decodeChainMap({ ...wire, layout: { ...wire.layout, macro: 2 } }, LIBRARY),
-    /placed by macro version 2, and this reader's stages are version 3/);
+    /placed by macro version 5, and this reader's stages are version 4/);
+  for (const macro of [2, 3]) assert.throws(() => decodeChainMap({ ...wire, layout: { ...wire.layout, macro } }, LIBRARY),
+    new RegExp(`placed by macro version ${macro}, and this reader's stages are version 4`));
+  // A macro-3 save carrying stored results is refused before its results meet briefs derived without loot chance (#1468 slice 3).
+  assert.ok(wire.build.results?.length, "the refused save carries stored results");
   assert.throws(() => decodeChainMap(wire, { ...LIBRARY, setPieces: LIBRARY.setPieces.slice(1) }), /made with a different library/);
   assert.throws(() => decodeChainMap({ ...wire, build: { ...wire.build, format: "region-1" } }, LIBRARY), /its results are region-1/);
   assert.throws(() => decodeChainMap(encode(MAP, false), LIBRARY, { ...ENGINES, version: "stub-2" }),
@@ -167,8 +169,6 @@ test("malformed layout and build fields are refused by field name", () => {
   bad((c) => { (c.layout.params as unknown as Record<string, unknown>).zoneWidth = undefined; }, /layout\.params\.zoneWidth must be a positive integer/);
   bad((c) => { c.layout.params.zoneHeight = 1.5; }, /layout\.params\.zoneHeight must be a positive integer/);
   bad((c) => { c.layout.params.exitCount = -1; }, /layout\.params\.exitCount must be a whole number/);
-  bad((c) => { c.layout.params.lootChance = Number.NaN; }, /layout\.params\.lootChance must be a finite number/);
-  bad((c) => { (c.layout.params as unknown as Record<string, unknown>).lootTierStep = "0.1"; }, /layout\.params\.lootTierStep must be a finite number/);
 
   bad((c) => { (c.layout.slots as unknown as Record<string, unknown>).col = undefined; }, /layout\.slots\.col is missing packed integer data/);
   bad((c) => { (c.layout.slots.col as unknown as Record<string, unknown>).v = null; }, /layout\.slots\.col must be packed integer data, not null/);

@@ -9,7 +9,7 @@ import { cellsOf } from './helpers/cells.js';
 
 const SIZE = 40;
 const makeBrief = (cells, portals, density = 1) => ({ id: 'composition', seed: 1, type: 'depot', cellSize: SIZE,
-  cells, zones: [{ tier: 2, bonus: 0, lootChance: 0, cells }], portals, parameters: { density, roomCells: 6 } });
+  cells, zones: [{ tier: 2, bonus: 0, cells }], portals, parameters: { density, roomCells: 6 } });
 
 function checkGeometry(input, result, traces) {
   const mask = createAccessMask(input), open = result.elements.flatMap(e => elementShapes(e));

@@ -16,7 +16,7 @@ const LIBRARY: ChainLibrary = resolveLibrary(content("diamond-12x6"), {
 });
 
 test("a 36 x 18 zone playground places every slot", () => {
-  const params: ChainParams = { mode: "playground", zoneWidth: 36, zoneHeight: 18, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0.04, lootTierStep: 0.09 };
+  const params: ChainParams = { mode: "playground", zoneWidth: 36, zoneHeight: 18, exitCount: 2, contestantCount: 8, hunterCount: 3 };
   // Under the matched libraries `wfc-large-1` took about 115 s, two attempts reaching the cap
   // before a third placed (42.37's tail), and 28 s with the stall limit; the lookahead places it
   // in one attempt, about 7 s (42.39). This claim is about the cap and the stack, not that seed.

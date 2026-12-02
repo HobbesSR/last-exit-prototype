@@ -22,7 +22,7 @@ const PIECES = [
   ['walled-base', 'compound'],
 ];
 const PARAMS = { mode: 'playground', zoneWidth: 4, zoneHeight: 3,
-  exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0.04, lootTierStep: 0.09 };
+  exitCount: 2, contestantCount: 8, hunterCount: 3 };
 
 const ground = id => CLASS.find(kind => id === `${kind}-ground` || id.startsWith(`${kind}-ground-inward-`));
 const tileOf = library => {
@@ -91,7 +91,7 @@ function pieceBrief(pieceId, type, originalGround = false) {
     slots.push({ col, row, design: originalGround && ground(authored) ? `${type}-ground` : authored, orientation: 0 });
   }
   const { width: gridWidth, height: gridHeight } = gridSize(PARAMS);
-  const zones = [{ id: 'fixture', tier: 3, bonus: 0, lootChance: 0.1,
+  const zones = [{ id: 'fixture', tier: 3, bonus: 0,
     cells: { x0: 0, y0: 0, x1: gridWidth - 1, y1: gridHeight - 1 } }];
   const layout = { seed: 'authored-seam', params: PARAMS, library: 'fixture', slots, setPieces: [] };
   const resolved = resolution(layout, library), found = regions(resolved, layout.seed);
@@ -170,7 +170,7 @@ test('a placed winged variant becomes an L-shaped hall brief with real portals a
     const set = library.tileSets.find(s => s.id === (slot?.tileSetId ?? 'fields'));
     slots.push({ col: ox + x, row: oy + y, design: set.members[0], orientation: 0 });
   }
-  const params = { mode: 'playground', zoneWidth: 12, zoneHeight: 6, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0.04, lootTierStep: 0.09 };
+  const params = { mode: 'playground', zoneWidth: 12, zoneHeight: 6, exitCount: 2, contestantCount: 8, hunterCount: 3 };
   for (const seed of ['1', '7', '533']) {
     const layout = { seed, params, library: library.name, slots, setPieces: [] };
     const resolved = resolution(layout, library), found = regions(resolved, layout.seed);

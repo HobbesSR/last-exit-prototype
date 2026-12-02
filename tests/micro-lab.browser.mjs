@@ -171,7 +171,7 @@ try {
   const yardCells = Array.from({ length: 28 * 12 }, (_, i) => ({ x: i % 28, y: Math.floor(i / 28) }))
     .filter(cell => cell.y < 8 || cell.x < 18);
   const pilotBrief = { id: 'concave-yard', seed: 1, type: 'hut', cellSize: 40, cells: yardCells,
-    zones: [{ tier: 3, bonus: 0, lootChance: 0, cells: yardCells }],
+    zones: [{ tier: 3, bonus: 0, cells: yardCells }],
     portals: [{ id: 'north', axis: 'h', x: 2, y: 0, length: 3 }, { id: 'west', axis: 'v', x: 0, y: 7, length: 3 }] };
   await page.goto(`${base}/dev/micro${await briefFragment(pilotBrief)}`);
   await page.waitForFunction(() => window.microLabDebug?.().imported === 'concave-yard');
@@ -186,7 +186,7 @@ try {
   const compoundCells = Array.from({ length: 40 * 34 }, (_, i) => ({ x: i % 40, y: Math.floor(i / 40) }))
     .filter(cell => cell.y < 20 || cell.x < 20);
   const compoundYard = { id: 'compound-1', seed: 1, type: 'compound', cellSize: 40, cells: compoundCells,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells: compoundCells }],
+    zones: [{ tier: 1, bonus: 0, cells: compoundCells }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'east', axis: 'v', x: 40, y: 8, length: 2 }] };
   await page.goto(`${base}/dev/micro${await briefFragment(compoundYard)}`);
   await page.waitForFunction(() => window.microLabDebug?.().imported === 'compound-1');

@@ -46,7 +46,7 @@ function generationDigest() {
 const generation = generationDigest();
 
 function panelMap(seed, width) {
-  const params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: .04, lootTierStep: .09 };
+  const params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3 };
   const key = { seed, params, cellSize: 48, build: REGION_TYPES_VERSION, generation: generation.digest };
   const file = `${cache}/${seed}.json.gz`;
   if (existsSync(file)) {

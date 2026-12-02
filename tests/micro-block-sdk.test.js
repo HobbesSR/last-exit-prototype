@@ -83,7 +83,7 @@ test('thin regions retain safe ownership and no longer skip the fallback at 65 c
   const thinCells = [];
   for (let y = 0; y < 5; y++) for (let x = 0; x < 64; x++) thinCells.push({ x, y });
   const thin = { id: 'thin-block', seed: 1, type: 'block', cellSize: 200, cells: thinCells,
-    zones: [{ tier: 2, bonus: 0, lootChance: 0, cells: thinCells }],
+    zones: [{ tier: 2, bonus: 0, cells: thinCells }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 1, length: 2 }] };
   const thinPlan = planBlock(thin);
   assert.equal(thinPlan.lots.length, 0);
@@ -95,7 +95,7 @@ test('thin regions retain safe ownership and no longer skip the fallback at 65 c
   const wideCells = [];
   for (let y = 0; y < 5; y++) for (let x = 0; x < 65; x++) wideCells.push({ x, y });
   const wide = { ...thin, id: 'wide-thin-block', cells: wideCells,
-    zones: [{ tier: 2, bonus: 0, lootChance: 0, cells: wideCells }],
+    zones: [{ tier: 2, bonus: 0, cells: wideCells }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 1, length: 2 }] };
   const widePlan = planBlock(wide);
   assert.ok(widePlan.allocation, 'more than 64 cells on an axis is eligible');

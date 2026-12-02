@@ -6,11 +6,11 @@ import { saveDelegationSnapshot, readDelegationSnapshot, delegationSnapshotResul
 
 const cells = (x, width) => Array.from({ length: width * 6 }, (_, i) => ({ x: x + i % width, y: Math.floor(i / width) }));
 const brief = (id, owned, extra = {}) => ({ id, seed: 91, type: 'owner', cellSize: 40,
-  cells: owned, zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: owned }], portals: [], ...extra });
+  cells: owned, zones: [{ tier: 1, bonus: 0, cells: owned }], portals: [], ...extra });
 const trace = label => ({ label, origin: { x: 0, y: 0 }, cellSize: 40, design: {}, allocation: {}, realization: {} });
 const built = input => ({ version: 'region-2', brief: input,
   elements: [{ label: 'piece', x: 0, y: 0, template: { parts: [] } }],
-  coreElements: [], loot: [{ x: 0, y: 0, tier: 1 }],
+  coreElements: [], loot: [{ x: 0, y: 0, table: 'general' }],
   manifest: { cells: input.cells.length, structures: 1, obstacles: 2, gates: 3,
     loot: 999, coreElements: 999, attempted: 4, rejected: 5, privateMetric: 88 } });
 

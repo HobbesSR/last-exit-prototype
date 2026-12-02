@@ -1,9 +1,9 @@
 import { rect } from '../../../shared/shape.ts';
 import { PARK_TREE } from '../placeables/park-tree.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import { unfilledRegion, cellLoot, fraction, perimeterWallsIfAsked, portalApproaches, sitePiecesPerCell } from './scatter.ts';
+import { unfilledRegion, fraction, perimeterWallsIfAsked, portalApproaches, sitePiecesPerCell } from './scatter.ts';
 import { draw, rng } from '../random.ts';
-import { createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
+import { createFillMask } from '../geometry.ts';
 import { boxesAgainstHints } from '../hints.ts';
 import { latticeSlots } from './lattice.ts';
 import { createProspectiveParcels, type ProspectiveParcels } from '../prospective-parcels.ts';
@@ -12,12 +12,11 @@ import { frontStarts, growFront, portalSetback } from '../growth.ts';
 import { portalStands } from '../portals.ts';
 import { PARK_HEDGE_BLOCK } from '../placeables/park-hedge-block.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import type { Shape } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { BuiltRegion, Cell, RegionBrief, RegionElement } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { siteParkPocket } from './park-pocket.ts';
 
 /**
@@ -162,7 +161,7 @@ export function buildPark(brief: RegionBrief): BuiltRegion {
   const density = fraction(brief, 'Park', 'density', DEFAULT_DENSITY), hedgeChance = fraction(brief, 'Park', 'hedges', DEFAULT_HEDGES);
   const frontChance = fraction(brief, 'Park', 'hedgeFronts', DEFAULT_FRONTS);
   const mask = createFillMask(brief), size = brief.cellSize;
-  if (!mask.cells.length) return unfilledRegion(brief, CHANNEL.loot);
+  if (!mask.cells.length) return unfilledRegion(brief);
   // Portal approaches are the fixed anchors; the coordinator keeps a live cord witness to
   // every stand and refuses a commit that would leave none (20.10).
   const parcels = createProspectiveParcels(brief, { fixedAccess: portalApproaches(brief, 'Park'),
@@ -221,24 +220,21 @@ export function buildPark(brief: RegionBrief): BuiltRegion {
 
   perimeterWallsIfAsked(brief, canvas, 'Park');
   const elements = [...canvas.elements];
-  const pieces: Shape[] = elements.flatMap(element => elementShapes(element, true));
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        ...(pocket.envelope
-          ? [
-              { id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'cover'] as const, minEnclosure: 2, count: 1 },
-              ...(brief.cells.length >= 360
-                ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 500, 1, 2) }]
-                : []),
-            ]
-          : brief.cells.length >= 96
-            ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 500, 1, 3) }]
+  const loot = placeExplicitLoot(brief, elements, [
+    ...(pocket.envelope
+      ? [
+          { id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'cover'] as const, minEnclosure: 2, count: 1 },
+          ...(brief.cells.length >= 360
+            ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 500, 1, 2) }]
             : []),
-        ...(brief.cells.length >= 144 || (brief.cells.length >= 36 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35)
-          ? [{ id: 'supply', table: 'general' as const, labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: areaLootCount(brief.cells.length, 220, 1, 6) }]
-          : []),
-      ])
-    : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
+        ]
+      : brief.cells.length >= 96
+        ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 500, 1, 3) }]
+        : []),
+    ...(brief.cells.length >= 144 || (brief.cells.length >= 36 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35)
+      ? [{ id: 'supply', table: 'general' as const, labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: areaLootCount(brief.cells.length, 220, 1, 6) }]
+      : []),
+  ]);
   return builtRegion(brief, elements, loot, [], { trees, clumps, ...(pocket.envelope ? { pockets: 1 } : {}), ...(grown ?? {}) });
 }
 

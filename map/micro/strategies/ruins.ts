@@ -3,9 +3,9 @@ import { polygon, rect } from '../../../shared/shape.ts';
 import { FALLEN_SLAB } from '../placeables/fallen-slab.ts';
 import { RUIN_ROOM_SPAN } from '../placeables/ruin-room-span.ts';
 import { expectPlaced } from '../placeables/placeable.ts';
-import { unfilledRegion, cellLoot, fraction, liveCord, portalApproaches } from './scatter.ts';
+import { unfilledRegion, fraction, liveCord, portalApproaches } from './scatter.ts';
 import { draw, rng } from '../random.ts';
-import { createAccessMask, createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
+import { createAccessMask, createFillMask, elementShapes } from '../geometry.ts';
 import { commitPerimeterWalls, perimeterWalls } from '../perimeter-reach.ts';
 import { mergeAssemblies, type CanvasAssembly } from '../canvas.ts';
 import { disjoint } from '../../../shared/shape-construction.ts';
@@ -14,7 +14,7 @@ import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/typ
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 
@@ -144,7 +144,7 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   const density = fraction(brief, 'Ruins', 'density', DEFAULT_DENSITY);
   const decay = fraction(brief, 'Ruins', 'decay', DEFAULT_DECAY);
   const mask = createFillMask(brief), size = brief.cellSize;
-  if (mask.cells.length < MIN_CELLS || !mask.rectangles(3, 3).length) return unfilledRegion(brief, CHANNEL.loot);
+  if (mask.cells.length < MIN_CELLS || !mask.rectangles(3, 3).length) return unfilledRegion(brief);
 
   const approaches = portalApproaches(brief, 'Ruins'), canvas = liveCord(brief, 'Ruins');
   const phase = { x: Math.floor(draw(brief.seed, 0, 0, CHANNEL.phase) * PERIOD), y: Math.floor(draw(brief.seed, 1, 0, CHANNEL.phase) * PERIOD) };
@@ -243,13 +243,10 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   });
   const infillCrates = crates.flush().filter(Boolean).length;
   const elements = [...canvas.elements];
-  const lootPieces = infillCrates ? elements.flatMap(element => elementShapes(element, true)) : [...pieces, ...hinted.shapes];
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 320, Math.min(2, Math.max(1, rooms)), 4) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 200, 1, 6) },
-      ])
-    : cellLoot(brief, createRegionMask(brief), lootPieces, CHANNEL.loot);
+  const loot = placeExplicitLoot(brief, elements, [
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 320, Math.min(2, Math.max(1, rooms)), 4) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 200, 1, 6) },
+  ]);
   return builtRegion(brief, elements, loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates });
 }
 

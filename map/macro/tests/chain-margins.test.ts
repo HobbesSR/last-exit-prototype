@@ -38,10 +38,10 @@ test('inherited clear constraints are idempotent and keep access context near or
 });
 
 const params: ChainParams = { mode: 'playground', zoneWidth: 1, zoneHeight: 1, contestantCount: 1,
-  hunterCount: 1, exitCount: 1, lootChance: 0, lootTierStep: 0 };
+  hunterCount: 1, exitCount: 1 };
 const layout: Layout = { seed: 'margin-test', params, library: 'margin-test', slots: [], setPieces: [] };
 const library = { cellClasses: { a: { regionType: 'open' }, b: { regionType: 'open' }, c: { regionType: 'open' } } } as unknown as ChainLibrary;
-const zones: Zone[] = [{ id: 'all', tier: 1, bonus: 0, lootChance: 0, cells: { x0: 0, y0: 0, x1: 29, y1: 29 } }];
+const zones: Zone[] = [{ id: 'all', tier: 1, bonus: 0, cells: { x0: 0, y0: 0, x1: 29, y1: 29 } }];
 const index = (x: number, y: number): number => y * 30 + x;
 const region = (id: string, positions: Cell[]) => ({ id, seed: 1, class: id, cells: positions.map(({ x, y }) => index(x, y)).sort((a, b) => a - b) });
 

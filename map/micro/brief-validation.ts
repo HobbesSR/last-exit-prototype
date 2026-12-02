@@ -48,8 +48,8 @@ export function briefShapeErrors(brief: RegionBrief, checkedCells = false): stri
     errors.push(`Clear cell ${key} is available for filling.`);
   for (const zone of Array.isArray(brief.zones) ? brief.zones : []) {
     if (!zone || !Array.isArray(zone.cells)) { errors.push('A zone needs a cell list.'); continue; }
-    if (!Number.isInteger(zone.tier) || zone.tier < 1 || zone.tier > 5 || !Number.isInteger(zone.bonus) || zone.bonus < 0
-      || !Number.isFinite(zone.lootChance) || zone.lootChance < 0 || zone.lootChance > 1) errors.push('A zone needs a tier from 1 to 5, a whole bonus and a loot chance from 0 to 1.');
+    if (!Number.isInteger(zone.tier) || zone.tier < 1 || zone.tier > 5 || !Number.isInteger(zone.bonus) || zone.bonus < 0)
+      errors.push('A zone needs a tier from 1 to 5 and a whole bonus.');
     for (const c of Array.isArray(zone.cells) ? zone.cells : []) {
       if (!c || !Number.isSafeInteger(c.x) || !Number.isSafeInteger(c.y)) { errors.push('Zone cells need whole cell addresses.'); continue; }
       const key = `${c.x},${c.y}`;

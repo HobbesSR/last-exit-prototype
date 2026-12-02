@@ -24,7 +24,7 @@ const summary = [];
 try {
   for (const width of widths) {
     const seed = `size-${width}-1`;
-    const params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: .04, lootTierStep: .09 };
+    const params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3 };
     const times = [], cpus = [];
     let digest;
     for (let run = 0; run < runs; run++) {

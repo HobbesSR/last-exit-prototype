@@ -245,13 +245,6 @@ export function createLayers(state: LayerContext): Layer[] {
   /** Labels are drawn once a tile is this many screen pixels across. */
   const LABEL_TILE_PX = 72;
 
-  /** A heat colour, blue to red, for the map's least to greatest zone loot chance. */
-  function heat(v: Views, chance: number): Rgb {
-    const chances = v.zones.map((zone) => zone.lootChance), least = Math.min(...chances), span = Math.max(...chances) - least;
-    const t = span ? (chance - least) / span : 0.5;
-    return hsl(0.66 - 0.66 * t, 0.7, 0.3 + 0.15 * t);
-  }
-
   /**
    * A region type's colour, from its place among the library's region types, so types stay
    * apart where hashed colours would crowd together, and keep their colour across maps.
@@ -401,16 +394,6 @@ export function createLayers(state: LayerContext): Layer[] {
       colour: typeColour,
     },
     {
-      id: "lootChance", pass: "areas", label: "Loot chance", stage: "briefs", on: false, opacity: 1,
-      cells: (v) => {
-        const { width } = v.resolved, chance = new Map<number, number>();
-        for (const brief of v.briefs)
-          for (const zone of brief.zones) for (const { x, y } of zone.cells) chance.set(y * width + x, zone.lootChance);
-        return (cell) => (chance.has(cell) ? `${Math.round(chance.get(cell)! * 100)}% loot` : null);
-      },
-      colour: (name) => heat(state.views!, Number.parseInt(name) / 100),
-    },
-    {
       id: "reducedFill", pass: "areas", label: "Reduced fill: guaranteed clear cells", stage: "briefs", on: false, opacity: 1,
       legend: () => [["owned cell excluded from geometry fill", "#347b90"]],
       cells: (v) => {
@@ -473,14 +456,12 @@ export function createLayers(state: LayerContext): Layer[] {
       inspect: (_, { region }) => {
         const brief = region && state.briefOf.get(region.id)?.brief;
         if (!brief) return [];
-        const chances = [...new Set(brief.zones.map((zone) => `${Math.round(zone.lootChance * 100)}%`))];
         return [
           `Brief: type ${brief.type}, ${brief.portals.length} portals${brief.portals.length ? ` (${brief.portals.map((portal) => portal.id).join(", ")})` : ""}`,
           `Assigned core elements: ${assigned(brief) || "none"}`,
           `Reduced fill: ${(brief.fillCells ?? brief.cells).length}/${brief.cells.length} owned cells; ${(brief.clearCells ?? []).length} known-clear access cells`,
           `Internal guaranteed runs: ${(brief.internalGuaranteed ?? []).length}`,
           ...(brief.parameters ? [`Parameters: ${Object.entries(brief.parameters).map(([name, value]) => `${name} ${value}`).join(", ")}`] : []),
-          `Loot chance ${chances.join(", ")}`,
         ];
       },
     },

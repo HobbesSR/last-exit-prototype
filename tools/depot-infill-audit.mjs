@@ -74,7 +74,7 @@ try {
   }
   const cells = Array.from({ length: 24 * 18 }, (_, n) => ({ x: n % 24, y: Math.floor(n / 24) }));
   const direct = Array.from({ length: 10 }, (_, n) => compare({ id: `depot-${n + 1}`, seed: n + 1, type: 'depot', cellSize: 40,
-    cells, zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }],
+    cells, zones: [{ tier: 1, bonus: 0, cells }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'east', axis: 'v', x: 24, y: 8, length: 2 }] }));
   const sourceHashes = Object.fromEntries(await Promise.all([sourcePath, 'tools/depot-infill-audit.mjs',
     'map/micro/canvas.ts', 'map/micro/strategies/scatter.ts', 'map/micro/placeables/cover-piece.ts', 'map/micro/region-types.ts']

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIVE_LOOT, generateLiveMap } from '../../map/live.ts';
+import { generateLiveMap } from '../../map/live.ts';
 import { checkContainerIds } from '../../shared/simulation/containers.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../../shared/simulation.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
 
-test('a full 12x6 live map (seed 9) with lootContainers enabled starts and opens containers in match', async t => {
+test('a full 12x6 live map (seed 9) starts and opens containers in match', async t => {
   const content = defaultContent();
-  const map = generateLiveMap(9, content, undefined, LIVE_LOOT, { lootContainers: true });
+  const map = generateLiveMap(9, content);
   assert.ok(Array.isArray(map.containers) && map.containers.length > 0, 'live map places containers');
   assert.ok(map.containers.some(c => c.kind === 'gun-case'), 'places gun cases');
   assert.ok(map.containers.some(c => c.kind === 'starred-case'), 'places starred cases');

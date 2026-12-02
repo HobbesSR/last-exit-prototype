@@ -13,14 +13,14 @@ import { cellsOf } from './helpers/cells.js';
 const input = () => {
   const cells = cellsOf(40, 34, (x, y) => y < 20 || x < 20);
   return { id: 'compound-concave', seed: 1, type: 'compound', cellSize: 40, cells,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }], portals: [
+    zones: [{ tier: 1, bonus: 0, cells }], portals: [
       { id: 'west', axis: 'v', x: 0, y: 8, length: 2 },
       { id: 'east', axis: 'v', x: 40, y: 8, length: 2 }] };
 };
 const crossingInput = () => {
   const cells = cellsOf(36, 30, (x, y) => y < 18 || x < 20);
   return { id: 'compound-concave', seed: 2, type: 'compound', cellSize: 40, cells,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }], portals: [
+    zones: [{ tier: 1, bonus: 0, cells }], portals: [
       { id: 'west', axis: 'v', x: 0, y: 12, length: 2 },
       { id: 'east', axis: 'v', x: 36, y: 12, length: 2 }] };
 };

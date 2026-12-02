@@ -7,10 +7,10 @@ export const SIZE = 40;
 
 /**
  * A brief maker for `type`, as its builder's fixtures call it: the mask's cells and portals, one tier 3
- * zone over them with `lootChance` (a call may give its own), and `parameters` when given.
+ * zone over them, and `parameters` when given.
  */
-export const briefOf = (type, lootChance = 0.4) => (id, seed, cells, portals, parameters, chance = lootChance) => ({ id, seed, type,
-  cellSize: SIZE, cells, zones: [{ tier: 3, bonus: 0, lootChance: chance, cells }], portals, ...(parameters ? { parameters } : {}) });
+export const briefOf = type => (id, seed, cells, portals, parameters) => ({ id, seed, type,
+  cellSize: SIZE, cells, zones: [{ tier: 3, bonus: 0, cells }], portals, ...(parameters ? { parameters } : {}) });
 
 /** Depot's, plant's and (but the yard) park's: a yard, a wide field, an L, and a ring around a hole, with portals on several sides. */
 export const MASKS = {

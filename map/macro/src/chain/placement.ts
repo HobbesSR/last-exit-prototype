@@ -39,7 +39,7 @@ export const PLACEMENT_STALL_LIMIT = 500;
 const { defaultZone } = zonePlan();
 export const DEFAULT_CHAIN_PARAMS: Readonly<ChainParams> = Object.freeze({
   mode: "game", zoneWidth: defaultZone.width, zoneHeight: defaultZone.height,
-  exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0.012, lootTierStep: 0.027,
+  exitCount: 2, contestantCount: 8, hunterCount: 3,
 });
 
 /** The order classes draw in, giving distributed transit space before the flexible fill pieces. */

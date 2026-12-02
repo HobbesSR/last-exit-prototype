@@ -9,7 +9,7 @@ import { defaultContent } from './content.ts';
 import { clearRoute } from './geometry.ts';
 import { createDiscovery, attachDiscovery, discover } from '../discovery.ts';
 import { initializeItemInstances } from '../item-instances.ts';
-import { loadMapWeapons, seedAmmo } from './ammo.ts';
+import { emptyReserves, loadMapWeapons } from './ammo.ts';
 import type { Game, GameMap, ItemAllocator, ItemId, Kit, MatchMap, Player, PlayerId, PlayerInput, Role } from '../types.ts';
 import type { CoreSight } from '../sight-core.ts';
 
@@ -57,9 +57,9 @@ export function createGameRecord(seed: number, map: GameMap, content = defaultCo
   if (content.dynamicNavigation !== true) throw new RangeError('dynamic navigation required');
   const itemInstances = Object.freeze({ ...content.itemInstances });
   s.content = Object.freeze({ ...content, itemInstances });
-  const rest = loadMapWeapons(s);
+  loadMapWeapons(s);
   initializeItemInstances(s);
-  seedAmmo(s, rest);
+  emptyReserves(s);
   if (content.discovery) {
     for (const p of s.players) {
       if (p.role === 'contestant') {

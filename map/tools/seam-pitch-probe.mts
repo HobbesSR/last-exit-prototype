@@ -151,7 +151,7 @@ function turning(cellSize: number) {
 
 const maps = [];
 for (const width of widths) for (const n of seeds) {
-  const seed = `size-${width}-${n}`, params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: .04, lootTierStep: .09 };
+  const seed = `size-${width}-${n}`, params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3 };
   const map = generateMacro(seed, params, undefined, 48), views = mapViews(map), original = JSON.stringify(views.resolved);
   const playable = views.resolved.cells.flatMap((c, i) => c ? [{ x: i % views.resolved.width, y: Math.floor(i / views.resolved.width) }] : []);
   const baseline = measure(views.resolved, seed, playable, false, map.library), clipped = measure(views.resolved, seed, playable, true, map.library);

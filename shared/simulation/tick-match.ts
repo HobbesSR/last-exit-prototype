@@ -58,7 +58,7 @@ export interface MatchIds {
  * The live body capacity: the total and optional body capacities in match setup, and `BODY_CAPACITY` in
  * `rust/core/src/tick/solve.rs` (Rust's `DropTuning::default`). The core's hard guard, `MAX_DYNAMIC`, caps any setup's (29.2 Bounds).
  */
-export const DYNAMIC_BODY_CAPACITY = 2048;
+export const DYNAMIC_BODY_CAPACITY = 8192;
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
 /** Encode the label-dependent bot ties when a persistent seat gets its current label. */

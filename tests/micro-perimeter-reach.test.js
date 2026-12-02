@@ -80,7 +80,7 @@ test('cover and park wall their hinted edges only when their class asks (#849), 
   const { elementShapes } = await import('../map/micro/geometry.ts');
   const cells = cellsOf(18, 12);
   const brief = (type, parameters) => ({ id: type, seed: 3, type, cellSize: 40, cells, parameters,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0, cells }],
+    zones: [{ tier: 1, bonus: 0, cells }],
     portals: [{ id: 'w', axis: 'v', x: 0, y: 5, length: 3 }, { id: 'e', axis: 'v', x: 18, y: 5, length: 3 }],
     hints: [{ axis: 'h', x: 0, y: 0, length: 18 }, { axis: 'h', x: 0, y: 12, length: 18 }] });
   for (const type of ['cover', 'park']) {
@@ -100,7 +100,7 @@ test('cover\'s fallback still sites pieces in a small region when walls are aske
   let walls = 0;
   for (const seed of [3, 5, 8]) {
     const brief = parameters => ({ id: 'cover', seed, type: 'cover', cellSize: 40, cells, parameters,
-      zones: [{ tier: 1, bonus: 0, lootChance: 0, cells }], portals: [], hints: [{ axis: 'h', x: 0, y: 0, length: 6 }] });
+      zones: [{ tier: 1, bonus: 0, cells }], portals: [], hints: [{ axis: 'h', x: 0, y: 0, length: 6 }] });
     const plain = buildRegion(brief()), walled = buildRegion(brief({ perimeterWalls: true }));
     const pieces = region => region.elements.filter(e => !e.label.includes('-edge-wall-')).map(e => e.label);
     assert.ok(pieces(plain).length > 0, `seed ${seed}: the fallback places cover`);

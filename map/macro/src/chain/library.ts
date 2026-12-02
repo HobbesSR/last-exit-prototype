@@ -121,8 +121,6 @@ export interface ChainLibrary {
   fitPlacedSetPieces: true;
   /** Experimental (#883): forced-open spanning tree over slots. */
   connectivitySkeleton?: boolean | ConnectivitySkeletonConfig;
-  /** Experimental (#1468): builders place loot containers and naked spawn points instead of per-cell loot. */
-  lootContainers?: boolean;
 }
 
 export interface LibraryValidation {
@@ -160,7 +158,7 @@ export function resolveLibrary(top: unknown, registry: Readonly<Record<string, u
   const lists = ["tiles", "tileSets", "setPieces"] as const;
   function consume(raw: Record<string, unknown>, source: string, isTop: boolean): void {
     const allowed = isTop
-      ? ["name", "version", "zonePlan", "zoneWidth", "zoneHeight", "passabilityRules", "fitPlacedSetPieces", "connectivitySkeleton", "lootContainers", "includes", "cellClasses", ...lists, "setPieceClasses"]
+      ? ["name", "version", "zonePlan", "zoneWidth", "zoneHeight", "passabilityRules", "fitPlacedSetPieces", "connectivitySkeleton", "includes", "cellClasses", ...lists, "setPieceClasses"]
       : ["schema", "name", "version", "includes", "cellClasses", ...lists];
     for (const key of Object.keys(raw)) if (!allowed.includes(key)) throw new Error(`${source}: unknown field ${key}`);
     if (raw.cellClasses !== undefined && !object(raw.cellClasses)) throw new Error(`${source}: cellClasses must be an object`);
@@ -187,11 +185,6 @@ export function resolveLibrary(top: unknown, registry: Readonly<Record<string, u
         if (typeof raw.connectivitySkeleton !== "boolean" && !object(raw.connectivitySkeleton))
           throw new Error(`${source}: connectivitySkeleton must be a boolean or object`);
         resolved.connectivitySkeleton = structuredClone(raw.connectivitySkeleton) as boolean | ConnectivitySkeletonConfig;
-      }
-      if (raw.lootContainers !== undefined) {
-        if (typeof raw.lootContainers !== "boolean")
-          throw new Error(`${source}: lootContainers must be a boolean`);
-        resolved.lootContainers = raw.lootContainers;
       }
     }
   }
@@ -371,10 +364,7 @@ export function validateLibrary(
 ): LibraryValidation {
   const errors: string[] = [];
   if (!object(library)) return { valid: false, errors: ["library: must be an object"] };
-  unknownFields(library, ["name", "version", "zonePlan", "zoneWidth", "zoneHeight", "cellClasses", "tiles", "tileSets", "setPieces", "setPieceClasses", "passabilityRules", "fitPlacedSetPieces", "connectivitySkeleton", "lootContainers"], "library", errors);
-  if (library.lootContainers !== undefined && typeof library.lootContainers !== "boolean") {
-    errors.push("library: lootContainers must be a boolean");
-  }
+  unknownFields(library, ["name", "version", "zonePlan", "zoneWidth", "zoneHeight", "cellClasses", "tiles", "tileSets", "setPieces", "setPieceClasses", "passabilityRules", "fitPlacedSetPieces", "connectivitySkeleton"], "library", errors);
   if (library.connectivitySkeleton !== undefined) {
     if (typeof library.connectivitySkeleton !== "boolean" && !object(library.connectivitySkeleton)) {
       errors.push("library: connectivitySkeleton must be a boolean or object");

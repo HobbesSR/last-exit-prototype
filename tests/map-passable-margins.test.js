@@ -13,7 +13,7 @@ import { openArea } from './helpers/arena.js';
 
 const cells = (x0, y0, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x0 + i % w, y: y0 + Math.floor(i / w) }));
 const brief = (owned, portals, playable = owned, internal = []) => chainBrief({ id: 'test', type: 'block', cells: owned, portals, internal, playable,
-  zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: owned }] });
+  zones: [{ tier: 1, bonus: 0, cells: owned }] });
 
 test('shared one-cell approaches admit swept hunter routes and actual movement at the same radius', () => {
   const owned = cells(0, 1, 8, 3), playable = cells(0, 0, 8, 5);
@@ -78,7 +78,7 @@ test('map clipping supplies no invented clearance outside the playable cells', (
 
 test('a brief without margins derives them from its own portals, with no end caps past the boundary', () => {
   const owned = cells(0, 0, 6, 4), portals = [{ id: 'west', axis: 'v', x: 0, y: 1, length: 2 }];
-  const input = { id: 'hand', seed: 1, type: 'open', cellSize: 40, cells: owned, portals, zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: owned }] };
+  const input = { id: 'hand', seed: 1, type: 'open', cellSize: 40, cells: owned, portals, zones: [{ tier: 1, bonus: 0, cells: owned }] };
   const derived = withClearMargins(input);
   const key = c => `${c.x},${c.y}`;
   // The strip across the portal and the owned column beside it; caps across the boundary are left out.

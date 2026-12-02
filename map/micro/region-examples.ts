@@ -89,6 +89,6 @@ export function regionExample({ type = 'cover', seed = 4217, shape = 'rectangle'
       : type === 'charging' ? { charger: 1 }
         : type === 'transit' ? { warp: 1 } : {};
   return { id: 'micro-lab', seed, type, cellSize: 40, cells,
-    zones: [{ tier, bonus: 0, lootChance: 0.04, cells: [...cells] }],
+    zones: [{ tier, bonus: 0, cells: [...cells] }],
     portals, ...(Object.keys(core).length ? { coreElements: core } : {}) };
 }

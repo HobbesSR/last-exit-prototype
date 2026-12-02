@@ -5,7 +5,7 @@ import { rect, circle, polygon } from '../shared/shape.ts';
 
 const cells = Array.from({ length: 24 }, (_, i) => ({ x: i % 6, y: Math.floor(i / 6) }));
 const brief = (extra = {}) => ({ id: 'canvas', seed: 1, type: 'cover', cellSize: 40, cells,
-  zones: [{ tier: 1, bonus: 0, lootChance: 0, cells }], portals: [], ...extra });
+  zones: [{ tier: 1, bonus: 0, cells }], portals: [], ...extra });
 const piece = (x, y, label = 'piece') => ({ label, x, y,
   template: { w: 40, h: 40, parts: [{ part: 'obstacle', kind: 'crate', shape: rect(5, 5, 30, 30) }] } });
 

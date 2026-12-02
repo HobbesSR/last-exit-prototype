@@ -11,7 +11,7 @@ import { composeRegions } from '../../map/micro/compose.ts';
  * intentionally places no set pieces; use a game-size map to exercise real core elements.
  */
 import { CHAIN_LIBRARY as LIBRARY } from '../../map/chain.ts';
-const GAME = { zoneWidth: 12, zoneHeight: 6, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0.04, lootTierStep: 0.09 };
+const GAME = { zoneWidth: 12, zoneHeight: 6, exitCount: 2, contestantCount: 8, hunterCount: 3 };
 const ENGINES = { version: REGION_TYPES_VERSION, build: brief => buildRegion(brief), compose: composeRegions };
 const map = generateChainMap('library-container', GAME, LIBRARY, 48, ENGINES);
 

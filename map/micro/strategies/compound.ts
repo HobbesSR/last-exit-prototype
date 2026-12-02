@@ -1,10 +1,9 @@
 import type { Side } from '../port-terms.ts';
 import { largestRectangle } from './hall.ts';
-import { cellLoot } from './scatter.ts';
 import { draw, rng } from '../random.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
-import { createAccessMask, createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
+import { createAccessMask, createFillMask, createRegionMask } from '../geometry.ts';
 import { boxesAgainstHints } from '../hints.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
 import { hunterBlockFits, floodHunterYard } from '../yard.ts';
@@ -12,7 +11,6 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { BuildingObserver } from '../building/trace.ts';
 import { COMPOUND_RING } from '../placeables/compound-ring.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import type { Shape } from '../../../shared/shape.ts';
 import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
 import type { PatchOffer } from '../delegation.ts';
@@ -22,7 +20,7 @@ import { createBuilderCanvas } from '../canvas.ts';
 import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
 import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { buildCompoundCourt } from './compound-court.ts';
 import { buildCompoundExterior } from './compound-exterior.ts';
 
@@ -341,16 +339,13 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   const steps = ring.details.steps.map(step => ({ x: bx + step.x, y: by + step.y }));
   const exterior = buildCompoundExterior(brief, site, steps, observe);
   elements.push(...exterior.elements);
-  const pieces: Shape[] = elements.flatMap(element => elementShapes(element, true));
   delegateYard(brief, [site, ...exterior.boxes], [...steps, ...exterior.steps], elements, context, observeYard);
   brief = context.brief;
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: areaLootCount(brief.cells.length, 450, 2, 4) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 8) },
-      ])
-    : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
+  const loot = placeExplicitLoot(brief, elements, [
+    { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: areaLootCount(brief.cells.length, 450, 2, 4) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 8) },
+  ]);
   return builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length });
 }
 
@@ -407,8 +402,7 @@ function yardOffers(brief: RegionBrief, reserved: Set<string>, diagnostics: Comp
       const hasFillPocket = cells.some(c => [0, 1, 2].every(dy => [0, 1, 2].every(dx =>
         c.x + dx < x + w && c.y + dy < y + h && fill.has(c.x + dx, c.y + dy))));
       if (!hasFillPocket) { diagnostics.filtered++; continue; }
-      offers.push({ key: `yard:${id}`, cells, type: 'cover', reasonTags: ['unused-exterior-yard'],
-        ...(brief.parameters?.lootContainers === true ? { parameters: { lootContainers: true } } : {}) });
+      offers.push({ key: `yard:${id}`, cells, type: 'cover', reasonTags: ['unused-exterior-yard'] });
       if (offers.length === 48) return offers;
     }
   }

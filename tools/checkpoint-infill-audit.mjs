@@ -191,7 +191,7 @@ try {
   }
   const cells = Array.from({ length: 24 * 18 }, (_, n) => ({ x: n % 24, y: Math.floor(n / 24) }));
   const direct = Array.from({ length: 10 }, (_, n) => compare({ id: `checkpoint-${n + 1}`, seed: n + 1, type: 'checkpoint', cellSize: 40,
-    cells, zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }],
+    cells, zones: [{ tier: 1, bonus: 0, cells }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'east', axis: 'v', x: 24, y: 8, length: 2 }] }));
   const variants = [];
   for (const [name, cells, portals] of [
@@ -201,20 +201,20 @@ try {
     ['none', cellsOf(20, 16), []],
     ['narrow', cellsOf(24, 3), [{ id: 'west', axis: 'v', x: 0, y: 0, length: 3 }, { id: 'east', axis: 'v', x: 24, y: 0, length: 3 }]],
   ]) for (let seed = 1; seed <= 5; seed++) variants.push(compare({ id: `${name}-${seed}`, seed,
-    type: 'checkpoint', cellSize: 40, cells, portals, zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }] }));
+    type: 'checkpoint', cellSize: 40, cells, portals, zones: [{ tier: 1, bonus: 0, cells }] }));
   const dumbbells = [];
   for (const neckHeight of [2, 3]) {
     const cells = cellsOf(26, 12, (x, y) => x < 10 || x >= 16 || (x >= 10 && x < 16 && y >= 5 && y < 5 + neckHeight));
     for (const seed of [3, 25]) dumbbells.push(compare({ id: `dumbbell-neck${neckHeight}-${seed}`, seed,
       type: 'checkpoint', cellSize: 40, cells, portals: [{ id: 'west', axis: 'v', x: 0, y: 5, length: 2 }],
-      zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells }] }));
+      zones: [{ tier: 1, bonus: 0, cells }] }));
   }
   const sideLobeCells = cellsOf(26, 12, (x, y) =>
     (y >= 8 && y < 12) || (x >= 8 && x < 18 && y < 7) || (x >= 12 && x < 14 && y === 7));
   const sideLobePortals = [{ id: 'west', axis: 'v', x: 0, y: 9, length: 2 }, { id: 'east', axis: 'v', x: 26, y: 9, length: 2 }];
   const sideLobes = [3, 25].map(seed => compare({ id: `multiportal-side-lobe-${seed}`, seed,
     type: 'checkpoint', cellSize: 40, cells: sideLobeCells, portals: sideLobePortals,
-    zones: [{ tier: 1, bonus: 0, lootChance: 0.3, cells: sideLobeCells }] }));
+    zones: [{ tier: 1, bonus: 0, cells: sideLobeCells }] }));
   const sourceHashes = Object.fromEntries(await Promise.all([sourcePath, 'tools/checkpoint-infill-audit.mjs',
     'map/micro/canvas.ts', 'map/micro/strategies/scatter.ts', 'map/micro/strategies/infill.ts', 'map/micro/placeables/cover-piece.ts', 'map/micro/region-types.ts']
     .map(async path => [path, createHash('sha256').update(await readFile(path)).digest('hex')])));

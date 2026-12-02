@@ -37,8 +37,8 @@ export type HintStated = 'not-passable-hint' | 'any' | 'unstated' | null;
  */
 export interface Hint extends Run { stated?: { inside: HintStated; across: HintStated } }
 
-/** One zone's context for the brief cells it covers (51 stage 5). Loot chance is per cell, from 0 to 1. */
-export interface ZoneContext { tier: number; bonus: number; lootChance: number; cells: Cell[] }
+/** One zone's context for the brief cells it covers (51 stage 5). */
+export interface ZoneContext { tier: number; bonus: number; cells: Cell[] }
 
 /**
  * Everything one region's strategy is handed. A brief never mentions another region's
@@ -88,13 +88,12 @@ export interface RegionBrief {
 export interface Site { x: number; y: number }
 export interface CoreElementSite extends Site { kind: CoreElementKind }
 export type LootContainerKind = 'gun-case' | 'starred-case';
+/** A loot spawn point or container a builder places (#1468): it names the table its draw uses. */
 export interface LootSite extends Site {
-  /** Legacy zone tier when no explicit table is named (#1468). */
-  tier?: number;
   /** Stable site ID within the map; printable ASCII without `"` or `\`. */
   id?: string;
-  /** Named tier table (`'general' | 'starter'`, `shared/simulation/loot-tables.ts`). */
-  table?: string;
+  /** Named tier table (`'general' | 'starter'`, `shared/simulation/loot-tables.ts`); the game reweights it at the site's position. */
+  table: string;
   /** Union of loot labels passed to the resolver. */
   labels?: readonly string[];
   /** Present when placing a container rather than a naked spawn point. */

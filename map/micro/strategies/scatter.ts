@@ -1,21 +1,18 @@
-import { bounds, circle, rect } from '../../../shared/shape.ts';
-import { createFillMask, elementShapes, shapesOverlap } from '../geometry.ts';
+import { circle, rect } from '../../../shared/shape.ts';
+import { elementShapes, shapesOverlap } from '../geometry.ts';
 import { reachPerimeter } from '../perimeter-reach.ts';
 import { createProspectiveParcels, type ProspectiveParcels } from '../prospective-parcels.ts';
 import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
 import { portalApproaches } from '../portals.ts';
 export { portalApproaches };
 import { microMetrics } from '../metrics.ts';
-import type { Shape } from '../../../shared/shape.ts';
-import type { BuiltRegion, LootSite, RegionBrief, RegionMask, RegionRandom } from '../types.ts';
+import type { BuiltRegion, RegionBrief, RegionRandom } from '../types.ts';
 import { mergeAssemblies, type SitingCanvas } from '../canvas.ts';
 import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
 import { compareCells } from '../../kernel/cell.ts';
 import { buildOpen } from './open.ts';
-import { draw } from '../random.ts';
 import { builtRegion } from '../result.ts';
-import { isExplicitLootMode } from '../loot.ts';
 export { draw } from '../random.ts';
 
 /** A piece `sitePiecesPerCell` may try at a cell: its name for the label, and how to place it at the origin. */
@@ -48,11 +45,8 @@ export function sitePiecesPerCell(canvas: SitingCanvas,random: RegionRandom, den
 }
 
 /** A themed fill too fragmented for structures can still offer zone loot in its usable patches. */
-export function unfilledRegion(brief: RegionBrief, channel: number): BuiltRegion {
+export function unfilledRegion(brief: RegionBrief): BuiltRegion {
   const result = buildOpen(brief);
-  if (isExplicitLootMode(brief)) return result;
-  result.loot = cellLoot(brief, createFillMask(brief), [], channel);
-  result.manifest.loot = result.loot.length;
   return result;
 }
 
@@ -116,38 +110,4 @@ export function withPerimeterWalls(brief: RegionBrief, region: BuiltRegion, type
   const loot = region.loot.filter(site => !walls.some(wall => shapesOverlap(wall, circle(site.x, site.y, radius))));
   const rebuilt = builtRegion(brief, [...coordinator.elements], loot, region.coreElements);
   return { ...rebuilt, manifest: { ...region.manifest, ...rebuilt.manifest } };
-}
-
-/**
- * Loot at each cell's centre that rolls under its zone's chance (52, "Tier zones"), where a
- * loot disc stays inside the region and clear of every piece. `channel` keeps the roll apart
- * from the strategy's other per-cell draws.
- */
-export function cellLoot(brief: RegionBrief, mask: RegionMask, pieces: readonly Shape[], channel: number): LootSite[] {
-  const size = brief.cellSize;
-  // Each piece is filed under every cell its bounds touch, so a disc tests only its neighbours.
-  const near = new Map<string, Shape[]>();
-  for (const shape of pieces) {
-    const box = bounds(shape);
-    for (let y = Math.floor(box.y / size); y < Math.ceil((box.y + box.h) / size); y++)
-      for (let x = Math.floor(box.x / size); x < Math.ceil((box.x + box.w) / size); x++) {
-        const key = `${x},${y}`, list = near.get(key);
-        if (list) list.push(shape); else near.set(key, [shape]);
-      }
-  }
-  const zones = new Map(brief.zones.flatMap(zone => zone.cells.map(cell => [`${cell.x},${cell.y}`, zone] as const)));
-  const radius = microMetrics({ cellSize: size, bodyProfile: 'cell' }).lootRadius;
-  const reach = Math.ceil(radius / size - .5);
-  const loot: LootSite[] = [];
-  for (const cell of mask.cells) {
-    const zone = zones.get(`${cell.x},${cell.y}`);
-    if (!zone || draw(brief.seed, cell.x, cell.y, channel) >= zone.lootChance) continue;
-    const x = (cell.x + .5) * size, y = (cell.y + .5) * size, site = circle(x, y, radius);
-    if (!mask.contains(site)) continue;
-    let blocked = false;
-    for (let dy = -reach; dy <= reach && !blocked; dy++) for (let dx = -reach; dx <= reach; dx++)
-      if (near.get(`${cell.x + dx},${cell.y + dy}`)?.some(shape => shapesOverlap(site, shape))) { blocked = true; break; }
-    if (!blocked) loot.push({ x, y, tier: zone.tier });
-  }
-  return loot;
 }

@@ -86,7 +86,7 @@ test("refusal geometry uses world cells and explicit unit face endpoints", () =>
   assert.deepEqual(events, JSON.parse(JSON.stringify(events)));
 });
 
-const params = { mode: "playground" as const, zoneWidth: 1, zoneHeight: 1, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0, lootTierStep: 0 };
+const params = { mode: "playground" as const, zoneWidth: 1, zoneHeight: 1, exitCount: 2, contestantCount: 8, hunterCount: 3 };
 test("placer traces attempts and keeps its returned layout identical", () => {
   const custom: ChainLibrary = { ...library, tiles: [{ id: "field", defaultCellClass: "open", orientations: [0, 90] }], tileSets: [], setPieces: [], setPieceClasses: [] };
   const events: PlacementTraceEvent[] = [];

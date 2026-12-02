@@ -29,7 +29,7 @@ export function chainBrief({ id = 'chain', seed = 1, type = 'open', cells, porta
   coreElements, pad = 1, playable = playableAround(cells, pad), zones, cellSize = SIZE }) {
   return {
     id, seed, type, cellSize, cells, portals,
-    zones: zones ?? [{ tier: 3, bonus: 0, lootChance: 0.4, cells }],
+    zones: zones ?? [{ tier: 3, bonus: 0, cells }],
     ...applyClearConstraints(cells, clearFootprint([...portals, ...internal], playable)),
     ...internal.length ? { internalGuaranteed: internal } : {},
     ...hints ? { hints } : {},

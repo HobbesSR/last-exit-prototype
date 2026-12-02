@@ -11,7 +11,7 @@ const SIZE = 40;
 const { clearance, lootRadius } = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' });
 const brief = (id, seed, cells, portals = [], extra = {}) => ({
   id, seed, type: 'departure', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 1, cells }], portals,
+  zones: [{ tier: 3, bonus: 0, cells }], portals,
   coreElements: { exit: 3, 'hunter-spawn': 3 }, ...extra,
 });
 const blockersOf = result => result.elements.flatMap(elementShapes);

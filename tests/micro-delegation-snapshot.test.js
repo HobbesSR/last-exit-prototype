@@ -7,7 +7,7 @@ import { liveMapFromBuilt } from '../map/live.ts';
 
 const cells = (x, w) => Array.from({ length: w * 6 }, (_, i) => ({ x: x + i % w, y: Math.floor(i / w) }));
 const input = () => ({ id: 'snapshot', seed: 718, type: 'parent', cellSize: 40, cells: cells(0, 18),
-  zones: [{ tier: 2, bonus: 1, lootChance: 0, cells: cells(0, 18) }],
+  zones: [{ tier: 2, bonus: 1, cells: cells(0, 18) }],
   portals: [{ id: 'entrance', axis: 'h', x: 6, y: 0, length: 2 }], coreElements: { charger: 1 }, guidance: { route: 'yard' } });
 const result = brief => ({ version: 'region-2', brief, elements: [{ label: 'kept', x: 0, y: 0, template: { w: 1, h: 1, parts: [] } }],
   coreElements: [], loot: [], manifest: { cells: brief.cells.length, structures: 0, obstacles: 0, gates: 0, loot: 0, coreElements: 0 } });

@@ -267,7 +267,7 @@ async function main() {
       for (let x = 2; x < 196; x += 4) portals.push({ id: `n${x}`, axis: 'h', x, y: 0, length: 2 }, { id: `s${x}`, axis: 'h', x, y: 150, length: 2 });
       for (let y = 2; y < 146; y += 4) portals.push({ id: `w${y}`, axis: 'v', x: 0, y, length: 2 }, { id: `e${y}`, axis: 'v', x: 200, y, length: 2 });
       const macroBrief = { id: 'field', seed: 3, type: 'compound', cellSize: 40, cells: owned, portals,
-        zones: [{ tier: 3, bonus: 0, lootChance: 0.5, cells: owned }], parameters: { gates: 4 } };
+        zones: [{ tier: 3, bonus: 0, cells: owned }], parameters: { gates: 4 } };
       const timeMacro = fn => { const start = performance.now(); const node = fn(macroBrief); return { ms: performance.now() - start,
         children: node.children?.length ?? 0, ring: ring(flattenDelegationResult(node)) }; };
       timeMacro(old.buildCompoundGeneration); timeMacro(buildCompoundGeneration);

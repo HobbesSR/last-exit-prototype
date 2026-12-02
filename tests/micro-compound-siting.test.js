@@ -13,7 +13,7 @@ const fixture = () => JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/com
 function rectangleBrief(w, h) {
   const cells = Array.from({ length: w * h }, (_, i) => ({ x: i % w, y: Math.floor(i / w) }));
   return { id: `compound-${w}x${h}`, seed: 1, type: 'compound', cellSize: 40, cells,
-    zones: [{ tier: 3, bonus: 0, lootChance: 0, cells }],
+    zones: [{ tier: 3, bonus: 0, cells }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 8, length: 2 },
       { id: 'east', axis: 'v', x: w, y: 8, length: 2 }] };
 }

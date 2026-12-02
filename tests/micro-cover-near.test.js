@@ -20,7 +20,7 @@ test('coverNear adds one guard and keeps the cover it was given (#787)', () => {
 test('coverNear returns the cover unchanged and counts it when a fresh cord refuses the cover (#787)', () => {
   // A wall across the region leaves no cord; the guard must not drop it, nor stand without it.
   const wall = { label: 'cut', x: 15 * SIZE, y: 0, template: { w: SIZE, h: 8 * SIZE, parts: [{ part: 'obstacle', kind: 'wall', shape: rect(0, 0, SIZE, 8 * SIZE) }] } };
-  const cover = { elements: [wall], loot: [{ x: 18 * SIZE, y: 4 * SIZE, tier: 1 }] };
+  const cover = { elements: [wall], loot: [{ x: 18 * SIZE, y: 4 * SIZE, table: 'general' }] };
   const near = coverNear(brief, cover, site, 2 * SIZE);
   assert.deepEqual(near.elements, cover.elements);
   assert.deepEqual(near.loot, cover.loot);

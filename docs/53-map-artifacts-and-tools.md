@@ -18,9 +18,9 @@ their own compatibility rules in [20.7](20.7-builder-delegation.md).
 
 | Domain | Active value | Source / scope |
 | --- | --- | --- |
-| Region strategy content | `types-67` | `REGION_TYPES_VERSION` in `map/micro/region-types.ts`; changes saved build identity and sweep results; regional lighting at map emission (#878) and the sparse-sides libraries (`common-primitives@7`, #851, #895) over architectural appearance kits (#770), `landmark` (#769) and the matched libraries of #849 |
+| Region strategy content | `types-68` | `REGION_TYPES_VERSION` in `map/micro/region-types.ts`; changes saved build identity and sweep results; explicit loot placement as the only mode at 4× density, with zone loot chance retired (#1468 slice 3, [17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)), over regional lighting at map emission (#878), the sparse-sides libraries (`common-primitives@7`, #851, #895), architectural appearance kits (#770), `landmark` (#769) and the matched libraries of #849 |
 | Chain wire | `8` | `CHAIN_WIRE_VERSION` in `map/macro/src/chain/saving.ts`; any other wire version is refused with one message naming the version found, the supported version, and to regenerate from its seed |
-| Macro algorithm | `3` | `MACRO_VERSION` in `map/macro/src/chain/map.ts`; macro 2 Layouts are refused under wire 8 because derived briefs differ |
+| Macro algorithm | `4` | `MACRO_VERSION` in `map/macro/src/chain/map.ts`; macro 2 and 3 Layouts are refused under wire 8 because derived briefs differ (macro 4: zones no longer carry a loot chance, #1468 slice 3) |
 | Resolved Chain Library schema | `3` | `CHAIN_LIBRARY_VERSION` in `map/macro/src/chain/library.ts`; embedded library content and fingerprint must match |
 | Library module schema | `1` | [51.4](51.4-resolution.md); optional module hints do not change the flattened library fingerprint rule |
 | Region result | `region-2` | `map/kernel/contract.ts` and the wire reader; stored result format |
@@ -102,9 +102,11 @@ or external library are needed. An optional supplied library must match too.
 Any other wire version (including 1–7) is refused with one message naming the
 version found and the supported version (`8`), directing the caller to
 regenerate the map from its seed. None is migrated.
-Macro version 3 (20.6) derives fill cells, known-clear access context and
-internal guaranteed runs. The wire format remains version 8; its macro field
-refuses version 2 Layouts because their derived briefs would differ.
+Macro version 3 (20.6) derived fill cells, known-clear access context and
+internal guaranteed runs. Macro version 4 (#1468 slice 3) derives zones without
+a loot chance and briefs without the `lootContainers` parameter. The wire format
+remains version 8; its macro field refuses version 2 and 3 Layouts because their
+derived briefs would differ, before any stored results are read.
 Library schema 3 and module schema 1 are retained for the optional hint value
 ([51.4](51.4-resolution.md)); fingerprints still cover all authored content.
 - Its Layout goes through this form: slot positions, designs and
@@ -149,13 +151,14 @@ Four more entries are macro alone at the larger authored sizes (`macro-24x12` an
 `macro-36x18`, seeds `size-24-1`, `size-24-2`, `size-36-1` and `size-36-2`, `stages: 'macro'`): the Layout and macro's views
 through the briefs, with nothing built (`generateMacro` in `map/chain.ts`; #821). What builders
 make of those sizes is checked from stored briefs instead (31).
-The current baseline provenance is commit `84d2553760c69a7cec04bb52c734b238a9525d66`, captured
-2026-11-09 under Node v24.15.0: the sparse-sides and lighting adoption batch (#895, 42.44), that
-is #851's `sparse / alternate` libraries (`common-primitives@7`, `common-set-pieces@7`,
-`district-set-pieces@6`, with `fitPlacedSetPieces`) and #878's default regional lighting, under
-`types-67`. Every one of the 228 entries moves, Layout included, macro-only entries too. The
-previous capture, `4a38e17` (2026-11-08), was placement's reachability lookahead (#857, 42.39)
-over `types-66`. A full lookup is still the pinned seed set; `npm test` pins its quick cases against this
+The current baseline provenance is commit `ed76d82b4df260d2e3cf92943229763cc19f35be`, captured
+2026-12-02 under Node v24.15.0 in 508 s: #1468 slice 3's loot adoption under `types-68`. Explicit
+containers and naked spawn points are the only loot, at 4× slice 2's density, and zones and params
+no longer carry a loot chance. Layout, zones and briefs move on all 228 entries (the retired
+`lootChance` and `lootTierStep`). Results and built move on the 224 that build, and the report on 222.
+Declared grid, resolved layout, regions and proof move nowhere, so placement is unchanged. The
+previous capture, `84d2553` (2026-11-09), was the sparse-sides and lighting adoption batch (#895,
+42.44) under `types-67`. A full lookup is still the pinned seed set; `npm test` pins its quick cases against this
 file.
 - Each map's two objects, the Layout and the region results, and every view
   `mapViews` gives (the declared grid, the resolved layout, the regions, the

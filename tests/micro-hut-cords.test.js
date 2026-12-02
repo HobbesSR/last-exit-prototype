@@ -67,7 +67,7 @@ test('concave, holed, internally cleared and nested hut yards keep final owner a
   const fixtures = chainFixtures().filter(f => ['ell-strip', 'ring-strip', 'field-strips-a'].includes(f.name))
     .map(f => chainBrief({ ...f, id: f.name, type: 'hut', seed: 1 }));
   const cells = cellsOf(44, 34), block = { ...input(), id: 'nested-block', type: 'block', cells,
-    zones: [{ tier: 3, bonus: 0, lootChance: 0, cells }], portals: [
+    zones: [{ tier: 3, bonus: 0, cells }], portals: [
       { id: 'west', axis: 'v', x: 0, y: 7, length: 3 }, { id: 'east', axis: 'v', x: 44, y: 20, length: 3 },
       { id: 'north', axis: 'h', x: 28, y: 0, length: 8 }] };
   delete block.fillCells; delete block.clearCells;

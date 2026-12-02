@@ -174,9 +174,9 @@ try {
   assert.equal((await snapshot()).selected, null, "workspace checks leave no selection over the layer pixels");
 
   // The layers are in chain order, with today's defaults on.
-  const FIELDS = ["declared", "resolved", "regions", "proof", "zones", "bonus", "regionType", "lootChance"];
+  const FIELDS = ["declared", "resolved", "regions", "proof", "zones", "bonus", "regionType"];
   assert.deepEqual(first.layers.map((layer: any) => layer.id),
-    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "lootChance", "reducedFill", "internalGuaranteed", "briefs", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "loot", "sites", "routes", "defects", "defectSites"]);
+    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "loot", "sites", "routes", "defects", "defectSites"]);
   assert.deepEqual(first.layers.filter((layer: any) => layer.on).map((layer: any) => layer.id),
     ["regions", "portals", "lots", "allocation", "openings", "walls", "ruins", "cover", "windows", "pipes", "doors", "sites", "routes", "defects", "defectSites"]);
   const ALL = first.layers.map((layer: any) => layer.id) as string[];
@@ -198,7 +198,6 @@ try {
     layout: ["tile", ...sorted(reference.layout.setPieces.map((piece) => `set piece, ${piece.setPieceClass}`))],
     bonus: sorted(referenceViews.zones.map((zone) => `bonus ${zone.bonus}`)),
     regionType: sorted(referenceViews.briefs.map((brief) => brief.type)),
-    lootChance: sorted(referenceViews.briefs.flatMap((brief) => brief.zones.map((zone) => `${Math.round(zone.lootChance * 100)}% loot`))),
     briefs: ["core elements assigned", "portal, as its region's brief states it"],
   };
   for (const id of ALL) await layer(id).uncheck();
@@ -281,7 +280,7 @@ try {
   assert.match(inspected, /Region .*\nClass/);
   assert.match(inspected, /Proof component \d+/);
   assert.match(inspected, /\nTile \S+ at \d+°/);
-  assert.match(inspected, /Brief: type \S+, \d+ portals.*\nAssigned core elements: .+\nReduced fill: .*\nInternal guaranteed runs: \d+\n(Parameters: .*\n)?Loot chance \d+%/);
+  assert.match(inspected, /Brief: type \S+, \d+ portals.*\nAssigned core elements: .+\nReduced fill: .*\nInternal guaranteed runs: \d+/);
   assert.match((await page.locator("#inspectorLinks button").allInnerTexts())[0]!, /^Edit tile design \S+$/);
   assert.match(inspected, /Parts: \d+ walls, \d+ ruins, \d+ cover, \d+ windows, \d+ pipes, \d+ doors, \d+ roofs\nElements: /);
 
@@ -2412,17 +2411,14 @@ try {
   await generateIn("lab-mobile");
   await page.screenshot({ path: `${OUT}/mobile.png`, fullPage: true });
 
-  // The #1468 loot-containers Lab toggle is off by default and switches on container & naked placement when chosen.
-  assert.equal(await page.locator("#lootContainers").inputValue(), "off");
+  // Container and naked-spawn placement is the only loot mode (#1468): a default playground map draws its sites.
   await page.locator("#mode").selectOption("playground");
   await page.locator("#zoneWidth").fill("2");
   await page.locator("#zoneHeight").fill("1");
-  await page.locator("#lootContainers").selectOption("on");
-  assert.equal(await layer("loot").isChecked(), true, "turning on loot containers shows the Loot layer");
+  await layer("loot").check();
   await generateIn("lab-containers");
   const containerSnap = await snapshot();
-  assert.ok(containerSnap.loot && containerSnap.loot.total > 0, "container toggle generates explicit loot sites");
-  await page.locator("#lootContainers").selectOption("off");
+  assert.ok(containerSnap.loot && containerSnap.loot.total > 0, "a default map generates explicit loot sites");
   assert.deepEqual(errors, []);
   console.log("Map Lab browser checks passed: chain maps and their layers, saves equal to the core's, read-back, the diagnostic, drill-down, routes, playing a map in the game, and chain library authoring.");
 } finally {

@@ -65,7 +65,7 @@ const { release } = await acquireMachineLock('bench');
 try {
   for (const width of [12, 24, 36]) for (const n of [1, 2, 3]) {
     const seed = `size-${width}-${n}`;
-    const params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: .04, lootTierStep: .09 };
+    const params = { zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3 };
     console.error(`#717 audit: ${seed}`);
     const after = generate(seed, params, undefined, 48), old = structuredClone(after);
     const indices = after.results.flatMap((r, i) => ADOPTERS.includes(r.brief.type) ? [i] : []);

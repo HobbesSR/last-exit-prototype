@@ -6,7 +6,7 @@ import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { PLANT_MACHINE } from '../placeables/plant-machine.ts';
 import { PLANT_PIPE_RUN } from '../placeables/plant-pipe-run.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import { unfilledRegion, cellLoot, fraction, portalApproaches, ROUTED_PORTAL_LIMIT } from './scatter.ts';
+import { unfilledRegion, fraction, portalApproaches, ROUTED_PORTAL_LIMIT } from './scatter.ts';
 import { draw, rng } from '../random.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { createAccessMask, createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
@@ -19,7 +19,7 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, isExplicitLootMode, placeExplicitLoot } from '../loot.ts';
+import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
@@ -111,9 +111,9 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   const density = fraction(brief, 'Plant', 'density', DEFAULT_DENSITY);
   const shedChance = fraction(brief, 'Plant', 'shed', DEFAULT_SHED);
   const mask = createFillMask(brief), accessMask = createAccessMask(brief), size = brief.cellSize;
-  if (!mask.cells.length) return unfilledRegion(brief, CHANNEL.loot);
+  if (!mask.cells.length) return unfilledRegion(brief);
   // Eligibility is the original area's; the boxes themselves must fit the reduced fill (20.6).
-  if (!largestRectangle(createRegionMask(brief), MIN_SIDE)) return unfilledRegion(brief, CHANNEL.loot);
+  if (!largestRectangle(createRegionMask(brief), MIN_SIDE)) return unfilledRegion(brief);
   // Up to `ROUTED_PORTAL_LIMIT` portals, a live cord joins them (20.10); past that, keeping it is too dear,
   // and boxes keep an aisle from the boundary instead.
   const boundary = boundaryBoxFilter(brief, AISLE), routed = brief.portals.length <= ROUTED_PORTAL_LIMIT;
@@ -263,12 +263,9 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   const keptCrates = crateStage.flush(), infillCrates = keptCrates ? keptCrates.filter(Boolean).length : sitedCrates;
 
   const elements = [...canvas.elements];
-  const pieces: Shape[] = elements.flatMap(element => elementShapes(element, true));
-  const loot = isExplicitLootMode(brief)
-    ? placeExplicitLoot(brief, elements, [
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 400, 1, 3) },
-        { id: 'supply', table: 'general', labels: ['battery', 'consumable'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 2, 6) },
-      ])
-    : cellLoot(brief, createRegionMask(brief), pieces, CHANNEL.loot);
+  const loot = placeExplicitLoot(brief, elements, [
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 400, 1, 3) },
+    { id: 'supply', table: 'general', labels: ['battery', 'consumable'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 2, 6) },
+  ]);
   return builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates });
 }

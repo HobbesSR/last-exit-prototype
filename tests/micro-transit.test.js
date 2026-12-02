@@ -1,3 +1,4 @@
+import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -11,7 +12,7 @@ const SIZE = 40;
 const { clearance, lootRadius } = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' });
 const brief = (id, seed, cells, portals = [], extra = {}) => ({
   id, seed, type: 'transit', cellSize: SIZE, cells,
-  zones: [{ tier: 3, bonus: 0, lootChance: 1, cells }], portals,
+  zones: [{ tier: 3, bonus: 0, cells }], portals,
   coreElements: { warp: 1 }, ...extra,
 });
 
@@ -25,7 +26,7 @@ function assertTransit(result, label) {
   assert.ok(mask.contains(circle(site.x, site.y, clearance.hunter)), `${label}: hunter stands in region`);
   const room = circle(site.x, site.y, 2 * SIZE);
   assert.ok(blockers.every(shape => !shapesOverlap(room, shape)), `${label}: standing room clear of cover`);
-  assert.ok(result.loot.every(loot => !shapesOverlap(room, circle(loot.x, loot.y, lootRadius))), `${label}: standing room clear of loot`);
+  assert.ok(result.loot.every(loot => !shapesOverlap(room, lootShape(loot, lootRadius))), `${label}: standing room clear of loot`);
   if (root) assert.ok(findRegionRoute(access, blockers, root, site, clearance.hunter), `${label}: hunter reaches warp from first portal`);
   assert.deepEqual(validatePortalReach({ ...result.brief, blockers }).errors, [], `${label}: portal promise`);
 }

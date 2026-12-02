@@ -19,7 +19,7 @@ const ONE_SIDED = { inside: 'not-passable-hint', across: 'any' };
 
 // An 8 × 6 region hinted along its north face, its west face and part of its south face.
 const brief = (hints, portals = []) => ({ id: 'r', seed: 1, type: 'open', cellSize: SIZE, cells: cellsOf(8, 6),
-  zones: [{ tier: 1, bonus: 0, lootChance: 0, cells: cellsOf(8, 6) }], portals, hints });
+  zones: [{ tier: 1, bonus: 0, cells: cellsOf(8, 6) }], portals, hints });
 const NORTH = { axis: 'h', x: 0, y: 0, length: 8, stated: MUTUAL };
 const WEST = { axis: 'v', x: 0, y: 0, length: 6, stated: ONE_SIDED };
 const SOUTH = { axis: 'h', x: 2, y: 6, length: 4, stated: MUTUAL };
@@ -109,7 +109,7 @@ const FIELD = {
 test('hall, ruins and rubble wall their hints around their own pieces and keep the portal promise', () => {
   for (const type of ['hall', 'ruins', 'rubble']) for (const seed of [1, 2, 3, 4, 5, 6]) {
     const b = { id: `${type}-${seed}`, seed, type, cellSize: SIZE, cells: FIELD.cells, portals: FIELD.portals, hints: FIELD.hints,
-      zones: [{ tier: 3, bonus: 0, lootChance: 0.5, cells: FIELD.cells }] };
+      zones: [{ tier: 3, bonus: 0, cells: FIELD.cells }] };
     const result = buildRegion(b), name = `${type} seed ${seed}`;
     const walls = result.elements.filter(e => e.label.startsWith('hint-wall-')), others = result.elements.filter(e => !walls.includes(e));
     assert.ok(result.manifest.hintWalls > 0, `${name} stood hint walls`);

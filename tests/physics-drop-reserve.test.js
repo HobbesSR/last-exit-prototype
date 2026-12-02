@@ -8,8 +8,9 @@ import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { identifyItems } from './helpers/item-identity.js';
 import { now } from './helpers/scenario.js';
 
-// A real 12x6 map has hundreds of ground items. Give the first case a 128-body budget to exercise
-// saturation: without a reserve the opening loot takes every available slot (#523).
+// A real 12x6 map has hundreds of ground items. Give the first case a budget 128 bodies above its containers,
+// which count in the opening (#1468), to exercise saturation: without a reserve the opening loot takes every
+// available slot (#523).
 const map = generateLiveMap(4217, contentById('content-6'), DEFAULT_LIVE_ZONE_SIZE);
 
 // A world without a drop reserve is content-6 with the field absent.
@@ -30,7 +31,7 @@ test('content without a reserve fills the world with map items, so no drop can b
   let match;
   try {
     const { setup, ids } = matchSetup(s);
-    setup.tuning.items.drops.bodyCapacity = 128;
+    setup.tuning.items.drops.bodyCapacity = 128 + (map.containers?.length ?? 0);
     const actor = ids.actorOfPlayer.get(p.id);
     match = new TickMatch(s, setup, ids);
     match.step();

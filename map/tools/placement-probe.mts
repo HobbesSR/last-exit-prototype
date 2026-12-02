@@ -27,7 +27,7 @@ const lookaheadText = arg('--lookahead', ''), lookahead = lookaheadText === '' ?
 if (!['12', '24', '36', 'playground'].includes(size)) throw new Error('--size is 12, 24, 36 or playground');
 if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from > to) throw new Error('--from and --to are seed numbers');
 
-const larger = (width: number) => ({ zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3, lootChance: 0.04, lootTierStep: 0.09 });
+const larger = (width: number) => ({ zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3 });
 const params = size === '12' ? chainParams({}) : size === 'playground' ? chainParams({ ...larger(36), mode: 'playground' }) : chainParams(larger(Number(size)));
 const library = bundledLibrary(size === 'playground' ? chainParams({}) : params);
 

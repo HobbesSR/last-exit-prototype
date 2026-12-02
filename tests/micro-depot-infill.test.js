@@ -11,7 +11,7 @@ import { draw } from '../map/micro/random.ts';
 
 const SIZE = 40;
 const brief = (cells, density, portals = []) => ({ id: 'infill', seed: 1, type: 'depot', cellSize: SIZE,
-  cells, zones: [{ tier: 2, bonus: 0, lootChance: 1, cells }], portals,
+  cells, zones: [{ tier: 2, bonus: 0, cells }], portals,
   parameters: { density, roomCells: 6 } });
 const box = element => ({ x: element.x / SIZE, y: element.y / SIZE,
   w: element.template.w / SIZE, h: element.template.h / SIZE });

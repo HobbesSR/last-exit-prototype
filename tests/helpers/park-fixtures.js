@@ -105,7 +105,7 @@ export const SIZE_CASES = { fast: [1, 2, 8, 40, 200].map(size => ({ size, seed: 
 export function assertPiecesAtSizes(cases) {
   for (const { size, seed } of cases) {
     const cells = cellsOf(30, 30), input = { ...brief('field', seed, cells, [], { density: 1, hedges: 0.5 }), cellSize: size };
-    input.zones = [{ tier: 3, bonus: 0, lootChance: 0, cells }];
+    input.zones = [{ tier: 3, bonus: 0, cells }];
     const result = buildRegion(input);
     assert.ok(result.elements.some(kind('front')) && result.elements.some(kind('tree')), `size ${size} seed ${seed} has both`);
     for (const element of result.elements) for (const { shape } of element.template.parts) {
