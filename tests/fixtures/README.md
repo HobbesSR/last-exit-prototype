@@ -118,7 +118,7 @@ as `v8.serialize({ map, graph })` gzipped (the graph holds typed arrays). Room a
 play on it through `generatedMap(9)` (`tests/helpers/room-harness.js`) instead of building a map
 (31, "Test arenas"). It is not a behaviour baseline: `tests/slow/room-arena.test.js` fails when it
 is no longer seed 9's map, and the change that moved the map recaptures it with
-`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
+`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
 
 ## Focused compound siting input (#340)
 
@@ -231,10 +231,11 @@ alone (no builds): for each region type and each axis (portal count, owned cells
 brief over seeds `size-24-1` to `-5` and `size-36-1` to `-5` of the game-mode 24 × 12 and 36 × 18
 libraries is kept when it exceeds the largest that type gets in the full sweep's `sweep-1` to
 `sweep-120` game maps; a brief that wins both is kept once. Each entry records its seed and both
-values. Recaptured for the sparse-sides libraries (#851, #895, `common-primitives@7`) at
-`84d2553`: 14 briefs over 12 types, up to 46 portals (rubble) and 12,384 cells (compound). Gzip
-uses mtime 0; SHA-256 `dff6bbbb0d466d12a798ebbedba72e0a2a0ce130b0b0e5ca95e73bca40be5b51`. Park's
-brief is checked in `tests/slow/micro-large-briefs-park.test.js`. The previous captures: `f8c7633`
+values. Recaptured for #1468 slice 3 (`types-68`), whose zones no longer carry a loot chance: the
+same 14 briefs over 12 types, up to 46 portals (rubble) and 12,384 cells (compound). Gzip uses
+mtime 0; SHA-256 `0e05c61db989f156e069cdc24516da81a12f35251262ce86a8b5b65a5c32b904`. Park's
+brief is checked in `tests/slow/micro-large-briefs-park.test.js`. The previous captures: `84d2553`
+for the sparse-sides libraries (#851, #895, `common-primitives@7`), the same selection; `f8c7633`
 for placement's reachability lookahead (#857), 13 briefs over 12 types, up to 88 portals (market)
 and 11,484 cells (market); `e5058c8` for the matched libraries (#849, `common-primitives@6`, with the placement stall limit),
 13 briefs over 12 types, up to 87 portals (park); `cbf302d` for `common-primitives@5`, 15 briefs
