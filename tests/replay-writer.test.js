@@ -12,6 +12,7 @@ import { defaultContent } from '../shared/simulation/content.ts';
 import { generatedMap } from './helpers/room-harness.js';
 import { itemsJson } from '../shared/simulation/ground-items.ts';
 import { gatesJson } from '../shared/simulation/frame-gates.ts';
+import { bodiesJson, publishBodies } from '../shared/simulation/frame-bodies.ts';
 import { setDoor } from '../shared/simulation/doors.ts';
 import { createFileReplayStore } from '../server/replay-store.js';
 import { archiveText, readArchive, storedDigest, storedLines } from './helpers/recordings.js';
@@ -264,6 +265,19 @@ test('frames are written byte for byte as JSON.stringify writes them, including 
     const { line, bytes } = frameLine(state, commands, kept);
     assert.equal(bytes, Buffer.byteLength(line));
   }
+});
+
+test('changed published body lists serialize a shared frozen record once', () => {
+  let reads = 0;
+  const shared = Object.freeze({ id: 1, get x() { reads++; return 2; } });
+  const first = [shared, Object.freeze({ id: 2, x: 3 })];
+  const second = [shared, Object.freeze({ id: 2, x: 4 })];
+  publishBodies(first);
+  publishBodies(second);
+
+  assert.equal(bodiesJson(first), '[{"id":1,"x":2},{"id":2,"x":3}]');
+  assert.equal(bodiesJson(second), '[{"id":1,"x":2},{"id":2,"x":4}]');
+  assert.equal(reads, 1);
 });
 
 test('an omitted kept-list update cannot replace the last retained worker state', async t => {
