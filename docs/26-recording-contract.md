@@ -547,7 +547,9 @@ as key and JSON pairs (#728). The recording worker owns the stored form (#901): 
 field's text with the previous stored frame's, parses only fields that changed, and writes a keyframe
 or a delta; it then hashes and compresses the line and takes checkpoints. For item lists, gate lists and
 published body lists, the writer sends the JSON only when it differs from the worker's kept copy.
-Caller-owned body lists use whole-list serialization, with the same-list shortcut for settled lists. An omitted
+For a frame-store publication, the writer caches each frozen body's JSON and UTF-8 length. The array's byte count
+is the sum of those lengths and the bracket and comma bytes. Caller-owned body lists use whole-list serialization,
+with the same-list shortcut for settled lists. An omitted
 frame cannot advance the worker's cache or the encoder's base.
 
 The main thread reserves each accepted frame's full uncompressed line length (what a keyframe

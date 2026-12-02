@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { isSettledLayer } from '../shared/frame-layers.ts';
 import { itemsJson } from '../shared/simulation/ground-items.ts';
 import { gatesJson } from '../shared/simulation/frame-gates.ts';
-import { bodiesJson } from '../shared/simulation/frame-bodies.ts';
+import { isPublishedBodies } from '../shared/simulation/frame-bodies.ts';
 import { stringifyWithMap } from './map-payload.js';
 import { FRAME_ENCODING, KEYFRAME_EVERY, frameText } from '../shared/recording-format.ts';
 
@@ -14,6 +14,27 @@ const DEFAULT_FINALIZE_TIMEOUT_MS = 5000;
 export const MAX_DIAGNOSTIC_MARKS = 512;
 const asError = error => error instanceof Error ? error : new Error(String(error));
 const aborted = signal => { if (signal?.aborted) throw asError(signal.reason || 'Replay recording was aborted'); };
+
+const bodyRecords = new WeakMap();
+
+/** Count UTF-8 bytes by frozen record, before joining the array. Unmarked lists use normal JSON semantics. */
+export function bodyListText(list) {
+  if (!isPublishedBodies(list)) {
+    const json = JSON.stringify(list);
+    return { json, bytes: Buffer.byteLength(json) };
+  }
+  let bytes = 2 + Math.max(0, list.length - 1); // Brackets and commas are one byte each.
+  const records = list.map(body => {
+    let record = bodyRecords.get(body);
+    if (record === undefined) {
+      const json = JSON.stringify(body);
+      bodyRecords.set(body, record = { json, bytes: Buffer.byteLength(json) });
+    }
+    bytes += record.bytes;
+    return record.json;
+  });
+  return { json: `[${records.join(',')}]`, bytes };
+}
 
 // A frame as its state's top-level keys with their JSON, and its commands' JSON, from which the worker
 // stores a keyframe or a delta (26, shared/recording-format.ts). Reuse ground item and gate JSON from their
@@ -98,14 +119,15 @@ export function createReplayWriter({ header, output, outputPath, publish, onErro
   }, sent = {};
   const keptText = (key, list) => {
     const text = last[key];
-    let json;
     if (key === 'bodies') {
       if (text.list === list) return text;
-      json = bodiesJson(list);
+      const { json, bytes } = bodyListText(list);
       text.list = list;
-    } else {
-      json = key === 'items' ? itemsJson(list) : gatesJson(list);
+      text.json = json;
+      text.bytes = bytes;
+      return text;
     }
+    const json = key === 'items' ? itemsJson(list) : gatesJson(list);
     if (json !== text.json) { text.json = json; text.bytes = Buffer.byteLength(json); }
     return text;
   };

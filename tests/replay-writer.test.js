@@ -5,14 +5,14 @@ import { mkdir, mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { botCommandDigest } from '../server/bot-recording.js';
-import { createReplayWriter, frameLine, MAX_DIAGNOSTIC_MARKS } from '../server/replay-writer.js';
+import { bodyListText, createReplayWriter, frameLine, MAX_DIAGNOSTIC_MARKS } from '../server/replay-writer.js';
 import { settledLayer } from '../shared/frame-layers.ts';
 import { createGame, disposePhysics, snapshot, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { generatedMap } from './helpers/room-harness.js';
 import { itemsJson } from '../shared/simulation/ground-items.ts';
 import { gatesJson } from '../shared/simulation/frame-gates.ts';
-import { bodiesJson, publishBodies } from '../shared/simulation/frame-bodies.ts';
+import { publishBodies } from '../shared/simulation/frame-bodies.ts';
 import { setDoor } from '../shared/simulation/doors.ts';
 import { createFileReplayStore } from '../server/replay-store.js';
 import { archiveText, readArchive, storedDigest, storedLines } from './helpers/recordings.js';
@@ -267,16 +267,21 @@ test('frames are written byte for byte as JSON.stringify writes them, including 
   }
 });
 
-test('changed published body lists serialize a shared frozen record once', () => {
+test('published body lists reuse frozen records and charge exact UTF-8 bytes', () => {
   let reads = 0;
-  const shared = Object.freeze({ id: 1, get x() { reads++; return 2; } });
+  const shared = Object.freeze({ id: 1, get label() { reads++; return '雪🧊'; } });
+  const empty = [];
   const first = [shared, Object.freeze({ id: 2, x: 3 })];
   const second = [shared, Object.freeze({ id: 2, x: 4 })];
+  publishBodies(empty);
   publishBodies(first);
   publishBodies(second);
 
-  assert.equal(bodiesJson(first), '[{"id":1,"x":2},{"id":2,"x":3}]');
-  assert.equal(bodiesJson(second), '[{"id":1,"x":2},{"id":2,"x":4}]');
+  assert.deepEqual(bodyListText(empty), { json: '[]', bytes: 2 });
+  for (const [list, x] of [[first, 3], [second, 4]]) {
+    const json = `[{"id":1,"label":"雪🧊"},{"id":2,"x":${x}}]`;
+    assert.deepEqual(bodyListText(list), { json, bytes: Buffer.byteLength(json) });
+  }
   assert.equal(reads, 1);
 });
 
