@@ -210,21 +210,33 @@ test('frames are written byte for byte as JSON.stringify writes them, with the g
   const header = { id: 'ground', seed: 4217 };
   // A short keyframe interval, so keyframes, deltas and checkpoints all occur in a short recording.
   const writer = createReplayWriter({ header, output, publish: async () => {}, onError: error => { throw error; }, keyframeEvery: 8 });
+  // A failure before `finish` would leave the writer's worker running and the file hanging: abort it instead.
+  let finished = false;
+  t.after(() => { if (!finished) writer.abort(); });
   const records = [];
-  const append = (state, commands) => { records.push({ state, commands }); assert.equal(writer.append(state, commands), true); };
+  // Each frame waits for the last to drain, as a live room's tick gap lets it: the queue's size is not under test here,
+  // and a room's frames outgrow it when appended back to back (#1468 slice 3). A worker that stops acknowledging
+  // fails the test at a deadline rather than hanging it.
+  const append = async (state, commands) => {
+    const deadline = Date.now() + 4000;
+    while (writer.blocked && !writer.failed && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 1));
+    assert.equal(writer.blocked, false, 'the writer drained its queue before the deadline');
+    records.push({ state, commands }); assert.equal(writer.append(state, commands), true);
+  };
   assert.ok(s.map.gates.length, 'the game has gates to record');
   for (let tick = 0; tick < 40; tick++) {
     // A gate that changes mid-recording, as a door does when it is opened, must reach the recorded frame.
     if (tick === 20) setDoor(s, 0, { open: !s.map.gates[0].open });
-    append(advance(), tick % 7 ? [] : [{ type: 'input', input: { name: 'Zoë ✓' } }]);
+    await append(advance(), tick % 7 ? [] : [{ type: 'input', input: { name: 'Zoë ✓' } }]);
   }
   const frame = advance();
   // Shapes the writer must still match: undefined values and commands, lists nobody published, non-ASCII text.
-  append({ ...frame, gone: undefined, name: 'Ünïcode ✓', items: frame.items.map(item => ({ ...item })), gates: frame.gates.map(gate => ({ ...gate, name: 'Tür ✓' })) }, undefined);
-  append({ tick: 1, items: [], gates: [] }, []);
-  append({ tick: 2, items: 'not a list' }, []);
-  append({}, []);
+  await append({ ...frame, gone: undefined, name: 'Ünïcode ✓', items: frame.items.map(item => ({ ...item })), gates: frame.gates.map(gate => ({ ...gate, name: 'Tür ✓' })) }, undefined);
+  await append({ tick: 1, items: [], gates: [] }, []);
+  await append({ tick: 2, items: 'not a list' }, []);
+  await append({}, []);
   const meta = await writer.finish({ ticks: 44 });
+  finished = true;
   // Every rebuilt frame is byte for byte the frame's JSON; keyframes are stored as exactly that line.
   const replay = readArchive(chunks), lines = storedLines(chunks);
   assert.deepEqual(replay.frames.map(frame => JSON.stringify(frame)), records.map(r => JSON.stringify(r)));

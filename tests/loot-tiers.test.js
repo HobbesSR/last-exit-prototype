@@ -65,10 +65,16 @@ test('item rolls are keyed by seed and id, not by order', () => {
   assert.notEqual(itemRoll(9, rollId), itemRoll(10, rollId));
 });
 
-test('a live chain map: virtual columns are the generator zone tiers and default content assigns no quality', () => {
+test('a live chain map: loot carries its definition\'s tier and default content assigns no quality', () => {
   const map = generatedMap(), loot = map.items.filter(item => item.nodeId);
   assert.ok(loot.length > 0, 'the map has generated loot'); // its amount is placeholder tuning (#1126), never asserted
-  for (const item of loot) assert.equal(virtualZone(map, item).col + 1, item.tier, `${item.id} at ${item.x},${item.y}`);
+  // Explicit loot (#1468 slice 3): the zone weights which tier is rolled (LR6), and the item keeps the tier of the
+  // definition drawn (LR5), not its zone's column.
+  const definitions = itemCatalogue(defaultContent()), defines = item => def =>
+    item.kind === 'weapon' ? def.kind === 'weapon' && def.id === item.weaponType
+      : item.kind === 'cell' ? def.kind === 'battery'
+        : item.kind === 'med' ? def.id === 'medkit' : def.kind === 'consumable' && def.id !== 'medkit';
+  for (const item of loot) assert.ok(definitions.some(def => defines(item)(def) && def.tier === item.tier), `${item.id} (${item.kind}, tier ${item.tier})`);
   const plain = createGameRecord(9, structuredClone(map), defaultContent());
   assert.ok(plain.items.every(i => i.quality === undefined));
   assert.ok(plain.items.some(i => i.kind === 'weapon' && plain.map.spawns.some(sp => Math.hypot(i.x - sp.x, i.y - sp.y) <= STARTER_RESERVE)));

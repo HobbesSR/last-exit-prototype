@@ -1,5 +1,4 @@
 import { renderedSnapshot } from './helpers/relational.js';
-import { itemLabel } from '../shared/item-instances.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch } from '../server/match.js';
@@ -19,10 +18,13 @@ test('a player view holds exactly the items within potential visibility, in list
     const s = match.diagnosticState;
     // A ring at the view's edge around each player's start, a hair inside, on and outside it, so movement carries
     // items across the edge in every direction. Added after the map's own items, so their order is tested too.
+    // The ring's IDs are kept here: an opened container's item has a core ID and no label (#1468 slice 3).
     let serial = 0;
+    const edge = new Set();
     for (const p of s.players) for (let k = 0; k < 24; k++) {
-      const angle = k * Math.PI / 12, r = POTENTIAL + [-1e-9, 0, 1e-9, -40, 40][k % 5];
-      addItems(s, { id: itemId(s, `edge${serial++}`), kind: 'med', x: p.x + r * Math.cos(angle), y: p.y + r * Math.sin(angle) });
+      const angle = k * Math.PI / 12, r = POTENTIAL + [-1e-9, 0, 1e-9, -40, 40][k % 5], id = itemId(s, `edge${serial++}`);
+      edge.add(id);
+      addItems(s, { id, kind: 'med', x: p.x + r * Math.cos(angle), y: p.y + r * Math.sin(angle) });
     }
     let frame = match.snapshot(), compared = 0, edgeIn = 0, edgeOut = 0;
     for (let tick = 0; tick < 240 && match.phase === 'live'; tick++, frame = match.advance()) {
@@ -33,7 +35,7 @@ test('a player view holds exactly the items within potential visibility, in list
         assert.deepEqual(shown, expected, `tick ${frame.tick} player ${p.id}`);
         const carried = new Set(shown);
         for (const body of view.bodies ?? []) if (body.owner.kind === 'item') assert.ok(carried.has(body.owner.itemId), `body without its item`);
-        for (const i of frame.items) if (itemLabel(s, i.id).startsWith('edge')) carried.has(i.id) ? edgeIn++ : edgeOut++;
+        for (const i of frame.items) if (edge.has(i.id)) carried.has(i.id) ? edgeIn++ : edgeOut++;
         compared++;
       }
     }
