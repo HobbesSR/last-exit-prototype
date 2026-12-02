@@ -106,10 +106,11 @@ async function run({ base, browser }) {
 
   const page = await open(false);
   const exportErrors = await page.evaluate(async () => {
-    const { PICKUP_ART } = await import('/pickup-art.js');
+    const { PICKUP_ART, pickupArt } = await import('/pickup-art.js');
     const allowed = { svg: ['xmlns', 'width', 'height', 'viewBox'],
       path: ['d', 'fill', 'stroke', 'stroke-width', 'stroke-linejoin', 'stroke-linecap'] };
     const errors = [];
+    if (pickupArt(null) !== undefined || pickupArt(undefined) !== undefined) errors.push('Empty slots resolve to art');
     for (const { url } of PICKUP_ART.values()) {
       const response = await fetch(url);
       const root = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement;
@@ -134,6 +135,20 @@ async function run({ base, browser }) {
   assert.equal(await page.locator('#equipment-slots button:last-child svg').count(), 1);
   assert.deepEqual(await page.locator('.slot-count').allTextContents(), ['18', '0', '100%', '0%', '7']);
   await capture(page, 'svg-normal', {});
+  const chargeCue = await page.evaluate(async () => {
+    const f = window.pickups, { foreground, world, pickupImages } = f.scene;
+    const original = foreground.fillCircle;
+    const positions = [];
+    foreground.fillCircle = function (x, y, radius) {
+      positions.push([x, radius]);
+      return original.call(this, x, y, radius);
+    };
+    try {
+      await f.afterFrame();
+      return { aboveArt: world.getIndex(foreground) > world.getIndex(pickupImages.layer), positions };
+    } finally { foreground.fillCircle = original; }
+  });
+  assert.deepEqual(chargeCue, { aboveArt: true, positions: [[667, 2]] });
   const reuse = await page.evaluate(async () => {
     const f = window.pickups, pool = f.scene.pickupImages;
     const [pistol, moving, charged, empty, stationary] = pool.images;

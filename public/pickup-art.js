@@ -8,6 +8,7 @@ export const PICKUP_ART = new Map([
 ]);
 
 export function pickupArt(item) {
+  if (!item) return undefined;
   const tag = item.kind === 'weapon' ? item.weaponType : item.kind;
   if (!Object.hasOwn(SHIPPED_ITEMS, tag)) return undefined;
   const definition = SHIPPED_ITEMS[tag];

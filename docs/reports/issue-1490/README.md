@@ -33,8 +33,10 @@ constant, with no match networking or simulation in the timed portion.
 | [Older recording](legacy-recording.png) | An unmodified retained frame from `0bfb277f`, `last-exit-0.7`, schema 4, `content-2`, read with the recording reader and rendered with its saved map. Recognized legacy weapon tags bind to the new art alongside a procedural weapon. |
 
 The movement probe recorded zero texture-add events. The charged and empty cells shared a texture.
-The small gold dot on the badge reads as a ground charge cue at play zoom. HUD charge and ammo
-remain text, including zero values. The three textures consume 48 KiB of RGBA pixels at 64 × 64,
+The small gold dot on the badge reads as a ground charge cue at play zoom. The witness checks
+that only the charged cell emits a dot and that its layer is above the images. It also checks that
+empty slot values resolve to no art. HUD charge and ammo remain text, including zero values.
+The three textures consume 48 KiB of RGBA pixels at 64 × 64,
 before texture-manager and driver overhead.
 
 ## Timing
@@ -45,12 +47,12 @@ in [the raw report](timing.json).
 
 | Mean per frame | Procedural runs | SVG runs | Difference of run means |
 | --- | ---: | ---: | ---: |
-| `render.draw` | 32.08 / 31.71 ms | 32.84 / 32.83 ms | +0.94 ms |
-| `render.delta` | 33.12 / 32.75 ms | 33.90 / 33.90 ms | +0.96 ms |
-| `render.frame` | 0.80 / 0.79 ms | 0.82 / 0.81 ms | +0.02 ms |
+| `render.draw` | 33.74 / 33.11 ms | 34.81 / 33.87 ms | +0.91 ms |
+| `render.delta` | 34.89 / 34.24 ms | 35.98 / 35.00 ms | +0.93 ms |
+| `render.frame` | 0.86 / 0.83 ms | 0.87 / 0.86 ms | +0.02 ms |
 
-The draw p95 ranges overlapped (34.0–35.4 ms procedural and 35.0–35.2 ms SVG), as did frame interval
-p95 (35.4–36.5 ms and 36.2–36.4 ms). This dense witness shows a modest mean cost on one machine.
+The draw p95 ranges overlapped (36.9–39.2 ms procedural and 36.7–39.1 ms SVG), as did frame interval
+p95 (38.3–40.6 ms and 37.9–40.6 ms). This dense witness shows a modest mean cost on one machine.
 The experiment caches the silhouettes while still redrawing the badges. It does not isolate the
 cost of texture changes, graphics layers, GPU execution, or the impact in a live match.
 

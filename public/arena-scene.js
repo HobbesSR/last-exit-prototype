@@ -406,7 +406,7 @@ export function makeArenaScene(api) {
       drawContainers(g, bodies, view);
       drawGates(fixed, fogged ? this.rememberedGates : state.gates, view);
       this.pickupImages.begin();
-      drawItems(g, state.items, itemBodies, view, this.pickupImages);
+      drawItems(g, foreground, state.items, itemBodies, view, this.pickupImages);
       this.pickupImages.end();
       drawSensors(fixed, map.sensors, view);
       drawTraps(foreground, state.traps || [], view);
