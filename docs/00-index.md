@@ -89,6 +89,7 @@ have landing links there. See [33](33-maintenance.md) for allocation and migrati
 | [29.2-physics-state-networking.md](29.2-physics-state-networking.md) | Physics tick order, state contracts, private live projections, bounded local prediction, replay compatibility and failure policy |
 | [29.3-shape-construction-and-assembly.md](29.3-shape-construction-and-assembly.md) | Shape construction (union, subtraction, convex pieces) and placeable element assemblies |
 | [29.4-drawing.md](29.4-drawing.md) | How drawing is cached, drawing planes, roofs and canopies, palettes (#582) and the constraints on art passes |
+| [29.4.1-svg-asset-strategy.md](29.4.1-svg-asset-strategy.md) | Proposed SVG asset workflow, simulation bindings, caching and proof-of-concept slices (#841) |
 | [29.5-rapier-capabilities.md](29.5-rapier-capabilities.md) | Rapier capability ledger: bodies, colliders and contacts, physics hooks, joints, queries and controllers; today's use, our own equivalents and adoption candidates (#1477) |
 
 ### 3x — Process
