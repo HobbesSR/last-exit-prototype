@@ -449,6 +449,7 @@ impl Bodies {
         Some([pose[0], pose[1]])
     }
 
+    /// Call `redraw_stale` before borrowing this view so it includes any prop warps.
     pub(super) fn before_solve(&self) -> BeforeSolve<'_> {
         debug_assert!(self.stale.is_empty());
         BeforeSolve {
