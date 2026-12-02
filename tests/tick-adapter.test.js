@@ -72,7 +72,7 @@ test('a bot match on the new path holds the frame store records and knowledge eq
     checkProjection(s, projection, frames.frame(), 0);
     const words = s.players.map(p => match.ids.actorOfPlayer.get(p.id));
     checkKnowledge(s, match, projection, 0);
-    let previous = checkFrame(frames.frame(), match.snapshot(), 0, words), placed = 0;
+    let previous = checkFrame(frames.frame(), match.snapshot(), 0, words), placed = 0, kept = 0, wasPlaced = new Set();
     for (let i = 0; i < 240; i++) {
       const t = step();
       if (!t) break;
@@ -83,8 +83,13 @@ test('a bot match on the new path holds the frame store records and knowledge eq
       checkRecords(frames, snap, t.tick);
       // A body keeps its ID and generation until it is placed or warped; a placed body is marked on that tick only.
       const marked = new Map(t.discontinuities.map(d => [`${d.body.kind}:${d.body.id}`, d.kind]));
+      // A body the tick names neither by pose nor by marker, and not placed the tick before, keeps its frozen record
+      // (#1374): a frame costs the changed bodies, not the map's.
+      const named = new Set([...t.changes.poses.map(p => `${p.body.kind}:${p.body.id}`), ...marked.keys(), ...wasPlaced]);
       for (const [key, body] of bodies) {
         const was = previous.get(key), marker = marked.get(key);
+        assert.ok(Object.isFrozen(body) && Object.isFrozen(body.owner), `tick ${t.tick}: ${key} is frozen`);
+        if (was && !named.has(key)) { kept++; assert.equal(body, was, `tick ${t.tick}: ${key} keeps its record`); }
         assert.equal(body.discontinuity, marker === 'placed' ? 'placed' : undefined, `tick ${t.tick}: ${key}`);
         if (marker === 'placed') { placed++; if (was) assert.notEqual(body.id, was.id); }
         else if (was) {
@@ -93,6 +98,7 @@ test('a bot match on the new path holds the frame store records and knowledge eq
         }
       }
       previous = bodies;
+      wasPlaced = new Set([...marked].flatMap(([key, kind]) => kind === 'placed' ? [key] : []));
       // The recording stores it and reads it back whole; every player's view projects from it, the core's decision equal
       // to the TypeScript rules'.
       assert.deepEqual(record(frame), JSON.parse(JSON.stringify(frame)), `tick ${t.tick}`);
@@ -106,6 +112,7 @@ test('a bot match on the new path holds the frame store records and knowledge eq
     // The bots acted: they moved and picked up the loot, and every command they sent was spent. The loot was placed.
     assert.ok(kinds.has('pickup'), [...kinds].join());
     assert.ok(placed >= 4, `${placed} placements`);
+    assert.ok(kept > 0, 'some body kept its record');
     assert.ok(s.tick >= 200);
   });
 });

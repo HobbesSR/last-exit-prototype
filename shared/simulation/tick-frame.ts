@@ -13,7 +13,7 @@ import type { Actor, BodyRef, DecodedTick, Hook, Inbound, Point, PoseEntry, Pres
   Trap as CoreTrap } from './tick-codec.ts';
 import type { BodyLife, Cast, Context, Stage } from './tick-records.ts';
 import type { TickMatch } from './tick-match.ts';
-import type { BodyId, Effect, Game, GameEvent, GameEventPayload, GateIdx, GateState, GroundItem, ItemId, Player, PlayerIdx, PropId, Snapshot, TetherId, Trap } from '../types.ts';
+import type { Effect, Game, GameEvent, GameEventPayload, GateIdx, GateState, GroundItem, ItemId, Player, PlayerIdx, PropId, Snapshot, TetherId, Trap } from '../types.ts';
 
 // The new tick's frames (docs/27.2 "Frames"), built from the core's output: the `Snapshot` the recording writer stores and
 // `playerView` projects. The store follows the match's completed ticks (`TickMatch.follow`) and keeps the records it last
@@ -108,6 +108,16 @@ export class TickFrames {
   readonly hooks = new Map<number, Hook>();
   readonly poses = new Map<string, PoseEntry>();
   readonly lives = new BodyLives();
+  /**
+   * The presentation's bodies, kept from tick to tick (#1374): each drawn body's frozen record by key, the keys in body
+   * order, and the published list. A tick rebuilds only the bodies it names (`#dirty`), so a frame costs the changed set,
+   * not the map's bodies. The list is replaced, never edited, once a frame holds it.
+   */
+  readonly #records = new Map<string, NumericPhysicsBody>();
+  #keys: string[] = [];
+  #index: Map<string, number> | null = null;
+  #bodies: NumericPhysicsBody[] = [];
+  readonly #dirty = new Set<string>();
 
   constructor(s: Game, match: TickMatch, extraPropShapes: readonly BodyShape[] = []) {
     this.s = s; this.match = match;
@@ -152,7 +162,7 @@ export class TickFrames {
     this.#cast = {
       participant: word => { const slot = ctx.ids.slotOfActor.get(word)!; return participantOf(slot, s.players[slot]!); },
     };
-    for (const pose of snap.poses) this.poses.set(bodyKey(pose.body), pose);
+    for (const pose of snap.poses) { const key = bodyKey(pose.body); this.poses.set(key, pose); this.#dirty.add(key); }
     this.lives.start(snap.poses.map(p => bodyKey(p.body)));
     for (const e of snap.state.hooks) this.hooks.set(e.id, e.hook);
     for (const e of snap.state.projectiles) this.#projectiles.set(e.id, e.projectile);
@@ -181,7 +191,10 @@ export class TickFrames {
       this.#gates[e.id] = { open: e.gate.open, locked: e.gate.locked };
       this.#gateList = null;
     }
-    for (const e of c.containers ?? []) this.#opened[e.id] = e.container.opened;
+    for (const e of c.containers ?? []) {
+      if (this.#opened[e.id] !== e.container.opened) this.#dirty.add(`container:${e.id}`);
+      this.#opened[e.id] = e.container.opened;
+    }
     for (const e of c.traps) this.#traps[e.id] = e.trap;
     if (c.extraction) this.#slots = c.extraction.slots;
     if (c.hazardX !== null) this.#hazardX = c.hazardX;
@@ -207,10 +220,17 @@ export class TickFrames {
     }
     for (const e of c.projectiles) this.#projectiles.set(e.id, e.projectile);
     for (const e of c.hooks) this.hooks.set(e.id, e.hook);
-    for (const marker of t.discontinuities) if (marker.kind === 'removed') this.poses.delete(bodyKey(marker.body));
+    // The bodies whose records may change: those placed last tick lose their mark, and those this tick names.
+    for (const key of this.lives.placedKeys) this.#dirty.add(key);
+    for (const marker of t.discontinuities) {
+      const key = bodyKey(marker.body);
+      this.#dirty.add(key);
+      if (marker.kind === 'removed') this.poses.delete(key);
+    }
     this.lives.take(t.discontinuities);
     for (const pose of c.poses) {
-      this.poses.set(bodyKey(pose.body), pose);
+      const key = bodyKey(pose.body);
+      this.poses.set(key, pose); this.#dirty.add(key);
       if (pose.body.kind === 'actor') this.#at.set(pose.body.id, pose.at);
     }
     this.#stage.tick = tick;
@@ -365,26 +385,72 @@ export class TickFrames {
 
   /** The physics presentation of the last completed tick, in body order. */
   presentation(): FramePresentation & { bodies: NumericPhysicsBody[]; tethers: NumericPhysicsTether[]; hookFlights: NumericHookFlight[] } {
-    const roster = this.ctx.ids.slotOfActor;
-    const bodies: NumericPhysicsBody[] = [], actorBody = new Map<number, BodyId>();
-    for (const pose of [...this.poses.values()].sort((a, b) => bodyOrder(a.body, b.body))) {
-      const key = bodyKey(pose.body), life = this.lives.get(key);
-      if (!life) throw new RangeError(`tick-frame: ${key} has a pose and no lifetime`);
-      const described = this.#describe(pose.body, roster);
-      if (!described) continue;
-      if (pose.body.kind === 'actor') actorBody.set(pose.body.id, life.id);
-      bodies.push(bodyOf(life, described, pose, this.lives.placed(key)));
-    }
+    const roster = this.ctx.ids.slotOfActor, bodies = this.#publishedBodies(roster);
+    const actorBody = (word: number) => this.#records.get(`actor:${word}`)?.id;
     const tethers: NumericPhysicsTether[] = [], hookFlights: NumericHookFlight[] = [];
     for (const [id, hook] of [...this.hooks].sort((a, b) => a[0] - b[0])) {
-      const a = actorBody.get(hook.owner), tether = id as TetherId;
+      const a = actorBody(hook.owner), tether = id as TetherId;
       if (a === undefined) continue;
       if (hook.phase.kind === 'pulling') {
-        const b = actorBody.get(hook.phase.target);
+        const b = actorBody(hook.phase.target);
         if (b !== undefined) tethers.push({ id: tether, a, b });
       } else hookFlights.push({ id: tether, a, casterIdx: roster.get(hook.owner)!, x: hook.phase.position[0], y: hook.phase.position[1] });
     }
     return { physicsProfile: this.s.version, bodies, tethers, hookFlights };
+  }
+
+  /**
+   * The drawn bodies in body order, shared from frame to frame: only the bodies named since the last call get new
+   * records. A body entering or leaving the list merges into the kept order; otherwise the list is copied and patched.
+   */
+  #publishedBodies(roster: ReadonlyMap<number, PlayerIdx>): NumericPhysicsBody[] {
+    if (this.#dirty.size === 0) return this.#bodies;
+    const added: PoseEntry[] = [], patched: string[] = [];
+    let removed: Set<string> | null = null;
+    for (const key of this.#dirty) {
+      const pose = this.poses.get(key), had = this.#records.has(key);
+      const record = pose ? this.#record(key, pose, roster) : null;
+      if (record) {
+        this.#records.set(key, record);
+        if (had) patched.push(key); else added.push(pose!);
+      } else if (had) { this.#records.delete(key); (removed ??= new Set()).add(key); }
+    }
+    this.#dirty.clear();
+    if (added.length > 0 || removed) {
+      const kept = removed ? this.#keys.filter(key => !removed.has(key)) : this.#keys;
+      this.#keys = added.length > 0 ? this.#merged(kept, added) : kept;
+      this.#index = null;
+      this.#bodies = this.#keys.map(key => this.#records.get(key)!);
+    } else if (patched.length > 0) {
+      const index = this.#index ??= new Map(this.#keys.map((key, i) => [key, i] as const)), bodies = this.#bodies.slice();
+      for (const key of patched) bodies[index.get(key)!] = this.#records.get(key)!;
+      this.#bodies = bodies;
+    }
+    settledLayer(this.#bodies);
+    return this.#bodies;
+  }
+
+  /** The kept keys with the new bodies' keys merged in, in body order. */
+  #merged(kept: readonly string[], added: PoseEntry[]): string[] {
+    added.sort((a, b) => bodyOrder(a.body, b.body));
+    const out: string[] = [];
+    let i = 0;
+    for (const pose of added) {
+      while (i < kept.length && bodyOrder(this.poses.get(kept[i]!)!.body, pose.body) < 0) out.push(kept[i++]!);
+      out.push(bodyKey(pose.body));
+    }
+    while (i < kept.length) out.push(kept[i++]!);
+    return out;
+  }
+
+  /** A body's frozen presentation record, or null for one the frame does not draw. */
+  #record(key: string, pose: PoseEntry, roster: ReadonlyMap<number, PlayerIdx>): NumericPhysicsBody | null {
+    const life = this.lives.get(key);
+    if (!life) throw new RangeError(`tick-frame: ${key} has a pose and no lifetime`);
+    const described = this.#describe(pose.body, roster);
+    if (!described) return null;
+    Object.freeze(described.owner);
+    return Object.freeze(bodyOf(life, described, pose, this.lives.placed(key)));
   }
 
   /** A body's kind, shape and owner, or null for one the frame does not draw. */
