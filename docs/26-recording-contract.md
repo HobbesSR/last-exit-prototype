@@ -545,9 +545,10 @@ the recording (`discard()`) and leaves no file. An unstarted prepared room there
 recording worker. The changing top-level fields and commands are serialized on the main thread,
 as key and JSON pairs (#728). The recording worker owns the stored form (#901): it compares each
 field's text with the previous stored frame's, parses only fields that changed, and writes a keyframe
-or a delta; it then hashes and compresses the line and takes checkpoints. Kept item, gate and body lists are sent
-only when their serialized value differs from the last retained frame; an omitted frame cannot advance
-that worker cache, nor the encoder's base.
+or a delta; it then hashes and compresses the line and takes checkpoints. For item lists, gate lists and
+published body lists, the writer sends the JSON only when it differs from the worker's kept copy.
+The writer serializes caller-owned body lists on each append. An omitted frame cannot advance the worker's
+cache or the encoder's base.
 
 The main thread reserves each accepted frame's full uncompressed line length (what a keyframe
 stores, and more than a delta) until the worker's gzip write callback acknowledges consumption. The budget
