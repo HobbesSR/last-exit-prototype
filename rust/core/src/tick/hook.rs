@@ -76,7 +76,7 @@ pub(super) fn prepare(
     }
     if view
         .start
-        .solid_contact(from, to, &view.bodies.solid_props)
+        .solid_contact(from, to, view.bodies.solid_props)
         .is_finite()
     {
         return Err(HookRelease::Obstructed);

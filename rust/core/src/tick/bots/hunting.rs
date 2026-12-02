@@ -468,7 +468,7 @@ mod tests {
             .map(|(rank, id)| (id, false, true, rank))
             .collect();
         let lexical: Vec<_> = roster.iter().map(|&(id, ..)| id).collect();
-        let mut game = scenario.start(1, 10);
+        let game = scenario.start(1, 10);
         let bodies = game.bodies.before_solve();
         let memory = BTreeMap::new();
         let settings = Settings {
