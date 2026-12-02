@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { buildRegion } from '../../map/micro/region-types.ts';
 import { createAccessMask, elementShapes, findRegionRoute } from '../../map/micro/geometry.ts';
 import { microMetrics } from '../../map/micro/metrics.ts';
+import { createLootField } from '../../map/micro/loot.ts';
 import { validatePortalReach } from '../../map/micro/portals.ts';
 import { standNear } from './stands.js';
 import { briefOf, SIZE, MASKS } from './region-masks.js';
@@ -47,8 +48,11 @@ export function assertDepotAccess(seeds) {
       const shapes = result.elements.flatMap(element => elementShapes(element));
       const near = standNear(input);
       const first = result.elements.find(element => element.label.startsWith('depot-warehouse'));
-      const indoors = first ? nakedSites(result.loot).filter(site => site.x > first.x && site.x < first.x + first.template.w
-        && site.y > first.y && site.y < first.y + first.template.h) : [];
+      const inside = site => site.x > first.x && site.x < first.x + first.template.w && site.y > first.y && site.y < first.y + first.template.h;
+      // Indoor probes are the clear floor spots the loot field finds inside the first warehouse, whether or not loot
+      // landed there (#1468 slice 3). Only naked points are walked to; a case is a body.
+      const indoors = first ? createLootField(input, result.elements).candidates.filter(inside).slice(0, 4) : [];
+      if (first) assert.ok(indoors.length > 0, `${name} ${seed}: clear floor indoors`);
       const every = Math.ceil(result.loot.length / 8);
       for (const site of [...indoors, ...nakedSites(result.loot).filter((_, i) => i % every === 0)])
         assert.ok(findRegionRoute(access, shapes, near(site), site, radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
