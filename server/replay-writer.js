@@ -1,8 +1,8 @@
 import { Worker } from 'node:worker_threads';
 import { isSettledLayer } from '../shared/frame-layers.ts';
-import { itemsJson } from '../shared/simulation/ground-items.ts';
-import { gatesJson } from '../shared/simulation/frame-gates.ts';
-import { isPublishedBodies } from '../shared/simulation/frame-bodies.ts';
+import { itemsText } from '../shared/simulation/ground-items.ts';
+import { gatesText } from '../shared/simulation/frame-gates.ts';
+import { bodiesText } from '../shared/simulation/frame-bodies.ts';
 import { stringifyWithMap } from './map-payload.js';
 import { FRAME_ENCODING, KEYFRAME_EVERY, frameText } from '../shared/recording-format.ts';
 
@@ -15,27 +15,6 @@ export const MAX_DIAGNOSTIC_MARKS = 512;
 const asError = error => error instanceof Error ? error : new Error(String(error));
 const aborted = signal => { if (signal?.aborted) throw asError(signal.reason || 'Replay recording was aborted'); };
 
-const bodyRecords = new WeakMap();
-
-/** Count UTF-8 bytes by frozen record, before joining the array. Unmarked lists use normal JSON semantics. */
-export function bodyListText(list) {
-  if (!isPublishedBodies(list)) {
-    const json = JSON.stringify(list);
-    return { json, bytes: Buffer.byteLength(json) };
-  }
-  let bytes = 2 + Math.max(0, list.length - 1); // Brackets and commas are one byte each.
-  const records = list.map(body => {
-    let record = bodyRecords.get(body);
-    if (record === undefined) {
-      const json = JSON.stringify(body);
-      bodyRecords.set(body, record = { json, bytes: Buffer.byteLength(json) });
-    }
-    bytes += record.bytes;
-    return record.json;
-  });
-  return { json: `[${records.join(',')}]`, bytes };
-}
-
 // A frame as its state's top-level keys with their JSON, and its commands' JSON, from which the worker
 // stores a keyframe or a delta (26, shared/recording-format.ts). Reuse ground item and gate JSON from their
 // owners (#655) and reuse body JSON by published list and by frozen record (#1374). `kept(key, list)` gives that JSON
@@ -44,6 +23,7 @@ export function bodyListText(list) {
 // left out, as JSON.stringify does. `bytes` is the UTF-8 length of the frame's full line, which the queue
 // charges whatever the worker stores.
 const KEPT = new Set(['items', 'gates']);
+const listText = { items: itemsText, gates: gatesText, bodies: bodiesText };
 function frameParts(state, commands, kept, referenceKept = false, botCommandDigest) {
   if (state === null || typeof state !== 'object' || 'toJSON' in state) {
     const line = JSON.stringify({ state, commands, botCommandDigest });
@@ -112,24 +92,13 @@ export function createReplayWriter({ header, output, outputPath, publish, onErro
   // Retained bytes stay charged until the worker's gzip write acknowledges them: a frame's full line,
   // which bounds both the message the worker holds and the record it stores.
   const fits = bytes => queuedBytes + bytes <= (queueBytes ?? Math.max(DEFAULT_QUEUE_BYTES, headerBytes + DEFAULT_QUEUE_FRAMES * bytes));
-  const last = {
-    items: { json: undefined, bytes: 0 },
-    gates: { json: undefined, bytes: 0 },
-    bodies: { list: undefined, json: undefined, bytes: 0 },
-  }, sent = {};
+  const last = {}, sent = {};
+  let lastBodyList;
   const keptText = (key, list) => {
-    const text = last[key];
-    if (key === 'bodies') {
-      if (text.list === list) return text;
-      const { json, bytes } = bodyListText(list);
-      text.list = list;
-      text.json = json;
-      text.bytes = bytes;
-      return text;
-    }
-    const json = key === 'items' ? itemsJson(list) : gatesJson(list);
-    if (json !== text.json) { text.json = json; text.bytes = Buffer.byteLength(json); }
-    return text;
+    if (key === 'bodies' && lastBodyList === list) return last.bodies;
+    const text = listText[key](list);
+    if (key === 'bodies') lastBodyList = list;
+    return last[key] = text;
   };
   // Install observers before serializing the header: even a synchronous header
   // failure destroys the injected stream, which may emit its error later.

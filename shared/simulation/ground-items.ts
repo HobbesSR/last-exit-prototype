@@ -1,4 +1,5 @@
 import type { Game, GroundItem, ItemId, ItemKey, Vec2 } from '../types.ts';
+import { publishedListText, wholeListText } from './published-list-text.ts';
 
 // The ground list follows the shared-frame model (#655, 22.1 "Frames"): a published frame holds `s.items`
 // and its records by reference, so both are frozen when published. A step that changes the ground replaces
@@ -262,7 +263,9 @@ export function publishItems(s: Game): readonly GroundItem[] {
   return list;
 }
 
-const listJson = new WeakMap<readonly GroundItem<ItemKey>[], string>(), recordJson = new WeakMap<GroundItem<ItemKey>, string>();
+function isFrameItemList(list: readonly GroundItem<ItemKey>[]): boolean {
+  return published.has(list) || posed.has(list as readonly GroundItem[]);
+}
 
 /**
  * `JSON.stringify(list)`, kept per published or posed list and per frozen record, since neither is edited once a
@@ -270,17 +273,11 @@ const listJson = new WeakMap<readonly GroundItem<ItemKey>[], string>(), recordJs
  * Any other list is serialized whole.
  */
 export function itemsJson(list: readonly GroundItem<ItemKey>[]): string {
-  if (!published.has(list) && !posed.has(list as readonly GroundItem[])) return JSON.stringify(list);
-  let json = listJson.get(list);
-  if (json === undefined) listJson.set(list, json = `[${list.map(recordText).join(',')}]`);
-  return json;
+  return isFrameItemList(list) ? publishedListText(list).json : JSON.stringify(list);
 }
 
-function recordText(item: GroundItem<ItemKey>): string {
-  if (!Object.isFrozen(item)) return JSON.stringify(item);
-  let json = recordJson.get(item);
-  if (json === undefined) recordJson.set(item, json = JSON.stringify(item));
-  return json;
+export function itemsText(list: readonly GroundItem<ItemKey>[]) {
+  return isFrameItemList(list) ? publishedListText(list) : wholeListText(list);
 }
 
 /** Carry immutable-list serialization caching to body-pose-free frame publications. */

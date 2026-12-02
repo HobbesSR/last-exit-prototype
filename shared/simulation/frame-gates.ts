@@ -1,4 +1,5 @@
 import type { Game, Gate, GateState } from '../types.ts';
+import { publishedListText, wholeListText } from './published-list-text.ts';
 
 // Gates follow the shared-frame model (#655 stage 2, 22.1 "Frames") from the frame's side. Live gates open, close
 // and unlock in place (the core's facts and `setDoor` write them, `doors.ts`), and physics pins the live list, so a
@@ -47,20 +48,13 @@ export function publishGates(s: Game): readonly Gate[] {
 /** Whether `list` is one `publishGates` made, which never changes. */
 export const publishedGates = (list: readonly Gate[]): boolean => published.has(list);
 
-const listJson = new WeakMap<readonly (Gate | GateState)[], string>(), recordJson = new WeakMap<Gate | GateState, string>();
-
 /** `JSON.stringify(list)`, kept per published list and per copy, since neither changes once made. Any other list is serialized whole. */
 export function gatesJson(list: readonly (Gate | GateState)[]): string {
-  if (!published.has(list)) return JSON.stringify(list);
-  let json = listJson.get(list);
-  if (json === undefined) listJson.set(list, json = `[${list.map(recordText).join(',')}]`);
-  return json;
+  return published.has(list) ? publishedListText(list).json : JSON.stringify(list);
 }
 
-function recordText(gate: Gate | GateState): string {
-  let json = recordJson.get(gate);
-  if (json === undefined) recordJson.set(gate, json = JSON.stringify(gate));
-  return json;
+export function gatesText(list: readonly (Gate | GateState)[]) {
+  return published.has(list) ? publishedListText(list) : wholeListText(list);
 }
 
 /** Dynamic-only frame lists share the immutable publication's serialization caching. */

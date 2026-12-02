@@ -5,14 +5,14 @@ import { mkdir, mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { botCommandDigest } from '../server/bot-recording.js';
-import { bodyListText, createReplayWriter, frameLine, MAX_DIAGNOSTIC_MARKS } from '../server/replay-writer.js';
+import { createReplayWriter, frameLine, MAX_DIAGNOSTIC_MARKS } from '../server/replay-writer.js';
 import { settledLayer } from '../shared/frame-layers.ts';
 import { createGame, disposePhysics, snapshot, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { generatedMap } from './helpers/room-harness.js';
-import { itemsJson } from '../shared/simulation/ground-items.ts';
-import { gatesJson } from '../shared/simulation/frame-gates.ts';
-import { publishBodies } from '../shared/simulation/frame-bodies.ts';
+import { itemsText } from '../shared/simulation/ground-items.ts';
+import { gatesText } from '../shared/simulation/frame-gates.ts';
+import { bodiesText, publishBodies } from '../shared/simulation/frame-bodies.ts';
 import { setDoor } from '../shared/simulation/doors.ts';
 import { createFileReplayStore } from '../server/replay-store.js';
 import { archiveText, readArchive, storedDigest, storedLines } from './helpers/recordings.js';
@@ -257,10 +257,8 @@ test('frames are written byte for byte as JSON.stringify writes them, including 
   assert.ok(lines.filter(line => line.startsWith('{"delta":')).length > lines.length / 2, 'most frames are deltas');
   assert.ok(replay.checkpoints.length >= 4, 'each keyframe interval closes with a checkpoint');
   assert.equal(meta.sha256, storedDigest(chunks));
-  const kept = (key, list) => {
-    const json = key === 'items' ? itemsJson(list) : key === 'gates' ? gatesJson(list) : JSON.stringify(list);
-    return { json, bytes: Buffer.byteLength(json) };
-  };
+  const text = { items: itemsText, gates: gatesText, bodies: bodiesText };
+  const kept = (key, list) => text[key](list);
   for (const { state, commands } of records) {
     const { line, bytes } = frameLine(state, commands, kept);
     assert.equal(bytes, Buffer.byteLength(line));
@@ -277,10 +275,10 @@ test('published body lists reuse frozen records and charge exact UTF-8 bytes', (
   publishBodies(first);
   publishBodies(second);
 
-  assert.deepEqual(bodyListText(empty), { json: '[]', bytes: 2 });
+  assert.deepEqual(bodiesText(empty), { json: '[]', bytes: 2 });
   for (const [list, x] of [[first, 3], [second, 4]]) {
     const json = `[{"id":1,"label":"雪🧊"},{"id":2,"x":${x}}]`;
-    assert.deepEqual(bodyListText(list), { json, bytes: Buffer.byteLength(json) });
+    assert.deepEqual(bodiesText(list), { json, bytes: Buffer.byteLength(json) });
   }
   assert.equal(reads, 1);
 });
