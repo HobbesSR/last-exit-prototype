@@ -110,8 +110,10 @@ export class TickFrames {
   readonly lives = new BodyLives();
   /**
    * The presentation's bodies, kept from tick to tick (#1374): each drawn body's frozen record by key, the keys in body
-   * order, and the published list. A tick rebuilds only the bodies it names (`#dirty`), so a frame costs the changed set,
-   * not the map's bodies. The list is replaced, never edited, once a frame holds it.
+   * order, and the published list. A tick builds records only for the bodies it names (`#dirty`) and never re-sorts the
+   * whole list. A changed tick still copies the list (one slice, or a rebuild from the keys when bodies enter or leave),
+   * so that copy stays linear in the drawn bodies; an unchanged tick shares it. The list is replaced, never edited, once
+   * a frame holds it.
    */
   readonly #records = new Map<string, NumericPhysicsBody>();
   #keys: string[] = [];
@@ -268,8 +270,10 @@ export class TickFrames {
     const s = this.s, presentation = this.presentation(), records = this.records();
     const ground = publishItems(this.#ground as Game), items = compactItems(ground, presentation.bodies);
     shareItemPublication(ground, items);
-    const actorBodies = new Set(presentation.bodies.flatMap(b => b.owner.kind === 'actor' ? [b.owner.playerIdx] : []));
-    const players = records.players.map((p, i) => ({ ...(actorBodies.has(i as PlayerIdx) ? omitBodyPose(p) : p), playerIdx: i as PlayerIdx }));
+    // A player whose actor is drawn as a body carries its pose there: looked up by the roster in the kept records, not
+    // by scanning every body (#1374).
+    const drawn = (slot: number) => this.#records.has(`actor:${this.ctx.ids.actorAtSlot[slot]}`);
+    const players = records.players.map((p, i) => ({ ...(drawn(i) ? omitBodyPose(p) : p), playerIdx: i as PlayerIdx }));
     const stage = this.#stage;
     const frame = { version: s.version, duration: s.content.durationTicks, cellChargeTicks: s.content.cellChargeTicks, tick: this.#tick,
       phase: this.#phase, hazardX: this.#hazardX, slots: this.#slots, serial: stage.serial, players, items, gates: this.#publishedGates(),
