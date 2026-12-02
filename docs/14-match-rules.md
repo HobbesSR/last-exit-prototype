@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-12` (#1303) under `last-exit-0.8-physics` rules: the physics engine, described in the
+`content-12` (#1303) under `last-exit-0.9-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version

@@ -8,6 +8,7 @@ import { reconstructReplayStart } from '../server/replay-start.js';
 import { verifyBotCommands } from '../server/replay-verify.js';
 import { packRuntimeMap } from '../server/map-pack.js';
 import { createFileReplayStore } from '../server/replay-store.js';
+import { recordingFit } from '../shared/recording.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 import { portalGraphOf } from '../shared/navigation/portal-graph.ts';
 import { readArchive } from './helpers/recordings.js';
@@ -346,7 +347,9 @@ test('a graphless replay restores the opening seats and measurements and reports
   const older = await reconstructReplayStart({ ...archive, schema: 26 });
   older.dispose();
   for (const schema of [25, 28]) await assert.rejects(reconstructReplayStart({ ...archive, schema }), /Unsupported replay schema/);
-  await assert.rejects(reconstructReplayStart({ ...archive, version: 'last-exit-0.7' }), /Unsupported replay rules/);
+  const priorRules = { ...archive, version: 'last-exit-0.8-physics' };
+  assert.equal(recordingFit(priorRules), 'ok', 'stored frames remain playable across the rules change');
+  await assert.rejects(reconstructReplayStart(priorRules), /Unsupported replay rules: last-exit-0\.8-physics/);
   await assert.rejects(reconstructReplayStart({ ...archive, contentId: 'missing-content' }), /Unknown content id/);
   await assert.rejects(reconstructReplayStart({ ...archive, botPlannerVersion: 2 }), /Unsupported replay bot planner/);
   const [start] = archive.frames;

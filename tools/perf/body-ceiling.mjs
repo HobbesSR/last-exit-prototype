@@ -9,7 +9,8 @@
 // Each cell is one fresh match on the size's generated map with its ground loot cleared, so the extra bodies are the
 // only loot or props with a body, and every actor stands still with its bot off. The timed span is `match.step()`, the
 // whole core tick in WASM including its output decode, so a cell's cost over the size's zero-body cell is what the
-// bodies add. The setup's body capacity is raised to fit each cell; the live capacity stays 128 (29.2 Bounds). The
+// bodies add. The setup's body capacity is set to fit each cell, up to the core's hard guard of 2,048
+// (also the live cap, 29.2 Bounds). The
 // asleep cells first settle for `--warmup` ticks; every cell reports the share of its bodies awake over the measured
 // ticks, and the mixed cells whether their mover stayed awake: the witness that the condition held. The awake share
 // says nothing about how dense the contacts were. A cell fails if the match ends or a counted body goes missing.
