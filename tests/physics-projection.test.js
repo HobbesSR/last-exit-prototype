@@ -6,7 +6,9 @@ import { POTENTIAL } from '../shared/simulation/visibility.ts';
 import { minimumReaderForMatch, MIN_SCHEMA, SCHEMA } from '../shared/recording.ts';
 import { createMatch } from '../server/match.js';
 import { createRoomService } from '../server/room-service.js';
-import { createLayerEncoder } from '../shared/frame-layers.ts';
+import { createLayerEncoder, settledLayer } from '../shared/frame-layers.ts';
+import { authorizePresentation } from '../shared/simulation/physics-presentation.ts';
+import { distance } from '../shared/vector.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
 
@@ -14,6 +16,44 @@ const content = () => ({ ...structuredClone(contentById('content-7')), roster: {
 const arena = () => ({ width: 600, height: 400, playableArea: openArea(600, 400, 100),
   obstacles: [], gates: [], hazards: [], spawns: [{ x: 100, y: 200 }], stations: [], chargers: [], sensors: [], items: [], traps: [], buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] });
 const body = (id, x, y, shape = { kind: 'circle', radius: 5 }, extra = {}) => ({ id, owner: { kind: 'prop', propId: id }, kind: 'prop', shape, x, y, angle: 0.4, vx: 2, vy: -3, omega: 0.2, sleeping: false, generation: 4, ...extra });
+
+test('published body grids cull distant cells and preserve frame order and authorization', () => {
+  const at = { x: 0, y: 0 }, reach = 100, players = new Set([0, 2]), items = [{ id: 1 }];
+  const actor = (id, x, playerIdx) => body(id, x, 0, undefined, { kind: 'actor', owner: { kind: 'actor', playerIdx } });
+  const right = body(10, 105, 0, { kind: 'circle', radius: 6 });
+  const left = body(20, -95, 0);
+  const huge = body(30, -500, 0, { kind: 'circle', radius: 450 });
+  const loot = body(40, 30, 0, undefined, { owner: { kind: 'item', itemId: 1 } });
+  const own = actor(50, 0, 0), revealed = actor(60, 7000, 2), hidden = actor(70, 2, 1);
+  const edge = body(80, 105, 0), diagonal = body(81, 75, 75);
+  const orphan = body(82, 20, 0, undefined, { owner: { kind: 'item', itemId: 2 } });
+  let shapeReads = 0, rangeCalls = 0;
+  const distant = Array.from({ length: 128 }, (_, i) => body(100 + i, 1000 + i * 200, 0));
+  const shape = distant[0].shape;
+  Object.defineProperty(distant[0], 'shape', { get() { shapeReads++; return shape; } });
+  const bodies = [right, edge, revealed, distant[0], left, hidden, own, huge, loot, diagonal, orphan, ...distant.slice(1)];
+  const tethers = [{ id: 1, a: own.id, b: left.id }, { id: 2, a: own.id, b: hidden.id }, { id: 3, a: own.id, b: orphan.id }];
+  const hookFlights = [{ id: 4, a: revealed.id, x: 10, y: 0 }, { id: 5, a: hidden.id, x: 10, y: 0 }, { id: 6, a: own.id, x: 100, y: 0 }];
+  const inRange = p => { rangeCalls++; return distance(at, p) < reach + (p.radius ?? 0); };
+  const query = list => authorizePresentation({ bodies: list, tethers, hookFlights }, at, players, items, reach, inRange);
+  settledLayer(bodies);
+  const expected = { bodies: [right, revealed, left, own, huge, loot], tethers: [tethers[0]], hookFlights: [hookFlights[0]] };
+  for (let i = 0; i < 2; i++) {
+    rangeCalls = 0;
+    const view = query(bodies);
+    assert.deepEqual(view, expected);
+    assert.ok(rangeCalls < 12, 'range checks are limited to nearby cells and large bodies');
+    assert.equal(shapeReads, 1, 'viewers share the grid for the published list');
+  }
+  const moved = { ...left, x: -5000 }, next = bodies.map(b => b === left ? moved : b);
+  settledLayer(next);
+  assert.deepEqual(query(next).bodies, expected.bodies.filter(b => b !== left));
+  assert.deepEqual(query(bodies), expected, 'a later list does not change the historical grid');
+  const mutable = [{ ...left }];
+  assert.deepEqual(query(mutable).bodies, mutable);
+  mutable[0].x = -5000;
+  assert.deepEqual(query(mutable).bodies, [], 'a caller-owned list can move in place');
+});
 
 test('a moving loot body changes recorded and projected item layers without mutating gameplay during capture', async () => {
   const game = await createGame(1, arena(), content());

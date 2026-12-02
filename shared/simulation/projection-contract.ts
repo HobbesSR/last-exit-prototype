@@ -86,17 +86,32 @@ function physicsShapeFields(shape: BodyShape): BodyShape {
 const BODY_IDS = idList(WIRE_ID_FIELDS.body), BODY_OWNER_IDS = idList(WIRE_ID_FIELDS.bodyOwner);
 const TETHER_IDS = idList(WIRE_ID_FIELDS.tether), FLIGHT_IDS = idList(WIRE_ID_FIELDS.hookFlight);
 export function physicsBodyFields(body: PhysicsBodyView, full = true, wire: WireIds = IDENTITY): PhysicsBodyView {
-  const { id, kind, x, y, angle, vx, vy, generation } = body;
+  const cache = Object.isFrozen(body) ? wireCache<PhysicsBodyView, PhysicsBodyView>(wire, full ? 'physicsBodyFull' : 'physicsBodyObserved') : undefined;
+  const cached = cache?.get(body);
+  if (cached) return cached;
+  const { id, kind, shape, x, y, angle, vx, vy, generation } = body;
   const owner = body.owner.kind === 'actor' ? { kind: 'actor' as const, playerIdx: body.owner.playerIdx }
     : body.owner.kind === 'item' ? { kind: 'item' as const, itemId: body.owner.itemId }
     : body.owner.kind === 'container' ? { kind: 'container' as const, containerId: body.owner.containerId, variant: body.owner.variant, opened: body.owner.opened }
     : { kind: 'prop' as const, propId: body.owner.propId };
-  const result: PhysicsBodyView = { id, kind, shape: physicsShapeFields(body.shape), x, y, angle,
+  const result: PhysicsBodyView = { id, kind, shape: physicsShapeFields(shape), x, y, angle,
     // Velocity for bodies the viewer predicts; angular velocity and sleep had no reader (#1131 stage 3, 17.4 #17).
     ...(full ? { vx, vy } : {}), generation, owner,
     ...(body.discontinuity === 'placed' ? { discontinuity: 'placed' as const } : {}) };
   mapIds(result as unknown as Record<string, unknown>, BODY_IDS, wire);
   mapIds(owner as Record<string, unknown>, BODY_OWNER_IDS, wire);
+  // The frame store freezes the entire record. Tools can supply a body with mutable nested data.
+  if (cache && Object.isFrozen(body.owner) && Object.isFrozen(shape)
+    && (shape.kind !== 'convex' || (Object.isFrozen(shape.vertices) && shape.vertices.every(Object.isFrozen)))) {
+    if (result.shape.kind === 'convex') {
+      result.shape.vertices.forEach(Object.freeze);
+      Object.freeze(result.shape.vertices);
+    }
+    Object.freeze(result.shape);
+    Object.freeze(owner);
+    Object.freeze(result);
+    cache.set(body, result);
+  }
   return result;
 }
 export function physicsTetherFields({ id, a, b }: PhysicsTetherView, wire: WireIds = IDENTITY): PhysicsTetherView {

@@ -162,7 +162,7 @@ function decideByRules(source: ViewSource, read: ReadFrame, viewer: FramePlayer 
   const items = viewer ? framedItems(source.ground, ground, viewer, POTENTIAL, inRange) : ground;
   return {
     players: authorized, items,
-    ...(frame.bodies ? authorizePresentation(frame, viewer, new Set(authorized.map(p => p.playerIdx)), items, inRange) : { bodies: [], tethers: [], hookFlights: undefined }),
+    ...(frame.bodies ? authorizePresentation(frame, viewer, new Set(authorized.map(p => p.playerIdx)), items, POTENTIAL, inRange) : { bodies: [], tethers: [], hookFlights: undefined }),
     traps: (frame.traps || []).filter(inRange), projectiles: frame.projectiles.filter(inRange), effects: frame.effects.filter(inRange),
     // Discovery stays out of snapshots, so the knowledge cache is its only source; heard gunfire likewise, read at the
     // frame's tick, which a player's own view is never behind.
