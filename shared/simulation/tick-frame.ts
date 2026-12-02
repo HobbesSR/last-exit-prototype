@@ -2,6 +2,7 @@ import { CONTAINER_BODIES } from './containers.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
+import { publishBodies } from './frame-bodies.ts';
 import { shareGatePublication } from './frame-gates.ts';
 import { addItems, groundItem, indexGround, publishItems, removeItem, replaceItem, shareItemPublication } from './ground-items.ts';
 import { bodyKey, bodyOrder, PRESENTS_NOTHING } from './tick-codec.ts';
@@ -431,6 +432,7 @@ export class TickFrames {
       this.#bodies = bodies;
     }
     settledLayer(this.#bodies);
+    publishBodies(this.#bodies);
     return this.#bodies;
   }
 

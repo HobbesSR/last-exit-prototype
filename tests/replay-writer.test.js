@@ -12,6 +12,7 @@ import { defaultContent } from '../shared/simulation/content.ts';
 import { generatedMap } from './helpers/room-harness.js';
 import { itemsJson } from '../shared/simulation/ground-items.ts';
 import { gatesJson } from '../shared/simulation/frame-gates.ts';
+import { bodiesJson, publishBodies } from '../shared/simulation/frame-bodies.ts';
 import { setDoor } from '../shared/simulation/doors.ts';
 import { createFileReplayStore } from '../server/replay-store.js';
 import { archiveText, readArchive, storedDigest, storedLines } from './helpers/recordings.js';
@@ -204,7 +205,7 @@ test('a header descriptor is written once and leaves frame bytes and digest unto
   assert.deepEqual(readArchive(described.text).presentation, presentation);
 });
 
-test('frames are written byte for byte as JSON.stringify writes them, with the ground and gates from their kept JSON (#655)', async t => {
+test('frames are written byte for byte as JSON.stringify writes them, including kept items, gates and bodies', async t => {
   // A physics match on the room arena, the shipped content and engine (#920).
   const s = await createGame(4217, generatedMap(), defaultContent()), chunks = [], advance = () => { step(s); return snapshot(s); };
   t.after(() => disposePhysics(s));
@@ -226,14 +227,23 @@ test('frames are written byte for byte as JSON.stringify writes them, with the g
     records.push({ state, commands }); assert.equal(writer.append(state, commands), true);
   };
   assert.ok(s.map.gates.length, 'the game has gates to record');
+  let previousBodies, sharedBodyOnChangedList = false;
   for (let tick = 0; tick < 40; tick++) {
     // A gate that changes mid-recording, as a door does when it is opened, must reach the recorded frame.
     if (tick === 20) setDoor(s, 0, { open: !s.map.gates[0].open });
-    await append(advance(), tick % 7 ? [] : [{ type: 'input', input: { name: 'Zoë ✓' } }]);
+    const state = advance();
+    if (previousBodies && state.bodies !== previousBodies && state.bodies.some((body, i) => body === previousBodies[i])) {
+      sharedBodyOnChangedList = true;
+    }
+    previousBodies = state.bodies;
+    await append(state, tick % 7 ? [] : [{ type: 'input', input: { name: 'Zoë ✓' } }]);
   }
+  assert.ok(sharedBodyOnChangedList, 'a changed publication retained at least one body record');
   const frame = advance();
-  // Shapes the writer must still match: undefined values and commands, lists nobody published, non-ASCII text.
-  await append({ ...frame, gone: undefined, name: 'Ünïcode ✓', items: frame.items.map(item => ({ ...item })), gates: frame.gates.map(gate => ({ ...gate, name: 'Tür ✓' })) }, undefined);
+  // A settled list from another caller can have array-index-sensitive JSON.
+  const bodies = [Object.freeze({ toJSON(key) { return { key, name: '雪' }; } })];
+  settledLayer(bodies);
+  await append({ ...frame, gone: undefined, name: 'Ünïcode ✓', items: frame.items.map(item => ({ ...item })), gates: frame.gates.map(gate => ({ ...gate, name: 'Tür ✓' })), bodies }, undefined);
   await append({ tick: 1, items: [], gates: [] }, []);
   await append({ tick: 2, items: 'not a list' }, []);
   await append({}, []);
@@ -255,6 +265,19 @@ test('frames are written byte for byte as JSON.stringify writes them, with the g
     const { line, bytes } = frameLine(state, commands, kept);
     assert.equal(bytes, Buffer.byteLength(line));
   }
+});
+
+test('changed published body lists serialize a shared frozen record once', () => {
+  let reads = 0;
+  const shared = Object.freeze({ id: 1, get x() { reads++; return 2; } });
+  const first = [shared, Object.freeze({ id: 2, x: 3 })];
+  const second = [shared, Object.freeze({ id: 2, x: 4 })];
+  publishBodies(first);
+  publishBodies(second);
+
+  assert.equal(bodiesJson(first), '[{"id":1,"x":2},{"id":2,"x":3}]');
+  assert.equal(bodiesJson(second), '[{"id":1,"x":2},{"id":2,"x":4}]');
+  assert.equal(reads, 1);
 });
 
 test('an omitted kept-list update cannot replace the last retained worker state', async t => {

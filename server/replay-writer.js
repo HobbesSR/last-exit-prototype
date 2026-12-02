@@ -2,6 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { isSettledLayer } from '../shared/frame-layers.ts';
 import { itemsJson } from '../shared/simulation/ground-items.ts';
 import { gatesJson } from '../shared/simulation/frame-gates.ts';
+import { bodiesJson } from '../shared/simulation/frame-bodies.ts';
 import { stringifyWithMap } from './map-payload.js';
 import { FRAME_ENCODING, KEYFRAME_EVERY, frameText } from '../shared/recording-format.ts';
 
@@ -16,7 +17,7 @@ const aborted = signal => { if (signal?.aborted) throw asError(signal.reason || 
 
 // A frame as its state's top-level keys with their JSON, and its commands' JSON, from which the worker
 // stores a keyframe or a delta (26, shared/recording-format.ts). Reuse ground item and gate JSON from their
-// owners (#655) and body JSON while the published list is shared (#1374). `kept(key, list)` gives that JSON
+// owners (#655) and reuse body JSON by published list and by frozen record (#1374). `kept(key, list)` gives that JSON
 // and its length for a kept list; the worker is sent it only when it changed,
 // so an entry for a kept list carries `null` for its JSON. Keys go in the same order and undefined values are
 // left out, as JSON.stringify does. `bytes` is the UTF-8 length of the frame's full line, which the queue
@@ -100,7 +101,7 @@ export function createReplayWriter({ header, output, outputPath, publish, onErro
     let json;
     if (key === 'bodies') {
       if (text.list === list) return text;
-      json = JSON.stringify(list);
+      json = bodiesJson(list);
       text.list = list;
     } else {
       json = key === 'items' ? itemsJson(list) : gatesJson(list);
