@@ -204,7 +204,7 @@ test('a header descriptor is written once and leaves frame bytes and digest unto
   assert.deepEqual(readArchive(described.text).presentation, presentation);
 });
 
-test('frames are written byte for byte as JSON.stringify writes them, with the ground and gates from their kept JSON (#655)', async t => {
+test('frames are written byte for byte as JSON.stringify writes them, including kept items, gates and bodies', async t => {
   // A physics match on the room arena, the shipped content and engine (#920).
   const s = await createGame(4217, generatedMap(), defaultContent()), chunks = [], advance = () => { step(s); return snapshot(s); };
   t.after(() => disposePhysics(s));
@@ -226,14 +226,23 @@ test('frames are written byte for byte as JSON.stringify writes them, with the g
     records.push({ state, commands }); assert.equal(writer.append(state, commands), true);
   };
   assert.ok(s.map.gates.length, 'the game has gates to record');
+  let previousBodies, sharedBodyOnChangedList = false;
   for (let tick = 0; tick < 40; tick++) {
     // A gate that changes mid-recording, as a door does when it is opened, must reach the recorded frame.
     if (tick === 20) setDoor(s, 0, { open: !s.map.gates[0].open });
-    await append(advance(), tick % 7 ? [] : [{ type: 'input', input: { name: 'Zoë ✓' } }]);
+    const state = advance();
+    if (previousBodies && state.bodies !== previousBodies && state.bodies.some((body, i) => body === previousBodies[i])) {
+      sharedBodyOnChangedList = true;
+    }
+    previousBodies = state.bodies;
+    await append(state, tick % 7 ? [] : [{ type: 'input', input: { name: 'Zoë ✓' } }]);
   }
+  assert.ok(sharedBodyOnChangedList, 'a changed publication retained at least one body record');
   const frame = advance();
-  // Shapes the writer must still match: undefined values and commands, lists nobody published, non-ASCII text.
-  await append({ ...frame, gone: undefined, name: 'Ünïcode ✓', items: frame.items.map(item => ({ ...item })), gates: frame.gates.map(gate => ({ ...gate, name: 'Tür ✓' })) }, undefined);
+  // A settled list from another caller can have array-index-sensitive JSON.
+  const bodies = [Object.freeze({ toJSON(key) { return { key, name: '雪' }; } })];
+  settledLayer(bodies);
+  await append({ ...frame, gone: undefined, name: 'Ünïcode ✓', items: frame.items.map(item => ({ ...item })), gates: frame.gates.map(gate => ({ ...gate, name: 'Tür ✓' })), bodies }, undefined);
   await append({ tick: 1, items: [], gates: [] }, []);
   await append({ tick: 2, items: 'not a list' }, []);
   await append({}, []);
