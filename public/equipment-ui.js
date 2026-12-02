@@ -1,4 +1,5 @@
 import { SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
+import { pickupArt } from './pickup-art.js';
 
 // Code-native glyphs match the existing outlined HUD. Names remain in tooltips and ARIA labels.
 const paths = {
@@ -21,6 +22,9 @@ export function slotPresentation(item, chargeTicks = SHIPPED_PRESENTATION.cellCh
   const name = item.kind === 'weapon' ? weapon?.name || kind : { med: 'Medkit', shield: 'Shield', cell: 'Power cell' }[kind] || kind;
   const count = item.kind === 'weapon' ? String(item.ammo ?? weapon?.ammo ?? UNAVAILABLE)
     : item.kind === 'cell' ? chargeTicks > 0 ? `${Math.floor(item.charge / chargeTicks * 100)}%` : UNAVAILABLE : String(item.count);
-  const glyph = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${paths[kind] || paths.cell}"/></svg>`;
+  const art = pickupArt(item);
+  const path = Object.hasOwn(paths, kind) ? paths[kind] : paths.cell;
+  const glyph = art ? `<img class="slot-art" alt="" draggable="false" src="${art.url}">`
+    : `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${path}"/></svg>`;
   return { name, glyph, count, key: `${kind}:${count}:${name}` };
 }

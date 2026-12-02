@@ -256,7 +256,7 @@ export function drawGates(fixed, gates, { nearView, lowLod }) {
 }
 
 /** Loot, at its physics body when it has one, bobbing at full detail. */
-export function drawItems(g, items, itemBodies, { nearView, lit, lowLod, medLod, now }) {
+export function drawItems(g, foreground, items, itemBodies, { nearView, lit, lowLod, medLod, now }, pickupImages) {
   for (const rawItem of items) {
     const itemBody = itemBodies.get(rawItem.id);
     const item = itemBody ? { ...rawItem, x: itemBody.x, y: itemBody.y } : rawItem;
@@ -276,7 +276,13 @@ export function drawItems(g, items, itemBodies, { nearView, lit, lowLod, medLod,
     g.fillStyle(0x284735, 0.2); g.fillEllipse(item.x + 2, y + 10, 26, 11);
     g.fillStyle(0x28473f); g.fillRoundedRect(item.x - 12, y - 12, 24, 24, 5);
     g.lineStyle(2, COLORS[item.kind]); g.strokeRoundedRect(item.x - 12, y - 12, 24, 24, 5); g.fillStyle(COLORS[item.kind]);
-    if (item.kind === 'med') { g.fillRect(item.x - 2, y - 7, 4, 14); g.fillRect(item.x - 7, y - 2, 14, 4); }
+    if (pickupImages?.draw(item, item.x, y)) {
+      if (item.kind === 'cell' && item.charge > 0) {
+        foreground.fillStyle(COLORS.cell);
+        foreground.fillCircle(item.x + 8, y + 8, 2);
+      }
+    }
+    else if (item.kind === 'med') { g.fillRect(item.x - 2, y - 7, 4, 14); g.fillRect(item.x - 7, y - 2, 14, 4); }
     else if (item.kind === 'access') { g.strokeCircle(item.x - 2, y - 2, 4); g.lineBetween(item.x, y, item.x + 6, y + 6); }
     else if (item.kind === 'weapon') { g.fillRect(item.x - 7, y - 3, 14, 4); g.fillRect(item.x - 3, y, 4, 6); }
     else if (item.kind === 'ammo') { for (const dx of [-5, 0, 5]) { g.fillRect(item.x + dx - 1.5, y - 4, 3, 10); g.fillTriangle(item.x + dx - 1.5, y - 4, item.x + dx + 1.5, y - 4, item.x + dx, y - 7); } }
