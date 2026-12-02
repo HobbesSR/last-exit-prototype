@@ -1,8 +1,8 @@
 import { Worker } from 'node:worker_threads';
 import { isSettledLayer } from '../shared/frame-layers.ts';
-import { itemsJson } from '../shared/simulation/ground-items.ts';
-import { gatesJson } from '../shared/simulation/frame-gates.ts';
-import { bodiesJson } from '../shared/simulation/frame-bodies.ts';
+import { itemsText } from '../shared/simulation/ground-items.ts';
+import { gatesText } from '../shared/simulation/frame-gates.ts';
+import { bodiesText } from '../shared/simulation/frame-bodies.ts';
 import { stringifyWithMap } from './map-payload.js';
 import { FRAME_ENCODING, KEYFRAME_EVERY, frameText } from '../shared/recording-format.ts';
 
@@ -23,6 +23,7 @@ const aborted = signal => { if (signal?.aborted) throw asError(signal.reason || 
 // left out, as JSON.stringify does. `bytes` is the UTF-8 length of the frame's full line, which the queue
 // charges whatever the worker stores.
 const KEPT = new Set(['items', 'gates']);
+const listText = { items: itemsText, gates: gatesText, bodies: bodiesText };
 function frameParts(state, commands, kept, referenceKept = false, botCommandDigest) {
   if (state === null || typeof state !== 'object' || 'toJSON' in state) {
     const line = JSON.stringify({ state, commands, botCommandDigest });
@@ -91,23 +92,13 @@ export function createReplayWriter({ header, output, outputPath, publish, onErro
   // Retained bytes stay charged until the worker's gzip write acknowledges them: a frame's full line,
   // which bounds both the message the worker holds and the record it stores.
   const fits = bytes => queuedBytes + bytes <= (queueBytes ?? Math.max(DEFAULT_QUEUE_BYTES, headerBytes + DEFAULT_QUEUE_FRAMES * bytes));
-  const last = {
-    items: { json: undefined, bytes: 0 },
-    gates: { json: undefined, bytes: 0 },
-    bodies: { list: undefined, json: undefined, bytes: 0 },
-  }, sent = {};
+  const last = {}, sent = {};
+  let lastBodyList;
   const keptText = (key, list) => {
-    const text = last[key];
-    let json;
-    if (key === 'bodies') {
-      if (text.list === list) return text;
-      json = bodiesJson(list);
-      text.list = list;
-    } else {
-      json = key === 'items' ? itemsJson(list) : gatesJson(list);
-    }
-    if (json !== text.json) { text.json = json; text.bytes = Buffer.byteLength(json); }
-    return text;
+    if (key === 'bodies' && lastBodyList === list) return last.bodies;
+    const text = listText[key](list);
+    if (key === 'bodies') lastBodyList = list;
+    return last[key] = text;
   };
   // Install observers before serializing the header: even a synchronous header
   // failure destroys the injected stream, which may emit its error later.
