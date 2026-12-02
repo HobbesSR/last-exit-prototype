@@ -56,7 +56,8 @@ test('real physics snapshot is detached and its public body is a closed display 
     // The view is the recorded body less the angular velocity and sleep no client reads (#1131 stage 3).
     assert.deepEqual(view.bodies, frame.bodies.map(({ omega, sleeping, ...shown }) => shown));
     assert.deepEqual(view.tethers, []);
-    frame.bodies[0].vx = 999;
+    // Body records are kept from frame to frame, so they are frozen: no frame can change another's (#1374).
+    assert.throws(() => { frame.bodies[0].vx = 999; }, TypeError);
     assert.notEqual(snapshot(game).bodies[0].vx, 999);
   } finally { disposePhysics(game); }
 });

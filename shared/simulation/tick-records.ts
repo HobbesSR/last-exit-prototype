@@ -220,6 +220,8 @@ export class BodyLives {
   get(key: string): BodyLife | undefined { return this.#lives.get(key); }
   /** Whether the body entered the world in the last tick taken. */
   placed(key: string): boolean { return this.#placed.has(key); }
+  /** The bodies that entered the world in the last tick taken. */
+  get placedKeys(): ReadonlySet<string> { return this.#placed; }
 }
 
 /** The participant a player is in an event: its roster place and name. */
