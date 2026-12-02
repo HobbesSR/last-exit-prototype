@@ -113,7 +113,7 @@ impl Planner {
 
 struct Context<'a> {
     view: View<'a>,
-    bodies: &'a BeforeSolve,
+    bodies: &'a BeforeSolve<'a>,
     actor_bodies: &'a Bodies,
     memory: &'a BTreeMap<ActorId, Memory>,
     cues: &'a hearing::Cues,
@@ -422,6 +422,7 @@ pub(super) fn collect(
         .collect();
     let mut commands = Vec::with_capacity(ids.len());
     if !ids.is_empty() {
+        game.bodies.redraw_stale();
         let bodies = game.bodies.before_solve();
         let no_memory = BTreeMap::new();
         let ctx = Context {
@@ -921,9 +922,9 @@ mod tests {
                 },
             );
         }
-        let mut game = scenario.start(1, 10);
+        let game = scenario.start(1, 10);
         let mut bodies = game.bodies.before_solve();
-        bodies.solid_props = std::sync::Arc::new(props);
+        bodies.solid_props = &props;
         let (planner, rules) = (Planner::default(), Combat::default());
         let ctx = Context {
             view: game.view(tick),

@@ -101,7 +101,7 @@ impl View<'_> {
 
 pub struct IntakeView<'a> {
     pub start: View<'a>,
-    pub bodies: &'a BeforeSolve,
+    pub bodies: &'a BeforeSolve<'a>,
 }
 
 #[derive(Default)]
@@ -576,14 +576,13 @@ impl Match {
             });
         }
         apply::reward_kills(&mut self.state, &inbound, &mut intake_facts);
+        self.bodies.redraw_stale();
         let bodies = self.bodies.before_solve();
         let before = IntakeView {
             start: self.view(tick),
             bodies: &bodies,
         };
         let intents = mechanics.intake(before, &inbound, &commands, &mut writes);
-        // The snapshot shares the solid-prop shapes; releasing it lets the solve redraw them in place.
-        drop(bodies);
         for (id, aim) in writes.aim {
             if let Some(actor) = self.state.actors.get_mut(&id) {
                 actor.aim = aim;
@@ -782,11 +781,12 @@ impl Match {
         }) {
             return false;
         }
+        self.bodies.redraw_stale();
         let before = self.bodies.before_solve();
         let gates = &self.state.gates;
         if !self
             .geometry
-            .disk_clear(to, radius, STATIC_TOLERANCE, &before.solid_props, |index| {
+            .disk_clear(to, radius, STATIC_TOLERANCE, before.solid_props, |index| {
                 gates
                     .get(&GateId(index as u32))
                     .is_some_and(|gate| gate.open)

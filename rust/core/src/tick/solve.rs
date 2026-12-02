@@ -73,15 +73,14 @@ pub struct Contact {
     pub kind: ContactKind,
 }
 
-#[derive(Default)]
-pub struct BeforeSolve {
-    positions: BTreeMap<BodyId, Point>,
-    pub solid_props: Arc<Vec<Shape>>,
+pub struct BeforeSolve<'a> {
+    bodies: &'a Bodies,
+    pub solid_props: &'a [Shape],
 }
 
-impl BeforeSolve {
+impl BeforeSolve<'_> {
     pub fn position(&self, id: BodyId) -> Option<Point> {
-        self.positions.get(&id).copied()
+        self.bodies.dynamic_position(id)
     }
 }
 
@@ -407,8 +406,8 @@ impl Bodies {
             .collect()
     }
 
-    /// A moving body's position read in place, for one the solve left asleep.
-    fn resting_position(&self, id: BodyId) -> Option<Point> {
+    /// A dynamic body's position read in place, whether awake or asleep.
+    fn dynamic_position(&self, id: BodyId) -> Option<Point> {
         if !self.dynamic.contains_key(&id) {
             return None;
         }
@@ -450,19 +449,12 @@ impl Bodies {
         Some([pose[0], pose[1]])
     }
 
-    pub(super) fn before_solve(&mut self) -> BeforeSolve {
-        self.redraw_stale();
-        let positions = self
-            .dynamic
-            .keys()
-            .map(|&id| {
-                let pose = self.engine.pose(self.slots[&id]);
-                (id, [pose[0], pose[1]])
-            })
-            .collect();
+    /// Call `redraw_stale` before borrowing this view so it includes any prop warps.
+    pub(super) fn before_solve(&self) -> BeforeSolve<'_> {
+        debug_assert!(self.stale.is_empty());
         BeforeSolve {
-            positions,
-            solid_props: self.props(),
+            bodies: self,
+            solid_props: &self.prop_shapes,
         }
     }
 
@@ -510,7 +502,7 @@ impl Bodies {
     }
 
     /// Redraw the props posed since they were drawn.
-    fn redraw_stale(&mut self) {
+    pub(super) fn redraw_stale(&mut self) {
         for id in std::mem::take(&mut self.stale) {
             self.redraw_prop(id);
         }
@@ -688,7 +680,7 @@ impl<'a> AfterSolve<'a> {
 
     pub fn path(&self, id: BodyId) -> Option<Path> {
         self.moved.path(id).copied().or_else(|| {
-            let at = self.bodies.resting_position(id)?;
+            let at = self.bodies.dynamic_position(id)?;
             Some([at; SUBSTEPS + 1])
         })
     }
@@ -696,7 +688,7 @@ impl<'a> AfterSolve<'a> {
     pub fn position(&self, id: BodyId) -> Option<Point> {
         self.moved
             .position(id)
-            .or_else(|| self.bodies.resting_position(id))
+            .or_else(|| self.bodies.dynamic_position(id))
     }
 
     pub(super) fn distance_travelled(&self, id: BodyId) -> Option<f64> {
