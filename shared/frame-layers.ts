@@ -50,6 +50,7 @@ export type EncodedLayer = { k: number; all: () => LayerWire; changes: LayerWire
 const settled = new WeakSet<readonly object[]>();
 /** Promise that `list` and its entries will never change, so a layer given it again encodes as it did last time. */
 export function settledLayer(list: readonly object[]): void { settled.add(list); }
+export function isSettledLayer(list: readonly object[]): boolean { return settled.has(list); }
 
 /** The server's side, one per view: what each layer is relative to, and both forms of it. */
 export function createLayerEncoder() {
