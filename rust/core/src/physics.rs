@@ -5,8 +5,8 @@
 //! `user_data` so contact events can be resolved back to body IDs.
 //!
 //! One `step` runs all four substeps from one flat input buffer, with motors, forces and impulses,
-//! bounded constraints, and speed caps. World units are divided by `SCALE` in `f64` and rounded
-//! once to Rapier's `f32`. Results are widened to `f64` before scaling back to world units.
+//! bounded constraints, and speed caps. Rapier runs in `f64` (`rapier2d-f64`), so world units
+//! convert by `SCALE` without an `f32` precision boundary.
 
 use crate::floor_drag::{self, Floor};
 use crate::math;
@@ -151,9 +151,9 @@ impl Default for World {
     }
 }
 
-/// World units to Rapier's metres, rounded once to `f32` as rapier.js's arguments were.
-fn metres(value: f64) -> Real {
-    (value / SCALE) as Real
+/// World units to Rapier's metres.
+fn metres(value: f64) -> f64 {
+    value / SCALE
 }
 
 fn vector(x: f64, y: f64) -> Vector {
@@ -231,7 +231,7 @@ pub struct BodyParams {
 impl World {
     pub fn new() -> Self {
         let mut parameters = IntegrationParameters {
-            dt: DT as Real,
+            dt: DT,
             length_unit: 1.0,
             normalized_allowed_linear_error: 0.0001,
             normalized_prediction_distance: 0.6,
@@ -304,14 +304,14 @@ impl World {
             let mut builder = builder
                 .user_data(u128::from(slot))
                 .translation(vector(x, y))
-                .rotation(angle as Real)
+                .rotation(angle)
                 .linvel(vector(vx, vy))
-                .angvel(omega as Real);
+                .angvel(omega);
             if let Some(linear) = params.damping[0] {
-                builder = builder.linear_damping(linear as Real);
+                builder = builder.linear_damping(linear);
             }
             if let Some(angular) = params.damping[1] {
-                builder = builder.angular_damping(angular as Real);
+                builder = builder.angular_damping(angular);
             }
             if params.kind != KIND_STATIC {
                 builder = builder.ccd_enabled(true);
@@ -322,12 +322,12 @@ impl World {
             self.bodies.insert(builder)
         };
         if params.map_geometry {
-            collider = collider.translation(vector(x, y)).rotation(angle as Real);
+            collider = collider.translation(vector(x, y)).rotation(angle);
         }
         let collider = collider
-            .mass(mass as Real)
-            .friction(friction as Real)
-            .restitution(restitution as Real)
+            .mass(mass)
+            .friction(friction)
+            .restitution(restitution)
             .active_events(ActiveEvents::COLLISION_EVENTS)
             .collision_groups(InteractionGroups::new(
                 Group::from_bits_retain(params.groups >> 16),
@@ -447,16 +447,16 @@ impl World {
             return;
         };
         let p = self.bodies[entry.body].translation();
-        let (x, y) = (f64::from(p.x) * SCALE, f64::from(p.y) * SCALE);
+        let (x, y) = (p.x * SCALE, p.y * SCALE);
         let Some(next) = floor.damping(entry.drag, x, y) else {
             return;
         };
         let body = &mut self.bodies[entry.body];
         if entry.damping[0] != next[0] {
-            body.set_linear_damping(next[0] as Real);
+            body.set_linear_damping(next[0]);
         }
         if entry.damping[1] != next[1] {
-            body.set_angular_damping(next[1] as Real);
+            body.set_angular_damping(next[1]);
         }
         entry.damping = next;
     }
@@ -467,7 +467,7 @@ impl World {
         self.touch(slot);
         let body = self.body_mut(slot);
         body.set_translation(vector(x, y), true);
-        body.set_rotation(Rotation::new(angle as Real), true);
+        body.set_rotation(Rotation::new(angle), true);
         body.set_linvel(Vector::ZERO, true);
         body.set_angvel(0.0, true);
     }
@@ -489,9 +489,9 @@ impl World {
             let collider = &self.colliders[entry.collider];
             let p = collider.translation();
             [
-                f64::from(p.x) * SCALE,
-                f64::from(p.y) * SCALE,
-                f64::from(collider.rotation().angle()),
+                p.x * SCALE,
+                p.y * SCALE,
+                collider.rotation().angle(),
                 0.0,
                 0.0,
                 0.0,
@@ -500,12 +500,12 @@ impl World {
         } else {
             let (p, v) = (body.translation(), body.linvel());
             [
-                f64::from(p.x) * SCALE,
-                f64::from(p.y) * SCALE,
-                f64::from(body.rotation().angle()),
-                f64::from(v.x) * SCALE,
-                f64::from(v.y) * SCALE,
-                f64::from(body.angvel()),
+                p.x * SCALE,
+                p.y * SCALE,
+                body.rotation().angle(),
+                v.x * SCALE,
+                v.y * SCALE,
+                body.angvel(),
                 sleeping,
             ]
         }
@@ -515,12 +515,7 @@ impl World {
     pub fn user_force(&mut self, slot: u32) -> &[f64] {
         let body = &self.bodies[self.slot(slot).body];
         let (p, f) = (body.translation(), body.user_force());
-        let values = [
-            f64::from(p.x) * SCALE,
-            f64::from(p.y) * SCALE,
-            f64::from(f.x) * SCALE,
-            f64::from(f.y) * SCALE,
-        ];
+        let values = [p.x * SCALE, p.y * SCALE, f.x * SCALE, f.y * SCALE];
         self.output.clear();
         self.output.extend_from_slice(&values);
         &self.output
@@ -590,25 +585,22 @@ impl World {
             let Slot { limit, tip, .. } = self.slot(entry[0] as u32);
             let body = self.body_mut(entry[0] as u32);
             let v = body.linvel();
-            let (vx, vy) = (f64::from(v.x), f64::from(v.y));
+            let (vx, vy) = (v.x, v.y);
             let speed = math::hypot(vx, vy) * SCALE;
             if !speed.is_finite() {
                 return Err((STEP_NONFINITE_SPEED, index));
             }
-            let omega = f64::from(body.angvel());
+            let omega = body.angvel();
             if !omega.is_finite() {
                 return Err((STEP_NONFINITE_ANGULAR, index));
             }
             let angular_speed = omega.abs() * tip;
             if angular_speed > limit {
-                body.set_angvel((omega * limit / angular_speed) as Real, true);
+                body.set_angvel(omega * limit / angular_speed, true);
             }
             let budget = 0f64.max(limit - limit.min(angular_speed));
             if speed > budget {
-                body.set_linvel(
-                    Vector::new((vx * budget / speed) as Real, (vy * budget / speed) as Real),
-                    true,
-                );
+                body.set_linvel(Vector::new(vx * budget / speed, vy * budget / speed), true);
             }
         }
         Ok(())
@@ -617,12 +609,12 @@ impl World {
     /// A body's anchor in world units and its velocity there.
     fn anchor(&self, slot: u32, lx: f64, ly: f64) -> Anchor {
         let body = &self.bodies[self.slot(slot).body];
-        let angle = f64::from(body.rotation().angle());
+        let angle = body.rotation().angle();
         let (c, s, p) = (math::cos(angle), math::sin(angle), body.translation());
-        let x = f64::from(p.x) * SCALE + lx * c - ly * s;
-        let y = f64::from(p.y) * SCALE + lx * s + ly * c;
+        let x = p.x * SCALE + lx * c - ly * s;
+        let y = p.y * SCALE + lx * s + ly * c;
         let v = body.velocity_at_point(vector(x, y));
-        (x, y, f64::from(v.x) * SCALE, f64::from(v.y) * SCALE)
+        (x, y, v.x * SCALE, v.y * SCALE)
     }
 
     fn bounded_constraints(&mut self, constraints: &[f64], broken: &mut [bool]) {
@@ -649,15 +641,12 @@ impl World {
             if fx == 0.0 && fy == 0.0 {
                 continue;
             }
-            let force = Vector::new(fx as Real, fy as Real);
-            let at_a = Vector::new((pa.0 / SCALE) as Real, (pa.1 / SCALE) as Real);
-            let at_b = Vector::new((pb.0 / SCALE) as Real, (pb.1 / SCALE) as Real);
+            let force = Vector::new(fx, fy);
+            let at_a = vector(pa.0, pa.1);
+            let at_b = vector(pb.0, pb.1);
             self.body_mut(a).add_force_at_point(force, at_a, true);
-            self.body_mut(b).add_force_at_point(
-                Vector::new((-fx) as Real, (-fy) as Real),
-                at_b,
-                true,
-            );
+            self.body_mut(b)
+                .add_force_at_point(Vector::new(-fx, -fy), at_b, true);
         }
     }
 
@@ -668,7 +657,7 @@ impl World {
             if entry[1] != 0.0 {
                 let (mx, my, accel) = (entry[2], entry[3], entry[4]);
                 let v = body.linvel();
-                let (vx, vy) = (f64::from(v.x), f64::from(v.y));
+                let (vx, vy) = (v.x, v.y);
                 let (dx, dy) = (mx - vx * SCALE, my - vy * SCALE);
                 let magnitude = math::hypot(dx, dy);
                 let fraction = if magnitude != 0.0 {
@@ -677,10 +666,7 @@ impl World {
                     0.0
                 };
                 body.set_linvel(
-                    Vector::new(
-                        (vx + dx * fraction / SCALE) as Real,
-                        (vy + dy * fraction / SCALE) as Real,
-                    ),
+                    Vector::new(vx + dx * fraction / SCALE, vy + dy * fraction / SCALE),
                     true,
                 );
             }
@@ -785,7 +771,7 @@ impl World {
                     .expect("a live physics slot")
                     .body]
                     .translation();
-                path[substep + 1] = [f64::from(p.x) * SCALE, f64::from(p.y) * SCALE];
+                path[substep + 1] = [p.x * SCALE, p.y * SCALE];
             }
         }
         // A body left asleep keeps its pose, and its floor drag is set where it lies, as the next tick's drag would.
@@ -860,11 +846,11 @@ impl World {
                     self.output.extend_from_slice(&[
                         f64::from(a),
                         f64::from(b),
-                        f64::from(p.x) * SCALE,
-                        f64::from(p.y) * SCALE,
-                        f64::from(normal.x),
-                        f64::from(normal.y),
-                        f64::from(point.dist) * SCALE,
+                        p.x * SCALE,
+                        p.y * SCALE,
+                        normal.x,
+                        normal.y,
+                        point.dist * SCALE,
                     ]);
                 }
             }
@@ -1027,6 +1013,21 @@ mod tests {
             world
                 .add_body(&params, 2, 0.0, 0.0, &[0.0, 0.0, 1.0, 0.0, 2.0, 0.0], false)
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn f64_world_preserves_sub_unit_offsets_at_max_extent() {
+        let mut world = World::new();
+        let x = 262_000.0 + 0.001;
+        let y = 131_000.0 + 0.001;
+        let slot = prop(&mut world, x, 0.0);
+        world.set_pose(slot, x, y, 0.0);
+        let pose = world.pose_words(slot);
+        assert!(
+            (pose[0] - x).abs() < 1e-10 && (pose[1] - y).abs() < 1e-10,
+            "expected f64 round-trip near {x}, {y}, got {:?}",
+            &pose[..2]
         );
     }
 }

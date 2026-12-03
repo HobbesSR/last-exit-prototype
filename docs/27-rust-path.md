@@ -453,14 +453,15 @@ PR); the results follow each:
     - **No SIMD.** WASM's only fused multiply-add is relaxed SIMD's. The module has no `0xFD` instruction, and its
       target features name none.
     - **No software fma.** No function named `fma`, `fmaf` or `mul_add` is linked.
-    - **The transcendentals it has are compiled in:** the `libm` crate's `sinf`, `cosf`, `atanf`, `atan2f` and
-      `sincosf`, and the Rust standard library's own libm port (`compiler_builtins`), with `expf` and `log2f`. Being
-      in the module, they give Node and every browser the same bits, as rapier.js's did.
-  - **The features (settled).** Rapier's defaults (2D, `f32`, `std`, the block solver) plus `enhanced-determinism`,
-    which routes `simba`'s and `parry2d`'s math through the `libm` crate. `parallel`, `simd8` and the debug
-    features stay off. `f32` matches rapier.js.
-  - **The version.** `rapier2d` 0.36.1 links `parry2d` 0.31.1 and `nalgebra` 0.35.0, the versions found in rapier.js
-    0.21.0's module (21.1), so the engine is the same generation.
+    - **The transcendentals it has are compiled in:** the `libm` crate's `sin`, `cos`, `atan`, `atan2`,
+      `rem_pio2` and `sincos`, and the Rust standard library's own libm port (`compiler_builtins`), with `exp` and
+      `log2` (plus `f32` variants if any dependency retains them). Being in the module, they give Node and every
+      browser the same bits, as rapier.js's did.
+  - **The features (settled).** `rapier2d-f64` defaults (2D, `f64`, `std`, the block solver) plus
+    `enhanced-determinism`, which routes `simba`'s and `parry2d-f64`'s math through the `libm` crate (`#1475`
+    moved from `rapier2d` `f32`). `parallel`, `simd8` and the debug features stay off.
+  - **The version.** `rapier2d-f64` 0.36.1 links `parry2d-f64` 0.31.1 and `nalgebra` 0.35.0, the same generation as
+    rapier.js 0.21.0's module (21.1).
   - **Its size.** The module grew from about 55 KB to about 1.95 MB (2.6 MB as base64), close to rapier.js's
     2.4 MB, which then retired. By #1332 it was 3.9 MB (5.2 MB as base64): 3.1 MB of code and a 630 KB `name`
     section, built with no size or LTO settings in the release profile.
@@ -482,11 +483,12 @@ solver and the old world adapter was retired in #1428 stage 4.
 - **Slots, not handles.** A body is a slot; a collider's user data is its slot, so events name slots, and the
   adapter maps them to IDs. Removed colliders' late events find no slot and are dropped, as rapier.js's unmapped
   handles were.
-- **The same arithmetic.** World units are divided by the scale in `f64` and rounded once to Rapier's `f32`, as
-  rapier.js's arguments were; results are widened before scaling. The motor, speed cap and bounded constraint use
-  the core's port of `shared/math.ts` (`hypot`, `sin`, `cos`), bit-equal to what the adapter called.
-- **The fixture did not move.** `behavior-physics-1.v8.gz` passed unchanged: the scripted snapshots and both bot
-  matches. The decided recapture (D8) was not needed. rapier.js 0.21.0 was built from the same parry2d and nalgebra.
+- **The same arithmetic.** Rapier runs in `f64` (`rapier2d-f64`, `#1475`), matching the core's maths and the
+  JavaScript ABI without an `f32` rounding boundary: world units divide and multiply by `SCALE` in `f64`. The
+  motor, speed cap and bounded constraint use the core's port of `shared/math.ts` (`hypot`, `sin`, `cos`).
+- **The fixture.** Under `f32` `rapier2d`, `behavior-physics-1.v8.gz` passed unchanged (the scripted snapshots and
+  both bot matches; the decided recapture D8 was not needed then). Moving to `rapier2d-f64` (`#1475`) joins the
+  `#1463` recapture batch.
 - **Client prediction** (`public/physics-prediction.js`) builds a correction-local island through
   `shared/physics/prediction-core.ts` and the core `prediction_*` exports. It reuses the match solver
   for one actor and fixed visible proxies ([29.2](29.2-physics-state-networking.md#prediction-and-reconciliation)).

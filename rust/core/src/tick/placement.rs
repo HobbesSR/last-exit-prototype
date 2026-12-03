@@ -232,14 +232,11 @@ pub(super) fn place_opening(game: &mut Match) -> Result<(), ActorId> {
     let mut placed: Vec<(Point, f64)> = Vec::new();
     for id in order {
         let body = BodyId::Actor(id);
-        // The setup's own position, not the body's read back through the engine's single precision: the old sync
-        // searched from the record, and a ring spot built from a rounded origin can land a unit in the last place away.
-        let (Some(spec), Some(radius)) =
-            (game.bodies.actor_spec(id), game.bodies.dynamic_radius(body))
+        let (Some(origin), Some(radius)) =
+            (game.bodies.position(body), game.bodies.dynamic_radius(body))
         else {
             continue;
         };
-        let origin = [spec.params.pose[0], spec.params.pose[1]];
         let bodies = &mut game.bodies;
         let mut free = |point: Point| {
             can_occupy(map, &mut gates, point[0], point[1], radius, false, false)

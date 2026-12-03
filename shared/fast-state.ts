@@ -16,7 +16,7 @@ export const DISPLACEMENT_QUANTUM = 1 / 256;
 /**
  * The fast part's rounded fields, by list and field (24.2 decision 3): only those client prediction does not
  * collide with. The viewer's own record and every body stay exact. Bodies with an item were on decision 3's list,
- * but body poses travel as exact float32 metres (24.3), and a type rounding some bodies but not others would cost
+ * but body poses travel exact (24.3, #1475), and a type rounding some bodies but not others would cost
  * every exact body a byte a field, more than item bodies would save (24.5 "Delivery", Quantization). The wire
  * schema types these fields from this table (wire-schema.ts), so the two cannot drift.
  */

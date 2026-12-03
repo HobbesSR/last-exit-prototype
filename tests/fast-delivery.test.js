@@ -348,13 +348,13 @@ test("a fast message over the edge's four fragments goes on the stream, its delt
   const project = made.match.project;
   // The props copy one body as it first stood, not as each frame has it: the view's first body may be an actor
   // that moves, and props copied from it every frame would move too, before `moving`. Once moving, each stands a
-  // whole number of metres along, rounded to float32 metres as the engine's poses are, which the codec requires.
+  // whole number of metres along.
   let moving = false, model;
   made.match.project = (frame, id) => {
     const view = project(frame, id);
     if (id !== session.playerId || view.phase === 'waiting' || !view.bodies?.length) return view;
     model ??= view.bodies[0];
-    const props = Array.from({ length: 120 }, (_, i) => ({ ...model, id: 100_000 + i, owner: { kind: 'prop', propId: 100_000 + i }, ...(moving ? { x: Math.fround(model.x / UNITS_PER_METRE + view.tick) * UNITS_PER_METRE } : {}) }));
+    const props = Array.from({ length: 150 }, (_, i) => ({ ...model, id: 100_000 + i, owner: { kind: 'prop', propId: 100_000 + i }, ...(moving ? { x: Math.fround(model.x / UNITS_PER_METRE + view.tick) * UNITS_PER_METRE } : {}) }));
     return { ...view, bodies: [...view.bodies, ...props] };
   };
   try {
