@@ -5,6 +5,7 @@ use super::{AmmoFamily, EquipmentKind, MagazineTuning, Tick, Utility, WeaponKind
 
 #[derive(Clone, Debug)]
 pub struct WeaponTuning {
+    pub bloom: f64,
     pub damage: f64,
     pub speed: f64,
     pub life: Tick,
@@ -51,13 +52,14 @@ pub struct ItemCatalogue {
 }
 
 impl WeaponKind {
-    pub const ALL: [Self; 3] = [Self::Pistol, Self::Rifle, Self::Shotgun];
+    pub const ALL: [Self; 4] = [Self::Pistol, Self::Rifle, Self::Shotgun, Self::Smg];
 
     pub fn definition_id(self) -> &'static str {
         match self {
             Self::Pistol => "pistol",
             Self::Rifle => "rifle",
             Self::Shotgun => "shotgun",
+            Self::Smg => "smg",
         }
     }
 }
@@ -194,6 +196,7 @@ impl Default for ItemCatalogue {
         let mut catalogue = Self::empty();
         let shots = [
             WeaponTuning {
+                bloom: 0.0,
                 damage: 10.0,
                 speed: 35.0,
                 life: 24,
@@ -201,6 +204,7 @@ impl Default for ItemCatalogue {
                 spread: vec![0.0],
             },
             WeaponTuning {
+                bloom: 0.0,
                 damage: 6.0,
                 speed: 44.0,
                 life: 28,
@@ -208,6 +212,7 @@ impl Default for ItemCatalogue {
                 spread: vec![0.0],
             },
             WeaponTuning {
+                bloom: 0.0,
                 damage: 7.0,
                 speed: 30.0,
                 life: 12,

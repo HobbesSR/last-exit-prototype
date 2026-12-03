@@ -31,6 +31,8 @@ Every inbound WebSocket message passes through `acceptClientMessage` in `server/
 - `dev` (`DevWelcomeMessage`) carries `id: null`, `spectator: true`, `dev: true`, and `started` (with `devTools: true`), and carries `map` and `state` once `ready` is `true` (`null` while the map is still generating).
 These three variants are preserved as-is until `join`/`welcome` are revisited for middleware.
 
+Wire version 17 adds the `smg` weapon model for `content-weapons-1` (#1522). The ammo family enum is unchanged.
+
 ### State encoding
 
 `state` messages are negotiated per connection (#1131, [24.1](24.1-wire-encoding-design.md)); the server never

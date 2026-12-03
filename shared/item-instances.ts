@@ -13,10 +13,11 @@ export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): 
     if (!Object.hasOwn(s.content.weapons, type)) return false;
     const variant = weaponVariant(s.content, type, item.quality);
     const spec = variant?.spec ?? s.content.weapons[type];
-    const ammo = item.ammo ?? spec?.ammo;
+    if (!spec) return false;
+    const ammo = item.ammo ?? spec.ammo;
     // Under L2 a weapon's rounds are its loaded magazine.
-    const limit = (variant?.magazine ?? s.content.reloading?.weapons[type])?.magazine ?? spec?.maxAmmo;
-    return !!spec && Number.isSafeInteger(ammo) && ammo >= 0 && ammo <= limit!;
+    const limit = (variant?.magazine ?? s.content.reloading?.weapons[type])?.magazine ?? spec.maxAmmo;
+    return Number.isSafeInteger(ammo) && ammo >= 0 && ammo <= limit;
   }
   if (item.kind === 'ammo') {
     const family = 'family' in item ? item.family : undefined;

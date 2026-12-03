@@ -24,7 +24,7 @@
 //! - A **point** is `x, y`.
 //! - **Fieldless enums** are the index in their declaration order: presence (Pending, Active,
 //!   Eliminated, Escaped, Transit, Stranded), kit (Warden, Specter, Striker, Hook), weapon (Pistol,
-//!   Rifle, Shotgun), ammo family (Pistol, Automatic, Shotgun), utility (Medkit, Shield), station kind
+//!   Rifle, Shotgun, Smg), ammo family (Pistol, Automatic, Shotgun), utility (Medkit, Shield), station kind
 //!   (Charging, Transit), command source (Player, Bot), contact kind (Started, Stopped), hook
 //!   release (Cancelled, Expired, Obstructed, FriendlyContact, Range, Standoff, Separation,
 //!   EndpointGone, Relocated).
@@ -72,7 +72,7 @@
 //!   respawn rules, optional hearing grid and cue lifetime, optional reserve capacities, drop
 //!   capacities, transit rules and trap rules. The catalogue is a count followed by definitions:
 //!   ID (length-prefixed UTF-8 bytes), tier, a section of UTF-8 labels, kind and kind-specific
-//!   tuning. Weapon tuning includes spread (count and offsets), capacity, hearing range and
+//!   tuning. Weapon tuning includes bloom, spread (count and offsets), capacity, hearing range and
 //!   an optional magazine. Batteries carry charge ticks and consumables carry effect amount.
 //! - the **bot settings**: hearing, hunting, portals, selectable transit, then the roster, a section
 //!   of `actor, opportunistic, inventory, rank`;
@@ -2202,7 +2202,7 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                 assert!(shot.spread.len() <= MAX_SPREAD, "spread exceeds the codec");
                 w.int(0u32);
                 put_pick(w, &WEAPONS, &weapon.kind);
-                w.extend([shot.damage, shot.speed]);
+                w.extend([shot.damage, shot.speed, shot.bloom]);
                 w.int(shot.life);
                 w.int(shot.cooldown);
                 w.size(shot.spread.len());
@@ -2239,7 +2239,10 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
 
 fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
     let kind = r.pick(&WEAPONS)?;
-    let (damage, speed) = (r.finite()?, r.finite()?);
+    let (damage, speed, bloom) = (r.finite()?, r.finite()?, r.finite()?);
+    if bloom < 0.0 {
+        return r.fail("negative weapon bloom");
+    }
     let (life, cooldown) = (r.u32()?, r.u32()?);
     let count = r.count(1)?;
     if count > MAX_SPREAD {
@@ -2260,6 +2263,7 @@ fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
     Ok(WeaponDefinition {
         kind,
         shot: WeaponTuning {
+            bloom,
             damage,
             speed,
             life,

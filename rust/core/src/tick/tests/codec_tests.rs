@@ -1177,6 +1177,7 @@ fn setup_round_trips_a_weapon_tier_variant() {
         tuning: ItemTuning::Weapon(WeaponDefinition {
             kind: WeaponKind::Rifle,
             shot: WeaponTuning {
+                bloom: 0.0,
                 damage: 31.0,
                 speed: 37.0,
                 life: 10,

@@ -804,8 +804,38 @@ fn intent(
                     && t < 1.0
                     && hypot(other[0] - pos[0] - t * nx, other[1] - pos[1] - t * ny) < 28.0
             });
-        input.attack =
-            !ally_in_line && d < if contestant { 450.0 } else { 86.0 } && ctx.line(pos, at);
+        let attack_range = if contestant {
+            let selected = input.slot.unwrap_or(actor.inventory.selected) as usize;
+            match actor
+                .inventory
+                .slots
+                .get(selected)
+                .copied()
+                .flatten()
+                .map(|item| item.equipment)
+            {
+                Some(Equipment {
+                    kind:
+                        EquipmentKind::Firearm {
+                            kind: WeaponKind::Smg,
+                            ..
+                        },
+                    quality,
+                }) => {
+                    let shot = &ctx
+                        .rules
+                        .items
+                        .catalogue
+                        .weapon_at_tier(WeaponKind::Smg, quality)
+                        .shot;
+                    (shot.speed * f64::from(shot.life)).min(450.0)
+                }
+                _ => 450.0,
+            }
+        } else {
+            86.0
+        };
+        input.attack = !ally_in_line && d < attack_range && ctx.line(pos, at);
         input.skill = d < if !contestant && actor.kit == Some(Kit::Specter) {
             320.0
         } else {

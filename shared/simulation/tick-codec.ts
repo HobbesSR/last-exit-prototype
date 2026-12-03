@@ -1,5 +1,6 @@
 import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, EffectKind, Kit, WeaponType } from '../types.ts';
+import { WEAPONS } from '../enum-tables.ts';
 
 // The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.2 "Live adapter (3d.1)"). Every
 // constant here has the Rust name and value, and every row is written and read in the order its module documentation gives.
@@ -420,7 +421,6 @@ export const MAX_SPREAD = 8;
 const SAFE_INTEGER = 2 ** 53;
 const PRESENCE: readonly Presence[] = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
 const KITS: readonly Kit[] = ['warden', 'specter', 'striker', 'hook'];
-const WEAPONS: readonly WeaponKind[] = ['pistol', 'rifle', 'shotgun'];
 const FAMILIES: readonly AmmoFamily[] = ['pistol', 'automatic', 'shotgun'];
 const UTILITIES: readonly Utility[] = ['medkit', 'shield'];
 const STATION_KINDS: readonly ('charging' | 'transit')[] = ['charging', 'transit'];
@@ -611,7 +611,7 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
         if (weapon.spread.length > MAX_SPREAD) bad('spread exceeds the codec');
         w.u32(0);
         w.pick(WEAPONS, item.weaponType, 'weapon');
-        w.raw(weapon.damage, weapon.speed);
+        w.raw(weapon.damage, weapon.speed, weapon.bloom ?? 0);
         w.u32(weapon.life); w.u32(weapon.cooldown); w.u32(weapon.spread.length);
         w.raw(...weapon.spread);
         w.u32(weapon.maxAmmo); w.u32(weapon.ammo); w.raw(item.hearingRange); w.pick(FAMILIES, item.ammoFamily, 'family');

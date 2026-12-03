@@ -95,7 +95,9 @@ const windowOf = (tick: Tick, remaining: number | undefined): Window | undefined
 /** A firearm: an omitted weapon type is a pistol and omitted rounds the content's, as `validateItemPayload` reads them. */
 function weapon(s: Game, item: { weaponType?: WeaponType | undefined; ammo?: number | undefined }, quality: number): Equipment {
   const type = item.weaponType ?? 'pistol';
-  const rounds = item.ammo ?? (weaponVariant(s.content, type, quality)?.spec ?? s.content.weapons[type]).ammo;
+  const spec = weaponVariant(s.content, type, quality)?.spec ?? s.content.weapons[type];
+  if (!spec) refuse(`missing tuning for weapon ${type}`);
+  const rounds = item.ammo ?? spec.ammo;
   return { quality, kind: { kind: 'firearm', weapon: type, rounds } };
 }
 

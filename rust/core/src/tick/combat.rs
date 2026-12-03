@@ -95,7 +95,13 @@ impl Combat {
                     intents.push(CombatIntent::Melee(id, kit));
                 }
             } else if attacks.contains(&id) {
-                intents.extend(self.prepare_fire(command, actor, position, writes));
+                intents.extend(self.prepare_fire(
+                    command,
+                    actor,
+                    position,
+                    view.start.seed,
+                    writes,
+                ));
             }
         }
         intents
@@ -134,6 +140,7 @@ impl Combat {
         command: &Command,
         actor: &Actor,
         position: Point,
+        seed: u64,
         writes: &mut Intake,
     ) -> Option<CombatIntent> {
         let input = command.input;
@@ -145,7 +152,10 @@ impl Combat {
             return None;
         }
         let weapon = &self.items.catalogue.weapon_at_tier(kind, quality).shot;
-        let aim = input.aim.unwrap_or(actor.aim);
+        let mut aim = input.aim.unwrap_or(actor.aim);
+        if weapon.bloom > 0.0 {
+            aim += weapon.bloom * order::shot_deviation(seed, tick, id);
+        }
         writes
             .inventories
             .entry(id)

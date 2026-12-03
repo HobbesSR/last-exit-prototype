@@ -49,6 +49,12 @@ pub fn actor_word(actor: ActorId) -> u64 {
     (kind << 32) | u64::from(actor.seat)
 }
 
+/// Shot spread uses its own domain and does not advance a match RNG.
+pub(super) fn shot_deviation(seed: u64, tick: Tick, shooter: ActorId) -> f64 {
+    let sample = (hash(seed, tick, &[2, actor_word(shooter)]) >> 32) as u32;
+    (f64::from(sample) / f64::from(u32::MAX)) * 2.0 - 1.0
+}
+
 /// The inverse of [`actor_word`]: none for a word no actor has.
 pub fn actor_from_word(word: u64) -> Option<ActorId> {
     let kind = match word >> 32 {

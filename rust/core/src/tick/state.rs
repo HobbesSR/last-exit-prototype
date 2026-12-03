@@ -142,6 +142,7 @@ pub enum WeaponKind {
     Pistol,
     Rifle,
     Shotgun,
+    Smg,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

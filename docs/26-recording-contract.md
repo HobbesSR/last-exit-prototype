@@ -31,8 +31,8 @@ core tick and use the same archive contract below. Default content is `content-1
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **28**
-and `minSchema` 28 (`minimumReaderForMatch`, `AMMO_NAMES_SCHEMA`). Since #901, archives are stored as lines
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **29**
+and `minSchema` 29 (`minimumReaderForMatch`). Since #901, archives are stored as lines
 with delta frames ([Schema 17](#schema-17-lines-and-delta-frames-901)), which no older reader can
 read, and schema 18 (#948, #949) drops dead recorded fields (`Player.path`,
 `GameMap.{modules,nodes,routes,streets}`, `physics.{profile,settings,world.pending}`) while remaining
@@ -43,6 +43,12 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 29: SMG weapon model (#1522)
+
+Schema 29 supports the `smg` weapon tag in projections and archives. `content-weapons-1` pins the
+initial SMG and weapon tiers by content ID for reconstruction. Live wire version 17 carries the new
+model. The three ammo family tags stay the same.
+
 ## Schema 27: loot containers (#1468)
 
 A frame's physics bodies may include loot containers. Their owner is `{ kind: 'container', containerId, variant, opened }`,
@@ -50,7 +56,7 @@ with `containerId` the container's number in map order and `variant` `gun-case` 
 `ammo-canister` to the variants. A recording's map
 keeps `GameMap.containers`, including each container's table and labels, which the live public payload withholds. The
 change is additive, so the reader floor stays 20. A reader built before it shows a container as an unowned prop body.
-Replay reconstruction (`server/replay-start.js`) accepts schemas 26 through 28. It translates the legacy
+Replay reconstruction (`server/replay-start.js`) accepts schemas 26 through 29. It translates the legacy
 ammo family and shotgun names on reconstruction while playback retains the original stored frames.
 
 ## Schema 26: frames from the core's output (#1344)

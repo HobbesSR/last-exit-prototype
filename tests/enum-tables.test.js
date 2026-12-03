@@ -4,7 +4,7 @@ import {
   ROLES, KITS, WEAPONS, PHASES, AMMO_FAMILIES, ITEM_KINDS, BODY_KINDS,
   SHAPE_KINDS, EFFECT_KINDS, TRAP_KINDS, EVENT_KINDS, PLAYER_STATUSES,
 } from '../shared/enum-tables.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { contentById } from '../shared/simulation/content.ts';
 import { describeContent } from '../shared/presentation.ts';
 import { syncWeapon } from '../shared/equipment.ts';
 import { createGameRecord } from '../shared/simulation/state.ts';
@@ -16,7 +16,7 @@ test('closed enum tables preserve the established vocabulary order', () => {
   }
   assert.deepEqual(ROLES, ['contestant', 'gladiator']);
   assert.deepEqual(KITS, ['warden', 'specter', 'striker', 'hook']);
-  assert.deepEqual(WEAPONS, ['pistol', 'rifle', 'shotgun']);
+  assert.deepEqual(WEAPONS, ['pistol', 'rifle', 'shotgun', 'smg']);
   assert.deepEqual(PHASES, ['live', 'finished']);
   assert.deepEqual(AMMO_FAMILIES, ['pistol', 'automatic', 'shotgun']);
   assert.deepEqual(ITEM_KINDS, ['weapon', 'med', 'shield', 'cell', 'access', 'ammo']);
@@ -30,8 +30,9 @@ test('closed enum tables preserve the established vocabulary order', () => {
 });
 
 test('content descriptors use explicit order and reject unknown content keys', () => {
-  const content = defaultContent();
-  const presentation = describeContent({ ...content, weapons: { shotgun: content.weapons.shotgun, pistol: content.weapons.pistol, rifle: content.weapons.rifle } });
+  const content = contentById('content-weapons-1');
+  const { shotgun, pistol, rifle, smg } = content.weapons;
+  const presentation = describeContent({ ...content, weapons: { smg, shotgun, pistol, rifle } });
   assert.deepEqual(presentation.weapons.map(({ id }) => id), WEAPONS);
   const player = { inventory: [{ kind: 'weapon', weaponType: 'shotgun' }], selectedSlot: 0 };
   syncWeapon(player, { shotgun: content.weapons.shotgun, pistol: content.weapons.pistol, rifle: content.weapons.rifle });
