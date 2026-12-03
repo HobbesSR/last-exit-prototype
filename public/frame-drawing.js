@@ -15,6 +15,8 @@ import { weaponTier } from './weapon-tiers.js';
 // Heard gunfire's ring and edge arrow (#684).
 const HEARD = 0xffba62;
 const COLORS = { access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, shield: 0xa3b9ff, cell: 0xffe98a, ammo: 0xc5f16f };
+const TIERED_TILE = 0x192a37;
+const TIERED_GLYPH = 0xb9cbd0;
 
 /**
  * What every layer asks of the frame: where the camera is, how detailed to draw, and the two culling
@@ -269,7 +271,7 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
     const accent = tier?.rgb ?? COLORS[item.kind];
     if (lowLod) {
       if (tier) {
-        g.fillStyle(0x192a37);
+        g.fillStyle(TIERED_TILE);
         g.fillRect(item.x - 10, item.y - 10, 20, 20);
       }
       g.fillStyle(accent);
@@ -277,19 +279,19 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
       continue;
     }
     if (medLod) {
-      g.fillStyle(tier ? 0x192a37 : 0x28473f); g.fillRect(item.x - 12, item.y - 12, 24, 24);
+      g.fillStyle(tier ? TIERED_TILE : 0x28473f); g.fillRect(item.x - 12, item.y - 12, 24, 24);
       g.fillStyle(accent); g.fillRect(item.x - 8, item.y - 8, 16, 16);
       continue;
     }
     const y = item.y + Math.sin(now / 340 + item.x) * 2;
     g.fillStyle(0x284735, 0.2); g.fillEllipse(item.x + 2, y + 10, 26, 11);
     if (tier) {
-      g.fillStyle(0x192a37); g.fillRoundedRect(item.x - 14, y - 14, 28, 28, 6);
+      g.fillStyle(TIERED_TILE); g.fillRoundedRect(item.x - 14, y - 14, 28, 28, 6);
     } else {
       g.fillStyle(0x28473f); g.fillRoundedRect(item.x - 12, y - 12, 24, 24, 5);
     }
     g.lineStyle(tier ? 3 : 2, accent); g.strokeRoundedRect(item.x - 12, y - 12, 24, 24, 5);
-    g.fillStyle(tier ? 0xb9cbd0 : accent);
+    g.fillStyle(tier ? TIERED_GLYPH : accent);
     if (pickupImages?.draw(item, item.x, y)) {
       if (item.kind === 'cell' && item.charge > 0) {
         foreground.fillStyle(COLORS.cell);

@@ -304,10 +304,6 @@ body admission fails; L0 identity/transfer rules themselves create no bodies or 
 content-only tier mixes retired under #1427 ([17.8](17.8-loot-rework.md) LR2). Item instances (L0)
 still keep `quality` through pickup, drop, death, snapshots and schema-11 recordings, and never
 merge or refill across qualities (an omitted quality is 1), without multiplying weapon damage.
-
-Ground weapon tiles and the HUD inventory use Corey's lightness-ordered palette for the same
-quality field ([17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)). Slot tooltips and screen
-reader labels also give the weapon's tier.
 Old recordings that name `content-loot-1` keep their display labels in `shared/presentation.ts`.
 
 The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits
@@ -321,6 +317,10 @@ Novelty is a separate vertical axis (0 in the middle row, 2 at the top and
 bottom). Its catalogue is empty until special items are authored, so nothing is
 placed by it. Danger reads the same selector but owns its own curves and safety
 reservations. The chain places no traps yet (16), so no danger curve is defined.
+
+Ground weapon tiles and the HUD inventory use Corey's lightness-ordered palette for the same
+quality field ([17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)). Slot tooltips and screen
+reader labels also give the weapon's tier.
 
 ### Loot tables (#1466)
 
