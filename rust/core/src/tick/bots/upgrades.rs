@@ -18,7 +18,7 @@ pub(super) fn select_upgrade(
                 || (rules.reloading.is_some()
                     && rules
                         .catalogue
-                        .weapon(kind)
+                        .weapon_at_tier(kind, equipment.quality)
                         .magazine
                         .as_ref()
                         .is_some_and(|magazine| inventory.reloadable_rounds(magazine, rounds) > 0))

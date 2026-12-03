@@ -1143,12 +1143,12 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     assert_eq!(ids, ["0000000000", "0000000001", "0000000002"]);
     let items = &back.combat.items.catalogue;
     assert_eq!(
-        items.weapon(WeaponKind::Shotgun).shot.spread,
+        items.weapon_at_tier(WeaponKind::Shotgun, 1).shot.spread,
         [-0.1, 0.0, 0.1]
     );
     assert_eq!(
         items
-            .weapon(WeaponKind::Pistol)
+            .weapon_at_tier(WeaponKind::Pistol, 1)
             .magazine
             .as_ref()
             .unwrap()
@@ -1165,6 +1165,47 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         ["pistol", "rifle", "shotgun", "cell", "medkit", "shield"]
     );
     assert_eq!(back.wall, Some((960.0, 5)));
+}
+
+#[test]
+fn setup_round_trips_a_weapon_tier_variant() {
+    let mut setup = sample_setup();
+    let catalogue = &mut setup.combat.items.catalogue;
+    let variant = ItemDefinition {
+        tier: 4,
+        labels: vec!["weapon".into()],
+        tuning: ItemTuning::Weapon(WeaponDefinition {
+            kind: WeaponKind::Rifle,
+            shot: WeaponTuning {
+                damage: 31.0,
+                speed: 37.0,
+                life: 10,
+                cooldown: 11,
+                spread: vec![0.2],
+            },
+            capacity: 80,
+            ammo: 20,
+            hearing_range: 420.0,
+            ammo_family: AmmoFamily::Automatic,
+            magazine: Some(MagazineTuning {
+                family: AmmoFamily::Automatic,
+                capacity: 15,
+                reload_ticks: 12,
+            }),
+        }),
+    };
+    assert!(catalogue.insert("rifle-tier-4".into(), variant));
+    let words = setup.encode();
+    let back = Setup::decode(&words).expect("tier variant decodes");
+    assert_eq!(bits(&back.encode()), bits(&words));
+    let weapon = back
+        .combat
+        .items
+        .catalogue
+        .weapon_at_tier(WeaponKind::Rifle, 4);
+    assert_eq!(weapon.kind, WeaponKind::Rifle);
+    assert_eq!(weapon.shot.damage, 31.0);
+    assert_eq!(weapon.magazine.as_ref().unwrap().reload_ticks, 12);
 }
 
 #[test]

@@ -219,7 +219,11 @@ impl Inventory {
         let EquipmentKind::Firearm { kind, rounds } = &mut item.equipment.kind else {
             return None;
         };
-        let magazine = rules.catalogue.weapon(*kind).magazine.as_ref()?;
+        let magazine = rules
+            .catalogue
+            .weapon_at_tier(*kind, item.equipment.quality)
+            .magazine
+            .as_ref()?;
         let reserve = &mut self.reserves[magazine.family as usize];
         let take = available(*reserve, *rounds, magazine.capacity);
         *reserve -= take;
@@ -233,8 +237,8 @@ impl Inventory {
         stunned: bool,
         catalogue: &ItemCatalogue,
     ) -> Option<Reload> {
-        let (kind, rounds, _) = self.selected_weapon()?;
-        let magazine = catalogue.weapon(kind).magazine.as_ref()?;
+        let (kind, rounds, quality) = self.selected_weapon()?;
+        let magazine = catalogue.weapon_at_tier(kind, quality).magazine.as_ref()?;
         if stunned || self.reload.is_some() || self.reloadable_rounds(magazine, rounds) == 0 {
             return None;
         }
@@ -289,12 +293,12 @@ impl Inventory {
             })
         {
             let taken = if let Some(tuning) = &rules.reloading {
-                self.take_reserve(rules.catalogue.weapon(kind).magazine.as_ref()?.family, rounds, tuning)?
+                self.take_reserve(rules.catalogue.weapon_at_tier(kind, equipment.quality).magazine.as_ref()?.family, rounds, tuning)?
             } else {
                 let EquipmentKind::Firearm { rounds: held, .. } = &mut existing.equipment.kind else {
                     unreachable!("matched firearm");
                 };
-                let take = available(rounds, *held, rules.catalogue.weapon(kind).capacity);
+                let take = available(rounds, *held, rules.catalogue.weapon_at_tier(kind, equipment.quality).capacity);
                 *held += take;
                 take
             };

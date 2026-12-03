@@ -1,4 +1,5 @@
 import type { Game } from '../types.ts';
+import { weaponVariant } from './item-catalogue.ts';
 
 // L2 reloading (14 "Reloading", #444): weapon-owned magazines and per-player reserves outside the slots.
 // A spawned weapon holds at most one full magazine and nothing is placed beside it (17.8, #1468 slice 3);
@@ -10,7 +11,8 @@ export function loadMapWeapons(s: Game): void {
   if (!rules) return;
   for (const item of s.items) {
     if (item.kind !== 'weapon') continue;
-    const type = item.weaponType ?? 'pistol', spec = s.content.weapons[type], rule = rules.weapons[type];
+    const type = item.weaponType ?? 'pistol', variant = weaponVariant(s.content, type, item.quality);
+    const spec = variant?.spec ?? s.content.weapons[type], rule = variant?.magazine ?? rules.weapons[type];
     if (!spec || !rule) continue;
     const rounds = item.ammo ?? spec.ammo;
     if (!Number.isSafeInteger(rounds) || rounds < 0) continue; // Identity validation refuses it.

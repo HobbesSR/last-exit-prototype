@@ -50,7 +50,7 @@ pub enum CombatIntent {
     Movement(MovementIntent),
     Items(ItemIntent),
     Interaction(ActorId, CommandSource, InteractionIntent),
-    Fire(ActorId, WeaponKind),
+    Fire(ActorId, WeaponKind, u8),
     Melee(ActorId, Kit),
     Warden(ActorId),
     Specter(ActorId),
@@ -140,11 +140,11 @@ impl Combat {
         let tick = command.tick;
         let id = command.actor;
         let inventory = writes.inventories.get(&id).unwrap_or(&actor.inventory);
-        let (kind, rounds, _) = inventory.selected_weapon()?;
+        let (kind, rounds, quality) = inventory.selected_weapon()?;
         if rounds == 0 {
             return None;
         }
-        let weapon = &self.items.catalogue.weapon(kind).shot;
+        let weapon = &self.items.catalogue.weapon_at_tier(kind, quality).shot;
         let aim = input.aim.unwrap_or(actor.aim);
         writes
             .inventories
@@ -166,7 +166,7 @@ impl Combat {
             };
             writes.projectiles.insert((id, ordinal as u32), projectile);
         }
-        Some(CombatIntent::Fire(id, kind))
+        Some(CombatIntent::Fire(id, kind, quality))
     }
 
     pub fn resolve_into(
@@ -206,14 +206,17 @@ impl Combat {
                 CombatIntent::Movement(_)
                 | CombatIntent::Items(_)
                 | CombatIntent::Interaction(..) => {}
-                CombatIntent::Fire(actor, weapon) => {
+                CombatIntent::Fire(actor, weapon, quality) => {
                     effects.facts.push(Fact::ShotFired { actor, weapon });
                     if let Some(hearing) = &self.rules.hearing {
                         hearing.resolve_into(
                             view,
                             effects,
                             actor,
-                            self.items.catalogue.weapon(weapon).hearing_range,
+                            self.items
+                                .catalogue
+                                .weapon_at_tier(weapon, quality)
+                                .hearing_range,
                         );
                     }
                     effects

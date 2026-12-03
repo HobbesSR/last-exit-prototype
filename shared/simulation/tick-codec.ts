@@ -610,6 +610,7 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
         const weapon = item.spec;
         if (weapon.spread.length > MAX_SPREAD) bad('spread exceeds the codec');
         w.u32(0);
+        w.pick(WEAPONS, item.weaponType, 'weapon');
         w.raw(weapon.damage, weapon.speed);
         w.u32(weapon.life); w.u32(weapon.cooldown); w.u32(weapon.spread.length);
         w.raw(...weapon.spread);

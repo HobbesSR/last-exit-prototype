@@ -1,5 +1,6 @@
 import type { Game, GroundItem, InventoryItem, ItemId, ItemLabel } from './types.ts';
 import { allocateInCore, ensureInCore, nextItemIdInCore } from './item-allocation-core.ts';
+import { weaponVariant } from './simulation/item-catalogue.ts';
 
 const validId = (id: unknown): id is ItemId => Number.isSafeInteger(id) && (id as number) > 0;
 const validQuality = (quality: unknown): boolean => quality === undefined || Number.isInteger(quality) && (quality as number) >= 1 && (quality as number) <= 5;
@@ -10,10 +11,11 @@ export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): 
   if (item.kind === 'weapon') {
     const type = item.weaponType ?? 'pistol';
     if (!Object.hasOwn(s.content.weapons, type)) return false;
-    const spec = s.content.weapons[type];
+    const variant = weaponVariant(s.content, type, item.quality);
+    const spec = variant?.spec ?? s.content.weapons[type];
     const ammo = item.ammo ?? spec?.ammo;
     // Under L2 a weapon's rounds are its loaded magazine.
-    const limit = s.content.reloading?.weapons[type]?.magazine ?? spec?.maxAmmo;
+    const limit = (variant?.magazine ?? s.content.reloading?.weapons[type])?.magazine ?? spec?.maxAmmo;
     return !!spec && Number.isSafeInteger(ammo) && ammo >= 0 && ammo <= limit!;
   }
   if (item.kind === 'ammo') {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { initCore } from '../shared/core.ts';
-import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { drawLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
 import { encodeLootDraw } from '../shared/simulation/tick-codec.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
@@ -89,13 +89,38 @@ test('a contestant opens a container through the match: the frames record it and
   const rolled = stateOf(s).items;
   assert.equal(rolled.length, 1);
   assert.equal(rolled[0].kind, 'weapon');
-  assert.equal(rolled[0].weaponType, expected.id);
+  assert.equal(rolled[0].weaponType, expected.weaponType);
   assert.equal(rolled[0].ammo, expected.spec.ammo);
   assert.ok(Math.hypot(rolled[0].x - 160, rolled[0].y - 200) < 40, 'it lies where the container stood');
   // Opened once: a second interact opens nothing more, and the other container stays shut.
   setInput(s, a.id, { seq: 2, interact: true });
   step(s);
   assert.deepEqual(stateOf(s).containers, [{ opened: true }, { opened: false }]);
+});
+
+test('an opt-in weapon definition rolls to its model and tier with its own starting ammo', async t => {
+  const id = 'test-rifle-tier-2';
+  const tier = 2;
+  const labels = ['variant-test'];
+  const base = SHIPPED_ITEMS.rifle;
+  const spec = { ...base.spec, ammo: base.spec.ammo + 1 };
+  SHIPPED_ITEMS[id] = { ...base, id, tier, spec, labels };
+  t.after(() => { delete SHIPPED_ITEMS[id]; });
+  const selectedContent = { ...content(), itemIds: [...SHIPPED_ITEM_IDS, id] };
+  SHIPPED_ITEMS[id].tier = 6;
+  assert.throws(() => itemCatalogue(selectedContent), { name: 'RangeError', message: /invalid tier 6/ });
+  SHIPPED_ITEMS[id].tier = tier;
+  const site = { ...container('variant-case', 160, 200), table: 'general', labels };
+  const s = await createGame(17, arena([site]), selectedContent);
+  t.after(() => disposePhysics(s));
+  for (const p of s.players) { p.bot = false; p.input = {}; }
+  setInput(s, s.players[0].id, { seq: 1, interact: true });
+  step(s);
+  const [weapon] = stateOf(s).items;
+  assert.ok(weapon);
+  assert.equal(weapon.weaponType, base.weaponType);
+  assert.equal(weapon.quality, tier);
+  assert.equal(weapon.ammo, spec.ammo);
 });
 
 test('container IDs the setup cannot carry are refused', async t => {

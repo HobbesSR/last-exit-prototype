@@ -450,7 +450,7 @@ const PRESENCE: [Presence; 6] = [
     Presence::Stranded,
 ];
 const KITS: [Kit; 4] = [Kit::Warden, Kit::Specter, Kit::Striker, Kit::Hook];
-const WEAPONS: [WeaponKind; 3] = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun];
+const WEAPONS: [WeaponKind; WeaponKind::ALL.len()] = WeaponKind::ALL;
 const FAMILIES: [AmmoFamily; 3] = [
     AmmoFamily::Pistol,
     AmmoFamily::Automatic,
@@ -2201,6 +2201,7 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                 let shot = &weapon.shot;
                 assert!(shot.spread.len() <= MAX_SPREAD, "spread exceeds the codec");
                 w.int(0u32);
+                put_pick(w, &WEAPONS, &weapon.kind);
                 w.extend([shot.damage, shot.speed]);
                 w.int(shot.life);
                 w.int(shot.cooldown);
@@ -2237,6 +2238,7 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
 }
 
 fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
+    let kind = r.pick(&WEAPONS)?;
     let (damage, speed) = (r.finite()?, r.finite()?);
     let (life, cooldown) = (r.u32()?, r.u32()?);
     let count = r.count(1)?;
@@ -2256,6 +2258,7 @@ fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
         })
     })?;
     Ok(WeaponDefinition {
+        kind,
         shot: WeaponTuning {
             damage,
             speed,
@@ -2317,8 +2320,14 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
                 tuning,
             },
         ) {
-            return r.fail("duplicate item catalogue ID");
+            return r.fail("duplicate item catalogue ID or weapon kind and tier");
         }
+    }
+    if catalogue.iter().any(|(_, item)| {
+        matches!(&item.tuning, ItemTuning::Weapon(weapon)
+            if !catalogue.supports(EquipmentKind::Firearm { kind: weapon.kind, rounds: 0 }))
+    }) {
+        return r.fail("weapon definition has no canonical tier-one base");
     }
     Ok(catalogue)
 }
