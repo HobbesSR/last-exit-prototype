@@ -72,6 +72,11 @@ pub(super) fn first_actor_contact(
         else {
             continue;
         };
+        // Rapier/Parry's `cast_disk` (`geometry_toi`) can land 1-2 ULPs above `path_contact`'s
+        // analytic TOI at an equal-time contact (for instance
+        // `combat_tests::geometry_beats_a_later_actor_while_an_equal_time_tie_goes_to_geometry`,
+        // where a projectile radius 2 hits wall x=50 and actor x=63 radius 15 at x=48); keep the
+        // 1e-12 margin so geometry wins equal-time ties per 27.2 R6.
         if toi + 1e-12 >= geometry_toi {
             continue;
         }
