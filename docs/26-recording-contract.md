@@ -26,8 +26,8 @@ commands; older readers ignore the fields and draw an ammo pickup as an unknown 
 stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
-core tick and use the same archive contract below. Default content is `content-14` (#1463, activating `content-13`'s dedicated tool slot and #1487's reloading and ammo items) under
-`last-exit-0.10-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
+core tick and use the same archive contract below. Default content is `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
+`last-exit-0.11-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
@@ -228,7 +228,7 @@ update carries independent unchanged-gameplay/private-PhysicsWorld evidence.
 ## Physics rules version (#921)
 
 Every match built by `createGame` records the current physics rules version,
-`last-exit-0.10-physics`, and requires `actorPhysics`, `itemInstances`, `worldPhysics`,
+`last-exit-0.11-physics`, and requires `actorPhysics`, `itemInstances`, `worldPhysics`,
 `hook`, `kits.hook` and `dynamicNavigation: true` (#976); legacy-mover matches recorded
 `last-exit-0.7`. Earlier schema 10+ recordings retain whichever physics features their content
 selected, identified in the header's content ID. Recordings written before
@@ -252,11 +252,18 @@ It combines #1475 (`rapier2d-f64`, retiring `SweptMap` and `CollisionMap`, and `
 moving gate-collider insertion before same-tick drops), #1487 (renaming `scattergun` to `shotgun` and ammo
 families to `pistol`/`automatic`/`shotgun`, drawing loot in authored catalogue order, and enabling reloading
 and ammo sources in `content-14`), and #1462 (activating the four-slot plus dedicated tool-slot layout by default).
-Reconstruction (`reconstructReplayStart`) requires the current rules version (`last-exit-0.10-physics`) and
+Reconstruction (`reconstructReplayStart`) required the then-current rules version (`last-exit-0.10-physics`) and
 accepts schemas 26 through 28 (`CORE_FRAMES_SCHEMA` up to `TICK_RECORDING_SCHEMA`, translating pre-28 legacy
 names). Stored-frame playback remains available for all supported archives from `MIN_SCHEMA = 10`, while new
 recordings write schema 28 and `minSchema = 28` (`AMMO_NAMES_SCHEMA`). Live wire moves to `WIRE_VERSION = 16`
 for exact `f64` body poses and the renamed enum tables (`shotgun`, `pistol`/`automatic`/`shotgun`, `ammo-canister`).
+
+For #1531, the rules version advances from `last-exit-0.10-physics` to `last-exit-0.11-physics`, because container
+masses and ground damping are not pinned by content (`shared/simulation/containers.ts`), so they can change a resimulated
+trace of an older content set. Floor drag now scales each loose body's own damping instead of a per-class profile from
+the setup; every shipped body's own damping equals its old profile, so that change alone moves no trace. `content-15`
+adopts stage 5's weapon tiers and replaces medkit, shield and battery tiers. Reconstruction requires
+`last-exit-0.11-physics`; schemas and the wire are unchanged.
 
 Before #921, without a P2 character profile the explicit experimental factory pinned
 `last-exit-0.8-physics-1`; normal matches
