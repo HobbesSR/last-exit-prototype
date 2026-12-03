@@ -139,6 +139,7 @@ pub(super) struct Bodies {
     /// before admission, and the same item ID can later return as a drop.
     opening_loot: BTreeSet<ItemId>,
     solid_props: BTreeMap<BodyId, PropShape>,
+    container_shapes: BTreeMap<BodyId, PropShape>,
     /// Every solid prop's shape at its pose, in body order: the list sight, hooks and placement test. A step redraws
     /// only the props it visited, since a sleeper keeps its pose (#1469).
     prop_shapes: Arc<Vec<Shape>>,
@@ -364,10 +365,17 @@ impl Bodies {
         }
         // A container is a pushable prop that nothing else treats as solid: it blocks no sight, hook or placement, so
         // the item it opens lands where it stands (#1468).
-        if spec.params.kind == KIND_PROP
-            && spec.params.groups >> 16 != LOOT_GROUP
-            && !matches!(id, BodyId::Container(_))
-        {
+        if matches!(id, BodyId::Container(_)) {
+            self.container_shapes.insert(
+                id,
+                PropShape {
+                    shape: spec.shape,
+                    a,
+                    b,
+                    vertices: spec.vertices,
+                },
+            );
+        } else if spec.params.kind == KIND_PROP && spec.params.groups >> 16 != LOOT_GROUP {
             self.solid_props.insert(
                 id,
                 PropShape {
@@ -390,6 +398,9 @@ impl Bodies {
             return false;
         };
         self.dynamic.remove(&id);
+        if matches!(id, BodyId::Container(_)) {
+            self.container_shapes.remove(&id);
+        }
         self.names.remove(&slot);
         self.engine.remove_body(slot);
         if self.solid_props.remove(&id).is_some() {
@@ -413,6 +424,23 @@ impl Bodies {
         }
         let words = self.engine.pose_words(self.slots[&id]);
         Some([words[0], words[1]])
+    }
+
+    pub(super) fn container_pose(&self, id: super::ContainerId) -> Option<(Point, f64)> {
+        let &slot = self.slots.get(&BodyId::Container(id))?;
+        let pose = self.engine.pose_words(slot);
+        Some(([pose[0], pose[1]], pose[2]))
+    }
+
+    pub(super) fn container_shape(
+        &self,
+        id: super::ContainerId,
+        [x, y]: Point,
+        angle: f64,
+    ) -> Option<Shape> {
+        self.container_shapes
+            .get(&BodyId::Container(id))
+            .map(|shape| prop_shape(shape, x, y, angle))
     }
 
     pub(super) fn dynamic_radius(&self, id: BodyId) -> Option<f64> {

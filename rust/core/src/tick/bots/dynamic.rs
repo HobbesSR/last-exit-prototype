@@ -138,6 +138,19 @@ impl Detour {
                 });
             }
         }
+        if let Some(memory) = ctx.memory.get(&id) {
+            for (&id, case) in &memory.containers {
+                if distance(pos, case.at) <= RANGE
+                    && ctx.visible_point(pos, case.at)
+                    && let Some(shape) = ctx.actor_bodies.container_shape(id, case.at, case.angle)
+                {
+                    bodies.push(Body {
+                        shape,
+                        actor: false,
+                    });
+                }
+            }
+        }
         let radius = ctx.radius(id);
         let length = distance(pos, destination);
         let scale = if length > RANGE + 64.0 {

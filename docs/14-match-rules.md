@@ -356,7 +356,7 @@ needs no nomination of its own. The HUD shows OPEN and "Open case (E)" when an u
 within reach and the arena shows it. The arena reports the hint from each draw's visibility decision, the one that
 draws the case, so a case hidden behind a wall or roof never lights it, and the hint never lags the picture. The hint is for contestants only, and the core decides. The open is instant, with no channel. Gladiators cannot open containers. When several
 contestants open the same container in one tick, the seeded contest picks one winner, and the
-others are rejected. An opened container stays where it is, shown open, and never opens again
+others are rejected. A contestant bot nominates an observed case from a standing position beside it within reach. An opened container stays where it is, shown open, and never opens again
 (17.8 C1 to C4).
 
 Contents are rolled at the open, never before. The draw is keyed by the match seed and the

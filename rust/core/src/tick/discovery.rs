@@ -9,8 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    ActorId, ActorKind, Carried, EquipmentKind, GateId, GroundItem, Inbound, ItemId, Loot, Point,
-    State, Tick,
+    ActorId, ActorKind, Carried, ContainerId, ContainerKind, EquipmentKind, GateId, GroundItem,
+    Inbound, ItemId, Loot, Point, State, Tick,
 };
 use crate::discovery::{DiscoveryMap, HEADER};
 use crate::sight::{GateSet, SightIndex};
@@ -96,6 +96,19 @@ pub struct RememberedItem {
     pub item: GroundItem,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct RememberedContainer {
+    pub at: Point,
+    pub angle: f64,
+    pub kind: ContainerKind,
+}
+
+#[derive(Default)]
+pub(super) struct Ground {
+    pub items: Vec<(ItemId, Point, GroundItem)>,
+    pub containers: Vec<(ContainerId, RememberedContainer)>,
+}
+
 /// One contestant's discovery memory (`DiscoveryMemory` in `shared/types.ts`). Everyone learns the
 /// view window's geometry. Bots also sample with line of sight, which fills in the rest.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -112,6 +125,7 @@ pub struct Memory {
     pub items: BTreeMap<ItemId, RememberedItem>,
     /// Remembered item IDs in first-observed order, excluding forgotten items.
     pub item_order: Vec<ItemId>,
+    pub(super) containers: BTreeMap<ContainerId, RememberedContainer>,
     pub gates: BTreeMap<GateId, DoorMemory>,
     /// Counts each change, so a plan made before one is known to be stale.
     pub revision: u64,
@@ -152,7 +166,7 @@ impl Sampler {
         eye: Point,
         sighted: bool,
         state: &State,
-        ground: &[(ItemId, Point, GroundItem)],
+        ground: &Ground,
     ) {
         let [cols, rows, cell] = self.map.grid();
         let radius = DISCOVERY_RADIUS;
@@ -164,9 +178,30 @@ impl Sampler {
         let mut near = Vec::new();
         let mut held = Vec::new();
         let mut doors = Vec::new();
+        let mut cases = Vec::new();
+        let mut remembered_cases = Vec::new();
         let (mut c0, mut c1, mut r0, mut r1) = (0.0, -1.0, 0.0, -1.0);
         if sighted {
-            near.extend(ground.iter().filter(|(_, at, _)| within(*at)).copied());
+            near.extend(
+                ground
+                    .items
+                    .iter()
+                    .filter(|(_, at, _)| within(*at))
+                    .copied(),
+            );
+            cases.extend(
+                ground
+                    .containers
+                    .iter()
+                    .filter(|(_, case)| within(case.at))
+                    .copied(),
+            );
+            remembered_cases.extend(
+                memory
+                    .containers
+                    .iter()
+                    .filter_map(|(&id, case)| within(case.at).then_some((id, case.at))),
+            );
             // Remembered cells are always rechecked, then other remembered items in reach.
             held.extend(
                 memory
@@ -206,15 +241,18 @@ impl Sampler {
 
         let width = (c1 - c0 + 1.0) as usize;
         let height = (r1 - r0 + 1.0) as usize;
-        let len = HEADER + (near.len() + held.len()) * 2 + doors.len() * 4 + width * height;
+        // Cases and their last seen places use the same sight flags as ground items.
+        let near_count = near.len() + cases.len();
+        let held_count = held.len() + remembered_cases.len();
+        let len = HEADER + (near_count + held_count) * 2 + doors.len() * 4 + width * height;
         let input = self.map.input(len);
         input[..HEADER].copy_from_slice(&[
             ex,
             ey,
             radius,
             f64::from(u8::from(sighted)),
-            near.len() as f64,
-            held.len() as f64,
+            near_count as f64,
+            held_count as f64,
             doors.len() as f64,
             c0,
             c1,
@@ -225,7 +263,9 @@ impl Sampler {
         let points = near
             .iter()
             .map(|&(_, p, _)| p)
-            .chain(held.iter().map(|&(_, p)| p));
+            .chain(cases.iter().map(|&(_, case)| case.at))
+            .chain(held.iter().map(|&(_, p)| p))
+            .chain(remembered_cases.iter().map(|&(_, p)| p));
         for [x, y] in points {
             input[at] = x;
             input[at + 1] = y;
@@ -292,12 +332,25 @@ impl Sampler {
                     }
                 }
             }
+            let mut visible_cases = BTreeSet::new();
+            for &(id, case) in &cases {
+                if flags.next().expect("container flag") {
+                    visible_cases.insert(id);
+                    memory.containers.insert(id, case);
+                }
+            }
             for &(id, _) in &held {
                 if flags.next().expect("remembered flag")
                     && !present.contains(&id)
                     && memory.items.remove(&id).is_some()
                 {
                     memory.item_order.retain(|&item| item != id);
+                }
+            }
+            for &(id, _) in &remembered_cases {
+                if flags.next().expect("remembered container flag") && !visible_cases.contains(&id)
+                {
+                    memory.containers.remove(&id);
                 }
             }
             for &(gate, _) in &doors {
@@ -326,7 +379,7 @@ pub(super) fn remember(
     discovery: &Discovery,
     state: &State,
     sampler: Option<&mut Sampler>,
-    ground: impl FnOnce() -> Vec<(ItemId, Point, GroundItem)>,
+    ground: impl FnOnce() -> Ground,
     memory: &mut BTreeMap<ActorId, Memory>,
 ) {
     for observation in &discovery.gates {
@@ -347,7 +400,7 @@ pub(super) fn remember(
     let ground = if discovery.samples.iter().any(|sample| bot(sample.actor)) {
         ground()
     } else {
-        Vec::new()
+        Ground::default()
     };
     for sample in &discovery.samples {
         let memory = memory.entry(sample.actor).or_default();

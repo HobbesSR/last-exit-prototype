@@ -1928,6 +1928,7 @@ pub fn get_memory(r: &mut Reader) -> Result<Option<Memory>> {
         discovered,
         seen_order: seen.iter().copied().collect(),
         item_order: items.keys().copied().collect(),
+        containers: BTreeMap::new(),
         seen,
         surveyed,
         items,
