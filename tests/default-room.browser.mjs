@@ -31,8 +31,17 @@ try {
   await page.keyboard.press('Digit1');
   await page.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   await page.waitForFunction(() => window.arenaDebug().me.inventory[0]?.kind === 'weapon');
+  const slot = index => page.locator(`#equipment-slots button[data-slot="${index}"]`);
+  const tierColour = index => slot(index).evaluate(button => button.style.getPropertyValue('--weapon-tier-colour'));
+  assert.equal(await tierColour(0), '#6239DC', 'the starter weapon shows tier 1 in its inventory slot');
+  await page.getByRole('button', { name: 'Move or merge selected item', exact: true }).click();
+  await slot(3).click();
+  await page.waitForFunction(() => window.arenaDebug().me.inventory[3]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 3);
+  assert.equal(await tierColour(3), '#6239DC', 'the tier accent follows the weapon to its new slot');
+  assert.equal(await tierColour(0), '', 'moving the weapon clears the source slot accent');
   await page.getByRole('button', { name: 'Drop selected', exact: false }).click();
-  await page.waitForFunction(() => window.arenaDebug().me.inventory[0] === null, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.arenaDebug().me.inventory[3] === null, null, { timeout: 8000 });
+  assert.equal(await tierColour(3), '', 'dropping the starter weapon clears the slot accent');
   const frame = match.snapshot(), dropped = frame.items.find(item => item.droppedBy === me);
   assert.ok(dropped, 'the dropped weapon is on the ground');
   assert.ok(frame.bodies.some(body => body.owner.kind === 'item' && body.owner.itemId === dropped.id), 'and has a physics body');

@@ -89,11 +89,11 @@ async function checkControls(browser, base) {
       fillFollowOptions(follow, roster); const followShipped = follow.options[1].textContent;
       return { first, replaced, unknown, unknownTimed, fallback, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
     }, { state: snapshot(game), arenaMap: game.map, hunterId: hunter.id, a: describeContent(contentA()), b: describeContent(contentB()) });
-    assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11', 'Blaster · 11 rounds'], ['Slot 2: Longarm 0', 'Longarm · 0 rounds'], ['Slot 3: Power cell 30%', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
-    assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7', 'Sidearm · 7 rounds'], ['Slot 2: Carbine 0', 'Carbine · 0 rounds'], ['Slot 3: Power cell 30%', 'Power cell']], 'labels follow a replaced descriptor');
+    assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 30%', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
+    assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 30%', 'Power cell']], 'labels follow a replaced descriptor');
     assert.equal(result.first.clock, result.replaced.clock, 'the frame duration beats both descriptors');
     assert.equal(result.first.clock, '10:00');
-    assert.deepEqual(result.unknown.slots, [['Slot 1: pistol —', 'pistol · — rounds'], ['Slot 2: rifle 0', 'rifle · 0 rounds'], ['Slot 3: Power cell —', 'Power cell']], 'unknown content shows raw ids and guesses nothing');
+    assert.deepEqual(result.unknown.slots, [['Slot 1: pistol — · Tier 1', 'pistol · Tier 1 · — rounds'], ['Slot 2: rifle 0 · Tier 1', 'rifle · Tier 1 · 0 rounds'], ['Slot 3: Power cell —', 'Power cell']], 'unknown content shows raw ids and guesses nothing');
     assert.equal(result.unknown.clock, '—');
     assert.match(result.unknown.objective, /CELL — /);
     assert.equal(result.unknownTimed.clock, '10:00', 'unknown content still shows a recorded clock');
@@ -227,7 +227,7 @@ export async function checkContentPresentation(browser) {
       clock: document.getElementById('clock').textContent,
       follow: [...document.querySelectorAll('#replay-focus optgroup[label="Gladiators"] option')].map(o => o.textContent),
     }));
-    const expectedReplay = { slots: [['Slot 1: Blaster 0', 'Blaster · 0 rounds'], ['Slot 2: Longarm 33', 'Longarm · 33 rounds']], clock: '05:00', follow: ['IRONCLAD / Sentinel', 'VESPER / Wraith', 'BLAZE / Striker'] };
+    const expectedReplay = { slots: [['Slot 1: Blaster 0 · Tier 1', 'Blaster · Tier 1 · 0 rounds'], ['Slot 2: Longarm 33 · Tier 1', 'Longarm · Tier 1 · 33 rounds']], clock: '05:00', follow: ['IRONCLAD / Sentinel', 'VESPER / Wraith', 'BLAZE / Striker'] };
     await dev.waitForFunction(() => document.getElementById('clock').textContent === '05:00');
     assert.deepEqual(await replayView(), expectedReplay, 'the recording\'s own labels, ammo and frame clock');
     release();

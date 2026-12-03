@@ -196,6 +196,8 @@ export function createHUDController(actions) {
         const display = slotPresentation(item, chargeTicks, presentation);
         if (button.dataset.item !== display.key) {
           button.innerHTML = '<span class="slot-number">' + (index + 1) + '</span>' + display.glyph + '<span class="slot-count">' + display.count + '</span>';
+          if (display.tier) button.style.setProperty('--weapon-tier-colour', display.tier.colour);
+          else button.style.removeProperty('--weapon-tier-colour');
           button.dataset.item = display.key;
         }
         button.classList.toggle('selected', me.selectedSlot === index);
@@ -204,10 +206,11 @@ export function createHUDController(actions) {
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
         
         const slotLabel = toolSlot ? 'Tool slot' : 'Slot ' + (index + 1);
-        const ariaLabel = slotLabel + ': ' + display.name + (display.count ? ' ' + display.count : '');
+        const tierLabel = display.tier ? ' · Tier ' + display.tier.tier : '';
+        const ariaLabel = slotLabel + ': ' + display.name + (display.count ? ' ' + display.count : '') + tierLabel;
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
         
-        const title = display.name + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : '');
+        const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : '');
         if (button.title !== title) button.title = title;
         
         const ariaPressed = String(me.selectedSlot === index);

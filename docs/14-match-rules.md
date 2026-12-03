@@ -318,6 +318,10 @@ bottom). Its catalogue is empty until special items are authored, so nothing is
 placed by it. Danger reads the same selector but owns its own curves and safety
 reservations. The chain places no traps yet (16), so no danger curve is defined.
 
+Ground weapon tiles and the HUD inventory use Corey's lightness-ordered palette for the same
+quality field ([17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)). Slot tooltips and screen
+reader labels also give the weapon's tier.
+
 ### Loot tables (#1466)
 
 The resolver in `shared/simulation/loot-tables.ts` takes the match content's item catalogue, the
