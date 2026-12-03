@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveMapFromBuilt } from '../../map/live.ts';
 import { generate } from '../../map/chain.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
-import { contentById } from '../../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../../shared/simulation/content.ts';
 import { createMatch } from '../../server/match.js';
+import { loadMapWeapons } from '../../shared/simulation/ammo.ts';
 
 // Moved from tests/live-map-adapter.test.js (#849, #1071): game maps, slow-tier work (31). That seed 1's
 // map is the one a room generates is held here; tests/slow/live-map.test.js leans on it. One build of
@@ -25,7 +26,14 @@ test('the adapter is deterministic, content-sized, and is the default match map'
     const artifactItems = map.items.map(item => ({ ...item, id: itemLabel(match.diagnosticState, item.id),
       ...(item.instanceId !== undefined ? { instanceId: itemLabel(match.diagnosticState, item.instanceId) } : {}),
       ...(item.lineageId !== undefined ? { lineageId: itemLabel(match.diagnosticState, item.lineageId) } : {}) }));
-    assert.deepEqual({ ...map, items: artifactItems, gates: map.gates.map(({ gateIdx, ...gate }) => gate) }, live());
+    // The match loads each map weapon with one magazine before play (17.8, #1468; on by default since
+    // content-14, #1519). The adapter places weapons unloaded, so the expected map gets the same loading.
+    // The loading follows the default content the adapter sized the map for, not the match's own.
+    const content = defaultContent();
+    assert.equal(match.contentId, content.id);
+    const expected = live();
+    loadMapWeapons({ content, items: expected.items });
+    assert.deepEqual({ ...map, items: artifactItems, gates: map.gates.map(({ gateIdx, ...gate }) => gate) }, expected);
   } finally { match.dispose(); }
   const shipped = contentById('content-7');
   const twoHunters = { ...shipped, roster: { ...shipped.roster, gladiators: shipped.roster.gladiators.slice(0, 2) } };
