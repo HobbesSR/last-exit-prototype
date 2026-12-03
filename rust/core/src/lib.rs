@@ -54,7 +54,7 @@ pub extern "C" fn adapter_version() -> u32 {
 }
 
 /// The loot draw a container makes (`tick::loot::draw_loot`), exported for tests/loot-containers.test.js's parity check
-/// against `drawLoot` only: the index of the drawn definition in catalogue ID order, -1 for none, -2 for words that do not
+/// against `drawLoot` only: the index of the drawn definition in authored catalogue order, -1 for none, -2 for words that do not
 /// decode (`tick::codec::loot_draw`).
 ///
 /// # Safety

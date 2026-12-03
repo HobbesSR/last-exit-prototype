@@ -69,10 +69,6 @@ export function drawLoot(
   }
   if (tier === 0) return undefined;
   const pool = pools.get(tier)!;
-  // The shotgun keeps its original sort position so the rename does not change a site's draw.
-  const sortId = (id: string) => id === 'shotgun' ? 'scattergun' : id;
-  const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
-  pool.sort((a, b) => compare(sortId(a.id), sortId(b.id)) || compare(a.id, b.id));
   const itemIndex = Math.floor(itemRoll(seed, JSON.stringify([site.id, 'item'])) * pool.length);
   return pool[itemIndex];
 }

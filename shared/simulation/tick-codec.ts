@@ -637,7 +637,7 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
 
 /**
  * The words the core's parity-only `loot_draw` export reads (`put_loot_draw`): the seed's low word, the five tier
- * weights, the labels, the key and the catalogue. The index it answers is in catalogue ID order (UTF-8 byte order).
+ * weights, the labels, the key and the catalogue. The index it answers is in the supplied catalogue order.
  */
 export function encodeLootDraw(seed: number, weights: readonly number[], labels: readonly string[], key: string, catalogue: readonly ItemDefinition[]): Float64Array {
   const w = new Writer(), encoder = new TextEncoder();

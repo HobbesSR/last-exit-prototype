@@ -46,7 +46,7 @@ pub fn draw_loot<'a>(
     labels: &[String],
 ) -> Option<(&'a str, &'a ItemDefinition)> {
     let mut pools = BTreeMap::<u8, Vec<(&str, &ItemDefinition)>>::new();
-    for (id, item) in &catalogue.0 {
+    for (id, item) in catalogue.iter() {
         if item.labels.iter().any(|label| labels.contains(label)) {
             pools.entry(item.tier).or_default().push((id, item));
         }
@@ -63,17 +63,7 @@ pub fn draw_loot<'a>(
         let first = weights.iter().position(|&w| w > 0.0)?;
         (0..first).rev().find(|&i| has_pool(i))? + 1
     };
-    let pool = pools.get_mut(&(tier as u8))?;
-    // Keep the shotgun's original sort position in the TypeScript copy's UTF-16 order.
-    fn sort_id(id: &str) -> &str {
-        if id == "shotgun" { "scattergun" } else { id }
-    }
-    pool.sort_by(|a, b| {
-        sort_id(a.0)
-            .encode_utf16()
-            .cmp(sort_id(b.0).encode_utf16())
-            .then_with(|| a.0.encode_utf16().cmp(b.0.encode_utf16()))
-    });
+    let pool = pools.get(&(tier as u8))?;
     let roll = item_roll(seed, &format!("[\"{key}\",\"item\"]"));
     pool.get((roll * pool.len() as f64).floor() as usize)
         .copied()
@@ -141,7 +131,7 @@ mod tests {
         let rounds = |catalogue: &ItemCatalogue| match loot_of(
             catalogue,
             "pistol",
-            &catalogue.0["pistol"],
+            catalogue.get("pistol").unwrap(),
         ) {
             Some(Loot::Equipment(Equipment {
                 kind: EquipmentKind::Firearm { rounds, .. },

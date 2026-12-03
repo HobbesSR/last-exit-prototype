@@ -373,7 +373,7 @@ fn a_bot_with_full_slots_opens_an_ammo_canister_for_a_carried_firearm() {
     rules.items.reloading = Some(ReloadTuning {
         reserve_capacity: [72, 120, 30],
     });
-    rules.items.catalogue.0.insert(
+    rules.items.catalogue.insert(
         "ammo-pistol".to_owned(),
         ItemDefinition {
             tier: 1,

@@ -2189,8 +2189,9 @@ fn get_text(r: &mut Reader) -> Result<String> {
 }
 
 fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
-    w.size(catalogue.0.len());
-    for (id, item) in &catalogue.0 {
+    let entries = catalogue.iter();
+    w.size(entries.len());
+    for (id, item) in entries {
         put_text(w, id);
         w.int(item.tier as u32);
         w.size(item.labels.len());
@@ -2274,7 +2275,7 @@ fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
 
 fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
     let count = r.count(4)?;
-    let mut entries = BTreeMap::new();
+    let mut catalogue = ItemCatalogue::empty();
     for _ in 0..count {
         let id = get_text(r)?;
         let tier = r.u8()?;
@@ -2310,21 +2311,18 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
             },
             _ => return r.fail("invalid item catalogue kind"),
         };
-        if entries
-            .insert(
-                id,
-                ItemDefinition {
-                    tier,
-                    labels,
-                    tuning,
-                },
-            )
-            .is_some()
-        {
+        if !catalogue.insert(
+            id,
+            ItemDefinition {
+                tier,
+                labels,
+                tuning,
+            },
+        ) {
             return r.fail("duplicate item catalogue ID");
         }
     }
-    Ok(ItemCatalogue(entries))
+    Ok(catalogue)
 }
 
 /// The words `loot_draw` reads: the seed's low word, the five tier weights, a section of label texts, the key text and
@@ -2347,7 +2345,7 @@ pub fn put_loot_draw(
     put_catalogue(w, catalogue);
 }
 
-/// The index, in catalogue ID order, of the definition `loot::draw_loot` picks; -1 for none and -2 for words that do
+/// The index, in authored catalogue order, of the definition `loot::draw_loot` picks; -1 for none and -2 for words that do
 /// not decode.
 pub fn loot_draw(words: &[f64]) -> f64 {
     let read = || -> Result<f64> {
@@ -2368,7 +2366,7 @@ pub fn loot_draw(words: &[f64]) -> f64 {
         }
         Ok(
             super::loot::draw_loot(&catalogue, seed, &key, &weights, &labels)
-                .and_then(|(id, _)| catalogue.0.keys().position(|other| other == id))
+                .and_then(|(id, _)| catalogue.iter().position(|(other, _)| other == id))
                 .map_or(-1.0, |index| index as f64),
         )
     };

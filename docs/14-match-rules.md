@@ -328,9 +328,9 @@ tiers as the mix rises. The `starter` table gives all its weight to tier 1 at ev
 Each definition that matches any site label enters its own tier's pool once. The resolver removes
 weights for empty pools and draws the tier. If no weighted tier has a match, the resolver uses the
 closest matching tier below the row's lowest weighted tier. Sites with no eligible tier yield no
-item. The resolver draws uniformly from the selected tier's pool in definition-ID order. The
-shotgun retains the sort position of its former ID, `scattergun`, so the rename preserves seeded
-draws (#1487). An unknown table name is an authoring error.
+item. The resolver draws uniformly from the selected tier's pool in the authored content catalogue
+order. Renaming a definition leaves draws unchanged when it stays in its authored position.
+Adding or removing matching entries can change draws. An unknown table name is an authoring error.
 The tier and item draws use separate keys derived from the match seed and site ID. The caller can
 resolve a site later with the same inputs and get the same definition regardless of other rolls.
 

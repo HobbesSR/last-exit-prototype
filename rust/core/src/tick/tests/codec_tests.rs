@@ -1052,8 +1052,8 @@ fn sample_setup() -> Setup {
         });
     }
     catalogue.weapon_mut(WeaponKind::Shotgun).shot.spread = vec![-0.1, 0.0, 0.1];
-    catalogue.0.get_mut("cell").unwrap().tuning = ItemTuning::Battery { charge_ticks: 21 };
-    let shield = catalogue.0.get_mut("shield").unwrap();
+    catalogue.get_mut("cell").unwrap().tuning = ItemTuning::Battery { charge_ticks: 21 };
+    let shield = catalogue.get_mut("shield").unwrap();
     shield.tier = 3;
     shield.labels = vec!["d\u{e9}fense".into(), "consumable".into()];
     shield.tuning = ItemTuning::Consumable(ConsumableDefinition {
@@ -1157,8 +1157,13 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     );
     assert_eq!(items.charge_ticks(), 21);
     assert_eq!(items.consumable(Utility::Shield).amount, 25.0);
-    assert_eq!(items.0["shield"].tier, 3);
-    assert_eq!(items.0["shield"].labels, ["d\u{e9}fense", "consumable"]);
+    let shield = items.get("shield").unwrap();
+    assert_eq!(shield.tier, 3);
+    assert_eq!(shield.labels, ["d\u{e9}fense", "consumable"]);
+    assert_eq!(
+        items.iter().map(|(id, _)| id).collect::<Vec<_>>(),
+        ["pistol", "rifle", "shotgun", "cell", "medkit", "shield"]
+    );
     assert_eq!(back.wall, Some((960.0, 5)));
 }
 

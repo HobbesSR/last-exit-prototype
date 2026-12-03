@@ -831,7 +831,7 @@ fn a_utility_charge_is_spent_before_damage_and_heal_merge() {
         );
     }
     let mut rules = Combat::default();
-    rules.items.catalogue.0.get_mut("medkit").unwrap().tuning =
+    rules.items.catalogue.get_mut("medkit").unwrap().tuning =
         ItemTuning::Consumable(ConsumableDefinition {
             amount: 35.0,
             stack_capacity: 3,
