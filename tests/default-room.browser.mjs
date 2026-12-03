@@ -51,23 +51,25 @@ try {
   assert.ok(frame.bodies.some(body => body.owner.kind === 'item' && body.owner.itemId === dropped.id), 'and has a physics body');
   const pipCounts = await page.evaluate(async () => {
     const { drawItems } = await import('/frame-drawing.js');
-    const counts = [];
+    const counts = {};
+    const graphics = new Proxy({}, { get: () => () => {} });
     for (const lod of ['low', 'medium', 'full']) {
+      counts[lod] = [];
       for (let quality = 1; quality <= 5; quality++) {
         let colour, pips = 0;
-        const graphics = new Proxy({}, { get: (_, method) => (...args) => {
-          if (method === 'fillStyle') colour = args[0];
-          if (method === 'fillRect' && colour === 0xffffff && args[2] === 2 && args[3] === 3) pips++;
-        } });
-        drawItems(graphics, graphics, [{ id: 'weapon', kind: 'weapon', quality, x: 0, y: 0 }], new Map(), {
+        const foreground = {
+          fillStyle(rgb) { colour = rgb; },
+          fillRect() { if (colour === 0xffffff) pips++; },
+        };
+        drawItems(graphics, foreground, [{ id: 'weapon', kind: 'weapon', quality, x: 0, y: 0 }], new Map(), {
           nearView: () => true, lit: () => true, lowLod: lod === 'low', medLod: lod === 'medium', now: 0,
         });
-        counts.push(pips);
+        counts[lod].push(pips);
       }
     }
     return counts;
   });
-  assert.deepEqual(pipCounts, [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5], 'ground pickups show their tier at every detail level');
+  assert.deepEqual(pipCounts, { low: [0, 0, 0, 0, 0], medium: [0, 0, 0, 0, 0], full: [1, 2, 3, 4, 5] });
   assert.deepEqual(errors, []);
   console.log('Default physics browser checks passed');
   await page.close();

@@ -287,13 +287,11 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
       }
       g.fillStyle(accent);
       g.fillRect(item.x - 8, item.y - 8, 16, 16);
-      if (tier) drawTierPips(foreground, tier.tier, item.x, item.y + 11);
       continue;
     }
     if (medLod) {
       g.fillStyle(tier ? TIERED_TILE : 0x28473f); g.fillRect(item.x - 12, item.y - 12, 24, 24);
       g.fillStyle(accent); g.fillRect(item.x - 8, item.y - 8, 16, 16);
-      if (tier) drawTierPips(foreground, tier.tier, item.x, item.y + 13);
       continue;
     }
     const y = item.y + Math.sin(now / 340 + item.x) * 2;

@@ -308,6 +308,8 @@ Old recordings that name `content-loot-1` keep their display labels in `shared/p
 
 For F-12 (#1522), a match may select a catalogue definition for a specific model and tier.
 Ground and carried weapons use their quality to select their combat, hearing and ammunition parameters.
+Weapon pickups show one to five tier pips at full detail. Zoomed-out pickups use the tier colour.
+HUD weapon slots show both the tier colour and pips independently of world zoom.
 Qualities with no selected definition use that model's tier-1 parameters. Live frames and current
 recordings carry the weapon's rounds. If an older frame omits rounds, the HUD falls back to the
 base model's ammunition in its display descriptor.
