@@ -7,6 +7,7 @@ import { outline } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { sampleSpatialLight, resolvePropAppearance } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
+import { weaponTier } from './weapon-tiers.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -264,20 +265,31 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
     const item = itemBody ? { ...rawItem, x: itemBody.x, y: itemBody.y } : rawItem;
     if (!nearView(item.x, item.y, 30)) continue;
     if (!lit(item.x, item.y)) continue;
+    const tier = weaponTier(item);
+    const accent = tier?.rgb ?? COLORS[item.kind];
     if (lowLod) {
-      g.fillStyle(COLORS[item.kind]);
+      if (tier) {
+        g.fillStyle(0x192a37);
+        g.fillRect(item.x - 10, item.y - 10, 20, 20);
+      }
+      g.fillStyle(accent);
       g.fillRect(item.x - 8, item.y - 8, 16, 16);
       continue;
     }
     if (medLod) {
-      g.fillStyle(0x28473f); g.fillRect(item.x - 12, item.y - 12, 24, 24);
-      g.fillStyle(COLORS[item.kind]); g.fillRect(item.x - 8, item.y - 8, 16, 16);
+      g.fillStyle(tier ? 0x192a37 : 0x28473f); g.fillRect(item.x - 12, item.y - 12, 24, 24);
+      g.fillStyle(accent); g.fillRect(item.x - 8, item.y - 8, 16, 16);
       continue;
     }
     const y = item.y + Math.sin(now / 340 + item.x) * 2;
     g.fillStyle(0x284735, 0.2); g.fillEllipse(item.x + 2, y + 10, 26, 11);
-    g.fillStyle(0x28473f); g.fillRoundedRect(item.x - 12, y - 12, 24, 24, 5);
-    g.lineStyle(2, COLORS[item.kind]); g.strokeRoundedRect(item.x - 12, y - 12, 24, 24, 5); g.fillStyle(COLORS[item.kind]);
+    if (tier) {
+      g.fillStyle(0x192a37); g.fillRoundedRect(item.x - 14, y - 14, 28, 28, 6);
+    } else {
+      g.fillStyle(0x28473f); g.fillRoundedRect(item.x - 12, y - 12, 24, 24, 5);
+    }
+    g.lineStyle(tier ? 3 : 2, accent); g.strokeRoundedRect(item.x - 12, y - 12, 24, 24, 5);
+    g.fillStyle(tier ? 0xb9cbd0 : accent);
     if (pickupImages?.draw(item, item.x, y)) {
       if (item.kind === 'cell' && item.charge > 0) {
         foreground.fillStyle(COLORS.cell);

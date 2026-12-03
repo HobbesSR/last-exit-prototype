@@ -120,7 +120,7 @@ try {
     await room.ready;
     const game = room.game, player = game.players.find(p => p.id === me.id);
     const idOfRifle = itemId(game, label);
-    player.inventory[5] = { kind: 'weapon', weaponType: 'rifle', ammo: 7, instanceId: idOfRifle, lineageId: idOfRifle };
+    player.inventory[5] = { kind: 'weapon', weaponType: 'rifle', ammo: 7, quality: 3, instanceId: idOfRifle, lineageId: idOfRifle };
     player.inventory[4] = null;
   };
   await ready(page, page.url(), tab => arrangeRifle(tab, 'browser-rifle'));
@@ -159,6 +159,10 @@ try {
   };
   await dragInventory(5, await slotCenter(4));
   await page.waitForFunction(() => window.arenaDebug().me.inventory[4]?.ammo === 7 && !window.arenaDebug().me.inventory[5]);
+  const tierColour = index => page.locator(`#equipment-slots button[data-slot="${index}"]`)
+    .evaluate(button => button.style.getPropertyValue('--weapon-tier-colour'));
+  assert.equal(await tierColour(4), '#FF5EA2', 'tier accent follows the weapon into its new slot');
+  assert.equal(await tierColour(5), '', 'the vacated slot clears its tier accent');
   await page.keyboard.press('Digit1');
   await page.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   const arenaBox = await page.locator('#game canvas').boundingBox();
@@ -167,6 +171,7 @@ try {
   const droppedRifle = () => server.rooms.get(ownerRoom).match.snapshot().items.find(item => item.id === itemId(inventoryGame, 'browser-rifle') && item.droppedBy === ownerPlayer);
   for (let waited = 0; !droppedRifle() && waited < 2000; waited += 50) await page.waitForTimeout(50);
   assert.equal(droppedRifle()?.ammo, 7, 'world drag drops the unselected source with its ammunition');
+  assert.equal(droppedRifle()?.quality, 3, 'the world pickup keeps the inventory tier');
   await page.screenshot({ path: 'test-results/desktop.png' });
   
   await page.waitForTimeout(200);

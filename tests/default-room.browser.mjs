@@ -31,8 +31,12 @@ try {
   await page.keyboard.press('Digit1');
   await page.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   await page.waitForFunction(() => window.arenaDebug().me.inventory[0]?.kind === 'weapon');
+  const firstSlot = page.locator('#equipment-slots button[data-slot="0"]');
+  const tierColour = () => firstSlot.evaluate(button => button.style.getPropertyValue('--weapon-tier-colour'));
+  assert.equal(await tierColour(), '#6239DC', 'the starter weapon shows tier 1 in its inventory slot');
   await page.getByRole('button', { name: 'Drop selected', exact: false }).click();
   await page.waitForFunction(() => window.arenaDebug().me.inventory[0] === null, null, { timeout: 8000 });
+  assert.equal(await tierColour(), '', 'dropping the starter weapon clears the slot accent');
   const frame = match.snapshot(), dropped = frame.items.find(item => item.droppedBy === me);
   assert.ok(dropped, 'the dropped weapon is on the ground');
   assert.ok(frame.bodies.some(body => body.owner.kind === 'item' && body.owner.itemId === dropped.id), 'and has a physics body');

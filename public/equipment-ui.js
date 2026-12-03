@@ -1,6 +1,7 @@
 import { SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
 import { canonicalWeaponType } from '/shared/equipment.ts';
 import { pickupArt } from './pickup-art.js';
+import { weaponTier } from './weapon-tiers.js';
 
 // Code-native glyphs match the existing outlined HUD. Names remain in tooltips and ARIA labels.
 const paths = {
@@ -29,5 +30,6 @@ export function slotPresentation(item, chargeTicks = SHIPPED_PRESENTATION.cellCh
   const path = Object.hasOwn(paths, artKind) ? paths[artKind] : paths.cell;
   const glyph = art ? `<img class="slot-art" alt="" draggable="false" src="${art.url}">`
     : `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${path}"/></svg>`;
-  return { name, glyph, count, key: `${kind}:${count}:${name}` };
+  const tier = weaponTier(item);
+  return { name, glyph, count, tier, key: `${kind}:${count}:${name}:${tier?.tier ?? ''}` };
 }
