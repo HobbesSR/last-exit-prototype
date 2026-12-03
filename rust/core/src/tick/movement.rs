@@ -5,8 +5,8 @@ use std::convert::Infallible;
 
 use super::solve::MAX_CONSTRAINTS;
 use crate::floor_drag::{Floor, SURFACE_STRIDE};
+use crate::grid::Grid;
 use crate::math::{cos, sin};
-use crate::swept::Grid;
 
 use super::hook;
 use super::motor::{MotorInput, motor, surface_order};
@@ -337,7 +337,7 @@ impl Mechanics for Movement {
     fn claims(
         &self,
         _state: &mut State,
-        _view: ClaimView<'_>,
+        _stage: ClaimStage<'_>,
         _claims: Vec<(ActorId, Self::Claim)>,
         _placement: &mut Placement<Self::Placement>,
         _commit: &mut Commit,

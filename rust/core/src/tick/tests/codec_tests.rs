@@ -1293,7 +1293,7 @@ fn non_finite_words_never_decode_into_a_value() {
 }
 
 #[test]
-fn live_match_retains_collision_and_roofs_without_discovery() {
+fn live_match_retains_roofs_without_discovery() {
     let roofs = crate::discovery::DiscoveryMap::new(
         &[1.0, 1.0, 192.0, 100.0, 100.0, 0.0],
         &[1],
@@ -1303,28 +1303,16 @@ fn live_match_retains_collision_and_roofs_without_discovery() {
         ],
         &[3.0, 400.0, 400.0, 100.0, 100.0],
     );
-    let collision = crate::collision::CollisionMap::new(
-        &[384.0, 192.0, 192.0, 2.0, 1.0],
-        &[1, 0],
-        &[],
-        &[0],
-        &[0, 0, 0, 0, 0],
-    );
     let live = LiveMatch::new(
         &sample_setup().encode(),
         Handles {
-            collision: Some(&collision),
             roofs: Some(&roofs),
             ..Handles::default()
         },
     )
     .expect("a valid setup starts without discovery");
-    drop(collision);
     drop(roofs);
     assert_eq!(live.entry_x(), 123.5);
-    let area = live.collision().expect("collision data is retained");
-    assert!(area.inside(100.0, 100.0, 1.0));
-    assert!(!area.inside(200.0, 100.0, 1.0));
     let retained = live.roofs().expect("roof tables are retained");
     assert_eq!(retained.roof_at(120.0, 120.0), Some(7));
     assert_eq!(retained.roof_at(420.0, 420.0), Some(3));

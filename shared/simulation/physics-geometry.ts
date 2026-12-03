@@ -6,10 +6,8 @@ import type { CollisionMap, Gate, Vec2 } from '../types.ts';
 import type { BodyDefinition } from '../physics/types.ts';
 
 /**
- * The largest map side physics accepts, in world units: a precision bound, not a content one. Rapier keeps f32
- * positions, whose spacing grows with distance from the origin; at this extent the retired jelly lab (#455) still settled within its
- * gates, and its settled error doubles with each further doubling (42.22). A larger
- * map would need the world recentred, not a larger number here.
+ * The largest map side physics accepts, in world units: an extent guard kept from the earlier `f32` engine
+ * (`42.22`; Rapier now runs in `f64`, `#1475`).
  */
 export const MAX_PHYSICS_EXTENT = 2 ** 18;
 const MAX_BODIES = 100000;

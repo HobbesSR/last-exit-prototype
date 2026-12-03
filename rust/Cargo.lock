@@ -584,7 +584,7 @@ dependencies = [
 name = "last-exit-core"
 version = "0.0.0"
 dependencies = [
- "rapier2d",
+ "rapier2d-f64",
 ]
 
 [[package]]
@@ -812,10 +812,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "parry2d"
+name = "parry2d-f64"
 version = "0.31.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe1ba500175e957aaa27ddc92290ec8ff503d73331365443660816d6302e2a31"
+checksum = "4f0d7c5731bcbff3cefdca822e64693f9654598377475030f25946a3417be856"
 dependencies = [
  "approx",
  "arrayvec",
@@ -1001,10 +1001,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "rapier2d"
+name = "rapier2d-f64"
 version = "0.36.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b73d84c8e78f4fbd46fb5c800bbdb15cad6ef2bd517de6a4d31fe60edd838f8d"
+checksum = "a44772074d1310f0639ec43400559ee5c675c443d0ea9967fe988292ded0136c"
 dependencies = [
  "approx",
  "arrayvec",
@@ -1013,13 +1013,12 @@ dependencies = [
  "log",
  "nalgebra",
  "num-traits",
- "parry2d",
+ "parry2d-f64",
  "profiling",
  "serde",
  "simba",
  "static_assertions",
  "thiserror",
- "wide",
 ]
 
 [[package]]

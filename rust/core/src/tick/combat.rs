@@ -412,14 +412,14 @@ impl Mechanics for Combat {
     fn claims(
         &self,
         state: &mut State,
-        view: ClaimView<'_>,
+        stage: ClaimStage<'_>,
         claims: Vec<(ActorId, Self::Claim)>,
         placement: &mut Placement<Self::Placement>,
         commit: &mut Commit,
     ) {
         commit.charging =
             self.interactions
-                .settle(state, view, claims, &self.items, placement, commit);
+                .settle(state, stage, claims, &self.items, placement, commit);
     }
 
     fn place(

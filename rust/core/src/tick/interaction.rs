@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::grid::Grid;
 use crate::math::hypot;
-use crate::swept::Grid;
 
 use super::placement::rail_landing;
 use super::*;
@@ -434,7 +434,7 @@ impl InteractionRules {
     pub(super) fn settle(
         &self,
         state: &mut State,
-        view: ClaimView<'_>,
+        stage: ClaimStage<'_>,
         claims: Vec<(ActorId, InteractionClaim)>,
         items: &ItemRules,
         placement: &mut Placement<DropRequest>,
@@ -467,7 +467,7 @@ impl InteractionRules {
         }
         let rank = |key, actor| {
             (
-                contest_score(view.seed, view.tick, key, actor_word(actor)),
+                contest_score(stage.seed, stage.tick, key, actor_word(actor)),
                 actor,
             )
         };
@@ -506,12 +506,12 @@ impl InteractionRules {
         });
         let (instant, timed): (Vec<_>, Vec<_>) = rails
             .into_iter()
-            .partition(|(_, ride)| ride.arrive_at == view.tick);
+            .partition(|(_, ride)| ride.arrive_at == stage.tick);
         for (actor, ride) in timed {
             // Timed trains preflight against T's scene without reserving a future landing.
             if rail_landing(
                 state,
-                view,
+                stage.as_view(),
                 actor,
                 state.stations[&ride.destination].position,
                 &placement.reserved,
@@ -539,7 +539,7 @@ impl InteractionRules {
             if let Some(&(actor, open, _)) = winner
                 && state.gates[&gate].open != open
             {
-                blocked = !open && gate_occupied(state, view, gate);
+                blocked = !open && gate_occupied(state, stage.as_view(), gate);
                 if !blocked {
                     let record = state.gates.get_mut(&gate).expect("claimed gate");
                     if open && record.locked {
@@ -552,6 +552,7 @@ impl InteractionRules {
                         record.locked = false;
                     }
                     record.open = open;
+                    stage.bodies.sync_gate(gate, open);
                     commit.lifecycle.push(Lifecycle::SyncGate(gate));
                     commit.facts.push(Fact::GateChanged { actor, gate, open });
                 }
@@ -592,13 +593,14 @@ impl InteractionRules {
                     .facts
                     .push(Fact::ContainerOpened { actor, container });
                 let roll = &record.roll;
-                let at = view
+                let at = stage
+                    .as_view()
                     .solved
                     .position(BodyId::Container(container))
                     .expect("claimed container body");
                 if let Some((definition, item)) = loot::draw_loot(
                     &items.catalogue,
-                    view.seed as u32,
+                    stage.seed as u32,
                     &roll.key,
                     &roll.weights,
                     &roll.labels,
@@ -617,7 +619,7 @@ impl InteractionRules {
                                 lineage: None,
                                 unplaced_at: Some(at),
                                 dropped_by: None,
-                                pickup_ready_at: view.tick,
+                                pickup_ready_at: stage.tick,
                             },
                             body: None,
                         },
@@ -633,7 +635,7 @@ impl InteractionRules {
             }
         }
         pickups.retain(|(actor, _)| state.active(*actor));
-        items.settle_claims(state, view, pickups, placement, commit);
+        items.settle_claims(state, stage.as_view(), pickups, placement, commit);
         commit.instant_rails = instant;
         charging
     }

@@ -315,16 +315,7 @@ fn turret_reads_s0_gate_and_its_next_tick_sweep_reads_the_closed_gate() {
             &[0, -1, 1, 2, 0, 1, 2, 0, 0],
         )),
     );
-    scenario.geometry(Arc::new(SweptMap::new(
-        vec![],
-        vec![],
-        vec![Shape::Rect {
-            x: 20.0,
-            y: -10.0,
-            w: 2.0,
-            h: 20.0,
-        }],
-    )));
+    scenario.gate_box_body(gate, [20.0, -10.0, 2.0, 20.0]);
     scenario
         .state
         .traps

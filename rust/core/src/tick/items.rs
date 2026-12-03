@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use crate::grid::Grid;
 use crate::math::hypot;
-use crate::swept::Grid;
 
 use super::placement::DropPlan;
 use super::*;

@@ -202,19 +202,6 @@ test('cooperative physics preparation yields between static geometry batches wit
   } finally { disposePhysics(synchronous); if (cooperative) disposePhysics(cooperative); }
 });
 
-test('a ready server match has both sweep indexes on its exact map before its first sweep', async () => {
-  const map = arena();
-  let reads = 0;
-  map.obstacles.push({ id: 'wall', kind: 'building', get x() { reads++; return 300; }, y: 20, w: 10, h: 20 });
-  const match = await createMatch(9, undefined, map, content());
-  try {
-    assert.equal(match.diagnosticState.map, map);
-    reads = 0;
-    for (const policy of [true, false]) assert.ok(staticShapes(map, policy).length > 0);
-    assert.equal(reads, 0, 'neither first sweep reconstructs the static geometry');
-  } finally { match.dispose(); }
-});
-
 test('room shutdown during cooperative construction awaits and disposes the unadopted world', async () => {
   let built;
   const factory = (...args) => createMatch(...args).then(match => { built = match; return match; });

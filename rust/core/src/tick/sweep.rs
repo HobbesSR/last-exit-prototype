@@ -1,8 +1,38 @@
 //! Swept contact against the frozen actors' solved paths (27.2 A6, R6).
 use crate::physics::SUBSTEPS;
-use crate::swept::{hit_radius, impact};
 
 use super::{ActorId, ActorKind, BodyId, Path, Point, ResolveView, actor_word, contest_score};
+
+/// `actorHitRadius` (`swept.ts`).
+fn hit_radius(gladiator: bool) -> f64 {
+    if gladiator { 26.0 } else { 15.0 }
+}
+
+/// `impact` (`swept.ts`): the first relative disk intersection of a moving point and a moving
+/// actor, including an initial overlap.
+fn impact(a: [f64; 2], b: [f64; 2], start: [f64; 2], end: [f64; 2], radius: f64) -> Option<f64> {
+    let x = a[0] - start[0];
+    let y = a[1] - start[1];
+    let dx = b[0] - a[0] - (end[0] - start[0]);
+    let dy = b[1] - a[1] - (end[1] - start[1]);
+    let c = x * x + y * y - radius * radius;
+    if c <= 0.0 {
+        return Some(0.0);
+    }
+    let aa = dx * dx + dy * dy;
+    let bb = 2.0 * (x * dx + y * dy);
+    let d = bb * bb - 4.0 * aa * c;
+    // `!aa`: zero or NaN.
+    if aa == 0.0 || aa.is_nan() || d < 0.0 {
+        return None;
+    }
+    let t = (-bb - d.sqrt()) / (2.0 * aa);
+    if (0.0..=1.0).contains(&t) {
+        Some(t)
+    } else {
+        None
+    }
+}
 
 fn path_contact(from: Point, to: Point, path: &Path, radius: f64) -> Option<f64> {
     let sample = |fraction: f64| {
@@ -42,7 +72,12 @@ pub(super) fn first_actor_contact(
         else {
             continue;
         };
-        if toi >= geometry_toi {
+        // Rapier/Parry's `cast_disk` (`geometry_toi`) can land 1-2 ULPs above `path_contact`'s
+        // analytic TOI at an equal-time contact (for instance
+        // `combat_tests::geometry_beats_a_later_actor_while_an_equal_time_tie_goes_to_geometry`,
+        // where a projectile radius 2 hits wall x=50 and actor x=63 radius 15 at x=48); keep the
+        // 1e-12 margin so geometry wins equal-time ties per 27.2 R6.
+        if toi + 1e-12 >= geometry_toi {
             continue;
         }
         let score = contest_score(
@@ -92,12 +127,7 @@ mod tests {
         let path = [[50.0, 0.0]; SUBSTEPS + 1];
         for (gladiator, inside, outside) in [(false, 14.0, 16.0), (true, 25.0, 27.0)] {
             let reach = |offset: f64| {
-                path_contact(
-                    [0.0, offset],
-                    [100.0, offset],
-                    &path,
-                    crate::swept::hit_radius(gladiator),
-                )
+                path_contact([0.0, offset], [100.0, offset], &path, hit_radius(gladiator))
             };
             assert!(reach(inside).is_some(), "gladiator {gladiator}: {inside}");
             assert!(reach(outside).is_none(), "gladiator {gladiator}: {outside}");

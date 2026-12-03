@@ -91,14 +91,14 @@ impl Pursuit {
     fn explore(
         &mut self,
         ctx: &Context<'_>,
-        collision: Option<&CollisionMap>,
         memory: &Memory,
         pos: Point,
         avoid: &[Cue],
     ) -> Option<Point> {
         let tick = ctx.view.tick;
         let ground = |cell: u32, [x, y]: Point| {
-            !memory.surveyed.contains(&cell) || collision.is_none_or(|map| map.inside(x, y, 0.0))
+            !memory.surveyed.contains(&cell)
+                || ctx.actor_bodies.inside([x, y], 0.0, ctx.view.bounds)
         };
         let loud = |at| avoid.iter().any(|cue| distance(cue.at, at) < 900.0);
         if self.cell.is_some_and(|cell| loud(ctx.centre(cell))) {
@@ -379,7 +379,6 @@ pub(super) fn visible_upgrade(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn choose(
     ctx: &Context<'_>,
-    collision: Option<&CollisionMap>,
     id: ActorId,
     pos: Point,
     lead: Option<Point>,
@@ -525,7 +524,7 @@ pub(super) fn choose(
             } else {
                 Vec::new()
             };
-            if let Some(at) = pursuit.explore(ctx, collision, memory, pos, &avoid) {
+            if let Some(at) = pursuit.explore(ctx, memory, pos, &avoid) {
                 goal = (at, true, None);
             } else if !known(exit) {
                 goal.0 = pos;

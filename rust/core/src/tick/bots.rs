@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use crate::{
-    collision::{CollisionMap, can_occupy, line_clear_with_gates, reach_clear_with_gates},
+    collision::{line_clear_with_gates, reach_clear_with_gates},
     discovery::Roofs,
     math::{atan2, cos, distance, hypot, sin},
     navigation::{Grid, Knowledge, RouteStatus, closest},
@@ -39,7 +39,6 @@ pub struct Settings {
 #[derive(Default)]
 pub(super) struct BotMap {
     pub entry_x: f64,
-    pub collision: Option<CollisionMap>,
     pub roofs: Option<Arc<Roofs>>,
     pub navigation: Option<Rc<RuntimeNavigation>>,
 }
@@ -49,7 +48,6 @@ pub(super) struct Planner {
     pub map: BotMap,
     settings: Settings,
     lexical: Vec<ActorId>,
-    occupied_gates: Option<GateSet>,
     actors: BTreeMap<ActorId, Bot>,
     hunting: hunting::Front,
 }
@@ -93,18 +91,12 @@ impl Planner {
         }
     }
 
-    pub fn new(
-        settings: Settings,
-        entry_x: f64,
-        collision: Option<CollisionMap>,
-        roofs: Option<Arc<Roofs>>,
-    ) -> Self {
+    pub fn new(settings: Settings, entry_x: f64, roofs: Option<Arc<Roofs>>) -> Self {
         let mut lexical = settings.roster.clone();
         lexical.sort_by_key(|&(_, _, _, rank)| rank);
         Self {
             map: BotMap {
                 entry_x,
-                collision,
                 roofs,
                 navigation: None,
             },
@@ -208,24 +200,25 @@ impl Context<'_> {
                 .is_some_and(|(a, b)| self.visible_point(a, b))
     }
 
-    fn swept_clear(
-        &self,
-        collision: Option<&CollisionMap>,
-        actor: Option<ActorId>,
-        a: Point,
-        b: Point,
-        radius: f64,
-    ) -> bool {
-        steering_sweep::clear(collision, self.view.sight_gates, a, b, radius, |i| {
-            if let Some(memory) = actor.and_then(|id| self.memory.get(&id)) {
-                memory
-                    .gates
-                    .get(&GateId(i as u32))
-                    .is_none_or(|gate| gate.open)
-            } else {
-                self.gate_open(i)
-            }
-        })
+    fn swept_clear(&self, actor: Option<ActorId>, a: Point, b: Point, radius: f64) -> bool {
+        steering_sweep::clear(
+            self.actor_bodies,
+            self.view.bounds,
+            self.view.sight_gates,
+            a,
+            b,
+            radius,
+            |i| {
+                if let Some(memory) = actor.and_then(|id| self.memory.get(&id)) {
+                    memory
+                        .gates
+                        .get(&GateId(i as u32))
+                        .is_none_or(|gate| gate.open)
+                } else {
+                    self.gate_open(i)
+                }
+            },
+        )
     }
 }
 
@@ -248,25 +241,12 @@ fn route_body_radius(id: ActorId) -> f64 {
     clearance(id) - 2.0
 }
 
-fn occupy(
-    collision: &mut Option<CollisionMap>,
-    gates: &mut GateSet,
-    p: Point,
-    radius: f64,
-    ignore_gates: bool,
-) -> bool {
-    collision
-        .as_mut()
-        .is_none_or(|map| can_occupy(map, gates, p[0], p[1], radius, ignore_gates, false))
+fn occupy(ctx: &Context<'_>, p: Point, radius: f64, ignore_gates: bool) -> bool {
+    ctx.actor_bodies
+        .can_occupy(p, radius, ignore_gates, ctx.view.bounds)
 }
 
-fn standing(
-    ctx: &Context<'_>,
-    collision: &mut Option<CollisionMap>,
-    gates: &mut GateSet,
-    id: ActorId,
-    at: Point,
-) -> Point {
+fn standing(ctx: &Context<'_>, id: ActorId, at: Point) -> Point {
     let memory = ctx.memory.get(&id);
     if let Some(memory) = memory
         && ctx.cell_at(at).is_none_or(|cell| {
@@ -291,24 +271,14 @@ fn standing(
     for (_, dx, dy) in offsets {
         let (dx, dy) = (f64::from(dx) * 32.0, f64::from(dy) * 32.0);
         let point = [at[0] + dx, at[1] + dy];
-        if dx.abs() <= reach
-            && dy.abs() <= reach
-            && occupy(collision, gates, point, radius, memory.is_some())
-        {
+        if dx.abs() <= reach && dy.abs() <= reach && occupy(ctx, point, radius, memory.is_some()) {
             return point;
         }
     }
     at
 }
 
-fn passed(
-    ctx: &Context<'_>,
-    collision: Option<&CollisionMap>,
-    id: ActorId,
-    at: Point,
-    waypoint: Point,
-    next: Point,
-) -> bool {
+fn passed(ctx: &Context<'_>, id: ActorId, at: Point, waypoint: Point, next: Point) -> bool {
     let d = distance(at, waypoint);
     if d < 2.0 {
         return true;
@@ -322,7 +292,6 @@ fn passed(
     }
     let t = (24.0 / distance(at, next).max(1e-9)).min(1.0);
     ctx.swept_clear(
-        collision,
         None,
         at,
         [at[0] + (next[0] - at[0]) * t, at[1] + (next[1] - at[1]) * t],
@@ -330,20 +299,13 @@ fn passed(
     )
 }
 
-fn lead(
-    ctx: &Context<'_>,
-    collision: &mut Option<CollisionMap>,
-    gates: &mut GateSet,
-    id: ActorId,
-    pos: Point,
-    state: &mut Option<Lead>,
-) -> Option<Point> {
+fn lead(ctx: &Context<'_>, id: ActorId, pos: Point, state: &mut Option<Lead>) -> Option<Point> {
     let tick = ctx.view.tick;
     if let Some(cue) = ctx.cues.heard(id, tick).last()
         && state.as_ref().is_none_or(|lead| cue.tick > lead.heard)
     {
         *state = Some(Lead {
-            at: standing(ctx, collision, gates, id, cue.at),
+            at: standing(ctx, id, cue.at),
             heard: cue.tick,
             since: tick,
             closest: f64::INFINITY,
@@ -446,12 +408,6 @@ pub(super) fn collect(
             navigation: planner.map.navigation.as_ref(),
             entry_x: planner.map.entry_x,
         };
-        let gates = planner
-            .occupied_gates
-            .get_or_insert_with(|| game.sight_gates.as_ref().clone());
-        for (i, open) in gates.open.iter_mut().enumerate() {
-            *open = u8::from(ctx.gate_open(i));
-        }
         let gate_positions = ctx
             .view
             .state
@@ -466,8 +422,6 @@ pub(super) fn collect(
             let mut bot = planner.actors.remove(&id).unwrap_or_default();
             let input = intent(
                 &ctx,
-                &mut planner.map.collision,
-                gates,
                 &mut planner.hunting,
                 &planner.actors,
                 &mut bot,
@@ -498,8 +452,6 @@ pub(super) fn collect(
 #[allow(clippy::too_many_arguments)]
 fn intent(
     ctx: &Context<'_>,
-    collision: &mut Option<CollisionMap>,
-    gates: &mut GateSet,
     front: &mut hunting::Front,
     peers: &BTreeMap<ActorId, Bot>,
     bot: &mut Bot,
@@ -539,7 +491,7 @@ fn intent(
         .min_by(|a, b| a.2.total_cmp(&b.2));
 
     let lead = if ctx.settings.hearing && (!contestant || opportunistic) {
-        lead(ctx, collision, gates, id, pos, &mut bot.lead)
+        lead(ctx, id, pos, &mut bot.lead)
     } else {
         None
     };
@@ -550,7 +502,7 @@ fn intent(
         front.update(ctx);
         if !bot.sweeping.targeted {
             sweep = hunting::target(ctx, front, id, pos, &mut bot.sweeping, peers, |at| {
-                standing(ctx, collision, gates, id, at)
+                standing(ctx, id, at)
             });
         }
     }
@@ -593,7 +545,6 @@ fn intent(
     if contestant {
         let choice = objectives::choose(
             ctx,
-            collision.as_ref(),
             id,
             pos,
             lead,
@@ -608,10 +559,7 @@ fn intent(
             if containers::can_open(ctx, pos, case_id) {
                 nomination = Some(Target::Container(case_id));
                 target = pos;
-            } else if let Some(stand) =
-                bot.case_approach
-                    .select(ctx, collision.as_ref(), id, pos, case_id, case)
-            {
+            } else if let Some(stand) = bot.case_approach.select(ctx, id, pos, case_id, case) {
                 target = stand;
                 case_goal = Some((case_id, stand));
             } else {
@@ -738,14 +686,13 @@ fn intent(
     }
     let direct = distance(pos, target) < 55.0 && ctx.line(pos, target);
     let waypoint = if direct
-        && (case_goal.is_none()
-            || ctx.swept_clear(collision.as_ref(), Some(id), pos, target, clearance(id)))
+        && (case_goal.is_none() || ctx.swept_clear(Some(id), pos, target, clearance(id)))
     {
         target
     } else {
         while let Some(&point) = bot.route.route.first() {
             let next = bot.route.route.get(1).copied().unwrap_or(target);
-            if !passed(ctx, collision.as_ref(), id, pos, point, next) {
+            if !passed(ctx, id, pos, point, next) {
                 break;
             }
             bot.route.route.remove(0);
@@ -777,7 +724,7 @@ fn intent(
                     0.0
                 };
             if score > best
-                && occupy(collision, gates, at, 12.0, false)
+                && occupy(ctx, at, 12.0, false)
                 && reach_clear_with_gates(
                     ctx.view.sight,
                     ctx.view.sight_gates,
@@ -797,7 +744,6 @@ fn intent(
     }
     let next = bot.detour.waypoint(
         ctx,
-        collision.as_ref(),
         id,
         index,
         dynamic::Waypoint {
@@ -915,7 +861,6 @@ mod tests {
                 ..Settings::default()
             },
             0.0,
-            None,
             None,
         );
         let relabel = |actor, rank| {
@@ -1050,53 +995,40 @@ mod tests {
         f(&ctx, &ids)
     }
 
-    /// A 1200-square map of 200-unit cells, all playable, with one rectangular wall.
-    pub(super) fn walled(x: f64, y: f64, w: f64, h: f64) -> CollisionMap {
-        let colliders = [0.0, 0.0, x, y, w, h, x, y, w, h];
-        let cells: Vec<_> = (0..6)
-            .flat_map(|c| (0..6).map(move |r| ((c, r), Vec::new())))
-            .map(|(cell, _): ((i32, i32), Vec<i32>)| {
-                let hit = f64::from(cell.0) * 200.0 < x + w
-                    && f64::from(cell.0 + 1) * 200.0 > x
-                    && f64::from(cell.1) * 200.0 < y + h
-                    && f64::from(cell.1 + 1) * 200.0 > y;
-                (cell, if hit { vec![0] } else { Vec::new() })
-            })
-            .collect();
-        CollisionMap::new(
-            &[1200.0, 1200.0, 200.0, 6.0, 6.0],
-            &[1; 36],
-            &colliders,
-            &[0, 10],
-            &crate::sight::tests::grid_of(&cells),
-        )
-    }
-
     #[test]
     fn a_bot_turns_short_of_a_waypoint_only_within_the_margin_of_the_next_leg() {
         // A leg runs along a wall at x 200, so its corner is a body's clearance (14) from it. A contestant's
         // body is 12, so the planner keeps 2 beyond it (#473 review).
         let (corner, end) = ([186.0, 100.0], [186.0, 900.0]);
-        let wall = walled(200.0, 300.0, 100.0, 300.0);
-        let turns = |collision: &CollisionMap, at: Point| {
-            standing(&[at], Vec::new(), 0, |ctx, ids| {
-                passed(ctx, Some(collision), ids[0], at, corner, end)
-            })
+        let turns = |wall: [f64; 4], at: Point| {
+            standing_in(
+                [1200.0, 1200.0],
+                BTreeMap::new(),
+                &[at],
+                Vec::new(),
+                0,
+                |scenario| {
+                    scenario.static_box(0, wall, false);
+                },
+                |ctx, ids| passed(ctx, ids[0], at, corner, end),
+            )
         };
         // 10 off the leg: the first stretch of it is clear, but the leg along the wall is beyond the margin.
-        assert!(!turns(&wall, [196.0, 100.0]));
-        assert!(turns(&wall, [187.5, 106.0]), "within the margin it turns");
+        assert!(!turns([200.0, 300.0, 100.0, 300.0], [196.0, 100.0]));
         assert!(
-            turns(&wall, [187.5, 100.0]),
+            turns([200.0, 300.0, 100.0, 300.0], [187.5, 106.0]),
+            "within the margin it turns"
+        );
+        assert!(
+            turns([200.0, 300.0, 100.0, 300.0], [187.5, 100.0]),
             "on the waypoint it has arrived"
         );
         assert!(
-            !turns(&wall, [186.0, 130.0]),
+            !turns([200.0, 300.0, 100.0, 300.0], [186.0, 130.0]),
             "far from the waypoint it keeps going"
         );
         // Within the margin, a body pressing the next leg's first stretch into a wall does not turn.
-        let near = walled(190.0, 110.0, 100.0, 300.0);
-        assert!(!turns(&near, [187.5, 106.0]));
+        assert!(!turns([190.0, 110.0, 100.0, 300.0], [187.5, 106.0]));
     }
 
     #[test]
@@ -1216,7 +1148,6 @@ mod tests {
             },
             0.0,
             None,
-            None,
         );
         game.bots.map.navigation = Some(nav);
 
@@ -1275,5 +1206,143 @@ mod tests {
         assert_eq!(b1.route.pending_expansions(), Some(2_000));
         assert!(b2.route.is_stale());
         assert_eq!(b2.route.pending_expansions(), Some(50));
+    }
+
+    #[test]
+    fn bot_flee_occupancy_sees_gate_changes_from_the_previous_tick() {
+        use crate::physics::{
+            BodyParams, KIND_ACTOR, KIND_STATIC, SHAPE_BOX, SHAPE_CIRCLE, STATIC_GROUP,
+        };
+        let bot_id = contestant(0);
+        let hunter_id = ActorId {
+            kind: ActorKind::Gladiator,
+            seat: 0,
+        };
+        let gate = GateId(0);
+        let mut scenario = Scenario::default();
+        scenario.bounds([0.0, 0.0], [600.0, 400.0]);
+        scenario.state.actors.insert(
+            bot_id,
+            Actor {
+                presence: Presence::Active,
+                kit: Some(Kit::Warden),
+                level: 1,
+                hp: 100.0,
+                max_hp: 100.0,
+                shield: 0.0,
+                max_shield: 0.0,
+                aim: 0.0,
+                sneak: false,
+                view_lag: 0,
+                inventory: Inventory::default(),
+                charging: None,
+                respawn_at: None,
+                transit: None,
+                bot: true,
+                aggression: None,
+                deadlines: Deadlines::default(),
+                statuses: BTreeMap::new(),
+                kills: 0,
+            },
+        );
+        scenario.state.actors.insert(
+            hunter_id,
+            Actor {
+                presence: Presence::Active,
+                kit: Some(Kit::Warden),
+                level: 1,
+                hp: 100.0,
+                max_hp: 100.0,
+                shield: 0.0,
+                max_shield: 0.0,
+                aim: 0.0,
+                sneak: false,
+                view_lag: 0,
+                inventory: Inventory::default(),
+                charging: None,
+                respawn_at: None,
+                transit: None,
+                bot: false,
+                aggression: None,
+                deadlines: Deadlines::default(),
+                statuses: BTreeMap::new(),
+                kills: 0,
+            },
+        );
+        let actor_body = |x: f64, y: f64| BodySpec {
+            params: BodyParams {
+                kind: KIND_ACTOR,
+                map_geometry: false,
+                pose: [x, y, 0.0, 0.0, 0.0, 0.0],
+                material: [1.0, 0.0, 0.0],
+                damping: [Some(0.0); 2],
+                groups: 0xffff_ffff,
+            },
+            shape: SHAPE_CIRCLE,
+            dimensions: [12.0, 0.0],
+            vertices: Vec::new(),
+            speed_limit: 1_000.0,
+            tip_radius: 0.0,
+        };
+        scenario.body(BodyId::Actor(bot_id), actor_body(200.0, 200.0));
+        // Hunter immediately east forces flee motion west (offset 0.0 = toward x = 110, y = 200).
+        scenario.body(BodyId::Actor(hunter_id), actor_body(300.0, 200.0));
+        scenario.state.gates.insert(
+            gate,
+            Gate {
+                building: None,
+                open: false,
+                locked: false,
+                door: true,
+                position: [110.0, 200.0],
+            },
+        );
+        scenario.body(
+            BodyId::Gate(gate),
+            BodySpec {
+                params: BodyParams {
+                    kind: KIND_STATIC,
+                    map_geometry: false,
+                    pose: [110.0, 200.0, 0.0, 0.0, 0.0, 0.0],
+                    material: [1.0, 0.0, 0.0],
+                    damping: [None; 2],
+                    groups: (STATIC_GROUP << 16) | 0x000f,
+                },
+                shape: SHAPE_BOX,
+                dimensions: [20.0, 20.0],
+                vertices: Vec::new(),
+                speed_limit: f64::INFINITY,
+                tip_radius: 0.0,
+            },
+        );
+
+        let rules = Combat::default();
+        let mut game = scenario.start(1, 20);
+        game.bots = Planner::new(
+            Settings {
+                roster: vec![(bot_id, false, false, 0), (hunter_id, false, false, 1)],
+                ..Settings::default()
+            },
+            0.0,
+            None,
+        );
+
+        // T1: gate at [110, 200] is closed, so direct west flee [110, 200] fails occupy and bot deflects (dy != 0).
+        let cmds_closed = collect(&mut game, &rules, 1, &[]);
+        let move_closed = cmds_closed[0].input.movement;
+        assert!(
+            move_closed[1].abs() > 0.1,
+            "closed gate deflects flee: {move_closed:?}"
+        );
+
+        // Open gate in state + Rapier, simulating claims()/sync_gate at end of T1, and verify T2 sees it.
+        game.state.gates.get_mut(&gate).unwrap().open = true;
+        game.bodies.sync_gate(gate, true);
+        let cmds_open = collect(&mut game, &rules, 2, &[]);
+        let move_open = cmds_open[0].input.movement;
+        assert!(
+            move_open[0] < -0.9 && move_open[1].abs() < 1e-6,
+            "opened gate allows straight west flee: {move_open:?}"
+        );
     }
 }

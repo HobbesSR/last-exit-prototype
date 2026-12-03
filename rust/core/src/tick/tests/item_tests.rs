@@ -1520,3 +1520,71 @@ fn slot_moves_merge_compatible_stacks_swap_otherwise_follow_selection_and_reject
         assert_eq!(game.state().actors[&A].inventory, before);
     }
 }
+
+#[test]
+fn claims_gate_flip_is_visible_to_same_tick_drop_clear_and_excludes_containers() {
+    // Box A around x = 0 inside walls, with ONLY a doorway east at x = 22..26 leading to [42, 0].
+    // In the same tick, B flips the doorway gate while A swaps, so settle_claims/drop_clear sees the new gate state.
+    let run_with_gate = |initial_open: bool, desired_open: bool, with_container: bool| {
+        let mut scenario = Scenario::default();
+        add_actor(&mut scenario, A, 0.0);
+        for slot in 0..SLOT_COUNT {
+            equip(&mut scenario, A, slot, 10 + slot as u32, cell(80));
+        }
+        let incoming = ItemId(40);
+        add_loot(&mut scenario, incoming, 5.0, loot(pistol(5)));
+        add_actor(&mut scenario, B, 20.0);
+        // Walls: west, north, south, and east split around y = -5..5 doorway.
+        scenario.static_box(0, [-40.0, -40.0, 20.0, 80.0], false);
+        scenario.static_box(1, [-20.0, -40.0, 80.0, 25.0], false);
+        scenario.static_box(2, [-20.0, 15.0, 80.0, 25.0], false);
+        let gate = GateId(0);
+        scenario.state.gates.insert(
+            gate,
+            Gate {
+                building: None,
+                position: [24.0, 0.0],
+                open: initial_open,
+                door: true,
+                ..Gate::default()
+            },
+        );
+        scenario.gate_box_body(gate, [22.0, -25.0, 4.0, 50.0]);
+        if with_container {
+            let mut case = body(42.0);
+            case.params.kind = crate::physics::KIND_PROP;
+            case.params.groups = (crate::physics::PROP_GROUP << 16) | 0x0007;
+            scenario.body(BodyId::Container(ContainerId(0)), case);
+        }
+        let mut game = scenario.start(30, 10);
+        nominate(&mut game, A, incoming);
+        if initial_open != desired_open {
+            submit(
+                &mut game,
+                B,
+                1,
+                1,
+                Input {
+                    interact: true,
+                    target: Some(Target::Gate(gate)),
+                    ..Input::default()
+                },
+            );
+        }
+        game.step(&Combat::default()).unwrap();
+        game.position(BodyId::Item(ItemId(10)))
+    };
+
+    // Closing an open gate in claims() blocks A's east swap drop in the SAME tick.
+    let closed_same_tick = run_with_gate(true, false, false);
+    assert!(
+        closed_same_tick.is_none_or(|p| p[0] < 22.0),
+        "gate closed in claims must block drop beyond it: {closed_same_tick:?}"
+    );
+    // Opening a closed gate in claims() lets A's east swap drop clear it in the SAME tick, even through a container.
+    let opened_with_container = run_with_gate(false, true, true).expect("opened gate allows drop");
+    assert!(
+        opened_with_container[0] > 26.0,
+        "gate opened in claims must allow drop beyond it (ignoring containers): {opened_with_container:?}"
+    );
+}

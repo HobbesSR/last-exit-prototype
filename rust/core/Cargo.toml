@@ -14,7 +14,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # Rapier, compiled into the core rather than loaded through rapier.js (docs/27 "Physics", #1192).
-# Default features (2D, f32, std, the block solver) plus `enhanced-determinism`, which routes
+# Default features (2D, f64, std, the block solver) plus `enhanced-determinism`, which routes
 # simba's and parry's math through the `libm` crate; `parallel`, `simd*` and the debug features
 # stay off. tools/core-wasm-audit.mjs checks the built module for what determinism forbids.
-rapier2d = { version = "0.36.1", features = ["enhanced-determinism"] }
+rapier2d = { package = "rapier2d-f64", version = "0.36.1", features = ["enhanced-determinism"] }

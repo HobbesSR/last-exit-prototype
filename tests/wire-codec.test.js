@@ -127,6 +127,8 @@ test('numbers, strings and absence keep their exact JSON meaning', async () => {
     const decoded = roundTrip(withSelf({ hp })).state.self.hp;
     assert.ok(Object.is(decoded, JSON.parse(JSON.stringify(hp))), `hp ${hp} decoded as ${decoded}`);
   }
+  const f64Pose = physicsBodyFields(body(shapes[0], owners[0], { x: 0.1, y: -42.125, angle: 0.1, vx: 123.456, vy: -0.3 }));
+  assert.deepEqual(roundTrip({ type: 'state', state: { ...base.state, bodies: [f64Pose] } }).state.bodies[0], f64Pose);
   // Lone surrogates survive in their own form; well-formed text of any script travels as UTF-8.
   for (const name of ['', 'Rook', 'Ωmega 漢字 🙂', '\uD800', 'a\uDC00b', 'x'.repeat(200)]) {
     const message = withSelf({ charging: name });
@@ -153,7 +155,7 @@ test('values outside the schema are refused on encode', async () => {
     ['a fractional counter', s => { s.tick = 1.5; }],
     ['a negative counter', s => { s.contestantsActive = -1; }],
     ['an unknown phase', s => { s.phase = 'paused'; }],
-    ['a body pose that is not float32 metres', s => { s.bodies = [physicsBodyFields(body(shapes[0], owners[0], { x: 0.1 }))]; }],
+    ['a non-finite body pose', s => { s.bodies = [physicsBodyFields(body(shapes[0], owners[0], { x: Infinity }))]; }],
     ['an unknown layer key', s => { s.items = { k: 1, extra: [] }; }],
     ['null where none is declared', s => { s.self.hp = null; }],
   ]) assert.throws(variant(change), TypeError, why);
