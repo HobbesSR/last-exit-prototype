@@ -324,8 +324,9 @@ get to pre-alpha. More consideration is need for things that can be generated th
 infrastructure. The point being is we shouldn't put a lot of effort to maintain backward comaptibilty with moments in
 time of our prototype."
 
-- **What users generate:** recordings, saved maps, Map Lab and Physics Lab saves, and older content sets. These need no
-  compatibility. A rules change may replace a mechanic outright rather than keep the old path. Reconstruction and
+- **What users generate:** recordings, saved maps, Map Lab and Physics Lab saves, and older content sets. Compatibility
+  with them is optional: existing support may stay while it costs nothing, and may go when a change would have to
+  maintain it. A rules change may replace a mechanic outright rather than keep the old path. Reconstruction and
   playback may refuse older schemas instead of translating them.
 - **Saved test infrastructure:** the frozen fixture, the chain sweep baseline, stored maps and test arenas. These need
   more care. When a decided change moves one, regenerate or migrate it in that change, under 31's rules. Do not keep

@@ -35,9 +35,9 @@ every spawn, since an unnamed one inherits the lead's
   changes and their new expectations/version decisions from behavior-preserving
   extraction.
 - Preserve fixed-tick order, one-input-per-tick ordering and RNG/ID order unless the task
-  explicitly calls for a reviewed change. Until pre-alpha, don't keep backward compatibility with
-  what users generate (recordings, saved maps, older content); saved test infrastructure is
-  regenerated or migrated with the change that moves it ([26](docs/26-recording-contract.md#versioning-and-compatibility)).
+  explicitly calls for a reviewed change. Until pre-alpha, backward compatibility with older
+  user-generated artifacts (recordings, saved maps, older content) is optional; saved test
+  infrastructure is regenerated or migrated with the change that moves it ([26](docs/26-recording-contract.md#versioning-and-compatibility)).
 - Follow existing ownership boundaries. Server application code must not use the
   diagnostic `room.game` escape hatch; tests and benchmarks may arrange scenarios.
 - Read current requirements before implementing accepted gameplay additions.
