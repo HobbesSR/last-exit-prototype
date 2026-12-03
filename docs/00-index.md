@@ -1,8 +1,8 @@
 # Last Exit documentation index
 
 Status: living documentation
-Prototype rules version: `last-exit-0.9-physics`; default content: `content-12`
-Updated: 2026-11-14
+Prototype rules version: `last-exit-0.10-physics`; default content: `content-14`
+Updated: 2026-12-03
 
 This directory is the canonical product and engineering record for the prototype.
 It is split so a task can load the two or three files it actually needs instead of

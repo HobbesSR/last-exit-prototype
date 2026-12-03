@@ -121,9 +121,10 @@ test('rooms that reuse a generated map each hold their own copy of it', async ()
     const first = await h.created(9), second = await h.created(9), pooled = await h.created();
     assert.equal(pooled.seed, 9, 'an unseeded room takes the reused map with its own seed');
     // The pregenerated arena, which tests/slow/room-arena keeps equal to inline generation (#849).
-    // The match adds the physics props to its map, which the arena does not carry, and makes its obstacles read-only.
+    // The match adds the physics props to its map, loads map weapons to one magazine when reloading is enabled,
+    // and makes its obstacles read-only.
     const bare = game => { const { physicsProps, ...rest } = wholeMap(game);
-      return { ...rest, items: rest.items.map(item => ({ ...item, id: itemLabel(game, item.id) })) }; };
+      return { ...rest, items: rest.items.map(({ ammo: _ammo, ...item }) => ({ ...item, id: itemLabel(game, item.id) })) }; };
     const games = [first, second, pooled].map(room => room.game), maps = games.map(game => game.map), inline = readArena().map;
     assert.deepEqual(bare(games[0]), inline, 'the map inline generation would have made');
     assert.equal(new Set(maps).size, 3);

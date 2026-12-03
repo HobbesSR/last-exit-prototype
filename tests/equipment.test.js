@@ -3,16 +3,16 @@ import { identifyItems } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, setInput, stateOf, step, snapshot, } from '../shared/simulation.ts';
-import { WEAPONS, SLOT_COUNT } from '../shared/equipment.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { WEAPONS } from '../shared/equipment.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
 
 // Equipment on the shipped content and its engine (#920): a contestant on open ground, another in sight to the north
 // and a gladiator far off, all played by the test.
-const scene = body => async () => {
+const scene = (body, content = defaultContent()) => async () => {
   const { map } = openField(3000);
-  const { s, players: [p] } = await stagePhysics(map, { content: defaultContent(), actors: [{ role: 'contestant', bot: false, x: 600, y: 576 },
+  const { s, players: [p] } = await stagePhysics(map, { content, actors: [{ role: 'contestant', bot: false, x: 600, y: 576 },
     { role: 'contestant', bot: false, x: 600, y: 200 }, { role: 'gladiator', bot: false, x: 2400, y: 1000 }] });
   for (const q of s.players) q.input = {};
   try { await body({ s, p }); } finally { disposePhysics(s); }
@@ -41,25 +41,25 @@ test('slot moves follow selection and swap cells', scene(({ s, p }) => {
   p.inventory[2] = { kind: 'cell', charge: 71, instanceId: 'cell-71', lineageId: 'cell-71' };
   identifyItems(s);
   setInput(s, p.id, { seq: 1, slot: 2 }); step(s);
-  setInput(s, p.id, { seq: 2, moveSlot: { from: 2, to: 5 } }); step(s);
+  setInput(s, p.id, { seq: 2, moveSlot: { from: 2, to: 3 } }); step(s);
   let me = now(s, p);
-  assert.equal(me.selectedSlot, 5); assert.equal(me.inventory[5].charge, 71); assert.equal(me.inventory[2], null);
+  assert.equal(me.selectedSlot, 3); assert.equal(me.inventory[3].charge, 71); assert.equal(me.inventory[2], null);
   const settled = structuredClone(me.inventory);
   step(s);
   assert.deepEqual(now(s, p).inventory, settled, 'an input a tick already spent is not applied again');
   const before = structuredClone(now(s, p).inventory);
-  setInput(s, p.id, { seq: 3, moveSlot: { from: 5, to: 999 } }); step(s);
+  setInput(s, p.id, { seq: 3, moveSlot: { from: 3, to: 999 } }); step(s);
   assert.deepEqual(now(s, p).inventory, before);
 }));
 
-test('dropped weapons keep remaining ammo and a sixth-slot item can be selected', scene(({ s, p }) => {
+test('dropped weapons keep remaining ammo and a sixth-slot item can be selected under content-12', scene(({ s, p }) => {
   p.inventory[5] = { kind: 'weapon', weaponType: 'rifle', ammo: 7, instanceId: 'held-rifle', lineageId: 'held-rifle' };
   identifyItems(s);
   setInput(s, p.id, { seq: 1, slot: 5 }); step(s);
   setInput(s, p.id, { seq: 2, drop: true }); step(s);
   assert.equal(now(s, p).selectedSlot, 5); assert.equal(now(s, p).inventory[5], null);
   assert.equal(stateOf(s).items.find(i => i.weaponType === 'rifle').ammo, 7);
-}));
+}, contentById('content-12')));
 
 test('slot selection is validated and held; firing uses the selected weapon and utilities consume charges', scene(({ s, p }) => {
   Object.keys(WEAPONS).forEach((weaponType, slot) => carried(s, p, slot, { kind: 'weapon', weaponType, ammo: WEAPONS[weaponType].ammo }));

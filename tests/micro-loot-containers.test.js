@@ -7,12 +7,10 @@ import { liveMapFromBuilt } from '../map/live.ts';
 import { rect } from '../shared/shape.ts';
 import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
-import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS } from '../shared/simulation/item-catalogue.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { chainBrief, chainFixtures } from './helpers/chain-briefs.js';
 import { checkBrief } from './helpers/builder-contract.js';
 import { cellsOf } from './helpers/cells.js';
-import { withReloading } from './helpers/reloading-content.js';
 
 const FORCED = {
   plant: { density: 1, shed: 0 },
@@ -86,7 +84,7 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
       assert.ok(site.table === 'general' || site.table === 'starter', `${type} site has known table ${site.table}`);
       assert.ok(Array.isArray(site.labels) && site.labels.length > 0, `${type} site has labels`);
       if (site.kind) {
-        assert.ok(site.kind === 'gun-case' || site.kind === 'starred-case');
+        assert.ok(site.kind === 'gun-case' || site.kind === 'starred-case' || site.kind === 'ammo-canister');
         const { hx, hy } = CONTAINER_BODIES[site.kind];
         const box = rect(site.x - hx, site.y - hy, 2 * hx, 2 * hy);
         assert.ok(!blockers.some(s => shapesOverlap(box, s)), `${type} container clears obstacles and gates`);
@@ -100,7 +98,7 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
   }
 });
 
-test('liveMapFromBuilt emits containers and resolves naked points, with opt-in ammo', async t => {
+test('liveMapFromBuilt emits containers and resolves naked points, including ammo', async t => {
   // Compose a compact live-compatible map across small regions without paying for a 12x6 layout solve.
   const shift = (cells, ox, oy) => cells.map(c => ({ x: c.x + ox, y: c.y + oy }));
   const make = (id, type, ox, oy, w, h, coreElements, extra = {}) => buildRegion(chainBrief({
@@ -113,13 +111,12 @@ test('liveMapFromBuilt emits containers and resolves naked points, with opt-in a
     make('chg', 'charging', 22, 0, 8, 10, { charger: 1 }),
     make('hut', 'hut', 30, 0, 12, 10, undefined),
     make('cmp', 'compound', 42, 0, 14, 14, undefined, { gates: 2 }),
-    make('depot', 'depot', 56, 0, 16, 14, undefined, { density: 1, ammoLoot: true }),
+    make('depot', 'depot', 56, 0, 16, 14, undefined, { density: 1 }),
     ...Array.from({ length: 6 }, (_, i) => make(`tr-${i}`, 'transit', i * 8, 14, 8, 8, { warp: 1 })),
   ];
   const base = defaultContent();
   const content = {
-    ...withReloading(base),
-    itemIds: [...SHIPPED_ITEM_IDS, ...AMMO_ITEM_IDS],
+    ...base,
     discovery: false,
     roster: { contestants: ['A', 'B'], gladiators: ['H1'] },
   };

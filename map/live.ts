@@ -19,7 +19,7 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-3';
+const LIVE_MAP_VERSION = 'chain-live-4';
 const TRANSIT_STATION_COUNT = 6;
 const STARTER_DIRECTIONS: readonly (readonly [number, number])[] = [
   [1, 0],

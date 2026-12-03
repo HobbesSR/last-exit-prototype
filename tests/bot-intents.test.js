@@ -20,8 +20,7 @@ test('a bot walking to a cell with a full inventory commits the slot to discard'
     held(1, { kind: 'shield', count: 2 }),
     held(2, { kind: 'weapon', weaponType: 'rifle', ammo: 1 }),
     held(3, { kind: 'weapon', weaponType: 'shotgun', ammo: 1 }),
-    held(4, { kind: 'weapon', weaponType: 'pistol', ammo: 0 }),
-    held(5, { kind: 'med', count: 2 }),
+    null,
   ];
   bot.shield = 75;
   bot.hp = 100;
