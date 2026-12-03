@@ -255,7 +255,6 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
                 ..bots::Settings::default()
             },
             0.0,
-            None,
             Some(roofs),
         ));
     let mut bot = actor(Presence::Active);

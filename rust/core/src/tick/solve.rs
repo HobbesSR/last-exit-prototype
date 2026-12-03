@@ -406,6 +406,77 @@ impl Bodies {
         }
     }
 
+    fn in_bounds(at: Point, radius: f64, bounds: Option<[f64; 4]>) -> bool {
+        at[0].is_finite()
+            && at[1].is_finite()
+            && radius.is_finite()
+            && radius >= 0.0
+            && bounds.is_none_or(|[min_x, min_y, max_x, max_y]| {
+                at[0] - radius >= min_x
+                    && at[1] - radius >= min_y
+                    && at[0] + radius <= max_x
+                    && at[1] + radius <= max_y
+                    && at[0] < max_x
+                    && at[1] < max_y
+            })
+    }
+
+    /// Whether a disk of `radius` at `at` lies on playable ground (`CollisionMap::inside`).
+    pub(super) fn inside(&self, at: Point, radius: f64, bounds: Option<[f64; 4]>) -> bool {
+        Self::in_bounds(at, radius, bounds)
+            && !self.engine.intersects_disk(
+                at,
+                radius,
+                physics::QUERY_BOUNDARY | physics::QUERY_VOID,
+            )
+    }
+
+    /// Whether a disk of `radius` at `at` is on playable ground, clear of static obstacles by `0.01`,
+    /// and unless `ignore_gates`, clear of closed gates (`CollisionMap::can_occupy`).
+    pub(super) fn can_occupy(
+        &self,
+        at: Point,
+        radius: f64,
+        ignore_gates: bool,
+        bounds: Option<[f64; 4]>,
+    ) -> bool {
+        self.inside(at, radius, bounds)
+            && (radius <= super::STATIC_TOLERANCE
+                || !self.engine.intersects_disk(
+                    at,
+                    radius - super::STATIC_TOLERANCE,
+                    physics::QUERY_OBSTACLE | physics::QUERY_SEE_THROUGH,
+                ))
+            && (ignore_gates || !self.engine.intersects_disk(at, radius, physics::QUERY_GATE))
+    }
+
+    /// Whether sweeping a disk of `radius` from `a` to `b` stays on playable ground and clear of
+    /// static obstacles within `0.01` (`CollisionMap::segment_clear`).
+    pub(super) fn segment_clear(
+        &self,
+        a: Point,
+        b: Point,
+        radius: f64,
+        bounds: Option<[f64; 4]>,
+    ) -> bool {
+        Self::in_bounds(a, radius, bounds)
+            && Self::in_bounds(b, radius, bounds)
+            && self
+                .engine
+                .cast_disk(a, b, radius, physics::QUERY_BOUNDARY | physics::QUERY_VOID)
+                .is_none()
+            && (radius <= super::STATIC_TOLERANCE
+                || self
+                    .engine
+                    .cast_disk(
+                        a,
+                        b,
+                        radius - super::STATIC_TOLERANCE,
+                        physics::QUERY_OBSTACLE | physics::QUERY_SEE_THROUGH,
+                    )
+                    .is_none())
+    }
+
     pub(super) fn insert(&mut self, id: BodyId, mut spec: BodySpec) {
         assert!(!self.slots.contains_key(&id), "body ID already in use");
         spec.params.groups = canonicalize_groups(id, spec.params.kind, spec.params.groups);

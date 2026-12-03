@@ -87,7 +87,7 @@ export interface CoreSight extends SightCaster {
    * (the match's opening placement and ticks, `tick-match.ts`). Every caller is a game's, whose gate set holds its doors' state
    * (`ownGates`), so nothing is written.
    */
-  queryHandles(map: CollisionMap): { core: CoreExports; collision: Handle; index: Handle; gates: Handle };
+  queryHandles(map: CollisionMap): { core: CoreExports; index: Handle; gates: Handle };
   /**
    * Hand the map's gate set its doors' state, read once from the gate records: open, and the lock (absent,
    * locked or unlocked). From then on the core's rules and `writeGate` write it, and no call writes the masks
@@ -340,8 +340,8 @@ export function coreSight(core: CoreExports): CoreSight {
       return core.collision_depth(collisionFor(map), i, x, y, radius);
     },
     queryHandles(map) {
-      const collision = collisionFor(map), index = indexFor(map);
-      return { core, collision, index, gates: openGates(map) };
+      const index = indexFor(map);
+      return { core, index, gates: openGates(map) };
     },
     ownGates(map) {
       const set = gateSetFor(map);

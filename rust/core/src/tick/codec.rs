@@ -2053,7 +2053,6 @@ pub struct Known {
 /// The map's handles, which JavaScript owns and the core copies.
 #[derive(Clone, Copy, Default)]
 pub struct Handles<'a> {
-    pub collision: Option<&'a crate::collision::CollisionMap>,
     pub roofs: Option<&'a DiscoveryMap>,
     pub sight: Option<(&'a SightIndex, &'a GateSet)>,
     pub discovery: Option<(&'a DiscoveryMap, &'a SightIndex, &'a GateSet)>,
@@ -2837,12 +2836,11 @@ impl LiveMatch {
         let planner = super::bots::Planner::new(
             std::mem::take(&mut setup.bots),
             setup.entry_x,
-            handles.collision.cloned(),
             handles.roofs.map(DiscoveryMap::roofs),
         );
         let radii = super::admission::Radii::of(&setup.bodies);
         let (mut scenario, rules, seed, time_limit) = setup.into_scenario(handles);
-        scenario.planner(planner);
+        scenario.planner(planner).place_opening();
         let mut game = scenario
             .try_start(seed, time_limit)
             .map_err(|_| CodecError {
@@ -2869,10 +2867,6 @@ impl LiveMatch {
 
     pub fn entry_x(&self) -> f64 {
         self.game.bots.map.entry_x
-    }
-
-    pub fn collision(&self) -> Option<&crate::collision::CollisionMap> {
-        self.game.bots.map.collision.as_ref()
     }
 
     pub fn roofs(&self) -> Option<&crate::discovery::Roofs> {

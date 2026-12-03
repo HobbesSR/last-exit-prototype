@@ -259,6 +259,7 @@ pub struct Scenario {
     discovery: Option<discovery::Sampler>,
     known: BTreeMap<ActorId, Memory>,
     planner: Option<bots::Planner>,
+    run_opening: bool,
     endless: bool,
 }
 
@@ -387,9 +388,15 @@ impl Scenario {
         self
     }
 
-    /// The live adapter's bot planner, which holds the map's collision upload the opening placement asks.
+    /// The live adapter's bot planner.
     pub(in crate::tick) fn planner(&mut self, planner: bots::Planner) -> &mut Self {
         self.planner = Some(planner);
+        self
+    }
+
+    /// Run opening actor placement (`placement::place_opening`, #1428) when starting the match.
+    pub(in crate::tick) fn place_opening(&mut self) -> &mut Self {
+        self.run_opening = true;
         self
     }
 
@@ -470,7 +477,7 @@ impl Scenario {
             #[cfg(test)]
             mirror: None,
         };
-        placement::place_opening(&mut game)?;
+        placement::place_opening(&mut game, self.run_opening)?;
         game.open_discovery();
         #[cfg(test)]
         {

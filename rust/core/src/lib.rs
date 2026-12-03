@@ -47,7 +47,8 @@ use std::slice;
 /// 68: loot containers (#1468): a container table in the state tables, `Container` bodies, entities and targets, the
 /// `ContainerOpened` fact, the catalogue's initial rounds, and the parity-only `loot_draw` export.
 /// 69: retire `SweptMap` and its `swept_*` exports (#1475 stage 2); `match_new` drops the `swept` argument.
-pub const ADAPTER_VERSION: u32 = 69;
+/// 70: retire `CollisionMap` from `Match` (#1475 stage 3); `match_new` drops the `collision` argument.
+pub const ADAPTER_VERSION: u32 = 70;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -626,7 +627,6 @@ pub unsafe extern "C" fn match_new(
     discovery_map: *const discovery::DiscoveryMap,
     discovery_index: *const sight::SightIndex,
     discovery_gates: *const sight::GateSet,
-    collision: *const collision::CollisionMap,
     roofs: *const discovery::DiscoveryMap,
 ) -> *mut tick::codec::LiveMatch {
     LAST_SETUP_ERROR.set(SetupError::default());
@@ -665,7 +665,6 @@ pub unsafe extern "C" fn match_new(
     let handles = tick::codec::Handles {
         sight,
         discovery,
-        collision: unsafe { collision.as_ref() },
         roofs: unsafe { roofs.as_ref() },
     };
     // SAFETY: the caller's contract.
@@ -1089,7 +1088,6 @@ mod tests {
             super::match_new(
                 bad.as_ptr(),
                 bad.len(),
-                null(),
                 null(),
                 null(),
                 null(),

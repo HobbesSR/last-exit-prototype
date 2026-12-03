@@ -353,7 +353,7 @@ function knownOf(s: Game, actorOfPlayer: ReadonlyMap<PlayerId, number>, gateInde
 /** The core's `match_*` exports (`rust/core/src/lib.rs`). */
 interface MatchExports {
   match_new(setup: number, setupLength: number, sightIndex: number, gateSet: number,
-    discoveryMap: number, discoveryIndex: number, discoveryGates: number, collision: number, roofs: number): number;
+    discoveryMap: number, discoveryIndex: number, discoveryGates: number, roofs: number): number;
   match_setup_error_at(): number;
   match_setup_error_reason(out: number, cap: number): number;
   match_free(game: number): void;
@@ -394,7 +394,7 @@ export class TickMatch {
   constructor(s: Game, setup: MatchSetup, ids: MatchIds, navigation?: number) {
     const sight = sightOf(s), map = s.map;
     // The map's handles first: building one may grow the memory, and the core copies them.
-    const { core, collision, index, gates } = sight.queryHandles(map);
+    const { core, index, gates } = sight.queryHandles(map);
     const roofs = sight.discoveryHandle(map, discoveryTables);
     const discovery = s.content.discovery ? roofs : 0;
     const matchCore = core as MatchCore;
@@ -404,7 +404,7 @@ export class TickMatch {
     let refused: { at: number; reason: string } | undefined;
     try {
       new Float64Array(matchCore.memory.buffer, buffer, words.length).set(words);
-      pointer = matchCore.match_new(buffer, words.length, index, gates, discovery, discovery ? index : 0, discovery ? gates : 0, collision, roofs) >>> 0;
+      pointer = matchCore.match_new(buffer, words.length, index, gates, discovery, discovery ? index : 0, discovery ? gates : 0, roofs) >>> 0;
       if (pointer === 0) {
         const at = matchCore.match_setup_error_at() >>> 0;
         const cap = Math.min(bytes, 256);

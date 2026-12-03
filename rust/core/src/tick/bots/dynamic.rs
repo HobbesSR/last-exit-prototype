@@ -1,6 +1,5 @@
 //! Local, visibility-limited avoidance around actors and pushable props.
 use super::Context;
-use crate::collision::CollisionMap;
 use crate::math::distance;
 use crate::swept::{Shape, segment_shape_distance};
 use crate::tick::{ActorId, ActorKind, Point, Presence};
@@ -92,7 +91,6 @@ impl Detour {
     pub(super) fn waypoint(
         &mut self,
         ctx: &Context<'_>,
-        collision: Option<&CollisionMap>,
         id: ActorId,
         idx: usize,
         waypoint: Waypoint,
@@ -191,7 +189,7 @@ impl Detour {
         let clear = |a, b| {
             clear_bodies(&bodies, a, b, radius, false)
                 && known_segment(ctx, id, a, b, radius)
-                && ctx.swept_clear(collision, Some(id), a, b, radius)
+                && ctx.swept_clear(Some(id), a, b, radius)
         };
         if let Some(old) = &mut self.saved
             && old.generation == route_generation
@@ -284,7 +282,7 @@ impl Detour {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{contestant, standing, standing_in, standing_on, walled};
+    use super::super::tests::{contestant, standing, standing_in, standing_on};
     use super::*;
     use crate::navigation::Grid;
     use crate::sight::{GateSet, SightIndex, tests::grid_of};
@@ -335,9 +333,12 @@ mod tests {
     fn next_waypoint(
         memory: BTreeMap<ActorId, Memory>,
         door: Option<bool>,
-        collision: Option<&CollisionMap>,
+        wall: Option<[f64; 4]>,
     ) -> Point {
         let arrange = |scenario: &mut crate::tick::Scenario| {
+            if let Some(rect) = wall {
+                scenario.static_box(0, rect, false);
+            }
             let Some(live) = door else {
                 return;
             };
@@ -392,7 +393,6 @@ mod tests {
             |ctx, ids| {
                 Detour::default().waypoint(
                     ctx,
-                    collision,
                     ids[0],
                     0,
                     Waypoint {
@@ -436,7 +436,6 @@ mod tests {
     fn hidden_geometry_does_not_alter_a_local_detour() {
         // The wall stands in the north detour's cells, which the bot has not surveyed.
         let [x, y, w, h] = NORTH;
-        let wall = walled(x, y, w, h);
         let grid = Grid::discovery(SIZE[0], SIZE[1]);
         let hidden = |cell: &u32| {
             let (col, row) = (
@@ -450,12 +449,12 @@ mod tests {
         };
         let surveyed = || remembering(every_cell().filter(hidden), None);
         assert_eq!(
-            next_waypoint(surveyed(), None, Some(&wall)),
+            next_waypoint(surveyed(), None, Some(NORTH)),
             next_waypoint(surveyed(), None, None),
             "an unsurveyed wall changes nothing it plans"
         );
         // Known, the same wall does turn it south; with nothing there it goes north.
-        assert!(next_waypoint(remembering(every_cell(), None), None, Some(&wall))[1] > BOT[1]);
+        assert!(next_waypoint(remembering(every_cell(), None), None, Some(NORTH))[1] > BOT[1]);
         assert!(next_waypoint(remembering(every_cell(), None), None, None)[1] < BOT[1]);
     }
 
@@ -488,7 +487,6 @@ mod tests {
                     let before = edges;
                     Detour::default().waypoint(
                         ctx,
-                        None,
                         id,
                         idx,
                         Waypoint {
@@ -527,7 +525,6 @@ mod tests {
             standing_on(size, memory, &places, Vec::new(), 0, |ctx, ids| {
                 Detour::default().waypoint(
                     ctx,
-                    None,
                     ids[0],
                     0,
                     Waypoint {

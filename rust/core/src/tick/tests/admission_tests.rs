@@ -487,3 +487,63 @@ fn pending_items_leave_the_drop_reserve_free() {
     assert!(game.position(BodyId::Item(held)).is_some());
     assert_eq!(unplaced(&game), 1);
 }
+
+#[test]
+fn opening_placement_sees_bounds_gates_props_containers_and_prior_actors() {
+    use crate::physics::{KIND_PROP, PROP_GROUP};
+
+    let build = |gate_open: bool, container_at_origin: bool| {
+        let mut scenario = Scenario::default();
+        scenario.bounds([0.0, 0.0], [300.0, 300.0]);
+        scenario.place_opening();
+        let mut a = body(50.0);
+        a.params.pose[1] = 150.0;
+        let mut b = body(50.0);
+        b.params.pose[1] = 150.0;
+        scenario.state.actors.insert(A, actor(Presence::Active));
+        scenario.body(BodyId::Actor(A), a);
+        scenario.state.actors.insert(B, actor(Presence::Active));
+        scenario.body(BodyId::Actor(B), b);
+
+        let gate = GateId(0);
+        scenario.state.gates.insert(
+            gate,
+            Gate {
+                building: None,
+                position: [50.0, 150.0],
+                open: gate_open,
+                door: true,
+                ..Gate::default()
+            },
+        );
+        scenario.gate_box_body(gate, [45.0, 145.0, 10.0, 10.0]);
+
+        if container_at_origin {
+            let mut case = body(50.0);
+            case.params.kind = KIND_PROP;
+            case.params.pose[1] = 150.0;
+            case.params.groups = (PROP_GROUP << 16) | 0x0007;
+            scenario.body(BodyId::Container(ContainerId(0)), case);
+        } else {
+            let mut crate_ = body(70.0);
+            crate_.params.kind = KIND_PROP;
+            crate_.params.pose[1] = 150.0;
+            crate_.params.groups = (PROP_GROUP << 16) | 0x0007;
+            scenario.body(BodyId::Prop(0), crate_);
+        }
+        scenario.try_start(1, 10)
+    };
+
+    // Open gate + container at [50, 150]: A keeps [50, 150] (container ignored), B relocates clear of A.
+    let mut open_game = build(true, true).expect("legal spots");
+    assert_eq!(open_game.position(BodyId::Actor(A)), Some([50.0, 150.0]));
+    let b_pos = open_game.position(BodyId::Actor(B)).unwrap();
+    assert!(
+        crate::math::hypot(b_pos[0] - 50.0, b_pos[1] - 150.0) >= 2.0,
+        "B relocates clear of placed A: {b_pos:?}"
+    );
+
+    // Closed gate at [50, 150]: A relocates off [50, 150].
+    let mut closed_game = build(false, false).expect("legal spots");
+    assert_ne!(closed_game.position(BodyId::Actor(A)), Some([50.0, 150.0]));
+}

@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use super::solve::{BODY_CAPACITY, MAX_DYNAMIC};
-use crate::collision::can_occupy;
 use crate::math::{cos, hypot, sin};
 use crate::physics::{BodyParams, KIND_PROP, LOOT_GROUP, SHAPE_CIRCLE};
 
@@ -214,9 +213,12 @@ fn opening_order(id: &ActorId) -> (u8, String) {
 /// The opening placement (#1428): each active actor's body, in `opening_order`, where the setup put it or nearest it,
 /// clear of the map (`can_occupy`, the gates as they start), of the actors placed before it, and of every solid prop.
 /// It is the rule the old world's first body sync applied when `createGame` built a match, and it runs before the
-/// opening discovery samples. Returns the first actor with no legal spot. A match without a collision map (a native
-/// scenario) is left as its setup put it.
-pub(super) fn place_opening(game: &mut Match) -> Result<(), ActorId> {
+/// opening discovery samples. Returns the first actor with no legal spot. A native scenario leaves `run` false to keep
+/// its arranged poses.
+pub(super) fn place_opening(game: &mut Match, run: bool) -> Result<(), ActorId> {
+    if !run {
+        return Ok(());
+    }
     let mut order: Vec<ActorId> = game
         .state
         .actors
@@ -225,10 +227,7 @@ pub(super) fn place_opening(game: &mut Match) -> Result<(), ActorId> {
         .filter(|&id| game.state.active(id))
         .collect();
     order.sort_by_cached_key(opening_order);
-    let Some(map) = game.bots.map.collision.as_mut() else {
-        return Ok(());
-    };
-    let mut gates = (*game.sight_gates).clone();
+    let bounds = game.bounds;
     let mut placed: Vec<(Point, f64)> = Vec::new();
     for id in order {
         let body = BodyId::Actor(id);
@@ -237,9 +236,9 @@ pub(super) fn place_opening(game: &mut Match) -> Result<(), ActorId> {
         else {
             continue;
         };
-        let bodies = &mut game.bodies;
+        let bodies = &game.bodies;
         let mut free = |point: Point| {
-            can_occupy(map, &mut gates, point[0], point[1], radius, false, false)
+            bodies.can_occupy(point, radius, false, bounds)
                 && placed
                     .iter()
                     .all(|&(at, other)| distance(point, at) >= radius + other)
