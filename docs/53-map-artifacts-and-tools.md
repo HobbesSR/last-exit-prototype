@@ -18,7 +18,7 @@ their own compatibility rules in [20.7](20.7-builder-delegation.md).
 
 | Domain | Active value | Source / scope |
 | --- | --- | --- |
-| Region strategy content | `types-69` | `REGION_TYPES_VERSION` in `map/micro/region-types.ts`; changes saved build identity and sweep results; `depot` and `ruins` place `ammo-canister` and naked ammo sites by default (#1487, #1463), over explicit loot placement at 4× density (#1468 slice 3, [17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)), regional lighting at map emission (#878), the sparse-sides libraries (`common-primitives@7`, #851, #895), architectural appearance kits (#770), `landmark` (#769) and the matched libraries of #849 |
+| Region strategy content | `types-70` | `REGION_TYPES_VERSION` in `map/micro/region-types.ts`; changes saved build identity and sweep results; explicit loot at `LOOT_DENSITY` 2, a naked ammo site in every builder with a naked supply site, and container footprints larger than any item they spill (#1531), over `depot` and `ruins`' `ammo-canister` and naked ammo sites (#1487, #1463), explicit loot placement at 4× density (#1468 slice 3, [17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)), regional lighting at map emission (#878), the sparse-sides libraries (`common-primitives@7`, #851, #895), architectural appearance kits (#770), `landmark` (#769) and the matched libraries of #849 |
 | Chain wire | `8` | `CHAIN_WIRE_VERSION` in `map/macro/src/chain/saving.ts`; any other wire version is refused with one message naming the version found, the supported version, and to regenerate from its seed |
 | Macro algorithm | `4` | `MACRO_VERSION` in `map/macro/src/chain/map.ts`; macro 2 and 3 Layouts are refused under wire 8 because derived briefs differ (macro 4: zones no longer carry a loot chance, #1468 slice 3) |
 | Resolved Chain Library schema | `3` | `CHAIN_LIBRARY_VERSION` in `map/macro/src/chain/library.ts`; embedded library content and fingerprint must match |
@@ -151,13 +151,17 @@ Four more entries are macro alone at the larger authored sizes (`macro-24x12` an
 `macro-36x18`, seeds `size-24-1`, `size-24-2`, `size-36-1` and `size-36-2`, `stages: 'macro'`): the Layout and macro's views
 through the briefs, with nothing built (`generateMacro` in `map/chain.ts`; #821). What builders
 make of those sizes is checked from stored briefs instead (31).
-The current baseline provenance is commit `942c43af8ff8fdbc7c0a4c8696c3840ecc4b9d63`, captured
-2026-12-03 under Node v24.15.0 in 517 s: #1487's default ammo sources under `types-69` (#1463 batch).
-`depot` and `ruins` now place `ammo-canister` containers and naked `ammo` spawn points unconditionally,
+The current baseline provenance is commit `95684cee949885d4439e12ad02ff1734d7e72d96`, captured
+2026-12-03 under Node v24.15.0 in 537 s: #1531's builders' batch under `types-70`. `LOOT_DENSITY` halves from 4 to
+2, every builder with a naked `supply` site also places a naked `loose-ammo` site, and the container bodies the
+builders fit sites to grow (gun case 52×38, ammo canister 36×32, starred case 64×44). `results`, `built` and
+`report` move on all 224 entries that build, and no macro view moves. The previous capture,
+`942c43af8ff8fdbc7c0a4c8696c3840ecc4b9d63` (2026-12-03, 517 s), was #1487's default ammo sources under `types-69`
+(#1463 batch): `depot` and `ruins` then began to place `ammo-canister` containers and naked `ammo` spawn points unconditionally,
 and `placeExplicitLoot` keeps containers clear of doorway aprons (`size * 0.95` around gates).
 `results` moves on all 224 entries that build (`build: 'types-69'`), `built` on 194, `report` on 170,
 and all macro views (`layout`, `declaredGrid`, `resolved`, `regions`, `proof`, `zones`, `briefs`) move
-nowhere. The previous capture, `ed76d82b4df260d2e3cf92943229763cc19f35be` (2026-12-02), was #1468 slice 3's
+nowhere. Before that, `ed76d82b4df260d2e3cf92943229763cc19f35be` (2026-12-02) was #1468 slice 3's
 loot adoption under `types-68`. A full lookup is still the pinned seed set; `npm test` pins its quick cases against this
 file.
 - Each map's two objects, the Layout and the region results, and every view
