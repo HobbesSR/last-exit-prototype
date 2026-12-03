@@ -225,6 +225,11 @@ export interface MatchContent {
   };
   /** Equipment definitions enabled for match setup. Older callers use the shipped selection. */
   itemIds?: readonly string[];
+  /**
+   * Tiers that replace selected non-weapon definitions' authored tiers, by item ID (#1531). A weapon's tier is its
+   * definition's identity, so weapons take none.
+   */
+  itemTiers?: Readonly<Record<string, number>>;
   weapons: WeaponTable<WeaponSpec>;
   kits: Record<Kit, KitSpec>;
   traps: TrapContent;

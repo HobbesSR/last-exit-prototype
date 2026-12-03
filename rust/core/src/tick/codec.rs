@@ -64,7 +64,6 @@
 //!   encode (a prop in the loot group) and ignored on decode, which derives it again;
 //! - **motor surfaces**, a section of [`SURFACE_ROW`] 11 words: key, priority, origin, size, speed,
 //!   traction, braking, drag option (2);
-//! - **floor drag bases**: loot linear, loot angular, prop linear, prop angular (4);
 //! - **hazard areas**, a section of boxes `x, y, w, h`;
 //! - the **wall** option: present, `map_width`, `grace_ticks` (3);
 //! - the **bounds** option: present, `min x, min y, max x, max y` (5), then entry x (1);
@@ -2031,8 +2030,6 @@ pub struct Setup {
     pub time_limit: Tick,
     pub state: State,
     pub bodies: Vec<(BodyId, BodySpec)>,
-    /// Loot linear and angular drag, then prop linear and angular drag.
-    pub floor: [f64; 4],
     pub hazard_areas: Vec<[f64; 4]>,
     pub wall: Option<(f64, Tick)>,
     pub bounds: Option<[f64; 4]>,
@@ -2584,7 +2581,6 @@ impl Setup {
         for surface in surfaces {
             put_surface(&mut w, surface);
         }
-        w.extend(self.floor);
         w.size(self.hazard_areas.len());
         for area in &self.hazard_areas {
             w.extend(area);
@@ -2673,7 +2669,6 @@ impl Setup {
         let surfaces = (0..count)
             .map(|_| get_surface(&mut r))
             .collect::<Result<Vec<_>>>()?;
-        let floor = [r.finite()?, r.finite()?, r.finite()?, r.finite()?];
         let count = r.count(4)?;
         let hazard_areas = (0..count)
             .map(|_| Ok([r.finite()?, r.finite()?, r.finite()?, r.finite()?]))
@@ -2787,7 +2782,6 @@ impl Setup {
             time_limit,
             state,
             bodies,
-            floor,
             hazard_areas,
             wall,
             bounds,
@@ -2808,12 +2802,7 @@ impl Setup {
         for (id, spec) in self.bodies {
             scenario.body(id, spec);
         }
-        let [loot, loot_angular, prop, prop_angular] = self.floor;
-        scenario.floor_drag(
-            self.combat
-                .movement
-                .floor_drag([loot, loot_angular], [prop, prop_angular]),
-        );
+        scenario.floor_drag(self.combat.movement.floor_drag());
         for area in self.hazard_areas {
             scenario.hazard_area(area);
         }

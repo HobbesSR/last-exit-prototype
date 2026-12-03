@@ -1,5 +1,4 @@
 use super::*;
-use crate::floor_drag::Class;
 use crate::physics::{KIND_PROP, KIND_STATIC};
 
 fn skill() -> Input {
@@ -339,9 +338,9 @@ fn indexed_floor_drag_and_stable_rapier_contacts_reach_the_tick() {
         surface("a", 10.0, 0.0),
         surface("low", 0.0, 0.9),
     ]);
-    let floor = movement.floor_drag([4.0; 2], [20.0; 2]);
-    assert_eq!(floor.damping(Class::Prop, 5.0, 0.0), Some([0.0; 2]));
-    assert_eq!(floor.damping(Class::Prop, 20.0, 0.0), Some([20.0; 2]));
+    let floor = movement.floor_drag();
+    assert_eq!(floor.damping([20.0; 2], 5.0, 0.0), [0.0; 2]);
+    assert_eq!(floor.damping([20.0; 2], 20.0, 0.0), [20.0; 2]);
     let run = |configure_floor| {
         let mut scenario = Scenario::default();
         scenario.state.actors.insert(A, actor(Presence::Active));
@@ -358,7 +357,7 @@ fn indexed_floor_drag_and_stable_rapier_contacts_reach_the_tick() {
         scenario.body(prop_id, prop);
         scenario.body(actor_id, body(50.0));
         if configure_floor {
-            scenario.floor_drag(movement.floor_drag([4.0; 2], [20.0; 2]));
+            scenario.floor_drag(movement.floor_drag());
         }
         let result = scenario.start(4217, 10).step(&movement).unwrap();
         let contact = result
@@ -371,6 +370,38 @@ fn indexed_floor_drag_and_stable_rapier_contacts_reach_the_tick() {
         result.solved.position(prop_id).unwrap()[0]
     };
     assert!(run(true) > run(false));
+}
+
+#[test]
+fn floor_drag_scales_each_bodys_own_damping() {
+    // Review 1306 (#1531): two loose bodies on one surface keep their own authored damping, scaled by its drag,
+    // instead of both taking one class profile. Equal launches, so the less damped body travels further.
+    let movement = Movement::default().with_surfaces(vec![MotorSurface {
+        id: "floor".into(),
+        priority: 0.0,
+        origin: [-1000.0, -1000.0],
+        size: [2000.0, 2000.0],
+        speed: 1.0,
+        traction: 1.0,
+        braking: 1.0,
+        drag: Some(0.5),
+    }]);
+    let mut scenario = Scenario::default();
+    scenario.state.actors.insert(A, actor(Presence::Active));
+    scenario.body(BodyId::Actor(A), body(5000.0));
+    let (light, heavy) = (BodyId::Prop(0), BodyId::Prop(1));
+    for (id, y, damping) in [(light, -200.0, 2.0), (heavy, 200.0, 12.0)] {
+        let mut prop = body(0.0);
+        prop.params.kind = KIND_PROP;
+        prop.params.pose[1] = y;
+        prop.params.pose[3] = 100.0;
+        prop.params.damping = [Some(damping); 2];
+        scenario.body(id, prop);
+    }
+    scenario.floor_drag(movement.floor_drag());
+    let result = scenario.start(4217, 10).step(&movement).unwrap();
+    let [lx, hx] = [light, heavy].map(|id| result.solved.position(id).unwrap()[0]);
+    assert!(hx > 0.0 && lx > hx, "light {lx}, heavy {hx}");
 }
 
 #[test]

@@ -26,6 +26,8 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
+ * `content-15` (#1531) adopts stage 5's weapon tiers (`content-weapons-1`) and tiers the consumables and battery after
+ * Corey's 2026-12-03 playtest: medkit 1, shield 3, battery 3 (17.8).
  * `content-14` (#1463) activates `content-13` (four ordinary slots + dedicated empty tool slot, #1462) together with
  * #1487's reloading and three ammo catalogue items (`pistol`, `automatic`, `shotgun`).
  * `content-12` (Corey, 2026-11-23, #1303) adopts what `content-8` to `content-12` built: heard gunfire, temperament,
@@ -34,7 +36,7 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-14';
+export const CONTENT_ID = 'content-15';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -130,8 +132,8 @@ const CONTENT_14 = SHIPPED['content-14'] = {
   },
 };
 
-// Stage 5 opt-in (#1522). Keep this ID available for replays after batch adoption.
-SHIPPED['content-weapons-1'] = {
+// Stage 5 opt-in (#1522). Kept for replays now that `content-15` adopts it.
+const CONTENT_WEAPONS_1 = SHIPPED['content-weapons-1'] = {
   ...CONTENT_14,
   id: 'content-weapons-1',
   itemIds: [...CONTENT_14.itemIds, ...STAGE_5_WEAPON_IDS],
@@ -142,6 +144,9 @@ SHIPPED['content-weapons-1'] = {
     weapons: { ...CONTENT_14.reloading.weapons, smg: { family: 'automatic', magazine: 24, reloadTicks: 24 } },
   },
 };
+
+// Stage 5's tiers by default, and the playtest's item tiers (#1531, 17.8 "Playtest feedback").
+SHIPPED['content-15'] = { ...CONTENT_WEAPONS_1, id: 'content-15', itemTiers: { medkit: 1, shield: 3, cell: 3 } };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

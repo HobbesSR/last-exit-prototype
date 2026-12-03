@@ -42,6 +42,9 @@ export function authoredProps(s: Game): Array<{ label: string; spec: BodySpec }>
       linearDamping: profile.prop.linearDamping, angularDamping: profile.prop.angularDamping } }));
 }
 
+/** Every actor body's mass, contestant or gladiator: what heavier and lighter bodies are judged against. */
+export const ACTOR_MASS = 1;
+
 /** The specs a match's actor and loot bodies are built from: fixed by its pinned content. */
 export interface Templates { actor: Record<'contestant' | 'gladiator', BodySpec>; loot: BodySpec }
 const templates = new WeakMap<Game['content'], Templates>();
@@ -49,7 +52,7 @@ export function templatesOf(s: Game): Templates {
   let cached = templates.get(s.content);
   if (!cached) {
     const actor = (role: 'contestant' | 'gladiator'): BodySpec => ({ id: 'template', kind: 'actor',
-      shape: { kind: 'circle', radius: s.content.actorPhysics.geometry[role].bodyRadius }, x: 0, y: 0, mass: 1, friction: 0, restitution: 0,
+      shape: { kind: 'circle', radius: s.content.actorPhysics.geometry[role].bodyRadius }, x: 0, y: 0, mass: ACTOR_MASS, friction: 0, restitution: 0,
       maxSpeed: s.content.actorPhysics.maxSpeed });
     const profile = s.content.worldPhysics.loot;
     const loot: BodySpec = { id: 'template', kind: 'prop', collisionProfile: 'loot', shape: { kind: 'circle', radius: profile.radius },

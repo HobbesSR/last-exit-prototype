@@ -65,18 +65,19 @@ test('item rolls are keyed by seed and id, not by order', () => {
   assert.notEqual(itemRoll(9, rollId), itemRoll(10, rollId));
 });
 
-test('a live chain map: loot carries its definition\'s tier and default content assigns no quality', () => {
+test('a live chain map: loot carries its definition\'s tier, and only a tiered weapon takes that tier as its quality', () => {
   const map = generatedMap(), loot = map.items.filter(item => item.nodeId);
   assert.ok(loot.length > 0, 'the map has generated loot'); // its amount is placeholder tuning (#1126), never asserted
   // Explicit loot (#1468 slice 3): the zone weights which tier is rolled (LR6), and the item keeps the tier of the
   // definition drawn (LR5), not its zone's column.
   const definitions = itemCatalogue(defaultContent()), defines = item => def =>
-    item.kind === 'weapon' ? def.kind === 'weapon' && def.id === item.weaponType
+    item.kind === 'weapon' ? def.kind === 'weapon' && def.weaponType === item.weaponType
+      : item.kind === 'ammo' ? def.kind === 'ammo' && def.family === item.family
       : item.kind === 'cell' ? def.kind === 'battery'
         : item.kind === 'med' ? def.id === 'medkit' : def.kind === 'consumable' && def.id !== 'medkit';
   for (const item of loot) assert.ok(definitions.some(def => defines(item)(def) && def.tier === item.tier), `${item.id} (${item.kind}, tier ${item.tier})`);
   const plain = createGameRecord(9, structuredClone(map), defaultContent());
-  assert.ok(plain.items.every(i => i.quality === undefined));
+  assert.ok(plain.items.every(i => i.quality === undefined || i.kind === 'weapon' && i.tier > 1 && i.quality === i.tier));
   assert.ok(plain.items.some(i => i.kind === 'weapon' && plain.map.spawns.some(sp => Math.hypot(i.x - sp.x, i.y - sp.y) <= STARTER_RESERVE)));
 });
 
@@ -208,8 +209,9 @@ test('starter uses tier one and general can fall back to the closest lower tier'
   const map = { width: 500, height: 500 };
   const item = rollLoot(catalogue, map, 17, lootSite('starter-site', 'starter', ['weapon']));
   assert.equal(item?.tier, 1);
+  // A catalogue with only tier-1 weapons (content-14's) falls back from a far site's higher tiers to tier 1.
   const farSite = lootSite('far-zone', 'general', ['weapon'], 450, 250);
-  assert.equal(rollLoot(catalogue, map, 17, farSite)?.tier, 1);
+  assert.equal(rollLoot(itemCatalogue(contentById('content-14')), map, 17, farSite)?.tier, 1);
 
   const sparse = [lootItem('low', 1, ['weapon']), lootItem('nearest', 2, ['weapon'])];
   assert.equal(rollLoot(sparse, map, 17, farSite)?.id, 'nearest');

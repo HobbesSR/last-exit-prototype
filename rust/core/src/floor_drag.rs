@@ -1,5 +1,5 @@
 //! Floor drag, phase 4's rule before the solve (docs/27 "The state flip", step 5, #1226): a loose
-//! prop's or loot's damping is its profile's, scaled by the drag of the floor it stands on.
+//! prop's or loot's damping is its own authored damping, scaled by the drag of the floor it stands on.
 //!
 //! Surfaces arrive in motor order (descending priority, then ID). The first containing surface
 //! decides, including a surface with no drag of its own, which scales by 1. Containment is
@@ -7,34 +7,20 @@
 
 use crate::grid::Grid;
 
-/// What a body's damping follows: nothing (actors, statics), the loot profile or the prop profile.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Class {
-    None,
-    Loot,
-    Prop,
-}
-
 /// Values per surface row: `x, y, w, h, drag` (drag 1 when the surface sets none).
 pub const SURFACE_STRIDE: usize = 5;
 
-/// One world's floors and the two damping profiles, as `[linear, angular]`.
+/// One world's floors.
 pub struct Floor {
     surfaces: Vec<[f64; SURFACE_STRIDE]>,
-    loot: [f64; 2],
-    prop: [f64; 2],
     index: Option<Grid>,
 }
 
 impl Floor {
-    /// From the adapter's buffer: loot linear, loot angular, prop linear, prop angular, then the
-    /// surface rows in the motor's order.
-    pub fn from_input(input: &[f64]) -> Self {
-        let (bases, rows) = input.split_at(4);
+    /// From the surface rows, in the motor's order.
+    pub fn from_input(rows: &[f64]) -> Self {
         Self {
             surfaces: rows.as_chunks::<SURFACE_STRIDE>().0.to_vec(),
-            loot: [bases[0], bases[1]],
-            prop: [bases[2], bases[3]],
             index: None,
         }
     }
@@ -62,15 +48,10 @@ impl Floor {
         surface.map_or(1.0, |f| f[4])
     }
 
-    /// The damping a body of `class` at `(x, y)` should have, or `None` when its class has none.
-    pub fn damping(&self, class: Class, x: f64, y: f64) -> Option<[f64; 2]> {
-        let base = match class {
-            Class::None => return None,
-            Class::Loot => self.loot,
-            Class::Prop => self.prop,
-        };
+    /// The damping a body whose own is `base` should have at `(x, y)`.
+    pub fn damping(&self, base: [f64; 2], x: f64, y: f64) -> [f64; 2] {
         let drag = self.drag_at(x, y);
-        Some([base[0] * drag, base[1] * drag])
+        [base[0] * drag, base[1] * drag]
     }
 }
 
@@ -80,7 +61,6 @@ mod tests {
 
     fn floor() -> Floor {
         Floor::from_input(&[
-            2.0, 3.0, 5.0, 7.0, // loot, prop
             0.0, 0.0, 10.0, 10.0, 0.5, // first in the motor's order wins
             50.0, 50.0, 10.0, 10.0, 1.0, // no drag of its own: scales by 1
             0.0, 0.0, 100.0, 100.0, 0.25, //
@@ -90,19 +70,18 @@ mod tests {
     #[test]
     fn the_first_containing_surface_decides() {
         let floor = floor();
-        assert_eq!(floor.damping(Class::Loot, 5.0, 5.0), Some([1.0, 1.5]));
-        assert_eq!(floor.damping(Class::Prop, 20.0, 5.0), Some([1.25, 1.75]));
-        assert_eq!(floor.damping(Class::Prop, 200.0, 5.0), Some([5.0, 7.0]));
-        assert_eq!(floor.damping(Class::None, 5.0, 5.0), None);
-        assert_eq!(floor.damping(Class::Prop, 55.0, 55.0), Some([5.0, 7.0]));
+        assert_eq!(floor.damping([2.0, 3.0], 5.0, 5.0), [1.0, 1.5]);
+        assert_eq!(floor.damping([5.0, 7.0], 20.0, 5.0), [1.25, 1.75]);
+        assert_eq!(floor.damping([5.0, 7.0], 200.0, 5.0), [5.0, 7.0]);
+        assert_eq!(floor.damping([5.0, 7.0], 55.0, 55.0), [5.0, 7.0]);
         let indexed = floor.indexed();
-        assert_eq!(indexed.damping(Class::Prop, 55.0, 55.0), Some([5.0, 7.0]));
+        assert_eq!(indexed.damping([5.0, 7.0], 55.0, 55.0), [5.0, 7.0]);
     }
 
     #[test]
     fn containment_is_half_open() {
         let floor = floor();
-        assert_eq!(floor.damping(Class::Loot, 10.0, 5.0), Some([0.5, 0.75]));
-        assert_eq!(floor.damping(Class::Loot, 0.0, 0.0), Some([1.0, 1.5]));
+        assert_eq!(floor.damping([2.0, 3.0], 10.0, 5.0), [0.5, 0.75]);
+        assert_eq!(floor.damping([2.0, 3.0], 0.0, 0.0), [1.0, 1.5]);
     }
 }
