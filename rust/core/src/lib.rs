@@ -49,7 +49,9 @@ use std::slice;
 /// 69: retire `SweptMap` and its `swept_*` exports (#1475 stage 2); `match_new` drops the `swept` argument.
 /// 70: retire `CollisionMap` from `Match` (#1475 stage 3); `match_new` drops the `collision` argument.
 /// 71: ammo families/weapon rename, `ammo` item kind, `ammo-canister` variant, and authored catalogue order (#1487, #1463 batch).
-pub const ADAPTER_VERSION: u32 = 74;
+/// 75: channels replace charging (17.8 LR11, LR12, #1538): `Actor.channel`, an exit list with per-exit slots, whole-charge
+/// batteries with a `capacity`, `channel_ticks` in the interaction rules, and `ChannelStarted` and `ChannelStopped` facts.
+pub const ADAPTER_VERSION: u32 = 75;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

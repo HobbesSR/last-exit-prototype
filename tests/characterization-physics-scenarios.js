@@ -162,8 +162,8 @@ export async function scriptedTrace(arena, observe = () => {}) {
     press(p, { x: 1 }); press(p, {}); assert.ok(!now(p).charging); capture('charge-cancel');
     warp(p, charger, at => hypot(at.x - charger.x, at.y - charger.y) < 40);
     press(p, { interact: true });
-    advance(100);
-    assert.equal(now(p).inventory.find(item => item?.kind === 'cell').charge, 100);
+    advance(s.content.channelTicks);
+    assert.equal(now(p).inventory.find(item => item?.kind === 'cell').charge, 1);
     capture('charged');
     const door = s.map.gates.find(gate => gate.kind === 'door' && !gate.locked && !gate.open);
     const centre = { x: door.x, y: door.y };
@@ -208,6 +208,7 @@ export async function scriptedTrace(arena, observe = () => {}) {
     capture('transit');
     warp(p, s.map.exit);
     press(p, { interact: true }); capture('extraction');
+    advance(s.content.channelTicks);
     assert.equal(now(p).status, 'escaped');
     assert.equal(s.phase, 'finished'); capture('completion');
     return frames;

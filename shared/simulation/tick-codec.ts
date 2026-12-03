@@ -43,7 +43,10 @@ export interface Inventory {
   reload: Reload | null;
 }
 
-export interface Charging { station: number; cell: number }
+/** What a channel works on: a charging station by core number, or an exit by its index in the exit list. */
+export type ChannelTarget = { kind: 'station'; id: number } | { kind: 'exit'; index: number };
+/** A held interaction that completes `channelTicks` after `started` unless movement or a stun interrupts it. */
+export interface Channel { target: ChannelTarget; cell: number; started: Tick }
 export interface Transit { destination: number; origin: Point; arriveAt: Tick }
 /** Another actor, by actor word. */
 export interface Aggression { source: number; expiresAt: Tick }
@@ -62,7 +65,7 @@ export interface Actor {
   sneak: boolean;
   viewLag: Tick;
   inventory: Inventory;
-  charging: Charging | null;
+  channel: Channel | null;
   respawnAt: Tick | null;
   transit: Transit | null;
   bot: boolean;
@@ -131,7 +134,8 @@ export interface State {
   stations: StationEntry[];
   /** Loot containers by core number (map order); their positions are their bodies'. Absent when the match has none. */
   containers?: ContainerEntry[];
-  extraction: Extraction | null;
+  /** Every exit with its remaining slots. Empty for a match without one (the waiting yard). */
+  exits: Extraction[];
   sensors: Point[];
   /** The advancing wall's x, or null for a match without a wall. */
   hazardX: number | null;
@@ -213,10 +217,10 @@ export type Fact =
   | { kind: 'reloadStarted'; actor: number; readyAt: Tick }
   | { kind: 'reloaded'; actor: number; weapon: WeaponKind; rounds: number }
   | { kind: 'pickup'; actor: number; item: number; count: number }
-  /** `slots` is what remains after this escape's slot. */
-  | { kind: 'escaped'; actor: number; cell: number; slots: number }
-  | { kind: 'chargingStarted'; actor: number; station: number }
-  | { kind: 'chargingStopped'; actor: number; station: number }
+  /** `slots` is what remains at exit `exit` after this escape's slot. */
+  | { kind: 'escaped'; actor: number; cell: number; exit: number; slots: number }
+  | { kind: 'channelStarted'; actor: number; target: ChannelTarget }
+  | { kind: 'channelStopped'; actor: number; target: ChannelTarget }
   | { kind: 'cellCharged'; actor: number; station: number }
   | { kind: 'containerOpened'; actor: number; container: number }
   | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
@@ -246,8 +250,8 @@ export interface Changes {
   traps: TrapEntry[];
   /** Containers that opened in the tick. Absent when none did. */
   containers?: ContainerEntry[];
-  /** Present when the remaining slots changed. */
-  extraction: Extraction | null;
+  /** The whole exit list when any exit's slots changed, otherwise empty. */
+  exits: Extraction[];
   /** Present when the wall moved. */
   hazardX: number | null;
   removed: Entity[];
@@ -338,7 +342,7 @@ export interface Tuning {
     dedicatedToolSlot?: boolean;
     reserveCapacity: [number, number, number] | null;
     drops: { groundCapacity: number; optionalBodyCapacity: number; bodyCapacity: number; dropReserve: number } };
-  interactions: { transitBase: number; transitPerUnit: number };
+  interactions: { transitBase: number; transitPerUnit: number; channelTicks: number };
   hazards: {
     mine: { trigger: number; blast: number; damage: number; worldImpulse: number; actorImpulseLimit: number };
     turret: { range: number; cooldown: Tick; speed: number; damage: number; life: Tick };
@@ -386,7 +390,7 @@ export const SLOT_COUNT = 6;
 export const EQUIPMENT_WORDS = 4;
 export const INVENTORY_WORDS = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
-export const ACTOR_STRIDE = 93;
+export const ACTOR_STRIDE = 95;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 export const PROJECTILE_STRIDE = 10;
 export const HOOK_STRIDE = 9;
@@ -395,7 +399,7 @@ export const TRAP_STRIDE = 10;
 export const STATION_STRIDE = 4;
 /** A container row's fixed words: id, kind, opened, weights (5), the key's length and the label count. */
 export const CONTAINER_MIN_STRIDE = 10;
-export const EXTRACTION_WORDS = 4;
+export const EXTRACTION_WORDS = 3;
 export const POSE_STRIDE = 9;
 export const FACT_PAYLOAD = 6;
 export const EVENT_STRIDE = 3 + FACT_PAYLOAD;
@@ -519,7 +523,7 @@ function putActor(w: Writer, entry: ActorEntry): void {
   w.raw(a.hp, a.maxHp, a.shield, a.maxShield, a.aim);
   w.flag(a.sneak); w.u32(a.viewLag);
   putInventory(w, a.inventory);
-  w.option(2, a.charging, c => { w.u32(c.station); w.u32(c.cell); });
+  w.option(4, a.channel, c => { putChannelTarget(w, c.target); w.u32(c.cell); w.u32(c.started); });
   w.option(1, a.respawnAt, at => w.u32(at));
   w.option(4, a.transit, t => { w.u32(t.destination); w.point(t.origin); w.u32(t.arriveAt); });
   w.flag(a.bot);
@@ -571,7 +575,8 @@ function putContainer(w: Writer, e: ContainerEntry): void {
   w.u32(c.roll.labels.length);
   for (const label of c.roll.labels) text(label);
 }
-function putExtraction(w: Writer, e: Extraction | null): void { w.option(EXTRACTION_WORDS - 1, e, x => { w.point(x.position); w.u32(x.slots); }); }
+function putChannelTarget(w: Writer, t: ChannelTarget): void { if (t.kind === 'station') { w.u32(0); w.u32(t.id); } else { w.u32(1); w.u32(t.index); } }
+function putExits(w: Writer, exits: readonly Extraction[]): void { w.u32(exits.length); for (const x of exits) { w.point(x.position); w.u32(x.slots); } }
 function putTable<T>(w: Writer, rows: readonly T[], put: (row: T) => void): void { w.u32(rows.length); for (const row of rows) put(row); }
 
 /** The state tables, in the order the module documentation gives. */
@@ -584,7 +589,7 @@ export function putState(w: Writer, s: State): void {
   putTable(w, s.traps, e => putTrap(w, e));
   putTable(w, s.stations, e => putStation(w, e));
   putTable(w, s.containers ?? [], e => putContainer(w, e));
-  putExtraction(w, s.extraction);
+  putExits(w, s.exits);
   w.u32(s.sensors.length);
   for (const p of s.sensors) w.point(p);
   w.option(1, s.hazardX, x => w.raw(x));
@@ -619,7 +624,7 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
         break;
       }
       case 'battery':
-        w.u32(1); w.u32(item.chargeTicks);
+        w.u32(1); w.u32(item.capacity);
         break;
       case 'consumable':
         w.u32(2); w.raw(item.amount); w.u32(item.stackCapacity); w.u32(item.cooldown);
@@ -669,7 +674,7 @@ function putTuning(w: Writer, t: Tuning): void {
     for (const capacity of capacities) w.u32(capacity);
   });
   w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
-  w.raw(t.interactions.transitBase, t.interactions.transitPerUnit);
+  w.raw(t.interactions.transitBase, t.interactions.transitPerUnit); w.u32(t.interactions.channelTicks);
   const hz = t.hazards;
   w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);
   w.u32(hz.turret.cooldown);
@@ -911,7 +916,7 @@ function getActor(r: Reader): ActorEntry {
   const level = r.u32(), kills = r.u32();
   const hp = r.finite(), maxHp = r.finite(), shield = r.finite(), maxShield = r.finite(), aim = r.finite();
   const sneak = r.bool(), viewLag = r.u32(), inventory = getInventory(r);
-  const charging = r.option(2, () => ({ station: r.u32(), cell: r.u32() }));
+  const channel = r.option(4, () => ({ target: getChannelTarget(r), cell: r.u32(), started: r.u32() }));
   const respawnAt = r.option(1, () => r.u32());
   const transit = r.option(4, () => ({ destination: r.u32(), origin: r.point(), arriveAt: r.u32() }));
   const bot = r.bool();
@@ -923,7 +928,7 @@ function getActor(r: Reader): ActorEntry {
     if (win) statuses[status] = win;
   }
   return { kind: id.kind, seat: id.seat, word, actor: { presence, kit, level, kills, hp, maxHp, shield, maxShield, aim, sneak, viewLag,
-    inventory, charging, respawnAt, transit, bot, aggression, deadlines, statuses } };
+    inventory, channel, respawnAt, transit, bot, aggression, deadlines, statuses } };
 }
 // Keep the public decoded row's enumerable shape stable. Consumers that need the internal
 // building slot must read it directly or copy it explicitly, since spread and structuredClone omit it.
@@ -968,7 +973,17 @@ function getContainer(r: Reader): ContainerEntry {
   const labels = Array.from({ length: r.count(1) }, () => getText(r));
   return { id, container: { kind, opened, roll: { key, weights, labels } } };
 }
-function getExtraction(r: Reader): Extraction | null { return r.option(EXTRACTION_WORDS - 1, () => ({ position: r.point(), slots: r.u32() })); }
+function getChannelTarget(r: Reader): ChannelTarget {
+  const tag = r.u32();
+  if (tag === 0) return { kind: 'station', id: r.u32() };
+  if (tag === 1) return { kind: 'exit', index: r.u32() };
+  return bad('channel target tag');
+}
+function getExits(r: Reader): Extraction[] {
+  const count = r.count(EXTRACTION_WORDS), exits: Extraction[] = [];
+  for (let i = 0; i < count; i++) exits.push({ position: r.point(), slots: r.u32() });
+  return exits;
+}
 function getTable<T extends { id: number } | { word: number }>(r: Reader, stride: number, get: () => T): T[] {
   const count = r.count(stride), rows: T[] = [];
   for (let i = 0; i < count; i++) rows.push(get());
@@ -984,11 +999,11 @@ export function getState(r: Reader): State {
   const projectiles = getTable(r, PROJECTILE_STRIDE, () => getProjectile(r)), hooks = getTable(r, HOOK_STRIDE, () => getHook(r));
   const gates = getTable(r, GATE_STRIDE, () => getGate(r)), traps = getTable(r, TRAP_STRIDE, () => getTrap(r));
   const stations = getTable(r, STATION_STRIDE, () => getStation(r)), containers = getTable(r, CONTAINER_MIN_STRIDE, () => getContainer(r));
-  const extraction = getExtraction(r);
+  const exits = getExits(r);
   const count = r.count(2), sensors: Point[] = [];
   for (let i = 0; i < count; i++) sensors.push(r.point());
   // Absent, not empty, for a match with no containers, so a snapshot of one is what it was before containers.
-  return { actors, items, projectiles, hooks, gates, traps, stations, ...(containers.length ? { containers } : {}), extraction, sensors, hazardX: r.option(1, () => r.finite()) };
+  return { actors, items, projectiles, hooks, gates, traps, stations, ...(containers.length ? { containers } : {}), exits, sensors, hazardX: r.option(1, () => r.finite()) };
 }
 export function decodeSnapshot(words: ArrayLike<number>): Snapshot {
   const r = new Reader(words), tick = r.u32(), state = getState(r), poses = getPoses(r);
@@ -1039,9 +1054,9 @@ function getFact(r: Reader): Fact {
       case 10: return { kind: 'reloadStarted', actor: r.actor(), readyAt: r.u32() };
       case 11: return { kind: 'reloaded', actor: r.actor(), weapon: r.pick(WEAPONS), rounds: r.u32() };
       case 12: return { kind: 'pickup', actor: r.actor(), item: r.u32(), count: r.u32() };
-      case 13: return { kind: 'escaped', actor: r.actor(), cell: r.u32(), slots: r.u32() };
-      case 14: return { kind: 'chargingStarted', actor: r.actor(), station: r.u32() };
-      case 15: return { kind: 'chargingStopped', actor: r.actor(), station: r.u32() };
+      case 13: return { kind: 'escaped', actor: r.actor(), cell: r.u32(), exit: r.u32(), slots: r.u32() };
+      case 14: return { kind: 'channelStarted', actor: r.actor(), target: getChannelTarget(r) };
+      case 15: return { kind: 'channelStopped', actor: r.actor(), target: getChannelTarget(r) };
       case 16: return { kind: 'cellCharged', actor: r.actor(), station: r.u32() };
       case 17: return { kind: 'gateChanged', actor: r.actor(), gate: r.u32(), open: r.bool() };
       case 18: return { kind: 'gateObserved', actor: r.actor(), gate: r.u32(), open: r.bool(), locked: r.bool() };
@@ -1070,7 +1085,7 @@ function getChanges(r: Reader): Changes {
   const projectiles = getTable(r, PROJECTILE_STRIDE, () => getProjectile(r)), hooks = getTable(r, HOOK_STRIDE, () => getHook(r));
   const gates = getTable(r, GATE_STRIDE, () => getGate(r)), traps = getTable(r, TRAP_STRIDE, () => getTrap(r));
   const containers = getTable(r, CONTAINER_MIN_STRIDE, () => getContainer(r));
-  const extraction = getExtraction(r), hazardX = r.option(1, () => r.finite());
+  const exits = getExits(r), hazardX = r.option(1, () => r.finite());
   let count = r.count(2);
   const removed: Entity[] = [];
   for (let i = 0; i < count; i++) removed.push(r.entity());
@@ -1078,7 +1093,7 @@ function getChanges(r: Reader): Changes {
   count = r.count(EVENT_STRIDE);
   const events: GameEvent[] = [];
   for (let i = 0; i < count; i++) events.push(getEvent(r));
-  return { actors, items, projectiles, hooks, gates, traps, ...(containers.length ? { containers } : {}), extraction, hazardX, removed, poses, events };
+  return { actors, items, projectiles, hooks, gates, traps, ...(containers.length ? { containers } : {}), exits, hazardX, removed, poses, events };
 }
 
 function getInput(r: Reader): Input {
@@ -1255,7 +1270,7 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
   const state: State = { actors: upsert(s.actors, changes.actors, e => e.word), items, projectiles, hooks,
     gates: upsert(s.gates, changes.gates, e => e.id), traps: upsert(s.traps, changes.traps, e => e.id), stations: s.stations,
     ...(containers.length ? { containers } : {}),
-    extraction: changes.extraction ?? s.extraction, sensors: s.sensors, hazardX: changes.hazardX ?? s.hazardX };
+    exits: changes.exits.length ? changes.exits : s.exits, sensors: s.sensors, hazardX: changes.hazardX ?? s.hazardX };
   const poses = new Map(snapshot.poses.map(p => [bodyKey(p.body), p] as const));
   for (const marker of discontinuities) if (marker.kind === 'removed') poses.delete(bodyKey(marker.body));
   for (const pose of changes.poses) poses.set(bodyKey(pose.body), pose);

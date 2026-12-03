@@ -126,7 +126,7 @@ fn actor(presence: Presence) -> Actor {
         sneak: false,
         view_lag: 0,
         inventory: Inventory::default(),
-        charging: None,
+        channel: None,
         respawn_at: None,
         transit: None,
         bot: false,

@@ -38,6 +38,11 @@ import type { Effect, Game, GameEvent, GameEventPayload, GateIdx, GateState, Gro
 type Shape = Readonly<BodyShape>;
 
 /** A detached, frozen copy of a shape, its vertices included. */
+/** The frame's `slots`: every exit's remaining slots summed, or `fallback` for a match without an exit. */
+function totalSlots(exits: readonly { slots: number }[], fallback: number): number {
+  return exits.length ? exits.reduce((sum, exit) => sum + exit.slots, 0) : fallback;
+}
+
 function frozenShape(shape: BodyShape): Shape {
   return Object.freeze(shape.kind === 'convex'
     ? { kind: 'convex', vertices: Object.freeze(shape.vertices.map(v => Object.freeze({ x: v.x, y: v.y }))) } as BodyShape
@@ -156,7 +161,7 @@ export class TickFrames {
     for (const e of snap.state.gates) this.#gates[e.id] = { open: e.gate.open, locked: e.gate.locked };
     this.#opened = ctx.ids.containerIds.map(() => false);
     for (const e of snap.state.containers ?? []) this.#opened[e.id] = e.container.opened;
-    this.#slots = snap.state.extraction?.slots ?? s.slots;
+    this.#slots = totalSlots(snap.state.exits, s.slots);
     this.#hazardX = snap.state.hazardX ?? s.hazardX;
     this.#phase = s.phase;
     this.#stage = { tick: snap.tick, serial: s.serial, effects: structuredClone(s.effects), events: structuredClone(s.events) };
@@ -199,7 +204,7 @@ export class TickFrames {
       this.#opened[e.id] = e.container.opened;
     }
     for (const e of c.traps) this.#traps[e.id] = e.trap;
-    if (c.extraction) this.#slots = c.extraction.slots;
+    if (c.exits.length) this.#slots = totalSlots(c.exits, this.#slots);
     if (c.hazardX !== null) this.#hazardX = c.hazardX;
     for (const gone of c.removed) {
       if (gone.kind === 'item') { const item = groundItem(ground, gone.id as ItemId); if (item) removeItem(ground, item); }
@@ -359,7 +364,7 @@ export class TickFrames {
       gates: snap.state.gates.map(e => ({ open: e.gate.open, locked: e.gate.locked })),
       containers: ctx.ids.containerIds.map((_, i) => ({ opened: snap.state.containers?.find(e => e.id === i)?.container.opened ?? false })),
       traps: snap.state.traps.map(e => this.#trap(this.#trapBase[e.id]!, e.trap, tick)),
-      slots: snap.state.extraction?.slots ?? this.#slots, hazardX: snap.state.hazardX ?? this.#hazardX,
+      slots: totalSlots(snap.state.exits, this.#slots), hazardX: snap.state.hazardX ?? this.#hazardX,
     };
   }
 

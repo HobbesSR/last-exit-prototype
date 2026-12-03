@@ -93,10 +93,10 @@ fn wall_area_and_flame_merge_before_extraction_and_turret_keeps_its_s0_target() 
     scenario.state.hazard_x = Some(100.0);
     scenario.hazard_area([39.0, -10.0, 20.0, 20.0]);
     scenario.hazard_area([30.0, -5.0, 20.0, 10.0]);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [40.0, 0.0],
         slots: 1,
-    });
+    }];
     scenario.state.traps.insert(
         FLAME,
         trap(
@@ -154,7 +154,7 @@ fn wall_area_and_flame_merge_before_extraction_and_turret_keeps_its_s0_target() 
     ));
     assert!(has(&tick, Fact::Eliminated { actor: A }));
     assert!(!escaped(&tick, A, cell));
-    assert_eq!(game.state().extraction.unwrap().slots, 1);
+    assert_eq!(game.state().exits[0].slots, 1);
     assert_eq!(game.state().actors[&A].hp, 0.0);
     assert_eq!(
         game.state().projectiles[&ProjectileId(1)].velocity,

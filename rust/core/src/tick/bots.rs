@@ -136,10 +136,25 @@ impl Context<'_> {
         self.view.state.hazard_x.unwrap_or(f64::NEG_INFINITY)
     }
 
+    /// The nearest exit with a free slot from `from`, or the nearest exit if none is free.
     fn exit(&self) -> Point {
-        self.view
-            .state
-            .extraction
+        self.exit_from(None)
+    }
+
+    fn exit_from(&self, from: Option<Point>) -> Point {
+        let exits = &self.view.state.exits;
+        let nearest = |free: bool| {
+            exits
+                .iter()
+                .filter(|exit| !free || exit.slots > 0)
+                .min_by(|a, b| {
+                    from.map_or(std::cmp::Ordering::Equal, |from| {
+                        distance(from, a.position).total_cmp(&distance(from, b.position))
+                    })
+                })
+        };
+        nearest(true)
+            .or_else(|| nearest(false))
             .map_or([0.0, 0.0], |exit| exit.position)
     }
 
@@ -467,6 +482,14 @@ fn intent(
     let tick = ctx.view.tick;
     let actor = &ctx.view.state.actors[&id];
     let contestant = id.kind == ActorKind::Contestant;
+    if contestant && actor.channel.is_some() {
+        // A held channel stands still until it completes or something interrupts it (17.8 LR12). Threat-aware
+        // channelling is B-04's.
+        return Input {
+            interact: true,
+            ..Input::default()
+        };
+    }
     let nearest = ctx
         .settings
         .roster
@@ -506,7 +529,11 @@ fn intent(
             });
         }
     }
-    let mut target = ctx.exit();
+    let mut target = if contestant {
+        ctx.exit_from(Some(pos))
+    } else {
+        ctx.exit()
+    };
     let mut transit = None;
     if !contestant {
         target = nearest
@@ -759,7 +786,7 @@ fn intent(
     if contestant
         && equipment
             .cell
-            .is_some_and(|charge| charge < ctx.rules.items.catalogue.charge_ticks())
+            .is_some_and(|charge| charge < ctx.rules.items.catalogue.battery_capacity())
         && ctx.view.state.stations.values().any(|s| {
             s.kind == StationKind::Charging
                 && distance(pos, s.position)
@@ -769,6 +796,16 @@ fn intent(
                         55.0
                     }
                 && ctx.line(pos, s.position)
+        })
+    {
+        input.interact = true;
+        return input;
+    }
+    // Stand at an exit to channel through it, as at a charger.
+    if contestant
+        && equipment.cell.is_some_and(|charge| charge >= 1)
+        && ctx.view.state.exits.iter().any(|exit| {
+            exit.slots > 0 && distance(pos, exit.position) < 55.0 && ctx.line(pos, exit.position)
         })
     {
         input.interact = true;
@@ -843,10 +880,8 @@ fn intent(
         };
     }
     if nomination.is_some() {
-        let extracting = equipment
-            .cell
-            .is_some_and(|charge| charge >= ctx.rules.items.catalogue.charge_ticks())
-            && ctx.view.state.extraction.is_some_and(|exit| {
+        let extracting = equipment.cell.is_some_and(|charge| charge >= 1)
+            && ctx.view.state.exits.iter().any(|exit| {
                 exit.slots > 0
                     && memory.is_none_or(|m| {
                         ctx.cell_at(exit.position)
@@ -977,7 +1012,7 @@ mod tests {
                     sneak: false,
                     view_lag: 0,
                     inventory: Inventory::default(),
-                    charging: None,
+                    channel: None,
                     respawn_at: None,
                     transit: None,
                     bot: true,
@@ -1076,10 +1111,10 @@ mod tests {
         let ids = [contestant(0), contestant(1), contestant(2)];
         let mut scenario = Scenario::default();
         scenario.bounds([0.0, 0.0], [width, height]);
-        scenario.state.extraction = Some(Extraction {
+        scenario.state.exits = vec![Extraction {
             position: exit,
             slots: 3,
-        });
+        }];
         scenario.state.gates.insert(
             GateId(0),
             Gate {
@@ -1135,7 +1170,7 @@ mod tests {
                     sneak: false,
                     view_lag: 0,
                     inventory,
-                    charging: None,
+                    channel: None,
                     respawn_at: None,
                     transit: None,
                     bot: true,
@@ -1265,7 +1300,7 @@ mod tests {
                 sneak: false,
                 view_lag: 0,
                 inventory: Inventory::default(),
-                charging: None,
+                channel: None,
                 respawn_at: None,
                 transit: None,
                 bot: true,
@@ -1289,7 +1324,7 @@ mod tests {
                 sneak: false,
                 view_lag: 0,
                 inventory: Inventory::default(),
-                charging: None,
+                channel: None,
                 respawn_at: None,
                 transit: None,
                 bot: false,

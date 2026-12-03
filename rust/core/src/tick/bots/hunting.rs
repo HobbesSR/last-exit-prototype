@@ -53,6 +53,8 @@ impl Front {
         }
         let tick = ctx.view.tick;
         self.checked = Some(tick);
+        // Each exit has one slot (17.8 LR11), so a spent exit means a contestant escaped.
+        let spent = ctx.view.state.exits.iter().any(|exit| exit.slots == 0);
         if !self.further_right {
             let front = front_x(ctx);
             let threshold = (ctx.exit()[0] - ARRIVE).min(front + 1600.0);
@@ -64,7 +66,7 @@ impl Front {
                 .filter(|id| id.kind == ActorKind::Gladiator && ctx.view.state.active(*id))
                 .collect();
             self.further_right = front >= ctx.exit()[0] - ARRIVE
-                || ctx.view.state.extraction.is_some_and(|e| e.slots < 3)
+                || spent
                 || gladiators.iter().any(|&g| {
                     ctx.cues
                         .heard(g, tick)
@@ -98,7 +100,7 @@ impl Front {
             let Some(cell) = cell else {
                 continue;
             };
-            if !matches!(cell.equipment.kind, EquipmentKind::Cell { charge } if charge >= ctx.rules.items.catalogue.charge_ticks())
+            if !matches!(cell.equipment.kind, EquipmentKind::Cell { charge } if charge >= 1)
                 || !self.charged.insert(cell.id)
             {
                 continue;
@@ -397,7 +399,7 @@ mod tests {
             sneak: false,
             view_lag: 0,
             inventory: Inventory::default(),
-            charging: None,
+            channel: None,
             respawn_at: None,
             transit: None,
             bot: true,
@@ -452,10 +454,13 @@ mod tests {
         let mut scenario = Scenario::default();
         scenario.bounds([0.0, 0.0], [11520.0, 1152.0]);
         scenario.state.hazard_x = Some(hazard_x);
-        scenario.state.extraction = Some(Extraction {
-            position: [11200.0, 576.0],
-            slots,
-        });
+        // Three one-slot exits, the last `slots` of them still free.
+        scenario.state.exits = (0..3u32)
+            .map(|index| Extraction {
+                position: [11200.0, 376.0 + 200.0 * f64::from(index)],
+                slots: u32::from(index >= 3 - slots),
+            })
+            .collect();
         let mut cues = Cues::default();
         let mut rules = Combat::default();
         arrange(&mut scenario, &mut cues, &mut rules);

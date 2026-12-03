@@ -91,17 +91,17 @@ function yardContent(capacity: WaitingCapacity): MatchContent {
   return content;
 }
 
-/** Start the yard's match: every seat absent, no extraction, wall, loot or bots, and only the time limit to end it. */
+/** Start the yard's match: every seat absent, no exit, wall, loot or bots, and only the time limit to end it. */
 async function startYard(map: WaitingMap, capacity: WaitingCapacity): Promise<{ match: TickMatch; shapes: Record<Role, BodyShape> }> {
   const spawns = structuredClone(map.spawns);
-  // The setup reads an entry and exit, which the yard lacks; the extraction is dropped below, so they stand nowhere real.
+  // The setup reads an entry and exit, which the yard lacks; the exits are dropped below, so they stand nowhere real.
   const game = await createGame(0, { ...structuredClone(map), hunterSpawns: spawns, entry: spawns[0]!, exit: spawns[0]! } as GameMap,
     yardContent(capacity));
   const { setup, ids } = matchSetup(game);
   setup.timeLimit = YARD_TIME_LIMIT;
   setup.endless = true;
   setup.hazardWall = null;
-  setup.state.extraction = null;
+  setup.state.exits = [];
   setup.state.items = [];
   setup.bots = { ...setup.bots!, roster: [] };
   for (const entry of setup.state.actors) entry.actor = { ...entry.actor, presence: 'pending', respawnAt: null, bot: false };

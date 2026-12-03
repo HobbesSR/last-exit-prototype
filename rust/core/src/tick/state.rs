@@ -128,7 +128,7 @@ pub struct Actor {
     pub sneak: bool,
     pub view_lag: Tick,
     pub inventory: Inventory,
-    pub charging: Option<Charging>,
+    pub channel: Option<Channel>,
     pub respawn_at: Option<Tick>,
     pub transit: Option<Transit>,
     pub bot: bool,
@@ -261,10 +261,19 @@ pub struct Extraction {
     pub slots: u32,
 }
 
+/// What a channel works on: a charging station, or the exit at an index into `State::exits`.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ChannelTarget {
+    Station(StationId),
+    Exit(u32),
+}
+
+/// A held interaction that completes `channel_ticks` after `started` unless something interrupts it (17.8 LR12).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Charging {
-    pub station: StationId,
+pub struct Channel {
+    pub target: ChannelTarget,
     pub cell: ItemId,
+    pub started: Tick,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -310,7 +319,7 @@ pub struct State {
     pub traps: BTreeMap<TrapId, Trap>,
     pub stations: BTreeMap<StationId, Station>,
     pub containers: BTreeMap<ContainerId, Container>,
-    pub extraction: Option<Extraction>,
+    pub exits: Vec<Extraction>,
     pub sensors: Vec<Point>,
     /// The advancing wall's x, or none for a match without a wall.
     pub hazard_x: Option<f64>,

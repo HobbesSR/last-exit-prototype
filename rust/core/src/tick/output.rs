@@ -54,8 +54,8 @@ pub struct Changes {
     pub traps: BTreeMap<TrapId, Trap>,
     /// Containers that opened in the tick.
     pub containers: BTreeMap<ContainerId, Container>,
-    /// Present when the remaining slots changed.
-    pub extraction: Option<Extraction>,
+    /// The whole exit list when any exit's remaining slots changed, otherwise empty (exits are never removed).
+    pub exits: Vec<Extraction>,
     /// Present when the wall moved.
     pub hazard_x: Option<f64>,
     /// Ground items, projectiles and hooks that left their tables, in entity order.
@@ -87,8 +87,8 @@ impl Snapshot {
         state.gates.extend(changes.gates.clone());
         state.traps.extend(changes.traps.clone());
         state.containers.extend(changes.containers.clone());
-        if changes.extraction.is_some() {
-            state.extraction = changes.extraction;
+        if !changes.exits.is_empty() {
+            state.exits = changes.exits.clone();
         }
         if let Some(x) = changes.hazard_x {
             state.hazard_x = Some(x);
@@ -123,7 +123,7 @@ pub(super) struct Before {
     actors: BTreeMap<ActorId, Actor>,
     projectiles: BTreeMap<ProjectileId, Projectile>,
     hooks: BTreeMap<HookId, Hook>,
-    extraction: Option<Extraction>,
+    exits: Vec<Extraction>,
     hazard_x: Option<f64>,
     #[cfg(test)]
     whole: State,
@@ -135,7 +135,7 @@ impl Before {
             actors: state.actors.clone(),
             projectiles: state.projectiles.clone(),
             hooks: state.hooks.clone(),
-            extraction: state.extraction,
+            exits: state.exits.clone(),
             hazard_x: state.hazard_x,
             #[cfg(test)]
             whole: state.clone(),
@@ -306,9 +306,11 @@ pub(super) fn changes(
         gates,
         traps,
         containers,
-        extraction: (state.extraction != before.extraction)
-            .then_some(state.extraction)
-            .flatten(),
+        exits: if state.exits != before.exits {
+            state.exits.clone()
+        } else {
+            Vec::new()
+        },
         hazard_x: state.hazard_x.filter(|_| state.hazard_x != before.hazard_x),
         removed,
         poses,

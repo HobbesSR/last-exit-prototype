@@ -23,12 +23,13 @@
 export const AMMO_NAMES_SCHEMA = 28;
 
 /** The recording schema the default tick writes. */
-export const SCHEMA = 29;
+export const SCHEMA = 30;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**
  * The first schema whose frames the core's output builds (26, #1344). Replay reconstruction compares the opening frame
- * after translating the pre-28 ammo and weapon names.
+ * after translating the pre-28 ammo and weapon names. Schema 30 (#1538) moves the rules (channels, an exit list), so an
+ * older archive's opening still rebuilds but its later ticks no longer replay to its frames.
  */
 export const CORE_FRAMES_SCHEMA = 26;
 /**

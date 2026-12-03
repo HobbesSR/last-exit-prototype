@@ -36,7 +36,7 @@
 //! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, 0 |
 //! | Inventory | [`INVENTORY_WORDS`] 51 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at) |
 //! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2), then equipment (4), or family and count, zero padded |
-//! | Actor | [`ACTOR_STRIDE`] 93 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), charging option (present, station, cell), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at) |
+//! | Actor | [`ACTOR_STRIDE`] 95 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0 or Exit 1, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at) |
 //! | Ground item | [`ITEM_STRIDE`] 16 | id, loot (5), lineage option (2), unplaced_at option (3), dropped_by option (2), pickup_ready_at, building option (2) |
 //! | Projectile | [`PROJECTILE_STRIDE`] 10 | id, source entity (2), position, velocity, damage, active_from, expires_at |
 //! | Hook | [`HOOK_STRIDE`] 9 | id, owner, phase tag (Flying 0, Pulling 1), payload (5: Flying position, direction, travelled; Pulling target actor word, length), expires_at |
@@ -44,12 +44,12 @@
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
 //! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
-//! | Extraction option | [`EXTRACTION_WORDS`] 4 | present, position, slots |
+//! | Exit | [`EXTRACTION_WORDS`] 3 | position, slots. The exits are a section of these |
 //!
 //! # State tables
 //!
 //! The one table encoding, shared by setup, the change list and the snapshot: actors, ground
-//! items, projectiles, hooks, gates, traps, stations and containers (each a section), the extraction option,
+//! items, projectiles, hooks, gates, traps, stations and containers (each a section), the exit list,
 //! the sensors (a section of points) and the `hazard_x` option. A snapshot's tables therefore decode as a
 //! valid setup's tables.
 //!
@@ -72,7 +72,7 @@
 //!   capacities, transit rules and trap rules. The catalogue is a count followed by definitions:
 //!   ID (length-prefixed UTF-8 bytes), tier, a section of UTF-8 labels, kind and kind-specific
 //!   tuning. Weapon tuning includes bloom, spread (count and offsets), capacity, hearing range and
-//!   an optional magazine. Batteries carry charge ticks and consumables carry effect amount.
+//!   an optional magazine. Batteries carry their capacity in whole charges and consumables carry effect amount.
 //! - the **bot settings**: hearing, hunting, portals, selectable transit, then the roster, a section
 //!   of `actor, opportunistic, inventory, rank`;
 //! - the **arranged knowledge**, a section per contestant: actor, a section of surveyed cells, a
@@ -90,7 +90,7 @@
 //! | Value | Words |
 //! | --- | --- |
 //! | Snapshot | tick, state tables, poses (a section of [`POSE_STRIDE`] 9: body, position, angle, velocity, spin, sleeping flag) |
-//! | Changes | actors, items, projectiles, hooks, gates, traps, containers (sections of the state rows), extraction option, `hazard_x` option (present, value), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
+//! | Changes | actors, items, projectiles, hooks, gates, traps, containers (sections of the state rows), exits (a section, empty when no exit changed), `hazard_x` option (present, value), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
 //! | Event | id, tick, fact tag, fact payload ([`FACT_PAYLOAD`] 6) |
 //! | Inbound | [`INBOUND_STRIDE`] 32: tag (Command 0, Observation 1, Carried 2), payload (31) |
 //! | Command payload | actor, source, tick, seq, input ([`INPUT_WORDS`] 27) |
@@ -112,7 +112,7 @@
 //! 4 KillCredited (actor, target); 5 Assisted (actor, target); 6 KillRewarded (actor); 7 Placed
 //! (source entity, placed entity); 8 Boosted (actor); 9 ShotFired (actor, weapon); 10 ReloadStarted
 //! (actor, ready_at); 11 Reloaded (actor, weapon, rounds); 12 Pickup (actor, item, count);
-//! 13 Escaped (actor, cell, slots remaining); 14 ChargingStarted, 15 ChargingStopped, 16 CellCharged (actor,
+//! 13 Escaped (actor, cell, exit, slots remaining at it); 14 ChannelStarted, 15 ChannelStopped (actor, target tag Station 0 or Exit 1, value), 16 CellCharged (actor,
 //! station); 17 GateChanged (actor, gate, open); 18 GateObserved (actor, gate, open, locked);
 //! 19 TransitDeparted, 20 TransitLanded (actor, station); 21 UtilityUsed (actor, utility);
 //! 22 MeleeSwung, 23 WardenPulsed, 24 SpecterScanned (actor); 25 HookFired (owner);
@@ -133,7 +133,7 @@ use crate::sight::{GateSet, SightIndex};
 pub const EQUIPMENT_WORDS: usize = 4;
 pub const INVENTORY_WORDS: usize = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 pub const LOOT_WORDS: usize = 1 + EQUIPMENT_WORDS;
-pub const ACTOR_STRIDE: usize = 93;
+pub const ACTOR_STRIDE: usize = 95;
 pub const ITEM_STRIDE: usize = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 pub const PROJECTILE_STRIDE: usize = 10;
 pub const HOOK_STRIDE: usize = 9;
@@ -142,7 +142,8 @@ pub const TRAP_STRIDE: usize = 10;
 pub const STATION_STRIDE: usize = 4;
 /// A container row's fixed words: id, kind, opened, weights (5), the key's length and the label count.
 pub const CONTAINER_MIN_STRIDE: usize = 10;
-pub const EXTRACTION_WORDS: usize = 4;
+/// An exit row: position, slots.
+pub const EXTRACTION_WORDS: usize = 3;
 pub const POSE_STRIDE: usize = 9;
 pub const FACT_PAYLOAD: usize = 6;
 pub const EVENT_STRIDE: usize = 3 + FACT_PAYLOAD;
@@ -617,9 +618,10 @@ fn put_actor(w: &mut Vec<f64>, id: ActorId, actor: &Actor) {
     w.flag(actor.sneak);
     w.int(actor.view_lag);
     put_inventory(w, &actor.inventory);
-    put_option(w, 2, actor.charging, |w, charging| {
-        w.int(charging.station.0);
-        w.int(charging.cell.0);
+    put_option(w, 4, actor.channel, |w, channel| {
+        put_channel_target(w, channel.target);
+        w.int(channel.cell.0);
+        w.int(channel.started);
     });
     put_option(w, 1, actor.respawn_at, |w, at| w.int(at));
     put_option(w, 4, actor.transit, |w, transit| {
@@ -660,10 +662,11 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
     let sneak = r.bool()?;
     let view_lag = r.u32()?;
     let inventory = get_inventory(r)?;
-    let charging = r.option(2, |r| {
-        Ok(Charging {
-            station: StationId(r.u32()?),
+    let channel = r.option(4, |r| {
+        Ok(Channel {
+            target: get_channel_target(r)?,
             cell: ItemId(r.u32()?),
+            started: r.u32()?,
         })
     })?;
     let respawn_at = r.option(1, |r| r.u32())?;
@@ -711,7 +714,7 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
         sneak,
         view_lag,
         inventory,
-        charging,
+        channel,
         respawn_at,
         transit,
         bot,
@@ -985,20 +988,45 @@ fn get_container(r: &mut Reader) -> Result<(ContainerId, Container)> {
     ))
 }
 
-fn put_extraction(w: &mut Vec<f64>, extraction: Option<Extraction>) {
-    put_option(w, EXTRACTION_WORDS - 1, extraction, |w, e| {
-        w.point(e.position);
-        w.int(e.slots);
-    });
+fn put_channel_target(w: &mut Vec<f64>, target: ChannelTarget) {
+    match target {
+        ChannelTarget::Station(id) => {
+            w.int(0u32);
+            w.int(id.0);
+        }
+        ChannelTarget::Exit(index) => {
+            w.int(1u32);
+            w.int(index);
+        }
+    }
 }
 
-fn get_extraction(r: &mut Reader) -> Result<Option<Extraction>> {
-    r.option(EXTRACTION_WORDS - 1, |r| {
-        Ok(Extraction {
-            position: r.point()?,
-            slots: r.u32()?,
+fn get_channel_target(r: &mut Reader) -> Result<ChannelTarget> {
+    match r.u32()? {
+        0 => Ok(ChannelTarget::Station(StationId(r.u32()?))),
+        1 => Ok(ChannelTarget::Exit(r.u32()?)),
+        _ => r.fail("invalid channel target tag"),
+    }
+}
+
+fn put_exits(w: &mut Vec<f64>, exits: &[Extraction]) {
+    w.size(exits.len());
+    for exit in exits {
+        w.point(exit.position);
+        w.int(exit.slots);
+    }
+}
+
+fn get_exits(r: &mut Reader) -> Result<Vec<Extraction>> {
+    let count = r.count(EXTRACTION_WORDS)?;
+    (0..count)
+        .map(|_| {
+            Ok(Extraction {
+                position: r.point()?,
+                slots: r.u32()?,
+            })
         })
-    })
+        .collect()
 }
 
 /// A section of table rows: a count, then each record.
@@ -1039,7 +1067,7 @@ pub fn put_state(w: &mut Vec<f64>, state: &State) {
     put_table(w, &state.traps, put_trap);
     put_table(w, &state.stations, put_station);
     put_table(w, &state.containers, put_container);
-    put_extraction(w, state.extraction);
+    put_exits(w, &state.exits);
     w.size(state.sensors.len());
     for &sensor in &state.sensors {
         w.point(sensor);
@@ -1056,7 +1084,7 @@ pub fn get_state(r: &mut Reader) -> Result<State> {
     let traps = get_table(r, TRAP_STRIDE, get_trap)?;
     let stations = get_table(r, STATION_STRIDE, get_station)?;
     let containers = get_table(r, CONTAINER_MIN_STRIDE, get_container)?;
-    let extraction = get_extraction(r)?;
+    let exits = get_exits(r)?;
     let count = r.count(2)?;
     let sensors = (0..count).map(|_| r.point()).collect::<Result<Vec<_>>>()?;
     Ok(State {
@@ -1068,7 +1096,7 @@ pub fn get_state(r: &mut Reader) -> Result<State> {
         traps,
         stations,
         containers,
-        extraction,
+        exits,
         sensors,
         hazard_x: r.option(1, |r| r.finite())?,
     })
@@ -1257,15 +1285,28 @@ fn put_fact(w: &mut Vec<f64>, fact: Fact) {
             w.int(item.0);
             w.int(count);
         }
-        Fact::Escaped { actor, cell, slots } => {
+        Fact::Escaped {
+            actor,
+            cell,
+            exit,
+            slots,
+        } => {
             w.int(13u32);
             w.actor(actor);
             w.int(cell.0);
+            w.int(exit);
             w.int(slots);
         }
-        Fact::ChargingStarted { actor, station }
-        | Fact::ChargingStopped { actor, station }
-        | Fact::CellCharged { actor, station }
+        Fact::ChannelStarted { actor, target } | Fact::ChannelStopped { actor, target } => {
+            w.int(if matches!(fact, Fact::ChannelStarted { .. }) {
+                14u32
+            } else {
+                15
+            });
+            w.actor(actor);
+            put_channel_target(w, target);
+        }
+        Fact::CellCharged { actor, station }
         | Fact::TransitDeparted {
             actor,
             destination: station,
@@ -1275,9 +1316,7 @@ fn put_fact(w: &mut Vec<f64>, fact: Fact) {
             destination: station,
         } => {
             w.int(match fact {
-                Fact::ChargingStarted { .. } => 14u32,
-                Fact::ChargingStopped { .. } => 15,
-                Fact::CellCharged { .. } => 16,
+                Fact::CellCharged { .. } => 16u32,
                 Fact::TransitDeparted { .. } => 19,
                 _ => 20,
             });
@@ -1419,15 +1458,16 @@ fn get_fact(r: &mut Reader) -> Result<Fact> {
             13 => Fact::Escaped {
                 actor: r.actor()?,
                 cell: ItemId(r.u32()?),
+                exit: r.u32()?,
                 slots: r.u32()?,
             },
-            14 => Fact::ChargingStarted {
+            14 => Fact::ChannelStarted {
                 actor: r.actor()?,
-                station: StationId(r.u32()?),
+                target: get_channel_target(r)?,
             },
-            15 => Fact::ChargingStopped {
+            15 => Fact::ChannelStopped {
                 actor: r.actor()?,
-                station: StationId(r.u32()?),
+                target: get_channel_target(r)?,
             },
             16 => Fact::CellCharged {
                 actor: r.actor()?,
@@ -1519,7 +1559,7 @@ pub fn put_changes(w: &mut Vec<f64>, changes: &Changes) {
     put_table(w, &changes.gates, put_gate);
     put_table(w, &changes.traps, put_trap);
     put_table(w, &changes.containers, put_container);
-    put_extraction(w, changes.extraction);
+    put_exits(w, &changes.exits);
     put_option(w, 1, changes.hazard_x, |w, x| w.push(x));
     w.size(changes.removed.len());
     for &entity in &changes.removed {
@@ -1540,7 +1580,7 @@ pub fn get_changes(r: &mut Reader) -> Result<Changes> {
     let gates = get_table(r, GATE_STRIDE, get_gate)?;
     let traps = get_table(r, TRAP_STRIDE, get_trap)?;
     let containers = get_table(r, CONTAINER_MIN_STRIDE, get_container)?;
-    let extraction = get_extraction(r)?;
+    let exits = get_exits(r)?;
     let hazard_x = r.option(1, |r| r.finite())?;
     let count = r.count(2)?;
     let removed = (0..count).map(|_| r.entity()).collect::<Result<Vec<_>>>()?;
@@ -1557,7 +1597,7 @@ pub fn get_changes(r: &mut Reader) -> Result<Changes> {
         gates,
         traps,
         containers,
-        extraction,
+        exits,
         hazard_x,
         removed,
         poses,
@@ -2214,9 +2254,9 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                     w.int(magazine.reload_ticks);
                 });
             }
-            ItemTuning::Battery { charge_ticks } => {
+            ItemTuning::Battery { capacity } => {
                 w.int(1u32);
-                w.int(*charge_ticks);
+                w.int(*capacity);
             }
             ItemTuning::Consumable(tuning) => {
                 w.int(2u32);
@@ -2290,9 +2330,7 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
             .collect::<Result<Vec<_>>>()?;
         let tuning = match r.u32()? {
             0 => ItemTuning::Weapon(get_weapon_definition(r)?),
-            1 => ItemTuning::Battery {
-                charge_ticks: r.u32()?,
-            },
+            1 => ItemTuning::Battery { capacity: r.u32()? },
             2 => {
                 let amount = r.finite()?;
                 let stack_capacity = r.u32()?;
@@ -2428,6 +2466,7 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     w.size(items.drops.drop_reserve);
     let i = &combat.interactions;
     w.extend([i.transit_base, i.transit_per_unit]);
+    w.int(i.channel_ticks);
     let hz = &combat.hazards;
     w.extend([
         hz.mine.trigger,
@@ -2521,6 +2560,7 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
     let interactions = InteractionRules {
         transit_base: r.finite()?,
         transit_per_unit: r.finite()?,
+        channel_ticks: r.u32()?,
     };
     let hazards = HazardRules {
         mine: MineTuning {

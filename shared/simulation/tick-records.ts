@@ -103,7 +103,7 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   if (shape.reserves) p.reserves = { pistol: inv.reserves[0], automatic: inv.reserves[1], shotgun: inv.reserves[2] };
   p.keys = inv.keys;
   p.reload = inv.reload ? { slot: inv.reload.slot, instanceId: inv.reload.item as never, until: inv.reload.readyAt } : null;
-  const station = a.charging ? ids.stations[a.charging.station] : undefined;
+  const station = a.channel?.target.kind === 'station' ? ids.stations[a.channel.target.id] : undefined;
   p.charging = station?.kind === 'charging' ? station.id : null;
   p.respawnAt = a.respawnAt;
   const to = a.transit ? ids.stations[a.transit.destination] : undefined;

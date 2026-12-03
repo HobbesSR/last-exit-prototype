@@ -25,7 +25,7 @@ const live = () => defaultMap ??= liveMapFromBuilt(1, liveBuilt());
 // Two maps: the claim is that the mechanism completes on a chain map, and more seeds only sample
 // for stalls. 4217, the third seed here until #822, is the map physics-navigation plays. On the
 // shipped content and its engine (#920).
-test('combat-neutralized bots fill all three extraction slots on representative live chain maps', async () => {
+test('combat-neutralized bots fill every extraction slot on representative live chain maps', async () => {
   const content = defaultContent();
   for (const seed of [1, 9]) {
     // Seed 1's map is the file's shared one (equal to generateLiveMap's, tests/slow/live-map-adapter), cloned since the match edits it.
@@ -42,8 +42,9 @@ test('combat-neutralized bots fill all three extraction slots on representative 
       assert.notEqual(game.phase, 'live', `seed ${seed}: the match ended within its ${limit}-tick duration`);
       // What the match did, as of its last tick; the game itself is the arrangement it started from.
       const end = stateOf(game);
-      assert.equal(end.slots, 0, `seed ${seed}: three extraction slots filled`);
-      assert.equal(end.players.filter(player => player.status === 'escaped').length, 3, `seed ${seed}: three contestants escaped`);
+      const slots = content.exitSlots * (game.map.exits?.length ?? 1);
+      assert.equal(end.slots, 0, `seed ${seed}: every extraction slot filled`);
+      assert.equal(end.players.filter(player => player.status === 'escaped').length, slots, `seed ${seed}: ${slots} contestants escaped`);
     } finally { disposePhysics(game); }
   }
 });

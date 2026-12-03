@@ -35,7 +35,7 @@ test('a frame shares its gate list until a gate changes, then shares every uncha
 
 /** A completed tick that changes only one gate: what the frame store takes from the core when a door moves. */
 const gateTick = (tick, id, gate) => ({ tick, inbound: [], discontinuities: [], discovery: { gates: [], samples: [] },
-  changes: { actors: [], items: [], projectiles: [], hooks: [], gates: [{ id, gate }], traps: [], extraction: null, hazardX: null,
+  changes: { actors: [], items: [], projectiles: [], hooks: [], gates: [{ id, gate }], traps: [], exits: [], hazardX: null,
     removed: [], poses: [], events: [] } });
 
 test('frame gates serialize, project and encode as cloned gates did (#655)', async () => {

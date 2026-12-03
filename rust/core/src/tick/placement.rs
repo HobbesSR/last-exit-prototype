@@ -164,7 +164,7 @@ pub(super) fn place(
                     continue;
                 };
                 let actor = state.actors.get_mut(&id).expect("rail claimant");
-                actor.charging = None;
+                actor.channel = None;
                 commit.lifecycle.push(Lifecycle::Warp {
                     body: BodyId::Actor(id),
                     to,
