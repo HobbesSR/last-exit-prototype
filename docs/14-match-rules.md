@@ -312,6 +312,11 @@ Qualities with no selected definition use that model's tier-1 parameters. Live f
 recordings carry the weapon's rounds. If an older frame omits rounds, the HUD falls back to the
 base model's ammunition in its display descriptor.
 
+`content-weapons-1` opts into pistol, rifle, shotgun and SMG in tiers 1–5. The SMG fires a single
+projectile with deterministic angular spread and has a faster cadence and shorter reach than the rifle.
+Both draw from the same automatic reserve. Weapon pickups and HUD slots show one to five pips beside
+their tier colours. The default `content-14` selects the original three models.
+
 The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits
 the map's bounding rectangle into five virtual columns and rows. Points on or past an edge clamp
 into the outer zone, and a map without extent is column 0, middle row. Mix =

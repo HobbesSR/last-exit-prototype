@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { initCore } from '../shared/core.ts';
-import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, expandWeaponTemplate, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { drawLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
 import { encodeLootDraw } from '../shared/simulation/tick-codec.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
 import { openArea } from './helpers/arena.js';
+import { identifyItems } from './helpers/item-identity.js';
 
 // Loot containers (#1468 slice 1): the core draws what a container holds when it opens, bit-equal to `drawLoot`
 // (`rust/core/src/tick/loot.rs`, 27's two-copies table), and a contestant's interact opens one in a real match.
@@ -146,4 +147,81 @@ test('opt-in ammo definitions spill their family and count from a container', as
   assert.equal(pickup.family, expected.family);
   assert.equal(pickup.count, expected.count);
   assert.deepEqual(itemCatalogue(content()).filter(item => item.kind === 'ammo'), []);
+});
+
+test('opt-in SMG loot fires and both automatic weapons reload from one reserve', async t => {
+  const selected = { ...structuredClone(contentById('content-weapons-1')),
+    roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false };
+  const site = { ...container('smg-case', 160, 200), labels: ['smg'] };
+  const definition = drawLoot(itemCatalogue(selected), 17, site.id, siteWeights(arena([site]), site), site.labels);
+  assert.equal(definition?.weaponType, 'smg');
+  assert.equal(definition.tier, 1);
+  assert.equal(selected.reloading.weapons.smg.family, 'automatic');
+  assert.equal(selected.reloading.weapons.rifle.family, 'automatic');
+
+  const s = await createGame(17, arena([site]), selected);
+  t.after(() => disposePhysics(s));
+  for (const player of s.players) { player.bot = false; player.input = {}; }
+  const p = s.players[0];
+  p.inventory[1] = { kind: 'weapon', weaponType: 'rifle', ammo: 0, instanceId: 'rifle', lineageId: 'rifle' };
+  p.reserves.automatic = 10;
+  identifyItems(s);
+  let seq = 0;
+  const tick = input => { setInput(s, p.id, { seq: ++seq, ...input }); step(s); };
+  const player = () => stateOf(s).players[0];
+  tick({ interact: true });
+  assert.equal(stateOf(s).items[0]?.weaponType, 'smg');
+  tick({ interact: true });
+  const smgSlot = player().inventory.findIndex(item => item?.weaponType === 'smg');
+  assert.ok(smgSlot >= 0, 'picked up the rolled SMG');
+  tick({ slot: smgSlot });
+  const beforeShot = player().inventory[smgSlot].ammo;
+  tick({ attack: true, aim: 0 });
+  const afterShot = player().inventory[smgSlot].ammo;
+  assert.equal(afterShot, beforeShot - 1, 'firing consumes a round');
+  tick({ reload: true });
+  for (let i = 0; i < selected.reloading.weapons.smg.reloadTicks; i++) tick({});
+  const afterSmgReload = player();
+  assert.ok(afterSmgReload.inventory[smgSlot].ammo > afterShot);
+  assert.ok(afterSmgReload.reserves.automatic < 10);
+  const reserve = afterSmgReload.reserves.automatic;
+  tick({ slot: 1 });
+  tick({ reload: true });
+  for (let i = 0; i < selected.reloading.weapons.rifle.reloadTicks; i++) tick({});
+  assert.ok(player().inventory[1].ammo > 0);
+  assert.ok(player().reserves.automatic < reserve, 'rifle draws from the same remaining reserve');
+});
+
+test('weapon templates expand authored tiers and reject invalid tiers', () => {
+  const base = SHIPPED_ITEMS.pistol;
+  const original = structuredClone(base);
+  const expanded = expandWeaponTemplate(base, [
+    { tier: 1, spec: {} },
+    { tier: 3, spec: { damage: base.spec.damage + 7 } },
+  ]);
+  assert.deepEqual(expanded.map(item => [item.id, item.tier]), [['pistol', 1], ['pistol-tier-3', 3]]);
+  assert.equal(expanded[1].spec.damage, base.spec.damage + 7);
+  assert.equal(expanded[1].spec.cooldown, base.spec.cooldown);
+  assert.equal(expanded[1].ammoFamily, base.ammoFamily);
+  assert.deepEqual(base, original);
+  for (const tiers of [[{ tier: 0, spec: {} }], [{ tier: 6, spec: {} }], [{ tier: 1, spec: {} }, { tier: 1, spec: {} }]]) {
+    assert.throws(() => expandWeaponTemplate(base, tiers), RangeError);
+  }
+});
+
+test('opt-in catalogue offers each weapon family at every tier with its loot labels', () => {
+  const items = itemCatalogue(contentById('content-weapons-1'));
+  for (const weaponType of ['pistol', 'rifle', 'shotgun', 'smg']) {
+    for (let tier = 1; tier <= 5; tier++) {
+      const expectedId = tier === 1 ? weaponType : `${weaponType}-tier-${tier}`;
+      const matches = items.filter(item => item.id === expectedId);
+      assert.equal(matches.length, 1, expectedId);
+      assert.equal(matches[0].weaponType, weaponType);
+      assert.equal(matches[0].tier, tier);
+      assert.ok(matches[0].labels.includes('weapon') && matches[0].labels.includes(weaponType), expectedId);
+    }
+  }
+  const prior = itemCatalogue(contentById('content-14'));
+  assert.ok(prior.every(item => item.tier === 1));
+  assert.ok(!prior.some(item => item.kind === 'weapon' && item.weaponType === 'smg'));
 });

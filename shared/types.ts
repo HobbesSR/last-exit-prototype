@@ -96,7 +96,10 @@ export type Role = 'contestant' | 'gladiator';
 export type Kit = 'warden' | 'specter' | 'striker' | 'hook';
 export type Phase = 'live' | 'finished';
 export type PlayerStatus = 'active' | 'eliminated' | 'respawning' | 'escaped' | 'stranded' | 'transit';
-export type WeaponType = 'pistol' | 'rifle' | 'shotgun';
+export type WeaponType = 'pistol' | 'rifle' | 'shotgun' | 'smg';
+
+/** The SMG is absent from archived and default content sets. */
+export type WeaponTable<T> = Record<Exclude<WeaponType, 'smg'>, T> & { smg?: T };
 export type ItemKind = 'weapon' | 'med' | 'shield' | 'cell' | 'access' | 'ammo';
 /** L2 reserve rounds (14 "Reloading"); a weapon draws from exactly one family. */
 export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
@@ -128,6 +131,8 @@ export interface WeaponSpec {
   life: Tick;
   /** Radian offsets applied to the firing heading, one projectile each. */
   spread: number[];
+  /** Maximum deterministic shot deviation in radians. */
+  bloom?: number;
 }
 
 export interface KitSpec {
@@ -207,7 +212,7 @@ export interface MatchContent {
    * loaded magazine, at most `magazine`; reloads move rounds from the player's family reserve.
    */
   reloading?: {
-    weapons: Record<WeaponType, { family: AmmoFamily; magazine: number; reloadTicks: Tick }>;
+    weapons: WeaponTable<{ family: AmmoFamily; magazine: number; reloadTicks: Tick }>;
     reserves: Record<AmmoFamily, number>;
   } | undefined;
   /**
@@ -220,7 +225,7 @@ export interface MatchContent {
   };
   /** Equipment definitions enabled for match setup. Older callers use the shipped selection. */
   itemIds?: readonly string[];
-  weapons: Record<WeaponType, WeaponSpec>;
+  weapons: WeaponTable<WeaponSpec>;
   kits: Record<Kit, KitSpec>;
   traps: TrapContent;
   durationTicks: Tick;

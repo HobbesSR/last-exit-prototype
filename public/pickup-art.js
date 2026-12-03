@@ -4,6 +4,7 @@ import { SHIPPED_ITEMS } from '/shared/simulation/item-catalogue.ts';
 export const PICKUP_ART = new Map([
   ['pistol', { texture: 'pickup-pistol', url: '/assets/pickup-pistol.svg' }],
   ['rifle', { texture: 'pickup-rifle', url: '/assets/pickup-rifle.svg' }],
+  ['smg', { texture: 'pickup-smg', url: '/assets/pickup-smg.svg' }],
   ['cell', { texture: 'pickup-cell', url: '/assets/pickup-cell.svg' }],
 ]);
 

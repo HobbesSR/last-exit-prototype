@@ -31,7 +31,10 @@ export function describeContent(content: MatchContent): ContentPresentation {
   assertEnumKeys(content.kits, KITS, 'kit');
   return freeze({
     contentId: content.id,
-    weapons: WEAPONS.filter(id => Object.hasOwn(content.weapons, id)).map(id => ({ id, name: content.weapons[id].name, ammo: content.weapons[id].ammo })),
+    weapons: WEAPONS.flatMap(id => {
+      const weapon = content.weapons[id];
+      return weapon ? [{ id, name: weapon.name, ammo: weapon.ammo }] : [];
+    }),
     // The kits on offer, not only those the roster starts with, which may seat fewer kits than it offers.
     kits: KITS.filter(id => Object.hasOwn(content.kits, id)).map(id => ({ id, name: content.kits[id].name, skill: content.kits[id].skill, color: content.kits[id].color })),
     capacity: { contestant: content.roster.contestants.length, gladiator: content.roster.gladiators.length },

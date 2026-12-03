@@ -23,7 +23,7 @@
 export const AMMO_NAMES_SCHEMA = 28;
 
 /** The recording schema the default tick writes. */
-export const SCHEMA = AMMO_NAMES_SCHEMA;
+export const SCHEMA = 29;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**
@@ -47,7 +47,7 @@ export const RELATIONAL_SCHEMA = 20;
 
 /** The `minSchema` a match recording declares. */
 export function minimumReaderForMatch(): number {
-  return AMMO_NAMES_SCHEMA;
+  return SCHEMA;
 }
 
 /**

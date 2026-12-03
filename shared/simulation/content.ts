@@ -1,5 +1,5 @@
 import type { MatchContent } from '../types.ts';
-import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS } from './item-catalogue.ts';
+import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } from './item-catalogue.ts';
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
 /*
@@ -116,7 +116,7 @@ SHIPPED['content-11'] = { ...SHIPPED['content-10'], id: 'content-11', hunting: '
 SHIPPED['content-12'] = { ...SHIPPED['content-11'], id: 'content-12', hunting: 'front' };
 SHIPPED['content-13'] = { ...SHIPPED['content-12'], id: 'content-13', dedicatedToolSlot: true };
 // Activate reloading and ammo catalogue items alongside the dedicated tool slot (#1462, #1487, #1463).
-SHIPPED['content-14'] = {
+const CONTENT_14 = SHIPPED['content-14'] = {
   ...SHIPPED['content-13'],
   id: 'content-14',
   itemIds: [...SHIPPED_ITEM_IDS, ...AMMO_ITEM_IDS],
@@ -127,6 +127,19 @@ SHIPPED['content-14'] = {
       shotgun: { family: 'shotgun', magazine: 6, reloadTicks: 30 },
     },
     reserves: { pistol: 72, automatic: 120, shotgun: 30 },
+  },
+};
+
+// Stage 5 opt-in (#1522). Keep this ID available for replays after batch adoption.
+SHIPPED['content-weapons-1'] = {
+  ...CONTENT_14,
+  id: 'content-weapons-1',
+  itemIds: [...CONTENT_14.itemIds, ...STAGE_5_WEAPON_IDS],
+  weapons: { ...CONTENT_14.weapons, smg: SHIPPED_ITEMS.smg.spec },
+  hearing: { ticks: CONTENT_14.hearing!.ticks, ranges: { ...CONTENT_14.hearing!.ranges, smg: SHIPPED_ITEMS.smg.hearingRange } },
+  reloading: {
+    ...CONTENT_14.reloading,
+    weapons: { ...CONTENT_14.reloading.weapons, smg: { family: 'automatic', magazine: 24, reloadTicks: 24 } },
   },
 };
 

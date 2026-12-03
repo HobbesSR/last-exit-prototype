@@ -8,7 +8,7 @@ import { reconstructReplayStart } from '../server/replay-start.js';
 import { verifyBotCommands } from '../server/replay-verify.js';
 import { packRuntimeMap } from '../server/map-pack.js';
 import { createFileReplayStore } from '../server/replay-store.js';
-import { recordingFit } from '../shared/recording.ts';
+import { SCHEMA, recordingFit } from '../shared/recording.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 import { portalGraphOf } from '../shared/navigation/portal-graph.ts';
 import { readArchive } from './helpers/recordings.js';
@@ -36,7 +36,7 @@ test('the opt-in room records spent inputs and keeps the same actor through a li
   const { h, room, owner, dev, spectator, writer } = await optInRoom();
   try {
     const first = writer.frames[0];
-    assert.equal(writer.header.schema, 28);
+    assert.equal(writer.header.schema, SCHEMA);
     assert.equal(writer.header.setup.portalGraph, null);
     assert.equal(writer.header.botPlannerVersion, 1);
     assert.deepEqual(first.commands.map(c => c.type), ['join', 'start']);
@@ -264,7 +264,7 @@ test('the threaded host archives authored loot and the planner graph beside stor
     service.receive(owner, { type: 'finish' });
     await waitFor(events.get('saved').promise);
     const archive = readArchive(await readFile(path.join(dir, `${room.id}.json.gz`)));
-    assert.equal(archive.schema, 28);
+    assert.equal(archive.schema, SCHEMA);
     assert.ok(archive.setup.items.length > 0, 'the generated setup includes authored loot');
     assert.deepEqual(archive.setup.items, authoredItems);
     const { owner: graphOwner } = portalGraphOf(map);
@@ -300,9 +300,9 @@ test('the threaded host archives authored loot and the planner graph beside stor
   }
 });
 
-async function openingArchive(t, { corridor, items } = {}) {
-  const seed = 9, content = defaultContent();
-  const h = roomHarness({ generateMap: () => arena({
+async function openingArchive(t, { corridor, items, content = defaultContent() } = {}) {
+  const seed = 9;
+  const h = roomHarness({ content: () => content, generateMap: () => arena({
     cols: 6, rows: 4, seed, corridor, items,
     spawns: content.roster.contestants.map((_, i) => ({ x: 120 + 64 * i, y: 220 })),
     hunterSpawns: content.roster.gladiators.map((_, i) => ({ x: 800, y: 240 + 100 * i })),
@@ -339,6 +339,18 @@ test('schema 27 replay reconstruction translates the old firearm name', async t 
   assert.equal(legacy.setup.items[0].weaponType, 'scattergun', 'archive stays in its stored form');
 });
 
+test('an opt-in replay restores an SMG and its quality by content ID', async t => {
+  const items = [{ id: 'authored-smg', kind: 'weapon', weaponType: 'smg', quality: 4, x: 300, y: 350 }];
+  const { archive } = await openingArchive(t, { items, content: contentById('content-weapons-1') });
+  assert.equal(archive.contentId, 'content-weapons-1');
+  assert.equal(archive.schema, 29);
+  const match = await reconstructReplayStart(archive);
+  t.after(() => match.dispose());
+  assert.deepEqual(match.recordingSetup(), archive.setup);
+  const smg = match.frame().items.find(item => item.weaponType === 'smg');
+  assert.equal(smg?.quality, 4);
+});
+
 test('a graphless replay restores the opening seats and measurements and reports missing setup', async t => {
   const { archive, room, playerId } = await openingArchive(t);
   assert.equal(archive.setup.portalGraph, null);
@@ -357,7 +369,7 @@ test('a graphless replay restores the opening seats and measurements and reports
   // Schema 27 only adds container bodies (#1468), so a schema 26 archive still rebuilds; others are refused.
   const older = await reconstructReplayStart({ ...archive, schema: 26 });
   older.dispose();
-  for (const schema of [25, 29]) await assert.rejects(reconstructReplayStart({ ...archive, schema }), /Unsupported replay schema/);
+  for (const schema of [25, SCHEMA + 1]) await assert.rejects(reconstructReplayStart({ ...archive, schema }), /Unsupported replay schema/);
   const priorRules = { ...archive, version: 'last-exit-0.8-physics' };
   assert.equal(recordingFit(priorRules), 'ok', 'stored frames remain playable across the rules change');
   await assert.rejects(reconstructReplayStart(priorRules), /Unsupported replay rules: last-exit-0\.8-physics/);

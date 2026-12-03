@@ -1,6 +1,6 @@
 import type { AmmoFamily, MatchContent, WeaponSpec, WeaponType } from '../types.ts';
 
-type Magazine = NonNullable<MatchContent['reloading']>['weapons'][WeaponType];
+type Magazine = NonNullable<NonNullable<MatchContent['reloading']>['weapons'][WeaponType]>;
 type ItemMetadata = { tier: number; labels: readonly string[] };
 type WeaponDefinition = ItemMetadata & {
   kind: 'weapon'; id: string; weaponType: WeaponType; spec: WeaponSpec;
@@ -15,13 +15,15 @@ export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
 ));
 
 // Authored item values. MatchContent retains its historical shape for recordings and callers.
-export const SHIPPED_ITEMS = {
+const BASE_ITEMS = {
   pistol: { kind: 'weapon', id: 'pistol', weaponType: 'pistol', ammoFamily: 'pistol', tier: 1, labels: ['weapon', 'pistol'],
     spec: { name: 'Pistol', ammo: 48, maxAmmo: 192, cooldown: 8, damage: 10, speed: 35, life: 24, spread: [0] }, hearingRange: 8000 },
   rifle: { kind: 'weapon', id: 'rifle', weaponType: 'rifle', ammoFamily: 'automatic', tier: 1, labels: ['weapon', 'rifle'],
     spec: { name: 'Rifle', ammo: 90, maxAmmo: 360, cooldown: 4, damage: 6, speed: 44, life: 28, spread: [0] }, hearingRange: 10000 },
   shotgun: { kind: 'weapon', id: 'shotgun', weaponType: 'shotgun', ammoFamily: 'shotgun', tier: 1, labels: ['weapon', 'shotgun'],
     spec: { name: 'Shotgun', ammo: 24, maxAmmo: 96, cooldown: 18, damage: 7, speed: 30, life: 12, spread: [-0.18, -0.09, 0, 0.09, 0.18] }, hearingRange: 12000 },
+  smg: { kind: 'weapon', id: 'smg', weaponType: 'smg', ammoFamily: 'automatic', tier: 1, labels: ['weapon', 'smg'],
+    spec: { name: 'SMG', ammo: 24, maxAmmo: 120, cooldown: 3, damage: 4, speed: 36, life: 11, spread: [0], bloom: 0.06 }, hearingRange: 8000 },
   'ammo-pistol': { kind: 'ammo', id: 'ammo-pistol', tier: 1, labels: ['ammo'], family: 'pistol', count: 12 },
   'ammo-automatic': { kind: 'ammo', id: 'ammo-automatic', tier: 1, labels: ['ammo'], family: 'automatic', count: 30 },
   'ammo-shotgun': { kind: 'ammo', id: 'ammo-shotgun', tier: 1, labels: ['ammo'], family: 'shotgun', count: 6 },
@@ -34,16 +36,47 @@ export const AMMO_ITEM_IDS = ['ammo-pistol', 'ammo-automatic', 'ammo-shotgun'] a
 
 export const SHIPPED_ITEM_IDS = ['pistol', 'rifle', 'shotgun', 'cell', 'medkit', 'shield'] as const;
 
+function validTier(tier: number): boolean {
+  return Number.isInteger(tier) && tier >= 1 && tier <= 5;
+}
+
+/** Expand an authored set of overrides into independent single-tier catalogue definitions. */
+export function expandWeaponTemplate(base: WeaponDefinition, tiers: readonly { tier: number; spec: Partial<WeaponSpec> }[]): WeaponDefinition[] {
+  if (base.tier !== 1 || base.id !== base.weaponType) throw new RangeError('Weapon templates require a canonical tier-1 base');
+  const seen = new Set<number>();
+  return tiers.map(({ tier, spec }) => {
+    if (!validTier(tier)) throw new RangeError(`Invalid weapon template tier: ${tier}`);
+    if (seen.has(tier)) throw new RangeError(`Duplicate weapon template tier: ${tier}`);
+    seen.add(tier);
+    const tuning = { ...base.spec, ...spec };
+    const id = tier === 1 ? base.id : `${base.id}-tier-${tier}`;
+    return { ...base, id, tier, spec: { ...tuning, spread: [...tuning.spread] } };
+  });
+}
+
+// Provisional family-specific tuning. Existing content selects none of these variants.
+const upgradeTiers = [2, 3, 4, 5];
+const variants = [
+  ...expandWeaponTemplate(BASE_ITEMS.pistol, upgradeTiers.map(tier => ({ tier, spec: { damage: 8 + 2 * tier } }))),
+  ...expandWeaponTemplate(BASE_ITEMS.rifle, upgradeTiers.map(tier => ({ tier, spec: { damage: 5 + tier } }))),
+  ...expandWeaponTemplate(BASE_ITEMS.shotgun, upgradeTiers.map(tier => ({ tier, spec: { damage: 6 + tier, cooldown: 19 - tier } }))),
+  ...expandWeaponTemplate(BASE_ITEMS.smg, upgradeTiers.map(tier => ({ tier, spec: { damage: 3 + tier, bloom: 0.06 - 0.005 * (tier - 1) } }))),
+];
+export const STAGE_5_WEAPON_IDS = ['smg', ...variants.map(({ id }) => id)];
+
+export const SHIPPED_ITEMS = { ...BASE_ITEMS, ...Object.fromEntries(variants.map(item => [item.id, item])) };
 const authoredItems: Readonly<Record<string, ItemDefinition>> = SHIPPED_ITEMS;
 
 function resolveWeapon(content: MatchContent, item: WeaponDefinition): WeaponDefinition {
   const { magazine: authoredMagazine, weaponType, tier, ...definition } = item;
   const legacy = tier === 1;
+  const spec = legacy ? content.weapons[weaponType] : item.spec;
+  if (!spec) throw new RangeError(`Content is missing weapon tuning for ${weaponType}`);
   const magazine = content.reloading
     ? (legacy ? undefined : authoredMagazine) ?? content.reloading.weapons[weaponType]
     : undefined;
   return {
-    ...definition, weaponType, tier, spec: legacy ? content.weapons[weaponType] : item.spec,
+    ...definition, weaponType, tier, spec,
     hearingRange: content.hearing ? (legacy ? content.hearing.ranges[weaponType] ?? 0 : item.hearingRange) : 0,
     ...(magazine ? { magazine } : {}),
   };
@@ -67,7 +100,7 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
   return ids.map(id => {
     if (!Object.hasOwn(authoredItems, id)) throw new RangeError(`Unknown item definition: ${id}`);
     const item = authoredItems[id]!;
-    if (!Number.isInteger(item.tier) || item.tier < 1 || item.tier > 5) {
+    if (!validTier(item.tier)) {
       throw new RangeError(`Item ${id} has invalid tier ${item.tier}. Expected an integer from 1 to 5.`);
     }
     if (item.kind === 'weapon') {

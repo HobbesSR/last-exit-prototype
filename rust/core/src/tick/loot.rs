@@ -166,6 +166,7 @@ mod tests {
             tuning: ItemTuning::Weapon(WeaponDefinition {
                 kind: WeaponKind::Pistol,
                 shot: WeaponTuning {
+                    bloom: 0.0,
                     damage: 23.0,
                     speed: 40.0,
                     life: 8,
