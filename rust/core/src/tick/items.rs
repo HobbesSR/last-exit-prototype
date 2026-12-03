@@ -8,7 +8,7 @@ use crate::swept::Grid;
 use super::placement::DropPlan;
 use super::*;
 
-const REACH: f64 = 45.0;
+pub(super) const REACH: f64 = 45.0;
 const OWNER_LOCKOUT: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
@@ -380,7 +380,7 @@ impl ItemRules {
                     .take(id, item.lineage.unwrap_or(id), item.loot, self)
                     .is_some();
                 let swap = if full
-                    && !record.bot
+                    && (!record.bot || nominated == Some(id))
                     && matches!(item.loot, Loot::Equipment(_))
                     && self.swap_fits(record.inventory, id, *item)
                 {

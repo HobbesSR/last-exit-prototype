@@ -16,6 +16,7 @@ mod hunting;
 mod objectives;
 mod routes;
 mod steering_sweep;
+mod upgrades;
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub enum Hunting {
@@ -588,6 +589,7 @@ fn intent(
     let mut loot = None;
     let mut nomination = None;
     let mut case_goal = None;
+    let mut swapping_weapon = false;
     if contestant {
         let choice = objectives::choose(
             ctx,
@@ -617,6 +619,37 @@ fn intent(
                     .ignore(objectives::LootTarget::Container(case_id), tick);
                 loot = None;
                 target = pos;
+            }
+        }
+        if let Some(objectives::LootTarget::Item(item_id)) = loot
+            && let Some((at, _, upgrade)) = objectives::visible_upgrade(ctx, id, pos, item_id)
+            && distance(pos, at) < items::REACH
+            && reach_clear_with_gates(
+                ctx.view.sight,
+                ctx.view.sight_gates,
+                (pos[0], pos[1]),
+                (at[0], at[1]),
+                |slot| ctx.gate_open(slot),
+            )
+            .0
+        {
+            match upgrade {
+                upgrades::Upgrade::FreeSlot => {
+                    nomination = Some(Target::Item(item_id));
+                    target = pos;
+                }
+                upgrades::Upgrade::Replace(slot)
+                    if equipment.input.drop.is_none() && equipment.input.utility_slot.is_none() =>
+                {
+                    // Use the ordinary selected-slot swap. Select first so a rejected
+                    // selection cannot make the interaction swap out a different item.
+                    let selected = actor.inventory.selected == slot;
+                    equipment.input.slot = (!selected).then_some(slot);
+                    nomination = selected.then_some(Target::Item(item_id));
+                    target = pos;
+                    swapping_weapon = true;
+                }
+                upgrades::Upgrade::Replace(_) => {}
             }
         }
         if !exploring
@@ -796,7 +829,7 @@ fn intent(
         return input;
     }
     if contestant {
-        input.reload = equipment.reload(ctx, actor, nearest.is_none());
+        input.reload = !swapping_weapon && equipment.reload(ctx, actor, nearest.is_none());
     }
     input.transit = transit;
     let length = hypot(dx, dy).max(9.0);
