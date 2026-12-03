@@ -317,6 +317,13 @@ follows [22.7](22.7-content-and-presentation.md#recording-compatibility)
 
 ## Versioning and compatibility
 
+**Before pre-alpha, nothing older needs to stay compatible.** Corey, 2026-12-03, on #1538: "As far as I'm
+concerned we don't need to maintain compatibility with anything older yet. Probably not until we reach a pre-alpha
+stage." A rules change may replace a mechanic outright rather than keep the old path for older content sets, and
+reconstruction may refuse older schemas instead of translating them. The schema and version bumps below still mark
+each change, so a build can tell what it cannot read. The frozen fixture is still recaptured only for a decided,
+intentional change (31).
+
 `shared/recording.ts` owns whether a build can play a recording, and both the writer and the reader
 ask it. Before it, the only guard was the client probing `data.map.obstacles` — a data shape standing
 in for a version, which happened to work and said nothing about anything else that might change.
