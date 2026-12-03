@@ -1,7 +1,7 @@
 # Last Exit documentation index
 
 Status: living documentation
-Prototype rules version: `last-exit-0.12-physics`; default content: `content-15`
+Prototype rules version: `last-exit-0.12-physics`; default content: `content-16`
 Updated: 2026-12-03
 
 This directory is the canonical product and engineering record for the prototype.
