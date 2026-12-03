@@ -195,7 +195,8 @@ export function createHUDController(actions) {
         button.classList.toggle('tool-slot', toolSlot);
         const display = slotPresentation(item, chargeTicks, presentation);
         if (button.dataset.item !== display.key) {
-          button.innerHTML = '<span class="slot-number">' + (index + 1) + '</span>' + display.glyph + '<span class="slot-count">' + display.count + '</span>';
+          const pips = display.tier ? '<span class="slot-tier-pips" aria-hidden="true">' + '<i></i>'.repeat(display.tier.tier) + '</span>' : '';
+          button.innerHTML = '<span class="slot-number">' + (index + 1) + '</span>' + display.glyph + pips + '<span class="slot-count">' + display.count + '</span>';
           if (display.tier) button.style.setProperty('--weapon-tier-colour', display.tier.colour);
           else button.style.removeProperty('--weapon-tier-colour');
           button.dataset.item = display.key;

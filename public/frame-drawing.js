@@ -260,6 +260,17 @@ export function drawGates(fixed, gates, { nearView, lowLod }) {
   }
 }
 
+/** A contrasting row keeps weapon tiers readable independently of their colour. */
+function drawTierPips(graphics, tier, x, y) {
+  const width = tier * 4 + 2;
+  graphics.fillStyle(TIERED_TILE);
+  graphics.fillRect(x - width / 2, y, width, 5);
+  graphics.fillStyle(0xffffff);
+  for (let pip = 0; pip < tier; pip++) {
+    graphics.fillRect(x - width / 2 + 2 + pip * 4, y + 1, 2, 3);
+  }
+}
+
 /** Loot, at its physics body when it has one, bobbing at full detail. */
 export function drawItems(g, foreground, items, itemBodies, { nearView, lit, lowLod, medLod, now }, pickupImages) {
   for (const rawItem of items) {
@@ -332,6 +343,7 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
     }
     else if (item.kind === 'cell') { g.strokeRect(item.x - 5, y - 7, 10, 14); g.fillRect(item.x - 2, y - 10, 4, 3); if (item.charge > 0) g.fillRect(item.x - 3, y - 3, 6, 8); }
     else g.fillTriangle(item.x - 7, y - 5, item.x + 7, y - 5, item.x, y + 8);
+    if (tier) drawTierPips(foreground, tier.tier, item.x, y + 15);
   }
 }
 
