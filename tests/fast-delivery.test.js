@@ -347,14 +347,16 @@ test("a fast message over the edge's four fragments goes on the stream, its delt
   // until `moving`: then each moves every tick, and a delta takes more than one fragment.
   const project = made.match.project;
   // The props copy one body as it first stood, not as each frame has it: the view's first body may be an actor
-  // that moves, and props copied from it every frame would move too, before `moving`. Once moving, each stands a
-  // whole number of metres along.
+  // that moves, and props copied from it every frame would move too, before `moving`. At spawn, `model` has exact
+  // integer pose fields (`x`, `y`, `angle = 0`), which `exact` packs as short varints instead of fixed 4-byte
+  // floats, so 150 copies (rather than the former 120 under `f32m`/`f32`) are needed for a whole frame to exceed
+  // `MAX_FAST_DATAGRAM_BYTES`. Once moving, each advances by a whole number of metres per tick.
   let moving = false, model;
   made.match.project = (frame, id) => {
     const view = project(frame, id);
     if (id !== session.playerId || view.phase === 'waiting' || !view.bodies?.length) return view;
     model ??= view.bodies[0];
-    const props = Array.from({ length: 150 }, (_, i) => ({ ...model, id: 100_000 + i, owner: { kind: 'prop', propId: 100_000 + i }, ...(moving ? { x: Math.fround(model.x / UNITS_PER_METRE + view.tick) * UNITS_PER_METRE } : {}) }));
+    const props = Array.from({ length: 150 }, (_, i) => ({ ...model, id: 100_000 + i, owner: { kind: 'prop', propId: 100_000 + i }, ...(moving ? { x: model.x + view.tick * UNITS_PER_METRE } : {}) }));
     return { ...view, bodies: [...view.bodies, ...props] };
   };
   try {
