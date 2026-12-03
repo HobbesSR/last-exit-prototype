@@ -48,7 +48,8 @@ use std::slice;
 /// `ContainerOpened` fact, the catalogue's initial rounds, and the parity-only `loot_draw` export.
 /// 69: retire `SweptMap` and its `swept_*` exports (#1475 stage 2); `match_new` drops the `swept` argument.
 /// 70: retire `CollisionMap` from `Match` (#1475 stage 3); `match_new` drops the `collision` argument.
-pub const ADAPTER_VERSION: u32 = 70;
+/// 71: ammo families/weapon rename, `ammo` item kind, `ammo-canister` variant, and authored catalogue order (#1487, #1463 batch).
+pub const ADAPTER_VERSION: u32 = 71;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -57,7 +58,7 @@ pub extern "C" fn adapter_version() -> u32 {
 }
 
 /// The loot draw a container makes (`tick::loot::draw_loot`), exported for tests/loot-containers.test.js's parity check
-/// against `drawLoot` only: the index of the drawn definition in catalogue ID order, -1 for none, -2 for words that do not
+/// against `drawLoot` only: the index of the drawn definition in authored catalogue order, -1 for none, -2 for words that do not
 /// decode (`tick::codec::loot_draw`).
 ///
 /// # Safety

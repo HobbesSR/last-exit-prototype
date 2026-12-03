@@ -60,7 +60,7 @@ const CONTENT_6: MatchContent = {
   weapons: {
     pistol: SHIPPED_ITEMS.pistol.spec,
     rifle: SHIPPED_ITEMS.rifle.spec,
-    scattergun: SHIPPED_ITEMS.scattergun.spec,
+    shotgun: SHIPPED_ITEMS.shotgun.spec,
   },
   kits: {
     warden: { name: 'Warden', color: 0xff6b70, damage: 24, cooldown: 110, skill: 'Shockwave' },
@@ -102,7 +102,7 @@ const SHIPPED: Record<string, MatchContent> = { 'content-6': CONTENT_6 };
 SHIPPED['content-7'] = { ...SHIPPED['content-6'], id: 'content-7', hunterPlanning: 'portals' };
 // Gunfire is heard (#684); otherwise content-7. Placeholders, deliberately detuned (17.3 #26): ranges far beyond a fair
 // game's, so gladiators hear shots on today's maps, set by `tools/navigation/hunter-report.mjs` (42.22); four seconds' fade.
-SHIPPED['content-8'] = { ...SHIPPED['content-7'], id: 'content-8', hearing: { ticks: 4 * 20, ranges: { pistol: SHIPPED_ITEMS.pistol.hearingRange, rifle: SHIPPED_ITEMS.rifle.hearingRange, scattergun: SHIPPED_ITEMS.scattergun.hearingRange } } };
+SHIPPED['content-8'] = { ...SHIPPED['content-7'], id: 'content-8', hearing: { ticks: 4 * 20, ranges: { pistol: SHIPPED_ITEMS.pistol.hearingRange, rifle: SHIPPED_ITEMS.rifle.hearingRange, shotgun: SHIPPED_ITEMS.shotgun.hearingRange } } };
 // Bots act on what they hear, by temperament (#685, 17.3 #26); otherwise content-8.
 SHIPPED['content-9'] = { ...SHIPPED['content-8'], id: 'content-9', hearingResponse: 'temperament' };
 // Gladiators choose their transit destination (#692, 17.3 #26); otherwise content-9. Travel time scales with distance,

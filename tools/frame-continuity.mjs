@@ -16,8 +16,7 @@ import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { createGame, disposePhysics, playerView, snapshot } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
-import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
-import { content, scriptedTrace, seeds } from '../tests/characterization-physics-scenarios.js';
+import { content, copyTraceArena, scriptedTrace, seeds } from '../tests/characterization-physics-scenarios.js';
 
 const args = process.argv.slice(2), at = flag => args[args.indexOf(flag) + 1];
 if (!args.includes('--out') && !args.includes('--compare')) throw new Error('Use --out <path> or --compare <path>');
@@ -32,7 +31,6 @@ function frameText(frame) {
   const players = frame.players.map(p => { const copy = { ...p }; for (const key of DROPPED) delete copy[key]; return copy; });
   return canonical({ ...frame, players });
 }
-const mapOf = arena => { const map = structuredClone(arena.map); if (arena.graph) attachPortalGraph(map, structuredClone(arena.graph)); return map; };
 
 function chunker() {
   const chunks = [];
@@ -48,7 +46,7 @@ function chunker() {
 }
 
 async function botMatch(seed) {
-  const s = await createGame(seed, mapOf(fixture.arenas[seed]), content()), c = chunker();
+  const s = await createGame(seed, copyTraceArena(fixture.arenas[seed]), content()), c = chunker();
   try {
     const { match } = startGame(s);
     c.core(JSON.stringify(match.snapshot()));

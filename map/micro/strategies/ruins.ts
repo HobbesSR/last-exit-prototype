@@ -246,6 +246,10 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   const loot = placeExplicitLoot(brief, elements, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 320, Math.min(2, Math.max(1, rooms)), 4) },
     { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 200, 1, 6) },
+    ...(brief.parameters?.ammoLoot === true ? [
+      { id: 'ammo-canister', table: 'starter' as const, labels: ['ammo'], container: 'ammo-canister' as const, spots: ['alcove', 'hallway-end', 'cover'] as const },
+      { id: 'loose-ammo', table: 'starter' as const, labels: ['ammo'], spots: ['alcove', 'cover'] as const },
+    ] : []),
   ]);
   return builtRegion(brief, elements, loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates });
 }

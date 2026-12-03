@@ -36,7 +36,7 @@ test('the opt-in room records spent inputs and keeps the same actor through a li
   const { h, room, owner, dev, spectator, writer } = await optInRoom();
   try {
     const first = writer.frames[0];
-    assert.equal(writer.header.schema, 27);
+    assert.equal(writer.header.schema, 28);
     assert.equal(writer.header.setup.portalGraph, null);
     assert.equal(writer.header.botPlannerVersion, 1);
     assert.deepEqual(first.commands.map(c => c.type), ['join', 'start']);
@@ -264,7 +264,7 @@ test('the threaded host archives authored loot and the planner graph beside stor
     service.receive(owner, { type: 'finish' });
     await waitFor(events.get('saved').promise);
     const archive = readArchive(await readFile(path.join(dir, `${room.id}.json.gz`)));
-    assert.equal(archive.schema, 27);
+    assert.equal(archive.schema, 28);
     assert.ok(archive.setup.items.length > 0, 'the generated setup includes authored loot');
     assert.deepEqual(archive.setup.items, authoredItems);
     const { owner: graphOwner } = portalGraphOf(map);
@@ -328,6 +328,17 @@ test('a graph-backed replay rebuilds tick zero with the exact archived graph and
   assert.deepEqual(rebuilt.recordingSetup(), archive.setup, 'reconstruction uploads the same graph bytes');
 });
 
+test('schema 27 replay reconstruction translates the old firearm name', async t => {
+  const items = [{ id: 'authored-shotgun', kind: 'weapon', weaponType: 'shotgun', x: 300, y: 350 }];
+  const { archive } = await openingArchive(t, { items });
+  const legacy = JSON.parse(JSON.stringify({ ...archive, schema: 27 })
+    .replaceAll('"weaponType":"shotgun"', '"weaponType":"scattergun"'));
+  const match = await reconstructReplayStart(legacy);
+  t.after(() => match.dispose());
+  assert.deepEqual(match.recordingSetup(), archive.setup);
+  assert.equal(legacy.setup.items[0].weaponType, 'scattergun', 'archive stays in its stored form');
+});
+
 test('a graphless replay restores the opening seats and measurements and reports missing setup', async t => {
   const { archive, room, playerId } = await openingArchive(t);
   assert.equal(archive.setup.portalGraph, null);
@@ -346,7 +357,7 @@ test('a graphless replay restores the opening seats and measurements and reports
   // Schema 27 only adds container bodies (#1468), so a schema 26 archive still rebuilds; others are refused.
   const older = await reconstructReplayStart({ ...archive, schema: 26 });
   older.dispose();
-  for (const schema of [25, 28]) await assert.rejects(reconstructReplayStart({ ...archive, schema }), /Unsupported replay schema/);
+  for (const schema of [25, 29]) await assert.rejects(reconstructReplayStart({ ...archive, schema }), /Unsupported replay schema/);
   const priorRules = { ...archive, version: 'last-exit-0.8-physics' };
   assert.equal(recordingFit(priorRules), 'ok', 'stored frames remain playable across the rules change');
   await assert.rejects(reconstructReplayStart(priorRules), /Unsupported replay rules: last-exit-0\.8-physics/);

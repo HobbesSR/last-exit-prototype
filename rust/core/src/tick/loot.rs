@@ -46,7 +46,7 @@ pub fn draw_loot<'a>(
     labels: &[String],
 ) -> Option<(&'a str, &'a ItemDefinition)> {
     let mut pools = BTreeMap::<u8, Vec<(&str, &ItemDefinition)>>::new();
-    for (id, item) in &catalogue.0 {
+    for (id, item) in catalogue.iter() {
         if item.labels.iter().any(|label| labels.contains(label)) {
             pools.entry(item.tier).or_default().push((id, item));
         }
@@ -63,9 +63,7 @@ pub fn draw_loot<'a>(
         let first = weights.iter().position(|&w| w > 0.0)?;
         (0..first).rev().find(|&i| has_pool(i))? + 1
     };
-    let pool = pools.get_mut(&(tier as u8))?;
-    // By stable ID in UTF-16 code-unit order, as the TypeScript copy sorts.
-    pool.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+    let pool = pools.get(&(tier as u8))?;
     let roll = item_roll(seed, &format!("[\"{key}\",\"item\"]"));
     pool.get((roll * pool.len() as f64).floor() as usize)
         .copied()
@@ -77,13 +75,9 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
     let equipment = |kind, quality| Loot::Equipment(Equipment { kind, quality });
     match &item.tuning {
         ItemTuning::Weapon(weapon) => {
-            let kind = [
-                WeaponKind::Pistol,
-                WeaponKind::Rifle,
-                WeaponKind::Scattergun,
-            ]
-            .into_iter()
-            .find(|kind| kind.definition_id() == id)?;
+            let kind = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun]
+                .into_iter()
+                .find(|kind| kind.definition_id() == id)?;
             debug_assert!(catalogue.supports(EquipmentKind::Firearm { kind, rounds: 0 }));
             // A spawned weapon holds at most one full magazine when reloading is on, and nothing spills
             // beside it (17.8, slice 3 adoption answers); without reloading it holds the content's rounds.
@@ -105,6 +99,10 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
             Some(equipment(EquipmentKind::Stack { kind, count: 1 }, 1))
         }
         ItemTuning::Tool => None,
+        ItemTuning::Ammo { family, count } => Some(Loot::Ammo {
+            family: *family,
+            count: *count,
+        }),
     }
 }
 
@@ -133,7 +131,7 @@ mod tests {
         let rounds = |catalogue: &ItemCatalogue| match loot_of(
             catalogue,
             "pistol",
-            &catalogue.0["pistol"],
+            catalogue.get("pistol").unwrap(),
         ) {
             Some(Loot::Equipment(Equipment {
                 kind: EquipmentKind::Firearm { rounds, .. },

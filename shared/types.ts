@@ -96,10 +96,10 @@ export type Role = 'contestant' | 'gladiator';
 export type Kit = 'warden' | 'specter' | 'striker' | 'hook';
 export type Phase = 'live' | 'finished';
 export type PlayerStatus = 'active' | 'eliminated' | 'respawning' | 'escaped' | 'stranded' | 'transit';
-export type WeaponType = 'pistol' | 'rifle' | 'scattergun';
+export type WeaponType = 'pistol' | 'rifle' | 'shotgun';
 export type ItemKind = 'weapon' | 'med' | 'shield' | 'cell' | 'access' | 'ammo';
 /** L2 reserve rounds (14 "Reloading"); a weapon draws from exactly one family. */
-export type AmmoFamily = 'pistol' | 'rifle' | 'shell';
+export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med' | 'shield';
 export type TrapKind = 'mine' | 'turret' | 'flame' | 'spider';
 /** `window`, `pipe` and `hedge` block bodies but not sight or shots (`seeThrough`, 29). */
@@ -587,7 +587,7 @@ export interface Sensor extends Vec2 {
   id: SensorId;
 }
 /** How a container looks (17.8 LR8). The ammo canister waits for ammunition in the item catalogue (#1468). */
-export type ContainerKind = 'gun-case' | 'starred-case';
+export type ContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
 /**
  * A builder-placed loot container (F-24, #1468). A contestant opens it once, instantly, and it stays, shown open.
  * Its contents are rolled when it opens, from its named tier table at its position and the union of its labels (F-25).

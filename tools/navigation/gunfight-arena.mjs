@@ -8,7 +8,7 @@ import { HZ } from '../../shared/simulation.ts';
 const contents = (process.env.CONTENTS ?? 'content-8,content-9').split(',');
 const scatter = process.env.SCATTER ? { density: Number(process.env.SCATTER), seed: 7 } : undefined;
 // Each weapon at distances inside its content-8 range, the shooting sustained, for ten seconds, or one shot.
-const cases = [[2000, 'pistol'], [4000, 'pistol'], [7500, 'pistol'], [9500, 'rifle'], [11500, 'scattergun']];
+const cases = [[2000, 'pistol'], [4000, 'pistol'], [7500, 'pistol'], [9500, 'rifle'], [11500, 'shotgun']];
 const spans = [['sustained', undefined], ['10 s', 10 * HZ], ['one shot', 1]];
 console.log(`| Distance | Weapon | Content | ${spans.map(([name]) => name).join(' | ')} |`);
 console.log(`| ---: | --- | --- | ${spans.map(() => '---:').join(' | ')} |`);

@@ -31,8 +31,8 @@ core tick and use the same archive contract below. Default content is `content-1
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **26**
-and `minSchema` 20 (`minimumReaderForMatch`, `RELATIONAL_SCHEMA`). Since #901, archives are stored as lines
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **28**
+and `minSchema` 28 (`minimumReaderForMatch`, `AMMO_NAMES_SCHEMA`). Since #901, archives are stored as lines
 with delta frames ([Schema 17](#schema-17-lines-and-delta-frames-901)), which no older reader can
 read, and schema 18 (#948, #949) drops dead recorded fields (`Player.path`,
 `GameMap.{modules,nodes,routes,streets}`, `physics.{profile,settings,world.pending}`) while remaining
@@ -46,11 +46,12 @@ Storage-only changes must preserve frozen gameplay fixtures.
 ## Schema 27: loot containers (#1468)
 
 A frame's physics bodies may include loot containers. Their owner is `{ kind: 'container', containerId, variant, opened }`,
-with `containerId` the container's number in map order and `variant` `gun-case` or `starred-case`. A recording's map
+with `containerId` the container's number in map order and `variant` `gun-case` or `starred-case`. Schema 28 adds
+`ammo-canister` to the variants. A recording's map
 keeps `GameMap.containers`, including each container's table and labels, which the live public payload withholds. The
 change is additive, so the reader floor stays 20. A reader built before it shows a container as an unowned prop body.
-Replay reconstruction (`server/replay-start.js`) accepts schemas 26 and 27 (`CORE_FRAMES_SCHEMA` up to
-`TICK_RECORDING_SCHEMA`). A schema 26 archive holds no containers, so its frames are unchanged under 27.
+Replay reconstruction (`server/replay-start.js`) accepts schemas 26 through 28. It translates the legacy
+ammo family and shotgun names on reconstruction while playback retains the original stored frames.
 
 ## Schema 26: frames from the core's output (#1344)
 
@@ -319,6 +320,7 @@ The schema history, with the sections that explain each step:
 
 | Schema | Added | `minSchema` written |
 | --- | --- | --- |
+| 28 | Ammo families pistol, automatic and shotgun, the shotgun weapon ID and ammo-canister variant (#1487) | 28 |
 | 27 | Loot container bodies and the map's containers (#1468) | unchanged |
 | 26 | Frames built from the core's output: fixed player field order, no receive-boundary internals (#1344) | unchanged |
 | 25 | Exact planner portal graph in `setup.portalGraph` (#1284) | unchanged |

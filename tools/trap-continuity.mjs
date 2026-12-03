@@ -12,7 +12,7 @@ import { deserialize } from 'node:v8';
 import { gunzipSync } from 'node:zlib';
 import { createGame, disposePhysics, step, snapshot, stateOf, playerView } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
+import { copyTraceArena } from '../tests/characterization-physics-scenarios.js';
 
 const args = process.argv.slice(2), at = flag => args[args.indexOf(flag) + 1];
 if (!args.includes('--out') && !args.includes('--compare')) throw new Error('Use --out <path> or --compare <path>');
@@ -22,8 +22,7 @@ const MAX_TICKS = 4000;
 const PROJECTION_VERSION = 2;
 
 async function trace(seed) {
-  const arena = fixture.arenas[seed], map = structuredClone(arena.map);
-  attachPortalGraph(map, structuredClone(arena.graph));
+  const map = copyTraceArena(fixture.arenas[seed]);
   map.traps = map.items.filter((_, i) => i % 3 === 0).map((item, i) => {
     const kind = KINDS[i % 4], trap = { id: `trap-${i}`, kind, x: item.x, y: item.y, heading: 0, offset: 0, cooldown: 0 };
     if (kind === 'spider') Object.assign(trap, { homeX: item.x, homeY: item.y });

@@ -170,12 +170,14 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'
       : rolled.kind === 'consumable' ? (rolled.id === 'medkit' ? 'med' : 'shield')
+      : rolled.kind === 'ammo' ? 'ammo'
       : undefined;
     if (!itemKind) continue;
     context.place(spot.x, spot.y, itemKind, {
       tier: rolled.tier,
       ...(rolled.kind === 'weapon' ? { weaponType: rolled.id } : {}),
       ...(rolled.kind === 'battery' ? { charge: 0 } : {}),
+      ...(rolled.kind === 'ammo' ? { family: rolled.family, count: rolled.count } : {}),
       ...(spot.buildingId ? { buildingId: spot.buildingId } : {}),
       ...(spot.nodeId ? { nodeId: spot.nodeId } : {}),
     }, 0);

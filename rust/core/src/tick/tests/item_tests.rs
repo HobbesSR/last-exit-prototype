@@ -3,8 +3,8 @@ use super::*;
 fn enable_reloading(items: &mut ItemRules) {
     for (kind, family, capacity, reload_ticks) in [
         (WeaponKind::Pistol, AmmoFamily::Pistol, 12, 20),
-        (WeaponKind::Rifle, AmmoFamily::Rifle, 30, 30),
-        (WeaponKind::Scattergun, AmmoFamily::Shell, 6, 30),
+        (WeaponKind::Rifle, AmmoFamily::Automatic, 30, 30),
+        (WeaponKind::Shotgun, AmmoFamily::Shotgun, 6, 30),
     ] {
         items.catalogue.weapon_mut(kind).magazine = Some(MagazineTuning {
             family,
@@ -562,7 +562,7 @@ fn reload_completes_before_fire_and_matching_drops_win_over_new_reloads() {
             reload: true,
             attack: true,
             slot: Some(1),
-            drop_ammo: Some((AmmoFamily::Rifle, 5)),
+            drop_ammo: Some((AmmoFamily::Automatic, 5)),
             ..Input::default()
         },
     );
@@ -831,7 +831,7 @@ fn a_utility_charge_is_spent_before_damage_and_heal_merge() {
         );
     }
     let mut rules = Combat::default();
-    rules.items.catalogue.0.get_mut("medkit").unwrap().tuning =
+    rules.items.catalogue.get_mut("medkit").unwrap().tuning =
         ItemTuning::Consumable(ConsumableDefinition {
             amount: 35.0,
             stack_capacity: 3,
@@ -1092,7 +1092,7 @@ fn death_drops_every_reserve_family_and_the_magazines_and_ends_a_reload() {
             count: 40,
         },
         Loot::Ammo {
-            family: AmmoFamily::Shell,
+            family: AmmoFamily::Shotgun,
             count: 9,
         },
     ] {

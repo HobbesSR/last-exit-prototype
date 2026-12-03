@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createGame, currentViews, disposePhysics, joinGame, setInput, snapshot, stateOf } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
+import { canonicalItemNames } from '../shared/equipment.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { attachPortalGraph, portalGraphOf } from '../shared/navigation/portal-graph.ts';
@@ -33,15 +34,17 @@ export const arenaFor = seed => {
 export const traceArenas = () => Object.fromEntries(seeds.map(seed => [seed, arenaFor(seed)]));
 
 /** A fresh copy of a stored arena's map, carrying its own copy of the portal graph. */
-function mapOf(arena) {
+export function copyTraceArena(arena) {
   const map = structuredClone(arena.map);
+  // The stored arena predates schema 28. Translate the input while keeping the captured evidence intact.
+  map.items = map.items.map(canonicalItemNames);
   if (arena.graph) attachPortalGraph(map, structuredClone(arena.graph));
   return map;
 }
 
 /** One whole bot match: a digest per 100 ticks over every snapshot and three projections. */
 export async function botTrace(seed, arena, observe = () => {}, prepareMap = map => ({ map })) {
-  const { map, release, navigation } = await prepareMap(mapOf(arena)), chunks = [];
+  const { map, release, navigation } = await prepareMap(copyTraceArena(arena)), chunks = [];
   let s;
   try {
     s = await createGame(seed, map, content());
@@ -103,7 +106,7 @@ function place(s, boundary, p, target, fits = () => true) {
  * player stands still, and the arena's loot and traps are cleared so only the script acts.
  */
 export async function scriptedTrace(arena, observe = () => {}) {
-  const s = await createGame(4217, mapOf(arena), content()), frames = [];
+  const s = await createGame(4217, copyTraceArena(arena), content()), frames = [];
   try {
     const p = joinGame(s, 'human', 'contestant', 'warden', 'Characterization');
     const hunter = joinGame(s, 'hunter', 'gladiator', 'hook', 'Hook');

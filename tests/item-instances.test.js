@@ -183,7 +183,7 @@ test('recording roundtrip and backward seeks retain exact item-instance frames',
   const header = { id: 'item-roundtrip', version: s.version, contentId: s.content.id,
     schema: SCHEMA, minSchema: minimumReaderForMatch(), seed: s.seed,
     hz: 20, createdAt: 1, map: structuredClone(map) };
-  assert.equal(header.minSchema, 20, 'relational records need a schema-20 reader');
+  assert.equal(header.minSchema, SCHEMA, 'ammo and weapon names require the current reader');
   assert.equal(recordingFit(header), 'ok');
   assert.equal(recordingFit({ ...header, schema: 10, minSchema: 10 }), 'ok');
   const output = new Writable({ write(chunk, _encoding, next) { chunks.push(Buffer.from(chunk)); next(); } });

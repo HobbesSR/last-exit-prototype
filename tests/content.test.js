@@ -58,20 +58,20 @@ test('compatibility exports are detached copies of the shipped tables', () => {
   assert.deepEqual(WEAPONS, shipped.weapons);
   assert.deepEqual(KITS, shipped.kits);
   assert.deepEqual([DURATION, CELL_CHARGE_TICKS, GLADIATOR_RESPAWN_TICKS, HAZARD_GRACE_TICKS], [shipped.durationTicks, shipped.cellChargeTicks, shipped.gladiatorRespawnTicks, shipped.hazardGraceTicks]);
-  assert.ok(!Object.isFrozen(WEAPONS.scattergun.spread), 'standalone callers may still edit them');
+  assert.ok(!Object.isFrozen(WEAPONS.shotgun.spread), 'standalone callers may still edit them');
   const existing = game();
   const saved = structuredClone({ WEAPONS, KITS });
   try {
-    WEAPONS.pistol.damage = 999; WEAPONS.scattergun.spread.push(1); WEAPONS.scattergun.spread[0] = 5;
+    WEAPONS.pistol.damage = 999; WEAPONS.shotgun.spread.push(1); WEAPONS.shotgun.spread[0] = 5;
     KITS.warden.cooldown = 1; KITS.specter.name = 'Changed';
     for (const id of ['content-6', CONTENT_ID]) {
       const content = contentById(id);
       assert.equal(content.weapons.pistol.damage, 10, id);
-      assert.deepEqual(content.weapons.scattergun.spread, [-0.18, -0.09, 0, 0.09, 0.18], id);
+      assert.deepEqual(content.weapons.shotgun.spread, [-0.18, -0.09, 0, 0.09, 0.18], id);
       assert.equal(content.kits.warden.cooldown, 110, id);
       assert.equal(content.kits.specter.name, 'Specter', id);
     }
-    assert.deepEqual(existing.content.weapons.scattergun.spread, [-0.18, -0.09, 0, 0.09, 0.18], 'nor a match already created');
+    assert.deepEqual(existing.content.weapons.shotgun.spread, [-0.18, -0.09, 0, 0.09, 0.18], 'nor a match already created');
     assert.equal(game().content.kits.warden.cooldown, 110, 'nor one created afterwards');
   } finally {
     for (const [name, table] of Object.entries({ WEAPONS, KITS })) for (const key of Object.keys(table)) table[key] = saved[name][key];

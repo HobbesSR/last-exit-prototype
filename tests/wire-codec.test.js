@@ -110,7 +110,7 @@ test('families a short bot match never sends round-trip exactly', async () => {
   state.effects = [{ id: 9, x: 41.62, y: 3134, kind: 'slash', radius: 30, life: 12 }];
   state.self = { ...state.self, hp: 87.04, shield: 12.5, heading: -2.5, lastSeq: -1, inputMargin: -3, inputStalled: 2,
     inventory: [null, { id: 4, kind: 'weapon', weaponType: 'rifle', ammo: 30, quality: 2 }, null], selectedSlot: 1,
-    reserves: { pistol: 12, shell: 0 }, reload: { slot: 1, until: 1234.5 }, charging: 'station-3',
+    reserves: { pistol: 12, shotgun: 0 }, reload: { slot: 1, until: 1234.5 }, charging: 'station-3',
     heard: [{ x: 120, y: 360, tick: 50, until: 70 }] };
   const message = { type: 'state', state };
   assert.deepEqual(roundTrip(message), message);
