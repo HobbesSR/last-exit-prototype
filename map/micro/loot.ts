@@ -67,9 +67,10 @@ const DIRS = [
 
 /**
  * How many times denser loot is than the area quotas builders state (#1468 slice 3, 17.8): Corey chose 4×
- * over slice 2's density. A stand-in until a region's accepted area sets its loot target (#1483).
+ * over slice 2's density, then about half of that after the 2026-12-03 playtest (#1531). A stand-in until a
+ * region's accepted area sets its loot target (#1483).
  */
-export const LOOT_DENSITY = 4;
+export const LOOT_DENSITY = 2;
 
 /**
  * Temporary area-scaled quota helper (#1468): maps a region's cell area to a bounded site count

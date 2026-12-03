@@ -184,6 +184,7 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
   const loot = placeExplicitLoot(brief, elements, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 320, 1, 2) },
     { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 4) },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ], { coreElements });
 
   return builtRegion(brief, elements, loot, coreElements);

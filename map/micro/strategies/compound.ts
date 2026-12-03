@@ -345,6 +345,7 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
     { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: areaLootCount(brief.cells.length, 450, 2, 4) },
     { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 8) },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'] },
   ]);
   return builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length });
 }

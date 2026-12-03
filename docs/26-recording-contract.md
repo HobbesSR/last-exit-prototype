@@ -27,7 +27,7 @@ stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
 core tick and use the same archive contract below. Default content is `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
-`last-exit-0.11-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
+`last-exit-0.12-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
@@ -228,7 +228,7 @@ update carries independent unchanged-gameplay/private-PhysicsWorld evidence.
 ## Physics rules version (#921)
 
 Every match built by `createGame` records the current physics rules version,
-`last-exit-0.11-physics`, and requires `actorPhysics`, `itemInstances`, `worldPhysics`,
+`last-exit-0.12-physics`, and requires `actorPhysics`, `itemInstances`, `worldPhysics`,
 `hook`, `kits.hook` and `dynamicNavigation: true` (#976); legacy-mover matches recorded
 `last-exit-0.7`. Earlier schema 10+ recordings retain whichever physics features their content
 selected, identified in the header's content ID. Recordings written before
@@ -262,8 +262,15 @@ For #1531, the rules version advances from `last-exit-0.10-physics` to `last-exi
 masses and ground damping are not pinned by content (`shared/simulation/containers.ts`), so they can change a resimulated
 trace of an older content set. Floor drag now scales each loose body's own damping instead of a per-class profile from
 the setup; every shipped body's own damping equals its old profile, so that change alone moves no trace. `content-15`
-adopts stage 5's weapon tiers and replaces medkit, shield and battery tiers. Reconstruction requires
+adopts stage 5's weapon tiers and replaces medkit, shield and battery tiers. Reconstruction required
 `last-exit-0.11-physics`; schemas and the wire are unchanged.
+
+#1531's builders' PR advances it again, to `last-exit-0.12-physics`: the container bodies grow (gun case 52×38, ammo
+canister 36×32, starred case 64×44), and reconstruction builds a container from today's extents for its kind, so a
+`last-exit-0.11-physics` archive with containers would fail its opening-frame comparison
+(`server/replay-start.js`). The archived map keeps each container's kind and place, not its size, so the version is
+what tells the two apart (review 1305). Reconstruction requires `last-exit-0.12-physics`; schemas and the wire are
+unchanged.
 
 Before #921, without a P2 character profile the explicit experimental factory pinned
 `last-exit-0.8-physics-1`; normal matches

@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.11-physics` rules: the physics engine, described in the
+`content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -361,7 +361,10 @@ Containers (below) roll through the resolver when opened. Builders place every l
 
 A map may place loot containers (`GameMap.containers`): a `gun-case`, a larger `starred-case`,
 or an `ammo-canister` (17.8 LR8), each naming a tier table and loot labels. `depot` and `ruins`
-place `ammo-canister` containers and naked ammo points by default (#1487, #1463). A container is a pushable floor body, not an item. Actors push it and blasts move it,
+place `ammo-canister` containers by default (#1487, #1463), and every builder with a naked `supply` site also places a
+naked ammo point (`loose-ammo`, #1531). Builders state explicit loot counts at `LOOT_DENSITY` 2, half of slice 3's 4×
+(#1531, `map/micro/loot.ts`). Each container kind is larger in both dimensions than any item it can spill as drawn
+(about 27 by 34 with a weapon's tier pips): gun case 52×38, ammo canister 36×32, starred case 64×44 (#1531). A container is a pushable floor body, not an item. Actors push it and blasts move it,
 like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hooks or to placement
 clearance, so its own contents can land where it stands. Its body dimensions, mass and damping are
 placeholders (`shared/simulation/containers.ts`): its mass is a fraction of an actor's (canister 1/8, gun case 1/4, starred case 1/2), and its damping (12) lets a shoved case slide

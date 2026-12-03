@@ -266,6 +266,7 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   const loot = placeExplicitLoot(brief, elements, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 400, 1, 3) },
     { id: 'supply', table: 'general', labels: ['battery', 'consumable'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 2, 6) },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ]);
   return builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates });
 }

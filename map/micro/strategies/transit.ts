@@ -152,7 +152,8 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
   const { elements } = cover;
   const coreElements = warps.map(point => ({ kind: 'warp' as const, ...point }));
   const loot = brief.cells.length >= 36
-    ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) }], { coreElements, avoid: standingRoom(sites) })
+    ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) },
+      { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] }], { coreElements, avoid: standingRoom(sites) })
     : [];
 
   return builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {});
