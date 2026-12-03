@@ -74,8 +74,8 @@ const LOCATIONS = {
   effect: v => v.effects ?? [],
   event: v => v.events ?? [],
 };
-// Numeric fields named like IDs that are not match-wide counters: authored prop slots (24.4).
-const NOT_COUNTERS = new Set(['propId']);
+// Numeric fields named like IDs that are not match-wide counters: authored prop and container slots (24.4).
+const NOT_COUNTERS = new Set(['propId', 'containerId']);
 const ID_LIKE = /^(id|a|b)$|Id$/;
 
 function declared(view) {

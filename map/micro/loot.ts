@@ -206,8 +206,10 @@ export function createLootField(
 
   const obstacleIndex = indexShapes(obstacles, size);
   const gateIndex = indexShapes(gateShapes, size);
-  // Containers and naked items must stay clear of doorway swing/threshold areas so gates still close.
+  // Containers and naked items must stay clear of doorway swing/threshold areas so gates still close;
+  // containers also stay clear of doorway aprons so they do not seal narrow aisles behind a door.
   const gateClearIndex = indexShapes(gateShapes.map(g => padRect(g, size * 0.45)), size);
+  const containerGateClearIndex = indexShapes(gateShapes.map(g => padRect(g, size * 0.95)), size);
   const approaches = brief.portals.length >= 2 ? portalApproaches(brief, brief.type) : singlePortalApproaches(brief);
   const approachIndex = indexShapes(approaches, size);
   const avoidShapes: Shape[] = [
@@ -415,7 +417,7 @@ export function createLootField(
     const shape = siteFootprint(x, y, container, lootRadius);
     if (!mask.contains(shape)) return false;
     if (overlapsIndexed(obstacleIndex, shape, size)) return false;
-    if (overlapsIndexed(gateClearIndex, shape, size)) return false;
+    if (overlapsIndexed(container ? containerGateClearIndex : gateClearIndex, shape, size)) return false;
     if (overlapsIndexed(approachIndex, shape, size)) return false;
     if (overlapsIndexed(avoidIndex, shape, size)) return false;
     return true;

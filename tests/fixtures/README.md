@@ -3,7 +3,7 @@
 ## Physics behavior baseline (#920)
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the live engine does: `content-7` matches under
-`last-exit-0.9-physics`, built by `createGame`. It is `v8.serialize` of
+`last-exit-0.10-physics`, built by `createGame`. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 
@@ -12,7 +12,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 3,206 ticks and seed 4217 runs 3,254.
+  Seed 9 runs 4,696 ticks and seed 4217 runs 10,998.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -25,11 +25,23 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1476-opening-loot-asleep` captures #1476 under `last-exit-0.9-physics`.
-Opening map loot now enters asleep and live capacity is 2,048. This standalone recapture lets
-#1468 slice 3 validate its large maps ahead of #1463. The 20 scripted captures match the old
-fixture after normalizing the rules version. Both bot traces differ, and their match lengths and
-stored arenas match the preceding capture. The arenas' serialized SHA-256 is
+Current checkpoint `1463-f64-tool-slot-ammo` captures the #1463 batch under `last-exit-0.10-physics`
+with refreshed stored arenas (`types-69`, `chain-live-4`): #1468 slice 3 explicit containers and
+naked loot points plus #1487's `ammo-canister` and naked ammo sites in `depot` and `ruins`, #1487's
+`shotgun` rename and authored catalogue draw order, #1475's `rapier2d-f64` engine, `claims` gate-body
+timing (`ClaimStage::bodies.sync_gate` before `Placement`), retired `SweptMap` and `CollisionMap`,
+and `exact` wire body poses (`WIRE_VERSION = 16`). All 20 scripted labels were re-checked on the
+refreshed seed 4217 arena. The arenas' serialized SHA-256 is
+`7672e6fc5c6d488a8d3d74564bfd93d3b14c095cd48badb74f405c1dd7920764`. Gzip SHA-256
+`a71aab9580bb3f4e8f3abb0d44843ea9af279215e7ce3b10810830f1b5df520e`. Scripted JSON
+SHA-256 `4f95713e803b413249ebf6be735bd7a59127d16a704377b6eae821e44cd451c5`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1463-f64-tool-slot-ammo --refresh-arenas`.
+
+Previous checkpoint `1476-opening-loot-asleep` captured #1476 under `last-exit-0.9-physics`.
+Opening map loot entered asleep and live capacity rose to 2,048, letting
+#1468 slice 3 validate its large maps ahead of #1463. The 20 scripted captures matched the preceding
+fixture after normalizing the rules version. Both bot traces differed, and their match lengths (3,206 and 3,254 ticks) and
+stored arenas matched the preceding capture. The arenas' serialized SHA-256 was
 `be9ea312c4da5f9b390e49da96e9f724fc09f9fd9e5ebe8c99c764d9303a9ee5`. Gzip SHA-256
 `55bf7f4d324e4c305d1f9b8c2429ee59a5a4189e53d0c584f849fabb03d88bbc`. Scripted JSON
 SHA-256 `214cf3ecbe9477bc37d1d9067ee3e5ac14da9342a2533b159a0bcba6fe5544ba`.
@@ -118,7 +130,7 @@ as `v8.serialize({ map, graph })` gzipped (the graph holds typed arrays). Room a
 play on it through `generatedMap(9)` (`tests/helpers/room-harness.js`) instead of building a map
 (31, "Test arenas"). It is not a behaviour baseline: `tests/slow/room-arena.test.js` fails when it
 is no longer seed 9's map, and the change that moved the map recaptures it with
-`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for #1487's shotgun rename and the switch from ID sorting to authored catalogue order; previously for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
+`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for the #1463 batch (`types-69`, `chain-live-4`, `content-14`: #1487's `shotgun` rename, authored catalogue draw order, `ammo-canister` and naked ammo sites in `depot` and `ruins`, and reloading + #1462's dedicated tool slot); previously for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
 
 ## Focused compound siting input (#340)
 

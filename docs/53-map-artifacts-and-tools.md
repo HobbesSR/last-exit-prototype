@@ -151,14 +151,13 @@ Four more entries are macro alone at the larger authored sizes (`macro-24x12` an
 `macro-36x18`, seeds `size-24-1`, `size-24-2`, `size-36-1` and `size-36-2`, `stages: 'macro'`): the Layout and macro's views
 through the briefs, with nothing built (`generateMacro` in `map/chain.ts`; #821). What builders
 make of those sizes is checked from stored briefs instead (31).
-The current baseline provenance is commit `ed76d82b4df260d2e3cf92943229763cc19f35be`, captured
-2026-12-02 under Node v24.15.0 in 508 s: #1468 slice 3's loot adoption under `types-68`. Explicit
-containers and naked spawn points are the only loot, at 4× slice 2's density, and zones and params
-no longer carry a loot chance. Layout, zones and briefs move on all 228 entries (the retired
-`lootChance` and `lootTierStep`). Results and built move on the 224 that build, and the report on 222.
-Declared grid, resolved layout, regions and proof move nowhere, so placement is unchanged. The
-previous capture, `84d2553` (2026-11-09), was the sparse-sides and lighting adoption batch (#895,
-42.44) under `types-67`. A full lookup is still the pinned seed set; `npm test` pins its quick cases against this
+The current baseline provenance is commit `31efc380a1bc7d6f0edb9cc65425a241453e6617`, captured
+2026-12-03 under Node v24.15.0 in 497 s: #1487's default ammo sources under `types-69` (#1463 batch).
+`depot` and `ruins` now place `ammo-canister` containers and naked `ammo` spawn points unconditionally.
+`results` moves on all 224 entries that build (`build: 'types-69'`), `built` and `report` move on 161,
+and all macro views (`layout`, `declaredGrid`, `resolved`, `regions`, `proof`, `zones`, `briefs`) move
+nowhere. The previous capture, `ed76d82b4df260d2e3cf92943229763cc19f35be` (2026-12-02), was #1468 slice 3's
+loot adoption under `types-68`. A full lookup is still the pinned seed set; `npm test` pins its quick cases against this
 file.
 - Each map's two objects, the Layout and the region results, and every view
   `mapViews` gives (the declared grid, the resolved layout, the regions, the

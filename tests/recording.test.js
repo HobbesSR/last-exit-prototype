@@ -12,7 +12,7 @@ const playable = { map: { obstacles: [{ id: 'o0' }] } };
 // Recordings from before schema 10 (pre-chain-map and pre-physics) are refused, while supported
 // schemas keep playing with whatever roster their frames record without substituting defaults.
 test('pre-physics and pre-chain-map schemas are refused, and supported schemas retain their recorded roster', () => {
-  const content = contentById('content-7');
+  const content = defaultContent();
   const game = createGameRecord(9, generatedMap(), { ...content, roster: { ...content.roster, gladiators: content.roster.gladiators.slice(0, 2) } });
   const state = JSON.parse(JSON.stringify(snapshot(game)));
   for (const oldSchema of [undefined, 0, 3, 4, 9]) {
