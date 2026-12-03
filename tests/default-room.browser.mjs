@@ -34,17 +34,40 @@ try {
   const slot = index => page.locator(`#equipment-slots button[data-slot="${index}"]`);
   const tierColour = index => slot(index).evaluate(button => button.style.getPropertyValue('--weapon-tier-colour'));
   assert.equal(await tierColour(0), '#6239DC', 'the starter weapon shows tier 1 in its inventory slot');
+  assert.equal(await slot(0).locator('.slot-tier-pips i').count(), 1, 'the starter weapon shows one tier pip');
   await page.getByRole('button', { name: 'Move or merge selected item', exact: true }).click();
   await slot(3).click();
   await page.waitForFunction(() => window.arenaDebug().me.inventory[3]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 3);
   assert.equal(await tierColour(3), '#6239DC', 'the tier accent follows the weapon to its new slot');
   assert.equal(await tierColour(0), '', 'moving the weapon clears the source slot accent');
+  assert.equal(await slot(3).locator('.slot-tier-pips i').count(), 1, 'the pip follows the weapon');
+  assert.equal(await slot(0).locator('.slot-tier-pips i').count(), 0, 'the source slot clears its pip');
   await page.getByRole('button', { name: 'Drop selected', exact: false }).click();
   await page.waitForFunction(() => window.arenaDebug().me.inventory[3] === null, null, { timeout: 8000 });
   assert.equal(await tierColour(3), '', 'dropping the starter weapon clears the slot accent');
+  assert.equal(await slot(3).locator('.slot-tier-pips i').count(), 0, 'dropping clears the pip');
   const frame = match.snapshot(), dropped = frame.items.find(item => item.droppedBy === me);
   assert.ok(dropped, 'the dropped weapon is on the ground');
   assert.ok(frame.bodies.some(body => body.owner.kind === 'item' && body.owner.itemId === dropped.id), 'and has a physics body');
+  const pipCounts = await page.evaluate(async () => {
+    const { drawItems } = await import('/frame-drawing.js');
+    const counts = [];
+    for (const lod of ['low', 'medium', 'full']) {
+      for (let quality = 1; quality <= 5; quality++) {
+        let colour, pips = 0;
+        const graphics = new Proxy({}, { get: (_, method) => (...args) => {
+          if (method === 'fillStyle') colour = args[0];
+          if (method === 'fillRect' && colour === 0xffffff && args[2] === 2 && args[3] === 3) pips++;
+        } });
+        drawItems(graphics, graphics, [{ id: 'weapon', kind: 'weapon', quality, x: 0, y: 0 }], new Map(), {
+          nearView: () => true, lit: () => true, lowLod: lod === 'low', medLod: lod === 'medium', now: 0,
+        });
+        counts.push(pips);
+      }
+    }
+    return counts;
+  });
+  assert.deepEqual(pipCounts, [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5], 'ground pickups show their tier at every detail level');
   assert.deepEqual(errors, []);
   console.log('Default physics browser checks passed');
   await page.close();

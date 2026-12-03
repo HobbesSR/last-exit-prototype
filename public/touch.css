@@ -8,6 +8,7 @@
 #equipment-slots button{position:relative;min-width:64px;height:52px;padding:6px;border:1px solid #718f98;background:#1c3039eb;border-radius:5px;font-size:10px;touch-action:manipulation}
 #equipment-slots :is(svg,.slot-art){width:27px;height:27px;display:block;margin:0 auto 8px}
 #equipment-slots button{box-shadow:inset 0 3px var(--weapon-tier-colour, transparent)}
+.slot-tier-pips{position:absolute;left:4px;bottom:3px;display:flex;gap:2px}.slot-tier-pips i{width:3px;height:4px;background:#fff;border-radius:1px}
 .slot-number{position:absolute;left:4px;top:3px;font-size:9px;color:#a8b9bd}.slot-count{position:absolute;right:4px;bottom:2px;font-size:10px}
 #equipment-slots button.move-source{border:2px dashed #8de0ee}
 #equipment-slots button{touch-action:none}
