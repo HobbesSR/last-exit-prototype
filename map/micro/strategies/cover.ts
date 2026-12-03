@@ -160,7 +160,7 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
       ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 450, 1, 3) }]
       : []),
     ...(brief.cells.length >= 144 || (brief.cells.length >= 24 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35)
-      ? [{ id: 'supply', table: 'general' as const, labels: ['weapon', 'consumable', 'battery'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: areaLootCount(brief.cells.length, 220, 1, 5) }]
+      ? [{ id: 'supply', table: 'general' as const, labels: ['weapon', 'consumable', 'battery'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: areaLootCount(brief.cells.length, 220, 1, 5) }, { id: 'loose-ammo', table: 'starter' as const, labels: ['ammo'], spots: ['alcove', 'cover'] as const, minEnclosure: 1 }]
       : []),
   ]);
   return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };

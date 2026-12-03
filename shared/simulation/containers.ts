@@ -6,13 +6,15 @@ import type { Container, ContainerId, ContainerKind } from '../types.ts';
 // when it opens (`rust/core/src/tick/loot.rs`).
 
 /**
- * Each kind's body, as half extents and material. PLACEHOLDERS: the values are guesses sized against the crate prop
- * (`worldPhysics.prop`, hx 24, hy 12, mass 2), to be tuned by whoever draws and plays them. No test asserts them.
+ * Each kind's body, as half extents and material. PLACEHOLDERS, to be tuned by whoever draws and plays them; no test
+ * asserts them. Builders fit container sites to these extents (`map/micro/loot.ts`), so a size change moves generation.
+ * After Corey's 2026-12-03 playtest (#1531, 17.8), each kind is larger in both dimensions than any item it can spill as
+ * drawn: a 24-unit tile with its border, and a weapon's tier pips below it, about 27 by 34.
  */
 export const CONTAINER_BODIES: Readonly<Record<ContainerKind, { hx: number; hy: number; mass: number; friction: number; linearDamping: number; angularDamping: number }>> = {
-  'gun-case': { hx: 18, hy: 8, mass: 1.5, friction: 0.4, linearDamping: 2, angularDamping: 2 },
-  'ammo-canister': { hx: 12, hy: 9, mass: 1.5, friction: 0.4, linearDamping: 2, angularDamping: 2 },
-  'starred-case': { hx: 26, hy: 12, mass: 3, friction: 0.4, linearDamping: 2, angularDamping: 2 },
+  'gun-case': { hx: 26, hy: 19, mass: 1.5, friction: 0.4, linearDamping: 2, angularDamping: 2 },
+  'ammo-canister': { hx: 18, hy: 16, mass: 1.5, friction: 0.4, linearDamping: 2, angularDamping: 2 },
+  'starred-case': { hx: 32, hy: 22, mass: 3, friction: 0.4, linearDamping: 2, angularDamping: 2 },
 };
 
 /** A container's body spec at its authored place: a dynamic box in the prop collision group. */

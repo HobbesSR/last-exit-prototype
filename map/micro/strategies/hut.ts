@@ -262,7 +262,7 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   const loot = placeExplicitLoot(brief, elements, [
     ...(multiRoom ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }] : []),
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: multiRoom ? areaLootCount(brief.cells.length, 450, 1, 3) : Math.max(1, Math.min(sites.length, areaLootCount(brief.cells.length, 240, 1, 3))) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 6) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 6) }, { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'] },
   ]);
   return builtRegion(brief, elements, loot);
 }

@@ -357,7 +357,10 @@ Containers (below) roll through the resolver when opened. Builders place every l
 
 A map may place loot containers (`GameMap.containers`): a `gun-case`, a larger `starred-case`,
 or an `ammo-canister` (17.8 LR8), each naming a tier table and loot labels. `depot` and `ruins`
-place `ammo-canister` containers and naked ammo points by default (#1487, #1463). A container is a pushable floor body, not an item. Actors push it and blasts move it,
+place `ammo-canister` containers by default (#1487, #1463), and every builder with a naked `supply` site also places a
+naked ammo point (`loose-ammo`, #1531). Builders state explicit loot counts at `LOOT_DENSITY` 2, half of slice 3's 4×
+(#1531, `map/micro/loot.ts`). Each container kind is larger in both dimensions than any item it can spill as drawn
+(about 27 by 34 with a weapon's tier pips): gun case 52×38, ammo canister 36×32, starred case 64×44 (#1531). A container is a pushable floor body, not an item. Actors push it and blasts move it,
 like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hooks or to placement
 clearance, so its own contents can land where it stands. Its body dimensions and mass are
 placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps

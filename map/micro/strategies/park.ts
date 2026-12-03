@@ -232,7 +232,7 @@ export function buildPark(brief: RegionBrief): BuiltRegion {
         ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 500, 1, 3) }]
         : []),
     ...(brief.cells.length >= 144 || (brief.cells.length >= 36 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35)
-      ? [{ id: 'supply', table: 'general' as const, labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: areaLootCount(brief.cells.length, 220, 1, 6) }]
+      ? [{ id: 'supply', table: 'general' as const, labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: areaLootCount(brief.cells.length, 220, 1, 6) }, { id: 'loose-ammo', table: 'starter' as const, labels: ['ammo'], spots: ['alcove', 'cover'] as const, minEnclosure: 1 }]
       : []),
   ]);
   return builtRegion(brief, elements, loot, [], { trees, clumps, ...(pocket.envelope ? { pockets: 1 } : {}), ...(grown ?? {}) });

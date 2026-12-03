@@ -344,7 +344,7 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
   const placed = [...canvas.elements];
   const loot = placeExplicitLoot(brief, placed, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 550, 1, 3) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 8) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 8) }, { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ]);
   return builtRegion(brief, placed, loot, [], { barriers: barriers.length, posts, designed, infillCrates });
 }
