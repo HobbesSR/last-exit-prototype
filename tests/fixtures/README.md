@@ -123,7 +123,7 @@ is no longer seed 9's map, and the change that moved the map recaptures it with
 ## Focused compound siting input (#340)
 
 `compound-340-brief.json.gz` is a separate diagnostic input, not a behavior
-baseline. It captures the exact `compound@336,342` brief from
+baseline. Its source is the `compound@336,342` brief from
 `generate('issue330-before-36x18', {mode:'game', zoneWidth:36, zoneHeight:18})`
 at `c8c87b1d9adbc045e4d51a6a88a9c6ef048a0451`, `types-25`.
 The SHA-256 of `JSON.stringify(brief)` is
@@ -142,6 +142,7 @@ to inspect the original constrained input. The frozen fixture below is unchanged
 the 312 `military-quarter` compound slots adopt the existing inward variants.
 It preserves the original ID, seed, ownership, portals, zones and hints; internal
 guarantees deliberately change from 586 to zero, allowing 10,856 fill cells.
+For #1468, the unused zone `lootChance` field was removed from this brief too.
 Its serialized-brief SHA-256 is
 `822e0ef5a3258cd37da71adfad03868065804a225d53b589676ccac30b63b1f6`.
 The corrected resolved library fingerprint is `a79cd8c355545bfc`. A fresh full
@@ -212,7 +213,7 @@ scope and the pinned historical runner are documented in
 
 #1468 stripped the unused zone `lootChance` field from this saved input.
 
-`hall-wing-hinted.json.gz` retains the exact `hall@306,72` input from the
+`hall-wing-hinted.json.gz` uses the `hall@306,72` input from the
 revised 12x6 `issue330-before-12x6` authored library, also retained in the hall
 comparison report. A two-cell secondary perimeter inset left a physically open
 lane beside a hinted wall that the half-cell hunter route grid could not follow.
@@ -231,6 +232,11 @@ not the frozen gameplay characterization baseline. Gzip uses mtime 0; SHA-256
 under the retired either-side rules, which the reader now refuses (#922), so the briefs were read
 with `d127833`'s reader and stored as builder inputs; they stay valid when macro moves on. Gzip
 uses mtime 0; SHA-256 `ff37237c609c85a6d52a9da681c8774b22ff3177f99e6170aff17b20dee62a1e`.
+
+## Depot routing witnesses
+
+`micro-depot-routing.json` stores builder inputs for `tests/micro-depot-routing.test.js`.
+#1468 stripped the unused zone `lootChance` field from these saved inputs.
 
 ## Larger-size briefs (#821)
 
