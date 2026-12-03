@@ -315,11 +315,9 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   const motorSurfaces: MotorSurface[] = [...s.map.motorSurfaces ?? []].sort((a, b) => b.priority - a.priority || compare(a.id, b.id))
     .map(f => ({ idRank: rank.get(f)!, priority: f.priority, origin: [f.x, f.y], size: [f.w, f.h],
       speed: f.speed ?? 1, traction: f.traction ?? 1, braking: f.braking ?? 1, drag: f.drag ?? null }));
-  const { loot, prop } = s.content.worldPhysics;
 
   return {
     setup: { seed: s.seed, timeLimit: s.content.durationTicks, state, bodies, motorSurfaces,
-      floorBases: { loot: [loot.linearDamping, loot.angularDamping], prop: [prop.linearDamping, prop.angularDamping] },
       hazardAreas: s.map.hazards.map(h => [h.x, h.y, h.w, h.h]),
       hazardWall: { mapWidth: s.map.width, graceTicks: s.content.hazardGraceTicks },
       // Actors and spots lie inside the map's box (the old collision test's first condition).

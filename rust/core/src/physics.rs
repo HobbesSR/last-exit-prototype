@@ -8,7 +8,7 @@
 //! bounded constraints, and speed caps. Rapier runs in `f64` (`rapier2d-f64`), so world units
 //! convert by `SCALE` without an `f32` precision boundary.
 
-use crate::floor_drag::{self, Floor};
+use crate::floor_drag::Floor;
 use crate::math;
 use rapier2d::parry::partitioning::{Bvh, BvhBuildStrategy};
 use rapier2d::parry::query::{self, ShapeCastOptions};
@@ -73,8 +73,9 @@ struct Slot {
     body: RigidBodyHandle,
     collider: ColliderHandle,
     map_geometry: bool,
-    /// Which damping profile floor drag applies to the body.
-    drag: floor_drag::Class,
+    /// The body's own damping, `[linear, angular]`, which floor drag scales: a dynamic prop's (loot
+    /// included); none for actors and statics.
+    drag: Option<[f64; 2]>,
     /// The damping last set, `[linear, angular]`, with zero as the default.
     damping: [f64; 2],
     /// The speed cap and the radius of its rotation's tip (`set_limits`); none until set.
@@ -422,13 +423,8 @@ impl World {
             .colliders
             .insert_with_parent(collider, body, &mut self.bodies);
         self.query_bvh.get_mut().mark_upsert(collider_handle);
-        let drag = if params.kind != KIND_PROP {
-            floor_drag::Class::None
-        } else if params.groups >> 16 == LOOT_GROUP {
-            floor_drag::Class::Loot
-        } else {
-            floor_drag::Class::Prop
-        };
+        let drag =
+            (params.kind == KIND_PROP).then(|| params.damping.map(|value| value.unwrap_or(0.0)));
         let entry = Some(Slot {
             body,
             collider: collider_handle,
@@ -533,9 +529,10 @@ impl World {
         };
         let p = self.bodies[entry.body].translation();
         let (x, y) = (p.x * SCALE, p.y * SCALE);
-        let Some(next) = floor.damping(entry.drag, x, y) else {
+        let Some(base) = entry.drag else {
             return;
         };
+        let next = floor.damping(base, x, y);
         let body = &mut self.bodies[entry.body];
         if entry.damping[0] != next[0] {
             body.set_linear_damping(next[0]);

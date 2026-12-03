@@ -117,8 +117,8 @@ async function cell(map, size, kind, count, condition) {
     const drops = setup.tuning.items.drops;
     drops.bodyCapacity = drops.optionalBodyCapacity = Math.max(drops.bodyCapacity, extra.length + s.players.length + (s.map.physicsProps?.length ?? 0));
     setup.hazardWall = null; setup.state.extraction = null;
-    // Floor drag scales each class's base damping, so cells with movers zero the bases to keep them moving.
-    if (moving) setup.floorBases = { loot: [0, 0], prop: [0, 0] };
+    // Floor drag scales each body's own damping, so cells with movers zero it to keep them moving.
+    if (moving) for (const { body } of setup.bodies) body.damping = body.damping.map(d => d === null ? null : 0);
     const core = new TickMatch(s, setup, ids);
     if (condition === 'mixed') core.labSpring(ids.propNumber.get('mover-a'), ids.propNumber.get('mover-b'), 80, 400, 0, 1e6);
     return { core, ids };

@@ -70,10 +70,8 @@ impl Movement {
     }
 
     /// Bake drag rules once, with the same authored overlap order as actor motors.
-    pub fn floor_drag(&self, loot: [f64; 2], prop: [f64; 2]) -> Floor {
-        let mut rows = Vec::with_capacity(4 + self.surfaces.len() * SURFACE_STRIDE);
-        rows.extend(loot);
-        rows.extend(prop);
+    pub fn floor_drag(&self) -> Floor {
+        let mut rows = Vec::with_capacity(self.surfaces.len() * SURFACE_STRIDE);
         for surface in &self.surfaces {
             rows.extend(surface.origin);
             rows.extend(surface.size);
