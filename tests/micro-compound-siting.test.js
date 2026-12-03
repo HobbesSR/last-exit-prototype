@@ -33,7 +33,7 @@ test('captured 36x18 compound has no contained ring box and takes terminal empty
   // region compound@336,342. Do not regenerate the macro map in this fast test.
   const brief = fixture(), original = structuredClone(brief);
   assert.equal(createHash('sha256').update(JSON.stringify(brief)).digest('hex'),
-    'ea08497ff53070560aed9c5d50f25d270d95cbee30f879fddbd5ea3e66d513b2');
+    '6d7f8b80309cc8ad940de1d38239af72b5f88803b8c388a5eef7b09237265c2e');
   assert.equal(brief.id, 'compound@336,342');
   assert.equal(brief.cells.length, 11232);
   assert.equal(brief.fillCells.length, 6240);

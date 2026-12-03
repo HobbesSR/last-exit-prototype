@@ -1,8 +1,8 @@
-import { lootShape, nakedSites } from './helpers/loot-shape.js';
+import { lootShape, lootReachable, lootRoofMap } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
-import { createAccessMask, createRegionMask, elementShapes, findRegionRoute, shapesOverlap } from '../map/micro/geometry.ts';
+import { createAccessMask, createRegionMask, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { circle } from '../shared/shape.ts';
@@ -53,14 +53,16 @@ test('density sets how many rooms stand, and decay turns walls to debris', () =>
 
 test('every room keeps a doorway, so nothing is sealed off from a contestant', () => {
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).clearance.contestant;
+  const containerRadius = microMetrics({ cellSize: SIZE, bodyProfile: 'live' }).clearance.contestant;
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS.slice(0, 3)) {
     // No decay: every wall but the doorways stands, the hardest case for getting in.
     // Loot on every cell marks the free ground, rooms' insides included.
     const input = brief(name, seed, cells, portals, { density: 1, decay: 0 });
     const result = buildRegion(input), mask = createRegionMask(input), access = createAccessMask(input), shapes = blockers(result);
     const from = portalStands(input)[0].points[0];
-    for (const site of nakedSites(result.loot).filter((_, i) => i % 7 === 0))
-      assert.ok(findRegionRoute(access, shapes, from, site, radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
+    const roofMap = lootRoofMap(result.elements);
+    for (const site of [...result.loot.filter(site => !site.kind).filter((_, i) => i % 7 === 0), ...result.loot.filter(site => site.kind).filter((_, i) => i % 7 === 0)])
+      assert.ok(lootReachable(access, shapes, result.loot, from, site, site.kind ? containerRadius : radius, roofMap), `${name} ${seed}: ${site.x},${site.y} is reachable`);
   }
 });
 

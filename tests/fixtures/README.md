@@ -123,13 +123,14 @@ is no longer seed 9's map, and the change that moved the map recaptures it with
 ## Focused compound siting input (#340)
 
 `compound-340-brief.json.gz` is a separate diagnostic input, not a behavior
-baseline. It captures the exact `compound@336,342` brief from
+baseline. Its source is the `compound@336,342` brief from
 `generate('issue330-before-36x18', {mode:'game', zoneWidth:36, zoneHeight:18})`
 at `c8c87b1d9adbc045e4d51a6a88a9c6ef048a0451`, `types-25`.
 The SHA-256 of `JSON.stringify(brief)` is
-`ea08497ff53070560aed9c5d50f25d270d95cbee30f879fddbd5ea3e66d513b2`.
+`6d7f8b80309cc8ad940de1d38239af72b5f88803b8c388a5eef7b09237265c2e`.
 It preserves original cells, portals, internal guarantees, fill/clear context,
-zones, seed and hints. The focused test reads it to avoid building the full map.
+zones, seed and hints. #1468 removed the unused zone `lootChance` field from the stored
+brief. The focused test reads this brief to avoid building the full map.
 `node tools/compound-siting-audit.mjs --out=test-results/340-audit` regenerates
 the source map independently and writes the exact input, emitted result, reason
 trace and collision/access SVG. See [42](../../docs/42-performance-history.md)
@@ -141,23 +142,26 @@ to inspect the original constrained input. The frozen fixture below is unchanged
 the 312 `military-quarter` compound slots adopt the existing inward variants.
 It preserves the original ID, seed, ownership, portals, zones and hints; internal
 guarantees deliberately change from 586 to zero, allowing 10,856 fill cells.
+For #1468, the unused zone `lootChance` field was removed from this brief too.
 Its serialized-brief SHA-256 is
-`11ceb74f7a3bf42a59417d14a6b92ce60a87498a33467d7dd560663a8ef5a531`.
+`822e0ef5a3258cd37da71adfad03868065804a225d53b589676ccac30b63b1f6`.
 The corrected resolved library fingerprint is `a79cd8c355545bfc`. A fresh full
 generation is compared exactly to this witness by
 `node tools/compound-siting-solution-audit.mjs --out=test-results/340-solution`.
-The original witness above is retained unchanged; this second input represents
+This second input represents
 a deliberate authored-content correction under the same `types-25` builders,
 macro version 3 and library format version 3. See [53](../../docs/53-map-artifacts-and-tools.md)
 for the final committed input/baseline provenance.
 
 ## Inherited nonfill strip input (#330, stored for #230)
 
+#1468 stripped the unused zone `lootChance` field from this saved input.
+
 `compound-330-strip-brief.json.gz` is the `compound@252,36` brief from
 `generate('issue330-before-12x6', { mode: 'game', zoneWidth: 12, zoneHeight: 6 })`
 (`map/chain.ts`), captured at `872d772`, before #230 raised the charger quota to three and moved
 that map's layout. The SHA-256 of `JSON.stringify(brief)` is
-`cf5b3245fc559d213b214e78b60fd53af549807e611cf7249c0b83cd917d5da3`. The focused test in
+`b993378f8e2aefbf41ff09298ed5367d596a46f0dc05b467d4446c3466fe2a65`. The focused test in
 `tests/micro-compound-delegation.test.js` reads it, so the measured compound stays measured whatever
 later content does to the generated map.
 
@@ -175,7 +179,9 @@ only when the simulation does. To audit it, run that checkout's `tests/character
 
 ## Compound yard review input (#647 / #657)
 
-`compound-647-review-brief.json.gz` is the unchanged input for
+#1468 stripped the unused zone `lootChance` field from this saved input.
+
+`compound-647-review-brief.json.gz` is the input for
 `compound@180,294` from `issue330-before-36x18` in
 `docs/reports/issue-647/compound-cords.json.gz` (content source
 `3d4106fff2ed12240b9741f3d7fc46343079f269`). Extracted during review 498 to pin
@@ -185,7 +191,7 @@ review regression requires actual ownership transfer, preserved ring/court,
 actual gate access and final owner/whole geometry, rather than counting offers.
 This is an input fixture, not a replacement characterization baseline.
 Gzip bytes use mtime 0; SHA-256
-`d4a1f8de12220f0de815047a0b0a2a69a5c327c56ba824e96b1bb227fdec0bf4`.
+`05f8350a6b33bdca115dac711314ad941f41b118e1d1de6a0f9ebd5398e3c27b`.
 
 
 ## Route-start enumeration inputs (#722)
@@ -205,23 +211,32 @@ scope and the pinned historical runner are documented in
 
 ## Hinted structural hall wing (#533)
 
-`hall-wing-hinted.json.gz` retains the exact `hall@306,72` input from the
+#1468 stripped the unused zone `lootChance` field from this saved input.
+
+`hall-wing-hinted.json.gz` uses the `hall@306,72` input from the
 revised 12x6 `issue330-before-12x6` authored library, also retained in the hall
 comparison report. A two-cell secondary perimeter inset left a physically open
 lane beside a hinted wall that the half-cell hunter route grid could not follow.
 The regression checks the actual previously reachable stand against final
 geometry; a bay with no safe pillar fit stays reserved. This is an input fixture,
 not the frozen gameplay characterization baseline. Gzip uses mtime 0; SHA-256
-`c0aeef58a9e5866b1ee1826bd1611a7f970a2ac9f09ed7cb03d127c065d69877`.
+`f22e25562e2486ba4a202f3e7f00ade4d5a0f3ba82ceecad755f3d324acf4939`.
 
 ## Saved park briefs (#688, #922)
+
+#1468 stripped the unused zone `lootChance` field from this saved input.
 
 `park-pocket-briefs.json.gz` holds the two park briefs `tests/micro-park-pocket.test.js` builds:
 `park@372,150` from `docs/reports/issue-688/size-24-1.json.gz` and `park@144,36` from
 `size-12-1.json.gz`, with the latter's saved (empty) elements. Those saved maps embed a library
 under the retired either-side rules, which the reader now refuses (#922), so the briefs were read
 with `d127833`'s reader and stored as builder inputs; they stay valid when macro moves on. Gzip
-uses mtime 0; SHA-256 `ad7329fab37b02e5d5b27a2853969cf72fb190b51832c15dd7dd9ed699adaaf6`.
+uses mtime 0; SHA-256 `ff37237c609c85a6d52a9da681c8774b22ff3177f99e6170aff17b20dee62a1e`.
+
+## Depot routing witnesses
+
+`micro-depot-routing.json` stores builder inputs for `tests/micro-depot-routing.test.js`.
+#1468 stripped the unused zone `lootChance` field from these saved inputs.
 
 ## Larger-size briefs (#821)
 

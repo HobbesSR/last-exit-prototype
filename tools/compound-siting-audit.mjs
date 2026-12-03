@@ -77,7 +77,11 @@ const report = {
     : 'Expected constraint fallback. No siting optimization can fit a 10x10 box; producing a ring needs a separately reviewed authored-content or builder-design change.',
   limits: 'One exact input; collision preview, not roofs or live movement. Internal-only fill is a diagnostic proof, never production policy. Portal validation is sampled; each found route is swept-body checked. This read-only tool does not select content policy or capture baselines; use the solution audit to compare the authored correction.'
 };
-if (args.has('brief') && report.briefSha256 === 'ea08497ff53070560aed9c5d50f25d270d95cbee30f879fddbd5ea3e66d513b2') {
+const constrainedBriefHashes = [
+  'ea08497ff53070560aed9c5d50f25d270d95cbee30f879fddbd5ea3e66d513b2',
+  '6d7f8b80309cc8ad940de1d38239af72b5f88803b8c388a5eef7b09237265c2e',
+];
+if (args.has('brief') && constrainedBriefHashes.includes(report.briefSha256)) {
   assert.equal(maximumSquare.side, 4);
   assert.equal(diagnosis.space, null);
   assert.equal(diagnosis.probes.length, 0);
