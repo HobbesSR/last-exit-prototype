@@ -130,7 +130,7 @@ The SHA-256 of `JSON.stringify(brief)` is
 `6d7f8b80309cc8ad940de1d38239af72b5f88803b8c388a5eef7b09237265c2e`.
 It preserves original cells, portals, internal guarantees, fill/clear context,
 zones, seed and hints. #1468 removed the unused zone `lootChance` field from the stored
-compound, hall, park and depot briefs. The focused test reads this brief to avoid building the full map.
+brief. The focused test reads this brief to avoid building the full map.
 `node tools/compound-siting-audit.mjs --out=test-results/340-audit` regenerates
 the source map independently and writes the exact input, emitted result, reason
 trace and collision/access SVG. See [42](../../docs/42-performance-history.md)
@@ -154,6 +154,8 @@ for the final committed input/baseline provenance.
 
 ## Inherited nonfill strip input (#330, stored for #230)
 
+#1468 stripped the unused zone `lootChance` field from this saved input.
+
 `compound-330-strip-brief.json.gz` is the `compound@252,36` brief from
 `generate('issue330-before-12x6', { mode: 'game', zoneWidth: 12, zoneHeight: 6 })`
 (`map/chain.ts`), captured at `872d772`, before #230 raised the charger quota to three and moved
@@ -175,6 +177,8 @@ hash-only cover update (`dede8fe`) → `netcode-1` (`95b7f1b`) → `nav-1` (`fa6
 only when the simulation does. To audit it, run that checkout's `tests/characterization-scenarios.js`.
 
 ## Compound yard review input (#647 / #657)
+
+#1468 stripped the unused zone `lootChance` field from this saved input.
 
 `compound-647-review-brief.json.gz` is the input for
 `compound@180,294` from `issue330-before-36x18` in
@@ -206,6 +210,8 @@ scope and the pinned historical runner are documented in
 
 ## Hinted structural hall wing (#533)
 
+#1468 stripped the unused zone `lootChance` field from this saved input.
+
 `hall-wing-hinted.json.gz` retains the exact `hall@306,72` input from the
 revised 12x6 `issue330-before-12x6` authored library, also retained in the hall
 comparison report. A two-cell secondary perimeter inset left a physically open
@@ -216,6 +222,8 @@ not the frozen gameplay characterization baseline. Gzip uses mtime 0; SHA-256
 `f22e25562e2486ba4a202f3e7f00ade4d5a0f3ba82ceecad755f3d324acf4939`.
 
 ## Saved park briefs (#688, #922)
+
+#1468 stripped the unused zone `lootChance` field from this saved input.
 
 `park-pocket-briefs.json.gz` holds the two park briefs `tests/micro-park-pocket.test.js` builds:
 `park@372,150` from `docs/reports/issue-688/size-24-1.json.gz` and `park@144,36` from

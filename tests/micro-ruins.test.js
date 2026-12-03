@@ -1,4 +1,4 @@
-import { lootShape, lootReachable } from './helpers/loot-shape.js';
+import { lootShape, lootReachable, lootRoofMap } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -60,8 +60,9 @@ test('every room keeps a doorway, so nothing is sealed off from a contestant', (
     const input = brief(name, seed, cells, portals, { density: 1, decay: 0 });
     const result = buildRegion(input), mask = createRegionMask(input), access = createAccessMask(input), shapes = blockers(result);
     const from = portalStands(input)[0].points[0];
+    const roofMap = lootRoofMap(result.elements);
     for (const site of [...result.loot.filter(site => !site.kind).filter((_, i) => i % 7 === 0), ...result.loot.filter(site => site.kind).filter((_, i) => i % 7 === 0)])
-      assert.ok(lootReachable(access, shapes, result.loot, from, site, site.kind ? containerRadius : radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
+      assert.ok(lootReachable(access, shapes, result.loot, from, site, site.kind ? containerRadius : radius, roofMap), `${name} ${seed}: ${site.x},${site.y} is reachable`);
   }
 });
 
