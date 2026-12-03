@@ -5,7 +5,7 @@
 //! decides, including a surface with no drag of its own, which scales by 1. Containment is
 //! half-open on each axis, `x <= p < x + w`.
 
-use crate::swept::Grid;
+use crate::grid::Grid;
 
 /// What a body's damping follows: nothing (actors, statics), the loot profile or the prop profile.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

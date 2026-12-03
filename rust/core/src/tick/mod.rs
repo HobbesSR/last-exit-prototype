@@ -69,7 +69,6 @@ use std::sync::Arc;
 
 use crate::floor_drag::Floor;
 use crate::sight::{GateSet, SightIndex};
-use crate::swept::{Shape, SweptMap};
 use apply::Ids;
 use input::InputState;
 use solve::Bodies;
@@ -79,23 +78,25 @@ pub struct View<'a> {
     pub tick: Tick,
     pub seed: u64,
     pub state: &'a State,
-    pub geometry: &'a SweptMap,
     pub sight: &'a SightIndex,
     pub sight_gates: &'a GateSet,
     bounds: Option<[f64; 4]>,
     hazard_map: &'a hazards::HazardMap,
     sites: &'a interaction::Sites,
+    bodies: &'a Bodies,
 }
 
 impl View<'_> {
-    pub fn solid_contact(&self, from: Point, to: Point, props: &[Shape]) -> f64 {
-        self.geometry
-            .contact_with_gates(false, from, to, 0.0, props, |index| {
-                self.state
-                    .gates
-                    .get(&GateId(index as u32))
-                    .is_some_and(|gate| gate.open)
-            })
+    pub fn solid_contact(&self, from: Point, to: Point) -> f64 {
+        self.bodies.contact(false, true, from, to, 0.0)
+    }
+
+    pub(super) fn shot_contact(&self, from: Point, to: Point, radius: f64) -> f64 {
+        self.bodies.contact(true, false, from, to, radius)
+    }
+
+    pub(super) fn clear_with_gates(&self, at: Point, radius: f64) -> bool {
+        self.bodies.clear_disk(at, radius, false, 0.0)
     }
 }
 
@@ -147,10 +148,33 @@ pub struct ClaimView<'a> {
     pub tick: Tick,
     pub seed: u64,
     pub solved: AfterSolve<'a>,
-    pub geometry: &'a SweptMap,
     pub bounds: Option<[f64; 4]>,
     sight_gates: &'a GateSet,
     bodies: &'a Bodies,
+}
+
+/// Mutable handle passed to `Mechanics::claims` so gate flips sync into Rapier before
+/// settle-claims item placement reads them in the same tick.
+pub struct ClaimStage<'a> {
+    pub tick: Tick,
+    pub seed: u64,
+    pub solved: &'a Solved,
+    pub bounds: Option<[f64; 4]>,
+    sight_gates: &'a GateSet,
+    bodies: &'a mut Bodies,
+}
+
+impl ClaimStage<'_> {
+    pub fn as_view(&self) -> ClaimView<'_> {
+        ClaimView {
+            tick: self.tick,
+            seed: self.seed,
+            solved: AfterSolve::new(self.solved, self.bodies),
+            bounds: self.bounds,
+            sight_gates: self.sight_gates,
+            bodies: self.bodies,
+        }
+    }
 }
 
 /// One rule set, called at fixed points by the runner. A mechanic contributes through
@@ -187,7 +211,7 @@ pub trait Mechanics {
     fn claims(
         &self,
         state: &mut State,
-        view: ClaimView<'_>,
+        stage: ClaimStage<'_>,
         claims: Vec<(ActorId, Self::Claim)>,
         placement: &mut Placement<Self::Placement>,
         commit: &mut Commit,
@@ -227,7 +251,6 @@ pub struct Scenario {
     pub state: State,
     pub history: RewindHistory,
     body_specs: BTreeMap<BodyId, BodySpec>,
-    geometry: Option<Arc<SweptMap>>,
     bounds: Option<[f64; 4]>,
     sight: Option<(Arc<SightIndex>, Arc<GateSet>)>,
     floor: Option<Floor>,
@@ -275,9 +298,59 @@ impl Scenario {
         self
     }
 
-    pub fn geometry(&mut self, geometry: Arc<SweptMap>) -> &mut Self {
-        self.geometry = Some(geometry);
-        self
+    #[cfg(test)]
+    pub(crate) fn static_box(
+        &mut self,
+        id: u32,
+        [x, y, w, h]: [f64; 4],
+        see_through: bool,
+    ) -> &mut Self {
+        let query = if see_through {
+            crate::physics::QUERY_SEE_THROUGH
+        } else {
+            crate::physics::QUERY_OBSTACLE
+        };
+        self.body(
+            BodyId::Geometry(id),
+            BodySpec {
+                params: crate::physics::BodyParams {
+                    kind: crate::physics::KIND_STATIC,
+                    map_geometry: true,
+                    pose: [x + w / 2.0, y + h / 2.0, 0.0, 0.0, 0.0, 0.0],
+                    material: [1.0, 0.0, 0.0],
+                    damping: [None; 2],
+                    groups: ((crate::physics::STATIC_GROUP | query) << 16) | 0x000f,
+                },
+                shape: crate::physics::SHAPE_BOX,
+                dimensions: [w / 2.0, h / 2.0],
+                vertices: Vec::new(),
+                speed_limit: f64::INFINITY,
+                tip_radius: 0.0,
+            },
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn gate_box_body(&mut self, gate: GateId, [x, y, w, h]: [f64; 4]) -> &mut Self {
+        self.body(
+            BodyId::Gate(gate),
+            BodySpec {
+                params: crate::physics::BodyParams {
+                    kind: crate::physics::KIND_STATIC,
+                    map_geometry: false,
+                    pose: [x + w / 2.0, y + h / 2.0, 0.0, 0.0, 0.0, 0.0],
+                    material: [1.0, 0.0, 0.0],
+                    damping: [None; 2],
+                    groups: ((crate::physics::STATIC_GROUP | crate::physics::QUERY_GATE) << 16)
+                        | 0x000f,
+                },
+                shape: crate::physics::SHAPE_BOX,
+                dimensions: [w / 2.0, h / 2.0],
+                vertices: Vec::new(),
+                speed_limit: f64::INFINITY,
+                tip_radius: 0.0,
+            },
+        )
     }
 
     pub fn bounds(&mut self, min: Point, max: Point) -> &mut Self {
@@ -376,9 +449,6 @@ impl Scenario {
             state,
             history: self.history,
             bodies,
-            geometry: self
-                .geometry
-                .unwrap_or_else(|| Arc::new(SweptMap::new(vec![], vec![], vec![]))),
             bounds: self.bounds,
             sight,
             sight_gates,
@@ -439,7 +509,6 @@ pub struct Match {
     state: State,
     history: RewindHistory,
     bodies: Bodies,
-    geometry: Arc<SweptMap>,
     bounds: Option<[f64; 4]>,
     sight: Arc<SightIndex>,
     sight_gates: Arc<GateSet>,
@@ -782,18 +851,10 @@ impl Match {
             return false;
         }
         self.bodies.redraw_stale();
-        let before = self.bodies.before_solve();
-        let gates = &self.state.gates;
-        if !self
-            .geometry
-            .disk_clear(to, radius, STATIC_TOLERANCE, before.solid_props, |index| {
-                gates
-                    .get(&GateId(index as u32))
-                    .is_some_and(|gate| gate.open)
-            })
-        {
+        if !self.bodies.clear_disk(to, radius, true, STATIC_TOLERANCE) {
             return false;
         }
+        let before = self.bodies.before_solve();
         let others: Vec<_> = self
             .state
             .actors
@@ -936,12 +997,12 @@ impl Match {
             tick,
             seed: self.seed,
             state: &self.state,
-            geometry: &self.geometry,
             sight: &self.sight,
             sight_gates: &self.sight_gates,
             bounds: self.bounds,
             hazard_map: &self.hazard_map,
             sites: &self.sites,
+            bodies: &self.bodies,
         }
     }
 
@@ -1044,22 +1105,28 @@ impl Match {
             pending: effects.placements,
             reserved: BTreeMap::new(),
         };
-        let view = ClaimView {
-            tick,
-            seed: self.seed,
-            solved: AfterSolve::new(solved, &self.bodies),
-            geometry: &self.geometry,
-            bounds: self.bounds,
-            sight_gates: &self.sight_gates,
-            bodies: &self.bodies,
-        };
         mechanics.claims(
             &mut self.state,
-            view,
+            ClaimStage {
+                tick,
+                seed: self.seed,
+                solved,
+                bounds: self.bounds,
+                sight_gates: &self.sight_gates,
+                bodies: &mut self.bodies,
+            },
             effects.claims,
             &mut placement,
             &mut commit,
         );
+        let view = ClaimView {
+            tick,
+            seed: self.seed,
+            solved: AfterSolve::new(solved, &self.bodies),
+            bounds: self.bounds,
+            sight_gates: &self.sight_gates,
+            bodies: &self.bodies,
+        };
         let placed = mechanics.place(&mut self.state, view, placement, &mut commit);
         let hooks = effects.new_hooks.into_iter().filter_map(|(owner, hook)| {
             let lost_target = matches!(hook.phase, HookPhase::Pulling { target, .. } if !self.state.active(target));

@@ -461,16 +461,7 @@ fn timed_riders_can_depart_for_the_same_clear_destination() {
     let destination = rail_station(&mut scenario, 2, 400.0);
     // Only one radius-one actor could occupy the destination.
     scenario.bounds([-1.1, -1.1], [401.1, 1.1]);
-    scenario.geometry(Arc::new(SweptMap::new(
-        vec![Shape::Rect {
-            x: 300.0,
-            y: -2.0,
-            w: 98.5,
-            h: 4.0,
-        }],
-        vec![true],
-        vec![],
-    )));
+    scenario.static_box(0, [300.0, -2.0, 98.5, 4.0], false);
     let mut game = scenario.start(50, 10);
     let mut rules = Combat::default();
     rules.interactions.transit_base = 5.0;
@@ -835,16 +826,6 @@ fn same_tick_door_close_commits_before_transit_placement() {
                 &[0, 0, 1, 1, 0, 1, 0],
             )),
         );
-        scenario.geometry(Arc::new(SweptMap::new(
-            vec![],
-            vec![],
-            vec![Shape::Rect {
-                x: 18.0,
-                y: 5.0,
-                w: 4.0,
-                h: 10.0,
-            }],
-        )));
         let destination = StationId(1);
         scenario.state.stations.insert(
             StationId(0),

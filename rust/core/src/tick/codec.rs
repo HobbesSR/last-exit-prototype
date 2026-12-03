@@ -2053,7 +2053,6 @@ pub struct Known {
 /// The map's handles, which JavaScript owns and the core copies.
 #[derive(Clone, Copy, Default)]
 pub struct Handles<'a> {
-    pub swept: Option<&'a crate::swept::SweptMap>,
     pub collision: Option<&'a crate::collision::CollisionMap>,
     pub roofs: Option<&'a DiscoveryMap>,
     pub sight: Option<(&'a SightIndex, &'a GateSet)>,
@@ -2803,9 +2802,6 @@ impl Setup {
         }
         if self.endless {
             scenario.endless();
-        }
-        if let Some(swept) = handles.swept {
-            scenario.geometry(std::sync::Arc::new(swept.clone()));
         }
         if let Some((index, gates)) = handles.sight {
             scenario.sight(

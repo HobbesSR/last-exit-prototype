@@ -10,8 +10,10 @@
 
 use crate::floor_drag::{self, Floor};
 use crate::math;
-use rapier2d::parry::query;
+use rapier2d::parry::partitioning::{Bvh, BvhBuildStrategy};
+use rapier2d::parry::query::{self, ShapeCastOptions};
 use rapier2d::prelude::*;
+use std::cell::RefCell;
 use std::sync::Mutex;
 
 /// World units per Rapier metre (`shared/physics/units.ts`).
@@ -40,8 +42,28 @@ pub const STEP_NONFINITE_ANGULAR: u32 = 2;
 pub const KIND_STATIC: u32 = 0;
 pub const KIND_ACTOR: u32 = 1;
 pub const KIND_PROP: u32 = 2;
+/// Collision-group membership bits (`shared/physics/body-spec.ts`).
+#[cfg(test)]
+pub const STATIC_GROUP: u32 = 0x0001;
+#[cfg(test)]
+pub const PROP_GROUP: u32 = 0x0004;
 /// The loot collision group's membership bit: a prop in it is loot.
 pub const LOOT_GROUP: u32 = 0x0008;
+/// Scene-query category bits in the upper 16 bits (`shared/physics/body-spec.ts`).
+pub const QUERY_SEE_THROUGH: u32 = 0x0010;
+pub const QUERY_OBSTACLE: u32 = 0x0020;
+pub const QUERY_BOUNDARY: u32 = 0x0040;
+pub const QUERY_VOID: u32 = 0x0080;
+pub const QUERY_GATE: u32 = 0x0100;
+pub const QUERY_SOLID_PROP: u32 = 0x0200;
+pub const ALL_QUERY_GROUPS: u32 = QUERY_SEE_THROUGH
+    | QUERY_OBSTACLE
+    | QUERY_BOUNDARY
+    | QUERY_VOID
+    | QUERY_GATE
+    | QUERY_SOLID_PROP;
+pub const QUERY_ALL_STATICS: u32 = QUERY_SEE_THROUGH | QUERY_OBSTACLE | QUERY_BOUNDARY | QUERY_VOID;
+pub const QUERY_SHOT_STATICS: u32 = QUERY_OBSTACLE | QUERY_BOUNDARY | QUERY_VOID;
 /// Shapes used by the tick body codec.
 pub const SHAPE_CIRCLE: u32 = 0;
 pub const SHAPE_BOX: u32 = 1;
@@ -110,12 +132,72 @@ impl EventHandler for Events {
     fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
+enum DirtyCollider {
+    Upsert(ColliderHandle),
+    Remove(ColliderHandle),
+}
+
+/// Separate BVH for scene queries so `PhysicsPipeline`'s own broad-phase state is never perturbed,
+/// updated lazily when dirty colliders exist before a query runs.
+#[derive(Default)]
+struct QueryBvh {
+    bvh: Bvh,
+    built: bool,
+    dirty: Vec<DirtyCollider>,
+}
+
+impl QueryBvh {
+    fn mark_upsert(&mut self, handle: ColliderHandle) {
+        if self.built {
+            self.dirty.push(DirtyCollider::Upsert(handle));
+        }
+    }
+
+    fn mark_remove(&mut self, handle: ColliderHandle) {
+        if self.built {
+            self.dirty.push(DirtyCollider::Remove(handle));
+        }
+    }
+
+    fn sync(&mut self, colliders: &ColliderSet) {
+        if !self.built {
+            self.bvh = Bvh::from_iter(
+                BvhBuildStrategy::Binned,
+                colliders
+                    .iter()
+                    .filter(|(_, co)| co.is_enabled())
+                    .map(|(handle, co)| (handle.into_raw_parts().0 as usize, co.compute_aabb())),
+            );
+            self.dirty.clear();
+            self.built = true;
+            return;
+        }
+        for item in self.dirty.drain(..) {
+            match item {
+                DirtyCollider::Remove(handle) => {
+                    self.bvh.remove(handle.into_raw_parts().0);
+                }
+                DirtyCollider::Upsert(handle) => {
+                    let index = handle.into_raw_parts().0;
+                    self.bvh.remove(index);
+                    if let Some(co) = colliders.get(handle)
+                        && co.is_enabled()
+                    {
+                        self.bvh.insert(co.compute_aabb(), index);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Rapier's sets and the slot table that `Bodies` uses to address them.
 pub struct World {
     parameters: IntegrationParameters,
     pipeline: PhysicsPipeline,
     islands: IslandManager,
     broad_phase: DefaultBroadPhase,
+    query_bvh: RefCell<QueryBvh>,
     narrow_phase: NarrowPhase,
     bodies: RigidBodySet,
     colliders: ColliderSet,
@@ -245,6 +327,7 @@ impl World {
             pipeline: PhysicsPipeline::new(),
             islands: IslandManager::new(),
             broad_phase: DefaultBroadPhase::default(),
+            query_bvh: RefCell::new(QueryBvh::default()),
             narrow_phase: NarrowPhase::new(),
             bodies: RigidBodySet::new(),
             colliders: ColliderSet::new(),
@@ -335,9 +418,10 @@ impl World {
                 InteractionTestMode::And,
             ))
             .user_data(u128::from(slot));
-        let collider = self
+        let collider_handle = self
             .colliders
             .insert_with_parent(collider, body, &mut self.bodies);
+        self.query_bvh.get_mut().mark_upsert(collider_handle);
         let drag = if params.kind != KIND_PROP {
             floor_drag::Class::None
         } else if params.groups >> 16 == LOOT_GROUP {
@@ -347,7 +431,7 @@ impl World {
         };
         let entry = Some(Slot {
             body,
-            collider,
+            collider: collider_handle,
             map_geometry: params.map_geometry,
             drag,
             damping: params.damping.map(|value| value.unwrap_or(0.0)),
@@ -369,6 +453,7 @@ impl World {
     /// collider and joints.
     pub fn remove_body(&mut self, slot: u32) {
         let entry = self.slot(slot);
+        self.query_bvh.get_mut().mark_remove(entry.collider);
         if entry.map_geometry {
             self.colliders.remove(
                 entry.collider,
@@ -465,11 +550,14 @@ impl World {
     pub fn set_pose(&mut self, slot: u32, x: f64, y: f64, angle: f64) {
         self.rest.remove(&slot);
         self.touch(slot);
+        let collider = self.slot(slot).collider;
         let body = self.body_mut(slot);
         body.set_translation(vector(x, y), true);
         body.set_rotation(Rotation::new(angle), true);
         body.set_linvel(Vector::ZERO, true);
         body.set_angvel(0.0, true);
+        self.propagate();
+        self.query_bvh.get_mut().mark_upsert(collider);
     }
 
     /// `x, y, angle, vx, vy, omega, sleeping` in world units, in the output.
@@ -548,6 +636,78 @@ impl World {
             )
         };
         hit.is_ok_and(|hit| hit.intersecting)
+    }
+
+    fn with_query<R>(&self, group_mask: u32, f: impl FnOnce(QueryPipeline<'_>) -> R) -> R {
+        let mut query_bvh = self.query_bvh.borrow_mut();
+        query_bvh.sync(&self.colliders);
+        let filter = QueryFilter::from(InteractionGroups::new(
+            Group::ALL,
+            Group::from_bits_retain(group_mask),
+            InteractionTestMode::And,
+        ));
+        let pipeline = QueryPipeline {
+            dispatcher: self.narrow_phase.query_dispatcher(),
+            bvh: &query_bvh.bvh,
+            bodies: &self.bodies,
+            colliders: &self.colliders,
+            filter,
+        };
+        f(pipeline)
+    }
+
+    /// Fraction in `[0.0, 1.0]` along `from -> to` where a disk of `radius` (or a ray when `radius == 0.0`)
+    /// first hits a collider matching `group_mask`, or `None` when clear. Coordinates and radius are in world units.
+    pub fn cast_disk(
+        &self,
+        from: [f64; 2],
+        to: [f64; 2],
+        radius: f64,
+        group_mask: u32,
+    ) -> Option<f64> {
+        let dx = to[0] - from[0];
+        let dy = to[1] - from[1];
+        if dx == 0.0 && dy == 0.0 {
+            return self
+                .intersects_disk(from, radius, group_mask)
+                .then_some(0.0);
+        }
+        self.with_query(group_mask, |pipeline| {
+            if radius <= 0.0 {
+                let ray = Ray::new(vector(from[0], from[1]), vector(dx, dy));
+                pipeline.cast_ray(&ray, 1.0, true).map(|(_, toi)| toi)
+            } else {
+                let pos = Pose::from_translation(vector(from[0], from[1]));
+                let vel = vector(dx, dy);
+                let ball = Ball::new(metres(radius));
+                let options = ShapeCastOptions {
+                    max_time_of_impact: 1.0,
+                    target_distance: 0.0,
+                    stop_at_penetration: true,
+                    compute_impact_geometry_on_penetration: false,
+                };
+                pipeline
+                    .cast_shape(&pos, vel, &ball, options)
+                    .map(|(_, hit)| hit.time_of_impact)
+            }
+        })
+    }
+
+    /// Whether a disk of `radius` centred at `at` (or the point `at` when `radius <= 0.0`) intersects any
+    /// collider matching `group_mask`, all in world units.
+    pub fn intersects_disk(&self, at: [f64; 2], radius: f64, group_mask: u32) -> bool {
+        self.with_query(group_mask, |pipeline| {
+            if radius <= 0.0 {
+                pipeline
+                    .intersect_point(vector(at[0], at[1]))
+                    .next()
+                    .is_some()
+            } else {
+                let pos = Pose::from_translation(vector(at[0], at[1]));
+                let ball = Ball::new(metres(radius));
+                pipeline.intersect_shape(pos, &ball).next().is_some()
+            }
+        })
     }
 
     fn native_step(&mut self) {
@@ -776,6 +936,9 @@ impl World {
         }
         // A body left asleep keeps its pose, and its floor drag is set where it lies, as the next tick's drag would.
         for &(slot, ..) in &visited {
+            if let Some(entry) = self.slots[slot as usize] {
+                self.query_bvh.get_mut().mark_upsert(entry.collider);
+            }
             let words = self.pose_words(slot);
             if words[6] != 0.0 {
                 self.rest.insert(slot, words);
@@ -1029,5 +1192,60 @@ mod tests {
             "expected f64 round-trip near {x}, {y}, got {:?}",
             &pose[..2]
         );
+    }
+
+    #[test]
+    fn scene_queries_filter_groups_and_stay_fresh_after_moves_and_steps() {
+        let mut world = World::new();
+        let fence_params = BodyParams {
+            kind: KIND_STATIC,
+            map_geometry: true,
+            pose: [100.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            material: [1.0, 0.0, 0.0],
+            damping: [None; 2],
+            groups: ((STATIC_GROUP | QUERY_SEE_THROUGH) << 16) | 0x000f,
+        };
+        world
+            .add_body(&fence_params, SHAPE_BOX, 5.0, 20.0, &[], false)
+            .unwrap();
+        let prop_params = BodyParams {
+            kind: KIND_PROP,
+            map_geometry: false,
+            pose: [200.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            material: [1.0, 0.0, 0.0],
+            damping: [Some(0.0); 2],
+            groups: ((PROP_GROUP | QUERY_SOLID_PROP) << 16) | 0x0007,
+        };
+        let crate_slot = world
+            .add_body(&prop_params, SHAPE_BOX, 10.0, 10.0, &[], false)
+            .unwrap();
+
+        // Prime query BVH before moving/removing.
+        assert!(
+            world
+                .cast_disk([0.0, 0.0], [150.0, 0.0], 2.0, QUERY_SHOT_STATICS)
+                .is_none()
+        );
+        assert!(
+            world
+                .cast_disk([0.0, 0.0], [150.0, 0.0], 2.0, QUERY_ALL_STATICS)
+                .is_some()
+        );
+        assert!(world.intersects_disk([200.0, 0.0], 2.0, QUERY_SOLID_PROP));
+
+        // Teleporting a prop updates query BVH immediately without a step.
+        world.set_pose(crate_slot, 300.0, 0.0, 0.0);
+        assert!(!world.intersects_disk([200.0, 0.0], 2.0, QUERY_SOLID_PROP));
+        assert!(world.intersects_disk([300.0, 0.0], 2.0, QUERY_SOLID_PROP));
+
+        // Stepping moves dynamic body via motors, and queries see its post-step pose.
+        let input = world.input_vec();
+        input.clear();
+        input.extend_from_slice(&[f64::from(crate_slot), 1.0, 2000.0, 0.0, 100_000.0]);
+        world.step(1, 0, 0, 0);
+        let moved = world.pose_words(crate_slot);
+        assert!(moved[0] > 350.0, "moved={:?}", moved);
+        assert!(!world.intersects_disk([300.0, 0.0], 2.0, QUERY_SOLID_PROP));
+        assert!(world.intersects_disk([moved[0], moved[1]], 2.0, QUERY_SOLID_PROP));
     }
 }

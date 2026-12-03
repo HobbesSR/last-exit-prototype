@@ -74,11 +74,7 @@ pub(super) fn prepare(
     if distance > tuning.break_distance {
         return Err(HookRelease::Separation);
     }
-    if view
-        .start
-        .solid_contact(from, to, view.bodies.solid_props)
-        .is_finite()
-    {
+    if view.start.solid_contact(from, to).is_finite() {
         return Err(HookRelease::Obstructed);
     }
     let length = (length - tuning.pull_speed * TICK_SECONDS).max(tuning.target_distance);
@@ -118,8 +114,7 @@ pub(super) fn sweep(
         position[0] + direction[0] * step,
         position[1] + direction[1] * step,
     ];
-    let props = &view.solved.solid_props;
-    let wall = view.start.solid_contact(position, end, props);
+    let wall = view.start.solid_contact(position, end);
     let contest = CONTACT_CONTEST ^ actor_word(hook.owner);
     if let Some((target, _)) =
         first_actor_contact(view, Some(hook.owner), position, end, wall, contest)
@@ -139,7 +134,7 @@ pub(super) fn sweep(
         if length > tuning.range {
             return Err(HookRelease::Range);
         }
-        if view.start.solid_contact(from, to, props).is_finite() {
+        if view.start.solid_contact(from, to).is_finite() {
             return Err(HookRelease::Obstructed);
         }
         hook.phase = HookPhase::Pulling { target, length };

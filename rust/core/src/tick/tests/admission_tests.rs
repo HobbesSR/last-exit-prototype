@@ -358,8 +358,6 @@ fn pending_item_retries_body_placement_after_clearance_changes() {
 
 #[test]
 fn a_due_rider_sees_the_gate_committed_in_apply() {
-    use crate::swept::Shape;
-
     let mut scenario = Scenario::default();
     scenario.state.actors.insert(A, actor(Presence::Active));
     scenario.body(BodyId::Actor(A), body(350.0));
@@ -384,16 +382,6 @@ fn a_due_rider_sees_the_gate_committed_in_apply() {
     door.shape = crate::physics::SHAPE_BOX;
     door.dimensions = [1.5, 5.0];
     scenario.body(BodyId::Gate(gate), door);
-    scenario.geometry(Arc::new(SweptMap::new(
-        vec![],
-        vec![],
-        vec![Shape::Rect {
-            x: 398.5,
-            y: -5.0,
-            w: 3.0,
-            h: 10.0,
-        }],
-    )));
     let mut game = scenario.start(50, 10);
     let mut rules = Combat::default();
     rules.interactions.transit_base = 1.0;

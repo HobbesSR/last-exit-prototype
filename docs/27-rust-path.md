@@ -334,7 +334,7 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
     with a real `wtransport` client against a fake Node.
   - **The core** holds `src/math.rs`, the port of `shared/math.ts` (#1175), whose tests compute the same digest as
     `tests/math.test.js`. It also holds `src/sight.rs` (sight casting), `src/discovery.rs` (discovery), `src/physics.rs`
-    (Rapier 2D), `src/collision.rs`, `src/swept.rs`, `src/navigation/` and `src/tick/` (the governing tick, bots, and
+    (Rapier 2D), `src/grid.rs`, `src/collision.rs`, `src/swept.rs` (analytic shape distance), `src/navigation/` and `src/tick/` (the governing tick, bots, and
     projection, [27.2](27.2-tick-architecture.md)).
 - **Lockfile.** `rust/Cargo.lock` is committed, because the workspace builds a binary and a module that ship.
 - **Checks.** `rust/deny.toml` holds the licence policy ([21.1](21.1-third-party-licenses.md#the-rust-workspace)).

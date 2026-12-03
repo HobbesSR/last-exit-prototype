@@ -402,29 +402,11 @@ impl<'a> Field<'a> {
         field
     }
 
-    fn gate_open(&self, index: usize) -> bool {
-        self.state
-            .gates
-            .get(&GateId(index as u32))
-            .is_some_and(|gate| gate.open)
-    }
-
     fn geometry_clear(&self, point: Point, radius: f64) -> bool {
         let [x, y] = point;
         self.view.bounds.is_none_or(|[min_x, min_y, max_x, max_y]| {
             x - radius >= min_x && x + radius <= max_x && y - radius >= min_y && y + radius <= max_y
-        }) && !self
-            .view
-            .geometry
-            .contact_with_gates(
-                false,
-                point,
-                point,
-                radius,
-                self.view.solved.solid_props,
-                |index| self.gate_open(index),
-            )
-            .is_finite()
+        }) && self.view.bodies.clear_disk(point, radius, true, 0.0)
     }
 
     fn clear(&self, point: Point, radius: f64) -> bool {
@@ -440,10 +422,8 @@ impl<'a> Field<'a> {
         self.geometry_clear(point, DROP_CLEARANCE)
             && !self
                 .view
-                .geometry
-                .contact_with_gates(false, origin, point, 0.0, &[], |index| {
-                    self.gate_open(index)
-                })
+                .bodies
+                .contact(false, false, origin, point, 0.0)
                 .is_finite()
             && self
                 .actors

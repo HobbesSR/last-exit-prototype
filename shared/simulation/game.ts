@@ -8,9 +8,7 @@ import { ownDoors } from './doors.ts';
 import { validateActorPhysics } from './actor-physics.ts';
 import { validateBodyTemplates } from './body-templates.ts';
 import { PHYSICS_VERSION } from './rules.ts';
-import { buildPhysicsGeometry } from './physics-geometry.ts';
 import { prepareBotGates } from './bot-routes.ts';
-import { prepareSweptGeometry, prepareSweptGates } from './swept.ts';
 import type { Game, GameMap, MatchContent, Player } from '../types.ts';
 import { profiling, observe } from '../profiler.ts';
 
@@ -69,11 +67,6 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   }
   Object.defineProperty(s.map, 'motorSurfaces', { writable: false, configurable: false });
   if (s.players.length > 27) throw new RangeError('physics actor capacity is 27');
-  if (yieldControl) {
-    // The swept caches over the map's geometry, in its source order, built while yielding.
-    await prepareSweptGeometry(s.map, buildPhysicsGeometry(s.map), yieldControl);
-    await yieldControl();
-  }
   // Authored static geometry stays pinned; bots' detours overlay what they observe of dynamic bodies locally.
   for (const obstacle of s.map.obstacles) {
     if (obstacle.points) { obstacle.points.forEach(Object.freeze); Object.freeze(obstacle.points); }
@@ -89,15 +82,6 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   // The doors' state is the core's from here on; the records mirror it (#1214 stage 6a).
   ownDoors(s);
   for (const key of ['width', 'height', 'obstacles', 'playableArea', 'gates'] as const) Object.defineProperty(s.map, key, { writable: false, configurable: false });
-  // Return control after pinning geometry; small gate caches may finish without yielding.
-  if (yieldControl) await yieldControl();
-  if (yieldControl) {
-    const before = profiling() ? performance.now() : undefined;
-    await prepareSweptGates(s.gates, yieldControl);
-    if (before !== undefined) observe('prepare.sweptGates', performance.now() - before);
-  }
-  // The core's swept upload for the hook's rules, read from the swept caches just built while yielding (#1229).
-  sight.prepareSwept(s.map);
   if (yieldControl) await yieldControl();
   if (yieldControl) {
     const before = profiling() ? performance.now() : undefined;
