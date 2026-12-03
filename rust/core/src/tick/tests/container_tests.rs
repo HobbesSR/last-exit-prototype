@@ -411,6 +411,11 @@ fn a_bot_with_full_slots_swaps_a_firearm_for_a_visible_upgrade() {
     );
     game.step_with_bots(&rules, Some(&rules)).unwrap();
     let inventory = &game.state().actors[&A].inventory;
+    assert_eq!(inventory.selected, 1);
+    assert_eq!(inventory.slots[1].unwrap().id, ItemId(11));
+
+    game.step_with_bots(&rules, Some(&rules)).unwrap();
+    let inventory = &game.state().actors[&A].inventory;
     let ids: Vec<_> = inventory.slots[..4]
         .iter()
         .flatten()

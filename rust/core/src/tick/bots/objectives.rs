@@ -350,7 +350,7 @@ pub(super) fn visible_upgrade(
     actor: ActorId,
     pos: Point,
     id: ItemId,
-) -> Option<(Point, u8)> {
+) -> Option<(Point, u8, upgrades::Upgrade)> {
     let seen = ctx.memory.get(&actor)?.items.get(&id)?;
     let Loot::Equipment(equipment) = seen.item.loot else {
         return None;
@@ -358,7 +358,7 @@ pub(super) fn visible_upgrade(
     if equipment.quality <= 1 || !matches!(equipment.kind, EquipmentKind::Firearm { .. }) {
         return None;
     }
-    super::super::upgrades::select_upgrade(
+    let upgrade = upgrades::select_upgrade(
         &ctx.view.state.actors[&actor].inventory,
         equipment,
         &ctx.rules.items,
@@ -373,7 +373,7 @@ pub(super) fn visible_upgrade(
     {
         return None;
     }
-    Some((at, equipment.quality))
+    Some((at, equipment.quality, upgrade))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -478,7 +478,8 @@ pub(super) fn choose(
             if !nearby_loot(pos, at) || !allowed(item_id, at, &item) {
                 return None;
             }
-            let (at, tier) = visible_upgrade(ctx, id, pos, item_id).unwrap_or((at, 0));
+            let (at, tier) =
+                visible_upgrade(ctx, id, pos, item_id).map_or((at, 0), |(at, tier, _)| (at, tier));
             (tier > 0 || wants_loot(ctx, equip, item.loot)).then_some((
                 LootTarget::Item(item_id),
                 at,
