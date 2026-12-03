@@ -306,6 +306,10 @@ still keep `quality` through pickup, drop, death, snapshots and schema-11 record
 merge or refill across qualities (an omitted quality is 1), without multiplying weapon damage.
 Old recordings that name `content-loot-1` keep their display labels in `shared/presentation.ts`.
 
+For F-12 (#1522), a match may select a catalogue definition for a specific model and tier.
+Ground and carried weapons use their quality to select its combat, hearing and ammunition parameters.
+Qualities with no selected definition use that model's tier-1 parameters.
+
 The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits
 the map's bounding rectangle into five virtual columns and rows. Points on or past an edge clamp
 into the outer zone, and a map without extent is column 0, middle row. Mix =
@@ -484,7 +488,7 @@ The cell-profile contestant-only passage balance is a separate tuning pass;
 the live profile does not claim that the hunter is blocked by every
 1.5-cell squeeze (52).
 
-Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, [17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (4, four times slice 2's density), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls. Cells start uncharged. Tier metadata does not change weapon statistics or inventory rules; weapon quality is the explicit L1 selection above. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
+Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, [17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (4, four times slice 2's density), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls. Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
 
 ## Hook profile (#446)
 

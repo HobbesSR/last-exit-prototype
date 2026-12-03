@@ -5,9 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{
-    Equipment, EquipmentKind, ItemCatalogue, ItemDefinition, ItemTuning, Loot, Utility, WeaponKind,
-};
+use super::{Equipment, EquipmentKind, ItemCatalogue, ItemDefinition, ItemTuning, Loot, Utility};
 
 /// A uniform value in [0, 1) from the match seed's low word and a key: FNV-1a over UTF-16 code units, then a
 /// murmur finaliser (`itemRoll`).
@@ -75,14 +73,11 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
     let equipment = |kind, quality| Loot::Equipment(Equipment { kind, quality });
     match &item.tuning {
         ItemTuning::Weapon(weapon) => {
-            let kind = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun]
-                .into_iter()
-                .find(|kind| kind.definition_id() == id)?;
+            let kind = weapon.kind;
             debug_assert!(catalogue.supports(EquipmentKind::Firearm { kind, rounds: 0 }));
             // A spawned weapon holds at most one full magazine when reloading is on, and nothing spills
             // beside it (17.8, slice 3 adoption answers); without reloading it holds the content's rounds.
-            let rounds = catalogue
-                .weapon(kind)
+            let rounds = weapon
                 .magazine
                 .as_ref()
                 .map_or(weapon.ammo, |magazine| weapon.ammo.min(magazine.capacity));
@@ -109,7 +104,7 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tick::{AmmoFamily, MagazineTuning};
+    use crate::tick::{AmmoFamily, MagazineTuning, WeaponDefinition, WeaponKind, WeaponTuning};
 
     #[test]
     fn the_roll_is_the_documented_hash() {
@@ -160,6 +155,59 @@ mod tests {
             12,
             "with reloading it holds one magazine and nothing more"
         );
+    }
+
+    #[test]
+    fn tier_variant_spawns_and_resolves_its_own_tuning() {
+        let mut catalogue = ItemCatalogue::default();
+        let variant = || ItemDefinition {
+            tier: 3,
+            labels: vec!["weapon".into()],
+            tuning: ItemTuning::Weapon(WeaponDefinition {
+                kind: WeaponKind::Pistol,
+                shot: WeaponTuning {
+                    damage: 23.0,
+                    speed: 40.0,
+                    life: 8,
+                    cooldown: 9,
+                    spread: vec![0.0],
+                },
+                capacity: 50,
+                ammo: 19,
+                hearing_range: 321.0,
+                ammo_family: AmmoFamily::Automatic,
+                magazine: Some(MagazineTuning {
+                    family: AmmoFamily::Automatic,
+                    capacity: 7,
+                    reload_ticks: 11,
+                }),
+            }),
+        };
+        assert!(catalogue.insert("pistol-tier-3".into(), variant()));
+        assert!(!catalogue.insert("duplicate".into(), variant()));
+        assert_eq!(
+            catalogue.weapon_at_tier(WeaponKind::Pistol, 3).shot.damage,
+            23.0
+        );
+        assert_eq!(
+            catalogue.weapon_at_tier(WeaponKind::Pistol, 2).shot.damage,
+            catalogue.weapon(WeaponKind::Pistol).shot.damage
+        );
+        let spawned = loot_of(
+            &catalogue,
+            "pistol-tier-3",
+            catalogue.get("pistol-tier-3").unwrap(),
+        );
+        assert!(matches!(
+            spawned,
+            Some(Loot::Equipment(Equipment {
+                kind: EquipmentKind::Firearm {
+                    kind: WeaponKind::Pistol,
+                    rounds: 7
+                },
+                quality: 3
+            }))
+        ));
     }
 
     #[test]

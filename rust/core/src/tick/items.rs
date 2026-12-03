@@ -171,16 +171,18 @@ impl ItemRules {
         }
         let drops_selected = drop_slot == Some(selected);
         let drops_reload_family = input.drop_ammo.is_some_and(|(family, _)| {
-            inventory.selected_weapon().is_some_and(|(kind, _, _)| {
-                // Disabled reserve commands retain their input precedence.
-                let weapon = self.catalogue.weapon(kind);
-                let reload_family = self
-                    .reloading
-                    .as_ref()
-                    .and(weapon.magazine.as_ref())
-                    .map_or(weapon.ammo_family, |magazine| magazine.family);
-                family == reload_family
-            })
+            inventory
+                .selected_weapon()
+                .is_some_and(|(kind, _, quality)| {
+                    // Disabled reserve commands retain their input precedence.
+                    let weapon = self.catalogue.weapon_at_tier(kind, quality);
+                    let reload_family = self
+                        .reloading
+                        .as_ref()
+                        .and(weapon.magazine.as_ref())
+                        .map_or(weapon.ammo_family, |magazine| magazine.family);
+                    family == reload_family
+                })
         });
         let reload_wins = input.reload && !drops_selected && !drops_reload_family;
         if input.reload {

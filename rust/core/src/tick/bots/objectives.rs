@@ -202,7 +202,7 @@ impl EquipmentIntent {
             .or(loaded)
             .or_else(|| {
                 slots.iter().position(|item| {
-                    item.is_some_and(|item| reloadable(ctx, &actor.inventory, item.equipment.kind))
+                    item.is_some_and(|item| reloadable(ctx, &actor.inventory, item.equipment))
                 })
             })
             .unwrap_or(0) as u8;
@@ -237,7 +237,7 @@ impl EquipmentIntent {
     pub fn reload(&self, ctx: &Context<'_>, actor: &Actor, no_enemy: bool) -> bool {
         self.selected.and_then(|slot| actor.inventory.item(slot)).is_some_and(|held| {
             matches!(held.equipment.kind, EquipmentKind::Firearm { rounds, .. } if (rounds == 0 || no_enemy)
-                && reloadable(ctx, &actor.inventory, held.equipment.kind))
+                && reloadable(ctx, &actor.inventory, held.equipment))
         })
     }
 }
@@ -260,10 +260,10 @@ fn is_cell(loot: Loot) -> bool {
     )
 }
 
-fn reloadable(ctx: &Context<'_>, inventory: &Inventory, item: EquipmentKind) -> bool {
+fn reloadable(ctx: &Context<'_>, inventory: &Inventory, item: Equipment) -> bool {
     ctx.rules.items.reloading.as_ref().is_some_and(|_| {
-        matches!(item, EquipmentKind::Firearm { kind, rounds }
-        if ctx.rules.items.catalogue.weapon(kind).magazine.as_ref().is_some_and(|magazine| inventory.reloadable_rounds(magazine, rounds) > 0))
+        matches!(item.kind, EquipmentKind::Firearm { kind, rounds }
+        if ctx.rules.items.catalogue.weapon_at_tier(kind, item.quality).magazine.as_ref().is_some_and(|magazine| inventory.reloadable_rounds(magazine, rounds) > 0))
     })
 }
 
@@ -296,7 +296,7 @@ fn carried_ammo_room(ctx: &Context<'_>, inventory: &Inventory, family: Option<Am
         };
         items
             .catalogue
-            .weapon(kind)
+            .weapon_at_tier(kind, item.equipment.quality)
             .magazine
             .as_ref()
             .is_some_and(|magazine| {
@@ -309,16 +309,16 @@ fn carried_ammo_room(ctx: &Context<'_>, inventory: &Inventory, family: Option<Am
 fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     let inventory = &equip.inventory;
     let items = &ctx.rules.items;
-    let refill = |kind: WeaponKind, rounds| {
+    let refill = |kind: WeaponKind, quality, rounds| {
         if let Some(tuning) = &items.reloading {
             items
                 .catalogue
-                .weapon(kind)
+                .weapon_at_tier(kind, quality)
                 .magazine
                 .as_ref()
                 .is_some_and(|magazine| inventory.reserve_room(magazine.family, tuning) > 0)
         } else {
-            rounds < items.catalogue.weapon(kind).capacity
+            rounds < items.catalogue.weapon_at_tier(kind, quality).capacity
         }
     };
     match loot {
@@ -350,8 +350,8 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
                         _ => None,
                     });
                     rounds != 0
-                        && !matched.clone().any(|r| !refill(kind, r))
-                        && (empty || matched.any(|r| refill(kind, r)))
+                        && !matched.clone().any(|r| !refill(kind, source.quality, r))
+                        && (empty || matched.any(|r| refill(kind, source.quality, r)))
                 }
                 EquipmentKind::Cell { .. } => false,
             }
@@ -469,7 +469,7 @@ pub(super) fn choose(
             .position(|item| {
                 item.is_some_and(|item| match item.equipment.kind {
                     EquipmentKind::Firearm { rounds, .. } => {
-                        rounds == 0 && !reloadable(ctx, &actor.inventory, item.equipment.kind)
+                        rounds == 0 && !reloadable(ctx, &actor.inventory, item.equipment)
                     }
                     _ => true,
                 })

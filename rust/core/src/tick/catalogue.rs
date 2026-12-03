@@ -13,6 +13,7 @@ pub struct WeaponTuning {
 }
 
 pub struct WeaponDefinition {
+    pub kind: WeaponKind,
     pub shot: WeaponTuning,
     pub capacity: u32,
     /// The rounds a firearm holds when it first appears on the ground: the content's `ammo`.
@@ -46,6 +47,7 @@ pub struct ItemCatalogue {
     entries: BTreeMap<String, ItemDefinition>,
     /// The content's authored order, used when forming loot pools.
     order: Vec<String>,
+    weapon_ids: [[Option<String>; 5]; 3],
 }
 
 impl WeaponKind {
@@ -72,13 +74,26 @@ impl ItemCatalogue {
         Self {
             entries: BTreeMap::new(),
             order: Vec::new(),
+            weapon_ids: Default::default(),
         }
     }
 
     pub fn insert(&mut self, id: String, item: ItemDefinition) -> bool {
+        if let ItemTuning::Weapon(weapon) = &item.tuning {
+            let Some(tier) = item.tier.checked_sub(1).filter(|tier| *tier < 5) else {
+                return false;
+            };
+            if self.weapon_ids[weapon.kind as usize][tier as usize].is_some() {
+                return false;
+            }
+        }
         let Entry::Vacant(entry) = self.entries.entry(id) else {
             return false;
         };
+        if let ItemTuning::Weapon(weapon) = &item.tuning {
+            self.weapon_ids[weapon.kind as usize][usize::from(item.tier - 1)] =
+                Some(entry.key().clone());
+        }
         self.order.push(entry.key().clone());
         entry.insert(item);
         true
@@ -102,12 +117,34 @@ impl ItemCatalogue {
             EquipmentKind::Cell { .. } => ("cell", 1),
             EquipmentKind::Stack { kind, .. } => (kind.definition_id(), 2),
         };
-        matches!(
-            (self.get(id).map(|item| &item.tuning), tag),
-            (Some(ItemTuning::Weapon(_)), 0)
-                | (Some(ItemTuning::Battery { .. }), 1)
-                | (Some(ItemTuning::Consumable(_)), 2)
-        )
+        match (self.get(id), tag, kind) {
+            (
+                Some(ItemDefinition {
+                    tier: 1,
+                    tuning: ItemTuning::Weapon(weapon),
+                    ..
+                }),
+                0,
+                EquipmentKind::Firearm { kind, .. },
+            ) => weapon.kind == kind,
+            (
+                Some(ItemDefinition {
+                    tuning: ItemTuning::Battery { .. },
+                    ..
+                }),
+                1,
+                _,
+            ) => true,
+            (
+                Some(ItemDefinition {
+                    tuning: ItemTuning::Consumable(_),
+                    ..
+                }),
+                2,
+                _,
+            ) => true,
+            _ => false,
+        }
     }
 
     pub fn weapon(&self, kind: WeaponKind) -> &WeaponDefinition {
@@ -115,6 +152,22 @@ impl ItemCatalogue {
             unreachable!("validated weapon definition");
         };
         weapon
+    }
+
+    pub fn weapon_at_tier(&self, kind: WeaponKind, tier: u8) -> &WeaponDefinition {
+        if tier <= 1 {
+            return self.weapon(kind);
+        }
+        let id = self.weapon_ids[kind as usize]
+            .get(usize::from(tier - 1))
+            .and_then(Option::as_deref);
+        match id.and_then(|id| self.get(id)) {
+            Some(ItemDefinition {
+                tuning: ItemTuning::Weapon(weapon),
+                ..
+            }) => weapon,
+            _ => self.weapon(kind),
+        }
     }
 
     pub fn weapon_mut(&mut self, kind: WeaponKind) -> &mut WeaponDefinition {
@@ -184,6 +237,7 @@ impl Default for ItemCatalogue {
                     tier: 1,
                     labels: vec!["weapon".into()],
                     tuning: ItemTuning::Weapon(WeaponDefinition {
+                        kind,
                         shot,
                         capacity,
                         ammo,

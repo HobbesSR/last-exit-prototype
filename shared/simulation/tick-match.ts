@@ -1,4 +1,4 @@
-import { itemCatalogue } from './item-catalogue.ts';
+import { itemCatalogue, weaponVariant } from './item-catalogue.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
 import { setupBody } from '../physics/body-spec.ts';
@@ -95,7 +95,8 @@ const windowOf = (tick: Tick, remaining: number | undefined): Window | undefined
 /** A firearm: an omitted weapon type is a pistol and omitted rounds the content's, as `validateItemPayload` reads them. */
 function weapon(s: Game, item: { weaponType?: WeaponType | undefined; ammo?: number | undefined }, quality: number): Equipment {
   const type = item.weaponType ?? 'pistol';
-  return { quality, kind: { kind: 'firearm', weapon: type, rounds: item.ammo ?? s.content.weapons[type].ammo } };
+  const rounds = item.ammo ?? (weaponVariant(s.content, type, quality)?.spec ?? s.content.weapons[type]).ammo;
+  return { quality, kind: { kind: 'firearm', weapon: type, rounds } };
 }
 
 function equipmentOf(s: Game, item: InventoryItem): Equipment {

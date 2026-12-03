@@ -1168,6 +1168,47 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
 }
 
 #[test]
+fn setup_round_trips_a_weapon_tier_variant() {
+    let mut setup = sample_setup();
+    let catalogue = &mut setup.combat.items.catalogue;
+    let variant = ItemDefinition {
+        tier: 4,
+        labels: vec!["weapon".into()],
+        tuning: ItemTuning::Weapon(WeaponDefinition {
+            kind: WeaponKind::Rifle,
+            shot: WeaponTuning {
+                damage: 31.0,
+                speed: 37.0,
+                life: 10,
+                cooldown: 11,
+                spread: vec![0.2],
+            },
+            capacity: 80,
+            ammo: 20,
+            hearing_range: 420.0,
+            ammo_family: AmmoFamily::Automatic,
+            magazine: Some(MagazineTuning {
+                family: AmmoFamily::Automatic,
+                capacity: 15,
+                reload_ticks: 12,
+            }),
+        }),
+    };
+    assert!(catalogue.insert("rifle-tier-4".into(), variant));
+    let words = setup.encode();
+    let back = Setup::decode(&words).expect("tier variant decodes");
+    assert_eq!(bits(&back.encode()), bits(&words));
+    let weapon = back
+        .combat
+        .items
+        .catalogue
+        .weapon_at_tier(WeaponKind::Rifle, 4);
+    assert_eq!(weapon.kind, WeaponKind::Rifle);
+    assert_eq!(weapon.shot.damage, 31.0);
+    assert_eq!(weapon.magazine.as_ref().unwrap().reload_ticks, 12);
+}
+
+#[test]
 fn a_decoded_setup_runs_through_the_live_match() {
     let mut live = LiveMatch::new(&sample_setup().encode(), Handles::default())
         .expect("a valid setup starts a match");

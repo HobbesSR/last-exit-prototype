@@ -49,7 +49,7 @@ use std::slice;
 /// 69: retire `SweptMap` and its `swept_*` exports (#1475 stage 2); `match_new` drops the `swept` argument.
 /// 70: retire `CollisionMap` from `Match` (#1475 stage 3); `match_new` drops the `collision` argument.
 /// 71: ammo families/weapon rename, `ammo` item kind, `ammo-canister` variant, and authored catalogue order (#1487, #1463 batch).
-pub const ADAPTER_VERSION: u32 = 71;
+pub const ADAPTER_VERSION: u32 = 72;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
