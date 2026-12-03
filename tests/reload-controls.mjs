@@ -50,7 +50,7 @@ export async function checkReloadControls(browser, base) {
     assert.equal(result.shown.hidden, false);
     assert.equal(result.shown.reload, 'Reload · R');
     assert.equal(result.shown.arrange, 'Move / merge · M');
-    assert.deepEqual(result.shown.chips.map(([text, disabled]) => [text, disabled]), [['Pistol rounds 36', false], ['Automatic rounds 0', true], ['Shotgun shells 4', false]]);
+    assert.deepEqual(result.shown.chips.map(([text, disabled]) => [text, disabled]), [['36', false], ['0', true], ['4', false]]);
     assert.match(result.shown.chips[0][2], /36 in reserve\. Drop them/);
     assert.equal(result.reloaded.reload, true); assert.equal(result.reloaded.moveSlot, undefined);
     assert.equal(Object.hasOwn(result.once, 'reload'), false, 'R is a one-shot press');

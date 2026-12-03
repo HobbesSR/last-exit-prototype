@@ -1,20 +1,28 @@
+import { canonicalAmmoFamily, canonicalWeaponType } from '/shared/equipment.ts';
 import { SHIPPED_ITEMS } from '/shared/simulation/item-catalogue.ts';
 
-// Both views use the same centered 64 × 64 source. Positions and charge never change its pixels.
-export const PICKUP_ART = new Map([
-  ['pistol', { texture: 'pickup-pistol', url: '/assets/pickup-pistol.svg' }],
-  ['rifle', { texture: 'pickup-rifle', url: '/assets/pickup-rifle.svg' }],
-  ['smg', { texture: 'pickup-smg', url: '/assets/pickup-smg.svg' }],
-  ['cell', { texture: 'pickup-cell', url: '/assets/pickup-cell.svg' }],
-]);
+// Every view of a pickup, on the ground, in a slot or as a reserve chip, uses the same centered 64 × 64 source,
+// keyed by catalogue definition ID (29.4.1). Positions, counts and charge never change its pixels.
+const ART_IDS = ['pistol', 'rifle', 'shotgun', 'smg', 'cell', 'medkit', 'shield', 'ammo-pistol', 'ammo-automatic', 'ammo-shotgun'];
+export const PICKUP_ART = new Map(ART_IDS.map(id => [id, { texture: `pickup-${id}`, url: `/assets/pickup-${id}.svg` }]));
+
+// Ground and slot records carry equipment tags; these resolve them to catalogue IDs.
+const KIND_IDS = { med: 'medkit', shield: 'shield', cell: 'cell' };
+
+/** The art for an ammo family's reserve, or undefined for an unknown family. */
+export function ammoArt(family) {
+  return PICKUP_ART.get(`ammo-${canonicalAmmoFamily(family)}`);
+}
 
 export function pickupArt(item) {
   if (!item) return undefined;
-  const tag = item.kind === 'weapon' ? item.weaponType : item.kind;
-  if (!Object.hasOwn(SHIPPED_ITEMS, tag)) return undefined;
-  const definition = SHIPPED_ITEMS[tag];
-  if (item.kind === 'weapon' ? definition.kind !== 'weapon' : item.kind !== 'cell') return undefined;
-  return PICKUP_ART.get(definition.id);
+  const id = item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '')
+    : item.kind === 'ammo' ? `ammo-${canonicalAmmoFamily(item.family ?? '')}`
+    : Object.hasOwn(KIND_IDS, item.kind) ? KIND_IDS[item.kind] : undefined;
+  if (!id || !Object.hasOwn(SHIPPED_ITEMS, id)) return undefined;
+  const definition = SHIPPED_ITEMS[id];
+  if ((definition.kind === 'weapon') !== (item.kind === 'weapon')) return undefined;
+  return PICKUP_ART.get(id);
 }
 
 // The visible set changes with camera and sight. Reuse images by draw order, and keep

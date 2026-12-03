@@ -226,7 +226,7 @@ export async function checkClientControllers(browser, base) {
     assert.equal(result.deathOutcomeRestored, true, 'death outcome dialogue is restored when leaving dev view');
     assert.equal(result.first.x, 1); assert.equal(result.first.aim, 0.75); assert.equal(result.first.slot, 5);
     assert.equal(result.dedicatedLayout.sixthHidden, true);
-    assert.match(result.dedicatedLayout.toolLabel, /^Tool slot:/);
+    assert.match(result.dedicatedLayout.toolLabel, /^Tool slot \(Q\):/);
     assert.equal(result.dedicatedLayout.sixthIntent, undefined);
     assert.equal(result.dedicatedLayout.toolIntent, 4);
     assert.equal(result.dedicatedLayout.toolMove, undefined);

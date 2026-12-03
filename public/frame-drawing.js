@@ -271,8 +271,8 @@ function drawTierPips(graphics, tier, x, y) {
   }
 }
 
-/** Loot, at its physics body when it has one, bobbing at full detail. */
-export function drawItems(g, foreground, items, itemBodies, { nearView, lit, lowLod, medLod, now }, pickupImages) {
+/** Loot, at its physics body when it has one. */
+export function drawItems(g, foreground, items, itemBodies, { nearView, lit, lowLod, medLod }, pickupImages) {
   for (const rawItem of items) {
     const itemBody = itemBodies.get(rawItem.id);
     const item = itemBody ? { ...rawItem, x: itemBody.x, y: itemBody.y } : rawItem;
@@ -294,13 +294,10 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
       g.fillStyle(accent); g.fillRect(item.x - 8, item.y - 8, 16, 16);
       continue;
     }
-    const y = item.y + Math.sin(now / 340 + item.x) * 2;
+    const y = item.y;
     g.fillStyle(0x284735, 0.2); g.fillEllipse(item.x + 2, y + 10, 26, 11);
-    if (tier) {
-      g.fillStyle(TIERED_TILE); g.fillRoundedRect(item.x - 14, y - 14, 28, 28, 6);
-    } else {
-      g.fillStyle(0x28473f); g.fillRoundedRect(item.x - 12, y - 12, 24, 24, 5);
-    }
+    // The backing and the border share one rounded rectangle, so no backing shows outside the border.
+    g.fillStyle(tier ? TIERED_TILE : 0x28473f); g.fillRoundedRect(item.x - 12, y - 12, 24, 24, 5);
     g.lineStyle(tier ? 3 : 2, accent); g.strokeRoundedRect(item.x - 12, y - 12, 24, 24, 5);
     g.fillStyle(tier ? TIERED_GLYPH : accent);
     if (pickupImages?.draw(item, item.x, y)) {
