@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveMapFromBuilt } from '../../map/live.ts';
 import { generate } from '../../map/chain.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
-import { contentById } from '../../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../../shared/simulation/content.ts';
 import { createMatch } from '../../server/match.js';
 import { loadMapWeapons } from '../../shared/simulation/ammo.ts';
 
@@ -28,8 +28,11 @@ test('the adapter is deterministic, content-sized, and is the default match map'
       ...(item.lineageId !== undefined ? { lineageId: itemLabel(match.diagnosticState, item.lineageId) } : {}) }));
     // The match loads each map weapon with one magazine before play (17.8, #1468; on by default since
     // content-14, #1519). The adapter places weapons unloaded, so the expected map gets the same loading.
+    // The loading follows the default content the adapter sized the map for, not the match's own.
+    const content = defaultContent();
+    assert.equal(match.contentId, content.id);
     const expected = live();
-    loadMapWeapons({ content: match.diagnosticState.content, items: expected.items });
+    loadMapWeapons({ content, items: expected.items });
     assert.deepEqual({ ...map, items: artifactItems, gates: map.gates.map(({ gateIdx, ...gate }) => gate) }, expected);
   } finally { match.dispose(); }
   const shipped = contentById('content-7');

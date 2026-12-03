@@ -6,7 +6,7 @@ import { weaponVariant } from './item-catalogue.ts';
 // the core does the same for a container's weapon (`rust/core/src/tick/loot.rs`). Ammo comes from #1487.
 
 /** Before identities are assigned: cap each map weapon's rounds at one full magazine. */
-export function loadMapWeapons(s: Game): void {
+export function loadMapWeapons(s: Pick<Game, 'content' | 'items'>): void {
   const rules = s.content.reloading;
   if (!rules) return;
   for (const item of s.items) {
