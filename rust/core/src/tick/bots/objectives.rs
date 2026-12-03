@@ -341,6 +341,10 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     }
 }
 
+fn nearby_loot(pos: Point, at: Point) -> bool {
+    at[0] >= pos[0] - 60.0 && distance(pos, at) < 210.0
+}
+
 pub(super) fn visible_upgrade(
     ctx: &Context<'_>,
     actor: ActorId,
@@ -354,19 +358,21 @@ pub(super) fn visible_upgrade(
     if equipment.quality <= 1 || !matches!(equipment.kind, EquipmentKind::Firearm { .. }) {
         return None;
     }
-    let item = ctx.view.state.items.get(&id)?;
-    let at = item.position(ctx.bodies.position(BodyId::Item(id)))?;
-    if !ctx.visible_point(pos, at)
-        || item.loot != seen.item.loot
-        || (item.dropped_by == Some(actor) && ctx.view.tick < item.pickup_ready_at)
-    {
-        return None;
-    }
     super::super::upgrades::select_upgrade(
         &ctx.view.state.actors[&actor].inventory,
         equipment,
         &ctx.rules.items,
     )?;
+    let item = ctx.view.state.items.get(&id)?;
+    let at = item.position(ctx.bodies.position(BodyId::Item(id)))?;
+    if !nearby_loot(pos, at)
+        || at[0] <= ctx.wall() + 100.0
+        || item.loot != seen.item.loot
+        || (item.dropped_by == Some(actor) && ctx.view.tick < item.pickup_ready_at)
+        || !ctx.visible_point(pos, at)
+    {
+        return None;
+    }
     Some((at, equipment.quality))
 }
 
@@ -468,13 +474,17 @@ pub(super) fn choose(
         if let Some(slot) = battery_drop_slot {
             equip.inventory.slots[slot] = None;
         }
-        let nearby = |at: Point| at[0] >= pos[0] - 60.0 && distance(pos, at) < 210.0;
         let loose = items.iter().filter_map(|&(item_id, at, item)| {
+            if !nearby_loot(pos, at) || !allowed(item_id, at, &item) {
+                return None;
+            }
             let (at, tier) = visible_upgrade(ctx, id, pos, item_id).unwrap_or((at, 0));
-            (nearby(at)
-                && allowed(item_id, at, &item)
-                && (tier > 0 || wants_loot(ctx, equip, item.loot)))
-            .then_some((LootTarget::Item(item_id), at, tier, false))
+            (tier > 0 || wants_loot(ctx, equip, item.loot)).then_some((
+                LootTarget::Item(item_id),
+                at,
+                tier,
+                false,
+            ))
         });
         let cases = memory
             .into_iter()
@@ -483,7 +493,7 @@ pub(super) fn choose(
                 let target = LootTarget::Container(id);
                 (free_slots > 0
                     && case.at[0] > ctx.wall() + 100.0
-                    && nearby(case.at)
+                    && nearby_loot(pos, case.at)
                     && pursuit
                         .ignored
                         .get(&target)
