@@ -1,9 +1,9 @@
-import { lootShape, nakedSites } from './helpers/loot-shape.js';
+import { lootShape, lootReachable } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { largestRectangle, staggerStride } from '../map/micro/strategies/hall.ts';
-import { createAccessMask, createFillMask, createRegionMask, elementShapes, findRegionRoute, shapesOverlap } from '../map/micro/geometry.ts';
+import { createAccessMask, createFillMask, createRegionMask, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { bounds, circle } from '../shared/shape.ts';
@@ -111,12 +111,13 @@ test('a roofed hall walls its hints, and its lone pillar stands where the cord p
 
 test('every aisle is open to a contestant', () => {
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).clearance.contestant;
+  const containerRadius = microMetrics({ cellSize: SIZE, bodyProfile: 'live' }).clearance.contestant;
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS.slice(0, 3)) {
     const input = brief(name, seed, cells, portals, { spacing: 4 });
     const result = buildRegion(input), access = createAccessMask(input), shapes = blockers(result);
     const from = portalStands(input)[0].points[0];
-    for (const site of nakedSites(result.loot).filter((_, i) => i % 7 === 0))
-      assert.ok(findRegionRoute(access, shapes, from, site, radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
+    for (const site of [...result.loot.filter(site => !site.kind).filter((_, i) => i % 7 === 0), ...result.loot.filter(site => site.kind).filter((_, i) => i % 7 === 0)])
+      assert.ok(lootReachable(access, shapes, result.loot, from, site, site.kind ? containerRadius : radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
   }
 });
 

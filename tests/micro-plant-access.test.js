@@ -1,4 +1,4 @@
-import { nakedSites } from './helpers/loot-shape.js';
+import { lootReachable } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -9,6 +9,7 @@ import { standNear } from './helpers/stands.js';
 
 test('a hunter passes every pipe gap, and a contestant reaches every loot site, indoors and out', () => {
   const { hunter, contestant } = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).clearance;
+  const containerRadius = microMetrics({ cellSize: SIZE, bodyProfile: 'live' }).clearance.contestant;
   let gaps = 0;
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS.slice(0, 4)) {
     const input = brief(name, seed, cells, portals, { density: 1, shed: 1 });
@@ -27,8 +28,8 @@ test('a hunter passes every pipe gap, and a contestant reaches every loot site, 
     const every = Math.ceil(result.loot.length / 30);
     const shed = result.elements.find(kind('shed'));
     const inside = site => shed && site.x > shed.x && site.x < shed.x + shed.template.w && site.y > shed.y && site.y < shed.y + shed.template.h;
-    for (const site of nakedSites(result.loot).filter((site, i) => inside(site) || i % every === 0))
-      assert.ok(findRegionRoute(access, shapes, near(site), site, contestant), `${name} ${seed}: ${site.x},${site.y} is reachable`);
+    for (const site of [...result.loot.filter(site => !site.kind).filter((site, i) => inside(site) || i % every === 0), ...result.loot.filter(site => site.kind).filter((site, i) => inside(site) || i % every === 0)])
+      assert.ok(lootReachable(access, shapes, result.loot, near(site), site, site.kind ? containerRadius : contestant), `${name} ${seed}: ${site.x},${site.y} is reachable`);
   }
   assert.ok(gaps > 20, `${gaps} gap sides`);
 });

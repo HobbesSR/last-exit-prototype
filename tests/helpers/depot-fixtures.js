@@ -1,8 +1,8 @@
-import { nakedSites } from './loot-shape.js';
+import { lootReachable } from './loot-shape.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRegion } from '../../map/micro/region-types.ts';
-import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap } from '../../map/micro/geometry.ts';
+import { createAccessMask, elementShapes, shapesOverlap } from '../../map/micro/geometry.ts';
 import { microMetrics } from '../../map/micro/metrics.ts';
 import { circle } from '../../shared/shape.ts';
 import { validatePortalReach } from '../../map/micro/portals.ts';
@@ -41,6 +41,7 @@ export function assertDepotPromise(seeds) {
  */
 export function assertDepotAccess(seeds) {
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).clearance.contestant;
+  const containerRadius = microMetrics({ cellSize: SIZE, bodyProfile: 'live' }).clearance.contestant;
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of seeds)
     for (const roomCells of [6, 9]) {
       const input = brief(name, seed, cells, portals, { density: 1, roomCells }, 1);
@@ -50,14 +51,17 @@ export function assertDepotAccess(seeds) {
       const first = result.elements.find(element => element.label.startsWith('depot-warehouse'));
       const inside = site => site.x > first.x && site.x < first.x + first.template.w && site.y > first.y && site.y < first.y + first.template.h;
       // Indoor probes are clear floor inside the first warehouse: cell centres a contestant fits on, whether or not
-      // loot landed there (#1468 slice 3). Only naked points are walked to; a case is a body.
+      // loot landed there (#1468 slice 3).
       const floor = input.cells.map(c => ({ x: (c.x + 0.5) * SIZE, y: (c.y + 0.5) * SIZE }))
         .filter(p => first && inside(p) && !shapes.some(shape => shapesOverlap(circle(p.x, p.y, radius), shape)));
       const indoors = floor.filter((_, i) => i % Math.max(1, Math.floor(floor.length / 4)) === 0).slice(0, 4);
       if (first) assert.ok(indoors.length > 0, `${name} ${seed}: clear floor indoors`);
       const every = Math.ceil(result.loot.length / 8);
-      for (const site of [...indoors, ...nakedSites(result.loot).filter((_, i) => i % every === 0)])
-        assert.ok(findRegionRoute(access, shapes, near(site), site, radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
+      const sample = sites => sites.filter((_, i) => i % every === 0);
+      const loose = sample(result.loot.filter(site => !site.kind));
+      const cases = sample(result.loot.filter(site => site.kind));
+      for (const site of [...indoors, ...loose, ...cases])
+        assert.ok(lootReachable(access, shapes, result.loot, near(site), site, site.kind ? containerRadius : radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
     }
 }
 
@@ -80,4 +84,3 @@ export function assertWitnessReach(witnesses, build = fixture => buildRegion(fix
     assert.deepEqual(validatePortalReach({ ...result.brief, blockers: blockers(result) }).errors, [], `seed ${witness}: portal reach`);
   }
 }
-
