@@ -373,6 +373,38 @@ fn indexed_floor_drag_and_stable_rapier_contacts_reach_the_tick() {
 }
 
 #[test]
+fn floor_drag_scales_each_bodys_own_damping() {
+    // Review 1306 (#1531): two loose bodies on one surface keep their own authored damping, scaled by its drag,
+    // instead of both taking one class profile. Equal launches, so the less damped body travels further.
+    let movement = Movement::default().with_surfaces(vec![MotorSurface {
+        id: "floor".into(),
+        priority: 0.0,
+        origin: [-1000.0, -1000.0],
+        size: [2000.0, 2000.0],
+        speed: 1.0,
+        traction: 1.0,
+        braking: 1.0,
+        drag: Some(0.5),
+    }]);
+    let mut scenario = Scenario::default();
+    scenario.state.actors.insert(A, actor(Presence::Active));
+    scenario.body(BodyId::Actor(A), body(5000.0));
+    let (light, heavy) = (BodyId::Prop(0), BodyId::Prop(1));
+    for (id, y, damping) in [(light, -200.0, 2.0), (heavy, 200.0, 12.0)] {
+        let mut prop = body(0.0);
+        prop.params.kind = KIND_PROP;
+        prop.params.pose[1] = y;
+        prop.params.pose[3] = 100.0;
+        prop.params.damping = [Some(damping); 2];
+        scenario.body(id, prop);
+    }
+    scenario.floor_drag(movement.floor_drag());
+    let result = scenario.start(4217, 10).step(&movement).unwrap();
+    let [lx, hx] = [light, heavy].map(|id| result.solved.position(id).unwrap()[0]);
+    assert!(hx > 0.0 && lx > hx, "light {lx}, heavy {hx}");
+}
+
+#[test]
 fn a_tick_redraws_a_moving_crate_without_copying_the_sleepers_shapes() {
     // Review 1234: the intake's snapshot shares the solid-prop list. Held through the solve, it made the first
     // redraw copy every sleeping crate's shape.
