@@ -1,7 +1,6 @@
 use super::*;
 use crate::floor_drag::Class;
 use crate::physics::{KIND_PROP, KIND_STATIC};
-use crate::swept::Shape;
 
 fn skill() -> Input {
     Input {
@@ -181,16 +180,7 @@ fn a_closed_gate_wins_the_contact_tie_and_open_gate_leaves_the_path_clear() {
                 ..Gate::default()
             },
         );
-        scenario.geometry(Arc::new(SweptMap::new(
-            vec![],
-            vec![],
-            vec![Shape::Rect {
-                x: 20.0,
-                y: -5.0,
-                w: 1.0,
-                h: 10.0,
-            }],
-        )));
+        scenario.gate_box_body(GateId(0), [20.0, -5.0, 1.0, 10.0]);
         let mut game = scenario.start(4217, 10);
         submit(&mut game, B, 1, 1, skill());
         let result = game.step(&movement).unwrap();
@@ -418,4 +408,101 @@ fn a_tick_redraws_a_moving_crate_without_copying_the_sleepers_shapes() {
         list,
         "the tick copied the shape list"
     );
+}
+
+#[test]
+fn hook_prepare_sees_same_tick_prop_warp_and_ignores_containers() {
+    let movement = Movement::default();
+    for is_container in [false, true] {
+        let mut scenario = fight(100.0);
+        scenario
+            .state
+            .actors
+            .get_mut(&B)
+            .unwrap()
+            .deadlines
+            .skill_ready_at = 140;
+        scenario.state.hooks.insert(
+            HookId(10),
+            Hook {
+                owner: B,
+                expires_at: 60,
+                phase: HookPhase::Pulling {
+                    target: A,
+                    length: 100.0,
+                },
+            },
+        );
+        let blocker = if is_container {
+            BodyId::Container(ContainerId(0))
+        } else {
+            BodyId::Prop(7)
+        };
+        let mut spec = body(50.0);
+        spec.params.kind = KIND_PROP;
+        spec.params.pose = [50.0, 60.0, 0.0, 0.0, 0.0, 0.0];
+        scenario.body(blocker, spec);
+        let mut game = scenario.start(4217, 10);
+        game.submit(
+            1,
+            Inbound::Observation(Observation::Teleport {
+                body: blocker,
+                to: [50.0, 0.0],
+            }),
+        );
+        let result = game.step(&movement).unwrap();
+        let released = has(
+            &result,
+            Fact::HookReleased {
+                owner: B,
+                reason: HookRelease::Obstructed,
+            },
+        );
+        assert_eq!(released, !is_container, "is_container={is_container}");
+    }
+}
+
+#[test]
+fn hook_sweep_sees_post_solve_prop_motion_in_the_same_tick() {
+    let mut movement = Movement::default();
+    movement.hook.speed = 800.0;
+    for moving in [false, true] {
+        let mut scenario = fight(35.0);
+        let mut prop = body(20.0);
+        prop.params.kind = KIND_PROP;
+        prop.shape = crate::physics::SHAPE_BOX;
+        prop.dimensions = [2.0, 5.0];
+        prop.params.pose = if moving {
+            // Moves across y = 0 during this tick's 50ms step before hook::sweep runs.
+            [20.0, -15.0, 0.0, 0.0, 400.0, 0.0]
+        } else {
+            [20.0, -15.0, 0.0, 0.0, 0.0, 0.0]
+        };
+        scenario.body(BodyId::Prop(0), prop);
+        let mut game = scenario.start(4217, 10);
+        submit(&mut game, B, 1, 1, skill());
+        let result = game.step(&movement).unwrap();
+        assert_eq!(
+            has(
+                &result,
+                Fact::HookReleased {
+                    owner: B,
+                    reason: HookRelease::Obstructed
+                }
+            ),
+            moving,
+            "moving={moving}"
+        );
+        assert_eq!(
+            has(
+                &result,
+                Fact::HookAttached {
+                    owner: B,
+                    target: A
+                }
+            ),
+            !moving,
+            "moving={moving}"
+        );
+    }
 }

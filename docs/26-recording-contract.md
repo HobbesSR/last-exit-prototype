@@ -26,13 +26,13 @@ commands; older readers ignore the fields and draw an ammo pickup as an unknown 
 stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
-core tick and use the same archive contract below. Default content is `content-12` (#1303) under
-`last-exit-0.9-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
+core tick and use the same archive contract below. Default content is `content-14` (#1463, activating `content-13`'s dedicated tool slot and #1487's reloading and ammo items) under
+`last-exit-0.10-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **26**
-and `minSchema` 20 (`minimumReaderForMatch`, `RELATIONAL_SCHEMA`). Since #901, archives are stored as lines
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **28**
+and `minSchema` 28 (`minimumReaderForMatch`, `AMMO_NAMES_SCHEMA`). Since #901, archives are stored as lines
 with delta frames ([Schema 17](#schema-17-lines-and-delta-frames-901)), which no older reader can
 read, and schema 18 (#948, #949) drops dead recorded fields (`Player.path`,
 `GameMap.{modules,nodes,routes,streets}`, `physics.{profile,settings,world.pending}`) while remaining
@@ -46,11 +46,12 @@ Storage-only changes must preserve frozen gameplay fixtures.
 ## Schema 27: loot containers (#1468)
 
 A frame's physics bodies may include loot containers. Their owner is `{ kind: 'container', containerId, variant, opened }`,
-with `containerId` the container's number in map order and `variant` `gun-case` or `starred-case`. A recording's map
+with `containerId` the container's number in map order and `variant` `gun-case` or `starred-case`. Schema 28 adds
+`ammo-canister` to the variants. A recording's map
 keeps `GameMap.containers`, including each container's table and labels, which the live public payload withholds. The
 change is additive, so the reader floor stays 20. A reader built before it shows a container as an unowned prop body.
-Replay reconstruction (`server/replay-start.js`) accepts schemas 26 and 27 (`CORE_FRAMES_SCHEMA` up to
-`TICK_RECORDING_SCHEMA`). A schema 26 archive holds no containers, so its frames are unchanged under 27.
+Replay reconstruction (`server/replay-start.js`) accepts schemas 26 through 28. It translates the legacy
+ammo family and shotgun names on reconstruction while playback retains the original stored frames.
 
 ## Schema 26: frames from the core's output (#1344)
 
@@ -71,8 +72,8 @@ below) reconstructs schema 26 archives only, since it compares the opening frame
 playable.
 
 Inventory rework content (`content-13`, #1462) records five positions, with an initially empty dedicated tool
-slot last. Playback renders the inventory array stored in each frame. Default activation and the wire and
-recording version decisions are queued with the fixture recapture in #1463.
+slot last. Playback renders the inventory array stored in each frame. `content-14` (#1463) activates this layout by
+default alongside #1487's reloading and ammo items under `last-exit-0.10-physics`, `WIRE_VERSION = 16` and recording schema `28`.
 
 ## Schema 25: planner portal graph for replay setup (#1284)
 
@@ -221,7 +222,7 @@ update carries independent unchanged-gameplay/private-PhysicsWorld evidence.
 ## Physics rules version (#921)
 
 Every match built by `createGame` records the current physics rules version,
-`last-exit-0.9-physics`, and requires `actorPhysics`, `itemInstances`, `worldPhysics`,
+`last-exit-0.10-physics`, and requires `actorPhysics`, `itemInstances`, `worldPhysics`,
 `hook`, `kits.hook` and `dynamicNavigation: true` (#976); legacy-mover matches recorded
 `last-exit-0.7`. Earlier schema 10+ recordings retain whichever physics features their content
 selected, identified in the header's content ID. Recordings written before
@@ -236,12 +237,20 @@ then comes from the header's embedded descriptor or the fallback in
 are described in [42.12](archive/2026-11-27-pre-flip-evidence/42.12-physics-p2.md) to [42.19](archive/2026-11-27-pre-flip-evidence/42.19-physics-p8.md). The stage
 identities in the history below are as recorded at the time.
 
-For #1476, opening loose map loot and containers enter the solver asleep. The rules version advances
+For #1476, opening loose map loot and containers enter the solver asleep. The rules version advanced
 from `last-exit-0.8-physics` to `last-exit-0.9-physics` because the new behavior can change a
-resimulated trace. Reconstruction requires the current rules version. Stored-frame playback remains
-available for older supported archives. Body capacity already has a field in the core setup codec,
-and sleep uses existing body state. Wire and recording schemas, the reader floor, and content IDs
-stay as before.
+resimulated trace.
+
+For the #1463 batch, the rules version advances from `last-exit-0.9-physics` to `last-exit-0.10-physics`.
+It combines #1475 (`rapier2d-f64`, retiring `SweptMap` and `CollisionMap`, and `ClaimStage::bodies.sync_gate`
+moving gate-collider insertion before same-tick drops), #1487 (renaming `scattergun` to `shotgun` and ammo
+families to `pistol`/`automatic`/`shotgun`, drawing loot in authored catalogue order, and enabling reloading
+and ammo sources in `content-14`), and #1462 (activating the four-slot plus dedicated tool-slot layout by default).
+Reconstruction (`reconstructReplayStart`) requires the current rules version (`last-exit-0.10-physics`) and
+accepts schemas 26 through 28 (`CORE_FRAMES_SCHEMA` up to `TICK_RECORDING_SCHEMA`, translating pre-28 legacy
+names). Stored-frame playback remains available for all supported archives from `MIN_SCHEMA = 10`, while new
+recordings write schema 28 and `minSchema = 28` (`AMMO_NAMES_SCHEMA`). Live wire moves to `WIRE_VERSION = 16`
+for exact `f64` body poses and the renamed enum tables (`shotgun`, `pistol`/`automatic`/`shotgun`, `ammo-canister`).
 
 Before #921, without a P2 character profile the explicit experimental factory pinned
 `last-exit-0.8-physics-1`; normal matches
@@ -319,6 +328,7 @@ The schema history, with the sections that explain each step:
 
 | Schema | Added | `minSchema` written |
 | --- | --- | --- |
+| 28 | Ammo families pistol, automatic and shotgun, the shotgun weapon ID and ammo-canister variant (#1487) | 28 |
 | 27 | Loot container bodies and the map's containers (#1468) | unchanged |
 | 26 | Frames built from the core's output: fixed player field order, no receive-boundary internals (#1344) | unchanged |
 | 25 | Exact planner portal graph in `setup.portalGraph` (#1284) | unchanged |

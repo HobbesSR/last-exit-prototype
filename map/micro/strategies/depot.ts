@@ -219,6 +219,8 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, count: 1 }] : []),
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 600, 2, 5) },
     { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 12) },
+    { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['structure-centre', 'hallway-end', 'alcove'] },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ]);
   return builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates });
 }

@@ -1,7 +1,7 @@
 import { renderedSnapshot } from './helpers/relational.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recordingFit, SCHEMA, MIN_SCHEMA, RELATIONAL_SCHEMA, minimumReaderForMatch } from '../shared/recording.ts';
+import { recordingFit, SCHEMA, MIN_SCHEMA, minimumReaderForMatch } from '../shared/recording.ts';
 import { generatedMap, roomHarness } from './helpers/room-harness.js';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { createGameRecord, snapshot, PHYSICS_VERSION } from '../shared/simulation.ts';
@@ -12,7 +12,7 @@ const playable = { map: { obstacles: [{ id: 'o0' }] } };
 // Recordings from before schema 10 (pre-chain-map and pre-physics) are refused, while supported
 // schemas keep playing with whatever roster their frames record without substituting defaults.
 test('pre-physics and pre-chain-map schemas are refused, and supported schemas retain their recorded roster', () => {
-  const content = contentById('content-7');
+  const content = defaultContent();
   const game = createGameRecord(9, generatedMap(), { ...content, roster: { ...content.roster, gladiators: content.roster.gladiators.slice(0, 2) } });
   const state = JSON.parse(JSON.stringify(snapshot(game)));
   for (const oldSchema of [undefined, 0, 3, 4, 9]) {
@@ -72,7 +72,7 @@ test('the server stamps every recording with the schema pair its readers check',
   assert.equal(writer.header.schema, SCHEMA);
   // Recordings are stored as lines with delta frames (#901), which no reader before LINES_SCHEMA can read.
   assert.equal(writer.header.minSchema, minimumReaderForMatch());
-  assert.equal(writer.header.minSchema, RELATIONAL_SCHEMA);
+  assert.equal(writer.header.minSchema, SCHEMA);
   assert.equal(recordingFit(writer.header), 'ok', 'what the writer produces is what the reader accepts');
 });
 

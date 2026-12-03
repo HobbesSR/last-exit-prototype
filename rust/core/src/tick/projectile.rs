@@ -3,7 +3,7 @@
 use super::combat::hit;
 use super::sweep::first_actor_contact;
 use super::{
-    ActorId, Effects, Entity, GateId, Lifecycle, Projectile, ProjectileId, ResolveView, SpawnKey,
+    ActorId, Effects, Entity, Lifecycle, Projectile, ProjectileId, ResolveView, SpawnKey,
     actor_word, contest_score,
 };
 
@@ -38,16 +38,7 @@ fn sweep<C, P>(
         from[0] + projectile.velocity[0],
         from[1] + projectile.velocity[1],
     ];
-    let wall =
-        view.start
-            .geometry
-            .contact_with_gates(true, from, to, PROJECTILE_RADIUS, &[], |index| {
-                view.start
-                    .state
-                    .gates
-                    .get(&GateId(index as u32))
-                    .is_some_and(|gate| gate.open)
-            });
+    let wall = view.start.shot_contact(from, to, PROJECTILE_RADIUS);
     let owner = match projectile.source {
         Entity::Actor(actor) => Some(actor),
         _ => None,

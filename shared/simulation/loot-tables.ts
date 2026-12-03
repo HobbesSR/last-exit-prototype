@@ -69,12 +69,6 @@ export function drawLoot(
   }
   if (tier === 0) return undefined;
   const pool = pools.get(tier)!;
-  // Sort by stable ID without relying on the catalogue order or the host locale.
-  pool.sort((a, b) => {
-    if (a.id < b.id) return -1;
-    if (a.id > b.id) return 1;
-    return 0;
-  });
   const itemIndex = Math.floor(itemRoll(seed, JSON.stringify([site.id, 'item'])) * pool.length);
   return pool[itemIndex];
 }

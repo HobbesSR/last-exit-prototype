@@ -3,7 +3,7 @@ import { playableAreaRects } from '/shared/playable-area.ts';
 import { nearbyGate } from '/shared/gate-query.ts';
 import { INITIAL_ESCAPE_SLOTS } from '/shared/simulation/rules.ts';
 import { seesActor } from '/shared/view.ts';
-import { carriedCell, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
+import { carriedCell, reserveForFamily, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { slotPresentation } from '/equipment-ui.js';
 import * as profiler from '/shared/profiler.ts';
@@ -81,7 +81,7 @@ export function createHUDController(actions) {
   }
   // One chip per L2 reserve family; activating a chip drops that family's reserve beside the player.
   const reserveChips = new Map();
-  for (const [family, label] of [['pistol', 'Pistol rounds'], ['rifle', 'Rifle rounds'], ['shell', 'Shells']]) {
+  for (const [family, label] of [['pistol', 'Pistol rounds'], ['automatic', 'Automatic rounds'], ['shotgun', 'Shotgun shells']]) {
     const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'reserve-chip'; chip.dataset.family = family; chip.dataset.label = label;
     listen(chip, 'click', () => actions.dropAmmo?.(family));
     $('ammo-reserves').append(chip); reserveChips.set(family, chip);
@@ -174,7 +174,7 @@ export function createHUDController(actions) {
       if (me.reserves) {
         setText($('reload-item'), me.reload ? 'Reloading…' : 'Reload · R');
         for (const [family, chip] of reserveChips) {
-          const count = me.reserves[family] ?? 0;
+          const count = reserveForFamily(me.reserves, family);
           setText(chip, `${chip.dataset.label} ${count}`);
           chip.disabled = count <= 0;
           const label = count > 0 ? `${chip.dataset.label}: ${count} in reserve. Drop them` : `${chip.dataset.label}: none in reserve`;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
 import { gunzipSync } from 'node:zlib';
-import { scriptedTrace } from './characterization-physics-scenarios.js';
+import { copyTraceArena, scriptedTrace } from './characterization-physics-scenarios.js';
 import { assertWireDomain, wireIds, WIRE_ID_BITS, WIRE_ID_DOMAINS, WIRE_ID_LIMIT } from '../shared/simulation/wire-ids.ts';
 import { WIRE_ID_FIELDS } from '../shared/simulation/projection-contract.ts';
 import { createGame, disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
@@ -17,7 +17,6 @@ import { waitingYard } from '../shared/waiting-yard.ts';
 import { createMatch } from '../server/match.js';
 import { contentById } from '../shared/simulation/content.ts';
 import { withReloading } from './helpers/reloading-content.js';
-import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 
 // Keyed outward IDs (#1164, 24.4). One literal key, passed in: never a mocked random source.
 const KEY = [0x243f6a88, 0x85a308d3, 0x13198a2e, 0x03707344];
@@ -75,8 +74,8 @@ const LOCATIONS = {
   effect: v => v.effects ?? [],
   event: v => v.events ?? [],
 };
-// Numeric fields named like IDs that are not match-wide counters: authored prop slots (24.4).
-const NOT_COUNTERS = new Set(['propId']);
+// Numeric fields named like IDs that are not match-wide counters: authored prop and container slots (24.4).
+const NOT_COUNTERS = new Set(['propId', 'containerId']);
 const ID_LIKE = /^(id|a|b)$|Id$/;
 
 function declared(view) {
@@ -185,8 +184,7 @@ test('the waiting yard keys its own body IDs', async () => {
 });
 
 test('live and delayed map payloads carry keyed item IDs, recordings internal ones, and projections use the match key', async () => {
-  const arena = fixture.arenas[4217], map = structuredClone(arena.map);
-  attachPortalGraph(map, structuredClone(arena.graph));
+  const map = copyTraceArena(fixture.arenas[4217]);
   const match = await createMatch(4217, undefined, map, contentById(fixture.content), { wireKey: KEY });
   try {
     const frame = match.snapshot();

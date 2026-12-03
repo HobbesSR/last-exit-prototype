@@ -12,7 +12,6 @@ impl Approach {
     pub(super) fn select(
         &mut self,
         ctx: &Context<'_>,
-        collision: Option<&CollisionMap>,
         actor: ActorId,
         pos: Point,
         id: ContainerId,
@@ -53,7 +52,7 @@ impl Approach {
             if !known {
                 return true;
             }
-            ctx.swept_clear(collision, Some(actor), point, point, radius)
+            ctx.swept_clear(Some(actor), point, point, radius)
                 && line_clear_with_gates(
                     ctx.view.sight,
                     ctx.view.sight_gates,

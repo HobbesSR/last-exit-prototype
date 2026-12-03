@@ -6,9 +6,10 @@
 // against their builders by tests/wire-codec.test.js. Disclosure stays with the projection: this is not a
 // privacy list, only the types of what the projection already sends.
 //
-// Types follow 24.3's inventory and its no-behaviour-change proposals 1 and 2, as measured exact in 42.54:
-// body poses are float32 metres, counters, ticks and keyed IDs (#1164) unsigned integers, content-derived
-// quantities (hit points, shields, cooldowns, radii, damage) exact numbers, closed unions enum tables.
+// Types follow 24.3's inventory and its no-behaviour-change proposals 1 and 2, as measured exact in 42.54,
+// updated for the f64 physics engine (#1475): body poses are exact numbers, counters, ticks and keyed IDs (#1164)
+// unsigned integers, content-derived quantities (hit points, shields, cooldowns, radii, damage) exact numbers, closed
+// unions enum tables.
 import { WIRE_VERSION } from './protocol.ts';
 import { UNITS_PER_METRE } from './physics/units.ts';
 import { FAST_QUANTA, SLOW_FIELDS } from './fast-state.ts';
@@ -85,9 +86,9 @@ const BODY: RecordDef = { fields: [
   { name: 'id', type: 'uint' }, { name: 'kind', type: oneOf(BODY_KINDS) },
   // Omitted when the receiving keyframe already holds it (24.4 baseline shape compression).
   { name: 'shape', type: { union: 'kind', variants: { circle: 'ShapeCircle', box: 'ShapeBox', convex: 'ShapeConvex' } }, optional: true },
-  { name: 'x', type: 'f32m' }, { name: 'y', type: 'f32m' }, { name: 'angle', type: 'f32' },
+  { name: 'x', type: 'exact' }, { name: 'y', type: 'exact' }, { name: 'angle', type: 'exact' },
   // Only for bodies the viewer predicts: its own actor and every non-actor (physicsBodyFields `full`).
-  { name: 'vx', type: 'f32m', optional: true }, { name: 'vy', type: 'f32m', optional: true },
+  { name: 'vx', type: 'exact', optional: true }, { name: 'vy', type: 'exact', optional: true },
   { name: 'generation', type: 'uint' },
   { name: 'owner', type: { union: 'kind', variants: { actor: 'OwnerActor', item: 'OwnerItem', prop: 'OwnerProp', container: 'OwnerContainer' } } },
   { name: 'discontinuity', type: oneOf(['placed']), optional: true },
@@ -169,7 +170,7 @@ export const STATE_SCHEMA: Schema = Object.freeze({
     OwnerActor: { fields: [{ name: 'playerIdx', type: 'uint' }] },
     OwnerItem: { fields: [{ name: 'itemId', type: 'uint' }] },
     OwnerProp: { fields: [{ name: 'propId', type: 'uint' }] },
-    OwnerContainer: { fields: [{ name: 'containerId', type: 'uint' }, { name: 'variant', type: oneOf(['gun-case', 'starred-case']) }, { name: 'opened', type: 'bool' }] },
+    OwnerContainer: { fields: [{ name: 'containerId', type: 'uint' }, { name: 'variant', type: oneOf(['gun-case', 'starred-case', 'ammo-canister']) }, { name: 'opened', type: 'bool' }] },
     Tether: { fields: [{ name: 'id', type: 'uint' }, { name: 'a', type: 'uint' }, { name: 'b', type: 'uint' }] },
     HookFlight: HOOK_FLIGHT, ...FAST_RECORDS,
   },

@@ -5,7 +5,7 @@ import { deserialize } from 'node:v8';
 import { gunzipSync } from 'node:zlib';
 import { createGame, disposePhysics } from '../../shared/simulation.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
-import { attachPortalGraph } from '../../shared/navigation/portal-graph.ts';
+import { copyTraceArena } from '../characterization-physics-scenarios.js';
 import { startGame } from '../../shared/simulation/tick.ts';
 import { stepTick } from '../../shared/simulation/tick-step.ts';
 import { playerView } from '../../shared/simulation/visibility.ts';
@@ -23,8 +23,7 @@ const { arenas } = deserialize(gunzipSync(readFileSync(new URL('../fixtures/beha
 let played;
 function play() {
   return played ??= (async () => {
-    const arena = arenas[9], map = structuredClone(arena.map);
-    attachPortalGraph(map, structuredClone(arena.graph));
+    const map = copyTraceArena(arenas[9]);
     const s = await createGame(9, map, defaultContent());
     try {
       const session = startGame(s), { match, frames, projection } = session, facts = new Map();

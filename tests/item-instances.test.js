@@ -85,6 +85,14 @@ test('item instances are required on match content and initialize a counter with
   assert.equal(snapshot(s).itemSerial, s.itemSerial);
 });
 
+test('loading a map item absent from an older content catalogue names the item ID and content ID', () => {
+  const map = { ...arena(), items: [ground('ammo-pistol', 'ammo', { family: 'pistol', count: 12 })] };
+  assert.throws(
+    () => createGameRecord(17, map, contentById('content-6')),
+    err => err instanceof Error && err.message.includes('ammo-pistol') && err.message.includes('content-6') && err.message.includes('catalogue')
+  );
+});
+
 test('label registration is numeric, does not spend scatter phases, and staged labels roll back until committed', async t => {
   const { s, p } = await fixture(t);
   const root = registerItemLabel(s, 'test-root');
@@ -183,7 +191,7 @@ test('recording roundtrip and backward seeks retain exact item-instance frames',
   const header = { id: 'item-roundtrip', version: s.version, contentId: s.content.id,
     schema: SCHEMA, minSchema: minimumReaderForMatch(), seed: s.seed,
     hz: 20, createdAt: 1, map: structuredClone(map) };
-  assert.equal(header.minSchema, 20, 'relational records need a schema-20 reader');
+  assert.equal(header.minSchema, SCHEMA, 'ammo and weapon names require the current reader');
   assert.equal(recordingFit(header), 'ok');
   assert.equal(recordingFit({ ...header, schema: 10, minSchema: 10 }), 'ok');
   const output = new Writable({ write(chunk, _encoding, next) { chunks.push(Buffer.from(chunk)); next(); } });

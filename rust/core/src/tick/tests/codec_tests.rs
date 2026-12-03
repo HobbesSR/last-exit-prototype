@@ -58,7 +58,7 @@ fn full_actor() -> Actor {
             carried(
                 1,
                 EquipmentKind::Firearm {
-                    kind: WeaponKind::Scattergun,
+                    kind: WeaponKind::Shotgun,
                     rounds: 5,
                 },
             ),
@@ -151,7 +151,7 @@ fn rich_state() -> State {
             ..item(
                 3,
                 Loot::Ammo {
-                    family: AmmoFamily::Shell,
+                    family: AmmoFamily::Shotgun,
                     count: 12,
                 },
             )
@@ -420,7 +420,7 @@ fn every_fact() -> Vec<Fact> {
         },
         Fact::Reloaded {
             actor: A,
-            weapon: WeaponKind::Scattergun,
+            weapon: WeaponKind::Shotgun,
             rounds: 6,
         },
         Fact::Pickup {
@@ -522,7 +522,7 @@ fn every_fact() -> Vec<Fact> {
         Rejection::SkillCooldown,
         Rejection::HookCapacity,
         Rejection::Drop,
-        Rejection::DropAmmo(AmmoFamily::Rifle),
+        Rejection::DropAmmo(AmmoFamily::Automatic),
         Rejection::Reload,
         Rejection::SelectSlot,
         Rejection::MoveSlot,
@@ -672,7 +672,7 @@ fn every_input() -> Vec<Input> {
         move_slot: Some((1, 5)),
         drop: Some(DropSlot::Slot(2)),
         reload: true,
-        drop_ammo: Some((AmmoFamily::Shell, 7)),
+        drop_ammo: Some((AmmoFamily::Shotgun, 7)),
         transit: Some(StationId(2)),
     };
     let mut inputs = vec![Input::default(), full];
@@ -1038,16 +1038,9 @@ fn sample_setup() -> Setup {
     };
     let mut catalogue = ItemCatalogue::default();
     for (kind, capacity, hearing_range, family, rounds, reload_ticks) in [
-        (WeaponKind::Pistol, 140, 100.0, AmmoFamily::Shell, 9, 18),
-        (WeaponKind::Rifle, 340, 200.0, AmmoFamily::Rifle, 24, 34),
-        (
-            WeaponKind::Scattergun,
-            100,
-            300.0,
-            AmmoFamily::Pistol,
-            8,
-            31,
-        ),
+        (WeaponKind::Pistol, 140, 100.0, AmmoFamily::Shotgun, 9, 18),
+        (WeaponKind::Rifle, 340, 200.0, AmmoFamily::Automatic, 24, 34),
+        (WeaponKind::Shotgun, 100, 300.0, AmmoFamily::Pistol, 8, 31),
     ] {
         let weapon = catalogue.weapon_mut(kind);
         weapon.capacity = capacity;
@@ -1058,9 +1051,9 @@ fn sample_setup() -> Setup {
             reload_ticks,
         });
     }
-    catalogue.weapon_mut(WeaponKind::Scattergun).shot.spread = vec![-0.1, 0.0, 0.1];
-    catalogue.0.get_mut("cell").unwrap().tuning = ItemTuning::Battery { charge_ticks: 21 };
-    let shield = catalogue.0.get_mut("shield").unwrap();
+    catalogue.weapon_mut(WeaponKind::Shotgun).shot.spread = vec![-0.1, 0.0, 0.1];
+    catalogue.get_mut("cell").unwrap().tuning = ItemTuning::Battery { charge_ticks: 21 };
+    let shield = catalogue.get_mut("shield").unwrap();
     shield.tier = 3;
     shield.labels = vec!["d\u{e9}fense".into(), "consumable".into()];
     shield.tuning = ItemTuning::Consumable(ConsumableDefinition {
@@ -1150,7 +1143,7 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     assert_eq!(ids, ["0000000000", "0000000001", "0000000002"]);
     let items = &back.combat.items.catalogue;
     assert_eq!(
-        items.weapon(WeaponKind::Scattergun).shot.spread,
+        items.weapon(WeaponKind::Shotgun).shot.spread,
         [-0.1, 0.0, 0.1]
     );
     assert_eq!(
@@ -1160,12 +1153,17 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
             .as_ref()
             .unwrap()
             .family,
-        AmmoFamily::Shell
+        AmmoFamily::Shotgun
     );
     assert_eq!(items.charge_ticks(), 21);
     assert_eq!(items.consumable(Utility::Shield).amount, 25.0);
-    assert_eq!(items.0["shield"].tier, 3);
-    assert_eq!(items.0["shield"].labels, ["d\u{e9}fense", "consumable"]);
+    let shield = items.get("shield").unwrap();
+    assert_eq!(shield.tier, 3);
+    assert_eq!(shield.labels, ["d\u{e9}fense", "consumable"]);
+    assert_eq!(
+        items.iter().map(|(id, _)| id).collect::<Vec<_>>(),
+        ["pistol", "rifle", "shotgun", "cell", "medkit", "shield"]
+    );
     assert_eq!(back.wall, Some((960.0, 5)));
 }
 
@@ -1293,7 +1291,7 @@ fn non_finite_words_never_decode_into_a_value() {
 }
 
 #[test]
-fn live_match_retains_collision_and_roofs_without_discovery() {
+fn live_match_retains_roofs_without_discovery() {
     let roofs = crate::discovery::DiscoveryMap::new(
         &[1.0, 1.0, 192.0, 100.0, 100.0, 0.0],
         &[1],
@@ -1303,28 +1301,16 @@ fn live_match_retains_collision_and_roofs_without_discovery() {
         ],
         &[3.0, 400.0, 400.0, 100.0, 100.0],
     );
-    let collision = crate::collision::CollisionMap::new(
-        &[384.0, 192.0, 192.0, 2.0, 1.0],
-        &[1, 0],
-        &[],
-        &[0],
-        &[0, 0, 0, 0, 0],
-    );
     let live = LiveMatch::new(
         &sample_setup().encode(),
         Handles {
-            collision: Some(&collision),
             roofs: Some(&roofs),
             ..Handles::default()
         },
     )
     .expect("a valid setup starts without discovery");
-    drop(collision);
     drop(roofs);
     assert_eq!(live.entry_x(), 123.5);
-    let area = live.collision().expect("collision data is retained");
-    assert!(area.inside(100.0, 100.0, 1.0));
-    assert!(!area.inside(200.0, 100.0, 1.0));
     let retained = live.roofs().expect("roof tables are retained");
     assert_eq!(retained.roof_at(120.0, 120.0), Some(7));
     assert_eq!(retained.roof_at(420.0, 420.0), Some(3));

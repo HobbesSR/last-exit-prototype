@@ -5,7 +5,7 @@ import { generatedMap, roomHarness, roomPolicyMap } from './helpers/room-harness
 import { createMatch } from '../server/match.js';
 import { createGameRecord, PHYSICS_VERSION } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
-import { TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 
 test('three hunter places are advertised, admitted, reclaimed and recorded', async () => {
   const h = roomHarness({ fixtureMap: roomPolicyMap }), room = await h.created(9);
@@ -33,7 +33,7 @@ test('three hunter places are advertised, admitted, reclaimed and recorded', asy
     assert.equal(writer.header.contentId, defaultContent().id);
     assert.equal(writer.header.version, PHYSICS_VERSION);
     assert.equal(writer.header.schema, TICK_RECORDING_SCHEMA);
-    assert.equal(writer.header.minSchema, 20);
+    assert.equal(writer.header.minSchema, SCHEMA);
     assert.equal(writer.frames[0].state.players.filter(p => p.role === 'gladiator').length, 3);
     assert.equal(writer.frames[0].state.slots, 3);
   } finally { await h.service.close(); }
@@ -168,17 +168,17 @@ test('inventory gesture commands preserve source items in authoritative frames a
     const weapon = { kind: 'weapon', weaponType: 'rifle', ammo: 7 };
     const cell = { kind: 'cell', charge: 71 };
     ensureItemIdentity(game, cell); ensureItemIdentity(game, weapon);
-    player.inventory = [cell, null, null, null, null, weapon]; player.selectedSlot = 0;
+    player.inventory = [cell, null, null, weapon, null]; player.selectedSlot = 0;
     owner.send({ type: 'start' });
 
     const current = () => room.match.snapshot().players.find(p => p.id === player.id);
-    owner.send({ type: 'input', seq: 1, moveSlot: { from: 5, to: 0 } }); h.wake(50);
-    assert.equal(current().inventory[0].weaponType, weapon.weaponType); assert.equal(current().inventory[5].charge, cell.charge);
-    assert.equal(current().selectedSlot, 5, 'selection follows the swapped cell');
+    owner.send({ type: 'input', seq: 1, moveSlot: { from: 3, to: 0 } }); h.wake(50);
+    assert.equal(current().inventory[0].weaponType, weapon.weaponType); assert.equal(current().inventory[3].charge, cell.charge);
+    assert.equal(current().selectedSlot, 3, 'selection follows the swapped cell');
 
     owner.send({ type: 'input', seq: 3, slot: 0, drop: true }); h.wake(50);
-    assert.equal(current().inventory[0], null); assert.equal(current().inventory[5].charge, cell.charge);
-    assert.equal(current().selectedSlot, 5, 'dropping a drag source keeps the selected slot');
+    assert.equal(current().inventory[0], null); assert.equal(current().inventory[3].charge, cell.charge);
+    assert.equal(current().selectedSlot, 3, 'dropping a drag source keeps the selected slot');
     const dropped = room.match.snapshot().items.find(item => item.droppedBy === player.id);
     assert.equal(dropped.weaponType, 'rifle'); assert.equal(dropped.ammo, 7);
     const recorded = writer.frames.at(-1);
@@ -193,7 +193,7 @@ test('inventory gesture commands preserve source items in authoritative frames a
 
     h.wake(50);
     assert.equal(room.match.snapshot().items.filter(item => item.droppedBy === player.id).length, 1, 'drop is consumed once');
-    assert.equal(current().inventory[5].charge, cell.charge);
+    assert.equal(current().inventory[3].charge, cell.charge);
   } finally { await h.service.close(); }
 });
 

@@ -249,7 +249,6 @@ fn corner_crowd_and_doorway_queue_stay_outside_walls() {
 #[test]
 fn dropped_loot_passes_dynamic_bodies_and_stops_at_wall() {
     use crate::sight::GateSet;
-    use crate::swept::SweptMap;
     use crate::tick::placement::{DropPlan, DropTuning};
     use crate::tick::state::{ItemId, State};
     use crate::tick::{ClaimView, Commit};
@@ -261,13 +260,11 @@ fn dropped_loot_passes_dynamic_bodies_and_stops_at_wall() {
     let mut placement_bodies = Bodies::default();
     placement_bodies.insert(owner.0, owner.1);
     let solved = placement_bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
-    let geometry = SweptMap::new(vec![], vec![], vec![]);
     let gates = GateSet::new(&[], &[0], &[], &[0, 0, 0, 0, 0]);
     let view = ClaimView {
         tick: 0,
         seed: 0,
         solved: super::AfterSolve::new(&solved, &placement_bodies),
-        geometry: &geometry,
         bounds: None,
         sight_gates: &gates,
         bodies: &placement_bodies,

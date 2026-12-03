@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use super::solve::{BODY_CAPACITY, MAX_DYNAMIC};
-use crate::collision::can_occupy;
 use crate::math::{cos, hypot, sin};
 use crate::physics::{BodyParams, KIND_PROP, LOOT_GROUP, SHAPE_CIRCLE};
 
@@ -214,9 +213,12 @@ fn opening_order(id: &ActorId) -> (u8, String) {
 /// The opening placement (#1428): each active actor's body, in `opening_order`, where the setup put it or nearest it,
 /// clear of the map (`can_occupy`, the gates as they start), of the actors placed before it, and of every solid prop.
 /// It is the rule the old world's first body sync applied when `createGame` built a match, and it runs before the
-/// opening discovery samples. Returns the first actor with no legal spot. A match without a collision map (a native
-/// scenario) is left as its setup put it.
-pub(super) fn place_opening(game: &mut Match) -> Result<(), ActorId> {
+/// opening discovery samples. Returns the first actor with no legal spot. A native scenario leaves `run` false to keep
+/// its arranged poses.
+pub(super) fn place_opening(game: &mut Match, run: bool) -> Result<(), ActorId> {
+    if !run {
+        return Ok(());
+    }
     let mut order: Vec<ActorId> = game
         .state
         .actors
@@ -225,24 +227,18 @@ pub(super) fn place_opening(game: &mut Match) -> Result<(), ActorId> {
         .filter(|&id| game.state.active(id))
         .collect();
     order.sort_by_cached_key(opening_order);
-    let Some(map) = game.bots.map.collision.as_mut() else {
-        return Ok(());
-    };
-    let mut gates = (*game.sight_gates).clone();
+    let bounds = game.bounds;
     let mut placed: Vec<(Point, f64)> = Vec::new();
     for id in order {
         let body = BodyId::Actor(id);
-        // The setup's own position, not the body's read back through the engine's single precision: the old sync
-        // searched from the record, and a ring spot built from a rounded origin can land a unit in the last place away.
-        let (Some(spec), Some(radius)) =
-            (game.bodies.actor_spec(id), game.bodies.dynamic_radius(body))
+        let (Some(origin), Some(radius)) =
+            (game.bodies.position(body), game.bodies.dynamic_radius(body))
         else {
             continue;
         };
-        let origin = [spec.params.pose[0], spec.params.pose[1]];
-        let bodies = &mut game.bodies;
+        let bodies = &game.bodies;
         let mut free = |point: Point| {
-            can_occupy(map, &mut gates, point[0], point[1], radius, false, false)
+            bodies.can_occupy(point, radius, false, bounds)
                 && placed
                     .iter()
                     .all(|&(at, other)| distance(point, at) >= radius + other)
@@ -405,29 +401,11 @@ impl<'a> Field<'a> {
         field
     }
 
-    fn gate_open(&self, index: usize) -> bool {
-        self.state
-            .gates
-            .get(&GateId(index as u32))
-            .is_some_and(|gate| gate.open)
-    }
-
     fn geometry_clear(&self, point: Point, radius: f64) -> bool {
         let [x, y] = point;
         self.view.bounds.is_none_or(|[min_x, min_y, max_x, max_y]| {
             x - radius >= min_x && x + radius <= max_x && y - radius >= min_y && y + radius <= max_y
-        }) && !self
-            .view
-            .geometry
-            .contact_with_gates(
-                false,
-                point,
-                point,
-                radius,
-                self.view.solved.solid_props,
-                |index| self.gate_open(index),
-            )
-            .is_finite()
+        }) && self.view.bodies.clear_disk(point, radius, true, 0.0)
     }
 
     fn clear(&self, point: Point, radius: f64) -> bool {
@@ -443,10 +421,8 @@ impl<'a> Field<'a> {
         self.geometry_clear(point, DROP_CLEARANCE)
             && !self
                 .view
-                .geometry
-                .contact_with_gates(false, origin, point, 0.0, &[], |index| {
-                    self.gate_open(index)
-                })
+                .bodies
+                .contact(false, false, origin, point, 0.0)
                 .is_finite()
             && self
                 .actors

@@ -3,12 +3,12 @@
 // (docs/31 "The frozen fixture"): run it only in the PR that lands a decided change, with its continuity evidence.
 // The stored arenas and portal graphs are carried forward, so generation never moves the traces. It prints the digests
 // the README records. `--check` recomputes and compares without writing.
-// Usage: node tools/capture-physics-fixture.mjs --checkpoint=<name> [--check]
+// Usage: node tools/capture-physics-fixture.mjs --checkpoint=<name> [--refresh-arenas] [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { deserialize, serialize } from 'node:v8';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { CONTENT, botTrace, scriptedTrace, seeds } from '../tests/characterization-physics-scenarios.js';
+import { CONTENT, botTrace, scriptedTrace, seeds, traceArenas } from '../tests/characterization-physics-scenarios.js';
 import { PHYSICS_VERSION } from '../shared/simulation.ts';
 
 const FILE = 'tests/fixtures/behavior-physics-1.v8.gz';
@@ -17,7 +17,7 @@ if (!checkpoint) throw new Error('Name the checkpoint: --checkpoint=<name>');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
 const previous = deserialize(gunzipSync(readFileSync(FILE)));
-const arenas = previous.arenas;
+const arenas = process.argv.includes('--refresh-arenas') ? traceArenas() : previous.arenas;
 const bots = {};
 for (const seed of seeds) bots[seed] = await botTrace(seed, arenas[seed]);
 const scripted = JSON.parse(JSON.stringify(await scriptedTrace(arenas[4217])));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { initCore } from '../shared/core.ts';
-import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { drawLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
 import { encodeLootDraw } from '../shared/simulation/tick-codec.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
@@ -18,6 +18,20 @@ const generator = seed => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+
+test('pool draws follow catalogue order independently of definition IDs', () => {
+  const catalogue = [
+    { kind: 'tool', id: 'z-first', tier: 1, labels: ['weapon'] },
+    { kind: 'tool', id: 'a-second', tier: 1, labels: ['weapon'] },
+  ];
+  const draw = items => drawLoot(items, 17, 'case-1', [1, 0, 0, 0, 0], ['weapon']);
+  const selectedIndex = catalogue.indexOf(draw(catalogue));
+  const reversed = [...catalogue].reverse();
+  const renamed = catalogue.map((item, index) => ({ ...item, id: index === 0 ? 'a-first' : 'z-second' }));
+  assert.ok(selectedIndex >= 0);
+  assert.equal(draw(reversed), reversed[selectedIndex]);
+  assert.equal(draw(renamed), renamed[selectedIndex]);
+});
 
 test('the core\'s container draw equals drawLoot over random keys, weights, labels and sparse catalogues', async () => {
   const core = await initCore();
@@ -41,8 +55,7 @@ test('the core\'s container draw equals drawLoot over random keys, weights, labe
       new Float64Array(core.memory.buffer, pointer, words.length).set(words);
       index = core.loot_draw(pointer, words.length);
     } finally { core.core_free(pointer, bytes); }
-    const ids = catalogue.map(item => item.id).sort();
-    assert.equal(index, expected ? ids.indexOf(expected.id) : -1, `case ${n}: ${JSON.stringify({ seed, key, weights, labels })}`);
+    assert.equal(index, expected ? catalogue.indexOf(expected) : -1, `case ${n}: ${JSON.stringify({ seed, key, weights, labels })}`);
     if (!expected) none++;
     else if (weights.findIndex(w => w > 0) >= 0 && !weights.some((w, i) => w > 0 && catalogue.some(item => item.tier === i + 1 && item.labels.some(l => labels.includes(l))))) fallback++;
   }
@@ -91,4 +104,21 @@ test('container IDs the setup cannot carry are refused', async t => {
     try { assert.throws(() => matchSetup(s), RangeError); } finally { disposePhysics(s); }
   }
   void t;
+});
+
+test('opt-in ammo definitions spill their family and count from a container', async t => {
+  const selectedContent = { ...content(), itemIds: [...SHIPPED_ITEM_IDS, ...AMMO_ITEM_IDS] };
+  const site = { ...container('ammo-case', 160, 200, 'ammo-canister'), labels: ['ammo'] };
+  const s = await createGame(17, arena([site]), selectedContent);
+  t.after(() => disposePhysics(s));
+  for (const p of s.players) { p.bot = false; p.input = {}; }
+  const expected = drawLoot(itemCatalogue(s.content), s.seed, site.id, siteWeights(s.map, site), site.labels);
+  assert.equal(expected.kind, 'ammo');
+  setInput(s, s.players[0].id, { seq: 1, interact: true });
+  step(s);
+  const [pickup] = stateOf(s).items;
+  assert.equal(pickup.kind, 'ammo');
+  assert.equal(pickup.family, expected.family);
+  assert.equal(pickup.count, expected.count);
+  assert.deepEqual(itemCatalogue(content()).filter(item => item.kind === 'ammo'), []);
 });

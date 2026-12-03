@@ -1,9 +1,27 @@
 import { isDeepStrictEqual } from 'node:util';
-import { CORE_FRAMES_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, canonicalWeaponType, reserveForFamily } from '../shared/equipment.ts';
+import { AMMO_NAMES_SCHEMA, CORE_FRAMES_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { BOT_PLANNER_VERSION, createMatch } from './match.js';
+
+function renamedPlayer(player) {
+  const result = { ...player };
+  if (player.inventory) result.inventory = player.inventory.map(canonicalItemNames);
+  if (player.reserves) {
+    result.reserves = Object.fromEntries(AMMO_FAMILIES.map(family => [family, reserveForFamily(player.reserves, family)]));
+  }
+  return result;
+}
+
+export function renamedReplayCommands(commands) {
+  return commands.map(command => {
+    const dropAmmo = command?.input?.dropAmmo;
+    if (!dropAmmo) return command;
+    return { ...command, input: { ...command.input, dropAmmo: { ...dropAmmo, family: canonicalAmmoFamily(dropAmmo.family) } } };
+  });
+}
 
 const seatCommands = new Set(['join', 'resume', 'choose', 'leave']);
 
@@ -36,16 +54,28 @@ export async function reconstructReplayStart(archive) {
   }
   if (!Array.isArray(first.state.players)) throw new RangeError('Missing replay opening roster');
   const measurements = first.state.players.filter(player => player.viewLagTicks !== undefined || player.inputLeadTicks !== undefined);
+  const legacy = archive.schema < AMMO_NAMES_SCHEMA;
   const map = structuredClone({ ...archive.map, items: archive.setup.items });
+  if (legacy) {
+    map.items = map.items.map(canonicalItemNames);
+    for (const container of map.containers ?? []) {
+      container.labels = container.labels.map(canonicalWeaponType);
+    }
+  }
+  const expected = legacy ? {
+    ...first.state,
+    ...(first.state.items && { items: first.state.items.map(canonicalItemNames) }),
+    players: first.state.players.map(renamedPlayer),
+  } : first.state;
   const match = await createMatch(archive.seed, undefined, map, content, { archivedGraph: archive.setup.portalGraph });
   try {
     match.seat(commands.slice(0, -1));
     match.start({ measurements });
     // Compare in the archive's JSON representation, which omits undefined fields and normalizes -0.
     const rebuilt = JSON.parse(JSON.stringify(match.frame()));
-    const fields = new Set([...Object.keys(rebuilt), ...Object.keys(first.state)]);
+    const fields = new Set([...Object.keys(rebuilt), ...Object.keys(expected)]);
     for (const field of fields) {
-      if (!isDeepStrictEqual(rebuilt[field], first.state[field])) {
+      if (!isDeepStrictEqual(rebuilt[field], expected[field])) {
         throw new RangeError(`Reconstructed replay opening frame differs at ${field}`);
       }
     }

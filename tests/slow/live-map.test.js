@@ -63,7 +63,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-3');
+  assert.equal(map.generator, 'chain-live-4');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
@@ -75,7 +75,7 @@ test('a chain live map supplies usable authored sites and retained loot metadata
     for (const site of sites) assert.ok(canOccupy(map, site.x, site.y, radius), `site at ${site.x},${site.y}`);
   for (const spawn of map.spawns)
     assert.ok(map.items.some(item => item.kind === 'weapon' && item.weaponType === 'pistol' && distance(item, spawn) <= 100), 'starter pistol');
-  assert.ok(map.items.every(item => item.kind !== 'weapon' || ['pistol', 'rifle', 'scattergun'].includes(item.weaponType)));
+  assert.ok(map.items.every(item => item.kind !== 'weapon' || ['pistol', 'rifle', 'shotgun'].includes(item.weaponType)));
   const owned = [...map.chargers, ...map.stations, ...map.items.filter(item => item.nodeId)];
   assert.ok(new Set(owned.map(site => site.nodeId)).size > 1, 'sites retain distinct region ownership');
 });

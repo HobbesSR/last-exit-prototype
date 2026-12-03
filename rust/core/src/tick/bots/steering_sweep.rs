@@ -1,20 +1,20 @@
 //! The movement sweep used for bot steering, with the caller's door observations.
 use crate::{
-    collision::CollisionMap,
     sight::GateSet,
     swept::{Shape, segment_shape_distance},
-    tick::Point,
+    tick::{Point, solve::Bodies},
 };
 
 pub(super) fn clear(
-    map: Option<&CollisionMap>,
+    bodies: &Bodies,
+    bounds: Option<[f64; 4]>,
     gates: &GateSet,
     a: Point,
     b: Point,
     radius: f64,
     open: impl Fn(usize) -> bool,
 ) -> bool {
-    if map.is_some_and(|map| !map.segment_clear(a, b, radius)) {
+    if !bodies.segment_clear(a, b, radius, bounds) {
         return false;
     }
     let left = a[0].min(b[0]) - radius;

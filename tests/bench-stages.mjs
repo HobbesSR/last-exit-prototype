@@ -38,6 +38,7 @@ import { createReplayWriter } from '../server/replay-writer.js';
 import { minimumReaderForMatch } from '../shared/recording.ts';
 import { tileMap } from './helpers/tile-map.js';
 import { cliArgs } from './helpers/args.js';
+import { copyTraceArena } from './characterization-physics-scenarios.js';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 
 const args = cliArgs();
@@ -80,8 +81,7 @@ function population(match) {
 }
 async function buildRoom(i) {
   const entry = cache ? structuredClone(cache.maps[seed + i - cache.seed]) : undefined;
-  let map = arena ? structuredClone(arena.map) : entry?.map ?? generateLiveMap(seed + i, baseContent, size);
-  if (arena) attachPortalGraph(map, structuredClone(arena.graph));
+  let map = arena ? copyTraceArena(arena) : entry?.map ?? generateLiveMap(seed + i, baseContent, size);
   if (entry?.navigation) attachPortalGraph(map, entry.navigation);
   for (const packed of entry?.tiles ?? []) adoptPackedTiles(map, packed);
   let content = baseContent;

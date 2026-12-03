@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use crate::grid::Grid;
 use crate::math::hypot;
-use crate::swept::Grid;
 
 use super::placement::DropPlan;
 use super::*;
@@ -431,7 +431,11 @@ impl ItemRules {
                     });
                 }
             }
-            for family in [AmmoFamily::Pistol, AmmoFamily::Rifle, AmmoFamily::Shell] {
+            for family in [
+                AmmoFamily::Pistol,
+                AmmoFamily::Automatic,
+                AmmoFamily::Shotgun,
+            ] {
                 let count = inventory.reserves[family as usize];
                 if count > 0 {
                     pending.push(DropRequest {

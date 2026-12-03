@@ -47,7 +47,7 @@ async function game(adjust = () => {}) {
     chargers: [{ id: 'c0', x: 300, y: 600, nodeId: '0,0' }],
     physicsProps: [{ id: 'b', profile: 'crate', x: 600, y: 600 }],
     items: [{ id: 'i0', kind: 'weapon', weaponType: 'rifle', x: 300, y: 400 }, { id: 'i1', kind: 'med', x: 330, y: 400 },
-      { id: 'i2', kind: 'access', x: 360, y: 400 }, { id: 'i3', kind: 'ammo', family: 'shell', count: 5, x: 390, y: 400 }],
+      { id: 'i2', kind: 'access', x: 360, y: 400 }, { id: 'i3', kind: 'ammo', family: 'shotgun', count: 5, x: 390, y: 400 }],
     traps: [{ id: 't0', kind: 'mine', x: 1200, y: 300, homeX: 1200, homeY: 300, heading: 0, offset: 0, cooldown: 3, spent: false }],
     spawns: [{ x: 150, y: 300 }, { x: 200, y: 300 }], hunterSpawns: [{ x: 500, y: 300 }] });
   const c = withReloading(contentById('content-7'));

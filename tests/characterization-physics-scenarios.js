@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createGame, currentViews, disposePhysics, joinGame, setInput, snapshot, stateOf } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
+import { canonicalItemNames } from '../shared/equipment.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { attachPortalGraph, portalGraphOf } from '../shared/navigation/portal-graph.ts';
@@ -14,8 +15,8 @@ import { removeItem } from '../shared/simulation/ground-items.ts';
 import { atan2, cos, hypot, sin } from '../shared/math.ts';
 import { identifyItems } from './helpers/item-identity.js';
 
-/** The content the characterization runs: the shipped default when it was captured, named, not followed. */
-export const CONTENT = 'content-7';
+/** The content the characterization runs: follows the shipped default at each recapture and is pinned between recaptures. */
+export const CONTENT = 'content-14';
 export const content = () => contentById(CONTENT);
 export const seeds = [9, 4217];
 /** The bot traces' viewers: the first contestant, the first gladiator and the directed view. */
@@ -33,15 +34,17 @@ export const arenaFor = seed => {
 export const traceArenas = () => Object.fromEntries(seeds.map(seed => [seed, arenaFor(seed)]));
 
 /** A fresh copy of a stored arena's map, carrying its own copy of the portal graph. */
-function mapOf(arena) {
+export function copyTraceArena(arena) {
   const map = structuredClone(arena.map);
+  // The stored arena predates schema 28. Translate the input while keeping the captured evidence intact.
+  map.items = map.items.map(canonicalItemNames);
   if (arena.graph) attachPortalGraph(map, structuredClone(arena.graph));
   return map;
 }
 
 /** One whole bot match: a digest per 100 ticks over every snapshot and three projections. */
 export async function botTrace(seed, arena, observe = () => {}, prepareMap = map => ({ map })) {
-  const { map, release, navigation } = await prepareMap(mapOf(arena)), chunks = [];
+  const { map, release, navigation } = await prepareMap(copyTraceArena(arena)), chunks = [];
   let s;
   try {
     s = await createGame(seed, map, content());
@@ -103,7 +106,7 @@ function place(s, boundary, p, target, fits = () => true) {
  * player stands still, and the arena's loot and traps are cleared so only the script acts.
  */
 export async function scriptedTrace(arena, observe = () => {}) {
-  const s = await createGame(4217, mapOf(arena), content()), frames = [];
+  const s = await createGame(4217, copyTraceArena(arena), content()), frames = [];
   try {
     const p = joinGame(s, 'human', 'contestant', 'warden', 'Characterization');
     const hunter = joinGame(s, 'hunter', 'gladiator', 'hook', 'Hook');
@@ -122,7 +125,7 @@ export async function scriptedTrace(arena, observe = () => {}) {
     };
     const carried = (id, kind, fields) => ({ kind, ...fields, instanceId: id, lineageId: id });
     p.inventory = [carried('pistol', 'weapon', { weaponType: 'pistol', ammo: 7 }), carried('med-a', 'med', { count: 2 }),
-      carried('med-b', 'med', { count: 2 }), carried('shield', 'shield', { count: 1 }), carried('cell', 'cell', { charge: 0 }), null];
+      carried('med-b', 'med', { count: 2 }), carried('cell', 'cell', { charge: 0 }), null];
     identifyItems(s);
     p.hp = 45;
     const { match, boundary } = startGame(s);
@@ -141,8 +144,8 @@ export async function scriptedTrace(arena, observe = () => {}) {
     stepGame(s); assert.equal(p.lastSeq, 0); capture('queued-first-spent');
     stepGame(s); assert.equal(p.lastSeq, 1); capture('queued-second-spent');
     // Selection and dropping spend separate weapon-slot actions under R1.
-    press(p, { slot: 4 }); press(p, { drop: true });
-    assert.equal(now(p).inventory[4], null); capture('drop');
+    press(p, { slot: 3 }); press(p, { drop: true });
+    assert.equal(now(p).inventory[3], null); capture('drop');
     advance(30);
     capture('dropped-settled');
     const dropped = stateOf(s).items[0];

@@ -19,7 +19,7 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-3';
+const LIVE_MAP_VERSION = 'chain-live-4';
 const TRANSIT_STATION_COUNT = 6;
 const STARTER_DIRECTIONS: readonly (readonly [number, number])[] = [
   [1, 0],
@@ -170,12 +170,14 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'
       : rolled.kind === 'consumable' ? (rolled.id === 'medkit' ? 'med' : 'shield')
+      : rolled.kind === 'ammo' ? 'ammo'
       : undefined;
     if (!itemKind) continue;
     context.place(spot.x, spot.y, itemKind, {
       tier: rolled.tier,
       ...(rolled.kind === 'weapon' ? { weaponType: rolled.id } : {}),
       ...(rolled.kind === 'battery' ? { charge: 0 } : {}),
+      ...(rolled.kind === 'ammo' ? { family: rolled.family, count: rolled.count } : {}),
       ...(spot.buildingId ? { buildingId: spot.buildingId } : {}),
       ...(spot.nodeId ? { nodeId: spot.nodeId } : {}),
     }, 0);
