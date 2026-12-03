@@ -425,13 +425,13 @@ fn specter_uses_the_solved_positions_and_reveal_starts_next_tick() {
 fn projectile_allocation_and_expiry_use_the_firing_tick_and_spread_order() {
     let mut scenario = Scenario::default();
     add(&mut scenario, A, 0.0, 100.0, None);
-    equip(&mut scenario, A, WeaponKind::Scattergun, 2);
+    equip(&mut scenario, A, WeaponKind::Shotgun, 2);
     let mut game = scenario.start(10, 10);
     let mut rules = Combat::default();
     rules
         .items
         .catalogue
-        .weapon_mut(WeaponKind::Scattergun)
+        .weapon_mut(WeaponKind::Shotgun)
         .shot
         .life = 3;
     submit(
@@ -460,7 +460,7 @@ fn projectile_allocation_and_expiry_use_the_firing_tick_and_spread_order() {
         &blocked,
         Fact::ShotFired {
             actor: A,
-            weapon: WeaponKind::Scattergun
+            weapon: WeaponKind::Shotgun
         }
     ));
     assert_eq!(
@@ -476,7 +476,7 @@ fn projectile_allocation_and_expiry_use_the_firing_tick_and_spread_order() {
         &launched,
         Fact::ShotFired {
             actor: A,
-            weapon: WeaponKind::Scattergun
+            weapon: WeaponKind::Shotgun
         }
     ));
     for id in 1..=5 {

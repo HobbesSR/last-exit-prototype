@@ -7,10 +7,12 @@ import { liveMapFromBuilt } from '../map/live.ts';
 import { rect } from '../shared/shape.ts';
 import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
+import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS } from '../shared/simulation/item-catalogue.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { chainBrief, chainFixtures } from './helpers/chain-briefs.js';
 import { checkBrief } from './helpers/builder-contract.js';
 import { cellsOf } from './helpers/cells.js';
+import { withReloading } from './helpers/reloading-content.js';
 
 const FORCED = {
   plant: { density: 1, shed: 0 },
@@ -98,8 +100,8 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
   }
 });
 
-test('liveMapFromBuilt emits containers and resolves naked points', async t => {
-  // Compose a compact live-compatible map across 11 small regions without paying for a 12x6 layout solve.
+test('liveMapFromBuilt emits containers and resolves naked points, with opt-in ammo', async t => {
+  // Compose a compact live-compatible map across small regions without paying for a 12x6 layout solve.
   const shift = (cells, ox, oy) => cells.map(c => ({ x: c.x + ox, y: c.y + oy }));
   const make = (id, type, ox, oy, w, h, coreElements, extra = {}) => buildRegion(chainBrief({
     id, seed: 11, type, cellSize: 48, cells: shift(cellsOf(w, h), ox, oy), playable: shift(cellsOf(w, h), ox, oy),
@@ -111,11 +113,13 @@ test('liveMapFromBuilt emits containers and resolves naked points', async t => {
     make('chg', 'charging', 22, 0, 8, 10, { charger: 1 }),
     make('hut', 'hut', 30, 0, 12, 10, undefined),
     make('cmp', 'compound', 42, 0, 14, 14, undefined, { gates: 2 }),
+    make('depot', 'depot', 56, 0, 16, 14, undefined, { density: 1, ammoLoot: true }),
     ...Array.from({ length: 6 }, (_, i) => make(`tr-${i}`, 'transit', i * 8, 14, 8, 8, { warp: 1 })),
   ];
   const base = defaultContent();
   const content = {
-    ...base,
+    ...withReloading(base),
+    itemIds: [...SHIPPED_ITEM_IDS, ...AMMO_ITEM_IDS],
     discovery: false,
     roster: { contestants: ['A', 'B'], gladiators: ['H1'] },
   };
@@ -123,19 +127,26 @@ test('liveMapFromBuilt emits containers and resolves naked points', async t => {
   assert.ok(Array.isArray(map.containers) && map.containers.length > 0, 'live map places containers');
   assert.ok(map.containers.some(c => c.kind === 'gun-case'), 'places gun cases');
   assert.ok(map.containers.some(c => c.kind === 'starred-case'), 'places starred cases');
+  assert.ok(map.containers.some(c => c.kind === 'ammo-canister' && c.labels.includes('ammo')), 'depot places an ammo canister');
+  assert.ok(map.items.some(item => item.kind === 'ammo' && item.count > 0), 'naked ammo site creates a reserve pickup');
   checkContainerIds(map.containers);
   assert.ok(map.items.length > content.roster.contestants.length, 'naked spawn points resolve to ground items');
 
+  const ammoBefore = map.items.filter(item => item.kind === 'ammo').length;
   const game = await createGame(11, map, content);
   t.after(() => disposePhysics(game));
   for (const p of game.players) { p.bot = false; p.input = {}; }
   const contestant = game.players.find(p => p.role === 'contestant');
-  const target = map.containers[0];
+  const target = map.containers.find(container => container.kind === 'ammo-canister');
+  const containerId = map.containers.indexOf(target);
   contestant.x = target.x;
   contestant.y = target.y;
-  setInput(game, contestant.id, { seq: 1, interact: true });
+  setInput(game, contestant.id, { seq: 1, interact: true, target: { kind: 'container', id: containerId } });
   step(game);
-  assert.equal(stateOf(game).containers[0].opened, true, 'contestant opens generated container in match');
+  assert.ok(stateOf(game).items.filter(item => item.kind === 'weapon').every(item =>
+    item.ammo === content.reloading.weapons[item.weaponType].magazine), 'generated weapons land with full magazines');
+  assert.equal(stateOf(game).containers[containerId].opened, true, 'contestant opens generated ammo canister');
+  assert.equal(stateOf(game).items.filter(item => item.kind === 'ammo').length, ammoBefore + 1, 'the opened canister spills ammo');
 });
 
 test('areaLootCount and large explicit regions scale loot counts upward with region area', () => {

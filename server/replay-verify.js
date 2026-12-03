@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
+import { AMMO_NAMES_SCHEMA } from '../shared/recording.ts';
 import { botCommandDigest } from './bot-recording.js';
-import { reconstructReplayStart } from './replay-start.js';
+import { reconstructReplayStart, renamedReplayCommands } from './replay-start.js';
 
 const spentTypes = new Set(['command', 'observation', 'carried']);
 // Compare in the archive's JSON representation, which omits undefined fields and normalizes -0.
@@ -28,8 +29,9 @@ export async function verifyBotCommands(archive, { labels = true } = {}) {
       if (at !== tick + 1) throw new RangeError(`Replay history is gapped: tick ${at} follows ${tick}`);
       if (typeof frame.botCommandDigest !== 'string') throw new RangeError(`Missing replay bot command digest at tick ${at}`);
       if (!Array.isArray(frame.commands)) throw new RangeError(`Missing replay commands at tick ${at}`);
-      if (!match.replay(frame.commands, { labels })) throw new RangeError(`Reconstructed replay ended before tick ${at}`);
-      if (!isDeepStrictEqual(recorded(match.spent()), frame.commands.filter(command => spentTypes.has(command?.type)))) {
+      const commands = archive.schema < AMMO_NAMES_SCHEMA ? renamedReplayCommands(frame.commands) : frame.commands;
+      if (!match.replay(commands, { labels })) throw new RangeError(`Reconstructed replay ended before tick ${at}`);
+      if (!isDeepStrictEqual(recorded(match.spent()), commands.filter(command => spentTypes.has(command?.type)))) {
         throw new RangeError(`Reconstructed replay inbound queue differs at tick ${at}`);
       }
       if (botCommandDigest(match.botCommands()) !== frame.botCommandDigest) {

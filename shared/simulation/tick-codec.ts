@@ -36,7 +36,7 @@ export interface Inventory {
   /** Six slots. */
   slots: (CarriedItem | null)[];
   selected: number;
-  /** Pistol, rifle, shell. */
+  /** Pistol, automatic, shotgun. */
   reserves: [number, number, number];
   keys: number;
   reload: Reload | null;
@@ -420,8 +420,8 @@ export const MAX_SPREAD = 8;
 const SAFE_INTEGER = 2 ** 53;
 const PRESENCE: readonly Presence[] = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
 const KITS: readonly Kit[] = ['warden', 'specter', 'striker', 'hook'];
-const WEAPONS: readonly WeaponKind[] = ['pistol', 'rifle', 'scattergun'];
-const FAMILIES: readonly AmmoFamily[] = ['pistol', 'rifle', 'shell'];
+const WEAPONS: readonly WeaponKind[] = ['pistol', 'rifle', 'shotgun'];
+const FAMILIES: readonly AmmoFamily[] = ['pistol', 'automatic', 'shotgun'];
 const UTILITIES: readonly Utility[] = ['medkit', 'shield'];
 const STATION_KINDS: readonly ('charging' | 'transit')[] = ['charging', 'transit'];
 const SOURCES: readonly CommandSource[] = ['player', 'bot'];
@@ -431,7 +431,7 @@ const RELEASES: readonly HookRelease[] = ['cancelled', 'expired', 'obstructed', 
 const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container'];
 const BODY_KINDS: readonly BodyKind[] = ['actor', 'item', 'prop', 'gate', 'geometry', 'container'];
 const TARGETS: readonly Target['kind'][] = ['extraction', 'station', 'gate', 'item', 'unresolved', 'container'];
-const CONTAINER_KINDS: readonly ContainerKind[] = ['gun-case', 'starred-case'];
+const CONTAINER_KINDS: readonly ContainerKind[] = ['gun-case', 'starred-case', 'ammo-canister'];
 
 /** `actor_word` (`tick/order.rs`): `(kind << 32) | seat`, as a plain number. */
 export const actorWord = (kind: 'contestant' | 'gladiator', seat: number): number => (kind === 'contestant' ? 0 : 1) * 2 ** 32 + seat;
@@ -627,6 +627,9 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
         break;
       case 'tool':
         w.u32(3);
+        break;
+      case 'ammo':
+        w.u32(4); w.pick(FAMILIES, item.family, 'family'); w.u32(item.count);
         break;
     }
   }

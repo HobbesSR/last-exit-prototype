@@ -285,6 +285,27 @@ fn accessible(ctx: &Context<'_>, memory: Option<&Memory>, item: &GroundItem, key
         })
 }
 
+fn carried_ammo_room(ctx: &Context<'_>, inventory: &Inventory, family: Option<AmmoFamily>) -> bool {
+    let items = &ctx.rules.items;
+    let Some(tuning) = &items.reloading else {
+        return false;
+    };
+    inventory.slots.iter().flatten().any(|item| {
+        let EquipmentKind::Firearm { kind, .. } = item.equipment.kind else {
+            return false;
+        };
+        items
+            .catalogue
+            .weapon(kind)
+            .magazine
+            .as_ref()
+            .is_some_and(|magazine| {
+                family.is_none_or(|family| family == magazine.family)
+                    && inventory.reserve_room(magazine.family, tuning) > 0
+            })
+    })
+}
+
 fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     let inventory = &equip.inventory;
     let items = &ctx.rules.items;
@@ -302,10 +323,7 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     };
     match loot {
         Loot::AccessKey => true,
-        Loot::Ammo { family, .. } => items
-            .reloading
-            .as_ref()
-            .is_some_and(|tuning| inventory.reserve_room(family, tuning) > 0),
+        Loot::Ammo { family, .. } => carried_ammo_room(ctx, inventory, Some(family)),
         Loot::Equipment(source) => {
             let empty = inventory.slots[..items.ordinary_slot_count()]
                 .iter()
@@ -492,8 +510,11 @@ pub(super) fn choose(
             .flat_map(|m| &m.containers)
             .filter_map(|(&id, case)| {
                 let target = LootTarget::Container(id);
-                (free_slots > 0
-                    && case.at[0] > ctx.wall() + 100.0
+                ((if case.kind == ContainerKind::AmmoCanister {
+                    carried_ammo_room(ctx, &equip.inventory, None)
+                } else {
+                    free_slots > 0
+                }) && case.at[0] > ctx.wall() + 100.0
                     && nearby_loot(pos, case.at)
                     && pursuit
                         .ignored

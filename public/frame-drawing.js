@@ -161,6 +161,7 @@ export function drawProps(g, bodies, items, fields, artOpts, eventLights, { near
 
 const CASES = {
   'gun-case': { body: 0x4a5a52, edge: 0xb9c7b8, lid: 0x5d6f66, latch: 0xd8c27a, inner: 0x1f2a26 },
+  'ammo-canister': { body: 0x64512f, edge: 0xe2c58a, lid: 0x82643d, latch: 0xeac46d, inner: 0x2d2417 },
   'starred-case': { body: 0x5a3f66, edge: 0xf2d27a, lid: 0x74508a, latch: 0xffe08a, inner: 0x24182c },
 };
 const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.4 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; });
@@ -171,7 +172,7 @@ function roundedBox(hx, hy, cut, dy = 0) {
 }
 
 /**
- * Loot containers (#1468): a gun case, or a larger starred one, drawn at the body's live pose. Closed, a lid with
+ * Loot containers (#1468): gun and starred cases and ammo canisters, drawn at the body's live pose. Closed, a lid with
  * latches and a handle; opened, an empty dark tray with its lid dropped beside it. Only bodies the view may show reach here.
  */
 export function drawContainers(g, bodies, { nearView, lowLod }) {
@@ -285,7 +286,35 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
     else if (item.kind === 'med') { g.fillRect(item.x - 2, y - 7, 4, 14); g.fillRect(item.x - 7, y - 2, 14, 4); }
     else if (item.kind === 'access') { g.strokeCircle(item.x - 2, y - 2, 4); g.lineBetween(item.x, y, item.x + 6, y + 6); }
     else if (item.kind === 'weapon') { g.fillRect(item.x - 7, y - 3, 14, 4); g.fillRect(item.x - 3, y, 4, 6); }
-    else if (item.kind === 'ammo') { for (const dx of [-5, 0, 5]) { g.fillRect(item.x + dx - 1.5, y - 4, 3, 10); g.fillTriangle(item.x + dx - 1.5, y - 4, item.x + dx + 1.5, y - 4, item.x + dx, y - 7); } }
+    else if (item.kind === 'ammo') {
+      const family = item.family;
+      if (family === 'pistol') {
+        // A compact, brass-tipped cartridge, centered within the existing pickup tile.
+        g.fillRect(item.x - 2, y - 2, 4, 7);
+        g.fillTriangle(item.x - 2, y - 2, item.x + 2, y - 2, item.x, y - 6);
+        g.fillRect(item.x - 3, y + 4, 6, 2);
+      } else if (family === 'automatic' || family === 'rifle') {
+        // Three narrow pointed rounds distinguish automatic ammunition from pistol rounds.
+        for (const dx of [-5, 0, 5]) {
+          g.fillRect(item.x + dx - 1.5, y - 2, 3, 8);
+          g.fillTriangle(item.x + dx - 1.5, y - 2, item.x + dx + 1.5, y - 2, item.x + dx, y - 5);
+          g.fillRect(item.x + dx - 1.5, y + 4, 3, 2);
+        }
+      } else if (family === 'shotgun' || family === 'shell') {
+        // A broad red shell with a visible brass base.
+        g.fillStyle(0xd96959);
+        g.fillRoundedRect(item.x - 3, y - 5, 6, 10, 2);
+        g.fillStyle(COLORS.ammo);
+        g.fillRect(item.x - 4, y + 3, 8, 3);
+        g.fillRect(item.x - 2, y - 6, 4, 2);
+      } else {
+        // Keep unknown or older ammo-family snapshots readable.
+        for (const dx of [-5, 0, 5]) {
+          g.fillRect(item.x + dx - 1.5, y - 4, 3, 10);
+          g.fillTriangle(item.x + dx - 1.5, y - 4, item.x + dx + 1.5, y - 4, item.x + dx, y - 7);
+        }
+      }
+    }
     else if (item.kind === 'cell') { g.strokeRect(item.x - 5, y - 7, 10, 14); g.fillRect(item.x - 2, y - 10, 4, 3); if (item.charge > 0) g.fillRect(item.x - 3, y - 3, 6, 8); }
     else g.fillTriangle(item.x - 7, y - 5, item.x + 7, y - 5, item.x, y + 8);
   }

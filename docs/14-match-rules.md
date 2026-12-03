@@ -337,9 +337,9 @@ Containers (below) roll through the resolver when opened. Builders place every l
 
 ### Containers (#1468)
 
-A map may place loot containers (`GameMap.containers`): a `gun-case` or a larger `starred-case`
-(17.8 LR8), each naming a tier table and loot labels. The ammo canister waits for ammunition in the
-item catalogue. A container is a pushable floor body, not an item. Actors push it and blasts move it,
+A map may place loot containers (`GameMap.containers`): a `gun-case`, a larger `starred-case`,
+or an `ammo-canister` (17.8 LR8), each naming a tier table and loot labels. The ammo canister and
+naked ammo sites are available through opt-in builder briefs. Default placement is queued for #1463. A container is a pushable floor body, not an item. Actors push it and blasts move it,
 like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hooks or to placement
 clearance, so its own contents can land where it stands. Its body dimensions and mass are
 placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps
@@ -382,16 +382,16 @@ body can be admitted for it.
 
 A weapon's `ammo` is its loaded magazine and travels with the weapon instance:
 a dropped, swapped or death-dropped weapon keeps it, never the player's reserve.
-Each contestant holds pistol, rifle and shell reserves outside the six slots.
+Each contestant holds pistol, automatic and shotgun reserves outside ordinary slots.
 Provisional numbers (the user will rebalance, 17.3 Q4):
 
 | Weapon | Family | Magazine | Reserve cap | Reload |
 | --- | --- | --- | --- | --- |
 | Pistol | pistol | 12 | 72 | 20 ticks (1.0 s) |
-| Rifle | rifle | 30 | 120 | 30 ticks (1.5 s) |
-| Scattergun | shell | 6 | 30 | 30 ticks (1.5 s), whole magazine |
+| Rifle | automatic | 30 | 120 | 30 ticks (1.5 s) |
+| Shotgun | shotgun | 6 | 30 | 30 ticks (1.5 s), whole magazine |
 
-At match creation each map weapon keeps at most one full magazine when the content enables reloading, and nothing is placed beside it: a pistol with 48 rounds holds 12. No shipped content enables reloading yet; turning it on, with ammo types and sources, is #1487. Contestants start with empty reserves.
+Map weapons and container spills hold one full magazine when the content enables reloading and their starting rounds fill it. A pistol with 48 starting rounds holds 12, and no reserve pickup is created beside it. No shipped content enables reloading yet; turning it on, with ammo types and sources, is #1487. Contestants start with empty reserves. With reloading enabled, bots use the existing reload action and seek compatible loose ammo and observed ammo canisters when they carry a firearm with reserve room. Canisters are eligible with full ordinary slots.
 
 Ammo pickups are collected by walking over them, even with six full slots. They
 add what fits under the reserve cap; the remainder stays on the ground under the

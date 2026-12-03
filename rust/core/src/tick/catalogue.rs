@@ -33,6 +33,7 @@ pub enum ItemTuning {
     Battery { charge_ticks: Tick },
     Consumable(ConsumableDefinition),
     Tool,
+    Ammo { family: AmmoFamily, count: u32 },
 }
 
 pub struct ItemDefinition {
@@ -48,7 +49,7 @@ impl WeaponKind {
         match self {
             Self::Pistol => "pistol",
             Self::Rifle => "rifle",
-            Self::Scattergun => "scattergun",
+            Self::Shotgun => "shotgun",
         }
     }
 }
@@ -139,8 +140,8 @@ impl Default for ItemCatalogue {
         ];
         for ((kind, capacity, ammo, ammo_family), shot) in [
             (WeaponKind::Pistol, 192, 48, AmmoFamily::Pistol),
-            (WeaponKind::Rifle, 360, 90, AmmoFamily::Rifle),
-            (WeaponKind::Scattergun, 96, 24, AmmoFamily::Shell),
+            (WeaponKind::Rifle, 360, 90, AmmoFamily::Automatic),
+            (WeaponKind::Shotgun, 96, 24, AmmoFamily::Shotgun),
         ]
         .into_iter()
         .zip(shots)

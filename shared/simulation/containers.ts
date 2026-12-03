@@ -11,6 +11,7 @@ import type { Container, ContainerId, ContainerKind } from '../types.ts';
  */
 export const CONTAINER_BODIES: Readonly<Record<ContainerKind, { hx: number; hy: number; mass: number; friction: number; linearDamping: number; angularDamping: number }>> = {
   'gun-case': { hx: 18, hy: 8, mass: 1.5, friction: 0.4, linearDamping: 2, angularDamping: 2 },
+  'ammo-canister': { hx: 12, hy: 9, mass: 1.5, friction: 0.4, linearDamping: 2, angularDamping: 2 },
   'starred-case': { hx: 26, hy: 12, mass: 3, friction: 0.4, linearDamping: 2, angularDamping: 2 },
 };
 

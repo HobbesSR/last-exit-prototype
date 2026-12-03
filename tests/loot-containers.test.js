@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { initCore } from '../shared/core.ts';
-import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { drawLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
 import { encodeLootDraw } from '../shared/simulation/tick-codec.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
@@ -91,4 +91,21 @@ test('container IDs the setup cannot carry are refused', async t => {
     try { assert.throws(() => matchSetup(s), RangeError); } finally { disposePhysics(s); }
   }
   void t;
+});
+
+test('opt-in ammo definitions spill their family and count from a container', async t => {
+  const selectedContent = { ...content(), itemIds: [...SHIPPED_ITEM_IDS, ...AMMO_ITEM_IDS] };
+  const site = { ...container('ammo-case', 160, 200, 'ammo-canister'), labels: ['ammo'] };
+  const s = await createGame(17, arena([site]), selectedContent);
+  t.after(() => disposePhysics(s));
+  for (const p of s.players) { p.bot = false; p.input = {}; }
+  const expected = drawLoot(itemCatalogue(s.content), s.seed, site.id, siteWeights(s.map, site), site.labels);
+  assert.equal(expected.kind, 'ammo');
+  setInput(s, s.players[0].id, { seq: 1, interact: true });
+  step(s);
+  const [pickup] = stateOf(s).items;
+  assert.equal(pickup.kind, 'ammo');
+  assert.equal(pickup.family, expected.family);
+  assert.equal(pickup.count, expected.count);
+  assert.deepEqual(itemCatalogue(content()).filter(item => item.kind === 'ammo'), []);
 });

@@ -1,7 +1,7 @@
 import { indexRoster, playerById } from './relations.ts';
 import { assertEnumKeys, KITS, WEAPONS } from '../enum-tables.ts';
 import { WORLD_WIDTH, WORLD_HEIGHT } from '../map.ts';
-import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '../equipment.ts';
+import { canonicalItemNames, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '../equipment.ts';
 import { DEFAULT_KIT, INITIAL_ESCAPE_SLOTS, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
 import { queueInput, queueSanitizedInput, resetInput } from './input.ts';
 import type { SanitizedInput } from './input.ts';
@@ -57,6 +57,7 @@ export function createGameRecord(seed: number, map: GameMap, content = defaultCo
   if (content.dynamicNavigation !== true) throw new RangeError('dynamic navigation required');
   const itemInstances = Object.freeze({ ...content.itemInstances });
   s.content = Object.freeze({ ...content, itemInstances });
+  for (let i = 0; i < items.length; i++) items[i] = canonicalItemNames(items[i]!);
   loadMapWeapons(s);
   initializeItemInstances(s);
   emptyReserves(s);

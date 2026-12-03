@@ -68,7 +68,7 @@ test('slot selection is validated and held; firing uses the selected weapon and 
   setInput(s, p.id, { seq: 1, slot: 2 }); step(s);
   assert.equal(now(s, p).selectedSlot, 2);
   setInput(s, p.id, { seq: 2, attack: true, aim: 0 }); step(s);
-  assert.equal(stateOf(s).projectiles.length, 5); assert.equal(now(s, p).attackCd, WEAPONS.scattergun.cooldown);
+  assert.equal(stateOf(s).projectiles.length, 5); assert.equal(now(s, p).attackCd, WEAPONS.shotgun.cooldown);
   setInput(s, p.id, { seq: 3, slot: 999 }); step(s); assert.equal(now(s, p).selectedSlot, 2);
   while (now(s, p).attackCd > 0) step(s);
   setInput(s, p.id, { seq: 4, slot: 3 }); step(s);

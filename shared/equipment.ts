@@ -9,6 +9,19 @@ export const TOOL_LAYOUT_SLOT_COUNT = ORDINARY_SLOT_COUNT + 1;
 /** L2 reserve families, in their fixed drop and display order. */
 export const AMMO_FAMILIES: readonly AmmoFamily[] = AMMO_ORDER;
 export const isAmmoFamily = (value: unknown): value is AmmoFamily => AMMO_FAMILIES.includes(value as AmmoFamily);
+/** Canonicalize names that can appear in saved arenas and pre-28 recording payloads. */
+export const canonicalAmmoFamily = (family: string): string =>
+  family === 'rifle' ? 'automatic' : family === 'shell' ? 'shotgun' : family;
+
+export function canonicalItemNames<T extends { kind?: unknown; weaponType?: unknown; family?: unknown } | null>(item: T): T {
+  if (item?.kind === 'weapon' && item.weaponType === 'scattergun') return { ...item, weaponType: 'shotgun' };
+  if (item?.kind === 'ammo' && typeof item.family === 'string') {
+    const family = canonicalAmmoFamily(item.family);
+    if (family !== item.family) return { ...item, family };
+  }
+  return item;
+}
+
 /** The weapon table a match is pinned to. Defaults below; a match passes its own copy. */
 type WeaponTable = Record<WeaponType, WeaponSpec>;
 // A detached copy of the shipped weapons for callers without a match (22.7). Editing it changes no

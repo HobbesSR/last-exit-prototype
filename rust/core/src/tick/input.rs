@@ -20,8 +20,8 @@ pub enum Target {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum AmmoFamily {
     Pistol,
-    Rifle,
-    Shell,
+    Automatic,
+    Shotgun,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

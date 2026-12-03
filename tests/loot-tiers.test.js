@@ -7,6 +7,7 @@ import { generatedMap } from './helpers/room-harness.js';
 import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, itemRoll, STARTER_RESERVE } from '../shared/loot-tiers.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems, itemId as registerId } from './helpers/item-identity.js';
+import { canonicalItemNames } from '../shared/equipment.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { LOOT_TIER_TABLES, rollLoot } from '../shared/simulation/loot-tables.ts';
 
@@ -66,7 +67,7 @@ test('item rolls are keyed by seed and id, not by order', () => {
 });
 
 test('a live chain map: loot carries its definition\'s tier and default content assigns no quality', () => {
-  const map = generatedMap(), loot = map.items.filter(item => item.nodeId);
+  const map = generatedMap(), loot = map.items.filter(item => item.nodeId).map(canonicalItemNames);
   assert.ok(loot.length > 0, 'the map has generated loot'); // its amount is placeholder tuning (#1126), never asserted
   // Explicit loot (#1468 slice 3): the zone weights which tier is rolled (LR6), and the item keeps the tier of the
   // definition drawn (LR5), not its zone's column.
@@ -110,7 +111,7 @@ test('an authored quality is kept without scaling damage', async t => {
 test('the same match replays to identical quality-bearing frames', async t => {
   const run = async () => {
     const map = arena();
-    for (let i = 0; i < 6; i++) map.items.push({ id: `w-${i}`, kind: 'weapon', weaponType: 'scattergun', x: 130 + i * 70, y: 40 + i * 60, quality: (i % 5) + 1 });
+    for (let i = 0; i < 6; i++) map.items.push({ id: `w-${i}`, kind: 'weapon', weaponType: 'shotgun', x: 130 + i * 70, y: 40 + i * 60, quality: (i % 5) + 1 });
     const { s, p } = await fixture(t, map), frames = [];
     for (let i = 0; i < 30; i++) { setInput(s, p.id, { seq: i + 1, x: 1, attack: i % 5 === 0, aim: 0 }); step(s); frames.push(JSON.stringify(snapshot(s))); }
     return frames;

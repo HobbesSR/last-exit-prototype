@@ -77,13 +77,9 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
     let equipment = |kind, quality| Loot::Equipment(Equipment { kind, quality });
     match &item.tuning {
         ItemTuning::Weapon(weapon) => {
-            let kind = [
-                WeaponKind::Pistol,
-                WeaponKind::Rifle,
-                WeaponKind::Scattergun,
-            ]
-            .into_iter()
-            .find(|kind| kind.definition_id() == id)?;
+            let kind = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun]
+                .into_iter()
+                .find(|kind| kind.definition_id() == id)?;
             debug_assert!(catalogue.supports(EquipmentKind::Firearm { kind, rounds: 0 }));
             // A spawned weapon holds at most one full magazine when reloading is on, and nothing spills
             // beside it (17.8, slice 3 adoption answers); without reloading it holds the content's rounds.
@@ -105,6 +101,10 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
             Some(equipment(EquipmentKind::Stack { kind, count: 1 }, 1))
         }
         ItemTuning::Tool => None,
+        ItemTuning::Ammo { family, count } => Some(Loot::Ammo {
+            family: *family,
+            count: *count,
+        }),
     }
 }
 

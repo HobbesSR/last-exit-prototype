@@ -100,7 +100,7 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
     const item = p.inventory[inv.selected];
     p.weapon = item?.kind === 'weapon' ? WEAPON_ORDER.indexOf(item.weaponType) + 1 : 0;
   }
-  if (shape.reserves) p.reserves = { pistol: inv.reserves[0], rifle: inv.reserves[1], shell: inv.reserves[2] };
+  if (shape.reserves) p.reserves = { pistol: inv.reserves[0], automatic: inv.reserves[1], shotgun: inv.reserves[2] };
   p.keys = inv.keys;
   p.reload = inv.reload ? { slot: inv.reload.slot, instanceId: inv.reload.item as never, until: inv.reload.readyAt } : null;
   const station = a.charging ? ids.stations[a.charging.station] : undefined;

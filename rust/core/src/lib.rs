@@ -45,7 +45,7 @@ use std::slice;
 /// 65: retire the old World exports (#1428 stage 4).
 /// 68: loot containers (#1468): a container table in the state tables, `Container` bodies, entities and targets, the
 /// `ContainerOpened` fact, the catalogue's initial rounds, and the parity-only `loot_draw` export.
-pub const ADAPTER_VERSION: u32 = 68;
+pub const ADAPTER_VERSION: u32 = 69;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

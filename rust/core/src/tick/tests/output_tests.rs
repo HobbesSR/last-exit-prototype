@@ -409,11 +409,7 @@ fn a_shot_is_heard_in_its_tick_events_and_reaches_listeners_after_it() {
         height: 2000.0,
         cell_size: 160.0,
     });
-    for kind in [
-        WeaponKind::Pistol,
-        WeaponKind::Rifle,
-        WeaponKind::Scattergun,
-    ] {
+    for kind in [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun] {
         rules.items.catalogue.weapon_mut(kind).hearing_range = 1000.0;
     }
     let shoot = |game: &mut Match, tick| {

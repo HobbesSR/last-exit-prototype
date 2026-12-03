@@ -1,3 +1,4 @@
+import { canonicalItemNames } from '../shared/equipment.ts';
 import { itemLabel } from '../shared/item-instances.ts';
 import { wholeMap } from '../shared/simulation/state.ts';
 import test from 'node:test';
@@ -124,12 +125,13 @@ test('rooms that reuse a generated map each hold their own copy of it', async ()
     // The match adds the physics props to its map, which the arena does not carry, and makes its obstacles read-only.
     const bare = game => { const { physicsProps, ...rest } = wholeMap(game);
       return { ...rest, items: rest.items.map(item => ({ ...item, id: itemLabel(game, item.id) })) }; };
-    const games = [first, second, pooled].map(room => room.game), maps = games.map(game => game.map), inline = readArena().map;
+    const games = [first, second, pooled].map(room => room.game), maps = games.map(game => game.map), stored = readArena().map;
+    const inline = { ...stored, items: stored.items.map(canonicalItemNames) };
     assert.deepEqual(bare(games[0]), inline, 'the map inline generation would have made');
     assert.equal(new Set(maps).size, 3);
     maps[0].spawns[0].x += 1; // the obstacles are read-only in a match, so the spawns are what one room can change
     assert.deepEqual(bare(games[1]), inline); assert.deepEqual(bare(games[2]), inline);
     assert.deepEqual(bare((await h.created(9)).game), inline, 'nor what later rooms are given');
-    assert.deepEqual(generatedMap(), inline);
+    assert.deepEqual(generatedMap(), stored);
   } finally { await h.service.close(); }
 });

@@ -24,7 +24,7 @@
 //! - A **point** is `x, y`.
 //! - **Fieldless enums** are the index in their declaration order: presence (Pending, Active,
 //!   Eliminated, Escaped, Transit, Stranded), kit (Warden, Specter, Striker, Hook), weapon (Pistol,
-//!   Rifle, Scattergun), ammo family (Pistol, Rifle, Shell), utility (Medkit, Shield), station kind
+//!   Rifle, Shotgun), ammo family (Pistol, Automatic, Shotgun), utility (Medkit, Shield), station kind
 //!   (Charging, Transit), command source (Player, Bot), contact kind (Started, Stopped), hook
 //!   release (Cancelled, Expired, Obstructed, FriendlyContact, Range, Standoff, Separation,
 //!   EndpointGone, Relocated).
@@ -43,7 +43,7 @@
 //! | Gate | [`GATE_STRIDE`] 8 | id, open, locked, door, position, building option (2) |
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
-//! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
+//! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
 //! | Extraction option | [`EXTRACTION_WORDS`] 4 | present, position, slots |
 //!
 //! # State tables
@@ -450,12 +450,12 @@ const PRESENCE: [Presence; 6] = [
     Presence::Stranded,
 ];
 const KITS: [Kit; 4] = [Kit::Warden, Kit::Specter, Kit::Striker, Kit::Hook];
-const WEAPONS: [WeaponKind; 3] = [
-    WeaponKind::Pistol,
-    WeaponKind::Rifle,
-    WeaponKind::Scattergun,
+const WEAPONS: [WeaponKind; 3] = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun];
+const FAMILIES: [AmmoFamily; 3] = [
+    AmmoFamily::Pistol,
+    AmmoFamily::Automatic,
+    AmmoFamily::Shotgun,
 ];
-const FAMILIES: [AmmoFamily; 3] = [AmmoFamily::Pistol, AmmoFamily::Rifle, AmmoFamily::Shell];
 const UTILITIES: [Utility; 2] = [Utility::Medkit, Utility::Shield];
 const STATION_KINDS: [StationKind; 2] = [StationKind::Charging, StationKind::Transit];
 const SOURCES: [CommandSource; 2] = [CommandSource::Player, CommandSource::Bot];
@@ -930,7 +930,11 @@ fn get_station(r: &mut Reader) -> Result<(StationId, Station)> {
     ))
 }
 
-const CONTAINER_KINDS: [ContainerKind; 2] = [ContainerKind::GunCase, ContainerKind::StarredCase];
+const CONTAINER_KINDS: [ContainerKind; 3] = [
+    ContainerKind::GunCase,
+    ContainerKind::StarredCase,
+    ContainerKind::AmmoCanister,
+];
 
 fn put_container(w: &mut Vec<f64>, id: ContainerId, container: &Container) {
     w.int(id.0);
@@ -2224,6 +2228,11 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                 w.int(tuning.cooldown);
             }
             ItemTuning::Tool => w.int(3u32),
+            ItemTuning::Ammo { family, count } => {
+                w.int(4u32);
+                put_pick(w, &FAMILIES, family);
+                w.int(*count);
+            }
         }
     }
 }
@@ -2295,6 +2304,10 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
             }
 
             3 => ItemTuning::Tool,
+            4 => ItemTuning::Ammo {
+                family: r.pick(&FAMILIES)?,
+                count: r.u32()?,
+            },
             _ => return r.fail("invalid item catalogue kind"),
         };
         if entries

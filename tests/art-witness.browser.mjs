@@ -376,7 +376,7 @@ function createWitnessScene() {
       status: 'active',
       hp: 60,
       maxHp: 100,
-      weapon: 'scattergun',
+      weapon: 'shotgun',
       revealed: 1,
     },
     {
