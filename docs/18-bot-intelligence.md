@@ -46,6 +46,6 @@ From [17.8](17.8-loot-rework.md) and F-03, F-06 and F-21 to F-25 in [13](13-acce
 | B-06 | Bleed and cures (F-23) | Seek a cure or heal when bleeding badly. | Bots bleed out from survivable wounds. | Useful | Low: like seeking any item | None |
 | B-07 | Blood trails (F-23) | Gladiators follow fresh blood they can see. | Hunters ignore a cue humans use, which favours human contestants. | Useful | Medium: a short-lived lead, like heard gunfire | None |
 | B-08 | Burn (F-23) | Weigh reduced max health when choosing fights. | Bots fight on with no headroom. | Flavour | Low | None |
-| B-09 | Tier colours and starred cases (F-12, F-24) | Prefer a better weapon over one in hand; detour for a starred case. | Bots keep their first weapon. | Useful | Low | None |
+| B-09 | Tier colours and starred cases (F-12, F-24) | Prefer a better weapon over one in hand; detour for a starred case. | Bots keep their first weapon. | Useful | Low | Built (#1468) |
 | B-10 | Tools (F-21) | Use the carried tool at a sensible moment. Each tool is its own entry when designed. | Tools sit unused in bot hands. | Useful per tool | Per tool | None |
 | B-11 | Battery-powered interactables (F-03) | Spend a charge on a gate or hazard when it opens a route. | Bots ignore optional routes. | Flavour, unless a route requires one | Medium | None |

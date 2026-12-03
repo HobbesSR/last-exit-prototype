@@ -619,6 +619,21 @@ fn intent(
                 target = pos;
             }
         }
+        if let Some(objectives::LootTarget::Item(item_id)) = loot
+            && let Some((at, _)) = objectives::visible_upgrade(ctx, id, pos, item_id)
+            && distance(pos, at) < items::REACH
+            && reach_clear_with_gates(
+                ctx.view.sight,
+                ctx.view.sight_gates,
+                (pos[0], pos[1]),
+                (at[0], at[1]),
+                |slot| ctx.gate_open(slot),
+            )
+            .0
+        {
+            nomination = Some(Target::Item(item_id));
+            target = pos;
+        }
         if !exploring
             && bot
                 .pursuit

@@ -334,7 +334,7 @@ impl InteractionRules {
             _ => None,
         };
         if let Some(nominated) = find_items {
-            for claim in items.explicit_candidates(view, rewind, id, origin, nominated) {
+            for claim in items.explicit_candidates(view, rewind, id, origin, nominated, source) {
                 consider(Target::Item(claim.item), 2, claim.distance, claim.into());
             }
         }

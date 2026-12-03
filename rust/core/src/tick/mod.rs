@@ -27,6 +27,7 @@ mod rewind;
 mod solve;
 mod state;
 mod sweep;
+mod upgrades;
 
 pub use apply::{
     ActorArrival, Commit, Effects, Elimination, Event, EventPoint, Fact, HookRelease, Lifecycle,

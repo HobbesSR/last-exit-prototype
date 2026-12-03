@@ -188,10 +188,16 @@ impl EquipmentIntent {
                 _ => false,
             })
         });
-        let loaded = slots.iter().position(|item| {
-            item.is_some_and(|item|
-            matches!(item.equipment.kind, EquipmentKind::Firearm { rounds, .. } if rounds > 0))
-        });
+        let loaded = slots
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, item)| {
+                let equipment = item.as_ref()?.equipment;
+                matches!(equipment.kind, EquipmentKind::Firearm { rounds, .. } if rounds > 0)
+                    .then_some((equipment.quality, std::cmp::Reverse(slot)))
+            })
+            .max()
+            .map(|(_, std::cmp::Reverse(slot))| slot);
         let selected = utility
             .or(loaded)
             .or_else(|| {
@@ -335,6 +341,35 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     }
 }
 
+pub(super) fn visible_upgrade(
+    ctx: &Context<'_>,
+    actor: ActorId,
+    pos: Point,
+    id: ItemId,
+) -> Option<(Point, u8)> {
+    let seen = ctx.memory.get(&actor)?.items.get(&id)?;
+    let Loot::Equipment(equipment) = seen.item.loot else {
+        return None;
+    };
+    if equipment.quality <= 1 || !matches!(equipment.kind, EquipmentKind::Firearm { .. }) {
+        return None;
+    }
+    let item = ctx.view.state.items.get(&id)?;
+    let at = item.position(ctx.bodies.position(BodyId::Item(id)))?;
+    if !ctx.visible_point(pos, at)
+        || item.loot != seen.item.loot
+        || (item.dropped_by == Some(actor) && ctx.view.tick < item.pickup_ready_at)
+    {
+        return None;
+    }
+    super::super::upgrades::select_upgrade(
+        &ctx.view.state.actors[&actor].inventory,
+        equipment,
+        &ctx.rules.items,
+    )?;
+    Some((at, equipment.quality))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn choose(
     ctx: &Context<'_>,
@@ -435,8 +470,11 @@ pub(super) fn choose(
         }
         let nearby = |at: Point| at[0] >= pos[0] - 60.0 && distance(pos, at) < 210.0;
         let loose = items.iter().filter_map(|&(item_id, at, item)| {
-            (nearby(at) && allowed(item_id, at, &item) && wants_loot(ctx, equip, item.loot))
-                .then_some((LootTarget::Item(item_id), at))
+            let (at, tier) = visible_upgrade(ctx, id, pos, item_id).unwrap_or((at, 0));
+            (nearby(at)
+                && allowed(item_id, at, &item)
+                && (tier > 0 || wants_loot(ctx, equip, item.loot)))
+            .then_some((LootTarget::Item(item_id), at, tier, false))
         });
         let cases = memory
             .into_iter()
@@ -450,12 +488,16 @@ pub(super) fn choose(
                         .ignored
                         .get(&target)
                         .is_none_or(|&until| until <= tick))
-                .then_some((target, case.at))
+                .then_some((target, case.at, 0, case.kind == ContainerKind::StarredCase))
             });
         loose
             .chain(cases)
-            .min_by(|a, b| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
-            .map(|(target, at)| (at, false, Some(target)))
+            .min_by(|a, b| {
+                (b.2, b.3)
+                    .cmp(&(a.2, a.3))
+                    .then_with(|| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
+            })
+            .map(|(target, at, _, _)| (at, false, Some(target)))
     } else {
         None
     };

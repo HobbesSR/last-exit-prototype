@@ -299,3 +299,137 @@ fn a_bot_walks_into_reach_of_a_seen_case_and_leaves_a_concealed_case_closed() {
     }
     assert_eq!(events, vec![(A, CASE)]);
 }
+
+#[test]
+fn a_bot_opens_a_seen_starred_case_before_a_closer_ordinary_case() {
+    let starred = ContainerId(1);
+    let mut scenario = bot_scenario(&[]);
+    for (id, x, y) in [(CASE, 132.0, 125.0), (starred, 192.0, 65.0)] {
+        add_container(&mut scenario, id, x, WEAPONS, "weapon");
+        scenario
+            .body_specs
+            .get_mut(&BodyId::Container(id))
+            .unwrap()
+            .params
+            .pose[1] = y;
+    }
+    scenario.state.containers.get_mut(&starred).unwrap().kind = ContainerKind::StarredCase;
+    let mut game = scenario.start(50, 200);
+    let first = (0..100).find_map(|_| {
+        let rules = Combat::default();
+        let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        opened(&tick).first().copied()
+    });
+    assert_eq!(first, Some((A, starred)));
+}
+
+#[test]
+fn a_bot_with_full_slots_swaps_a_firearm_for_a_visible_upgrade() {
+    let mut scenario = bot_scenario(&[]);
+    let inventory = &mut scenario.state.actors.get_mut(&A).unwrap().inventory;
+    for (slot, (kind, quality)) in [
+        (EquipmentKind::Cell { charge: 0 }, 1),
+        (
+            EquipmentKind::Firearm {
+                kind: WeaponKind::Pistol,
+                rounds: 3,
+            },
+            1,
+        ),
+        (
+            EquipmentKind::Stack {
+                kind: Utility::Medkit,
+                count: 1,
+            },
+            1,
+        ),
+        (
+            EquipmentKind::Stack {
+                kind: Utility::Medkit,
+                count: 1,
+            },
+            1,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = ItemId(10 + slot as u32);
+        inventory.slots[slot] = Some(CarriedItem {
+            id,
+            lineage: id,
+            equipment: Equipment { kind, quality },
+        });
+    }
+    let upgrade = ItemId(20);
+    let equipment = Equipment {
+        kind: EquipmentKind::Firearm {
+            kind: WeaponKind::Rifle,
+            rounds: 4,
+        },
+        quality: 3,
+    };
+    scenario.state.items.insert(
+        upgrade,
+        GroundItem {
+            loot: Loot::Equipment(equipment),
+            unplaced_at: None,
+            ..pending_item()
+        },
+    );
+    let mut rifle = body(132.0);
+    rifle.params.kind = KIND_PROP;
+    rifle.params.groups = crate::physics::LOOT_GROUP << 16 | 1;
+    rifle.params.pose[1] = 96.0;
+    scenario.body(BodyId::Item(upgrade), rifle);
+
+    let rules = Combat {
+        items: ItemRules {
+            dedicated_tool_slot: true,
+            ..ItemRules::default()
+        },
+        ..Combat::default()
+    };
+    let mut game = scenario.start(50, 200);
+    assert!(game.submit(
+        1,
+        Inbound::Command(Command {
+            actor: A,
+            source: CommandSource::Bot,
+            tick: 1,
+            seq: 1,
+            input: Input {
+                interact: true,
+                ..Input::default()
+            },
+        }),
+    ));
+    game.step(&rules).unwrap();
+    assert_eq!(
+        game.state().actors[&A].inventory.slots[1].unwrap().id,
+        ItemId(11)
+    );
+    game.step_with_bots(&rules, Some(&rules)).unwrap();
+    let inventory = &game.state().actors[&A].inventory;
+    let ids: Vec<_> = inventory.slots[..4]
+        .iter()
+        .flatten()
+        .map(|carried| carried.id)
+        .collect();
+    assert_eq!(ids, [ItemId(10), upgrade, ItemId(12), ItemId(13)]);
+    assert!(
+        game.state()
+            .items
+            .values()
+            .any(|item| item.lineage == Some(ItemId(11)))
+    );
+    game.step_with_bots(&rules, Some(&rules)).unwrap();
+    assert_eq!(
+        game.state().actors[&A]
+            .inventory
+            .selected_item()
+            .unwrap()
+            .id,
+        upgrade
+    );
+}

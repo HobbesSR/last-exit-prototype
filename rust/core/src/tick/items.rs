@@ -8,7 +8,7 @@ use crate::swept::Grid;
 use super::placement::DropPlan;
 use super::*;
 
-const REACH: f64 = 45.0;
+pub(super) const REACH: f64 = 45.0;
 const OWNER_LOCKOUT: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
@@ -60,7 +60,7 @@ pub struct ItemClaim {
     pub(super) item: ItemId,
     pub(super) distance: f64,
     explicit: bool,
-    swap: Option<CarriedItem>,
+    swap: Option<(u8, CarriedItem)>,
 }
 
 fn reject(facts: &mut Vec<Fact>, actor: ActorId, reason: Rejection) {
@@ -339,6 +339,7 @@ impl ItemRules {
         actor: ActorId,
         origin: Point,
         nominated: Option<ItemId>,
+        source: CommandSource,
     ) -> Vec<ItemClaim> {
         let Some(record) = view.start.state.actors.get(&actor) else {
             return Vec::new();
@@ -379,15 +380,25 @@ impl ItemRules {
                 let fits = draft
                     .take(id, item.lineage.unwrap_or(id), item.loot, self)
                     .is_some();
-                let swap = if full
-                    && !record.bot
-                    && matches!(item.loot, Loot::Equipment(_))
-                    && self.swap_fits(record.inventory, id, *item)
-                {
-                    record.inventory.selected_item()
-                } else {
-                    None
+                let replacement = match item.loot {
+                    Loot::Equipment(_) if full && !record.bot => Some(record.inventory.selected),
+                    Loot::Equipment(equipment)
+                        if full
+                            && !fits
+                            && record.bot
+                            && source == CommandSource::Bot
+                            && nominated == Some(id) =>
+                    {
+                        match super::upgrades::select_upgrade(&record.inventory, equipment, self) {
+                            Some(super::upgrades::Upgrade::Replace(slot)) => Some(slot),
+                            _ => None,
+                        }
+                    }
+                    _ => None,
                 };
+                let swap = replacement
+                    .filter(|&slot| self.swap_fits(record.inventory, id, *item, slot))
+                    .and_then(|slot| record.inventory.item(slot).map(|carried| (slot, carried)));
                 // Unnominated interaction only offers the full-inventory swap tier.
                 if (nominated.is_none() && swap.is_none())
                     || (nominated.is_some() && !fits && swap.is_none())
@@ -408,8 +419,8 @@ impl ItemRules {
             .collect()
     }
 
-    fn swap_fits(&self, mut draft: Inventory, id: ItemId, item: GroundItem) -> bool {
-        draft.remove(draft.selected as usize);
+    fn swap_fits(&self, mut draft: Inventory, id: ItemId, item: GroundItem, slot: u8) -> bool {
+        draft.remove(slot as usize);
         draft
             .take(id, item.lineage.unwrap_or(id), item.loot, self)
             .is_some_and(|transfer| transfer.remaining.is_none())
@@ -510,13 +521,13 @@ impl ItemRules {
         {
             return false;
         }
-        let outgoing = claim.swap;
-        let selected = draft.selected;
-        if let Some(outgoing) = outgoing {
-            if draft.selected_item() != Some(outgoing) {
+        if let Some((slot, outgoing)) = claim.swap {
+            if draft.item(slot) != Some(outgoing)
+                || (!state.actors[&actor].bot && draft.selected != slot)
+            {
                 return false;
             }
-            draft.remove(selected as usize);
+            draft.remove(slot as usize);
         }
         let Some(transfer) = draft.take(
             claim.item,
@@ -526,11 +537,11 @@ impl ItemRules {
         ) else {
             return false;
         };
-        if let Some(outgoing) = outgoing {
+        if let Some((slot, outgoing)) = claim.swap {
             let request = DropRequest {
                 owner: actor,
                 source: DropSource::Slot {
-                    slot: selected,
+                    slot,
                     item: outgoing.id,
                 },
                 mandatory: false,
