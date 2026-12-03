@@ -3,8 +3,8 @@
 ## Physics behavior baseline (#920)
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the default
-content's physics matches do as of the recapture — currently `content-14` under
-`last-exit-0.10-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
+content's physics matches do as of the recapture — currently `content-15` under
+`last-exit-0.11-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 
@@ -13,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 3,326 ticks and seed 4217 runs 4,335.
+  Seed 9 runs 5,190 ticks and seed 4217 runs 3,729.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -26,7 +26,20 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1463-f64-tool-slot-ammo` captures the #1463 batch under `last-exit-0.10-physics`
+Current checkpoint `1531-content-15` captures #1531's content PR under `last-exit-0.11-physics` and
+`content-15`: stage 5's weapon models and tiers by default, medkit 1, shield 3 and battery 3 through `itemTiers`, and
+container masses (1/8, 1/4 and 1/2 of an actor's) and ground damping (12). The arenas are carried forward unchanged
+(their contents equal the previous checkpoint's), so only content and container physics move the traces. Floor drag
+now scales each loose body's own damping; that commit alone (`20079f4d`) reproduced the previous checkpoint's scripted
+and bot traces exactly before the content change. The scripted trace needed no change: its 20 captures differ from
+the previous checkpoint's only in the frame's `version` and `physicsProfile` strings, so every label still holds. In the bot matches, seed 9 ran 5,190 ticks (1 escaped, 7 eliminated) and seed
+4217 ran 3,729 ticks (3 escaped, 5 eliminated), so contestant bots still find and deliver batteries (B-02). The
+arenas' serialized SHA-256 is `476beb26e0543e885bcca43e101e337962baeca13be83513e11dc35aaf1f60df`. Gzip SHA-256
+`029be7b90e62435bcb78ba1725bea4e57f99cd1c88dadf490f44236227549c11`. Scripted JSON SHA-256
+`85d53c7918b4f5693ecd810682a2069a69aef3d2279938bf3a1150e4f006972b`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1531-content-15`.
+
+Previous checkpoint `1463-f64-tool-slot-ammo` captured the #1463 batch under `last-exit-0.10-physics`
 and `content-14` with refreshed stored arenas (`types-69`, `chain-live-4`): `content-14`'s five-slot
 dedicated tool layout (`#1462`), reloading and ammo sources in `depot` and `ruins` (`#1487`),
 `#1468` slice 3 explicit containers and naked loot points, `#1487`'s `shotgun` rename and authored
@@ -138,7 +151,7 @@ as `v8.serialize({ map, graph })` gzipped (the graph holds typed arrays). Room a
 play on it through `generatedMap(9)` (`tests/helpers/room-harness.js`) instead of building a map
 (31, "Test arenas"). It is not a behaviour baseline: `tests/slow/room-arena.test.js` fails when it
 is no longer seed 9's map, and the change that moved the map recaptures it with
-`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for the #1463 batch (`types-69`, `chain-live-4`, `content-14`: #1487's `shotgun` rename, authored catalogue draw order, `ammo-canister` and naked ammo sites in `depot` and `ruins`, and reloading + #1462's dedicated tool slot); previously for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
+`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for #1531's content PR (`types-69`, `chain-live-4`, `content-15`: its naked loot rolls from stage 5's tiered weapons and the new shield and battery tiers; the builders' PR refreshes it again); previously for the #1463 batch (`types-69`, `chain-live-4`, `content-14`: #1487's `shotgun` rename, authored catalogue draw order, `ammo-canister` and naked ammo sites in `depot` and `ruins`, and reloading + #1462's dedicated tool slot); previously for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
 
 ## Focused compound siting input (#340)
 

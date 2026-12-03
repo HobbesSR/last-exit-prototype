@@ -16,7 +16,7 @@ import { atan2, cos, hypot, sin } from '../shared/math.ts';
 import { identifyItems } from './helpers/item-identity.js';
 
 /** The content the characterization runs: follows the shipped default at each recapture and is pinned between recaptures. */
-export const CONTENT = 'content-14';
+export const CONTENT = 'content-15';
 export const content = () => contentById(CONTENT);
 export const seeds = [9, 4217];
 /** The bot traces' viewers: the first contestant, the first gladiator and the directed view. */
