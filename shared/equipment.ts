@@ -13,8 +13,19 @@ export const isAmmoFamily = (value: unknown): value is AmmoFamily => AMMO_FAMILI
 export const canonicalAmmoFamily = (family: string): string =>
   family === 'rifle' ? 'automatic' : family === 'shell' ? 'shotgun' : family;
 
+export const canonicalWeaponType = (weaponType: string): string =>
+  weaponType === 'scattergun' ? 'shotgun' : weaponType;
+
+/** Read a reserve by canonical family, accepting legacy keys in old recordings. */
+export function reserveForFamily(reserves: Record<string, number>, family: string): number {
+  return reserves[family] ?? Object.entries(reserves).find(([key]) => canonicalAmmoFamily(key) === family)?.[1] ?? 0;
+}
+
 export function canonicalItemNames<T extends { kind?: unknown; weaponType?: unknown; family?: unknown } | null>(item: T): T {
-  if (item?.kind === 'weapon' && item.weaponType === 'scattergun') return { ...item, weaponType: 'shotgun' };
+  if (item?.kind === 'weapon' && typeof item.weaponType === 'string') {
+    const weaponType = canonicalWeaponType(item.weaponType);
+    if (weaponType !== item.weaponType) return { ...item, weaponType };
+  }
   if (item?.kind === 'ammo' && typeof item.family === 'string') {
     const family = canonicalAmmoFamily(item.family);
     if (family !== item.family) return { ...item, family };

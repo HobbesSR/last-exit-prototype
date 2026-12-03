@@ -4,6 +4,7 @@ import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/s
 import { contentById } from '../shared/simulation/content.ts';
 import { initCore } from '../shared/core.ts';
 import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { itemRoll } from '../shared/loot-tiers.ts';
 import { drawLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
 import { encodeLootDraw } from '../shared/simulation/tick-codec.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
@@ -26,15 +27,22 @@ test('the core\'s container draw equals drawLoot over random keys, weights, labe
   const labelPool = ['weapon', 'pistol', 'battery', 'consumable', 'health', 'shield', 'x'];
   const keyChars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_./:!#$%&\'()*+,;<=>?@[]^{|}~';
   let none = 0, fallback = 0;
-  for (let n = 0; n < 400; n++) {
-    const catalogue = Array.from({ length: 1 + Math.floor(random() * 9) }, (_, i) => ({ kind: 'tool', id: `${pick(['a', 'b', 'Zed', 'item'])}-${i}`,
+  const renamed = itemCatalogue(content());
+  const oldPool = ['pistol', 'rifle', 'shotgun', 'shield'];
+  for (let n = -16; n < 400; n++) {
+    const checkPublishedOrder = n < 0;
+    const catalogue = checkPublishedOrder ? renamed : Array.from({ length: 1 + Math.floor(random() * 9) }, (_, i) => ({ kind: 'tool', id: `${pick(['a', 'b', 'Zed', 'item'])}-${i}`,
       tier: 1 + Math.floor(random() * 5), labels: labelPool.filter(() => random() < 0.4) }));
     // Dense rows, sparse rows, and rows with nothing weighted.
-    const weights = Array.from({ length: 5 }, () => random() < 0.45 ? 0 : Math.floor(random() * 100) / (random() < 0.3 ? 7 : 1));
-    const labels = labelPool.filter(() => random() < 0.5);
+    const weights = checkPublishedOrder ? [1, 0, 0, 0, 0] : Array.from({ length: 5 }, () => random() < 0.45 ? 0 : Math.floor(random() * 100) / (random() < 0.3 ? 7 : 1));
+    const labels = checkPublishedOrder ? ['weapon', 'shield'] : labelPool.filter(() => random() < 0.5);
     const key = Array.from({ length: 1 + Math.floor(random() * 12) }, () => pick([...keyChars])).join('');
     const seed = Math.floor(random() * 2 ** 40);
     const expected = drawLoot(catalogue, seed, key, weights, labels);
+    if (checkPublishedOrder) {
+      const roll = itemRoll(seed, JSON.stringify([key, 'item']));
+      assert.equal(expected?.id, oldPool[Math.floor(roll * oldPool.length)], 'the rename preserves mixed-pool draws');
+    }
     const words = encodeLootDraw(seed, weights, labels, key, catalogue), bytes = words.length * 8, pointer = core.core_alloc(bytes) >>> 0;
     let index;
     try {

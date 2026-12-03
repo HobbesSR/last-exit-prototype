@@ -328,8 +328,9 @@ tiers as the mix rises. The `starter` table gives all its weight to tier 1 at ev
 Each definition that matches any site label enters its own tier's pool once. The resolver removes
 weights for empty pools and draws the tier. If no weighted tier has a match, the resolver uses the
 closest matching tier below the row's lowest weighted tier. Sites with no eligible tier yield no
-item. The resolver draws uniformly from the selected tier's pool in definition-ID order. An
-unknown table name is an authoring error.
+item. The resolver draws uniformly from the selected tier's pool in definition-ID order. The
+shotgun retains the sort position of its former ID, `scattergun`, so the rename preserves seeded
+draws (#1487). An unknown table name is an authoring error.
 The tier and item draws use separate keys derived from the match seed and site ID. The caller can
 resolve a site later with the same inputs and get the same definition regardless of other rolls.
 
@@ -391,7 +392,7 @@ Provisional numbers (the user will rebalance, 17.3 Q4):
 | Rifle | automatic | 30 | 120 | 30 ticks (1.5 s) |
 | Shotgun | shotgun | 6 | 30 | 30 ticks (1.5 s), whole magazine |
 
-Map weapons and container spills hold one full magazine when the content enables reloading and their starting rounds fill it. A pistol with 48 starting rounds holds 12, and no reserve pickup is created beside it. No shipped content enables reloading yet; turning it on, with ammo types and sources, is #1487. Contestants start with empty reserves. With reloading enabled, bots use the existing reload action and seek compatible loose ammo and observed ammo canisters when they carry a firearm with reserve room. Canisters are eligible with full ordinary slots.
+Map weapons and container spills hold one full magazine when the content enables reloading and their starting rounds fill it. A pistol with 48 starting rounds holds 12, and no reserve pickup is created beside it. No shipped content enables reloading yet; default activation, with ammo types and sources, is queued for #1463. Contestants start with empty reserves. With reloading enabled, bots use the existing reload action and seek compatible loose ammo and observed ammo canisters when they carry a firearm with reserve room. Canisters are eligible with full ordinary slots.
 
 Ammo pickups are collected by walking over them, even with six full slots. They
 add what fits under the reserve cap; the remainder stays on the ground under the

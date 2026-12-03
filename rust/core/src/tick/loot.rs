@@ -64,8 +64,16 @@ pub fn draw_loot<'a>(
         (0..first).rev().find(|&i| has_pool(i))? + 1
     };
     let pool = pools.get_mut(&(tier as u8))?;
-    // By stable ID in UTF-16 code-unit order, as the TypeScript copy sorts.
-    pool.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+    // Keep the shotgun's original sort position in the TypeScript copy's UTF-16 order.
+    fn sort_id(id: &str) -> &str {
+        if id == "shotgun" { "scattergun" } else { id }
+    }
+    pool.sort_by(|a, b| {
+        sort_id(a.0)
+            .encode_utf16()
+            .cmp(sort_id(b.0).encode_utf16())
+            .then_with(|| a.0.encode_utf16().cmp(b.0.encode_utf16()))
+    });
     let roll = item_roll(seed, &format!("[\"{key}\",\"item\"]"));
     pool.get((roll * pool.len() as f64).floor() as usize)
         .copied()

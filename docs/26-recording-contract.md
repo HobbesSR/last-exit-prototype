@@ -46,7 +46,8 @@ Storage-only changes must preserve frozen gameplay fixtures.
 ## Schema 27: loot containers (#1468)
 
 A frame's physics bodies may include loot containers. Their owner is `{ kind: 'container', containerId, variant, opened }`,
-with `containerId` the container's number in map order and `variant` `gun-case` or `starred-case`. A recording's map
+with `containerId` the container's number in map order and `variant` `gun-case` or `starred-case`. Schema 28 adds
+`ammo-canister` to the variants. A recording's map
 keeps `GameMap.containers`, including each container's table and labels, which the live public payload withholds. The
 change is additive, so the reader floor stays 20. A reader built before it shows a container as an unowned prop body.
 Replay reconstruction (`server/replay-start.js`) accepts schemas 26 through 28. It translates the legacy
@@ -319,7 +320,7 @@ The schema history, with the sections that explain each step:
 
 | Schema | Added | `minSchema` written |
 | --- | --- | --- |
-| 28 | Ammo families pistol, automatic and shotgun, with shotgun replacing the scattergun weapon ID (#1487) | 28 |
+| 28 | Ammo families pistol, automatic and shotgun, the shotgun weapon ID and ammo-canister variant (#1487) | 28 |
 | 27 | Loot container bodies and the map's containers (#1468) | unchanged |
 | 26 | Frames built from the core's output: fixed player field order, no receive-boundary internals (#1344) | unchanged |
 | 25 | Exact planner portal graph in `setup.portalGraph` (#1284) | unchanged |

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { canonicalAmmoFamily, canonicalItemNames } from '../shared/equipment.ts';
+import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, canonicalWeaponType, reserveForFamily } from '../shared/equipment.ts';
 import { AMMO_NAMES_SCHEMA, CORE_FRAMES_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
@@ -10,8 +10,7 @@ function renamedPlayer(player) {
   const result = { ...player };
   if (player.inventory) result.inventory = player.inventory.map(canonicalItemNames);
   if (player.reserves) {
-    const { pistol, rifle, shell } = player.reserves;
-    result.reserves = { pistol, automatic: rifle, shotgun: shell };
+    result.reserves = Object.fromEntries(AMMO_FAMILIES.map(family => [family, reserveForFamily(player.reserves, family)]));
   }
   return result;
 }
@@ -60,7 +59,7 @@ export async function reconstructReplayStart(archive) {
   if (legacy) {
     map.items = map.items.map(canonicalItemNames);
     for (const container of map.containers ?? []) {
-      container.labels = container.labels.map(label => label === 'scattergun' ? 'shotgun' : label);
+      container.labels = container.labels.map(canonicalWeaponType);
     }
   }
   const expected = legacy ? {

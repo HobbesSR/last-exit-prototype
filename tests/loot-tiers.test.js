@@ -7,7 +7,6 @@ import { generatedMap } from './helpers/room-harness.js';
 import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, itemRoll, STARTER_RESERVE } from '../shared/loot-tiers.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems, itemId as registerId } from './helpers/item-identity.js';
-import { canonicalItemNames } from '../shared/equipment.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { LOOT_TIER_TABLES, rollLoot } from '../shared/simulation/loot-tables.ts';
 
@@ -67,7 +66,7 @@ test('item rolls are keyed by seed and id, not by order', () => {
 });
 
 test('a live chain map: loot carries its definition\'s tier and default content assigns no quality', () => {
-  const map = generatedMap(), loot = map.items.filter(item => item.nodeId).map(canonicalItemNames);
+  const map = generatedMap(), loot = map.items.filter(item => item.nodeId);
   assert.ok(loot.length > 0, 'the map has generated loot'); // its amount is placeholder tuning (#1126), never asserted
   // Explicit loot (#1468 slice 3): the zone weights which tier is rolled (LR6), and the item keeps the tier of the
   // definition drawn (LR5), not its zone's column.

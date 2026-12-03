@@ -1,3 +1,4 @@
+import { canonicalAmmoFamily } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
 import { count } from '/shared/profiler.ts';
@@ -287,20 +288,20 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
     else if (item.kind === 'access') { g.strokeCircle(item.x - 2, y - 2, 4); g.lineBetween(item.x, y, item.x + 6, y + 6); }
     else if (item.kind === 'weapon') { g.fillRect(item.x - 7, y - 3, 14, 4); g.fillRect(item.x - 3, y, 4, 6); }
     else if (item.kind === 'ammo') {
-      const family = item.family;
+      const family = canonicalAmmoFamily(item.family);
       if (family === 'pistol') {
         // A compact, brass-tipped cartridge, centered within the existing pickup tile.
         g.fillRect(item.x - 2, y - 2, 4, 7);
         g.fillTriangle(item.x - 2, y - 2, item.x + 2, y - 2, item.x, y - 6);
         g.fillRect(item.x - 3, y + 4, 6, 2);
-      } else if (family === 'automatic' || family === 'rifle') {
+      } else if (family === 'automatic') {
         // Three narrow pointed rounds distinguish automatic ammunition from pistol rounds.
         for (const dx of [-5, 0, 5]) {
           g.fillRect(item.x + dx - 1.5, y - 2, 3, 8);
           g.fillTriangle(item.x + dx - 1.5, y - 2, item.x + dx + 1.5, y - 2, item.x + dx, y - 5);
           g.fillRect(item.x + dx - 1.5, y + 4, 3, 2);
         }
-      } else if (family === 'shotgun' || family === 'shell') {
+      } else if (family === 'shotgun') {
         // A broad red shell with a visible brass base.
         g.fillStyle(0xd96959);
         g.fillRoundedRect(item.x - 3, y - 5, 6, 10, 2);

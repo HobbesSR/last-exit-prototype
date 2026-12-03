@@ -1,4 +1,5 @@
 import { SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
+import { canonicalWeaponType } from '/shared/equipment.ts';
 import { pickupArt } from './pickup-art.js';
 
 // Code-native glyphs match the existing outlined HUD. Names remain in tooltips and ARIA labels.
@@ -18,9 +19,9 @@ const paths = {
 export function slotPresentation(item, chargeTicks = SHIPPED_PRESENTATION.cellChargeTicks, presentation = SHIPPED_PRESENTATION) {
   if (!item) return { name: 'Empty', glyph: '', count: '', key: 'empty' };
   const kind = item.weaponType || item.kind;
-  const artKind = kind === 'scattergun' ? 'shotgun' : kind;
+  const artKind = canonicalWeaponType(kind);
   const weapons = presentation?.weapons;
-  const weapon = item.kind === 'weapon' ? weapons?.find(w => w.id === kind) ?? weapons?.find(w => w.id === artKind) : undefined;
+  const weapon = item.kind === 'weapon' ? weapons?.find(w => w.id === artKind) ?? weapons?.find(w => canonicalWeaponType(w.id) === artKind) : undefined;
   const name = item.kind === 'weapon' ? weapon?.name || kind : { med: 'Medkit', shield: 'Shield', cell: 'Power cell' }[kind] || kind;
   const count = item.kind === 'weapon' ? String(item.ammo ?? weapon?.ammo ?? UNAVAILABLE)
     : item.kind === 'cell' ? chargeTicks > 0 ? `${Math.floor(item.charge / chargeTicks * 100)}%` : UNAVAILABLE : String(item.count);
