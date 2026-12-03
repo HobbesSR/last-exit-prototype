@@ -2,8 +2,9 @@
 
 ## Physics behavior baseline (#920)
 
-`behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the live engine does: `content-7` matches under
-`last-exit-0.10-physics`, built by `createGame`. It is `v8.serialize` of
+`behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the default
+content's physics matches do as of the recapture — currently `content-14` under
+`last-exit-0.10-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 
@@ -12,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 4,499 ticks and seed 4217 runs 3,315.
+  Seed 9 runs 3,326 ticks and seed 4217 runs 4,335.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -26,15 +27,22 @@ trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bo
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
 Current checkpoint `1463-f64-tool-slot-ammo` captures the #1463 batch under `last-exit-0.10-physics`
-with refreshed stored arenas (`types-69`, `chain-live-4`): #1468 slice 3 explicit containers and
-naked loot points plus #1487's `ammo-canister` and naked ammo sites in `depot` and `ruins`, #1487's
-`shotgun` rename and authored catalogue draw order, #1475's `rapier2d-f64` engine, `claims` gate-body
-timing (`ClaimStage::bodies.sync_gate` before `Placement`), retired `SweptMap` and `CollisionMap`,
-and `exact` wire body poses (`WIRE_VERSION = 16`). All 20 scripted labels were re-checked on the
-refreshed seed 4217 arena. The arenas' serialized SHA-256 is
-`7f1b0dbe2af5c45ce2eb5befdfd53cae34a4e7ed85c98ed63d60bf3a2a4dfdc3`. Gzip SHA-256
-`bed535b35e9cb8854256929f58250821f0d8ea0b98e532aca5d3c32bb6381d8f`. Scripted JSON
-SHA-256 `17f498aa9e4dc82b5064194889192e76321380accf5dd708d1f026205c11e72e`.
+and `content-14` with refreshed stored arenas (`types-69`, `chain-live-4`): `content-14`'s five-slot
+dedicated tool layout (`#1462`), reloading and ammo sources in `depot` and `ruins` (`#1487`),
+`#1468` slice 3 explicit containers and naked loot points, `#1487`'s `shotgun` rename and authored
+catalogue draw order, `#1475`'s `rapier2d-f64` engine, `claims` gate-body timing
+(`ClaimStage::bodies.sync_gate` before `Placement`), retired `SweptMap` and `CollisionMap`, `exact`
+wire body poses (`WIRE_VERSION = 16`), and the `content-8`–`content-12` bot behaviours (temperament,
+heard gunfire, and gladiator front-hunting). `scriptedTrace` was adjusted only for the five-slot
+layout (`p.inventory` keeps four ordinary items plus an empty dedicated tool slot at index 4, and
+`drop` drops `cell` from slot 3 instead of slot 4); all 20 scripted labels were re-checked by hand on
+the refreshed seed 4217 arena. In the bot matches, seed 9 ran 3,326 ticks (3 contestants escaped,
+exhausting extraction slots; `10` ammo pickups, `35` reloads started / `29` completed) and seed
+4217 ran 4,335 ticks (2 escaped, 6 eliminated, `1` slot left; `9` ammo pickups, `16` reloads started
+/ `15` completed). The arenas' serialized SHA-256 is
+`59cf2d78c5bc076c4b6e99b2d3602aeda6ba88216db350b163901f582dd7fd63`. Gzip SHA-256
+`b1c373669c8de4dbab96fe934157887809b4cc8879dd00cdc7015c6168b1367f`. Scripted JSON
+SHA-256 `6f4fc68d4aeabaf04163b3f1180c2f44c22a9fee69e4f5681fe2d396e3720714`.
 Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1463-f64-tool-slot-ammo --refresh-arenas`.
 
 Previous checkpoint `1476-opening-loot-asleep` captured #1476 under `last-exit-0.9-physics`.

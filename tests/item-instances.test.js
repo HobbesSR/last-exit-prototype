@@ -85,6 +85,14 @@ test('item instances are required on match content and initialize a counter with
   assert.equal(snapshot(s).itemSerial, s.itemSerial);
 });
 
+test('loading a map item absent from an older content catalogue names the item ID and content ID', () => {
+  const map = { ...arena(), items: [ground('ammo-pistol', 'ammo', { family: 'pistol', count: 12 })] };
+  assert.throws(
+    () => createGameRecord(17, map, contentById('content-6')),
+    err => err instanceof Error && err.message.includes('ammo-pistol') && err.message.includes('content-6') && err.message.includes('catalogue')
+  );
+});
+
 test('label registration is numeric, does not spend scatter phases, and staged labels roll back until committed', async t => {
   const { s, p } = await fixture(t);
   const root = registerItemLabel(s, 'test-root');

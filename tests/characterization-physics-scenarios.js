@@ -15,8 +15,8 @@ import { removeItem } from '../shared/simulation/ground-items.ts';
 import { atan2, cos, hypot, sin } from '../shared/math.ts';
 import { identifyItems } from './helpers/item-identity.js';
 
-/** The content the characterization runs: the shipped default when it was captured, named, not followed. */
-export const CONTENT = 'content-7';
+/** The content the characterization runs: follows the shipped default at each recapture and is pinned between recaptures. */
+export const CONTENT = 'content-14';
 export const content = () => contentById(CONTENT);
 export const seeds = [9, 4217];
 /** The bot traces' viewers: the first contestant, the first gladiator and the directed view. */
@@ -125,7 +125,7 @@ export async function scriptedTrace(arena, observe = () => {}) {
     };
     const carried = (id, kind, fields) => ({ kind, ...fields, instanceId: id, lineageId: id });
     p.inventory = [carried('pistol', 'weapon', { weaponType: 'pistol', ammo: 7 }), carried('med-a', 'med', { count: 2 }),
-      carried('med-b', 'med', { count: 2 }), carried('shield', 'shield', { count: 1 }), carried('cell', 'cell', { charge: 0 }), null];
+      carried('med-b', 'med', { count: 2 }), carried('cell', 'cell', { charge: 0 }), null];
     identifyItems(s);
     p.hp = 45;
     const { match, boundary } = startGame(s);
@@ -144,8 +144,8 @@ export async function scriptedTrace(arena, observe = () => {}) {
     stepGame(s); assert.equal(p.lastSeq, 0); capture('queued-first-spent');
     stepGame(s); assert.equal(p.lastSeq, 1); capture('queued-second-spent');
     // Selection and dropping spend separate weapon-slot actions under R1.
-    press(p, { slot: 4 }); press(p, { drop: true });
-    assert.equal(now(p).inventory[4], null); capture('drop');
+    press(p, { slot: 3 }); press(p, { drop: true });
+    assert.equal(now(p).inventory[3], null); capture('drop');
     advance(30);
     capture('dropped-settled');
     const dropped = stateOf(s).items[0];
