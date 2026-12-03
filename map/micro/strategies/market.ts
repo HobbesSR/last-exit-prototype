@@ -136,7 +136,8 @@ export function buildMarket(brief: RegionBrief): BuiltRegion {
 
   const loot = placeExplicitLoot(brief, elements, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 600, 1, 4) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 10) }, { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'hallway-end', 'cover'] },
+    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 10) },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'hallway-end', 'cover'] },
   ]);
   return builtRegion(brief, elements, loot, [], { stalls, awnings: roofed ? stalls : 0 });
 }

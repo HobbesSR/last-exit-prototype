@@ -4,7 +4,7 @@
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the default
 content's physics matches do as of the recapture — currently `content-15` under
-`last-exit-0.11-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
+`last-exit-0.12-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 
@@ -26,7 +26,15 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1531-types-70` captures #1531's builders' PR under `last-exit-0.11-physics` and `content-15`,
+Current checkpoint `1531-types-70-rules-12` is `1531-types-70` under `last-exit-0.12-physics` (review 1305: the larger
+container bodies need their own rules identity, 26). The arenas are carried forward with equal contents, the 20
+scripted captures differ only in the version strings, and the bot matches run the same 6,463 and 4,612 ticks. The
+arenas' serialized SHA-256 is `15e762b9534157c3e1d8a4a0e181e9374eaee9374cc1d8c2b9c1595b240e950e`. Gzip SHA-256
+`4cec31becc09a636b669231000aec74cd77a0fa9e6992eb3f44a9546ed78bd46`. Scripted JSON SHA-256
+`fd572808a28c92f52ab34a079a836ac5d4588721fb89dd1fc487b6394daee83d`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1531-types-70-rules-12`.
+
+Previous checkpoint `1531-types-70` captured #1531's builders' PR under `last-exit-0.11-physics` and `content-15`,
 with refreshed stored arenas (`types-70`, `chain-live-4`): `LOOT_DENSITY` 2, a naked ammo site in every builder with
 a naked supply site, and container bodies larger than any item they spill (gun case 52×38, ammo canister 36×32,
 starred case 64×44). The arenas were refreshed because the stored ones placed container sites against the old,
