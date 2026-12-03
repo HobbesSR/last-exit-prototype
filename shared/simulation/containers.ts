@@ -1,4 +1,5 @@
 import type { BodySpec } from '../physics/types.ts';
+import { ACTOR_MASS } from './body-templates.ts';
 import type { Container, ContainerId, ContainerKind } from '../types.ts';
 
 // Loot containers in a match (#1468, 17.8 LR8). A container is a pushable dynamic body like a crate prop, which an
@@ -9,12 +10,15 @@ import type { Container, ContainerId, ContainerKind } from '../types.ts';
  * Each kind's body, as half extents and material. PLACEHOLDERS, to be tuned by whoever draws and plays them; no test
  * asserts them. Builders fit container sites to these extents (`map/micro/loot.ts`), so a size change moves generation.
  * After Corey's 2026-12-03 playtest (#1531, 17.8), each kind is larger in both dimensions than any item it can spill as
- * drawn: a 24-unit tile with its border, and a weapon's tier pips below it, about 27 by 34.
+ * drawn: a 24-unit tile with its border, and a weapon's tier pips below it, about 27 by 34. Masses are fractions of an
+ * actor's: canister 1/8, gun case 1/4, starred case 1/2. Ground friction is the damping floor drag scales: at 12, a
+ * shoved case slides about 15 units where it slid about 85 at the crate prop's 2, while a contestant still pushes it
+ * at walking pace.
  */
 export const CONTAINER_BODIES: Readonly<Record<ContainerKind, { hx: number; hy: number; mass: number; friction: number; linearDamping: number; angularDamping: number }>> = {
-  'gun-case': { hx: 26, hy: 19, mass: 1.5, friction: 0.4, linearDamping: 2, angularDamping: 2 },
-  'ammo-canister': { hx: 18, hy: 16, mass: 1.5, friction: 0.4, linearDamping: 2, angularDamping: 2 },
-  'starred-case': { hx: 32, hy: 22, mass: 3, friction: 0.4, linearDamping: 2, angularDamping: 2 },
+  'gun-case': { hx: 26, hy: 19, mass: ACTOR_MASS / 4, friction: 0.4, linearDamping: 12, angularDamping: 12 },
+  'ammo-canister': { hx: 18, hy: 16, mass: ACTOR_MASS / 8, friction: 0.4, linearDamping: 12, angularDamping: 12 },
+  'starred-case': { hx: 32, hy: 22, mass: ACTOR_MASS / 2, friction: 0.4, linearDamping: 12, angularDamping: 12 },
 };
 
 /** A container's body spec at its authored place: a dynamic box in the prop collision group. */

@@ -62,8 +62,9 @@ test('dropped weapons keep remaining ammo and a sixth-slot item can be selected 
 }, contentById('content-12')));
 
 test('slot selection is validated and held; firing uses the selected weapon and utilities consume charges', scene(({ s, p }) => {
-  Object.keys(WEAPONS).forEach((weaponType, slot) => carried(s, p, slot, { kind: 'weapon', weaponType, ammo: WEAPONS[weaponType].ammo }));
-  carried(s, p, Object.keys(WEAPONS).length, { kind: 'med', count: 1 });
+  // Three firearms and a medkit fill the four ordinary slots; the default content's other models stay on the ground.
+  ['pistol', 'rifle', 'shotgun'].forEach((weaponType, slot) => carried(s, p, slot, { kind: 'weapon', weaponType, ammo: WEAPONS[weaponType].ammo }));
+  carried(s, p, 3, { kind: 'med', count: 1 });
   p.hp = 50;
   setInput(s, p.id, { seq: 1, slot: 2 }); step(s);
   assert.equal(now(s, p).selectedSlot, 2);

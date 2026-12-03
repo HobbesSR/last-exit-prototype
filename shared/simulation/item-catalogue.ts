@@ -97,9 +97,15 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
   const selectedIds = new Set(ids);
   if (selectedIds.size !== ids.length) throw new RangeError('Duplicate item definition in content');
   const weaponTiers = new Set<string>();
+  for (const id of Object.keys(content.itemTiers ?? {})) {
+    if (!selectedIds.has(id)) throw new RangeError(`Tier override for unselected item ${id}`);
+    if (authoredItems[id]?.kind === 'weapon') throw new RangeError(`Weapon ${id} takes its tier from its definition`);
+  }
   return ids.map(id => {
     if (!Object.hasOwn(authoredItems, id)) throw new RangeError(`Unknown item definition: ${id}`);
-    const item = authoredItems[id]!;
+    const authored = authoredItems[id]!;
+    const tier = content.itemTiers?.[id];
+    const item = tier === undefined ? authored : { ...authored, tier };
     if (!validTier(item.tier)) {
       throw new RangeError(`Item ${id} has invalid tier ${item.tier}. Expected an integer from 1 to 5.`);
     }

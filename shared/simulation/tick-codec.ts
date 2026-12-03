@@ -354,8 +354,6 @@ export interface MatchSetup {
   bodies: BodyRow[];
   /** In `Movement`'s order: priority descending, then ID order. */
   motorSurfaces: MotorSurface[];
-  /** `Movement::floor_drag`'s bases: linear then angular damping. */
-  floorBases: { loot: Point; prop: Point };
   hazardAreas: [number, number, number, number][];
   /** The wall's map width and grace; its duration is `timeLimit`. */
   hazardWall: { mapWidth: number; graceTicks: Tick } | null;
@@ -718,7 +716,6 @@ export function encodeSetup(setup: MatchSetup): Float64Array {
     w.u32(f.idRank); w.raw(f.priority); w.point(f.origin); w.point(f.size); w.raw(f.speed, f.traction, f.braking);
     w.option(1, f.drag, drag => w.raw(drag));
   }
-  w.raw(...setup.floorBases.loot, ...setup.floorBases.prop);
   w.u32(setup.hazardAreas.length);
   for (const area of setup.hazardAreas) w.raw(...area);
   w.option(2, setup.hazardWall, wall => { w.raw(wall.mapWidth); w.u32(wall.graceTicks); });

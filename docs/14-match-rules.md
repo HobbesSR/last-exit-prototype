@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-14` (#1463, activating `content-13`'s dedicated tool slot and #1487's reloading and ammo catalogue items) under `last-exit-0.10-physics` rules: the physics engine, described in the
+`content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.11-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -317,7 +317,11 @@ base model's ammunition in its display descriptor.
 `content-weapons-1` opts into pistol, rifle, shotgun and SMG in tiers 1–5. The SMG fires a single
 projectile with deterministic angular spread and has a faster cadence and shorter reach than the rifle.
 Both draw from the same automatic reserve. Weapon pickups and HUD slots show one to five pips beside
-their tier colours. The default `content-14` selects the original three models.
+their tier colours. The default `content-15` (#1531) adopts it; `content-14` selected the original three models at tier 1.
+
+`content-15` also replaces three non-weapon definitions' tiers (`MatchContent.itemTiers`): medkit 1, shield 3 and
+battery 3 (Corey's playtest, [17.8](17.8-loot-rework.md#playtest-feedback-corey-2026-12-03)). A tier-3 item never comes from
+the `starter` table, so shields and batteries come from `general` draws, which favour higher tiers farther right.
 
 The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits
 the map's bounding rectangle into five virtual columns and rows. Points on or past an edge clamp
@@ -362,8 +366,9 @@ naked ammo point (`loose-ammo`, #1531). Builders state explicit loot counts at `
 (#1531, `map/micro/loot.ts`). Each container kind is larger in both dimensions than any item it can spill as drawn
 (about 27 by 34 with a weapon's tier pips): gun case 52×38, ammo canister 36×32, starred case 64×44 (#1531). A container is a pushable floor body, not an item. Actors push it and blasts move it,
 like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hooks or to placement
-clearance, so its own contents can land where it stands. Its body dimensions and mass are
-placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps
+clearance, so its own contents can land where it stands. Its body dimensions, mass and damping are
+placeholders (`shared/simulation/containers.ts`): its mass is a fraction of an actor's (canister 1/8, gun case 1/4, starred case 1/2), and its damping (12) lets a shoved case slide
+only a short way (#1531). Floor drag scales each loose body's own damping, so a container keeps its own on every floor. Its position is its body's pose. The frame store keeps
 whether each container is open (`TickFrames` records). A container lying in a doorway keeps a gate from closing, as a crate does. Containers count against
 the 8,192 live dynamic-body capacity (`DYNAMIC_BODY_CAPACITY`, [29.2](29.2-physics-state-networking.md#bounds)). The setup refuses a map whose opening (active actors, placed items,
 props and containers) holds more moving bodies than that capacity. Opening containers and loose
