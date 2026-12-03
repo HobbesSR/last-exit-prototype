@@ -1,4 +1,4 @@
-import { lootReachable } from './loot-shape.js';
+import { lootReachable, lootRoofMap } from './loot-shape.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRegion } from '../../map/micro/region-types.ts';
@@ -48,6 +48,7 @@ export function assertDepotAccess(seeds) {
       const result = buildRegion(input), access = createAccessMask(input);
       const shapes = result.elements.flatMap(element => elementShapes(element));
       const near = standNear(input);
+      const roofMap = lootRoofMap(result.elements);
       const first = result.elements.find(element => element.label.startsWith('depot-warehouse'));
       const inside = site => site.x > first.x && site.x < first.x + first.template.w && site.y > first.y && site.y < first.y + first.template.h;
       // Indoor probes are clear floor inside the first warehouse: cell centres a contestant fits on, whether or not
@@ -61,7 +62,7 @@ export function assertDepotAccess(seeds) {
       const loose = sample(result.loot.filter(site => !site.kind));
       const cases = sample(result.loot.filter(site => site.kind));
       for (const site of [...indoors, ...loose, ...cases])
-        assert.ok(lootReachable(access, shapes, result.loot, near(site), site, site.kind ? containerRadius : radius), `${name} ${seed}: ${site.x},${site.y} is reachable`);
+        assert.ok(lootReachable(access, shapes, result.loot, near(site), site, site.kind ? containerRadius : radius, roofMap), `${name} ${seed}: ${site.x},${site.y} is reachable`);
     }
 }
 
