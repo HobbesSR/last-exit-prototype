@@ -151,10 +151,11 @@ Four more entries are macro alone at the larger authored sizes (`macro-24x12` an
 `macro-36x18`, seeds `size-24-1`, `size-24-2`, `size-36-1` and `size-36-2`, `stages: 'macro'`): the Layout and macro's views
 through the briefs, with nothing built (`generateMacro` in `map/chain.ts`; #821). What builders
 make of those sizes is checked from stored briefs instead (31).
-The current baseline provenance is commit `31efc380a1bc7d6f0edb9cc65425a241453e6617`, captured
-2026-12-03 under Node v24.15.0 in 497 s: #1487's default ammo sources under `types-69` (#1463 batch).
-`depot` and `ruins` now place `ammo-canister` containers and naked `ammo` spawn points unconditionally.
-`results` moves on all 224 entries that build (`build: 'types-69'`), `built` and `report` move on 161,
+The current baseline provenance is commit `942c43af8ff8fdbc7c0a4c8696c3840ecc4b9d63`, captured
+2026-12-03 under Node v24.15.0 in 517 s: #1487's default ammo sources under `types-69` (#1463 batch).
+`depot` and `ruins` now place `ammo-canister` containers and naked `ammo` spawn points unconditionally,
+and `placeExplicitLoot` keeps containers clear of doorway aprons (`size * 0.95` around gates).
+`results` moves on all 224 entries that build (`build: 'types-69'`), `built` on 194, `report` on 170,
 and all macro views (`layout`, `declaredGrid`, `resolved`, `regions`, `proof`, `zones`, `briefs`) move
 nowhere. The previous capture, `ed76d82b4df260d2e3cf92943229763cc19f35be` (2026-12-02), was #1468 slice 3's
 loot adoption under `types-68`. A full lookup is still the pinned seed set; `npm test` pins its quick cases against this

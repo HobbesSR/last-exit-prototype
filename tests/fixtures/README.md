@@ -12,7 +12,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 4,696 ticks and seed 4217 runs 10,998.
+  Seed 9 runs 4,499 ticks and seed 4217 runs 3,315.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -32,9 +32,9 @@ naked loot points plus #1487's `ammo-canister` and naked ammo sites in `depot` a
 timing (`ClaimStage::bodies.sync_gate` before `Placement`), retired `SweptMap` and `CollisionMap`,
 and `exact` wire body poses (`WIRE_VERSION = 16`). All 20 scripted labels were re-checked on the
 refreshed seed 4217 arena. The arenas' serialized SHA-256 is
-`7672e6fc5c6d488a8d3d74564bfd93d3b14c095cd48badb74f405c1dd7920764`. Gzip SHA-256
-`a71aab9580bb3f4e8f3abb0d44843ea9af279215e7ce3b10810830f1b5df520e`. Scripted JSON
-SHA-256 `4f95713e803b413249ebf6be735bd7a59127d16a704377b6eae821e44cd451c5`.
+`7f1b0dbe2af5c45ce2eb5befdfd53cae34a4e7ed85c98ed63d60bf3a2a4dfdc3`. Gzip SHA-256
+`bed535b35e9cb8854256929f58250821f0d8ea0b98e532aca5d3c32bb6381d8f`. Scripted JSON
+SHA-256 `17f498aa9e4dc82b5064194889192e76321380accf5dd708d1f026205c11e72e`.
 Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1463-f64-tool-slot-ammo --refresh-arenas`.
 
 Previous checkpoint `1476-opening-loot-asleep` captured #1476 under `last-exit-0.9-physics`.
