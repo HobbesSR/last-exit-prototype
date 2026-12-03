@@ -47,10 +47,12 @@ pub struct ItemCatalogue {
     entries: BTreeMap<String, ItemDefinition>,
     /// The content's authored order, used when forming loot pools.
     order: Vec<String>,
-    weapon_ids: [[Option<String>; 5]; 3],
+    weapon_ids: [[Option<String>; 5]; WeaponKind::ALL.len()],
 }
 
 impl WeaponKind {
+    pub const ALL: [Self; 3] = [Self::Pistol, Self::Rifle, Self::Shotgun];
+
     pub fn definition_id(self) -> &'static str {
         match self {
             Self::Pistol => "pistol",
@@ -147,27 +149,17 @@ impl ItemCatalogue {
         }
     }
 
-    pub fn weapon(&self, kind: WeaponKind) -> &WeaponDefinition {
-        let ItemTuning::Weapon(weapon) = &self.entries[kind.definition_id()].tuning else {
+    pub fn weapon_at_tier(&self, kind: WeaponKind, tier: u8) -> &WeaponDefinition {
+        let tiers = &self.weapon_ids[kind as usize];
+        let id = tiers
+            .get(usize::from(tier.saturating_sub(1)))
+            .and_then(Option::as_deref)
+            .or(tiers[0].as_deref())
+            .expect("validated tier-1 weapon definition");
+        let ItemTuning::Weapon(weapon) = &self.entries[id].tuning else {
             unreachable!("validated weapon definition");
         };
         weapon
-    }
-
-    pub fn weapon_at_tier(&self, kind: WeaponKind, tier: u8) -> &WeaponDefinition {
-        if tier <= 1 {
-            return self.weapon(kind);
-        }
-        let id = self.weapon_ids[kind as usize]
-            .get(usize::from(tier - 1))
-            .and_then(Option::as_deref);
-        match id.and_then(|id| self.get(id)) {
-            Some(ItemDefinition {
-                tuning: ItemTuning::Weapon(weapon),
-                ..
-            }) => weapon,
-            _ => self.weapon(kind),
-        }
     }
 
     pub fn weapon_mut(&mut self, kind: WeaponKind) -> &mut WeaponDefinition {

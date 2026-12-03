@@ -107,6 +107,9 @@ test('an opt-in weapon definition rolls to its model and tier with its own start
   SHIPPED_ITEMS[id] = { ...base, id, tier, spec, labels };
   t.after(() => { delete SHIPPED_ITEMS[id]; });
   const selectedContent = { ...content(), itemIds: [...SHIPPED_ITEM_IDS, id] };
+  SHIPPED_ITEMS[id].tier = 6;
+  assert.throws(() => itemCatalogue(selectedContent), { name: 'RangeError', message: /invalid tier 6/ });
+  SHIPPED_ITEMS[id].tier = tier;
   const site = { ...container('variant-case', 160, 200), table: 'general', labels };
   const s = await createGame(17, arena([site]), selectedContent);
   t.after(() => disposePhysics(s));

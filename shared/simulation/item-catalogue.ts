@@ -67,6 +67,9 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
   return ids.map(id => {
     if (!Object.hasOwn(authoredItems, id)) throw new RangeError(`Unknown item definition: ${id}`);
     const item = authoredItems[id]!;
+    if (!Number.isInteger(item.tier) || item.tier < 1 || item.tier > 5) {
+      throw new RangeError(`Item ${id} has invalid tier ${item.tier}. Expected an integer from 1 to 5.`);
+    }
     if (item.kind === 'weapon') {
       if (item.tier === 1 ? id !== item.weaponType : !selectedIds.has(item.weaponType)) {
         throw new RangeError(`Weapon ${id} requires the canonical tier-1 definition ${item.weaponType}`);

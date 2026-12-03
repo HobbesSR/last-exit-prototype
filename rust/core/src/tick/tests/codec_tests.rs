@@ -1143,12 +1143,12 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     assert_eq!(ids, ["0000000000", "0000000001", "0000000002"]);
     let items = &back.combat.items.catalogue;
     assert_eq!(
-        items.weapon(WeaponKind::Shotgun).shot.spread,
+        items.weapon_at_tier(WeaponKind::Shotgun, 1).shot.spread,
         [-0.1, 0.0, 0.1]
     );
     assert_eq!(
         items
-            .weapon(WeaponKind::Pistol)
+            .weapon_at_tier(WeaponKind::Pistol, 1)
             .magazine
             .as_ref()
             .unwrap()

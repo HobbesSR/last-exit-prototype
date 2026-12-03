@@ -307,8 +307,10 @@ merge or refill across qualities (an omitted quality is 1), without multiplying 
 Old recordings that name `content-loot-1` keep their display labels in `shared/presentation.ts`.
 
 For F-12 (#1522), a match may select a catalogue definition for a specific model and tier.
-Ground and carried weapons use their quality to select its combat, hearing and ammunition parameters.
-Qualities with no selected definition use that model's tier-1 parameters.
+Ground and carried weapons use their quality to select their combat, hearing and ammunition parameters.
+Qualities with no selected definition use that model's tier-1 parameters. Live frames and current
+recordings carry the weapon's rounds. If an older frame omits rounds, the HUD falls back to the
+base model's ammunition in its display descriptor.
 
 The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits
 the map's bounding rectangle into five virtual columns and rows. Points on or past an edge clamp

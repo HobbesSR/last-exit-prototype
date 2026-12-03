@@ -450,7 +450,7 @@ const PRESENCE: [Presence; 6] = [
     Presence::Stranded,
 ];
 const KITS: [Kit; 4] = [Kit::Warden, Kit::Specter, Kit::Striker, Kit::Hook];
-const WEAPONS: [WeaponKind; 3] = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun];
+const WEAPONS: [WeaponKind; WeaponKind::ALL.len()] = WeaponKind::ALL;
 const FAMILIES: [AmmoFamily; 3] = [
     AmmoFamily::Pistol,
     AmmoFamily::Automatic,

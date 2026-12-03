@@ -135,7 +135,7 @@ mod tests {
             _ => panic!("a pistol spawns as a firearm"),
         };
         let mut catalogue = ItemCatalogue::default();
-        let start = catalogue.weapon(WeaponKind::Pistol).ammo;
+        let start = catalogue.weapon_at_tier(WeaponKind::Pistol, 1).ammo;
         assert_eq!(
             rounds(&catalogue),
             start,
@@ -191,7 +191,7 @@ mod tests {
         );
         assert_eq!(
             catalogue.weapon_at_tier(WeaponKind::Pistol, 2).shot.damage,
-            catalogue.weapon(WeaponKind::Pistol).shot.damage
+            catalogue.weapon_at_tier(WeaponKind::Pistol, 1).shot.damage
         );
         let spawned = loot_of(
             &catalogue,
