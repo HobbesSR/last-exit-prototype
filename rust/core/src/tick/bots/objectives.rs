@@ -3,7 +3,13 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Goal {
     Cell(u32),
+    Loot(LootTarget),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum LootTarget {
     Item(ItemId),
+    Container(ContainerId),
 }
 
 #[derive(Default)]
@@ -11,7 +17,7 @@ pub(super) struct Pursuit {
     cell: Option<u32>,
     entered: Option<Tick>,
     abandoned: BTreeSet<u32>,
-    ignored: BTreeMap<ItemId, Tick>,
+    ignored: BTreeMap<LootTarget, Tick>,
     goal: Option<Goal>,
     closest: f64,
     progressed: Tick,
@@ -27,7 +33,7 @@ impl Pursuit {
         }
     }
 
-    pub fn ignore(&mut self, item: ItemId, tick: Tick) {
+    pub fn ignore(&mut self, item: LootTarget, tick: Tick) {
         self.ignored.insert(item, tick.saturating_add(600));
     }
 
@@ -41,17 +47,23 @@ impl Pursuit {
         false
     }
 
-    pub fn track_item(&mut self, tick: Tick, pos: Point, item: Option<(ItemId, Point)>) -> bool {
+    pub fn track_loot(
+        &mut self,
+        tick: Tick,
+        pos: Point,
+        loot: Option<(LootTarget, Point)>,
+    ) -> bool {
         self.cell = None;
-        if let Some((item, at)) = item {
-            if item.0 != 0 && self.stalled(tick, Goal::Item(item), distance(pos, at)) {
-                self.ignore(item, tick);
-                return true;
-            }
-        } else {
-            self.goal = None;
+        if let Some((target, at)) = loot {
+            return target != LootTarget::Item(ItemId(0))
+                && self.stalled(tick, Goal::Loot(target), distance(pos, at));
         }
+        self.goal = None;
         false
+    }
+
+    pub fn reset_progress(&mut self) {
+        self.goal = None;
     }
 
     fn refresh_frontier(&mut self, known: &[u32], cols: usize, rows: usize) {
@@ -334,7 +346,7 @@ pub(super) fn choose(
     enemy: Option<f64>,
     pursuit: &mut Pursuit,
     equip: &mut EquipmentIntent,
-) -> (Point, bool, Option<ItemId>) {
+) -> (Point, bool, Option<LootTarget>) {
     let tick = ctx.view.tick;
     let memory = ctx.memory.get(&id);
     let actor = &ctx.view.state.actors[&id];
@@ -356,7 +368,11 @@ pub(super) fn choose(
     }
     let allowed = |id, at: Point, item: &GroundItem| {
         at[0] > ctx.wall() + 100.0
-            && (memory.is_none() || pursuit.ignored.get(&id).is_none_or(|&until| until <= tick))
+            && (memory.is_none()
+                || pursuit
+                    .ignored
+                    .get(&LootTarget::Item(id))
+                    .is_none_or(|&until| until <= tick))
             && accessible(ctx, memory, item, actor.inventory.keys)
     };
     let exit = ctx.exit();
@@ -369,7 +385,7 @@ pub(super) fn choose(
             .iter()
             .filter(|&&(id, at, item)| is_cell(item.loot) && allowed(id, at, &item))
             .min_by(|a, b| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
-            .map(|&(id, at, _)| (at, false, Some(id)))
+            .map(|&(id, at, _)| (at, false, Some(LootTarget::Item(id))))
     } else if !charged {
         ctx.view
             .state
@@ -417,16 +433,29 @@ pub(super) fn choose(
         if let Some(slot) = battery_drop_slot {
             equip.inventory.slots[slot] = None;
         }
-        items
-            .iter()
-            .filter(|&&(id, at, item)| {
-                at[0] >= pos[0] - 60.0
-                    && distance(pos, at) < 210.0
-                    && allowed(id, at, &item)
-                    && wants_loot(ctx, equip, item.loot)
-            })
+        let nearby = |at: Point| at[0] >= pos[0] - 60.0 && distance(pos, at) < 210.0;
+        let loose = items.iter().filter_map(|&(item_id, at, item)| {
+            (nearby(at) && allowed(item_id, at, &item) && wants_loot(ctx, equip, item.loot))
+                .then_some((LootTarget::Item(item_id), at))
+        });
+        let cases = memory
+            .into_iter()
+            .flat_map(|m| &m.containers)
+            .filter_map(|(&id, case)| {
+                let target = LootTarget::Container(id);
+                (free_slots > 0
+                    && case.at[0] > ctx.wall() + 100.0
+                    && nearby(case.at)
+                    && pursuit
+                        .ignored
+                        .get(&target)
+                        .is_none_or(|&until| until <= tick))
+                .then_some((target, case.at))
+            });
+        loose
+            .chain(cases)
             .min_by(|a, b| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
-            .map(|&(id, at, _)| (at, false, Some(id)))
+            .map(|(target, at)| (at, false, Some(target)))
     } else {
         None
     };

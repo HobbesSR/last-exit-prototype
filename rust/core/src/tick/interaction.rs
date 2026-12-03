@@ -8,12 +8,12 @@ use crate::swept::Grid;
 use super::placement::rail_landing;
 use super::*;
 
-const EXTRACTION_REACH: f64 = 65.0;
-const CHARGE_REACH: f64 = 70.0;
+pub(super) const EXTRACTION_REACH: f64 = 65.0;
+pub(super) const CHARGE_REACH: f64 = 70.0;
 const TRANSIT_REACH: f64 = 70.0;
 const GATE_REACH: f64 = 85.0;
 /// How near an actor's centre must be to a container's to open it (a placeholder, like the other reaches).
-const CONTAINER_REACH: f64 = 60.0;
+pub(super) const CONTAINER_REACH: f64 = 60.0;
 const SENSOR_REACH: f64 = 180.0;
 const CHARGE_JITTER: f64 = 0.05;
 const REVEAL_TICKS: Tick = 65;
@@ -146,19 +146,19 @@ impl InteractionRules {
     pub(super) fn resolve_into(
         &self,
         view: &ResolveView<'_>,
-        intents: impl Iterator<Item = (ActorId, InteractionIntent)>,
+        intents: impl Iterator<Item = (ActorId, CommandSource, InteractionIntent)>,
         items: &ItemRules,
         effects: &mut Effects<InteractionClaim, DropRequest>,
     ) {
         let state = view.start.state;
-        for (id, intent) in intents {
+        for (id, source, intent) in intents {
             let rewind = view.rewound(id);
             let claim = view
                 .solved
                 .position(BodyId::Actor(id))
                 .and_then(|origin| match intent {
                     InteractionIntent::Interact(target) => {
-                        self.select(view, &rewind, id, origin, target, items)
+                        self.select(view, &rewind, id, origin, target, items, source)
                     }
                     InteractionIntent::Rail(to) => {
                         let (&source, _) = state.stations.iter().find(|(_, station)| {
@@ -228,6 +228,7 @@ impl InteractionRules {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn select(
         &self,
         view: &ResolveView<'_>,
@@ -236,6 +237,7 @@ impl InteractionRules {
         origin: Point,
         nomination: Option<Target>,
         items: &ItemRules,
+        source: CommandSource,
     ) -> Option<InteractionClaim> {
         let state = view.start.state;
         let actor = &state.actors[&id];
@@ -343,7 +345,7 @@ impl InteractionRules {
                 Some(Target::Container(container)) => Some(container),
                 _ => None,
             };
-            if nomination.is_none() || named.is_some() {
+            if named.is_some() || (nomination.is_none() && source == CommandSource::Player) {
                 let low = named.unwrap_or(ContainerId(0));
                 let high = named.unwrap_or(ContainerId(u32::MAX));
                 for (&container, record) in state.containers.range(low..=high) {

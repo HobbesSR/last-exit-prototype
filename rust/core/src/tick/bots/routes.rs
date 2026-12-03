@@ -129,6 +129,11 @@ impl RouteState {
         self.route.clear();
         self.generation = self.generation.wrapping_add(1);
     }
+    pub fn retarget(&mut self) {
+        self.clear_route();
+        self.search = None;
+    }
+
     pub fn leg_goal(&mut self, map: &RuntimeNavigation, point: Point, target: Point) -> Point {
         Corridor::leg_goal(&mut self.corridor, map.graph(), point, target)
     }

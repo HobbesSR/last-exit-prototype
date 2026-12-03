@@ -819,15 +819,33 @@ impl Match {
             discovery,
             state,
             self.sampler.as_mut(),
-            || {
-                state
+            || discovery::Ground {
+                items: state
                     .items
                     .iter()
                     .filter_map(|(&id, item)| {
                         let at = item.position(bodies.position(BodyId::Item(id)))?;
                         Some((id, at, *item))
                     })
-                    .collect()
+                    .collect(),
+                containers: state
+                    .containers
+                    .iter()
+                    .filter_map(|(&id, record)| {
+                        if record.opened {
+                            return None;
+                        }
+                        let (at, angle) = bodies.container_pose(id)?;
+                        Some((
+                            id,
+                            discovery::RememberedContainer {
+                                at,
+                                angle,
+                                kind: record.kind,
+                            },
+                        ))
+                    })
+                    .collect(),
             },
             &mut self.memory,
         );

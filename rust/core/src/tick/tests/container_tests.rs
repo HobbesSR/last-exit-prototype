@@ -230,3 +230,72 @@ fn a_case_pushed_into_an_open_gate_keeps_it_from_closing() {
         }));
     assert!(game.state().gates[&gate].open);
 }
+
+fn bot_scenario(buildings: &[f64]) -> Scenario {
+    let mut scenario = Scenario::default();
+    let map = crate::discovery::DiscoveryMap::new(
+        &[4.0, 4.0, 192.0, 1200.0, 800.0, 4000.0],
+        &[1; 16],
+        &[],
+        &[],
+        buildings,
+    );
+    let roofs = map.roofs();
+    let grid = [0; 5];
+    scenario
+        .bounds([0.0, 0.0], [768.0, 768.0])
+        .discovery(
+            map,
+            crate::sight::SightIndex::new(&[], &grid, &[], &[0], &grid),
+            crate::sight::GateSet::new(&[], &[0], &[], &grid),
+        )
+        .planner(bots::Planner::new(
+            bots::Settings {
+                roster: vec![(A, false, true, 0)],
+                ..bots::Settings::default()
+            },
+            0.0,
+            None,
+            Some(roofs),
+        ));
+    let mut bot = actor(Presence::Active);
+    bot.bot = true;
+    scenario.state.actors.insert(A, bot);
+    let mut start = body(96.0);
+    start.params.pose[1] = 96.0;
+    start.dimensions[0] = 14.0;
+    scenario.body(BodyId::Actor(A), start);
+    scenario
+}
+
+#[test]
+fn a_bot_walks_into_reach_of_a_seen_case_and_leaves_a_concealed_case_closed() {
+    let hidden = ContainerId(1);
+    let mut scenario = bot_scenario(&[1.0, 115.0, 95.0, 40.0, 30.0]);
+    for (id, x, y) in [(CASE, 190.0, 65.0), (hidden, 135.0, 105.0)] {
+        add_container(&mut scenario, id, x, WEAPONS, "weapon");
+        scenario
+            .body_specs
+            .get_mut(&BodyId::Container(id))
+            .unwrap()
+            .params
+            .pose[1] = y;
+    }
+    let mut game = scenario.start(50, 200);
+    assert!(game.memory[&A].containers.contains_key(&CASE));
+    assert!(!game.memory[&A].containers.contains_key(&hidden));
+    let mut events = Vec::new();
+    for _ in 0..100 {
+        let rules = Combat::default();
+        let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        events.extend(opened(&tick));
+        if !events.is_empty() {
+            assert_eq!(
+                tick.solved.position(BodyId::Container(CASE)),
+                Some([190.0, 65.0])
+            );
+            break;
+        }
+    }
+    assert_eq!(events, vec![(A, CASE)]);
+}

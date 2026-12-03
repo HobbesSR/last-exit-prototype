@@ -38,7 +38,7 @@ From [17.8](17.8-loot-rework.md) and F-03, F-06 and F-21 to F-25 in [13](13-acce
 
 | ID | Mechanic | Intelligence | Without it | Weight | Cost | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| B-01 | Containers (F-24) | Remember seen containers and treat them as loot sites; open them. | Bots arm only from naked spawns and drops, and fights thin out. | Critical | Low: extends item memory and search | None |
+| B-01 | Containers (F-24) | Remember seen containers and treat them as loot sites; open them. | Bots arm only from naked spawns and drops, and fights thin out. | Critical | Low: extends item memory and search | Built (#1468) |
 | B-02 | Four slots plus a tool slot (F-06, F-21) | When a bot without a battery pursues one with four occupied ordinary slots, it drops the first non-firearm or empty firearm it cannot reload, falling back to the last ordinary slot. During battery pursuit the bot skips opportunistic loot when it has one or fewer free ordinary slots. A bot carrying a battery keeps it for charging and extraction. | Bots drop or skip batteries and cannot escape, or hoard junk. | Critical (battery); Useful (the rest) | Low | Implemented in `content-13` (#1462), pending default activation (#1463) |
 | B-03 | Batteries in charges; three exits (F-03) | Charge a battery, pick a free exit, channel there. | No bot escapes. | Critical | Low: extends today's cell, charger and exit goals | None |
 | B-04 | Channelling (F-22) | Channel only when no threat is in sight; retry after an interruption. | Bots channel under fire and never finish. | Useful | Low | None |

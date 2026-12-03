@@ -10,6 +10,7 @@ use crate::{
 
 use super::*;
 
+mod containers;
 mod dynamic;
 mod hunting;
 mod objectives;
@@ -57,6 +58,8 @@ struct Bot {
     route: routes::RouteState,
     detour: dynamic::Detour,
     pursuit: objectives::Pursuit,
+    case_approach: containers::Approach,
+    case_goal: Option<(ContainerId, Point)>,
     lead: Option<Lead>,
     sweeping: hunting::Sweep,
 }
@@ -582,7 +585,9 @@ fn intent(
 
     let mut equipment = objectives::EquipmentIntent::new(ctx, id, inventory);
     let mut exploring = false;
-    let mut item = None;
+    let mut loot = None;
+    let mut nomination = None;
+    let mut case_goal = None;
     if contestant {
         let choice = objectives::choose(
             ctx,
@@ -595,14 +600,49 @@ fn intent(
             &mut bot.pursuit,
             &mut equipment,
         );
-        (target, exploring, item) = choice;
-        if !exploring && bot.pursuit.track_item(tick, pos, item.map(|i| (i, target))) {
+        (target, exploring, loot) = choice;
+        if let Some(objectives::LootTarget::Container(case_id)) = loot {
+            let case = ctx.memory[&id].containers[&case_id];
+            if containers::can_open(ctx, pos, case_id) {
+                nomination = Some(Target::Container(case_id));
+                target = pos;
+            } else if let Some(stand) =
+                bot.case_approach
+                    .select(ctx, collision.as_ref(), id, pos, case_id, case)
+            {
+                target = stand;
+                case_goal = Some((case_id, stand));
+            } else {
+                bot.pursuit
+                    .ignore(objectives::LootTarget::Container(case_id), tick);
+                loot = None;
+                target = pos;
+            }
+        }
+        if !exploring
+            && bot
+                .pursuit
+                .track_loot(tick, pos, loot.map(|goal| (goal, target)))
+        {
+            if let Some(goal) = loot {
+                if matches!(goal, objectives::LootTarget::Container(_)) {
+                    bot.case_approach.retry();
+                    bot.pursuit.reset_progress();
+                    case_goal = None;
+                } else {
+                    bot.pursuit.ignore(goal, tick);
+                }
+            }
             bot.route.clear_route();
         }
     }
+    if bot.case_goal != case_goal {
+        bot.route.retarget();
+        bot.case_goal = case_goal;
+    }
     let mut input = equipment.input;
     let memory = ctx.memory.get(&id);
-    if let Some(nav) = ctx.navigation {
+    if let Some(nav) = ctx.navigation.filter(|_| nomination.is_none()) {
         let leg = if !contestant && ctx.settings.portals {
             bot.route.leg_goal(nav, pos, target)
         } else {
@@ -648,15 +688,26 @@ fn intent(
                     bot.sweeping.give_up(tick);
                 }
             }
-            if let Some(id) = item
+            if let Some(goal) = loot
                 && memory.is_some()
             {
-                bot.pursuit.ignore(id, tick);
+                if matches!(goal, objectives::LootTarget::Container(_)) {
+                    bot.case_approach.retry();
+                    bot.case_goal = None;
+                    bot.pursuit.reset_progress();
+                    bot.route.retarget();
+                } else {
+                    bot.pursuit.ignore(goal, tick);
+                }
                 bot.route.clear_route();
             }
         }
     }
-    let waypoint = if distance(pos, target) < 55.0 && ctx.line(pos, target) {
+    let direct = distance(pos, target) < 55.0 && ctx.line(pos, target);
+    let waypoint = if direct
+        && (case_goal.is_none()
+            || ctx.swept_clear(collision.as_ref(), Some(id), pos, target, clearance(id)))
+    {
         target
     } else {
         while let Some(&point) = bot.route.route.first() {
@@ -724,13 +775,20 @@ fn intent(
         detour_edges,
     );
     (dx, dy) = (next[0] - pos[0], next[1] - pos[1]);
+    // A nomination masks targetless selection. Keep the charging and extraction
+    // priorities from InteractionRules::select when a loot target is nominated.
     if contestant
         && equipment
             .cell
             .is_some_and(|charge| charge < ctx.rules.items.catalogue.charge_ticks())
         && ctx.view.state.stations.values().any(|s| {
             s.kind == StationKind::Charging
-                && distance(pos, s.position) < 55.0
+                && distance(pos, s.position)
+                    < if nomination.is_some() {
+                        interaction::CHARGE_REACH
+                    } else {
+                        55.0
+                    }
                 && ctx.line(pos, s.position)
         })
     {
@@ -774,6 +832,23 @@ fn intent(
         } else {
             125.0
         };
+    }
+    if nomination.is_some() {
+        let extracting = equipment
+            .cell
+            .is_some_and(|charge| charge >= ctx.rules.items.catalogue.charge_ticks())
+            && ctx.view.state.extraction.is_some_and(|exit| {
+                exit.slots > 0
+                    && memory.is_none_or(|m| {
+                        ctx.cell_at(exit.position)
+                            .is_some_and(|cell| m.discovered.contains(&cell))
+                    })
+                    && distance(pos, exit.position) < interaction::EXTRACTION_REACH
+                    && ctx.line(pos, exit.position)
+            });
+        if !extracting {
+            input.target = nomination;
+        }
     }
     input.interact = contestant
         || pos[0] < ctx.wall() + 200.0

@@ -49,7 +49,7 @@ pub struct Combat {
 pub enum CombatIntent {
     Movement(MovementIntent),
     Items(ItemIntent),
-    Interaction(ActorId, InteractionIntent),
+    Interaction(ActorId, CommandSource, InteractionIntent),
     Fire(ActorId, WeaponKind),
     Melee(ActorId, Kit),
     Warden(ActorId),
@@ -76,7 +76,7 @@ impl Combat {
             let id = command.actor;
             let actor = &view.start.state.actors[&id];
             if let Some(interaction) = InteractionIntent::from_input(command.input) {
-                intents.push(CombatIntent::Interaction(id, interaction));
+                intents.push(CombatIntent::Interaction(id, command.source, interaction));
             }
             let Some(position) = view.bodies.position(BodyId::Actor(id)) else {
                 continue;
@@ -191,7 +191,9 @@ impl Combat {
         self.interactions.resolve_into(
             view,
             intents.iter().filter_map(|intent| match *intent {
-                CombatIntent::Interaction(actor, interaction) => Some((actor, interaction)),
+                CombatIntent::Interaction(actor, source, interaction) => {
+                    Some((actor, source, interaction))
+                }
                 _ => None,
             }),
             &self.items,
