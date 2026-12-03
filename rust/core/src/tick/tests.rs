@@ -72,7 +72,7 @@ impl Mechanics for Rules {
     fn claims(
         &self,
         state: &mut State,
-        _view: ClaimView<'_>,
+        _stage: ClaimStage<'_>,
         claims: Vec<(ActorId, ())>,
         placement: &mut Placement<ActorId>,
         _commit: &mut Commit,

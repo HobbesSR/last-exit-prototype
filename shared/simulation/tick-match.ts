@@ -2,7 +2,8 @@ import { itemCatalogue } from './item-catalogue.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
 import { setupBody } from '../physics/body-spec.ts';
-import type { BodySpec } from '../physics/types.ts';
+import type { BodySpec, QueryGroup } from '../physics/types.ts';
+import { seeThrough } from '../sight.ts';
 import { MAX_SHIELD } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
@@ -145,7 +146,7 @@ function tuningOf(s: Game): Tuning {
     },
     items: {
       dedicatedToolSlot: c.dedicatedToolSlot ?? false,
-      reserveCapacity: c.reloading ? [c.reloading.reserves.pistol, c.reloading.reserves.rifle, c.reloading.reserves.shell] : null,
+      reserveCapacity: c.reloading ? [c.reloading.reserves.pistol, c.reloading.reserves.automatic, c.reloading.reserves.shotgun] : null,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },
     interactions: { transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0 },
@@ -235,7 +236,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       presence: PRESENCE[p.status], kit: kitOf(p), level: p.level, kills: p.kills,
       hp: p.hp, maxHp: p.maxHp, shield: p.shield, maxShield: MAX_SHIELD,
       aim: p.heading, sneak: p.input.sneak ?? false, viewLag: p.viewLagTicks ?? 0,
-      inventory: { slots, selected: p.selectedSlot ?? 0, reserves: [p.reserves?.pistol ?? 0, p.reserves?.rifle ?? 0, p.reserves?.shell ?? 0], keys: p.keys, reload: null },
+      inventory: { slots, selected: p.selectedSlot ?? 0, reserves: [p.reserves?.pistol ?? 0, p.reserves?.automatic ?? 0, p.reserves?.shotgun ?? 0], keys: p.keys, reload: null },
       charging: null, respawnAt: p.respawnAt ?? null, transit: null, bot: p.bot,
       aggression: source !== undefined && p.aggressionUntil !== undefined ? { source, expiresAt: p.aggressionUntil } : null,
       deadlines: { skillReadyAt: deadline(tick, p.cooldown), weaponReadyAt: deadline(tick, p.attackCd), transitReadyAt: deadline(tick, p.railCd) },
@@ -266,12 +267,21 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   // The new tick numbers new items from the largest ID it holds (`Ids::from_state`).
   if (s.itemSerial !== undefined && s.itemSerial !== top + 1) refuse(`the next item ID ${s.itemSerial} is not one past the largest held, ${top}`);
 
+  const seeThroughObstacles = new Set(s.map.obstacles.filter(o => seeThrough(o.kind)).map(o => `obstacle:${o.id}`));
+  const geometryGroup = (id: string): QueryGroup =>
+    id.startsWith('boundary:') ? 'boundary'
+      : id.startsWith('void:') ? 'void'
+        : seeThroughObstacles.has(id) ? 'seeThrough' : 'obstacle';
+
   // --- Props, gates, geometry --------------------------------------------
-  props.forEach(({ spec }, i) => bodies.push({ id: { kind: 'prop', id: i }, body: setupBody(spec) }));
+  props.forEach(({ spec }, i) => bodies.push({
+    id: { kind: 'prop', id: i },
+    body: setupBody(spec.collisionProfile === 'loot' ? spec : { ...spec, queryGroup: 'solidProp' }),
+  }));
   mapContainers.forEach((container, i) => bodies.push({ id: { kind: 'container', id: i }, body: setupBody(containerBody(container)) }));
   // A gate's body is its closed shape, as `uploadGateBodies` builds it; the new tick removes an open gate's.
-  s.gates.forEach((gate, i) => bodies.push({ id: { kind: 'gate', id: i }, body: setupBody(physicsGate({ ...gate, open: false })) }));
-  geometry.forEach((g, i) => bodies.push({ id: { kind: 'geometry', id: i }, body: setupBody({ ...g, mapGeometry: true }) }));
+  s.gates.forEach((gate, i) => bodies.push({ id: { kind: 'gate', id: i }, body: setupBody({ ...physicsGate({ ...gate, open: false }), queryGroup: 'gate' }) }));
+  geometry.forEach((g, i) => bodies.push({ id: { kind: 'geometry', id: i }, body: setupBody({ ...g, mapGeometry: true, queryGroup: geometryGroup(g.id) }) }));
 
   // --- Records -----------------------------------------------------------
   const gates: GateEntry[] = s.gates.map((g, id) => {
@@ -342,8 +352,8 @@ function knownOf(s: Game, actorOfPlayer: ReadonlyMap<PlayerId, number>, gateInde
 
 /** The core's `match_*` exports (`rust/core/src/lib.rs`). */
 interface MatchExports {
-  match_new(setup: number, setupLength: number, swept: number, sightIndex: number, gateSet: number,
-    discoveryMap: number, discoveryIndex: number, discoveryGates: number, collision: number, roofs: number): number;
+  match_new(setup: number, setupLength: number, sightIndex: number, gateSet: number,
+    discoveryMap: number, discoveryIndex: number, discoveryGates: number, roofs: number): number;
   match_setup_error_at(): number;
   match_setup_error_reason(out: number, cap: number): number;
   match_free(game: number): void;
@@ -384,8 +394,7 @@ export class TickMatch {
   constructor(s: Game, setup: MatchSetup, ids: MatchIds, navigation?: number) {
     const sight = sightOf(s), map = s.map;
     // The map's handles first: building one may grow the memory, and the core copies them.
-    const { core, collision, index, gates } = sight.queryHandles(map);
-    const swept = sight.sweptHandle(map);
+    const { core, index, gates } = sight.queryHandles(map);
     const roofs = sight.discoveryHandle(map, discoveryTables);
     const discovery = s.content.discovery ? roofs : 0;
     const matchCore = core as MatchCore;
@@ -395,7 +404,7 @@ export class TickMatch {
     let refused: { at: number; reason: string } | undefined;
     try {
       new Float64Array(matchCore.memory.buffer, buffer, words.length).set(words);
-      pointer = matchCore.match_new(buffer, words.length, swept, index, gates, discovery, discovery ? index : 0, discovery ? gates : 0, collision, roofs) >>> 0;
+      pointer = matchCore.match_new(buffer, words.length, index, gates, discovery, discovery ? index : 0, discovery ? gates : 0, roofs) >>> 0;
       if (pointer === 0) {
         const at = matchCore.match_setup_error_at() >>> 0;
         const cap = Math.min(bytes, 256);

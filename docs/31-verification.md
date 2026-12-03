@@ -564,7 +564,7 @@ Physics stage witnesses (P7 ballistics, P8 dynamic navigation, P9 integration an
 ## The frozen fixture
 
 The frozen characterization fixture is `behavior-physics-1.v8.gz` (#920 stage 1). It freezes what
-`content-7` physics matches do on two stored chain arenas, read by
+the default content's physics matches do as of the recapture on two stored chain arenas, read by
 `characterization-physics.test.js` (a scripted trace, fast tier) and
 `slow/characterization-physics-bots.test.js` (two whole bot matches). Its complete lineage, capture
 commit, digests and reconstruction instructions belong to [the fixture README](../tests/fixtures/README.md).
@@ -574,8 +574,9 @@ The traces run against **arenas stored in the fixture itself** (`createGame(seed
 the stored one) rather than against whatever generation currently emits. So a change to the chain's
 library, placement or strategies never moves this fixture: those move the chain's own seed sweep,
 `map/tools/fixtures/chain-baseline.json`, and `REGION_TYPES_VERSION`
-([53](53-map-artifacts-and-tools.md)). Only simulation and projection changes (bot behaviour, state
-added to a player, or a field added to a live projection) and a physics rules version move the traces.
+([53](53-map-artifacts-and-tools.md)). Only simulation, default-content (at recapture) and projection
+changes (bot behaviour, state added to a player, or a field added to a live projection) and a physics
+rules version move the traces.
 The arenas themselves are regenerated after a significant map batch, as a physics recapture
 ([Content changes, step 5](#content-changes-one-bump-per-batch)).
 Map diversity stays covered by `slow/live-map.test.js`, which routes bots to completion over generated

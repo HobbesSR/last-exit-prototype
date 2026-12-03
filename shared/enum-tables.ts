@@ -3,9 +3,9 @@ import type { AmmoFamily, EffectKind, GameEventPayload, ItemKind, Kit, Phase, Pl
 import type { BodyKind, BodyShape } from './physics/types.ts';
 export const ROLES = Object.freeze(['contestant', 'gladiator'] as const);
 export const KITS = Object.freeze(['warden', 'specter', 'striker', 'hook'] as const);
-export const WEAPONS = Object.freeze(['pistol', 'rifle', 'scattergun'] as const);
+export const WEAPONS = Object.freeze(['pistol', 'rifle', 'shotgun'] as const);
 export const PHASES = Object.freeze(['live', 'finished'] as const);
-export const AMMO_FAMILIES = Object.freeze(['pistol', 'rifle', 'shell'] as const);
+export const AMMO_FAMILIES = Object.freeze(['pistol', 'automatic', 'shotgun'] as const);
 export const ITEM_KINDS = Object.freeze(['weapon', 'med', 'shield', 'cell', 'access', 'ammo'] as const);
 export const BODY_KINDS = Object.freeze(['actor', 'prop', 'static'] as const);
 export const SHAPE_KINDS = Object.freeze(['circle', 'box', 'convex'] as const);

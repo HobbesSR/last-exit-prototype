@@ -138,16 +138,7 @@ fn spider_retains_a_target_beyond_acquisition_range_and_steps_only_into_clear_sp
         add_actor(&mut scenario, A, [300.0, 0.0], 90.0);
         add_actor(&mut scenario, C, [-80.0, 0.0], 90.0);
         if blocked {
-            scenario.geometry(Arc::new(SweptMap::new(
-                vec![Shape::Rect {
-                    x: 19.0,
-                    y: -30.0,
-                    w: 2.0,
-                    h: 60.0,
-                }],
-                vec![true],
-                vec![],
-            )));
+            scenario.static_box(0, [19.0, -30.0, 2.0, 60.0], false);
         }
         scenario.state.traps.insert(
             TRAP,
@@ -175,4 +166,68 @@ fn spider_retains_a_target_beyond_acquisition_range_and_steps_only_into_clear_sp
             }
         ));
     }
+}
+
+#[test]
+fn spider_sees_gate_toggles_and_ignores_solid_props() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, [300.0, 0.0], 90.0);
+    add_actor(&mut scenario, C, [-30.0, 0.0], 90.0);
+    let gate = GateId(0);
+    scenario.state.gates.insert(
+        gate,
+        Gate {
+            building: None,
+            position: [20.0, 0.0],
+            open: false,
+            door: true,
+            ..Gate::default()
+        },
+    );
+    scenario.gate_box_body(gate, [19.0, -30.0, 2.0, 60.0]);
+    let mut prop = body(20.0);
+    prop.params.kind = crate::physics::KIND_PROP;
+    prop.params.groups = (crate::physics::PROP_GROUP << 16) | 0x0007;
+    scenario.body(BodyId::Prop(0), prop);
+    scenario.state.traps.insert(
+        TRAP,
+        Trap {
+            position: [0.0, 0.0],
+            heading: 0.0,
+            ready_at: 0,
+            kind: TrapKind::Spider {
+                home: [0.0, 0.0],
+                target: Some(A),
+            },
+        },
+    );
+    let mut game = scenario.start(4, 20);
+    game.step(&Combat::default()).unwrap();
+    assert_eq!(
+        game.state().traps[&TRAP].position,
+        [0.0, 0.0],
+        "closed gate blocks spider"
+    );
+
+    submit(
+        &mut game,
+        C,
+        2,
+        1,
+        Input {
+            interact: true,
+            target: Some(Target::Gate(gate)),
+            ..Input::default()
+        },
+    );
+    let tick2 = game.step(&Combat::default()).unwrap();
+    assert!(game.state().gates[&gate].open);
+    // C opened the gate in T2's claims (after T2's resolve step); T3 spider advances past prop.
+    assert_eq!(tick2.tick, 2);
+    game.step(&Combat::default()).unwrap();
+    assert_eq!(
+        game.state().traps[&TRAP].position,
+        [5.0, 0.0],
+        "spider advances past opened gate and ignores solid prop"
+    );
 }

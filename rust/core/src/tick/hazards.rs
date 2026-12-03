@@ -1,7 +1,7 @@
 //! Wall exposure and traps read S0 and the solved paths (27.2 R5, R6 and R10).
 
+use crate::grid::Grid;
 use crate::math::{atan2, cos, hypot, js_round, sin};
-use crate::swept::Grid;
 
 use super::combat::{extend, hit};
 use super::*;
@@ -398,13 +398,7 @@ fn spider_fits(targets: &Targets<'_, '_>, at: Point) -> bool {
         .is_none_or(|[min_x, min_y, max_x, max_y]| {
             x - radius >= min_x && x + radius <= max_x && y - radius >= min_y && y + radius <= max_y
         })
-        && !targets
-            .start
-            .geometry
-            .contact_with_gates(false, at, at, radius, &[], |index| {
-                targets.sight.gate_open(index)
-            })
-            .is_finite()
+        && targets.start.clear_with_gates(at, radius)
 }
 
 fn distance(from: Point, to: Point) -> f64 {

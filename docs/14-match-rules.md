@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-12` (#1303) under `last-exit-0.9-physics` rules: the physics engine, described in the
+`content-14` (#1463, activating `content-13`'s dedicated tool slot and #1487's reloading and ammo catalogue items) under `last-exit-0.10-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -247,7 +247,7 @@ Each cell occupies one of the six ordinary equipment slots and never stacks; car
 
 ## Equipment and inventory
 
-Default content has six mixed slots. Inventory rework content (`content-13`, #1462) has four ordinary slots and a dedicated tool slot, which stays empty until the tools stage. The number keys and slot buttons select equipment, and fire/use activates it. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit/shield stacks combine up to three and other items swap. Medkits restore 40 HP and shields restore 30 (75 maximum). Each cell takes one ordinary slot and never stacks.
+Default content (`content-14`, inheriting `content-13`'s layout from #1462) has four ordinary slots and a dedicated tool slot, which stays empty until the tools stage; older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates it. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit/shield stacks combine up to three and other items swap. Medkits restore 40 HP and shields restore 30 (75 maximum). Each cell takes one ordinary slot and never stacks.
 
 Drag an occupied slot at least eight screen pixels to another slot to move,
 swap or merge it. Release over the arena canvas to drop that source item beside
@@ -258,7 +258,7 @@ stick. Cancellation, blur, dialogs, inactive players and replay mode prevent
 unfinished gestures from producing inventory commands. Inventory changes remain
 authoritative; the UI does not move items before the server responds.
 
-E swaps nearby loot into the selected slot when full. G or Drop selected drops the whole selected slot; a one-second owner pickup delay avoids immediate recollection. Drops retain cell charge and remaining weapon ammunition. Pistol/rifle/scattergun pickups start with 48/90/24 rounds, capped at 192/360/96 per weapon. One shot costs one round, including a scattergun's five-pellet shot. Matching weapon pickups replenish ammo even with full inventory; untransferred rounds remain on the ground. Default content has no reload mechanic or reserve ammunition; see "Reloading (L2)" below. Existing damage/cooldowns remain pistol 10/8 ticks, rifle 6/4, scattergun five 7-damage pellets/18. No contestant ability slot is implemented.
+E swaps nearby loot into the selected slot when full. G or Drop selected drops the whole selected slot; a one-second owner pickup delay avoids immediate recollection. Drops retain cell charge and remaining weapon ammunition. Under reloading (`content-14`), spawned and dropped firearms carry their loaded magazine (12/30/6 rounds for pistol/rifle/shotgun) and reserve rounds live in separate family counters; under older non-reloading sets, pistol/rifle/shotgun pickups start with 48/90/24 rounds, capped at 192/360/96 per weapon, and matching weapon pickups replenish ammo even with full inventory. One shot costs one round, including a shotgun's five-pellet shot. Existing damage/cooldowns remain pistol 10/8 ticks, rifle 6/4, shotgun five 7-damage pellets/18. No contestant ability slot is implemented.
 
 ### Item instances (L0, #442)
 
@@ -328,8 +328,9 @@ tiers as the mix rises. The `starter` table gives all its weight to tier 1 at ev
 Each definition that matches any site label enters its own tier's pool once. The resolver removes
 weights for empty pools and draws the tier. If no weighted tier has a match, the resolver uses the
 closest matching tier below the row's lowest weighted tier. Sites with no eligible tier yield no
-item. The resolver draws uniformly from the selected tier's pool in definition-ID order. An
-unknown table name is an authoring error.
+item. The resolver draws uniformly from the selected tier's pool in the authored content catalogue
+order. Renaming a definition leaves draws unchanged when it stays in its authored position.
+Adding or removing matching entries can change draws. An unknown table name is an authoring error.
 The tier and item draws use separate keys derived from the match seed and site ID. The caller can
 resolve a site later with the same inputs and get the same definition regardless of other rolls.
 
@@ -337,9 +338,9 @@ Containers (below) roll through the resolver when opened. Builders place every l
 
 ### Containers (#1468)
 
-A map may place loot containers (`GameMap.containers`): a `gun-case` or a larger `starred-case`
-(17.8 LR8), each naming a tier table and loot labels. The ammo canister waits for ammunition in the
-item catalogue. A container is a pushable floor body, not an item. Actors push it and blasts move it,
+A map may place loot containers (`GameMap.containers`): a `gun-case`, a larger `starred-case`,
+or an `ammo-canister` (17.8 LR8), each naming a tier table and loot labels. `depot` and `ruins`
+place `ammo-canister` containers and naked ammo points by default (#1487, #1463). A container is a pushable floor body, not an item. Actors push it and blasts move it,
 like a crate, and it doesn't block sight. Unlike a crate, it is not solid to hooks or to placement
 clearance, so its own contents can land where it stands. Its body dimensions and mass are
 placeholders (`shared/simulation/containers.ts`). Its position is its body's pose. The frame store keeps
@@ -369,11 +370,13 @@ and a cell uncharged. An empty draw opens the container and spills nothing. The 
 
 Builders place containers and naked spawn points explicitly through `placeExplicitLoot`, and there is no loot placement toggle ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A bench at about 3.5× density held 6,100 to 6,250 live dynamic bodies on `36×18`, with a tick of about 31 ms mean and 43 ms p99 against a 50 ms budget. Capacity above about 6,250 bodies is unmeasured.
 
-### Reloading (L2, #444; `content-ammo-1` retired #1427)
+<a id="reloading"></a>
+
+### Reloading (L2, #444; default since `content-14`, #1487 / #1463; `content-ammo-1` retired #1427)
 
 `content-ammo-1` retired under #1427, while the reload and reserve mechanics stay in the core
-(`tick/inventory.rs`, `tick/items.rs`) without shipped content to switch them on
-([17.8](17.8-loot-rework.md) LR1). Default rooms and the frozen fixtures are unchanged.
+(`tick/inventory.rs`, `tick/items.rs`) and are active by default in `content-14` (#1487, #1463,
+[17.8](17.8-loot-rework.md) LR1).
 R sends the reload intent in every match, but only content with `reloading` performs reloads;
 M moves/merges everywhere. The physics tick drops reserve ammo and advances the reload among each
 player's actions, after the slot drop and before attack; a dropped reserve pickup
@@ -382,16 +385,16 @@ body can be admitted for it.
 
 A weapon's `ammo` is its loaded magazine and travels with the weapon instance:
 a dropped, swapped or death-dropped weapon keeps it, never the player's reserve.
-Each contestant holds pistol, rifle and shell reserves outside the six slots.
+Each contestant holds pistol, automatic and shotgun reserves outside ordinary slots.
 Provisional numbers (the user will rebalance, 17.3 Q4):
 
 | Weapon | Family | Magazine | Reserve cap | Reload |
 | --- | --- | --- | --- | --- |
 | Pistol | pistol | 12 | 72 | 20 ticks (1.0 s) |
-| Rifle | rifle | 30 | 120 | 30 ticks (1.5 s) |
-| Scattergun | shell | 6 | 30 | 30 ticks (1.5 s), whole magazine |
+| Rifle | automatic | 30 | 120 | 30 ticks (1.5 s) |
+| Shotgun | shotgun | 6 | 30 | 30 ticks (1.5 s), whole magazine |
 
-At match creation each map weapon keeps at most one full magazine when the content enables reloading, and nothing is placed beside it: a pistol with 48 rounds holds 12. No shipped content enables reloading yet; turning it on, with ammo types and sources, is #1487. Contestants start with empty reserves.
+Map weapons and container spills hold one full magazine when the content enables reloading and their starting rounds fill it. A pistol with 48 starting rounds holds 12, and no reserve pickup is created beside it. `content-14` (#1487, #1463) enables reloading together with `ammo-canister` and naked ammo sources in `depot` and `ruins`. Contestants start with empty reserves. With reloading enabled, bots use the existing reload action and seek compatible loose ammo and observed ammo canisters when they carry a firearm with reserve room. Canisters are eligible with full ordinary slots.
 
 Ammo pickups are collected by walking over them, even with six full slots. They
 add what fits under the reserve cap; the remainder stays on the ground under the
@@ -465,7 +468,7 @@ The match finishes when all extraction slots are used, no active contestants rem
 
 ## Live chain maps
 
-Live matches use `chain-live-3` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-4` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. One physical extraction
 site shares the existing three slots. Core sites supply contestant starts,

@@ -24,7 +24,7 @@
 //! - A **point** is `x, y`.
 //! - **Fieldless enums** are the index in their declaration order: presence (Pending, Active,
 //!   Eliminated, Escaped, Transit, Stranded), kit (Warden, Specter, Striker, Hook), weapon (Pistol,
-//!   Rifle, Scattergun), ammo family (Pistol, Rifle, Shell), utility (Medkit, Shield), station kind
+//!   Rifle, Shotgun), ammo family (Pistol, Automatic, Shotgun), utility (Medkit, Shield), station kind
 //!   (Charging, Transit), command source (Player, Bot), contact kind (Started, Stopped), hook
 //!   release (Cancelled, Expired, Obstructed, FriendlyContact, Range, Standoff, Separation,
 //!   EndpointGone, Relocated).
@@ -43,7 +43,7 @@
 //! | Gate | [`GATE_STRIDE`] 8 | id, open, locked, door, position, building option (2) |
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
-//! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
+//! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
 //! | Extraction option | [`EXTRACTION_WORDS`] 4 | present, position, slots |
 //!
 //! # State tables
@@ -450,12 +450,12 @@ const PRESENCE: [Presence; 6] = [
     Presence::Stranded,
 ];
 const KITS: [Kit; 4] = [Kit::Warden, Kit::Specter, Kit::Striker, Kit::Hook];
-const WEAPONS: [WeaponKind; 3] = [
-    WeaponKind::Pistol,
-    WeaponKind::Rifle,
-    WeaponKind::Scattergun,
+const WEAPONS: [WeaponKind; 3] = [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun];
+const FAMILIES: [AmmoFamily; 3] = [
+    AmmoFamily::Pistol,
+    AmmoFamily::Automatic,
+    AmmoFamily::Shotgun,
 ];
-const FAMILIES: [AmmoFamily; 3] = [AmmoFamily::Pistol, AmmoFamily::Rifle, AmmoFamily::Shell];
 const UTILITIES: [Utility; 2] = [Utility::Medkit, Utility::Shield];
 const STATION_KINDS: [StationKind; 2] = [StationKind::Charging, StationKind::Transit];
 const SOURCES: [CommandSource; 2] = [CommandSource::Player, CommandSource::Bot];
@@ -930,7 +930,11 @@ fn get_station(r: &mut Reader) -> Result<(StationId, Station)> {
     ))
 }
 
-const CONTAINER_KINDS: [ContainerKind; 2] = [ContainerKind::GunCase, ContainerKind::StarredCase];
+const CONTAINER_KINDS: [ContainerKind; 3] = [
+    ContainerKind::GunCase,
+    ContainerKind::StarredCase,
+    ContainerKind::AmmoCanister,
+];
 
 fn put_container(w: &mut Vec<f64>, id: ContainerId, container: &Container) {
     w.int(id.0);
@@ -2053,8 +2057,6 @@ pub struct Known {
 /// The map's handles, which JavaScript owns and the core copies.
 #[derive(Clone, Copy, Default)]
 pub struct Handles<'a> {
-    pub swept: Option<&'a crate::swept::SweptMap>,
-    pub collision: Option<&'a crate::collision::CollisionMap>,
     pub roofs: Option<&'a DiscoveryMap>,
     pub sight: Option<(&'a SightIndex, &'a GateSet)>,
     pub discovery: Option<(&'a DiscoveryMap, &'a SightIndex, &'a GateSet)>,
@@ -2185,8 +2187,9 @@ fn get_text(r: &mut Reader) -> Result<String> {
 }
 
 fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
-    w.size(catalogue.0.len());
-    for (id, item) in &catalogue.0 {
+    let entries = catalogue.iter();
+    w.size(entries.len());
+    for (id, item) in entries {
         put_text(w, id);
         w.int(item.tier as u32);
         w.size(item.labels.len());
@@ -2224,6 +2227,11 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                 w.int(tuning.cooldown);
             }
             ItemTuning::Tool => w.int(3u32),
+            ItemTuning::Ammo { family, count } => {
+                w.int(4u32);
+                put_pick(w, &FAMILIES, family);
+                w.int(*count);
+            }
         }
     }
 }
@@ -2265,7 +2273,7 @@ fn get_weapon_definition(r: &mut Reader) -> Result<WeaponDefinition> {
 
 fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
     let count = r.count(4)?;
-    let mut entries = BTreeMap::new();
+    let mut catalogue = ItemCatalogue::empty();
     for _ in 0..count {
         let id = get_text(r)?;
         let tier = r.u8()?;
@@ -2295,23 +2303,24 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
             }
 
             3 => ItemTuning::Tool,
+            4 => ItemTuning::Ammo {
+                family: r.pick(&FAMILIES)?,
+                count: r.u32()?,
+            },
             _ => return r.fail("invalid item catalogue kind"),
         };
-        if entries
-            .insert(
-                id,
-                ItemDefinition {
-                    tier,
-                    labels,
-                    tuning,
-                },
-            )
-            .is_some()
-        {
+        if !catalogue.insert(
+            id,
+            ItemDefinition {
+                tier,
+                labels,
+                tuning,
+            },
+        ) {
             return r.fail("duplicate item catalogue ID");
         }
     }
-    Ok(ItemCatalogue(entries))
+    Ok(catalogue)
 }
 
 /// The words `loot_draw` reads: the seed's low word, the five tier weights, a section of label texts, the key text and
@@ -2334,7 +2343,7 @@ pub fn put_loot_draw(
     put_catalogue(w, catalogue);
 }
 
-/// The index, in catalogue ID order, of the definition `loot::draw_loot` picks; -1 for none and -2 for words that do
+/// The index, in authored catalogue order, of the definition `loot::draw_loot` picks; -1 for none and -2 for words that do
 /// not decode.
 pub fn loot_draw(words: &[f64]) -> f64 {
     let read = || -> Result<f64> {
@@ -2355,7 +2364,7 @@ pub fn loot_draw(words: &[f64]) -> f64 {
         }
         Ok(
             super::loot::draw_loot(&catalogue, seed, &key, &weights, &labels)
-                .and_then(|(id, _)| catalogue.0.keys().position(|other| other == id))
+                .and_then(|(id, _)| catalogue.iter().position(|(other, _)| other == id))
                 .map_or(-1.0, |index| index as f64),
         )
     };
@@ -2804,9 +2813,6 @@ impl Setup {
         if self.endless {
             scenario.endless();
         }
-        if let Some(swept) = handles.swept {
-            scenario.geometry(std::sync::Arc::new(swept.clone()));
-        }
         if let Some((index, gates)) = handles.sight {
             scenario.sight(
                 std::sync::Arc::new(index.clone()),
@@ -2841,12 +2847,11 @@ impl LiveMatch {
         let planner = super::bots::Planner::new(
             std::mem::take(&mut setup.bots),
             setup.entry_x,
-            handles.collision.cloned(),
             handles.roofs.map(DiscoveryMap::roofs),
         );
         let radii = super::admission::Radii::of(&setup.bodies);
         let (mut scenario, rules, seed, time_limit) = setup.into_scenario(handles);
-        scenario.planner(planner);
+        scenario.planner(planner).place_opening();
         let mut game = scenario
             .try_start(seed, time_limit)
             .map_err(|_| CodecError {
@@ -2873,10 +2878,6 @@ impl LiveMatch {
 
     pub fn entry_x(&self) -> f64 {
         self.game.bots.map.entry_x
-    }
-
-    pub fn collision(&self) -> Option<&crate::collision::CollisionMap> {
-        self.game.bots.map.collision.as_ref()
     }
 
     pub fn roofs(&self) -> Option<&crate::discovery::Roofs> {

@@ -15,7 +15,7 @@ export async function checkReloadControls(browser, base) {
   // The controls need a state to draw, not an engine: the shared constructor on the room arena.
   const game = createGameRecord(4217, generatedMap(9), withReloading(contentById('content-7'))), me = game.players[0];
   Object.assign(me, { inventory: [{ kind: 'weapon', weaponType: 'pistol', ammo: 3, instanceId: itemId(game, 'gun') }, { kind: 'med', count: 1 }, null, null, null, null], selectedSlot: 0,
-    reserves: { pistol: 36, rifle: 0, shell: 4 } });
+    reserves: { pistol: 36, automatic: 0, shotgun: 4 } });
   game.players = [me];
   try {
     await page.goto(`${base}/reload-fixture`);
@@ -50,7 +50,7 @@ export async function checkReloadControls(browser, base) {
     assert.equal(result.shown.hidden, false);
     assert.equal(result.shown.reload, 'Reload · R');
     assert.equal(result.shown.arrange, 'Move / merge · M');
-    assert.deepEqual(result.shown.chips.map(([text, disabled]) => [text, disabled]), [['Pistol rounds 36', false], ['Rifle rounds 0', true], ['Shells 4', false]]);
+    assert.deepEqual(result.shown.chips.map(([text, disabled]) => [text, disabled]), [['Pistol rounds 36', false], ['Automatic rounds 0', true], ['Shotgun shells 4', false]]);
     assert.match(result.shown.chips[0][2], /36 in reserve\. Drop them/);
     assert.equal(result.reloaded.reload, true); assert.equal(result.reloaded.moveSlot, undefined);
     assert.equal(Object.hasOwn(result.once, 'reload'), false, 'R is a one-shot press');

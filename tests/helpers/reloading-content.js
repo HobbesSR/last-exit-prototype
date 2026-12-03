@@ -8,10 +8,10 @@ export function reloadingRules() {
   return {
     weapons: {
       pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
-      rifle: { family: 'rifle', magazine: 30, reloadTicks: 30 },
-      scattergun: { family: 'shell', magazine: 6, reloadTicks: 30 },
+      rifle: { family: 'automatic', magazine: 30, reloadTicks: 30 },
+      shotgun: { family: 'shotgun', magazine: 6, reloadTicks: 30 },
     },
-    reserves: { pistol: 72, rifle: 120, shell: 30 },
+    reserves: { pistol: 72, automatic: 120, shotgun: 30 },
   };
 }
 

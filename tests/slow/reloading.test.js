@@ -15,7 +15,7 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
   const s = await createGame(17, generatedMap(9), withReloading(contentById('content-7')));
   t.after(() => disposePhysics(s));
   // The game is the start's arrangement until it is stepped; after that the rounds are the core's records.
-  const total = g => ['pistol', 'rifle', 'shell'].reduce((n, family) => n + rounds(g, family), 0);
+  const total = g => ['pistol', 'automatic', 'shotgun'].reduce((n, family) => n + rounds(g, family), 0);
   const start = total(s);
   // A container is rolled when opened (#1468 slice 3), so its rounds enter the match then. Each opening is credited
   // with the roll the catalogue says it holds, not with what appeared, so an extra or overfilled item stays visible:
@@ -30,7 +30,7 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
   for (let i = 0; i < 1500 && s.phase === 'live'; i++) {
     const tick = stepGame(s);
     for (const { fact } of tick.changes.events) {
-      // The core emits one shot fact per spent round, including scattergun volleys.
+      // The core emits one shot fact per spent round, including shotgun volleys.
       if (fact.kind === 'shotFired') shots++;
       else if (fact.kind === 'reloaded') reloads++;
       else if (fact.kind === 'containerOpened') {

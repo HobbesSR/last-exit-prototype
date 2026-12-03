@@ -537,10 +537,10 @@ export function createLayers(state: LayerContext): Layer[] {
         for (const region of v.built.regions)
           for (const loot of region.loot) {
             const cx = loot.x / cellSize, cy = loot.y / cellSize;
-            if (loot.kind === "gun-case" || loot.kind === "starred-case") {
+            if (loot.kind !== undefined) {
               const body = CONTAINER_BODIES[loot.kind];
               const hx = Math.max(0.28, body.hx / cellSize), hy = Math.max(0.16, body.hy / cellSize);
-              g.fillStyle = loot.kind === "starred-case" ? "#ff7eb6" : "#58c4dd";
+              g.fillStyle = loot.kind === "starred-case" ? "#ff7eb6" : loot.kind === "ammo-canister" ? "#d7ae70" : "#58c4dd";
               g.fillRect(cx - hx, cy - hy, 2 * hx, 2 * hy);
               g.strokeStyle = "#0b1015";
               g.lineWidth = px;
@@ -561,11 +561,12 @@ export function createLayers(state: LayerContext): Layer[] {
         if (!built?.loot.some((item) => item.table !== undefined)) return [];
         const gun = built.loot.filter((item) => item.kind === "gun-case").length;
         const starred = built.loot.filter((item) => item.kind === "starred-case").length;
-        const naked = built.loot.length - gun - starred;
+        const ammo = built.loot.filter((item) => item.kind === "ammo-canister").length;
+        const naked = built.loot.length - gun - starred - ammo;
         const size = v.built.cellSize;
         const here = built.loot.filter((item) => Math.floor(item.x / size) === x && Math.floor(item.y / size) === y);
         return [
-          `Loot sites: ${gun} gun case${gun === 1 ? "" : "s"}, ${starred} starred case${starred === 1 ? "" : "s"}, ${naked} naked`,
+          `Loot sites: ${gun} gun case${gun === 1 ? "" : "s"}, ${starred} starred case${starred === 1 ? "" : "s"}, ${ammo} ammo canister${ammo === 1 ? "" : "s"}, ${naked} naked`,
           ...here.map((item) => `  ${item.kind ?? "naked"} (${item.table}: ${(item.labels ?? []).join(", ")}) [${item.id ?? ""}]`),
         ];
       },

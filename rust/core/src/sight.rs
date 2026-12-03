@@ -15,7 +15,6 @@
 //! sorts, the same floating-point expressions, and the crate's own `atan2`/`cos`/`sin`. Keep it so;
 //! a moved digest is a gameplay change (docs/31).
 
-use crate::collision::Body;
 use crate::math::{atan2, cos, js_max, js_min, sin};
 use core::f64::consts::PI;
 
@@ -236,9 +235,8 @@ impl SightIndex {
 #[derive(Clone)]
 pub struct GateSet {
     pub(crate) edges: EdgeLists,
-    /// Each gate's box (`gateShape`) as `[x, y, w, h]`, and the body collision tests it as.
+    /// Each gate's box (`gateShape`) as `[x, y, w, h]`.
     pub(crate) boxes: Vec<[f64; 4]>,
-    pub(crate) bodies: Vec<Body>,
     pub(crate) grid: Grid,
     pub(crate) visited: Visited,
     /// Nonzero where the gate is open. A game's doors' state since #1214 stage 6a, written by the core's rules
@@ -255,14 +253,9 @@ impl GateSet {
         let edges = EdgeLists::new(edges, offsets);
         let count = edges.count();
         let boxes: Vec<[f64; 4]> = boxes.as_chunks::<4>().0.to_vec();
-        let bodies = boxes
-            .iter()
-            .map(|b| Body::rect(b[0], b[1], b[2], b[3]))
-            .collect();
         GateSet {
             edges,
             boxes,
-            bodies,
             grid: Grid::from_words(grid),
             visited: Visited::new(count),
             open: vec![0; count],

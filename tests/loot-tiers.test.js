@@ -110,7 +110,7 @@ test('an authored quality is kept without scaling damage', async t => {
 test('the same match replays to identical quality-bearing frames', async t => {
   const run = async () => {
     const map = arena();
-    for (let i = 0; i < 6; i++) map.items.push({ id: `w-${i}`, kind: 'weapon', weaponType: 'scattergun', x: 130 + i * 70, y: 40 + i * 60, quality: (i % 5) + 1 });
+    for (let i = 0; i < 6; i++) map.items.push({ id: `w-${i}`, kind: 'weapon', weaponType: 'shotgun', x: 130 + i * 70, y: 40 + i * 60, quality: (i % 5) + 1 });
     const { s, p } = await fixture(t, map), frames = [];
     for (let i = 0; i < 30; i++) { setInput(s, p.id, { seq: i + 1, x: 1, attack: i % 5 === 0, aim: 0 }); step(s); frames.push(JSON.stringify(snapshot(s))); }
     return frames;
@@ -180,14 +180,13 @@ test('loot labels form a union, with each matching definition included once', ()
     lootItem('b', 1, ['weapon']),
   ];
   const site = lootSite('union', 'starter', ['weapon', 'ranged']);
-  const matching = catalogue.slice().sort((a, b) => a.id < b.id ? -1 : 1);
   for (let seed = 0; seed < 20; seed++) {
     const item = rollLoot(catalogue, { width: 500, height: 500 }, seed, site);
-    assert.equal(item.id, matching[Math.floor(itemRoll(seed, JSON.stringify(['union', 'item'])) * matching.length)].id);
+    assert.equal(item.id, catalogue[Math.floor(itemRoll(seed, JSON.stringify(['union', 'item'])) * catalogue.length)].id);
   }
 });
 
-test('loot returns undefined without eligible weight, rejects unknown tables, and is order independent', () => {
+test('loot returns undefined without eligible weight, rejects unknown tables, and is independent of other site draws', () => {
   const catalogue = [lootItem('a', 1, ['weapon']), lootItem('z', 2, ['weapon']), lootItem('y', 2, ['weapon'])];
   const map = { width: 500, height: 500 };
   assert.equal(rollLoot(catalogue, map, 7, lootSite('empty', 'starter', ['battery'])), undefined);
@@ -198,8 +197,8 @@ test('loot returns undefined without eligible weight, rejects unknown tables, an
   const siteA = lootSite('stable-a'), siteB = lootSite('stable-b');
   for (let seed = 0; seed < 20; seed++) {
     const firstA = rollLoot(catalogue, map, seed, siteA);
-    rollLoot(catalogue.slice().reverse(), map, seed, siteB);
-    const secondA = rollLoot(catalogue.slice().reverse(), map, seed, siteA);
+    rollLoot(catalogue, map, seed, siteB);
+    const secondA = rollLoot(catalogue, map, seed, siteA);
     assert.equal(secondA.id, firstA.id);
   }
 });

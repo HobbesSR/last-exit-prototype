@@ -21,5 +21,5 @@ export function loadMapWeapons(s: Game): void {
 /** Contestants start with empty reserves. */
 export function emptyReserves(s: Game): void {
   if (!s.content.reloading) return;
-  for (const p of s.players) if (p.role === 'contestant') p.reserves = { pistol: 0, rifle: 0, shell: 0 };
+  for (const p of s.players) if (p.role === 'contestant') p.reserves = { pistol: 0, automatic: 0, shotgun: 0 };
 }

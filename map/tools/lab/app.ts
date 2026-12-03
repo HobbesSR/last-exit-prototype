@@ -877,7 +877,9 @@ window.mapLab = Object.freeze({
       const all = views.built.regions.flatMap((r) => r.loot);
       const gunCases = all.filter((l) => l.kind === "gun-case").length;
       const starredCases = all.filter((l) => l.kind === "starred-case").length;
-      return { total: all.length, containers: gunCases + starredCases, gunCases, starredCases, naked: all.length - gunCases - starredCases };
+      const ammoCanisters = all.filter((l) => l.kind === "ammo-canister").length;
+      const containers = gunCases + starredCases + ammoCanisters;
+      return { total: all.length, containers, gunCases, starredCases, ammoCanisters, naked: all.length - containers };
     })() : null,
     sites: views?.built.regions.reduce((sum, region) => sum + region.coreElements.length, 0) ?? 0,
     report: check ? { valid: check.valid, defects: check.defects.length, coreElements: check.coreElements } : null,

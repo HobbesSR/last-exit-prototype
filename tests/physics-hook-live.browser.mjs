@@ -1,3 +1,4 @@
+import { SCHEMA } from '../shared/recording.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -110,7 +111,7 @@ try {
   assert.equal(replay.version, PHYSICS_VERSION);
   assert.equal(replay.contentId, 'content-6');
   assert.equal(replay.schema, TICK_RECORDING_SCHEMA);
-  assert.equal(replay.minSchema, 20);
+  assert.equal(replay.minSchema, SCHEMA);
   assert.ok(replay.frames.some(frame => frame.state.hookFlights?.length), 'recording retains the flight display frame');
   console.log(JSON.stringify({ passed: true, browser: browser.version(), checks: [
     'real WebSocket flight', 'near/far projection privacy', 'next-tick tether', 'cancelled tether' ] }));

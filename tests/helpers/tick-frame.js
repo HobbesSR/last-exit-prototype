@@ -18,7 +18,9 @@ export function checkFrame(frame, snap, tick, words) {
   snap.poses.forEach((pose, i) => {
     const body = frame.bodies[i], owner = body.owner;
     const id = owner.kind === 'actor' ? `actor:${words[owner.playerIdx]}`
-      : owner.kind === 'item' ? `item:${owner.itemId}` : `prop:${owner.propId - 1}`;
+      : owner.kind === 'item' ? `item:${owner.itemId}`
+      : owner.kind === 'container' ? `container:${owner.containerId}`
+      : `prop:${owner.propId - 1}`;
     assert.equal(id, `${pose.body.kind}:${pose.body.id}`, `tick ${tick}: body ${i}`);
     assert.deepEqual([body.x, body.y, body.angle, body.vx, body.vy, body.omega, body.sleeping],
       [...pose.at, pose.angle, ...pose.velocity, pose.spin, pose.sleeping], `tick ${tick}: ${id}`);

@@ -219,16 +219,7 @@ fn a_teleport_tangent_to_a_wall_stands_and_one_into_it_is_refused() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 10.0);
     // A wall whose west face is at x = 100; the test bodies have radius 1.
-    scenario.geometry(Arc::new(SweptMap::new(
-        vec![Shape::Rect {
-            x: 100.0,
-            y: -50.0,
-            w: 20.0,
-            h: 100.0,
-        }],
-        vec![false],
-        vec![],
-    )));
+    scenario.static_box(0, [100.0, -50.0, 20.0, 100.0], true);
     let mut game = scenario.start(50, 10);
     let warp = |game: &mut Match, tick: Tick, x: f64| {
         observe(
@@ -409,11 +400,7 @@ fn a_shot_is_heard_in_its_tick_events_and_reaches_listeners_after_it() {
         height: 2000.0,
         cell_size: 160.0,
     });
-    for kind in [
-        WeaponKind::Pistol,
-        WeaponKind::Rifle,
-        WeaponKind::Scattergun,
-    ] {
+    for kind in [WeaponKind::Pistol, WeaponKind::Rifle, WeaponKind::Shotgun] {
         rules.items.catalogue.weapon_mut(kind).hearing_range = 1000.0;
     }
     let shoot = |game: &mut Match, tick| {
@@ -543,4 +530,82 @@ fn teleport_ordinals_include_refusals_and_join_only_changes_supplied_kit() {
     );
     let tick = game.step(&Combat::default()).unwrap();
     assert_eq!(tick.changes.actors[&C].kit, Some(Kit::Hook));
+}
+
+#[test]
+fn teleport_clear_sees_same_tick_prop_warp_and_ignores_containers() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    let mut prop = body(100.0);
+    prop.params.kind = crate::physics::KIND_PROP;
+    prop.params.groups = (crate::physics::PROP_GROUP << 16) | 0x0007;
+    scenario.body(BodyId::Prop(0), prop);
+    let mut case = body(200.0);
+    case.params.kind = crate::physics::KIND_PROP;
+    case.params.groups = (crate::physics::PROP_GROUP << 16) | 0x0007;
+    scenario.body(BodyId::Container(ContainerId(0)), case);
+    let mut game = scenario.start(50, 10);
+
+    // Move prop off 100 and warp A to 100 in the same tick: A succeeds, then container at 200 also allows A.
+    observe(
+        &mut game,
+        1,
+        Observation::Teleport {
+            body: BodyId::Prop(0),
+            to: [150.0, 0.0],
+        },
+    );
+    observe(
+        &mut game,
+        1,
+        Observation::Teleport {
+            body: BodyId::Actor(A),
+            to: [100.0, 0.0],
+        },
+    );
+    let tick1 = game.step(&Combat::default()).unwrap();
+    assert!(
+        tick1
+            .discontinuities
+            .contains(&Discontinuity::Warped(BodyId::Actor(A)))
+    );
+
+    // Moving prop onto 250 and warping A onto 250 in the same tick refuses A; warping A onto container at 200 succeeds.
+    observe(
+        &mut game,
+        2,
+        Observation::Teleport {
+            body: BodyId::Prop(0),
+            to: [250.0, 0.0],
+        },
+    );
+    observe(
+        &mut game,
+        2,
+        Observation::Teleport {
+            body: BodyId::Actor(A),
+            to: [250.0, 0.0],
+        },
+    );
+    let tick2 = game.step(&Combat::default()).unwrap();
+    assert!(
+        !tick2
+            .discontinuities
+            .contains(&Discontinuity::Warped(BodyId::Actor(A)))
+    );
+
+    observe(
+        &mut game,
+        3,
+        Observation::Teleport {
+            body: BodyId::Actor(A),
+            to: [200.0, 0.0],
+        },
+    );
+    let tick3 = game.step(&Combat::default()).unwrap();
+    assert!(
+        tick3
+            .discontinuities
+            .contains(&Discontinuity::Warped(BodyId::Actor(A)))
+    );
 }

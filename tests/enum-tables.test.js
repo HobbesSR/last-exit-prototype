@@ -16,9 +16,9 @@ test('closed enum tables preserve the established vocabulary order', () => {
   }
   assert.deepEqual(ROLES, ['contestant', 'gladiator']);
   assert.deepEqual(KITS, ['warden', 'specter', 'striker', 'hook']);
-  assert.deepEqual(WEAPONS, ['pistol', 'rifle', 'scattergun']);
+  assert.deepEqual(WEAPONS, ['pistol', 'rifle', 'shotgun']);
   assert.deepEqual(PHASES, ['live', 'finished']);
-  assert.deepEqual(AMMO_FAMILIES, ['pistol', 'rifle', 'shell']);
+  assert.deepEqual(AMMO_FAMILIES, ['pistol', 'automatic', 'shotgun']);
   assert.deepEqual(ITEM_KINDS, ['weapon', 'med', 'shield', 'cell', 'access', 'ammo']);
   assert.deepEqual(BODY_KINDS, ['actor', 'prop', 'static']);
   assert.deepEqual(SHAPE_KINDS, ['circle', 'box', 'convex']);
@@ -31,10 +31,10 @@ test('closed enum tables preserve the established vocabulary order', () => {
 
 test('content descriptors use explicit order and reject unknown content keys', () => {
   const content = defaultContent();
-  const presentation = describeContent({ ...content, weapons: { scattergun: content.weapons.scattergun, pistol: content.weapons.pistol, rifle: content.weapons.rifle } });
+  const presentation = describeContent({ ...content, weapons: { shotgun: content.weapons.shotgun, pistol: content.weapons.pistol, rifle: content.weapons.rifle } });
   assert.deepEqual(presentation.weapons.map(({ id }) => id), WEAPONS);
-  const player = { inventory: [{ kind: 'weapon', weaponType: 'scattergun' }], selectedSlot: 0 };
-  syncWeapon(player, { scattergun: content.weapons.scattergun, pistol: content.weapons.pistol, rifle: content.weapons.rifle });
+  const player = { inventory: [{ kind: 'weapon', weaponType: 'shotgun' }], selectedSlot: 0 };
+  syncWeapon(player, { shotgun: content.weapons.shotgun, pistol: content.weapons.pistol, rifle: content.weapons.rifle });
   assert.equal(player.weapon, 3, 'weapon codes are independent of content object insertion order');
   assert.throws(() => describeContent({ ...content, weapons: { ...content.weapons, unknown: content.weapons.pistol } }), /Unknown weapon/);
   const { map } = arena({ cols: 2, rows: 2 });

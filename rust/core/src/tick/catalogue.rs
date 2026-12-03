@@ -1,5 +1,5 @@
 //! Match-pinned equipment definitions. Legacy equipment tags resolve to stable definition IDs.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map::Entry};
 
 use super::{AmmoFamily, EquipmentKind, MagazineTuning, Tick, Utility, WeaponKind};
 
@@ -33,6 +33,7 @@ pub enum ItemTuning {
     Battery { charge_ticks: Tick },
     Consumable(ConsumableDefinition),
     Tool,
+    Ammo { family: AmmoFamily, count: u32 },
 }
 
 pub struct ItemDefinition {
@@ -41,14 +42,18 @@ pub struct ItemDefinition {
     pub tuning: ItemTuning,
 }
 
-pub struct ItemCatalogue(pub BTreeMap<String, ItemDefinition>);
+pub struct ItemCatalogue {
+    entries: BTreeMap<String, ItemDefinition>,
+    /// The content's authored order, used when forming loot pools.
+    order: Vec<String>,
+}
 
 impl WeaponKind {
     pub fn definition_id(self) -> &'static str {
         match self {
             Self::Pistol => "pistol",
             Self::Rifle => "rifle",
-            Self::Scattergun => "scattergun",
+            Self::Shotgun => "shotgun",
         }
     }
 }
@@ -63,6 +68,34 @@ impl Utility {
 }
 
 impl ItemCatalogue {
+    pub fn empty() -> Self {
+        Self {
+            entries: BTreeMap::new(),
+            order: Vec::new(),
+        }
+    }
+
+    pub fn insert(&mut self, id: String, item: ItemDefinition) -> bool {
+        let Entry::Vacant(entry) = self.entries.entry(id) else {
+            return false;
+        };
+        self.order.push(entry.key().clone());
+        entry.insert(item);
+        true
+    }
+
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &ItemDefinition)> {
+        self.order.iter().map(|id| (id.as_str(), &self.entries[id]))
+    }
+
+    pub fn get(&self, id: &str) -> Option<&ItemDefinition> {
+        self.entries.get(id)
+    }
+
+    pub fn get_mut(&mut self, id: &str) -> Option<&mut ItemDefinition> {
+        self.entries.get_mut(id)
+    }
+
     pub fn supports(&self, kind: EquipmentKind) -> bool {
         let (id, tag) = match kind {
             EquipmentKind::Firearm { kind, .. } => (kind.definition_id(), 0),
@@ -70,7 +103,7 @@ impl ItemCatalogue {
             EquipmentKind::Stack { kind, .. } => (kind.definition_id(), 2),
         };
         matches!(
-            (self.0.get(id).map(|item| &item.tuning), tag),
+            (self.get(id).map(|item| &item.tuning), tag),
             (Some(ItemTuning::Weapon(_)), 0)
                 | (Some(ItemTuning::Battery { .. }), 1)
                 | (Some(ItemTuning::Consumable(_)), 2)
@@ -78,7 +111,7 @@ impl ItemCatalogue {
     }
 
     pub fn weapon(&self, kind: WeaponKind) -> &WeaponDefinition {
-        let ItemTuning::Weapon(weapon) = &self.0[kind.definition_id()].tuning else {
+        let ItemTuning::Weapon(weapon) = &self.entries[kind.definition_id()].tuning else {
             unreachable!("validated weapon definition");
         };
         weapon
@@ -86,7 +119,6 @@ impl ItemCatalogue {
 
     pub fn weapon_mut(&mut self, kind: WeaponKind) -> &mut WeaponDefinition {
         let ItemTuning::Weapon(weapon) = &mut self
-            .0
             .get_mut(kind.definition_id())
             .expect("weapon definition")
             .tuning
@@ -97,14 +129,14 @@ impl ItemCatalogue {
     }
 
     pub fn consumable(&self, kind: Utility) -> &ConsumableDefinition {
-        let ItemTuning::Consumable(tuning) = &self.0[kind.definition_id()].tuning else {
+        let ItemTuning::Consumable(tuning) = &self.entries[kind.definition_id()].tuning else {
             unreachable!("validated consumable definition");
         };
         tuning
     }
 
     pub fn charge_ticks(&self) -> Tick {
-        let ItemTuning::Battery { charge_ticks } = self.0["cell"].tuning else {
+        let ItemTuning::Battery { charge_ticks } = self.entries["cell"].tuning else {
             unreachable!("validated battery definition");
         };
         charge_ticks
@@ -113,7 +145,8 @@ impl ItemCatalogue {
 
 impl Default for ItemCatalogue {
     fn default() -> Self {
-        let mut entries = BTreeMap::new();
+        // Match SHIPPED_ITEM_IDS in shared/simulation/item-catalogue.ts.
+        let mut catalogue = Self::empty();
         let shots = [
             WeaponTuning {
                 damage: 10.0,
@@ -139,13 +172,13 @@ impl Default for ItemCatalogue {
         ];
         for ((kind, capacity, ammo, ammo_family), shot) in [
             (WeaponKind::Pistol, 192, 48, AmmoFamily::Pistol),
-            (WeaponKind::Rifle, 360, 90, AmmoFamily::Rifle),
-            (WeaponKind::Scattergun, 96, 24, AmmoFamily::Shell),
+            (WeaponKind::Rifle, 360, 90, AmmoFamily::Automatic),
+            (WeaponKind::Shotgun, 96, 24, AmmoFamily::Shotgun),
         ]
         .into_iter()
         .zip(shots)
         {
-            entries.insert(
+            catalogue.insert(
                 kind.definition_id().into(),
                 ItemDefinition {
                     tier: 1,
@@ -182,7 +215,7 @@ impl Default for ItemCatalogue {
                 "consumable",
             ),
         ] {
-            entries.insert(
+            catalogue.insert(
                 id.into(),
                 ItemDefinition {
                     tier: 1,
@@ -191,6 +224,6 @@ impl Default for ItemCatalogue {
                 },
             );
         }
-        Self(entries)
+        catalogue
     }
 }

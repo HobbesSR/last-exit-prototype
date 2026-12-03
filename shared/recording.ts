@@ -20,14 +20,15 @@
  * `version` tells it what the contents *mean*. See [26](../docs/26-recording-contract.md).
  */
 
+export const AMMO_NAMES_SCHEMA = 28;
+
 /** The recording schema the default tick writes. */
-export const SCHEMA = 27;
+export const SCHEMA = AMMO_NAMES_SCHEMA;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**
  * The first schema whose frames the core's output builds (26, #1344). Replay reconstruction compares the opening frame
- * exactly, so it reads this schema up to `TICK_RECORDING_SCHEMA`: 27 only adds container bodies (#1468), which a
- * schema 26 archive never holds.
+ * after translating the pre-28 ammo and weapon names.
  */
 export const CORE_FRAMES_SCHEMA = 26;
 /**
@@ -46,7 +47,7 @@ export const RELATIONAL_SCHEMA = 20;
 
 /** The `minSchema` a match recording declares. */
 export function minimumReaderForMatch(): number {
-  return RELATIONAL_SCHEMA;
+  return AMMO_NAMES_SCHEMA;
 }
 
 /**

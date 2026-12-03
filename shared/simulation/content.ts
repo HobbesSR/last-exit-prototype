@@ -1,5 +1,5 @@
 import type { MatchContent } from '../types.ts';
-import { SHIPPED_ITEM_IDS, SHIPPED_ITEMS } from './item-catalogue.ts';
+import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS } from './item-catalogue.ts';
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
 /*
@@ -26,13 +26,15 @@ import { SHIPPED_ITEM_IDS, SHIPPED_ITEMS } from './item-catalogue.ts';
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
+ * `content-14` (#1463) activates `content-13` (four ordinary slots + dedicated empty tool slot, #1462) together with
+ * #1487's reloading and three ammo catalogue items (`pistol`, `automatic`, `shotgun`).
  * `content-12` (Corey, 2026-11-23, #1303) adopts what `content-8` to `content-12` built: heard gunfire, temperament,
  * selectable transit, and gladiator bots that hunt a front, repel and goalkeep at the exit instead of parking at a station.
  * `content-7` adopted portal-graph planning for gladiators (#682, #865). `content-6` was the first set built
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-12';
+export const CONTENT_ID = 'content-14';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -60,7 +62,7 @@ const CONTENT_6: MatchContent = {
   weapons: {
     pistol: SHIPPED_ITEMS.pistol.spec,
     rifle: SHIPPED_ITEMS.rifle.spec,
-    scattergun: SHIPPED_ITEMS.scattergun.spec,
+    shotgun: SHIPPED_ITEMS.shotgun.spec,
   },
   kits: {
     warden: { name: 'Warden', color: 0xff6b70, damage: 24, cooldown: 110, skill: 'Shockwave' },
@@ -102,7 +104,7 @@ const SHIPPED: Record<string, MatchContent> = { 'content-6': CONTENT_6 };
 SHIPPED['content-7'] = { ...SHIPPED['content-6'], id: 'content-7', hunterPlanning: 'portals' };
 // Gunfire is heard (#684); otherwise content-7. Placeholders, deliberately detuned (17.3 #26): ranges far beyond a fair
 // game's, so gladiators hear shots on today's maps, set by `tools/navigation/hunter-report.mjs` (42.22); four seconds' fade.
-SHIPPED['content-8'] = { ...SHIPPED['content-7'], id: 'content-8', hearing: { ticks: 4 * 20, ranges: { pistol: SHIPPED_ITEMS.pistol.hearingRange, rifle: SHIPPED_ITEMS.rifle.hearingRange, scattergun: SHIPPED_ITEMS.scattergun.hearingRange } } };
+SHIPPED['content-8'] = { ...SHIPPED['content-7'], id: 'content-8', hearing: { ticks: 4 * 20, ranges: { pistol: SHIPPED_ITEMS.pistol.hearingRange, rifle: SHIPPED_ITEMS.rifle.hearingRange, shotgun: SHIPPED_ITEMS.shotgun.hearingRange } } };
 // Bots act on what they hear, by temperament (#685, 17.3 #26); otherwise content-8.
 SHIPPED['content-9'] = { ...SHIPPED['content-8'], id: 'content-9', hearingResponse: 'temperament' };
 // Gladiators choose their transit destination (#692, 17.3 #26); otherwise content-9. Travel time scales with distance,
@@ -113,6 +115,20 @@ SHIPPED['content-11'] = { ...SHIPPED['content-10'], id: 'content-11', hunting: '
 // Gladiator bots sweep coarse waypoints along an estimated contestant front, repel each other when targetless, and goalkeep at the exit once evidence places a contestant further right (#681, 17.3 #26); otherwise content-11.
 SHIPPED['content-12'] = { ...SHIPPED['content-11'], id: 'content-12', hunting: 'front' };
 SHIPPED['content-13'] = { ...SHIPPED['content-12'], id: 'content-13', dedicatedToolSlot: true };
+// Activate reloading and ammo catalogue items alongside the dedicated tool slot (#1462, #1487, #1463).
+SHIPPED['content-14'] = {
+  ...SHIPPED['content-13'],
+  id: 'content-14',
+  itemIds: [...SHIPPED_ITEM_IDS, ...AMMO_ITEM_IDS],
+  reloading: {
+    weapons: {
+      pistol: { family: 'pistol', magazine: 12, reloadTicks: 20 },
+      rifle: { family: 'automatic', magazine: 30, reloadTicks: 30 },
+      shotgun: { family: 'shotgun', magazine: 6, reloadTicks: 30 },
+    },
+    reserves: { pistol: 72, automatic: 120, shotgun: 30 },
+  },
+};
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

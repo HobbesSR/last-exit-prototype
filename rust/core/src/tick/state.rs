@@ -141,7 +141,7 @@ pub struct Actor {
 pub enum WeaponKind {
     Pistol,
     Rifle,
-    Scattergun,
+    Shotgun,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -278,6 +278,7 @@ pub struct Transit {
 pub enum ContainerKind {
     GunCase,
     StarredCase,
+    AmmoCanister,
 }
 
 /// What a container rolls when it opens (F-24, F-25): its map ID keys the draw, `weights` are its named table's tier

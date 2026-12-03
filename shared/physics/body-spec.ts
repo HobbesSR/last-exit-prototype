@@ -1,13 +1,21 @@
 import { hypot } from '../math.ts';
 import type { SetupBody } from '../simulation/tick-codec.ts';
 import { physicsSpeedLimit } from './motion-limits.ts';
-import type { BodySpec, Point } from './types.ts';
+import type { BodySpec, Point, QueryGroup } from './types.ts';
 
 const MAX_MAGNITUDE = 1e9;
 const STATIC_GROUP = 0x0001;
 const ACTOR_GROUP = 0x0002;
 const PROP_GROUP = 0x0004;
 const LOOT_GROUP = 0x0008;
+const QUERY_GROUP: Record<QueryGroup, number> = {
+  seeThrough: 0x0010,
+  obstacle: 0x0020,
+  boundary: 0x0040,
+  void: 0x0080,
+  gate: 0x0100,
+  solidProp: 0x0200,
+};
 const KIND = { static: 0, actor: 1, prop: 2 } as const;
 const SHAPE = { circle: 0, box: 1, convex: 2 } as const;
 const solidMask = STATIC_GROUP | ACTOR_GROUP | PROP_GROUP;
@@ -94,6 +102,7 @@ function validateBody(input: BodySpec): BodySpec {
     if (input.mapGeometry !== true || input.kind !== 'static') throw new TypeError('only static bodies can be map geometry');
     result.mapGeometry = true;
   }
+  if (input.queryGroup !== undefined) result.queryGroup = input.queryGroup;
   if (input.linearDamping !== undefined) result.linearDamping = nonnegative(input.linearDamping);
   if (input.angularDamping !== undefined) result.angularDamping = nonnegative(input.angularDamping);
   if (result.restitution! > 1) throw new RangeError('restitution must be <= 1');
@@ -114,9 +123,11 @@ export function setupBody(input: BodySpec): SetupBody {
   const spec = validateBody(input), shape = spec.shape;
   const { minimum, tip } = shapeRadii(shape);
   const loot = spec.collisionProfile === 'loot';
+  const queryBit = spec.queryGroup ? QUERY_GROUP[spec.queryGroup] : 0;
   const groups = loot ? packGroups(LOOT_GROUP, STATIC_GROUP)
-    : spec.kind === 'static' ? packGroups(STATIC_GROUP, solidMask | LOOT_GROUP)
-      : spec.kind === 'actor' ? packGroups(ACTOR_GROUP, solidMask) : packGroups(PROP_GROUP, solidMask);
+    : spec.kind === 'static' ? packGroups(STATIC_GROUP | queryBit, solidMask | LOOT_GROUP)
+      : spec.kind === 'actor' ? packGroups(ACTOR_GROUP | queryBit, solidMask)
+        : packGroups(PROP_GROUP | queryBit, solidMask);
   return {
     kind: KIND[spec.kind], mapGeometry: spec.mapGeometry === true, shape: SHAPE[shape.kind],
     a: shape.kind === 'circle' ? shape.radius : shape.kind === 'box' ? shape.hx : 0,

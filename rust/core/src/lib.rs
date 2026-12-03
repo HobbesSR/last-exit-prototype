@@ -9,6 +9,7 @@ pub mod collision;
 pub mod discovery;
 mod drop_planner;
 mod floor_drag;
+mod grid;
 mod item_allocation;
 mod math;
 mod navigation;
@@ -45,7 +46,10 @@ use std::slice;
 /// 65: retire the old World exports (#1428 stage 4).
 /// 68: loot containers (#1468): a container table in the state tables, `Container` bodies, entities and targets, the
 /// `ContainerOpened` fact, the catalogue's initial rounds, and the parity-only `loot_draw` export.
-pub const ADAPTER_VERSION: u32 = 68;
+/// 69: retire `SweptMap` and its `swept_*` exports (#1475 stage 2); `match_new` drops the `swept` argument.
+/// 70: retire `CollisionMap` from `Match` (#1475 stage 3); `match_new` drops the `collision` argument.
+/// 71: ammo families/weapon rename, `ammo` item kind, `ammo-canister` variant, and authored catalogue order (#1487, #1463 batch).
+pub const ADAPTER_VERSION: u32 = 71;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -54,7 +58,7 @@ pub extern "C" fn adapter_version() -> u32 {
 }
 
 /// The loot draw a container makes (`tick::loot::draw_loot`), exported for tests/loot-containers.test.js's parity check
-/// against `drawLoot` only: the index of the drawn definition in catalogue ID order, -1 for none, -2 for words that do not
+/// against `drawLoot` only: the index of the drawn definition in authored catalogue order, -1 for none, -2 for words that do not
 /// decode (`tick::codec::loot_draw`).
 ///
 /// # Safety
@@ -473,75 +477,6 @@ pub unsafe extern "C" fn collision_depth(
     unsafe { (*map).depth(i, x, y, radius) }
 }
 
-// Swept contact (`swept::SweptMap`, #1229 stage 5d.1): the static and gate shapes a sweep reads,
-// uploaded once. Shape rows are `swept::shapes_from_rows`'s.
-
-/// Builds a sweep map (`swept::SweptMap::new`). The core copies every buffer.
-///
-/// # Safety
-/// The pointers hold `statics_len` words, `static_count` bytes and `gates_len` words.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn swept_map_new(
-    statics: *const f64,
-    statics_len: usize,
-    shots: *const u8,
-    static_count: usize,
-    gates: *const f64,
-    gates_len: usize,
-) -> *mut swept::SweptMap {
-    // SAFETY: the caller's contract.
-    let map = unsafe {
-        swept::SweptMap::new(
-            swept::shapes_from_rows(items(statics, statics_len)),
-            items(shots, static_count).iter().map(|&s| s != 0).collect(),
-            swept::shapes_from_rows(items(gates, gates_len)),
-        )
-    };
-    Box::into_raw(Box::new(map))
-}
-
-/// # Safety
-/// `map` came from `swept_map_new` and is freed once.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn swept_map_free(map: *mut swept::SweptMap) {
-    // SAFETY: the caller's contract.
-    drop(unsafe { Box::from_raw(map) });
-}
-
-/// `geometryContact` (`swept::SweptMap::contact`): the first contact of a sweep, infinity when
-/// clear. `pass_see_through` nonzero is the shot policy. `extra_ptr` holds `extra_len` words of shape rows.
-///
-/// # Safety
-/// `map` and `gates` are live, `gates` is the map's gate set with its open mask written, and
-/// `extra_ptr` holds `extra_len` words.
-#[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn swept_contact(
-    map: *const swept::SweptMap,
-    gates: *const sight::GateSet,
-    pass_see_through: u32,
-    ax: f64,
-    ay: f64,
-    bx: f64,
-    by: f64,
-    radius: f64,
-    extra_ptr: *const f64,
-    extra_len: usize,
-) -> f64 {
-    // SAFETY: the caller's contract.
-    unsafe {
-        let extra = swept::shapes_from_rows(items(extra_ptr, extra_len));
-        (*map).contact(
-            &*gates,
-            pass_see_through != 0,
-            [ax, ay],
-            [bx, by],
-            radius,
-            &extra,
-        )
-    }
-}
-
 /// `lineClear` from `(ax, ay)` to `(bx, by)`: the ray-edge tests made, doubled, plus 1 when clear.
 /// A gate the caller ignores is written open in the mask.
 ///
@@ -676,7 +611,7 @@ thread_local! {
 
 /// Builds a match from `setup_len` words at `setup` (a `core_alloc` buffer JavaScript filled and
 /// frees itself), copying the map's handles: the core never aliases JavaScript's gate mask or
-/// polygon buffers. `swept`, the sight pair and the discovery triple are each null when absent.
+/// polygon buffers. The sight pair and the discovery triple are each null when absent.
 /// Returns null for a malformed setup, or for a sight or discovery group with only some of its
 /// handles, and records the failure reason and word offset for `match_setup_error_at` /
 /// `match_setup_error_reason`.
@@ -688,20 +623,17 @@ thread_local! {
 pub unsafe extern "C" fn match_new(
     setup: *const f64,
     setup_len: usize,
-    swept: *const swept::SweptMap,
     sight_index: *const sight::SightIndex,
     gate_set: *const sight::GateSet,
     discovery_map: *const discovery::DiscoveryMap,
     discovery_index: *const sight::SightIndex,
     discovery_gates: *const sight::GateSet,
-    collision: *const collision::CollisionMap,
     roofs: *const discovery::DiscoveryMap,
 ) -> *mut tick::codec::LiveMatch {
     LAST_SETUP_ERROR.set(SetupError::default());
     // SAFETY: the caller's contract; a null handle is `None`.
-    let (swept, sight_index, gate_set, discovery_map, discovery_index, discovery_gates) = unsafe {
+    let (sight_index, gate_set, discovery_map, discovery_index, discovery_gates) = unsafe {
         (
-            swept.as_ref(),
             sight_index.as_ref(),
             gate_set.as_ref(),
             discovery_map.as_ref(),
@@ -732,10 +664,8 @@ pub unsafe extern "C" fn match_new(
         }
     };
     let handles = tick::codec::Handles {
-        swept,
         sight,
         discovery,
-        collision: unsafe { collision.as_ref() },
         roofs: unsafe { roofs.as_ref() },
     };
     // SAFETY: the caller's contract.
@@ -1159,8 +1089,6 @@ mod tests {
             super::match_new(
                 bad.as_ptr(),
                 bad.len(),
-                null(),
-                null(),
                 null(),
                 null(),
                 null(),

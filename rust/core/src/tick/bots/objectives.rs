@@ -91,14 +91,14 @@ impl Pursuit {
     fn explore(
         &mut self,
         ctx: &Context<'_>,
-        collision: Option<&CollisionMap>,
         memory: &Memory,
         pos: Point,
         avoid: &[Cue],
     ) -> Option<Point> {
         let tick = ctx.view.tick;
         let ground = |cell: u32, [x, y]: Point| {
-            !memory.surveyed.contains(&cell) || collision.is_none_or(|map| map.inside(x, y, 0.0))
+            !memory.surveyed.contains(&cell)
+                || ctx.actor_bodies.inside([x, y], 0.0, ctx.view.bounds)
         };
         let loud = |at| avoid.iter().any(|cue| distance(cue.at, at) < 900.0);
         if self.cell.is_some_and(|cell| loud(ctx.centre(cell))) {
@@ -285,6 +285,27 @@ fn accessible(ctx: &Context<'_>, memory: Option<&Memory>, item: &GroundItem, key
         })
 }
 
+fn carried_ammo_room(ctx: &Context<'_>, inventory: &Inventory, family: Option<AmmoFamily>) -> bool {
+    let items = &ctx.rules.items;
+    let Some(tuning) = &items.reloading else {
+        return false;
+    };
+    inventory.slots.iter().flatten().any(|item| {
+        let EquipmentKind::Firearm { kind, .. } = item.equipment.kind else {
+            return false;
+        };
+        items
+            .catalogue
+            .weapon(kind)
+            .magazine
+            .as_ref()
+            .is_some_and(|magazine| {
+                family.is_none_or(|family| family == magazine.family)
+                    && inventory.reserve_room(magazine.family, tuning) > 0
+            })
+    })
+}
+
 fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     let inventory = &equip.inventory;
     let items = &ctx.rules.items;
@@ -302,10 +323,7 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     };
     match loot {
         Loot::AccessKey => true,
-        Loot::Ammo { family, .. } => items
-            .reloading
-            .as_ref()
-            .is_some_and(|tuning| inventory.reserve_room(family, tuning) > 0),
+        Loot::Ammo { family, .. } => carried_ammo_room(ctx, inventory, Some(family)),
         Loot::Equipment(source) => {
             let empty = inventory.slots[..items.ordinary_slot_count()]
                 .iter()
@@ -379,7 +397,6 @@ pub(super) fn visible_upgrade(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn choose(
     ctx: &Context<'_>,
-    collision: Option<&CollisionMap>,
     id: ActorId,
     pos: Point,
     lead: Option<Point>,
@@ -492,8 +509,11 @@ pub(super) fn choose(
             .flat_map(|m| &m.containers)
             .filter_map(|(&id, case)| {
                 let target = LootTarget::Container(id);
-                (free_slots > 0
-                    && case.at[0] > ctx.wall() + 100.0
+                ((if case.kind == ContainerKind::AmmoCanister {
+                    carried_ammo_room(ctx, &equip.inventory, None)
+                } else {
+                    free_slots > 0
+                }) && case.at[0] > ctx.wall() + 100.0
                     && nearby_loot(pos, case.at)
                     && pursuit
                         .ignored
@@ -525,7 +545,7 @@ pub(super) fn choose(
             } else {
                 Vec::new()
             };
-            if let Some(at) = pursuit.explore(ctx, collision, memory, pos, &avoid) {
+            if let Some(at) = pursuit.explore(ctx, memory, pos, &avoid) {
                 goal = (at, true, None);
             } else if !known(exit) {
                 goal.0 = pos;

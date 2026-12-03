@@ -87,7 +87,7 @@ export interface RegionBrief {
 /** A point in world units, in the frame where cell (x, y) spans [x, x + 1) × [y, y + 1) times `cellSize`. */
 export interface Site { x: number; y: number }
 export interface CoreElementSite extends Site { kind: CoreElementKind }
-export type LootContainerKind = 'gun-case' | 'starred-case';
+export type LootContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
 /** A loot spawn point or container a builder places (#1468): it names the table its draw uses. */
 export interface LootSite extends Site {
   /** Stable site ID within the map; printable ASCII without `"` or `\`. */

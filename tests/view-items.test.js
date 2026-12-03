@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch } from '../server/match.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { contentById } from '../shared/simulation/content.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
 import { POTENTIAL } from '../shared/simulation/visibility.ts';
 import { addItems } from '../shared/simulation/ground-items.ts';
 import { distance } from '../shared/simulation/geometry.ts';
@@ -13,7 +13,7 @@ import { itemId } from './helpers/item-identity.js';
 // reach; the potential-visibility rule still decides, so a view holds exactly what the whole-list filter gives:
 // nothing hidden gained, nothing visible lost.
 test('a player view holds exactly the items within potential visibility, in list order (#641)', async () => {
-  const match = await createMatch(4217, undefined, generatedMap(9), contentById('content-6'));
+  const match = await createMatch(4217, undefined, generatedMap(9), defaultContent());
   try {
     const s = match.diagnosticState;
     // A ring at the view's edge around each player's start, a hair inside, on and outside it, so movement carries

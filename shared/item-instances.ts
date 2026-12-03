@@ -102,6 +102,18 @@ export function ensureItemIdentity(s: Game, item: InventoryItem): void {
   item.lineageId ??= item.instanceId;
   itemLabel(s, item.instanceId); itemLabel(s, item.lineageId);
 }
+function invalidPayloadMessage(item: GroundItem | InventoryItem, s: Game): string {
+  const subject = 'id' in item ? `map item ${item.id}` : `carried item ${item.instanceId ?? item.kind}`;
+  const missing = item.kind === 'weapon' && !Object.hasOwn(s.content.weapons, item.weaponType ?? 'pistol')
+    ? `weapon/${item.weaponType ?? 'pistol'}`
+    : item.kind === 'ammo' && (!s.content.reloading || !('family' in item) || typeof item.family !== 'string' || !Object.hasOwn(s.content.reloading.reserves, item.family))
+      ? `ammo/${'family' in item ? String(item.family) : 'unknown'}`
+      : undefined;
+  return missing
+    ? `${subject} is not in ${s.content.id}'s catalogue (${missing})`
+    : `Invalid ${subject} payload for ${s.content.id}`;
+}
+
 /** Match-load normalization. Original artifact labels and disappeared lineage roots remain registered. */
 export function initializeItemInstances(s: Game): void {
   const capacity = s.content.itemInstances.groundCapacity;
@@ -123,7 +135,7 @@ export function initializeItemInstances(s: Game): void {
       || item.lineageId !== undefined && !inputId(item.lineageId)) throw new Error(ground ? 'Invalid ground item' : 'Invalid carried item');
     if (id !== undefined) used.add(key);
     // Payload validation does not interpret input identities until they have been normalized.
-    if (!validateItemPayload({ ...item, instanceId: undefined, lineageId: undefined }, s)) throw new Error('Invalid item payload');
+    if (!validateItemPayload({ ...item, instanceId: undefined, lineageId: undefined }, s)) throw new Error(invalidPayloadMessage(item, s));
     for (const value of [id, item.instanceId, item.lineageId]) {
       if (typeof value === 'number') {
         if (value >= Number.MAX_SAFE_INTEGER) throw new Error('Item instance counter exhausted');

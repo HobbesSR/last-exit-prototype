@@ -38,7 +38,7 @@ const tick = (s, p, input = {}) => { setInput(s, p.id, { seq: ++seq, ...input })
 test('reloading is opt-in on the one physics rules version, requires item instances and leaves non-reloading content without reserves', async t => {
   const { s, p } = await fixture(t);
   assert.equal(s.version, PHYSICS_VERSION);
-  assert.deepEqual(p.reserves, { pistol: 0, rifle: 0, shell: 0 });
+  assert.deepEqual(p.reserves, { pistol: 0, automatic: 0, shotgun: 0 });
   const { s: plain } = await fixture(t, null);
   assert.equal(plain.version, PHYSICS_VERSION);
   assert.equal(plain.players[0].reserves, undefined);
@@ -55,13 +55,13 @@ test('a map weapon is capped at one magazine and no ammo pickup spills beside it
   const map = arena();
   map.items.push({ id: 'kit', kind: 'weapon', weaponType: 'pistol', x: 140, y: 200 },
     { id: 'rifle', kind: 'weapon', weaponType: 'rifle', ammo: 90, x: 300, y: 120 },
-    { id: 'shotty', kind: 'weapon', weaponType: 'scattergun', ammo: 4, x: 300, y: 300 });
+    { id: 'shotty', kind: 'weapon', weaponType: 'shotgun', ammo: 4, x: 300, y: 300 });
   const s = createGameRecord(17, map, content());
   const byId = Object.fromEntries(s.items.map(item => [itemLabel(s, item.id), item]));
   assert.deepEqual([byId.kit.ammo, byId.rifle.ammo, byId.shotty.ammo], [12, 30, 4]);
   assert.deepEqual(s.items.filter(item => item.kind === 'ammo'), [], 'no ammo pickup is created');
   assert.ok(s.players.filter(q => q.role === 'contestant').every(q => Object.values(q.reserves ?? {}).every(n => n === 0)), 'reserves start empty');
-  assert.deepEqual(['pistol', 'rifle', 'shell'].map(family => rounds(s, family)), [12, 30, 4]);
+  assert.deepEqual(['pistol', 'automatic', 'shotgun'].map(family => rounds(s, family)), [12, 30, 4]);
 });
 
 test('a completed reload transfers min(missing, reserve) once and keeps unused loaded rounds', async t => {
@@ -78,15 +78,15 @@ test('a completed reload transfers min(missing, reserve) once and keeps unused l
   assert.deepEqual([now(s, p).inventory[0].ammo, now(s, p).reserves.pistol], [12, 13], 'transferred once; no auto-reload');
 
   const tuning = reloadingRules();
-  tuning.weapons.pistol = { family: 'shell', magazine: 7, reloadTicks: 2 };
-  tuning.reserves.shell = 4;
+  tuning.weapons.pistol = { family: 'shotgun', magazine: 7, reloadTicks: 2 };
+  tuning.reserves.shotgun = 4;
   const map = arena();
-  map.items.push({ id: 'shells', kind: 'ammo', family: 'shell', count: 10, x: 140, y: 200 });
+  map.items.push({ id: 'shells', kind: 'ammo', family: 'shotgun', count: 10, x: 140, y: 200 });
   const custom = await fixture(t, tuning, map);
   custom.p.inventory[0] = pistol(2); custom.p.reserves.pistol = 3;
   tick(custom.s, custom.p, { interact: true });
-  assert.equal(now(custom.s, custom.p).reserves.shell, 4);
-  assert.equal(stateOf(custom.s).items.find(item => item.family === 'shell').count, 6);
+  assert.equal(now(custom.s, custom.p).reserves.shotgun, 4);
+  assert.equal(stateOf(custom.s).items.find(item => item.family === 'shotgun').count, 6);
   tick(custom.s, custom.p, { reload: true });
   tick(custom.s, custom.p);
   assert.equal(now(custom.s, custom.p).inventory[0].ammo, 2);
@@ -141,10 +141,10 @@ test('wire input: L2 commands are validated and absent unless sent, so older inp
   assert.equal(Object.hasOwn(plain, 'dropAmmo'), false);
   assert.equal(queueInput(p, { seq: 2, reload: 'yes' }, 0).reload, undefined);
   assert.equal(queueInput(p, { seq: 3, reload: true }, 0).reload, true);
-  for (const [n, dropAmmo] of [[4, { family: 'laser', count: 1 }], [5, { family: 'rifle', count: 0 }], [6, { family: 'rifle', count: 1.5 }], [7, { family: 'rifle', count: 1e6 }], [8, 'rifle']]) {
+  for (const [n, dropAmmo] of [[4, { family: 'laser', count: 1 }], [5, { family: 'automatic', count: 0 }], [6, { family: 'automatic', count: 1.5 }], [7, { family: 'automatic', count: 1e6 }], [8, 'rifle']]) {
     assert.equal(queueInput(p, { seq: n, dropAmmo }, 0).dropAmmo, undefined, JSON.stringify(dropAmmo));
   }
-  assert.deepEqual(queueInput(p, { seq: 9, dropAmmo: { family: 'shell', count: 6, extra: 1 } }, 0).dropAmmo, { family: 'shell', count: 6 });
+  assert.deepEqual(queueInput(p, { seq: 9, dropAmmo: { family: 'shotgun', count: 6, extra: 1 } }, 0).dropAmmo, { family: 'shotgun', count: 6 });
 });
 
 test('the owner sees reserves and reload progress; other players and older content do not', async t => {
@@ -157,7 +157,7 @@ test('the owner sees reserves and reload progress; other players and older conte
   tick(s, p, { reload: true });
   const reload = now(s, p).reload;
   const frame = snapshot(s), own = playerView(s, frame, p.id), other = playerView(s, frame, q.id);
-  assert.deepEqual(own.players.find(r => r.id === p.id).reserves, { pistol: 9, rifle: 0, shell: 0 });
+  assert.deepEqual(own.players.find(r => r.id === p.id).reserves, { pistol: 9, automatic: 0, shotgun: 0 });
   // Progress names the reloading slot; the item's identity is not sent (#1131 stage 3).
   assert.deepEqual(own.players.find(r => r.id === p.id).reload, { slot: 0, until: reload.until });
   const seen = other.players.find(r => r.id === p.id);
@@ -166,12 +166,12 @@ test('the owner sees reserves and reload progress; other players and older conte
   // given to the projection on a frame rather than arranged on the game mid-match. An edited frame is not the core's to
   // decide, so `playerView` projects it by the rules (#1357, review 1134).
   const id = Math.max(0, ...frame.items.map(item => item.id)) + 1;
-  const boxed = { ...frame, items: [...frame.items, { id, kind: 'ammo', family: 'shell', count: 4, x: q.x, y: q.y }] };
+  const boxed = { ...frame, items: [...frame.items, { id, kind: 'ammo', family: 'shotgun', count: 4, x: q.x, y: q.y }] };
   const box = playerView(s, boxed, q.id).items.find(item => item.id === id);
-  assert.equal(box.family, 'shell');
+  assert.equal(box.family, 'shotgun');
   // So is the store's own snapshot edited in place: the snapshot is the caller's, and the rules project it (review 1135).
-  frame.items = [...frame.items, { id, kind: 'ammo', family: 'shell', count: 4, x: q.x, y: q.y }];
-  assert.equal(playerView(s, frame, q.id).items.find(item => item.id === id)?.family, 'shell', 'an item added in place is shown');
+  frame.items = [...frame.items, { id, kind: 'ammo', family: 'shotgun', count: 4, x: q.x, y: q.y }];
+  assert.equal(playerView(s, frame, q.id).items.find(item => item.id === id)?.family, 'shotgun', 'an item added in place is shown');
   const shown = playerView(s, frame, q.id).items.find(item => item.kind === 'med');
   assert.ok(shown, 'the med kit on the ground is shown');
   frame.items = frame.items.filter(item => item.id !== shown.id);

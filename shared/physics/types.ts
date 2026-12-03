@@ -7,11 +7,14 @@ export type BodyShape =
   | { kind: 'box'; hx: number; hy: number }
   | { kind: 'convex'; vertices: Point[] };
 export type BodyKind = 'actor' | 'prop' | 'static';
+export type QueryGroup = 'seeThrough' | 'obstacle' | 'boundary' | 'void' | 'gate' | 'solidProp';
 export type BodySpec = {
   id: string; kind: BodyKind; shape: BodyShape; x: number; y: number;
   collisionProfile?: 'loot';
   /** Static map geometry: its collider shares one fixed body with the rest of the map's (world.ts). */
   mapGeometry?: true;
+  /** Scene-query membership tag packed into the upper 16 collision-group bits (`body-spec.ts`). */
+  queryGroup?: QueryGroup;
   angle?: number; vx?: number; vy?: number; omega?: number;
   mass?: number; friction?: number; restitution?: number;
   linearDamping?: number; angularDamping?: number;
@@ -41,7 +44,7 @@ export type PhysicsSnapshot = {
 export type PhysicsBodyOwner = { kind: 'actor'; playerIdx: PlayerIdx }
   | { kind: 'item'; itemId: ItemId } | { kind: 'prop'; propId: PropId }
   /** A loot container (#1468): `containerId` is its core number (map order), `variant` how it looks, `opened` whether it has been opened. Never its roll. */
-  | { kind: 'container'; containerId: number; variant: 'gun-case' | 'starred-case'; opened: boolean };
+  | { kind: 'container'; containerId: number; variant: 'gun-case' | 'starred-case' | 'ammo-canister'; opened: boolean };
 /** Engine-free display and correction values. Observed actors omit optional motion and sleep state. */
 export type PhysicsBodyView = Pick<Transform, 'x' | 'y' | 'angle'> & Partial<Pick<Transform, 'vx' | 'vy' | 'omega' | 'sleeping'>> & {
   id: BodyId; owner: PhysicsBodyOwner; kind: 'actor' | 'prop'; shape: BodyShape; generation: number;

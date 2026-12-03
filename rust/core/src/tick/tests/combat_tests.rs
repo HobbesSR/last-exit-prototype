@@ -425,13 +425,13 @@ fn specter_uses_the_solved_positions_and_reveal_starts_next_tick() {
 fn projectile_allocation_and_expiry_use_the_firing_tick_and_spread_order() {
     let mut scenario = Scenario::default();
     add(&mut scenario, A, 0.0, 100.0, None);
-    equip(&mut scenario, A, WeaponKind::Scattergun, 2);
+    equip(&mut scenario, A, WeaponKind::Shotgun, 2);
     let mut game = scenario.start(10, 10);
     let mut rules = Combat::default();
     rules
         .items
         .catalogue
-        .weapon_mut(WeaponKind::Scattergun)
+        .weapon_mut(WeaponKind::Shotgun)
         .shot
         .life = 3;
     submit(
@@ -460,7 +460,7 @@ fn projectile_allocation_and_expiry_use_the_firing_tick_and_spread_order() {
         &blocked,
         Fact::ShotFired {
             actor: A,
-            weapon: WeaponKind::Scattergun
+            weapon: WeaponKind::Shotgun
         }
     ));
     assert_eq!(
@@ -476,7 +476,7 @@ fn projectile_allocation_and_expiry_use_the_firing_tick_and_spread_order() {
         &launched,
         Fact::ShotFired {
             actor: A,
-            weapon: WeaponKind::Scattergun
+            weapon: WeaponKind::Shotgun
         }
     ));
     for id in 1..=5 {
@@ -529,44 +529,39 @@ fn shot(id: u32, from: [f64; 2], velocity: [f64; 2]) -> (ProjectileId, Projectil
 /// (`true`: shots see it too) and `gates` its doors (`true`: open), and the shot below.
 fn lane(
     x: f64,
-    statics: Vec<(Shape, bool)>,
-    gates: Vec<(Shape, bool)>,
+    statics: Vec<([f64; 4], bool)>,
+    gates: Vec<([f64; 4], bool)>,
     (id, projectile): (ProjectileId, Projectile),
 ) -> (Match, CompletedTick) {
     let mut scenario = Scenario::default();
     scenario.state.actors.insert(A, actor(Presence::Eliminated));
     add(&mut scenario, C, x, 90.0, None);
     keep_open(&mut scenario);
-    for (index, (_, open)) in gates.iter().enumerate() {
+    for (index, &(rect, shots)) in statics.iter().enumerate() {
+        scenario.static_box(index as u32, rect, !shots);
+    }
+    for (index, &(rect, open)) in gates.iter().enumerate() {
+        let gate = GateId(index as u32);
         scenario.state.gates.insert(
-            GateId(index as u32),
+            gate,
             Gate {
                 building: None,
-                position: [0.0, 0.0],
-                open: *open,
+                position: [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0],
+                open,
                 door: true,
                 ..Gate::default()
             },
         );
+        scenario.gate_box_body(gate, rect);
     }
-    scenario.geometry(Arc::new(SweptMap::new(
-        statics.iter().map(|(shape, _)| shape.clone()).collect(),
-        statics.iter().map(|(_, shots)| *shots).collect(),
-        gates.into_iter().map(|(shape, _)| shape).collect(),
-    )));
     scenario.state.projectiles.insert(id, projectile);
     let mut game = scenario.start(7, 10);
     let tick = game.step(&Combat::default()).unwrap();
     (game, tick)
 }
 
-fn wall(x: f64) -> Shape {
-    Shape::Rect {
-        x,
-        y: -20.0,
-        w: 2.0,
-        h: 40.0,
-    }
+fn wall(x: f64) -> [f64; 4] {
+    [x, -20.0, 2.0, 40.0]
 }
 
 #[test]
@@ -756,4 +751,72 @@ fn projectiles_use_role_specific_hit_radii_in_the_live_tick() {
             "{target:?} missed at offset {outside}"
         );
     }
+}
+
+#[test]
+fn projectile_sees_gate_changes_and_ignores_props_and_containers() {
+    let mut scenario = Scenario::default();
+    scenario.state.actors.insert(A, actor(Presence::Active));
+    scenario.body(BodyId::Actor(A), body(0.0));
+    equip(&mut scenario, A, WeaponKind::Pistol, 5);
+    add(&mut scenario, C, 90.0, 90.0, None);
+    let gate = GateId(0);
+    scenario.state.gates.insert(
+        gate,
+        Gate {
+            building: None,
+            position: [50.0, 0.0],
+            open: false,
+            door: true,
+            ..Gate::default()
+        },
+    );
+    scenario.gate_box_body(gate, [49.0, -20.0, 2.0, 40.0]);
+    let mut crate_ = body(30.0);
+    crate_.params.kind = crate::physics::KIND_PROP;
+    crate_.params.groups = (crate::physics::PROP_GROUP << 16) | 0x0007;
+    scenario.body(BodyId::Prop(0), crate_);
+    let mut case = body(70.0);
+    case.params.kind = crate::physics::KIND_PROP;
+    case.params.groups = (crate::physics::PROP_GROUP << 16) | 0x0007;
+    scenario.body(BodyId::Container(ContainerId(0)), case);
+    let (id1, p1) = shot(1, [15.0, 0.0], [80.0, 0.0]);
+    scenario.state.projectiles.insert(id1, p1);
+    let mut game = scenario.start(7, 10);
+    // Tick 1: pre-seeded shot hits the closed gate.
+    let tick1 = game.step(&Combat::default()).unwrap();
+    assert!(!has(&tick1, hit_target(A, C)), "closed gate blocks T1 shot");
+
+    // Tick 2: A opens the gate (reach 85 from x=0 to gate at x=50).
+    submit(
+        &mut game,
+        A,
+        2,
+        1,
+        Input {
+            interact: true,
+            target: Some(Target::Gate(gate)),
+            ..Input::default()
+        },
+    );
+    game.step(&Combat::default()).unwrap();
+    assert!(game.state().gates[&gate].open);
+
+    // Tick 3+: A fires from x=0 through prop (30), opened gate (50), container (70) to hit C (90).
+    submit(
+        &mut game,
+        A,
+        3,
+        2,
+        Input {
+            attack: true,
+            aim: Some(0.0),
+            ..Input::default()
+        },
+    );
+    let hit = (3..=8).any(|_| {
+        let tick = game.step(&Combat::default()).unwrap();
+        has(&tick, hit_target(A, C))
+    });
+    assert!(hit, "shot sees opened gate and passes prop/container");
 }

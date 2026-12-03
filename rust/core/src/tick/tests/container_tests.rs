@@ -255,7 +255,6 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
                 ..bots::Settings::default()
             },
             0.0,
-            None,
             Some(roofs),
         ));
     let mut bot = actor(Presence::Active);
@@ -321,6 +320,79 @@ fn a_bot_opens_a_seen_starred_case_before_a_closer_ordinary_case() {
         opened(&tick).first().copied()
     });
     assert_eq!(first, Some((A, starred)));
+}
+
+#[test]
+fn a_bot_with_full_slots_opens_an_ammo_canister_for_a_carried_firearm() {
+    let mut scenario = bot_scenario(&[]);
+    add_container(&mut scenario, CASE, 132.0, WEAPONS, "ammo");
+    scenario.state.containers.get_mut(&CASE).unwrap().kind = ContainerKind::AmmoCanister;
+    scenario
+        .body_specs
+        .get_mut(&BodyId::Container(CASE))
+        .unwrap()
+        .params
+        .pose[1] = 96.0;
+    let inventory = &mut scenario.state.actors.get_mut(&A).unwrap().inventory;
+    for (slot, kind) in [
+        EquipmentKind::Cell { charge: 0 },
+        EquipmentKind::Firearm {
+            kind: WeaponKind::Pistol,
+            rounds: 3,
+        },
+        EquipmentKind::Stack {
+            kind: Utility::Medkit,
+            count: 1,
+        },
+        EquipmentKind::Stack {
+            kind: Utility::Medkit,
+            count: 1,
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = ItemId(10 + slot as u32);
+        inventory.slots[slot] = Some(CarriedItem {
+            id,
+            lineage: id,
+            equipment: Equipment { kind, quality: 1 },
+        });
+    }
+    let mut rules = Combat::default();
+    rules
+        .items
+        .catalogue
+        .weapon_mut(WeaponKind::Pistol)
+        .magazine = Some(MagazineTuning {
+        family: AmmoFamily::Pistol,
+        capacity: 12,
+        reload_ticks: 20,
+    });
+    rules.items.reloading = Some(ReloadTuning {
+        reserve_capacity: [72, 120, 30],
+    });
+    rules.items.catalogue.insert(
+        "ammo-pistol".to_owned(),
+        ItemDefinition {
+            tier: 1,
+            labels: vec!["ammo".to_owned()],
+            tuning: ItemTuning::Ammo {
+                family: AmmoFamily::Pistol,
+                count: 12,
+            },
+        },
+    );
+    let mut game = scenario.start(50, 200);
+    let first = (0..100).find_map(|_| {
+        let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        opened(&tick).first().copied()
+    });
+    assert_eq!(first, Some((A, CASE)));
+    assert!((0..100).any(|_| {
+        game.step_with_bots(&rules, Some(&rules)).unwrap();
+        game.state().actors[&A].inventory.reserves[AmmoFamily::Pistol as usize] > 0
+    }));
 }
 
 #[test]

@@ -4,7 +4,7 @@ import type { Kit, MatchContent, Role, Tick } from '../types.ts';
 
 export const VERSION = 'last-exit-0.7';
 /** The one physics rules version. Which features a match has is stated by its content, never by this string (26). */
-export const PHYSICS_VERSION = 'last-exit-0.9-physics';
+export const PHYSICS_VERSION = 'last-exit-0.10-physics';
 export const HZ = 20;
 /** How long Striker's Overdrive boosts, in ticks: the core's tuning, which the new tick's loader hands it (`tick-match.ts`). */
 export const OVERDRIVE_TICKS = 55;
