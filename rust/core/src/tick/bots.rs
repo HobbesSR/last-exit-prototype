@@ -775,6 +775,8 @@ fn intent(
         detour_edges,
     );
     (dx, dy) = (next[0] - pos[0], next[1] - pos[1]);
+    // A nomination masks targetless selection. Keep the charging and extraction
+    // priorities from InteractionRules::select when a loot target is nominated.
     if contestant
         && equipment
             .cell

@@ -351,8 +351,9 @@ includes the container list or its rolls. A player learns of a container only th
 #1469 measured what bodies cost (42.85). Admission under sustained body pressure remains open in #1301.
 
 An active contestant opens an unopened container within reach (60 units, a placeholder) and line
-of sight by interacting with it, or nominating it. A targetless interact picks the nearest eligible container, as it does items and gates, so the client
-needs no nomination of its own. The HUD shows OPEN and "Open case (E)" when an unopened container is
+of sight. A targetless player command can pick the nearest eligible container. Bot commands
+must nominate a case. Bots hold interact every tick, so targetless opening would let them open
+cases they have never seen, including those concealed by roofs. The HUD shows OPEN and "Open case (E)" when an unopened container is
 within reach and the arena shows it. The arena reports the hint from each draw's visibility decision, the one that
 draws the case, so a case hidden behind a wall or roof never lights it, and the hint never lags the picture. The hint is for contestants only, and the core decides. The open is instant, with no channel. Gladiators cannot open containers. When several
 contestants open the same container in one tick, the seeded contest picks one winner, and the

@@ -1876,6 +1876,8 @@ fn get_cells(r: &mut Reader) -> Result<BTreeSet<u32>> {
 }
 
 /// A presence word, then the memory. `None` is the one word 0.
+// The diagnostic memory query keeps its existing wire layout. Remembered cases
+// are private planner state and are omitted from this encoding.
 pub fn put_memory(w: &mut Vec<f64>, memory: Option<&Memory>) {
     let Some(memory) = memory else {
         w.flag(false);
