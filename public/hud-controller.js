@@ -4,6 +4,7 @@ import { nearbyGate } from '/shared/gate-query.ts';
 import { INITIAL_ESCAPE_SLOTS } from '/shared/simulation/rules.ts';
 import { seesActor } from '/shared/view.ts';
 import { carriedCell, reserveForFamily, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
+import { ammoArt } from './pickup-art.js';
 import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { slotPresentation } from '/equipment-ui.js';
 import * as profiler from '/shared/profiler.ts';
@@ -79,10 +80,12 @@ export function createHUDController(actions) {
   for (const [id, action] of [['skill', 'skill'], ['interact', 'interact'], ['drop-item', 'drop'], ['arrange-item', 'arrange'], ['reload-item', 'reload'], ['fullscreen-toggle', 'toggleFullscreen']]) {
     listen($(id), 'click', () => actions[action]?.());
   }
-  // One chip per L2 reserve family; activating a chip drops that family's reserve beside the player.
+  // One chip per L2 reserve family; activating a chip drops that family's reserve beside the player. Each shows its
+  // family's ammo pickup art and its count; the name stays in the tooltip and ARIA label.
   const reserveChips = new Map();
   for (const [family, label] of [['pistol', 'Pistol rounds'], ['automatic', 'Automatic rounds'], ['shotgun', 'Shotgun shells']]) {
     const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'reserve-chip'; chip.dataset.family = family; chip.dataset.label = label;
+    chip.innerHTML = `<img class="reserve-icon" alt="" draggable="false" src="${ammoArt(family).url}"><span class="reserve-count"></span>`;
     listen(chip, 'click', () => actions.dropAmmo?.(family));
     $('ammo-reserves').append(chip); reserveChips.set(family, chip);
   }
@@ -175,7 +178,7 @@ export function createHUDController(actions) {
         setText($('reload-item'), me.reload ? 'Reloading…' : 'Reload · R');
         for (const [family, chip] of reserveChips) {
           const count = reserveForFamily(me.reserves, family);
-          setText(chip, `${chip.dataset.label} ${count}`);
+          setText(chip.lastElementChild, String(count));
           chip.disabled = count <= 0;
           const label = count > 0 ? `${chip.dataset.label}: ${count} in reserve. Drop them` : `${chip.dataset.label}: none in reserve`;
           if (chip.ariaLabel !== label) { chip.ariaLabel = label; chip.title = label; }
@@ -194,19 +197,21 @@ export function createHUDController(actions) {
         setHidden(button, index >= slotCount);
         button.classList.toggle('tool-slot', toolSlot);
         const display = slotPresentation(item, chargeTicks, presentation);
-        if (button.dataset.item !== display.key) {
+        // The tool slot shows its activation key, the gladiators' ability input (F-21), in place of a number.
+        const itemKey = display.key + (toolSlot ? ':tool' : '');
+        if (button.dataset.item !== itemKey) {
           const pips = display.tier ? '<span class="slot-tier-pips" aria-hidden="true">' + '<i></i>'.repeat(display.tier.tier) + '</span>' : '';
-          button.innerHTML = '<span class="slot-number">' + (index + 1) + '</span>' + display.glyph + pips + '<span class="slot-count">' + display.count + '</span>';
+          button.innerHTML = '<span class="slot-number">' + (toolSlot ? 'Q' : index + 1) + '</span>' + display.glyph + pips + '<span class="slot-count">' + display.count + '</span>';
           if (display.tier) button.style.setProperty('--weapon-tier-colour', display.tier.colour);
           else button.style.removeProperty('--weapon-tier-colour');
-          button.dataset.item = display.key;
+          button.dataset.item = itemKey;
         }
         button.classList.toggle('selected', me.selectedSlot === index);
         button.classList.toggle('move-source', moveFrom === index);
         button.dataset.occupied = String(!!item);
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
         
-        const slotLabel = toolSlot ? 'Tool slot' : 'Slot ' + (index + 1);
+        const slotLabel = toolSlot ? 'Tool slot (Q)' : 'Slot ' + (index + 1);
         const tierLabel = display.tier ? ' · Tier ' + display.tier.tier : '';
         const ariaLabel = slotLabel + ': ' + display.name + (display.count ? ' ' + display.count : '') + tierLabel;
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
