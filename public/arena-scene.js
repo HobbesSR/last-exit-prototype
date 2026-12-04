@@ -376,8 +376,7 @@ export function makeArenaScene(api) {
       // Which exits this view shows spent, settled once before the minimap and the world draw it (15, 29.4): a fogged
       // view what it has seen, learned from this frame's sight first; an unfogged view the truth.
       const exits = mapExits(map);
-      if (fogged) observeExits(exits, state.exitSlots, view.lit, this.exitMemory);
-      this.spentExits = exits.map((_, i) => fogged ? this.exitMemory.get(i) === true : state.exitSlots?.[i] === 0);
+      this.spentExits = fogged ? observeExits(exits, state.exitSlots, view.lit, this.exitMemory) : exits.map((_, i) => state.exitSlots?.[i] === 0);
       this.insideBlend = !directed && roof ? indoor : outdoor;
       if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
       view.setCamera(this.cameraView(), camera.width, camera.height);

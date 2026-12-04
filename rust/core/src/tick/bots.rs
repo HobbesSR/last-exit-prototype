@@ -158,16 +158,29 @@ impl Context<'_> {
             .map_or([0.0, 0.0], |exit| exit.position)
     }
 
-    /// The nearest exit with a free slot that `known` accepts, else [`Self::exit_from`]'s choice. A
-    /// contestant bot discovers each exit separately (15), so it heads for one it has found.
-    fn known_exit_from(&self, from: Point, known: impl Fn(Point) -> bool) -> Point {
-        self.view
-            .state
-            .exits
-            .iter()
-            .filter(|exit| exit.slots > 0 && known(exit.position))
-            .min_by(|a, b| distance(from, a.position).total_cmp(&distance(from, b.position)))
-            .map_or_else(|| self.exit_from(Some(from)), |exit| exit.position)
+    /// A contestant bot discovers each exit separately and learns by sight whether it is spent (15).
+    /// The nearest exit a contestant knows and has not seen spent; with none, the nearest not seen spent, which it
+    /// explores toward. `spent` is what the contestant learned by sight (15), never the live slots.
+    fn known_exit_from(
+        &self,
+        from: Point,
+        known: impl Fn(Point) -> bool,
+        spent: impl Fn(usize) -> bool,
+    ) -> Point {
+        let exits = &self.view.state.exits;
+        let nearest = |admit: &dyn Fn(usize, Point) -> bool| {
+            exits
+                .iter()
+                .enumerate()
+                .filter(|&(index, exit)| admit(index, exit.position))
+                .min_by(|a, b| {
+                    distance(from, a.1.position).total_cmp(&distance(from, b.1.position))
+                })
+                .map(|(_, exit)| exit.position)
+        };
+        nearest(&|index, at| !spent(index) && known(at))
+            .or_else(|| nearest(&|index, _| !spent(index)))
+            .unwrap_or_else(|| self.exit_from(Some(from)))
     }
 
     fn grid(&self) -> Grid {
@@ -959,7 +972,7 @@ mod tests {
     }
 
     #[test]
-    fn a_contestant_heads_for_the_nearest_free_exit_it_has_discovered() {
+    fn a_contestant_heads_for_the_nearest_exit_it_has_discovered_and_not_seen_spent() {
         let exits = [[1000.0, 100.0], [3000.0, 100.0], [5000.0, 100.0]];
         standing_in(
             [6000.0, 200.0],
@@ -979,12 +992,24 @@ mod tests {
             },
             |ctx, _| {
                 let from = [100.0, 100.0];
+                let unseen = |_: usize| false;
                 // Only the farthest is known: it, not the nearer unknown one.
-                assert_eq!(ctx.known_exit_from(from, |at| at == exits[2]), exits[2]);
-                // A known but spent exit is passed over for the nearest free one.
-                assert_eq!(ctx.known_exit_from(from, |at| at == exits[1]), exits[0]);
-                // Nothing known: the nearest free exit, which the bot explores toward.
-                assert_eq!(ctx.known_exit_from(from, |_| false), exits[0]);
+                assert_eq!(
+                    ctx.known_exit_from(from, |at| at == exits[2], unseen),
+                    exits[2]
+                );
+                // A known exit seen spent is passed over for the nearest not seen spent.
+                assert_eq!(
+                    ctx.known_exit_from(from, |at| at == exits[1], |i| i == 1),
+                    exits[0]
+                );
+                // Spent but not seen so: the contestant cannot tell, so it still heads there (15).
+                assert_eq!(
+                    ctx.known_exit_from(from, |at| at == exits[1], unseen),
+                    exits[1]
+                );
+                // Nothing known: the nearest not seen spent, which the bot explores toward.
+                assert_eq!(ctx.known_exit_from(from, |_| false, |i| i == 0), exits[1]);
             },
         );
     }

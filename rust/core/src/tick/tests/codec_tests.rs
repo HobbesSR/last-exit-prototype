@@ -821,6 +821,7 @@ fn discontinuities_discovery_memory_and_cues_round_trip() {
         )]),
         item_order: vec![ItemId(3)],
         containers: BTreeMap::new(),
+        exits: BTreeMap::new(),
         gates: BTreeMap::from([(
             GateId(1),
             DoorMemory {

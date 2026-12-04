@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRoomService } from '../server/room-service.js';
 import { reconstructReplayStart } from '../server/replay-start.js';
+import { BOT_PLANNER_VERSION } from '../server/match.js';
 import { verifyBotCommands } from '../server/replay-verify.js';
 import { packRuntimeMap } from '../server/map-pack.js';
 import { createFileReplayStore } from '../server/replay-store.js';
@@ -38,7 +39,7 @@ test('the opt-in room records spent inputs and keeps the same actor through a li
     const first = writer.frames[0];
     assert.equal(writer.header.schema, SCHEMA);
     assert.equal(writer.header.setup.portalGraph, null);
-    assert.equal(writer.header.botPlannerVersion, 1);
+    assert.equal(writer.header.botPlannerVersion, BOT_PLANNER_VERSION);
     assert.deepEqual(first.commands.map(c => c.type), ['join', 'start']);
     assert.deepEqual([first.state.tick, first.state.physics, first.state.rng], [0, undefined, undefined]);
     assert.equal(owner.messages.find(m => m.type === 'ready').state.tick, 0);
@@ -168,7 +169,7 @@ test('resimulation reproduces each committed bot command digest through a live j
     const undigested = structuredClone(archive);
     delete undigested.frames.find(f => f.state.tick === at && f.botCommandDigest).botCommandDigest;
     await assert.rejects(verifyBotCommands(undigested), { message: `Missing replay bot command digest at tick ${at}` });
-    await assert.rejects(verifyBotCommands({ ...archive, botPlannerVersion: 2 }), /Unsupported replay bot planner/);
+    await assert.rejects(verifyBotCommands({ ...archive, botPlannerVersion: BOT_PLANNER_VERSION + 1 }), /Unsupported replay bot planner/);
     await assert.rejects(verifyBotCommands({ ...archive, schema: 23 }), /Missing replay setup|Unsupported replay schema/);
   } finally { await h.service.close(); }
 });
@@ -273,7 +274,7 @@ test('the threaded host archives authored loot and the planner graph beside stor
     assert.deepEqual(Buffer.from(archive.setup.portalGraph.sections[2], 'base64'),
       Buffer.from(graphOwner.buffer, graphOwner.byteOffset, graphOwner.byteLength));
     assert.equal(Object.hasOwn(archive.map, 'portalGraph'), false);
-    assert.equal(archive.botPlannerVersion, 1);
+    assert.equal(archive.botPlannerVersion, BOT_PLANNER_VERSION);
     const first = archive.frames[0];
     assert.equal(first.state.tick, 0);
     assert.equal(first.botCommandDigest, undefined, 'the initial frame precedes any committed tick');
@@ -390,7 +391,7 @@ test('a graphless replay restores the opening seats and measurements and reports
   assert.equal(recordingFit(priorRules), 'ok', 'stored frames remain playable across the rules change');
   await assert.rejects(reconstructReplayStart(priorRules), /Unsupported replay rules: last-exit-0\.8-physics/);
   await assert.rejects(reconstructReplayStart({ ...archive, contentId: 'missing-content' }), /Unknown content id/);
-  await assert.rejects(reconstructReplayStart({ ...archive, botPlannerVersion: 2 }), /Unsupported replay bot planner/);
+  await assert.rejects(reconstructReplayStart({ ...archive, botPlannerVersion: BOT_PLANNER_VERSION - 1 }), /Unsupported replay bot planner/);
   const [start] = archive.frames;
   const badRoster = { ...start, commands: [{ type: 'start' }] };
   await assert.rejects(reconstructReplayStart({ ...archive, frames: [badRoster] }), /Unknown replay opening seat/);
