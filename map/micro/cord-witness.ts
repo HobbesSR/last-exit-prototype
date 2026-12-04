@@ -134,7 +134,7 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) for (const i of filed.get(`${x},${y}`) ?? []) {
       if (stamps[i] === stamp) continue;
       stamps[i] = stamp;
-      found.push(ready[i] ??= readied(blockers[i]!));
+      found.push(ready[i] ??= readied(blockers[i]!, boxes[i]!));
     }
     return found;
   };

@@ -91,7 +91,7 @@ export function travelClear(mask: RegionMask, blockers: readonly Shape[], a: Vec
 
 /** A shape with its bounds and query form, made once for a caller that tests it many times. */
 export interface Readied { readonly shape: Shape; readonly box: Box; readonly prepared: Prepared }
-export const readied = (shape: Shape): Readied => ({ shape, box: bounds(shape), prepared: prepare(shape) });
+export const readied = (shape: Shape, box: Box = bounds(shape)): Readied => ({ shape, box, prepared: prepare(shape) });
 /**
  * `travelClear` against readied blockers: the same test in the same order, reusing each blocker's
  * bounds and query form and each capsule piece's across the blockers, rather than remaking both
