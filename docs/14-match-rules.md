@@ -12,7 +12,7 @@ Accepted-but-unimplemented changes live in [13](13-accepted-features.md).
 
 ## Capacities and the objective
 
-Contestants must charge a battery before escaping through an exit. Each exit has one slot (`exitSlots`, #1538), and the match ends once every exit is spent. Until departure places three exits (#1538 step 3), a live map has one. The match time limit is ten minutes; early finish conditions below still apply.
+Contestants must charge a battery before escaping through an exit. Each exit has one slot (`exitSlots`, #1538), and the match ends once every exit is spent. A live map has three exits, all in the departure region (#1538). The match time limit is ten minutes; early finish conditions below still apply.
 
 The default match contains eight contestant slots, three gladiator slots, one slot per exit, a seeded generated map, and bot occupants for unclaimed player slots. A connection is a viewer until it explicitly claims a contestant or gladiator slot. Spectators consume no slot, start no recording, and have no input authority.
 
@@ -493,10 +493,12 @@ The match finishes when every exit is spent, no active contestants remain, or th
 
 ## Live chain maps
 
-Live matches use `chain-live-4` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-5` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
-yielding a 17,280 by 8,640 map. One physical extraction
-site shares the existing three slots. Core sites supply contestant starts,
+yielding a 17,280 by 8,640 map. Departure places three exits
+(`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
+is the first, for readers that take one point (hunters' fallback start, static
+drawing). Each exit carries a discovery beacon. Core sites supply contestant starts,
 hunter starts, the charger and six distributed transit stations (52, 54).
 Missing, extra or obstructed required starts/exits fail explicitly. The adapter
 also refuses absent charging or the wrong transit count; it supplies no corner

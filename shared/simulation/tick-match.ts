@@ -1,6 +1,7 @@
 import { itemCatalogue, weaponVariant } from './item-catalogue.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
+import { mapExits } from '../map/world.ts';
 import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec, QueryGroup } from '../physics/types.ts';
 import { seeThrough } from '../sight.ts';
@@ -307,7 +308,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   const containers: ContainerEntry[] = mapContainers.map((c, id) => ({ id, container: { kind: c.kind, opened: false,
     roll: { key: c.id, weights: siteWeights(s.map, c), labels: [...c.labels] } } }));
   const state: State = { actors, items, projectiles: [], hooks: [], gates, traps, stations, ...(containers.length ? { containers } : {}),
-    exits: (s.map.exits ?? [s.map.exit]).map(exit => ({ position: pointOf(exit), slots: s.content.exitSlots })), sensors: s.map.sensors.map(pointOf), hazardX: s.hazardX };
+    exits: mapExits(s.map).map(exit => ({ position: pointOf(exit), slots: s.content.exitSlots })), sensors: s.map.sensors.map(pointOf), hazardX: s.hazardX };
 
   // --- Floors ------------------------------------------------------------
   const ranked = [...s.map.motorSurfaces ?? []].sort((a, b) => compare(a.id, b.id));

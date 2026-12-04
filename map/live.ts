@@ -19,7 +19,9 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-4';
+const LIVE_MAP_VERSION = 'chain-live-5';
+/** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
+const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
 const STARTER_DIRECTIONS: readonly (readonly [number, number])[] = [
   [1, 0],
@@ -45,9 +47,9 @@ export const liveZoneSize = (size: Partial<ZoneSize>): ZoneSize | undefined =>
 /** How a size is written in a request and shown to a player, such as `24x12`. */
 export const zoneSizeName = ({ zoneWidth, zoneHeight }: ZoneSize): string => `${zoneWidth}x${zoneHeight}`;
 
-/** The chain params a room generates with. The existing game has one extraction location with three shared slots. */
+/** The chain params a room generates with: three exits, each a single slot (F-03). */
 export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE): ChainParams {
-  return chainParams({ mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: 1, contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length });
+  return chainParams({ mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: LIVE_EXIT_COUNT, contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length });
 }
 
 export function generateLiveMap(
@@ -116,12 +118,14 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   const spawns = sites.filter(site => site.kind === 'spawn').map(({ x, y }) => ({ x, y }));
   const hunters = sites.filter(site => site.kind === 'hunter-spawn').map(({ x, y }) => ({ x, y }));
   const exits = sites.filter(site => site.kind === 'exit');
-  if (spawns.length !== content.roster.contestants.length || hunters.length !== content.roster.gladiators.length || exits.length !== 1)
-    throw new Error(`Live map needs ${content.roster.contestants.length} spawns, ${content.roster.gladiators.length} hunter spawns and one exit; got ${spawns.length}, ${hunters.length}, ${exits.length}.`);
+  if (spawns.length !== content.roster.contestants.length || hunters.length !== content.roster.gladiators.length || exits.length !== LIVE_EXIT_COUNT)
+    throw new Error(`Live map needs ${content.roster.contestants.length} spawns, ${content.roster.gladiators.length} hunter spawns and ${LIVE_EXIT_COUNT} exits; got ${spawns.length}, ${hunters.length}, ${exits.length}.`);
   for (const [label, points, radius] of [['spawn', spawns, 12], ['hunter spawn', hunters, 23], ['exit', exits, 23]] as const)
     for (const point of points) if (!canOccupy(map, point.x, point.y, radius)) throw new Error(`Live ${label} is obstructed at ${point.x},${point.y}.`);
   map.spawns = spawns; map.hunterSpawns = hunters;
-  map.entry = { ...spawns[0]! }; map.exit = { x: exits[0]!.x, y: exits[0]!.y };
+  map.entry = { ...spawns[0]! }; map.exits = exits.map(({ x, y }) => ({ x, y }));
+  // The first exit stays `exit` for readers of one point: hunters' fallback start and static drawing.
+  map.exit = { ...map.exits[0]! };
   for (const site of sites) {
     if (site.kind === 'charger') {
       if (!canOccupy(map, site.x, site.y, 24)) throw new Error('Live charger is obstructed.');

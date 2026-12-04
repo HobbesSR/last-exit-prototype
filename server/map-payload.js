@@ -3,7 +3,7 @@
 // Keep unknown fields on the uncached path until their ownership is established.
 const STATIC = new Set(['seed', 'generator', 'width', 'height', 'playableArea', 'buildings',
   'roofs', 'decals', 'appearance', 'obstacles', 'hazards', 'gaps', 'stations', 'chargers', 'sensors',
-  'entry', 'exit', 'spawns', 'hunterSpawns', 'physicsProps', 'motorSurfaces', 'containers']);
+  'entry', 'exit', 'exits', 'spawns', 'hunterSpawns', 'physicsProps', 'motorSurfaces', 'containers']);
 const DYNAMIC = new Set(['items', 'gates', 'traps']);
 const encodedMaps = new WeakMap();
 const warnedFields = new Set();
