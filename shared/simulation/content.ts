@@ -154,6 +154,16 @@ SHIPPED['content-15'] = { ...CONTENT_WEAPONS_1, id: 'content-15', itemTiers: { m
 // Channels replace charging, and each exit holds `exitSlots` (17.8 LR11, LR12, #1538); the base carries both for every set.
 SHIPPED['content-16'] = { ...SHIPPED['content-15'], id: 'content-16' };
 
+// Stage 7's opt-in (#1558): bleed, the bandage and the channelled health kit. The numbers are placeholders (17.8 "Still open"),
+// generous so the mechanic happens in bot matches. `CONTENT_ID` stays `content-16` until a batch adopts it.
+SHIPPED['content-bleed-1'] = {
+  ...SHIPPED['content-16'],
+  id: 'content-bleed-1',
+  itemIds: [...SHIPPED['content-16']!.itemIds!, 'bandage'],
+  kitChannel: true,
+  bleed: { intervalTicks: 10, perTick: 2, weapons: { pistol: 6, rifle: 3, shotgun: 2, smg: 2 }, melee: 10 },
+};
+
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {
   const source = Object.hasOwn(SHIPPED, id) ? SHIPPED[id] : undefined;

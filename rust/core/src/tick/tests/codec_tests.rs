@@ -165,6 +165,7 @@ fn rich_state() -> State {
             position: [1.0, 2.0],
             velocity: [3.0, 4.0],
             damage: 6.5,
+            bleed: 2.5,
             active_from: 5,
             expires_at: 25,
         },
@@ -176,6 +177,7 @@ fn rich_state() -> State {
             position: [0.0; 2],
             velocity: [0.0; 2],
             damage: 12.0,
+            bleed: 0.0,
             active_from: 1,
             expires_at: 2,
         },
@@ -1043,6 +1045,14 @@ fn sample_setup() -> Setup {
             height: 480.0,
             cell_size: 160.0,
         }),
+        bleed: Some(BleedRules {
+            bleeding: Bleeding {
+                interval: 7,
+                per_tick: 1.5,
+            },
+            weapons: [6.0, 3.0, 2.0, 2.5],
+            melee: 10.0,
+        }),
         ..CombatRules::default()
     };
     let mut catalogue = ItemCatalogue::default();
@@ -1062,6 +1072,14 @@ fn sample_setup() -> Setup {
     }
     catalogue.weapon_mut(WeaponKind::Shotgun).shot.spread = vec![-0.1, 0.0, 0.1];
     catalogue.get_mut("cell").unwrap().tuning = ItemTuning::Battery { capacity: 4 };
+    assert!(catalogue.insert(
+        "bandage".into(),
+        ItemDefinition {
+            tier: 1,
+            labels: vec!["health".into()],
+            tuning: ItemTuning::Cure,
+        },
+    ));
     let shield = catalogue.get_mut("shield").unwrap();
     shield.tier = 3;
     shield.labels = vec!["d\u{e9}fense".into(), "consumable".into()];
@@ -1091,6 +1109,7 @@ fn sample_setup() -> Setup {
                 body_capacity: 9,
                 drop_reserve: 2,
             },
+            kit_channel: true,
         },
         interactions: InteractionRules {
             transit_base: 1.5,
@@ -1171,8 +1190,25 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     assert_eq!(shield.labels, ["d\u{e9}fense", "consumable"]);
     assert_eq!(
         items.iter().map(|(id, _)| id).collect::<Vec<_>>(),
-        ["pistol", "rifle", "shotgun", "cell", "medkit", "shield"]
+        [
+            "pistol", "rifle", "shotgun", "cell", "medkit", "shield", "bandage"
+        ]
     );
+    assert!(matches!(
+        items.get("bandage").unwrap().tuning,
+        ItemTuning::Cure
+    ));
+    assert!(back.combat.items.kit_channel);
+    let bleed = back.combat.rules.bleed.expect("bleed rules round trip");
+    assert_eq!(
+        bleed.bleeding,
+        Bleeding {
+            interval: 7,
+            per_tick: 1.5
+        }
+    );
+    assert_eq!(bleed.weapons, [6.0, 3.0, 2.0, 2.5]);
+    assert_eq!(bleed.melee, 10.0);
     assert_eq!(back.wall, Some((960.0, 5)));
 }
 

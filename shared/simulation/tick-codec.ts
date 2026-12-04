@@ -31,7 +31,9 @@ export interface CarriedItem { id: number; lineage: number; equipment: Equipment
 export type Loot =
   | { kind: 'accessKey' }
   | { kind: 'equipment'; equipment: Equipment }
-  | { kind: 'ammo'; family: AmmoFamily; count: number };
+  | { kind: 'ammo'; family: AmmoFamily; count: number }
+  /** A bandage (#1558): consumed where it lies by a bleeding contestant, never carried. */
+  | { kind: 'bandage' };
 export interface Reload { slot: number; item: number; readyAt: Tick }
 export interface Inventory {
   /** Six slots. */
@@ -43,11 +45,13 @@ export interface Inventory {
   reload: Reload | null;
 }
 
-/** What a channel works on: a charging station by core number, or an exit by its index in the exit list. */
-export type ChannelTarget = { kind: 'station'; id: number } | { kind: 'exit'; index: number };
+/** What a channel works on: a charging station by core number, an exit by its index in the exit list, or a carried health kit (#1558). */
+export type ChannelTarget = { kind: 'station'; id: number } | { kind: 'exit'; index: number } | { kind: 'kit' };
 /** A held interaction that completes `channelTicks` after `started` unless movement or a stun interrupts it. */
 export interface Channel { target: ChannelTarget; cell: number; started: Tick }
 export interface Transit { destination: number; origin: Point; arriveAt: Tick }
+/** A pending bleed (#1558): it drains into health at a fixed rate from `nextAt`; `credit` is the actor word of the last direct hitter. */
+export interface Bleed { pending: number; nextAt: Tick; credit: number | null }
 /** Another actor, by actor word. */
 export interface Aggression { source: number; expiresAt: Tick }
 
@@ -70,6 +74,8 @@ export interface Actor {
   transit: Transit | null;
   bot: boolean;
   aggression: Aggression | null;
+  /** Present only while bleeding. */
+  bleed?: Bleed;
   deadlines: Deadlines;
   /** Only the statuses that have a window. */
   statuses: Partial<Record<Status, Window>>;
@@ -96,7 +102,8 @@ export interface Entity { kind: EntityKind; id: number }
 export type BodyKind = 'actor' | 'item' | 'prop' | 'gate' | 'geometry' | 'container';
 export interface BodyRef extends Entity { kind: BodyKind }
 
-export interface Projectile { source: Entity; position: Point; velocity: Point; damage: number; activeFrom: Tick; expiresAt: Tick }
+/** `bleed` is the bleed part a hit adds, present only when positive (#1558). */
+export interface Projectile { source: Entity; position: Point; velocity: Point; damage: number; bleed?: number; activeFrom: Tick; expiresAt: Tick }
 export interface ProjectileEntry { id: number; projectile: Projectile }
 export type HookPhase =
   | { kind: 'flying'; position: Point; direction: Point; travelled: number }
@@ -337,12 +344,14 @@ export interface Tuning {
     specterCooldown: Tick;
     respawnTicks: Tick;
     hearing: { ticks: Tick; width: number; height: number; cellSize: number } | null;
+    /** Absent for content without bleed (#1558). `weapons` are in `WEAPONS` order. */
+    bleed?: { interval: Tick; perTick: number; weapons: [number, number, number, number]; melee: number } | null;
   };
   items: {
     dedicatedToolSlot?: boolean;
     reserveCapacity: [number, number, number] | null;
     drops: { groundCapacity: number; optionalBodyCapacity: number; bodyCapacity: number; dropReserve: number } };
-  interactions: { transitBase: number; transitPerUnit: number; channelTicks: number };
+  interactions: { transitBase: number; transitPerUnit: number; channelTicks: number; kitChannel?: boolean };
   hazards: {
     mine: { trigger: number; blast: number; damage: number; worldImpulse: number; actorImpulseLimit: number };
     turret: { range: number; cooldown: Tick; speed: number; damage: number; life: Tick };
@@ -390,9 +399,9 @@ export const SLOT_COUNT = 6;
 export const EQUIPMENT_WORDS = 4;
 export const INVENTORY_WORDS = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
-export const ACTOR_STRIDE = 95;
+export const ACTOR_STRIDE = 100;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
-export const PROJECTILE_STRIDE = 10;
+export const PROJECTILE_STRIDE = 11;
 export const HOOK_STRIDE = 9;
 export const GATE_STRIDE = 8;
 export const TRAP_STRIDE = 10;
@@ -501,7 +510,8 @@ function putLoot(w: Writer, loot: Loot): void {
   const start = w.length;
   if (loot.kind === 'accessKey') w.u32(0);
   else if (loot.kind === 'equipment') { w.u32(1); putEquipment(w, loot.equipment); }
-  else { w.u32(2); w.pick(FAMILIES, loot.family, 'family'); w.u32(loot.count); }
+  else if (loot.kind === 'ammo') { w.u32(2); w.pick(FAMILIES, loot.family, 'family'); w.u32(loot.count); }
+  else w.u32(3);
   w.padTo(start + LOOT_WORDS);
 }
 function putInventory(w: Writer, inv: Inventory): void {
@@ -528,6 +538,7 @@ function putActor(w: Writer, entry: ActorEntry): void {
   w.option(4, a.transit, t => { w.u32(t.destination); w.point(t.origin); w.u32(t.arriveAt); });
   w.flag(a.bot);
   w.option(2, a.aggression, g => { w.actor(g.source); w.u32(g.expiresAt); });
+  w.option(4, a.bleed ?? null, b => { w.raw(b.pending); w.u32(b.nextAt); w.option(1, b.credit, c => w.actor(c)); });
   w.u32(a.deadlines.skillReadyAt); w.u32(a.deadlines.weaponReadyAt); w.u32(a.deadlines.transitReadyAt);
   for (const status of STATUSES) w.option(2, a.statuses[status], win => { w.u32(win.activeFrom); w.u32(win.expiresAt); });
   if (w.length - start !== ACTOR_STRIDE) bad('actor width');
@@ -557,7 +568,7 @@ function putTrap(w: Writer, e: TrapEntry): void {
 function putStation(w: Writer, e: StationEntry): void { w.u32(e.id); w.pick(STATION_KINDS, e.station.kind, 'station kind'); w.point(e.station.position); }
 function putProjectile(w: Writer, e: ProjectileEntry): void {
   const p = e.projectile;
-  w.u32(e.id); w.entity(p.source); w.point(p.position); w.point(p.velocity); w.raw(p.damage); w.u32(p.activeFrom); w.u32(p.expiresAt);
+  w.u32(e.id); w.entity(p.source); w.point(p.position); w.point(p.velocity); w.raw(p.damage, p.bleed ?? 0); w.u32(p.activeFrom); w.u32(p.expiresAt);
 }
 function putHook(w: Writer, e: HookEntry): void {
   w.u32(e.id); w.actor(e.hook.owner);
@@ -575,7 +586,9 @@ function putContainer(w: Writer, e: ContainerEntry): void {
   w.u32(c.roll.labels.length);
   for (const label of c.roll.labels) text(label);
 }
-function putChannelTarget(w: Writer, t: ChannelTarget): void { if (t.kind === 'station') { w.u32(0); w.u32(t.id); } else { w.u32(1); w.u32(t.index); } }
+function putChannelTarget(w: Writer, t: ChannelTarget): void {
+  if (t.kind === 'station') { w.u32(0); w.u32(t.id); } else if (t.kind === 'exit') { w.u32(1); w.u32(t.index); } else { w.u32(2); w.u32(0); }
+}
 function putExits(w: Writer, exits: readonly Extraction[]): void { w.u32(exits.length); for (const x of exits) { w.point(x.position); w.u32(x.slots); } }
 function putTable<T>(w: Writer, rows: readonly T[], put: (row: T) => void): void { w.u32(rows.length); for (const row of rows) put(row); }
 
@@ -632,6 +645,9 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
       case 'tool':
         w.u32(3);
         break;
+      case 'cure':
+        w.u32(5);
+        break;
       case 'ammo':
         w.u32(4); w.pick(FAMILIES, item.family, 'family'); w.u32(item.count);
         break;
@@ -675,6 +691,8 @@ function putTuning(w: Writer, t: Tuning): void {
   });
   w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
   w.raw(t.interactions.transitBase, t.interactions.transitPerUnit); w.u32(t.interactions.channelTicks);
+  w.flag(t.interactions.kitChannel ?? false);
+  w.option(7, t.rules.bleed ?? null, b => { w.u32(b.interval); w.raw(b.perTick, ...b.weapons, b.melee); });
   const hz = t.hazards;
   w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);
   w.u32(hz.turret.cooldown);
@@ -900,6 +918,7 @@ function getLoot(r: Reader): Loot {
     if (tag === 0) return { kind: 'accessKey' };
     if (tag === 1) return { kind: 'equipment', equipment: getEquipment(r) };
     if (tag === 2) return { kind: 'ammo', family: r.pick(FAMILIES), count: r.u32() };
+    if (tag === 3) return { kind: 'bandage' };
     return r.fail('unknown loot tag');
   });
 }
@@ -921,6 +940,7 @@ function getActor(r: Reader): ActorEntry {
   const transit = r.option(4, () => ({ destination: r.u32(), origin: r.point(), arriveAt: r.u32() }));
   const bot = r.bool();
   const aggression = r.option(2, () => ({ source: r.actor(), expiresAt: r.u32() }));
+  const bleed = r.option(4, () => ({ pending: r.finite(), nextAt: r.u32(), credit: r.option(1, () => r.actor()) }));
   const deadlines = { skillReadyAt: r.u32(), weaponReadyAt: r.u32(), transitReadyAt: r.u32() };
   const statuses: Actor['statuses'] = {};
   for (const status of STATUSES) {
@@ -928,7 +948,7 @@ function getActor(r: Reader): ActorEntry {
     if (win) statuses[status] = win;
   }
   return { kind: id.kind, seat: id.seat, word, actor: { presence, kit, level, kills, hp, maxHp, shield, maxShield, aim, sneak, viewLag,
-    inventory, channel, respawnAt, transit, bot, aggression, deadlines, statuses } };
+    inventory, channel, respawnAt, transit, bot, aggression, ...(bleed ? { bleed } : {}), deadlines, statuses } };
 }
 // Keep the public decoded row's enumerable shape stable. Consumers that need the internal
 // building slot must read it directly or copy it explicitly, since spread and structuredClone omit it.
@@ -943,7 +963,8 @@ function getItem(r: Reader): GroundEntry {
   return { id, item: withBuilding(item, r.option(1, () => r.u32())) };
 }
 function getProjectile(r: Reader): ProjectileEntry {
-  return { id: r.u32(), projectile: { source: r.entity(), position: r.point(), velocity: r.point(), damage: r.finite(), activeFrom: r.u32(), expiresAt: r.u32() } };
+  const id = r.u32(), source = r.entity(), position = r.point(), velocity = r.point(), damage = r.finite(), bleed = r.finite();
+  return { id, projectile: { source, position, velocity, damage, ...(bleed > 0 ? { bleed } : {}), activeFrom: r.u32(), expiresAt: r.u32() } };
 }
 function getHook(r: Reader): HookEntry {
   const id = r.u32(), owner = r.actor(), tag = r.u32();
@@ -977,6 +998,7 @@ function getChannelTarget(r: Reader): ChannelTarget {
   const tag = r.u32();
   if (tag === 0) return { kind: 'station', id: r.u32() };
   if (tag === 1) return { kind: 'exit', index: r.u32() };
+  if (tag === 2) { r.skip(1); return { kind: 'kit' }; }
   return bad('channel target tag');
 }
 function getExits(r: Reader): Extraction[] {

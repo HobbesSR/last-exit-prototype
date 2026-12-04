@@ -323,6 +323,8 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     };
     match loot {
         Loot::AccessKey => true,
+        // Bots do not seek bandages (B-06 to B-08 are open).
+        Loot::Bandage => false,
         Loot::Ammo { family, .. } => carried_ammo_room(ctx, inventory, Some(family)),
         Loot::Equipment(source) => {
             let empty = inventory.slots[..items.ordinary_slot_count()]

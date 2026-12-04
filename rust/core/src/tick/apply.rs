@@ -8,12 +8,13 @@ use super::state::{
     GroundItem, Hook, HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId, State,
     Status, Tick, Trap, TrapId, WeaponKind, Window,
 };
-use super::vitals::{Damage, DamageKind, Settlement};
+use super::vitals::{Bleeding, Context, Damage, DamageKind, Settlement};
 use super::{AmmoFamily, actor_word, contest_score, ordered_sum};
 use super::{GateId, StationId, Target};
 
 const KILL_CREDIT_CONTEST: u64 = 0x6b69_6c6c_0000_0000;
 const AGGRESSION_CONTEST: u64 = 0x6167_6772_0000_0000;
+const BLEED_CREDIT_CONTEST: u64 = 0x626c_6564_0000_0000;
 const AGGRESSION_DURATION: Tick = 200;
 
 #[derive(Clone, Copy, Debug)]
@@ -21,6 +22,8 @@ pub enum VitalEffect {
     Damage(Damage),
     Heal(f64),
     Shield(f64),
+    /// End the target's bleed.
+    Cure,
 }
 
 impl VitalEffect {
@@ -29,6 +32,15 @@ impl VitalEffect {
         Self::Damage(Damage {
             source,
             kind: DamageKind::Direct,
+            amount,
+        })
+    }
+
+    /// A hit's bleed part from `source`: it adds to the target's pending bleed rather than damaging a layer.
+    pub fn bleed(source: Entity, amount: f64) -> Self {
+        Self::Damage(Damage {
+            source,
+            kind: DamageKind::Bleed,
             amount,
         })
     }
@@ -407,6 +419,7 @@ pub(super) fn merge<C, P>(
     state: &mut State,
     seed: u64,
     tick: Tick,
+    bleeding: Option<Bleeding>,
     effects: &mut Effects<C, P>,
 ) -> Vec<Elimination> {
     let mut incoming = BTreeMap::<ActorId, Incoming>::new();
@@ -418,9 +431,10 @@ pub(super) fn merge<C, P>(
         match effect {
             VitalEffect::Heal(n) => target.settlement.heal.push(n),
             VitalEffect::Shield(n) => target.settlement.shield.push(n),
+            VitalEffect::Cure => target.settlement.cure = true,
             VitalEffect::Damage(damage) => {
                 target.settlement.add(damage);
-                if damage.amount > 0.0 {
+                if damage.amount > 0.0 && damage.kind == DamageKind::Direct {
                     target.hitters.insert(damage.source);
                 }
             }
@@ -429,18 +443,44 @@ pub(super) fn merge<C, P>(
     let mut eliminated = Vec::new();
     for (id, delta) in incoming {
         let actor = state.actors.get_mut(&id).expect("active actor");
-        actor.vitals.settle(&delta.settlement);
+        let context = Context {
+            now: tick,
+            // Only a contestant bleeds, and only where content has bleed.
+            bleeding: bleeding.filter(|_| id.kind == ActorKind::Contestant),
+            credit: bleeding
+                .and_then(|_| ranked_hitter(seed, tick, BLEED_CREDIT_CONTEST, id, &delta.hitters)),
+        };
+        let settled = actor.vitals.settle(&delta.settlement, &context);
         if let Some(source) = ranked_hitter(seed, tick, AGGRESSION_CONTEST, id, &delta.hitters) {
             actor.aggression = Some(Aggression {
                 source,
                 expires_at: tick.saturating_add(AGGRESSION_DURATION),
             });
         }
-        if actor.vitals.depleted() {
+        if settled.depleted {
+            actor.vitals.cure();
             eliminated.push(Elimination {
                 actor: id,
                 hitters: delta.hitters,
             });
+        }
+    }
+    if let Some(rules) = bleeding {
+        // After the tick's hits and before statuses: each bleeding actor's pool drains when its time comes.
+        let dead: BTreeSet<_> = eliminated.iter().map(|death| death.actor).collect();
+        for (&id, actor) in state.actors.iter_mut() {
+            if actor.presence != Presence::Active || dead.contains(&id) {
+                continue;
+            }
+            let Some(credit) = actor.vitals.bleed.map(|held| held.credit) else {
+                continue;
+            };
+            if actor.vitals.bleed_out(tick, rules) {
+                eliminated.push(Elimination {
+                    actor: id,
+                    hitters: credit.map(Entity::Actor).into_iter().collect(),
+                });
+            }
         }
     }
 

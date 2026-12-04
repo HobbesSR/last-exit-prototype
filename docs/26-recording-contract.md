@@ -43,6 +43,13 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 32: bleed, bandage and the kit channel in core state (#1558)
+
+Schema 32 records an actor's pending bleed (`bleed`: `pending`, `nextAt` and the `credit` actor), a projectile's bleed
+part (`bleed`), the bandage as a ground loot kind (`bandage`) and the health kit as a channel target (`kit`). Each of
+these is present only when it is in use, so under content without bleed, decoded state, changes and frames are what
+schema 31 wrote. The core adapter is 76. The live wire stays at 18, since frames don't carry bleed yet (#1558 step 3).
+
 ## Schema 31: per-exit slots and channels in stored frames (#1538)
 
 A room stores the frames it projects, so #1538's client step changes the stored frame shape and takes schema 31

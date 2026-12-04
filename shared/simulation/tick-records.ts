@@ -73,6 +73,8 @@ function lootFields(loot: Loot): Record<string, unknown> {
     case 'accessKey': return { kind: 'access' };
     case 'ammo': return { kind: 'ammo', family: loot.family, count: loot.count };
     case 'equipment': return equipmentFields(loot.equipment);
+    // The frame's ground-item kinds do not carry a bandage yet; the client step (#1558) names it.
+    case 'bandage': return { kind: 'bandage' };
   }
 }
 const carriedOf = (c: CarriedItem): InventoryItem => ({ ...equipmentFields(c.equipment), instanceId: c.id, lineageId: c.lineage }) as InventoryItem;
@@ -117,6 +119,8 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
 function channelOf(ctx: Context, c: Actor['channel']): PlayerChannel | null {
   if (!c) return null;
   const span = { started: c.started, until: c.started + ctx.channelTicks };
+  // A kit channel has no player-record field yet; the client step (#1558) adds one.
+  if (c.target.kind === 'kit') return null;
   if (c.target.kind === 'exit') return { exit: c.target.index, ...span };
   const station = ctx.ids.stations[c.target.id];
   return station?.kind === 'charging' ? { station: station.id, ...span } : null;

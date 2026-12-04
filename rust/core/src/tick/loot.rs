@@ -94,6 +94,7 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
             Some(equipment(EquipmentKind::Stack { kind, count: 1 }, 1))
         }
         ItemTuning::Tool => None,
+        ItemTuning::Cure => Some(Loot::Bandage),
         ItemTuning::Ammo { family, count } => Some(Loot::Ammo {
             family: *family,
             count: *count,

@@ -51,7 +51,9 @@ use std::slice;
 /// 71: ammo families/weapon rename, `ammo` item kind, `ammo-canister` variant, and authored catalogue order (#1487, #1463 batch).
 /// 75: channels replace charging (17.8 LR11, LR12, #1538): `Actor.channel`, an exit list with per-exit slots, whole-charge
 /// batteries with a `capacity`, `channel_ticks` in the interaction rules, and `ChannelStarted` and `ChannelStopped` facts.
-pub const ADAPTER_VERSION: u32 = 75;
+/// 76: bleed, the bandage and the channelled health kit (#1558, 17.8 LR9, LR10): `Vitals.bleed`, `Projectile.bleed`, the
+/// `Bandage` loot and `Cure` item kinds, the `Kit` channel target, and `kit_channel` and `bleed` in the setup's tuning.
+pub const ADAPTER_VERSION: u32 = 76;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

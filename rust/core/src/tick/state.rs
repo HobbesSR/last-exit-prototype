@@ -181,6 +181,8 @@ pub struct Projectile {
     pub position: Point,
     pub velocity: Point,
     pub damage: f64,
+    /// The bleed part a hit adds (17.8 LR9, LR10); zero for a shot that does not bleed.
+    pub bleed: f64,
     pub active_from: Tick,
     pub expires_at: Tick,
 }
@@ -259,11 +261,13 @@ pub struct Extraction {
     pub slots: u32,
 }
 
-/// What a channel works on: a charging station, or the exit at an index into `State::exits`.
+/// What a channel works on: a charging station, the exit at an index into `State::exits`, or a carried health kit.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ChannelTarget {
     Station(StationId),
     Exit(u32),
+    /// A health kit (#1558): the channel's `cell` is the carried kit it will spend. It has no reach.
+    Kit,
 }
 
 /// A held interaction that completes `channel_ticks` after `started` unless something interrupts it (17.8 LR12).

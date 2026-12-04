@@ -18,11 +18,22 @@ pub struct ItemRules {
     pub reloading: Option<ReloadTuning>,
     pub drops: DropTuning,
     pub dedicated_tool_slot: bool,
+    /// A medkit channels for `channel_ticks` and heals and ends bleeding on completion, instead of healing at once
+    /// (#1558).
+    pub kit_channel: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum ItemIntent {
-    Utility { actor: ActorId, kind: Utility },
+    Utility {
+        actor: ActorId,
+        kind: Utility,
+    },
+    /// Start channelling the carried medkit `cell`.
+    Kit {
+        actor: ActorId,
+        cell: ItemId,
+    },
     Drop(DropRequest),
 }
 
@@ -239,10 +250,24 @@ impl ItemRules {
             && let EquipmentKind::Stack { kind, count } = item.equipment.kind
             && count > 0
             && match kind {
+                Utility::Medkit if self.kit_channel => actor.vitals.hurt(),
                 Utility::Medkit => actor.vitals.health.short(),
                 Utility::Shield => actor.vitals.shield.short(),
             }
         {
+            if self.kit_channel && kind == Utility::Medkit {
+                // The kit is spent when the channel completes, and pressing again during it does nothing.
+                let channelling = actor
+                    .channel
+                    .is_some_and(|channel| channel.target == ChannelTarget::Kit);
+                if !channelling && !stunned {
+                    intents.push(ItemIntent::Kit {
+                        actor: id,
+                        cell: item.id,
+                    });
+                }
+                return false;
+            }
             inventory.use_utility(slot as usize, kind, count);
             writes.weapon_ready_at.insert(
                 id,
@@ -254,7 +279,7 @@ impl ItemRules {
         input.attack
     }
 
-    pub fn resolve_into<C: From<ItemClaim>>(
+    pub fn resolve_into<C: From<ItemClaim> + From<Channel>>(
         &self,
         view: &ResolveView<'_>,
         intents: impl Iterator<Item = ItemIntent>,
@@ -263,6 +288,15 @@ impl ItemRules {
         for intent in intents {
             match intent {
                 ItemIntent::Drop(request) => effects.placements.push(request),
+                ItemIntent::Kit { actor, cell } => effects.claims.push((
+                    actor,
+                    Channel {
+                        target: ChannelTarget::Kit,
+                        cell,
+                        started: view.start.tick,
+                    }
+                    .into(),
+                )),
                 ItemIntent::Utility { actor, kind } => {
                     let effect = match kind {
                         Utility::Medkit => {
@@ -314,6 +348,8 @@ impl ItemRules {
                                 ..
                             })
                         ))
+                    // Only a bleeding contestant takes a bandage.
+                    && (!matches!(item.loot, Loot::Bandage) || record.vitals.bleed.is_some())
                     && distance(origin, position) < REACH
             };
             for i in grid.at(origin[0], origin[1]) {
@@ -332,6 +368,46 @@ impl ItemRules {
                 }
             }
         }
+    }
+
+    /// A kit channel reaching its end: if its holder is still hurt or bleeding and still carries the kit, spend one,
+    /// heal, end the bleed and start the cooldown; otherwise stop without spending.
+    pub(super) fn finish_kit(
+        &self,
+        record: &mut Actor,
+        actor: ActorId,
+        channel: Channel,
+        tick: Tick,
+        commit: &mut Commit,
+    ) {
+        let slot = record
+            .inventory
+            .slots
+            .iter()
+            .position(|item| item.is_some_and(|item| item.id == channel.cell));
+        let count = slot.and_then(|slot| match record.inventory.slots[slot]?.equipment.kind {
+            EquipmentKind::Stack {
+                kind: Utility::Medkit,
+                count,
+            } => Some(count),
+            _ => None,
+        });
+        let (Some(slot), Some(count), true) = (slot, count, record.vitals.hurt()) else {
+            commit.facts.push(Fact::ChannelStopped {
+                actor,
+                target: channel.target,
+            });
+            return;
+        };
+        let kit = self.catalogue.consumable(Utility::Medkit);
+        record.inventory.use_utility(slot, Utility::Medkit, count);
+        record.vitals.heal(kit.amount);
+        record.vitals.cure();
+        record.deadlines.weapon_ready_at = tick.saturating_add(kit.cooldown);
+        commit.facts.push(Fact::UtilityUsed {
+            actor,
+            utility: Utility::Medkit,
+        });
     }
 
     pub(super) fn explicit_candidates(
@@ -503,6 +579,22 @@ impl ItemRules {
         let Some(&item) = state.items.get(&claim.item) else {
             return false;
         };
+        if item.loot == Loot::Bandage {
+            // Consumed where it lies, by a bleeding contestant only; it heals nothing.
+            let record = state.actors.get_mut(&actor).expect("claimant");
+            if record.vitals.bleed.is_none() {
+                return false;
+            }
+            record.vitals.cure();
+            state.items.remove(&claim.item);
+            commit.lifecycle.push(Lifecycle::RemoveItem(claim.item));
+            commit.facts.push(Fact::Pickup {
+                actor,
+                item: claim.item,
+                count: 1,
+            });
+            return true;
+        }
         let mut draft = state.actors[&actor].inventory;
         if state.actors[&actor].bot
             && draft.has_cell()

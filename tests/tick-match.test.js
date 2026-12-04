@@ -339,3 +339,31 @@ test('a rejected setup reports the Rust CodecError reason and word offset throug
     );
   } finally { disposePhysics(s); }
 });
+
+test('content-bleed-1 builds a setup the core accepts, and a gladiator strike leaves a decoded bleed', async () => {
+  const { map } = arena({ cols: 6, rows: 4, seed: 11, spawns: [{ x: 150, y: 300 }, { x: 200, y: 300 }], hunterSpawns: [{ x: 1000, y: 300 }] });
+  const content = contentById('content-bleed-1');
+  assert.ok(content.itemIds.includes('bandage') && content.kitChannel && content.bleed);
+  const s = await createGame(11, map, { ...structuredClone(content), roster: { contestants: ['C0', 'C1'], gladiators: [{ name: 'G', kit: 'warden' }] } });
+  let match;
+  try {
+    const [c0, c1, g] = s.players;
+    Object.assign(c0, { x: 500, y: 300 });
+    Object.assign(c1, { x: 150, y: 500 });
+    Object.assign(g, { x: 530, y: 300 });
+    const { setup, ids } = matchSetup(s);
+    assert.deepEqual(setup.tuning.rules.bleed, { interval: 10, perTick: 2, melee: 10, weapons: [6, 3, 2, 2] });
+    assert.equal(setup.tuning.interactions.kitChannel, true);
+    assert.ok(setup.tuning.catalogue.some(item => item.kind === 'cure' && item.id === 'bandage'));
+    match = new TickMatch(s, setup, ids);
+    const [victim, striker] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
+    assert.equal(match.snapshot().state.actors.find(a => a.word === victim).actor.bleed, undefined, 'no key until it bleeds');
+    const command = { type: 'command', command: { actor: striker, source: 'player', tick: 1, seq: 1, input: { ...emptyInput(), attack: true, aim: Math.PI } } };
+    assert.deepEqual(match.submit(1, [command]), [true]);
+    let bleed;
+    for (let i = 0; i < 3 && !bleed; i++) { match.step(); bleed = match.snapshot().state.actors.find(a => a.word === victim).actor.bleed; }
+    assert.ok(bleed, 'the struck contestant bleeds');
+    assert.equal(bleed.credit, striker);
+    assert.ok(bleed.pending > 0 && bleed.nextAt > 1);
+  } finally { match?.dispose(); disposePhysics(s); }
+});

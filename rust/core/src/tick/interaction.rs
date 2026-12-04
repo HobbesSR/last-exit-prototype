@@ -136,6 +136,12 @@ pub enum InteractionClaim {
     Container(ContainerId),
 }
 
+impl From<Channel> for InteractionClaim {
+    fn from(channel: Channel) -> Self {
+        Self::StartChannel(channel)
+    }
+}
+
 impl From<ItemClaim> for InteractionClaim {
     fn from(claim: ItemClaim) -> Self {
         Self::Item(claim)
@@ -205,6 +211,8 @@ impl InteractionRules {
                             (station.position, CHARGE_REACH)
                         }),
                     ),
+                    // A kit channel needs a carried medkit and something to mend; it has no reach.
+                    ChannelTarget::Kit => (kit_usable(actor, channel.cell), None),
                     ChannelTarget::Exit(index) => (
                         actor.inventory.slots.iter().flatten().any(|item| {
                             matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge >= 1)
@@ -217,12 +225,16 @@ impl InteractionRules {
                             .map(|exit| (exit.position, EXTRACTION_REACH)),
                     ),
                 };
-                let still = range.map(|(at, reach)| {
-                    (
-                        distance(origin, at),
-                        distance(origin, at) < reach && current.line_clear(origin, at),
-                    )
-                });
+                let still = if channel.target == ChannelTarget::Kit {
+                    Some((0.0, true))
+                } else {
+                    range.map(|(at, reach)| {
+                        (
+                            distance(origin, at),
+                            distance(origin, at) < reach && current.line_clear(origin, at),
+                        )
+                    })
+                };
                 let allowed = held
                     && still.is_some_and(|(_, near)| near)
                     && view
@@ -533,7 +545,9 @@ impl InteractionRules {
                 charging.stops.push((actor, channel));
             } else if stage.tick.saturating_sub(channel.started) >= self.channel_ticks {
                 match channel.target {
-                    ChannelTarget::Station(_) => charging.completions.push((actor, channel)),
+                    ChannelTarget::Station(_) | ChannelTarget::Kit => {
+                        charging.completions.push((actor, channel))
+                    }
                     ChannelTarget::Exit(exit) => extraction.push((actor, exit, distance)),
                 }
             }
@@ -753,6 +767,7 @@ impl InteractionRules {
     pub(super) fn charge(
         &self,
         state: &mut State,
+        tick: Tick,
         changes: ChargeChanges,
         items: &ItemRules,
         commit: &mut Commit,
@@ -779,10 +794,16 @@ impl InteractionRules {
             if !state.active(actor) {
                 continue;
             }
-            let ChannelTarget::Station(station) = channel.target else {
-                continue;
-            };
             let record = state.actors.get_mut(&actor).expect("channelling actor");
+            let station = match channel.target {
+                ChannelTarget::Station(station) => station,
+                ChannelTarget::Kit => {
+                    record.channel = None;
+                    items.finish_kit(record, actor, channel, tick, commit);
+                    continue;
+                }
+                ChannelTarget::Exit(_) => continue,
+            };
             record.channel = None;
             let capacity = items.catalogue.battery_capacity();
             if let Some(amount) =
@@ -818,6 +839,7 @@ impl InteractionRules {
                         .is_some_and(|exit| exit.slots > 0)
                         && fewest_charges(record).is_some()
                 }
+                ChannelTarget::Kit => kit_usable(record, channel.cell),
             };
             if valid {
                 record.channel = Some(channel);
@@ -835,6 +857,21 @@ pub(super) struct ChargeChanges {
     starts: BTreeMap<ActorId, Channel>,
     stops: Vec<(ActorId, Channel)>,
     completions: Vec<(ActorId, Channel)>,
+}
+
+/// Whether the carried kit `cell` is a medkit, and its holder is hurt or bleeding.
+pub(super) fn kit_usable(actor: &Actor, cell: ItemId) -> bool {
+    actor.vitals.hurt()
+        && actor.inventory.slots.iter().flatten().any(|item| {
+            item.id == cell
+                && matches!(
+                    item.equipment.kind,
+                    EquipmentKind::Stack {
+                        kind: Utility::Medkit,
+                        count: 1..
+                    }
+                )
+        })
 }
 
 /// The carried cell holding the fewest whole charges, at least one: ties go to the lowest item ID (every battery

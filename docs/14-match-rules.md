@@ -321,6 +321,30 @@ projectile with deterministic angular spread and has a faster cadence and shorte
 Both draw from the same automatic reserve. Weapon pickups and HUD slots show one to five pips beside
 their tier colours. The default `content-15` (#1531) adopts it; `content-14` selected the original three models at tier 1.
 
+### Bleed and healing loot (#1558, opt-in)
+
+`content-bleed-1` opts into bleed, the bandage and the channelled health kit over `content-16` (F-23,
+[17.8](17.8-loot-rework.md#stage-7-answers-corey-2026-12-04)). The default content has none of it.
+- **Bleed.** A weapon projectile or a gladiator's melee hit carries a bleed part beside its direct damage. On a
+  contestant it joins a pending pool, which stacks and drains into health at a fixed rate, past the shield. If the
+  shield absorbed any of a tick's direct damage, that tick's bleed is lost. A gladiator takes the bleed part at once as
+  direct damage, so it never bleeds. A bleed tick can eliminate. The kill goes to the last actor that dealt the
+  contestant direct damage, even damage the shield absorbed whole, since Corey's rule names the kind of damage and not
+  where it landed. It goes to nobody if that damage came from a trap or hazard. Traps, hazards and skills carry no
+  bleed.
+- **Bandage.** It is picked up where it lies, only by a contestant who is bleeding. It ends the bleed, heals nothing
+  and takes no slot. It rolls from loot tables like any `consumable` and `health` item.
+- **Health kit.** Fire/use with the medkit selected starts a channel (3 s) instead of healing at once. It can start
+  while the contestant is hurt or bleeding, even at full health. Movement and stun interrupt it, as at a charger, and
+  so does the kit leaving the inventory. Starting it while channelling at a charger or an exit replaces that channel,
+  as any new channel does. On completion it spends one kit, heals 40 and ends the bleed; if the
+  contestant is no longer hurt or bleeding, it ends without spending. Shields stay instant.
+- **Placeholders.** Bleed ticks every 10 ticks for 2. Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
+  and melee 10. These are generous stand-ins (17.8 "Still open").
+
+The client doesn't show bleed, the bandage or the kit's channel yet (#1558 step 3), and bots don't seek bandages
+(B-06).
+
 `content-15` also replaces three non-weapon definitions' tiers (`MatchContent.itemTiers`): medkit 1, shield 3 and
 battery 3 (Corey's playtest, [17.8](17.8-loot-rework.md#playtest-feedback-corey-2026-12-03)). A tier-3 item never comes from
 the `starter` table, so shields and batteries come from `general` draws, which favour higher tiers farther right.
