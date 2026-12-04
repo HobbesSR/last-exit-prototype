@@ -360,7 +360,7 @@ test('an opt-in replay restores an SMG and its quality by content ID', async t =
   const items = [{ id: 'authored-smg', kind: 'weapon', weaponType: 'smg', quality: 4, x: 300, y: 350 }];
   const { archive } = await openingArchive(t, { items, content: contentById('content-weapons-1') });
   assert.equal(archive.contentId, 'content-weapons-1');
-  assert.equal(archive.schema, 31);
+  assert.equal(archive.schema, SCHEMA);
   const match = await reconstructReplayStart(archive);
   t.after(() => match.dispose());
   assert.deepEqual(match.recordingSetup(), archive.setup);
