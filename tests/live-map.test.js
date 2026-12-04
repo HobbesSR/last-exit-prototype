@@ -33,7 +33,7 @@ test('live sites allow charging, extraction, and safe hunter redeployment', asyn
   press(contestant, { interact: true });
   for (let i = 0; i < game.content.channelTicks; i++) step(game);
   assert.equal(now(game, contestant).status, 'escaped');
-  assert.equal(stateOf(game).slots, game.content.exitSlots - 1);
+  assert.equal(stateOf(game).slots, game.content.exitSlots * map.exits.length - 1, 'one slot of three single-slot exits is spent');
   assert.equal(now(game, hunter).status, 'active');
   // On a station, to the engine's single-precision positions.
   assert.ok(map.stations.some(site => distance(now(game, hunter), site) < 0.01));
