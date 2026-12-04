@@ -421,6 +421,7 @@ mod tests {
         BodyId, BodySpec, CarriedItem, Combat, Deadlines, Equipment, Event, Extraction, Fact,
         Inventory, Scenario, Station, Tick, Window,
     };
+    use crate::tick::{Pool, Vitals};
     use std::rc::Rc;
 
     fn gladiator_id(seat: u32) -> ActorId {
@@ -443,10 +444,7 @@ mod tests {
             kit: None,
             level: 1,
             kills: 0,
-            hp: 100.0,
-            max_hp: 100.0,
-            shield: 0.0,
-            max_shield: 75.0,
+            vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 75.0)),
             aim: 0.0,
             sneak: false,
             view_lag: 0,

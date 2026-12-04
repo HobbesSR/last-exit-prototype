@@ -103,7 +103,14 @@ fn death_drops_are_placed_and_the_dead_are_removed() {
     add_actor(&mut scenario, A, 25.0);
     add_actor(&mut scenario, C, 300.0);
     add_actor(&mut scenario, B, 0.0);
-    scenario.state.actors.get_mut(&A).unwrap().hp = 10.0;
+    scenario
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .vitals
+        .health
+        .current = 10.0;
     scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
     let dropped = ItemId(30);
     scenario.state.actors.get_mut(&A).unwrap().inventory.slots[0] = Some(CarriedItem {

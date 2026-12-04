@@ -4,7 +4,7 @@ const TRAP: TrapId = TrapId(1);
 
 fn add_actor(scenario: &mut Scenario, id: ActorId, position: Point, hp: f64) {
     let mut record = actor(Presence::Active);
-    record.hp = hp;
+    record.vitals.health.current = hp;
     scenario.state.actors.insert(id, record);
     let mut spec = body(position[0]);
     spec.params.pose[1] = position[1];
@@ -64,7 +64,7 @@ fn flame_warns_then_fires_but_only_damages_on_interval() {
     assert!(!hit(&game.step(&rules).unwrap(), A));
     assert!(!hit(&game.step(&rules).unwrap(), A));
     assert!(hit(&game.step(&rules).unwrap(), A));
-    assert_eq!(game.state().actors[&A].hp, 84.0);
+    assert_eq!(game.state().actors[&A].vitals.health.current, 84.0);
 }
 
 #[test]

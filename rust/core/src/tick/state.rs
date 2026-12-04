@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::inventory::{Inventory, Loot};
+use super::vitals::Vitals;
 
 pub type Tick = u32;
 pub type Point = [f64; 2];
@@ -120,10 +121,7 @@ pub struct Actor {
     pub kit: Option<Kit>,
     pub level: u8,
     pub kills: u32,
-    pub hp: f64,
-    pub max_hp: f64,
-    pub shield: f64,
-    pub max_shield: f64,
+    pub vitals: Vitals,
     pub aim: f64,
     pub sneak: bool,
     pub view_lag: Tick,

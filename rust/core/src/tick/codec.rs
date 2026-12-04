@@ -609,10 +609,10 @@ fn put_actor(w: &mut Vec<f64>, id: ActorId, actor: &Actor) {
     w.int(actor.level);
     w.int(actor.kills);
     w.extend([
-        actor.hp,
-        actor.max_hp,
-        actor.shield,
-        actor.max_shield,
+        actor.vitals.health.current,
+        actor.vitals.health.max,
+        actor.vitals.shield.current,
+        actor.vitals.shield.max,
         actor.aim,
     ]);
     w.flag(actor.sneak);
@@ -706,10 +706,7 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
         kit,
         level,
         kills,
-        hp,
-        max_hp,
-        shield,
-        max_shield,
+        vitals: Vitals::new(Pool::new(hp, max_hp), Pool::new(shield, max_shield)),
         aim,
         sneak,
         view_lag,

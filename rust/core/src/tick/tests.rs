@@ -118,10 +118,7 @@ fn actor(presence: Presence) -> Actor {
         kit: None,
         level: 1,
         kills: 0,
-        hp: 90.0,
-        max_hp: 100.0,
-        shield: 0.0,
-        max_shield: 15.0,
+        vitals: Vitals::new(Pool::new(90.0, 100.0), Pool::new(0.0, 15.0)),
         aim: 0.0,
         sneak: false,
         view_lag: 0,
@@ -210,29 +207,11 @@ fn apply_merges_simultaneous_hits_and_status_before_survivor_claims() {
         let b = Entity::Actor(B);
         TestEffects {
             vitals: vec![
-                (
-                    A,
-                    VitalEffect::Damage {
-                        source: b,
-                        amount: 115.0,
-                    },
-                ),
+                (A, VitalEffect::direct(b, 115.0)),
                 (A, VitalEffect::Heal(25.0)),
-                (
-                    B,
-                    VitalEffect::Damage {
-                        source: a,
-                        amount: 90.0,
-                    },
-                ),
+                (B, VitalEffect::direct(a, 90.0)),
                 (A, VitalEffect::Shield(35.0)),
-                (
-                    C,
-                    VitalEffect::Damage {
-                        source: b,
-                        amount: 17.0,
-                    },
-                ),
+                (C, VitalEffect::direct(b, 17.0)),
                 (C, VitalEffect::Heal(25.0)),
                 (C, VitalEffect::Shield(35.0)),
             ],
@@ -327,8 +306,8 @@ fn apply_merges_simultaneous_hits_and_status_before_survivor_claims() {
             },
         ],
     );
-    assert_eq!(game.state().actors[&C].hp, 98.0);
-    assert_eq!(game.state().actors[&C].shield, 0.0);
+    assert_eq!(game.state().actors[&C].vitals.health.current, 98.0);
+    assert_eq!(game.state().actors[&C].vitals.shield.current, 0.0);
     assert!(
         !game.state().actors[&C]
             .statuses

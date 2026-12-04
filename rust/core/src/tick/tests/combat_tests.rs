@@ -9,7 +9,7 @@ const D: ActorId = ActorId {
 
 fn add(scenario: &mut Scenario, id: ActorId, x: f64, hp: f64, kit: Option<Kit>) {
     let mut record = actor(Presence::Active);
-    record.hp = hp;
+    record.vitals.health.current = hp;
     record.kit = kit;
     scenario.state.actors.insert(id, record);
     scenario.body(BodyId::Actor(id), body(x));
@@ -125,7 +125,11 @@ fn firing_tick_and_lethal_melee_trade_both_award_credit() {
     );
     let gladiator = &game.state().actors[&B];
     assert_eq!(
-        (gladiator.level, gladiator.max_hp, gladiator.hp),
+        (
+            gladiator.level,
+            gladiator.vitals.health.max,
+            gladiator.vitals.health.current
+        ),
         (2, 120.0, 45.0)
     );
     assert_eq!(gladiator.presence, Presence::Pending);
@@ -189,7 +193,7 @@ fn lethal_first_contact_consumes_shot_while_both_warden_casts_land() {
             expires_at: 24
         }
     );
-    assert_eq!(game.state().actors[&B].hp, 100.0);
+    assert_eq!(game.state().actors[&B].vitals.health.current, 100.0);
     assert!(game.state().projectiles.is_empty());
 }
 
@@ -320,7 +324,7 @@ fn rewind_uses_historical_target_and_gate_with_current_caster() {
         assert!(has(&tick, Fact::WardenPulsed { actor: B }));
         assert_eq!(has(&tick, hit_target(B, A)), gate_open);
         assert_eq!(
-            game.state().actors[&A].hp,
+            game.state().actors[&A].vitals.health.current,
             if gate_open { 27.0 } else { 50.0 }
         );
     }
@@ -602,7 +606,10 @@ fn geometry_beats_a_later_actor_while_an_earlier_actor_wins_and_an_equal_time_ti
     let blocks = |x: f64| {
         let (game, tick) = lane(x, vec![(wall(50.0), true)], vec![], thrown());
         assert!(game.state().projectiles.is_empty());
-        (has(&tick, hit_target(A, C)), game.state().actors[&C].hp)
+        (
+            has(&tick, hit_target(A, C)),
+            game.state().actors[&C].vitals.health.current,
+        )
     };
     assert_eq!(blocks(70.0), (false, 90.0), "the wall comes first");
     assert_eq!(
@@ -706,7 +713,7 @@ fn solved_actor_motion_into_a_shot_causes_a_hit_and_consumes_the_projectile() {
         let tick = game.step(&Combat::default()).unwrap();
         (
             has(&tick, hit_target(A, C)),
-            game.state().actors[&C].hp,
+            game.state().actors[&C].vitals.health.current,
             game.state().projectiles.is_empty(),
         )
     };
@@ -736,7 +743,7 @@ fn projectiles_use_role_specific_hit_radii_in_the_live_tick() {
             let tick = game.step(&Combat::default()).unwrap();
             (
                 has(&tick, hit_target(A, target)),
-                game.state().actors[&target].hp,
+                game.state().actors[&target].vitals.health.current,
                 game.state().projectiles.is_empty(),
             )
         };

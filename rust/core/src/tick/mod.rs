@@ -27,6 +27,15 @@ mod rewind;
 mod solve;
 mod state;
 mod sweep;
+mod vitals;
+
+/// Sum in a fixed order (ascending, by `total_cmp`), so a merged total does not depend on the order its effects
+/// arrived in. Every additive merge uses it (27.2).
+pub(super) fn ordered_sum(amounts: &[f64]) -> f64 {
+    let mut sorted = amounts.to_vec();
+    sorted.sort_unstable_by(f64::total_cmp);
+    sorted.into_iter().sum()
+}
 
 pub use apply::{
     ActorArrival, Commit, Effects, Elimination, Event, EventPoint, Fact, HookRelease, Lifecycle,
@@ -63,6 +72,7 @@ pub use solve::{
     Tether,
 };
 pub use state::*;
+pub use vitals::{Damage, DamageKind, Pool, Vitals};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

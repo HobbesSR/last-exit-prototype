@@ -26,7 +26,7 @@ fn rider(scenario: &mut Scenario, id: ActorId, destination: StationId, arrive_at
 fn pending_gladiator(scenario: &mut Scenario, id: ActorId, due: Tick) {
     let mut record = actor(Presence::Pending);
     record.respawn_at = Some(due);
-    record.hp = 0.0;
+    record.vitals.health.current = 0.0;
     scenario.state.actors.insert(id, record);
     scenario.body(BodyId::Actor(id), body(0.0));
 }
