@@ -418,8 +418,11 @@ function readFreeSpaceTile(map: CollisionMap, box: Box, clearance: World, cacheT
   doors?: ReturnType<typeof widenedDoors>, reuse?: FreeTileReuse): FreeTile {
   const cache = cacheOf(map), key = `${box.x},${box.y},${box.w},${box.h}@${clearance}`;
   // Revision callers visit every tile to collect its current key, even if this map was used before.
-  const inputs = reuse && tileInputs(map, box, clearance, cache.buckets, doors ?? widenedDoors(map, clearance));
-  const restored = inputs && reuse?.(box, inputs);
+  let inputs: ReturnType<typeof tileInputs> | undefined, restored: FreeTile | undefined;
+  if (reuse) {
+    inputs = tileInputs(map, box, clearance, cache.buckets, doors ?? widenedDoors(map, clearance));
+    restored = reuse(box, inputs);
+  }
   const kept = cache.tiles.get(key)
     ?? cache.packed.reduce<FreeTile | undefined>((found, packed) => found ?? unpackTile(packed, box, clearance), undefined)
     ?? restored;
@@ -427,7 +430,7 @@ function readFreeSpaceTile(map: CollisionMap, box: Box, clearance: World, cacheT
     if (cacheTile) cache.tiles.set(key, kept);
     return kept;
   }
-  const selected = inputs || tileInputs(map, box, clearance, cache.buckets, doors ?? widenedDoors(map, clearance));
+  const selected = inputs ?? tileInputs(map, box, clearance, cache.buckets, doors ?? widenedDoors(map, clearance));
   const { reach, window, ground } = selected;
   const blocked = selected.obstacles.map(i => shapeOf(map.obstacles[i]!));
   const eroded = erodedRings([rect(window.x, window.y, window.w, window.h)], ground, blocked, clearance);

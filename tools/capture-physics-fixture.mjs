@@ -20,13 +20,14 @@ if (!checkpoint) throw new Error('Name the checkpoint: --checkpoint=<name>');
 const cacheDir = process.argv.find(a => a.startsWith('--navigation-cache='))?.slice('--navigation-cache='.length);
 if (cacheDir === '') throw new Error('Name a directory: --navigation-cache=<dir>');
 if (cacheDir) mkdirSync(cacheDir, { recursive: true });
+const cacheCore = cacheDir ? await initCore() : undefined;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
 function prepareFor(seed) {
   if (!cacheDir) return;
-  return async map => {
+  return map => {
     const file = join(cacheDir, `${seed}-${map.width}x${map.height}.tiles`);
-    const { pointer, release } = prepareTileRevisionNavigation(await initCore(), map, file);
+    const { pointer, release } = prepareTileRevisionNavigation(cacheCore, map, file);
     return { map, navigation: pointer, release };
   };
 }

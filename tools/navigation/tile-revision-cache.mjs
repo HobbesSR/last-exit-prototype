@@ -81,6 +81,9 @@ export function writeTileRevision(file, revision) {
 }
 
 export function packTileRevisionNavigation(map, layers) {
+  if (!Number.isInteger(map.width) || !Number.isInteger(map.height)) {
+    throw new RangeError('Compact navigation requires integral map bounds');
+  }
   return layers.map((layer, index) =>
     packRuntimeNavigation(map, [layer], { compact: true, includeGraph: index === 0 }));
 }
