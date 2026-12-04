@@ -582,6 +582,10 @@ The arenas themselves are regenerated after a significant map batch, as a physic
 Map diversity stays covered by `slow/live-map.test.js`, which routes bots to completion over generated
 chain maps. The fixture records its content and rules version, and the fast test checks both first;
 see [14](14-match-rules.md) for the content and [26](26-recording-contract.md) for the version decisions.
+A bot-behaviour recapture carries continuity evidence: `node tools/compare-physics-fixture.mjs <old> <new>` (the
+scripted trace unchanged) and `node tools/fixture-bot-escapes.mjs` (who escaped, through which exits, and how each
+stored match ended). Two matches are a thin sample for a bot change that could thin escapes, so the same tool's
+`--seeds=1-16` runs it on generated maps, before and after the change (about 25 s a seed).
 
 **Batching baseline-moving work.** The sweep is a drift diagnostic for any change that
 touches the chain (about ten minutes, 42.37; a builder change iterates on the replay

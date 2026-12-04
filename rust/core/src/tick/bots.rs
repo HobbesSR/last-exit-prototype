@@ -521,8 +521,19 @@ fn intent(
             .then_some((other, at, d))
         })
         .min_by(|a, b| a.2.total_cmp(&b.2));
-    // A contestant channels only with no threat in sight, and retries once it is clear (B-04).
-    let threatened = contestant && nearest.is_some();
+    // A contestant channels only with no threat in sight, and retries once it is clear (B-04). A threat is a gladiator
+    // or a contestant that attacked it. A rival that is merely close is not one: contestants share chargers, and
+    // counting them starved charging and escapes.
+    let threatened = contestant
+        && ctx.settings.roster.iter().any(|&(other, ..)| {
+            other != id
+                && ctx.view.state.actors[&other].presence == Presence::Active
+                && (other.kind == ActorKind::Gladiator
+                    || actor
+                        .aggression
+                        .is_some_and(|a| a.source == other && tick < a.expires_at))
+                && ctx.visible(id, other)
+        });
     if contestant && actor.channel.is_some() && !threatened {
         // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
         // it without E, and pressing again could pick another target. A threat in sight breaks it: the bot fights
@@ -1475,7 +1486,7 @@ mod tests {
             seat: 0,
         };
         let cell = ItemId(1);
-        let input = |threat: bool, channel: Option<Channel>| {
+        let input = |threat: Option<ActorId>, channel: Option<Channel>| {
             let mut scenario = Scenario::default();
             scenario.bounds([0.0, 0.0], [600.0, 400.0]);
             scenario.state.exits = vec![Extraction {
@@ -1532,14 +1543,20 @@ mod tests {
                 .actors
                 .insert(bot_id, actor(true, inventory, channel));
             scenario.body(BodyId::Actor(bot_id), body(200.0));
-            let mut roster = vec![(bot_id, false, false, 0)];
-            if threat {
+            let mut roster = vec![(bot_id, true, false, 0)];
+            if let Some(other) = threat {
                 scenario
                     .state
                     .actors
-                    .insert(hunter_id, actor(false, Inventory::default(), None));
-                scenario.body(BodyId::Actor(hunter_id), body(400.0));
-                roster.push((hunter_id, false, false, 1));
+                    .insert(other, actor(false, Inventory::default(), None));
+                // A rival stands within an opportunistic bot's reach for a fight (180 after tick 600).
+                let x = if other.kind == ActorKind::Contestant {
+                    350.0
+                } else {
+                    400.0
+                };
+                scenario.body(BodyId::Actor(other), body(x));
+                roster.push((other, false, false, 1));
             }
             let mut game = scenario.start(1, 20);
             game.bots = Planner::new(
@@ -1550,19 +1567,22 @@ mod tests {
                 0.0,
                 None,
             );
-            collect(&mut game, &Combat::default(), 1, &[])[0].input
+            game.tick = 700;
+            collect(&mut game, &Combat::default(), 701, &[])[0].input
         };
         // In reach of a free exit with a charge: E only with no threat in sight.
-        assert!(input(false, None).interact);
-        assert!(!input(true, None).interact);
+        assert!(input(None, None).interact);
+        assert!(!input(Some(hunter_id), None).interact);
+        // A rival contestant that is merely close is not a threat: contestants share chargers.
+        assert!(input(Some(contestant(1)), None).interact);
         // A held channel stands still while clear, and gives way to the fight once a threat is in sight.
         let held = Some(Channel {
             target: ChannelTarget::Exit(0),
             cell,
             started: 0,
         });
-        assert_eq!(input(false, held), Input::default());
-        let threatened = input(true, held);
+        assert_eq!(input(None, held), Input::default());
+        let threatened = input(Some(hunter_id), held);
         assert!(!threatened.interact);
         assert!(threatened.aim.is_some());
     }
