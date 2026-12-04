@@ -32,10 +32,16 @@ pub struct ConsumableDefinition {
 
 pub enum ItemTuning {
     Weapon(WeaponDefinition),
-    Battery { charge_ticks: Tick },
+    Battery {
+        /// Whole charges the cell holds (17.8 LR11).
+        capacity: u32,
+    },
     Consumable(ConsumableDefinition),
     Tool,
-    Ammo { family: AmmoFamily, count: u32 },
+    Ammo {
+        family: AmmoFamily,
+        count: u32,
+    },
 }
 
 pub struct ItemDefinition {
@@ -182,11 +188,11 @@ impl ItemCatalogue {
         tuning
     }
 
-    pub fn charge_ticks(&self) -> Tick {
-        let ItemTuning::Battery { charge_ticks } = self.entries["cell"].tuning else {
+    pub fn battery_capacity(&self) -> u32 {
+        let ItemTuning::Battery { capacity } = self.entries["cell"].tuning else {
             unreachable!("validated battery definition");
         };
-        charge_ticks
+        capacity
     }
 }
 
@@ -246,7 +252,7 @@ impl Default for ItemCatalogue {
             );
         }
         for (id, tuning, label) in [
-            ("cell", ItemTuning::Battery { charge_ticks: 100 }, "battery"),
+            ("cell", ItemTuning::Battery { capacity: 1 }, "battery"),
             (
                 "medkit",
                 ItemTuning::Consumable(ConsumableDefinition {

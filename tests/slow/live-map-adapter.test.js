@@ -51,5 +51,5 @@ test('the adapter rejects missing and extra required core sites', () => {
   const extra = structuredClone(built);
   const exitRegion = extra.regions.find(region => region.coreElements.some(site => site.kind === 'exit'));
   exitRegion.coreElements.push({ ...exitRegion.coreElements.find(site => site.kind === 'exit') });
-  assert.throws(() => liveMapFromBuilt(1, extra), /one exit/);
+  assert.throws(() => liveMapFromBuilt(1, extra), /3 exits; got 8, 3, 4/);
 });

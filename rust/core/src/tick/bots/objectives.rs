@@ -433,11 +433,9 @@ pub(super) fn choose(
                     .is_none_or(|&until| until <= tick))
             && accessible(ctx, memory, item, actor.inventory.keys)
     };
-    let exit = ctx.exit();
+    let exit = ctx.known_exit_from(pos, known);
     let mut goal = (exit, false, None);
-    let charged = equip
-        .cell
-        .is_some_and(|charge| charge >= ctx.rules.items.catalogue.charge_ticks());
+    let charged = equip.cell.is_some_and(|charge| charge >= 1);
     let objective = if equip.cell.is_none() {
         items
             .iter()
@@ -487,7 +485,7 @@ pub(super) fn choose(
     }
     let loot = if item_rules.dedicated_tool_slot && pursuing_battery && free_slots <= 1 {
         None
-    } else if actor.charging.is_none() && enemy.is_none_or(|d| d > 250.0) {
+    } else if actor.channel.is_none() && enemy.is_none_or(|d| d > 250.0) {
         if let Some(slot) = battery_drop_slot {
             equip.inventory.slots[slot] = None;
         }

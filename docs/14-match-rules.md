@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
+`content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -12,9 +12,9 @@ Accepted-but-unimplemented changes live in [13](13-accepted-features.md).
 
 ## Capacities and the objective
 
-Contestants must complete the power-cell objective before spending one of the three escape slots. The match time limit is ten minutes; early finish conditions below still apply.
+Contestants must charge a battery before escaping through an exit. Each exit has one slot (`exitSlots`, #1538), and the match ends once every exit is spent. A live map has three exits, all in the departure region (#1538). The match time limit is ten minutes; early finish conditions below still apply.
 
-The default match contains eight contestant slots, three gladiator slots, three extraction slots, a seeded generated map, and bot occupants for unclaimed player slots. A connection is a viewer until it explicitly claims a contestant or gladiator slot. Spectators consume no slot, start no recording, and have no input authority.
+The default match contains eight contestant slots, three gladiator slots, one slot per exit, a seeded generated map, and bot occupants for unclaimed player slots. A connection is a viewer until it explicitly claims a contestant or gladiator slot. Spectators consume no slot, start no recording, and have no input authority.
 
 `content-6`, the first physics set (#523) and the default until #865, states whole what the legacy
 mover's sets had arrived at. Its roster appends BLAZE (Striker) after IRONCLAD (Warden) and VESPER
@@ -243,7 +243,7 @@ in every match; production capacity qualification remains open (F-14).
 
 ## Power cells
 
-Each cell occupies one of the six ordinary equipment slots and never stacks; carrying several costs several slots. Keys remain separate. A cell takes 100 ticks (five seconds) to charge; press E in range and stay still. Movement or leaving the station pauses charging but retains progress. Stations can charge multiple contestants. Elimination drops the cell with its charge; extraction consumes it. The live chain places no traps. When chain trap authoring returns, traps keep at least 850 units from chargers, so required stationary charging is not automatically covered by a trap; implementing spacing across regions is deferred with chain trap authoring ([16](16-deferred.md), [17.2.6](17.2.6-catalogue-questions.md) M22).
+Each cell occupies one of the six ordinary equipment slots and never stacks; carrying several costs several slots. Keys remain separate. A battery holds whole charges, up to its capacity (1 for the shipped battery). Charging and escaping are channels (F-22, #1538): press E in reach, then hold still for `channelTicks` (60, three seconds). Moving, including being pushed, leaving reach or a stun interrupts a channel and loses its progress; damage does not. A completed channel at a charger adds one charge. One at an exit spends one charge, from the carried battery with the fewest charges, and escapes. A channel at an exit stops as soon as another contestant spends that exit's slot. E picks the nearest exit in reach with a free slot. Stations can charge multiple contestants. Elimination drops the battery with its charges. The live chain places no traps. When chain trap authoring returns, traps keep at least 850 units from chargers, so required stationary charging is not automatically covered by a trap; implementing spacing across regions is deferred with chain trap authoring ([16](16-deferred.md), [17.2.6](17.2.6-catalogue-questions.md) M22).
 
 ## Equipment and inventory
 
@@ -452,7 +452,7 @@ Mine radius is 65 with a 120-unit blast and 45 damage; actual movement above 0.5
 
 Contestants can damage each other with projectiles. Bots retaliate immediately; roughly one third have an opportunistic temperament and may initiate fights after 30 seconds within 180 units, expanding to 320 units after two minutes. They avoid shooting directly through a third contestant and seek collision-clear space away from hunters within 170 units while returning fire. Starts are spread by the arrival strategy across its region, with a pistol within 100 units of every start, a spawn guarantee rather than a loot draw. No start gets a cell, so a cell takes searching. The former street map's four-block, 400-unit separation is not a promise of the chain map. These distances/times are provisional balance values.
 
-Contestant bots search rather than know (15, #230). With no known cell, or no known charger for an uncharged cell, or an unknown exit for a charged one, a bot heads for the frontier of what it has seen: the unseen discovery cell next to a seen one that is nearest, with each unit of lead toward the exit worth half a unit of distance, and at least 300 units ahead of the wall. It keeps that target until the cell is discovered, and gives a frontier cell up for good when it cannot be routed to, when the bot has stood inside it for a sample (10 ticks) and still not seen it, or when it is not approached by 16 units within 6 seconds. Coming near is not arriving: a roofed cell stays concealed until the bot is under the roof. An item it stops approaching the same way, such as one seen through a window, is set aside for 30 seconds. Live maps carry three chargers, one per band along the map (52, 55). These are provisional tuning values. Gladiators killed during a live match wait 20 seconds, then return at a valid transit station ahead of the wall and at least 1,000 units from active contestants; if none is safe, redeployment waits. Earned upgrades are retained.
+Contestant bots search rather than know (15, #230). With no known cell, or no known charger for an uncharged cell, or no discovered exit with a free slot for a charged one (it heads for the nearest it has discovered, 15), a bot heads for the frontier of what it has seen: the unseen discovery cell next to a seen one that is nearest, with each unit of lead toward the exit worth half a unit of distance, and at least 300 units ahead of the wall. It keeps that target until the cell is discovered, and gives a frontier cell up for good when it cannot be routed to, when the bot has stood inside it for a sample (10 ticks) and still not seen it, or when it is not approached by 16 units within 6 seconds. Coming near is not arriving: a roofed cell stays concealed until the bot is under the roof. An item it stops approaching the same way, such as one seen through a window, is set aside for 30 seconds. Live maps carry three chargers, one per band along the map (52, 55). These are provisional tuning values. Gladiators killed during a live match wait 20 seconds, then return at a valid transit station ahead of the wall and at least 1,000 units from active contestants; if none is safe, redeployment waits. Earned upgrades are retained.
 
 ## Buildings, doors and windows
 
@@ -489,14 +489,16 @@ and permanent failures notify viewers without ending the match.
 [26](26-recording-contract.md) owns the queue limits, recovery, finalization and
 compatibility contract.
 
-The match finishes when all extraction slots are used, no active contestants remain, or the time limit expires. A started room with no connected players or spectators receives a 30-second reconnect grace, then ends and archives cleanly; abandoned playtests must not continue running bots and recording for the entire match. Active contestants left at time expiry become stranded. The exact numbers are tuning defaults and must stay named in code and docs when changed.
+The match finishes when every exit is spent, no active contestants remain, or the time limit expires. A started room with no connected players or spectators receives a 30-second reconnect grace, then ends and archives cleanly; abandoned playtests must not continue running bots and recording for the entire match. Active contestants left at time expiry become stranded. The exact numbers are tuning defaults and must stay named in code and docs when changed.
 
 ## Live chain maps
 
-Live matches use `chain-live-4` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-5` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
-yielding a 17,280 by 8,640 map. One physical extraction
-site shares the existing three slots. Core sites supply contestant starts,
+yielding a 17,280 by 8,640 map. Departure places three exits
+(`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
+is the first, for readers that take one point (hunters' fallback start, static
+drawing). Each exit carries a discovery beacon. Core sites supply contestant starts,
 hunter starts, the charger and six distributed transit stations (52, 54).
 Missing, extra or obstructed required starts/exits fail explicitly. The adapter
 also refuses absent charging or the wrong transit count; it supplies no corner

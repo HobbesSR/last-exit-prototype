@@ -35,7 +35,7 @@ test('three hunter places are advertised, admitted, reclaimed and recorded', asy
     assert.equal(writer.header.schema, TICK_RECORDING_SCHEMA);
     assert.equal(writer.header.minSchema, SCHEMA);
     assert.equal(writer.frames[0].state.players.filter(p => p.role === 'gladiator').length, 3);
-    assert.equal(writer.frames[0].state.slots, 3);
+    assert.equal(writer.frames[0].state.slots, defaultContent().exitSlots);
   } finally { await h.service.close(); }
 });
 

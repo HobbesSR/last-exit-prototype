@@ -89,9 +89,10 @@ fn full_actor() -> Actor {
             ready_at: 90,
         }),
     };
-    full.charging = Some(Charging {
-        station: StationId(2),
+    full.channel = Some(Channel {
+        target: ChannelTarget::Exit(1),
         cell: ItemId(5),
+        started: 33,
     });
     full.respawn_at = Some(500);
     full.transit = Some(Transit {
@@ -283,10 +284,16 @@ fn rich_state() -> State {
             },
         );
     }
-    state.extraction = Some(Extraction {
-        position: [50.0, 60.0],
-        slots: 3,
-    });
+    state.exits = vec![
+        Extraction {
+            position: [50.0, 60.0],
+            slots: 3,
+        },
+        Extraction {
+            position: [70.0, 80.0],
+            slots: 0,
+        },
+    ];
     state.sensors = vec![[1.0, 2.0], [3.0, 4.0]];
     state.hazard_x = Some(123.0);
     state
@@ -304,9 +311,9 @@ fn state_round_trip(state: &State) -> State {
 fn every_row_has_its_documented_stride() {
     let state = rich_state();
     let base = encoded(|w| put_state(w, &State::default())).len();
-    // An empty state is eight empty sections, the extraction option, an empty sensor section
+    // An empty state is nine empty sections (the exit list is the ninth), an empty sensor section
     // and the hazard wall's option (present, x).
-    assert_eq!(base, 8 + EXTRACTION_WORDS + 1 + 2);
+    assert_eq!(base, 9 + 1 + 2);
     let mut one = State::default();
     one.actors.insert(A, state.actors[&A].clone());
     assert_eq!(encoded(|w| put_state(w, &one)).len() - base, ACTOR_STRIDE);
@@ -431,15 +438,17 @@ fn every_fact() -> Vec<Fact> {
         Fact::Escaped {
             actor: A,
             cell: ItemId(5),
+            exit: 1,
             slots: 2,
+            remaining: 4,
         },
-        Fact::ChargingStarted {
+        Fact::ChannelStarted {
             actor: A,
-            station: StationId(1),
+            target: ChannelTarget::Station(StationId(1)),
         },
-        Fact::ChargingStopped {
+        Fact::ChannelStopped {
             actor: A,
-            station: StationId(1),
+            target: ChannelTarget::Exit(1),
         },
         Fact::CellCharged {
             actor: A,
@@ -599,7 +608,7 @@ fn changes_round_trip_every_field() {
         gates: state.gates.clone(),
         traps: state.traps.clone(),
         containers: state.containers.clone(),
-        extraction: state.extraction,
+        exits: state.exits.clone(),
         hazard_x: Some(-80.0),
         removed: vec![
             Entity::Item(ItemId(1)),
@@ -881,10 +890,10 @@ fn busy_scenario() -> (Scenario, GateId) {
     scenario.body(BodyId::Gate(gate), door);
     station(&mut scenario, 1, StationKind::Charging, 100.0);
     station(&mut scenario, 2, StationKind::Transit, 300.0);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [0.0, 0.0],
         slots: 2,
-    });
+    }];
     scenario.state.items.insert(
         ItemId(5),
         GroundItem {
@@ -1051,7 +1060,7 @@ fn sample_setup() -> Setup {
         });
     }
     catalogue.weapon_mut(WeaponKind::Shotgun).shot.spread = vec![-0.1, 0.0, 0.1];
-    catalogue.get_mut("cell").unwrap().tuning = ItemTuning::Battery { charge_ticks: 21 };
+    catalogue.get_mut("cell").unwrap().tuning = ItemTuning::Battery { capacity: 4 };
     let shield = catalogue.get_mut("shield").unwrap();
     shield.tier = 3;
     shield.labels = vec!["d\u{e9}fense".into(), "consumable".into()];
@@ -1085,6 +1094,7 @@ fn sample_setup() -> Setup {
         interactions: InteractionRules {
             transit_base: 1.5,
             transit_per_unit: 0.25,
+            channel_ticks: 33,
         },
         ..Combat::default()
     };
@@ -1153,7 +1163,7 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
             .family,
         AmmoFamily::Shotgun
     );
-    assert_eq!(items.charge_ticks(), 21);
+    assert_eq!(items.battery_capacity(), 4);
     assert_eq!(items.consumable(Utility::Shield).amount, 25.0);
     let shield = items.get("shield").unwrap();
     assert_eq!(shield.tier, 3);

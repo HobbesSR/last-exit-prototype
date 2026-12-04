@@ -362,7 +362,8 @@ test('a landmark is discovered from its beacon radius, through walls, and the fo
   const map = {
     width: 6000, height: 960, playableArea: openArea(6000, 960, 120), obstacles: [{ id: 'wall', x: 400, y: 0, w: 20, h: 960 }], gates: [], buildings: [],
     chargers: [{ id: 'near', x: 400 + BEACON_RADIUS - 1000, y: 480 }, { id: 'far', x: 200 + BEACON_RADIUS + 400, y: 480 }],
-    stations: [], exit: { x: 5900, y: 480 },
+    // Every exit carries a beacon (15, #1538): the first is beyond the radius, the second inside it, past the view window.
+    stations: [], exit: { x: 5900, y: 480 }, exits: [{ x: 5900, y: 480 }, { x: 200 + BEACON_RADIUS - 400, y: 480 }],
   };
   const eye = { x: 200, y: 480 }, memory = createDiscovery();
   discover(sight, memory, map, eye);
@@ -371,6 +372,7 @@ test('a landmark is discovered from its beacon radius, through walls, and the fo
   assert.equal(isDiscovered(memory, map, near.x - DISCOVERY_CELL_SIZE, near.y), false, 'only its own cell, not the way to it');
   assert.equal(isFeatureDiscovered(memory, map, far), false, 'a charger beyond the beacon radius');
   assert.equal(isFeatureDiscovered(memory, map, map.exit), false, 'the exit beyond it');
+  assert.ok(isFeatureDiscovered(memory, map, map.exits[1]), 'a second exit inside the beacon radius, behind a wall and past the view');
   const folded = foldDiscovery(sight, map, [{ tick: 0, players: [{ id: 'c0', ...eye, role: 'contestant', status: 'active' }] }], 'c0');
   assert.deepEqual([...folded.discovered].sort(), [...memory.discovered].sort());
 });

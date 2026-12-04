@@ -1,6 +1,7 @@
 import { itemCatalogue, weaponVariant } from './item-catalogue.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
+import { mapExits } from '../map/world.ts';
 import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec, QueryGroup } from '../physics/types.ts';
 import { seeThrough } from '../sight.ts';
@@ -152,7 +153,7 @@ function tuningOf(s: Game): Tuning {
       reserveCapacity: c.reloading ? [c.reloading.reserves.pistol, c.reloading.reserves.automatic, c.reloading.reserves.shotgun] : null,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },
-    interactions: { transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0 },
+    interactions: { transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0, channelTicks: c.channelTicks },
     hazards: {
       mine: { trigger: t.mine.trigger, blast: t.mine.blast, damage: t.mine.damage, worldImpulse: c.worldPhysics.maxImpulse, actorImpulseLimit: a.maxImpulse },
       turret: { ...t.turret },
@@ -240,7 +241,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       hp: p.hp, maxHp: p.maxHp, shield: p.shield, maxShield: MAX_SHIELD,
       aim: p.heading, sneak: p.input.sneak ?? false, viewLag: p.viewLagTicks ?? 0,
       inventory: { slots, selected: p.selectedSlot ?? 0, reserves: [p.reserves?.pistol ?? 0, p.reserves?.automatic ?? 0, p.reserves?.shotgun ?? 0], keys: p.keys, reload: null },
-      charging: null, respawnAt: p.respawnAt ?? null, transit: null, bot: p.bot,
+      channel: null, respawnAt: p.respawnAt ?? null, transit: null, bot: p.bot,
       aggression: source !== undefined && p.aggressionUntil !== undefined ? { source, expiresAt: p.aggressionUntil } : null,
       deadlines: { skillReadyAt: deadline(tick, p.cooldown), weaponReadyAt: deadline(tick, p.attackCd), transitReadyAt: deadline(tick, p.railCd) },
       statuses,
@@ -307,7 +308,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   const containers: ContainerEntry[] = mapContainers.map((c, id) => ({ id, container: { kind: c.kind, opened: false,
     roll: { key: c.id, weights: siteWeights(s.map, c), labels: [...c.labels] } } }));
   const state: State = { actors, items, projectiles: [], hooks: [], gates, traps, stations, ...(containers.length ? { containers } : {}),
-    extraction: { position: pointOf(s.map.exit), slots: s.slots }, sensors: s.map.sensors.map(pointOf), hazardX: s.hazardX };
+    exits: mapExits(s.map).map(exit => ({ position: pointOf(exit), slots: s.content.exitSlots })), sensors: s.map.sensors.map(pointOf), hazardX: s.hazardX };
 
   // --- Floors ------------------------------------------------------------
   const ranked = [...s.map.motorSurfaces ?? []].sort((a, b) => compare(a.id, b.id));

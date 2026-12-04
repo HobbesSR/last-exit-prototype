@@ -8,7 +8,7 @@ type WeaponDefinition = ItemMetadata & {
 };
 
 export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
-  | { kind: 'battery'; id: 'cell'; chargeTicks: number }
+  | { kind: 'battery'; id: 'cell'; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
   | { kind: 'consumable'; id: 'medkit' | 'shield'; amount: number; stackCapacity: number; cooldown: number }
   | { kind: 'tool'; id: string }
   | { kind: 'ammo'; id: string; family: AmmoFamily; count: number }
@@ -27,7 +27,7 @@ const BASE_ITEMS = {
   'ammo-pistol': { kind: 'ammo', id: 'ammo-pistol', tier: 1, labels: ['ammo'], family: 'pistol', count: 12 },
   'ammo-automatic': { kind: 'ammo', id: 'ammo-automatic', tier: 1, labels: ['ammo'], family: 'automatic', count: 30 },
   'ammo-shotgun': { kind: 'ammo', id: 'ammo-shotgun', tier: 1, labels: ['ammo'], family: 'shotgun', count: 6 },
-  cell: { kind: 'battery', id: 'cell', tier: 1, labels: ['battery'], chargeTicks: 5 * 20 },
+  cell: { kind: 'battery', id: 'cell', tier: 1, labels: ['battery'], capacity: 1 },
   medkit: { kind: 'consumable', id: 'medkit', tier: 1, labels: ['consumable', 'health'], amount: 40, stackCapacity: 3, cooldown: 20 },
   shield: { kind: 'consumable', id: 'shield', tier: 1, labels: ['consumable', 'shield'], amount: 30, stackCapacity: 3, cooldown: 20 },
 } satisfies Record<string, ItemDefinition>;
@@ -118,6 +118,6 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
       weaponTiers.add(key);
       return resolveWeapon(content, item);
     }
-    return item.kind === 'battery' ? { ...item, chargeTicks: content.cellChargeTicks } : item;
+    return item;
   });
 }

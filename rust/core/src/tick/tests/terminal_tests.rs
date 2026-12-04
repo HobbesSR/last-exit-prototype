@@ -87,16 +87,18 @@ fn the_final_tick_completes_its_claims_then_strands_the_rest() {
     add_actor(&mut scenario, C, 300.0);
     add_actor(&mut scenario, B, -300.0);
     let cell = charged_cell(&mut scenario, A, 10);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [0.0, 0.0],
         slots: 2,
-    });
+    }];
     let mut game = scenario.start(50, 10);
-    let rules = Combat::default();
-    for _ in 1..10 {
+    let mut rules = Combat::default();
+    rules.interactions.channel_ticks = 1;
+    for _ in 1..9 {
         assert!(!has(&game.step(&rules).unwrap(), Fact::Finished));
     }
-    interact(&mut game, A, 10, Some(Target::Extraction));
+    interact(&mut game, A, 9, Some(Target::Extraction));
+    assert!(!has(&game.step(&rules).unwrap(), Fact::Finished));
     let last = game.step(&rules).unwrap();
     assert_eq!(last.tick, 10);
     // The time limit ends the match only after the final tick's own claims commit.
@@ -122,13 +124,16 @@ fn spending_the_last_slot_or_losing_the_last_contestant_ends_the_match_early() {
     add_actor(&mut scenario, C, 300.0);
     add_actor(&mut scenario, B, -300.0);
     let cell = charged_cell(&mut scenario, A, 10);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [0.0, 0.0],
         slots: 1,
-    });
+    }];
     let mut game = scenario.start(50, 100);
+    let mut rules = Combat::default();
+    rules.interactions.channel_ticks = 1;
     interact(&mut game, A, 1, Some(Target::Extraction));
-    let tick = game.step(&Combat::default()).unwrap();
+    game.step(&rules).unwrap();
+    let tick = game.step(&rules).unwrap();
     assert!(escaped(&tick, A, cell));
     assert!(has(&tick, Fact::Finished));
     assert_eq!(game.state().actors[&C].presence, Presence::Stranded);
@@ -170,10 +175,10 @@ fn rewind_captures_admissions_warps_and_removals_from_the_committed_state() {
     add_actor(&mut scenario, B, -100.0);
     add_actor(&mut scenario, C, 200.0);
     let cell = charged_cell(&mut scenario, A, 10);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [0.0, 0.0],
         slots: 2,
-    });
+    }];
     station(&mut scenario, 1, -100.0);
     let landing = station(&mut scenario, 2, 600.0);
     let arrival = station(&mut scenario, 3, 900.0);
@@ -181,7 +186,7 @@ fn rewind_captures_admissions_warps_and_removals_from_the_committed_state() {
     record.transit = Some(Transit {
         destination: arrival,
         origin: [0.0, 0.0],
-        arrive_at: 1,
+        arrive_at: 2,
     });
     scenario.state.actors.insert(rider, record);
     scenario.body(BodyId::Actor(rider), body(0.0));
@@ -209,19 +214,22 @@ fn rewind_captures_admissions_warps_and_removals_from_the_committed_state() {
         },
     );
     let mut game = scenario.start(50, 10);
+    let mut rules = Combat::default();
+    rules.interactions.channel_ticks = 1;
     interact(&mut game, A, 1, Some(Target::Extraction));
-    interact(&mut game, C, 1, Some(Target::Gate(gate)));
+    game.step(&rules).unwrap();
+    interact(&mut game, C, 2, Some(Target::Gate(gate)));
     submit(
         &mut game,
         B,
-        1,
-        1,
+        2,
+        2,
         Input {
             transit: Some(landing),
             ..Input::default()
         },
     );
-    let tick = game.step(&Combat::default()).unwrap();
+    let tick = game.step(&rules).unwrap();
     assert!(escaped(&tick, A, cell));
     assert!(has(
         &tick,
@@ -248,7 +256,7 @@ fn rewind_captures_admissions_warps_and_removals_from_the_committed_state() {
 
     let committed = [B, rider].map(|id| game.position(BodyId::Actor(id)).unwrap());
     let dropped = game.position(BodyId::Item(drop)).unwrap();
-    let frame = game.history().frame(1).unwrap();
+    let frame = game.history().frame(2).unwrap();
     // The escape is gone; the warp and the admission are at their committed poses.
     assert_eq!(
         frame.poses.keys().copied().collect::<Vec<_>>(),
@@ -261,14 +269,18 @@ fn rewind_captures_admissions_warps_and_removals_from_the_committed_state() {
     assert_eq!(tick.solved.path(BodyId::Actor(rider)), None);
     assert_eq!(frame.poses[&rider], committed[1]);
     assert!((frame.poses[&rider][0] - 900.0).abs() < 5.0);
-    // Only changes are recorded: the opened gate and the newly admitted body.
+    // Only changes are recorded: the opened gate.
     assert_eq!(frame.gates, BTreeMap::from([(gate, true)]));
     assert_eq!(frame.gates_before, BTreeMap::from([(gate, false)]));
-    assert_eq!(frame.items, BTreeMap::from([(drop, dropped)]));
-    assert!(frame.items_before.is_empty());
+    // The ground item was admitted on the first tick, where the escape began.
+    assert_eq!(
+        game.history().frame(1).unwrap().items,
+        BTreeMap::from([(drop, dropped)])
+    );
+    assert!(frame.items.is_empty() && frame.items_before.is_empty());
 
-    game.step(&Combat::default()).unwrap();
-    let still = game.history().frame(2).unwrap();
+    game.step(&rules).unwrap();
+    let still = game.history().frame(3).unwrap();
     assert!(still.gates.is_empty() && still.items.is_empty());
     assert_eq!(still.poses[&B], warped);
 }

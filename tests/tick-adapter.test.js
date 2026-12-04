@@ -283,14 +283,14 @@ test('the boundary takes acknowledgment, margins and observations from the match
   });
 });
 
-test('each escape event reports the slots left after it', async () => {
+test('each escape event reports the slots left over every exit after it', async () => {
   await run((s, { match, frames }) => {
     const [a, b] = s.players.map(p => match.ids.actorOfPlayer.get(p.id)), tick = s.tick + 1;
-    const fact = (actor, slots) => ({ id: 0, tick, fact: { kind: 'escaped', actor, cell: 1, slots } });
-    // The tick's extraction record holds the final count; each event keeps its own.
+    // Two escapes through distinct exits: each exit is spent (slots 0), and the match-wide count falls past each.
+    const fact = (actor, exit, remaining) => ({ id: 0, tick, fact: { kind: 'escaped', actor, cell: 1, exit, slots: 0, remaining } });
     frames.take({ tick, inbound: [], discontinuities: [], discovery: { gates: [], samples: [] },
-      changes: { actors: [], items: [], projectiles: [], hooks: [], gates: [], traps: [], extraction: { position: [0, 0], slots: 1 },
-        hazardX: null, removed: [], poses: [], events: [fact(a, 2), fact(b, 1)] } });
+      changes: { actors: [], items: [], projectiles: [], hooks: [], gates: [], traps: [], exits: [{ position: [0, 0], slots: 0 }, { position: [1, 0], slots: 0 }, { position: [2, 0], slots: 1 }],
+        hazardX: null, removed: [], poses: [], events: [fact(a, 0, 2), fact(b, 1, 1)] } });
     assert.deepEqual(frames.events().filter(e => e.kind === 'pod_powered').map(e => [e.actor.name, e.slotsRemaining]),
       [[s.players[0].name, 2], [s.players[1].name, 1]]);
   });

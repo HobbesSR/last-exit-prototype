@@ -235,6 +235,10 @@ export interface MatchContent {
   traps: TrapContent;
   durationTicks: Tick;
   cellChargeTicks: Tick;
+  /** How long a charge or an escape channel must hold before it completes; movement or a stun loses its progress (17.8 LR12). */
+  channelTicks: Tick;
+  /** Escape slots at each exit (17.8 LR11). */
+  exitSlots: number;
   gladiatorRespawnTicks: Tick;
   hazardGraceTicks: Tick;
   discovery?: boolean | undefined;
@@ -664,6 +668,8 @@ export interface GameMap<I extends ItemKey = ItemLabel> {
   traps: Trap[];
   entry: Vec2;
   exit: Vec2;
+  /** Every exit, when the map has more than one; absent, `exit` is the only one. */
+  exits?: Vec2[];
   spawns: Vec2[];
   hunterSpawns?: Vec2[] | undefined;
 }

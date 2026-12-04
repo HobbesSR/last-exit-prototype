@@ -81,6 +81,8 @@ fn reach_bounds([x, y]: Point, reach: f64) -> [f64; 4] {
 pub struct InteractionRules {
     pub transit_base: f64,
     pub transit_per_unit: f64,
+    /// Ticks a charging or exit channel must hold to complete (17.8 LR12).
+    pub channel_ticks: Tick,
 }
 
 impl Default for InteractionRules {
@@ -88,6 +90,7 @@ impl Default for InteractionRules {
         Self {
             transit_base: 0.0,
             transit_per_unit: 0.0,
+            channel_ticks: 60,
         }
     }
 }
@@ -118,14 +121,11 @@ impl InteractionIntent {
 #[derive(Clone, Copy, Debug)]
 pub enum InteractionClaim {
     Item(ItemClaim),
-    Extract {
-        cell: ItemId,
-        distance: f64,
-    },
-    StartCharge(Charging),
-    AdvanceCharge {
-        charge: Charging,
+    StartChannel(Channel),
+    AdvanceChannel {
+        channel: Channel,
         allowed: bool,
+        distance: f64,
     },
     Gate {
         id: GateId,
@@ -194,19 +194,53 @@ impl InteractionRules {
             let Some(origin) = view.solved.position(body) else {
                 continue;
             };
-            if let Some(charge) = actor.charging {
-                let allowed = view
-                    .solved
-                    .distance_travelled(body)
-                    .is_some_and(|distance| distance <= CHARGE_JITTER)
-                    && state.stations.get(&charge.station).is_some_and(|station| {
-                        station.kind == StationKind::Charging
-                            && distance(origin, station.position) < CHARGE_REACH
-                            && current.line_clear(origin, station.position)
-                    });
-                effects
-                    .claims
-                    .push((id, InteractionClaim::AdvanceCharge { charge, allowed }));
+            if let Some(channel) = actor.channel {
+                let (held, range) = match channel.target {
+                    ChannelTarget::Station(id) => (
+                        actor.inventory.slots.iter().flatten().any(|item| {
+                            item.id == channel.cell
+                                && matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge < items.catalogue.battery_capacity())
+                        }),
+                        state.stations.get(&id).filter(|station| station.kind == StationKind::Charging).map(|station| {
+                            (station.position, CHARGE_REACH)
+                        }),
+                    ),
+                    ChannelTarget::Exit(index) => (
+                        actor.inventory.slots.iter().flatten().any(|item| {
+                            matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge >= 1)
+                        }),
+                        // Another contestant spending the slot ends this channel at once.
+                        state
+                            .exits
+                            .get(index as usize)
+                            .filter(|exit| exit.slots > 0)
+                            .map(|exit| (exit.position, EXTRACTION_REACH)),
+                    ),
+                };
+                let still = range.map(|(at, reach)| {
+                    (
+                        distance(origin, at),
+                        distance(origin, at) < reach && current.line_clear(origin, at),
+                    )
+                });
+                let allowed = held
+                    && still.is_some_and(|(_, near)| near)
+                    && view
+                        .solved
+                        .distance_travelled(body)
+                        .is_some_and(|distance| distance <= CHARGE_JITTER)
+                    && !actor
+                        .statuses
+                        .get(&Status::Stun)
+                        .is_some_and(|window| window.contains(view.start.tick));
+                effects.claims.push((
+                    id,
+                    InteractionClaim::AdvanceChannel {
+                        channel,
+                        allowed,
+                        distance: still.map_or(0.0, |(range, _)| range),
+                    },
+                ));
             }
             if !actor.sneak
                 && !actor
@@ -247,14 +281,34 @@ impl InteractionRules {
         };
         if nomination.is_none_or(|target| target == Target::Extraction)
             && id.kind == ActorKind::Contestant
-            && let Some(exit) = state.extraction.filter(|exit| exit.slots > 0)
-            && let Some(cell) = actor.inventory.slots.iter().flatten().find(|item| {
-                matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge >= items.catalogue.charge_ticks())
-            })
+            && actor.inventory.slots.iter().flatten().any(
+                |item| matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge >= 1),
+            )
         {
-            let range = distance(origin, exit.position);
-            if range < EXTRACTION_REACH && rewind.line_clear(origin, exit.position) {
-                consider(Target::Extraction, 1, range, InteractionClaim::Extract { cell: cell.id, distance: range });
+            // The nearest exit with a slot and a clear line; the lower index wins a tie.
+            let nearest = state
+                .exits
+                .iter()
+                .enumerate()
+                .filter(|(_, exit)| exit.slots > 0)
+                .map(|(index, exit)| (index, exit, distance(origin, exit.position)))
+                .filter(|&(_, exit, range)| {
+                    range < EXTRACTION_REACH && rewind.line_clear(origin, exit.position)
+                })
+                .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)));
+            if let Some((index, _, range)) = nearest
+                && let Some(cell) = fewest_charges(actor)
+            {
+                consider(
+                    Target::Extraction,
+                    1,
+                    range,
+                    InteractionClaim::StartChannel(Channel {
+                        target: ChannelTarget::Exit(index as u32),
+                        cell,
+                        started: view.start.tick,
+                    }),
+                );
             }
         }
 
@@ -275,7 +329,7 @@ impl InteractionRules {
                     if id.kind == ActorKind::Contestant && range < CHARGE_REACH =>
                 {
                     let cell = actor.inventory.slots.iter().flatten().find(|item| {
-                        matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge < items.catalogue.charge_ticks())
+                        matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge < items.catalogue.battery_capacity())
                     });
                     if let Some(cell) = cell
                         && rewind.line_clear(origin, record.position)
@@ -284,9 +338,10 @@ impl InteractionRules {
                             target,
                             1,
                             range,
-                            InteractionClaim::StartCharge(Charging {
-                                station,
+                            InteractionClaim::StartChannel(Channel {
+                                target: ChannelTarget::Station(station),
                                 cell: cell.id,
+                                started: view.start.tick,
                             }),
                         );
                     }
@@ -446,22 +501,40 @@ impl InteractionRules {
         let mut containers = BTreeMap::<ContainerId, Vec<ActorId>>::new();
         let mut pickups = Vec::new();
         let mut charging = ChargeChanges::default();
+        let mut advances = Vec::new();
         for (actor, claim) in claims {
             match claim {
                 InteractionClaim::Item(item) => pickups.push((actor, item)),
-                InteractionClaim::Extract { cell, distance } => {
-                    extraction.push((actor, cell, distance))
-                }
                 InteractionClaim::Gate { id, open, can_pay } => {
                     gates.entry(id).or_default().push((actor, open, can_pay))
                 }
                 InteractionClaim::Rail(ride) => rails.push((actor, ride)),
                 InteractionClaim::Container(id) => containers.entry(id).or_default().push(actor),
-                InteractionClaim::StartCharge(charge) => {
-                    charging.starts.insert(actor, charge);
+                InteractionClaim::StartChannel(channel) => {
+                    charging.starts.insert(actor, channel);
                 }
-                InteractionClaim::AdvanceCharge { charge, allowed } => {
-                    charging.progress.insert(actor, (charge, allowed));
+                InteractionClaim::AdvanceChannel {
+                    channel,
+                    allowed,
+                    distance,
+                } => advances.push((actor, channel, allowed, distance)),
+            }
+        }
+        // A fresh start over a different target replaces the running channel, so that one does not advance.
+        for (actor, channel, allowed, distance) in advances {
+            if charging
+                .starts
+                .get(&actor)
+                .is_some_and(|start| start.target != channel.target)
+            {
+                continue;
+            }
+            if !allowed {
+                charging.stops.push((actor, channel));
+            } else if stage.tick.saturating_sub(channel.started) >= self.channel_ticks {
+                match channel.target {
+                    ChannelTarget::Station(_) => charging.completions.push((actor, channel)),
+                    ChannelTarget::Exit(exit) => extraction.push((actor, exit, distance)),
                 }
             }
         }
@@ -472,34 +545,71 @@ impl InteractionRules {
             )
         };
         extraction.sort_unstable_by(|a, b| {
-            a.2.total_cmp(&b.2)
+            a.1.cmp(&b.1)
+                .then_with(|| a.2.total_cmp(&b.2))
                 .then_with(|| rank(SLOT_CONTEST, a.0).cmp(&rank(SLOT_CONTEST, b.0)))
         });
-        for (actor, cell, _) in extraction {
-            let exit = state.extraction.as_mut().expect("extraction claim");
-            if exit.slots == 0 {
+        let mut escapes = Vec::new();
+        for (actor, index, _) in extraction {
+            if !state.active(actor) {
+                continue;
+            }
+            let record = state.actors.get_mut(&actor).expect("extraction claimant");
+            let target = ChannelTarget::Exit(index);
+            let exit = &mut state.exits[index as usize];
+            let spent = fewest_charges(record).filter(|_| exit.slots > 0);
+            let Some(cell) = spent else {
                 reject(
                     commit,
                     actor,
                     Rejection::Interaction(Some(Target::Extraction)),
                 );
+                // A spend earlier in this settle may already have stopped it; stop each channel once.
+                if record.channel.take().is_some() {
+                    commit.facts.push(Fact::ChannelStopped { actor, target });
+                }
                 continue;
+            };
+            if let Some(charge) = cell_charge(record, cell) {
+                *charge -= 1;
             }
-            let record = state.actors.get_mut(&actor).expect("extraction claimant");
-            let slot = record
-                .inventory
-                .slots
-                .iter()
-                .position(|item| item.is_some_and(|item| item.id == cell))
-                .expect("eligible extraction cell");
             exit.slots -= 1;
-            record.inventory.remove(slot);
+            let slots = exit.slots;
             depart(record, actor, Presence::Escaped, commit);
-            commit.facts.push(Fact::Escaped {
+            escapes.push(Fact::Escaped {
                 actor,
                 cell,
-                slots: exit.slots,
+                exit: index,
+                slots,
+                remaining: 0,
             });
+            if slots == 0 {
+                // Every other channel at the spent exit ends with this spend, not on the next tick.
+                for (&other, record) in state.actors.iter_mut() {
+                    if record
+                        .channel
+                        .is_some_and(|channel| channel.target == target)
+                    {
+                        record.channel = None;
+                        commit.facts.push(Fact::ChannelStopped {
+                            actor: other,
+                            target,
+                        });
+                    }
+                }
+            }
+        }
+        // The match-wide count falls in the order escapes are published (`publish`, by source), so the feed
+        // counts down even when exits settle in another order.
+        escapes.sort_unstable_by_key(|fact| fact.source());
+        let mut left = state.exits.iter().map(|exit| exit.slots).sum::<u32>()
+            + u32::try_from(escapes.len()).expect("escapes fit a u32");
+        for mut fact in escapes {
+            if let Fact::Escaped { remaining, .. } = &mut fact {
+                left -= 1;
+                *remaining = left;
+            }
+            commit.facts.push(fact);
         }
         rails.sort_unstable_by_key(|&(actor, ride)| {
             rank(RAIL_CONTEST ^ u64::from(ride.destination.0), actor)
@@ -649,47 +759,71 @@ impl InteractionRules {
     ) {
         let ChargeChanges {
             starts,
-            mut progress,
+            stops,
+            completions,
         } = changes;
-        for (actor, charge) in starts {
+        for (actor, channel) in stops {
             if !state.active(actor) {
                 continue;
             }
-            let record = state.actors.get_mut(&actor).expect("charging claimant");
-            if record.charging != Some(charge)
-                && cell_charge(record, charge.cell)
-                    .is_some_and(|amount| *amount < items.catalogue.charge_ticks())
-            {
-                record.charging = Some(charge);
-                progress.remove(&actor);
-                commit.facts.push(Fact::ChargingStarted {
+            let record = state.actors.get_mut(&actor).expect("channelling actor");
+            // A spend in this tick's settle may already have stopped it; stop each channel once.
+            if record.channel.take().is_some() {
+                commit.facts.push(Fact::ChannelStopped {
                     actor,
-                    station: charge.station,
+                    target: channel.target,
                 });
             }
         }
-        for (actor, (charge, allowed)) in progress {
+        for (actor, channel) in completions {
             if !state.active(actor) {
                 continue;
             }
-            let record = state.actors.get_mut(&actor).expect("charging actor");
-            let amount = cell_charge(record, charge.cell);
+            let ChannelTarget::Station(station) = channel.target else {
+                continue;
+            };
+            let record = state.actors.get_mut(&actor).expect("channelling actor");
+            record.channel = None;
+            let capacity = items.catalogue.battery_capacity();
             if let Some(amount) =
-                amount.filter(|amount| allowed && **amount < items.catalogue.charge_ticks())
+                cell_charge(record, channel.cell).filter(|amount| **amount < capacity)
             {
                 *amount += 1;
-                if *amount == items.catalogue.charge_ticks() {
-                    record.charging = None;
-                    commit.facts.push(Fact::CellCharged {
-                        actor,
-                        station: charge.station,
-                    });
-                }
+                commit.facts.push(Fact::CellCharged { actor, station });
             } else {
-                record.charging = None;
-                commit.facts.push(Fact::ChargingStopped {
+                commit.facts.push(Fact::ChannelStopped {
                     actor,
-                    station: charge.station,
+                    target: channel.target,
+                });
+            }
+        }
+        for (actor, channel) in starts {
+            if !state.active(actor) {
+                continue;
+            }
+            let record = state.actors.get_mut(&actor).expect("channelling claimant");
+            if record
+                .channel
+                .is_some_and(|held| held.target == channel.target)
+            {
+                continue;
+            }
+            let valid = match channel.target {
+                ChannelTarget::Station(_) => cell_charge(record, channel.cell)
+                    .is_some_and(|amount| *amount < items.catalogue.battery_capacity()),
+                ChannelTarget::Exit(index) => {
+                    state
+                        .exits
+                        .get(index as usize)
+                        .is_some_and(|exit| exit.slots > 0)
+                        && fewest_charges(record).is_some()
+                }
+            };
+            if valid {
+                record.channel = Some(channel);
+                commit.facts.push(Fact::ChannelStarted {
+                    actor,
+                    target: channel.target,
                 });
             }
         }
@@ -698,8 +832,25 @@ impl InteractionRules {
 
 #[derive(Default)]
 pub(super) struct ChargeChanges {
-    starts: BTreeMap<ActorId, Charging>,
-    progress: BTreeMap<ActorId, (Charging, bool)>,
+    starts: BTreeMap<ActorId, Channel>,
+    stops: Vec<(ActorId, Channel)>,
+    completions: Vec<(ActorId, Channel)>,
+}
+
+/// The carried cell holding the fewest whole charges, at least one: ties go to the lowest item ID (every battery
+/// shares one capacity).
+fn fewest_charges(actor: &Actor) -> Option<ItemId> {
+    actor
+        .inventory
+        .slots
+        .iter()
+        .flatten()
+        .filter_map(|item| match item.equipment.kind {
+            EquipmentKind::Cell { charge } if charge >= 1 => Some((charge, item.id)),
+            _ => None,
+        })
+        .min()
+        .map(|(_, id)| id)
 }
 
 fn cell_charge(actor: &mut Actor, cell: ItemId) -> Option<&mut u32> {
@@ -717,7 +868,7 @@ fn cell_charge(actor: &mut Actor, cell: ItemId) -> Option<&mut u32> {
 
 fn depart(record: &mut Actor, actor: ActorId, presence: Presence, commit: &mut Commit) {
     record.presence = presence;
-    record.charging = None;
+    record.channel = None;
     commit
         .lifecycle
         .push(Lifecycle::SetPresence { actor, presence });

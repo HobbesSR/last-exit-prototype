@@ -37,6 +37,19 @@ fn interact(game: &mut Match, actor: ActorId, tick: Tick, target: Option<Target>
     );
 }
 
+/// Steps `ticks` ticks with no new input and returns the last one: a channel needs its whole hold.
+fn hold(game: &mut Match, ticks: Tick) -> CompletedTick {
+    let rules = Combat::default();
+    let mut last = None;
+    for _ in 0..ticks {
+        last = Some(game.step(&rules).unwrap());
+    }
+    last.expect("at least one tick")
+}
+
+/// The ticks a channel holds before it completes (`InteractionRules::default`).
+const CHANNEL: Tick = 60;
+
 fn has(tick: &CompletedTick, fact: Fact) -> bool {
     tick.changes.events.iter().any(|event| event.fact == fact)
 }
@@ -48,14 +61,23 @@ fn each_escape_carries_the_slots_left_after_it() {
     add_actor(&mut scenario, C, 30.0);
     cell(&mut scenario, A, 10, 100);
     cell(&mut scenario, C, 11, 100);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [0.0, 0.0],
         slots: 3,
-    });
-    let mut game = scenario.start(50, 10);
+    }];
+    let mut game = scenario.start(50, 300);
     interact(&mut game, A, 1, None);
     interact(&mut game, C, 1, None);
-    let tick = game.step(&Combat::default()).unwrap();
+    let started = game.step(&Combat::default()).unwrap();
+    assert!(has(
+        &started,
+        Fact::ChannelStarted {
+            actor: A,
+            target: ChannelTarget::Exit(0)
+        }
+    ));
+    assert!(!escaped(&started, A, ItemId(10)));
+    let tick = hold(&mut game, CHANNEL);
     // The closer claimant takes the first slot; each fact pairs its actor with its own count.
     let counts: Vec<_> = tick
         .changes
@@ -68,7 +90,138 @@ fn each_escape_carries_the_slots_left_after_it() {
         .collect();
     assert_eq!(counts.len(), 2);
     assert!(counts.contains(&(A, 2)) && counts.contains(&(C, 1)));
-    assert_eq!(tick.changes.extraction.unwrap().slots, 1);
+    assert_eq!(tick.changes.exits[0].slots, 1);
+}
+
+#[test]
+fn spending_an_exits_last_slot_stops_every_other_channel_there() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 10.0);
+    add_actor(&mut scenario, C, 30.0);
+    cell(&mut scenario, A, 10, 1);
+    cell(&mut scenario, C, 11, 1);
+    // A distant second exit keeps the match open after the first is spent.
+    scenario.state.exits = vec![
+        Extraction {
+            position: [0.0, 0.0],
+            slots: 1,
+        },
+        Extraction {
+            position: [5000.0, 0.0],
+            slots: 1,
+        },
+    ];
+    let mut game = scenario.start(50, 300);
+    interact(&mut game, A, 1, None);
+    game.step(&Combat::default()).unwrap();
+    // C starts half a hold later, so its own completion would come long after A's.
+    hold(&mut game, CHANNEL / 2 - 1);
+    interact(&mut game, C, CHANNEL / 2 + 1, None);
+    game.step(&Combat::default()).unwrap();
+    // A completes first and takes the slot; C's channel ends on that same tick, not when its own hold runs out.
+    let escaped = (0..CHANNEL)
+        .map(|_| game.step(&Combat::default()).unwrap())
+        .find(|tick| {
+            tick.changes
+                .events
+                .iter()
+                .any(|event| matches!(event.fact, Fact::Escaped { actor: A, .. }))
+        })
+        .expect("A escapes");
+    assert!(has(
+        &escaped,
+        Fact::ChannelStopped {
+            actor: C,
+            target: ChannelTarget::Exit(0),
+        }
+    ));
+    assert_eq!(game.state().actors[&C].presence, Presence::Active);
+    assert!(game.state().actors[&C].channel.is_none());
+}
+
+#[test]
+fn a_same_tick_contest_for_the_last_slot_stops_the_loser_once() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 10.0);
+    add_actor(&mut scenario, C, 30.0);
+    cell(&mut scenario, A, 10, 1);
+    cell(&mut scenario, C, 11, 1);
+    // A distant second exit keeps the match open after the first is spent.
+    scenario.state.exits = vec![
+        Extraction {
+            position: [0.0, 0.0],
+            slots: 1,
+        },
+        Extraction {
+            position: [5000.0, 0.0],
+            slots: 1,
+        },
+    ];
+    let mut game = scenario.start(50, 300);
+    interact(&mut game, A, 1, None);
+    interact(&mut game, C, 1, None);
+    game.step(&Combat::default()).unwrap();
+    let tick = hold(&mut game, CHANNEL);
+    let stops = tick
+        .changes
+        .events
+        .iter()
+        .filter(|event| matches!(event.fact, Fact::ChannelStopped { .. }))
+        .count();
+    let escapes = tick
+        .changes
+        .events
+        .iter()
+        .filter(|event| matches!(event.fact, Fact::Escaped { .. }))
+        .count();
+    assert_eq!((escapes, stops), (1, 1));
+}
+
+#[test]
+fn escapes_through_distinct_exits_on_one_tick_report_each_exit_and_the_match_wide_count() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 10.0);
+    add_actor(&mut scenario, C, 4990.0);
+    cell(&mut scenario, A, 10, 1);
+    cell(&mut scenario, C, 11, 1);
+    scenario.state.exits = (0..3)
+        .map(|index| Extraction {
+            position: [5000.0 * f64::from(index), 0.0],
+            slots: 1,
+        })
+        .collect();
+    let mut game = scenario.start(50, 300);
+    interact(&mut game, A, 1, None);
+    interact(&mut game, C, 1, None);
+    game.step(&Combat::default()).unwrap();
+    let tick = hold(&mut game, CHANNEL);
+    let escapes: Vec<_> = tick
+        .changes
+        .events
+        .iter()
+        .filter_map(|event| match event.fact {
+            Fact::Escaped {
+                actor,
+                exit,
+                slots,
+                remaining,
+                ..
+            } => Some((actor, exit, slots, remaining)),
+            _ => None,
+        })
+        .collect();
+    // C sorts before A but escapes through the later exit. Each exit reports its own count, and the match-wide
+    // count falls in published order, so the feed counts down.
+    assert!(C < A);
+    assert_eq!(escapes, [(C, 1, 0, 2), (A, 0, 0, 1)]);
+    assert_eq!(
+        game.state()
+            .exits
+            .iter()
+            .map(|exit| exit.slots)
+            .sum::<u32>(),
+        1
+    );
 }
 
 #[test]
@@ -82,11 +235,11 @@ fn closest_surviving_extraction_claimant_gets_the_last_slot() {
         scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
         cell(&mut scenario, A, 10, 100);
         cell(&mut scenario, C, 11, 100);
-        scenario.state.extraction = Some(Extraction {
+        scenario.state.exits = vec![Extraction {
             position: [0.0, 0.0],
             slots: 1,
-        });
-        let mut game = scenario.start(50, 10);
+        }];
+        let mut game = scenario.start(50, 300);
         interact(&mut game, A, 1, None);
         interact(&mut game, C, 1, None);
         submit(
@@ -99,13 +252,22 @@ fn closest_surviving_extraction_claimant_gets_the_last_slot() {
                 ..Input::default()
             },
         );
-        let tick = game.step(&Combat::default()).unwrap();
-        assert_eq!(has(&tick, Fact::Eliminated { actor: A }), lethal);
-        assert_eq!(escaped(&tick, C, ItemId(11)), lethal);
-        assert_eq!(escaped(&tick, A, ItemId(10)), !lethal);
+        let first = game.step(&Combat::default()).unwrap();
+        assert_eq!(has(&first, Fact::Eliminated { actor: A }), lethal);
+        // Damage does not interrupt a channel; only a death ends one.
+        let tick = hold(&mut game, CHANNEL);
+        // The fallen claimant's cell drops and the survivor, still pressing, may pick it up and spend that one.
+        let escapes = |actor| {
+            tick.changes
+                .events
+                .iter()
+                .any(|event| matches!(event.fact, Fact::Escaped { actor: a, .. } if a == actor))
+        };
+        assert_eq!(escapes(C), lethal);
+        assert_eq!(escapes(A), !lethal);
         let winner = if lethal { C } else { A };
         assert_eq!(game.state().actors[&winner].presence, Presence::Escaped);
-        assert_eq!(game.state().extraction.unwrap().slots, 0);
+        assert_eq!(game.state().exits[0].slots, 0);
     }
 }
 
@@ -114,10 +276,10 @@ fn nominated_unavailable_target_does_not_fall_back_to_extraction() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
     cell(&mut scenario, A, 10, 100);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [10.0, 0.0],
         slots: 1,
-    });
+    }];
     let mut game = scenario.start(50, 10);
     interact(&mut game, A, 1, Some(Target::Gate(GateId(99))));
     let tick = game.step(&Combat::default()).unwrap();
@@ -129,14 +291,14 @@ fn nominated_unavailable_target_does_not_fall_back_to_extraction() {
         }
     ));
     assert_eq!(game.state().actors[&A].presence, Presence::Active);
-    assert_eq!(game.state().extraction.unwrap().slots, 1);
+    assert_eq!(game.state().exits[0].slots, 1);
 }
 
 #[test]
-fn charging_starts_then_completes_before_the_cell_can_fund_extraction() {
+fn a_charger_channel_adds_exactly_one_charge_and_then_the_cell_funds_an_exit_channel() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
-    cell(&mut scenario, A, 10, 99);
+    cell(&mut scenario, A, 10, 0);
     let station = StationId(1);
     scenario.state.stations.insert(
         station,
@@ -145,29 +307,52 @@ fn charging_starts_then_completes_before_the_cell_can_fund_extraction() {
             position: [10.0, 0.0],
         },
     );
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [10.0, 0.0],
         slots: 1,
-    });
-    let mut game = scenario.start(50, 10);
+    }];
+    let mut game = scenario.start(50, 300);
     let rules = Combat::default();
+    // An empty cell funds no exit: the press starts a charge channel instead.
     interact(&mut game, A, 1, None);
     let start = game.step(&rules).unwrap();
-    assert!(has(&start, Fact::ChargingStarted { actor: A, station }));
-    assert_eq!(
-        game.state().actors[&A].inventory.slots[0]
-            .unwrap()
-            .equipment
-            .kind,
-        EquipmentKind::Cell { charge: 99 }
-    );
-    interact(&mut game, A, 2, Some(Target::Extraction));
-    let complete = game.step(&rules).unwrap();
+    assert!(has(
+        &start,
+        Fact::ChannelStarted {
+            actor: A,
+            target: ChannelTarget::Station(station)
+        }
+    ));
+    let charge = |game: &Match| match game.state().actors[&A].inventory.slots[0]
+        .unwrap()
+        .equipment
+        .kind
+    {
+        EquipmentKind::Cell { charge } => charge,
+        _ => unreachable!(),
+    };
+    let almost = hold(&mut game, CHANNEL - 1);
+    assert!(!has(&almost, Fact::CellCharged { actor: A, station }));
+    assert_eq!(charge(&game), 0);
+    let complete = hold(&mut game, 1);
     assert!(has(&complete, Fact::CellCharged { actor: A, station }));
-    assert!(!escaped(&complete, A, ItemId(10)));
-    interact(&mut game, A, 3, None);
-    let done = game.step(&rules).unwrap();
+    assert_eq!(charge(&game), 1);
+    assert_eq!(game.state().actors[&A].channel, None);
+    // The cell is full, so the next press is an exit channel, which spends the charge but keeps the cell.
+    interact(&mut game, A, CHANNEL + 2, None);
+    let start = game.step(&rules).unwrap();
+    assert!(has(
+        &start,
+        Fact::ChannelStarted {
+            actor: A,
+            target: ChannelTarget::Exit(0)
+        }
+    ));
+    let done = hold(&mut game, CHANNEL);
     assert!(escaped(&done, A, ItemId(10)));
+    assert_eq!(charge(&game), 0);
+    assert_eq!(game.state().exits[0].slots, 0);
+    assert!(has(&done, Fact::Finished));
 }
 
 #[test]
@@ -325,13 +510,21 @@ fn default_interact_prefers_extraction_to_a_closer_gate() {
         },
     );
     scenario.body(BodyId::Gate(gate), body(10.0));
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [-25.0, 0.0],
         slots: 1,
-    });
-    let mut game = scenario.start(50, 10);
+    }];
+    let mut game = scenario.start(50, 300);
     interact(&mut game, A, 1, None);
-    let tick = game.step(&Combat::default()).unwrap();
+    let started = game.step(&Combat::default()).unwrap();
+    assert!(has(
+        &started,
+        Fact::ChannelStarted {
+            actor: A,
+            target: ChannelTarget::Exit(0)
+        }
+    ));
+    let tick = hold(&mut game, CHANNEL);
     assert!(escaped(&tick, A, ItemId(10)));
     assert!(!game.state().gates[&gate].open);
 }
@@ -496,10 +689,10 @@ fn solved_occupants_block_door_closure_until_they_escape() {
     add_actor(&mut scenario, A, 0.0);
     add_actor(&mut scenario, C, 20.0);
     cell(&mut scenario, C, 9, 100);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [20.0, 0.0],
         slots: 1,
-    });
+    }];
     let gate = GateId(0);
     scenario.state.gates.insert(
         gate,
@@ -521,9 +714,10 @@ fn solved_occupants_block_door_closure_until_they_escape() {
         Arc::new(SightIndex::new(&[], grid, &[], &[0], grid)),
         Arc::new(GateSet::new(&[], &[0, 0], &[18.0, -5.0, 4.0, 10.0], grid)),
     );
-    let mut game = scenario.start(50, 10);
+    let mut game = scenario.start(50, 300);
     assert_eq!(game.position(BodyId::Gate(gate)), None);
     interact(&mut game, A, 1, Some(Target::Gate(gate)));
+    interact(&mut game, C, 1, Some(Target::Extraction));
     let first = game.step(&Combat::default()).unwrap();
     assert!(has(
         &first,
@@ -533,8 +727,8 @@ fn solved_occupants_block_door_closure_until_they_escape() {
         }
     ));
 
-    interact(&mut game, A, 2, Some(Target::Gate(gate)));
-    interact(&mut game, C, 2, Some(Target::Extraction));
+    hold(&mut game, CHANNEL - 1);
+    interact(&mut game, A, CHANNEL + 1, Some(Target::Gate(gate)));
     let second = game.step(&Combat::default()).unwrap();
     assert!(escaped(&second, C, ItemId(9)));
     assert!(has(
@@ -550,10 +744,10 @@ fn solved_occupants_block_door_closure_until_they_escape() {
 }
 
 #[test]
-fn movement_cancels_charging_without_progress() {
+fn movement_interrupts_a_channel_and_loses_its_progress() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
-    cell(&mut scenario, A, 10, 10);
+    cell(&mut scenario, A, 10, 0);
     let station = StationId(1);
     scenario.state.stations.insert(
         station,
@@ -562,27 +756,172 @@ fn movement_cancels_charging_without_progress() {
             position: [5.0, 0.0],
         },
     );
-    let mut game = scenario.start(50, 10);
+    let mut game = scenario.start(50, 300);
     let rules = Combat::default();
     interact(&mut game, A, 1, None);
     game.step(&rules).unwrap();
+    hold(&mut game, 30);
     submit(
         &mut game,
         A,
-        2,
-        2,
+        32,
+        32,
         Input {
             movement: [1.0, 0.0],
             ..Input::default()
         },
     );
     let tick = game.step(&rules).unwrap();
-    assert!(has(&tick, Fact::ChargingStopped { actor: A, station }));
+    let target = ChannelTarget::Station(station);
+    assert!(has(&tick, Fact::ChannelStopped { actor: A, target }));
     let actor = &game.state().actors[&A];
-    assert_eq!(actor.charging, None);
+    assert_eq!(actor.channel, None);
     assert_eq!(
         actor.inventory.slots[0].unwrap().equipment.kind,
-        EquipmentKind::Cell { charge: 10 }
+        EquipmentKind::Cell { charge: 0 }
+    );
+    // A fresh press needs the whole hold again.
+    interact(&mut game, A, 33, None);
+    game.step(&rules).unwrap();
+    let almost = hold(&mut game, CHANNEL - 1);
+    assert!(!has(&almost, Fact::CellCharged { actor: A, station }));
+    let complete = hold(&mut game, 1);
+    assert!(has(&complete, Fact::CellCharged { actor: A, station }));
+}
+
+#[test]
+fn stun_interrupts_a_channel_but_damage_does_not() {
+    let station = StationId(1);
+    let target = ChannelTarget::Station(station);
+    // A is stunned from tick 3, so the channel it opens at tick 1 holds one tick and then stops.
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    cell(&mut scenario, A, 10, 0);
+    scenario.state.stations.insert(
+        station,
+        Station {
+            kind: StationKind::Charging,
+            position: [5.0, 0.0],
+        },
+    );
+    scenario.state.actors.get_mut(&A).unwrap().statuses.insert(
+        Status::Stun,
+        Window {
+            active_from: 3,
+            expires_at: 1000,
+        },
+    );
+    let mut game = scenario.start(50, 300);
+    let rules = Combat::default();
+    interact(&mut game, A, 1, None);
+    game.step(&rules).unwrap();
+    assert!(game.state().actors[&A].channel.is_some());
+    let mut stopped = false;
+    for _ in 0..4 {
+        stopped |= has(
+            &game.step(&rules).unwrap(),
+            Fact::ChannelStopped { actor: A, target },
+        );
+    }
+    assert!(stopped && game.state().actors[&A].channel.is_none());
+
+    // Damage that leaves the channeller where it stands does not stop it.
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    add_actor(&mut scenario, B, -40.0);
+    scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
+    cell(&mut scenario, A, 10, 0);
+    scenario.state.stations.insert(
+        station,
+        Station {
+            kind: StationKind::Charging,
+            position: [5.0, 0.0],
+        },
+    );
+    let mut game = scenario.start(50, 300);
+    interact(&mut game, A, 1, None);
+    game.step(&rules).unwrap();
+    submit(
+        &mut game,
+        B,
+        2,
+        2,
+        Input {
+            attack: true,
+            ..Input::default()
+        },
+    );
+    let hit = game.step(&rules).unwrap();
+    assert!(game.state().actors[&A].hp < 100.0, "the strike landed");
+    assert!(!has(&hit, Fact::ChannelStopped { actor: A, target }));
+    assert!(game.state().actors[&A].channel.is_some());
+}
+
+#[test]
+fn an_exit_channel_spends_from_the_cell_with_fewest_charges_and_picks_the_nearest_free_exit() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    cell(&mut scenario, A, 10, 3);
+    scenario.state.actors.get_mut(&A).unwrap().inventory.slots[1] = Some(CarriedItem {
+        id: ItemId(11),
+        lineage: ItemId(11),
+        equipment: Equipment {
+            kind: EquipmentKind::Cell { charge: 2 },
+            quality: 1,
+        },
+    });
+    scenario.state.exits = vec![
+        Extraction {
+            position: [10.0, 0.0],
+            slots: 0,
+        },
+        Extraction {
+            position: [30.0, 0.0],
+            slots: 1,
+        },
+        Extraction {
+            position: [-40.0, 0.0],
+            slots: 1,
+        },
+        Extraction {
+            position: [20.0, 0.0],
+            slots: 1,
+        },
+    ];
+    let mut game = scenario.start(50, 300);
+    interact(&mut game, A, 1, None);
+    let start = game.step(&Combat::default()).unwrap();
+    // The nearest exit is spent, so the nearest free one in reach is index 3, not 1 (farther) or 2 (out of reach).
+    assert!(has(
+        &start,
+        Fact::ChannelStarted {
+            actor: A,
+            target: ChannelTarget::Exit(3)
+        }
+    ));
+    let done = hold(&mut game, CHANNEL);
+    assert!(has(
+        &done,
+        Fact::Escaped {
+            actor: A,
+            cell: ItemId(11),
+            exit: 3,
+            slots: 0,
+            remaining: 2,
+        }
+    ));
+    let slots = &game.state().actors[&A].inventory.slots;
+    assert_eq!(
+        slots[0].unwrap().equipment.kind,
+        EquipmentKind::Cell { charge: 3 }
+    );
+    assert_eq!(
+        slots[1].unwrap().equipment.kind,
+        EquipmentKind::Cell { charge: 1 }
+    );
+    assert_eq!(
+        (game.state().exits[1].slots, game.state().exits[2].slots),
+        (1, 1)
     );
 }
 

@@ -52,7 +52,7 @@ async function checkControls(browser, base) {
   const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
   await page.route('**/content-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
   const game = createGameRecord(4217, generatedMap(), defaultContent()), me = game.players[0], hunter = game.players.find(p => p.role === 'gladiator');
-  me.inventory = [{ kind: 'weapon', weaponType: 'pistol' }, { kind: 'weapon', weaponType: 'rifle', ammo: 0 }, { kind: 'cell', charge: 30 }, null, null, null];
+  me.inventory = [{ kind: 'weapon', weaponType: 'pistol' }, { kind: 'weapon', weaponType: 'rifle', ammo: 0 }, { kind: 'cell', charge: 1 }, null, null, null];
   game.map.gates = [];
   try {
     await page.goto(`${base}/content-fixture`);
@@ -89,8 +89,8 @@ async function checkControls(browser, base) {
       fillFollowOptions(follow, roster); const followShipped = follow.options[1].textContent;
       return { first, replaced, unknown, unknownTimed, fallback, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
     }, { state: snapshot(game), arenaMap: game.map, hunterId: hunter.id, a: describeContent(contentA()), b: describeContent(contentB()) });
-    assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 30%', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
-    assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 30%', 'Power cell']], 'labels follow a replaced descriptor');
+    assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 100%', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
+    assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 100%', 'Power cell']], 'labels follow a replaced descriptor');
     assert.equal(result.first.clock, result.replaced.clock, 'the frame duration beats both descriptors');
     assert.equal(result.first.clock, '10:00');
     assert.deepEqual(result.unknown.slots, [['Slot 1: pistol — · Tier 1', 'pistol · Tier 1 · — rounds'], ['Slot 2: rifle 0 · Tier 1', 'rifle · Tier 1 · 0 rounds'], ['Slot 3: Power cell —', 'Power cell']], 'unknown content shows raw ids and guesses nothing');
@@ -98,7 +98,7 @@ async function checkControls(browser, base) {
     assert.match(result.unknown.objective, /CELL — /);
     assert.equal(result.unknownTimed.clock, '10:00', 'unknown content still shows a recorded clock');
     assert.equal(result.fallback.clock, '07:30', 'a frame without a duration uses the descriptor');
-    assert.match(result.fallback.objective, /CELL 30%/, '30 of A\'s 100 charge ticks');
+    assert.match(result.fallback.objective, /CELL CHARGED/, 'a full cell against the descriptor\'s whole charge (#1538); without one it reads CELL —');
     assert.deepEqual(result.kitA, ['SENTINEL', 'Quake (Q)']);
     assert.deepEqual(result.kitUnknown, ['WARDEN', '— (Q)']);
     assert.deepEqual(result.kept, ['specter', ['Sentinel / Quake', 'Wraith / Echo', 'Striker / Overdrive', 'Hook / Hook / release']]);

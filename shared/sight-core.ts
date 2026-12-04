@@ -30,7 +30,7 @@ import type { CollisionMap, GameMap, Gate, GateId, ItemId, Obstacle, PlayableAre
 //   old `memory.buffer`.
 
 /** The map fields a discovery upload reads: `DiscoveryMap` in `shared/discovery.ts`. */
-type DiscoveryMap = CollisionMap & Pick<GameMap, 'buildings'> & Partial<Pick<GameMap<ItemId>, 'chargers' | 'stations' | 'exit' | 'roofs'>>;
+type DiscoveryMap = CollisionMap & Pick<GameMap, 'buildings'> & Partial<Pick<GameMap<ItemId>, 'chargers' | 'stations' | 'exit' | 'exits' | 'roofs'>>;
 /** What discovery uploads for a map, built by `discoveryTables` in `shared/discovery.ts`, which owns the rule's inputs. */
 /** The remembered gate state and cast radius for one possible camera zoom. */
 export interface FogCast {
@@ -206,7 +206,7 @@ export function coreSight(core: CoreExports): CoreSight {
   function discoveryMapFor<M extends DiscoveryMap>(map: M, tables: (map: M) => DiscoveryTables): Handle {
     const area = map.playableArea;
     if (!area) throw new RangeError('Map has no playableArea');
-    const source = [map.width, map.height, map.buildings, map.roofs, map.chargers, map.stations, map.exit];
+    const source = [map.width, map.height, map.buildings, map.roofs, map.chargers, map.stations, map.exit, map.exits];
     const cached = discoveryMaps.get(area);
     if (cached && cached.source.every((v, i) => v === source[i])) return cached.handle;
     supersede(cached, handle => core.discovery_map_free(handle));

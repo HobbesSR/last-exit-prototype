@@ -26,7 +26,7 @@ commands; older readers ignore the fields and draw an ammo pickup as an unknown 
 stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
-core tick and use the same archive contract below. Default content is `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
+core tick and use the same archive contract below. Default content is `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
 `last-exit-0.12-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
@@ -42,6 +42,14 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 ([Schema 21](#schema-21-observations-as-commands-1283)). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
+
+## Schema 30: channels and the exit list (#1538)
+
+Schema 30 records an actor's channel instead of its charging state, battery charges as whole charges, and a list of
+exits, each with its own slots, instead of one extraction. `Escaped` names its exit, that exit's remaining slots and the remaining slots over every exit, which `pod_powered` reports.
+`ChannelStarted` and `ChannelStopped` take fact tags 14 and 15. Frames still carry `slots` as the sum over exits, and
+the live wire stays at version 17. Under the compatibility rule above, older archives are not translated: their
+opening frames reconstruct, but their later ticks do not replay to the same frames.
 
 ## Schema 29: SMG weapon model (#1522)
 

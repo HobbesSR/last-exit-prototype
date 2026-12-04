@@ -1183,7 +1183,8 @@ impl Match {
         );
         let mut synced = vec![synced];
         // R12: a started tick completes, then any terminal predicate ends the match.
-        let slots_spent = self.state.extraction.is_some_and(|exit| exit.slots == 0);
+        let slots_spent =
+            !self.state.exits.is_empty() && self.state.exits.iter().all(|exit| exit.slots == 0);
         let contestant_active = self.state.actors.iter().any(|(id, actor)| {
             id.kind == ActorKind::Contestant && actor.presence == Presence::Active
         });

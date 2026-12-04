@@ -437,7 +437,7 @@ mod tests {
             sneak: false,
             view_lag: 0,
             inventory: Default::default(),
-            charging: None,
+            channel: None,
             respawn_at: None,
             transit: None,
             bot: false,

@@ -25,7 +25,7 @@ const live = () => defaultMap ??= liveMapFromBuilt(1, liveBuilt());
 // Two maps: the claim is that the mechanism completes on a chain map, and more seeds only sample
 // for stalls. 4217, the third seed here until #822, is the map physics-navigation plays. On the
 // shipped content and its engine (#920).
-test('combat-neutralized bots fill all three extraction slots on representative live chain maps', async () => {
+test('combat-neutralized bots fill every extraction slot on representative live chain maps', async () => {
   const content = defaultContent();
   for (const seed of [1, 9]) {
     // Seed 1's map is the file's shared one (equal to generateLiveMap's, tests/slow/live-map-adapter), cloned since the match edits it.
@@ -42,8 +42,9 @@ test('combat-neutralized bots fill all three extraction slots on representative 
       assert.notEqual(game.phase, 'live', `seed ${seed}: the match ended within its ${limit}-tick duration`);
       // What the match did, as of its last tick; the game itself is the arrangement it started from.
       const end = stateOf(game);
-      assert.equal(end.slots, 0, `seed ${seed}: three extraction slots filled`);
-      assert.equal(end.players.filter(player => player.status === 'escaped').length, 3, `seed ${seed}: three contestants escaped`);
+      const slots = content.exitSlots * game.map.exits.length;
+      assert.equal(end.slots, 0, `seed ${seed}: every extraction slot filled`);
+      assert.equal(end.players.filter(player => player.status === 'escaped').length, slots, `seed ${seed}: ${slots} contestants escaped`);
     } finally { disposePhysics(game); }
   }
 });
@@ -63,15 +64,17 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-4');
+  assert.equal(map.generator, 'chain-live-5');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
   assert.equal(map.spawns.length, content.roster.contestants.length);
   assert.equal(map.hunterSpawns.length, content.roster.gladiators.length);
+  assert.equal(map.exits.length, 3, 'departure gives three single-slot exits');
+  assert.deepEqual(map.exit, map.exits[0], 'exit is the first exit');
   assert.equal(map.stations.length, 6, 'distributed transit is authored');
   assert.ok(map.chargers.length > 0);
-  for (const [sites, radius] of [[map.spawns, 12], [map.hunterSpawns, 23], [[map.exit], 23], [map.chargers, 24], [map.stations, 25]])
+  for (const [sites, radius] of [[map.spawns, 12], [map.hunterSpawns, 23], [map.exits, 23], [map.chargers, 24], [map.stations, 25]])
     for (const site of sites) assert.ok(canOccupy(map, site.x, site.y, radius), `site at ${site.x},${site.y}`);
   for (const spawn of map.spawns)
     assert.ok(map.items.some(item => item.kind === 'weapon' && item.weaponType === 'pistol' && distance(item, spawn) <= 100), 'starter pistol');

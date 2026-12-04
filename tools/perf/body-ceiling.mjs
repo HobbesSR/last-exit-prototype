@@ -116,7 +116,7 @@ async function cell(map, size, kind, count, condition) {
     const { setup, ids } = matchSetup(s, extra);
     const drops = setup.tuning.items.drops;
     drops.bodyCapacity = drops.optionalBodyCapacity = Math.max(drops.bodyCapacity, extra.length + s.players.length + (s.map.physicsProps?.length ?? 0));
-    setup.hazardWall = null; setup.state.extraction = null;
+    setup.hazardWall = null; setup.state.exits = [];
     // Floor drag scales each body's own damping, so cells with movers zero it to keep them moving.
     if (moving) for (const { body } of setup.bodies) body.damping = body.damping.map(d => d === null ? null : 0);
     const core = new TickMatch(s, setup, ids);

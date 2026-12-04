@@ -2324,7 +2324,7 @@ try {
   const notLive = (await playPage.evaluate(() => (window as any).mapLab.snapshot())).play;
   assert.equal(notLive.href, null);
   assert.match(notLive.note, /isn't a room seed/);
-  assert.match(notLive.note, /exitCount is 2; a room uses 1/);
+  assert.match(notLive.note, /exitCount is 2; a room uses 3/);
   await playPage.locator("#seed").fill("4217");
   await openActionMenu(playPage, "roomRecipe");
   await playPage.locator("#roomRecipe").click();
@@ -2347,7 +2347,8 @@ try {
   assert.deepEqual([played.width, played.height], [playable.world.width, playable.world.height]);
   assert.deepEqual(played.spawns, at("spawn"));
   assert.deepEqual(played.hunterSpawns, at("hunter-spawn"));
-  assert.deepEqual([played.exit], at("exit"));
+  assert.deepEqual(played.exits, at("exit"), "the room received every exit the lab builds");
+  assert.deepEqual(played.exit, played.exits[0], "exit is the first exit");
   assert.deepEqual(byPosition(played.stations), byPosition(at("warp")));
   assert.deepEqual(byPosition(played.chargers), byPosition(at("charger")));
   // A room's map doesn't keep regions; its playable mask is every region's cells, so the

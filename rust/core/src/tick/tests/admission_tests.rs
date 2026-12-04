@@ -123,13 +123,14 @@ fn due_arrivals_contend_for_a_single_site_then_retry_after_it_is_vacated() {
         });
     }
     scenario.bounds([398.9, -1.1], [401.1, 1.1]);
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [400.0, 0.0],
         slots: 2, // spending the last slot would end the match (R12)
-    });
+    }];
     keep_open(&mut scenario);
     let mut game = scenario.start(50, 10);
-    let rules = Combat::default();
+    let mut rules = Combat::default();
+    rules.interactions.channel_ticks = 1;
     let first = game.step(&rules).unwrap();
     let winners: Vec<_> = [A, other]
         .into_iter()
@@ -148,6 +149,18 @@ fn due_arrivals_contend_for_a_single_site_then_retry_after_it_is_vacated() {
     let waiting = if winner == A { other } else { A };
     assert_eq!(game.state().actors[&waiting].presence, Presence::Transit);
     assert_eq!(game.position(BodyId::Actor(waiting)), None);
+    // The winner's exit channel starts as the loser waits, and completes (one tick, below) on the retry's tick.
+    submit(
+        &mut game,
+        winner,
+        2,
+        2,
+        Input {
+            interact: true,
+            target: Some(Target::Extraction),
+            ..Input::default()
+        },
+    );
     let blocked = game.step(&rules).unwrap();
     assert!(!has(
         &blocked,
@@ -156,17 +169,6 @@ fn due_arrivals_contend_for_a_single_site_then_retry_after_it_is_vacated() {
             destination
         }
     ));
-    submit(
-        &mut game,
-        winner,
-        3,
-        3,
-        Input {
-            interact: true,
-            target: Some(Target::Extraction),
-            ..Input::default()
-        },
-    );
     let retry = game.step(&rules).unwrap();
     assert!(has(
         &retry,
@@ -280,10 +282,10 @@ fn pending_item_retries_body_placement_after_clearance_changes() {
             quality: 1,
         },
     });
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [0.0, 0.0],
         slots: 2, // spending the last slot would end the match (R12)
-    });
+    }];
     let item = ItemId(20);
     scenario.state.items.insert(
         item,
@@ -296,21 +298,22 @@ fn pending_item_retries_body_placement_after_clearance_changes() {
     );
     keep_open(&mut scenario);
     let mut game = scenario.start(50, 10);
-    let rules = Combat::default();
-    game.step(&rules).unwrap();
-    assert_eq!(game.state().items[&item].unplaced_at, Some([0.0, 0.0]));
-    assert_eq!(game.position(BodyId::Item(item)), None);
+    let mut rules = Combat::default();
+    rules.interactions.channel_ticks = 1;
     submit(
         &mut game,
         A,
-        2,
-        2,
+        1,
+        1,
         Input {
             interact: true,
             target: Some(Target::Extraction),
             ..Input::default()
         },
     );
+    game.step(&rules).unwrap();
+    assert_eq!(game.state().items[&item].unplaced_at, Some([0.0, 0.0]));
+    assert_eq!(game.position(BodyId::Item(item)), None);
     submit(
         &mut game,
         C,

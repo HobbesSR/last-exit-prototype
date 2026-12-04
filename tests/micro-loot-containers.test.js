@@ -25,7 +25,7 @@ const FORCED = {
 
 const CORE = {
   arrival: { spawn: 3 },
-  departure: { exit: 1, 'hunter-spawn': 1 },
+  departure: { exit: 3, 'hunter-spawn': 1 },
   charging: { charger: 1 },
   transit: { warp: 1 },
 };
@@ -107,7 +107,7 @@ test('liveMapFromBuilt emits containers and resolves naked points, including amm
   }));
   const regions = [
     make('arr', 'arrival', 0, 0, 10, 10, { spawn: 2 }),
-    make('dep', 'departure', 10, 0, 12, 10, { exit: 1, 'hunter-spawn': 1 }),
+    make('dep', 'departure', 10, 0, 12, 10, { exit: 3, 'hunter-spawn': 1 }),
     make('chg', 'charging', 22, 0, 8, 10, { charger: 1 }),
     make('hut', 'hut', 30, 0, 12, 10, undefined),
     make('cmp', 'compound', 42, 0, 14, 14, undefined, { gates: 2 }),

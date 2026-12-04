@@ -7,6 +7,7 @@ import { ItemMemory, SeenCells, rememberedItems } from './simulation/bot-memory.
 import { MAX_VIEW_HEIGHT, MAX_VIEW_WIDTH, roofTables } from './view.ts';
 import { nextVersion } from './frame-layers.ts';
 import { count } from './profiler.ts';
+import { mapExits } from './map/world.ts';
 import type { CollisionMap, DiscoveryMemory, DiscoveryWire, GameMap, Gate, GateObservation, GroundItem, ItemId, Player, PlayerId, Role, Vec2, World } from './types.ts';
 export type { DiscoveryMemory, DiscoveryWire };
 
@@ -25,11 +26,11 @@ export const DISCOVERY_INTERVAL = 10;
 export const BEACON_RADIUS: World = 4000;
 
 /** The map fields discovery reads. Items and landmarks are optional, so a bare collision map works. */
-export type DiscoveryMap = CollisionMap & Pick<GameMap, 'buildings'> & Partial<Pick<GameMap<ItemId>, 'items' | 'chargers' | 'stations' | 'exit' | 'roofs'>>;
+export type DiscoveryMap = CollisionMap & Pick<GameMap, 'buildings'> & Partial<Pick<GameMap<ItemId>, 'items' | 'chargers' | 'stations' | 'exit' | 'exits' | 'roofs'>>;
 
 /** The features that carry a beacon. */
 function landmarks(map: DiscoveryMap): Vec2[] {
-  return [...map.chargers ?? [], ...map.stations ?? [], ...map.exit ? [map.exit] : []];
+  return [...map.chargers ?? [], ...map.stations ?? [], ...mapExits(map)];
 }
 
 export interface DiscoveryGrid {

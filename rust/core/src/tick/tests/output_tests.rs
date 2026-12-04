@@ -42,12 +42,13 @@ fn the_change_list_carries_only_what_changed_and_escapes_are_removals() {
             quality: 1,
         },
     });
-    scenario.state.extraction = Some(Extraction {
+    scenario.state.exits = vec![Extraction {
         position: [0.0, 0.0],
         slots: 2,
-    });
+    }];
     let mut game = scenario.start(50, 10);
-    let rules = Combat::default();
+    let mut rules = Combat::default();
+    rules.interactions.channel_ticks = 1;
     submit(
         &mut game,
         C,
@@ -79,6 +80,7 @@ fn the_change_list_carries_only_what_changed_and_escapes_are_removals() {
             ..Input::default()
         },
     );
+    game.step(&rules).unwrap();
     let escape = game.step(&rules).unwrap();
     assert!(
         escape.changes.events.iter().any(
@@ -86,7 +88,7 @@ fn the_change_list_carries_only_what_changed_and_escapes_are_removals() {
         )
     );
     assert_eq!(escape.changes.actors[&A].presence, Presence::Escaped);
-    assert_eq!(escape.changes.extraction.unwrap().slots, 1);
+    assert_eq!(escape.changes.exits[0].slots, 1);
     assert_eq!(
         escape.discontinuities,
         [Discontinuity::Removed(BodyId::Actor(A))]

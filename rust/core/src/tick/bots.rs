@@ -136,11 +136,38 @@ impl Context<'_> {
         self.view.state.hazard_x.unwrap_or(f64::NEG_INFINITY)
     }
 
+    /// The nearest exit with a free slot from `from`, or the nearest exit if none is free.
     fn exit(&self) -> Point {
+        self.exit_from(None)
+    }
+
+    fn exit_from(&self, from: Option<Point>) -> Point {
+        let exits = &self.view.state.exits;
+        let nearest = |free: bool| {
+            exits
+                .iter()
+                .filter(|exit| !free || exit.slots > 0)
+                .min_by(|a, b| {
+                    from.map_or(std::cmp::Ordering::Equal, |from| {
+                        distance(from, a.position).total_cmp(&distance(from, b.position))
+                    })
+                })
+        };
+        nearest(true)
+            .or_else(|| nearest(false))
+            .map_or([0.0, 0.0], |exit| exit.position)
+    }
+
+    /// The nearest exit with a free slot that `known` accepts, else [`Self::exit_from`]'s choice. A
+    /// contestant bot discovers each exit separately (15), so it heads for one it has found.
+    fn known_exit_from(&self, from: Point, known: impl Fn(Point) -> bool) -> Point {
         self.view
             .state
-            .extraction
-            .map_or([0.0, 0.0], |exit| exit.position)
+            .exits
+            .iter()
+            .filter(|exit| exit.slots > 0 && known(exit.position))
+            .min_by(|a, b| distance(from, a.position).total_cmp(&distance(from, b.position)))
+            .map_or_else(|| self.exit_from(Some(from)), |exit| exit.position)
     }
 
     fn grid(&self) -> Grid {
@@ -467,6 +494,11 @@ fn intent(
     let tick = ctx.view.tick;
     let actor = &ctx.view.state.actors[&id];
     let contestant = id.kind == ActorKind::Contestant;
+    if contestant && actor.channel.is_some() {
+        // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
+        // it without E, and pressing again could pick another target. Threat-aware channelling is B-04's.
+        return Input::default();
+    }
     let nearest = ctx
         .settings
         .roster
@@ -506,7 +538,11 @@ fn intent(
             });
         }
     }
-    let mut target = ctx.exit();
+    let mut target = if contestant {
+        ctx.exit_from(Some(pos))
+    } else {
+        ctx.exit()
+    };
     let mut transit = None;
     if !contestant {
         target = nearest
@@ -759,7 +795,7 @@ fn intent(
     if contestant
         && equipment
             .cell
-            .is_some_and(|charge| charge < ctx.rules.items.catalogue.charge_ticks())
+            .is_some_and(|charge| charge < ctx.rules.items.catalogue.battery_capacity())
         && ctx.view.state.stations.values().any(|s| {
             s.kind == StationKind::Charging
                 && distance(pos, s.position)
@@ -769,6 +805,16 @@ fn intent(
                         55.0
                     }
                 && ctx.line(pos, s.position)
+        })
+    {
+        input.interact = true;
+        return input;
+    }
+    // Stand at an exit to channel through it, as at a charger.
+    if contestant
+        && equipment.cell.is_some_and(|charge| charge >= 1)
+        && ctx.view.state.exits.iter().any(|exit| {
+            exit.slots > 0 && distance(pos, exit.position) < 55.0 && ctx.line(pos, exit.position)
         })
     {
         input.interact = true;
@@ -843,10 +889,8 @@ fn intent(
         };
     }
     if nomination.is_some() {
-        let extracting = equipment
-            .cell
-            .is_some_and(|charge| charge >= ctx.rules.items.catalogue.charge_ticks())
-            && ctx.view.state.extraction.is_some_and(|exit| {
+        let extracting = equipment.cell.is_some_and(|charge| charge >= 1)
+            && ctx.view.state.exits.iter().any(|exit| {
                 exit.slots > 0
                     && memory.is_none_or(|m| {
                         ctx.cell_at(exit.position)
@@ -914,6 +958,37 @@ mod tests {
         assert!(game.bots.settings.roster[1].1);
     }
 
+    #[test]
+    fn a_contestant_heads_for_the_nearest_free_exit_it_has_discovered() {
+        let exits = [[1000.0, 100.0], [3000.0, 100.0], [5000.0, 100.0]];
+        standing_in(
+            [6000.0, 200.0],
+            BTreeMap::new(),
+            &[[100.0, 100.0]],
+            Vec::new(),
+            0,
+            |scenario| {
+                scenario.state.exits = exits
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &position)| Extraction {
+                        position,
+                        slots: u32::from(i != 1),
+                    })
+                    .collect();
+            },
+            |ctx, _| {
+                let from = [100.0, 100.0];
+                // Only the farthest is known: it, not the nearer unknown one.
+                assert_eq!(ctx.known_exit_from(from, |at| at == exits[2]), exits[2]);
+                // A known but spent exit is passed over for the nearest free one.
+                assert_eq!(ctx.known_exit_from(from, |at| at == exits[1]), exits[0]);
+                // Nothing known: the nearest free exit, which the bot explores toward.
+                assert_eq!(ctx.known_exit_from(from, |_| false), exits[0]);
+            },
+        );
+    }
+
     pub(super) fn contestant(seat: u32) -> ActorId {
         ActorId {
             kind: ActorKind::Contestant,
@@ -977,7 +1052,7 @@ mod tests {
                     sneak: false,
                     view_lag: 0,
                     inventory: Inventory::default(),
-                    charging: None,
+                    channel: None,
                     respawn_at: None,
                     transit: None,
                     bot: true,
@@ -1076,10 +1151,10 @@ mod tests {
         let ids = [contestant(0), contestant(1), contestant(2)];
         let mut scenario = Scenario::default();
         scenario.bounds([0.0, 0.0], [width, height]);
-        scenario.state.extraction = Some(Extraction {
+        scenario.state.exits = vec![Extraction {
             position: exit,
             slots: 3,
-        });
+        }];
         scenario.state.gates.insert(
             GateId(0),
             Gate {
@@ -1135,7 +1210,7 @@ mod tests {
                     sneak: false,
                     view_lag: 0,
                     inventory,
-                    charging: None,
+                    channel: None,
                     respawn_at: None,
                     transit: None,
                     bot: true,
@@ -1265,7 +1340,7 @@ mod tests {
                 sneak: false,
                 view_lag: 0,
                 inventory: Inventory::default(),
-                charging: None,
+                channel: None,
                 respawn_at: None,
                 transit: None,
                 bot: true,
@@ -1289,7 +1364,7 @@ mod tests {
                 sneak: false,
                 view_lag: 0,
                 inventory: Inventory::default(),
-                charging: None,
+                channel: None,
                 respawn_at: None,
                 transit: None,
                 bot: false,

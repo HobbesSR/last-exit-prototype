@@ -4,9 +4,9 @@ use super::input::{Carried, Inbound};
 use super::inventory::Utility;
 use super::solve::{Bodies, BodySpec, Contact};
 use super::state::{
-    ActorId, ActorKind, Aggression, BodyId, ContainerId, Deadlines, Entity, GroundItem, Hook,
-    HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId, State, Status, Tick,
-    Trap, TrapId, WeaponKind, Window,
+    ActorId, ActorKind, Aggression, BodyId, ChannelTarget, ContainerId, Deadlines, Entity,
+    GroundItem, Hook, HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId, State,
+    Status, Tick, Trap, TrapId, WeaponKind, Window,
 };
 use super::{AmmoFamily, actor_word, contest_score};
 use super::{GateId, StationId, Target};
@@ -207,20 +207,22 @@ pub enum Fact {
         actor: ActorId,
         container: ContainerId,
     },
-    /// `slots` is what remains after this escape's slot, so each escape keeps its own count
-    /// through canonical event order.
+    /// `slots` is what remains at exit `exit` after this escape's slot, and `remaining` what remains over every
+    /// exit, so each escape keeps its own counts through canonical event order.
     Escaped {
         actor: ActorId,
         cell: ItemId,
+        exit: u32,
         slots: u32,
+        remaining: u32,
     },
-    ChargingStarted {
+    ChannelStarted {
         actor: ActorId,
-        station: StationId,
+        target: ChannelTarget,
     },
-    ChargingStopped {
+    ChannelStopped {
         actor: ActorId,
-        station: StationId,
+        target: ChannelTarget,
     },
     CellCharged {
         actor: ActorId,
@@ -288,7 +290,7 @@ pub enum Fact {
 }
 
 impl Fact {
-    fn source(self) -> Entity {
+    pub(super) fn source(self) -> Entity {
         match self {
             Self::Hit { source, .. } | Self::Placed { source, .. } => source,
             Self::Rejected { actor, .. }
@@ -304,8 +306,8 @@ impl Fact {
             | Self::Pickup { actor, .. }
             | Self::ContainerOpened { actor, .. }
             | Self::Escaped { actor, .. }
-            | Self::ChargingStarted { actor, .. }
-            | Self::ChargingStopped { actor, .. }
+            | Self::ChannelStarted { actor, .. }
+            | Self::ChannelStopped { actor, .. }
             | Self::CellCharged { actor, .. }
             | Self::GateChanged { actor, .. }
             | Self::GateObserved { actor, .. }
@@ -770,7 +772,7 @@ pub(super) fn sync(
             record.presence = presence;
             if presence != Presence::Active {
                 record.inventory.reload = None;
-                record.charging = None;
+                record.channel = None;
                 removed.insert(BodyId::Actor(actor));
             }
         }

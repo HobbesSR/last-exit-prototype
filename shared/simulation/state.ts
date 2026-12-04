@@ -2,7 +2,7 @@ import { indexRoster, playerById } from './relations.ts';
 import { assertEnumKeys, KITS, WEAPONS } from '../enum-tables.ts';
 import { WORLD_WIDTH, WORLD_HEIGHT } from '../map.ts';
 import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '../equipment.ts';
-import { DEFAULT_KIT, INITIAL_ESCAPE_SLOTS, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
+import { DEFAULT_KIT, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
 import { queueInput, queueSanitizedInput, resetInput } from './input.ts';
 import type { SanitizedInput } from './input.ts';
 import { defaultContent } from './content.ts';
@@ -32,7 +32,7 @@ export function createGameRecord(seed: number, map: GameMap, content = defaultCo
   delete (map as Partial<GameMap>).items; delete (map as Partial<GameMap>).traps;
   const arena = map as unknown as MatchMap;
   mapFieldOrders.set(arena, fieldOrder);
-  const s: Game = { version: VERSION, content, seed, rng: seed || 1, tick: 0, phase: 'live', map: arena, items, traps, gates: arena.gates, players: [], projectiles: [], effects: [], events: [], slots: INITIAL_ESCAPE_SLOTS, hazardX: -80, serial: 0 };
+  const s: Game = { version: VERSION, content, seed, rng: seed || 1, tick: 0, phase: 'live', map: arena, items, traps, gates: arena.gates, players: [], projectiles: [], effects: [], events: [], slots: content.exitSlots * (arena.exits?.length ?? 1), hazardX: -80, serial: 0 };
   if (itemAllocator) s.itemAllocator = itemAllocator;
   // Identifier and iteration order are part of the recorded contract, so both are derived from the
   // roster's own order rather than from anything that could reorder independently of it.

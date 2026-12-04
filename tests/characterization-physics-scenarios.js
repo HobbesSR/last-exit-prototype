@@ -16,7 +16,7 @@ import { atan2, cos, hypot, sin } from '../shared/math.ts';
 import { identifyItems } from './helpers/item-identity.js';
 
 /** The content the characterization runs: follows the shipped default at each recapture and is pinned between recaptures. */
-export const CONTENT = 'content-15';
+export const CONTENT = 'content-16';
 export const content = () => contentById(CONTENT);
 export const seeds = [9, 4217];
 /** The bot traces' viewers: the first contestant, the first gladiator and the directed view. */
@@ -106,14 +106,16 @@ function place(s, boundary, p, target, fits = () => true) {
  * player stands still, and the arena's loot and traps are cleared so only the script acts.
  */
 export async function scriptedTrace(arena, observe = () => {}) {
-  const s = await createGame(4217, copyTraceArena(arena), content()), frames = [];
+  // One exit, so the one scripted escape spends every exit and completes the match; the bot matches spend all three.
+  const map = copyTraceArena(arena);
+  map.exits = [map.exit];
+  const s = await createGame(4217, map, content()), frames = [];
   try {
     const p = joinGame(s, 'human', 'contestant', 'warden', 'Characterization');
     const hunter = joinGame(s, 'hunter', 'gladiator', 'hook', 'Hook');
     for (const other of s.players) { other.bot = false; other.input = {}; }
     for (const item of [...s.items]) removeItem(s, item);
     s.traps = [];
-    s.slots = 1;
     const rival = s.players.find(q => q.role === 'contestant' && q !== p);
     const g = s.players.find(q => q.role === 'gladiator' && q !== hunter);
     rival.hp = 1;
@@ -162,8 +164,8 @@ export async function scriptedTrace(arena, observe = () => {}) {
     press(p, { x: 1 }); press(p, {}); assert.ok(!now(p).charging); capture('charge-cancel');
     warp(p, charger, at => hypot(at.x - charger.x, at.y - charger.y) < 40);
     press(p, { interact: true });
-    advance(100);
-    assert.equal(now(p).inventory.find(item => item?.kind === 'cell').charge, 100);
+    advance(s.content.channelTicks);
+    assert.equal(now(p).inventory.find(item => item?.kind === 'cell').charge, 1);
     capture('charged');
     const door = s.map.gates.find(gate => gate.kind === 'door' && !gate.locked && !gate.open);
     const centre = { x: door.x, y: door.y };
@@ -208,6 +210,7 @@ export async function scriptedTrace(arena, observe = () => {}) {
     capture('transit');
     warp(p, s.map.exit);
     press(p, { interact: true }); capture('extraction');
+    advance(s.content.channelTicks);
     assert.equal(now(p).status, 'escaped');
     assert.equal(s.phase, 'finished'); capture('completion');
     return frames;

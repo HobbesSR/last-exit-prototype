@@ -26,6 +26,8 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
+ * `content-16` (#1538) carries the channel and the exit list: `channelTicks` (a charge or an escape holds that long; movement
+ * or a stun loses its progress) and `exitSlots` per exit, one for now (17.8 LR11, LR12). Every older set carries the same defaults.
  * `content-15` (#1531) adopts stage 5's weapon tiers (`content-weapons-1`) and tiers the consumables and battery after
  * Corey's 2026-12-03 playtest: medkit 1, shield 3, battery 3 (17.8).
  * `content-14` (#1463) activates `content-13` (four ordinary slots + dedicated empty tool slot, #1462) together with
@@ -36,7 +38,7 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-15';
+export const CONTENT_ID = 'content-16';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -79,7 +81,11 @@ const CONTENT_6: MatchContent = {
     spider: { leash: 360, acquire: 240, step: 5, grapple: 150, cooldown: 50, stun: 30, damage: 10 },
   },
   durationTicks: 600 * 20,
-  cellChargeTicks: SHIPPED_ITEMS.cell.chargeTicks,
+  // Display only since channels replaced charging by ticks (#1538): the charge the HUD shows as full, the shipped
+  // battery's capacity, until the client step shows charges directly.
+  cellChargeTicks: SHIPPED_ITEMS.cell.capacity,
+  channelTicks: 60,
+  exitSlots: 1,
   gladiatorRespawnTicks: 20 * 20,
   hazardGraceTicks: 60 * 20,
   // Contestants know what they have discovered (15); bots plan over free-space tiles (22.6, #424), spreading a repath
@@ -147,6 +153,9 @@ const CONTENT_WEAPONS_1 = SHIPPED['content-weapons-1'] = {
 
 // Stage 5's tiers by default, and the playtest's item tiers (#1531, 17.8 "Playtest feedback").
 SHIPPED['content-15'] = { ...CONTENT_WEAPONS_1, id: 'content-15', itemTiers: { medkit: 1, shield: 3, cell: 3 } };
+
+// Channels replace charging, and each exit holds `exitSlots` (17.8 LR11, LR12, #1538); the base carries both for every set.
+SHIPPED['content-16'] = { ...SHIPPED['content-15'], id: 'content-16' };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

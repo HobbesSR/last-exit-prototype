@@ -26,13 +26,14 @@ test('live sites allow charging, extraction, and safe hunter redeployment', asyn
   const { boundary } = startGame(game);
   const press = (player, input) => { setInput(game, player.id, { seq: player.lastSeq + 1, ...input }); step(game); };
   press(contestant, { interact: true });
-  for (let i = 0; i < game.content.cellChargeTicks; i++) step(game);
-  assert.equal(now(game, contestant).inventory[0].charge, game.content.cellChargeTicks);
+  for (let i = 0; i < game.content.channelTicks; i++) step(game);
+  assert.equal(now(game, contestant).inventory[0].charge, 1);
   assert.ok(boundary.teleport(contestant.id, [map.exit.x, map.exit.y]));
   step(game);
   press(contestant, { interact: true });
+  for (let i = 0; i < game.content.channelTicks; i++) step(game);
   assert.equal(now(game, contestant).status, 'escaped');
-  assert.equal(stateOf(game).slots, 2);
+  assert.equal(stateOf(game).slots, game.content.exitSlots * map.exits.length - 1, 'one slot of three single-slot exits is spent');
   assert.equal(now(game, hunter).status, 'active');
   // On a station, to the engine's single-precision positions.
   assert.ok(map.stations.some(site => distance(now(game, hunter), site) < 0.01));
