@@ -12,6 +12,7 @@
 //! pool that drains into health at a fixed rate, bypassing the shield, unless the shield absorbed some of the same tick's
 //! direct damage (then that tick's bleed is lost). A holder that cannot bleed takes the bleed as direct damage at once.
 
+use super::ordered_sum;
 use super::state::{ActorId, Entity, Tick};
 
 /// One pool: what it holds now and what it can hold.
@@ -174,8 +175,8 @@ impl Vitals {
 
     /// Apply one tick's merged changes: gains first, then each kind's damage through its layers, then the bleed part.
     pub fn settle(&mut self, tick: &Settlement, context: &Context) -> Settled {
-        self.shield.restore(sum(&tick.shield));
-        self.health.restore(sum(&tick.heal));
+        self.shield.restore(ordered_sum(&tick.shield));
+        self.health.restore(ordered_sum(&tick.heal));
         if tick.cure {
             self.cure();
         }
@@ -259,15 +260,8 @@ impl Settlement {
     }
 
     fn damage(&self, kind: DamageKind) -> f64 {
-        sum(&self.damage[kind as usize])
+        ordered_sum(&self.damage[kind as usize])
     }
-}
-
-/// Sum in a fixed order, so the total does not depend on the order effects arrived in.
-fn sum(amounts: &[f64]) -> f64 {
-    let mut sorted = amounts.to_vec();
-    sorted.sort_unstable_by(f64::total_cmp);
-    sorted.into_iter().sum()
 }
 
 #[cfg(test)]

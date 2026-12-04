@@ -9,7 +9,7 @@ use super::state::{
     Status, Tick, Trap, TrapId, WeaponKind, Window,
 };
 use super::vitals::{Bleeding, Context, Damage, DamageKind, Settlement};
-use super::{AmmoFamily, actor_word, contest_score};
+use super::{AmmoFamily, actor_word, contest_score, ordered_sum};
 use super::{GateId, StationId, Target};
 
 const KILL_CREDIT_CONTEST: u64 = 0x6b69_6c6c_0000_0000;
@@ -409,11 +409,6 @@ pub struct Elimination {
     pub hitters: BTreeSet<Entity>,
 }
 
-fn sum(mut amounts: Vec<f64>) -> f64 {
-    amounts.sort_unstable_by(f64::total_cmp);
-    amounts.into_iter().sum()
-}
-
 #[derive(Default)]
 struct Incoming {
     settlement: Settlement,
@@ -617,7 +612,7 @@ pub(super) fn impulses(
     }
     by_body
         .into_iter()
-        .map(|(body, axes)| (body, axes.map(sum)))
+        .map(|(body, axes)| (body, axes.map(|axis| ordered_sum(&axis))))
         .collect()
 }
 
