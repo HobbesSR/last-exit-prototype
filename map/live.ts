@@ -15,6 +15,7 @@ import { firstDifference } from './micro/difference.ts';
 import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 import type { ChainMap, ChainParams } from './macro/src/chain/types.ts';
+import { CONTAINER_FOOTPRINTS } from './kernel/contract.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
@@ -164,7 +165,9 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     const labels = [...(site.labels ?? [])];
     const table = site.table as LootTableName;
     if (site.kind !== undefined) {
-      const { hx, hy } = CONTAINER_BODIES[site.kind];
+      // Builders reserved the kind's authored footprint, not the body (#1535); a body that outgrew it needs a new footprint.
+      const { hx, hy } = CONTAINER_BODIES[site.kind], footprint = CONTAINER_FOOTPRINTS[site.kind];
+      if (hx > footprint.hx || hy > footprint.hy) throw new Error(`Live container ${id}: the ${site.kind} body (${hx} by ${hy}) is larger than its footprint (${footprint.hx} by ${footprint.hy}).`);
       if (!canOccupy(map, spot.x, spot.y, Math.min(hx, hy))) throw new Error(`Live container ${id} is obstructed at ${spot.x},${spot.y}.`);
       containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels });
       continue;

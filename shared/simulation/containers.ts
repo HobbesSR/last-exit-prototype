@@ -8,7 +8,9 @@ import type { Container, ContainerId, ContainerKind } from '../types.ts';
 
 /**
  * Each kind's body, as half extents and material. PLACEHOLDERS, to be tuned by whoever draws and plays them; no test
- * asserts them. Builders fit container sites to these extents (`map/micro/loot.ts`), so a size change moves generation.
+ * asserts them. Builders fit container sites to each kind's authored footprint (`CONTAINER_FOOTPRINTS`,
+ * `map/kernel/contract.ts`), not to these extents (#1535): a body tuned within its footprint moves no map, and the live
+ * map refuses a body larger than its footprint.
  * After Corey's 2026-12-03 playtest (#1531, 17.8), each kind is larger in both dimensions than any item it can spill as
  * drawn: a 24-unit tile with its border, and a weapon's tier pips below it, about 27 by 34. Masses are fractions of an
  * actor's: canister 1/8, gun case 1/4, starred case 1/2. Ground friction is the damping floor drag scales: at 12, a

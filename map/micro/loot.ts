@@ -1,7 +1,6 @@
-import type { CoreElementSite, LootContainerKind, LootSite } from '../kernel/contract.ts';
+import { CONTAINER_FOOTPRINTS, type CoreElementSite, type LootContainerKind, type LootSite } from '../kernel/contract.ts';
 import { bounds, circle, rect, transform } from '../../shared/shape.ts';
 import type { Shape } from '../../shared/shape.ts';
-import { CONTAINER_BODIES } from '../../shared/simulation/containers.ts';
 import type { LootTableName } from '../../shared/simulation/loot-tables.ts';
 import type { Vec2 } from '../../shared/types.ts';
 import { createRegionMask, shapesOverlap } from './geometry.ts';
@@ -176,7 +175,7 @@ function singlePortalApproaches(brief: RegionBrief): Shape[] {
 
 function siteFootprint(x: number, y: number, container: LootContainerKind | undefined, lootRadius: number): Shape {
   if (!container) return circle(x, y, lootRadius);
-  const { hx, hy } = CONTAINER_BODIES[container];
+  const { hx, hy } = CONTAINER_FOOTPRINTS[container];
   return rect(x - hx, y - hy, 2 * hx, 2 * hy);
 }
 

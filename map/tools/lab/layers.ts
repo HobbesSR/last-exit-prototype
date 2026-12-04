@@ -3,10 +3,9 @@ import type { MapCheck, ToolMap } from "../core.ts";
 import type { MapViews } from "../../macro/src/chain/map.ts";
 import { CHAIN_TILE_SIZE } from "../../macro/src/chain/library.ts";
 import type { PlacedSlot, SetPieceInstance } from "../../macro/src/chain/types.ts";
-import type { RegionBrief } from "../../kernel/contract.ts";
+import { CONTAINER_FOOTPRINTS, type RegionBrief } from "../../kernel/contract.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
 import type { RegionElement } from "../../micro/types.ts";
-import { CONTAINER_BODIES } from "../../../shared/simulation/containers.ts";
 import { designsNotUsed, drawAllocation, drawDesignGraph, drawOpenings, drawSpans, guidanceNotMet, traceSummary } from "../../micro/building/draw.ts";
 import type { BuildingTrace } from "../../micro/building/trace.ts";
 import type { RouteMeasure } from "../routes.ts";
@@ -538,7 +537,7 @@ export function createLayers(state: LayerContext): Layer[] {
           for (const loot of region.loot) {
             const cx = loot.x / cellSize, cy = loot.y / cellSize;
             if (loot.kind !== undefined) {
-              const body = CONTAINER_BODIES[loot.kind];
+              const body = CONTAINER_FOOTPRINTS[loot.kind];
               const hx = Math.max(0.28, body.hx / cellSize), hy = Math.max(0.16, body.hy / cellSize);
               g.fillStyle = loot.kind === "starred-case" ? "#ff7eb6" : loot.kind === "ammo-canister" ? "#d7ae70" : "#58c4dd";
               g.fillRect(cx - hx, cy - hy, 2 * hx, 2 * hy);
