@@ -51,6 +51,10 @@ exits, each with its own slots, instead of one extraction. `Escaped` names its e
 the live wire stays at version 17. Under the compatibility rule above, older archives are not translated: their
 opening frames reconstruct, but their later ticks do not replay to the same frames.
 
+#1538's client step (`WIRE_VERSION` 18) projects the own `channel` (its target, `started` and `until`) in place of
+`charging`, adds each exit's `exitSlots` to frames, and drops `cellChargeTicks`. All three are derived from the stored
+core records when a frame is rebuilt, so schema 30's stored layout is unchanged and no schema bump is needed.
+
 ## Schema 29: SMG weapon model (#1522)
 
 Schema 29 supports the `smg` weapon tag in projections and archives. `content-weapons-1` pins the
@@ -537,7 +541,7 @@ A reader resolves display metadata with `resolveRecordingPresentation` in
 `shared/presentation.ts`, in order: a valid embedded descriptor naming the
 header's `contentId` (even content this build does not ship); the retained
 descriptor of a known shipped id; otherwise none (`source: 'unknown'`, shown as raw ids and unavailable values).
-Present frame values (ammo, `duration`, `cellChargeTicks`) beat all of these.
+Present frame values (ammo, `duration`) beat all of these.
 An unusable or missing descriptor never makes a playable schema 10+ archive a format error;
 `recordingFit` alone decides that.
 

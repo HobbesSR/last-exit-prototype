@@ -410,7 +410,7 @@ test('the fast part rounds only the fields prediction does not collide with, so 
   assert.ok(Number.isNaN(quantize(NaN, ANGLE_QUANTUM)), 'a bad value stays bad, for the codec to refuse, never 0');
   assert.deepEqual(Object.keys(FAST_QUANTA).filter(list => !fast[list]?.length), [], 'every rounded list is exercised');
   // Every rounded list, through the live schema's fast records: the frame rebuilds exactly as rounded.
-  const codec = wireCodec(), state = { tick: 9, phase: 'live', hazardX: 0, slots: 0, contestantsActive: 1,
+  const codec = wireCodec(), state = { tick: 9, phase: 'live', hazardX: 0, slots: 0, exitSlots: [0, 1, 1], contestantsActive: 1,
     players: [{ playerIdx: 2, heading: fast.players[0].heading, status: 'active', hp: 100, maxHp: 100, shield: 0, weapon: 1, cloak: 0, revealed: 0, x: fast.players[0].x, y: 0 }],
     traps: fast.traps, projectiles: [{ ...fast.projectiles[0], owner: 'p', damage: 5 }], effects: [{ ...fast.effects[0], kind: EFFECT_KINDS[0] }], hookFlights: fast.hookFlights };
   const sent = { type: 'fast', rosterRevision: 1, slowVersion: 1, state };

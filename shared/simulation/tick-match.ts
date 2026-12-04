@@ -221,7 +221,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   const bodies: BodyRow[] = [];
   const actors: ActorEntry[] = s.players.map(p => {
     if (p.reload) refuse(`${p.id} has a reload in progress`);
-    if (p.charging) refuse(`${p.id} is charging`);
+    if (p.channel) refuse(`${p.id} is channelling`);
     if (p.transit || p.status === 'transit') refuse(`${p.id} is in transit`);
     const word = actorOfPlayer.get(p.id)!;
     const slots = Array.from({ length: SLOT_COUNT }, (_, i) => {

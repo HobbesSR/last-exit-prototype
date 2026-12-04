@@ -159,9 +159,9 @@ export async function scriptedTrace(arena, observe = () => {}) {
     warp(p, charger, at => hypot(at.x - charger.x, at.y - charger.y) < 40);
     press(p, { interact: true });
     advance(40);
-    assert.ok(now(p).charging);
+    assert.equal(now(p).channel?.station, charger.id);
     capture('charging');
-    press(p, { x: 1 }); press(p, {}); assert.ok(!now(p).charging); capture('charge-cancel');
+    press(p, { x: 1 }); press(p, {}); assert.ok(!now(p).channel); capture('charge-cancel');
     warp(p, charger, at => hypot(at.x - charger.x, at.y - charger.y) < 40);
     press(p, { interact: true });
     advance(s.content.channelTicks);
@@ -209,10 +209,10 @@ export async function scriptedTrace(arena, observe = () => {}) {
     assert.ok(hypot(now(g).x - from.x, now(g).y - from.y) > 100);
     capture('transit');
     warp(p, s.map.exit);
-    press(p, { interact: true }); capture('extraction');
+    press(p, { interact: true }); assert.equal(now(p).channel?.exit, 0); capture('extraction');
     advance(s.content.channelTicks);
     assert.equal(now(p).status, 'escaped');
-    assert.equal(s.phase, 'finished'); capture('completion');
+    assert.equal(s.phase, 'finished'); assert.equal(stateOf(s).exitSlots[0], 0); capture('completion');
     return frames;
   } finally { disposePhysics(s); }
 }

@@ -18,7 +18,7 @@ const fixture = deserialize(gunzipSync(readFileSync('tests/fixtures/behavior-phy
 // The closure, as declared in 24.3 and 17.4 #17: match constants and `directed` leave the frame (proposals 3
 // and 8); none is absent rather than null (6); unread item and reload identity fields, own `attackCd` and body
 // `omega` and `sleeping` leave (8, Corey).
-const HEADER = ['version', 'duration', 'cellChargeTicks', 'directed', 'physicsProfile', 'predictionMotor'];
+const HEADER = ['version', 'duration', 'directed', 'physicsProfile', 'predictionMotor'];
 const ITEM = ['droppedBy', 'pickupAfter', 'nodeId', 'instanceId', 'lineageId'];
 const NONE = ['reload', 'charging', 'respawnAt'];
 const without = (record, fields) => {

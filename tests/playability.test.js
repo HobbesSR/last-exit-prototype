@@ -3,9 +3,10 @@ import { startGame } from '../shared/simulation/tick.ts';
 import { itemId } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { disposePhysics, step, setInput, stateOf, CELL_CHARGE_TICKS } from '../shared/simulation.ts';
+import { disposePhysics, step, setInput, stateOf } from '../shared/simulation.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
+import { SHIPPED_ITEMS } from '../shared/simulation/item-catalogue.ts';
 import { ItemMemory } from '../shared/simulation/bot-memory.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -109,7 +110,7 @@ test('a door blocks both bodies until it is opened, and then admits them', async
 
 test('dropping a selected charged cell frees a slot, preserves charge, and does not immediately collect it again', async () => {
   await dispose(await stage(openField(LENGTH).map, [{ role: 'contestant', bot: false, x: 1500, y: Y }]), ({ s, players: [p] }) => {
-    p.inventory[0] = { kind: 'cell', charge: CELL_CHARGE_TICKS, instanceId: itemId(s, 'held-cell'), lineageId: itemId(s, 'held-cell') };
+    p.inventory[0] = { kind: 'cell', charge: SHIPPED_ITEMS.cell.capacity, instanceId: itemId(s, 'held-cell'), lineageId: itemId(s, 'held-cell') };
     // The dropper may not take it back for one second (14 "Equipment"), counted from the tick the drop is spent on,
     // which a step numbers before it runs: stated here rather than read off the dropped record, so a shortened
     // delay fails.
@@ -117,7 +118,7 @@ test('dropping a selected charged cell frees a slot, preserves charge, and does 
     press(s, p, { drop: true });
     assert.equal(carriedCell(now(s, p)), null);
     const cell = stateOf(s).items.find(i => i.kind === 'cell');
-    assert.equal(cell.charge, CELL_CHARGE_TICKS);
+    assert.equal(cell.charge, SHIPPED_ITEMS.cell.capacity);
     assert.equal(cell.pickupAfter, free, 'the record carries the one-second delay');
     assert.ok(canOccupy(s.map, cell.x, cell.y, actorRadius(s, p)));
     // Standing on it, the dropper is refused until the delay has passed; then it is theirs again, charge intact.
@@ -129,7 +130,7 @@ test('dropping a selected charged cell frees a slot, preserves charge, and does 
       else assert.ok(s.tick < free, `refused on tick ${s.tick}, past the delay`);
     }
     assert.equal(collected, free, `collected on the first tick the delay allows, not ${collected}`);
-    assert.equal(carriedCell(now(s, p)).charge, CELL_CHARGE_TICKS);
+    assert.equal(carriedCell(now(s, p)).charge, SHIPPED_ITEMS.cell.capacity);
   });
 });
 

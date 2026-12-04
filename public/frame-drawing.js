@@ -356,6 +356,25 @@ export function drawSensors(fixed, sensors, { nearView, lowLod, now }) {
   }
 }
 
+/**
+ * Spent exits (no slots left): a dark wash over the pad, the arrow struck through and a SPENT mark. `memory` is a fogged
+ * viewer's remembered index -> spent; without one (an unfogged view) `exitSlots` is the truth. The pad itself is static.
+ */
+export function drawExits(fixed, exits, memory, exitSlots, { nearView, lowLod }) {
+  for (let i = 0; i < exits.length; i++) {
+    const ex = exits[i];
+    if (!(memory ? memory.get(i) === true : exitSlots?.[i] === 0) || !nearView(ex.x, ex.y, 60)) continue;
+    fixed.fillStyle(0x0b1512, 0.72); fixed.fillRoundedRect(ex.x - 44, ex.y - 42, 88, 84, 12);
+    fixed.lineStyle(4, 0x6b7f78); fixed.strokeRoundedRect(ex.x - 38, ex.y - 36, 76, 72, 8);
+    if (lowLod) continue;
+    fixed.lineStyle(5, 0xff8185); fixed.lineBetween(ex.x - 26, ex.y - 24, ex.x + 26, ex.y + 24); fixed.lineBetween(ex.x + 26, ex.y - 24, ex.x - 26, ex.y + 24);
+    // The pad's label is static text; the mark is drawn as a plaque so no per-frame text object is needed.
+    fixed.fillStyle(0x3a1618, 0.95); fixed.fillRoundedRect(ex.x - 28, ex.y + 44, 56, 16, 3);
+    fixed.lineStyle(2, 0xff8185); fixed.strokeRoundedRect(ex.x - 28, ex.y + 44, 56, 16, 3);
+    for (let k = -3; k <= 3; k++) fixed.lineBetween(ex.x + k * 7 - 2, ex.y + 48, ex.x + k * 7 + 2, ex.y + 56);
+  }
+}
+
 export function drawTraps(g, traps, { nearView, lit, lowLod, now }) {
   for (const trap of traps) {
     if (trap.spent || !lit(trap.x, trap.y)) continue;

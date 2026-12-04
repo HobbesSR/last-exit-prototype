@@ -22,7 +22,7 @@ function contentB() {
   delete c.kits.striker;
   c.roster.contestants = ['Ada', 'Bo', 'Cy'];
   c.roster.gladiators = [{ name: 'ONE', kit: 'warden' }, { name: 'TWO', kit: 'specter' }];
-  c.durationTicks = 3000; c.cellChargeTicks = 60;
+  c.durationTicks = 3000;
   return c;
 }
 function contentA() {
@@ -67,9 +67,9 @@ async function checkControls(browser, base) {
       hud.render({ ...base, presentation: a }); const first = read();
       // The same ids and counts under another descriptor: only the labels differ.
       hud.render({ ...base, presentation: b }); const replaced = read();
-      const bare = { ...state, duration: undefined, cellChargeTicks: undefined };
+      const bare = { ...state, duration: undefined };
       hud.render({ ...base, state: bare, presentation: null }); const unknown = read();
-      hud.render({ ...base, state: { ...state, cellChargeTicks: undefined }, presentation: null }); const unknownTimed = read();
+      hud.render({ ...base, presentation: null }); const unknownTimed = read();
       hud.render({ ...base, state: bare, presentation: a }); const fallback = read();
       const gladiator = { ...base, playerId: hunterId };
       hud.render({ ...gladiator, presentation: a }); const kitA = [$('player-name').textContent, $('skill').dataset.tip];
@@ -89,16 +89,15 @@ async function checkControls(browser, base) {
       fillFollowOptions(follow, roster); const followShipped = follow.options[1].textContent;
       return { first, replaced, unknown, unknownTimed, fallback, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
     }, { state: snapshot(game), arenaMap: game.map, hunterId: hunter.id, a: describeContent(contentA()), b: describeContent(contentB()) });
-    assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 100%', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
-    assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 100%', 'Power cell']], 'labels follow a replaced descriptor');
+    assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
+    assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'labels follow a replaced descriptor');
     assert.equal(result.first.clock, result.replaced.clock, 'the frame duration beats both descriptors');
     assert.equal(result.first.clock, '10:00');
-    assert.deepEqual(result.unknown.slots, [['Slot 1: pistol — · Tier 1', 'pistol · Tier 1 · — rounds'], ['Slot 2: rifle 0 · Tier 1', 'rifle · Tier 1 · 0 rounds'], ['Slot 3: Power cell —', 'Power cell']], 'unknown content shows raw ids and guesses nothing');
+    assert.deepEqual(result.unknown.slots, [['Slot 1: pistol — · Tier 1', 'pistol · Tier 1 · — rounds'], ['Slot 2: rifle 0 · Tier 1', 'rifle · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'unknown content shows raw ids and guesses nothing');
     assert.equal(result.unknown.clock, '—');
-    assert.match(result.unknown.objective, /CELL — /);
+    assert.match(result.unknown.objective, /BATTERY 1 CHARGE · reach an exit/, 'a battery reads in whole charges, with or without a descriptor');
     assert.equal(result.unknownTimed.clock, '10:00', 'unknown content still shows a recorded clock');
     assert.equal(result.fallback.clock, '07:30', 'a frame without a duration uses the descriptor');
-    assert.match(result.fallback.objective, /CELL CHARGED/, 'a full cell against the descriptor\'s whole charge (#1538); without one it reads CELL —');
     assert.deepEqual(result.kitA, ['SENTINEL', 'Quake (Q)']);
     assert.deepEqual(result.kitUnknown, ['WARDEN', '— (Q)']);
     assert.deepEqual(result.kept, ['specter', ['Sentinel / Quake', 'Wraith / Echo', 'Striker / Overdrive', 'Hook / Hook / release']]);

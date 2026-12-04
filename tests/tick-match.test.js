@@ -105,7 +105,7 @@ test('a game that is not at its start, or holds what the state cannot, is refuse
     refused(() => { s.phase = 'finished'; }, () => { s.phase = 'live'; }, /phase/);
     refused(() => { s.tick = 5; }, () => { s.tick = 0; }, /not its start/);
     refused(() => { s.projectiles.push({}); }, () => { s.projectiles.length = 0; }, /projectile/);
-    refused(() => { c.charging = 'c0'; }, () => { delete c.charging; }, /charging/);
+    refused(() => { c.channel = { station: 'c0', started: 0, until: 60 }; }, () => { delete c.channel; }, /channelling/);
     refused(() => { c.transit = { to: 's0', arriveAt: 9 }; }, () => { delete c.transit; }, /transit/);
     refused(() => { c.reload = { slot: 0, instanceId: 1, until: 9 }; }, () => { c.reload = null; }, /reload/);
     // The core numbers new items from the largest it holds, so a counter elsewhere would renumber them.

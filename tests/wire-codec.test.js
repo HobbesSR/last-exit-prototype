@@ -110,13 +110,16 @@ test('families a short bot match never sends round-trip exactly', async () => {
   state.effects = [{ id: 9, x: 41.62, y: 3134, kind: 'slash', radius: 30, life: 12 }];
   state.self = { ...state.self, hp: 87.04, shield: 12.5, heading: -2.5, lastSeq: -1, inputMargin: -3, inputStalled: 2,
     inventory: [null, { id: 4, kind: 'weapon', weaponType: 'rifle', ammo: 30, quality: 2 }, null], selectedSlot: 1,
-    reserves: { pistol: 12, shotgun: 0 }, reload: { slot: 1, until: 1234.5 }, charging: 'station-3',
+    reserves: { pistol: 12, shotgun: 0 }, reload: { slot: 1, until: 1234.5 }, channel: { station: 'station-3', started: 1200, until: 1260 },
     heard: [{ x: 120, y: 360, tick: 50, until: 70 }] };
   const message = { type: 'state', state };
   assert.deepEqual(roundTrip(message), message);
-  // None is absent (24.3 proposal 6): a respawn instead of a reload and a charge.
-  const { reload, charging, ...rest } = state.self;
+  // None is absent (24.3 proposal 6): a respawn instead of a reload and a channel.
+  const { reload, channel, ...rest } = state.self;
   state.self = { ...rest, respawnAt: 900 };
+  assert.deepEqual(roundTrip(message), message);
+  // An exit channel names the exit by its index in the map's exit list.
+  state.self = { ...rest, channel: { exit: 2, started: 40, until: 100 } };
   assert.deepEqual(roundTrip(message), message);
 });
 
@@ -131,8 +134,8 @@ test('numbers, strings and absence keep their exact JSON meaning', async () => {
   assert.deepEqual(roundTrip({ type: 'state', state: { ...base.state, bodies: [f64Pose] } }).state.bodies[0], f64Pose);
   // Lone surrogates survive in their own form; well-formed text of any script travels as UTF-8.
   for (const name of ['', 'Rook', 'Ωmega 漢字 🙂', '\uD800', 'a\uDC00b', 'x'.repeat(200)]) {
-    const message = withSelf({ charging: name });
-    assert.equal(roundTrip(message).state.self.charging, name);
+    const message = withSelf({ channel: { station: name, started: 0, until: 60 } });
+    assert.equal(roundTrip(message).state.self.channel.station, name);
   }
   // Absent and null are different, and neither is invented. "None" has one spelling where the projection
   // chose it (24.3 proposal 6): a null reload is refused, while an empty inventory slot stays null.

@@ -2,7 +2,7 @@ import { renderedPlayerView as playerView } from './helpers/relational.js';
 import { itemId } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGameRecord, createGame, disposePhysics, joinGame, setInput, stateOf, step, snapshot, visibleTo, couldSee, POTENTIAL, TILE, DURATION, CELL_CHARGE_TICKS } from '../shared/simulation.ts';
+import { createGameRecord, createGame, disposePhysics, joinGame, setInput, stateOf, step, snapshot, visibleTo, couldSee, POTENTIAL, TILE, DURATION } from '../shared/simulation.ts';
 import { startGame } from '../shared/simulation/tick.ts';
 import { moveBody } from '../shared/movement.ts';
 import { lineClear } from '../shared/sight.ts';

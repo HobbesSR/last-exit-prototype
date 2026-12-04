@@ -50,8 +50,8 @@ const OWN = typed('Own', [...OWN_DECLARED, 'playerIdx', 'heard'], {
   x: 'exact', y: 'exact', hp: 'exact', maxHp: 'exact', shield: 'exact', keys: 'uint', weapon: 'uint', kills: 'uint', level: 'uint',
   status: oneOf(PLAYER_STATUSES), cooldown: 'exact', railCd: 'uint', cloak: 'uint', revealed: 'uint', boost: 'uint',
   stun: 'uint', heading: 'f64', lastSeq: 'sint', inputStalled: 'uint', inputMargin: 'sint', inventory: list(nullable('Item')),
-  // `reload`, `charging` and `respawnAt` are absent for none, never null (24.3 proposal 6).
-  selectedSlot: 'uint', reserves: { enumMap: [AMMO_FAMILIES, 'uint'] }, reload: 'Reload', charging: 'str',
+  // `reload`, `channel` and `respawnAt` are absent for none, never null (24.3 proposal 6).
+  selectedSlot: 'uint', reserves: { enumMap: [AMMO_FAMILIES, 'uint'] }, reload: 'Reload', channel: 'Channel',
   respawnAt: 'uint', discovered: layer('uint'), playerIdx: 'uint', heard: list('Heard'),
 }, 'all');
 
@@ -108,7 +108,7 @@ const PHYSICS: FieldDef[] = [
   { name: 'bodies', type: layer('Body'), optional: true },
   { name: 'tethers', type: layer('Tether'), optional: true }, { name: 'hookFlights', type: list('HookFlight'), optional: true },
 ];
-const FRAME_TYPES: Readonly<Record<string, FieldType>> = { tick: 'uint', phase: oneOf(PHASES), hazardX: 'exact', slots: 'uint' };
+const FRAME_TYPES: Readonly<Record<string, FieldType>> = { tick: 'uint', phase: oneOf(PHASES), hazardX: 'exact', slots: 'uint', exitSlots: list('uint') };
 // The match frame: the declared frame fields, then playerView's (shared/simulation/visibility.ts).
 const frame = typed('Frame', words(FRAME_FIELDS), FRAME_TYPES).fields.filter(f => f.name !== 'phase');
 const MATCH_STATE: RecordDef = { fields: [
@@ -159,6 +159,8 @@ export const STATE_SCHEMA: Schema = Object.freeze({
     MatchState: MATCH_STATE, WaitingState: WAITING_STATE, FastMatch: FAST_MATCH,
     Own: OWN, Observed: OBSERVED_RECORD, Item: ITEM,
     Reload: { fields: [{ name: 'slot', type: 'uint' }, { name: 'until', type: 'exact' }] },
+    // A charger by its ID or an exit by its index in the map's exit list, exactly one of the two (types.ts PlayerChannel).
+    Channel: { fields: [{ name: 'station', type: 'str', optional: true }, { name: 'exit', type: 'uint', optional: true }, { name: 'started', type: 'uint' }, { name: 'until', type: 'uint' }] },
     Heard: { fields: [{ name: 'x', type: 'exact' }, { name: 'y', type: 'exact' }, { name: 'tick', type: 'uint' }, { name: 'until', type: 'uint' }] },
     Gate: GATE, Trap: TRAP, Projectile: PROJECTILE, Effect: EFFECT, Event: EVENT,
     Participant: { fields: [{ name: 'playerIdx', type: 'uint' }, { name: 'name', type: 'str' }] },

@@ -26,7 +26,20 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1538-three-exits` captures #1538's stack (channel core #1541 and departure's three exits) under
+Current checkpoint `1538-client-exits` is `1538-three-exits` with #1538's client step, a projection-only change: the
+own `charging` became `channel` (the target, `started` and `until`), frames gained each exit's `exitSlots`, and
+`cellChargeTicks` left snapshots. `node tools/compare-physics-fixture.mjs <old> <new>` shows all 20 scripted core
+snapshots byte-identical, every frame and projection equal once those four fields are set aside, the arenas equal
+(carried forward), and the bot matches running the same 8,575 and 4,085 ticks. No Rust or core input changed, so the
+bot traces' core change lists are the previous checkpoint's; their digests move because they also hash frames and
+views. The scripted scene now also asserts the station and exit channels and the spent exit at `completion`. The
+arenas' serialized SHA-256 is `dfc20983a286dac41d1d848e8bcb898b252b6004cccae07aecfbad3d8e1015b8` (the carried-forward
+arenas as read back; equal in content to the previous checkpoint's). Gzip SHA-256
+`b4d6657a540658bf5d3e5902f96b7211634b1d16199cc03feb3fb6f5f6219e8b`. Scripted JSON SHA-256
+`09b24a2e7894dfe0147b7b10bb27ebc8ecf243c9ebdbc5a49de36ba6eec39835`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1538-client-exits`.
+
+Previous checkpoint `1538-three-exits` captures #1538's stack (channel core #1541 and departure's three exits) under
 `last-exit-0.12-physics` and `content-16`, with refreshed stored arenas (`types-70`, `chain-live-5`): charging and
 escaping are 3 s channels, a battery holds whole charges, and each live map has three single-slot exits. The arenas
 were refreshed because the stored ones had one exit. The scripted scene keeps only its arena's first exit, so the

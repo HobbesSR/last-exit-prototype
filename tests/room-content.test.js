@@ -15,7 +15,7 @@ function differing() {
   delete content.kits.striker;
   content.roster.contestants = ['Ada', 'Bo', 'Cy'];
   content.roster.gladiators = [{ name: 'ONE', kit: 'warden' }, { name: 'TWO', kit: 'specter' }];
-  content.durationTicks = 3000; content.cellChargeTicks = 60;
+  content.durationTicks = 3000;
   return content;
 }
 

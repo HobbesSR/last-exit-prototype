@@ -86,6 +86,13 @@ export function observeGates(map: CollisionMap, eye: Vec2, bounds: ViewBounds, m
   rememberGates(gates, memory);
   return gates;
 }
+/**
+ * A fogged viewer learns whether an exit is spent only while its position is lit (15: dynamic state needs line of
+ * sight). `memory` maps an exit's index to what was last seen there and is updated in place; the lit predicate is the caller's.
+ */
+export function observeExits(exits: readonly Vec2[], exitSlots: readonly number[] | undefined, lit: (x: World, y: World) => boolean, memory: Map<number, boolean>): void {
+  exits.forEach((exit, i) => { if (lit(exit.x, exit.y)) memory.set(i, exitSlots?.[i] === 0); });
+}
 /** One viewer's computed sight: where they look from, what the camera covers, and the lit polygon. */
 export interface Sight {
   eye: Vec2;
