@@ -89,6 +89,82 @@ pub struct DoorMemory {
     pub locked: bool,
 }
 
+/// A static world element whose state changes during a match, learned only by seeing it or trying it (15): a door's
+/// open and locked state, or whether an exit is spent. Each kind is named here once, with how a sample tests it
+/// ([`Element::in_reach`]), and how its live state is read into its typed memory table ([`Element::learn`]). The
+/// sampler's loop and the change rule ([`keep`]) are shared; readers such as the planner use the typed tables. A new
+/// kind (a battery-powered interactable, B-11) is a variant and those two arms.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Element {
+    Door(GateId),
+    /// By index in the exit list (`State::exits`).
+    Exit(u32),
+}
+
+/// How a sample tests an element: at a point, as ground items are, or at an outline's point nearest the eye, as doors
+/// are (`crate::discovery`'s rule).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Sample {
+    Point(Point),
+    Outline([f64; 4]),
+}
+
+impl Element {
+    /// Every element a sample from `eye` may test within `radius`, each with how it is tested.
+    fn in_reach(state: &State, gates: &GateSet, eye: Point, radius: f64) -> Vec<(Element, Sample)> {
+        let [ex, ey] = eye;
+        let doors = gates
+            .boxes
+            .iter()
+            .enumerate()
+            .filter(|&(_, &[x, y, w, h])| {
+                x <= ex + radius && ex - radius <= x + w && y <= ey + radius && ey - radius <= y + h
+            });
+        let exits = state.exits.iter().enumerate().filter(|(_, exit)| {
+            let [x, y] = exit.position;
+            (x - ex) * (x - ex) + (y - ey) * (y - ey) <= radius * radius
+        });
+        doors
+            .map(|(index, &outline)| {
+                (
+                    Element::Door(GateId(index as u32)),
+                    Sample::Outline(outline),
+                )
+            })
+            .chain(
+                exits.map(|(index, exit)| {
+                    (Element::Exit(index as u32), Sample::Point(exit.position))
+                }),
+            )
+            .collect()
+    }
+
+    /// Record the element's live state in `memory` as seen now: whether that changed what it held.
+    fn learn(self, memory: &mut Memory, state: &State) -> bool {
+        match self {
+            Element::Door(gate) => state.gates.get(&gate).is_some_and(|record| {
+                keep(
+                    &mut memory.gates,
+                    gate,
+                    DoorMemory {
+                        open: record.open,
+                        locked: record.locked,
+                    },
+                )
+            }),
+            Element::Exit(index) => state
+                .exits
+                .get(index as usize)
+                .is_some_and(|exit| keep(&mut memory.exits, index, exit.slots == 0)),
+        }
+    }
+}
+
+/// Keep `seen` as what is known of `key`: whether it differs from what was kept.
+fn keep<K: Ord, S: Copy + PartialEq>(table: &mut BTreeMap<K, S>, key: K, seen: S) -> bool {
+    table.insert(key, seen) != Some(seen)
+}
+
 /// An item as it was last seen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RememberedItem {
@@ -126,17 +202,18 @@ pub struct Memory {
     /// Remembered item IDs in first-observed order, excluding forgotten items.
     pub item_order: Vec<ItemId>,
     pub(super) containers: BTreeMap<ContainerId, RememberedContainer>,
+    /// Each door as last observed ([`Element::Door`]).
     pub gates: BTreeMap<GateId, DoorMemory>,
-    /// Whether each exit, by its index in the exit list, was spent when a bot last saw it, as doors are learned (15).
+    /// Whether each exit, by index in the exit list, was spent when last seen ([`Element::Exit`]).
     pub exits: BTreeMap<u32, bool>,
     /// Counts each change, so a plan made before one is known to be stale.
     pub revision: u64,
 }
 
 impl Memory {
-    /// `observeGate`: whether the memory changed.
+    /// `observeGate`: a door learned by trying it, whatever the result. Whether the memory changed.
     fn observe(&mut self, gate: GateId, door: DoorMemory) -> bool {
-        self.gates.insert(gate, door) != Some(door)
+        keep(&mut self.gates, gate, door)
     }
 }
 
@@ -179,10 +256,9 @@ impl Sampler {
         };
         let mut near = Vec::new();
         let mut held = Vec::new();
-        let mut doors = Vec::new();
+        let mut elements = Vec::new();
         let mut cases = Vec::new();
         let mut remembered_cases = Vec::new();
-        let mut exits = Vec::new();
         let (mut c0, mut c1, mut r0, mut r1) = (0.0, -1.0, 0.0, -1.0);
         if sighted {
             near.extend(
@@ -198,15 +274,6 @@ impl Sampler {
                     .iter()
                     .filter(|(_, case)| within(case.at))
                     .copied(),
-            );
-            // An exit's pad, checked like a ground item: seeing it shows whether the exit is spent.
-            exits.extend(
-                state
-                    .exits
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, exit)| within(exit.position))
-                    .map(|(index, exit)| (index as u32, exit.position, exit.slots == 0)),
             );
             remembered_cases.extend(
                 memory
@@ -229,19 +296,7 @@ impl Sampler {
                     .filter(|(_, m)| !is_cell(&m.item) && within(m.at))
                     .map(|(&id, m)| (id, m.at)),
             );
-            doors.extend(
-                self.gates
-                    .boxes
-                    .iter()
-                    .enumerate()
-                    .filter(|&(_, &[x, y, w, h])| {
-                        x <= ex + radius
-                            && ex - radius <= x + w
-                            && y <= ey + radius
-                            && ey - radius <= y + h
-                    })
-                    .map(|(index, &door)| (GateId(index as u32), door)),
-            );
+            elements = Element::in_reach(state, &self.gates, eye, radius);
             let min_col = ((ex - radius) / cell).floor().max(0.0);
             let max_col = ((ex + radius) / cell).floor().min(cols - 1.0);
             let min_row = ((ey - radius) / cell).floor().max(0.0);
@@ -254,9 +309,18 @@ impl Sampler {
         let width = (c1 - c0 + 1.0) as usize;
         let height = (r1 - r0 + 1.0) as usize;
         // Cases and their last seen places use the same sight flags as ground items.
-        let near_count = near.len() + cases.len() + exits.len();
+        // Point elements are packed with the ground items, outlines in the rule's outline section (`crate::discovery`).
+        let mut point_elements: Vec<(Element, Point)> = Vec::new();
+        let mut outlines: Vec<(Element, [f64; 4])> = Vec::new();
+        for (element, sample) in elements {
+            match sample {
+                Sample::Point(at) => point_elements.push((element, at)),
+                Sample::Outline(outline) => outlines.push((element, outline)),
+            }
+        }
+        let near_count = near.len() + cases.len() + point_elements.len();
         let held_count = held.len() + remembered_cases.len();
-        let len = HEADER + (near_count + held_count) * 2 + doors.len() * 4 + width * height;
+        let len = HEADER + (near_count + held_count) * 2 + outlines.len() * 4 + width * height;
         let input = self.map.input(len);
         input[..HEADER].copy_from_slice(&[
             ex,
@@ -265,7 +329,7 @@ impl Sampler {
             f64::from(u8::from(sighted)),
             near_count as f64,
             held_count as f64,
-            doors.len() as f64,
+            outlines.len() as f64,
             c0,
             c1,
             r0,
@@ -276,7 +340,7 @@ impl Sampler {
             .iter()
             .map(|&(_, p, _)| p)
             .chain(cases.iter().map(|&(_, case)| case.at))
-            .chain(exits.iter().map(|&(_, at, _)| at))
+            .chain(point_elements.iter().map(|&(_, at)| at))
             .chain(held.iter().map(|&(_, p)| p))
             .chain(remembered_cases.iter().map(|&(_, p)| p));
         for [x, y] in points {
@@ -284,8 +348,8 @@ impl Sampler {
             input[at + 1] = y;
             at += 2;
         }
-        for (_, door) in &doors {
-            input[at..at + 4].copy_from_slice(door);
+        for (_, outline) in &outlines {
+            input[at..at + 4].copy_from_slice(outline);
             at += 4;
         }
         for row in 0..height {
@@ -352,11 +416,10 @@ impl Sampler {
                     memory.containers.insert(id, case);
                 }
             }
-            for &(index, _, spent) in &exits {
-                if flags.next().expect("exit flag") {
-                    changed |= memory.exits.insert(index, spent) != Some(spent);
-                }
-            }
+            let seen_points: Vec<bool> = point_elements
+                .iter()
+                .map(|_| flags.next().expect("element flag"))
+                .collect();
             for &(id, _) in &held {
                 if flags.next().expect("remembered flag")
                     && !present.contains(&id)
@@ -371,17 +434,23 @@ impl Sampler {
                     memory.containers.remove(&id);
                 }
             }
-            for &(gate, _) in &doors {
-                if flags.next().expect("door flag")
-                    && let Some(record) = state.gates.get(&gate)
-                {
-                    changed |= memory.observe(
-                        gate,
-                        DoorMemory {
-                            open: record.open,
-                            locked: record.locked,
-                        },
-                    );
+            let seen_outlines: Vec<bool> = outlines
+                .iter()
+                .map(|_| flags.next().expect("element flag"))
+                .collect();
+            for (element, seen) in point_elements
+                .iter()
+                .map(|&(element, _)| element)
+                .zip(seen_points)
+                .chain(
+                    outlines
+                        .iter()
+                        .map(|&(element, _)| element)
+                        .zip(seen_outlines),
+                )
+            {
+                if seen {
+                    changed |= element.learn(memory, state);
                 }
             }
         }

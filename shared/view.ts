@@ -55,6 +55,22 @@ export function viewRadius(bounds: ViewBounds, eye: Vec2): World {
     [bounds.y, bounds.y + bounds.height].map(y => hypot(x - eye.x, y - eye.y)))) + 100;
 }
 
+/**
+ * What a view shows of a static element whose state changes in a match (15: a door's state, whether an exit is spent):
+ * the state seen now, else the state last seen (`stale`), else `unknown` (`known` false). Every such element is shown
+ * through this and kept with {@link remember}; the core's bots learn them the same way (`Element`, 22.6.2).
+ */
+export interface Observed<S> { state: S; known: boolean; stale: boolean }
+export function observed<K, S>(memory: ReadonlyMap<K, S>, key: K, seen: S | undefined, unknown: S): Observed<S> {
+  if (seen !== undefined) return { state: seen, known: true, stale: false };
+  const remembered = memory.get(key);
+  return { state: remembered ?? unknown, known: remembered !== undefined, stale: true };
+}
+/** Keep what a view saw now; a stale observation leaves the memory as it was. */
+export function remember<K, S>(memory: Map<K, S>, key: K, seen: Observed<S>): void {
+  if (!seen.stale) memory.set(key, seen.state);
+}
+
 // Memory is presentation-only. Collision and server outcomes use the actual gates.
 // Unknown gates are drawn as closed, muted and marked '?', never as secretly current.
 export function previewGateViews(map: CollisionMap, eye: Vec2, outdoor: ViewBounds, indoor: ViewBounds,
@@ -64,9 +80,11 @@ export function previewGateViews(map: CollisionMap, eye: Vec2, outdoor: ViewBoun
     const inOutdoor = inViewport(outdoor, gate.x, gate.y);
     const inIndoor = outdoor === indoor ? inOutdoor : inViewport(indoor, gate.x, gate.y);
     const clear = (inOutdoor || inIndoor) && lineClear(map, eye, gate, gate.id);
-    const remembered = memory.get(gate.id);
-    const stale = { ...(remembered || { ...gate, open: false }), known: !!remembered, stale: true };
-    const seen = clear ? { ...gate, lastSeenTick: tick, known: true, stale: false } : stale;
+    // An unknown door is drawn closed and carries no sighting.
+    const unknown = { ...gate, open: false } as RememberedGate;
+    const shown = ({ state, known, stale }: Observed<RememberedGate>): ObservedGate => ({ ...state, known, stale });
+    const stale = shown(observed(memory, gate.id, undefined, unknown));
+    const seen = clear ? shown(observed(memory, gate.id, { ...gate, lastSeenTick: tick }, unknown)) : stale;
     out.push(inOutdoor ? seen : stale);
     if (inside !== out) inside.push(inIndoor ? seen : stale);
   }
@@ -75,9 +93,8 @@ export function previewGateViews(map: CollisionMap, eye: Vec2, outdoor: ViewBoun
 
 export function rememberGates(gates: readonly ObservedGate[], memory: Map<GateId, RememberedGate>): void {
   for (const gate of gates) {
-    if (gate.stale) continue;
-    const { known, stale, ...remembered } = gate;
-    memory.set(gate.id, remembered as RememberedGate);
+    const { known, stale, ...state } = gate;
+    remember(memory, gate.id, { state: state as RememberedGate, known, stale });
   }
 }
 
@@ -87,11 +104,15 @@ export function observeGates(map: CollisionMap, eye: Vec2, bounds: ViewBounds, m
   return gates;
 }
 /**
- * A fogged viewer learns whether an exit is spent only while its position is lit (15: dynamic state needs line of
- * sight). `memory` maps an exit's index to what was last seen there and is updated in place; the lit predicate is the caller's.
+ * Whether a fogged view shows each exit spent: what it sees while the pad is lit, else what it last saw, else open
+ * (15). `memory` maps an exit's index to what was seen there and is updated in place; the lit predicate is the caller's.
  */
-export function observeExits(exits: readonly Vec2[], exitSlots: readonly number[] | undefined, lit: (x: World, y: World) => boolean, memory: Map<number, boolean>): void {
-  exits.forEach((exit, i) => { if (lit(exit.x, exit.y)) memory.set(i, exitSlots?.[i] === 0); });
+export function observeExits(exits: readonly Vec2[], exitSlots: readonly number[] | undefined, lit: (x: World, y: World) => boolean, memory: Map<number, boolean>): boolean[] {
+  return exits.map((exit, i) => {
+    const seen = observed(memory, i, lit(exit.x, exit.y) ? exitSlots?.[i] === 0 : undefined, false);
+    remember(memory, i, seen);
+    return seen.state;
+  });
 }
 /** One viewer's computed sight: where they look from, what the camera covers, and the lit polygon. */
 export interface Sight {
