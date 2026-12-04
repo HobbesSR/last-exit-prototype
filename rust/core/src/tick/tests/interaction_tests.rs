@@ -1300,3 +1300,127 @@ fn valid_transit_clears_velocity_and_tethers_and_records_warped_discontinuity() 
     assert!((pose.at[0] - 400.0).abs() < 0.01);
     assert_eq!(pose.velocity, [0.0, 0.0], "transit zeroes body velocity");
 }
+
+/// A contestant bot `A` with one charge at `bot` from a one-slot exit at the origin, and a gladiator `B`, played by a
+/// person, at `x`. Bots see 620 units. A second, distant exit keeps the match open after an escape.
+fn threatened_channel_scenario(bot: f64, x: f64) -> Scenario {
+    let mut scenario = Scenario::default();
+    scenario.planner(bots::Planner::new(
+        bots::Settings {
+            roster: vec![(A, false, true, 0), (B, false, true, 1)],
+            ..bots::Settings::default()
+        },
+        0.0,
+        None,
+    ));
+    let mut record = actor(Presence::Active);
+    record.bot = true;
+    scenario.state.actors.insert(A, record);
+    scenario.body(BodyId::Actor(A), body(bot));
+    cell(&mut scenario, A, 10, 1);
+    scenario.state.actors.insert(B, actor(Presence::Active));
+    scenario.body(BodyId::Actor(B), body(x));
+    scenario.state.exits = vec![
+        Extraction {
+            position: [0.0, 0.0],
+            slots: 1,
+        },
+        Extraction {
+            position: [5000.0, 0.0],
+            slots: 1,
+        },
+    ];
+    scenario
+}
+
+#[test]
+fn a_bot_finishes_a_held_channel_when_a_threat_comes_into_sight_on_its_last_tick() {
+    let rules = Combat::default();
+    let run = |threat: bool| {
+        // Just out of sight; walking in, it is seen from the tick the bot plans its channel's last one on.
+        let mut game = threatened_channel_scenario(0.0, 640.0).start(50, 300);
+        // With no threat in sight the bot presses E and holds still through the channel (B-03).
+        let started = (0..20)
+            .find_map(|_| {
+                game.step_with_bots(&rules, Some(&rules)).unwrap();
+                game.state.actors[&A].channel.map(|channel| channel.started)
+            })
+            .expect("the bot starts a channel");
+        while game.tick + 1 < started + CHANNEL {
+            let next = game.tick + 1;
+            if threat && next + 4 >= started + CHANNEL {
+                submit(
+                    &mut game,
+                    B,
+                    next,
+                    u64::from(next),
+                    Input {
+                        movement: [-1.0, 0.0],
+                        ..Input::default()
+                    },
+                );
+            }
+            let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+            assert!(!escaped(&tick, A, ItemId(10)));
+        }
+        if threat {
+            let seen = crate::math::distance(game.position(BodyId::Actor(B)).unwrap(), [0.0, 0.0]);
+            assert!(seen < 620.0, "in sight before the last tick: {seen}");
+        }
+        let last = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        (escaped(&last, A, ItemId(10)), game.state.actors[&A].channel)
+    };
+    assert!(run(false).0, "a clear channel completes on this tick");
+    // Firing and aiming do not interrupt a channel, so the bot holds still and finishes it (B-04, Corey 2026-12-03).
+    assert!(run(true).0, "a channel completes under threat");
+}
+
+#[test]
+fn a_threatened_bot_walking_into_an_exits_reach_starts_no_channel() {
+    let rules = Combat::default();
+    // Just outside the 65-unit reach; the gladiator is in sight but beyond the 170-unit flee radius.
+    let mut game = threatened_channel_scenario(75.0, 330.0).start(50, 300);
+    let mut closest = f64::INFINITY;
+    for _ in 0..30 {
+        let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        assert!(
+            !tick
+                .changes
+                .events
+                .iter()
+                .any(|event| matches!(event.fact, Fact::ChannelStarted { actor: A, .. }))
+        );
+        let at = game.position(BodyId::Actor(A)).unwrap();
+        closest = closest.min(crate::math::distance(at, [0.0, 0.0]));
+    }
+    assert!(closest < 65.0, "the bot walked into reach: {closest}");
+}
+
+#[test]
+fn under_threat_a_bot_in_reach_of_an_exit_and_a_closed_gate_opens_the_gate_and_starts_no_channel() {
+    let rules = Combat::default();
+    let mut scenario = threatened_channel_scenario(0.0, 210.0);
+    scenario.state.gates.insert(
+        GateId(0),
+        Gate {
+            building: None,
+            open: false,
+            locked: false,
+            door: true,
+            position: [10.0, 60.0],
+        },
+    );
+    let mut game = scenario.start(50, 300);
+    for _ in 0..5 {
+        let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        assert!(
+            !tick
+                .changes
+                .events
+                .iter()
+                .any(|event| matches!(event.fact, Fact::ChannelStarted { actor: A, .. }))
+        );
+        assert!(game.state.actors[&A].channel.is_none());
+    }
+    assert!(game.state.gates[&GateId(0)].open, "E went to the gate");
+}

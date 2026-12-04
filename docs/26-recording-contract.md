@@ -169,6 +169,7 @@ It requires the matching planner version and complete history, so missing frames
 An archive from another version still plays from its stored frames, but its bot commands are not verified.
 - 1: the planner since #1321.
 - 2 (#1538): contestant bots learn by sight whether an exit is spent, as doors, instead of reading the live slots.
+- 3 (#1538): gladiators goalkeep over every free exit, and contestant bots channel only with no threat in sight (18 B-03, B-04).
 
 ## Schema 22: the inbound queue as commands (#1283)
 

@@ -113,18 +113,20 @@ reach, sends the destination with the `transit` input. Distances, times and weig
 `content-12` (#681; the default since #1303, Corey 2026-11-23) is `content-11` with front-estimated coarse sweeping, repulsion between targetless
 gladiators, charging station investigation, and exit goalkeeping (`hunting: 'front'`, 17.3 #26). Before any evidence
 suggests a contestant is further right, a gladiator with no contestant seen and no gunfire lead targets an estimated
-contestant front advancing from the entry toward the exit at 4 units per tick (clamped ahead of the wall) in the
+contestant front advancing from the entry toward the westmost free exit at 4 units per tick (clamped ahead of the wall) in the
 vertical middle (`height / 2`), estimating where the front will advance during travel to intercept contestants rather
 than chasing where they were and penalizing regions behind the front. When a power cell finishes charging at a charging
 station ahead of the wall, gladiators treat it as evidence that contestants are possibly near that charging station and
 head there to investigate (using transit when quicker), resuming normal sweeping once checked or after 60 seconds. Once
 evidence suggests at least one contestant is further right — a sighted or revealed contestant or a heard gunfire cue more
-than 1,600 units east of the estimated front (or within 400 units of the exit), a claimed escape pod (`s.slots < 3`), or
-the estimated front itself reaching within 400 units of the exit — targetless gladiators switch their anchor to the exit
-to goalkeep (patrolling regions within 2,400 units of it, revisiting one once all are swept, and standing at the exit
-when none is free). Charging a cell is not a goalkeeping trigger. Sweep targets are
+than 1,600 units east of the estimated front (or within 400 units of that exit), a spent exit, or
+the estimated front itself reaching within 400 units of that exit — targetless gladiators goalkeep every free exit
+(#1538, B-03). They patrol regions within 2,400 units of any free exit, each region scored against the free exit nearest
+it, and revisit one once all are swept. With no region left, a gladiator stands at the free exit it is nearest, counting the
+same repulsion from targetless teammates, so goalkeepers spread over the exits. Gladiators keep full information (15),
+so they read the live exit slots. Charging a cell is not a goalkeeping trigger. Sweep targets are
 invalidated and dropped when the hazard wall advances past them, when goalkeeping latches while the target is far from
-the exit, when an uninspected charging station lead appears, or when the front advances far past the target. While
+every free exit, when an uninspected charging station lead appears, or when the front advances far past the target. While
 sweeping toward the front, a gladiator prefers regions at least 2,400 units away so each sweep leg is a real trip where
 transit can pay off, falling back to closer or earlier-swept regions only when none is left. Candidate regions are
 scored by horizontal distance from the anchor (× 2.0), vertical distance from the anchor (× 1.0), distance from the
@@ -452,7 +454,7 @@ Mine radius is 65 with a 120-unit blast and 45 damage; actual movement above 0.5
 
 Contestants can damage each other with projectiles. Bots retaliate immediately; roughly one third have an opportunistic temperament and may initiate fights after 30 seconds within 180 units, expanding to 320 units after two minutes. They avoid shooting directly through a third contestant and seek collision-clear space away from hunters within 170 units while returning fire. Starts are spread by the arrival strategy across its region, with a pistol within 100 units of every start, a spawn guarantee rather than a loot draw. No start gets a cell, so a cell takes searching. The former street map's four-block, 400-unit separation is not a promise of the chain map. These distances/times are provisional balance values.
 
-Contestant bots search rather than know (15, #230). With no known cell, or no known charger for an uncharged cell, or no discovered exit with a free slot for a charged one (it heads for the nearest it has discovered, 15), a bot heads for the frontier of what it has seen: the unseen discovery cell next to a seen one that is nearest, with each unit of lead toward the exit worth half a unit of distance, and at least 300 units ahead of the wall. It keeps that target until the cell is discovered, and gives a frontier cell up for good when it cannot be routed to, when the bot has stood inside it for a sample (10 ticks) and still not seen it, or when it is not approached by 16 units within 6 seconds. Coming near is not arriving: a roofed cell stays concealed until the bot is under the roof. An item it stops approaching the same way, such as one seen through a window, is set aside for 30 seconds. Live maps carry three chargers, one per band along the map (52, 55). These are provisional tuning values. Gladiators killed during a live match wait 20 seconds, then return at a valid transit station ahead of the wall and at least 1,000 units from active contestants; if none is safe, redeployment waits. Earned upgrades are retained.
+Contestant bots search rather than know (15, #230). With no known cell, or no known charger for an uncharged cell, or no discovered exit with a free slot for a charged one (it heads for the nearest it has discovered, 15), a bot heads for the frontier of what it has seen: the unseen discovery cell next to a seen one that is nearest, with each unit of lead toward the exit worth half a unit of distance, and at least 300 units ahead of the wall. It keeps that target until the cell is discovered, and gives a frontier cell up for good when it cannot be routed to, when the bot has stood inside it for a sample (10 ticks) and still not seen it, or when it is not approached by 16 units within 6 seconds. Coming near is not arriving: a roofed cell stays concealed until the bot is under the roof. An item it stops approaching the same way, such as one seen through a window, is set aside for 30 seconds. Live maps carry three chargers, one per band along the map (52, 55). A bot starts a channel at a charger or an exit only with no threat in sight: a gladiator, or a contestant that attacked it. A rival that is merely close is not a threat, since contestants share chargers. With a threat in sight, its E names a non-channel target (a nominated item or case, or a closed gate) or is not pressed, so walking into reach never starts a channel. Once clear it presses E again (#1538, B-04). It holds still through a channel it has started; with a threat in sight it finishes the channel and fires at the threat, since firing and aiming do not interrupt one (Corey, 2026-12-03, [17.8](17.8-loot-rework.md#stage-61-answers-corey-2026-12-03)). These are provisional tuning values. Gladiators killed during a live match wait 20 seconds, then return at a valid transit station ahead of the wall and at least 1,000 units from active contestants; if none is safe, redeployment waits. Earned upgrades are retained.
 
 ## Buildings, doors and windows
 

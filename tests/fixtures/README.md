@@ -13,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 8,575 ticks and seed 4217 runs 4,085.
+  Seed 9 runs 5,934 ticks and seed 4217 runs 4,117.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -26,7 +26,41 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1538-bot-exit-sight` is `1538-client-exits` with contestant bots learning by sight whether an exit
+Current checkpoint `1538-channel-fire` is `1538-channel-threat` with review 1323's B-04 changes: a bot holding a
+channel when a threat comes into sight finishes it and fires at the threat (Corey, 2026-12-03, 17.8), replacing the
+step-away; and with a threat in sight its E names a non-channel target or is not pressed, so walking into reach never
+starts a channel. The scripted trace and the arenas are unchanged (`tools/compare-physics-fixture.mjs`: arenas equal,
+0 core and 0 frame or projection captures changed). The bot matches move: seed 9 runs 5,934 ticks (was 5,750) and seed
+4217 4,117 (was 4,195). `node tools/fixture-bot-escapes.mjs`: in each, 2 contestants escaped and 6 were eliminated,
+ending with exit 1 unspent; seed 9 through exits 0 and 2 (ticks 5,755 and 5,934), seed 4217 through exits 0 and 2
+(ticks 3,610 and 4,117; it had 3 escapes at `1538-channel-threat`). Gzip SHA-256
+`8581a8d8fd2408bbf84b6a7abc10873b5a7790d8937d8a0e7a10e616c1572320`. The arenas' and scripted digests are
+`1538-goalkeeping`'s. Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1538-channel-fire`.
+
+Previous checkpoint `1538-channel-threat` is `1538-goalkeeping` with review 1322's two B-04 fixes: a threatened bot
+holding a channel steps away from the threat when its steering would leave it still, since only movement stops a
+channel, and with a threat in sight E near a charger or an exit nominates a closed gate or is not pressed. The scripted
+trace and the arenas are unchanged (`tools/compare-physics-fixture.mjs`: arenas equal, 0 core and 0 frame or
+projection captures changed). Seed 9's match is unchanged (5,750 ticks; 2 escaped, 6 eliminated, through exits 2 and
+0). Seed 4217's moves: 4,195 ticks (was 4,277), and `node tools/fixture-bot-escapes.mjs` shows 3 escaped (was 2), 4
+eliminated and 1 stranded, through exits 0, 2 and 1 (ticks 3,438, 4,015 and 4,195), so every exit is spent. Gzip
+SHA-256 `473a3adff1cd9b7d84c7c5dc1f08ed7537b2a0f3701d5beea6e48def8540c6c6`. The arenas' and scripted digests are
+`1538-goalkeeping`'s. Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1538-channel-threat`.
+
+Previous checkpoint `1538-goalkeeping` is `1538-bot-exit-sight` with bot planner version 3 (26): gladiators goalkeep
+every free exit rather than the first (18 B-03), and contestant bots channel only with no threat in sight, a gladiator
+or a contestant that attacked them (B-04). The scripted trace and the arenas are unchanged
+(`tools/compare-physics-fixture.mjs`: arenas equal, 0 of the 20 core captures and 0 frame or projection captures
+changed). The bot matches move: seed 9 now runs 5,750 ticks (was 7,496) and seed 4217 4,277 (was 4,117).
+`node tools/fixture-bot-escapes.mjs` shows the same outcomes as before: in each, 2 contestants escaped and 6 were
+eliminated, seed 9 through exits 2 and 0 (ticks 5,734 and 5,750) and seed 4217 through exits 0 and 2 (ticks 3,610 and
+3,735), ending with exit 1 unspent. Gzip SHA-256 `e0731a8d0bbec22919c018e3e6dc80f98dcaad932bdedaca65bea31addb0300c`.
+The arenas, read back from this blob and serialized again, hash to
+`dfc20983a286dac41d1d848e8bcb898b252b6004cccae07aecfbad3d8e1015b8`. Scripted JSON SHA-256
+`09b24a2e7894dfe0147b7b10bb27ebc8ecf243c9ebdbc5a49de36ba6eec39835`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1538-goalkeeping`.
+
+Previous checkpoint `1538-bot-exit-sight` is `1538-client-exits` with contestant bots learning by sight whether an exit
 is spent, as they learn doors (17.8, Corey 2026-12-03), instead of reading the live slots. The scripted trace and the
 arenas are unchanged (`tools/compare-physics-fixture.mjs`: all 20 captures equal). The bot matches move: seed 9 now
 runs 7,496 ticks (was 8,575) and seed 4217 4,117 (was 4,085). `node tools/fixture-bot-escapes.mjs` shows the same
