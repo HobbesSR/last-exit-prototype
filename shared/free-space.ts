@@ -60,6 +60,26 @@ function erodedRings(within: readonly Shape[], open: readonly Shape[], blocked: 
   return clipRings('union', eroded, [], { strict: true }).filter(ring => ring.length >= 3);
 }
 
+/**
+ * The same free space built by parts (#1535): `(A − B) ⊖ D = (A ⊖ D) − (B ⊕ D)`, so the domain is
+ * eroded once and each blocker dilated once, and a caller that keeps both across meshes pays only
+ * the final difference. Both offsets use the erosion's margin and arc tolerance; a dilated arc's
+ * chords sag toward its blocker exactly as an eroded arc's sag toward the free space, so the margin
+ * keeps the clearance either way. The set is the same up to arc approximation and rounding, but the
+ * rings may differ from `triangulateFreeSpace`'s, and so may the triangulation.
+ */
+export function erodedDomain(within: readonly Shape[], open: readonly Shape[], clearance: World): Rings {
+  return offsetRings(clipRings('intersection', within.map(clipPath), open.map(clipPath)), -(clearance + ERODE_MARGIN) * SCALE, ARC_TOLERANCE * SCALE);
+}
+/** One blocker grown by the clearance and margin, for `triangulateFreeSpaceByParts`. */
+export function dilatedBlocker(blocked: Shape, clearance: World): Rings {
+  return offsetRings([clipPath(blocked)], (clearance + ERODE_MARGIN) * SCALE, ARC_TOLERANCE * SCALE);
+}
+/** Triangulate an eroded domain less dilated blockers (`erodedDomain`, `dilatedBlocker`). */
+export function triangulateFreeSpaceByParts(domain: Rings, dilated: Rings, clearance: World): FreeSpace {
+  return meshOf(clipRings('difference', domain, dilated, { strict: true }).filter(ring => ring.length >= 3), clearance);
+}
+
 /** The rings' triangulation, in world units, with a locator. */
 function meshOf(rings: Rings, clearance: World): FreeSpace {
   const mesh = triangulateRings(rings);
