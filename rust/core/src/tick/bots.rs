@@ -538,16 +538,23 @@ fn intent(
                                 .is_some_and(|a| a.source == other && tick < a.expires_at))
                         && ctx.visible(id, other)
                 })
-                .filter_map(|&(other, ..)| ctx.point(other))
-                .min_by(|a, b| distance(pos, *a).total_cmp(&distance(pos, *b)))
+                .filter_map(|&(other, ..)| Some((other, ctx.point(other)?)))
+                .min_by(|a, b| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
         })
         .flatten();
     let threatened = threat.is_some();
-    if contestant && actor.channel.is_some() && !threatened {
+    if contestant && actor.channel.is_some() {
         // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
-        // it without E, and pressing again could pick another target. A threat in sight breaks it: the bot fights
-        // or moves on, and moving interrupts the channel.
-        return Input::default();
+        // it without E, and pressing again could pick another target. Firing and aiming do not interrupt it, so with a
+        // threat in sight the bot finishes the channel and fires at the threat (B-04, Corey 2026-12-03).
+        let mut input = Input::default();
+        if let Some((enemy, at)) = threat {
+            input.aim = Some(atan2(at[1] - pos[1], at[0] - pos[0]));
+            input.attack = !ally_in_line(ctx, id, enemy, pos, at)
+                && distance(pos, at) < attack_range(ctx, actor, actor.inventory.selected)
+                && ctx.line(pos, at);
+        }
+        return input;
     }
 
     let lead = if ctx.settings.hearing && (!contestant || opportunistic) {
@@ -847,72 +854,15 @@ fn intent(
     input.transit = transit;
     let length = hypot(dx, dy).max(9.0);
     input.movement = [dx / length, dy / length];
-    // Only movement stops a held channel (the core has no cancel), so a threatened bot that would stand still steps
-    // away from the threat rather than let the channel finish (B-04).
-    if actor.channel.is_some()
-        && let Some(at) = threat
-        && hypot(input.movement[0], input.movement[1]) < 0.5
-    {
-        let (ax, ay) = (pos[0] - at[0], pos[1] - at[1]);
-        let away = hypot(ax, ay);
-        input.movement = if away > 0.0 {
-            [ax / away, ay / away]
-        } else {
-            [-1.0, 0.0]
-        };
-    }
     input.aim = Some(match nearest {
         Some((_, at, _)) => atan2(at[1] - pos[1], at[0] - pos[0]),
         None if dx == 0.0 && dy == 0.0 => actor.aim,
         None => atan2(dy, dx),
     });
     if let Some((enemy, at, d)) = nearest {
-        let ally_in_line = contestant
-            && ctx.settings.roster.iter().any(|&(other, ..)| {
-                if other == id
-                    || other == enemy
-                    || other.kind != ActorKind::Contestant
-                    || ctx.view.state.actors[&other].presence != Presence::Active
-                {
-                    return false;
-                }
-                let Some(other) = ctx.point(other) else {
-                    return false;
-                };
-                let (nx, ny) = (at[0] - pos[0], at[1] - pos[1]);
-                let t = ((other[0] - pos[0]) * nx + (other[1] - pos[1]) * ny) / (nx * nx + ny * ny);
-                t > 0.0
-                    && t < 1.0
-                    && hypot(other[0] - pos[0] - t * nx, other[1] - pos[1] - t * ny) < 28.0
-            });
+        let ally_in_line = contestant && ally_in_line(ctx, id, enemy, pos, at);
         let attack_range = if contestant {
-            let selected = input.slot.unwrap_or(actor.inventory.selected) as usize;
-            match actor
-                .inventory
-                .slots
-                .get(selected)
-                .copied()
-                .flatten()
-                .map(|item| item.equipment)
-            {
-                Some(Equipment {
-                    kind:
-                        EquipmentKind::Firearm {
-                            kind: WeaponKind::Smg,
-                            ..
-                        },
-                    quality,
-                }) => {
-                    let shot = &ctx
-                        .rules
-                        .items
-                        .catalogue
-                        .weapon_at_tier(WeaponKind::Smg, quality)
-                        .shot;
-                    (shot.speed * f64::from(shot.life)).min(450.0)
-                }
-                _ => 450.0,
-            }
+            attack_range(ctx, actor, input.slot.unwrap_or(actor.inventory.selected))
         } else {
             86.0
         };
@@ -946,11 +896,10 @@ fn intent(
         .filter(|(_, g)| !g.open && distance(pos, g.position) < 85.0)
         .min_by(|a, b| distance(pos, a.1.position).total_cmp(&distance(pos, b.1.position)))
         .map(|(&gate, _)| gate);
-    // With a threat in sight, E in reach of a charger or an exit would start a channel, which the core prefers over a
-    // gate when nothing is nominated. So E then nominates what it is for, a closed gate, or is not pressed (B-04).
-    input.interact = if threatened
-        && channel_in_reach(interaction::CHARGE_REACH, interaction::EXTRACTION_REACH)
-    {
+    // With a threat in sight, an untargeted E could start a channel: the core prefers one over a gate, and checks reach
+    // from where the bot ends the tick, which may be in reach though it starts outside. So E then names what it is
+    // for, a nominated item or case or a closed gate, or is not pressed (B-04).
+    input.interact = if threatened {
         if input.target.is_none() {
             input.target = closed_gate.map(Target::Gate);
         }
@@ -959,6 +908,55 @@ fn intent(
         contestant || pos[0] < ctx.wall() + 200.0 || closed_gate.is_some()
     };
     input
+}
+
+/// Whether a contestant shooting from `pos` at `enemy` at `at` would cross another active contestant.
+fn ally_in_line(ctx: &Context<'_>, id: ActorId, enemy: ActorId, pos: Point, at: Point) -> bool {
+    ctx.settings.roster.iter().any(|&(other, ..)| {
+        if other == id
+            || other == enemy
+            || other.kind != ActorKind::Contestant
+            || ctx.view.state.actors[&other].presence != Presence::Active
+        {
+            return false;
+        }
+        let Some(other) = ctx.point(other) else {
+            return false;
+        };
+        let (nx, ny) = (at[0] - pos[0], at[1] - pos[1]);
+        let t = ((other[0] - pos[0]) * nx + (other[1] - pos[1]) * ny) / (nx * nx + ny * ny);
+        t > 0.0 && t < 1.0 && hypot(other[0] - pos[0] - t * nx, other[1] - pos[1] - t * ny) < 28.0
+    })
+}
+
+/// How far a contestant fires with the item in `slot`: an SMG's shot reach, otherwise 450.
+fn attack_range(ctx: &Context<'_>, actor: &Actor, slot: u8) -> f64 {
+    match actor
+        .inventory
+        .slots
+        .get(slot as usize)
+        .copied()
+        .flatten()
+        .map(|item| item.equipment)
+    {
+        Some(Equipment {
+            kind:
+                EquipmentKind::Firearm {
+                    kind: WeaponKind::Smg,
+                    ..
+                },
+            quality,
+        }) => {
+            let shot = &ctx
+                .rules
+                .items
+                .catalogue
+                .weapon_at_tier(WeaponKind::Smg, quality)
+                .shot;
+            (shot.speed * f64::from(shot.life)).min(450.0)
+        }
+        _ => 450.0,
+    }
 }
 
 #[cfg(test)]
@@ -1608,15 +1606,18 @@ mod tests {
         assert!(!input(Some(hunter_id), None).interact);
         // A rival contestant that is merely close is not a threat: contestants share chargers.
         assert!(input(Some(contestant(1)), None).interact);
-        // A held channel stands still while clear, and gives way to the fight once a threat is in sight.
+        // A held channel stands still while clear.
         let held = Some(Channel {
             target: ChannelTarget::Exit(0),
             cell,
             started: 0,
         });
         assert_eq!(input(None, held), Input::default());
+        // Under threat it still holds still and presses nothing, and fires at the threat: firing does not interrupt.
         let threatened = input(Some(hunter_id), held);
+        assert_eq!(threatened.movement, [0.0, 0.0]);
         assert!(!threatened.interact);
-        assert!(threatened.aim.is_some());
+        assert_eq!(threatened.aim, Some(0.0));
+        assert!(threatened.attack);
     }
 }

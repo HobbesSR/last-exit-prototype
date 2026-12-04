@@ -13,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 5,750 ticks and seed 4217 runs 4,195.
+  Seed 9 runs 5,934 ticks and seed 4217 runs 4,117.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -26,7 +26,18 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1538-channel-threat` is `1538-goalkeeping` with review 1322's two B-04 fixes: a threatened bot
+Current checkpoint `1538-channel-fire` is `1538-channel-threat` with review 1323's B-04 changes: a bot holding a
+channel when a threat comes into sight finishes it and fires at the threat (Corey, 2026-12-03, 17.8), replacing the
+step-away; and with a threat in sight its E names a non-channel target or is not pressed, so walking into reach never
+starts a channel. The scripted trace and the arenas are unchanged (`tools/compare-physics-fixture.mjs`: arenas equal,
+0 core and 0 frame or projection captures changed). The bot matches move: seed 9 runs 5,934 ticks (was 5,750) and seed
+4217 4,117 (was 4,195). `node tools/fixture-bot-escapes.mjs`: in each, 2 contestants escaped and 6 were eliminated,
+ending with exit 1 unspent; seed 9 through exits 0 and 2 (ticks 5,755 and 5,934), seed 4217 through exits 0 and 2
+(ticks 3,610 and 4,117; it had 3 escapes at `1538-channel-threat`). Gzip SHA-256
+`8581a8d8fd2408bbf84b6a7abc10873b5a7790d8937d8a0e7a10e616c1572320`. The arenas' and scripted digests are
+`1538-goalkeeping`'s. Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1538-channel-fire`.
+
+Previous checkpoint `1538-channel-threat` is `1538-goalkeeping` with review 1322's two B-04 fixes: a threatened bot
 holding a channel steps away from the threat when its steering would leave it still, since only movement stops a
 channel, and with a threat in sight E near a charger or an exit nominates a closed gate or is not pressed. The scripted
 trace and the arenas are unchanged (`tools/compare-physics-fixture.mjs`: arenas equal, 0 core and 0 frame or
