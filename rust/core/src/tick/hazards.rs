@@ -157,10 +157,10 @@ impl HazardRules {
             .collect();
         for &(id, position) in &actors {
             if wall_due && start.state.hazard_x.is_some_and(|wall| position[0] < wall) {
-                hit(effects, Entity::Match, id, WALL_DAMAGE);
+                hit(effects, Entity::Match, id, WALL_DAMAGE, 0.0);
             }
             if area_due && start.hazard_map.touches_area(position) {
-                hit(effects, Entity::Match, id, AREA_DAMAGE);
+                hit(effects, Entity::Match, id, AREA_DAMAGE, 0.0);
             }
         }
 
@@ -258,7 +258,7 @@ impl MineTuning {
                 if !targets.start.state.active(actor) {
                     continue;
                 }
-                hit(effects, Entity::Trap(id), actor, self.damage);
+                hit(effects, Entity::Trap(id), actor, self.damage, 0.0);
                 magnitude = magnitude.min(self.actor_impulse_limit);
             }
             if magnitude > 0.0 {
@@ -301,6 +301,7 @@ impl TurretTuning {
                     position: trap.position,
                     velocity: step(trap.heading, self.speed),
                     damage: self.damage,
+                    bleed: 0.0,
                     active_from,
                     expires_at: active_from.saturating_add(self.life.saturating_sub(1)),
                 },
@@ -329,7 +330,7 @@ impl FlameTuning {
                     && cos(heading(trap.position, at) - trap.heading) > self.cone
                     && targets.sight.line_clear(trap.position, at)
                 {
-                    hit(effects, Entity::Trap(id), actor, self.damage);
+                    hit(effects, Entity::Trap(id), actor, self.damage, 0.0);
                 }
             }
         }
@@ -374,7 +375,7 @@ impl SpiderTuning {
             && targets.sight.line_clear(trap.position, at)
         {
             trap.ready_at = tick.saturating_add(self.cooldown);
-            hit(effects, Entity::Trap(id), actor, self.damage);
+            hit(effects, Entity::Trap(id), actor, self.damage, 0.0);
             extend(effects, actor, Status::Stun, tick, self.stun);
             effects.facts.push(Fact::SpiderGrappled {
                 trap: id,

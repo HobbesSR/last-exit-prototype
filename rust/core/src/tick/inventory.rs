@@ -44,7 +44,12 @@ pub struct CarriedItem {
 pub enum Loot {
     AccessKey,
     Equipment(Equipment),
-    Ammo { family: AmmoFamily, count: u32 },
+    Ammo {
+        family: AmmoFamily,
+        count: u32,
+    },
+    /// A bandage (#1558): never carried. A bleeding contestant in reach consumes it, which ends the bleed.
+    Bandage,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -285,6 +290,8 @@ impl Inventory {
                 });
             }
             Loot::Equipment(equipment) => equipment,
+            // A bandage is consumed where it lies (`ItemRules::award`), never carried.
+            Loot::Bandage => return None,
         };
         if let EquipmentKind::Firearm { kind, rounds } = equipment.kind
             && let Some(existing) = self.slots.iter_mut().flatten().find(|item| {

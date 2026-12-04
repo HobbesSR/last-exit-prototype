@@ -243,6 +243,13 @@ export interface MatchContent {
   channelTicks: Tick;
   /** Escape slots at each exit (17.8 LR11). */
   exitSlots: number;
+  /** A health kit channels for `channelTicks` and heals and ends bleeding on completion instead of healing at once (#1558). Absent or false: instant. */
+  kitChannel?: boolean | undefined;
+  /**
+   * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool that drains `perTick` into health every
+   * `intervalTicks`. `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Absent: no bleed.
+   */
+  bleed?: { intervalTicks: Tick; perTick: number; weapons: Partial<Record<WeaponType, number>>; melee: number } | undefined;
   gladiatorRespawnTicks: Tick;
   hazardGraceTicks: Tick;
   discovery?: boolean | undefined;

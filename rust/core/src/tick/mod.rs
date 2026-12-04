@@ -36,7 +36,7 @@ pub use apply::{
 pub use catalogue::{
     ConsumableDefinition, ItemCatalogue, ItemDefinition, ItemTuning, WeaponDefinition, WeaponTuning,
 };
-pub use combat::{Combat, CombatIntent, CombatRules};
+pub use combat::{BleedRules, Combat, CombatIntent, CombatRules};
 pub use discovery::{
     DISCOVERY_INTERVAL, DISCOVERY_RADIUS, Discovery, DiscoverySample, DoorMemory, GateObservation,
     Memory, RememberedItem,
@@ -64,7 +64,7 @@ pub use solve::{
     Tether,
 };
 pub use state::*;
-pub use vitals::{Damage, DamageKind, Pool, Vitals};
+pub use vitals::{Bleed, Bleeding, Damage, DamageKind, Pool, Vitals};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -200,6 +200,11 @@ pub trait Mechanics {
         view: ResolveView<'_>,
         intents: &[Self::Intent],
     ) -> Effects<Self::Claim, Self::Placement>;
+
+    /// How contestants bleed, for content that has bleed (17.8 LR9, LR10).
+    fn bleeding(&self) -> Option<Bleeding> {
+        None
+    }
 
     fn eliminations(
         &self,
@@ -1061,7 +1066,13 @@ impl Match {
             roster,
         } = intaken;
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
-        let deaths = apply::merge(&mut self.state, self.seed, tick, &mut effects);
+        let deaths = apply::merge(
+            &mut self.state,
+            self.seed,
+            tick,
+            mechanics.bleeding(),
+            &mut effects,
+        );
         let mut commit = Commit {
             lifecycle: effects.lifecycle,
             ..Commit::default()

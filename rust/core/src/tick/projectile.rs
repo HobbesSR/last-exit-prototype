@@ -44,7 +44,13 @@ fn sweep<C, P>(
         _ => None,
     };
     if let Some((target, _)) = first_actor_contact(view, owner, from, to, wall, contest) {
-        hit(effects, projectile.source, target, projectile.damage);
+        hit(
+            effects,
+            projectile.source,
+            target,
+            projectile.damage,
+            projectile.bleed,
+        );
         return None;
     }
     if wall.is_finite() || tick.saturating_add(1) >= projectile.expires_at {

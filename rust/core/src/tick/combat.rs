@@ -13,6 +13,16 @@ const WARDEN_STUN: Tick = 22;
 const SPECTER_REACH: f64 = 450.0;
 const SPECTER_REVEAL: Tick = 110;
 
+/// Bleed, for content that has it (17.8 LR9, LR10): the pool's fixed drain, and what each weapon kind's shot and the
+/// gladiators' melee add to it. Absent means no bleed anywhere.
+#[derive(Clone, Copy, Debug)]
+pub struct BleedRules {
+    pub bleeding: Bleeding,
+    /// Pistol, Rifle, Shotgun and Smg, in `WeaponKind` order. A shotgun's every pellet carries it.
+    pub weapons: [f64; 4],
+    pub melee: f64,
+}
+
 pub struct CombatRules {
     /// Warden, Specter, Striker and Hook, in `Kit` order.
     pub melee_damage: [f64; 4],
@@ -21,6 +31,7 @@ pub struct CombatRules {
     pub respawn_ticks: Tick,
     /// Absent for content without heard gunfire.
     pub hearing: Option<Hearing>,
+    pub bleed: Option<BleedRules>,
 }
 
 impl Default for CombatRules {
@@ -31,6 +42,7 @@ impl Default for CombatRules {
             specter_cooldown: 150,
             respawn_ticks: 400,
             hearing: None,
+            bleed: None,
         }
     }
 }
@@ -171,6 +183,10 @@ impl Combat {
                 position,
                 velocity: [cos(angle) * weapon.speed, sin(angle) * weapon.speed],
                 damage: weapon.damage,
+                bleed: self
+                    .rules
+                    .bleed
+                    .map_or(0.0, |bleed| bleed.weapons[kind as usize]),
                 active_from: tick,
                 expires_at: tick.saturating_add(weapon.life.saturating_sub(1)),
             };
@@ -288,7 +304,8 @@ impl Combat {
         if let Some((target, _)) = target {
             let damage = self.rules.melee_damage[kit as usize]
                 + 4.0 * f64::from(actor.level.saturating_sub(1));
-            hit(effects, Entity::Actor(caster), target, damage);
+            let bleed = self.rules.bleed.map_or(0.0, |bleed| bleed.melee);
+            hit(effects, Entity::Actor(caster), target, damage, bleed);
         }
     }
 }
@@ -315,7 +332,7 @@ fn warden<C, P>(view: &ResolveView<'_>, effects: &mut Effects<C, P>, caster: Act
             && hypot(position[0] - origin[0], position[1] - origin[1]) < WARDEN_REACH
             && rewind.line_clear(origin, position)
         {
-            hit(effects, Entity::Actor(caster), target, damage);
+            hit(effects, Entity::Actor(caster), target, damage, 0.0);
             extend(effects, target, Status::Stun, view.start.tick, WARDEN_STUN);
         }
     }
@@ -358,11 +375,23 @@ pub(super) fn extend<C, P>(
         .push((target, kind, StatusEffect::Extend(window)));
 }
 
-pub(super) fn hit<C, P>(effects: &mut Effects<C, P>, source: Entity, target: ActorId, amount: f64) {
+/// A hit: its direct damage and, if it bleeds, its bleed part from the same source.
+pub(super) fn hit<C, P>(
+    effects: &mut Effects<C, P>,
+    source: Entity,
+    target: ActorId,
+    amount: f64,
+    bleed: f64,
+) {
     effects.facts.push(Fact::Hit { source, target });
     effects
         .vitals
         .push((target, VitalEffect::direct(source, amount)));
+    if bleed > 0.0 {
+        effects
+            .vitals
+            .push((target, VitalEffect::bleed(source, bleed)));
+    }
 }
 
 impl Mechanics for Combat {
@@ -406,6 +435,10 @@ impl Mechanics for Combat {
         effects
     }
 
+    fn bleeding(&self) -> Option<Bleeding> {
+        self.rules.bleed.map(|bleed| bleed.bleeding)
+    }
+
     fn eliminations(
         &self,
         state: View<'_>,
@@ -442,10 +475,11 @@ impl Mechanics for Combat {
         placement: Placement<Self::Placement>,
         commit: &mut Commit,
     ) -> BTreeMap<SpawnKey, Spawn> {
+        let tick = view.tick;
         let spawns = placement::place(state, view, &self.items, placement, commit);
         let charging = std::mem::take(&mut commit.charging);
         self.interactions
-            .charge(state, charging, &self.items, commit);
+            .charge(state, tick, charging, &self.items, commit);
         spawns
     }
 }

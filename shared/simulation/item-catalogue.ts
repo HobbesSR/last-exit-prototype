@@ -11,6 +11,8 @@ export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
   | { kind: 'battery'; id: 'cell'; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
   | { kind: 'consumable'; id: 'medkit' | 'shield'; amount: number; stackCapacity: number; cooldown: number }
   | { kind: 'tool'; id: string }
+  /** A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed. */
+  | { kind: 'cure'; id: 'bandage' }
   | { kind: 'ammo'; id: string; family: AmmoFamily; count: number }
 ));
 
@@ -29,6 +31,7 @@ const BASE_ITEMS = {
   'ammo-shotgun': { kind: 'ammo', id: 'ammo-shotgun', tier: 1, labels: ['ammo'], family: 'shotgun', count: 6 },
   cell: { kind: 'battery', id: 'cell', tier: 1, labels: ['battery'], capacity: 1 },
   medkit: { kind: 'consumable', id: 'medkit', tier: 1, labels: ['consumable', 'health'], amount: 40, stackCapacity: 3, cooldown: 20 },
+  bandage: { kind: 'cure', id: 'bandage', tier: 1, labels: ['consumable', 'health'] },
   shield: { kind: 'consumable', id: 'shield', tier: 1, labels: ['consumable', 'shield'], amount: 30, stackCapacity: 3, cooldown: 20 },
 } satisfies Record<string, ItemDefinition>;
 

@@ -38,6 +38,8 @@ pub enum ItemTuning {
     },
     Consumable(ConsumableDefinition),
     Tool,
+    /// A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed.
+    Cure,
     Ammo {
         family: AmmoFamily,
         count: u32,

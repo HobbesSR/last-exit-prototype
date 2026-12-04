@@ -35,10 +35,10 @@
 //! | --- | --- | --- |
 //! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, 0 |
 //! | Inventory | [`INVENTORY_WORDS`] 51 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at) |
-//! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2), then equipment (4), or family and count, zero padded |
-//! | Actor | [`ACTOR_STRIDE`] 95 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0 or Exit 1, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at) |
+//! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2, Bandage 3), then equipment (4), or family and count, zero padded |
+//! | Actor | [`ACTOR_STRIDE`] 100 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at) |
 //! | Ground item | [`ITEM_STRIDE`] 16 | id, loot (5), lineage option (2), unplaced_at option (3), dropped_by option (2), pickup_ready_at, building option (2) |
-//! | Projectile | [`PROJECTILE_STRIDE`] 10 | id, source entity (2), position, velocity, damage, active_from, expires_at |
+//! | Projectile | [`PROJECTILE_STRIDE`] 11 | id, source entity (2), position, velocity, damage, bleed, active_from, expires_at |
 //! | Hook | [`HOOK_STRIDE`] 9 | id, owner, phase tag (Flying 0, Pulling 1), payload (5: Flying position, direction, travelled; Pulling target actor word, length), expires_at |
 //! | Gate | [`GATE_STRIDE`] 8 | id, open, locked, door, position, building option (2) |
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
@@ -112,7 +112,7 @@
 //! 4 KillCredited (actor, target); 5 Assisted (actor, target); 6 KillRewarded (actor); 7 Placed
 //! (source entity, placed entity); 8 Boosted (actor); 9 ShotFired (actor, weapon); 10 ReloadStarted
 //! (actor, ready_at); 11 Reloaded (actor, weapon, rounds); 12 Pickup (actor, item, count);
-//! 13 Escaped (actor, cell, exit, slots remaining at it, slots remaining over every exit); 14 ChannelStarted, 15 ChannelStopped (actor, target tag Station 0 or Exit 1, value), 16 CellCharged (actor,
+//! 13 Escaped (actor, cell, exit, slots remaining at it, slots remaining over every exit); 14 ChannelStarted, 15 ChannelStopped (actor, target tag Station 0, Exit 1 or Kit 2, value), 16 CellCharged (actor,
 //! station); 17 GateChanged (actor, gate, open); 18 GateObserved (actor, gate, open, locked);
 //! 19 TransitDeparted, 20 TransitLanded (actor, station); 21 UtilityUsed (actor, utility);
 //! 22 MeleeSwung, 23 WardenPulsed, 24 SpecterScanned (actor); 25 HookFired (owner);
@@ -133,9 +133,9 @@ use crate::sight::{GateSet, SightIndex};
 pub const EQUIPMENT_WORDS: usize = 4;
 pub const INVENTORY_WORDS: usize = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 pub const LOOT_WORDS: usize = 1 + EQUIPMENT_WORDS;
-pub const ACTOR_STRIDE: usize = 95;
+pub const ACTOR_STRIDE: usize = 100;
 pub const ITEM_STRIDE: usize = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
-pub const PROJECTILE_STRIDE: usize = 10;
+pub const PROJECTILE_STRIDE: usize = 11;
 pub const HOOK_STRIDE: usize = 9;
 pub const GATE_STRIDE: usize = 8;
 pub const TRAP_STRIDE: usize = 10;
@@ -533,6 +533,7 @@ fn put_loot(w: &mut Vec<f64>, loot: Loot) {
             put_pick(w, &FAMILIES, &family);
             w.int(count);
         }
+        Loot::Bandage => w.int(3u32),
     }
     w.pad_to(start + LOOT_WORDS);
 }
@@ -546,6 +547,7 @@ fn get_loot(r: &mut Reader) -> Result<Loot> {
                 family: r.pick(&FAMILIES)?,
                 count: r.u32()?,
             },
+            3 => Loot::Bandage,
             _ => return r.fail("unknown loot tag"),
         })
     })
@@ -634,6 +636,11 @@ fn put_actor(w: &mut Vec<f64>, id: ActorId, actor: &Actor) {
         w.actor(aggression.source);
         w.int(aggression.expires_at);
     });
+    put_option(w, 4, actor.vitals.bleed, |w, bleed| {
+        w.push(bleed.pending);
+        w.int(bleed.next_at);
+        put_option(w, 1, bleed.credit, |w, credit| w.actor(credit));
+    });
     w.int(actor.deadlines.skill_ready_at);
     w.int(actor.deadlines.weapon_ready_at);
     w.int(actor.deadlines.transit_ready_at);
@@ -684,6 +691,13 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
             expires_at: r.u32()?,
         })
     })?;
+    let bleed = r.option(4, |r| {
+        Ok(Bleed {
+            pending: r.finite()?,
+            next_at: r.u32()?,
+            credit: r.option(1, |r| r.actor())?,
+        })
+    })?;
     let deadlines = Deadlines {
         skill_ready_at: r.u32()?,
         weapon_ready_at: r.u32()?,
@@ -706,7 +720,10 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
         kit,
         level,
         kills,
-        vitals: Vitals::new(Pool::new(hp, max_hp), Pool::new(shield, max_shield)),
+        vitals: Vitals {
+            bleed,
+            ..Vitals::new(Pool::new(hp, max_hp), Pool::new(shield, max_shield))
+        },
         aim,
         sneak,
         view_lag,
@@ -753,6 +770,7 @@ fn put_projectile(w: &mut Vec<f64>, id: ProjectileId, p: &Projectile) {
     w.point(p.position);
     w.point(p.velocity);
     w.push(p.damage);
+    w.push(p.bleed);
     w.int(p.active_from);
     w.int(p.expires_at);
 }
@@ -765,6 +783,7 @@ fn get_projectile(r: &mut Reader) -> Result<(ProjectileId, Projectile)> {
             position: r.point()?,
             velocity: r.point()?,
             damage: r.finite()?,
+            bleed: r.finite()?,
             active_from: r.u32()?,
             expires_at: r.u32()?,
         },
@@ -995,6 +1014,10 @@ fn put_channel_target(w: &mut Vec<f64>, target: ChannelTarget) {
             w.int(1u32);
             w.int(index);
         }
+        ChannelTarget::Kit => {
+            w.int(2u32);
+            w.int(0u32);
+        }
     }
 }
 
@@ -1002,6 +1025,10 @@ fn get_channel_target(r: &mut Reader) -> Result<ChannelTarget> {
     match r.u32()? {
         0 => Ok(ChannelTarget::Station(StationId(r.u32()?))),
         1 => Ok(ChannelTarget::Exit(r.u32()?)),
+        2 => {
+            r.skip(1)?;
+            Ok(ChannelTarget::Kit)
+        }
         _ => r.fail("invalid channel target tag"),
     }
 }
@@ -2266,6 +2293,7 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                 w.int(tuning.cooldown);
             }
             ItemTuning::Tool => w.int(3u32),
+            ItemTuning::Cure => w.int(5u32),
             ItemTuning::Ammo { family, count } => {
                 w.int(4u32);
                 put_pick(w, &FAMILIES, family);
@@ -2350,6 +2378,7 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
                 family: r.pick(&FAMILIES)?,
                 count: r.u32()?,
             },
+            5 => ItemTuning::Cure,
             _ => return r.fail("invalid item catalogue kind"),
         };
         if !catalogue.insert(
@@ -2468,6 +2497,13 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     let i = &combat.interactions;
     w.extend([i.transit_base, i.transit_per_unit]);
     w.int(i.channel_ticks);
+    w.flag(items.kit_channel);
+    put_option(w, 7, combat.rules.bleed, |w, bleed| {
+        w.int(bleed.bleeding.interval);
+        w.push(bleed.bleeding.per_tick);
+        w.extend(bleed.weapons);
+        w.push(bleed.melee);
+    });
     let hz = &combat.hazards;
     w.extend([
         hz.mine.trigger,
@@ -2557,11 +2593,28 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
             body_capacity: r.u32()? as usize,
             drop_reserve: r.u32()? as usize,
         },
+        kit_channel: false,
     };
     let interactions = InteractionRules {
         transit_base: r.finite()?,
         transit_per_unit: r.finite()?,
         channel_ticks: r.u32()?,
+    };
+    let kit_channel = r.bool()?;
+    rules.bleed = r.option(7, |r| {
+        let bleeding = Bleeding {
+            interval: r.u32()?,
+            per_tick: r.finite()?,
+        };
+        Ok(BleedRules {
+            bleeding,
+            weapons: [r.finite()?, r.finite()?, r.finite()?, r.finite()?],
+            melee: r.finite()?,
+        })
+    })?;
+    let items = ItemRules {
+        kit_channel,
+        ..items
     };
     let hazards = HazardRules {
         mine: MineTuning {
@@ -2735,7 +2788,7 @@ impl Setup {
         }
         let ground_equipment = state.items.values().filter_map(|item| match item.loot {
             Loot::Equipment(equipment) => Some(equipment.kind),
-            Loot::AccessKey | Loot::Ammo { .. } => None,
+            Loot::AccessKey | Loot::Ammo { .. } | Loot::Bandage => None,
         });
         let carried_equipment = state.actors.values().flat_map(|actor| {
             actor

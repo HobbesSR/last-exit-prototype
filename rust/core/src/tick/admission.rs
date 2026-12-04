@@ -671,6 +671,7 @@ mod tests {
             position: [x, 0.0],
             velocity: [0.0; 2],
             damage: 1.0,
+            bleed: 0.0,
             active_from: 0,
             expires_at: 99,
         };
