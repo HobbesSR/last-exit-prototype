@@ -15,6 +15,16 @@ import { $, HZ, kitName, kitSkill, tickRate, time, SHIPPED_PRESENTATION, UNAVAIL
 const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null;
 
 // Render supplied state without mutating it; application callbacks own all user actions.
+/**
+ * The health track's segments, as CSS percentages of max health, laid out together so adjacent ones share their edges:
+ * the health fill, and pending bleed (#1558) as the end of that fill still to drain, in light pink (17.8), or null for
+ * none. Burnt max health (#1558 step 5) belongs here too, at the track's end.
+ */
+function vitalSegments({ hp, maxHp, bleed = 0 }) {
+  const pct = value => `${100 * value / maxHp}%`, pending = Math.min(bleed, hp);
+  return { health: { width: pct(hp) }, bleed: pending > 0 ? { left: pct(hp - pending), width: pct(pending) } : null };
+}
+
 export function createHUDController(actions) {
   const listeners = new AbortController(), buttons = [];
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
@@ -244,17 +254,14 @@ export function createHUDController(actions) {
       setText($('player-name'), gladiator ? kitName(me.kit, presentation).toUpperCase() : me.name.toUpperCase());
       setText($('player-level'), gladiator ? `LV ${me.level}` : 'RUNNER');
       
-      const hpW = `${100 * me.hp / me.maxHp}%`;
-      if ($('health-bar').style.width !== hpW) $('health-bar').style.width = hpW;
+      const segments = vitalSegments(me), healthBar = $('health-bar'), bleedBar = $('bleed-bar');
+      if (healthBar.style.width !== segments.health.width) healthBar.style.width = segments.health.width;
       const hpBg = me.hp < me.maxHp * 0.3 ? '#ff8185' : '#c5f16f';
-      if ($('health-bar').style.background !== hpBg) $('health-bar').style.background = hpBg;
-      // Pending bleed (#1558) is the end of the health fill that is still to drain, in light pink (17.8); none, and it hides.
-      const bleed = Math.min(me.bleed ?? 0, me.hp), bleedBar = $('bleed-bar');
-      setHidden(bleedBar, !(bleed > 0));
-      if (bleed > 0) {
-        const left = `${100 * (me.hp - bleed) / me.maxHp}%`, width = `${100 * bleed / me.maxHp}%`;
-        if (bleedBar.style.left !== left) bleedBar.style.left = left;
-        if (bleedBar.style.width !== width) bleedBar.style.width = width;
+      if (healthBar.style.background !== hpBg) healthBar.style.background = hpBg;
+      setHidden(bleedBar, !segments.bleed);
+      if (segments.bleed) {
+        if (bleedBar.style.left !== segments.bleed.left) bleedBar.style.left = segments.bleed.left;
+        if (bleedBar.style.width !== segments.bleed.width) bleedBar.style.width = segments.bleed.width;
       }
       
       setText($('health-value'), `${me.hp} HP`);
