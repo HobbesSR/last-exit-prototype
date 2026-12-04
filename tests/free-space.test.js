@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freePaths, locate, mapFreeSpace } from '../shared/free-space.ts';
+import { dilatedBlocker, erodedDomain, freePaths, locate, mapFreeSpace, triangulateFreeSpace, triangulateFreeSpaceByParts } from '../shared/free-space.ts';
+import { circle, rect } from '../shared/shape.ts';
 import { meshReach, regionDomain } from '../shared/navigation/mesh-level.ts';
 import { gridReach } from '../map/tools/grid-level.ts';
 import { navigationClearance } from '../shared/map/navigation.ts';
@@ -116,4 +117,22 @@ test('building a mesh is deterministic and leaves the map as it was', () => {
   const first = mapFreeSpace(map, 'a', regionDomain(graph, 0), 14), second = mapFreeSpace(structuredClone(map), 'a', regionDomain(graph, 0), 14);
   assert.deepEqual(second, first);
   assert.equal(JSON.stringify(map), before);
+});
+
+test('the free space built by parts is the eroded free space, and keeps the clearance', () => {
+  // The cord's form (#1535): domain eroded once, each blocker dilated alone. Two overlapping rects are the case
+  // where dilating apart could differ from eroding their union.
+  const domain = [rect(0, 0, 400, 300)], clearance = 12;
+  const blockers = [rect(60, 60, 80, 40), circle(250, 150, 30), rect(150, 200, 60, 40), rect(190, 180, 40, 70)];
+  const whole = triangulateFreeSpace(domain, domain, blockers, clearance);
+  const parts = triangulateFreeSpaceByParts(erodedDomain(domain, domain, clearance), blockers.flatMap(b => dilatedBlocker(b, clearance)), clearance);
+  const area = m => { let a = 0; for (let t = 0; t < m.triangles.length; t += 3) {
+    const [i, j, k] = [m.triangles[t] * 2, m.triangles[t + 1] * 2, m.triangles[t + 2] * 2];
+    a += ((m.points[j] - m.points[i]) * (m.points[k + 1] - m.points[i + 1]) - (m.points[j + 1] - m.points[i + 1]) * (m.points[k] - m.points[i])) / 2;
+  } return a; };
+  assert.ok(Math.abs(area(parts) - area(whole)) < 1e-3 * area(whole), `areas ${area(parts)} and ${area(whole)}`);
+  const gap = (x, y, b) => b.kind === 'circle' ? Math.hypot(x - b.x, y - b.y) - b.r
+    : Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h));
+  for (let v = 0; v < parts.points.length; v += 2)
+    for (const b of blockers) assert.ok(gap(parts.points[v], parts.points[v + 1], b) >= clearance, `vertex ${v / 2} is within the clearance of a blocker`);
 });
