@@ -243,7 +243,14 @@ fn a_teleport_tangent_to_a_wall_stands_and_one_into_it_is_refused() {
     assert!(!warp(&mut game, 2, 99.5));
 }
 
-fn discovery_scenario(scenario: &mut Scenario, gate_box: [f64; 4]) {
+/// A 20 x 10 discovery grid with one door of `gate_box`, as a sample reads it.
+fn discovery_parts(
+    gate_box: [f64; 4],
+) -> (
+    crate::discovery::DiscoveryMap,
+    crate::sight::SightIndex,
+    crate::sight::GateSet,
+) {
     let empty_grid = [0, 0, 0, 0, 0];
     let [x, y, w, h] = gate_box;
     let edges = [
@@ -272,11 +279,17 @@ fn discovery_scenario(scenario: &mut Scenario, gate_box: [f64; 4]) {
         &[],
         &[],
     );
-    scenario.discovery(
+    (
         map,
         crate::sight::SightIndex::new(&[], &empty_grid, &[], &[0], &empty_grid),
         crate::sight::GateSet::new(&edges, &[0, 4], &gate_box, &empty_grid),
-    );
+    )
+}
+
+fn discovery_scenario(scenario: &mut Scenario, gate_box: [f64; 4]) {
+    let [x, y, w, h] = gate_box;
+    let (map, sight, gates) = discovery_parts(gate_box);
+    scenario.discovery(map, sight, gates);
     scenario.state.gates.insert(
         GateId(0),
         Gate {
@@ -393,6 +406,52 @@ fn a_bot_learns_whether_an_exit_is_spent_only_by_seeing_it() {
     assert_eq!(bot.exits, BTreeMap::from([(0, true), (1, false)]));
     // A human learns only the view window: no line-of-sight state.
     assert!(game.memory(A).unwrap().exits.is_empty());
+}
+
+#[test]
+fn an_exit_spent_out_of_sight_stays_open_in_memory_until_it_is_seen_again() {
+    // Exits are learned elements, as doors are (22.6.2): only a sample that sees one updates what is known of it.
+    let (map, sight, gates) = discovery_parts([600.0, -20.0, 10.0, 40.0]);
+    let mut sampler = super::discovery::Sampler::new(map, sight, gates);
+    let mut state = State {
+        exits: vec![
+            Extraction {
+                position: [300.0, 0.0],
+                slots: 1,
+            },
+            Extraction {
+                position: [3000.0, 0.0],
+                slots: 1,
+            },
+        ],
+        ..State::default()
+    };
+    let ground = super::discovery::Ground::default();
+    let mut memory = Memory::default();
+    let (near, away) = ([100.0, 0.0], [3000.0, 200.0]);
+    let mut sample = |eye: Point, state: &State, memory: &mut Memory| {
+        sampler.sample(memory, eye, true, state, &ground);
+    };
+
+    sample(near, &state, &mut memory);
+    assert_eq!(memory.exits, BTreeMap::from([(0, false)]), "seen open");
+    let revision = memory.revision;
+    // Someone escapes through exit 0 while the bot looks elsewhere: it learns exit 1, and keeps exit 0 as last seen.
+    state.exits[0].slots = 0;
+    sample(away, &state, &mut memory);
+    assert_eq!(
+        memory.exits,
+        BTreeMap::from([(0, false), (1, false)]),
+        "out of sight, exit 0 is kept as last seen"
+    );
+    assert_eq!(memory.revision, revision + 1, "learning exit 1 is a change");
+    sample(near, &state, &mut memory);
+    assert_eq!(
+        memory.exits,
+        BTreeMap::from([(0, true), (1, false)]),
+        "seen again, exit 0 is known spent"
+    );
+    assert_eq!(memory.revision, revision + 2);
 }
 
 #[test]

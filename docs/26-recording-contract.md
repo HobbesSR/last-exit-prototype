@@ -165,6 +165,11 @@ archives that include the optional `Player.route` field still uses their stored 
 The resimulator that checks these digests is described under [Schema 25](#schema-25-planner-portal-graph-for-replay-setup-1284).
 It requires the matching planner version and complete history, so missing frames prevent continuous reconstruction.
 
+**Planner versions.** A change to what first-class bots command takes a new `BOT_PLANNER_VERSION` (`server/match.js`).
+An archive from another version still plays from its stored frames, but its bot commands are not verified.
+- 1: the planner since #1321.
+- 2 (#1538): contestant bots learn by sight whether an exit is spent, as doors, instead of reading the live slots.
+
 ## Schema 22: the inbound queue as commands (#1283)
 
 A frame's `commands` contain the room-owned commands for that frame (start, the roster's joins and choices,

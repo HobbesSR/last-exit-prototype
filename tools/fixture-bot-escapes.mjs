@@ -1,5 +1,6 @@
 // Continuity for a bot-behaviour recapture of the frozen fixture (31): in each stored bot match, which exits contestants
 // escaped through and when, how many escaped or were eliminated, and how the match ended. Usage: node tools/fixture-bot-escapes.mjs
+import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { deserialize } from 'node:v8';
 import { pathToFileURL } from 'node:url';

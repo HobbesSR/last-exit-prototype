@@ -31,7 +31,8 @@ const connectionPlayer = (game, id) => {
   return idx === undefined ? undefined : game.players[idx];
 };
 const identity = p => p && ({ id: p.id, name: p.name, role: p.role, kit: p.kit });
-export const BOT_PLANNER_VERSION = 1;
+/** The first-class bot planner a recording's bot command digests were made with (26 "Planner versions"). */
+export const BOT_PLANNER_VERSION = 2;
 
 // Who holds which place, over any game's roster: the match's own, or a lobby's before its map exists. Who controls a
 // place is the game player's `bot`, which joins, resumes and leaves change at once (the receive boundary's, #1346).
