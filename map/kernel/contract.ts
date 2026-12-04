@@ -88,6 +88,17 @@ export interface RegionBrief {
 export interface Site { x: number; y: number }
 export interface CoreElementSite extends Site { kind: CoreElementKind }
 export type LootContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
+/**
+ * The ground each container kind's site reserves, as half extents in world units around the site, axis-aligned
+ * (#1535). Builders fit container sites to these, never to the game's bodies, so tuning a body within its footprint
+ * moves no map; changing a footprint is a map content change (`REGION_TYPES_VERSION`). The game refuses a body that
+ * doesn't fit inside its kind's footprint. PLACEHOLDERS: equal to the bodies of #1531 when introduced.
+ */
+export const CONTAINER_FOOTPRINTS: Readonly<Record<LootContainerKind, { hx: number; hy: number }>> = {
+  'gun-case': { hx: 26, hy: 19 },
+  'ammo-canister': { hx: 18, hy: 16 },
+  'starred-case': { hx: 32, hy: 22 },
+};
 /** A loot spawn point or container a builder places (#1468): it names the table its draw uses. */
 export interface LootSite extends Site {
   /** Stable site ID within the map; printable ASCII without `"` or `\`. */

@@ -6,6 +6,7 @@ import { areaLootCount, createLootField, elementShapes, findAlcoveSpots, findHal
 import { liveMapFromBuilt } from '../map/live.ts';
 import { rect } from '../shared/shape.ts';
 import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
+import { CONTAINER_FOOTPRINTS } from '../map/kernel/contract.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { chainBrief, chainFixtures } from './helpers/chain-briefs.js';
@@ -32,6 +33,15 @@ const CORE = {
 
 const STRUCTURE_TYPES = new Set(['hut', 'depot', 'compound', 'ruins', 'checkpoint', 'plant', 'hall', 'market', 'landmark']);
 
+test('every container body fits inside its kind\'s authored footprint', () => {
+  // Builders reserve footprints, not bodies (#1535); a body tuned past its footprint needs a footprint change.
+  assert.deepEqual(Object.keys(CONTAINER_FOOTPRINTS).sort(), Object.keys(CONTAINER_BODIES).sort());
+  for (const [kind, body] of Object.entries(CONTAINER_BODIES)) {
+    const footprint = CONTAINER_FOOTPRINTS[kind];
+    assert.ok(body.hx <= footprint.hx && body.hy <= footprint.hy, `${kind} body ${body.hx}x${body.hy} fits footprint ${footprint.hx}x${footprint.hy}`);
+  }
+});
+
 test('SDK longer-path spot helpers find structure centres, alcoves and hallway ends clear of walls and gates', () => {
   const hutBrief = chainBrief({
     id: 'sdk-hut', seed: 7, type: 'hut', cells: cellsOf(14, 10),
@@ -42,10 +52,10 @@ test('SDK longer-path spot helpers find structure centres, alcoves and hallway e
   const centres = findStructureCentres(field, 'gun-case');
   assert.ok(centres.length > 0, 'hut exposes structure centres for gun cases');
   const obstaclesAndGates = hut.elements.flatMap(e => elementShapes(e, true));
-  const profile = CONTAINER_BODIES['gun-case'];
+  const profile = CONTAINER_FOOTPRINTS['gun-case'];
   for (const spot of centres) {
     const box = rect(spot.x - profile.hx, spot.y - profile.hy, 2 * profile.hx, 2 * profile.hy);
-    assert.ok(!obstaclesAndGates.some(s => shapesOverlap(box, s)), 'container body clears all walls and gates');
+    assert.ok(!obstaclesAndGates.some(s => shapesOverlap(box, s)), 'container footprint clears all walls and gates');
   }
 
   const depotBrief = chainBrief({
@@ -85,7 +95,7 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
       assert.ok(Array.isArray(site.labels) && site.labels.length > 0, `${type} site has labels`);
       if (site.kind) {
         assert.ok(site.kind === 'gun-case' || site.kind === 'starred-case' || site.kind === 'ammo-canister');
-        const { hx, hy } = CONTAINER_BODIES[site.kind];
+        const { hx, hy } = CONTAINER_FOOTPRINTS[site.kind];
         const box = rect(site.x - hx, site.y - hy, 2 * hx, 2 * hy);
         assert.ok(!blockers.some(s => shapesOverlap(box, s)), `${type} container clears obstacles and gates`);
         containers++;
