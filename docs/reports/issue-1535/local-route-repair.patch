@@ -1,0 +1,154 @@
+diff --git a/map/micro/cord-local-repair.ts b/map/micro/cord-local-repair.ts
+new file mode 100644
+index 00000000..1991968f
+--- /dev/null
++++ b/map/micro/cord-local-repair.ts
+@@ -0,0 +1,103 @@
++import { freePaths, triangulateFreeSpace, type FreeSpace } from '../../shared/free-space.ts';
++import { rect, transform, type Shape } from '../../shared/shape.ts';
++import { CLIP_SCALE } from '../../shared/shape-construction.ts';
++import type { Box, Vec2 } from '../../shared/types.ts';
++import type { RegionMask } from './types.ts';
++
++// #1551 experiment. These limits are independent of the original proof's work budget.
++const MAX_CELLS = 144, MAX_PATHS = 8, MAX_SWEEPS = 128;
++export const cordRepairWork = {
++  meshBuilds: 0, pathAttempts: 0, pathsRepaired: 0, discoveriesAvoidingFull: 0, sweeps: 0, peakMeshBytes: 0,
++};
++
++/** Keep only the part of a segment within the anchor rectangle. */
++function enterBox(a: Vec2, b: Vec2, box: Box): Vec2 | undefined {
++  let enter = 0, exit = 1;
++  for (const axis of ['x', 'y'] as const) {
++    const low = box[axis], high = low + (axis === 'x' ? box.w : box.h);
++    const delta = b[axis] - a[axis];
++    if (delta === 0) {
++      if (a[axis] < low || a[axis] > high) return;
++      continue;
++    }
++    const start = (low - a[axis]) / delta, end = (high - a[axis]) / delta;
++    enter = Math.max(enter, Math.min(start, end));
++    exit = Math.min(exit, Math.max(start, end));
++    if (enter > exit) return;
++  }
++  if (enter === 0) return a;
++  if (enter === 1) return b;
++  return { x: a.x + enter * (b.x - a.x), y: a.y + enter * (b.y - a.y) };
++}
++
++function pathAnchor(path: readonly Vec2[], box: Box, fromEnd = false) {
++  const step = fromEnd ? -1 : 1;
++  for (let i = fromEnd ? path.length - 1 : 0; i + step >= 0 && i + step < path.length; i += step) {
++    const point = enterBox(path[i]!, path[i + step]!, box);
++    if (point) return { point, index: i };
++  }
++}
++
++/** One small mesh around the new blockers, shared by all path attempts in this discovery. */
++export function cordLocalRepair(mask: RegionMask, blockers: readonly Shape[], boxes: readonly Box[], added: readonly { box: Box }[],
++  radius: number, sweep: (a: Vec2, b: Vec2) => boolean) {
++  const size = mask.cellSize, pad = 2 / CLIP_SCALE;
++  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
++  for (const { box } of added) {
++    left = Math.min(left, box.x); top = Math.min(top, box.y);
++    right = Math.max(right, box.x + box.w); bottom = Math.max(bottom, box.y + box.h);
++  }
++  const margin = size + radius, anchors = {
++    x: left - margin, y: top - margin, w: right - left + 2 * margin, h: bottom - top + 2 * margin,
++  };
++  const x0 = Math.max(Math.floor((anchors.x - size) / size), Math.floor(mask.bounds.x / size));
++  const y0 = Math.max(Math.floor((anchors.y - size) / size), Math.floor(mask.bounds.y / size));
++  const x1 = Math.min(Math.ceil((anchors.x + anchors.w + size) / size), Math.ceil((mask.bounds.x + mask.bounds.w) / size));
++  const y1 = Math.min(Math.ceil((anchors.y + anchors.h + size) / size), Math.ceil((mask.bounds.y + mask.bounds.h) / size));
++  const cells = (x1 - x0) * (y1 - y0);
++  if (x1 <= x0 || y1 <= y0 || cells > MAX_CELLS || cells >= mask.cells.length / 2) return;
++  const x = x0 * size, y = y0 * size;
++  let mesh: FreeSpace | undefined, attempts = 0, sweeps = 0;
++  return (old: readonly Vec2[], segmentLimit: number): Vec2[] | undefined => {
++    if (attempts >= MAX_PATHS || sweeps >= MAX_SWEEPS) return;
++    const start = pathAnchor(old, anchors), end = pathAnchor(old, anchors, true);
++    if (!start || !end || start.index >= end.index) return;
++    attempts++;
++    cordRepairWork.pathAttempts++;
++    if (!mesh) {
++      const domain: Shape[] = [];
++      for (let row = y0; row < y1; row++) {
++        for (let col = x0; col < x1;) {
++          if (!mask.has(col, row)) { col++; continue; }
++          const first = col++;
++          while (col < x1 && mask.has(col, row)) col++;
++          domain.push(rect(first * size - x - pad, row * size - y - pad, (col - first) * size + 2 * pad, size + 2 * pad));
++        }
++      }
++      const nearby = blockers.flatMap((shape, i) => {
++        const b = boxes[i]!;
++        return b.x <= x1 * size + pad && b.x + b.w >= x - pad && b.y <= y1 * size + pad && b.y + b.h >= y - pad
++          ? [transform(shape, -x, -y)] : [];
++      });
++      mesh = triangulateFreeSpace(domain, domain, nearby, radius);
++      cordRepairWork.meshBuilds++;
++      const bytes = mesh.points.byteLength + mesh.triangles.byteLength + mesh.twins.byteLength
++        + mesh.locator.starts.byteLength + mesh.locator.items.byteLength;
++      cordRepairWork.peakMeshBytes = Math.max(cordRepairWork.peakMeshBytes, bytes);
++    }
++    const local = (p: Vec2): Vec2 => ({ x: p.x - x, y: p.y - y });
++    const repaired = freePaths(mesh, local(start.point), [local(end.point)], size)[0];
++    if (!repaired) return;
++    const world = repaired.points.map((p, i, all) => i === 0 ? start.point : i === all.length - 1 ? end.point : { x: p.x + x, y: p.y + y });
++    const combined = [...old.slice(0, start.index + 1), ...world, ...old.slice(end.index)];
++    const path = combined.filter((p, i) => !i || p.x !== combined[i - 1]!.x || p.y !== combined[i - 1]!.y);
++    if (path.length - 1 > segmentLimit || path.length - 1 > MAX_SWEEPS - sweeps) return;
++    for (let i = 1; i < path.length; i++) {
++      sweeps++;
++      cordRepairWork.sweeps++;
++      if (!sweep(path[i - 1]!, path[i]!)) return;
++    }
++    cordRepairWork.pathsRepaired++;
++    return path;
++  };
++}
+diff --git a/map/micro/cord-witness.ts b/map/micro/cord-witness.ts
+index 22a800f4..45331bae 100644
+--- a/map/micro/cord-witness.ts
++++ b/map/micro/cord-witness.ts
+@@ -6,6 +6,8 @@ import { capsule, createAccessMask, shapesOverlap, readied, travelClearAmong, va
+ import { checkedRegionCells } from './limits.ts';
+ import { hunterClearance, portalStands } from './portals.ts';
+ import type { RegionBrief, RegionMask } from './types.ts';
++import { cordLocalRepair, cordRepairWork } from './cord-local-repair.ts';
++export { cordRepairWork } from './cord-local-repair.ts';
+ 
+ /** Undirected geometric edge, ordered by (x,y). Overlapping collinear edges are split. */
+ export interface CordEdge { from: Vec2; to: Vec2 }
+@@ -164,6 +166,10 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
+     else if (same(path.at(-1)!, root)) oldPaths.set(key(path[0]!), [...path].reverse());
+   }
+   const proved = (path: Vec2[]): boolean => path.every((p, i) => !i || sweep(path[i - 1]!, p));
++  const mayRepair = (brief.type === 'rubble' || brief.type === 'park') && !!addedBoxes?.length
++    && budget.maxMeshBuilds === undefined && budget.maxPaths === undefined && budget.maxSweeps === undefined;
++  let tryRepair: ReturnType<typeof cordLocalRepair> | null = null;
++  let repaired = false;
+   // One mesh search from the root finds every later target's corridor at once. The heap orders
+   // by key, then index, and targets relax nothing, so each corridor is the one a search for it
+   // alone would find (#787). The trade-off: the search runs until every later target is found,
+@@ -181,6 +187,12 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
+     if (exhausted) return fail('budget');
+     if (!points && sweep(root!, target)) points = [root!, target];
+     if (exhausted) return fail('budget');
++    if (!points && !mesh && old && mayRepair) {
++      if (tryRepair === null) tryRepair = cordLocalRepair(mask, blockers, boxes, addedBoxes!, radius,
++        (a, b) => travelClearAmong(mask, near(a, b), a, b, radius));
++      points = tryRepair?.(old, Math.min(limits.maxSegments - segments, MAX_POINTS - segments - paths.length - 1));
++      repaired ||= !!points;
++    }
+     if (!points) {
+       if (!mesh) {
+         if (counters.meshBuilds >= limits.maxMeshBuilds) return fail('budget');
+@@ -227,6 +239,7 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
+   }
+   // One optional terminal still has a clearance obligation and an explicit witness point.
+   if (root && !paths.length) paths.push([copy(root)]);
++  if (repaired && !mesh) cordRepairWork.discoveriesAvoidingFull++;
+   return { ok: true, witness: { paths, edges: geometricEdges(paths) }, counters };
+ }
+ 
