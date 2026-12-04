@@ -23,8 +23,12 @@ const generated = new Map();
  * two rooms ever share one, and none can change the map another is given. The portal graph is kept
  * beside a map rather than in it (22.6) and a clone drops it, so each copy is given its own, as the
  * worker's answer is (map-generator.js): bots plan with it in every room that plays a live map.
+ * `content`, when given, is the set the match will run: see below.
  */
-export function generatedMap(seed = 9, size = DEFAULT_LIVE_ZONE_SIZE) {
+export function generatedMap(seed = 9, size = DEFAULT_LIVE_ZONE_SIZE, content) {
+  // Generation rolls loot from the content's catalogue and seats its roster, so a match on other content
+  // plays a map generated for that content, never the default's (#1540). It is not cached or pregenerated.
+  if (content) return generateLiveMap(seed, content, size);
   const key = `${seed} ${zoneSizeName(size)}`;
   if (!generated.has(key)) {
     if (seed === ARENA_SEED && zoneSizeName(size) === zoneSizeName(DEFAULT_LIVE_ZONE_SIZE)) {

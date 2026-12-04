@@ -4,7 +4,10 @@ import { Worker } from 'node:worker_threads';
 // requests in order. A worker that dies fails what it held and is replaced by the next request.
 // Maps arrive packed (map-pack.js) and stay packed here: the room host hands them on to the thread
 // that runs the room, which is the only one to decode them (#1089).
-export function createMapGenerator() {
+// `content` supplies the content rooms will be pinned to, as the room service's option does: a map's loot is
+// rolled from that content's catalogue and its seats from its roster (map/live.ts), so a map generated for one
+// set can hold items another set refuses (#1540). Absent, the worker uses the shipped default.
+export function createMapGenerator({ content } = {}) {
   let worker = null, next = 0;
   const waiting = new Map();
   const failAll = error => { for (const { reject } of waiting.values()) reject(error); waiting.clear(); };
@@ -27,7 +30,7 @@ export function createMapGenerator() {
       return new Promise((resolve, reject) => {
         const id = next++;
         waiting.set(id, { resolve, reject });
-        worker.postMessage({ id, seed, size });
+        worker.postMessage({ id, seed, size, content: content?.() });
       });
     },
     close() { const stopping = worker; worker = null; failAll(new Error('Map generator closed')); return stopping ? stopping.terminate().then(() => undefined) : Promise.resolve(); },

@@ -8,9 +8,9 @@ import { defaultContent } from '../shared/simulation/content.ts';
 import { prebuiltTiles } from '../shared/simulation/bot-routes.ts';
 import { packMap, packedTransfer } from './map-pack.js';
 
-parentPort.on('message', ({ id, seed, size }) => {
+parentPort.on('message', ({ id, seed, size, content = defaultContent() }) => {
   try {
-    const content = defaultContent(), map = generateLiveMap(seed, content, size);
+    const map = generateLiveMap(seed, content, size);
     const packed = packMap(map, prebuiltTiles(map, content));
     parentPort.postMessage({ id, packed }, packedTransfer(packed));
   } catch (error) { parentPort.postMessage({ id, error: error instanceof Error ? error.message : String(error) }); }

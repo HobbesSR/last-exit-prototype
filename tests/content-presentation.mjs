@@ -127,7 +127,7 @@ async function checkControls(browser, base) {
  */
 export async function checkContentPresentation(browser) {
   const replayDir = await mkdtemp(path.join(tmpdir(), 'content-presentation-'));
-  const maps = createMapGenerator();
+  const maps = createMapGenerator({ content: contentB });
   let holdNext = false, release = null;
   const generateMap = (seed, size) => {
     if (!holdNext) return maps.generate(seed, size);
