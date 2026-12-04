@@ -105,12 +105,15 @@ function place(s, boundary, p, target, fits = () => true) {
  * deaths, a respawn, the hook and a hunter's ability, transit, extraction and completion. Every other
  * player stands still, and the arena's loot and traps are cleared so only the script acts.
  */
-export async function scriptedTrace(arena, observe = () => {}) {
+export async function scriptedTrace(arena, observe = () => {}, prepareMap = map => ({ map })) {
   // One exit, so the one scripted escape spends every exit and completes the match; the bot matches spend all three.
-  const map = copyTraceArena(arena);
-  map.exits = [map.exit];
-  const s = await createGame(4217, map, content()), frames = [];
+  const singleExit = copyTraceArena(arena);
+  singleExit.exits = [singleExit.exit];
+  const { map, release, navigation } = await prepareMap(singleExit);
+  let s;
+  const frames = [];
   try {
+    s = await createGame(4217, map, content());
     const p = joinGame(s, 'human', 'contestant', 'warden', 'Characterization');
     const hunter = joinGame(s, 'hunter', 'gladiator', 'hook', 'Hook');
     for (const other of s.players) { other.bot = false; other.input = {}; }
@@ -130,7 +133,7 @@ export async function scriptedTrace(arena, observe = () => {}) {
       carried('med-b', 'med', { count: 2 }), carried('cell', 'cell', { charge: 0 }), null];
     identifyItems(s);
     p.hp = 45;
-    const { match, boundary } = startGame(s);
+    const { match, boundary } = startGame(s, navigation);
     // What the match did, by roster place: the players above are the arrangement (docs/27.2 "Test API").
     const now = who => stateOf(s).players[s.players.indexOf(who)];
     const press = (who, values) => {
@@ -214,5 +217,7 @@ export async function scriptedTrace(arena, observe = () => {}) {
     assert.equal(now(p).status, 'escaped');
     assert.equal(s.phase, 'finished'); assert.equal(stateOf(s).exitSlots[0], 0); capture('completion');
     return frames;
-  } finally { disposePhysics(s); }
+  } finally {
+    try { if (s) disposePhysics(s); } finally { release?.(); }
+  }
 }

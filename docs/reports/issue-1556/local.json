@@ -1,0 +1,1223 @@
+{
+  "seed": 1,
+  "size": "12x6",
+  "revisions": [
+    {
+      "revision": "87673f0365a8dfb1ac2c1b54f11a093b9b8bcd34",
+      "content": "content-15",
+      "obstacles": 3495,
+      "gates": 132,
+      "width": 17280,
+      "height": 8640
+    },
+    {
+      "revision": "d8b341f36b01f3b45d5ba3bd539a85bf46d304d6",
+      "content": "content-15",
+      "obstacles": 3495,
+      "gates": 132,
+      "width": 17280,
+      "height": 8640
+    },
+    {
+      "revision": "d69798dfa0db92e5a967457592042c5e5c37f869",
+      "content": "content-15",
+      "obstacles": 3495,
+      "gates": 132,
+      "width": 17280,
+      "height": 8640
+    },
+    {
+      "revision": "ee33937947f1545ec76ce6d842bc78f314e7781e",
+      "content": "content-16",
+      "obstacles": 3494,
+      "gates": 132,
+      "width": 17280,
+      "height": 8640
+    }
+  ],
+  "transitions": [
+    {
+      "layers": [
+        {
+          "role": "gladiator",
+          "clearance": 25,
+          "tiles": 4050,
+          "hits": 0,
+          "packageBytes": 5211376,
+          "sha256": "8baba309f77b7bf1257a57c306fffed0c5343d936cf8dca3cf801d82d1dec4cc"
+        },
+        {
+          "role": "contestant",
+          "clearance": 14,
+          "tiles": 4050,
+          "hits": 0,
+          "packageBytes": 4370408,
+          "sha256": "fb5502fa4ebcbec30d8dacf09af3d44f83d81f1c4618e83561ed57c8d162dc48"
+        }
+      ],
+      "updatedBytes": 12088876,
+      "shiftedGateSlots": 0,
+      "packagesIdentical": true,
+      "samples": [
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "rebuild": {
+            "tiles": {
+              "wall": 1107.7069000000001,
+              "cpu": 1531
+            },
+            "runtimePack": {
+              "wall": 15.186300000000301,
+              "cpu": 31
+            },
+            "upload": {
+              "wall": 5.809100000000399,
+              "cpu": 16
+            },
+            "total": {
+              "wall": 1128.7492999999995,
+              "cpu": 1578
+            }
+          },
+          "reuse": {
+            "tilesAndKeys": {
+              "wall": 1289.3878999999997,
+              "cpu": 1954
+            },
+            "runtimePack": {
+              "wall": 19.595899999999347,
+              "cpu": 31
+            },
+            "upload": {
+              "wall": 5.876600000000508,
+              "cpu": 31
+            },
+            "packWrite": {
+              "wall": 23.966600000000653,
+              "cpu": 16
+            },
+            "total": {
+              "wall": 1338.9025999999994,
+              "cpu": 2032
+            }
+          }
+        },
+        {
+          "order": [
+            "rebuild",
+            "reuse"
+          ],
+          "rebuild": {
+            "tiles": {
+              "wall": 1187.79,
+              "cpu": 1719
+            },
+            "runtimePack": {
+              "wall": 28.113400000000183,
+              "cpu": 78
+            },
+            "upload": {
+              "wall": 6.369300000000294,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1222.3159999999998,
+              "cpu": 1797
+            }
+          },
+          "reuse": {
+            "tilesAndKeys": {
+              "wall": 1240.085,
+              "cpu": 1578
+            },
+            "runtimePack": {
+              "wall": 16.15819999999985,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.804200000000492,
+              "cpu": 31
+            },
+            "packWrite": {
+              "wall": 24.055499999999483,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 1286.1512000000002,
+              "cpu": 1656
+            }
+          }
+        },
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "rebuild": {
+            "tiles": {
+              "wall": 1108.5563000000002,
+              "cpu": 1484
+            },
+            "runtimePack": {
+              "wall": 8.570400000000518,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.780799999998635,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1122.944300000001,
+              "cpu": 1500
+            }
+          },
+          "reuse": {
+            "tilesAndKeys": {
+              "wall": 1256.9108000000006,
+              "cpu": 1781
+            },
+            "runtimePack": {
+              "wall": 9.598899999999048,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 5.98240000000078,
+              "cpu": 16
+            },
+            "packWrite": {
+              "wall": 27.351800000000367,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 1299.897100000001,
+              "cpu": 1828
+            }
+          }
+        },
+        {
+          "order": [
+            "rebuild",
+            "reuse"
+          ],
+          "rebuild": {
+            "tiles": {
+              "wall": 1161.2476000000006,
+              "cpu": 1828
+            },
+            "runtimePack": {
+              "wall": 9.006199999999808,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 6.071899999999005,
+              "cpu": 16
+            },
+            "total": {
+              "wall": 1176.3701,
+              "cpu": 1844
+            }
+          },
+          "reuse": {
+            "tilesAndKeys": {
+              "wall": 1233.4861,
+              "cpu": 1640
+            },
+            "runtimePack": {
+              "wall": 8.627599999999802,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.730499999999665,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 22.271600000000035,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 1270.1814999999988,
+              "cpu": 1687
+            }
+          }
+        },
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "rebuild": {
+            "tiles": {
+              "wall": 1132.4688999999998,
+              "cpu": 1516
+            },
+            "runtimePack": {
+              "wall": 9.16400000000067,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.807499999998981,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1147.4807,
+              "cpu": 1532
+            }
+          },
+          "reuse": {
+            "tilesAndKeys": {
+              "wall": 1325.6227,
+              "cpu": 1921
+            },
+            "runtimePack": {
+              "wall": 9.328999999999724,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.905099999999948,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 26.450300000000425,
+              "cpu": 78
+            },
+            "total": {
+              "wall": 1367.3616999999995,
+              "cpu": 2015
+            }
+          }
+        }
+      ]
+    },
+    {
+      "layers": [
+        {
+          "role": "gladiator",
+          "clearance": 25,
+          "tiles": 4050,
+          "hits": 4050,
+          "packageBytes": 5211376,
+          "sha256": "8baba309f77b7bf1257a57c306fffed0c5343d936cf8dca3cf801d82d1dec4cc"
+        },
+        {
+          "role": "contestant",
+          "clearance": 14,
+          "tiles": 4050,
+          "hits": 4050,
+          "packageBytes": 4370408,
+          "sha256": "fb5502fa4ebcbec30d8dacf09af3d44f83d81f1c4618e83561ed57c8d162dc48"
+        }
+      ],
+      "updatedBytes": 12088876,
+      "groundChanged": false,
+      "shiftedGateSlots": 0,
+      "checks": {
+        "obstacleOrder": true,
+        "reversedGateSlots": true,
+        "playableGround": true
+      },
+      "packagesIdentical": true,
+      "samples": [
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 7.537400000000001,
+          "rebuild": {
+            "tiles": {
+              "wall": 1095.7773000000016,
+              "cpu": 1453
+            },
+            "runtimePack": {
+              "wall": 23.69850000000224,
+              "cpu": 94
+            },
+            "upload": {
+              "wall": 6.157999999999447,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1125.6617000000006,
+              "cpu": 1547
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 5.472600000000966,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 6.557900000003428,
+              "cpu": 0
+            },
+            "tilesAndKeys": {
+              "wall": 82.8752999999997,
+              "cpu": 110
+            },
+            "runtimePack": {
+              "wall": 17.27009999999791,
+              "cpu": 31
+            },
+            "upload": {
+              "wall": 6.197599999999511,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 22.06079999999929,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 140.54119999999966,
+              "cpu": 172
+            }
+          }
+        },
+        {
+          "order": [
+            "rebuild",
+            "reuse"
+          ],
+          "coldRead": 6.516900000000001,
+          "rebuild": {
+            "tiles": {
+              "wall": 1169.0599000000002,
+              "cpu": 1516
+            },
+            "runtimePack": {
+              "wall": 42.02629999999772,
+              "cpu": 79
+            },
+            "upload": {
+              "wall": 6.591899999999441,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 1217.7095000000008,
+              "cpu": 1626
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 5.145599999999831,
+              "cpu": 15
+            },
+            "decode": {
+              "wall": 5.91649999999936,
+              "cpu": 0
+            },
+            "tilesAndKeys": {
+              "wall": 84.61869999999908,
+              "cpu": 79
+            },
+            "runtimePack": {
+              "wall": 18.81470000000263,
+              "cpu": 46
+            },
+            "upload": {
+              "wall": 5.772400000001653,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 21.584200000001147,
+              "cpu": 32
+            },
+            "total": {
+              "wall": 141.88450000000012,
+              "cpu": 172
+            }
+          }
+        },
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 6.2047,
+          "rebuild": {
+            "tiles": {
+              "wall": 1119.745500000001,
+              "cpu": 1515
+            },
+            "runtimePack": {
+              "wall": 10.54689999999755,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.841900000003079,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1136.1661999999997,
+              "cpu": 1531
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 5.584999999999127,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 5.682600000000093,
+              "cpu": 31
+            },
+            "tilesAndKeys": {
+              "wall": 77.56240000000253,
+              "cpu": 94
+            },
+            "runtimePack": {
+              "wall": 7.460999999999331,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 5.764099999996688,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 21.069299999999203,
+              "cpu": 47
+            },
+            "total": {
+              "wall": 123.16050000000178,
+              "cpu": 172
+            }
+          }
+        },
+        {
+          "order": [
+            "rebuild",
+            "reuse"
+          ],
+          "coldRead": 6.0909,
+          "rebuild": {
+            "tiles": {
+              "wall": 1165.9222999999984,
+              "cpu": 1578
+            },
+            "runtimePack": {
+              "wall": 40.08030000000144,
+              "cpu": 47
+            },
+            "upload": {
+              "wall": 5.826199999999517,
+              "cpu": 16
+            },
+            "total": {
+              "wall": 1211.8554000000004,
+              "cpu": 1641
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 4.767899999998917,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 6.099099999999453,
+              "cpu": 15
+            },
+            "tilesAndKeys": {
+              "wall": 84.22689999999784,
+              "cpu": 94
+            },
+            "runtimePack": {
+              "wall": 19.943100000000413,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 6.305199999998877,
+              "cpu": 31
+            },
+            "packWrite": {
+              "wall": 23.18709999999919,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 144.56990000000224,
+              "cpu": 187
+            }
+          }
+        },
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 6.080900000000001,
+          "rebuild": {
+            "tiles": {
+              "wall": 1108.1777999999977,
+              "cpu": 1484
+            },
+            "runtimePack": {
+              "wall": 37.62700000000041,
+              "cpu": 94
+            },
+            "upload": {
+              "wall": 5.940700000002835,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1151.7909,
+              "cpu": 1578
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 5.231599999999162,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 5.869900000001508,
+              "cpu": 0
+            },
+            "tilesAndKeys": {
+              "wall": 78.19369999999981,
+              "cpu": 94
+            },
+            "runtimePack": {
+              "wall": 9.254099999998289,
+              "cpu": 15
+            },
+            "upload": {
+              "wall": 6.23660000000018,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 23.5,
+              "cpu": 32
+            },
+            "total": {
+              "wall": 128.32580000000235,
+              "cpu": 141
+            }
+          }
+        }
+      ]
+    },
+    {
+      "layers": [
+        {
+          "role": "gladiator",
+          "clearance": 25,
+          "tiles": 4050,
+          "hits": 4050,
+          "packageBytes": 5211376,
+          "sha256": "8baba309f77b7bf1257a57c306fffed0c5343d936cf8dca3cf801d82d1dec4cc"
+        },
+        {
+          "role": "contestant",
+          "clearance": 14,
+          "tiles": 4050,
+          "hits": 4050,
+          "packageBytes": 4370408,
+          "sha256": "fb5502fa4ebcbec30d8dacf09af3d44f83d81f1c4618e83561ed57c8d162dc48"
+        }
+      ],
+      "updatedBytes": 12088876,
+      "groundChanged": false,
+      "shiftedGateSlots": 0,
+      "checks": {
+        "obstacleOrder": true,
+        "reversedGateSlots": true,
+        "playableGround": true
+      },
+      "packagesIdentical": true,
+      "samples": [
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 9.2165,
+          "rebuild": {
+            "tiles": {
+              "wall": 1143.1109000000033,
+              "cpu": 1578
+            },
+            "runtimePack": {
+              "wall": 23.809900000000198,
+              "cpu": 31
+            },
+            "upload": {
+              "wall": 6.000499999998283,
+              "cpu": 32
+            },
+            "total": {
+              "wall": 1172.9497999999985,
+              "cpu": 1641
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 4.955799999999726,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 6.289999999997235,
+              "cpu": 31
+            },
+            "tilesAndKeys": {
+              "wall": 84.48599999999715,
+              "cpu": 94
+            },
+            "runtimePack": {
+              "wall": 35.9574999999968,
+              "cpu": 31
+            },
+            "upload": {
+              "wall": 5.950099999998201,
+              "cpu": 32
+            },
+            "packWrite": {
+              "wall": 20.70209999999861,
+              "cpu": 15
+            },
+            "total": {
+              "wall": 158.3767000000007,
+              "cpu": 203
+            }
+          }
+        },
+        {
+          "order": [
+            "rebuild",
+            "reuse"
+          ],
+          "coldRead": 6.5476,
+          "rebuild": {
+            "tiles": {
+              "wall": 1091.262499999997,
+              "cpu": 1453
+            },
+            "runtimePack": {
+              "wall": 16.666900000003807,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.872600000002421,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 1113.8280999999988,
+              "cpu": 1500
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 4.969300000004296,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 6.377099999997881,
+              "cpu": 31
+            },
+            "tilesAndKeys": {
+              "wall": 90.6649000000034,
+              "cpu": 110
+            },
+            "runtimePack": {
+              "wall": 7.375700000004144,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 5.7990999999965425,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 20.70919999999751,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 135.93249999999534,
+              "cpu": 172
+            }
+          }
+        },
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 6.5784,
+          "rebuild": {
+            "tiles": {
+              "wall": 1147.4945999999982,
+              "cpu": 1609
+            },
+            "runtimePack": {
+              "wall": 9.738300000004529,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.863299999997253,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1163.1240000000034,
+              "cpu": 1625
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 5.16359999999986,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 6.868000000002212,
+              "cpu": 32
+            },
+            "tilesAndKeys": {
+              "wall": 83.31450000000041,
+              "cpu": 78
+            },
+            "runtimePack": {
+              "wall": 7.264499999997497,
+              "cpu": 15
+            },
+            "upload": {
+              "wall": 5.859500000005937,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 20.368999999998778,
+              "cpu": 32
+            },
+            "total": {
+              "wall": 128.87599999999657,
+              "cpu": 157
+            }
+          }
+        },
+        {
+          "order": [
+            "rebuild",
+            "reuse"
+          ],
+          "coldRead": 6.1858,
+          "rebuild": {
+            "tiles": {
+              "wall": 1139.0161000000007,
+              "cpu": 1624
+            },
+            "runtimePack": {
+              "wall": 41.5031999999992,
+              "cpu": 32
+            },
+            "upload": {
+              "wall": 6.798999999999069,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 1187.3485,
+              "cpu": 1687
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 4.86359999999695,
+              "cpu": 78
+            },
+            "decode": {
+              "wall": 5.952099999994971,
+              "cpu": 0
+            },
+            "tilesAndKeys": {
+              "wall": 83.04049999999552,
+              "cpu": 79
+            },
+            "runtimePack": {
+              "wall": 19.020000000004075,
+              "cpu": 46
+            },
+            "upload": {
+              "wall": 6.208300000005693,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 23.119299999998475,
+              "cpu": 47
+            },
+            "total": {
+              "wall": 142.2885000000024,
+              "cpu": 250
+            }
+          }
+        },
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 6.0545,
+          "rebuild": {
+            "tiles": {
+              "wall": 1117.6136000000042,
+              "cpu": 1422
+            },
+            "runtimePack": {
+              "wall": 9.339799999994284,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 5.645700000000943,
+              "cpu": 15
+            },
+            "total": {
+              "wall": 1132.6286000000036,
+              "cpu": 1437
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 5.346199999999953,
+              "cpu": 78
+            },
+            "decode": {
+              "wall": 5.801400000003923,
+              "cpu": 0
+            },
+            "tilesAndKeys": {
+              "wall": 82.01699999999983,
+              "cpu": 93
+            },
+            "runtimePack": {
+              "wall": 7.16479999999865,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.800500000004831,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 22.875099999997474,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 129.03830000000016,
+              "cpu": 218
+            }
+          }
+        }
+      ]
+    },
+    {
+      "layers": [
+        {
+          "role": "gladiator",
+          "clearance": 25,
+          "tiles": 4050,
+          "hits": 3977,
+          "packageBytes": 5208392,
+          "sha256": "4a7c65725386484624f325ea666fbbd14bc49d631cb2c3b53d5ba5d9e24ca402"
+        },
+        {
+          "role": "contestant",
+          "clearance": 14,
+          "tiles": 4050,
+          "hits": 3983,
+          "packageBytes": 4368040,
+          "sha256": "3826236283fe82752a9eb6e42aa99c84f7b3352b4c1da4a57bef68792bb7e7ac"
+        }
+      ],
+      "updatedBytes": 12082376,
+      "groundChanged": false,
+      "shiftedGateSlots": 32,
+      "checks": {
+        "obstacleOrder": true,
+        "reversedGateSlots": true,
+        "playableGround": true
+      },
+      "packagesIdentical": true,
+      "samples": [
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 12.0866,
+          "rebuild": {
+            "tiles": {
+              "wall": 1167.5353000000032,
+              "cpu": 1469
+            },
+            "runtimePack": {
+              "wall": 9.813999999998487,
+              "cpu": 15
+            },
+            "upload": {
+              "wall": 5.655200000001059,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1183.0335999999952,
+              "cpu": 1484
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 7.958200000000943,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 6.797899999997753,
+              "cpu": 32
+            },
+            "tilesAndKeys": {
+              "wall": 236.23819999999978,
+              "cpu": 344
+            },
+            "runtimePack": {
+              "wall": 6.416400000001886,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 5.912700000000768,
+              "cpu": 16
+            },
+            "packWrite": {
+              "wall": 20.887199999997392,
+              "cpu": 15
+            },
+            "total": {
+              "wall": 284.2697999999946,
+              "cpu": 407
+            }
+          }
+        },
+        {
+          "order": [
+            "rebuild",
+            "reuse"
+          ],
+          "coldRead": 6.5068,
+          "rebuild": {
+            "tiles": {
+              "wall": 1118.1729999999952,
+              "cpu": 1641
+            },
+            "runtimePack": {
+              "wall": 38.87119999999413,
+              "cpu": 94
+            },
+            "upload": {
+              "wall": 6.002099999997881,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1163.0743999999977,
+              "cpu": 1735
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 9.72729999999865,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 5.799800000000687,
+              "cpu": 16
+            },
+            "tilesAndKeys": {
+              "wall": 197.6631999999954,
+              "cpu": 359
+            },
+            "runtimePack": {
+              "wall": 12.138299999998708,
+              "cpu": 15
+            },
+            "upload": {
+              "wall": 5.867799999999988,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 20.62079999999696,
+              "cpu": 63
+            },
+            "total": {
+              "wall": 251.8582000000024,
+              "cpu": 453
+            }
+          }
+        },
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 6.2525,
+          "rebuild": {
+            "tiles": {
+              "wall": 1147.1103999999978,
+              "cpu": 1547
+            },
+            "runtimePack": {
+              "wall": 38.52410000000236,
+              "cpu": 62
+            },
+            "upload": {
+              "wall": 5.7960000000020955,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1191.4585000000006,
+              "cpu": 1609
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 5.163399999997637,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 5.947800000001735,
+              "cpu": 31
+            },
+            "tilesAndKeys": {
+              "wall": 195.10949999999866,
+              "cpu": 391
+            },
+            "runtimePack": {
+              "wall": 6.183899999996356,
+              "cpu": 16
+            },
+            "upload": {
+              "wall": 5.879300000000512,
+              "cpu": 0
+            },
+            "packWrite": {
+              "wall": 19.551699999996345,
+              "cpu": 31
+            },
+            "total": {
+              "wall": 237.88780000000406,
+              "cpu": 469
+            }
+          }
+        },
+        {
+          "order": [
+            "rebuild",
+            "reuse"
+          ],
+          "coldRead": 6.3063,
+          "rebuild": {
+            "tiles": {
+              "wall": 1139.4958000000042,
+              "cpu": 1437
+            },
+            "runtimePack": {
+              "wall": 16.408000000003085,
+              "cpu": 32
+            },
+            "upload": {
+              "wall": 6.117599999997765,
+              "cpu": 0
+            },
+            "total": {
+              "wall": 1162.0475000000006,
+              "cpu": 1469
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 10.191399999996065,
+              "cpu": 15
+            },
+            "decode": {
+              "wall": 6.048399999999674,
+              "cpu": 16
+            },
+            "tilesAndKeys": {
+              "wall": 210.3469999999943,
+              "cpu": 343
+            },
+            "runtimePack": {
+              "wall": 7.096199999999953,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 5.861299999996845,
+              "cpu": 16
+            },
+            "packWrite": {
+              "wall": 20.445299999999406,
+              "cpu": 16
+            },
+            "total": {
+              "wall": 260.0284000000029,
+              "cpu": 406
+            }
+          }
+        },
+        {
+          "order": [
+            "reuse",
+            "rebuild"
+          ],
+          "coldRead": 6.1065000000000005,
+          "rebuild": {
+            "tiles": {
+              "wall": 1172.0020000000004,
+              "cpu": 1734
+            },
+            "runtimePack": {
+              "wall": 10.549700000003213,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 5.729800000000978,
+              "cpu": 16
+            },
+            "total": {
+              "wall": 1188.3107999999993,
+              "cpu": 1750
+            }
+          },
+          "reuse": {
+            "fileRead": {
+              "wall": 5.535800000005111,
+              "cpu": 0
+            },
+            "decode": {
+              "wall": 5.999100000000908,
+              "cpu": 0
+            },
+            "tilesAndKeys": {
+              "wall": 194.1978999999992,
+              "cpu": 313
+            },
+            "runtimePack": {
+              "wall": 6.22099999999773,
+              "cpu": 0
+            },
+            "upload": {
+              "wall": 5.768499999998312,
+              "cpu": 16
+            },
+            "packWrite": {
+              "wall": 21.6278999999995,
+              "cpu": 15
+            },
+            "total": {
+              "wall": 239.38840000000346,
+              "cpu": 344
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "node": "v24.15.0",
+  "cpu": "AMD Ryzen 9 5900X 12-Core Processor            ",
+  "contention": {
+    "wallMs": 57999.8729,
+    "selfCpuMs": 68047,
+    "otherBusyShare": 0.1695,
+    "contended": false,
+    "threshold": 0.25
+  },
+  "coldReadMethod": "Windows FILE_FLAG_NO_BUFFERING"
+}

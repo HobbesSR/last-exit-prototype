@@ -383,10 +383,22 @@ function widenedDoors(map: CollisionMap, clearance: World) {
   }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
+function tileInputs(map: CollisionMap, box: Box, clearance: World, buckets: Map<string, number[]>,
+  doors: ReturnType<typeof widenedDoors>) {
+  const reach = tileReach(clearance);
+  const window = { x: box.x - reach, y: box.y - reach, w: box.w + 2 * reach, h: box.h + 2 * reach };
+  return { reach, window, obstacles: nearInBucketOrder(buckets, window), ground: openGround(map, window),
+    doors: doors.filter(door => meets(door.zone, box)) };
+}
+
+/** A revision cache may try the exact geometry selected for a fresh tile build. */
+export type FreeTileReuse = (box: Box, inputs: ReturnType<typeof tileInputs>) => FreeTile | undefined;
+
 /** A batch tile reader for an unchanged map, with gate geometry prepared once for the clearance. */
-export function freeSpaceTileReader(map: CollisionMap, clearance: World, cacheTiles: boolean): (box: Box) => FreeTile {
+export function freeSpaceTileReader(map: CollisionMap, clearance: World, cacheTiles: boolean,
+  reuse?: FreeTileReuse): (box: Box) => FreeTile {
   const doors = widenedDoors(map, clearance);
-  return box => readFreeSpaceTile(map, box, clearance, cacheTiles, doors);
+  return box => readFreeSpaceTile(map, box, clearance, cacheTiles, doors, reuse);
 }
 
 /**
@@ -403,22 +415,25 @@ export function freeSpaceTile(map: CollisionMap, box: Box, clearance: World): Fr
 }
 
 function readFreeSpaceTile(map: CollisionMap, box: Box, clearance: World, cacheTile: boolean,
-  doors?: ReturnType<typeof widenedDoors>): FreeTile {
+  doors?: ReturnType<typeof widenedDoors>, reuse?: FreeTileReuse): FreeTile {
   const cache = cacheOf(map), key = `${box.x},${box.y},${box.w},${box.h}@${clearance}`;
+  // Revision callers visit every tile to collect its current key, even if this map was used before.
+  const inputs = reuse && tileInputs(map, box, clearance, cache.buckets, doors ?? widenedDoors(map, clearance));
+  const restored = inputs && reuse?.(box, inputs);
   const kept = cache.tiles.get(key)
-    ?? cache.packed.reduce<FreeTile | undefined>((found, packed) => found ?? unpackTile(packed, box, clearance), undefined);
+    ?? cache.packed.reduce<FreeTile | undefined>((found, packed) => found ?? unpackTile(packed, box, clearance), undefined)
+    ?? restored;
   if (kept) {
     if (cacheTile) cache.tiles.set(key, kept);
     return kept;
   }
-  const reach = tileReach(clearance);
-  const window = { x: box.x - reach, y: box.y - reach, w: box.w + 2 * reach, h: box.h + 2 * reach };
-  const blocked = nearInBucketOrder(cache.buckets, window).map(i => shapeOf(map.obstacles[i]!));
-  const eroded = erodedRings([rect(window.x, window.y, window.w, window.h)], openGround(map, window), blocked, clearance);
+  const selected = inputs || tileInputs(map, box, clearance, cache.buckets, doors ?? widenedDoors(map, clearance));
+  const { reach, window, ground } = selected;
+  const blocked = selected.obstacles.map(i => shapeOf(map.obstacles[i]!));
+  const eroded = erodedRings([rect(window.x, window.y, window.w, window.h)], ground, blocked, clearance);
   let pieces: { rings: Rings; gates: string[] }[] = [{ rings: clip('intersection', eroded, [clipPath(rect(box.x, box.y, box.w, box.h))]), gates: [] }];
   // A door matters wherever a disk of the clearance would meet it closed: its outline widened by the erosion, squared off.
-  for (const door of doors ?? widenedDoors(map, clearance)) {
-    if (!meets(door.zone, box)) continue;
+  for (const door of selected.doors) {
     const zone = [clipPath(rect(door.zone.x, door.zone.y, door.zone.w, door.zone.h))];
     pieces = pieces.flatMap(piece => [
       { rings: clip('difference', piece.rings, zone), gates: piece.gates },
@@ -475,7 +490,7 @@ export function adoptPackedTiles(map: CollisionMap, packed: PackedTiles): void {
 
 const packedGates = new WeakMap<PackedTiles, Record<number, string[][]>>();
 /** The packed tile with exactly this box and clearance, as views of the packed buffers, or undefined. */
-function unpackTile(packed: PackedTiles, box: Box, clearance: World): FreeTile | undefined {
+export function unpackTile(packed: PackedTiles, box: Box, clearance: World): FreeTile | undefined {
   const col = box.x / packed.size, row = box.y / packed.size, at = (row * packed.cols + col) * PACKED_FIELDS, f = packed.index;
   if (packed.clearance !== clearance || !Number.isInteger(col) || !Number.isInteger(row) || col >= packed.cols || at + PACKED_FIELDS > f.length) return undefined;
   if (f[at + 11] !== box.x || f[at + 12] !== box.y || f[at + 13] !== box.w || f[at + 14] !== box.h) return undefined;

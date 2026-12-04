@@ -1,5 +1,5 @@
 import { discoveryGrid } from '../discovery.ts';
-import { closestOnSegment, entry, freeSpaceTile, freeSpaceTileReader, packTiles, pullTaut, tileReach, type FreeTile, type PackedTiles } from '../free-space.ts';
+import { closestOnSegment, entry, freeSpaceTile, freeSpaceTileReader, packTiles, pullTaut, tileReach, type FreeTile, type FreeTileReuse, type PackedTiles } from '../free-space.ts';
 import { navigationClearance } from '../map/navigation.ts';
 import type { Box, CollisionMap, DiscoveryMemory, GateId, GateObservation, Role, Vec2, World } from '../types.ts';
 import { Heap } from './portal-graph.ts';
@@ -107,9 +107,9 @@ interface State {
 }
 
 /** Every discovery-grid tile for a clearance, in row-major order. Flat uploads can skip retaining new tiles. */
-export function freeTilesFor(map: CollisionMap, role: Role, cacheTiles = true) {
+export function freeTilesFor(map: CollisionMap, role: Role, cacheTiles = true, reuse?: FreeTileReuse) {
   const { cols, rows, size } = discoveryGrid(map), clearance = navigationClearance(role);
-  const read = freeSpaceTileReader(map, clearance, cacheTiles);
+  const read = freeSpaceTileReader(map, clearance, cacheTiles, reuse);
   const tiles = Array.from({ length: cols * rows }, (_, cell) => read(boxOfCell(map, size, cols, cell)));
   return { clearance, size, cols, tiles };
 }
