@@ -357,13 +357,13 @@ export function drawSensors(fixed, sensors, { nearView, lowLod, now }) {
 }
 
 /**
- * Spent exits (no slots left): a dark wash over the pad, the arrow struck through and a SPENT mark. `memory` is a fogged
- * viewer's remembered index -> spent; without one (an unfogged view) `exitSlots` is the truth. The pad itself is static.
+ * Spent exits: a dark wash over the pad, the arrow crossed out and a hatched plaque. `spent` is the scene's per-exit
+ * answer for this view (what a fogged view has seen, the truth otherwise), shared with the minimap. The pad is static.
  */
-export function drawExits(fixed, exits, memory, exitSlots, { nearView, lowLod }) {
+export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
   for (let i = 0; i < exits.length; i++) {
     const ex = exits[i];
-    if (!(memory ? memory.get(i) === true : exitSlots?.[i] === 0) || !nearView(ex.x, ex.y, 60)) continue;
+    if (!spent[i] || !nearView(ex.x, ex.y, 60)) continue;
     fixed.fillStyle(0x0b1512, 0.72); fixed.fillRoundedRect(ex.x - 44, ex.y - 42, 88, 84, 12);
     fixed.lineStyle(4, 0x6b7f78); fixed.strokeRoundedRect(ex.x - 38, ex.y - 36, 76, 72, 8);
     if (lowLod) continue;

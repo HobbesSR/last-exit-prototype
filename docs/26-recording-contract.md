@@ -43,6 +43,16 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 31: per-exit slots and channels in stored frames (#1538)
+
+A room stores the frames it projects, so #1538's client step changes the stored frame shape and takes schema 31
+(`EXIT_SLOTS_SCHEMA`). A frame carries each exit's `exitSlots`, a player carries `channel` (its target, `started` and
+`until`) in place of `charging`, and `cellChargeTicks` is gone. Replay reconstruction translates a schema 30 opening
+frame before comparing it: it drops `cellChargeTicks`, sets each exit to the content's full slots and reads a null
+`charging` as a null `channel`. Nobody channels at tick zero, so a stored held charge is left as it was and reported.
+Later ticks verify the inbound queue only, so a schema 30 archive still verifies. Its stored frames still play, but
+they carry no per-exit counts and no channel: playback shows every exit open and no channel bar.
+
 ## Schema 30: channels and the exit list (#1538)
 
 Schema 30 records an actor's channel instead of its charging state, battery charges as whole charges, and a list of
@@ -50,10 +60,6 @@ exits, each with its own slots, instead of one extraction. `Escaped` names its e
 `ChannelStarted` and `ChannelStopped` take fact tags 14 and 15. Frames still carry `slots` as the sum over exits, and
 the live wire stays at version 17. Under the compatibility rule above, older archives are not translated: their
 opening frames reconstruct, but their later ticks do not replay to the same frames.
-
-#1538's client step (`WIRE_VERSION` 18) projects the own `channel` (its target, `started` and `until`) in place of
-`charging`, adds each exit's `exitSlots` to frames, and drops `cellChargeTicks`. All three are derived from the stored
-core records when a frame is rebuilt, so schema 30's stored layout is unchanged and no schema bump is needed.
 
 ## Schema 29: SMG weapon model (#1522)
 

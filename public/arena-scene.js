@@ -113,7 +113,7 @@ export function makeArenaScene(api) {
     buildMap() {
       const map = api.map();
       if (!map?.obstacles) return;
-      this.gateMemory = new Map(); this.exitMemory = new Map(); this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
+      this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => a.container.destroy()); this.actors.clear();
       this.pickupImages.reset();
@@ -373,6 +373,11 @@ export function makeArenaScene(api) {
       const baseZoom = playerZoom(this.scale.width, this.scale.height);
       const zoom = blend => directed ? camera.zoom : baseZoom * (1 + (INSIDE_ZOOM - 1) * blend);
       const roof = this.updateSight(state, map, eye, fogged, [zoom(outdoor), zoom(indoor)], points);
+      // Which exits this view shows spent, settled once before the minimap and the world draw it (15, 29.4): a fogged
+      // view what it has seen, learned from this frame's sight first; an unfogged view the truth.
+      const exits = mapExits(map);
+      if (fogged) observeExits(exits, state.exitSlots, view.lit, this.exitMemory);
+      this.spentExits = exits.map((_, i) => fogged ? this.exitMemory.get(i) === true : state.exitSlots?.[i] === 0);
       this.insideBlend = !directed && roof ? indoor : outdoor;
       if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
       view.setCamera(this.cameraView(), camera.width, camera.height);
@@ -412,9 +417,7 @@ export function makeArenaScene(api) {
       drawItems(g, foreground, state.items, itemBodies, view, this.pickupImages);
       this.pickupImages.end();
       drawSensors(fixed, map.sensors, view);
-      // A spent exit shows once seen (15); an unfogged view shows the truth.
-      if (fogged) observeExits(mapExits(map), state.exitSlots, view.lit, this.exitMemory);
-      drawExits(fixed, mapExits(map), fogged ? this.exitMemory : null, state.exitSlots, view);
+      drawExits(fixed, mapExits(map), this.spentExits, view);
       drawTraps(foreground, state.traps || [], view);
       drawShots(foreground, this.shots, view);
       drawEffects(foreground, state.effects, view);

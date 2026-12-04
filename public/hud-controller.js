@@ -146,8 +146,9 @@ export function createHUDController(actions) {
     // The waiting area before a match (#236) has no clock, objective, loadout or outcome to show.
     const waiting = state.phase === 'waiting';
     $('arena').classList.toggle('waiting', waiting);
-    if (waiting) { cancelDrag(); return; }
-    if (!me) { cancelDrag(); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
+    // A channel belongs to a live match's own player: a waiting frame or a view without one never shows its bar.
+    if (waiting) { cancelDrag(); setHidden($('channel-bar'), true); return; }
+    if (!me) { cancelDrag(); setHidden($('channel-bar'), true); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
     const duration = ticksOf(state.duration) ?? presentation?.durationTicks ?? null;
     setText($('clock'), duration === null ? UNAVAILABLE : time(duration - state.tick, hz));
     setText($('slots'), state.slots);
@@ -419,7 +420,8 @@ export function createHUDController(actions) {
     // Each exit is its own feature to discover; a spent one (no slots left) is dimmed and crossed.
     mapExits(arenaMap).forEach((exit, i) => {
       if (isContestant && !isFeatureDiscovered(memory, arenaMap, exit)) return;
-      const x = exit.x * sx, y = exit.y * sy, spent = isContestant ? visibility?.exitsSeen?.get(i) === true : state.exitSlots?.[i] === 0;
+      // Spent as the world view shows it (fogged: seen; otherwise the truth), so the two never disagree.
+      const x = exit.x * sx, y = exit.y * sy, spent = visibility?.spentExits ? visibility.spentExits[i] === true : state.exitSlots?.[i] === 0;
       c.strokeStyle = cols.exit; if (spent) c.globalAlpha = 0.45;
       c.strokeRect(x - 3, y - 4, 6, 8);
       if (spent) { c.beginPath(); c.moveTo(x - 4, y - 5); c.lineTo(x + 4, y + 5); c.moveTo(x + 4, y - 5); c.lineTo(x - 4, y + 5); c.stroke(); c.globalAlpha = 1; }

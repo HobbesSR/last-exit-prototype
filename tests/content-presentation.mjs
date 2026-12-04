@@ -71,6 +71,13 @@ async function checkControls(browser, base) {
       hud.render({ ...base, state: bare, presentation: null }); const unknown = read();
       hud.render({ ...base, presentation: null }); const unknownTimed = read();
       hud.render({ ...base, state: bare, presentation: a }); const fallback = read();
+      // The player's own exit channel, half done: the objective and the bar; a waiting frame or no local player hides it.
+      const channelled = { ...state, players: state.players.map((p, i) => i ? p : { ...p, channel: { exit: 1, started: state.tick - 30, until: state.tick + 30 } }) };
+      hud.render({ ...base, state: channelled, presentation: a });
+      const channel = { objective: $('objective').textContent, shown: !$('channel-bar').hidden, width: $('channel-bar').firstElementChild.style.width };
+      hud.render({ ...base, state: { ...channelled, phase: 'waiting' }, presentation: a }); const waitingHidden = $('channel-bar').hidden;
+      hud.render({ ...base, state: channelled, presentation: a });
+      hud.render({ ...base, state: channelled, playerId: 'nobody', presentation: a }); const spectatorHidden = $('channel-bar').hidden;
       const gladiator = { ...base, playerId: hunterId };
       hud.render({ ...gladiator, presentation: a }); const kitA = [$('player-name').textContent, $('skill').dataset.tip];
       hud.render({ ...gladiator, presentation: null }); const kitUnknown = [$('player-name').textContent, $('skill').dataset.tip];
@@ -87,7 +94,7 @@ async function checkControls(browser, base) {
       fillFollowOptions(follow, roster, a); const followA = follow.options[1].textContent;
       fillFollowOptions(follow, roster, null); const followUnknown = follow.options[1].textContent;
       fillFollowOptions(follow, roster); const followShipped = follow.options[1].textContent;
-      return { first, replaced, unknown, unknownTimed, fallback, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
+      return { first, replaced, unknown, unknownTimed, fallback, channel, waitingHidden, spectatorHidden, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
     }, { state: snapshot(game), arenaMap: game.map, hunterId: hunter.id, a: describeContent(contentA()), b: describeContent(contentB()) });
     assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
     assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'labels follow a replaced descriptor');
@@ -98,6 +105,9 @@ async function checkControls(browser, base) {
     assert.match(result.unknown.objective, /BATTERY 1 CHARGE · reach an exit/, 'a battery reads in whole charges, with or without a descriptor');
     assert.equal(result.unknownTimed.clock, '10:00', 'unknown content still shows a recorded clock');
     assert.equal(result.fallback.clock, '07:30', 'a frame without a duration uses the descriptor');
+    assert.deepEqual(result.channel, { objective: 'ESCAPING 50% · hold still', shown: true, width: '50%' }, 'an exit channel shows its progress');
+    assert.equal(result.waitingHidden, true, 'a waiting frame hides the channel bar');
+    assert.equal(result.spectatorHidden, true, 'a view without a local player hides the channel bar');
     assert.deepEqual(result.kitA, ['SENTINEL', 'Quake (Q)']);
     assert.deepEqual(result.kitUnknown, ['WARDEN', '— (Q)']);
     assert.deepEqual(result.kept, ['specter', ['Sentinel / Quake', 'Wraith / Echo', 'Striker / Overdrive', 'Hook / Hook / release']]);

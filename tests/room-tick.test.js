@@ -339,11 +339,27 @@ test('schema 27 replay reconstruction translates the old firearm name', async t 
   assert.equal(legacy.setup.items[0].weaponType, 'scattergun', 'archive stays in its stored form');
 });
 
+test('schema 30 replay reconstruction translates the opening frame to per-exit slots and channels', async t => {
+  const { archive } = await openingArchive(t);
+  // The schema 30 writer's shape: `cellChargeTicks`, no `exitSlots`, and each player's `charging` for its `channel`.
+  const opening = archive.frames[0].state;
+  assert.ok(Array.isArray(opening.exitSlots) && opening.players.every(p => 'channel' in p), 'the current writer stores both');
+  const { exitSlots: _slots, ...stored } = opening;
+  const players = stored.players.map(({ channel, ...p }) => ({ ...p, charging: channel }));
+  const legacy = structuredClone({ ...archive, schema: 30, frames: [{ ...archive.frames[0], state: { ...stored, cellChargeTicks: 1, players } }, ...archive.frames.slice(1)] });
+  const match = await reconstructReplayStart(legacy);
+  t.after(() => match.dispose());
+  assert.equal(match.tick, 0);
+  // A charge held at tick zero is not "none", so it is left as stored and reported.
+  legacy.frames[0].state.players[0].charging = 'c0';
+  await assert.rejects(reconstructReplayStart(legacy), /opening frame differs at players/);
+});
+
 test('an opt-in replay restores an SMG and its quality by content ID', async t => {
   const items = [{ id: 'authored-smg', kind: 'weapon', weaponType: 'smg', quality: 4, x: 300, y: 350 }];
   const { archive } = await openingArchive(t, { items, content: contentById('content-weapons-1') });
   assert.equal(archive.contentId, 'content-weapons-1');
-  assert.equal(archive.schema, 30);
+  assert.equal(archive.schema, 31);
   const match = await reconstructReplayStart(archive);
   t.after(() => match.dispose());
   assert.deepEqual(match.recordingSetup(), archive.setup);

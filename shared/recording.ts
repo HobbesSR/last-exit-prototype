@@ -21,9 +21,14 @@
  */
 
 export const AMMO_NAMES_SCHEMA = 28;
+/**
+ * The first schema whose stored frames carry each exit's `exitSlots` and a player's `channel`, and no `cellChargeTicks`
+ * or `charging` (#1538's client step, 26). A schema 30 opening frame is translated before it is compared.
+ */
+export const EXIT_SLOTS_SCHEMA = 31;
 
 /** The recording schema the default tick writes. */
-export const SCHEMA = 30;
+export const SCHEMA = 31;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**
