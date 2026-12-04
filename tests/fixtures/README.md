@@ -33,8 +33,10 @@ snapshots byte-identical, every frame and projection equal once those four field
 (carried forward), and the bot matches running the same 8,575 and 4,085 ticks. No Rust or core input changed, so the
 bot traces' core change lists are the previous checkpoint's; their digests move because they also hash frames and
 views. The scripted scene now also asserts the station and exit channels and the spent exit at `completion`. The
-arenas' serialized SHA-256 is `dfc20983a286dac41d1d848e8bcb898b252b6004cccae07aecfbad3d8e1015b8` (the carried-forward
-arenas as read back; equal in content to the previous checkpoint's). Gzip SHA-256
+arenas, read back from this blob and serialized again (`sha256(serialize(deserialize(gunzip(blob)).arenas))`), hash to
+`94aa5c3b8813f71d172cdd9104b208b24e43e1b0d8a4f93eff7525abd96ad0bc`; they are deeply equal to the previous
+checkpoint's. (The capture tool printed `dfc20983…`, the digest of the arenas as it held them in memory, which a reader
+of the blob cannot reproduce.) Gzip SHA-256
 `b4d6657a540658bf5d3e5902f96b7211634b1d16199cc03feb3fb6f5f6219e8b`. Scripted JSON SHA-256
 `09b24a2e7894dfe0147b7b10bb27ebc8ecf243c9ebdbc5a49de36ba6eec39835`.
 Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1538-client-exits`.

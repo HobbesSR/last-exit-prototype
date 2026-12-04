@@ -296,7 +296,7 @@ const ArenaScene = makeArenaScene({
     minimapPending = false;
     hudController.drawMinimap({ state: isDirected ? presentationFrame() : state, arenaMap, playerId: room.playerId(),
       visibility: { directed: isDirected, fogged: isDirected && director.fog() && !!director.followId(),
-        viewer: director.viewer(), lit: scene?.view.lit, exitsSeen: scene?.exitMemory },
+        viewer: director.viewer(), lit: scene?.view.lit, spentExits: scene?.spentExits },
       discovery: room.discovered(), transit: transitChoices() });
   }
 });

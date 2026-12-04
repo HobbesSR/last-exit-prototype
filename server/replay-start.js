@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, canonicalWeaponType, reserveForFamily } from '../shared/equipment.ts';
-import { AMMO_NAMES_SCHEMA, CORE_FRAMES_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { AMMO_NAMES_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { mapExits } from '../shared/map/world.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { HZ } from '../shared/simulation/rules.ts';
@@ -21,6 +22,21 @@ export function renamedReplayCommands(commands) {
     if (!dropAmmo) return command;
     return { ...command, input: { ...command.input, dropAmmo: { ...dropAmmo, family: canonicalAmmoFamily(dropAmmo.family) } } };
   });
+}
+
+/**
+ * A schema 30 opening frame in schema 31's shape (26): its `cellChargeTicks` dropped, each exit at the content's full
+ * slots, and a player's `charging` as `channel`. Nobody channels at tick zero, so only "none" translates; a held charge
+ * is left as it was stored, so the comparison reports it.
+ */
+function exitSlotsOpening(state, map, content) {
+  const { cellChargeTicks: _retired, ...rest } = state;
+  const players = state.players.map(player => {
+    if (!('charging' in player) || player.charging) return player;
+    const { charging: _none, ...kept } = player;
+    return { ...kept, channel: null };
+  });
+  return { ...rest, exitSlots: mapExits(map).map(() => content.exitSlots), players };
 }
 
 const seatCommands = new Set(['join', 'resume', 'choose', 'leave']);
@@ -62,11 +78,12 @@ export async function reconstructReplayStart(archive) {
       container.labels = container.labels.map(canonicalWeaponType);
     }
   }
-  const expected = legacy ? {
+  const renamed = legacy ? {
     ...first.state,
     ...(first.state.items && { items: first.state.items.map(canonicalItemNames) }),
     players: first.state.players.map(renamedPlayer),
   } : first.state;
+  const expected = archive.schema < EXIT_SLOTS_SCHEMA ? exitSlotsOpening(renamed, map, content) : renamed;
   const match = await createMatch(archive.seed, undefined, map, content, { archivedGraph: archive.setup.portalGraph });
   try {
     match.seat(commands.slice(0, -1));
