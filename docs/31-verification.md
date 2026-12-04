@@ -619,7 +619,12 @@ says why.
 Corey's rule (2026-11-01, #760), replacing the earlier integration-branch practice (#295). A
 **content change** is one meant to change what the map chain generates by default, for any seed,
 parameter or branch, whether or not the chain sweep (`map/tools/fixtures/chain-baseline.json`, 53)
-covers the case it changes. It needs a `REGION_TYPES_VERSION` bump. Each bump
+covers the case it changes. It needs a `REGION_TYPES_VERSION` bump. The test is whether regenerating a saved recipe,
+with all its recorded inputs held fixed, gives other output. Changing which params a room asks for
+(`liveChainParams` in `map/live.ts`) or the live placement policy is not a content change: every
+saved recipe still regenerates the same, and the room refuses one that isn't its own by name. That
+bumps `LIVE_MAP_VERSION` (53, "Live placement") and recaptures what holds live maps, not the sweep
+(#1538's three exits, `chain-live-5`). Each bump
 and recapture makes saved maps and pinned ids stale, so content changes collect into batches that
 bump once. Content work happens on `main`, not on a standing branch.
 

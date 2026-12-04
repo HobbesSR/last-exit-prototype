@@ -433,7 +433,7 @@ pub(super) fn choose(
                     .is_none_or(|&until| until <= tick))
             && accessible(ctx, memory, item, actor.inventory.keys)
     };
-    let exit = ctx.exit_from(Some(pos));
+    let exit = ctx.known_exit_from(pos, known);
     let mut goal = (exit, false, None);
     let charged = equip.cell.is_some_and(|charge| charge >= 1);
     let objective = if equip.cell.is_none() {

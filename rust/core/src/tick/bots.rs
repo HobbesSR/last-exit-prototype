@@ -158,6 +158,18 @@ impl Context<'_> {
             .map_or([0.0, 0.0], |exit| exit.position)
     }
 
+    /// The nearest exit with a free slot that `known` accepts, else [`Self::exit_from`]'s choice. A
+    /// contestant bot discovers each exit separately (15), so it heads for one it has found.
+    fn known_exit_from(&self, from: Point, known: impl Fn(Point) -> bool) -> Point {
+        self.view
+            .state
+            .exits
+            .iter()
+            .filter(|exit| exit.slots > 0 && known(exit.position))
+            .min_by(|a, b| distance(from, a.position).total_cmp(&distance(from, b.position)))
+            .map_or_else(|| self.exit_from(Some(from)), |exit| exit.position)
+    }
+
     fn grid(&self) -> Grid {
         let [_, _, width, height] = self.view.bounds.unwrap_or([0.0; 4]);
         Grid::discovery(width, height)
@@ -944,6 +956,37 @@ mod tests {
         assert_eq!(game.bots.lexical, [c, a, d, b]);
         assert!(game.bots.settings.roster[0].1);
         assert!(game.bots.settings.roster[1].1);
+    }
+
+    #[test]
+    fn a_contestant_heads_for_the_nearest_free_exit_it_has_discovered() {
+        let exits = [[1000.0, 100.0], [3000.0, 100.0], [5000.0, 100.0]];
+        standing_in(
+            [6000.0, 200.0],
+            BTreeMap::new(),
+            &[[100.0, 100.0]],
+            Vec::new(),
+            0,
+            |scenario| {
+                scenario.state.exits = exits
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &position)| Extraction {
+                        position,
+                        slots: u32::from(i != 1),
+                    })
+                    .collect();
+            },
+            |ctx, _| {
+                let from = [100.0, 100.0];
+                // Only the farthest is known: it, not the nearer unknown one.
+                assert_eq!(ctx.known_exit_from(from, |at| at == exits[2]), exits[2]);
+                // A known but spent exit is passed over for the nearest free one.
+                assert_eq!(ctx.known_exit_from(from, |at| at == exits[1]), exits[0]);
+                // Nothing known: the nearest free exit, which the bot explores toward.
+                assert_eq!(ctx.known_exit_from(from, |_| false), exits[0]);
+            },
+        );
     }
 
     pub(super) fn contestant(seat: u32) -> ActorId {
