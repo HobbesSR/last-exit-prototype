@@ -137,21 +137,13 @@ impl Context<'_> {
     }
 
     /// The nearest exit with a free slot from `from`, or the nearest exit if none is free.
-    fn exit(&self) -> Point {
-        self.exit_from(None)
-    }
-
-    fn exit_from(&self, from: Option<Point>) -> Point {
+    fn exit_from(&self, from: Point) -> Point {
         let exits = &self.view.state.exits;
         let nearest = |free: bool| {
             exits
                 .iter()
                 .filter(|exit| !free || exit.slots > 0)
-                .min_by(|a, b| {
-                    from.map_or(std::cmp::Ordering::Equal, |from| {
-                        distance(from, a.position).total_cmp(&distance(from, b.position))
-                    })
-                })
+                .min_by(|a, b| distance(from, a.position).total_cmp(&distance(from, b.position)))
         };
         nearest(true)
             .or_else(|| nearest(false))
@@ -180,7 +172,7 @@ impl Context<'_> {
         };
         nearest(&|index, at| !spent(index) && known(at))
             .or_else(|| nearest(&|index, _| !spent(index)))
-            .unwrap_or_else(|| self.exit_from(Some(from)))
+            .unwrap_or_else(|| self.exit_from(from))
     }
 
     fn grid(&self) -> Grid {
@@ -507,11 +499,6 @@ fn intent(
     let tick = ctx.view.tick;
     let actor = &ctx.view.state.actors[&id];
     let contestant = id.kind == ActorKind::Contestant;
-    if contestant && actor.channel.is_some() {
-        // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
-        // it without E, and pressing again could pick another target. Threat-aware channelling is B-04's.
-        return Input::default();
-    }
     let nearest = ctx
         .settings
         .roster
@@ -534,6 +521,14 @@ fn intent(
             .then_some((other, at, d))
         })
         .min_by(|a, b| a.2.total_cmp(&b.2));
+    // A contestant channels only with no threat in sight, and retries once it is clear (B-04).
+    let threatened = contestant && nearest.is_some();
+    if contestant && actor.channel.is_some() && !threatened {
+        // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
+        // it without E, and pressing again could pick another target. A threat in sight breaks it: the bot fights
+        // or moves on, and moving interrupts the channel.
+        return Input::default();
+    }
 
     let lead = if ctx.settings.hearing && (!contestant || opportunistic) {
         lead(ctx, id, pos, &mut bot.lead)
@@ -551,11 +546,7 @@ fn intent(
             });
         }
     }
-    let mut target = if contestant {
-        ctx.exit_from(Some(pos))
-    } else {
-        ctx.exit()
-    };
+    let mut target = ctx.exit_from(pos);
     let mut transit = None;
     if !contestant {
         target = nearest
@@ -803,33 +794,30 @@ fn intent(
         detour_edges,
     );
     (dx, dy) = (next[0] - pos[0], next[1] - pos[1]);
-    // A nomination masks targetless selection. Keep the charging and extraction
-    // priorities from InteractionRules::select when a loot target is nominated.
-    if contestant
-        && equipment
-            .cell
-            .is_some_and(|charge| charge < ctx.rules.items.catalogue.battery_capacity())
-        && ctx.view.state.stations.values().any(|s| {
-            s.kind == StationKind::Charging
-                && distance(pos, s.position)
-                    < if nomination.is_some() {
-                        interaction::CHARGE_REACH
-                    } else {
-                        55.0
-                    }
-                && ctx.line(pos, s.position)
-        })
-    {
-        input.interact = true;
-        return input;
-    }
-    // Stand at an exit to channel through it, as at a charger.
-    if contestant
-        && equipment.cell.is_some_and(|charge| charge >= 1)
-        && ctx.view.state.exits.iter().any(|exit| {
-            exit.slots > 0 && distance(pos, exit.position) < 55.0 && ctx.line(pos, exit.position)
-        })
-    {
+    // Whether E here would start a channel at a charger or an exit, within the given reaches.
+    let channel_in_reach = |charger: f64, exit: f64| {
+        contestant
+            && (equipment
+                .cell
+                .is_some_and(|charge| charge < ctx.rules.items.catalogue.battery_capacity())
+                && ctx.view.state.stations.values().any(|s| {
+                    s.kind == StationKind::Charging
+                        && distance(pos, s.position) < charger
+                        && ctx.line(pos, s.position)
+                })
+                || equipment.cell.is_some_and(|charge| charge >= 1)
+                    && ctx.view.state.exits.iter().any(|e| {
+                        e.slots > 0 && distance(pos, e.position) < exit && ctx.line(pos, e.position)
+                    }))
+    };
+    // Stand at a charger or an exit to channel there. A nomination masks targetless selection, so keep the charging
+    // priority from InteractionRules::select when a loot target is nominated.
+    let charger_reach = if nomination.is_some() {
+        interaction::CHARGE_REACH
+    } else {
+        55.0
+    };
+    if !threatened && channel_in_reach(charger_reach, 55.0) {
         input.interact = true;
         return input;
     }
@@ -917,6 +905,8 @@ fn intent(
         }
     }
     input.interact = contestant
+        && !(threatened
+            && channel_in_reach(interaction::CHARGE_REACH, interaction::EXTRACTION_REACH))
         || pos[0] < ctx.wall() + 200.0
         || ctx
             .view
@@ -1474,5 +1464,106 @@ mod tests {
             move_open[0] < -0.9 && move_open[1].abs() < 1e-6,
             "opened gate allows straight west flee: {move_open:?}"
         );
+    }
+
+    #[test]
+    fn a_contestant_channels_only_with_no_threat_in_sight() {
+        use crate::physics::{BodyParams, KIND_ACTOR, SHAPE_CIRCLE};
+        let bot_id = contestant(0);
+        let hunter_id = ActorId {
+            kind: ActorKind::Gladiator,
+            seat: 0,
+        };
+        let cell = ItemId(1);
+        let input = |threat: bool, channel: Option<Channel>| {
+            let mut scenario = Scenario::default();
+            scenario.bounds([0.0, 0.0], [600.0, 400.0]);
+            scenario.state.exits = vec![Extraction {
+                position: [230.0, 200.0],
+                slots: 1,
+            }];
+            let actor = |bot, inventory, channel| Actor {
+                presence: Presence::Active,
+                kit: None,
+                level: 1,
+                kills: 0,
+                hp: 100.0,
+                max_hp: 100.0,
+                shield: 0.0,
+                max_shield: 75.0,
+                aim: 0.0,
+                sneak: false,
+                view_lag: 0,
+                inventory,
+                channel,
+                respawn_at: None,
+                transit: None,
+                bot,
+                aggression: None,
+                deadlines: Deadlines::default(),
+                statuses: BTreeMap::new(),
+            };
+            let body = |x: f64| BodySpec {
+                params: BodyParams {
+                    kind: KIND_ACTOR,
+                    map_geometry: false,
+                    pose: [x, 200.0, 0.0, 0.0, 0.0, 0.0],
+                    material: [1.0, 0.0, 0.0],
+                    damping: [Some(0.0); 2],
+                    groups: 0xffff_ffff,
+                },
+                shape: SHAPE_CIRCLE,
+                dimensions: [12.0, 0.0],
+                vertices: Vec::new(),
+                speed_limit: 1_000.0,
+                tip_radius: 0.0,
+            };
+            let mut inventory = Inventory::default();
+            inventory.slots[0] = Some(CarriedItem {
+                id: cell,
+                lineage: cell,
+                equipment: Equipment {
+                    kind: EquipmentKind::Cell { charge: 1 },
+                    quality: 1,
+                },
+            });
+            scenario
+                .state
+                .actors
+                .insert(bot_id, actor(true, inventory, channel));
+            scenario.body(BodyId::Actor(bot_id), body(200.0));
+            let mut roster = vec![(bot_id, false, false, 0)];
+            if threat {
+                scenario
+                    .state
+                    .actors
+                    .insert(hunter_id, actor(false, Inventory::default(), None));
+                scenario.body(BodyId::Actor(hunter_id), body(400.0));
+                roster.push((hunter_id, false, false, 1));
+            }
+            let mut game = scenario.start(1, 20);
+            game.bots = Planner::new(
+                Settings {
+                    roster,
+                    ..Settings::default()
+                },
+                0.0,
+                None,
+            );
+            collect(&mut game, &Combat::default(), 1, &[])[0].input
+        };
+        // In reach of a free exit with a charge: E only with no threat in sight.
+        assert!(input(false, None).interact);
+        assert!(!input(true, None).interact);
+        // A held channel stands still while clear, and gives way to the fight once a threat is in sight.
+        let held = Some(Channel {
+            target: ChannelTarget::Exit(0),
+            cell,
+            started: 0,
+        });
+        assert_eq!(input(false, held), Input::default());
+        let threatened = input(true, held);
+        assert!(!threatened.interact);
+        assert!(threatened.aim.is_some());
     }
 }

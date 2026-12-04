@@ -43,8 +43,37 @@ impl Sweep {
         target
     }
 }
+/// Every exit with a free slot, or every exit once none is free. Gladiators keep full information (15), so the live
+/// slots are fair for them.
+fn free_exits(ctx: &Context<'_>) -> Vec<Point> {
+    let exits = &ctx.view.state.exits;
+    let free: Vec<_> = exits
+        .iter()
+        .filter(|exit| exit.slots > 0)
+        .map(|exit| exit.position)
+        .collect();
+    if free.is_empty() {
+        exits.iter().map(|exit| exit.position).collect()
+    } else {
+        free
+    }
+}
+/// The free exit nearest `at`, and its distance.
+fn nearest_free(exits: &[Point], at: Point) -> Option<(Point, f64)> {
+    exits
+        .iter()
+        .map(|&exit| (exit, distance(at, exit)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+}
+/// The x the contestant front heads for: the westmost free exit, the first one it would reach.
+fn exit_x(ctx: &Context<'_>) -> f64 {
+    free_exits(ctx)
+        .iter()
+        .map(|exit| exit[0])
+        .fold(f64::INFINITY, f64::min)
+}
 fn front_x(ctx: &Context<'_>) -> f64 {
-    ctx.exit()[0].min((ctx.entry_x + ctx.view.tick as f64 * 4.0).max(ctx.wall() + AHEAD))
+    exit_x(ctx).min((ctx.entry_x + ctx.view.tick as f64 * 4.0).max(ctx.wall() + AHEAD))
 }
 impl Front {
     pub(super) fn update(&mut self, ctx: &Context<'_>) {
@@ -57,7 +86,7 @@ impl Front {
         let spent = ctx.view.state.exits.iter().any(|exit| exit.slots == 0);
         if !self.further_right {
             let front = front_x(ctx);
-            let threshold = (ctx.exit()[0] - ARRIVE).min(front + 1600.0);
+            let threshold = (exit_x(ctx) - ARRIVE).min(front + 1600.0);
             let gladiators: Vec<_> = ctx
                 .settings
                 .roster
@@ -65,7 +94,7 @@ impl Front {
                 .map(|x| x.0)
                 .filter(|id| id.kind == ActorKind::Gladiator && ctx.view.state.active(*id))
                 .collect();
-            self.further_right = front >= ctx.exit()[0] - ARRIVE
+            self.further_right = front >= exit_x(ctx) - ARRIVE
                 || spent
                 || gladiators.iter().any(|&g| {
                     ctx.cues
@@ -169,10 +198,22 @@ pub(super) fn target(
             && p[0] > ctx.wall() + AHEAD
             && sweep.charger_checked.is_none_or(|checked| checked < *t)
     });
+    // A goalkeeper guards every free exit: it patrols near any of them and stands at the one nearest it that its
+    // teammates cover least (B-03).
+    let exits = free_exits(ctx);
+    let near_exit = |at: Point| nearest_free(&exits, at).map_or(f64::INFINITY, |(_, d)| d);
+    let guard = exits
+        .iter()
+        .copied()
+        .min_by(|&a, &b| {
+            (distance(pos, a) + repel(peers, ctx, id, a))
+                .total_cmp(&(distance(pos, b) + repel(peers, ctx, id, b)))
+        })
+        .unwrap_or(pos);
     let graph = ctx.navigation.and_then(|nav| nav.graph());
     let Some(graph) = graph else {
         return if goalkeep {
-            Some(stand(ctx.exit()))
+            Some(stand(guard))
         } else {
             investigating.map(|(p, _)| stand(p))
         };
@@ -180,9 +221,7 @@ pub(super) fn target(
     if let Some(target) = sweep.target {
         let invalid = front_mode
             && (target[0] < ctx.wall() + AHEAD
-                || (goalkeep
-                    && investigating.is_none()
-                    && distance(ctx.exit(), target) > GOALKEEP_RADIUS)
+                || (goalkeep && investigating.is_none() && near_exit(target) > GOALKEEP_RADIUS)
                 || investigating.is_some_and(|(p, _)| distance(p, target) > ARRIVE)
                 || (!goalkeep && investigating.is_none() && target[0] < front_x(ctx) - 2400.0));
         if invalid {
@@ -256,11 +295,7 @@ pub(super) fn target(
             });
         return best.map(|(i, p)| sweep.set(Some(i), stand(p), pos, tick));
     }
-    let anchor = if goalkeep {
-        ctx.exit()
-    } else {
-        [front_x(ctx), ctx.view.bounds.unwrap_or([0.0; 4])[3] / 2.0]
-    };
+    let front_anchor = [front_x(ctx), ctx.view.bounds.unwrap_or([0.0; 4])[3] / 2.0];
     let mut outside = BTreeSet::new();
     loop {
         let mut best = None;
@@ -271,15 +306,22 @@ pub(super) fn target(
                     continue;
                 }
                 let d = distance(pos, centre);
-                if distant && !goalkeep && d < 2400.0
-                    || goalkeep && distance(anchor, centre) > GOALKEEP_RADIUS
-                {
+                // A goalkeeper anchors each region on the free exit nearest it.
+                let anchor = if goalkeep {
+                    match nearest_free(&exits, centre) {
+                        Some((exit, near)) if near <= GOALKEEP_RADIUS => exit,
+                        _ => continue,
+                    }
+                } else {
+                    front_anchor
+                };
+                if distant && !goalkeep && d < 2400.0 {
                     continue;
                 }
                 let target_x = if goalkeep {
                     anchor[0]
                 } else {
-                    ctx.exit()[0].min(front_x(ctx) + d / 3.0)
+                    exit_x(ctx).min(front_x(ctx) + d / 3.0)
                 };
                 let behind = if !goalkeep && centre[0] < front_x(ctx) {
                     (front_x(ctx) - centre[0]) * 3.0
@@ -301,10 +343,10 @@ pub(super) fn target(
             }
         }
         let Some(i) = best else {
-            return goalkeep.then(|| stand(ctx.exit()));
+            return goalkeep.then(|| stand(guard));
         };
         let point = stand(regions[i]);
-        if goalkeep && distance(ctx.exit(), point) > GOALKEEP_RADIUS {
+        if goalkeep && near_exit(point) > GOALKEEP_RADIUS {
             outside.insert(i);
             continue;
         }
@@ -1310,5 +1352,97 @@ mod tests {
             },
         );
         assert_ne!(target2[0], target1[0]);
+    }
+
+    /// Three exits far apart: the first spent (which latches goalkeeping), the other two free.
+    fn spread_exits(s: &mut Scenario) {
+        s.state.exits = [
+            ([6000.0, 576.0], 0),
+            ([7000.0, 576.0], 1),
+            ([11200.0, 576.0], 1),
+        ]
+        .into_iter()
+        .map(|(position, slots)| Extraction { position, slots })
+        .collect();
+    }
+
+    #[test]
+    fn goalkeepers_stand_at_the_free_exit_their_teammates_cover_least() {
+        let (g, peer) = (gladiator_id(0), gladiator_id(1));
+        let stand_at = |peer_at: Option<Point>| {
+            run_with(
+                Hunting::Front,
+                100,
+                -80.0,
+                3,
+                None,
+                |s, _, _| {
+                    spread_exits(s);
+                    place_actor(s, g, [8000.0, 576.0], actor_record());
+                    if let Some(at) = peer_at {
+                        place_actor(s, peer, at, actor_record());
+                    }
+                },
+                |ctx| {
+                    let mut front = Front::default();
+                    front.update(ctx);
+                    let peers = BTreeMap::from([(peer, Bot::default())]);
+                    target(
+                        ctx,
+                        &mut front,
+                        g,
+                        [8000.0, 576.0],
+                        &mut Sweep::default(),
+                        &peers,
+                        |p| p,
+                    )
+                },
+            )
+        };
+        // Never the spent exit, though it is no further than the nearest free one.
+        assert_eq!(stand_at(None), Some([7000.0, 576.0]));
+        // A teammate already at the nearest free exit sends this one to the other.
+        assert_eq!(stand_at(Some([7000.0, 576.0])), Some([11200.0, 576.0]));
+    }
+
+    #[test]
+    fn goalkeepers_patrol_near_every_free_exit_not_only_the_first() {
+        let nav = arena_nav();
+        let g = gladiator_id(0);
+        let picked = |pos: Point| {
+            run_with(
+                Hunting::Front,
+                100,
+                -80.0,
+                3,
+                Some(Rc::clone(&nav)),
+                |s, _, _| {
+                    spread_exits(s);
+                    place_actor(s, g, pos, actor_record());
+                },
+                |ctx| {
+                    let mut front = Front::default();
+                    front.update(ctx);
+                    target(
+                        ctx,
+                        &mut front,
+                        g,
+                        pos,
+                        &mut Sweep::default(),
+                        &BTreeMap::new(),
+                        |p| p,
+                    )
+                    .expect("goalkeeper target")
+                },
+            )
+        };
+        // Near the far free exit, a goalkeeper patrols there. Before every free exit counted, the anchor was the first
+        // free exit in list order (7000).
+        let far = picked([11000.0, 576.0]);
+        assert!(
+            distance(far, [11200.0, 576.0]) <= GOALKEEP_RADIUS,
+            "{far:?}"
+        );
+        assert!(distance(far, [7000.0, 576.0]) > GOALKEEP_RADIUS, "{far:?}");
     }
 }
