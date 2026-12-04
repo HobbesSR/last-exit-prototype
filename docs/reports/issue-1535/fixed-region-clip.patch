@@ -1,0 +1,77 @@
+diff --git a/map/micro/cord-witness.ts b/map/micro/cord-witness.ts
+index 22a800f4..4b618d8c 100644
+--- a/map/micro/cord-witness.ts
++++ b/map/micro/cord-witness.ts
+@@ -1,6 +1,6 @@
+-import { freePaths, triangulateFreeSpace, type FreeSpace } from '../../shared/free-space.ts';
++import { freePaths, triangulateClippedArea, type FreeSpace } from '../../shared/free-space.ts';
+ import { bounds, rect, transform, type Shape } from '../../shared/shape.ts';
+-import { CLIP_SCALE } from '../../shared/shape-construction.ts';
++import { CLIP_SCALE, clipPath, clipRings, type Rings } from '../../shared/shape-construction.ts';
+ import type { Vec2 } from '../../shared/types.ts';
+ import { capsule, createAccessMask, shapesOverlap, readied, travelClearAmong, validShape, type Readied } from './geometry.ts';
+ import { checkedRegionCells } from './limits.ts';
+@@ -30,7 +30,7 @@ export const cordWork = { calls: 0, meshBuilds: 0 };
+  * never changes it, such as a coordinator's private routing brief (#868). Without one, each call
+  * checks the cells and builds the mask again. Make one per brief with `cordRegionCache`.
+  */
+-export interface CordRegionCache { readonly brief: RegionBrief; mask?: RegionMask }
++export interface CordRegionCache { readonly brief: RegionBrief; mask?: RegionMask; studyArea?: Rings }
+ export const cordRegionCache = (brief: RegionBrief): CordRegionCache => ({ brief });
+ export type CordWitnessResult = { ok: true; witness: CordWitness; counters: CordCounters }
+   | { ok: false; reason: 'budget' | 'external' | 'interior'; counters: CordCounters };
+@@ -188,12 +188,17 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
+         // The mask is row-major. Padding a whole contiguous strip has the same
+         // union as padding each cell separately, without sending thousands of
+         // overlapping interior edges through the mesh's clipping operation.
+-        const domain: Shape[] = [];
+-        for (let i = 0; i < mask.cells.length;) {
+-          const first = mask.cells[i++]!;
+-          let end = first.x + 1;
+-          while (i < mask.cells.length && mask.cells[i]!.y === first.y && mask.cells[i]!.x === end) { end++; i++; }
+-          domain.push(rect(first.x * size - box.x - pad, first.y * size - box.y - pad, (end - first.x) * size + 2 * pad, size + 2 * pad));
++        let area = cached?.studyArea;
++        if (!area) {
++          const domain: Shape[] = [];
++          for (let i = 0; i < mask.cells.length;) {
++            const first = mask.cells[i++]!;
++            let end = first.x + 1;
++            while (i < mask.cells.length && mask.cells[i]!.y === first.y && mask.cells[i]!.x === end) { end++; i++; }
++            domain.push(rect(first.x * size - box.x - pad, first.y * size - box.y - pad, (end - first.x) * size + 2 * pad, size + 2 * pad));
++          }
++          area = clipRings('intersection', domain.map(clipPath), domain.map(clipPath));
++          if (cached) cached.studyArea = area;
+         }
+         const nearby = blockers.filter(s => {
+           const b = bounds(s);
+@@ -201,7 +206,7 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
+         });
+         counters.meshBuilds++;
+         cordWork.meshBuilds++;
+-        mesh = triangulateFreeSpace(domain, domain, nearby.map(s => transform(s, -box.x, -box.y)), radius);
++        mesh = triangulateClippedArea(area, nearby.map(s => transform(s, -box.x, -box.y)), radius);
+       }
+       const local = (p: Vec2): Vec2 => ({ x: p.x - mask.bounds.x, y: p.y - mask.bounds.y });
+       // Match thorough validator's one-cell bounded entry policy and retain all its leads.
+diff --git a/shared/free-space.ts b/shared/free-space.ts
+index cdfcd95f..8eb6a85b 100644
+--- a/shared/free-space.ts
++++ b/shared/free-space.ts
+@@ -51,9 +51,17 @@ export function triangulateFreeSpace(within: readonly Shape[], open: readonly Sh
+   return meshOf(erodedRings(within, open, blocked, clearance), clearance);
+ }
+ 
++export function triangulateClippedArea(area: Rings, blocked: readonly Shape[], clearance: World): FreeSpace {
++  return meshOf(erodeClippedArea(area, blocked, clearance), clearance);
++}
++
+ /** `within ∩ open − blocked`, eroded by `clearance`, as strictly simple integer rings. */
+ function erodedRings(within: readonly Shape[], open: readonly Shape[], blocked: readonly Shape[], clearance: World): Rings {
+   const area = clipRings('intersection', within.map(clipPath), open.map(clipPath));
++  return erodeClippedArea(area, blocked, clearance);
++}
++
++function erodeClippedArea(area: Rings, blocked: readonly Shape[], clearance: World): Rings {
+   const free = clipRings('difference', area, blocked.map(clipPath));
+   const eroded = offsetRings(free, -(clearance + ERODE_MARGIN) * SCALE, ARC_TOLERANCE * SCALE);
+   // Strictly simple: rings may share a vertex but never touch another ring's edge, as the triangulation requires.
