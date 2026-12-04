@@ -22,7 +22,7 @@ import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 
 const roles = ['gladiator', 'contestant'];
 // The probe reuses the worker format (gate IDs), then packs compact runtime navigation v2 (slots).
-const versions = ['free-space-tile-1', 'worker-tiles-1', 'runtime-navigation-2'];
+const versions = ['tile-input-key-2', 'free-space-tile-1', 'worker-tiles-1', 'runtime-navigation-2'];
 const obstacleBucket = 192;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -45,8 +45,8 @@ function cellBoxes(map) {
 }
 
 function inputKeys(map) {
-  // Match the builder's candidate selection and traversal, including whole obstacles from
-  // intersecting buckets. Hash geometry, since array indices can shift across revisions.
+  // Select the builder's whole obstacle candidates from intersecting buckets. Hash geometry,
+  // since array indices can shift across revisions.
   const buckets = new Map();
   const shapes = map.obstacles.map(shapeOf);
   for (const [index, shape] of shapes.entries()) {
@@ -84,8 +84,10 @@ function inputKeys(map) {
       }
       const gates = zones.filter(d => d.x <= box.x + box.w && box.x <= d.x + d.w &&
         d.y <= box.y + box.h && box.y <= d.y + d.h);
-      return sha256(JSON.stringify([versions, box, map.width, map.height, clearance, size, ground,
-        Array.from(obstacles, index => shapeKeys[index]), gates]));
+      // The builder canonicalizes rings before triangulation. Preserve duplicate shapes while
+      // keeping equivalent obstacle orderings from invalidating the key.
+      const obstacleKeys = Array.from(obstacles, index => shapeKeys[index]).sort();
+      return sha256(JSON.stringify([versions, box, map.width, map.height, clearance, size, ground, obstacleKeys, gates]));
     });
   });
 }
@@ -193,23 +195,36 @@ try {
   const graph = portalGraphOf(original);
   assert.ok(graph, 'sample needs a portal graph');
   const { revised, edit } = editNearDoor(original);
+  const mapWithGraph = (obstacles = revised.obstacles) => {
+    const map = { ...revised, obstacles };
+    attachPortalGraph(map, graph);
+    return map;
+  };
   const saved = saveRevision(original, file), samples = [];
-  let layers;
+  let layers, reference;
   for (let round = 0; round <= rounds; round++) {
     const result = {};
     for (const method of round % 2 ? ['reuse', 'rebuild'] : ['rebuild', 'reuse']) {
       globalThis.gc();
-      const map = { ...revised };
-      attachPortalGraph(map, graph);
-      result[method] = prepare(map, core, method === 'reuse' ? file : undefined);
+      result[method] = prepare(mapWithGraph(), core, method === 'reuse' ? file : undefined);
     }
     assert.deepEqual(result.reuse.bytes, result.rebuild.bytes, 'both compact packages must match exactly');
     layers ??= summarize(result.rebuild, result.reuse, saved.layers);
+    reference ??= result.rebuild.bytes;
     if (round) samples.push({ order: Object.keys(result), rebuild: result.rebuild.phases, reuse: result.reuse.phases });
   }
+  const contention = lock.contention();
+  // Check a full reversal outside the timings so it cannot affect the alternated pairs.
+  const reversed = [...revised.obstacles].reverse();
+  const reorderedRebuild = prepare(mapWithGraph(reversed), core);
+  const reorderedReuse = prepare(mapWithGraph(reversed), core, file);
+  assert.deepEqual(reorderedRebuild.bytes, reference, 'reversing obstacles must preserve rebuilt bytes');
+  assert.deepEqual(reorderedReuse.bytes, reference, 'reversing obstacles must preserve cached bytes');
+  assert.deepEqual(reorderedReuse.hits, layers.map(({ hits }) => hits), 'reversing obstacles must preserve reuse counts');
+  const obstacleOrderCheck = { obstacles: reversed.length, hits: reorderedReuse.hits, packagesIdentical: true };
   const { phases: seedCache, bytes: cacheBytes } = saved;
   console.log(JSON.stringify({ seed, size: sizeArg, content: content.id, node: process.version, cpu: os.cpus()[0].model,
-    contention: lock.contention(), edit, seedCache, cacheBytes, layers, packagesIdentical: true, samples }, null, 2));
+    contention, edit, seedCache, cacheBytes, layers, packagesIdentical: true, samples, obstacleOrderCheck }, null, 2));
 } finally {
   lock.release();
   rmSync(file, { force: true });
