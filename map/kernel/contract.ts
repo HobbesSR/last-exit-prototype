@@ -94,7 +94,7 @@ export type LootContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
  * moves no map; changing a footprint is a map content change (`REGION_TYPES_VERSION`). The game refuses a body that
  * doesn't fit inside its kind's footprint. PLACEHOLDERS: equal to the bodies of #1531 when introduced.
  */
-export const CONTAINER_FOOTPRINTS: Readonly<Record<LootContainerKind, { hx: number; hy: number }>> = {
+export const CONTAINER_FOOTPRINTS: Readonly<Record<LootContainerKind, { readonly hx: number; readonly hy: number }>> = {
   'gun-case': { hx: 26, hy: 19 },
   'ammo-canister': { hx: 18, hy: 16 },
   'starred-case': { hx: 32, hy: 22 },
