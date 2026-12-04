@@ -30,7 +30,14 @@ Current checkpoint `1538-three-exits` captures #1538's stack (channel core #1541
 `last-exit-0.12-physics` and `content-16`, with refreshed stored arenas (`types-70`, `chain-live-5`): charging and
 escaping are 3 s channels, a battery holds whole charges, and each live map has three single-slot exits. The arenas
 were refreshed because the stored ones had one exit. The scripted scene keeps only its arena's first exit, so the
-one scripted escape still completes the match. In the bot matches, bots charge and escape through separate exits:
+one scripted escape still completes the match. Each of the 20 labels was rechecked by hand on the refreshed seed
+4217 arena (review 1316), from the frames and the core snapshots: the two queued inputs spent one per tick; the drop and
+its automatic pickup; a station channel at `charging`, cleared by `charge-cancel`, and one charge at `charged`; the door
+opened, held open while occupied and closed; the contestant eliminated and the gladiator respawning, then active; a
+pulling hook; the ability's damage with slash and scan; transit's rail effects; an exit channel at `extraction`; and at
+`completion` the contestant escaped, the exit's slot spent, the match finished and the others stranded. Making bots head
+for an exit they have discovered (review 1316) left both bot traces, the scripted trace and the arenas unchanged, so
+this capture stands. In the bot matches, bots charge and escape through separate exits:
 seed 9 ran 8,575 ticks (2 escaped, through exits 2 and 0, and 6 eliminated) and seed 4217 ran 4,085 ticks (2 escaped,
 through exits 0 and 2, and 6 eliminated). Both end with no active contestant and one exit unspent;
 `tests/slow/live-map.test.js` shows the all-spent ending with gladiators neutralized. The arenas' serialized SHA-256
