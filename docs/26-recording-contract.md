@@ -46,7 +46,7 @@ Storage-only changes must preserve frozen gameplay fixtures.
 ## Schema 30: channels and the exit list (#1538)
 
 Schema 30 records an actor's channel instead of its charging state, battery charges as whole charges, and a list of
-exits, each with its own slots, instead of one extraction. `Escaped` names its exit and that exit's remaining slots.
+exits, each with its own slots, instead of one extraction. `Escaped` names its exit, that exit's remaining slots and the remaining slots over every exit, which `pod_powered` reports.
 `ChannelStarted` and `ChannelStopped` take fact tags 14 and 15. Frames still carry `slots` as the sum over exits, and
 the live wire stays at version 17. Under the compatibility rule above, older archives are not translated: their
 opening frames reconstruct, but their later ticks do not replay to the same frames.
