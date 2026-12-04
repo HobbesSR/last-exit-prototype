@@ -8,6 +8,7 @@
 //! direct damage, and two layers: a shield over health. A tick's applications are merged per kind before they are
 //! applied, as vitals always were, so the result does not depend on the order effects arrived in.
 
+use super::ordered_sum;
 use super::state::Entity;
 
 /// One pool: what it holds now and what it can hold.
@@ -109,8 +110,8 @@ impl Vitals {
 
     /// Apply one tick's merged changes: gains first, then each kind's damage through its layers.
     pub fn settle(&mut self, tick: &Settlement) {
-        self.shield.restore(sum(&tick.shield));
-        self.health.restore(sum(&tick.heal));
+        self.shield.restore(ordered_sum(&tick.shield));
+        self.health.restore(ordered_sum(&tick.heal));
         for kind in DamageKind::ALL {
             let mut remaining = tick.damage(kind);
             for &layer in kind.layers() {
@@ -135,15 +136,8 @@ impl Settlement {
     }
 
     fn damage(&self, kind: DamageKind) -> f64 {
-        sum(&self.damage[kind as usize])
+        ordered_sum(&self.damage[kind as usize])
     }
-}
-
-/// Sum in a fixed order, so the total does not depend on the order effects arrived in.
-fn sum(amounts: &[f64]) -> f64 {
-    let mut sorted = amounts.to_vec();
-    sorted.sort_unstable_by(f64::total_cmp);
-    sorted.into_iter().sum()
 }
 
 #[cfg(test)]
