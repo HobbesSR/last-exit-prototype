@@ -460,10 +460,10 @@ A behaviour question is answered in the smallest scene that still shows it (#697
   and portal graph at 12 × 6, stored in `tests/fixtures/room-arena-9.v8.gz` by `tools/room-arena.mjs` (#849).
   `generatedMap(9)` in `tests/helpers/room-harness.js` reads it, so `reuseMaps` rooms and `createMatch(9, …,
   generatedMap(9))` cost no generation. `tests/slow/room-arena.test.js` fails when it is no longer seed 9's map;
-  recapture it in the change that moved the map. The arena is the shipped content's map: generation rolls loot
-  from a content set's catalogue, so a match on another set refuses items its catalogue lacks (#1540). A test
-  on another set passes that set, `generatedMap(seed, size, content)`, and pays for generation (slow tier), or
-  plays an arena that holds no loot.
+  recapture it in the change that moved the map. It and every map the server generates are the shipped content's:
+  loot is rolled from that catalogue, and an older set refuses items it lacks (#1540). A test pins an older set
+  only when that set is its subject, and then plays a loot-free arena (`roomPolicyMap` or `arena()`); a test of a
+  feature the shipped content has runs the shipped content.
 
 `tests/helpers/arena.js` is the one builder for hand-made arenas. `arena()` returns a valid `GameMap` from
 parameters: size and cell size; a playable area covering the whole map, because a map without one is rejected (#985); an optional corridor of regions with one gap per wall and its portal graph;

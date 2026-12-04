@@ -60,10 +60,9 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
   const policy = devToolsPolicy(devTools);
   const replays = await createFileReplayStore(replayDir);
   // Maps are generated on a worker thread, so creating a room never stalls the others (#253).
-  // Generated for the content rooms are given, so an injected set gets maps whose loot it knows (#1540).
-  const maps = generateMap ? null : createMapGenerator({ content });
+  const maps = generateMap ? null : createMapGenerator();
   // The pool refills on its own worker, so a room asking for a particular seed never queues behind it.
-  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator({ content }) : null;
+  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator() : null;
   const pool = mapPool > 0 ? createMapPool({ generate: generateMap ?? poolMaps.generate, perSize: mapPool }) : null;
   const service = createRoomService({ replays, devTools: policy, content, matchFactory, strictProtocol, threads: roomThreads, wireKey });
   const directory = createRoomDirectory({ host: service, generateMap: generateMap ?? maps.generate, pool, devTools: policy });
