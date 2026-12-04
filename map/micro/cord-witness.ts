@@ -1,6 +1,6 @@
-import { freePaths, triangulateFreeSpace, type FreeSpace } from '../../shared/free-space.ts';
+import { dilatedBlocker, erodedDomain, freePaths, triangulateFreeSpaceByParts, type FreeSpace } from '../../shared/free-space.ts';
 import { bounds, rect, transform, type Shape } from '../../shared/shape.ts';
-import { CLIP_SCALE } from '../../shared/shape-construction.ts';
+import { CLIP_SCALE, type Rings } from '../../shared/shape-construction.ts';
 import type { Vec2 } from '../../shared/types.ts';
 import { capsule, createAccessMask, shapesOverlap, readied, travelClearAmong, validShape, type Readied } from './geometry.ts';
 import { checkedRegionCells } from './limits.ts';
@@ -30,7 +30,13 @@ export const cordWork = { calls: 0, meshBuilds: 0 };
  * never changes it, such as a coordinator's private routing brief (#868). Without one, each call
  * checks the cells and builds the mask again. Make one per brief with `cordRegionCache`.
  */
-export interface CordRegionCache { readonly brief: RegionBrief; mask?: RegionMask }
+export interface CordRegionCache {
+  readonly brief: RegionBrief; mask?: RegionMask;
+  /** The access domain eroded by the hunter clearance, in the mask's frame (#1535). */
+  eroded?: Rings;
+  /** Each blocker dilated by the same, in that frame; keyed by identity, so a released blocker lets go. */
+  dilated?: WeakMap<Shape, Rings>;
+}
 export const cordRegionCache = (brief: RegionBrief): CordRegionCache => ({ brief });
 export type CordWitnessResult = { ok: true; witness: CordWitness; counters: CordCounters }
   | { ok: false; reason: 'budget' | 'external' | 'interior'; counters: CordCounters };
@@ -201,7 +207,16 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
         });
         counters.meshBuilds++;
         cordWork.meshBuilds++;
-        mesh = triangulateFreeSpace(domain, domain, nearby.map(s => transform(s, -box.x, -box.y)), radius);
+        // By parts (#1535): the domain is eroded once per brief and each blocker dilated once, in
+        // the mask's frame, so a mesh pays only the final difference and triangulation.
+        const parts = cached ?? cordRegionCache(brief);
+        const eroded = parts.eroded ??= erodedDomain(domain, domain, radius);
+        const dilations = parts.dilated ??= new WeakMap();
+        mesh = triangulateFreeSpaceByParts(eroded, nearby.flatMap(s => {
+          let rings = dilations.get(s);
+          if (!rings) dilations.set(s, rings = dilatedBlocker(transform(s, -box.x, -box.y), radius));
+          return rings;
+        }), radius);
       }
       const local = (p: Vec2): Vec2 => ({ x: p.x - mask.bounds.x, y: p.y - mask.bounds.y });
       // Match thorough validator's one-cell bounded entry policy and retain all its leads.
