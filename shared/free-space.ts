@@ -64,7 +64,8 @@ function erodedRings(within: readonly Shape[], open: readonly Shape[], blocked: 
 function meshOf(rings: Rings, clearance: World): FreeSpace {
   const mesh = triangulateRings(rings);
   if (!mesh) return emptySpace(clearance);
-  const points = Float64Array.from(mesh.coords, v => v / SCALE);
+  const points = new Float64Array(mesh.coords.length);
+  for (let i = 0; i < points.length; i++) points[i] = mesh.coords[i]! / SCALE;
   return { clearance, points, triangles: mesh.triangles, twins: mesh.twins, locator: gridOf(points, mesh.triangles) };
 }
 
