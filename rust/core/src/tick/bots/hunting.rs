@@ -65,15 +65,19 @@ fn nearest_free(exits: &[Point], at: Point) -> Option<(Point, f64)> {
         .map(|&exit| (exit, distance(at, exit)))
         .min_by(|a, b| a.1.total_cmp(&b.1))
 }
-/// The x the contestant front heads for: the westmost free exit, the first one it would reach.
-fn exit_x(ctx: &Context<'_>) -> f64 {
-    free_exits(ctx)
+/// The x the contestant front heads for: the westmost of `exits`, the first one it would reach.
+fn west(exits: &[Point]) -> f64 {
+    exits
         .iter()
         .map(|exit| exit[0])
         .fold(f64::INFINITY, f64::min)
 }
-fn front_x(ctx: &Context<'_>) -> f64 {
-    exit_x(ctx).min((ctx.entry_x + ctx.view.tick as f64 * 4.0).max(ctx.wall() + AHEAD))
+fn exit_x(ctx: &Context<'_>) -> f64 {
+    west(&free_exits(ctx))
+}
+/// The estimated contestant front, which stops at `exit_x`.
+fn front_x(ctx: &Context<'_>, exit_x: f64) -> f64 {
+    exit_x.min((ctx.entry_x + ctx.view.tick as f64 * 4.0).max(ctx.wall() + AHEAD))
 }
 impl Front {
     pub(super) fn update(&mut self, ctx: &Context<'_>) {
@@ -85,8 +89,9 @@ impl Front {
         // Each exit has one slot (17.8 LR11), so a spent exit means a contestant escaped.
         let spent = ctx.view.state.exits.iter().any(|exit| exit.slots == 0);
         if !self.further_right {
-            let front = front_x(ctx);
-            let threshold = (exit_x(ctx) - ARRIVE).min(front + 1600.0);
+            let exit_x = exit_x(ctx);
+            let front = front_x(ctx, exit_x);
+            let threshold = (exit_x - ARRIVE).min(front + 1600.0);
             let gladiators: Vec<_> = ctx
                 .settings
                 .roster
@@ -94,7 +99,7 @@ impl Front {
                 .map(|x| x.0)
                 .filter(|id| id.kind == ActorKind::Gladiator && ctx.view.state.active(*id))
                 .collect();
-            self.further_right = front >= exit_x(ctx) - ARRIVE
+            self.further_right = front >= exit_x - ARRIVE
                 || spent
                 || gladiators.iter().any(|&g| {
                     ctx.cues
@@ -200,20 +205,25 @@ pub(super) fn target(
     });
     // A goalkeeper guards every free exit: it patrols near any of them and stands at the one nearest it that its
     // teammates cover least (B-03).
+    // The exits and the front are fixed for the whole sweep, so each is computed once.
     let exits = free_exits(ctx);
+    let exit_x = west(&exits);
+    let front = front_x(ctx, exit_x);
     let near_exit = |at: Point| nearest_free(&exits, at).map_or(f64::INFINITY, |(_, d)| d);
-    let guard = exits
-        .iter()
-        .copied()
-        .min_by(|&a, &b| {
-            (distance(pos, a) + repel(peers, ctx, id, a))
-                .total_cmp(&(distance(pos, b) + repel(peers, ctx, id, b)))
-        })
-        .unwrap_or(pos);
+    let guard = || {
+        exits
+            .iter()
+            .copied()
+            .min_by(|&a, &b| {
+                (distance(pos, a) + repel(peers, ctx, id, a))
+                    .total_cmp(&(distance(pos, b) + repel(peers, ctx, id, b)))
+            })
+            .unwrap_or(pos)
+    };
     let graph = ctx.navigation.and_then(|nav| nav.graph());
     let Some(graph) = graph else {
         return if goalkeep {
-            Some(stand(guard))
+            Some(stand(guard()))
         } else {
             investigating.map(|(p, _)| stand(p))
         };
@@ -223,7 +233,7 @@ pub(super) fn target(
             && (target[0] < ctx.wall() + AHEAD
                 || (goalkeep && investigating.is_none() && near_exit(target) > GOALKEEP_RADIUS)
                 || investigating.is_some_and(|(p, _)| distance(p, target) > ARRIVE)
-                || (!goalkeep && investigating.is_none() && target[0] < front_x(ctx) - 2400.0));
+                || (!goalkeep && investigating.is_none() && target[0] < front - 2400.0));
         if invalid {
             sweep.give_up(tick);
         } else {
@@ -295,7 +305,7 @@ pub(super) fn target(
             });
         return best.map(|(i, p)| sweep.set(Some(i), stand(p), pos, tick));
     }
-    let front_anchor = [front_x(ctx), ctx.view.bounds.unwrap_or([0.0; 4])[3] / 2.0];
+    let front_anchor = [front, ctx.view.bounds.unwrap_or([0.0; 4])[3] / 2.0];
     let mut outside = BTreeSet::new();
     loop {
         let mut best = None;
@@ -321,10 +331,10 @@ pub(super) fn target(
                 let target_x = if goalkeep {
                     anchor[0]
                 } else {
-                    exit_x(ctx).min(front_x(ctx) + d / 3.0)
+                    exit_x.min(front + d / 3.0)
                 };
-                let behind = if !goalkeep && centre[0] < front_x(ctx) {
-                    (front_x(ctx) - centre[0]) * 3.0
+                let behind = if !goalkeep && centre[0] < front {
+                    (front - centre[0]) * 3.0
                 } else {
                     0.0
                 };
@@ -343,7 +353,7 @@ pub(super) fn target(
             }
         }
         let Some(i) = best else {
-            return goalkeep.then(|| stand(guard));
+            return goalkeep.then(|| stand(guard()));
         };
         let point = stand(regions[i]);
         if goalkeep && near_exit(point) > GOALKEEP_RADIUS {
@@ -629,7 +639,7 @@ mod tests {
                 )
                 .expect("picked a sweep target");
                 assert!(distance([10500.0, 576.0], target) >= 2400.0);
-                assert!(target[0] >= front_x(ctx) && target[0] <= 10500.0);
+                assert!(target[0] >= front_x(ctx, exit_x(ctx)) && target[0] <= 10500.0);
                 target
             },
         );

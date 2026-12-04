@@ -524,16 +524,25 @@ fn intent(
     // A contestant channels only with no threat in sight, and retries once it is clear (B-04). A threat is a gladiator
     // or a contestant that attacked it. A rival that is merely close is not one: contestants share chargers, and
     // counting them starved charging and escapes.
-    let threatened = contestant
-        && ctx.settings.roster.iter().any(|&(other, ..)| {
-            other != id
-                && ctx.view.state.actors[&other].presence == Presence::Active
-                && (other.kind == ActorKind::Gladiator
-                    || actor
-                        .aggression
-                        .is_some_and(|a| a.source == other && tick < a.expires_at))
-                && ctx.visible(id, other)
-        });
+    let threat = contestant
+        .then(|| {
+            ctx.settings
+                .roster
+                .iter()
+                .filter(|&&(other, ..)| {
+                    other != id
+                        && ctx.view.state.actors[&other].presence == Presence::Active
+                        && (other.kind == ActorKind::Gladiator
+                            || actor
+                                .aggression
+                                .is_some_and(|a| a.source == other && tick < a.expires_at))
+                        && ctx.visible(id, other)
+                })
+                .filter_map(|&(other, ..)| ctx.point(other))
+                .min_by(|a, b| distance(pos, *a).total_cmp(&distance(pos, *b)))
+        })
+        .flatten();
+    let threatened = threat.is_some();
     if contestant && actor.channel.is_some() && !threatened {
         // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
         // it without E, and pressing again could pick another target. A threat in sight breaks it: the bot fights
@@ -838,6 +847,20 @@ fn intent(
     input.transit = transit;
     let length = hypot(dx, dy).max(9.0);
     input.movement = [dx / length, dy / length];
+    // Only movement stops a held channel (the core has no cancel), so a threatened bot that would stand still steps
+    // away from the threat rather than let the channel finish (B-04).
+    if actor.channel.is_some()
+        && let Some(at) = threat
+        && hypot(input.movement[0], input.movement[1]) < 0.5
+    {
+        let (ax, ay) = (pos[0] - at[0], pos[1] - at[1]);
+        let away = hypot(ax, ay);
+        input.movement = if away > 0.0 {
+            [ax / away, ay / away]
+        } else {
+            [-1.0, 0.0]
+        };
+    }
     input.aim = Some(match nearest {
         Some((_, at, _)) => atan2(at[1] - pos[1], at[0] - pos[0]),
         None if dx == 0.0 && dy == 0.0 => actor.aim,
@@ -915,16 +938,26 @@ fn intent(
             input.target = nomination;
         }
     }
-    input.interact = contestant
-        && !(threatened
-            && channel_in_reach(interaction::CHARGE_REACH, interaction::EXTRACTION_REACH))
-        || pos[0] < ctx.wall() + 200.0
-        || ctx
-            .view
-            .state
-            .gates
-            .values()
-            .any(|g| !g.open && distance(pos, g.position) < 85.0);
+    let closed_gate = ctx
+        .view
+        .state
+        .gates
+        .iter()
+        .filter(|(_, g)| !g.open && distance(pos, g.position) < 85.0)
+        .min_by(|a, b| distance(pos, a.1.position).total_cmp(&distance(pos, b.1.position)))
+        .map(|(&gate, _)| gate);
+    // With a threat in sight, E in reach of a charger or an exit would start a channel, which the core prefers over a
+    // gate when nothing is nominated. So E then nominates what it is for, a closed gate, or is not pressed (B-04).
+    input.interact = if threatened
+        && channel_in_reach(interaction::CHARGE_REACH, interaction::EXTRACTION_REACH)
+    {
+        if input.target.is_none() {
+            input.target = closed_gate.map(Target::Gate);
+        }
+        input.target.is_some()
+    } else {
+        contestant || pos[0] < ctx.wall() + 200.0 || closed_gate.is_some()
+    };
     input
 }
 

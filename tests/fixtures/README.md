@@ -13,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 5,750 ticks and seed 4217 runs 4,277.
+  Seed 9 runs 5,750 ticks and seed 4217 runs 4,195.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -26,7 +26,17 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1538-goalkeeping` is `1538-bot-exit-sight` with bot planner version 3 (26): gladiators goalkeep
+Current checkpoint `1538-channel-threat` is `1538-goalkeeping` with review 1322's two B-04 fixes: a threatened bot
+holding a channel steps away from the threat when its steering would leave it still, since only movement stops a
+channel, and with a threat in sight E near a charger or an exit nominates a closed gate or is not pressed. The scripted
+trace and the arenas are unchanged (`tools/compare-physics-fixture.mjs`: arenas equal, 0 core and 0 frame or
+projection captures changed). Seed 9's match is unchanged (5,750 ticks; 2 escaped, 6 eliminated, through exits 2 and
+0). Seed 4217's moves: 4,195 ticks (was 4,277), and `node tools/fixture-bot-escapes.mjs` shows 3 escaped (was 2), 4
+eliminated and 1 stranded, through exits 0, 2 and 1 (ticks 3,438, 4,015 and 4,195), so every exit is spent. Gzip
+SHA-256 `473a3adff1cd9b7d84c7c5dc1f08ed7537b2a0f3701d5beea6e48def8540c6c6`. The arenas' and scripted digests are
+`1538-goalkeeping`'s. Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1538-channel-threat`.
+
+Previous checkpoint `1538-goalkeeping` is `1538-bot-exit-sight` with bot planner version 3 (26): gladiators goalkeep
 every free exit rather than the first (18 B-03), and contestant bots channel only with no threat in sight, a gladiator
 or a contestant that attacked them (B-04). The scripted trace and the arenas are unchanged
 (`tools/compare-physics-fixture.mjs`: arenas equal, 0 of the 20 core captures and 0 frame or projection captures
