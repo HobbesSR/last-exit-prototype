@@ -1,6 +1,6 @@
 import { compareCells } from '../kernel/cell.ts';
 import { bounds, circle, convex, polygon, rect, transform } from '../../shared/shape.ts';
-import { overlaps, sharesArea } from '../../shared/shape-queries.ts';
+import { overlaps, prepare, sharesArea, type Prepared } from '../../shared/shape-queries.ts';
 import type { Shape } from '../../shared/shape.ts';
 import type { Box, Vec2 } from '../../shared/types.ts';
 import type { RegionElement, RegionMask } from './types.ts';
@@ -87,6 +87,23 @@ export function capsule(a: Vec2, b: Vec2, radius: number): Shape[] {
 }
 export function travelClear(mask: RegionMask, blockers: readonly Shape[], a: Vec2, b: Vec2, radius: number): boolean {
   return capsule(a, b, radius).every(s => mask.contains(s) && !blockers.some(o => shapesOverlap(s, o)));
+}
+
+/** A shape with its bounds and query form, made once for a caller that tests it many times. */
+export interface Readied { readonly shape: Shape; readonly box: Box; readonly prepared: Prepared }
+export const readied = (shape: Shape): Readied => ({ shape, box: bounds(shape), prepared: prepare(shape) });
+/**
+ * `travelClear` against readied blockers: the same test in the same order, reusing each blocker's
+ * bounds and query form and each capsule piece's across the blockers, rather than remaking both
+ * on every pair. The cord's sweeps meet the same blockers thousands of times (#1535).
+ */
+export function travelClearAmong(mask: RegionMask, blockers: readonly Readied[], a: Vec2, b: Vec2, radius: number): boolean {
+  return capsule(a, b, radius).every(s => {
+    if (!mask.contains(s)) return false;
+    const box = bounds(s);
+    let own: Prepared | undefined;
+    return !blockers.some(o => boxesOverlap(box, o.box) && overlaps(s, o.shape, own ??= prepare(s), o.prepared));
+  });
 }
 
 export function elementShapes(element: RegionElement, doors = false): Shape[] {

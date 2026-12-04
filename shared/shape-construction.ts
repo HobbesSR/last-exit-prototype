@@ -449,9 +449,9 @@ export interface RingMesh {
  */
 export function triangulateRings(rings: Rings): RingMesh | undefined {
   // Vertices, deduplicated, and the rings' edges between them.
-  const index = new Map<string, number>(), coords: number[] = [];
+  const index = new Map<number | string, number>(), coords: number[] = [];
   const vertex = (p: ClipperLib.IntPoint) => {
-    const key = `${p.X},${p.Y}`;
+    const key = pairKey(p.X, p.Y);
     let i = index.get(key);
     if (i === undefined) { i = coords.length / 2; coords.push(p.X, p.Y); index.set(key, i); }
     return i;
@@ -502,27 +502,40 @@ export function triangulateRings(rings: Rings): RingMesh | undefined {
     const a = triangles[t * 3]!, b = triangles[t * 3 + 1]!, d = triangles[t * 3 + 2]!;
     const turn = (coords[b * 2]! - coords[a * 2]!) * (coords[d * 2 + 1]! - coords[a * 2 + 1]!) - (coords[b * 2 + 1]! - coords[a * 2 + 1]!) * (coords[d * 2]! - coords[a * 2]!);
     // Delaunator's edge k runs from its vertex k to k + 1; reversed winding reverses the edges.
-    const verts = turn > 0 ? [a, b, d] : [a, d, b], halves = turn > 0 ? [t * 3, t * 3 + 1, t * 3 + 2] : [t * 3 + 2, t * 3 + 1, t * 3];
-    for (let k = 0; k < 3; k++) { out[c * 3 + k] = verts[k]!; halfOf[c * 3 + k] = halves[k]!; slotOf[halves[k]!] = c * 3 + k; }
+    // Written out, not as arrays per triangle: this runs for every triangle of every mesh (#1535).
+    const second = turn > 0 ? b : d, third = turn > 0 ? d : b, h0 = turn > 0 ? t * 3 : t * 3 + 2, h2 = turn > 0 ? t * 3 + 2 : t * 3;
+    out[c * 3] = a; out[c * 3 + 1] = second; out[c * 3 + 2] = third;
+    halfOf[c * 3] = h0; halfOf[c * 3 + 1] = t * 3 + 1; halfOf[c * 3 + 2] = h2;
+    slotOf[h0] = c * 3; slotOf[t * 3 + 1] = c * 3 + 1; slotOf[h2] = c * 3 + 2;
   }
   const twins = new Int32Array(free * 3);
   for (let s = 0; s < free * 3; s++) { const h = halfedges[halfOf[s]!]!; twins[s] = h < 0 ? -1 : slotOf[h]!; }
   return { coords, triangles: out, twins };
 }
 
+const PAIR_SPAN = 2 ** 26;
+/**
+ * One map key per pair of integers: a number while both are small enough for `x * 2^26 + y` to be
+ * exact and distinct (|x| < 2^26, |y| < 2^25), else text, which no number equals. The triangulation's
+ * maps were keyed by text before; a number is cheaper to make and hash, and a map's order is its
+ * insertion order whatever its keys, so the triangulation is unchanged (#1535).
+ */
+const pairKey = (x: number, y: number): number | string =>
+  Number.isInteger(x) && Number.isInteger(y) && Math.abs(x) < PAIR_SPAN && Math.abs(y) < PAIR_SPAN / 2 ? x * PAIR_SPAN + y : `${x},${y}`;
+
 function splitAtVertices(coords: readonly number[], edges: readonly [number, number][]): [number, number][] {
-  const size = SPLIT_BUCKET * CLIP_SCALE, buckets = new Map<string, number[]>();
-  for (let i = 0; i < coords.length / 2; i++) {
-    const key = `${Math.floor(coords[i * 2]! / size)},${Math.floor(coords[i * 2 + 1]! / size)}`;
+  const size = SPLIT_BUCKET * CLIP_SCALE, buckets = new Map<number | string, number[]>(), count = coords.length / 2;
+  for (let i = 0; i < count; i++) {
+    const key = pairKey(Math.floor(coords[i * 2]! / size), Math.floor(coords[i * 2 + 1]! / size));
     let bucket = buckets.get(key);
     if (!bucket) buckets.set(key, bucket = []);
     bucket.push(i);
   }
   // An edge two rings share bounds neither side, so pieces cancel in pairs: what remains separates
   // the inside from the rest, which is what the parity flood after triangulation needs.
-  const pieces = new Map<string, [number, number, number]>();
+  const pieces = new Map<number, [number, number, number]>();
   const add = (a: number, b: number) => {
-    const key = a < b ? `${a},${b}` : `${b},${a}`, piece = pieces.get(key);
+    const key = a < b ? a * count + b : b * count + a, piece = pieces.get(key);
     if (piece) piece[2]++; else pieces.set(key, [a, b, 1]);
   };
   for (const [a, b] of edges) {
@@ -530,7 +543,7 @@ function splitAtVertices(coords: readonly number[], edges: readonly [number, num
     const on: [number, number][] = [];
     for (let bx = Math.floor(Math.min(ax, ax + dx) / size); bx <= Math.floor(Math.max(ax, ax + dx) / size); bx++)
       for (let by = Math.floor(Math.min(ay, ay + dy) / size); by <= Math.floor(Math.max(ay, ay + dy) / size); by++)
-        for (const v of buckets.get(`${bx},${by}`) ?? []) {
+        for (const v of buckets.get(pairKey(bx, by)) ?? []) {
           if (v === a || v === b) continue;
           const px = coords[v * 2]! - ax, py = coords[v * 2 + 1]! - ay, along = px * dx + py * dy;
           if (dx * py - dy * px === 0 && along > 0 && along < length) on.push([along, v]);

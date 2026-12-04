@@ -2,7 +2,7 @@ import { freePaths, triangulateFreeSpace, type FreeSpace } from '../../shared/fr
 import { bounds, rect, transform, type Shape } from '../../shared/shape.ts';
 import { CLIP_SCALE } from '../../shared/shape-construction.ts';
 import type { Vec2 } from '../../shared/types.ts';
-import { capsule, createAccessMask, shapesOverlap, travelClear, validShape } from './geometry.ts';
+import { capsule, createAccessMask, shapesOverlap, readied, travelClearAmong, validShape, type Readied } from './geometry.ts';
 import { checkedRegionCells } from './limits.ts';
 import { hunterClearance, portalStands } from './portals.ts';
 import type { RegionBrief, RegionMask } from './types.ts';
@@ -110,8 +110,8 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
   blockers = [...blockers].sort((a, b) => { const ka = shapeKey(a), kb = shapeKey(b); return ka < kb ? -1 : ka > kb ? 1 : 0; });
   let exhausted = false;
   // Blockers filed by a coarse grid of their bounds, so a sweep tests only those its capsule's box
-  // can reach. `travelClear` is the same test over that subset: a blocker whose box misses the
-  // capsule's cannot overlap it (#787). Its order is the sorted order, as before.
+  // can reach. `travelClearAmong` is the same test over that subset: a blocker whose box misses the
+  // capsule's cannot overlap it (#787). Its order is immaterial: a sweep is clear when none overlaps.
   const grid = 4 * brief.cellSize, filed = new Map<string, number[]>();
   const boxes = blockers.map(bounds);
   boxes.forEach((b, i) => {
@@ -121,18 +121,27 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
         if (list) list.push(i); else filed.set(`${x},${y}`, [i]);
       }
   });
-  const near = (a: Vec2, b: Vec2): Shape[] => {
+  // Each blocker's bounds and query form, made on its first sweep and kept for the call (#1535).
+  const ready: (Readied | undefined)[] = new Array(blockers.length);
+  const stamps = new Uint32Array(blockers.length);
+  let stamp = 0;
+  const near = (a: Vec2, b: Vec2): Readied[] => {
     const x0 = Math.floor((Math.min(a.x, b.x) - radius) / grid), x1 = Math.floor((Math.max(a.x, b.x) + radius) / grid);
     const y0 = Math.floor((Math.min(a.y, b.y) - radius) / grid), y1 = Math.floor((Math.max(a.y, b.y) + radius) / grid);
-    // A Set, sort and map per sweep; a reusable stamp array would avoid them if sweeps dominate again.
-    const found = new Set<number>();
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) for (const i of filed.get(`${x},${y}`) ?? []) found.add(i);
-    return [...found].sort((i, j) => i - j).map(i => blockers[i]!);
+    // Unordered: the sweep asks only whether any of them overlaps. A stamp per sweep drops repeats.
+    const found: Readied[] = [];
+    stamp++;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) for (const i of filed.get(`${x},${y}`) ?? []) {
+      if (stamps[i] === stamp) continue;
+      stamps[i] = stamp;
+      found.push(ready[i] ??= readied(blockers[i]!));
+    }
+    return found;
   };
   const sweep = (a: Vec2, b: Vec2): boolean => {
     if (counters.sweeps >= limits.maxSweeps) { exhausted = true; return false; }
     counters.sweeps++;
-    return travelClear(mask, near(a, b), a, b, radius);
+    return travelClearAmong(mask, near(a, b), a, b, radius);
   };
   const nodes: { point: Vec2; reason: 'external' | 'interior' }[] = [
     ...required.map(point => ({ point, reason: 'external' as const })),
