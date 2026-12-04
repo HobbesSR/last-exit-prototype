@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
-import { contentById } from '../shared/simulation/content.ts';
 import { transitOptions } from '../shared/simulation/transit.ts';
 
 // Transit route selection's presentation (#692, 12): a gladiator at a station sees where it may go ringed on the
 // minimap, and a click on a ring that isn't the default takes it there, without a page error. The gladiator is
-// placed at a station on the server.
-const { server, base, browser } = await serveWithBrowser({ profileSummary: false, roomThreads: false, content: () => contentById('content-10'),
+// placed at a station on the server. The shipped content's transit is selectable, so the map is generated for it (#1540).
+const { server, base, browser } = await serveWithBrowser({ profileSummary: false, roomThreads: false,
   replayDir: path.resolve('test-results/transit-replays') });
 const errors = [];
 try {

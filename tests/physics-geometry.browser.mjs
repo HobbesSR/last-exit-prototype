@@ -5,14 +5,17 @@ import path from 'node:path';
 import { createArenaServer } from '../server/index.js';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { listen } from './helpers/listen.js';
+import { roomPolicyMap } from './helpers/room-harness.js';
 import { contentById } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation.ts';
 
 const scratch = path.resolve('test-results');
 await mkdir(scratch, { recursive: true });
 const replayDir = await mkdtemp(path.join(scratch, 'physics-geometry-'));
+// content-6 is the subject, and a generated map's loot is rolled from the shipped catalogue, which content-6 lacks
+// (#1540): the actors need only open ground with a spawn per seat.
 const { server, base, browser } = await serveWithBrowser({ replayDir, content: () => contentById('content-6'),
-  devTools: 'all', profileSummary: false });
+  generateMap: seed => roomPolicyMap(seed), devTools: 'all', profileSummary: false });
 const errors = [];
 const expected = contentById('content-6').actorPhysics.geometry.contestant;
 const color = { headRadius: 0x79d7ff, bodyRadius: 0xffd46d, hurtRadius: 0xff6d9a };

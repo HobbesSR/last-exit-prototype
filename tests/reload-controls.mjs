@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createGameRecord, snapshot } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { generatedMap } from './helpers/room-harness.js';
+import { roomPolicyMap } from './helpers/room-harness.js';
 import { withReloading } from './helpers/reloading-content.js';
 
 // L2 controls (#444): R reloads, M moves/merges, and the reserve chips and Reload button are the touch path.
@@ -12,8 +12,9 @@ export async function checkReloadControls(browser, base) {
   page.on('pageerror', e => { throw e; });
   const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
   await page.route('**/reload-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
-  // The controls need a state to draw, not an engine: the shared constructor on the room arena.
-  const game = createGameRecord(4217, generatedMap(9), withReloading(contentById('content-7'))), me = game.players[0];
+  // The controls need a state to draw, not an engine or a generated map: the shared constructor on open ground,
+  // which holds no loot for content-7's catalogue to refuse (#1540).
+  const game = createGameRecord(4217, roomPolicyMap(9), withReloading(contentById('content-7'))), me = game.players[0];
   Object.assign(me, { inventory: [{ kind: 'weapon', weaponType: 'pistol', ammo: 3, instanceId: itemId(game, 'gun') }, { kind: 'med', count: 1 }, null, null, null, null], selectedSlot: 0,
     reserves: { pistol: 36, automatic: 0, shotgun: 4 } });
   game.players = [me];
