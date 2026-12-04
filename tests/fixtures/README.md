@@ -26,7 +26,17 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1538-client-exits` is `1538-three-exits` with #1538's client step, a projection-only change: the
+Current checkpoint `1538-bot-exit-sight` is `1538-client-exits` with contestant bots learning by sight whether an exit
+is spent, as they learn doors (17.8, Corey 2026-12-03), instead of reading the live slots. The scripted trace and the
+arenas are unchanged (`tools/compare-physics-fixture.mjs`: all 20 captures equal). The bot matches move: seed 9 now
+runs 7,496 ticks (was 8,575) and seed 4217 4,117 (was 4,085). `node tools/fixture-bot-escapes.mjs` shows the same
+outcomes as before: in each, 2 contestants escaped and 6 were eliminated, seed 9 through exits 2 and 0 and seed 4217
+through exits 0 and 2, ending with exit 1 unspent. Gzip SHA-256
+`105111c2dc303742d5444aa335f58d3e1cf6b19aec0007f7626332490f26bdcf`. The arenas' and scripted digests are
+`1538-client-exits`'s.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1538-bot-exit-sight`.
+
+Previous checkpoint `1538-client-exits` is `1538-three-exits` with #1538's client step, a projection-only change: the
 own `charging` became `channel` (the target, `started` and `until`), frames gained each exit's `exitSlots`, and
 `cellChargeTicks` left snapshots. `node tools/compare-physics-fixture.mjs <old> <new>` shows all 20 scripted core
 snapshots byte-identical, every frame and projection equal once those four fields are set aside, the arenas equal

@@ -433,7 +433,12 @@ pub(super) fn choose(
                     .is_none_or(|&until| until <= tick))
             && accessible(ctx, memory, item, actor.inventory.keys)
     };
-    let exit = ctx.known_exit_from(pos, known);
+    // Without discovery memory a bot reads the live slots, as it reads the rest of the map.
+    let spent = |index: usize| match memory {
+        Some(m) => m.exits.get(&(index as u32)).copied().unwrap_or(false),
+        None => ctx.view.state.exits[index].slots == 0,
+    };
+    let exit = ctx.known_exit_from(pos, known, spent);
     let mut goal = (exit, false, None);
     let charged = equip.cell.is_some_and(|charge| charge >= 1);
     let objective = if equip.cell.is_none() {

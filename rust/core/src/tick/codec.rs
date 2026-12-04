@@ -1922,8 +1922,8 @@ fn get_cells(r: &mut Reader) -> Result<BTreeSet<u32>> {
 }
 
 /// A presence word, then the memory. `None` is the one word 0.
-// The diagnostic memory query keeps its existing wire layout. Remembered cases
-// are private planner state and are omitted from this encoding.
+// The diagnostic memory query keeps its existing wire layout. Remembered cases and
+// exits' seen spent state are private planner state and are omitted from this encoding.
 pub fn put_memory(w: &mut Vec<f64>, memory: Option<&Memory>) {
     let Some(memory) = memory else {
         w.flag(false);
@@ -1977,6 +1977,7 @@ pub fn get_memory(r: &mut Reader) -> Result<Option<Memory>> {
         seen_order: seen.iter().copied().collect(),
         item_order: items.keys().copied().collect(),
         containers: BTreeMap::new(),
+        exits: BTreeMap::new(),
         seen,
         surveyed,
         items,

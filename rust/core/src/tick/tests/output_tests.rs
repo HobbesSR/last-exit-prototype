@@ -377,6 +377,25 @@ fn humans_learn_the_view_window_and_bots_also_remember_what_they_see() {
 }
 
 #[test]
+fn a_bot_learns_whether_an_exit_is_spent_only_by_seeing_it() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, C, 100.0);
+    add_actor(&mut scenario, A, 2000.0);
+    scenario.state.actors.get_mut(&C).unwrap().bot = true;
+    discovery_scenario(&mut scenario, [600.0, -20.0, 10.0, 40.0]);
+    // A spent exit and a free one in reach, and a spent one beyond it (15: as doors are learned).
+    scenario.state.exits = [([300.0, 0.0], 0), ([900.0, 200.0], 1), ([3000.0, 0.0], 0)]
+        .into_iter()
+        .map(|(position, slots)| Extraction { position, slots })
+        .collect();
+    let game = scenario.start(50, 30);
+    let bot = game.memory(C).unwrap();
+    assert_eq!(bot.exits, BTreeMap::from([(0, true), (1, false)]));
+    // A human learns only the view window: no line-of-sight state.
+    assert!(game.memory(A).unwrap().exits.is_empty());
+}
+
+#[test]
 fn a_shot_is_heard_in_its_tick_events_and_reaches_listeners_after_it() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 100.0);

@@ -127,6 +127,8 @@ pub struct Memory {
     pub item_order: Vec<ItemId>,
     pub(super) containers: BTreeMap<ContainerId, RememberedContainer>,
     pub gates: BTreeMap<GateId, DoorMemory>,
+    /// Whether each exit, by its index in the exit list, was spent when a bot last saw it, as doors are learned (15).
+    pub exits: BTreeMap<u32, bool>,
     /// Counts each change, so a plan made before one is known to be stale.
     pub revision: u64,
 }
@@ -180,6 +182,7 @@ impl Sampler {
         let mut doors = Vec::new();
         let mut cases = Vec::new();
         let mut remembered_cases = Vec::new();
+        let mut exits = Vec::new();
         let (mut c0, mut c1, mut r0, mut r1) = (0.0, -1.0, 0.0, -1.0);
         if sighted {
             near.extend(
@@ -195,6 +198,15 @@ impl Sampler {
                     .iter()
                     .filter(|(_, case)| within(case.at))
                     .copied(),
+            );
+            // An exit's pad, checked like a ground item: seeing it shows whether the exit is spent.
+            exits.extend(
+                state
+                    .exits
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, exit)| within(exit.position))
+                    .map(|(index, exit)| (index as u32, exit.position, exit.slots == 0)),
             );
             remembered_cases.extend(
                 memory
@@ -242,7 +254,7 @@ impl Sampler {
         let width = (c1 - c0 + 1.0) as usize;
         let height = (r1 - r0 + 1.0) as usize;
         // Cases and their last seen places use the same sight flags as ground items.
-        let near_count = near.len() + cases.len();
+        let near_count = near.len() + cases.len() + exits.len();
         let held_count = held.len() + remembered_cases.len();
         let len = HEADER + (near_count + held_count) * 2 + doors.len() * 4 + width * height;
         let input = self.map.input(len);
@@ -264,6 +276,7 @@ impl Sampler {
             .iter()
             .map(|&(_, p, _)| p)
             .chain(cases.iter().map(|&(_, case)| case.at))
+            .chain(exits.iter().map(|&(_, at, _)| at))
             .chain(held.iter().map(|&(_, p)| p))
             .chain(remembered_cases.iter().map(|&(_, p)| p));
         for [x, y] in points {
@@ -337,6 +350,11 @@ impl Sampler {
                 if flags.next().expect("container flag") {
                     visible_cases.insert(id);
                     memory.containers.insert(id, case);
+                }
+            }
+            for &(index, _, spent) in &exits {
+                if flags.next().expect("exit flag") {
+                    changed |= memory.exits.insert(index, spent) != Some(spent);
                 }
             }
             for &(id, _) in &held {
