@@ -5,6 +5,7 @@ import { contentById } from '../shared/simulation/content.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
 import { matchSetup, TickMatch, createTickMatch } from '../shared/simulation/tick-match.ts';
 import { emptyInput, foldChanges } from '../shared/simulation/tick-codec.ts';
+import { contextOf, writeActor } from '../shared/simulation/tick-records.ts';
 import { arena } from './helpers/arena.js';
 import { withReloading } from './helpers/reloading-content.js';
 
@@ -365,5 +366,17 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     assert.ok(bleed, 'the struck contestant bleeds');
     assert.equal(bleed.credit, striker);
     assert.ok(bleed.pending > 0 && bleed.nextAt > 1);
+    // Frames carry the pending bleed and a kit channel (#1558 step 3); a player who isn't bleeding has no key.
+    const ctx = contextOf(s, match), actors = match.snapshot().state.actors, tick = 3;
+    const bleeding = {};
+    writeActor(ctx, bleeding, victim, actors.find(a => a.word === victim).actor, tick);
+    assert.equal(bleeding.bleed, bleed.pending);
+    const other = ids.actorOfPlayer.get(c1.id), otherActor = actors.find(a => a.word === other).actor;
+    const clean = {};
+    writeActor(ctx, clean, other, otherActor, tick);
+    assert.equal('bleed' in clean, false);
+    const healing = {};
+    writeActor(ctx, healing, other, { ...otherActor, channel: { target: { kind: 'kit' }, cell: 0, started: 2 } }, tick);
+    assert.deepEqual(healing.channel, { kit: true, started: 2, until: 2 + content.channelTicks });
   } finally { match?.dispose(); disposePhysics(s); }
 });

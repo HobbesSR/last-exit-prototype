@@ -342,8 +342,11 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
 - **Placeholders.** Bleed ticks every 10 ticks for 2. Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
   and melee 10. These are generous stand-ins (17.8 "Still open").
 
-The client doesn't show bleed, the bandage or the kit's channel yet (#1558 step 3), and bots don't seek bandages
-(B-06).
+The client shows them (#1558 step 3). A contestant's own health bar draws pending bleed as a light-pink segment
+(`#F9B6D1`, [17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)) at the end of the health fill, the share still
+to drain, and the normal colour returns when the bleed ends. The live wire sends pending bleed in the viewer's own record
+only, never another player's. The kit's channel shows its progress in the channel bar, read as healing. A bandage
+on the ground has its own pickup art. Bots don't seek bandages (B-06).
 
 `content-15` also replaces three non-weapon definitions' tiers (`MatchContent.itemTiers`): medkit 1, shield 3 and
 battery 3 (Corey's playtest, [17.8](17.8-loot-rework.md#playtest-feedback-corey-2026-12-03)). A tier-3 item never comes from

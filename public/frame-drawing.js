@@ -14,7 +14,7 @@ import { weaponTier } from './weapon-tiers.js';
 
 // Heard gunfire's ring and edge arrow (#684).
 const HEARD = 0xffba62;
-const COLORS = { access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, shield: 0xa3b9ff, cell: 0xffe98a, ammo: 0xc5f16f };
+const COLORS = { access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, shield: 0xa3b9ff, cell: 0xffe98a, ammo: 0xc5f16f, bandage: 0xe9c9a8 };
 const TIERED_TILE = 0x192a37;
 const TIERED_GLYPH = 0xb9cbd0;
 

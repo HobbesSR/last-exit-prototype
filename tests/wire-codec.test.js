@@ -121,6 +121,16 @@ test('families a short bot match never sends round-trip exactly', async () => {
   // An exit channel names the exit by its index in the map's exit list.
   state.self = { ...rest, channel: { exit: 2, started: 40, until: 100 } };
   assert.deepEqual(roundTrip(message), message);
+  // A health kit's channel and pending bleed (#1558), and a bandage on the ground.
+  state.self = { ...rest, channel: { kit: true, started: 40, until: 100 }, bleed: 7.5 };
+  assert.deepEqual(roundTrip(message), message);
+});
+
+test('a bandage on the ground crosses the wire as its own kind (#1558)', async () => {
+  const base = (await liveTraffic()).find(m => m.state.phase === 'live' && 'all' in (m.state.items ?? {}));
+  const bandage = { id: 77, x: 12, y: 34, kind: 'bandage', tier: 1 };
+  const message = { type: 'state', state: { ...base.state, items: { ...base.state.items, all: [bandage] } } };
+  assert.deepEqual(roundTrip(message).state.items, message.state.items);
 });
 
 test('numbers, strings and absence keep their exact JSON meaning', async () => {

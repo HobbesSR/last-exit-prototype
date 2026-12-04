@@ -229,7 +229,8 @@ export function createHUDController(actions) {
       const progress = channel ? Math.max(0, Math.min(1, span > 0 ? (state.tick - channel.started) / span : 1)) : 0;
       const percent = Math.floor(progress * 100);
       const charges = (me.inventory ?? []).reduce((sum, item) => sum + (item?.kind === 'cell' ? item.charge : 0), 0);
-      setText($('objective'), channel ? `${channel.exit === undefined ? 'CHARGING' : 'ESCAPING'} ${percent}% · hold still`
+      const channelVerb = channel?.kit ? 'HEALING' : channel?.exit === undefined ? 'CHARGING' : 'ESCAPING';
+      setText($('objective'), channel ? `${channelVerb} ${percent}% · hold still`
         : !cell ? 'EXPLORE FOR A POWER CELL · requires one inventory slot'
         : charges <= 0 ? 'BATTERY EMPTY · find a charging station · E to charge'
         : `BATTERY ${charges} CHARGE${charges === 1 ? '' : 'S'} · reach an exit · E to escape`);
@@ -247,6 +248,14 @@ export function createHUDController(actions) {
       if ($('health-bar').style.width !== hpW) $('health-bar').style.width = hpW;
       const hpBg = me.hp < me.maxHp * 0.3 ? '#ff8185' : '#c5f16f';
       if ($('health-bar').style.background !== hpBg) $('health-bar').style.background = hpBg;
+      // Pending bleed (#1558) is the end of the health fill that is still to drain, in light pink (17.8); none, and it hides.
+      const bleed = Math.min(me.bleed ?? 0, me.hp), bleedBar = $('bleed-bar');
+      setHidden(bleedBar, !(bleed > 0));
+      if (bleed > 0) {
+        const left = `${100 * (me.hp - bleed) / me.maxHp}%`, width = `${100 * bleed / me.maxHp}%`;
+        if (bleedBar.style.left !== left) bleedBar.style.left = left;
+        if (bleedBar.style.width !== width) bleedBar.style.width = width;
+      }
       
       setText($('health-value'), `${me.hp} HP`);
       setText($('shield-value'), gladiator ? `${me.kills} KILLS` : `${me.shield} SHIELD`);
