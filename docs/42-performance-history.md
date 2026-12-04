@@ -78,6 +78,7 @@ are below.
 | [42.3](42.3-generation-and-delegation-evidence.md) | Generation, delegation, catalogue samples and verification-cost evidence, with retained raw reports |
 | [42.88](42.88-route-proof-retry-experiments.md) | Shipped proof optimizations (#1548, erosion by parts), and the rubble/park results that ended exact caching and bounded local repair (#1535, #1548–#1551) |
 | [42.89](42.89-navigation-tile-revisions.md) | Reuse rate, preparation savings and byte equality for packed navigation tiles across a localized content edit (#1552) |
+| [42.90](42.90-navigation-content-reuse.md) | Net navigation reuse on adjacent shipped map revisions, including warm and uncached reads and update cost (#1556) |
 | [42.4](42.4-chain-checkpoint-history.md) | Dated chain captures and their input provenance; active compatibility remains in 53 |
 | [42.25](42.25-park-pocket.md) | One production park hedge pocket: detour, access, loot, structure, cost (#698) |
 | [42.27](42.27-empty-region-fallback.md) | Geometry-empty regions by reason and cover/park's single-piece fallback (#717) |

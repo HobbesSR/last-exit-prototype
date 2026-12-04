@@ -243,6 +243,13 @@ per exported seed, and `JSON.parse(JSON.stringify(await scriptedTrace(arenas[421
 `version: PHYSICS_VERSION` and `content: CONTENT`; serialize, gzip and record the new digests
 here. To audit, deserialize it in an isolated checkout of its checkpoint and compare.
 
+For repeated capture work with the same arena seeds and dimensions, add
+`--navigation-cache=<dir>` and keep that directory between runs. The capture
+tool stores one versioned tile file per arena seed and dimensions and rebuilds
+each missing tile or invalid file. This option also works with `--check`.
+[42.90](../../docs/42.90-navigation-content-reuse.md) records its cost on real
+map revisions.
+
 ## Pregenerated room arena (#849)
 
 `room-arena-9.v8.gz` is seed 9's live map at 12 × 6 with the shipped content, and its portal graph,
