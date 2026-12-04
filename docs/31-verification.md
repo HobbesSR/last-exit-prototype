@@ -445,7 +445,20 @@ now refuses a defective map itself, and none of its 224 maps reported one.
 
 ## Test arenas
 
-A behaviour question is answered in the smallest scene that still shows it (#697). Choose, per test:
+A behaviour question is answered in the smallest scene that still shows it (#697).
+
+**Reuse before generating** (Corey, 2026-12-04, PR #1546). Start from what the test needs from its content and map,
+not from what it used before. Work down this list and stop at the first that serves:
+
+1. The shipped content and a map that already exists: the pregenerated room arena, or the map a server
+   test generates anyway.
+2. A hand-made arena with nothing the test doesn't use.
+3. Generation, as the last resort. Generate the simplest thing that satisfies every test that needs it, and generate
+   it once for all of them (`generatedMap` caches per file).
+
+A failing test is not a reason to add generation, or a server path, for its sake.
+
+Choose, per test:
 
 - **A hand-made arena** when the rule is about geometry, or behaviour in isolation: open ground, a corridor of
   regions, a scatter of crates.
