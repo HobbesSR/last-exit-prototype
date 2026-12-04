@@ -290,7 +290,7 @@ pub enum Fact {
 }
 
 impl Fact {
-    fn source(self) -> Entity {
+    pub(super) fn source(self) -> Entity {
         match self {
             Self::Hit { source, .. } | Self::Placed { source, .. } => source,
             Self::Rejected { actor, .. }

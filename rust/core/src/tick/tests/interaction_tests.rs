@@ -140,6 +140,44 @@ fn spending_an_exits_last_slot_stops_every_other_channel_there() {
 }
 
 #[test]
+fn a_same_tick_contest_for_the_last_slot_stops_the_loser_once() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 10.0);
+    add_actor(&mut scenario, C, 30.0);
+    cell(&mut scenario, A, 10, 1);
+    cell(&mut scenario, C, 11, 1);
+    // A distant second exit keeps the match open after the first is spent.
+    scenario.state.exits = vec![
+        Extraction {
+            position: [0.0, 0.0],
+            slots: 1,
+        },
+        Extraction {
+            position: [5000.0, 0.0],
+            slots: 1,
+        },
+    ];
+    let mut game = scenario.start(50, 300);
+    interact(&mut game, A, 1, None);
+    interact(&mut game, C, 1, None);
+    game.step(&Combat::default()).unwrap();
+    let tick = hold(&mut game, CHANNEL);
+    let stops = tick
+        .changes
+        .events
+        .iter()
+        .filter(|event| matches!(event.fact, Fact::ChannelStopped { .. }))
+        .count();
+    let escapes = tick
+        .changes
+        .events
+        .iter()
+        .filter(|event| matches!(event.fact, Fact::Escaped { .. }))
+        .count();
+    assert_eq!((escapes, stops), (1, 1));
+}
+
+#[test]
 fn escapes_through_distinct_exits_on_one_tick_report_each_exit_and_the_match_wide_count() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 10.0);
@@ -157,7 +195,7 @@ fn escapes_through_distinct_exits_on_one_tick_report_each_exit_and_the_match_wid
     interact(&mut game, C, 1, None);
     game.step(&Combat::default()).unwrap();
     let tick = hold(&mut game, CHANNEL);
-    let mut escapes: Vec<_> = tick
+    let escapes: Vec<_> = tick
         .changes
         .events
         .iter()
@@ -172,14 +210,10 @@ fn escapes_through_distinct_exits_on_one_tick_report_each_exit_and_the_match_wid
             _ => None,
         })
         .collect();
-    escapes.sort_unstable_by_key(|&(_, exit, ..)| exit);
-    // Each exit reports its own count; the match-wide count falls with each escape in canonical order.
-    assert_eq!(escapes.len(), 2);
-    assert_eq!((escapes[0].0, escapes[0].1, escapes[0].2), (A, 0, 0));
-    assert_eq!((escapes[1].0, escapes[1].1, escapes[1].2), (C, 1, 0));
-    let mut remaining: Vec<_> = escapes.iter().map(|escape| escape.3).collect();
-    remaining.sort_unstable();
-    assert_eq!(remaining, [1, 2]);
+    // C sorts before A but escapes through the later exit. Each exit reports its own count, and the match-wide
+    // count falls in published order, so the feed counts down.
+    assert!(C < A);
+    assert_eq!(escapes, [(C, 1, 0, 2), (A, 0, 0, 1)]);
     assert_eq!(
         game.state()
             .exits

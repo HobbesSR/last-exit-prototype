@@ -549,6 +549,7 @@ impl InteractionRules {
                 .then_with(|| a.2.total_cmp(&b.2))
                 .then_with(|| rank(SLOT_CONTEST, a.0).cmp(&rank(SLOT_CONTEST, b.0)))
         });
+        let mut escapes = Vec::new();
         for (actor, index, _) in extraction {
             if !state.active(actor) {
                 continue;
@@ -558,13 +559,15 @@ impl InteractionRules {
             let exit = &mut state.exits[index as usize];
             let spent = fewest_charges(record).filter(|_| exit.slots > 0);
             let Some(cell) = spent else {
-                record.channel = None;
                 reject(
                     commit,
                     actor,
                     Rejection::Interaction(Some(Target::Extraction)),
                 );
-                commit.facts.push(Fact::ChannelStopped { actor, target });
+                // A spend earlier in this settle may already have stopped it; stop each channel once.
+                if record.channel.take().is_some() {
+                    commit.facts.push(Fact::ChannelStopped { actor, target });
+                }
                 continue;
             };
             if let Some(charge) = cell_charge(record, cell) {
@@ -573,12 +576,12 @@ impl InteractionRules {
             exit.slots -= 1;
             let slots = exit.slots;
             depart(record, actor, Presence::Escaped, commit);
-            commit.facts.push(Fact::Escaped {
+            escapes.push(Fact::Escaped {
                 actor,
                 cell,
                 exit: index,
                 slots,
-                remaining: state.exits.iter().map(|exit| exit.slots).sum(),
+                remaining: 0,
             });
             if slots == 0 {
                 // Every other channel at the spent exit ends with this spend, not on the next tick.
@@ -595,6 +598,18 @@ impl InteractionRules {
                     }
                 }
             }
+        }
+        // The match-wide count falls in the order escapes are published (`publish`, by source), so the feed
+        // counts down even when exits settle in another order.
+        escapes.sort_unstable_by_key(|fact| fact.source());
+        let mut left = state.exits.iter().map(|exit| exit.slots).sum::<u32>()
+            + u32::try_from(escapes.len()).expect("escapes fit a u32");
+        for mut fact in escapes {
+            if let Fact::Escaped { remaining, .. } = &mut fact {
+                left -= 1;
+                *remaining = left;
+            }
+            commit.facts.push(fact);
         }
         rails.sort_unstable_by_key(|&(actor, ride)| {
             rank(RAIL_CONTEST ^ u64::from(ride.destination.0), actor)
@@ -752,11 +767,13 @@ impl InteractionRules {
                 continue;
             }
             let record = state.actors.get_mut(&actor).expect("channelling actor");
-            record.channel = None;
-            commit.facts.push(Fact::ChannelStopped {
-                actor,
-                target: channel.target,
-            });
+            // A spend in this tick's settle may already have stopped it; stop each channel once.
+            if record.channel.take().is_some() {
+                commit.facts.push(Fact::ChannelStopped {
+                    actor,
+                    target: channel.target,
+                });
+            }
         }
         for (actor, channel) in completions {
             if !state.active(actor) {
