@@ -483,12 +483,9 @@ fn intent(
     let actor = &ctx.view.state.actors[&id];
     let contestant = id.kind == ActorKind::Contestant;
     if contestant && actor.channel.is_some() {
-        // A held channel stands still until it completes or something interrupts it (17.8 LR12). Threat-aware
-        // channelling is B-04's.
-        return Input {
-            interact: true,
-            ..Input::default()
-        };
+        // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
+        // it without E, and pressing again could pick another target. Threat-aware channelling is B-04's.
+        return Input::default();
     }
     let nearest = ctx
         .settings

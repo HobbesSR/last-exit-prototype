@@ -218,7 +218,7 @@ export type Fact =
   | { kind: 'reloaded'; actor: number; weapon: WeaponKind; rounds: number }
   | { kind: 'pickup'; actor: number; item: number; count: number }
   /** `slots` is what remains at exit `exit` after this escape's slot. */
-  | { kind: 'escaped'; actor: number; cell: number; exit: number; slots: number }
+  | { kind: 'escaped'; actor: number; cell: number; exit: number; slots: number; remaining: number }
   | { kind: 'channelStarted'; actor: number; target: ChannelTarget }
   | { kind: 'channelStopped'; actor: number; target: ChannelTarget }
   | { kind: 'cellCharged'; actor: number; station: number }
@@ -1054,7 +1054,7 @@ function getFact(r: Reader): Fact {
       case 10: return { kind: 'reloadStarted', actor: r.actor(), readyAt: r.u32() };
       case 11: return { kind: 'reloaded', actor: r.actor(), weapon: r.pick(WEAPONS), rounds: r.u32() };
       case 12: return { kind: 'pickup', actor: r.actor(), item: r.u32(), count: r.u32() };
-      case 13: return { kind: 'escaped', actor: r.actor(), cell: r.u32(), exit: r.u32(), slots: r.u32() };
+      case 13: return { kind: 'escaped', actor: r.actor(), cell: r.u32(), exit: r.u32(), slots: r.u32(), remaining: r.u32() };
       case 14: return { kind: 'channelStarted', actor: r.actor(), target: getChannelTarget(r) };
       case 15: return { kind: 'channelStopped', actor: r.actor(), target: getChannelTarget(r) };
       case 16: return { kind: 'cellCharged', actor: r.actor(), station: r.u32() };

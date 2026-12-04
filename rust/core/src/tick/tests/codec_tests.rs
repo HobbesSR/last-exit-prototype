@@ -440,6 +440,7 @@ fn every_fact() -> Vec<Fact> {
             cell: ItemId(5),
             exit: 1,
             slots: 2,
+            remaining: 4,
         },
         Fact::ChannelStarted {
             actor: A,

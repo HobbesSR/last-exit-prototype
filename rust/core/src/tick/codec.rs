@@ -112,7 +112,7 @@
 //! 4 KillCredited (actor, target); 5 Assisted (actor, target); 6 KillRewarded (actor); 7 Placed
 //! (source entity, placed entity); 8 Boosted (actor); 9 ShotFired (actor, weapon); 10 ReloadStarted
 //! (actor, ready_at); 11 Reloaded (actor, weapon, rounds); 12 Pickup (actor, item, count);
-//! 13 Escaped (actor, cell, exit, slots remaining at it); 14 ChannelStarted, 15 ChannelStopped (actor, target tag Station 0 or Exit 1, value), 16 CellCharged (actor,
+//! 13 Escaped (actor, cell, exit, slots remaining at it, slots remaining over every exit); 14 ChannelStarted, 15 ChannelStopped (actor, target tag Station 0 or Exit 1, value), 16 CellCharged (actor,
 //! station); 17 GateChanged (actor, gate, open); 18 GateObserved (actor, gate, open, locked);
 //! 19 TransitDeparted, 20 TransitLanded (actor, station); 21 UtilityUsed (actor, utility);
 //! 22 MeleeSwung, 23 WardenPulsed, 24 SpecterScanned (actor); 25 HookFired (owner);
@@ -1290,12 +1290,14 @@ fn put_fact(w: &mut Vec<f64>, fact: Fact) {
             cell,
             exit,
             slots,
+            remaining,
         } => {
             w.int(13u32);
             w.actor(actor);
             w.int(cell.0);
             w.int(exit);
             w.int(slots);
+            w.int(remaining);
         }
         Fact::ChannelStarted { actor, target } | Fact::ChannelStopped { actor, target } => {
             w.int(if matches!(fact, Fact::ChannelStarted { .. }) {
@@ -1460,6 +1462,7 @@ fn get_fact(r: &mut Reader) -> Result<Fact> {
                 cell: ItemId(r.u32()?),
                 exit: r.u32()?,
                 slots: r.u32()?,
+                remaining: r.u32()?,
             },
             14 => Fact::ChannelStarted {
                 actor: r.actor()?,

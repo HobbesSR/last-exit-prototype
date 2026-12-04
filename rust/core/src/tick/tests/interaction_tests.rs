@@ -118,28 +118,75 @@ fn spending_an_exits_last_slot_stops_every_other_channel_there() {
     hold(&mut game, CHANNEL / 2 - 1);
     interact(&mut game, C, CHANNEL / 2 + 1, None);
     game.step(&Combat::default()).unwrap();
-    // A completes first and takes the slot; C's channel ends then, not when its own hold runs out.
-    let mut stopped = None;
-    for _ in 0..CHANNEL {
-        let tick = game.step(&Combat::default()).unwrap();
-        if has(
-            &tick,
-            Fact::ChannelStopped {
-                actor: C,
-                target: ChannelTarget::Exit(0),
-            },
-        ) {
-            stopped = Some(tick.tick);
-            break;
+    // A completes first and takes the slot; C's channel ends on that same tick, not when its own hold runs out.
+    let escaped = (0..CHANNEL)
+        .map(|_| game.step(&Combat::default()).unwrap())
+        .find(|tick| {
+            tick.changes
+                .events
+                .iter()
+                .any(|event| matches!(event.fact, Fact::Escaped { actor: A, .. }))
+        })
+        .expect("A escapes");
+    assert!(has(
+        &escaped,
+        Fact::ChannelStopped {
+            actor: C,
+            target: ChannelTarget::Exit(0),
         }
-    }
-    assert_eq!(game.state().actors[&A].presence, Presence::Escaped);
+    ));
     assert_eq!(game.state().actors[&C].presence, Presence::Active);
     assert!(game.state().actors[&C].channel.is_none());
-    let escaped_at = CHANNEL + 1;
-    assert!(
-        stopped.is_some_and(|tick| tick <= escaped_at + 1),
-        "C's channel stops once the slot is spent, at {stopped:?}"
+}
+
+#[test]
+fn escapes_through_distinct_exits_on_one_tick_report_each_exit_and_the_match_wide_count() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 10.0);
+    add_actor(&mut scenario, C, 4990.0);
+    cell(&mut scenario, A, 10, 1);
+    cell(&mut scenario, C, 11, 1);
+    scenario.state.exits = (0..3)
+        .map(|index| Extraction {
+            position: [5000.0 * f64::from(index), 0.0],
+            slots: 1,
+        })
+        .collect();
+    let mut game = scenario.start(50, 300);
+    interact(&mut game, A, 1, None);
+    interact(&mut game, C, 1, None);
+    game.step(&Combat::default()).unwrap();
+    let tick = hold(&mut game, CHANNEL);
+    let mut escapes: Vec<_> = tick
+        .changes
+        .events
+        .iter()
+        .filter_map(|event| match event.fact {
+            Fact::Escaped {
+                actor,
+                exit,
+                slots,
+                remaining,
+                ..
+            } => Some((actor, exit, slots, remaining)),
+            _ => None,
+        })
+        .collect();
+    escapes.sort_unstable_by_key(|&(_, exit, ..)| exit);
+    // Each exit reports its own count; the match-wide count falls with each escape in canonical order.
+    assert_eq!(escapes.len(), 2);
+    assert_eq!((escapes[0].0, escapes[0].1, escapes[0].2), (A, 0, 0));
+    assert_eq!((escapes[1].0, escapes[1].1, escapes[1].2), (C, 1, 0));
+    let mut remaining: Vec<_> = escapes.iter().map(|escape| escape.3).collect();
+    remaining.sort_unstable();
+    assert_eq!(remaining, [1, 2]);
+    assert_eq!(
+        game.state()
+            .exits
+            .iter()
+            .map(|exit| exit.slots)
+            .sum::<u32>(),
+        1
     );
 }
 
@@ -825,7 +872,8 @@ fn an_exit_channel_spends_from_the_cell_with_fewest_charges_and_picks_the_neares
             actor: A,
             cell: ItemId(11),
             exit: 3,
-            slots: 0
+            slots: 0,
+            remaining: 2,
         }
     ));
     let slots = &game.state().actors[&A].inventory.slots;

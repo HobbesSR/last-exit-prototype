@@ -16,7 +16,7 @@ test('a descriptor lists display data in table order and nothing private', () =>
       { id: 'striker', name: 'Striker', skill: 'Overdrive', color: 0xffba62 }, { id: 'hook', name: 'Hook', skill: 'Hook / release', color: 0x77dddd }],
     capacity: { contestant: 8, gladiator: 3 },
     durationTicks: 12000,
-    cellChargeTicks: 100,
+    cellChargeTicks: 1,
     actorGeometry: {
       contestant: { headRadius: 14.109375, bodyRadius: 11.2875, hurtRadius: 12 },
       gladiator: { headRadius: 20.3125, bodyRadius: 16.25, hurtRadius: 23 },

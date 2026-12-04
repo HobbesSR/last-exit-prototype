@@ -571,13 +571,30 @@ impl InteractionRules {
                 *charge -= 1;
             }
             exit.slots -= 1;
+            let slots = exit.slots;
             depart(record, actor, Presence::Escaped, commit);
             commit.facts.push(Fact::Escaped {
                 actor,
                 cell,
                 exit: index,
-                slots: exit.slots,
+                slots,
+                remaining: state.exits.iter().map(|exit| exit.slots).sum(),
             });
+            if slots == 0 {
+                // Every other channel at the spent exit ends with this spend, not on the next tick.
+                for (&other, record) in state.actors.iter_mut() {
+                    if record
+                        .channel
+                        .is_some_and(|channel| channel.target == target)
+                    {
+                        record.channel = None;
+                        commit.facts.push(Fact::ChannelStopped {
+                            actor: other,
+                            target,
+                        });
+                    }
+                }
+            }
         }
         rails.sort_unstable_by_key(|&(actor, ride)| {
             rank(RAIL_CONTEST ^ u64::from(ride.destination.0), actor)

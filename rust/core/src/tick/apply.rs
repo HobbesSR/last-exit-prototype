@@ -207,13 +207,14 @@ pub enum Fact {
         actor: ActorId,
         container: ContainerId,
     },
-    /// `slots` is what remains at exit `exit` after this escape's slot, so each escape keeps its own count
-    /// through canonical event order.
+    /// `slots` is what remains at exit `exit` after this escape's slot, and `remaining` what remains over every
+    /// exit, so each escape keeps its own counts through canonical event order.
     Escaped {
         actor: ActorId,
         cell: ItemId,
         exit: u32,
         slots: u32,
+        remaining: u32,
     },
     ChannelStarted {
         actor: ActorId,

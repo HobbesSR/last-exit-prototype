@@ -152,7 +152,7 @@ export interface Cast {
  * Present T's facts on the stage: their events, and the effects the core made of them (`made`, by event index), each taking
  * the next serial in fact order. An effect's `life` is the core's expiry less the stage's tick, so the frame draws it exactly
  * while the core admits it (one deadline, review 1131); `expiry` holds each stage effect's. Returns whether the match
- * finished. `escaped` gives `pod_powered` with the slots left after that escape; `eliminated` takes its source from T's
+ * finished. `escaped` gives `pod_powered` with the slots left over every exit after that escape; `eliminated` takes its source from T's
  * `killCredited`.
  */
 export function present(stage: Stage, facts: readonly Fact[], made: readonly MadeEffect[], cast: Cast, expiry: WeakMap<object, Tick>): boolean {
@@ -163,7 +163,7 @@ export function present(stage: Stage, facts: readonly Fact[], made: readonly Mad
   for (const f of facts) if (f.kind === 'killCredited') credited.set(f.target, f.actor);
   facts.forEach((f, index) => {
     switch (f.kind) {
-      case 'escaped': event(stage, { kind: 'pod_powered', actor: cast.participant(f.actor), slotsRemaining: f.slots }); break;
+      case 'escaped': event(stage, { kind: 'pod_powered', actor: cast.participant(f.actor), slotsRemaining: f.remaining }); break;
       case 'cellCharged': event(stage, { kind: 'cell_charged', actor: cast.participant(f.actor) }); break;
       case 'eliminated': {
         const source = credited.get(f.actor);
