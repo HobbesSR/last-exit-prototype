@@ -73,7 +73,7 @@ fn wall_advances_on_the_match_clock_and_uses_strict_solved_exposure() {
             target: C
         }
     ));
-    assert_eq!(game.state().actors[&A].hp, 81.0);
+    assert_eq!(game.state().actors[&A].vitals.health.current, 81.0);
 }
 
 #[test]
@@ -86,9 +86,9 @@ fn wall_area_and_flame_merge_before_extraction_and_turret_keeps_its_s0_target() 
     scenario.body(BodyId::Actor(C), other);
     let cell = ItemId(20);
     let claimant = scenario.state.actors.get_mut(&A).unwrap();
-    claimant.hp = 129.0;
-    claimant.max_hp = 129.0;
-    claimant.shield = 5.0;
+    claimant.vitals.health.current = 129.0;
+    claimant.vitals.health.max = 129.0;
+    claimant.vitals.shield.current = 5.0;
     claimant.inventory.slots[0] = Some(charged_cell(cell));
     scenario.state.hazard_x = Some(100.0);
     scenario.hazard_area([39.0, -10.0, 20.0, 20.0]);
@@ -120,7 +120,7 @@ fn wall_area_and_flame_merge_before_extraction_and_turret_keeps_its_s0_target() 
     for _ in 1..60 {
         game.step(&rules).unwrap();
     }
-    assert_eq!(game.state().actors[&A].hp, 15.0);
+    assert_eq!(game.state().actors[&A].vitals.health.current, 15.0);
     submit(
         &mut game,
         A,
@@ -155,7 +155,7 @@ fn wall_area_and_flame_merge_before_extraction_and_turret_keeps_its_s0_target() 
     assert!(has(&tick, Fact::Eliminated { actor: A }));
     assert!(!escaped(&tick, A, cell));
     assert_eq!(game.state().exits[0].slots, 1);
-    assert_eq!(game.state().actors[&A].hp, 0.0);
+    assert_eq!(game.state().actors[&A].vitals.health.current, 0.0);
     assert_eq!(
         game.state().projectiles[&ProjectileId(1)].velocity,
         [24.0, 0.0]
@@ -171,7 +171,7 @@ fn mine_requires_solved_motion_and_pushes_only_existing_surviving_bodies_next_ti
         add_actor(&mut scenario, C, 100.0);
         let cell = ItemId(25);
         let victim = scenario.state.actors.get_mut(&B).unwrap();
-        victim.hp = 10.0;
+        victim.vitals.health.current = 10.0;
         victim.inventory.slots[0] = Some(charged_cell(cell));
         let prop = BodyId::Prop(0);
         let mut spec = body(90.0);
@@ -204,13 +204,13 @@ fn mine_requires_solved_motion_and_pushes_only_existing_surviving_bodies_next_ti
         );
         assert_eq!(first.solved.position(prop), Some([90.0, 30.0]));
         if !triggered {
-            assert_eq!(game.state().actors[&B].hp, 10.0);
+            assert_eq!(game.state().actors[&B].vitals.health.current, 10.0);
             continue;
         }
         assert!(has(&first, Fact::Eliminated { actor: B }));
         assert!(game.state().items.contains_key(&cell));
         assert_eq!(first.solved.position(BodyId::Actor(C)), Some([100.0, 0.0]));
-        assert_eq!(game.state().actors[&C].hp, 45.0);
+        assert_eq!(game.state().actors[&C].vitals.health.current, 45.0);
 
         let second = game.step(&rules).unwrap();
         assert!(!has(&second, Fact::MineExploded { trap: MINE }));
@@ -285,7 +285,7 @@ fn turret_ties_use_the_seed_and_the_shot_first_sweeps_next_tick() {
             }
         ));
         assert!(game.state().projectiles.is_empty());
-        assert_eq!(game.state().actors[&winner].hp, 78.0);
+        assert_eq!(game.state().actors[&winner].vitals.health.current, 78.0);
     }
     assert_eq!(winners.len(), 2);
 }
@@ -393,8 +393,12 @@ fn static_cover_blocks_a_mines_damage_and_its_impulse() {
     );
     let first = game.step(&rules).unwrap();
     assert!(has(&first, Fact::MineExploded { trap: MINE }));
-    assert_eq!(game.state().actors[&A].hp, 45.0);
-    assert_eq!(game.state().actors[&B].hp, 90.0, "cover blocks the damage");
+    assert_eq!(game.state().actors[&A].vitals.health.current, 45.0);
+    assert_eq!(
+        game.state().actors[&B].vitals.health.current,
+        90.0,
+        "cover blocks the damage"
+    );
     let second = game.step(&rules).unwrap();
     let pushed: Vec<_> = second
         .inbound
@@ -477,7 +481,7 @@ fn multiple_same_tick_mines_merge_into_one_carried_impulse_per_body() {
     let mut actor_a = body(0.0);
     actor_a.params.pose[1] = 40.0;
     let mut survivor = actor(Presence::Active);
-    survivor.hp = 100.0;
+    survivor.vitals.health.current = 100.0;
     scenario.state.actors.insert(A, survivor);
     scenario.body(BodyId::Actor(A), actor_a);
 

@@ -8,6 +8,7 @@ use super::state::{
     GroundItem, Hook, HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId, State,
     Status, Tick, Trap, TrapId, WeaponKind, Window,
 };
+use super::vitals::{Damage, DamageKind, Settlement};
 use super::{AmmoFamily, actor_word, contest_score};
 use super::{GateId, StationId, Target};
 
@@ -17,9 +18,20 @@ const AGGRESSION_DURATION: Tick = 200;
 
 #[derive(Clone, Copy, Debug)]
 pub enum VitalEffect {
-    Damage { source: Entity, amount: f64 },
+    Damage(Damage),
     Heal(f64),
     Shield(f64),
+}
+
+impl VitalEffect {
+    /// A hit's direct damage from `source`.
+    pub fn direct(source: Entity, amount: f64) -> Self {
+        Self::Damage(Damage {
+            source,
+            kind: DamageKind::Direct,
+            amount,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -385,17 +397,15 @@ pub struct Elimination {
     pub hitters: BTreeSet<Entity>,
 }
 
-#[derive(Default)]
-struct Vitals {
-    heal: Vec<f64>,
-    shield: Vec<f64>,
-    damage: Vec<f64>,
-    hitters: BTreeSet<Entity>,
-}
-
 fn sum(mut amounts: Vec<f64>) -> f64 {
     amounts.sort_unstable_by(f64::total_cmp);
     amounts.into_iter().sum()
+}
+
+#[derive(Default)]
+struct Incoming {
+    settlement: Settlement,
+    hitters: BTreeSet<Entity>,
 }
 
 pub(super) fn merge<C, P>(
@@ -404,38 +414,34 @@ pub(super) fn merge<C, P>(
     tick: Tick,
     effects: &mut Effects<C, P>,
 ) -> Vec<Elimination> {
-    let mut vitals = BTreeMap::<ActorId, Vitals>::new();
+    let mut incoming = BTreeMap::<ActorId, Incoming>::new();
     for (target, effect) in effects.vitals.drain(..) {
         if !state.active(target) {
             continue;
         }
-        let target = vitals.entry(target).or_default();
+        let target = incoming.entry(target).or_default();
         match effect {
-            VitalEffect::Heal(n) => target.heal.push(n),
-            VitalEffect::Shield(n) => target.shield.push(n),
-            VitalEffect::Damage { source, amount } => {
-                target.damage.push(amount);
-                if amount > 0.0 {
-                    target.hitters.insert(source);
+            VitalEffect::Heal(n) => target.settlement.heal.push(n),
+            VitalEffect::Shield(n) => target.settlement.shield.push(n),
+            VitalEffect::Damage(damage) => {
+                target.settlement.add(damage);
+                if damage.amount > 0.0 {
+                    target.hitters.insert(damage.source);
                 }
             }
         }
     }
     let mut eliminated = Vec::new();
-    for (id, delta) in vitals {
+    for (id, delta) in incoming {
         let actor = state.actors.get_mut(&id).expect("active actor");
-        let damage = sum(delta.damage);
-        let shield = (actor.shield + sum(delta.shield)).min(actor.max_shield);
-        let hp = (actor.hp + sum(delta.heal)).min(actor.max_hp);
-        actor.shield = (shield - damage).max(0.0);
-        actor.hp = (hp - (damage - shield).max(0.0)).max(0.0);
+        actor.vitals.settle(&delta.settlement);
         if let Some(source) = ranked_hitter(seed, tick, AGGRESSION_CONTEST, id, &delta.hitters) {
             actor.aggression = Some(Aggression {
                 source,
                 expires_at: tick.saturating_add(AGGRESSION_DURATION),
             });
         }
-        if actor.hp == 0.0 {
+        if actor.vitals.depleted() {
             eliminated.push(Elimination {
                 actor: id,
                 hitters: delta.hitters,
@@ -542,8 +548,7 @@ pub(super) fn reward_kills(state: &mut State, inbound: &[Inbound], facts: &mut V
         };
         if let Some(record) = state.actors.get_mut(&actor) {
             record.level = record.level.saturating_add(1).min(4);
-            record.max_hp += 20.0;
-            record.hp = (record.hp + 45.0).min(record.max_hp);
+            record.vitals.grow(20.0, 45.0);
             record.deadlines.skill_ready_at = 0;
             facts.push(Fact::KillRewarded { actor });
         }
@@ -798,8 +803,7 @@ pub(super) fn sync(
         match arrival {
             ActorArrival::Respawn => {
                 record.respawn_at = None;
-                record.hp = record.max_hp;
-                record.shield = 0.0;
+                record.vitals.renew();
                 record.statuses.remove(&Status::Boost);
                 record.statuses.remove(&Status::Stun);
                 facts.push(Fact::Respawned { actor: id });

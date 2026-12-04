@@ -362,7 +362,7 @@ pub(super) fn hit<C, P>(effects: &mut Effects<C, P>, source: Entity, target: Act
     effects.facts.push(Fact::Hit { source, target });
     effects
         .vitals
-        .push((target, VitalEffect::Damage { source, amount }));
+        .push((target, VitalEffect::direct(source, amount)));
 }
 
 impl Mechanics for Combat {

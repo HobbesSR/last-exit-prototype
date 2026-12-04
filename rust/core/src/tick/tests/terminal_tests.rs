@@ -144,7 +144,14 @@ fn spending_the_last_slot_or_losing_the_last_contestant_ends_the_match_early() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 30.0);
     add_actor(&mut scenario, B, -40.0);
-    scenario.state.actors.get_mut(&A).unwrap().hp = 5.0;
+    scenario
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .vitals
+        .health
+        .current = 5.0;
     scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
     let mut game = scenario.start(50, 100);
     submit(

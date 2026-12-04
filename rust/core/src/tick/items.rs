@@ -239,8 +239,8 @@ impl ItemRules {
             && let EquipmentKind::Stack { kind, count } = item.equipment.kind
             && count > 0
             && match kind {
-                Utility::Medkit => actor.hp < actor.max_hp,
-                Utility::Shield => actor.shield < actor.max_shield,
+                Utility::Medkit => actor.vitals.health.short(),
+                Utility::Shield => actor.vitals.shield.short(),
             }
         {
             inventory.use_utility(slot as usize, kind, count);

@@ -129,7 +129,7 @@ fn a_killed_claimant_cannot_take_loot_and_death_drops_enter_on_the_next_tick() {
     add_actor(&mut scenario, C, 50.0);
     add_actor(&mut scenario, B, 0.0);
     let victim = scenario.state.actors.get_mut(&A).unwrap();
-    victim.hp = 10.0;
+    victim.vitals.health.current = 10.0;
     scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
     equip(&mut scenario, A, 0, 30, cell(80));
     let item = ItemId(17);
@@ -746,7 +746,7 @@ fn bodiless_death_drops_keep_value_and_are_claimable_next_tick() {
     add_actor(&mut scenario, B, -20.0);
     scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
     let victim = scenario.state.actors.get_mut(&A).unwrap();
-    victim.hp = 6.0;
+    victim.vitals.health.current = 6.0;
     victim.inventory.reserves = [5, 0, 0];
     equip(&mut scenario, A, 0, 20, cell(80));
     let mut game = scenario.start(21, 10);
@@ -814,7 +814,14 @@ fn a_utility_charge_is_spent_before_damage_and_heal_merge() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 20.0);
     add_actor(&mut scenario, B, 0.0);
-    scenario.state.actors.get_mut(&A).unwrap().hp = 10.0;
+    scenario
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .vitals
+        .health
+        .current = 10.0;
     scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
     equip(&mut scenario, A, 0, 10, stack(1));
     let mut game = scenario.start(50, 10);
@@ -853,7 +860,7 @@ fn a_utility_charge_is_spent_before_damage_and_heal_merge() {
         }
     ));
     assert!(game.state().active(A));
-    assert_eq!(game.state().actors[&A].hp, 21.0);
+    assert_eq!(game.state().actors[&A].vitals.health.current, 21.0);
     assert!(game.state().actors[&A].inventory.selected_item().is_none());
 }
 
@@ -1055,7 +1062,7 @@ fn death_drops_every_reserve_family_and_the_magazines_and_ends_a_reload() {
     add_actor(&mut scenario, B, -20.0);
     scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
     let victim = scenario.state.actors.get_mut(&A).unwrap();
-    victim.hp = 6.0;
+    victim.vitals.health.current = 6.0;
     victim.inventory.reserves = [40, 0, 9];
     equip(&mut scenario, A, 0, 20, pistol(7));
     equip(&mut scenario, A, 1, 21, rifle(3));

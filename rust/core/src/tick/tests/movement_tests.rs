@@ -250,13 +250,7 @@ fn hook_outcome_uses_committed_endpoints_after_elimination_or_relocation() {
     for reason in [HookRelease::EndpointGone, HookRelease::Relocated] {
         let rules = match reason {
             HookRelease::EndpointGone => Rules(|_, _| TestEffects {
-                vitals: vec![(
-                    A,
-                    VitalEffect::Damage {
-                        source: Entity::Actor(B),
-                        amount: 100.0,
-                    },
-                )],
+                vitals: vec![(A, VitalEffect::direct(Entity::Actor(B), 100.0))],
                 new_hooks: [(
                     B,
                     Hook {

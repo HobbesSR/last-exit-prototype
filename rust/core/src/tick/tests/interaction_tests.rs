@@ -231,7 +231,14 @@ fn closest_surviving_extraction_claimant_gets_the_last_slot() {
         add_actor(&mut scenario, A, 10.0);
         add_actor(&mut scenario, C, 30.0);
         add_actor(&mut scenario, B, -40.0);
-        scenario.state.actors.get_mut(&A).unwrap().hp = if lethal { 10.0 } else { 90.0 };
+        scenario
+            .state
+            .actors
+            .get_mut(&A)
+            .unwrap()
+            .vitals
+            .health
+            .current = if lethal { 10.0 } else { 90.0 };
         scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
         cell(&mut scenario, A, 10, 100);
         cell(&mut scenario, C, 11, 100);
@@ -852,7 +859,10 @@ fn stun_interrupts_a_channel_but_damage_does_not() {
         },
     );
     let hit = game.step(&rules).unwrap();
-    assert!(game.state().actors[&A].hp < 100.0, "the strike landed");
+    assert!(
+        game.state().actors[&A].vitals.health.current < 100.0,
+        "the strike landed"
+    );
     assert!(!has(&hit, Fact::ChannelStopped { actor: A, target }));
     assert!(game.state().actors[&A].channel.is_some());
 }

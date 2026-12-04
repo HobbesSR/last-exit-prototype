@@ -27,6 +27,7 @@ mod rewind;
 mod solve;
 mod state;
 mod sweep;
+mod vitals;
 
 pub use apply::{
     ActorArrival, Commit, Effects, Elimination, Event, EventPoint, Fact, HookRelease, Lifecycle,
@@ -63,6 +64,7 @@ pub use solve::{
     Tether,
 };
 pub use state::*;
+pub use vitals::{Damage, DamageKind, Pool, Vitals};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

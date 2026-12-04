@@ -163,7 +163,7 @@ impl EquipmentIntent {
             cell: None,
             inventory: actor.inventory,
             selected: None,
-            hp: actor.hp,
+            hp: actor.vitals.health.current,
         };
         view.cell = actor
             .inventory
@@ -180,11 +180,11 @@ impl EquipmentIntent {
                 EquipmentKind::Stack {
                     kind: Utility::Medkit,
                     ..
-                } => actor.hp < 65.0,
+                } => actor.vitals.health.current < 65.0,
                 EquipmentKind::Stack {
                     kind: Utility::Shield,
                     ..
-                } => actor.shield < 45.0,
+                } => actor.vitals.shield.current < 45.0,
                 _ => false,
             })
         });
@@ -216,15 +216,15 @@ impl EquipmentIntent {
             && let EquipmentKind::Stack { kind, count } = slots[utility].unwrap().equipment.kind
         {
             let applies = match kind {
-                Utility::Medkit => actor.hp < actor.max_hp,
-                Utility::Shield => actor.shield < actor.max_shield,
+                Utility::Medkit => actor.vitals.health.short(),
+                Utility::Shield => actor.vitals.shield.short(),
             };
             if applies {
                 view.input.utility_slot = Some(utility as u8);
                 if kind == Utility::Medkit {
                     view.hp = (view.hp
                         + ctx.rules.items.catalogue.consumable(Utility::Medkit).amount)
-                        .min(actor.max_hp);
+                        .min(actor.vitals.health.max);
                 }
                 if count <= 1 {
                     view.inventory.slots[utility] = None;
