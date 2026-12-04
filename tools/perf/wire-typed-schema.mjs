@@ -11,7 +11,7 @@
 // { enumMap: { key: TABLE, value: T } }, { union: { variant: Record } } (discriminated by `kind`).
 
 export const SCALE = 40;
-export const SLICE_STATE = ['version', 'duration', 'cellChargeTicks', 'tick', 'phase', 'hazardX', 'slots', 'directed', 'contestantsActive',
+export const SLICE_STATE = ['version', 'duration', 'tick', 'phase', 'hazardX', 'slots', 'directed', 'contestantsActive',
   'physicsProfile', 'bodies', 'predictionMotor', 'predictionTethered', 'hookActive', 'self', 'players'];
 export function sliceMessage(message) {
   const state = {};
@@ -20,10 +20,10 @@ export function sliceMessage(message) {
 }
 
 const PHASE = { enum: 'PHASES' }, STATUS = { enum: 'PLAYER_STATUSES' };
-const STATE_TYPES = { version: 'str', duration: 'uint', cellChargeTicks: 'uint', tick: 'uint', phase: PHASE, hazardX: 'sint', slots: 'uint',
+const STATE_TYPES = { version: 'str', duration: 'uint', tick: 'uint', phase: PHASE, hazardX: 'sint', slots: 'uint',
   directed: 'bool', contestantsActive: 'uint', physicsProfile: 'str', bodies: { layer: 'Body' }, predictionMotor: 'Motor',
   predictionTethered: 'bool', hookActive: 'bool', self: 'Own', players: { list: 'Observed' } };
-const STATE_REQUIRED = ['version', 'duration', 'cellChargeTicks', 'tick', 'phase', 'hazardX', 'slots', 'directed', 'contestantsActive', 'players'];
+const STATE_REQUIRED = ['version', 'duration', 'tick', 'phase', 'hazardX', 'slots', 'directed', 'contestantsActive', 'players'];
 const OWN_TYPES = { x: 'exact', y: 'exact', hp: 'exact', maxHp: 'exact', shield: 'exact', keys: 'uint', weapon: 'uint', kills: 'uint', level: 'uint',
   status: STATUS, cooldown: 'exact', attackCd: 'exact', railCd: 'uint', cloak: 'uint', revealed: 'uint', boost: 'uint', stun: 'uint', heading: 'f64',
   lastSeq: 'sint', inputStalled: 'uint', inputMargin: 'sint', inventory: { list: { nullable: 'Item' } }, selectedSlot: 'uint',

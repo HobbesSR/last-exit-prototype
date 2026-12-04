@@ -52,7 +52,7 @@ function frozenShape(shape: BodyShape): Shape {
 /** A frame player's fields, in order. Absent optional fields are left out. */
 const PLAYER_ORDER = ['id', 'name', 'role', 'kit', 'bot', 'x', 'y', 'hp', 'maxHp', 'shield', 'keys', 'weapon', 'kills', 'level', 'status',
   'cooldown', 'attackCd', 'railCd', 'cloak', 'revealed', 'boost', 'stun', 'heading', 'input', 'lastSeq', 'seat', 'inventory', 'selectedSlot',
-  'reserves', 'inputStalled', 'inputMargin', 'inputLeadTicks', 'viewLagTicks', 'reload', 'charging', 'respawnAt', 'transit', 'aggressor',
+  'reserves', 'inputStalled', 'inputMargin', 'inputLeadTicks', 'viewLagTicks', 'reload', 'channel', 'respawnAt', 'transit', 'aggressor',
   'aggressionUntil'] as const;
 /** What a frame player takes from the roster and the receive boundary, not from the core. */
 const ROSTER = new Set(['name', 'role', 'kit', 'seat', 'lastSeq', 'inputStalled', 'inputMargin', 'inputLeadTicks']);
@@ -68,6 +68,8 @@ export interface FrameRecords {
   containers: { opened: boolean }[];
   traps: Trap[];
   slots: number;
+  /** Each exit's unclaimed slots, in the map's exit order. */
+  exitSlots: number[];
   hazardX: number;
 }
 
@@ -94,6 +96,8 @@ export class TickFrames {
   #gateList: GateState[] | null = null;
   readonly #opened: boolean[];
   #slots: number;
+  /** Replaced, never edited, when an exit's slots change, so frames may share it. */
+  #exitSlots: readonly number[];
   #hazardX: number;
   #phase: Game['phase'];
   /** Contestants the room stranded when it ended the match. */
@@ -162,6 +166,7 @@ export class TickFrames {
     this.#opened = ctx.ids.containerIds.map(() => false);
     for (const e of snap.state.containers ?? []) this.#opened[e.id] = e.container.opened;
     this.#slots = totalSlots(snap.state.exits, s.slots);
+    this.#exitSlots = Object.freeze(snap.state.exits.map(exit => exit.slots));
     this.#hazardX = snap.state.hazardX ?? s.hazardX;
     this.#phase = s.phase;
     this.#stage = { tick: snap.tick, serial: s.serial, effects: structuredClone(s.effects), events: structuredClone(s.events) };
@@ -204,7 +209,7 @@ export class TickFrames {
       this.#opened[e.id] = e.container.opened;
     }
     for (const e of c.traps) this.#traps[e.id] = e.trap;
-    if (c.exits.length) this.#slots = totalSlots(c.exits, this.#slots);
+    if (c.exits.length) { this.#slots = totalSlots(c.exits, this.#slots); this.#exitSlots = Object.freeze(c.exits.map(exit => exit.slots)); }
     if (c.hazardX !== null) this.#hazardX = c.hazardX;
     for (const gone of c.removed) {
       if (gone.kind === 'item') { const item = groundItem(ground, gone.id as ItemId); if (item) removeItem(ground, item); }
@@ -281,8 +286,8 @@ export class TickFrames {
     const drawn = (slot: number) => this.#records.has(`actor:${this.ctx.ids.actorAtSlot[slot]}`);
     const players = records.players.map((p, i) => ({ ...(drawn(i) ? omitBodyPose(p) : p), playerIdx: i as PlayerIdx }));
     const stage = this.#stage;
-    const frame = { version: s.version, duration: s.content.durationTicks, cellChargeTicks: s.content.cellChargeTicks, tick: this.#tick,
-      phase: this.#phase, hazardX: this.#hazardX, slots: this.#slots, serial: stage.serial, players, items, gates: this.#publishedGates(),
+    const frame = { version: s.version, duration: s.content.durationTicks, tick: this.#tick,
+      phase: this.#phase, hazardX: this.#hazardX, slots: this.#slots, exitSlots: this.#exitSlots, serial: stage.serial, players, items, gates: this.#publishedGates(),
       traps: records.traps, projectiles: records.projectiles, effects: stage.effects.map(e => ({ ...e })) as Effect[],
       events: structuredClone(stage.events) as GameEvent[], ...(this.#itemSerial !== undefined ? { itemSerial: this.#itemSerial } : {}),
       physicsProfile: presentation.physicsProfile, bodies: presentation.bodies, tethers: presentation.tethers, hookFlights: presentation.hookFlights,
@@ -345,7 +350,7 @@ export class TickFrames {
       gates: this.#gates.map(g => ({ ...g })),
       containers: this.#opened.map(opened => ({ opened })),
       traps: this.#trapBase.map((base, i) => this.#trap(base, this.#traps[i], tick)),
-      slots: this.#slots, hazardX: this.#hazardX,
+      slots: this.#slots, exitSlots: [...this.#exitSlots], hazardX: this.#hazardX,
     };
   }
 
@@ -364,7 +369,7 @@ export class TickFrames {
       gates: snap.state.gates.map(e => ({ open: e.gate.open, locked: e.gate.locked })),
       containers: ctx.ids.containerIds.map((_, i) => ({ opened: snap.state.containers?.find(e => e.id === i)?.container.opened ?? false })),
       traps: snap.state.traps.map(e => this.#trap(this.#trapBase[e.id]!, e.trap, tick)),
-      slots: totalSlots(snap.state.exits, this.#slots), hazardX: snap.state.hazardX ?? this.#hazardX,
+      slots: totalSlots(snap.state.exits, this.#slots), exitSlots: snap.state.exits.map(exit => exit.slots), hazardX: snap.state.hazardX ?? this.#hazardX,
     };
   }
 

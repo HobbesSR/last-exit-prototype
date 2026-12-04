@@ -14,10 +14,10 @@ const paths = {
 };
 /**
  * How a slot reads. `presentation` is the displayed match's content descriptor (shipped content when left
- * out; null when unknown) and `chargeTicks` the charge a cell needs, null when unavailable. Recorded
+ * out; null when unknown) Recorded
  * values win: a weapon's own ammo, even zero, before the content's default, and nothing is guessed.
  */
-export function slotPresentation(item, chargeTicks = SHIPPED_PRESENTATION.cellChargeTicks, presentation = SHIPPED_PRESENTATION) {
+export function slotPresentation(item, presentation = SHIPPED_PRESENTATION) {
   if (!item) return { name: 'Empty', glyph: '', count: '', key: 'empty' };
   const kind = item.weaponType || item.kind;
   const artKind = canonicalWeaponType(kind);
@@ -25,7 +25,7 @@ export function slotPresentation(item, chargeTicks = SHIPPED_PRESENTATION.cellCh
   const weapon = item.kind === 'weapon' ? weapons?.find(w => w.id === artKind) ?? weapons?.find(w => canonicalWeaponType(w.id) === artKind) : undefined;
   const name = item.kind === 'weapon' ? weapon?.name || kind : { med: 'Medkit', shield: 'Shield', cell: 'Power cell' }[kind] || kind;
   const count = item.kind === 'weapon' ? String(item.ammo ?? weapon?.ammo ?? UNAVAILABLE)
-    : item.kind === 'cell' ? chargeTicks > 0 ? `${Math.floor(item.charge / chargeTicks * 100)}%` : UNAVAILABLE : String(item.count);
+    : item.kind === 'cell' ? String(item.charge) : String(item.count);
   const art = pickupArt(item);
   const path = Object.hasOwn(paths, artKind) ? paths[artKind] : paths.cell;
   const glyph = art ? `<img class="slot-art" alt="" draggable="false" src="${art.url}">`

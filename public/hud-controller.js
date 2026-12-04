@@ -6,6 +6,7 @@ import { seesActor } from '/shared/view.ts';
 import { carriedCell, reserveForFamily, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { ammoArt } from './pickup-art.js';
 import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
+import { mapExits } from '/shared/map/world.ts';
 import { slotPresentation } from '/equipment-ui.js';
 import * as profiler from '/shared/profiler.ts';
 import { $, HZ, kitName, kitSkill, tickRate, time, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
@@ -145,10 +146,10 @@ export function createHUDController(actions) {
     // The waiting area before a match (#236) has no clock, objective, loadout or outcome to show.
     const waiting = state.phase === 'waiting';
     $('arena').classList.toggle('waiting', waiting);
-    if (waiting) { cancelDrag(); return; }
-    if (!me) { cancelDrag(); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
+    // A channel belongs to a live match's own player: a waiting frame or a view without one never shows its bar.
+    if (waiting) { cancelDrag(); setHidden($('channel-bar'), true); return; }
+    if (!me) { cancelDrag(); setHidden($('channel-bar'), true); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
     const duration = ticksOf(state.duration) ?? presentation?.durationTicks ?? null;
-    const chargeTicks = ticksOf(state.cellChargeTicks) ?? presentation?.cellChargeTicks ?? null;
     setText($('clock'), duration === null ? UNAVAILABLE : time(duration - state.tick, hz));
     setText($('slots'), state.slots);
     setText($('seed-label'), arenaMap.seed);
@@ -196,7 +197,7 @@ export function createHUDController(actions) {
         const toolSlot = slotCount === TOOL_LAYOUT_SLOT_COUNT && index === TOOL_SLOT;
         setHidden(button, index >= slotCount);
         button.classList.toggle('tool-slot', toolSlot);
-        const display = slotPresentation(item, chargeTicks, presentation);
+        const display = slotPresentation(item, presentation);
         // The tool slot shows its activation key, the gladiators' ability input (F-21), in place of a number.
         const itemKey = display.key + (toolSlot ? ':tool' : '');
         if (button.dataset.item !== itemKey) {
@@ -223,11 +224,18 @@ export function createHUDController(actions) {
         if (button.getAttribute('aria-pressed') !== ariaPressed) button.setAttribute('aria-pressed', ariaPressed);
       }
       setHidden($('objective'), gladiator || !isPlay);
-      const charge = chargeTicks === null ? UNAVAILABLE : `${Math.floor((cell?.charge ?? 0) / chargeTicks * 100)}%`;
-      setText($('objective'), !cell ? 'EXPLORE FOR A POWER CELL · requires one inventory slot'
-        : chargeTicks !== null && cell.charge >= chargeTicks ? 'CELL CHARGED · bring it to the escape pods · E to escape'
-        : me.charging ? `CHARGING ${charge} · stay still`
-        : `CELL ${charge} · find a charging station · E to charge`);
+      // Batteries count in whole charges (17.8); a channel in progress is the player's own and shows its share done.
+      const channel = me.channel, span = channel ? channel.until - channel.started : 0;
+      const progress = channel ? Math.max(0, Math.min(1, span > 0 ? (state.tick - channel.started) / span : 1)) : 0;
+      const percent = Math.floor(progress * 100);
+      const charges = (me.inventory ?? []).reduce((sum, item) => sum + (item?.kind === 'cell' ? item.charge : 0), 0);
+      setText($('objective'), channel ? `${channel.exit === undefined ? 'CHARGING' : 'ESCAPING'} ${percent}% · hold still`
+        : !cell ? 'EXPLORE FOR A POWER CELL · requires one inventory slot'
+        : charges <= 0 ? 'BATTERY EMPTY · find a charging station · E to charge'
+        : `BATTERY ${charges} CHARGE${charges === 1 ? '' : 'S'} · reach an exit · E to escape`);
+      const bar = $('channel-bar');
+      setHidden(bar, !channel || gladiator || !isPlay);
+      if (channel) { const w = `${percent}%`; if (bar.firstElementChild.style.width !== w) bar.firstElementChild.style.width = w; }
       
       const portraitSrc = `/assets/${gladiator ? 'warden' : 'contestant'}.svg`;
       if ($('portrait').getAttribute('src') !== portraitSrc) $('portrait').src = portraitSrc;
@@ -409,11 +417,15 @@ export function createHUDController(actions) {
       c.beginPath(); c.arc(cue.x * sx, cue.y * sy, 3 + 5 * (1 - fade), 0, Math.PI * 2); c.stroke();
       c.globalAlpha = 1; c.lineWidth = 1;
     }
-    if (arenaMap.exit) {
-      if (!isContestant || isFeatureDiscovered(memory, arenaMap, arenaMap.exit)) {
-        c.strokeStyle = cols.exit; c.strokeRect(arenaMap.exit.x * sx - 3, arenaMap.exit.y * sy - 4, 6, 8);
-      }
-    }
+    // Each exit is its own feature to discover; a spent one (no slots left) is dimmed and crossed.
+    mapExits(arenaMap).forEach((exit, i) => {
+      if (isContestant && !isFeatureDiscovered(memory, arenaMap, exit)) return;
+      // Spent as the world view shows it (fogged: seen; otherwise the truth), so the two never disagree.
+      const x = exit.x * sx, y = exit.y * sy, spent = visibility?.spentExits ? visibility.spentExits[i] === true : state.exitSlots?.[i] === 0;
+      c.strokeStyle = cols.exit; if (spent) c.globalAlpha = 0.45;
+      c.strokeRect(x - 3, y - 4, 6, 8);
+      if (spent) { c.beginPath(); c.moveTo(x - 4, y - 5); c.lineTo(x + 4, y + 5); c.moveTo(x + 4, y - 5); c.lineTo(x - 4, y + 5); c.stroke(); c.globalAlpha = 1; }
+    });
   }
   /** The interact button: the last render's label and tip, or the case hint when the arena reports one and nothing outranks it. */
   function showInteract() {

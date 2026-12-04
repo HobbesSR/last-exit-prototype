@@ -27,7 +27,6 @@ export const KEPT_EVENTS = 6;
 // retained content literals nor any match already created.
 const shipped = defaultContent();
 export const DURATION: Tick = shipped.durationTicks;
-export const CELL_CHARGE_TICKS: Tick = shipped.cellChargeTicks;
 export const GLADIATOR_RESPAWN_TICKS: Tick = shipped.gladiatorRespawnTicks;
 export const HAZARD_GRACE_TICKS: Tick = shipped.hazardGraceTicks;
 export const KITS: MatchContent['kits'] = structuredClone(shipped.kits);

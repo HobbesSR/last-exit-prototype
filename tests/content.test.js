@@ -7,7 +7,7 @@ import { changeSeat } from '../shared/simulation/state.ts';
 import { actorBaseTint, CONTESTANT_IDENTITY_COLORS } from '../public/appearance.js';
 import { defaultContent, contentById, CONTENT_ID } from '../shared/simulation/content.ts';
 import { WEAPONS } from '../shared/equipment.ts';
-import { KITS, DURATION, CELL_CHARGE_TICKS, GLADIATOR_RESPAWN_TICKS, HAZARD_GRACE_TICKS } from '../shared/simulation/rules.ts';
+import { KITS, DURATION, GLADIATOR_RESPAWN_TICKS, HAZARD_GRACE_TICKS } from '../shared/simulation/rules.ts';
 import { openField } from './helpers/arena.js';
 import { generatedMap } from './helpers/room-harness.js';
 import { now, stagePhysics } from './helpers/scenario.js';
@@ -57,7 +57,7 @@ test('compatibility exports are detached copies of the shipped tables', () => {
   const shipped = defaultContent();
   assert.deepEqual(WEAPONS, shipped.weapons);
   assert.deepEqual(KITS, shipped.kits);
-  assert.deepEqual([DURATION, CELL_CHARGE_TICKS, GLADIATOR_RESPAWN_TICKS, HAZARD_GRACE_TICKS], [shipped.durationTicks, shipped.cellChargeTicks, shipped.gladiatorRespawnTicks, shipped.hazardGraceTicks]);
+  assert.deepEqual([DURATION, GLADIATOR_RESPAWN_TICKS, HAZARD_GRACE_TICKS], [shipped.durationTicks, shipped.gladiatorRespawnTicks, shipped.hazardGraceTicks]);
   assert.ok(!Object.isFrozen(WEAPONS.shotgun.spread), 'standalone callers may still edit them');
   const existing = game();
   const saved = structuredClone({ WEAPONS, KITS });
@@ -160,8 +160,7 @@ test('content stays out of every frame, and is named once instead', async t => {
   // The frame records the values it was played with, read from the match's own content. A view does not repeat
   // them: a client has them from the content descriptor its welcome names (24.3 proposal 3).
   assert.equal(frame.duration, s.content.durationTicks);
-  assert.equal(frame.cellChargeTicks, s.content.cellChargeTicks);
-  for (const field of ['version', 'duration', 'cellChargeTicks']) assert.equal(Object.hasOwn(view, field), false, field);
+  for (const field of ['version', 'duration']) assert.equal(Object.hasOwn(view, field), false, field);
 });
 
 test('a kit is validated against the match content rather than the shipped table', () => {

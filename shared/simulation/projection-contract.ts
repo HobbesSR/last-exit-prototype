@@ -38,14 +38,14 @@ const projection = (fields: string, ids?: Readonly<Record<string, WireIdDomain>>
   };
 };
 // Exported so a wire schema reads its field lists from these declarations, not a second list (24.1).
-// Match constants (`version`, `duration`, `cellChargeTicks`) stay in snapshots and recordings, but not in frames:
+// Match constants (`version`, `duration`) stay in snapshots and recordings, but not in frames:
 // a client has them from its welcome or ready, and the content descriptor (24.3 proposal 3, #1131).
-export const FRAME_FIELDS = 'tick phase hazardX slots';
+export const FRAME_FIELDS = 'tick phase hazardX slots exitSlots';
 export const frameFields = projection(FRAME_FIELDS);
 /** The viewer's own fields apart from the pose, which an actor with a body carries there only (24.4). */
-export const OWN_STATE_FIELDS = 'hp maxHp shield keys weapon kills level status cooldown railCd cloak revealed boost stun heading lastSeq inputStalled inputMargin inventory selectedSlot reserves reload charging respawnAt discovered';
+export const OWN_STATE_FIELDS = 'hp maxHp shield keys weapon kills level status cooldown railCd cloak revealed boost stun heading lastSeq inputStalled inputMargin inventory selectedSlot reserves reload channel respawnAt discovered';
 /** Optional own fields the engine holds as `null` for none; a projection omits them instead (24.3 proposal 6). */
-const ABSENT_WHEN_NONE = ['reload', 'charging', 'respawnAt'] as const;
+const ABSENT_WHEN_NONE = ['reload', 'channel', 'respawnAt'] as const;
 export const OWN_FIELDS = `x y ${OWN_STATE_FIELDS}`;
 const ownFields = projection(OWN_FIELDS);
 // An actor with a body carries its pose there only (24.4): built without it rather than copied again (#1163).

@@ -60,13 +60,13 @@ infers an encoding from a failed decode.
 
 Stage 3 of #1131 applied [24.3](24.3-wire-data-model.md)'s proposals 3, 6 and 8, with Corey's decision on the
 rest of 8 ([17.4](17.4-live-service.md) #17). Snapshots and recordings are unchanged.
-- **Constants once.** No frame carries `version`, `duration`, `cellChargeTicks`, `physicsProfile` or
-  `predictionMotor`.
+- **Constants once.** No frame carries `version`, `duration`, `physicsProfile` or
+  `predictionMotor`. (`cellChargeTicks` left snapshots, frames and the descriptor in #1538: a battery holds whole charges.)
   - `welcome` and `ready` carry the map's `constants`, `{ physicsProfile, predictionMotor }`, or null with no
-    map; the content descriptor already names duration and charge time.
+    map; the content descriptor already names duration.
   - The client's normalizer (`envelope`, `withMatchConstants` in `shared/relational-frame.ts`) puts the profile
     back on a frame with bodies and the motor on one with `self`, so readers see the frames they did.
-- **One "none".** Own `reload`, `charging` and `respawnAt` are absent for none, never `null`. Inventory slots stay
+- **One "none".** Own `reload`, `channel` and `respawnAt` are absent for none, never `null`. Inventory slots stay
   positional, `null` when empty.
 - **No unread fields.** `directed` left, since the client knows how it joined. So did own `cell`, `nodeId` and
   `attackCd`, body `omega` and `sleeping`, and item `droppedBy`, `pickupAfter`, `nodeId`, `instanceId` and

@@ -43,6 +43,16 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 31: per-exit slots and channels in stored frames (#1538)
+
+A room stores the frames it projects, so #1538's client step changes the stored frame shape and takes schema 31
+(`EXIT_SLOTS_SCHEMA`). A frame carries each exit's `exitSlots`, a player carries `channel` (its target, `started` and
+`until`) in place of `charging`, and `cellChargeTicks` is gone. Replay reconstruction translates a schema 30 opening
+frame before comparing it: it drops `cellChargeTicks`, sets each exit to the content's full slots and reads a null
+`charging` as a null `channel`. Nobody channels at tick zero, so a stored held charge is left as it was and reported.
+Later ticks verify the inbound queue only, so a schema 30 archive still verifies. Its stored frames still play, but
+they carry no per-exit counts and no channel: playback shows every exit open and no channel bar.
+
 ## Schema 30: channels and the exit list (#1538)
 
 Schema 30 records an actor's channel instead of its charging state, battery charges as whole charges, and a list of
@@ -537,7 +547,7 @@ A reader resolves display metadata with `resolveRecordingPresentation` in
 `shared/presentation.ts`, in order: a valid embedded descriptor naming the
 header's `contentId` (even content this build does not ship); the retained
 descriptor of a known shipped id; otherwise none (`source: 'unknown'`, shown as raw ids and unavailable values).
-Present frame values (ammo, `duration`, `cellChargeTicks`) beat all of these.
+Present frame values (ammo, `duration`) beat all of these.
 An unusable or missing descriptor never makes a playable schema 10+ archive a format error;
 `recordingFit` alone decides that.
 

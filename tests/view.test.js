@@ -1,7 +1,7 @@
 import { roofAtPoint, roofConcealsPoint, pointVisibility } from './helpers/fog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roofGroups, roofOverhang, roofCellBorders, roofRevealed, stepRoofAlpha, openingDistance, buildingOpenings, ROOF_REVEAL_RANGE, ROOF_FADE_MS, ROOF_OVERHANG, playerZoom, markerScale, labelScale, seesActor, revealsActor, viewBounds, viewRadius, observeGates, POTENTIAL_RADIUS, MAX_VIEW_WIDTH, MAX_VIEW_HEIGHT, LABEL_SCREEN_PX, LABEL_FONT_PX, MARKER_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM } from '../shared/view.ts';
+import { roofGroups, roofOverhang, roofCellBorders, roofRevealed, stepRoofAlpha, openingDistance, buildingOpenings, ROOF_REVEAL_RANGE, ROOF_FADE_MS, ROOF_OVERHANG, playerZoom, markerScale, labelScale, seesActor, revealsActor, viewBounds, viewRadius, observeGates, observeExits, POTENTIAL_RADIUS, MAX_VIEW_WIDTH, MAX_VIEW_HEIGHT, LABEL_SCREEN_PX, LABEL_FONT_PX, MARKER_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM } from '../shared/view.ts';
 import { FOG_LIT, initCoreSight } from '../shared/sight-core.ts';
 import { readArena } from '../tools/room-arena.mjs';
 import { hypot } from '../shared/math.ts';
@@ -19,6 +19,19 @@ test('full viewport corners are visible across supported sizes and zooms within 
     const corners = [bounds.x, bounds.x + bounds.width].flatMap(x => [bounds.y, bounds.y + bounds.height].map(y => ({ x, y })));
     assert.ok(fogPoints({ buildings: [] }, eye, corners, polygon).flags.every(flag => flag === FOG_LIT));
   }
+});
+
+test('an exit is known spent only once seen spent, and keeps what was seen while out of sight', () => {
+  const exits = [{ x: 0, y: 0 }, { x: 100, y: 0 }], memory = new Map();
+  let lit = new Set(['0']);
+  const sees = x => lit.has(String(x));
+  observeExits(exits, [0, 0], sees, memory);
+  assert.deepEqual([...memory], [[0, true]], 'only the lit exit is learned');
+  lit = new Set(['100']);
+  observeExits(exits, [1, 0], sees, memory);
+  assert.deepEqual([...memory], [[0, true], [1, true]], 'an unseen exit keeps what was seen there');
+  observeExits(exits, undefined, () => true, memory);
+  assert.deepEqual([...memory], [[0, false], [1, false]], 'a frame without counts shows nothing spent');
 });
 
 test('doors retain observed state through unseen changes, then refresh when seen', () => {

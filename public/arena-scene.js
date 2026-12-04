@@ -1,6 +1,7 @@
 import { bodyRelations } from '../shared/relational-frame.ts';
 import { sweptClear } from '/shared/movement.ts';
-import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, previewGateViews, rememberGates, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
+import { mapExits } from '/shared/map/world.ts';
+import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, observeExits, previewGateViews, rememberGates, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
 import { bodyRadius } from '/shared/physics/presentation-geometry.ts';
 import { observe, start, stop, count, frame as endProfileFrame } from '/shared/profiler.ts';
 import { noteFrame } from '/diagnostics.js';
@@ -13,7 +14,7 @@ import { recordStatic } from './static-drawing.js';
 import { PICKUP_ART, PickupImages } from './pickup-art.js';
 import {
   FrameView, fadeRoofs, visibleBodies, openableCase, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
-  drawSensors, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
+  drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
 
 // Eye settling time constant, chosen to match the previous `delta / 40` at 60 Hz.
@@ -112,7 +113,7 @@ export function makeArenaScene(api) {
     buildMap() {
       const map = api.map();
       if (!map?.obstacles) return;
-      this.gateMemory = new Map(); this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
+      this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => a.container.destroy()); this.actors.clear();
       this.pickupImages.reset();
@@ -179,7 +180,7 @@ export function makeArenaScene(api) {
     /** Drop the smoothed eye and the old subject's gate memory, so the next frame cuts to a new subject. */
     cutTo() {
       this.eye = null; this.view.setSight(null);
-      this.gateMemory?.clear(); this.rememberedGates = []; this.vision?.clear(); this.updateCamera();
+      this.gateMemory?.clear(); this.exitMemory?.clear(); this.rememberedGates = []; this.vision?.clear(); this.updateCamera();
     }
     updateCamera() {
       const state = api.state(), map = api.map(); if (!state || !map) return;
@@ -358,6 +359,8 @@ export function makeArenaScene(api) {
         ...(state.bodies ?? []),
         ...state.items.map(item => itemBodies.get(item.id) ?? item),
         ...(state.hookFlights ?? []), ...(state.traps ?? []), ...this.shots, ...state.effects,
+        // Each exit's pad: whether it is lit decides if a fogged view learns that it is spent (15).
+        ...mapExits(map),
       ] : [];
       const directed = api.directed();
       const ease = 1 - Math.exp(-(rawDelta ?? delta) / 250);
@@ -370,6 +373,11 @@ export function makeArenaScene(api) {
       const baseZoom = playerZoom(this.scale.width, this.scale.height);
       const zoom = blend => directed ? camera.zoom : baseZoom * (1 + (INSIDE_ZOOM - 1) * blend);
       const roof = this.updateSight(state, map, eye, fogged, [zoom(outdoor), zoom(indoor)], points);
+      // Which exits this view shows spent, settled once before the minimap and the world draw it (15, 29.4): a fogged
+      // view what it has seen, learned from this frame's sight first; an unfogged view the truth.
+      const exits = mapExits(map);
+      if (fogged) observeExits(exits, state.exitSlots, view.lit, this.exitMemory);
+      this.spentExits = exits.map((_, i) => fogged ? this.exitMemory.get(i) === true : state.exitSlots?.[i] === 0);
       this.insideBlend = !directed && roof ? indoor : outdoor;
       if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
       view.setCamera(this.cameraView(), camera.width, camera.height);
@@ -409,6 +417,7 @@ export function makeArenaScene(api) {
       drawItems(g, foreground, state.items, itemBodies, view, this.pickupImages);
       this.pickupImages.end();
       drawSensors(fixed, map.sensors, view);
+      drawExits(fixed, mapExits(map), this.spentExits, view);
       drawTraps(foreground, state.traps || [], view);
       drawShots(foreground, this.shots, view);
       drawEffects(foreground, state.effects, view);

@@ -39,7 +39,6 @@ export function describeContent(content: MatchContent): ContentPresentation {
     kits: KITS.filter(id => Object.hasOwn(content.kits, id)).map(id => ({ id, name: content.kits[id].name, skill: content.kits[id].skill, color: content.kits[id].color })),
     capacity: { contestant: content.roster.contestants.length, gladiator: content.roster.gladiators.length },
     durationTicks: content.durationTicks,
-    cellChargeTicks: content.cellChargeTicks,
     actorGeometry: copyGeometry(content.actorPhysics.geometry),
   });
 }
@@ -86,13 +85,13 @@ export function readPresentation(value: unknown, expectedContentId?: string): Co
   const kits = entries(value.kits, e => typeof e.name === 'string' && typeof e.skill === 'string' ? { name: e.name, skill: e.skill, ...(count(e.color) ? { color: e.color as number } : {}) } : null);
   const capacity = value.capacity;
   if (!weapons || !kits || !record(capacity) || !count(capacity.contestant) || !count(capacity.gladiator)) return null;
-  if (!positive(value.durationTicks) || !positive(value.cellChargeTicks)) return null;
+  if (!positive(value.durationTicks)) return null;
   const actorGeometry = Object.hasOwn(value, 'actorGeometry') ? readGeometry(value.actorGeometry) : undefined;
   if (actorGeometry === null) return null;
   return freeze({
     contentId: value.contentId, weapons, kits,
     capacity: { contestant: capacity.contestant, gladiator: capacity.gladiator },
-    durationTicks: value.durationTicks, cellChargeTicks: value.cellChargeTicks,
+    durationTicks: value.durationTicks,
     ...(actorGeometry ? { actorGeometry } : {}),
   });
 }

@@ -79,6 +79,11 @@ export type ItemLabel = Brand<string, 'ItemLabel'>;
 export type ItemKey = ItemId | ItemLabel;
 export type StationId = Brand<string, 'StationId'>;
 export type ChargerId = Brand<string, 'ChargerId'>;
+/**
+ * A channel in progress (F-22, 17.8 LR12): at a charger by its id, or at an exit by its index in the map's exit list
+ * (`mapExits`). It began on `started` and completes on `until` unless movement or a stun interrupts it.
+ */
+export type PlayerChannel = ({ station: ChargerId; exit?: undefined } | { exit: number; station?: undefined }) & { started: Tick; until: Tick };
 export type SensorId = Brand<string, 'SensorId'>;
 export type TrapId = Brand<string, 'TrapId'>;
 /** A loot container's stable map ID; its contents are keyed by it (F-24). */
@@ -234,7 +239,6 @@ export interface MatchContent {
   kits: Record<Kit, KitSpec>;
   traps: TrapContent;
   durationTicks: Tick;
-  cellChargeTicks: Tick;
   /** How long a charge or an escape channel must hold before it completes; movement or a stun loses its progress (17.8 LR12). */
   channelTicks: Tick;
   /** Escape slots at each exit (17.8 LR11). */
@@ -293,7 +297,6 @@ export interface ContentPresentation {
   kits: { id: string; name: string; skill: string; color?: number | undefined }[];
   capacity: { contestant: number; gladiator: number };
   durationTicks: Tick;
-  cellChargeTicks: Tick;
 }
 
 /** Where a recording's display metadata came from; `presentation` is null for unknown content. */
@@ -801,8 +804,8 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   reload?: { slot: SlotIndex; instanceId: I; until: Tick } | null | undefined;
   /** Remaining bot route in world points, for content that plans over free-space tiles (22.6). */
   route?: Vec2[] | undefined;
-  /** The charger being used, or null when not charging. */
-  charging?: ChargerId | null | undefined;
+  /** The channel the player holds (F-22), or null for none: absent from a projection when none. */
+  channel?: PlayerChannel | null | undefined;
   respawnAt?: Tick | null | undefined;
   /** Where a gladiator in transit lands, and on which tick (#692); present only while `status` is `transit`. */
   transit?: { to: StationId; arriveAt: Tick } | undefined;
@@ -954,13 +957,14 @@ export interface Snapshot<I extends ItemKey = ItemId> {
   physics?: import('./physics/types.ts').PhysicsGameplayState;
   version: string;
   duration: Tick;
-  cellChargeTicks: Tick;
   tick: Tick;
   phase: Phase;
   /** The old tick's match RNG. A frame on the new tick's path has none (27.2 "Frames (3d.3)"), since that tick keeps none. */
   rng?: number;
   hazardX: World;
   slots: number;
+  /** Each exit's unclaimed slots, in the map's exit order (`mapExits`): an exit at 0 is spent (17.8 LR11). */
+  exitSlots: number[];
   serial: Serial;
   players: Array<Omit<Player<I>, 'x' | 'y'> & { playerIdx: PlayerIdx; x?: number; y?: number }>;
   items: SnapshotItem<I>[];

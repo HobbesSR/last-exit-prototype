@@ -7,6 +7,7 @@ import { lineClear, VISION } from '../sight.ts';
 import { POTENTIAL_RADIUS } from '../view.ts';
 import { distance } from './geometry.ts';
 import { start, stop } from '../profiler.ts';
+import { mapExits } from '../map/world.ts';
 import { OBSERVED, frameFields, ownPlayerFields, itemFields, trapFields, projectileFields, effectFields, eventFields } from './projection-contract.ts';
 import type { Effect, Game, Gate, GateState, GateIdx, GroundItem, HeardCue, ItemKey, Player, PlayerId, PlayerIdx, Projectile, Projected, Snapshot, Tick, Trap, Vec2, World } from '../types.ts';
 import { publishItems, framedItems, shareItemPublication } from './ground-items.ts';
@@ -234,7 +235,7 @@ function frameOf(s: Game, captured: FramePresentation | undefined): Snapshot {
     start('sim.snapshot.clone');
     // The ground and gate lists are shared, not cloned: their records are frozen and replaced when they change.
     // The physics state and its presentation are already the frame's own, apart from frozen shared records.
-    const frame: Snapshot = structuredClone({ version: s.version, duration: s.content.durationTicks, cellChargeTicks: s.content.cellChargeTicks, tick: s.tick, phase: s.phase, rng: s.rng, hazardX: s.hazardX, slots: s.slots, serial: s.serial, players: s.players, items: null, gates: null, traps: s.traps, projectiles: s.projectiles, effects: s.effects, events: s.events, ...(s.itemSerial !== undefined ? { itemSerial: s.itemSerial, scatterSerial: s.scatterSerial } : {}) }) as unknown as Snapshot;
+    const frame: Snapshot = structuredClone({ version: s.version, duration: s.content.durationTicks, tick: s.tick, phase: s.phase, rng: s.rng, hazardX: s.hazardX, slots: s.slots, exitSlots: mapExits(s.map).map(() => s.content.exitSlots), serial: s.serial, players: s.players, items: null, gates: null, traps: s.traps, projectiles: s.projectiles, effects: s.effects, events: s.events, ...(s.itemSerial !== undefined ? { itemSerial: s.itemSerial, scatterSerial: s.scatterSerial } : {}) }) as unknown as Snapshot;
     frame.items = compactItems(ground, captured?.bodies);
     shareItemPublication(ground, frame.items);
     const actors = bodyRelations(captured?.bodies);

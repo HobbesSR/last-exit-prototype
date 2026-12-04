@@ -81,9 +81,6 @@ const CONTENT_6: MatchContent = {
     spider: { leash: 360, acquire: 240, step: 5, grapple: 150, cooldown: 50, stun: 30, damage: 10 },
   },
   durationTicks: 600 * 20,
-  // Display only since channels replaced charging by ticks (#1538): the charge the HUD shows as full, the shipped
-  // battery's capacity, until the client step shows charges directly.
-  cellChargeTicks: SHIPPED_ITEMS.cell.capacity,
   channelTicks: 60,
   exitSlots: 1,
   gladiatorRespawnTicks: 20 * 20,

@@ -5,7 +5,7 @@ import { bodyKey } from './tick-codec.ts';
 import type { Actor, CarriedItem, Discontinuity, Equipment, Fact, GroundItem as CoreGround, Loot, MadeEffect, Point, Projectile as CoreProjectile,
   Tick, Trap as CoreTrap, Window } from './tick-codec.ts';
 import type { MatchIds, TickMatch } from './tick-match.ts';
-import type { BodyId, EventParticipant, Game, GroundItem, InventoryItem, Player, PlayerStatus, Projectile, Trap } from '../types.ts';
+import type { BodyId, EventParticipant, Game, GroundItem, InventoryItem, Player, PlayerChannel, PlayerStatus, Projectile, Trap } from '../types.ts';
 
 // The one mapping from the core's records to the records Node's frames hold (docs/27.2 "Frames"): actors to player
 // fields, ground and carried items, traps and projectiles, T's facts to effects and events, and bodies' lifetimes. Pure
@@ -34,6 +34,8 @@ export interface Context {
   grid: { cols: number; rows: number };
   /** Whether the content keeps discovery. Off, contestants keep no memory, as the old game attaches none. */
   discovery: boolean;
+  /** How long a channel holds before it completes (`MatchContent.channelTicks`). */
+  channelTicks: Tick;
 }
 
 /** The context of a match set up from `s`, read from the game as the loader left it, before the first step. */
@@ -42,7 +44,7 @@ export function contextOf(s: Game, match: TickMatch): Context {
   for (const item of s.items) metadata.set(item.id, { nodeId: item.nodeId, tier: item.tier });
   const shapes = new Map(s.players.map((p, slot) => [match.ids.actorAtSlot[slot]!, { inventorySlots: p.inventory?.length ?? 0, reserves: p.reserves !== undefined }] as const));
   return { ids: match.ids, metadata, shapes, grid: discoveryGrid(s.map),
-    discovery: s.content.discovery === true };
+    discovery: s.content.discovery === true, channelTicks: s.content.channelTicks };
 }
 
 export const remaining = (deadline: Tick, tick: Tick): Tick => Math.max(0, deadline - tick);
@@ -103,14 +105,21 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   if (shape.reserves) p.reserves = { pistol: inv.reserves[0], automatic: inv.reserves[1], shotgun: inv.reserves[2] };
   p.keys = inv.keys;
   p.reload = inv.reload ? { slot: inv.reload.slot, instanceId: inv.reload.item as never, until: inv.reload.readyAt } : null;
-  const station = a.channel?.target.kind === 'station' ? ids.stations[a.channel.target.id] : undefined;
-  p.charging = station?.kind === 'charging' ? station.id : null;
+  p.channel = channelOf(ctx, a.channel);
   p.respawnAt = a.respawnAt;
   const to = a.transit ? ids.stations[a.transit.destination] : undefined;
   set(p, 'transit', to?.kind === 'transit' ? { to: to.id, arriveAt: a.transit!.arriveAt } : undefined);
   set(p, 'aggressor', a.aggression ? ids.playerOfActor.get(a.aggression.source) : undefined);
   set(p, 'aggressionUntil', a.aggression?.expiresAt);
   countdowns(p, a, tick);
+}
+/** A channel as a player record carries it: a charger by its ID or an exit by its index, and when it began and completes. */
+function channelOf(ctx: Context, c: Actor['channel']): PlayerChannel | null {
+  if (!c) return null;
+  const span = { started: c.started, until: c.started + ctx.channelTicks };
+  if (c.target.kind === 'exit') return { exit: c.target.index, ...span };
+  const station = ctx.ids.stations[c.target.id];
+  return station?.kind === 'charging' ? { station: station.id, ...span } : null;
 }
 /** An actor's countdown fields at `tick`, from its deadlines. */
 export function countdowns(p: Partial<Player>, a: Actor, tick: Tick): void {
