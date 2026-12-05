@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
+`content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -321,10 +321,11 @@ projectile with deterministic angular spread and has a faster cadence and shorte
 Both draw from the same automatic reserve. Weapon pickups and HUD slots show one to five pips beside
 their tier colours. The default `content-15` (#1531) adopts it; `content-14` selected the original three models at tier 1.
 
-### Bleed and healing loot (#1558, opt-in)
+### Bleed and healing loot (#1558)
 
-`content-bleed-1` opts into bleed, the bandage, the channelled health kit and burn over `content-16` (F-23,
-[17.8](17.8-loot-rework.md#stage-7-answers-corey-2026-12-04)). The default content has none of it.
+The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelled health kit and burn from the opt-in
+`content-bleed-1`, with the same values (F-23, [17.8](17.8-loot-rework.md#stage-7-answers-corey-2026-12-04)).
+`content-16` and older sets have none of it, and `content-bleed-1` stays readable for replays.
 - **Bleed.** A weapon projectile or a gladiator's melee hit carries a bleed part beside its direct damage. On a
   contestant it joins a pending pool, which stacks and drains into health past the shield. What is pending never
   exceeds the contestant's unmodified maximum health (before burn and kill growth). Each bleed step drains a fixed share
@@ -362,7 +363,7 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
   content without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Its decal's radius
   follows how full the pool was before the step, as a share of the unmodified maximum: 4 units for a trickle to 14 for
   a full pool, the radius growing with the square root of the fullness (#1570; Corey, "Possibly the size of blood splats dependent on that as
-  well"). Flight time, distance and the radius range are hard-coded constants for now (Corey: they may become loaded tuning, with a runtime store of values,
+  well"). Flight time, distance and the radius range (4 to 14) are hard-coded stand-ins for now (Corey: they may become loaded tuning, with a runtime store of values,
   #1566).
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`), a stand-in like
   the other bleed numbers. Nothing else removes a decal: there is no cap. The count is bounded by the bleed rate, at
@@ -577,7 +578,7 @@ The match finishes when every exit is spent, no active contestants remain, or th
 
 ## Live chain maps
 
-Live matches use `chain-live-5` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-6` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
@@ -595,7 +596,7 @@ The cell-profile contestant-only passage balance is a separate tuning pass;
 the live profile does not claim that the hunter is blocked by every
 1.5-cell squeeze (52).
 
-Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, [17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls. Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
+Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, [17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls; a rolled bandage lies as a bandage (`chain-live-6`, #1558). Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
 
 ## Hook profile (#446)
 

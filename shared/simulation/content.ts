@@ -26,6 +26,8 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
+ * `content-17` (#1558) adopts stage 7's `content-bleed-1`: bleed with its blood, the bandage, the channelled health kit and
+ * burn from fire (F-23). Its numbers are stand-ins (14, 17.8 "Still open").
  * `content-16` (#1538) carries the channel and the exit list: `channelTicks` (a charge or an escape holds that long; movement
  * or a stun loses its progress) and `exitSlots` per exit, one for now (17.8 LR11, LR12). Every older set carries the same defaults.
  * `content-15` (#1531) adopts stage 5's weapon tiers (`content-weapons-1`) and tiers the consumables and battery after
@@ -38,7 +40,7 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-16';
+export const CONTENT_ID = 'content-17';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -155,7 +157,7 @@ SHIPPED['content-15'] = { ...CONTENT_WEAPONS_1, id: 'content-15', itemTiers: { m
 SHIPPED['content-16'] = { ...SHIPPED['content-15'], id: 'content-16' };
 
 // Stage 7's opt-in (#1558): bleed, the bandage and the channelled health kit. The numbers are placeholders (17.8 "Still open"),
-// generous so the mechanic happens in bot matches. `CONTENT_ID` stays `content-16` until a batch adopts it.
+// generous so the mechanic happens in bot matches. Kept for replays now that `content-17` adopts it.
 SHIPPED['content-bleed-1'] = {
   ...SHIPPED['content-16'],
   id: 'content-bleed-1',
@@ -167,6 +169,9 @@ SHIPPED['content-bleed-1'] = {
   // Burn (#1558 step 5): the flame is all fire and the closing wall half, placeholders like the bleed numbers.
   burn: { flame: 1, wall: 0.5 },
 };
+
+// Stage 7 by default (#1558 step 7): bleed, blood, the bandage, the channelled kit and burn, with the same stand-ins.
+SHIPPED['content-17'] = { ...SHIPPED['content-bleed-1'], id: 'content-17' };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {
