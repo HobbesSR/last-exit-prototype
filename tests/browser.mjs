@@ -119,8 +119,10 @@ try {
     const room = server.rooms.get(id);
     await room.ready;
     const game = room.game, player = game.players.find(p => p.id === me.id);
+    const idOfPistol = itemId(game, `${label}-pistol`);
     const idOfRifle = itemId(game, label);
-    player.inventory[5] = { kind: 'weapon', weaponType: 'rifle', ammo: 7, instanceId: idOfRifle, lineageId: idOfRifle };
+    player.inventory[0] = { kind: 'weapon', weaponType: 'pistol', ammo: 7, instanceId: idOfPistol, lineageId: idOfPistol };
+    player.inventory[3] = { kind: 'weapon', weaponType: 'rifle', ammo: 7, instanceId: idOfRifle, lineageId: idOfRifle };
     player.inventory[4] = null;
   };
   await ready(page, page.url(), tab => arrangeRifle(tab, 'browser-rifle'));
@@ -138,8 +140,8 @@ try {
   assert.equal(await page.locator('#equipment-slots button').count(), 6);
   assert.ok(await page.locator('#equipment-slots button :is(svg, img.slot-art)').count() > 0, 'equipment uses icons');
   await page.getByRole('button', { name: 'Move or merge selected item', exact: true }).click();
-  await page.locator('#equipment-slots button').nth(5).click();
-  await page.waitForFunction(() => window.arenaDebug().me.inventory[5]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 5);
+  await page.locator('#equipment-slots button').nth(1).click();
+  await page.waitForFunction(() => window.arenaDebug().me.inventory[1]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 1);
   await page.keyboard.press('KeyM'); await page.keyboard.press('Digit1');
   await page.waitForFunction(() => window.arenaDebug().me.inventory[0]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 0);
   await page.getByRole('button', { name: 'Drop selected', exact: false }).click();
@@ -147,7 +149,7 @@ try {
   // Real pointer gestures travel through the client, wire validation and fixed tick.
   const inventoryGame = server.rooms.get(ownerRoom).game;
   const inventoryPlayer = inventoryGame.players.find(p => p.id === ownerPlayer);
-  await page.waitForFunction(() => window.arenaDebug().me.inventory[5]?.ammo === 7);
+  await page.waitForFunction(() => window.arenaDebug().me.inventory[3]?.ammo === 7);
   const slotCenter = async index => {
     const box = await page.locator('#equipment-slots button').nth(index).boundingBox();
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -157,13 +159,13 @@ try {
     await page.mouse.move(source.x, source.y); await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 8 }); await page.mouse.up();
   };
-  await dragInventory(5, await slotCenter(4));
-  await page.waitForFunction(() => window.arenaDebug().me.inventory[4]?.ammo === 7 && !window.arenaDebug().me.inventory[5]);
+  await dragInventory(3, await slotCenter(2));
+  await page.waitForFunction(() => window.arenaDebug().me.inventory[2]?.ammo === 7 && !window.arenaDebug().me.inventory[3]);
   await page.keyboard.press('Digit1');
   await page.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   const arenaBox = await page.locator('#game canvas').boundingBox();
-  await dragInventory(4, { x: arenaBox.x + arenaBox.width / 2, y: arenaBox.y + arenaBox.height / 2 });
-  await page.waitForFunction(() => window.arenaDebug().me.inventory[4] === null);
+  await dragInventory(2, { x: arenaBox.x + arenaBox.width / 2, y: arenaBox.y + arenaBox.height / 2 });
+  await page.waitForFunction(() => window.arenaDebug().me.inventory[2] === null);
   const droppedRifle = () => server.rooms.get(ownerRoom).match.snapshot().items.find(item => item.id === itemId(inventoryGame, 'browser-rifle') && item.droppedBy === ownerPlayer);
   for (let waited = 0; !droppedRifle() && waited < 2000; waited += 50) await page.waitForTimeout(50);
   assert.equal(droppedRifle()?.ammo, 7, 'world drag drops the unselected source with its ammunition');
@@ -615,26 +617,32 @@ try {
   const mobileInfo = await mobile.evaluate(() => window.arenaDebug());
   const mobileGame = server.rooms.get(mobileInfo.room).game;
   const mobilePlayer = mobileGame.players.find(p => p.id === mobileInfo.me.id);
-  await mobile.waitForFunction(() => window.arenaDebug().me.inventory[5]?.ammo === 7 && !window.arenaDebug().me.inventory[4]);
+  await mobile.waitForFunction(() => window.arenaDebug().me.inventory[3]?.ammo === 7 && !window.arenaDebug().me.inventory[2]);
   const touchSlotCenter = async index => {
     const box = await mobile.locator('#equipment-slots button').nth(index).boundingBox();
     return { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 3 };
   };
-  const sourceTouch = await touchSlotCenter(5), targetTouch = await touchSlotCenter(4);
+  const sourceTouch = await touchSlotCenter(3), targetTouch = await touchSlotCenter(2);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [leftPoint] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [leftPoint, sourceTouch] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [leftPoint, targetTouch] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [targetTouch] });
-  await mobile.waitForFunction(() => window.arenaDebug().me.inventory[4]?.ammo === 7 && !window.arenaDebug().me.inventory[5]);
+  await mobile.waitForFunction(() => window.arenaDebug().me.inventory[2]?.ammo === 7 && !window.arenaDebug().me.inventory[3]);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await mobile.locator('#equipment-slots button').nth(0).tap();
   await mobile.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   const mobileCanvas = await mobile.locator('#game canvas').boundingBox();
-  const worldTouch = { x: mobileCanvas.x + mobileCanvas.width / 2, y: mobileCanvas.y + mobileCanvas.height / 2, id: 3 };
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [targetTouch] });
+  const dragSourceTouch = await touchSlotCenter(2);
+  const worldTouch = { x: mobileCanvas.x + mobileCanvas.width / 2, y: mobileCanvas.y + 220, id: 3 };
+  const worldDropHit = await mobile.evaluate(({ x, y }) => {
+    const hit = document.elementFromPoint(x, y);
+    return { isCanvas: hit === document.querySelector('#game canvas'), id: hit?.id || hit?.tagName || null };
+  }, worldTouch);
+  assert.equal(worldDropHit.isCanvas, true, `mobile worldTouch (${worldTouch.x}, ${worldTouch.y}) must land on #game canvas, got ${worldDropHit.id}`);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [dragSourceTouch] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [worldTouch] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await mobile.waitForFunction(() => window.arenaDebug().me.inventory[4] === null);
+  await mobile.waitForFunction(() => window.arenaDebug().me.inventory[2] === null);
   assert.equal(server.rooms.get(mobileInfo.room).match.snapshot().items.find(item => item.id === itemId(mobileGame, 'browser-mobile-rifle') && item.droppedBy === mobilePlayer.id)?.ammo, 7, 'touch world drag preserves source ammo');
   // Fixed-coordinate sight and projectile probes stand on the geometry scene; the normal rooms above and the
   // spectator below exercise the live chain map.
@@ -644,7 +652,7 @@ try {
   for (const p of geometryGame.players) p.bot = false;
   Object.assign(geometryGame.players[0], { bot: true, x: 11980, y: 6000, weapon: 1, selectedSlot: 0,
     inventory: [{ kind: 'weapon', weaponType: 'pistol', instanceId: itemId(geometryGame, 'browser-pistol') },
-      { kind: 'cell', charge: 99, instanceId: itemId(geometryGame, 'browser-cell') }, null, null, null, null] });
+      { kind: 'cell', charge: 0, instanceId: itemId(geometryGame, 'browser-cell') }, null, null, null] });
   const visionPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await ready(visionPage, `${base}/?room=${vr.id}&ownerKey=${encodeURIComponent(vr.ownerKey)}`);
   await visionPage.mouse.move(1100, 420);
@@ -726,9 +734,9 @@ try {
   assert.ok(Math.hypot(lurkerAt.x - runnerAt.x, lurkerAt.y - runnerAt.y) > 620, 'visible actor is beyond the former circular cutoff');
   await visionPage.screenshot({ path: 'test-results/viewport-visibility.png' });
   await warp(geometryRoom, runner, geometryGame.map.chargers[1]);
-  await visionPage.waitForFunction(() => window.arenaDebug().me.inventory?.[1]?.charge === 99);
+  await visionPage.waitForFunction(() => window.arenaDebug().me.inventory?.[1]?.charge === 0);
   await visionPage.keyboard.press('KeyE');
-  await visionPage.waitForFunction(() => document.getElementById('objective').textContent.includes('CELL CHARGED'));
+  await visionPage.waitForFunction(() => window.arenaDebug().me.inventory?.[1]?.charge === 1 && document.getElementById('objective').textContent.includes('BATTERY 1 CHARGE'));
   await warp(geometryRoom, runner, geometryGame.map.exit);
   await visionPage.waitForFunction(x => Math.abs(window.arenaDebug().me.x - x) < 1, geometryGame.map.exit.x);
   await visionPage.keyboard.press('KeyE');
