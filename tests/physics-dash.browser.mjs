@@ -67,24 +67,35 @@ try {
 
   // Wait for cooldown to finish, then dash again into the wall at wallX.
   await page.waitForFunction(() => document.getElementById('skill-cd')?.textContent === 'READY', null, { timeout: 10000 });
+  const beforeSecond = await page.evaluate(() => ({
+    tick: window.arenaDebug().tick,
+    x: window.arenaDebug().me.x,
+  }));
   await page.mouse.move(960, 400);
   await page.keyboard.press('q');
   await page.waitForFunction(() => document.getElementById('skill')?.disabled === true);
-  await page.waitForFunction(tick => window.arenaDebug().tick >= tick + 8, liveAfterFirst.tick);
+  await page.waitForFunction(
+    ({ tick, startX }) => window.arenaDebug().tick >= tick + 8 && window.arenaDebug().me.x > startX + 20,
+    { tick: beforeSecond.tick, startX: beforeSecond.x },
+  );
   const liveAfterBlocked = await page.evaluate(() => ({
     tick: window.arenaDebug().tick,
     x: window.arenaDebug().me.x,
     y: window.arenaDebug().me.y,
   }));
-  assert.ok(liveAfterBlocked.x < wallX, `blocked dash stops outside wall (${liveAfterBlocked.x} < ${wallX})`);
+  assert.ok(
+    liveAfterBlocked.x > wallX - 20 && liveAfterBlocked.x < wallX,
+    `blocked dash reaches and stops outside wall (${liveAfterBlocked.x} vs ${wallX})`,
+  );
 
   await page.getByRole('button', { name: 'Replays', exact: true }).click();
   await page.getByRole('button', { name: 'End match & save replay' }).click();
   await page.waitForFunction(async id => (await fetch(`/api/replays/${id}`)).ok, id);
   const replay = readArchive(await readFile(path.join(replayDir, `${id}.json.gz`)));
   assert.equal(replay.contentId, 'content-tools-4');
-  const dashFrames = replay.frames.filter(({ state }) => state.effects?.some(effect => effect.kind === 'dash'));
-  assert.ok(dashFrames.length >= 2, 'archive retains both dash effects');
+  const dashEffectIds = new Set(replay.frames.flatMap(({ state }) => state.effects ?? [])
+    .filter(effect => effect.kind === 'dash').map(effect => effect.id));
+  assert.equal(dashEffectIds.size, 2, 'archive retains both distinct dash bursts');
 
   await page.locator('#archive-dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Watch replay', exact: true }).click();
