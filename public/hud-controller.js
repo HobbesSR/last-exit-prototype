@@ -17,23 +17,49 @@ const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null
 // Render supplied state without mutating it; application callbacks own all user actions.
 /**
  * The health track's segments, as CSS percentages of the maximum before burn, laid out together so adjacent ones share
- * their edges: the health fill; pending bleed (#1558) as the end of that fill still to drain, in light pink (17.8), or
- * null for none; and burnt max health (#1558 step 5, 13 F-23) as a burnt section at the track's end, or null for none.
+ * their edges: pending bleed (#1558, #1572) at the bottom (start) of the fill in light pink (17.8), or null for none;
+ * the health fill behind it; burnt max health (#1558 step 5, 13 F-23) at the track's end, or null for none; and shield
+ * (#1572) as an underline bar along the bottom edge of the track, or null for none.
  */
-function vitalSegments({ hp, maxHp, bleed = 0, burnt = 0 }) {
-  const whole = maxHp + burnt, pct = value => `${100 * value / whole}%`, pending = Math.min(bleed, hp);
+function vitalSegments({ hp, maxHp, bleed = 0, burnt = 0, shield = 0 }) {
+  const whole = maxHp + burnt, pct = value => whole > 0 ? `${100 * value / whole}%` : '0%';
+  const pending = Math.min(bleed, hp), shieldFill = Math.min(shield, whole);
   return {
+    whole,
+    pct,
     health: { width: pct(hp) },
-    bleed: pending > 0 ? { left: pct(hp - pending), width: pct(pending) } : null,
+    bleed: pending > 0 ? { left: '0%', width: pct(pending) } : null,
     burnt: burnt > 0 ? { left: pct(maxHp), width: pct(burnt) } : null,
+    shield: shieldFill > 0 ? { left: '0%', width: pct(shieldFill) } : null,
   };
+}
+
+/**
+ * Classify a frame-to-frame change in the player's vitals (#1572): direct HP loss snaps and drops a flashing chunk,
+ * bleed ticks shrink the bleed segment so non-bleed health slides down, bleed/heal gains fill smoothly, and shield
+ * shrinks immediately.
+ */
+function vitalTransition(prev, next, tick) {
+  if (!prev || prev.playerId !== next.id || Math.abs(tick - prev.tick) > 20) {
+    return { reset: true, directLoss: 0, hpDuration: '0s', bleedDuration: '0s', shieldDuration: '0s' };
+  }
+  const nextBleed = next.bleed ?? 0, nextShield = next.shield ?? 0;
+  const hpDelta = next.hp - prev.hp;
+  const prevPending = Math.min(prev.bleed, prev.hp), nextPending = Math.min(nextBleed, next.hp);
+  const bleedDrained = hpDelta < 0 && nextBleed < prev.bleed ? Math.min(-hpDelta, prev.bleed - nextBleed) : 0;
+  const directLoss = hpDelta < 0 ? Math.max(0, -hpDelta - bleedDrained) : 0;
+  const hpDuration = directLoss > 0 ? '0s' : hpDelta < 0 ? '0.18s' : hpDelta > 0 ? '0.25s' : '0.15s';
+  const bleedDuration = directLoss > 0 && nextPending < prevPending ? '0s'
+    : nextPending > prevPending ? '0.22s'
+    : nextPending < prevPending && bleedDrained > 0 ? '0.18s' : '0.15s';
+  return { reset: false, directLoss, hpDuration, bleedDuration, shieldDuration: nextShield !== prev.shield ? '0.1s' : '0.1s' };
 }
 
 
 export function createHUDController(actions) {
   const listeners = new AbortController(), buttons = [];
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
-  let drag, dragEnabled = false;
+  let drag, dragEnabled = false, lastVital = null;
   const suppressedClicks = new WeakSet();
   const cancelDrag = () => {
     if (!drag) return;
@@ -266,12 +292,30 @@ export function createHUDController(actions) {
       setText($('player-name'), gladiator ? kitName(me.kit, presentation).toUpperCase() : me.name.toUpperCase());
       setText($('player-level'), gladiator ? `LV ${me.level}` : 'RUNNER');
       
-      const segments = vitalSegments(me), healthBar = $('health-bar');
+      const segments = vitalSegments(me), healthBar = $('health-bar'), bleedBar = $('bleed-bar'), shieldBar = $('shield-bar');
+      const healthTrack = healthBar.parentElement;
+      const transition = vitalTransition(lastVital, me, state.tick);
+      if (transition.reset) healthTrack.querySelectorAll('.health-chunk').forEach(el => el.remove());
+      if (healthBar.style.transitionDuration !== transition.hpDuration) healthBar.style.transitionDuration = transition.hpDuration;
+      if (bleedBar.style.transitionDuration !== transition.bleedDuration) bleedBar.style.transitionDuration = transition.bleedDuration;
+      if (shieldBar.style.transitionDuration !== transition.shieldDuration) shieldBar.style.transitionDuration = transition.shieldDuration;
       if (healthBar.style.width !== segments.health.width) healthBar.style.width = segments.health.width;
       const hpBg = me.hp < me.maxHp * 0.3 ? '#ff8185' : '#c5f16f';
       if (healthBar.style.background !== hpBg) healthBar.style.background = hpBg;
-      placeSegment($('bleed-bar'), segments.bleed);
+      placeSegment(bleedBar, segments.bleed);
       placeSegment($('burnt-bar'), segments.burnt);
+      placeSegment(shieldBar, segments.shield);
+      if (transition.directLoss > 0 && segments.whole > 0) {
+        const chunk = document.createElement('span');
+        chunk.className = 'health-chunk';
+        chunk.style.left = segments.pct(me.hp);
+        chunk.style.width = segments.pct(transition.directLoss);
+        const drop = () => chunk.remove();
+        chunk.addEventListener('animationend', drop, { once: true });
+        setTimeout(drop, 300);
+        healthTrack.append(chunk);
+      }
+      lastVital = { playerId: me.id, hp: me.hp, bleed: me.bleed ?? 0, shield: me.shield ?? 0, tick: state.tick };
       
       setText($('health-value'), `${me.hp} HP`);
       setText($('shield-value'), gladiator ? `${me.kills} KILLS` : `${me.shield} SHIELD`);
@@ -321,6 +365,8 @@ export function createHUDController(actions) {
           setText($('outcome-detail'), 'Earned upgrades are retained. Waiting for a safe transit station.');
         }
       }
+    } else {
+      lastVital = null;
     }
     if (!visibility?.deferMinimap) drawMinimap({ arenaMap, state, playerId, visibility, discovery, transit });
   }
@@ -471,6 +517,6 @@ export function createHUDController(actions) {
     },
     setSneak: value => $('sneak').classList.toggle('active', value),
     cancelDrag,
-    destroy() { cancelDrag(); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
+    destroy() { cancelDrag(); lastVital = null; $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
   };
 }
