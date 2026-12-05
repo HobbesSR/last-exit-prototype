@@ -35,22 +35,37 @@ function vitalSegments({ hp, maxHp, bleed = 0, burnt = 0, shield = 0 }) {
   };
 }
 
+function hasBleedDrop(prev, next, blood, tick) {
+  if (!blood?.length) return false;
+  return blood.some(entry => {
+    const b = entry?.blood;
+    if (!b || b.thrown <= prev.tick || b.thrown > tick) return false;
+    return Math.hypot(b.from.x - next.x, b.from.y - next.y) <= 24 || Math.hypot(b.from.x - prev.x, b.from.y - prev.y) <= 24;
+  });
+}
+
 /**
  * Classify a frame-to-frame change in the player's vitals (#1572): direct HP loss snaps and drops a flashing chunk,
  * bleed ticks shrink the bleed segment so non-bleed health slides down, bleed/heal gains fill smoothly, and shield
- * shrinks immediately. Snapshot totals cannot distinguish a simultaneous bleed gain equal to a bleed drain, so any
- * non-decreasing bleed total attributes HP loss to direct damage; lethal hits that cure a pool exceeding HP still drop
- * a full chunk.
+ * shrinks immediately. On death both `cure()` and `bleed_out` clear pending bleed, so `state.blood` (thrown only by
+ * `bleed_out`) distinguishes a pure bleed elimination from a lethal direct hit. Snapshot totals cannot separate a
+ * simultaneous bleed gain >= drain on a non-lethal tick, so non-decreasing bleed attributes HP loss to direct damage.
  */
-function vitalTransition(prev, next, tick) {
+function vitalTransition(prev, next, tick, blood) {
   if (!prev || prev.playerId !== next.id || Math.abs(tick - prev.tick) > 20) {
     return { reset: true, directLoss: 0, hpDuration: '0s', bleedDuration: '0s', shieldDuration: '0s' };
   }
   const nextBleed = next.bleed ?? 0, nextShield = next.shield ?? 0;
   const hpDelta = next.hp - prev.hp;
   const prevPending = Math.min(prev.bleed, prev.hp), nextPending = Math.min(nextBleed, next.hp);
-  const curedOnDeath = next.hp === 0 && nextBleed === 0 && prev.bleed > prev.hp;
-  const bleedDrained = !curedOnDeath && hpDelta < 0 && nextBleed < prev.bleed ? Math.min(-hpDelta, prev.bleed - nextBleed) : 0;
+  let bleedDrained = 0;
+  if (hpDelta < 0) {
+    if (next.hp === 0 && nextBleed === 0 && prev.bleed > 0) {
+      bleedDrained = hasBleedDrop(prev, next, blood, tick) ? -hpDelta : 0;
+    } else if (nextBleed < prev.bleed) {
+      bleedDrained = Math.min(-hpDelta, prev.bleed - nextBleed);
+    }
+  }
   const directLoss = hpDelta < 0 ? Math.max(0, -hpDelta - bleedDrained) : 0;
   const hpDuration = directLoss > 0 ? '0s' : hpDelta < 0 ? '0.18s' : hpDelta > 0 ? '0.25s' : '0.15s';
   const bleedDuration = directLoss > 0 && nextPending < prevPending ? '0s'
@@ -298,7 +313,7 @@ export function createHUDController(actions) {
       
       const segments = vitalSegments(me), healthBar = $('health-bar'), bleedBar = $('bleed-bar'), shieldBar = $('shield-bar');
       const healthTrack = healthBar.parentElement;
-      const transition = vitalTransition(lastVital, me, state.tick);
+      const transition = vitalTransition(lastVital, me, state.tick, state.blood);
       if (transition.reset) healthTrack.querySelectorAll('.health-chunk').forEach(el => el.remove());
       if (healthBar.style.transitionDuration !== transition.hpDuration) healthBar.style.transitionDuration = transition.hpDuration;
       if (bleedBar.style.transitionDuration !== transition.bleedDuration) bleedBar.style.transitionDuration = transition.bleedDuration;
@@ -319,7 +334,7 @@ export function createHUDController(actions) {
         setTimeout(drop, 300);
         healthTrack.append(chunk);
       }
-      lastVital = { playerId: me.id, hp: me.hp, bleed: me.bleed ?? 0, shield: me.shield ?? 0, tick: state.tick };
+      lastVital = { playerId: me.id, hp: me.hp, bleed: me.bleed ?? 0, shield: me.shield ?? 0, x: me.x, y: me.y, tick: state.tick };
       
       setText($('health-value'), `${me.hp} HP`);
       setText($('shield-value'), gladiator ? `${me.kills} KILLS` : `${me.shield} SHIELD`);
