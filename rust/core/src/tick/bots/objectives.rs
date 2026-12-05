@@ -168,6 +168,8 @@ pub(super) struct EquipmentIntent {
     hp: f64,
     /// Whether the bot would take a bandage it knows of nearby (B-06): bleeding badly with no kit about to cure it.
     wants_bandage: bool,
+    /// The bot starts a channelled kit this tick, so it stands still, as at a charger (review 1350).
+    pub kit_start: bool,
 }
 
 impl EquipmentIntent {
@@ -183,6 +185,14 @@ impl EquipmentIntent {
             selected: None,
             hp: after_bleed(&actor.vitals),
             wants_bandage: id.kind == ActorKind::Contestant && bleeding_badly(&actor.vitals),
+            kit_start: false,
+        };
+        // Whether a medkit used now would take: the core's own test, so a kit it cannot use is never selected (a burnt
+        // maximum below the line at full health, say). A channelled kit also mends bleed alone.
+        let kit_applies = if kit_channel {
+            actor.vitals.hurt()
+        } else {
+            actor.vitals.health.short()
         };
         view.cell = actor
             .inventory
@@ -200,7 +210,11 @@ impl EquipmentIntent {
                 EquipmentKind::Stack {
                     kind: Utility::Medkit,
                     ..
-                } => after_bleed(&actor.vitals) < MEDKIT_LINE && !(kit_channel && threatened),
+                } => {
+                    after_bleed(&actor.vitals) < MEDKIT_LINE
+                        && kit_applies
+                        && !(kit_channel && threatened)
+                }
                 EquipmentKind::Stack {
                     kind: Utility::Shield,
                     ..
@@ -235,10 +249,8 @@ impl EquipmentIntent {
             && id.kind == ActorKind::Contestant
             && let EquipmentKind::Stack { kind, count } = slots[utility].unwrap().equipment.kind
         {
-            // The core's own test for whether the use takes: a channelled kit also mends bleed alone.
             let applies = match kind {
-                Utility::Medkit if kit_channel => actor.vitals.hurt(),
-                Utility::Medkit => actor.vitals.health.short(),
+                Utility::Medkit => kit_applies,
                 Utility::Shield => actor.vitals.shield.short(),
             };
             if applies {
@@ -247,6 +259,7 @@ impl EquipmentIntent {
                     // A completed kit channel ends the bleed as well as healing.
                     let from = if kit_channel {
                         view.wants_bandage = false;
+                        view.kit_start = true;
                         actor.vitals.health.current
                     } else {
                         view.hp

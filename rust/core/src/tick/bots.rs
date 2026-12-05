@@ -867,7 +867,11 @@ fn intent(
     }
     input.transit = transit;
     let length = hypot(dx, dy).max(9.0);
-    input.movement = [dx / length, dy / length];
+    input.movement = if equipment.kit_start {
+        [0.0, 0.0]
+    } else {
+        [dx / length, dy / length]
+    };
     input.aim = Some(match nearest {
         Some((_, at, _)) => atan2(at[1] - pos[1], at[0] - pos[0]),
         None if dx == 0.0 && dy == 0.0 => actor.aim,
@@ -1777,7 +1781,10 @@ mod tests {
         };
         // Unhurt, a small bleed is no reason to channel; one that would cross the line is, even at full health.
         assert_eq!(kit(true, 100.0, 10.0, false).utility_slot, None);
-        assert_eq!(kit(true, 100.0, 50.0, false).utility_slot, Some(0));
+        let starts = kit(true, 100.0, 50.0, false);
+        assert_eq!(starts.utility_slot, Some(0));
+        // It stands still on the tick it starts, so the channel is not interrupted (review 1350).
+        assert_eq!(starts.movement, [0.0, 0.0]);
         // A threat in sight starts no channel, and the kit is not selected to fire it either (B-04).
         let threatened = kit(true, 100.0, 50.0, true);
         assert_eq!(threatened.utility_slot, None);
@@ -1787,6 +1794,31 @@ mod tests {
         // Without bleed, the line is unchanged.
         assert_eq!(kit(false, 60.0, 0.0, false).utility_slot, Some(0));
         assert_eq!(kit(true, 70.0, 0.0, false).utility_slot, None);
+        // A kit that could not take is not selected: burn has cut the maximum below the line, at full health.
+        let burnt = |kit_channel: bool| {
+            let mut rules = Combat::default();
+            rules.items.kit_channel = kit_channel;
+            plan(
+                &rules,
+                &[(bot, false, true)],
+                false,
+                700,
+                |scenario| {
+                    let mut actor = record(true);
+                    actor.vitals.health = Pool::new(50.0, 50.0);
+                    actor.vitals.burnt = 50.0;
+                    actor.inventory.slots[1] = medkit();
+                    place(scenario, bot, [200.0, 200.0], actor);
+                },
+                |_| {},
+            )
+            .0[0]
+        };
+        for kit_channel in [false, true] {
+            let input = burnt(kit_channel);
+            assert_eq!(input.utility_slot, None);
+            assert_ne!(input.slot, Some(1), "kit channel {kit_channel}");
+        }
     }
 
     #[test]

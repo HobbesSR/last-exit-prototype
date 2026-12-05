@@ -386,13 +386,13 @@ over-head bars show health over their reduced maximum.
 Bots (#1558 step 6, [18](18-bot-intelligence.md) B-06 to B-08; `rust/core/src/tick/bots/`):
 - **Bleeding badly** (B-06). A contestant bot judges its health as health less its pending bleed. Below the medkit line
   (65, the line it already used a medkit at) it uses its kit: with the channelled kit, even at full health, and only with
-  no threat in sight (B-04), so it never selects the kit to fire it under threat. While bleeding badly and no kit is
+  no threat in sight (B-04), so it never selects the kit to fire it under threat. It selects a kit only when using it would take, and stands still on the tick a channel starts. While bleeding badly and no kit is
   about to cure it, it detours for a bandage it sees nearby, as for any wanted loot.
 - **Blood trails** (B-07, #1559). A gladiator follows the freshest landed decal it can see, by the sight test it sees
   actors with, while the decal's age is at most half its lifetime. Sight and heard gunfire outrank a trail. It looks
   every discovery interval, staggered by roster slot, and at once after investigating a decal. A decal is investigated
   when the gladiator comes within 48 units, stalls for 200 ticks or finds no route; from then on only blood that landed
-  later is a lead. Contestant bots keep no blood memory (Corey, 2026-12-04).
+  later, or another decal that landed on the same tick, is a lead. Contestant bots keep no blood memory (Corey, 2026-12-04).
 - **Burn** (B-08). An opportunistic contestant whose maximum health burn has cut below 75% of its base (maximum plus
   burnt, an agent placeholder) plays as a cautious one: it starts no fights with rivals and avoids heard gunfire. It
   still fights back when attacked. Bots don't avoid fire (B-13).

@@ -28,8 +28,9 @@ struct Target {
 #[derive(Default)]
 pub(super) struct Trail {
     target: Option<Target>,
-    /// The landed tick of the last decal investigated: blood that landed no later is no longer a lead.
-    investigated: Option<Tick>,
+    /// The latest landed tick among decals investigated, with those investigated that landed on it: blood that landed
+    /// earlier, or those decals, are no longer a lead. Another bleeder's decal landing on the same tick still is.
+    investigated: Option<(Tick, BTreeSet<BloodId>)>,
     /// The last tick the trail was followed, so a pause (a chase, a heard lead) does not count as a stall.
     last: Tick,
 }
@@ -37,8 +38,15 @@ pub(super) struct Trail {
 impl Trail {
     /// Declare the current decal investigated.
     pub(super) fn give_up(&mut self) {
-        if let Some(target) = self.target.take() {
-            self.investigated = self.investigated.max(Some(target.landed));
+        let Some(target) = self.target.take() else {
+            return;
+        };
+        match &mut self.investigated {
+            Some((landed, ids)) if *landed == target.landed => {
+                ids.insert(target.blood);
+            }
+            Some((landed, _)) if *landed > target.landed => {}
+            _ => self.investigated = Some((target.landed, BTreeSet::from([target.blood]))),
         }
     }
 
@@ -87,16 +95,22 @@ impl Trail {
     /// The freshest landed decal in sight that is fresh enough and newer than anything followed or investigated.
     fn freshest(&self, ctx: &Context<'_>, pos: Point) -> Option<(BloodId, Tick, Point)> {
         let tick = ctx.view.tick;
-        let floor = self
-            .investigated
-            .max(self.target.as_ref().map(|target| target.landed));
+        let new = |blood: BloodId, landed: Tick| {
+            self.investigated
+                .as_ref()
+                .is_none_or(|(at, ids)| landed > *at || landed == *at && !ids.contains(&blood))
+                && self
+                    .target
+                    .as_ref()
+                    .is_none_or(|target| (landed, blood) > (target.landed, target.blood))
+        };
         ctx.view
             .state
             .blood
             .iter()
-            .filter(|(_, drop)| {
+            .filter(|&(&blood, drop)| {
                 drop.landed <= tick
-                    && floor.is_none_or(|floor| drop.landed > floor)
+                    && new(blood, drop.landed)
                     && (tick - drop.landed) * 2 <= drop.until.saturating_sub(drop.landed)
                     && ctx.visible_point(pos, drop.at)
             })
@@ -196,7 +210,7 @@ mod tests {
         collect(&mut game, &Combat::default(), 702, &[]);
         let trail = &game.bots.actors[&g].trail;
         assert!(trail.target.is_none());
-        assert_eq!(trail.investigated, Some(650));
+        assert_eq!(trail.investigated.as_ref().map(|(at, _)| *at), Some(650));
         // Blood that lands later is a lead again.
         game.state
             .blood
@@ -205,5 +219,26 @@ mod tests {
         collect(&mut game, &Combat::default(), 711, &[]);
         let trail = &game.bots.actors[&g].trail;
         assert_eq!(trail.target.as_ref().map(|t| t.landed), Some(702));
+    }
+
+    #[test]
+    fn another_bleeder_s_decal_landing_on_the_same_tick_is_still_a_lead() {
+        let g = hunter(0);
+        // Two decals land on one tick; the gladiator takes the later-thrown one, here underfoot, then the other.
+        let (_, mut game) = heading(
+            &[
+                decal([400.0, 200.0], 650, 1000),
+                decal([710.0, 200.0], 650, 1000),
+            ],
+            None,
+        );
+        assert_eq!(
+            game.bots.actors[&g].trail.target.as_ref().map(|t| t.blood),
+            Some(BloodId(1))
+        );
+        game.tick = 701;
+        collect(&mut game, &Combat::default(), 702, &[]);
+        let trail = &game.bots.actors[&g].trail;
+        assert_eq!(trail.target.as_ref().map(|t| t.blood), Some(BloodId(0)));
     }
 }
