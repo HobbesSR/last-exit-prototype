@@ -13,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 6,167 ticks and seed 4217 runs 4,278.
+  Seed 9 runs 3,746 ticks and seed 4217 runs 4,519.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -26,7 +26,22 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1558-content-17` captures #1558 step 7's adoption under `last-exit-0.12-physics` and `content-17`:
+Current checkpoint `1568-local-avoidance` captures #1568 (#1517) with bot planner version 4 (26):
+local dynamic detours (`rust/core/src/tick/bots/dynamic.rs`) add committed open-space lateral passing
+and single-file choke yield/pullout retreat, while counting all new clearance checks against the
+`192`/`1,536` edge budgets. The arenas are carried forward unchanged (`tools/compare-physics-fixture.mjs`:
+arenas equal). The scripted trace differs from `1558-content-17` only in `hitDamaged` fields introduced
+on `main` by #1575 (`dba20a33`, which predates this branch and had not yet recaptured the fixture);
+no bot-controlled actor moves in `scripted`. In the bot matches, seed 9 runs 3,746 ticks (was 6,167) and
+seed 4217 runs 4,519 (was 4,278). `node tools/fixture-bot-escapes.mjs`: seed 9 has 3 escaped, 2
+eliminated and 3 stranded, spending all three exits (exits 2, 0, 1 at ticks 3,448, 3,512 and 3,746);
+seed 4217 has 2 escaped and 6 eliminated (exits 0 and 2 at ticks 3,954 and 4,519, exit 1 unspent).
+The arenas' serialized SHA-256 is `dfc20983a286dac41d1d848e8bcb898b252b6004cccae07aecfbad3d8e1015b8`.
+Gzip SHA-256 `2e40340187b8fa6fd8b5d1ffd2d9561c9158f42ac557c8eb4fcb8f5a20372ed2`. Scripted JSON SHA-256
+`015d9c4f890c94706bbba20e56cdaeb43616684380732f9e7c16a613e061fbad`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1568-local-avoidance`.
+
+Previous checkpoint `1558-content-17` captures #1558 step 7's adoption under `last-exit-0.12-physics` and `content-17`:
 `content-bleed-1`'s bleed, blood, bandage, channelled health kit and burn become the default, with its stand-in values.
 It is a deliberate re-baseline, taken last, after `live-map`, `reloading` and `npm test` passed unmodified apart from
 the medkit test, which now holds still through the kit's channel. The arenas are carried forward unchanged
