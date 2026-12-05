@@ -45,8 +45,9 @@ Storage-only changes must preserve frozen gameplay fixtures.
 
 ## Schema 40: experimental contestant stun pulse (#1586)
 
-Equipment rows append the Stun pulse subtype. The pulse fact carries the caster, spent
-battery ID and exact origin. Stored frames retain the visual ring and charge-spend event.
+Equipment rows append the Stun pulse subtype. The pulse fact carries the caster and spent
+battery ID. Presentation centers the ring on the caster's committed pose. Stored frames
+retain the visual ring and charge-spend event.
 Live viewers receive the ring through ordinary effect visibility and the charge-spend
 event only on the caster's own stream. The core adapter is 83 and the live wire is 26.
 The experiment uses `content-tools-3`.

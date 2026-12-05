@@ -202,9 +202,9 @@ impl Presentation {
             }
             Fact::MineExploded { trap } => (EffectKind::Shock, state.traps[&trap].position, blast),
             Fact::SpiderGrappled { at, .. } => (EffectKind::Grapple, at.position(), GRAPPLE),
-            Fact::StunPulse { at, .. } => (
+            Fact::StunPulse { actor: id, .. } => (
                 EffectKind::StunPulse,
-                at.position(),
+                actor(id),
                 super::items::STUN_PULSE_RADIUS,
             ),
             _ => return None,

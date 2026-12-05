@@ -56,10 +56,7 @@ fn pulse_cell(tick: &CompletedTick) -> Option<ItemId> {
         .events
         .iter()
         .find_map(|event| match event.fact {
-            Fact::StunPulse { actor: A, cell, at } => {
-                assert_eq!(at.position(), [0.0, 0.0]);
-                Some(cell)
-            }
+            Fact::StunPulse { actor: A, cell } => Some(cell),
             _ => None,
         })
 }
@@ -110,6 +107,57 @@ fn pulse_hits_boundary_through_cover_and_extends_existing_stun() {
             .contains_key(&Status::Stun)
     );
     assert!(!game.state().actors[&A].statuses.contains_key(&Status::Stun));
+}
+
+#[test]
+fn pulse_uses_the_solved_caster_and_rewound_target_positions() {
+    let mut scenario = scenario();
+    let caster = scenario.state.actors.get_mut(&A).unwrap();
+    caster.inventory.slots[0] = cell(1, 1, 1);
+    caster.view_lag = 1;
+    scenario.state.actors.insert(B, actor(Presence::Active));
+    scenario.body(BodyId::Actor(B), body(100.0));
+    let observed_target = [31.0, 0.0];
+    scenario.history.insert(
+        0,
+        RewindFrame {
+            poses: BTreeMap::from([(A, [-500.0, 0.0]), (B, observed_target)]),
+            ..RewindFrame::default()
+        },
+    );
+    let mut game = scenario.start(1, 100);
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            movement: [80.0, 0.0],
+            skill: true,
+            ..Input::default()
+        },
+    );
+    let tick = game.step(&combat()).unwrap();
+    let caster_position = tick.solved.position(BodyId::Actor(A)).unwrap();
+    let target_position = tick.solved.position(BodyId::Actor(B)).unwrap();
+    assert!((observed_target[0] - caster_position[0]).abs() <= 30.0);
+    assert!((target_position[0] - caster_position[0]).abs() > 30.0);
+    assert!(game.state().actors[&B].statuses.contains_key(&Status::Stun));
+
+    let mut presentation = presentation::Presentation::default();
+    let effects = presentation.take(
+        tick.tick,
+        &tick.changes,
+        &tick.discontinuities,
+        game.state(),
+        0.0,
+    );
+    let ring = effects
+        .iter()
+        .find(|effect| effect.kind == presentation::EffectKind::StunPulse)
+        .unwrap();
+    assert_eq!(ring.at, caster_position);
+    assert_eq!(ring.radius, 30.0);
 }
 
 #[test]

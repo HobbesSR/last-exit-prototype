@@ -253,7 +253,7 @@ export type Fact =
   | { kind: 'channelStopped'; actor: number; target: ChannelTarget }
   | { kind: 'cellCharged'; actor: number; station: number }
   | { kind: 'shieldCracked'; actor: number; cell: number }
-  | { kind: 'stunPulse'; actor: number; cell: number; at: Point }
+  | { kind: 'stunPulse'; actor: number; cell: number }
   | { kind: 'containerOpened'; actor: number; container: number }
   | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
   | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean }
@@ -1163,7 +1163,7 @@ function getFact(r: Reader): Fact {
       case 32: return { kind: 'finished' };
       case 33: return { kind: 'containerOpened', actor: r.actor(), container: r.u32() };
       case 34: return { kind: 'shieldCracked', actor: r.actor(), cell: r.u32() };
-      case 35: return { kind: 'stunPulse', actor: r.actor(), cell: r.u32(), at: r.point() };
+      case 35: return { kind: 'stunPulse', actor: r.actor(), cell: r.u32() };
       default: return r.fail('unknown fact tag');
     }
   });

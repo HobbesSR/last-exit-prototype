@@ -294,10 +294,10 @@ for the spend order and provisional tuning.
 
 Start the Node room host with `LAST_EXIT_CONTENT=content-tools-3`. Starred cases can roll
 the tier-3 Stun pulse into the Q slot. Tap Q while active and unstunned to spend one carried
-battery charge and emit a ring centered on the contestant. It reaches other active contestant
-and gladiator body centers within 30 world units, inclusive, through cover. Affected actors
-have the standard stun for 30 ticks (1.5 seconds) starting on the next tick. An overlapping
-stun keeps the later expiry.
+battery charge and emit a ring centered on the contestant after movement. It reaches other
+active contestants and gladiators whose lag-compensated body centers are within 30 world
+units, inclusive, through cover. Affected actors have the standard stun for 30 ticks
+(1.5 seconds) starting on the next tick. An overlapping stun keeps the later expiry.
 
 The ring marks the full radius and the owner's feed confirms the charge spent. The battery
 loses a filled pip even on a miss. An empty charge cannot power the pulse or an exit. See

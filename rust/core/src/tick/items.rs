@@ -27,7 +27,10 @@ pub struct ItemRules {
 
 #[derive(Clone, Copy, Debug)]
 pub enum ItemIntent {
-    StunPulse(ActorId),
+    StunPulse {
+        actor: ActorId,
+        cell: ItemId,
+    },
     Utility {
         actor: ActorId,
         kind: Utility,
@@ -118,8 +121,13 @@ impl ItemRules {
                 });
             }
             if let Some(command) = command {
-                if self.dedicated_tool_slot && !stunned && command.input.skill {
-                    self.prepare_stun_pulse(view, command, &mut inventory, &mut intents, writes);
+                if self.dedicated_tool_slot
+                    && !stunned
+                    && command.input.skill
+                    && view.bodies.position(BodyId::Actor(id)).is_some()
+                    && let Some(intent) = self.prepare_stun_pulse(command, &mut inventory)
+                {
+                    intents.push(intent);
                 }
                 let attack = self.prepare_command(
                     command,
@@ -142,13 +150,9 @@ impl ItemRules {
 
     fn prepare_stun_pulse(
         &self,
-        view: &IntakeView<'_>,
         command: &Command,
         inventory: &mut Inventory,
-        intents: &mut Vec<ItemIntent>,
-        writes: &mut Intake,
-    ) {
-        let actor = command.actor;
+    ) -> Option<ItemIntent> {
         let dropped = command.input.drop.map(|slot| match slot {
             DropSlot::Selected => inventory.selected,
             DropSlot::Slot(slot) => slot,
@@ -164,33 +168,13 @@ impl ItemRules {
                 )
             })
         {
-            return;
+            return None;
         }
-        let Some(at) = view.bodies.position(BodyId::Actor(actor)) else {
-            return;
-        };
-        let Some(cell) = inventory.spend_cell(&self.catalogue, dropped) else {
-            return;
-        };
-        writes.facts.push(Fact::StunPulse {
-            actor,
+        let cell = inventory.spend_cell(&self.catalogue, dropped)?;
+        Some(ItemIntent::StunPulse {
+            actor: command.actor,
             cell,
-            at: at.into(),
-        });
-        for (&target, record) in &view.start.state.actors {
-            if target != actor
-                && record.presence == Presence::Active
-                && view
-                    .bodies
-                    .position(BodyId::Actor(target))
-                    .is_some_and(|pos| {
-                        let [dx, dy] = [pos[0] - at[0], pos[1] - at[1]];
-                        dx * dx + dy * dy <= STUN_PULSE_RADIUS * STUN_PULSE_RADIUS
-                    })
-            {
-                intents.push(ItemIntent::StunPulse(target));
-            }
-        }
+        })
     }
 
     fn prepare_command(
@@ -346,13 +330,9 @@ impl ItemRules {
     ) {
         for intent in intents {
             match intent {
-                ItemIntent::StunPulse(target) => super::combat::extend(
-                    effects,
-                    target,
-                    Status::Stun,
-                    view.start.tick,
-                    STUN_PULSE_DURATION,
-                ),
+                ItemIntent::StunPulse { actor, cell } => {
+                    resolve_stun_pulse(view, effects, actor, cell)
+                }
                 ItemIntent::Drop(request) => effects.placements.push(request),
                 ItemIntent::Kit { actor, cell } => effects.claims.push((
                     actor,
@@ -841,6 +821,35 @@ impl ItemRules {
             );
         }
         true
+    }
+}
+
+fn resolve_stun_pulse<C, P>(
+    view: &ResolveView<'_>,
+    effects: &mut Effects<C, P>,
+    actor: ActorId,
+    cell: ItemId,
+) {
+    let Some(origin) = view.solved.position(BodyId::Actor(actor)) else {
+        return;
+    };
+    effects.facts.push(Fact::StunPulse { actor, cell });
+    let rewind = view.rewound(actor);
+    for (&target, record) in &view.start.state.actors {
+        if target != actor
+            && record.presence == Presence::Active
+            && rewind
+                .position(target)
+                .is_some_and(|at| distance(origin, at) <= STUN_PULSE_RADIUS)
+        {
+            super::combat::extend(
+                effects,
+                target,
+                Status::Stun,
+                view.start.tick,
+                STUN_PULSE_DURATION,
+            );
+        }
     }
 }
 

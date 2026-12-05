@@ -240,7 +240,6 @@ pub enum Fact {
     StunPulse {
         actor: ActorId,
         cell: ItemId,
-        at: EventPoint,
     },
     /// `slots` is what remains at exit `exit` after this escape's slot, and `remaining` what remains over every
     /// exit, so each escape keeps its own counts through canonical event order.

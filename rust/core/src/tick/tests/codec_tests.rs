@@ -84,7 +84,12 @@ fn full_actor() -> Actor {
                     count: 1,
                 },
             ),
-            None,
+            carried(
+                9,
+                EquipmentKind::Tool {
+                    kind: ToolKind::StunPulse,
+                },
+            ),
         ],
         selected: 4,
         reserves: [10, 20, 30],
@@ -509,6 +514,10 @@ fn every_fact() -> Vec<Fact> {
         },
         Fact::MeleeSwung { actor: B },
         Fact::WardenPulsed { actor: B },
+        Fact::StunPulse {
+            actor: A,
+            cell: ItemId(5),
+        },
         Fact::SpecterScanned { actor: B },
         Fact::HookFired { owner: B },
         Fact::HookAttached {
