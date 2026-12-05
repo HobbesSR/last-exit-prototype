@@ -36,3 +36,7 @@ body.inventory-dragging,#equipment-slots button.dragging{user-select:none}
 @media(max-width:700px){#objective{top:108px;width:calc(100% - 24px);font-size:10px}#channel-bar{top:140px}#event-feed{top:166px}#hazard-warning{top:205px}}
 @media(pointer:coarse){#touch-controls{bottom:179px;left:18px;right:18px}.virtual-stick{width:94px;height:94px}}
 @media(max-width:760px) and (min-width:701px){.player-vitals{width:180px}.loadout{gap:4px}.ability-button{width:48px}#minimap-panel{width:150px}.inventory{gap:5px}}
+
+#projector-hud{margin-top:6px;color:#d8ccff;font-size:8px;font-weight:800;line-height:1.3}
+.projector-track{height:3px;margin-top:3px;background:#514969}#projector-bar{height:100%;background:#b39aff;transition:width .1s ease-out}
+#skill.passive:disabled{opacity:1}

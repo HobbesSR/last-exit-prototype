@@ -337,6 +337,11 @@ export function makeArenaScene(api) {
         }
         if (p.revealed) { actor.ring.lineStyle(2, 0xff7769); actor.ring.strokeCircle(0, 0, 29); }
         if (p.shield) { actor.ring.lineStyle(2, 0x98ddff, 0.7); actor.ring.strokeCircle(0, 0, 23); }
+        const projector = own ? p.projector : null;
+        if (projector?.shield > 0 && (projector.state === 'active' || projector.state === 'recovering')) {
+          actor.ring.lineStyle(3, 0xb39aff, projector.state === 'recovering' ? 0.5 : 0.9);
+          actor.ring.strokeCircle(0, 0, 30);
+        }
         actor.bar.fillStyle(0x254939); actor.bar.fillRect(-18, 29, 36, 4); actor.bar.fillStyle(p.role === 'gladiator' ? 0xff8185 : 0xc5f16f); actor.bar.fillRect(-18, 29, 36 * p.hp / p.maxHp, 4);
         if (p.shield > 0) {
           const shieldFrac = Math.min(1, p.shield / p.maxHp);

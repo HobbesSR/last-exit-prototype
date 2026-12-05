@@ -220,8 +220,8 @@ pub trait Mechanics {
         None
     }
 
-    /// The fallback capacity of an untyped cell when the shield projector experiment is enabled.
-    fn projector_battery_capacity(&self) -> Option<u32> {
+    /// The battery catalogue when the shield projector experiment is enabled.
+    fn projector_catalogue(&self) -> Option<&ItemCatalogue> {
         None
     }
 
@@ -1102,13 +1102,13 @@ impl Match {
             }
         }
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
-        let projector_battery_capacity = mechanics.projector_battery_capacity();
+        let projector_catalogue = mechanics.projector_catalogue();
         let (deaths, bled) = apply::merge(
             &mut self.state,
             self.seed,
             tick,
             mechanics.bleeding(),
-            projector_battery_capacity,
+            projector_catalogue,
             &mut effects,
         );
         // Each bleed tick throws a drop from where the bleeder stands, before an elimination removes its body.
@@ -1304,7 +1304,7 @@ impl Match {
             self.queued.clear();
             facts.push(Fact::Finished);
         }
-        if projector_battery_capacity.is_some() {
+        if projector_catalogue.is_some() {
             for (&id, actor) in &mut self.state.actors {
                 projector::sync(actor, id.kind, tick);
             }

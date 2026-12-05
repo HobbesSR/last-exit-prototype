@@ -28,7 +28,14 @@ fn settle(state: &mut State, tick: Tick, damage: f64) -> Vec<Fact> {
             .vitals
             .push((A, VitalEffect::direct(Entity::Match, damage)));
     }
-    apply::merge(state, 9, tick, None, Some(1), &mut effects);
+    apply::merge(
+        state,
+        9,
+        tick,
+        None,
+        Some(&ItemCatalogue::default()),
+        &mut effects,
+    );
     effects.facts
 }
 
@@ -77,8 +84,9 @@ fn projector_recharges_only_after_a_quiet_period_and_is_inactive_on_equip_and_cr
             cell: ItemId(1)
         }]
     );
-    settle(&mut state, 123, 1.0);
     assert_eq!(state.actors[&A].projector.unwrap().phase, Phase::Unpowered);
+    assert_eq!(state.actors[&A].projector.unwrap().ready_at, 0);
+    settle(&mut state, 123, 1.0);
     assert_eq!(state.actors[&A].vitals.health.current, 76.5);
 }
 

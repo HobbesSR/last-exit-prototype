@@ -1645,6 +1645,42 @@ mod tests {
         assert!(threatened.attack);
     }
 
+    #[test]
+    fn a_bot_at_a_charger_can_charge_a_later_battery_when_its_first_is_full() {
+        let id = contestant(0);
+        let (inputs, _) = plan(
+            &Combat::default(),
+            &[(id, false, true)],
+            false,
+            700,
+            |scenario| {
+                let mut bot = record(true);
+                for (slot, charge, capacity) in [(0, 1, 1), (1, 1, 3)] {
+                    let item = ItemId(slot as u32 + 1);
+                    bot.inventory.slots[slot] = Some(CarriedItem {
+                        id: item,
+                        lineage: item,
+                        equipment: Equipment {
+                            kind: EquipmentKind::Cell { charge, capacity },
+                            quality: 1,
+                        },
+                    });
+                }
+                place(scenario, id, [200.0, 200.0], bot);
+                scenario.state.stations.insert(
+                    StationId(0),
+                    Station {
+                        kind: StationKind::Charging,
+                        position: [230.0, 200.0],
+                    },
+                );
+            },
+            |_| {},
+        );
+        assert!(inputs[0].interact);
+        assert_eq!(inputs[0].movement, [0.0, 0.0]);
+    }
+
     /// A seat in a planning pass: the actor, whether opportunistic, whether it has an inventory.
     pub(super) type Seat = (ActorId, bool, bool);
 

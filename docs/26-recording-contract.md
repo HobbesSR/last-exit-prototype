@@ -48,7 +48,8 @@ Storage-only changes must preserve frozen gameplay fixtures.
 Core actor rows carry the equipped projector's item ID, phase, recovery deadline and charge level.
 Core equipment rows carry each experimental battery's own capacity, and a crack fact identifies the spent
 battery. Stored frames retain the projector state and crack events for replay. Live snapshots expose the
-projector status and crack feedback to the owner. The core adapter is 82 and the live wire is 25.
+projector status and crack feedback only to the owner. The viewer-safe spectator feed omits the crack
+because it reveals a spend from the wearer's inventory. The core adapter is 82 and the live wire is 25.
 The experiment uses `content-tools-2`.
 
 ## Schema 38: experimental contestant grappling hook (#1582)

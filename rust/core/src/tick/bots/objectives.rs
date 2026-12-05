@@ -196,20 +196,19 @@ impl EquipmentIntent {
         } else {
             actor.vitals.health.short()
         };
-        if let Some((charge, capacity)) =
+        let mut cells =
             actor
                 .inventory
                 .slots
                 .iter()
                 .flatten()
-                .find_map(|item| match item.equipment.kind {
+                .filter_map(|item| match item.equipment.kind {
                     EquipmentKind::Cell { charge, capacity } => Some((charge, capacity)),
                     _ => None,
-                })
-        {
-            view.cell = Some(charge);
-            view.cell_chargeable = charge < ctx.rules.items.catalogue.cell_capacity(capacity);
-        }
+                });
+        view.cell = cells.clone().next().map(|(charge, _)| charge);
+        view.cell_chargeable = cells
+            .any(|(charge, capacity)| charge < ctx.rules.items.catalogue.cell_capacity(capacity));
         if !has_inventory {
             return view;
         }

@@ -10,7 +10,7 @@ use super::state::{
 };
 use super::vitals::{Bleeding, Context, Damage, DamageKind, Settlement};
 use super::{AmmoFamily, actor_word, contest_score, ordered_sum};
-use super::{GateId, StationId, Target};
+use super::{GateId, ItemCatalogue, StationId, Target};
 
 const KILL_CREDIT_CONTEST: u64 = 0x6b69_6c6c_0000_0000;
 const AGGRESSION_CONTEST: u64 = 0x6167_6772_0000_0000;
@@ -429,10 +429,10 @@ pub(super) fn merge<C, P>(
     seed: u64,
     tick: Tick,
     bleeding: Option<Bleeding>,
-    projector_battery_capacity: Option<u32>,
+    projector_catalogue: Option<&ItemCatalogue>,
     effects: &mut Effects<C, P>,
 ) -> (Vec<Elimination>, Vec<(ActorId, f64)>) {
-    if projector_battery_capacity.is_some() {
+    if projector_catalogue.is_some() {
         for (&id, actor) in &mut state.actors {
             super::projector::sync(actor, id.kind, tick);
             super::projector::advance(actor, tick);
@@ -468,7 +468,7 @@ pub(super) fn merge<C, P>(
             credit: bleeding
                 .and_then(|_| ranked_hitter(seed, tick, BLEED_CREDIT_CONTEST, id, &delta.hitters)),
         };
-        let settled = if let Some(capacity) = projector_battery_capacity
+        let settled = if let Some(catalogue) = projector_catalogue
             && let Some(projector) = &mut actor.projector
             && projector.blocks()
         {
@@ -479,7 +479,7 @@ pub(super) fn merge<C, P>(
                 &mut projector.shield,
             );
             if projector.shield < before
-                && let Some(cell) = super::projector::absorbed(actor, tick, capacity)
+                && let Some(cell) = super::projector::absorbed(actor, tick, catalogue)
             {
                 effects.facts.push(Fact::ShieldCracked { actor: id, cell });
             }

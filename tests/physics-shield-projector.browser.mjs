@@ -53,7 +53,12 @@ try {
   await page.keyboard.press('e');
   await state('charging');
   await state('active');
-  assert.match(await page.locator('#skill-cd').textContent(), /^ACTIVE /);
+  assert.match(await page.locator('#projector-status').textContent(), /^ACTIVE /);
+  assert.equal(await page.locator('#skill-cd').textContent(), 'PASSIVE');
+  assert.equal(await page.locator('#equipment-slots .tool-slot .slot-number').count(), 0);
+  await page.setViewportSize({ width: 375, height: 800 });
+  assert.equal(await page.locator('#projector-hud').isVisible(), true);
+  assert.equal(await page.locator('#projector-status').evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right), true);
   assert.equal(await page.locator('#skill').isDisabled(), true);
 
   // Cross the mine lane from the other side of the case so its collision does not block the input.
@@ -62,8 +67,11 @@ try {
   await page.keyboard.down('d');
   try {
     await state('recovering');
+    assert.match(await page.locator('#projector-status').textContent(), /^RECOVERING /);
+    assert.equal(await page.locator('#projector-status').evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right), true);
     await page.waitForFunction(() => document.getElementById('event-feed').textContent.includes('shield cracked'));
   } finally { await page.keyboard.up('d'); }
+  await page.setViewportSize({ width: 1280, height: 800 });
   assert.equal(await battery.locator('i').count(), 2);
   assert.equal(await battery.locator('i.filled').count(), 1);
   assert.match(await page.locator('#event-feed').textContent(), /battery charge.*escape/);

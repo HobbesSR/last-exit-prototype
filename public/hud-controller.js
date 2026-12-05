@@ -264,7 +264,9 @@ export function createHUDController(actions) {
         if (button.dataset.item !== itemKey) {
           const pips = display.tier ? '<span class="slot-tier-pips" aria-hidden="true">' + '<i></i>'.repeat(display.tier.tier) + '</span>' : '';
           const cellPips = display.capacity ? '<span class="cell-pips" aria-hidden="true">' + Array.from({ length: display.capacity }, (_, i) => `<i class="${i < item.charge ? 'filled' : ''}"></i>`).join('') + '</span>' : '';
-          button.innerHTML = '<span class="slot-number">' + (toolSlot ? passiveProjector ? 'PASSIVE' : 'Q' : index + 1) + '</span>' + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>';
+          const key = toolSlot ? (passiveProjector ? '' : 'Q') : index + 1;
+          const keyLabel = key ? `<span class="slot-number">${key}</span>` : '';
+          button.innerHTML = keyLabel + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>';
           if (display.tier) button.style.setProperty('--weapon-tier-colour', display.tier.colour);
           else button.style.removeProperty('--weapon-tier-colour');
           button.dataset.item = itemKey;
@@ -346,7 +348,12 @@ export function createHUDController(actions) {
       
       const projector = passiveProjector ? me.projector : null;
       const projectorStatus = projector ? `${projector.state.toUpperCase()} ${Number(projector.shield.toFixed(1))}/${Number(projector.capacity.toFixed(1))}` : 'PASSIVE';
-      setText($('skill-cd'), passiveProjector ? projectorStatus : state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
+      setHidden($('projector-hud'), !passiveProjector);
+      setText($('projector-status'), projectorStatus);
+      const projectorFill = projector?.capacity > 0 ? Math.max(0, Math.min(100, 100 * projector.shield / projector.capacity)) : 0;
+      $('projector-bar').style.width = `${projectorFill}%`;
+      $('skill').classList.toggle('passive', passiveProjector);
+      setText($('skill-cd'), passiveProjector ? 'PASSIVE' : state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
       $('skill').classList.toggle('active', me.boost > 0 || me.cloak > 0);
       
       // A hook in flight or pulling is released by the same skill, so cooldown alone does not disable it.

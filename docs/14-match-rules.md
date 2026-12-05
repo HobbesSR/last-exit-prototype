@@ -282,8 +282,9 @@ Q fires in the aimed direction. Flight can attach to static geometry or a closed
 Start the Node room host with `LAST_EXIT_CONTENT=content-tools-2`. Starred cases can roll a tier-3
 shield projector alongside the grappling hook. Equip it in the dedicated tool slot and carry a charged
 battery. The projector activates after one second and protects up to half of current maximum health.
-The tool is passive. Partially depleted shielding begins recovering after three seconds without shield
-damage. A crack spends one battery charge and leaves the projector inactive until it refills. A spent
+The tool is passive. Its charge and phase appear beside the wearer's health, and the wearer's arena ring
+glows while it can absorb damage. Partially depleted shielding begins recovering after three seconds without
+shield damage. A crack spends one battery charge and leaves the projector inactive until it refills. A spent
 charge is also unavailable to spend at an exit. A charger restores individual battery charges, shown as
 filled and empty pips on batteries with capacities of one, two or three. The ordinary shield consumable
 still works and absorbs damage that gets through the projector. See [17.8](17.8-loot-rework.md#experimental-shielding-decision-corey-2026-12-05-1585)
