@@ -69,7 +69,8 @@ rest of 8 ([17.4](17.4-live-service.md) #17). Snapshots and recordings are uncha
 - **One "none".** Own `reload`, `channel` and `respawnAt` are absent for none, never `null`. Own `bleed`
   (#1558, `WIRE_VERSION` 19) is present only while bleeding; no other player's bleed is sent. Own `burnt` (#1558
   step 5, `WIRE_VERSION` 21), the maximum health lost to burn, is present only once burned; other players' `maxHp`
-  already shows the reduced maximum. Inventory slots stay
+  already shows the reduced maximum. Own `bleedDrained` (#1572, `WIRE_VERSION` 23), cumulative health drained by
+  bleed, is present only once bleed has drained; no other player's is sent. Inventory slots stay
   positional, `null` when empty.
 - **No unread fields.** `directed` left, since the client knows how it joined. So did own `cell`, `nodeId` and
   `attackCd`, body `omega` and `sleeping`, and item `droppedBy`, `pickupAfter`, `nodeId`, `instanceId` and

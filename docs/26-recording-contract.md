@@ -31,8 +31,8 @@ core tick and use the same archive contract below. Default content is `content-1
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **36**
-and `minSchema` 36 (`minimumReaderForMatch`). Since #901, archives are stored as lines
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **37**
+and `minSchema` 37 (`minimumReaderForMatch`). Since #901, archives are stored as lines
 with delta frames ([Schema 17](#schema-17-lines-and-delta-frames-901)), which no older reader can
 read, and schema 18 (#948, #949) drops dead recorded fields (`Player.path`,
 `GameMap.{modules,nodes,routes,streets}`, `physics.{profile,settings,world.pending}`) while remaining
@@ -42,6 +42,15 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 ([Schema 21](#schema-21-observations-as-commands-1283)). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
+
+## Schema 37: cumulative bleed drain in core state and stored frames (#1572)
+
+`bleedDrained` moves once, in state, frames, the wire and this schema together. An actor row carries `bleed_drained`,
+cumulative health lost to bleed drain this match (decoded only once positive), after `burnt`. A player record carries
+`bleedDrained` only once bleed has drained, so the viewer's HUD separates bleed drain from direct damage even on lethal
+ticks and mixed hit-plus-drain ticks. Under content without bleed, `bleed_drained` stays zero and decoded state and
+frames are what schema 36 wrote, so the frozen fixture is unchanged. The core adapter is 80 and the live wire 23. A
+schema 36 archive needs no translation.
 
 ## Schema 36: the bleed drain and blood's radius (#1570)
 

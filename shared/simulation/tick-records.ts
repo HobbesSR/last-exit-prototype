@@ -109,8 +109,9 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   p.channel = channelOf(ctx, a.channel);
   // Present only while bleeding, so frames under content without bleed keep their shape (#1558).
   set(p, 'bleed', a.bleed && a.bleed.pending > 0 ? a.bleed.pending : undefined);
-  // Burnt maximum health (#1558 step 5), present only once something has burned, for the bar's burnt section.
+  // Burnt maximum health (#1558 step 5) and cumulative bleed drain (#1572), present only once positive.
   set(p, 'burnt', a.burnt);
+  set(p, 'bleedDrained', a.bleedDrained && a.bleedDrained > 0 ? a.bleedDrained : undefined);
   p.respawnAt = a.respawnAt;
   const to = a.transit ? ids.stations[a.transit.destination] : undefined;
   set(p, 'transit', to?.kind === 'transit' ? { to: to.id, arriveAt: a.transit!.arriveAt } : undefined);

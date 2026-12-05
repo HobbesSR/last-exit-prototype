@@ -59,7 +59,8 @@ use std::slice;
 /// hazard tuning.
 /// 79: the bleed drain (#1570, 17.8 "Bleed drain"): the setup's bleed tuning has a share, a floor and the unmodified
 /// maximum health in place of a fixed per-step drain, and a blood row carries its decal `radius`.
-pub const ADAPTER_VERSION: u32 = 79;
+/// 80: cumulative bleed drain per actor (`Vitals.bleed_drained`) in the actor row for HUD damage animation (#1572).
+pub const ADAPTER_VERSION: u32 = 80;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

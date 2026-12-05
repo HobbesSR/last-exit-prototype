@@ -93,47 +93,46 @@ async function checkControls(browser, base) {
       hud.render({ ...base, state: own({ hp: me.maxHp / 2 }), presentation: a }); const burntHidden = burntBar.hidden;
       // Health bar animations and shield underline (#1572).
       const atTick = (offset, changes) => ({ ...own(changes), tick: state.tick + offset });
-      hud.render({ ...base, state: atTick(1, { hp: 80, maxHp: 100, shield: 0, bleed: 0 }), presentation: a });
+      hud.render({ ...base, state: atTick(1, { hp: 80, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 0 }), presentation: a });
       track.getBoundingClientRect();
       let shieldTransitions = 0, bleedTransitions = 0;
       shieldBar.addEventListener('transitionrun', () => { shieldTransitions++; });
       bar.addEventListener('transitionrun', () => { bleedTransitions++; });
-      hud.render({ ...base, state: atTick(2, { hp: 80, maxHp: 100, shield: 40, bleed: 0 }), presentation: a });
+      hud.render({ ...base, state: atTick(2, { hp: 80, maxHp: 100, shield: 40, bleed: 0, bleedDrained: 0 }), presentation: a });
       const shieldShown = [!shieldBar.hidden, shieldBar.style.left, shieldBar.style.width, shieldBar.style.transitionDuration];
-      hud.render({ ...base, state: atTick(3, { hp: 80, maxHp: 100, shield: 20, bleed: 20 }), presentation: a });
+      hud.render({ ...base, state: atTick(3, { hp: 80, maxHp: 100, shield: 20, bleed: 20, bleedDrained: 0 }), presentation: a });
       const bleedGain = [bar.style.transitionDuration, shieldBar.style.width, track.querySelectorAll('.health-chunk').length];
-      hud.render({ ...base, state: atTick(4, { hp: 70, maxHp: 100, shield: 20, bleed: 10 }), presentation: a });
+      hud.render({ ...base, state: atTick(4, { hp: 70, maxHp: 100, shield: 20, bleed: 10, bleedDrained: 10 }), presentation: a });
       const bleedTick = [health.style.transitionDuration, bar.style.transitionDuration, track.querySelectorAll('.health-chunk').length];
-      hud.render({ ...base, state: atTick(5, { hp: 50, maxHp: 100, shield: 20, bleed: 10 }), presentation: a });
+      hud.render({ ...base, state: atTick(5, { hp: 50, maxHp: 100, shield: 20, bleed: 10, bleedDrained: 10 }), presentation: a });
       const chunkEl = track.querySelector('.health-chunk');
       const directHit = [health.style.transitionDuration, chunkEl?.style.left, chunkEl?.style.width];
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
       // Mixed hit + bleed tick where net bleed drops: bleed portion shrinks, direct portion drops a chunk.
-      hud.render({ ...base, state: atTick(6, { hp: 34, maxHp: 100, shield: 0, bleed: 4 }), presentation: a });
+      hud.render({ ...base, state: atTick(6, { hp: 34, maxHp: 100, shield: 0, bleed: 4, bleedDrained: 16 }), presentation: a });
       const mixedChunk = track.querySelector('.health-chunk');
       const mixedHit = [health.style.transitionDuration, mixedChunk?.style.left, mixedChunk?.style.width, shieldBar.style.width];
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
-      // Lethal direct hit with a smaller bleed pool clears the pool on death; still drops a chunk for all remaining HP.
-      hud.render({ ...base, state: atTick(7, { hp: 10, maxHp: 100, shield: 0, bleed: 5 }), presentation: a });
+      // Lethal direct hit with a smaller bleed pool leaves bleedDrained unchanged; drops a chunk for all remaining HP.
+      hud.render({ ...base, state: atTick(7, { hp: 10, maxHp: 100, shield: 0, bleed: 5, bleedDrained: 16 }), presentation: a });
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
-      hud.render({ ...base, state: atTick(8, { hp: 0, maxHp: 100, shield: 0, bleed: 0 }), presentation: a });
+      hud.render({ ...base, state: atTick(8, { hp: 0, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 16 }), presentation: a });
       const lethalChunk = track.querySelector('.health-chunk');
       const lethalHit = [health.style.transitionDuration, lethalChunk?.style.left, lethalChunk?.style.width, bar.style.width];
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
-      // Pure bleed elimination throws a blood drop on that tick and drops no chunk, even when pool > HP.
-      hud.render({ ...base, state: atTick(9, { hp: 3, maxHp: 100, shield: 0, bleed: 20 }), presentation: a });
+      // Pure bleed elimination advances bleedDrained by remaining HP and drops no chunk, even when pool > HP.
+      hud.render({ ...base, state: atTick(9, { hp: 3, maxHp: 100, shield: 0, bleed: 20, bleedDrained: 16 }), presentation: a });
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
-      const bleedDrop = [{ id: 1, blood: { from: { x: me.x, y: me.y }, at: { x: me.x + 20, y: me.y }, thrown: state.tick + 10, landed: state.tick + 14, until: state.tick + 1214, radius: 8 } }];
-      hud.render({ ...base, state: { ...atTick(10, { hp: 0, maxHp: 100, shield: 0, bleed: 0 }), blood: bleedDrop }, presentation: a });
+      hud.render({ ...base, state: atTick(10, { hp: 0, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 19 }), presentation: a });
       const bleedElim = [health.style.transitionDuration, bar.style.transitionDuration, track.querySelectorAll('.health-chunk').length, bar.style.width];
-      // Mixed hit + bleed tick with rising net bleed (snapshot-only fallback attributes HP loss to direct damage).
-      hud.render({ ...base, state: atTick(11, { hp: 80, maxHp: 100, shield: 0, bleed: 20 }), presentation: a });
+      // Mixed hit + bleed tick with rising net bleed: bleedDrained separates the 4 HP drain from the 10 HP direct hit.
+      hud.render({ ...base, state: atTick(11, { hp: 80, maxHp: 100, shield: 0, bleed: 20, bleedDrained: 19 }), presentation: a });
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
-      hud.render({ ...base, state: atTick(12, { hp: 66, maxHp: 100, shield: 0, bleed: 28 }), presentation: a });
+      hud.render({ ...base, state: atTick(12, { hp: 66, maxHp: 100, shield: 0, bleed: 28, bleedDrained: 23 }), presentation: a });
       const risingMixedChunk = track.querySelector('.health-chunk');
       const risingMixedHit = [health.style.transitionDuration, bar.style.transitionDuration, risingMixedChunk?.style.left, risingMixedChunk?.style.width];
       // Healing from low HP fills smoothly.
-      hud.render({ ...base, state: atTick(13, { hp: 75, maxHp: 100, shield: 0, bleed: 0 }), presentation: a });
+      hud.render({ ...base, state: atTick(13, { hp: 75, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 23 }), presentation: a });
       const healGain = [health.style.transitionDuration, shieldBar.style.width];
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       // A bandage on the ground has its own art (#1558).
@@ -180,7 +179,7 @@ async function checkControls(browser, base) {
     assert.deepEqual(result.mixedHit, ['0s', '34%', '10%', '0%'], 'mixed hit + bleed tick drops a chunk only for the direct portion and breaks shield to 0%');
     assert.deepEqual(result.lethalHit, ['0s', '0%', '10%', '0%'], 'lethal direct hit with smaller bleed pool drops a chunk for all remaining HP');
     assert.deepEqual(result.bleedElim, ['0.18s', '0.18s', 0, '0%'], 'pure bleed elimination shrinks without spawning a chunk');
-    assert.deepEqual(result.risingMixedHit, ['0s', '0.22s', '66%', '14%'], 'mixed hit with rising net bleed animates bleed gain and attributes HP loss to direct damage');
+    assert.deepEqual(result.risingMixedHit, ['0s', '0.22s', '66%', '10%'], 'mixed hit with rising net bleed drops a chunk only for the 10 HP direct hit');
     assert.deepEqual(result.healGain, ['0.25s', '0%'], 'healing fills smoothly and keeps shield at 0% width');
     assert.ok(result.shieldTransitions >= 1 && result.bleedTransitions >= 1, 'shield and bleed fire real CSS width transitions across zero boundaries');
     assert.deepEqual(result.bandage, { texture: 'pickup-bandage', served: true }, 'a ground bandage has its own pickup art');

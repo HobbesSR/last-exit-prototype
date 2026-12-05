@@ -379,6 +379,12 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     assert.equal(record(c0.id).bleed, bleed.pending);
     assert.equal(ownPlayerFields(record(c0.id)).bleed, bleed.pending);
     assert.equal('bleed' in record(c1.id), false);
+    assert.equal('bleedDrained' in record(c0.id), false, 'no bleedDrained until bleed drains');
+    for (let i = 0; i < b.intervalTicks + 2 && !record(c0.id).bleedDrained; i++) match.step();
+    const drained = record(c0.id).bleedDrained;
+    assert.ok(drained > 0, 'bleed drain accumulates on the bleeder');
+    assert.equal(ownPlayerFields(record(c0.id)).bleedDrained, drained);
+    assert.equal('bleedDrained' in record(c1.id), false);
     const ctx = contextOf(s, match), actors = match.snapshot().state.actors, tick = 3;
     const other = ids.actorOfPlayer.get(c1.id), otherActor = actors.find(a => a.word === other).actor;
     const healing = {};

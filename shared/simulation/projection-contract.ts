@@ -44,7 +44,7 @@ const projection = (fields: string, ids?: Readonly<Record<string, WireIdDomain>>
 export const FRAME_FIELDS = 'tick phase hazardX slots exitSlots';
 export const frameFields = projection(FRAME_FIELDS);
 /** The viewer's own fields apart from the pose, which an actor with a body carries there only (24.4). */
-export const OWN_STATE_FIELDS = 'hp maxHp shield keys weapon kills level status cooldown railCd cloak revealed boost stun heading lastSeq inputStalled inputMargin inventory selectedSlot reserves reload channel bleed burnt respawnAt discovered';
+export const OWN_STATE_FIELDS = 'hp maxHp shield keys weapon kills level status cooldown railCd cloak revealed boost stun heading lastSeq inputStalled inputMargin inventory selectedSlot reserves reload channel bleed burnt bleedDrained respawnAt discovered';
 /** Optional own fields the engine holds as `null` for none; a projection omits them instead (24.3 proposal 6). */
 const ABSENT_WHEN_NONE = ['reload', 'channel', 'respawnAt'] as const;
 export const OWN_FIELDS = `x y ${OWN_STATE_FIELDS}`;
