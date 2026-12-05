@@ -634,6 +634,11 @@ try {
   const mobileCanvas = await mobile.locator('#game canvas').boundingBox();
   const dragSourceTouch = await touchSlotCenter(2);
   const worldTouch = { x: mobileCanvas.x + mobileCanvas.width / 2, y: mobileCanvas.y + 220, id: 3 };
+  const worldDropHit = await mobile.evaluate(({ x, y }) => {
+    const hit = document.elementFromPoint(x, y);
+    return { isCanvas: hit === document.querySelector('#game canvas'), id: hit?.id || hit?.tagName || null };
+  }, worldTouch);
+  assert.equal(worldDropHit.isCanvas, true, `mobile worldTouch (${worldTouch.x}, ${worldTouch.y}) must land on #game canvas, got ${worldDropHit.id}`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [dragSourceTouch] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [worldTouch] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
