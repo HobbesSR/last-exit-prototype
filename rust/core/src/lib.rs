@@ -65,7 +65,8 @@ use std::slice;
 /// 82: shield projector state in actor rows, per-cell capacity, and shield crack facts (#1585).
 /// 83: stun pulse tool, ring effect, and stun pulse facts (#1586).
 /// 84: contestant dash tool, dash state in actor rows, dash effect, and dashed facts (#1587).
-pub const ADAPTER_VERSION: u32 = 84;
+/// 85: stackable throwable tools, throwable projectile tags, detonation facts and effects (#1588).
+pub const ADAPTER_VERSION: u32 = 85;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

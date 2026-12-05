@@ -301,7 +301,7 @@ export function createHUDController(actions) {
         const ariaLabel = slotLabel + ': ' + display.name + (display.capacity ? ` ${item.charge} of ${display.capacity} charges` : display.count ? ' ' + display.count : '') + tierLabel;
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
         
-        const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : '');
+        const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : item?.kind === 'tool' && display.count ? ' · ' + display.count + ' left' : '');
         if (button.title !== title) button.title = title;
         
         const ariaPressed = String(me.selectedSlot === index);

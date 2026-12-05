@@ -3,7 +3,7 @@
 // drawn in a dynamic layer beneath actors and items. Never rebuilds static tiles, never reads
 // simulation state beyond the projection, and never consumes RNG or allocates IDs.
 
-import { T } from './palette.js';
+import { L, T } from './palette.js';
 
 /**
  * Bounds for the dynamic light layer. `max` caps the glows drawn per frame; `peak` is the strongest
@@ -21,6 +21,9 @@ export const EVENT_LIGHT_TINTS = Object.freeze({
   grapple: T.ultraviolet,
   'stun-pulse': T.ultraviolet,
   dash: T.electricTurquoise,
+  explosion: T.hotOrange,
+  flash: L.dirtyCream,
+  concussion: T.electricTurquoise,
 });
 
 /** Effects live 12 ticks (`effect()` in shared/simulation/loot.ts); glows fade over the same span. */
@@ -56,6 +59,7 @@ export function resolveEventLights(frame, { lighting = true, lit = () => true, i
     add(`fx:${e.id}`, e.x, e.y, radius, tint, Math.min(1, Math.max(0, e.life - alpha) / EFFECT_LIFE));
   }
   for (const b of frame.projectiles || []) {
+    if (b.tool === 'throwing-star') continue;
     add(`shot:${b.id}`, b.x + (b.dx || 0) * alpha, b.y + (b.dy || 0) * alpha, SHOT.radius, SHOT.tint, SHOT.strength);
   }
   for (const trap of frame.traps || []) {

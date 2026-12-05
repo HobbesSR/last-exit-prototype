@@ -191,6 +191,7 @@ impl Combat {
                     .map_or(0.0, |bleed| bleed.weapons[kind as usize]),
                 active_from: tick,
                 expires_at: tick.saturating_add(weapon.life.saturating_sub(1)),
+                tool: None,
             };
             writes.projectiles.insert((id, ordinal as u32), projectile);
         }
@@ -227,7 +228,7 @@ impl Combat {
             &self.items,
             effects,
         );
-        projectile::resolve_into(view, effects);
+        projectile::resolve_into(view, &self.items.catalogue, effects);
         self.hazards.resolve_into(view, effects);
         for intent in intents {
             match *intent {
@@ -397,6 +398,62 @@ pub(super) fn hit<C, P>(
             effects
                 .vitals
                 .push((target, VitalEffect::damage(source, kind, amount)));
+        }
+    }
+}
+
+/// Radial blast parameters shared between mines (`hazards.rs`) and grenades (`projectile.rs`).
+pub(super) struct Blast {
+    pub origin: Point,
+    pub radius: f64,
+    pub inclusive: bool,
+    pub impulse: f64,
+    pub actor_impulse_limit: f64,
+}
+
+/// Applies line-of-sight radial blast hits and distance-scaled impulses across solved bodies.
+pub(super) fn resolve_blast<C, P>(
+    state: &State,
+    solved: &AfterSolve<'_>,
+    sight: &Rewound<'_>,
+    effects: &mut Effects<C, P>,
+    blast: Blast,
+    mut on_actor: impl FnMut(&mut Effects<C, P>, ActorId),
+) {
+    if blast.radius <= 0.0 {
+        return;
+    }
+    for body in solved.bodies() {
+        let at = solved.position(body).expect("solved body");
+        let range = hypot(at[0] - blast.origin[0], at[1] - blast.origin[1]);
+        let outside = if blast.inclusive {
+            range > blast.radius
+        } else {
+            range >= blast.radius
+        };
+        if outside || !sight.line_clear(blast.origin, at) {
+            continue;
+        }
+        let mut magnitude = blast.impulse * (1.0 - range / blast.radius);
+        if let BodyId::Actor(actor) = body {
+            if !state.active(actor) {
+                continue;
+            }
+            on_actor(effects, actor);
+            magnitude = magnitude.min(blast.actor_impulse_limit);
+        }
+        if magnitude > 0.0 {
+            let [dx, dy] = if range == 0.0 {
+                [1.0, 0.0]
+            } else {
+                [
+                    (at[0] - blast.origin[0]) / range,
+                    (at[1] - blast.origin[1]) / range,
+                ]
+            };
+            effects
+                .impulses
+                .push((body, [dx * magnitude, dy * magnitude]));
         }
     }
 }

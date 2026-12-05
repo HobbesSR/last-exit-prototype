@@ -17,6 +17,7 @@ mod output_tests;
 mod projector_tests;
 mod stun_pulse_tests;
 mod terminal_tests;
+mod throwables_tests;
 
 const A: ActorId = ActorId {
     kind: ActorKind::Contestant,

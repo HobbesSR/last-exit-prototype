@@ -43,6 +43,14 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 42: experimental stackable throwables (#1588)
+
+Core equipment rows encode a stack count on `Tool` items (0 for non-stackable tools), projectile
+rows carry an optional tool subtype (`PROJECTILE_STRIDE` 13), catalogue entries carry optional
+throwable tuning, and detonation facts record the actor, tool and `EventPoint` for deterministic
+replay of `explosion`, `flash` and `concussion` presentation effects. The core adapter is 85 and
+the live wire is 28. The experiment uses `content-tools-5`.
+
 ## Schema 41: experimental contestant dash (#1587)
 
 Core actor rows carry the active dash window and locked aim direction (`ACTOR_STRIDE` 111), and

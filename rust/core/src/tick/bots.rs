@@ -898,7 +898,24 @@ fn intent(
             matches!(
                 item.equipment.kind,
                 EquipmentKind::Tool {
-                    kind: ToolKind::Dash
+                    kind: ToolKind::ConcussionGrenade
+                        | ToolKind::ThrowingStar
+                        | ToolKind::Flashbang
+                        | ToolKind::ExplosiveGrenade,
+                    ..
+                }
+            )
+        })
+    {
+        input.skill = false;
+    }
+    if contestant
+        && actor.inventory.slots[inventory::TOOL_SLOT].is_some_and(|item| {
+            matches!(
+                item.equipment.kind,
+                EquipmentKind::Tool {
+                    kind: ToolKind::Dash,
+                    ..
                 }
             )
         })
@@ -2028,6 +2045,7 @@ mod tests {
                     equipment: Equipment {
                         kind: EquipmentKind::Tool {
                             kind: ToolKind::Dash,
+                            count: 0,
                         },
                         quality: 1,
                     },
@@ -2076,6 +2094,7 @@ mod tests {
                 equipment: Equipment {
                     kind: EquipmentKind::Tool {
                         kind: ToolKind::Dash,
+                        count: 0,
                     },
                     quality: 1,
                 },

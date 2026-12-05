@@ -1,6 +1,6 @@
 import type { Game, GroundItem, InventoryItem, ItemId, ItemLabel } from './types.ts';
 import { allocateInCore, ensureInCore, nextItemIdInCore } from './item-allocation-core.ts';
-import { weaponVariant } from './simulation/item-catalogue.ts';
+import { throwableTuning, weaponVariant } from './simulation/item-catalogue.ts';
 import { TOOL_KINDS } from './enum-tables.ts';
 
 const validId = (id: unknown): id is ItemId => Number.isSafeInteger(id) && (id as number) > 0;
@@ -25,7 +25,15 @@ export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): 
     return 'id' in item && !!s.content.reloading && typeof family === 'string' && Object.hasOwn(s.content.reloading.reserves, family) && validCount(item.count);
   }
   if (item.kind === 'cell') return Number.isSafeInteger(item.charge ?? 0) && (item.charge ?? 0) >= 0 && (item.capacity === undefined || (Number.isSafeInteger(item.capacity) && item.capacity > 0 && (item.charge ?? 0) <= item.capacity));
-  if (item.kind === 'tool') return typeof item.tool === 'string' && TOOL_KINDS.some(kind => kind === item.tool) && !!s.content.itemIds?.includes(item.tool);
+  if (item.kind === 'tool') {
+    if (typeof item.tool !== 'string' || !TOOL_KINDS.some(kind => kind === item.tool) || !s.content.itemIds?.includes(item.tool)) return false;
+    const tuning = throwableTuning(item.tool);
+    if (tuning) {
+      const count = item.count ?? ('id' in item ? 1 : undefined);
+      return validCount(count) && ('id' in item || (count as number) <= tuning.stackCapacity);
+    }
+    return item.count === undefined;
+  }
   if (item.kind === 'med' || item.kind === 'shield') {
     const count = item.count ?? ('id' in item ? 1 : undefined);
     return validCount(count) && ('id' in item || (count as number) <= 3);

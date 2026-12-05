@@ -313,6 +313,34 @@ through normal Rapier substepping and collision authority against map geometry, 
 props and other actors; getting stunned interrupts an active dash. Duration, speed, cooldown,
 tier and container placement are playtest stand-ins ([17.8](17.8-loot-rework.md#experimental-contestant-dash-1587)).
 
+### Experimental contestant throwables (#1588)
+
+Start the Node room host with `LAST_EXIT_CONTENT=content-tools-5`. Starred cases can roll
+four stackable throwable tools (carrying both `tool` and `throwable` loot labels) into the
+Q slot: Concussion grenade (tier 1, stack 3, spawns 2), Throwing star (tier 2, stack 5, spawns 3),
+Flashbang (tier 3, stack 3, spawns 2), and Explosive grenade (tier 4, stack 3, spawns 2).
+Matching throwables picked up from the ground stack into the Q slot up to capacity, leaving
+any excess on the ground; occupied Q slots reject other tools until dropped, and dropping a
+stack scatters one ground item per unit.
+
+Tap Q while active, unstunned and off cooldown to consume one unit (clearing the Q slot on the
+last unit), start the tool's cooldown, and launch along the current aim; pressing Q on cooldown
+rejects with `SkillCooldown` without consuming a unit. Throwing stars fly fast (48 units/tick,
+18-tick life), deal 35 direct damage on contact, emit no shot or gunfire hearing cue (silent),
+and have a 6-tick (0.3 s) cooldown. Grenades fly at 24 units/tick with 0.90 per-tick drag over
+an 18-tick (0.9 s) fuse, stop against shot-blocking geometry or closed gates, and detonate on
+fuse expiry along clear sight: Explosive grenade deals 50 direct damage and radial impulse
+(radius 120, world impulse 300, actor cap 600); Flashbang applies 40 ticks of standard stun
+(radius 140, extending any existing stun window without adding); Concussion grenade applies radial
+impulse (radius 130, world impulse 500, actor cap 600) with no damage. All three grenades share
+a 30-tick (1.5 s) cooldown.
+
+Each throwable has its own ground and HUD icon, displays its remaining count on the Q slot (and
+ground stack pips above 1), renders its projectile in flight (a spinning cyan-silver star or
+rimmed grenade canister), and draws a distinct detonation burst (`explosion` orange fireball,
+`flash` white-gold burst, `concussion` turquoise shockwave ring) with matching event lighting.
+All tuning values are playtest stand-ins ([17.8](17.8-loot-rework.md#experimental-contestant-throwables-1588)).
+
 ### Inventory controls
 
 Drag an occupied slot at least eight screen pixels to another slot to move,

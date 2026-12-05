@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::input::{Carried, Inbound};
-use super::inventory::Utility;
+use super::inventory::{ToolKind, Utility};
 use super::solve::{Bodies, BodySpec, Contact};
 use super::state::{
     ActorId, ActorKind, Aggression, BodyId, ChannelTarget, ContainerId, Deadlines, Entity,
@@ -244,6 +244,11 @@ pub enum Fact {
     Dashed {
         actor: ActorId,
     },
+    ThrowableDetonated {
+        actor: ActorId,
+        tool: ToolKind,
+        at: EventPoint,
+    },
     /// `slots` is what remains at exit `exit` after this escape's slot, and `remaining` what remains over every
     /// exit, so each escape keeps its own counts through canonical event order.
     Escaped {
@@ -345,6 +350,7 @@ impl Fact {
             | Self::ShieldCracked { actor, .. }
             | Self::StunPulse { actor, .. }
             | Self::Dashed { actor }
+            | Self::ThrowableDetonated { actor, .. }
             | Self::Escaped { actor, .. }
             | Self::ChannelStarted { actor, .. }
             | Self::ChannelStopped { actor, .. }

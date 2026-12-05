@@ -10,6 +10,7 @@ fn scenario() -> Scenario {
         equipment: Equipment {
             kind: EquipmentKind::Tool {
                 kind: ToolKind::Dash,
+                count: 0,
             },
             quality: 1,
         },
@@ -53,12 +54,14 @@ fn q_immediately_dashes_in_aim_direction_and_respects_cooldown_for_repeat_use() 
     let first = step_dash(&mut game, 1, true, Some(0.0));
     assert!(has_dashed(&first, A));
     let mut presentation = presentation::Presentation::default();
+    let rules = combat();
     let effects = presentation.take(
         first.tick,
         &first.changes,
         &first.discontinuities,
         game.state(),
         0.0,
+        &rules.items.catalogue,
     );
     assert!(
         effects

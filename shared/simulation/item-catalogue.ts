@@ -7,10 +7,24 @@ type WeaponDefinition = ItemMetadata & {
   ammoFamily: AmmoFamily; hearingRange: number; magazine?: Magazine;
 };
 
+export interface ThrowableTuning {
+  stackCapacity: number;
+  spawnCount: number;
+  cooldown: number;
+  speed: number;
+  life: number;
+  blastRadius: number;
+  damage: number;
+  impulse: number;
+  actorImpulseLimit: number;
+  stunTicks: number;
+  silent: boolean;
+}
+
 export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
   | { kind: 'battery'; id: string; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
   | { kind: 'consumable'; id: 'medkit' | 'shield'; amount: number; stackCapacity: number; cooldown: number }
-  | { kind: 'tool'; id: string }
+  | { kind: 'tool'; id: string; throwable?: ThrowableTuning }
   /** A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed. */
   | { kind: 'cure'; id: 'bandage' }
   | { kind: 'ammo'; id: string; family: AmmoFamily; count: number }
@@ -39,6 +53,14 @@ const BASE_ITEMS = {
   bandage: { kind: 'cure', id: 'bandage', tier: 1, labels: ['consumable', 'health'] },
   shield: { kind: 'consumable', id: 'shield', tier: 1, labels: ['consumable', 'shield'], amount: 30, stackCapacity: 3, cooldown: 20 },
   'grappling-hook': { kind: 'tool', id: 'grappling-hook', tier: 4, labels: ['tool'] },
+  'concussion-grenade': { kind: 'tool', id: 'concussion-grenade', tier: 1, labels: ['tool', 'throwable'],
+    throwable: { stackCapacity: 3, spawnCount: 2, cooldown: 30, speed: 24, life: 18, blastRadius: 130, damage: 0, impulse: 500, actorImpulseLimit: 600, stunTicks: 0, silent: false } },
+  'throwing-star': { kind: 'tool', id: 'throwing-star', tier: 2, labels: ['tool', 'throwable'],
+    throwable: { stackCapacity: 5, spawnCount: 3, cooldown: 6, speed: 48, life: 18, blastRadius: 0, damage: 35, impulse: 0, actorImpulseLimit: 0, stunTicks: 0, silent: true } },
+  flashbang: { kind: 'tool', id: 'flashbang', tier: 3, labels: ['tool', 'throwable'],
+    throwable: { stackCapacity: 3, spawnCount: 2, cooldown: 30, speed: 24, life: 18, blastRadius: 140, damage: 0, impulse: 0, actorImpulseLimit: 0, stunTicks: 40, silent: false } },
+  'explosive-grenade': { kind: 'tool', id: 'explosive-grenade', tier: 4, labels: ['tool', 'throwable'],
+    throwable: { stackCapacity: 3, spawnCount: 2, cooldown: 30, speed: 24, life: 18, blastRadius: 120, damage: 50, impulse: 300, actorImpulseLimit: 600, stunTicks: 0, silent: false } },
 } satisfies Record<string, ItemDefinition>;
 
 export const AMMO_ITEM_IDS = ['ammo-pistol', 'ammo-automatic', 'ammo-shotgun'] as const;
@@ -75,6 +97,12 @@ export const STAGE_5_WEAPON_IDS = ['smg', ...variants.map(({ id }) => id)];
 
 export const SHIPPED_ITEMS = { ...BASE_ITEMS, ...Object.fromEntries(variants.map(item => [item.id, item])) };
 const authoredItems: Readonly<Record<string, ItemDefinition>> = SHIPPED_ITEMS;
+
+/** Authored throwable tuning for a stackable tool, or undefined for non-throwables. */
+export function throwableTuning(id: string): ThrowableTuning | undefined {
+  const def = authoredItems[id];
+  return def?.kind === 'tool' ? def.throwable : undefined;
+}
 
 function resolveWeapon(content: MatchContent, item: WeaponDefinition): WeaponDefinition {
   const { magazine: authoredMagazine, weaponType, tier, ...definition } = item;
@@ -126,6 +154,12 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
       if (weaponTiers.has(key)) throw new RangeError(`Duplicate weapon type and tier in content: ${key}`);
       weaponTiers.add(key);
       return resolveWeapon(content, item);
+    }
+    if (item.kind === 'tool' && item.throwable) {
+      const { stackCapacity, spawnCount, speed, life } = item.throwable;
+      if (stackCapacity < 1 || spawnCount < 1 || spawnCount > stackCapacity || speed <= 0 || life < 1) {
+        throw new RangeError(`Item ${id} has invalid throwable tuning`);
+      }
     }
     return item;
   });

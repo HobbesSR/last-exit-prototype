@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::inventory::{Inventory, Loot};
+use super::inventory::{Inventory, Loot, ToolKind};
 use super::vitals::Vitals;
 
 pub type Tick = u32;
@@ -196,6 +196,8 @@ pub struct Projectile {
     pub bleed: f64,
     pub active_from: Tick,
     pub expires_at: Tick,
+    /// Present for thrown tools (`throwing-star`, grenades); absent for firearm and turret shots.
+    pub tool: Option<ToolKind>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

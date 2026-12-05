@@ -1,7 +1,7 @@
 //! Match-pinned equipment definitions. Legacy equipment tags resolve to stable definition IDs.
 use std::collections::{BTreeMap, btree_map::Entry};
 
-use super::{AmmoFamily, EquipmentKind, MagazineTuning, Tick, Utility, WeaponKind};
+use super::{AmmoFamily, EquipmentKind, MagazineTuning, Tick, ToolKind, Utility, WeaponKind};
 
 #[derive(Clone, Debug)]
 pub struct WeaponTuning {
@@ -30,6 +30,21 @@ pub struct ConsumableDefinition {
     pub cooldown: Tick,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ThrowableTuning {
+    pub stack_capacity: u32,
+    pub spawn_count: u32,
+    pub cooldown: Tick,
+    pub speed: f64,
+    pub life: Tick,
+    pub blast_radius: f64,
+    pub damage: f64,
+    pub impulse: f64,
+    pub actor_impulse_limit: f64,
+    pub stun_ticks: Tick,
+    pub silent: bool,
+}
+
 pub enum ItemTuning {
     Weapon(WeaponDefinition),
     Battery {
@@ -37,7 +52,7 @@ pub enum ItemTuning {
         capacity: u32,
     },
     Consumable(ConsumableDefinition),
-    Tool,
+    Tool(Option<ThrowableTuning>),
     /// A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed.
     Cure,
     Ammo {
@@ -128,7 +143,7 @@ impl ItemCatalogue {
             EquipmentKind::Firearm { kind, .. } => (kind.definition_id(), 0),
             EquipmentKind::Cell { .. } => ("cell", 1),
             EquipmentKind::Stack { kind, .. } => (kind.definition_id(), 2),
-            EquipmentKind::Tool { kind } => (kind.definition_id(), 3),
+            EquipmentKind::Tool { kind, .. } => (kind.definition_id(), 3),
         };
         match (self.get(id), tag, kind) {
             (
@@ -158,14 +173,27 @@ impl ItemCatalogue {
             ) => true,
             (
                 Some(ItemDefinition {
-                    tuning: ItemTuning::Tool,
+                    tuning: ItemTuning::Tool(throwable),
                     ..
                 }),
                 3,
-                _,
-            ) => true,
+                EquipmentKind::Tool { count, .. },
+            ) => match throwable {
+                Some(_) => count >= 1,
+                None => count == 0,
+            },
             _ => false,
         }
+    }
+
+    /// Validates equipment carried inside an inventory slot (`Stack` capacities apply elsewhere; throwables cap Q).
+    pub fn supports_carried(&self, kind: EquipmentKind) -> bool {
+        if let EquipmentKind::Tool { kind: tool, count } = kind
+            && let Some(tuning) = self.throwable(tool)
+        {
+            return (1..=tuning.stack_capacity).contains(&count);
+        }
+        self.supports(kind)
     }
 
     pub fn weapon_at_tier(&self, kind: WeaponKind, tier: u8) -> &WeaponDefinition {
@@ -197,6 +225,13 @@ impl ItemCatalogue {
             unreachable!("validated consumable definition");
         };
         tuning
+    }
+
+    pub fn throwable(&self, kind: ToolKind) -> Option<&ThrowableTuning> {
+        let ItemTuning::Tool(throwable) = &self.get(kind.definition_id())?.tuning else {
+            return None;
+        };
+        throwable.as_ref()
     }
 
     pub fn battery_capacity(&self) -> u32 {

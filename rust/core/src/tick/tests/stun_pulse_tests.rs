@@ -21,6 +21,7 @@ fn scenario() -> Scenario {
         equipment: Equipment {
             kind: EquipmentKind::Tool {
                 kind: ToolKind::StunPulse,
+                count: 0,
             },
             quality: 1,
         },
@@ -145,12 +146,14 @@ fn pulse_uses_the_solved_caster_and_rewound_target_positions() {
     assert!(game.state().actors[&B].statuses.contains_key(&Status::Stun));
 
     let mut presentation = presentation::Presentation::default();
+    let rules = combat();
     let effects = presentation.take(
         tick.tick,
         &tick.changes,
         &tick.discontinuities,
         game.state(),
         0.0,
+        &rules.items.catalogue,
     );
     let ring = effects
         .iter()

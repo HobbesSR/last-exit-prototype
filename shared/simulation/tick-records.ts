@@ -65,7 +65,7 @@ function equipmentFields(e: Equipment): Pick<InventoryItem, 'kind'> & Record<str
   switch (e.kind.kind) {
     case 'firearm': return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
     case 'cell': return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity !== undefined ? { capacity: e.kind.capacity } : {}), ...quality };
-    case 'tool': return { kind: 'tool', tool: e.kind.tool, ...quality };
+    case 'tool': return { kind: 'tool', tool: e.kind.tool, ...(e.kind.count !== undefined ? { count: e.kind.count } : {}), ...quality };
     case 'stack': return { kind: e.kind.utility === 'medkit' ? 'med' : 'shield', count: e.kind.count, ...quality };
   }
 }
@@ -155,7 +155,7 @@ export function writeTrap(ctx: Context, trap: Trap, t: CoreTrap, tick: Tick): vo
 export function projectileOf(ctx: Context, id: number, p: CoreProjectile, tick: Tick): Projectile {
   const source = p.source, trap = source.kind === 'trap';
   const owner = trap ? ctx.ids.trapIds[source.id]! : ctx.ids.playerOfActor.get(source.id)!;
-  return { id, owner, ...(trap ? { trap: true } : {}), x: p.position[0], y: p.position[1], dx: p.velocity[0], dy: p.velocity[1],
+  return { id, owner, ...(trap ? { trap: true } : {}), ...(p.tool ? { tool: p.tool } : {}), x: p.position[0], y: p.position[1], dx: p.velocity[0], dy: p.velocity[1],
     life: remaining(p.expiresAt, tick), damage: p.damage };
 }
 

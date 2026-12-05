@@ -16,6 +16,7 @@ fn equipped() -> Actor {
         0,
         EquipmentKind::Tool {
             kind: ToolKind::ShieldProjector,
+            count: 0,
         },
     );
     owner
@@ -131,7 +132,7 @@ fn shield_projector_ignores_q_and_loses_its_charge_when_dropped() {
         ItemDefinition {
             tier: 3,
             labels: vec!["tool".into()],
-            tuning: ItemTuning::Tool,
+            tuning: ItemTuning::Tool(None),
         }
     ));
     let mut game = scenario.start(9, 60);

@@ -188,6 +188,7 @@ impl Movement {
                 match item.equipment.kind {
                     EquipmentKind::Tool {
                         kind: ToolKind::GrapplingHook,
+                        ..
                     } => {
                         if tick < actor.deadlines.skill_ready_at {
                             writes.facts.push(Fact::Rejected {
@@ -209,6 +210,7 @@ impl Movement {
                     }
                     EquipmentKind::Tool {
                         kind: ToolKind::Dash,
+                        ..
                     } => {
                         if tick < actor.deadlines.skill_ready_at {
                             writes.facts.push(Fact::Rejected {

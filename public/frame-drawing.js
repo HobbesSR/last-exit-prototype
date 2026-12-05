@@ -343,8 +343,19 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
     else if (item.kind === 'tool' && item.tool === 'shield-projector') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x - 4, y, item.x + 4, y); g.lineBetween(item.x, y - 4, item.x, y + 4); }
     else if (item.kind === 'tool' && item.tool === 'stun-pulse') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x + 1, y - 4, item.x - 2, y); g.lineBetween(item.x - 2, y, item.x + 2, y); g.lineBetween(item.x + 2, y, item.x - 1, y + 4); }
     else if (item.kind === 'tool' && item.tool === 'dash') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x - 4, y, item.x + 4, y); g.lineBetween(item.x + 1, y - 3, item.x + 4, y); g.lineBetween(item.x + 1, y + 3, item.x + 4, y); }
+    else if (item.kind === 'tool' && item.tool === 'explosive-grenade') { g.strokeCircle(item.x, y + 1, 6); g.lineBetween(item.x - 2, y - 7, item.x + 2, y - 7); g.lineBetween(item.x, y - 7, item.x, y - 5); g.lineBetween(item.x - 3, y + 1, item.x + 3, y + 1); g.lineBetween(item.x, y - 2, item.x, y + 4); }
+    else if (item.kind === 'tool' && item.tool === 'flashbang') { g.strokeRect(item.x - 4, y - 6, 8, 12); g.lineBetween(item.x - 7, y - 2, item.x - 5, y - 2); g.lineBetween(item.x + 5, y - 2, item.x + 7, y - 2); g.lineBetween(item.x - 7, y + 2, item.x - 5, y + 2); g.lineBetween(item.x + 5, y + 2, item.x + 7, y + 2); }
+    else if (item.kind === 'tool' && item.tool === 'concussion-grenade') { g.strokeCircle(item.x, y, 6); g.strokeCircle(item.x, y, 2.5); }
+    else if (item.kind === 'tool' && item.tool === 'throwing-star') { g.lineBetween(item.x, y - 7, item.x, y + 7); g.lineBetween(item.x - 7, y, item.x + 7, y); g.lineBetween(item.x - 4, y - 4, item.x + 4, y + 4); g.lineBetween(item.x + 4, y - 4, item.x - 4, y + 4); }
     else if (item.kind === 'tool') { g.lineBetween(item.x, y - 8, item.x, y + 5); g.lineBetween(item.x - 6, y, item.x - 4, y + 5); g.lineBetween(item.x - 4, y + 5, item.x + 4, y + 5); g.lineBetween(item.x + 4, y + 5, item.x + 6, y); }
     else g.fillTriangle(item.x - 7, y - 5, item.x + 7, y - 5, item.x, y + 8);
+    if (item.kind === 'tool' && Number.isInteger(item.count) && item.count > 1) {
+      for (let i = 0; i < item.count; i++) {
+        const x = item.x + (i - (item.count - 1) / 2) * 5;
+        foreground.fillStyle(COLORS.tool);
+        foreground.fillCircle(x, y + 15, 1.8);
+      }
+    }
     if (cellPips) {
       for (let i = 0; i < item.capacity; i++) {
         const x = item.x + (i - (item.capacity - 1) / 2) * 6;
@@ -435,12 +446,28 @@ export function drawTraps(g, traps, { nearView, lit, lowLod, now }) {
 
 /** Projectiles advanced by the frame's interpolation fraction. */
 export function projectShots(projectiles, alpha) {
-  return projectiles.map(b => ({ id: b.id, x: b.x + b.dx * alpha, y: b.y + b.dy * alpha, dx: b.dx, dy: b.dy }));
+  return projectiles.map(b => ({ id: b.id, x: b.x + b.dx * alpha, y: b.y + b.dy * alpha, dx: b.dx, dy: b.dy, ...(b.tool ? { tool: b.tool } : {}) }));
 }
 
 export function drawShots(g, shots, { lit }) {
   for (const b of shots) {
     if (!lit(b.x, b.y)) continue;
+    if (b.tool === 'throwing-star') {
+      const spin = (b.x + b.y) * 0.08;
+      const r = 6;
+      g.lineStyle(2, 0xd8f8ff);
+      for (let k = 0; k < 2; k++) {
+        const a = spin + k * Math.PI / 2;
+        g.lineBetween(b.x - Math.cos(a) * r, b.y - Math.sin(a) * r, b.x + Math.cos(a) * r, b.y + Math.sin(a) * r);
+      }
+      continue;
+    }
+    if (b.tool === 'explosive-grenade' || b.tool === 'flashbang' || b.tool === 'concussion-grenade') {
+      const rim = b.tool === 'explosive-grenade' ? 0xff873e : b.tool === 'flashbang' ? 0xffe98a : 0x96dcf4;
+      g.fillStyle(0x232c33); g.fillCircle(b.x, b.y, 4.5);
+      g.lineStyle(2, rim); g.strokeCircle(b.x, b.y, 4.5);
+      continue;
+    }
     g.lineStyle(3, 0xffffd8); g.lineBetween(b.x, b.y, b.x - b.dx * 0.7, b.y - b.dy * 0.7);
   }
 }
@@ -461,6 +488,31 @@ export function drawEffects(g, effects, { lit, alpha }) {
       g.fillCircle(e.x, e.y, e.radius * (1 - a * 0.35));
       g.lineStyle(3, 0x96dcf4, a);
       g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.35));
+      continue;
+    }
+    if (e.kind === 'explosion') {
+      g.fillStyle(0xff873e, a * 0.28);
+      g.fillCircle(e.x, e.y, e.radius);
+      g.lineStyle(3, 0xff777e, a);
+      g.strokeCircle(e.x, e.y, e.radius);
+      g.lineStyle(2, 0xffe08a, a);
+      g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.5));
+      continue;
+    }
+    if (e.kind === 'flash') {
+      g.fillStyle(0xfff8d6, a * 0.35);
+      g.fillCircle(e.x, e.y, e.radius);
+      g.lineStyle(3, 0xffe98a, a);
+      g.strokeCircle(e.x, e.y, e.radius);
+      continue;
+    }
+    if (e.kind === 'concussion') {
+      g.fillStyle(0x96dcf4, a * 0.18);
+      g.fillCircle(e.x, e.y, e.radius);
+      g.lineStyle(3, 0x77dddd, a);
+      g.strokeCircle(e.x, e.y, e.radius);
+      g.lineStyle(2, 0xd8f8ff, a);
+      g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.4));
       continue;
     }
     g.lineStyle(3, ['shock', 'slash'].includes(e.kind) ? 0xff777e : ['scan', 'rail'].includes(e.kind) ? 0x96dcf4 : 0xeafdc1, a); g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.7));

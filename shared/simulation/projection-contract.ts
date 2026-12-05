@@ -64,7 +64,7 @@ export const GATE_FIELDS = 'gateIdx open locked';
 export const gateFields = projection(GATE_FIELDS);
 export const TRAP_FIELDS = 'id kind x y homeX homeY heading offset cooldown spent aiming firing warning';
 export const trapFields = projection(TRAP_FIELDS);
-export const PROJECTILE_FIELDS = 'id owner trap x y dx dy life damage';
+export const PROJECTILE_FIELDS = 'id owner trap x y dx dy life damage tool';
 export const projectileFields = projection(PROJECTILE_FIELDS, WIRE_ID_FIELDS.projectile);
 // Blood's ID is the core's own per-match count (`blood.rs`): its own domain, keyed like the other counters (24.4).
 export const BLOOD_FIELDS = 'id x y fromX fromY thrown landed until radius';

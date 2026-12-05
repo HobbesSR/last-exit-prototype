@@ -44,7 +44,8 @@ pub use apply::{
     Rejection, Spawn, SpawnKey, StatusEffect, VitalEffect,
 };
 pub use catalogue::{
-    ConsumableDefinition, ItemCatalogue, ItemDefinition, ItemTuning, WeaponDefinition, WeaponTuning,
+    ConsumableDefinition, ItemCatalogue, ItemDefinition, ItemTuning, ThrowableTuning,
+    WeaponDefinition, WeaponTuning,
 };
 pub use combat::{BleedRules, Combat, CombatIntent, CombatRules};
 pub use discovery::{

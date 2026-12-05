@@ -20,21 +20,40 @@ pub enum Utility {
     Shield,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ToolKind {
     GrapplingHook,
     ShieldProjector,
     StunPulse,
     Dash,
+    ExplosiveGrenade,
+    Flashbang,
+    ConcussionGrenade,
+    ThrowingStar,
 }
 
 impl ToolKind {
+    pub const ALL: [Self; 8] = [
+        Self::GrapplingHook,
+        Self::ShieldProjector,
+        Self::StunPulse,
+        Self::Dash,
+        Self::ExplosiveGrenade,
+        Self::Flashbang,
+        Self::ConcussionGrenade,
+        Self::ThrowingStar,
+    ];
+
     pub fn definition_id(self) -> &'static str {
         match self {
             Self::GrapplingHook => "grappling-hook",
             Self::ShieldProjector => "shield-projector",
             Self::StunPulse => "stun-pulse",
             Self::Dash => "dash",
+            Self::ExplosiveGrenade => "explosive-grenade",
+            Self::Flashbang => "flashbang",
+            Self::ConcussionGrenade => "concussion-grenade",
+            Self::ThrowingStar => "throwing-star",
         }
     }
 }
@@ -56,6 +75,7 @@ pub enum EquipmentKind {
     },
     Tool {
         kind: ToolKind,
+        count: u32,
     },
 }
 
@@ -242,6 +262,21 @@ impl Inventory {
         self.cancel_changed_reload();
     }
 
+    pub(super) fn use_tool(&mut self, kind: ToolKind, count: u32) {
+        if count <= 1 {
+            self.remove(TOOL_SLOT);
+        } else {
+            self.slots[TOOL_SLOT]
+                .as_mut()
+                .expect("tool to spend")
+                .equipment
+                .kind = EquipmentKind::Tool {
+                kind,
+                count: count - 1,
+            };
+        }
+    }
+
     pub(super) fn use_utility(&mut self, slot: usize, kind: Utility, count: u32) {
         if count == 1 {
             self.remove(slot);
@@ -354,8 +389,75 @@ impl Inventory {
             // A bandage is consumed where it lies (`ItemRules::award`), never carried.
             Loot::Bandage => return None,
         };
-        if matches!(equipment.kind, EquipmentKind::Tool { .. }) {
-            if !rules.dedicated_tool_slot || self.slots[TOOL_SLOT].is_some() {
+        if let EquipmentKind::Tool { kind, count } = equipment.kind {
+            if !rules.dedicated_tool_slot {
+                return None;
+            }
+            if let Some(tuning) = rules.catalogue.throwable(kind) {
+                if count == 0 {
+                    return None;
+                }
+                if let Some(existing) = &mut self.slots[TOOL_SLOT] {
+                    if existing.equipment.quality != equipment.quality {
+                        return None;
+                    }
+                    let EquipmentKind::Tool {
+                        kind: held_kind,
+                        count: held,
+                    } = &mut existing.equipment.kind
+                    else {
+                        return None;
+                    };
+                    if *held_kind != kind {
+                        return None;
+                    }
+                    let take = available(count, *held, tuning.stack_capacity);
+                    if take == 0 {
+                        return None;
+                    }
+                    *held += take;
+                    return Some(if take == count {
+                        Transfer::whole(take)
+                    } else {
+                        Transfer::partial(
+                            take,
+                            Loot::Equipment(Equipment {
+                                kind: EquipmentKind::Tool {
+                                    kind,
+                                    count: count - take,
+                                },
+                                ..equipment
+                            }),
+                        )
+                    });
+                }
+                let take = count.min(tuning.stack_capacity);
+                self.insert(
+                    TOOL_SLOT,
+                    id,
+                    lineage,
+                    Equipment {
+                        kind: EquipmentKind::Tool { kind, count: take },
+                        ..equipment
+                    },
+                );
+                return Some(if take == count {
+                    Transfer::whole(take)
+                } else {
+                    Transfer {
+                        count: take,
+                        remaining: Some(Loot::Equipment(Equipment {
+                            kind: EquipmentKind::Tool {
+                                kind,
+                                count: count - take,
+                            },
+                            ..equipment
+                        })),
+                        split_slots: vec![TOOL_SLOT],
+                    }
+                });
+            }
+            if self.slots[TOOL_SLOT].is_some() {
                 return None;
             }
             self.insert(TOOL_SLOT, id, lineage, equipment);
