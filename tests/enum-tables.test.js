@@ -20,12 +20,12 @@ test('closed enum tables preserve the established vocabulary order', () => {
   assert.deepEqual(PHASES, ['live', 'finished']);
   assert.deepEqual(AMMO_FAMILIES, ['pistol', 'automatic', 'shotgun']);
   assert.deepEqual(ITEM_KINDS, ['weapon', 'med', 'shield', 'cell', 'access', 'ammo', 'bandage', 'tool']);
-  assert.deepEqual(TOOL_KINDS, ['grappling-hook']);
+  assert.deepEqual(TOOL_KINDS, ['grappling-hook', 'shield-projector']);
   assert.deepEqual(BODY_KINDS, ['actor', 'prop', 'static']);
   assert.deepEqual(SHAPE_KINDS, ['circle', 'box', 'convex']);
   assert.deepEqual(EFFECT_KINDS, ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple']);
   assert.deepEqual(TRAP_KINDS, ['mine', 'turret', 'flame', 'spider']);
-  assert.deepEqual(EVENT_KINDS, ['pod_powered', 'cell_charged', 'eliminated', 'respawned', 'match_finished']);
+  assert.deepEqual(EVENT_KINDS, ['pod_powered', 'cell_charged', 'eliminated', 'respawned', 'match_finished', 'shield_cracked']);
   // Sent as indices by the descriptor codec (#1131): reordering it changes the wire's meaning.
   assert.deepEqual(PLAYER_STATUSES, ['active', 'eliminated', 'respawning', 'escaped', 'stranded', 'transit']);
 });

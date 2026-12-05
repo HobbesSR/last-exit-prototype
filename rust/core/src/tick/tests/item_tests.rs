@@ -72,7 +72,10 @@ fn pistol(rounds: u32) -> EquipmentKind {
 }
 
 fn cell(charge: u32) -> EquipmentKind {
-    EquipmentKind::Cell { charge }
+    EquipmentKind::Cell {
+        charge,
+        capacity: 0,
+    }
 }
 
 #[test]
@@ -1343,7 +1346,7 @@ fn forty_transfers_between_actors_conserve_units_rounds_charge_and_identity() {
         let mut count = |kind: EquipmentKind| match kind {
             EquipmentKind::Stack { count, .. } => units += count,
             EquipmentKind::Firearm { rounds: r, .. } => rounds += r,
-            EquipmentKind::Cell { charge: c } => charge += c,
+            EquipmentKind::Cell { charge: c, .. } => charge += c,
             EquipmentKind::Tool { .. } => {}
         };
         for actor in state.actors.values() {

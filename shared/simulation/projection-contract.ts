@@ -20,7 +20,7 @@ export const WIRE_ID_FIELDS = {
   projectile: { id: 'serial' },
   blood: { id: 'blood' },
   effect: { id: 'serial' },
-  event: { id: 'serial' },
+  event: { id: 'serial', cell: 'item' },
 } as const satisfies Record<string, Record<string, WireIdDomain>>;
 type IdFields = readonly (readonly [string, WireIdDomain])[];
 const idList = (fields: Readonly<Record<string, WireIdDomain>>): IdFields => Object.entries(fields);
@@ -44,7 +44,7 @@ const projection = (fields: string, ids?: Readonly<Record<string, WireIdDomain>>
 export const FRAME_FIELDS = 'tick phase hazardX slots exitSlots';
 export const frameFields = projection(FRAME_FIELDS);
 /** The viewer's own fields apart from the pose, which an actor with a body carries there only (24.4). */
-export const OWN_STATE_FIELDS = 'hp maxHp shield keys weapon kills level status cooldown railCd cloak revealed boost stun heading lastSeq inputStalled inputMargin inventory selectedSlot reserves reload channel bleed burnt bleedDrained hitDamaged respawnAt discovered';
+export const OWN_STATE_FIELDS = 'hp maxHp shield keys weapon kills level status cooldown railCd cloak revealed boost stun heading lastSeq inputStalled inputMargin inventory selectedSlot reserves reload channel bleed burnt bleedDrained hitDamaged respawnAt discovered projector';
 /** Optional own fields the engine holds as `null` for none; a projection omits them instead (24.3 proposal 6). */
 const ABSENT_WHEN_NONE = ['reload', 'channel', 'respawnAt'] as const;
 export const OWN_FIELDS = `x y ${OWN_STATE_FIELDS}`;
@@ -58,7 +58,7 @@ const ownFieldsWithoutPose = projection(OWN_STATE_FIELDS);
 export const OBSERVED = ['heading', 'status', 'hp', 'maxHp', 'shield', 'weapon', 'cloak', 'revealed'] as const;
 // Fields without a reader are added when something uses them (Corey, 17.4 #17): `droppedBy`, `pickupAfter`,
 // `nodeId`, `instanceId` and `lineageId` left in #1131 stage 3.
-export const ITEM_FIELDS = 'id x y kind weaponType ammo charge count buildingId tier quality family tool';
+export const ITEM_FIELDS = 'id x y kind weaponType ammo charge capacity count buildingId tier quality family tool';
 export const itemFields = projection(ITEM_FIELDS, WIRE_ID_FIELDS.item);
 export const GATE_FIELDS = 'gateIdx open locked';
 export const gateFields = projection(GATE_FIELDS);
@@ -71,7 +71,7 @@ export const BLOOD_FIELDS = 'id x y fromX fromY thrown landed until radius';
 export const bloodFields = projection(BLOOD_FIELDS, WIRE_ID_FIELDS.blood);
 export const EFFECT_FIELDS = 'id x y kind radius life';
 export const effectFields = projection(EFFECT_FIELDS, WIRE_ID_FIELDS.effect);
-export const EVENT_FIELDS = 'id tick kind actor target source slotsRemaining text';
+export const EVENT_FIELDS = 'id tick kind actor target source slotsRemaining text cell';
 const projectEvent = projection(EVENT_FIELDS, WIRE_ID_FIELDS.event);
 export function eventFields(event: import('../types.ts').GameEvent, wire: WireIds = IDENTITY) {
   const result = projectEvent(event, wire);

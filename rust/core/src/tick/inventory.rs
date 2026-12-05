@@ -23,14 +23,36 @@ pub enum Utility {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ToolKind {
     GrapplingHook,
+    ShieldProjector,
+}
+
+impl ToolKind {
+    pub fn definition_id(self) -> &'static str {
+        match self {
+            Self::GrapplingHook => "grappling-hook",
+            Self::ShieldProjector => "shield-projector",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EquipmentKind {
-    Firearm { kind: WeaponKind, rounds: u32 },
-    Stack { kind: Utility, count: u32 },
-    Cell { charge: u32 },
-    Tool { kind: ToolKind },
+    Firearm {
+        kind: WeaponKind,
+        rounds: u32,
+    },
+    Stack {
+        kind: Utility,
+        count: u32,
+    },
+    Cell {
+        charge: u32,
+        /// Zero uses the match's legacy cell capacity.
+        capacity: u32,
+    },
+    Tool {
+        kind: ToolKind,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

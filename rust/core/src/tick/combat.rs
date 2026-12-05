@@ -446,6 +446,12 @@ impl Mechanics for Combat {
         self.rules.bleed.map(|bleed| bleed.bleeding)
     }
 
+    fn projector_catalogue(&self) -> Option<&ItemCatalogue> {
+        let catalogue = &self.items.catalogue;
+        catalogue.get(ToolKind::ShieldProjector.definition_id())?;
+        Some(catalogue)
+    }
+
     fn blood_lifetime(&self) -> Option<Tick> {
         self.rules.bleed.map(|bleed| bleed.blood_lifetime)
     }

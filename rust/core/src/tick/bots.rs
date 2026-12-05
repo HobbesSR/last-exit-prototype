@@ -842,9 +842,7 @@ fn intent(
     // Whether E here would start a channel at a charger or an exit, within the given reaches.
     let channel_in_reach = |charger: f64, exit: f64| {
         contestant
-            && (equipment
-                .cell
-                .is_some_and(|charge| charge < ctx.rules.items.catalogue.battery_capacity())
+            && (equipment.cell_chargeable
                 && ctx.view.state.stations.values().any(|s| {
                     s.kind == StationKind::Charging
                         && distance(pos, s.position) < charger
@@ -1142,6 +1140,7 @@ mod tests {
                     bot: true,
                     aggression: None,
                     deadlines: Deadlines::default(),
+                    projector: None,
                     statuses: BTreeMap::new(),
                 },
             );
@@ -1275,7 +1274,10 @@ mod tests {
                 id: cell,
                 lineage: cell,
                 equipment: Equipment {
-                    kind: EquipmentKind::Cell { charge: 100 },
+                    kind: EquipmentKind::Cell {
+                        charge: 100,
+                        capacity: 0,
+                    },
                     quality: 1,
                 },
             });
@@ -1297,6 +1299,7 @@ mod tests {
                     bot: true,
                     aggression: None,
                     deadlines: Deadlines::default(),
+                    projector: None,
                     statuses: BTreeMap::new(),
                 },
             );
@@ -1424,6 +1427,7 @@ mod tests {
                 bot: true,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                projector: None,
                 statuses: BTreeMap::new(),
                 kills: 0,
             },
@@ -1445,6 +1449,7 @@ mod tests {
                 bot: false,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                projector: None,
                 statuses: BTreeMap::new(),
                 kills: 0,
             },
@@ -1558,6 +1563,7 @@ mod tests {
                 bot,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                projector: None,
                 statuses: BTreeMap::new(),
             };
             let body = |x: f64| BodySpec {
@@ -1580,7 +1586,10 @@ mod tests {
                 id: cell,
                 lineage: cell,
                 equipment: Equipment {
-                    kind: EquipmentKind::Cell { charge: 1 },
+                    kind: EquipmentKind::Cell {
+                        charge: 1,
+                        capacity: 0,
+                    },
                     quality: 1,
                 },
             });
@@ -1636,6 +1645,42 @@ mod tests {
         assert!(threatened.attack);
     }
 
+    #[test]
+    fn a_bot_at_a_charger_can_charge_a_later_battery_when_its_first_is_full() {
+        let id = contestant(0);
+        let (inputs, _) = plan(
+            &Combat::default(),
+            &[(id, false, true)],
+            false,
+            700,
+            |scenario| {
+                let mut bot = record(true);
+                for (slot, charge, capacity) in [(0, 1, 1), (1, 1, 3)] {
+                    let item = ItemId(slot as u32 + 1);
+                    bot.inventory.slots[slot] = Some(CarriedItem {
+                        id: item,
+                        lineage: item,
+                        equipment: Equipment {
+                            kind: EquipmentKind::Cell { charge, capacity },
+                            quality: 1,
+                        },
+                    });
+                }
+                place(scenario, id, [200.0, 200.0], bot);
+                scenario.state.stations.insert(
+                    StationId(0),
+                    Station {
+                        kind: StationKind::Charging,
+                        position: [230.0, 200.0],
+                    },
+                );
+            },
+            |_| {},
+        );
+        assert!(inputs[0].interact);
+        assert_eq!(inputs[0].movement, [0.0, 0.0]);
+    }
+
     /// A seat in a planning pass: the actor, whether opportunistic, whether it has an inventory.
     pub(super) type Seat = (ActorId, bool, bool);
 
@@ -1657,6 +1702,7 @@ mod tests {
             bot,
             aggression: None,
             deadlines: Deadlines::default(),
+            projector: None,
             statuses: BTreeMap::new(),
         }
     }

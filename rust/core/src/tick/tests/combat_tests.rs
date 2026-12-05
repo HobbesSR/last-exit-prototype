@@ -650,7 +650,10 @@ fn two_lethal_shots_in_one_tick_eliminate_in_hit_order_and_each_drops_its_loot()
             id: cell,
             lineage: cell,
             equipment: Equipment {
-                kind: EquipmentKind::Cell { charge: 100 },
+                kind: EquipmentKind::Cell {
+                    charge: 100,
+                    capacity: 0,
+                },
                 quality: 1,
             },
         });

@@ -13,6 +13,7 @@ const paths = {
   cell: 'M9 2h6v3H9z M6 5h12v17H6z M13 8l-4 6h4l-2 5',
 };
 const tools = {
+  'shield-projector': { name: 'Shield projector', path: 'M12 2l8 4v6c0 4-4 7-8 10-4-3-8-6-8-10V6z M8 12h8 M12 8v8 M3 3l3 3 M21 3l-3 3' },
   'grappling-hook': { name: 'Grappling hook', path: 'M12 2v10 M5 9v4a7 7 0 0 0 14 0V9 M2 9h6 M16 9h6' },
 };
 /**
@@ -30,10 +31,11 @@ export function slotPresentation(item, presentation = SHIPPED_PRESENTATION) {
     : item.kind === 'tool' ? tools[kind]?.name || (kind === 'tool' ? 'Tool' : kind) : { med: 'Medkit', shield: 'Shield', cell: 'Power cell' }[kind] || kind;
   const count = item.kind === 'weapon' ? String(item.ammo ?? weapon?.ammo ?? UNAVAILABLE)
     : item.kind === 'cell' ? String(item.charge) : item.kind === 'tool' ? '' : String(item.count);
+  const capacity = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3 ? item.capacity : null;
   const art = pickupArt(item);
   const path = (item.kind === 'tool' ? tools[kind]?.path : Object.hasOwn(paths, artKind) ? paths[artKind] : undefined) || paths.cell;
   const glyph = art ? `<img class="slot-art" alt="" draggable="false" src="${art.url}">`
     : `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${path}"/></svg>`;
   const tier = weaponTier(item);
-  return { name, glyph, count, tier, key: `${kind}:${count}:${name}:${tier?.tier ?? ''}` };
+  return { name, glyph, count, tier, capacity, key: `${kind}:${count}:${name}:${tier?.tier ?? ''}:${capacity ?? ''}` };
 }

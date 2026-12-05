@@ -277,6 +277,19 @@ Default content has four ordinary slots and an empty dedicated tool slot, inheri
 
 Q fires in the aimed direction. Flight can attach to static geometry or a closed gate, then reels the contestant toward that point with a bounded rope force. Q again cancels flight or the pull. The rope releases near the anchor, when the anchor is lost or blocked, on timeout, or on relocation or loss of the holder or item. A solver break from excessive tension or separation consumes the hook. There is a five-second cooldown from launch, including misses. The range (360 units), standoff (28 units), maximum force (8,000), tension threshold (12,000), and other tuning are playtest stand-ins. The first slice supports human activation. Start the Node room host with `LAST_EXIT_CONTENT=content-tools-1` to opt in.
 
+### Experimental shield projector (#1585)
+
+Start the Node room host with `LAST_EXIT_CONTENT=content-tools-2`. Starred cases can roll a tier-3
+shield projector alongside the grappling hook. Equip it in the dedicated tool slot and carry a charged
+battery. The projector activates after one second and protects up to half of current maximum health.
+The tool is passive. Its charge and phase appear beside the wearer's health, and the wearer's arena ring
+glows while it can absorb damage. Partially depleted shielding begins recovering after three seconds without
+shield damage. A crack spends one battery charge and leaves the projector inactive until it refills. A spent
+charge is also unavailable to spend at an exit. A charger restores individual battery charges, shown as
+filled and empty pips on batteries with capacities of one, two or three. The ordinary shield consumable
+still works and absorbs damage that gets through the projector. See [17.8](17.8-loot-rework.md#experimental-shielding-decision-corey-2026-12-05-1585)
+for the spend order and provisional tuning.
+
 Drag an occupied slot at least eight screen pixels to another slot to move,
 swap or merge it. Release over the arena canvas to drop that source item beside
 the player, using the same placement and pickup delay as G; the pointer does not

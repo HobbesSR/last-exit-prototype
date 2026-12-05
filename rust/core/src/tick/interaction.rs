@@ -205,7 +205,7 @@ impl InteractionRules {
                     ChannelTarget::Station(id) => (
                         actor.inventory.slots.iter().flatten().any(|item| {
                             item.id == channel.cell
-                                && matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge < items.catalogue.battery_capacity())
+                                && matches!(item.equipment.kind, EquipmentKind::Cell { charge, capacity } if charge < items.catalogue.cell_capacity(capacity))
                         }),
                         state.stations.get(&id).filter(|station| station.kind == StationKind::Charging).map(|station| {
                             (station.position, CHARGE_REACH)
@@ -215,7 +215,7 @@ impl InteractionRules {
                     ChannelTarget::Kit => (kit_usable(actor, channel.cell), None),
                     ChannelTarget::Exit(index) => (
                         actor.inventory.slots.iter().flatten().any(|item| {
-                            matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge >= 1)
+                            matches!(item.equipment.kind, EquipmentKind::Cell { charge, .. } if charge >= 1)
                         }),
                         // Another contestant spending the slot ends this channel at once.
                         state
@@ -294,7 +294,7 @@ impl InteractionRules {
         if nomination.is_none_or(|target| target == Target::Extraction)
             && id.kind == ActorKind::Contestant
             && actor.inventory.slots.iter().flatten().any(
-                |item| matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge >= 1),
+                |item| matches!(item.equipment.kind, EquipmentKind::Cell { charge, .. } if charge >= 1),
             )
         {
             // The nearest exit with a slot and a clear line; the lower index wins a tie.
@@ -341,7 +341,7 @@ impl InteractionRules {
                     if id.kind == ActorKind::Contestant && range < CHARGE_REACH =>
                 {
                     let cell = actor.inventory.slots.iter().flatten().find(|item| {
-                        matches!(item.equipment.kind, EquipmentKind::Cell { charge } if charge < items.catalogue.battery_capacity())
+                        matches!(item.equipment.kind, EquipmentKind::Cell { charge, capacity } if charge < items.catalogue.cell_capacity(capacity))
                     });
                     if let Some(cell) = cell
                         && rewind.line_clear(origin, record.position)
@@ -584,7 +584,7 @@ impl InteractionRules {
                 }
                 continue;
             };
-            if let Some(charge) = cell_charge(record, cell) {
+            if let Some((charge, _)) = cell_charge(record, cell) {
                 *charge -= 1;
             }
             exit.slots -= 1;
@@ -805,9 +805,8 @@ impl InteractionRules {
                 ChannelTarget::Exit(_) => continue,
             };
             record.channel = None;
-            let capacity = items.catalogue.battery_capacity();
-            if let Some(amount) =
-                cell_charge(record, channel.cell).filter(|amount| **amount < capacity)
+            if let Some((amount, capacity)) = cell_charge(record, channel.cell)
+                && *amount < items.catalogue.cell_capacity(capacity)
             {
                 *amount += 1;
                 commit.facts.push(Fact::CellCharged { actor, station });
@@ -830,8 +829,11 @@ impl InteractionRules {
                 continue;
             }
             let valid = match channel.target {
-                ChannelTarget::Station(_) => cell_charge(record, channel.cell)
-                    .is_some_and(|amount| *amount < items.catalogue.battery_capacity()),
+                ChannelTarget::Station(_) => {
+                    cell_charge(record, channel.cell).is_some_and(|(amount, capacity)| {
+                        *amount < items.catalogue.cell_capacity(capacity)
+                    })
+                }
                 ChannelTarget::Exit(index) => {
                     state
                         .exits
@@ -874,8 +876,7 @@ pub(super) fn kit_usable(actor: &Actor, cell: ItemId) -> bool {
         })
 }
 
-/// The carried cell holding the fewest whole charges, at least one: ties go to the lowest item ID (every battery
-/// shares one capacity).
+/// Exits spend from the carried cell holding the fewest whole charges, at least one: ties go to the lowest item ID.
 fn fewest_charges(actor: &Actor) -> Option<ItemId> {
     actor
         .inventory
@@ -883,14 +884,14 @@ fn fewest_charges(actor: &Actor) -> Option<ItemId> {
         .iter()
         .flatten()
         .filter_map(|item| match item.equipment.kind {
-            EquipmentKind::Cell { charge } if charge >= 1 => Some((charge, item.id)),
+            EquipmentKind::Cell { charge, .. } if charge >= 1 => Some((charge, item.id)),
             _ => None,
         })
         .min()
         .map(|(_, id)| id)
 }
 
-fn cell_charge(actor: &mut Actor, cell: ItemId) -> Option<&mut u32> {
+fn cell_charge(actor: &mut Actor, cell: ItemId) -> Option<(&mut u32, u32)> {
     let held = actor
         .inventory
         .slots
@@ -898,7 +899,7 @@ fn cell_charge(actor: &mut Actor, cell: ItemId) -> Option<&mut u32> {
         .flatten()
         .find(|item| item.id == cell)?;
     match &mut held.equipment.kind {
-        EquipmentKind::Cell { charge } => Some(charge),
+        EquipmentKind::Cell { charge, capacity } => Some((charge, *capacity)),
         _ => None,
     }
 }

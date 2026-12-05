@@ -128,9 +128,7 @@ impl ItemCatalogue {
             EquipmentKind::Firearm { kind, .. } => (kind.definition_id(), 0),
             EquipmentKind::Cell { .. } => ("cell", 1),
             EquipmentKind::Stack { kind, .. } => (kind.definition_id(), 2),
-            EquipmentKind::Tool {
-                kind: super::ToolKind::GrapplingHook,
-            } => ("grappling-hook", 3),
+            EquipmentKind::Tool { kind } => (kind.definition_id(), 3),
         };
         match (self.get(id), tag, kind) {
             (
@@ -206,6 +204,14 @@ impl ItemCatalogue {
             unreachable!("validated battery definition");
         };
         capacity
+    }
+
+    pub fn cell_capacity(&self, capacity: u32) -> u32 {
+        if capacity == 0 {
+            self.battery_capacity()
+        } else {
+            capacity
+        }
     }
 }
 

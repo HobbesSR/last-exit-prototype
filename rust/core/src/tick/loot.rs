@@ -86,20 +86,36 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
                 item.tier,
             ))
         }
-        ItemTuning::Battery { .. } => Some(equipment(EquipmentKind::Cell { charge: 0 }, 1)),
+        ItemTuning::Battery { capacity } => Some(equipment(
+            EquipmentKind::Cell {
+                charge: 0,
+                capacity: if id != "cell"
+                    || catalogue
+                        .iter()
+                        .filter(|(_, item)| matches!(item.tuning, ItemTuning::Battery { .. }))
+                        .count()
+                        > 1
+                {
+                    *capacity
+                } else {
+                    0
+                },
+            },
+            1,
+        )),
         ItemTuning::Consumable(_) => {
             let kind = [Utility::Medkit, Utility::Shield]
                 .into_iter()
                 .find(|kind| kind.definition_id() == id)?;
             Some(equipment(EquipmentKind::Stack { kind, count: 1 }, 1))
         }
-        ItemTuning::Tool if id == "grappling-hook" => Some(equipment(
-            EquipmentKind::Tool {
-                kind: super::ToolKind::GrapplingHook,
-            },
-            1,
-        )),
-        ItemTuning::Tool => None,
+        ItemTuning::Tool => [
+            super::ToolKind::GrapplingHook,
+            super::ToolKind::ShieldProjector,
+        ]
+        .into_iter()
+        .find(|kind| kind.definition_id() == id)
+        .map(|kind| equipment(EquipmentKind::Tool { kind }, 1)),
         ItemTuning::Cure => Some(Loot::Bandage),
         ItemTuning::Ammo { family, count } => Some(Loot::Ammo {
             family: *family,
@@ -112,6 +128,43 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
 mod tests {
     use super::*;
     use crate::tick::{AmmoFamily, MagazineTuning, WeaponDefinition, WeaponKind, WeaponTuning};
+
+    #[test]
+    fn battery_capacity_depends_on_battery_definitions() {
+        let mut catalogue = ItemCatalogue::default();
+        let capacity = |catalogue: &ItemCatalogue, id: &str| match loot_of(
+            catalogue,
+            id,
+            catalogue.get(id).unwrap(),
+        ) {
+            Some(Loot::Equipment(Equipment {
+                kind: EquipmentKind::Cell { capacity, .. },
+                ..
+            })) => capacity,
+            _ => panic!("a battery spawns as a cell"),
+        };
+        assert_eq!(capacity(&catalogue, "cell"), 0);
+        assert!(catalogue.insert(
+            "cell-3".into(),
+            ItemDefinition {
+                tier: 3,
+                labels: vec![],
+                tuning: ItemTuning::Battery { capacity: 3 }
+            },
+        ));
+        assert_eq!(capacity(&catalogue, "cell"), 1);
+        assert_eq!(capacity(&catalogue, "cell-3"), 3);
+        let mut tool_catalogue = ItemCatalogue::default();
+        assert!(tool_catalogue.insert(
+            "shield-projector".into(),
+            ItemDefinition {
+                tier: 3,
+                labels: vec![],
+                tuning: ItemTuning::Tool
+            },
+        ));
+        assert_eq!(capacity(&tool_catalogue, "cell"), 0);
+    }
 
     #[test]
     fn the_roll_is_the_documented_hash() {

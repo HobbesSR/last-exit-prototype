@@ -134,7 +134,7 @@ impl Front {
             let Some(cell) = cell else {
                 continue;
             };
-            if !matches!(cell.equipment.kind, EquipmentKind::Cell { charge } if charge >= 1)
+            if !matches!(cell.equipment.kind, EquipmentKind::Cell { charge, .. } if charge >= 1)
                 || !self.charged.insert(cell.id)
             {
                 continue;
@@ -455,6 +455,7 @@ mod tests {
             bot: true,
             aggression: None,
             deadlines: Deadlines::default(),
+            projector: None,
             statuses: BTreeMap::new(),
         }
     }
@@ -828,7 +829,10 @@ mod tests {
                     id: ItemId(1),
                     lineage: ItemId(1),
                     equipment: Equipment {
-                        kind: EquipmentKind::Cell { charge: 100 },
+                        kind: EquipmentKind::Cell {
+                            charge: 100,
+                            capacity: 0,
+                        },
                         quality: 0,
                     },
                 });
@@ -1135,7 +1139,10 @@ mod tests {
                     id: ItemId(1),
                     lineage: ItemId(1),
                     equipment: Equipment {
-                        kind: EquipmentKind::Cell { charge: 100 },
+                        kind: EquipmentKind::Cell {
+                            charge: 100,
+                            capacity: 0,
+                        },
                         quality: 0,
                     },
                 });
@@ -1249,7 +1256,10 @@ mod tests {
                 id: ItemId(1),
                 lineage: ItemId(1),
                 equipment: Equipment {
-                    kind: EquipmentKind::Cell { charge: 100 },
+                    kind: EquipmentKind::Cell {
+                        charge: 100,
+                        capacity: 0,
+                    },
                     quality: 0,
                 },
             });

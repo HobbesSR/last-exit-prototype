@@ -222,3 +222,15 @@ test('starter uses tier one and general can fall back to the closest lower tier'
   const nearSite = { ...farSite, x: 50 };
   assert.equal(rollLoot([lootItem('above-range', 5, ['weapon'])], map, 17, nearSite), undefined);
 });
+
+
+test('experimental batteries and projector have their authored tiers and labels', () => {
+  const catalogue = itemCatalogue(contentById('content-tools-2'));
+  const batteries = catalogue.filter(item => item.kind === 'battery');
+  assert.deepEqual(batteries.map(item => [item.id, item.tier, item.capacity]), [['cell', 1, 1], ['cell-2', 2, 2], ['cell-3', 3, 3]]);
+  assert.ok(batteries.every(item => item.labels.includes('battery')));
+  const projector = catalogue.find(item => item.id === 'shield-projector');
+  assert.equal(projector.tier, 3);
+  assert.ok(projector.labels.includes('tool'));
+  assert.ok(!itemCatalogue(contentById('content-tools-1')).some(item => item.id === 'shield-projector'));
+});

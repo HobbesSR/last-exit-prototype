@@ -33,10 +33,10 @@
 //!
 //! | Row | Stride | Words |
 //! | --- | --- | --- |
-//! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2, Tool 3), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, 0. Tool: kind (GrapplingHook 0), 0 |
+//! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2, Tool 3), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, capacity (0 uses legacy). Tool: kind (GrapplingHook 0 or ShieldProjector 1), 0 |
 //! | Inventory | [`INVENTORY_WORDS`] 51 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at) |
 //! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2, Bandage 3), then equipment (4), or family and count, zero padded |
-//! | Actor | [`ACTOR_STRIDE`] 103 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), burnt, bleed_drained, hit_damaged, deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at) |
+//! | Actor | [`ACTOR_STRIDE`] 107 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), burnt, bleed_drained, hit_damaged, deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at), projector (item ID plus 1 or 0, phase, deadline, shield) |
 //! | Ground item | [`ITEM_STRIDE`] 16 | id, loot (5), lineage option (2), unplaced_at option (3), dropped_by option (2), pickup_ready_at, building option (2) |
 //! | Projectile | [`PROJECTILE_STRIDE`] 11 | id, source entity (2), position, velocity, damage, bleed, active_from, expires_at |
 //! | Hook | [`HOOK_STRIDE`] 9 | id, owner, phase tag, payload (5: Flying 0 has position, direction, travelled; Pulling 1 has target actor word, length; GrappleFlying 2 has position, aim, travelled, tool item ID; Anchored 3 has point, length, tool item ID), expires_at |
@@ -119,7 +119,8 @@
 //! 22 MeleeSwung, 23 WardenPulsed, 24 SpecterScanned (actor); 25 HookFired (owner);
 //! 26 HookAttached (owner, target); 27 HookReleased (owner, reason); 28 MineExploded (trap);
 //! 29 SpiderGrappled (trap, target, at x, y); 30 Heard (listener, at x, y, until); 31 Contact
-//! (substep, body a, body b, kind); 32 Finished; 33 ContainerOpened (actor, container). A rejection's reason tags are: SkillCooldown 0,
+//! (substep, body a, body b, kind); 32 Finished; 33 ContainerOpened (actor, container); 34 ShieldCracked (actor, cell).
+//! A rejection's reason tags are: SkillCooldown 0,
 //! HookCapacity 1, Drop 2, DropAmmo 3 (family), Reload 4, SelectSlot 5, MoveSlot 6, Pickup 7
 //! (item), Swap 8 (item), Interaction 9 (present, target tag, value), GateLocked 10,
 //! GateOccupied 11, GateContested 12 (gate), Transit 13 (station).
@@ -134,7 +135,7 @@ use crate::sight::{GateSet, SightIndex};
 pub const EQUIPMENT_WORDS: usize = 4;
 pub const INVENTORY_WORDS: usize = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 pub const LOOT_WORDS: usize = 1 + EQUIPMENT_WORDS;
-pub const ACTOR_STRIDE: usize = 103;
+pub const ACTOR_STRIDE: usize = 107;
 pub const ITEM_STRIDE: usize = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 pub const PROJECTILE_STRIDE: usize = 11;
 pub const BLOOD_STRIDE: usize = 9;
@@ -461,6 +462,13 @@ const FAMILIES: [AmmoFamily; 3] = [
     AmmoFamily::Shotgun,
 ];
 const UTILITIES: [Utility; 2] = [Utility::Medkit, Utility::Shield];
+const TOOLS: [ToolKind; 2] = [ToolKind::GrapplingHook, ToolKind::ShieldProjector];
+const PROJECTOR_PHASES: [projector::Phase; 4] = [
+    projector::Phase::Unpowered,
+    projector::Phase::Charging,
+    projector::Phase::Active,
+    projector::Phase::Recovering,
+];
 const STATION_KINDS: [StationKind; 2] = [StationKind::Charging, StationKind::Transit];
 const SOURCES: [CommandSource; 2] = [CommandSource::Player, CommandSource::Bot];
 const CONTACTS: [ContactKind; 2] = [ContactKind::Started, ContactKind::Stopped];
@@ -492,16 +500,14 @@ fn put_equipment(w: &mut Vec<f64>, equipment: Equipment) {
             put_pick(w, &UTILITIES, &kind);
             w.int(count);
         }
-        EquipmentKind::Cell { charge } => {
+        EquipmentKind::Cell { charge, capacity } => {
             w.int(2u32);
             w.int(charge);
-            w.int(0u32);
+            w.int(capacity);
         }
-        EquipmentKind::Tool {
-            kind: ToolKind::GrapplingHook,
-        } => {
+        EquipmentKind::Tool { kind } => {
             w.int(3u32);
-            w.int(0u32);
+            put_pick(w, &TOOLS, &kind);
             w.int(0u32);
         }
     }
@@ -519,19 +525,14 @@ fn get_equipment(r: &mut Reader) -> Result<Equipment> {
             kind: r.pick(&UTILITIES)?,
             count: r.u32()?,
         },
-        2 => {
-            let charge = r.u32()?;
-            r.skip(1)?;
-            EquipmentKind::Cell { charge }
-        }
+        2 => EquipmentKind::Cell {
+            charge: r.u32()?,
+            capacity: r.u32()?,
+        },
         3 => {
-            if r.u32()? != 0 {
-                return r.fail("unknown tool kind");
-            }
+            let kind = r.pick(&TOOLS)?;
             r.skip(1)?;
-            EquipmentKind::Tool {
-                kind: ToolKind::GrapplingHook,
-            }
+            EquipmentKind::Tool { kind }
         }
         _ => return r.fail("unknown equipment tag"),
     };
@@ -674,6 +675,14 @@ fn put_actor(w: &mut Vec<f64>, id: ActorId, actor: &Actor) {
             w.int(window.expires_at);
         });
     }
+    if let Some(projector) = actor.projector {
+        w.int(u64::from(projector.item.0) + 1);
+        put_pick(w, &PROJECTOR_PHASES, &projector.phase);
+        w.int(projector.ready_at);
+        w.push(projector.shield);
+    } else {
+        w.extend([0.0; 4]);
+    }
     debug_assert_eq!(w.len() - start, ACTOR_STRIDE);
 }
 
@@ -742,6 +751,21 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
             statuses.insert(status, window);
         }
     }
+    let item = r.u64()?;
+    let projector = if item == 0 {
+        r.skip(3)?;
+        None
+    } else {
+        let Ok(item) = u32::try_from(item - 1) else {
+            return r.fail("invalid projector item ID");
+        };
+        Some(projector::Projector {
+            item: ItemId(item),
+            phase: r.pick(&PROJECTOR_PHASES)?,
+            ready_at: r.u32()?,
+            shield: r.finite()?,
+        })
+    };
     let actor = Actor {
         presence,
         kit,
@@ -758,6 +782,7 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
         sneak,
         view_lag,
         inventory,
+        projector,
         channel,
         respawn_at,
         transit,
@@ -1520,6 +1545,11 @@ fn put_fact(w: &mut Vec<f64>, fact: Fact) {
             w.actor(actor);
             w.int(container.0);
         }
+        Fact::ShieldCracked { actor, cell } => {
+            w.int(34u32);
+            w.actor(actor);
+            w.int(cell.0);
+        }
         Fact::Finished => w.int(32u32),
     }
     w.pad_to(start + 1 + FACT_PAYLOAD);
@@ -1648,6 +1678,10 @@ fn get_fact(r: &mut Reader) -> Result<Fact> {
             33 => Fact::ContainerOpened {
                 actor: r.actor()?,
                 container: ContainerId(r.u32()?),
+            },
+            34 => Fact::ShieldCracked {
+                actor: r.actor()?,
+                cell: ItemId(r.u32()?),
             },
             _ => return r.fail("unknown fact tag"),
         })

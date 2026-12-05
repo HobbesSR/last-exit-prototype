@@ -205,7 +205,7 @@ export function assembleView(read: ReadFrame, viewer: FramePlayer | undefined, d
     items: d.items.map(item => { const projected = projectedItem(item, wire, projectedItems); return itemBodies.has(item.id) ? omitPose(projected) : projected; }), gates: frame.gates,
     traps: d.traps.map(trap => trapFields(trap)), projectiles: d.projectiles.map(shot => projectileFields(shot, wire)),
     effects: d.effects.map(effect => effectFields(effect, wire)), ...(d.blood.length ? { blood: d.blood.map(drop => bloodFields(drop, wire)) } : {}),
-    events: frame.events?.map(event => eventFields(event, wire)) };
+    events: frame.events?.filter(event => event.kind !== 'shield_cracked' || event.actor.playerIdx === viewer?.playerIdx).map(event => eventFields(event, wire)) };
 }
 /**
  * Whether the viewer's own body is tethered and whether it has a hook out, which hidden endpoints may omit from the

@@ -40,7 +40,7 @@ const words = (declared: string) => declared.split(' ');
 // ---- Records the projection declares by field list -----------------------------------------------------------
 
 const ITEM = typed('Item', words(ITEM_FIELDS), {
-  id: 'uint', x: 'exact', y: 'exact', kind: oneOf(ITEM_KINDS), weaponType: oneOf(WEAPONS), ammo: 'uint', charge: 'uint', count: 'uint',
+  id: 'uint', x: 'exact', y: 'exact', kind: oneOf(ITEM_KINDS), weaponType: oneOf(WEAPONS), ammo: 'uint', charge: 'uint', capacity: 'uint', count: 'uint',
   buildingId: 'str', tier: 'uint', quality: 'exact', family: oneOf(AMMO_FAMILIES), tool: oneOf(TOOL_KINDS),
 }, 'all'); // copied when present; a physical item's pose is its body's (24.4)
 
@@ -52,7 +52,7 @@ const OWN = typed('Own', [...OWN_DECLARED, 'playerIdx', 'heard'], {
   stun: 'uint', heading: 'f64', lastSeq: 'sint', inputStalled: 'uint', inputMargin: 'sint', inventory: list(nullable('Item')),
   // `reload`, `channel` and `respawnAt` are absent for none, never null (24.3 proposal 6).
   selectedSlot: 'uint', reserves: { enumMap: [AMMO_FAMILIES, 'uint'] }, reload: 'Reload', channel: 'Channel',
-  bleed: 'exact', burnt: 'exact', bleedDrained: 'exact', hitDamaged: 'exact', respawnAt: 'uint', discovered: layer('uint'), playerIdx: 'uint', heard: list('Heard'),
+  bleed: 'exact', burnt: 'exact', bleedDrained: 'exact', hitDamaged: 'exact', respawnAt: 'uint', discovered: layer('uint'), projector: 'Projector', playerIdx: 'uint', heard: list('Heard'),
 }, 'all');
 
 const OBSERVED_RECORD = typed('Observed', ['playerIdx', ...OBSERVED, 'x', 'y'], {
@@ -78,8 +78,8 @@ const BLOOD = typed('Blood', words(BLOOD_FIELDS), {
 const EFFECT = typed('Effect', words(EFFECT_FIELDS), { id: 'uint', x: 'exact', y: 'exact', kind: oneOf(EFFECT_KINDS), radius: 'exact', life: 'uint' });
 const EVENT = typed('Event', words(EVENT_FIELDS), {
   id: 'uint', tick: 'uint', kind: oneOf(EVENT_KINDS), actor: 'Participant', target: 'Participant', source: 'Participant',
-  slotsRemaining: 'uint', text: 'str',
-}, ['actor', 'target', 'source', 'slotsRemaining', 'text']);
+  slotsRemaining: 'uint', text: 'str', cell: 'uint',
+}, ['actor', 'target', 'source', 'slotsRemaining', 'text', 'cell']);
 
 // ---- Records the projection constructs ------------------------------------------------------------------------
 
@@ -165,6 +165,7 @@ export const STATE_SCHEMA: Schema = Object.freeze({
     FastMessage: { fields: [ROSTER_REVISION, SLOW_VERSION, { name: 'state', type: { delta: { union: 'phase', variants: { live: 'FastMatch', finished: 'FastMatch' } } } }] },
     SlowMessage: { fields: [SLOW_VERSION, { name: 'items', type: layer('Item') }, { name: 'gates', type: layer('Gate') }, { name: 'discovered', type: layer('uint'), optional: true }] },
     MatchState: MATCH_STATE, WaitingState: WAITING_STATE, FastMatch: FAST_MATCH,
+    Projector: { fields: [{ name: 'state', type: oneOf(['unpowered', 'charging', 'active', 'recovering']) }, { name: 'shield', type: 'exact' }, { name: 'capacity', type: 'exact' }] },
     Own: OWN, Observed: OBSERVED_RECORD, Item: ITEM,
     Reload: { fields: [{ name: 'slot', type: 'uint' }, { name: 'until', type: 'exact' }] },
     // A charger by its ID, an exit by its index in the map's exit list or a health kit, exactly one of the three (types.ts PlayerChannel).

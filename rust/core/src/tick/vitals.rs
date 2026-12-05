@@ -236,6 +236,15 @@ impl Vitals {
 
     /// Apply one tick's merged changes: gains first, then each kind's damage through its layers, then the bleed part.
     pub fn settle(&mut self, tick: &Settlement, context: &Context) -> Settled {
+        self.settle_with_projector(tick, context, &mut 0.0)
+    }
+
+    pub(super) fn settle_with_projector(
+        &mut self,
+        tick: &Settlement,
+        context: &Context,
+        projector: &mut f64,
+    ) -> Settled {
         self.shield.restore(ordered_sum(&tick.shield));
         self.health.restore(ordered_sum(&tick.heal));
         if tick.cure {
@@ -254,12 +263,15 @@ impl Vitals {
             amounts[DamageKind::Burn as usize] = 0.0;
         }
         let shield_before = self.shield.current;
+        let projector_before = *projector;
         let mut landed = false;
         // Each kind that lands runs through its layers in `ALL` order, so direct damage meets the shield before burn.
         for kind in DamageKind::ALL.into_iter().filter(|kind| kind.lands()) {
             let amount = amounts[kind as usize];
             landed |= amount > 0.0;
-            let onto_health = self.reach(kind, amount);
+            let absorbed = amount.min(*projector);
+            *projector -= absorbed;
+            let onto_health = self.reach(kind, amount - absorbed);
             if onto_health > 0.0 {
                 self.hit_damaged += onto_health;
             }
@@ -269,7 +281,8 @@ impl Vitals {
                 self.burnt += onto_health;
             }
         }
-        let shielded = landed && self.shield.current < shield_before;
+        let shielded =
+            landed && (self.shield.current < shield_before || *projector < projector_before);
         let mut settled = Settled {
             shielded,
             bled: false,

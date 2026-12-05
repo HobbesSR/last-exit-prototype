@@ -28,7 +28,10 @@ fn charged_cell(id: ItemId) -> CarriedItem {
         id,
         lineage: id,
         equipment: Equipment {
-            kind: EquipmentKind::Cell { charge: 100 },
+            kind: EquipmentKind::Cell {
+                charge: 100,
+                capacity: 0,
+            },
             quality: 1,
         },
     }

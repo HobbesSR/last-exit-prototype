@@ -300,8 +300,9 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
     g.fillStyle(tier ? TIERED_TILE : 0x28473f); g.fillRoundedRect(item.x - 12, y - 12, 24, 24, 5);
     g.lineStyle(tier ? 3 : 2, accent); g.strokeRoundedRect(item.x - 12, y - 12, 24, 24, 5);
     g.fillStyle(tier ? TIERED_GLYPH : accent);
+    const cellPips = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3;
     if (pickupImages?.draw(item, item.x, y)) {
-      if (item.kind === 'cell' && item.charge > 0) {
+      if (item.kind === 'cell' && !cellPips && item.charge > 0) {
         foreground.fillStyle(COLORS.cell);
         foreground.fillCircle(item.x + 8, y + 8, 2);
       }
@@ -339,8 +340,17 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
       }
     }
     else if (item.kind === 'cell') { g.strokeRect(item.x - 5, y - 7, 10, 14); g.fillRect(item.x - 2, y - 10, 4, 3); if (item.charge > 0) g.fillRect(item.x - 3, y - 3, 6, 8); }
+    else if (item.kind === 'tool' && item.tool === 'shield-projector') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x - 4, y, item.x + 4, y); g.lineBetween(item.x, y - 4, item.x, y + 4); }
     else if (item.kind === 'tool') { g.lineBetween(item.x, y - 8, item.x, y + 5); g.lineBetween(item.x - 6, y, item.x - 4, y + 5); g.lineBetween(item.x - 4, y + 5, item.x + 4, y + 5); g.lineBetween(item.x + 4, y + 5, item.x + 6, y); }
     else g.fillTriangle(item.x - 7, y - 5, item.x + 7, y - 5, item.x, y + 8);
+    if (cellPips) {
+      for (let i = 0; i < item.capacity; i++) {
+        const x = item.x + (i - (item.capacity - 1) / 2) * 6;
+        foreground.lineStyle(1, COLORS.cell);
+        if (i < item.charge) { foreground.fillStyle(COLORS.cell); foreground.fillCircle(x, y + 15, 2); }
+        else foreground.strokeCircle(x, y + 15, 2);
+      }
+    }
     if (tier) drawTierPips(foreground, tier.tier, item.x, y + 15);
   }
 }

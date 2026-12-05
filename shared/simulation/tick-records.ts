@@ -64,7 +64,7 @@ function equipmentFields(e: Equipment): Pick<InventoryItem, 'kind'> & Record<str
   const quality = e.quality === 1 ? {} : { quality: e.quality };
   switch (e.kind.kind) {
     case 'firearm': return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
-    case 'cell': return { kind: 'cell', charge: e.kind.charge, ...quality };
+    case 'cell': return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity !== undefined ? { capacity: e.kind.capacity } : {}), ...quality };
     case 'tool': return { kind: 'tool', tool: e.kind.tool, ...quality };
     case 'stack': return { kind: e.kind.utility === 'medkit' ? 'med' : 'shield', count: e.kind.count, ...quality };
   }
@@ -96,6 +96,7 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   const ids = ctx.ids, shape = ctx.shapes.get(word)!;
   p.status = STATUS[a.presence];
   p.level = a.level; p.kills = a.kills; p.hp = a.hp; p.maxHp = a.maxHp; p.shield = a.shield; p.heading = a.aim; p.bot = a.bot;
+  set(p, 'projector', a.projector ? { state: (['unpowered', 'charging', 'active', 'recovering'] as const)[a.projector.phase]!, shield: a.projector.shield, capacity: a.maxHp * 0.5 } : undefined);
   set(p, 'viewLagTicks', a.viewLag > 0 ? a.viewLag : undefined);
   const inv = a.inventory;
   if (shape.inventorySlots > 0) {
@@ -182,6 +183,7 @@ export function present(stage: Stage, facts: readonly Fact[], made: readonly Mad
   facts.forEach((f, index) => {
     switch (f.kind) {
       case 'escaped': event(stage, { kind: 'pod_powered', actor: cast.participant(f.actor), slotsRemaining: f.remaining }); break;
+      case 'shieldCracked': event(stage, { kind: 'shield_cracked', actor: cast.participant(f.actor), cell: f.cell }); break;
       case 'cellCharged': event(stage, { kind: 'cell_charged', actor: cast.participant(f.actor) }); break;
       case 'eliminated': {
         const source = credited.get(f.actor);

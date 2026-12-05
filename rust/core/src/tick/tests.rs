@@ -13,6 +13,7 @@ mod interaction_tests;
 mod item_tests;
 mod movement_tests;
 mod output_tests;
+mod projector_tests;
 mod terminal_tests;
 
 const A: ActorId = ActorId {
@@ -131,6 +132,7 @@ fn actor(presence: Presence) -> Actor {
         bot: false,
         aggression: None,
         deadlines: Deadlines::default(),
+        projector: None,
         statuses: BTreeMap::new(),
     }
 }
@@ -153,7 +155,10 @@ fn pending_item() -> GroundItem {
     GroundItem {
         building: None,
         loot: Loot::Equipment(Equipment {
-            kind: EquipmentKind::Cell { charge: 0 },
+            kind: EquipmentKind::Cell {
+                charge: 0,
+                capacity: 0,
+            },
             quality: 1,
         }),
         lineage: None,
