@@ -33,7 +33,7 @@
 //!
 //! | Row | Stride | Words |
 //! | --- | --- | --- |
-//! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2, Tool 3), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, capacity (0 uses legacy). Tool: kind (GrapplingHook 0 or ShieldProjector 1), 0 |
+//! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2, Tool 3), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, capacity (0 uses legacy). Tool: kind (GrapplingHook 0, ShieldProjector 1, StunPulse 2), 0 |
 //! | Inventory | [`INVENTORY_WORDS`] 51 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at) |
 //! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2, Bandage 3), then equipment (4), or family and count, zero padded |
 //! | Actor | [`ACTOR_STRIDE`] 107 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), burnt, bleed_drained, hit_damaged, deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at), projector (item ID plus 1 or 0, phase, deadline, shield) |
@@ -119,7 +119,8 @@
 //! 22 MeleeSwung, 23 WardenPulsed, 24 SpecterScanned (actor); 25 HookFired (owner);
 //! 26 HookAttached (owner, target); 27 HookReleased (owner, reason); 28 MineExploded (trap);
 //! 29 SpiderGrappled (trap, target, at x, y); 30 Heard (listener, at x, y, until); 31 Contact
-//! (substep, body a, body b, kind); 32 Finished; 33 ContainerOpened (actor, container); 34 ShieldCracked (actor, cell).
+//! (substep, body a, body b, kind); 32 Finished; 33 ContainerOpened (actor, container); 34 ShieldCracked (actor, cell);
+//! 35 StunPulse (actor, cell).
 //! A rejection's reason tags are: SkillCooldown 0,
 //! HookCapacity 1, Drop 2, DropAmmo 3 (family), Reload 4, SelectSlot 5, MoveSlot 6, Pickup 7
 //! (item), Swap 8 (item), Interaction 9 (present, target tag, value), GateLocked 10,
@@ -462,7 +463,11 @@ const FAMILIES: [AmmoFamily; 3] = [
     AmmoFamily::Shotgun,
 ];
 const UTILITIES: [Utility; 2] = [Utility::Medkit, Utility::Shield];
-const TOOLS: [ToolKind; 2] = [ToolKind::GrapplingHook, ToolKind::ShieldProjector];
+const TOOLS: [ToolKind; 3] = [
+    ToolKind::GrapplingHook,
+    ToolKind::ShieldProjector,
+    ToolKind::StunPulse,
+];
 const PROJECTOR_PHASES: [projector::Phase; 4] = [
     projector::Phase::Unpowered,
     projector::Phase::Charging,
@@ -1550,6 +1555,11 @@ fn put_fact(w: &mut Vec<f64>, fact: Fact) {
             w.actor(actor);
             w.int(cell.0);
         }
+        Fact::StunPulse { actor, cell } => {
+            w.int(35u32);
+            w.actor(actor);
+            w.int(cell.0);
+        }
         Fact::Finished => w.int(32u32),
     }
     w.pad_to(start + 1 + FACT_PAYLOAD);
@@ -1680,6 +1690,10 @@ fn get_fact(r: &mut Reader) -> Result<Fact> {
                 container: ContainerId(r.u32()?),
             },
             34 => Fact::ShieldCracked {
+                actor: r.actor()?,
+                cell: ItemId(r.u32()?),
+            },
+            35 => Fact::StunPulse {
                 actor: r.actor()?,
                 cell: ItemId(r.u32()?),
             },

@@ -34,6 +34,7 @@ pub enum EffectKind {
     Rail,
     Charge,
     Grapple,
+    StunPulse,
 }
 
 /// Radii for the visual effects derived from match events.
@@ -201,6 +202,11 @@ impl Presentation {
             }
             Fact::MineExploded { trap } => (EffectKind::Shock, state.traps[&trap].position, blast),
             Fact::SpiderGrappled { at, .. } => (EffectKind::Grapple, at.position(), GRAPPLE),
+            Fact::StunPulse { actor: id, .. } => (
+                EffectKind::StunPulse,
+                actor(id),
+                super::items::STUN_PULSE_RADIUS,
+            ),
             _ => return None,
         })
     }
@@ -221,6 +227,7 @@ impl EffectKind {
             Self::Rail,
             Self::Charge,
             Self::Grapple,
+            Self::StunPulse,
         ]
         .get(code as usize)
         .copied()

@@ -1,4 +1,5 @@
 import { itemCatalogue, weaponVariant } from './item-catalogue.ts';
+import { TOOL_KINDS } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
 import { mapExits } from '../map/world.ts';
@@ -121,7 +122,7 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
     case 'weapon': return { kind: 'equipment', equipment: weapon(s, item, quality) };
     case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: 'cell', charge: item.charge ?? 0, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } } };
     case 'tool':
-      if (item.tool !== 'grappling-hook' && item.tool !== 'shield-projector') refuse(`ground tool ${item.id} lacks a valid tool kind`);
+      if (!item.tool || !TOOL_KINDS.includes(item.tool)) refuse(`ground tool ${item.id} lacks a valid tool kind`);
       return { kind: 'equipment', equipment: { quality, kind: { kind: 'tool', tool: item.tool } } };
     case 'med': case 'shield':
       return { kind: 'equipment', equipment: { quality, kind: { kind: 'stack', utility: item.kind === 'med' ? 'medkit' : 'shield', count: item.count ?? 1 } } };

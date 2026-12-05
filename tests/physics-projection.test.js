@@ -112,7 +112,7 @@ test('projection gates actors, prop bounds, item associations and both tether en
 });
 
 test('physics recording floor is explicit and stamped by the room writer', async () => {
-  assert.equal(SCHEMA, 39);
+  assert.equal(SCHEMA, 40);
   // Lines with delta frames (#901) need a reader of at least schema 17; this build still reads from MIN_SCHEMA.
   assert.equal(minimumReaderForMatch(), SCHEMA);
   assert.equal(MIN_SCHEMA, 10);

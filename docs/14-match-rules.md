@@ -290,6 +290,21 @@ filled and empty pips on batteries with capacities of one, two or three. The ord
 still works and absorbs damage that gets through the projector. See [17.8](17.8-loot-rework.md#experimental-shielding-decision-corey-2026-12-05-1585)
 for the spend order and provisional tuning.
 
+### Experimental stun pulse (#1586)
+
+Start the Node room host with `LAST_EXIT_CONTENT=content-tools-3`. Starred cases can roll
+the tier-3 Stun pulse into the Q slot. Tap Q while active and unstunned to spend one carried
+battery charge and emit a ring centered on the contestant after movement. It reaches other
+active contestants and gladiators whose lag-compensated body centers are within 30 world
+units, inclusive, through cover. Affected actors have the standard stun for 30 ticks
+(1.5 seconds) starting on the next tick. An overlapping stun keeps the later expiry.
+
+The ring marks the full radius and the owner's feed confirms the charge spent. The battery
+loses a filled pip even on a miss. An empty charge cannot power the pulse or an exit. See
+[17.8](17.8-loot-rework.md#experimental-stun-pulse-1586) for battery selection and claim timing.
+
+### Inventory controls
+
 Drag an occupied slot at least eight screen pixels to another slot to move,
 swap or merge it. Release over the arena canvas to drop that source item beside
 the player, using the same placement and pickup delay as G; the pointer does not

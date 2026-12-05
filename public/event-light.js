@@ -19,6 +19,7 @@ export const EVENT_LIGHT_TINTS = Object.freeze({
   scan: T.electricTurquoise,
   charge: T.cobaltBlue,
   grapple: T.ultraviolet,
+  'stun-pulse': T.ultraviolet,
 });
 
 /** Effects live 12 ticks (`effect()` in shared/simulation/loot.ts); glows fade over the same span. */

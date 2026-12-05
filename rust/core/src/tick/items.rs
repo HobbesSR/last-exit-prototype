@@ -9,6 +9,8 @@ use super::placement::DropPlan;
 use super::*;
 
 pub(super) const REACH: f64 = 45.0;
+pub(super) const STUN_PULSE_RADIUS: f64 = 30.0;
+const STUN_PULSE_DURATION: Tick = 30;
 const OWNER_LOCKOUT: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
@@ -25,6 +27,10 @@ pub struct ItemRules {
 
 #[derive(Clone, Copy, Debug)]
 pub enum ItemIntent {
+    StunPulse {
+        actor: ActorId,
+        cell: ItemId,
+    },
     Utility {
         actor: ActorId,
         kind: Utility,
@@ -115,6 +121,14 @@ impl ItemRules {
                 });
             }
             if let Some(command) = command {
+                if self.dedicated_tool_slot
+                    && !stunned
+                    && command.input.skill
+                    && view.bodies.position(BodyId::Actor(id)).is_some()
+                    && let Some(intent) = self.prepare_stun_pulse(command, &mut inventory)
+                {
+                    intents.push(intent);
+                }
                 let attack = self.prepare_command(
                     command,
                     actor,
@@ -132,6 +146,35 @@ impl ItemRules {
             }
         }
         (intents, attacks)
+    }
+
+    fn prepare_stun_pulse(
+        &self,
+        command: &Command,
+        inventory: &mut Inventory,
+    ) -> Option<ItemIntent> {
+        let dropped = command.input.drop.map(|slot| match slot {
+            DropSlot::Selected => inventory.selected,
+            DropSlot::Slot(slot) => slot,
+        });
+        let tool_slot = inventory::TOOL_SLOT as u8;
+        if dropped == Some(tool_slot)
+            || !inventory.item(tool_slot).is_some_and(|item| {
+                matches!(
+                    item.equipment.kind,
+                    EquipmentKind::Tool {
+                        kind: ToolKind::StunPulse
+                    }
+                )
+            })
+        {
+            return None;
+        }
+        let cell = inventory.spend_cell(&self.catalogue, dropped)?;
+        Some(ItemIntent::StunPulse {
+            actor: command.actor,
+            cell,
+        })
     }
 
     fn prepare_command(
@@ -287,6 +330,9 @@ impl ItemRules {
     ) {
         for intent in intents {
             match intent {
+                ItemIntent::StunPulse { actor, cell } => {
+                    resolve_stun_pulse(view, effects, actor, cell)
+                }
                 ItemIntent::Drop(request) => effects.placements.push(request),
                 ItemIntent::Kit { actor, cell } => effects.claims.push((
                     actor,
@@ -775,6 +821,35 @@ impl ItemRules {
             );
         }
         true
+    }
+}
+
+fn resolve_stun_pulse<C, P>(
+    view: &ResolveView<'_>,
+    effects: &mut Effects<C, P>,
+    actor: ActorId,
+    cell: ItemId,
+) {
+    let Some(origin) = view.solved.position(BodyId::Actor(actor)) else {
+        return;
+    };
+    effects.facts.push(Fact::StunPulse { actor, cell });
+    let rewind = view.rewound(actor);
+    for (&target, record) in &view.start.state.actors {
+        if target != actor
+            && record.presence == Presence::Active
+            && rewind
+                .position(target)
+                .is_some_and(|at| distance(origin, at) <= STUN_PULSE_RADIUS)
+        {
+            super::combat::extend(
+                effects,
+                target,
+                Status::Stun,
+                view.start.tick,
+                STUN_PULSE_DURATION,
+            );
+        }
     }
 }
 

@@ -123,6 +123,11 @@ test('families a short bot match never sends round-trip exactly', async () => {
   state.events.push(eventFields({ id: 20, tick: 110, kind: 'shield_cracked', actor: { playerIdx: 0, name: 'Mica' }, cell: 8 }));
   const message = { type: 'state', state };
   assert.deepEqual(roundTrip(message), message);
+  // The stun pulse travels in the tool slot, as a ring effect, and as an event.
+  state.self.inventory[TOOL_SLOT] = { kind: 'tool', tool: 'stun-pulse' };
+  state.effects.push({ id: 10, x: 42, y: 3134, kind: 'stun-pulse', radius: 30, life: 12 });
+  state.events.push(eventFields({ id: 21, tick: 111, kind: 'stun_pulse', actor: { playerIdx: 0, name: 'Mica' }, cell: 8 }));
+  assert.deepEqual(roundTrip(message), message);
   // None is absent (24.3 proposal 6): a respawn instead of a reload and a channel.
   const { reload, channel, ...rest } = state.self;
   state.self = { ...rest, respawnAt: 900 };

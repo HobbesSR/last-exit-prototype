@@ -14,6 +14,23 @@ import { $, HZ, kitName, kitSkill, tickRate, time, SHIPPED_PRESENTATION, UNAVAIL
 // A frame's own tick value when it has one: present values beat the descriptor, zero included.
 const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null;
 
+const toolSkillHud = new Map([
+  ['shield-projector', () => ({
+    passive: true,
+    tipSuffix: ' - passive',
+    status: 'PASSIVE',
+    disabled: true,
+  })],
+  ['stun-pulse', inventory => {
+    const hasCharge = inventory.some(item => item?.kind === 'cell' && item.charge > 0);
+    return {
+      tipSuffix: ' (Q) · 1 battery charge',
+      status: hasCharge ? '1 CHARGE' : 'NO CHARGE',
+      disabled: !hasCharge,
+    };
+  }],
+]);
+
 // Render supplied state without mutating it; application callbacks own all user actions.
 /**
  * The health track's segments, as CSS percentages of the maximum before burn, laid out together so adjacent ones share
@@ -247,9 +264,12 @@ export function createHUDController(actions) {
       if (arr.getAttribute('aria-pressed') !== String(moveFrom !== null)) arr.setAttribute('aria-pressed', String(moveFrom !== null));
       
       setHidden($('equipment-slots'), gladiator || !isPlay);
-      const hasTool = me.inventory?.[TOOL_SLOT]?.kind === 'tool';
+      const tool = me.inventory?.[TOOL_SLOT];
+      const hasTool = tool?.kind === 'tool';
       setHidden($('skill'), !gladiator && !hasTool);
-      const passiveProjector = hasTool && me.inventory[TOOL_SLOT].tool === 'shield-projector';
+      const toolHud = hasTool ? toolSkillHud.get(tool.tool)?.(me.inventory) : undefined;
+      const passiveTool = toolHud?.passive ?? false;
+      const passiveProjector = hasTool && tool.tool === 'shield-projector';
       const slotCount = me.inventory?.length ?? SLOT_COUNT;
       let toolName = 'Tool';
       for (const button of $('equipment-slots').children) {
@@ -264,7 +284,7 @@ export function createHUDController(actions) {
         if (button.dataset.item !== itemKey) {
           const pips = display.tier ? '<span class="slot-tier-pips" aria-hidden="true">' + '<i></i>'.repeat(display.tier.tier) + '</span>' : '';
           const cellPips = display.capacity ? '<span class="cell-pips" aria-hidden="true">' + Array.from({ length: display.capacity }, (_, i) => `<i class="${i < item.charge ? 'filled' : ''}"></i>`).join('') + '</span>' : '';
-          const key = toolSlot ? (passiveProjector ? '' : 'Q') : index + 1;
+          const key = toolSlot ? (passiveTool ? '' : 'Q') : index + 1;
           const keyLabel = key ? `<span class="slot-number">${key}</span>` : '';
           button.innerHTML = keyLabel + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>';
           if (display.tier) button.style.setProperty('--weapon-tier-colour', display.tier.colour);
@@ -276,7 +296,7 @@ export function createHUDController(actions) {
         button.dataset.occupied = String(!!item);
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
         
-        const slotLabel = toolSlot ? passiveProjector ? 'Passive tool slot' : 'Tool slot (Q)' : 'Slot ' + (index + 1);
+        const slotLabel = toolSlot ? passiveTool ? 'Passive tool slot' : 'Tool slot (Q)' : 'Slot ' + (index + 1);
         const tierLabel = display.tier ? ' · Tier ' + display.tier.tier : '';
         const ariaLabel = slotLabel + ': ' + display.name + (display.capacity ? ` ${item.charge} of ${display.capacity} charges` : display.count ? ' ' + display.count : '') + tierLabel;
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
@@ -343,7 +363,7 @@ export function createHUDController(actions) {
       setText($('weapon'), gladiator ? me.level : me.weapon);
       
       const skillName = gladiator ? kitSkill(me.kit, presentation) : hasTool ? toolName : kitSkill(null);
-      const skillTip = passiveProjector ? `${skillName} - passive` : `${skillName} (Q)`;
+      const skillTip = skillName + (toolHud?.tipSuffix ?? ' (Q)');
       if ($('skill').dataset.tip !== skillTip) $('skill').dataset.tip = skillTip;
       
       const projector = passiveProjector ? me.projector : null;
@@ -352,12 +372,12 @@ export function createHUDController(actions) {
       setText($('projector-status'), projectorStatus);
       const projectorFill = projector?.capacity > 0 ? Math.max(0, Math.min(100, 100 * projector.shield / projector.capacity)) : 0;
       $('projector-bar').style.width = `${projectorFill}%`;
-      $('skill').classList.toggle('passive', passiveProjector);
-      setText($('skill-cd'), passiveProjector ? 'PASSIVE' : state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
+      $('skill').classList.toggle('passive', passiveTool);
+      setText($('skill-cd'), toolHud?.status ?? (state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY'));
       $('skill').classList.toggle('active', me.boost > 0 || me.cloak > 0);
       
       // A hook in flight or pulling is released by the same skill, so cooldown alone does not disable it.
-      const skillDisabled = passiveProjector || me.cooldown > 0 && !state.hookActive || me.status !== 'active';
+      const skillDisabled = (toolHud?.disabled ?? (me.cooldown > 0 && !state.hookActive)) || me.status !== 'active';
       if ($('skill').disabled !== skillDisabled) $('skill').disabled = skillDisabled;
       
       setText($('interact-label'), gladiator ? (me.railCd ? `${(me.railCd / rate).toFixed(1)}s` : 'RAIL') : 'USE');

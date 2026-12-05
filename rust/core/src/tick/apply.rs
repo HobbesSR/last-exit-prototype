@@ -237,6 +237,10 @@ pub enum Fact {
         actor: ActorId,
         cell: ItemId,
     },
+    StunPulse {
+        actor: ActorId,
+        cell: ItemId,
+    },
     /// `slots` is what remains at exit `exit` after this escape's slot, and `remaining` what remains over every
     /// exit, so each escape keeps its own counts through canonical event order.
     Escaped {
@@ -336,6 +340,7 @@ impl Fact {
             | Self::Pickup { actor, .. }
             | Self::ContainerOpened { actor, .. }
             | Self::ShieldCracked { actor, .. }
+            | Self::StunPulse { actor, .. }
             | Self::Escaped { actor, .. }
             | Self::ChannelStarted { actor, .. }
             | Self::ChannelStopped { actor, .. }
