@@ -73,7 +73,6 @@ function lootFields(loot: Loot): Record<string, unknown> {
     case 'accessKey': return { kind: 'access' };
     case 'ammo': return { kind: 'ammo', family: loot.family, count: loot.count };
     case 'equipment': return equipmentFields(loot.equipment);
-    // The frame's ground-item kinds do not carry a bandage yet; the client step (#1558) names it.
     case 'bandage': return { kind: 'bandage' };
   }
 }
@@ -108,6 +107,8 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   p.keys = inv.keys;
   p.reload = inv.reload ? { slot: inv.reload.slot, instanceId: inv.reload.item as never, until: inv.reload.readyAt } : null;
   p.channel = channelOf(ctx, a.channel);
+  // Present only while bleeding, so frames under content without bleed keep their shape (#1558).
+  set(p, 'bleed', a.bleed && a.bleed.pending > 0 ? a.bleed.pending : undefined);
   p.respawnAt = a.respawnAt;
   const to = a.transit ? ids.stations[a.transit.destination] : undefined;
   set(p, 'transit', to?.kind === 'transit' ? { to: to.id, arriveAt: a.transit!.arriveAt } : undefined);
@@ -115,12 +116,11 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   set(p, 'aggressionUntil', a.aggression?.expiresAt);
   countdowns(p, a, tick);
 }
-/** A channel as a player record carries it: a charger by its ID or an exit by its index, and when it began and completes. */
+/** A channel as a player record carries it: a charger by its ID, an exit by its index or a health kit, and when it began and completes. */
 function channelOf(ctx: Context, c: Actor['channel']): PlayerChannel | null {
   if (!c) return null;
   const span = { started: c.started, until: c.started + ctx.channelTicks };
-  // A kit channel has no player-record field yet; the client step (#1558) adds one.
-  if (c.target.kind === 'kit') return null;
+  if (c.target.kind === 'kit') return { kit: true, ...span };
   if (c.target.kind === 'exit') return { exit: c.target.index, ...span };
   const station = ctx.ids.stations[c.target.id];
   return station?.kind === 'charging' ? { station: station.id, ...span } : null;

@@ -121,6 +121,7 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
     case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: 'cell', charge: item.charge ?? 0 } } };
     case 'med': case 'shield':
       return { kind: 'equipment', equipment: { quality, kind: { kind: 'stack', utility: item.kind === 'med' ? 'medkit' : 'shield', count: item.count ?? 1 } } };
+    case 'bandage': return { kind: 'bandage' };
   }
 }
 

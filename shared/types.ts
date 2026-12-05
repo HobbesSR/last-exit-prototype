@@ -81,9 +81,14 @@ export type StationId = Brand<string, 'StationId'>;
 export type ChargerId = Brand<string, 'ChargerId'>;
 /**
  * A channel in progress (F-22, 17.8 LR12): at a charger by its id, or at an exit by its index in the map's exit list
- * (`mapExits`). It began on `started` and completes on `until` unless movement or a stun interrupts it.
+ * (`mapExits`), or a health kit's (`kit`, #1558). It began on `started` and completes on `until` unless movement or a stun
+ * interrupts it.
  */
-export type PlayerChannel = ({ station: ChargerId; exit?: undefined } | { exit: number; station?: undefined }) & { started: Tick; until: Tick };
+export type PlayerChannel = (
+  | { station: ChargerId; exit?: undefined; kit?: undefined }
+  | { exit: number; station?: undefined; kit?: undefined }
+  | { kit: true; station?: undefined; exit?: undefined }
+) & { started: Tick; until: Tick };
 export type SensorId = Brand<string, 'SensorId'>;
 export type TrapId = Brand<string, 'TrapId'>;
 /** A loot container's stable map ID; its contents are keyed by it (F-24). */
@@ -105,7 +110,8 @@ export type WeaponType = 'pistol' | 'rifle' | 'shotgun' | 'smg';
 
 /** The SMG is absent from archived and default content sets. */
 export type WeaponTable<T> = Record<Exclude<WeaponType, 'smg'>, T> & { smg?: T };
-export type ItemKind = 'weapon' | 'med' | 'shield' | 'cell' | 'access' | 'ammo';
+/** `bandage` lies on the ground only: a bleeding contestant consumes it where it lies (#1558). */
+export type ItemKind = 'weapon' | 'med' | 'shield' | 'cell' | 'access' | 'ammo' | 'bandage';
 /** L2 reserve rounds (14 "Reloading"); a weapon draws from exactly one family. */
 export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med' | 'shield';
@@ -813,6 +819,8 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   route?: Vec2[] | undefined;
   /** The channel the player holds (F-22), or null for none: absent from a projection when none. */
   channel?: PlayerChannel | null | undefined;
+  /** Pending bleed (#1558): the health still to drain, present only while bleeding. */
+  bleed?: number | undefined;
   respawnAt?: Tick | null | undefined;
   /** Where a gladiator in transit lands, and on which tick (#692); present only while `status` is `transit`. */
   transit?: { to: StationId; arriveAt: Tick } | undefined;

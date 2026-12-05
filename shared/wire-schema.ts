@@ -52,7 +52,7 @@ const OWN = typed('Own', [...OWN_DECLARED, 'playerIdx', 'heard'], {
   stun: 'uint', heading: 'f64', lastSeq: 'sint', inputStalled: 'uint', inputMargin: 'sint', inventory: list(nullable('Item')),
   // `reload`, `channel` and `respawnAt` are absent for none, never null (24.3 proposal 6).
   selectedSlot: 'uint', reserves: { enumMap: [AMMO_FAMILIES, 'uint'] }, reload: 'Reload', channel: 'Channel',
-  respawnAt: 'uint', discovered: layer('uint'), playerIdx: 'uint', heard: list('Heard'),
+  bleed: 'exact', respawnAt: 'uint', discovered: layer('uint'), playerIdx: 'uint', heard: list('Heard'),
 }, 'all');
 
 const OBSERVED_RECORD = typed('Observed', ['playerIdx', ...OBSERVED, 'x', 'y'], {
@@ -159,8 +159,11 @@ export const STATE_SCHEMA: Schema = Object.freeze({
     MatchState: MATCH_STATE, WaitingState: WAITING_STATE, FastMatch: FAST_MATCH,
     Own: OWN, Observed: OBSERVED_RECORD, Item: ITEM,
     Reload: { fields: [{ name: 'slot', type: 'uint' }, { name: 'until', type: 'exact' }] },
-    // A charger by its ID or an exit by its index in the map's exit list, exactly one of the two (types.ts PlayerChannel).
-    Channel: { fields: [{ name: 'station', type: 'str', optional: true }, { name: 'exit', type: 'uint', optional: true }, { name: 'started', type: 'uint' }, { name: 'until', type: 'uint' }] },
+    // A charger by its ID, an exit by its index in the map's exit list or a health kit, exactly one of the three (types.ts PlayerChannel).
+    Channel: { fields: [
+      { name: 'station', type: 'str', optional: true }, { name: 'exit', type: 'uint', optional: true }, { name: 'kit', type: 'bool', optional: true },
+      { name: 'started', type: 'uint' }, { name: 'until', type: 'uint' },
+    ] },
     Heard: { fields: [{ name: 'x', type: 'exact' }, { name: 'y', type: 'exact' }, { name: 'tick', type: 'uint' }, { name: 'until', type: 'uint' }] },
     Gate: GATE, Trap: TRAP, Projectile: PROJECTILE, Effect: EFFECT, Event: EVENT,
     Participant: { fields: [{ name: 'playerIdx', type: 'uint' }, { name: 'name', type: 'str' }] },
