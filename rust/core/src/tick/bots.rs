@@ -16,7 +16,7 @@ mod hunting;
 mod objectives;
 mod routes;
 mod steering_sweep;
-mod tools;
+pub(super) mod tools;
 mod trails;
 mod upgrades;
 

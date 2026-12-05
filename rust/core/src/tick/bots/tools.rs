@@ -30,6 +30,52 @@ const WALK_SPEED: f64 = 180.0;
 /// Simulation ticks per second.
 const TICK_RATE: f64 = 20.0;
 
+const SUPPORTED_TOOLS: [ToolKind; 6] = [
+    ToolKind::Dash,
+    ToolKind::StunPulse,
+    ToolKind::ExplosiveGrenade,
+    ToolKind::Flashbang,
+    ToolKind::ConcussionGrenade,
+    ToolKind::ThrowingStar,
+];
+
+/// Whether the match rules include at least one tool the bot knows how to use (18, B-10).
+pub(super) fn any_supported_tool(items: &ItemRules) -> bool {
+    items.dedicated_tool_slot
+        && SUPPORTED_TOOLS
+            .iter()
+            .any(|kind| items.catalogue.get(kind.definition_id()).is_some())
+}
+
+/// A bot takes a tool it has a use decision for into an empty tool slot, and tops up a matching throwable stack
+/// (18, B-10). It leaves the grappling hook and the shield projector, and never swaps one tool for another.
+pub(in crate::tick) fn wants_tool(
+    items: &ItemRules,
+    inventory: &Inventory,
+    kind: ToolKind,
+    count: u32,
+    quality: u8,
+) -> bool {
+    if !items.dedicated_tool_slot || !SUPPORTED_TOOLS.contains(&kind) {
+        return false;
+    }
+    let throwable = items.catalogue.throwable(kind);
+    if throwable.is_some() && count == 0 {
+        return false;
+    }
+    match inventory.slots[inventory::TOOL_SLOT] {
+        None => true,
+        Some(held) => {
+            held.equipment.quality == quality
+                && throwable.is_some_and(|tuning| {
+                    matches!(held.equipment.kind,
+                        EquipmentKind::Tool { kind: held_kind, count: held_count }
+                            if held_kind == kind && held_count < tuning.stack_capacity)
+                })
+        }
+    }
+}
+
 /// Press Q for the carried tool when it earns its cost, and suppress the close-range cue otherwise.
 pub(super) fn choose(
     ctx: &Context<'_>,
@@ -178,7 +224,10 @@ fn grenade(
     let landing = [pos[0] + x * reach, pos[1] + y * reach];
     let radius = tuning.blast_radius;
     if distance(landing, at) > radius * BLAST_SHARE
-        || !ctx.line(pos, landing)
+        || ctx
+            .view
+            .shot_contact(pos, landing, projectile::GRENADE_RADIUS)
+            .is_finite()
         || !ctx.line(landing, at)
     {
         return false;
@@ -209,7 +258,9 @@ fn grenade(
 mod tests {
     use super::super::tests::{contestant, hunter, place, plan, record};
     use super::*;
+    use crate::physics::{BodyParams, KIND_PROP, SHAPE_CIRCLE};
     use crate::sight::{GateSet, SightIndex};
+    use crate::tick::discovery::RememberedContainer;
 
     const BOT: Point = [300.0, 200.0];
 
@@ -484,6 +535,246 @@ mod tests {
         assert!(
             !heads_east(tool(ToolKind::GrapplingHook, 0), None),
             "no grapple without an anchor choice"
+        );
+    }
+
+    #[test]
+    fn a_grenade_is_saved_when_its_swept_radius_would_clip_a_corner_the_sight_ray_clears() {
+        let grenade = tool(ToolKind::ExplosiveGrenade, 2);
+        let west = [40.0, 200.0];
+        let enemy = [500.0, 200.0];
+        // A static box ending at y = 198 leaves y = 200 clear for a zero-width sight ray,
+        // but a radius-4 grenade swept along y = 200 clips the bottom edge at y = 198.
+        let clipped = decide(grenade, 1, west, enemy, |scenario| {
+            scenario.static_box(1, [400.0, 100.0, 16.0, 98.0], false);
+        });
+        assert!(
+            !clipped.skill,
+            "radius-4 grenade clips corner that zero-width sight ray clears"
+        );
+    }
+
+    #[test]
+    fn a_bot_with_full_ordinary_slots_seeks_a_starred_case_and_skips_unsupported_ground_tools() {
+        let mut scenario = Scenario::default();
+        scenario.bounds([0.0, 0.0], [1400.0, 400.0]);
+        let empty_grid = [0, 0, 0, 0, 0];
+        scenario.discovery(
+            crate::discovery::DiscoveryMap::new(
+                &[14.0, 4.0, 100.0, 1400.0, 400.0, 4000.0],
+                &[1; 14 * 4],
+                &[],
+                &[],
+                &[],
+            ),
+            SightIndex::new(&[], &empty_grid, &[], &[0], &empty_grid),
+            GateSet::new(&[], &[0], &[], &empty_grid),
+        );
+        scenario.state.exits.push(Extraction {
+            position: [40.0, 200.0],
+            slots: 1,
+        });
+        let mut actor = record(true);
+        for (slot, entry) in actor.inventory.slots.iter_mut().enumerate().take(4) {
+            *entry = carried(
+                10 + slot as u32,
+                EquipmentKind::Cell {
+                    charge: 1,
+                    capacity: 1,
+                },
+            );
+        }
+        place(&mut scenario, contestant(0), [400.0, 200.0], actor);
+        scenario.state.containers.insert(
+            ContainerId(1),
+            Container {
+                kind: ContainerKind::StarredCase,
+                opened: false,
+                roll: ContainerRoll {
+                    key: "case-1".into(),
+                    weights: [1.0, 0.0, 0.0, 0.0, 0.0],
+                    labels: vec!["tool".into()],
+                },
+            },
+        );
+        scenario.body(
+            BodyId::Container(ContainerId(1)),
+            BodySpec {
+                params: BodyParams {
+                    kind: KIND_PROP,
+                    map_geometry: false,
+                    pose: [550.0, 200.0, 0.0, 0.0, 0.0, 0.0],
+                    material: [1.0, 0.0, 0.0],
+                    damping: [None; 2],
+                    groups: (0x0004 << 16) | 0x0007,
+                },
+                shape: SHAPE_CIRCLE,
+                dimensions: [14.0, 0.0],
+                vertices: Vec::new(),
+                speed_limit: 0.0,
+                tip_radius: 0.0,
+            },
+        );
+        // Unsupported tools in reach on the ground are left alone by automatic pickup.
+        for (id, kind) in [
+            (20, ToolKind::GrapplingHook),
+            (21, ToolKind::ShieldProjector),
+        ] {
+            scenario.state.items.insert(
+                ItemId(id),
+                GroundItem {
+                    building: None,
+                    loot: Loot::Equipment(Equipment {
+                        kind: tool(kind, 0),
+                        quality: 1,
+                    }),
+                    lineage: None,
+                    unplaced_at: Some([405.0, 200.0]),
+                    dropped_by: None,
+                    pickup_ready_at: 0,
+                },
+            );
+        }
+        let mut game = scenario.start(1, 20);
+        game.bots = Planner::new(
+            Settings {
+                roster: vec![(contestant(0), false, true, 0)],
+                ..Settings::default()
+            },
+            0.0,
+            None,
+        );
+        let rules = rules();
+        let mut memory = Memory::default();
+        memory.discovered.insert(0);
+        memory.containers.insert(
+            ContainerId(1),
+            RememberedContainer {
+                kind: ContainerKind::StarredCase,
+                at: [550.0, 200.0],
+                angle: 0.0,
+            },
+        );
+        game.memory.insert(contestant(0), memory);
+        let commands = collect(&mut game, &rules, 1, &[]);
+        assert!(
+            commands[0].input.movement[0] > 0.0,
+            "bot with full ordinary slots and empty tool slot heads east toward starred case"
+        );
+        for command in commands {
+            assert!(game.submit(command.tick, Inbound::Command(command)));
+        }
+        game.step(&rules).unwrap();
+        assert!(
+            game.state().actors[&contestant(0)].inventory.slots[inventory::TOOL_SLOT].is_none(),
+            "automatic pickup leaves unsupported grapple and shield projector on the ground"
+        );
+    }
+
+    #[test]
+    fn repeatable_tick_witness_bot_picks_up_uses_and_saves_stun_pulse() {
+        let mut scenario = Scenario::default();
+        scenario.bounds([0.0, 0.0], [1400.0, 400.0]);
+        scenario.state.exits.push(Extraction {
+            position: [40.0, 200.0],
+            slots: 1,
+        });
+        let mut actor = record(true);
+        actor.inventory.slots[0] = carried(
+            101,
+            EquipmentKind::Cell {
+                charge: 2,
+                capacity: 3,
+            },
+        );
+        place(&mut scenario, contestant(0), [300.0, 200.0], actor);
+        place(&mut scenario, hunter(0), [310.0, 200.0], record(false));
+        scenario.state.items.insert(
+            ItemId(20),
+            GroundItem {
+                building: None,
+                loot: Loot::Equipment(Equipment {
+                    kind: tool(ToolKind::StunPulse, 0),
+                    quality: 1,
+                }),
+                lineage: None,
+                unplaced_at: Some([305.0, 200.0]),
+                dropped_by: None,
+                pickup_ready_at: 0,
+            },
+        );
+        let mut game = scenario.start(1, 20);
+        game.bots = Planner::new(
+            Settings {
+                roster: vec![(contestant(0), false, true, 0), (hunter(0), false, true, 1)],
+                ..Settings::default()
+            },
+            0.0,
+            None,
+        );
+        let rules = rules();
+
+        // Tick 1: automatic pickup claims the stun pulse into TOOL_SLOT.
+        let commands = collect(&mut game, &rules, 1, &[]);
+        for command in commands {
+            assert!(game.submit(command.tick, Inbound::Command(command)));
+        }
+        game.step(&rules).unwrap();
+        assert!(matches!(
+            game.state().actors[&contestant(0)].inventory.slots[inventory::TOOL_SLOT],
+            Some(item) if matches!(
+                item.equipment.kind,
+                EquipmentKind::Tool {
+                    kind: ToolKind::StunPulse,
+                    ..
+                }
+            )
+        ));
+
+        // Tick 2: bot sees the gladiator in range with 2 charges, activates stun pulse (2 -> 1).
+        let commands = collect(&mut game, &rules, 2, &[]);
+        assert!(
+            commands[0].input.skill,
+            "bot activates picked-up stun pulse"
+        );
+        for command in commands {
+            assert!(game.submit(command.tick, Inbound::Command(command)));
+        }
+        let step2 = game.step(&rules).unwrap();
+        assert!(
+            step2
+                .changes
+                .events
+                .iter()
+                .any(|e| matches!(e.fact, Fact::StunPulse { actor, .. } if actor == contestant(0)))
+        );
+        assert!(
+            game.state().actors[&hunter(0)]
+                .statuses
+                .contains_key(&Status::Stun),
+            "gladiator is stunned"
+        );
+
+        // Tick 3: with only 1 charge left (EXTRACTION_RESERVE), bot saves the stun pulse.
+        let commands = collect(&mut game, &rules, 3, &[]);
+        assert!(
+            !commands[0].input.skill,
+            "bot saves stun pulse when only extraction reserve remains"
+        );
+        for command in commands {
+            assert!(game.submit(command.tick, Inbound::Command(command)));
+        }
+        game.step(&rules).unwrap();
+        assert_eq!(
+            game.state().actors[&contestant(0)].inventory.slots[0]
+                .unwrap()
+                .equipment
+                .kind,
+            EquipmentKind::Cell {
+                charge: 1,
+                capacity: 3,
+            },
+            "last cell charge is preserved"
         );
     }
 }

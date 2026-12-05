@@ -398,48 +398,10 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
                         && (empty || matched.any(|r| refill(kind, source.quality, r)))
                 }
                 EquipmentKind::Tool { kind, count } => {
-                    wants_tool(items, inventory, kind, count, source.quality)
+                    super::tools::wants_tool(items, inventory, kind, count, source.quality)
                 }
                 EquipmentKind::Cell { .. } => false,
             }
-        }
-    }
-}
-
-/// A bot takes a tool it has a use decision for into an empty tool slot, and tops up a matching throwable stack
-/// (18, B-10). It leaves the grappling hook and the shield projector, and never swaps one tool for another.
-fn wants_tool(
-    items: &ItemRules,
-    inventory: &Inventory,
-    kind: ToolKind,
-    count: u32,
-    quality: u8,
-) -> bool {
-    let supported = matches!(
-        kind,
-        ToolKind::Dash
-            | ToolKind::StunPulse
-            | ToolKind::ExplosiveGrenade
-            | ToolKind::Flashbang
-            | ToolKind::ConcussionGrenade
-            | ToolKind::ThrowingStar
-    );
-    if !items.dedicated_tool_slot || !supported {
-        return false;
-    }
-    let throwable = items.catalogue.throwable(kind);
-    if throwable.is_some() && count == 0 {
-        return false;
-    }
-    match inventory.slots[inventory::TOOL_SLOT] {
-        None => true,
-        Some(held) => {
-            held.equipment.quality == quality
-                && throwable.is_some_and(|tuning| {
-                    matches!(held.equipment.kind,
-                        EquipmentKind::Tool { kind: held_kind, count: held_count }
-                            if held_kind == kind && held_count < tuning.stack_capacity)
-                })
         }
     }
 }
@@ -597,10 +559,14 @@ pub(super) fn choose(
             .flat_map(|m| &m.containers)
             .filter_map(|(&id, case)| {
                 let target = LootTarget::Container(id);
-                ((if case.kind == ContainerKind::AmmoCanister {
-                    carried_ammo_room(ctx, &equip.inventory, None)
-                } else {
-                    free_slots > 0
+                ((match case.kind {
+                    ContainerKind::AmmoCanister => carried_ammo_room(ctx, &equip.inventory, None),
+                    ContainerKind::StarredCase => {
+                        free_slots > 0
+                            || (super::tools::any_supported_tool(item_rules)
+                                && equip.inventory.slots[inventory::TOOL_SLOT].is_none())
+                    }
+                    ContainerKind::GunCase => free_slots > 0,
                 }) && case.at[0] > ctx.wall() + 100.0
                     && nearby_loot(pos, case.at)
                     && pursuit

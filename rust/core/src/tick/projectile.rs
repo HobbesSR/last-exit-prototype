@@ -12,7 +12,7 @@ use super::{
 
 const CONTACT_CONTEST: u64 = 0x7072_6f6a_6563_7469;
 const PROJECTILE_RADIUS: f64 = 2.0;
-const GRENADE_RADIUS: f64 = 4.0;
+pub(super) const GRENADE_RADIUS: f64 = 4.0;
 const GRENADE_DRAG: f64 = 0.90;
 
 /// How far an unobstructed grenade travels from its thrower before it detonates: one sweep per tick of its life, each
