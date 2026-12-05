@@ -136,6 +136,7 @@ fn rich_state() -> State {
     state.blood.insert(
         BloodId(4),
         Blood {
+            radius: 6.5,
             from: [10.5, -2.0],
             at: [-20.25, 3.0],
             thrown: 6,
@@ -1068,7 +1069,9 @@ fn sample_setup() -> Setup {
         bleed: Some(BleedRules {
             bleeding: Bleeding {
                 interval: 7,
-                per_tick: 1.5,
+                share: 0.2,
+                floor: 1.5,
+                bound: 120.0,
             },
             weapons: [6.0, 3.0, 2.0, 2.5],
             melee: 10.0,
@@ -1231,7 +1234,9 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         bleed.bleeding,
         Bleeding {
             interval: 7,
-            per_tick: 1.5
+            share: 0.2,
+            floor: 1.5,
+            bound: 120.0
         }
     );
     assert_eq!(bleed.weapons, [6.0, 3.0, 2.0, 2.5]);

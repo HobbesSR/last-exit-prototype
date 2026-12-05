@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { BLOOD_DECAL_RADIUS, bloodAge, bloodFlight, bloodLanded, bloodRemains, bloodStep } from '../shared/blood.ts';
+import { bloodAge, bloodFlight, bloodLanded, bloodRemains, bloodStep } from '../shared/blood.ts';
 import { observeBlood } from '../shared/view.ts';
 import { BLOOD_STOPS, BloodDecals, bloodColour, decalColour, drawBloodInFlight, projectBloodFlights } from '../public/blood-drawing.js';
 
@@ -9,7 +8,7 @@ import { BLOOD_STOPS, BloodDecals, bloodColour, decalColour, drawBloodInFlight, 
 // a decal's age gives it, and that aging retints a decal only when it crosses a step. Every tick and lifetime here is
 // test-local: the content's decal lifetime is a placeholder.
 
-const drop = (id, x, { thrown = 0, landed = 4, until = 24 } = {}) => ({ id, x, y: 0, fromX: x + 30, fromY: 0, thrown, landed, until });
+const drop = (id, x, { thrown = 0, landed = 4, until = 24, radius = 9 } = {}) => ({ id, x, y: 0, fromX: x + 30, fromY: 0, thrown, landed, until, radius });
 
 test('age runs from the landed tick over the lifetime, and a drop leaves at its until tick', () => {
   const d = drop(0, 0);
@@ -53,7 +52,7 @@ function fakeScene() {
   const images = [];
   const image = () => {
     const self = { tints: [], visible: true, destroyed: false,
-      setDisplaySize() { return self; }, setRotation() { return self; }, setTint(c) { self.tints.push(c); return self; },
+      setDisplaySize(w, h) { self.size = [w, h]; return self; }, setRotation() { return self; }, setTint(c) { self.tints.push(c); return self; },
       setVisible(v) { self.visible = v; return self; }, destroy() { self.destroyed = true; } };
     images.push(self); return self;
   };
@@ -88,7 +87,11 @@ test('blood in flight is where it is now, between where it was thrown and where 
   assert.deepEqual(circles, [[15, 0]]);
 });
 
-test("the client's decal radius is the core's, which keeps it clear of static geometry", () => {
-  const rust = readFileSync(new URL('../rust/core/src/tick/blood.rs', import.meta.url), 'utf8');
-  assert.equal(Number(/pub const DECAL_RADIUS: f64 = ([\d.]+);/.exec(rust)?.[1]), BLOOD_DECAL_RADIUS);
+test('a decal is drawn at its own radius, which the core keeps clear of static geometry (#1570)', () => {
+  const { images, scene, layer } = fakeScene(), view = { nearView: () => true };
+  const decals = new BloodDecals(scene, layer, 4);
+  decals.draw([drop(0, 0, { radius: 5 })], 10, view); decals.reset();
+  decals.draw([drop(0, 0, { radius: 10 })], 10, view);
+  // The same ID keeps its presentation variety, so the size follows the radius alone.
+  assert.deepEqual(images[1].size, images[0].size.map(side => side * 2));
 });

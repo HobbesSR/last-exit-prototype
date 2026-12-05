@@ -3,9 +3,12 @@
 
 use super::*;
 
+/// A fixed drain: no share, so every step is the floor (or the rest). The drain rule's own tests use [`SHARED`].
 const BLEEDING: Bleeding = Bleeding {
     interval: 3,
-    per_tick: 2.0,
+    share: 0.0,
+    floor: 2.0,
+    bound: 100.0,
 };
 const WARDEN: usize = Kit::Warden as usize;
 
@@ -132,14 +135,14 @@ fn a_gladiator_s_melee_adds_pending_bleed_which_drains_and_can_eliminate() {
     assert_eq!(bleed.pending, 7.0);
     assert_eq!(bleed.next_at, 1 + BLEEDING.interval);
     assert_eq!(bleed.credit, Some(B));
-    // Nothing drains before its time, then each step takes the fixed rate and the pool shrinks.
+    // Nothing drains before its time, then each step takes the floor and the pool shrinks.
     let before = hold(&mut game, &rules, BLEEDING.interval - 1);
     assert_eq!(game.state().actors[&A].vitals.health.current, 31.0 - melee);
     assert!(!has(&before, Fact::Eliminated { actor: A }));
     hold(&mut game, &rules, 1);
     let held = game.state().actors[&A].vitals;
-    assert_eq!(held.health.current, 31.0 - melee - BLEEDING.per_tick);
-    assert_eq!(held.bleed.unwrap().pending, 7.0 - BLEEDING.per_tick);
+    assert_eq!(held.health.current, 31.0 - melee - BLEEDING.floor);
+    assert_eq!(held.bleed.unwrap().pending, 7.0 - BLEEDING.floor);
     // 7 pending is 2, 2, 2 and 1: health 7 lasts until the third step leaves 1, the fourth ends it.
     hold(&mut game, &rules, 2 * BLEEDING.interval);
     let last = hold(&mut game, &rules, BLEEDING.interval);
@@ -205,11 +208,20 @@ fn a_firearm_s_shot_carries_its_kinds_bleed_on_every_pellet() {
 // ---- Merge: who bleeds, and who is credited
 
 fn merged(state: &mut State, tick: Tick, vitals: Vec<(ActorId, VitalEffect)>) -> Vec<Elimination> {
+    merged_with(state, tick, BLEEDING, vitals).0
+}
+
+fn merged_with(
+    state: &mut State,
+    tick: Tick,
+    bleeding: Bleeding,
+    vitals: Vec<(ActorId, VitalEffect)>,
+) -> (Vec<Elimination>, Vec<(ActorId, f64)>) {
     let mut effects = TestEffects {
         vitals,
         ..TestEffects::default()
     };
-    apply::merge(state, 9, tick, Some(BLEEDING), &mut effects).0
+    apply::merge(state, 9, tick, Some(bleeding), &mut effects)
 }
 
 fn state_of(ids: &[ActorId]) -> State {
@@ -300,6 +312,113 @@ fn the_bleed_pass_eliminates_and_credits_the_holder_s_last_hitter() {
     actor.vitals.bleed.as_mut().unwrap().next_at = 2;
     let deaths = merged(&mut state, 2, Vec::new());
     assert!(deaths[0].hitters.is_empty());
+}
+
+// ---- Drain (step 6b, #1570, 17.8 "Bleed drain")
+
+/// A share-and-floor drain, every tick, on an unmodified maximum of 50.
+const SHARED: Bleeding = Bleeding {
+    interval: 1,
+    share: 0.25,
+    floor: 3.0,
+    bound: 50.0,
+};
+
+/// A drains `pending` from tick 1 until its pool is spent; the health each step took, in order.
+fn drain_steps(pending: f64) -> Vec<f64> {
+    let mut state = state_of(&[A]);
+    let actor = state.actors.get_mut(&A).unwrap();
+    actor.vitals.bleed = Some(Bleed {
+        next_at: 1,
+        ..bleed_of(pending)
+    });
+    let mut steps = Vec::new();
+    for tick in 1.. {
+        let before = state.actors[&A].vitals.health.current;
+        merged_with(&mut state, tick, SHARED, Vec::new());
+        steps.push(before - state.actors[&A].vitals.health.current);
+        if state.actors[&A].vitals.bleed.is_none() {
+            return steps;
+        }
+    }
+    unreachable!()
+}
+
+#[test]
+fn a_step_drains_a_share_of_what_is_pending_never_below_the_floor_nor_past_what_is_left() {
+    let steps = drain_steps(40.0);
+    // A quarter of 40, then of the 30 left: a large bleed drains fast.
+    assert_eq!(steps[..2], [10.0, 7.5]);
+    // The steps shrink with the pool, then hold at the floor: the tail-off.
+    assert!(steps.windows(2).all(|pair| pair[1] <= pair[0]), "{steps:?}");
+    let (last, rest) = steps.split_last().unwrap();
+    assert!(rest.iter().all(|&step| step >= SHARED.floor), "{steps:?}");
+    assert!(
+        rest.iter().rev().take(2).all(|&step| step == SHARED.floor),
+        "{steps:?}"
+    );
+    // The last step takes only what is left, so the pool never overshoots: health lost is exactly what was pending.
+    assert!(*last > 0.0 && *last <= SHARED.floor, "{steps:?}");
+    assert_eq!(steps.iter().sum::<f64>(), 40.0);
+    // A bleed below the floor drains in one step, and no more than itself.
+    assert_eq!(drain_steps(2.0), [2.0]);
+}
+
+#[test]
+fn pending_never_exceeds_the_unmodified_maximum_however_it_stacks() {
+    let mut state = state_of(&[A]);
+    // Burn has lowered A's maximum; the bound is the unmodified one, so it is not lowered with it.
+    state.actors.get_mut(&A).unwrap().vitals.health.max = 30.0;
+    let bleed = |amount| vec![(A, VitalEffect::bleed(Entity::Actor(B), amount))];
+    merged_with(
+        &mut state,
+        1,
+        Bleeding {
+            interval: 9,
+            ..SHARED
+        },
+        bleed(36.0),
+    );
+    assert_eq!(state.actors[&A].vitals.bleed.unwrap().pending, 36.0);
+    merged_with(
+        &mut state,
+        2,
+        Bleeding {
+            interval: 9,
+            ..SHARED
+        },
+        bleed(36.0),
+    );
+    assert_eq!(state.actors[&A].vitals.bleed.unwrap().pending, SHARED.bound);
+    let mut state = state_of(&[A]);
+    merged_with(
+        &mut state,
+        1,
+        Bleeding {
+            interval: 9,
+            ..SHARED
+        },
+        bleed(80.0),
+    );
+    assert_eq!(state.actors[&A].vitals.bleed.unwrap().pending, SHARED.bound);
+}
+
+#[test]
+fn a_step_reports_how_full_the_pool_was_and_a_bleed_out_credits_the_last_direct_hitter() {
+    let mut state = state_of(&[A, B]);
+    let actor = state.actors.get_mut(&A).unwrap();
+    actor.vitals.health.current = 9.0;
+    actor.vitals.bleed = Some(Bleed {
+        pending: 40.0,
+        next_at: 1,
+        credit: Some(B),
+    });
+    // 40 of 50 pending: the step is a share (10), more than the health left.
+    let (deaths, bled) = merged_with(&mut state, 1, SHARED, Vec::new());
+    assert_eq!(bled, [(A, 40.0 / SHARED.bound)]);
+    assert_eq!(deaths.len(), 1);
+    assert_eq!(deaths[0].hitters, BTreeSet::from([Entity::Actor(B)]));
+    assert_eq!(state.actors[&A].vitals.bleed, None);
 }
 
 // ---- Bandage
@@ -584,7 +703,7 @@ fn each_bleed_step_throws_a_drop_behind_the_aim_that_lands_and_leaves_at_its_lif
     actor.aim = 0.0;
     actor.vitals.bleed = Some(Bleed {
         next_at: 2,
-        ..bleed_of(2.0 * BLEEDING.per_tick)
+        ..bleed_of(2.0 * BLEEDING.floor)
     });
     keep_open(&mut scenario);
     let mut game = scenario.start(5, 40);
@@ -605,6 +724,11 @@ fn each_bleed_step_throws_a_drop_behind_the_aim_that_lands_and_leaves_at_its_lif
     assert_eq!(drop.thrown, 2);
     assert!(drop.landed > drop.thrown);
     assert_eq!(drop.until, drop.landed + 6);
+    // Its size follows how full the pool was before the step (#1570).
+    assert_eq!(
+        drop.radius,
+        blood::radius(2.0 * BLEEDING.floor / BLEEDING.bound)
+    );
     // The second step throws a second drop with the next ID; nothing else adds one.
     hold(&mut game, &rules, BLEEDING.interval);
     assert_eq!(
@@ -663,7 +787,7 @@ fn a_wall_behind_the_bleeder_stops_each_drop_where_the_whole_decal_fits() {
     actor.aim = 0.0;
     actor.vitals.bleed = Some(Bleed {
         next_at: 1,
-        ..bleed_of(20.0 * BLEEDING.per_tick)
+        ..bleed_of(20.0 * BLEEDING.floor)
     });
     scenario.static_box(0, [-35.0, -200.0, 10.0, 400.0], false);
     keep_open(&mut scenario);
@@ -671,15 +795,13 @@ fn a_wall_behind_the_bleeder_stops_each_drop_where_the_whole_decal_fits() {
     hold(&mut game, &rules, 30);
     let drops: Vec<_> = game.state().blood.values().copied().collect();
     assert!(drops.len() >= 5, "{}", drops.len());
-    let gaps: Vec<f64> = drops.iter().map(|drop| drop.at[0] + 25.0).collect();
-    assert!(
-        gaps.iter().all(|&gap| gap >= blood::DECAL_RADIUS - 0.05),
-        "{gaps:?}"
-    );
-    assert!(
-        gaps.iter().any(|&gap| gap < blood::DECAL_RADIUS + 0.05),
-        "{gaps:?}"
-    );
+    // Each drop's own radius: the pool shrinks, so they differ.
+    let gaps: Vec<f64> = drops
+        .iter()
+        .map(|drop| drop.at[0] + 25.0 - drop.radius)
+        .collect();
+    assert!(gaps.iter().all(|&gap| gap >= -0.05), "{gaps:?}");
+    assert!(gaps.iter().any(|&gap| gap < 0.05), "{gaps:?}");
 }
 
 /// A's bleed throws one drop on tick 1, landing on tick 1 + the flight. A aims along +x, so the drop flies toward -x.
@@ -689,7 +811,7 @@ fn one_drop(scenario: &mut Scenario) {
     actor.aim = 0.0;
     actor.vitals.bleed = Some(Bleed {
         next_at: 1,
-        ..bleed_of(BLEEDING.per_tick)
+        ..bleed_of(BLEEDING.floor)
     });
 }
 
@@ -719,7 +841,7 @@ fn a_door_shut_during_the_flight_stops_the_drop_where_the_whole_decal_fits() {
         let mut game = scenario.start(seed, 40);
         let thrown = game.step(&rules).unwrap();
         let planned = thrown.changes.blood[&BloodId(0)];
-        if planned.at[0] > -26.0 - blood::DECAL_RADIUS - 1.0 {
+        if planned.at[0] > -26.0 - planned.radius - 1.0 {
             continue;
         }
         submit(
@@ -742,7 +864,7 @@ fn a_door_shut_during_the_flight_stops_the_drop_where_the_whole_decal_fits() {
         assert_eq!(landing.changes.blood[&BloodId(0)], settled);
         let gap = settled.at[0] + 26.0;
         assert!(
-            (blood::DECAL_RADIUS - 0.05..blood::DECAL_RADIUS + 0.05).contains(&gap),
+            (settled.radius - 0.05..settled.radius + 0.05).contains(&gap),
             "{gap}"
         );
         return;
@@ -752,10 +874,21 @@ fn a_door_shut_during_the_flight_stops_the_drop_where_the_whole_decal_fits() {
 
 #[test]
 fn a_drop_with_no_room_for_its_decal_even_at_its_origin_is_lost() {
-    // A test actor's body is narrower than a decal, so it can stand 5 units from a wall, closer than a decal's radius.
+    // A test actor's body is narrower than a decal, so it can stand 5 units from a wall, closer than a decal's radius. A
+    // full pool throws the largest decal.
     let rules = rules();
     let mut scenario = Scenario::default();
     one_drop(&mut scenario);
+    scenario
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .vitals
+        .bleed
+        .as_mut()
+        .unwrap()
+        .pending = BLEEDING.bound;
     scenario.static_box(0, [-15.0, -200.0, 10.0, 400.0], false);
     keep_open(&mut scenario);
     let mut game = scenario.start(5, 40);
@@ -765,6 +898,6 @@ fn a_drop_with_no_room_for_its_decal_even_at_its_origin_is_lost() {
     assert_eq!(landing.tick, planned.landed);
     assert!(landing.changes.removed.contains(&Entity::Blood(BloodId(0))));
     assert!(!landing.changes.blood.contains_key(&BloodId(0)));
-    assert!(game.state().blood.is_empty());
-    assert_eq!(game.state().blood_thrown, 1, "its ID is not reused");
+    // The pool still bleeds, so later steps throw drops of their own, each with a new ID.
+    assert!(game.state().blood.keys().all(|id| id.0 > 0));
 }

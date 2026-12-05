@@ -8,6 +8,12 @@ export const PHYSICS_VERSION = 'last-exit-0.12-physics';
 export const HZ = 20;
 /** How long Striker's Overdrive boosts, in ticks: the core's tuning, which the new tick's loader hands it (`tick-match.ts`). */
 export const OVERDRIVE_TICKS = 55;
+/**
+ * Each role's maximum health as it enters a match: unmodified, before burn and kill growth. A contestant's also bounds
+ * how much bleed can be pending (17.8 "Bleed drain", #1570), which the loader hands the core (`tick-match.ts`).
+ */
+export const CONTESTANT_HP = 100;
+export const GLADIATOR_HP = 360;
 /** The seeds a room accepts: whole numbers from 1 to this. */
 export const MAX_ARENA_SEED = 2147483647;
 export const isArenaSeed = (seed: number): boolean => Number.isInteger(seed) && seed >= 1 && seed <= MAX_ARENA_SEED;

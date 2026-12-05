@@ -252,11 +252,12 @@ export interface MatchContent {
   /** A health kit channels for `channelTicks` and heals and ends bleeding on completion instead of healing at once (#1558). Absent or false: instant. */
   kitChannel?: boolean | undefined;
   /**
-   * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool that drains `perTick` into health every
-   * `intervalTicks`. `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Each drained
+   * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool, which a contestant's unmodified maximum health
+   * caps. Every `intervalTicks` the pool drains `share` of what is pending into health, never less than `floor` and never
+   * more than is left (17.8 "Bleed drain", #1570). `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Each drained
    * step throws blood, whose decal lasts `bloodTicks` once landed (#1558 step 4). Absent: no bleed.
    */
-  bleed?: { intervalTicks: Tick; perTick: number; weapons: Partial<Record<WeaponType, number>>; melee: number; bloodTicks: Tick } | undefined;
+  bleed?: { intervalTicks: Tick; share: number; floor: number; weapons: Partial<Record<WeaponType, number>>; melee: number; bloodTicks: Tick } | undefined;
   /**
    * Burn (17.8 LR10, #1558 step 5): the share, 0 to 1, of the flame trap's and the hazard wall's damage dealt as burn.
    * Burn that reaches a contestant's health also lowers its maximum for the match. Absent: nothing burns.
@@ -907,9 +908,11 @@ export interface Projectile extends Vec2 {
  * Blood a bleed tick threw (#1558 step 4; 13 F-23; 17.8 LR9): at `x`, `y` it lands, from `fromX`, `fromY` where the
  * bleeder stood. It is in flight from `thrown` to `landed`, then a decal until `until`, when it is gone. A decal's
  * normalized age is the tick less `landed` over `until` less `landed` (17.8 "Blood colour and age"). It names nobody.
+ * `radius` is how far its decal reaches, from how full the bleeder's pool was (#1570).
  */
 export interface BloodDrop extends Vec2 {
   id: number;
+  radius: World;
   fromX: World;
   fromY: World;
   thrown: Tick;

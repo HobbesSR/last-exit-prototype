@@ -162,7 +162,8 @@ SHIPPED['content-bleed-1'] = {
   itemIds: [...SHIPPED['content-16']!.itemIds!, 'bandage'],
   kitChannel: true,
   // A decal lasts a minute (1,200 ticks) once landed: long enough to follow a trail, short enough to tell old from new.
-  bleed: { intervalTicks: 10, perTick: 2, weapons: { pistol: 6, rifle: 3, shotgun: 2, smg: 2 }, melee: 10, bloodTicks: 1200 },
+  // Each step drains a fifth of what is pending, never less than 2 (#1570): stand-ins, like the rest.
+  bleed: { intervalTicks: 10, share: 0.2, floor: 2, weapons: { pistol: 6, rifle: 3, shotgun: 2, smg: 2 }, melee: 10, bloodTicks: 1200 },
   // Burn (#1558 step 5): the flame is all fire and the closing wall half, placeholders like the bleed numbers.
   burn: { flame: 1, wall: 0.5 },
 };

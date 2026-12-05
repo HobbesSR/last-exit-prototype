@@ -67,7 +67,7 @@ export const trapFields = projection(TRAP_FIELDS);
 export const PROJECTILE_FIELDS = 'id owner trap x y dx dy life damage';
 export const projectileFields = projection(PROJECTILE_FIELDS, WIRE_ID_FIELDS.projectile);
 // Blood's ID is the core's own per-match count (`blood.rs`): its own domain, keyed like the other counters (24.4).
-export const BLOOD_FIELDS = 'id x y fromX fromY thrown landed until';
+export const BLOOD_FIELDS = 'id x y fromX fromY thrown landed until radius';
 export const bloodFields = projection(BLOOD_FIELDS, WIRE_ID_FIELDS.blood);
 export const EFFECT_FIELDS = 'id x y kind radius life';
 export const effectFields = projection(EFFECT_FIELDS, WIRE_ID_FIELDS.effect);

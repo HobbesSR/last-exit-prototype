@@ -1,4 +1,4 @@
-import { BLOOD_DECAL_RADIUS, bloodAge, bloodFlight, bloodLanded, bloodStep } from '../shared/blood.ts';
+import { bloodAge, bloodFlight, bloodLanded, bloodStep } from '../shared/blood.ts';
 
 // Blood (#1558 step 4; 13 F-23; 17.8 "Blood colour and age"; 29.4). A landed decal is an opaque splat on the ground
 // plane whose colour follows its age through Corey's five stops. Its shape never changes with age. Age is rounded to
@@ -15,8 +15,8 @@ const TEXTURE = 'blood-decal';
 const TEXTURE_SIZE = 32;
 /** How far the splat's paint reaches from the texture's centre, in texels (`ensureTexture`). */
 const SPLAT_REACH = 13;
-/** A decal's displayed size at full scale: its paint reaches exactly `BLOOD_DECAL_RADIUS`, which the core keeps clear. */
-const DECAL_SIZE = BLOOD_DECAL_RADIUS * TEXTURE_SIZE / SPLAT_REACH;
+/** A decal's displayed size at full scale: its paint reaches exactly the drop's `radius`, which the core keeps clear. */
+const decalSize = radius => radius * TEXTURE_SIZE / SPLAT_REACH;
 /** A drop's radius in flight. */
 const DROP_RADIUS = 2.5;
 
@@ -75,7 +75,7 @@ export class BloodDecals {
       const step = bloodStep(bloodAge(drop, tick), this.steps);
       let decal = this.decals.get(drop.id);
       if (!decal) {
-        const { angle, scale } = variety(drop.id), size = DECAL_SIZE * scale;
+        const { angle, scale } = variety(drop.id), size = decalSize(drop.radius) * scale;
         const image = this.scene.add.image(drop.x, drop.y, TEXTURE).setDisplaySize(size, size).setRotation(angle);
         this.layer.add(image);
         decal = { image, step: -1 };

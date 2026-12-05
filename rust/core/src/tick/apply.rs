@@ -422,7 +422,7 @@ pub(super) fn merge<C, P>(
     tick: Tick,
     bleeding: Option<Bleeding>,
     effects: &mut Effects<C, P>,
-) -> (Vec<Elimination>, Vec<ActorId>) {
+) -> (Vec<Elimination>, Vec<(ActorId, f64)>) {
     let mut incoming = BTreeMap::<ActorId, Incoming>::new();
     for (target, effect) in effects.vitals.drain(..) {
         if !state.active(target) {
@@ -468,7 +468,8 @@ pub(super) fn merge<C, P>(
             });
         }
     }
-    // The actors whose pool drained a step this tick, in actor order: each throws blood (`blood.rs`).
+    // The actors whose pool drained a step this tick, in actor order, with how full it was: each throws blood
+    // (`blood.rs`), sized by that.
     let mut bled = Vec::new();
     if let Some(rules) = bleeding {
         // After the tick's hits and before statuses: each bleeding actor's pool drains when its time comes.
@@ -480,11 +481,11 @@ pub(super) fn merge<C, P>(
             let Some(credit) = actor.vitals.bleed.map(|held| held.credit) else {
                 continue;
             };
-            let (drained, depleted) = actor.vitals.bleed_out(tick, rules);
-            if drained {
-                bled.push(id);
-            }
-            if depleted {
+            let Some(step) = actor.vitals.bleed_out(tick, rules) else {
+                continue;
+            };
+            bled.push((id, step.fullness));
+            if step.depleted {
                 eliminated.push(Elimination {
                     actor: id,
                     hitters: credit.map(Entity::Actor).into_iter().collect(),

@@ -2,7 +2,7 @@ import { indexRoster, playerById } from './relations.ts';
 import { assertEnumKeys, KITS, WEAPONS } from '../enum-tables.ts';
 import { WORLD_WIDTH, WORLD_HEIGHT } from '../map.ts';
 import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '../equipment.ts';
-import { DEFAULT_KIT, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
+import { CONTESTANT_HP, DEFAULT_KIT, GLADIATOR_HP, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
 import { queueInput, queueSanitizedInput, resetInput } from './input.ts';
 import type { SanitizedInput } from './input.ts';
 import { defaultContent } from './content.ts';
@@ -104,7 +104,7 @@ function attachSeat(player: Player, seat: number): void {
 }
 /** A roster place as a match first holds it, before the map has placed it. */
 export function makePlayer(id: PlayerId, name: string, role: Role, kit: Kit, index: number): Player {
-  return { id, name, role, kit, bot: true, x: role === 'contestant' ? 1500 + index * 33 : WORLD_WIDTH - 1700 - index * 130, y: WORLD_HEIGHT / 2 + (role === 'contestant' ? (index % 3 - 1) * 25 : 0), hp: role === 'contestant' ? 100 : 360, maxHp: role === 'contestant' ? 100 : 360, shield: 0, keys: 0, weapon: 0, kills: 0, level: 1, status: 'active', cooldown: 0, attackCd: 0, railCd: 0, cloak: 0, revealed: 0, boost: 0, stun: 0, heading: 0, input: {}, lastSeq: -1 };
+  return { id, name, role, kit, bot: true, x: role === 'contestant' ? 1500 + index * 33 : WORLD_WIDTH - 1700 - index * 130, y: WORLD_HEIGHT / 2 + (role === 'contestant' ? (index % 3 - 1) * 25 : 0), hp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, maxHp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, shield: 0, keys: 0, weapon: 0, kills: 0, level: 1, status: 'active', cooldown: 0, attackCd: 0, railCd: 0, cloak: 0, revealed: 0, boost: 0, stun: 0, heading: 0, input: {}, lastSeq: -1 };
 }
 /**
  * A player takes over a bot's place of `role`. Before the start the game's players say which places are open. A started

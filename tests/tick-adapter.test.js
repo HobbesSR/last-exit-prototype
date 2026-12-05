@@ -561,7 +561,7 @@ test('blood a bleed throws lands behind the bleeder, reaches frames, views and r
     assert.ok(seen.size >= 3, `${seen.size} drops`);
     assert.ok(gone > 0, 'some decal left');
   }, content => {
-    content.bleed = { intervalTicks: 2, perTick: 1, weapons: {}, melee: 40, bloodTicks: LIFETIME };
+    content.bleed = { intervalTicks: 2, share: 0, floor: 1, weapons: {}, melee: 40, bloodTicks: LIFETIME };
     content.roster.gladiators = [{ name: 'G', kit: 'striker' }];
   });
 });

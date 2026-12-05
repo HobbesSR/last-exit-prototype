@@ -7,7 +7,7 @@ import type { BodySpec, QueryGroup } from '../physics/types.ts';
 import { seeThrough } from '../sight.ts';
 import { MAX_SHIELD } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
-import { HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
+import { CONTESTANT_HP, HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
 import { sightOf } from './sight-runtime.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
 import { checkContainerIds, containerBody } from './containers.ts';
@@ -147,7 +147,8 @@ function tuningOf(s: Game): Tuning {
       wardenCooldown: kit('warden').cooldown,
       specterCooldown: kit('specter').cooldown,
       respawnTicks: c.gladiatorRespawnTicks,
-      bleed: c.bleed ? { interval: c.bleed.intervalTicks, perTick: c.bleed.perTick, melee: c.bleed.melee, bloodLifetime: c.bleed.bloodTicks,
+      bleed: c.bleed ? { interval: c.bleed.intervalTicks, share: c.bleed.share, floor: c.bleed.floor, bound: CONTESTANT_HP, melee: c.bleed.melee,
+        bloodLifetime: c.bleed.bloodTicks,
         weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0] } : null,
       hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },

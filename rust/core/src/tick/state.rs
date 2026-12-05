@@ -315,9 +315,11 @@ pub struct Container {
 
 /// Blood a bleed tick threw (#1558 step 4, 17.8 LR9): in flight from `from` until `landed`, then a decal at `at` until
 /// `until`, when it leaves the table. Its age is the tick less `landed`, over `until` less `landed` (17.8 "Blood colour
-/// and age"). It names no actor: a tracking cue says where someone bled, not who.
+/// and age"). It names no actor: a tracking cue says where someone bled, not who. `radius` is how far its decal reaches,
+/// which followed how full the bleeder's pool was (#1570).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Blood {
+    pub radius: f64,
     pub from: Point,
     pub at: Point,
     pub thrown: Tick,

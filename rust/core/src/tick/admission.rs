@@ -688,6 +688,7 @@ mod tests {
         state.projectiles.insert(ProjectileId(1), shot(REACH - 1.0));
         // Blood is ranged by where it lands, in flight or not.
         let drop = |x: f64| super::super::Blood {
+            radius: 9.0,
             from: [0.0; 2],
             at: [x, 0.0],
             thrown: 0,
