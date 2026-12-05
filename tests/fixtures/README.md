@@ -3,7 +3,7 @@
 ## Physics behavior baseline (#920)
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the default
-content's physics matches do as of the recapture — currently `content-16` under
+content's physics matches do as of the recapture — currently `content-17` under
 `last-exit-0.12-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
@@ -13,20 +13,40 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 5,934 ticks and seed 4217 runs 4,117.
+  Seed 9 runs 6,167 ticks and seed 4217 runs 4,278.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
-  pickup, a charge channel, a cancel and a full charge, a door opened, refused while occupied and closed,
-  a contestant and a gladiator killed, a respawn, a hook pull, a hunter's ability and melee,
-  transit, extraction and completion. Loot and traps are cleared, every other player stands
+  pickup, a kit channel that heals, a charge channel, a cancel and a full charge, a door opened, refused while occupied and closed,
+  a contestant and a gladiator killed, a respawn, a hook pull, a hunter's ability and melee (whose bleed drains
+  through the extraction channel and throws blood), transit, extraction and completion. Loot and traps are cleared, every other player stands
   still, and the scene keeps only the arena's first exit, so the one escape completes the match and only the script acts. Each label was checked once by hand to do what it says.
 
 `tests/characterization-physics.test.js` checks the version and content and replays the scripted
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1538-channel-fire` is `1538-channel-threat` with review 1323's B-04 changes: a bot holding a
+Current checkpoint `1558-content-17` captures #1558 step 7's adoption under `last-exit-0.12-physics` and `content-17`:
+`content-bleed-1`'s bleed, blood, bandage, channelled health kit and burn become the default, with its stand-in values.
+It is a deliberate re-baseline, taken last, after `live-map`, `reloading` and `npm test` passed unmodified apart from
+the medkit test, which now holds still through the kit's channel. The arenas are carried forward unchanged
+(`tools/compare-physics-fixture.mjs`: arenas equal), so only the content moves the traces. The stored arenas predate `chain-live-6`, so their naked sites hold no
+bandage; refreshing them is a later physics recapture (31, "Stored maps refresh"). All 20 scripted labels were
+rechecked by hand from the frames and core snapshots. They differ from `1538-channel-fire` from `queued-second-spent`
+on: the second queued input, with the merged medkit selected, now starts a kit channel (health stays 45) instead of
+healing at once. The channel survives the cell's drop and completes before `automatic-pickup` (health 85, the kit
+spent), so the merged instance is still used. At `ability-and-melee` the gladiator's melee leaves 10 pending bleed,
+which drains during the extraction channel (health 58 to 48) and throws 5 blood drops by `completion`; the contestant
+still escapes and the match completes. Every other label holds as before. In the bot matches, seed 9 runs 6,167 ticks
+(was 5,934) and seed 4217 4,278 (was 4,117). `node tools/fixture-bot-escapes.mjs`: in each, 3 contestants escaped and
+5 were eliminated, spending all three exits; seed 9 at ticks 6,040, 6,092 and 6,167 (exits 2, 0, 1), seed 4217 at
+3,780, 3,963 and 4,278 (exits 0, 2, 1). The arenas' serialized SHA-256 is
+`dfc20983a286dac41d1d848e8bcb898b252b6004cccae07aecfbad3d8e1015b8`. Gzip SHA-256
+`f1d45a331177f4527b898fb998f76c8810f977a93e44b2fc4a01e39153ee7c45`. Scripted JSON SHA-256
+`405e7ebeafb0bff570a1de6c6caf6c9178f1e33cbde097b36cf3cb4050487c84`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1558-content-17`.
+
+Previous checkpoint `1538-channel-fire` was `1538-channel-threat` with review 1323's B-04 changes: a bot holding a
 channel when a threat comes into sight finishes it and fires at the threat (Corey, 2026-12-03, 17.8), replacing the
 step-away; and with a threat in sight its E names a non-channel target or is not pressed, so walking into reach never
 starts a channel. The scripted trace and the arenas are unchanged (`tools/compare-physics-fixture.mjs`: arenas equal,
@@ -257,7 +277,7 @@ as `v8.serialize({ map, graph })` gzipped (the graph holds typed arrays). Room a
 play on it through `generatedMap(9)` (`tests/helpers/room-harness.js`) instead of building a map
 (31, "Test arenas"). It is not a behaviour baseline: `tests/slow/room-arena.test.js` fails when it
 is no longer seed 9's map, and the change that moved the map recaptures it with
-`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for #1538's three exits (`types-70`, `chain-live-5`, `content-16`: departure places three single-slot exits); previously for #1531's builders' PR (`types-70`, `chain-live-4`, `content-15`: half the loot density, naked ammo in more builders and larger container footprints); previously for #1531's content PR (`types-69`, `content-15`: naked loot rolls from stage 5's tiered weapons and the new shield and battery tiers); previously for the #1463 batch (`types-69`, `chain-live-4`, `content-14`: #1487's `shotgun` rename, authored catalogue draw order, `ammo-canister` and naked ammo sites in `depot` and `ruins`, and reloading + #1462's dedicated tool slot); previously for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
+`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for #1558 step 7's adoption (`types-70`, `chain-live-6`, `content-17`: naked loot now rolls the bandage, a `consumable` and `health` item, and `chain-live-6` places it where `chain-live-5` left the site empty); previously for #1538's three exits (`types-70`, `chain-live-5`, `content-16`: departure places three single-slot exits); previously for #1531's builders' PR (`types-70`, `chain-live-4`, `content-15`: half the loot density, naked ammo in more builders and larger container footprints); previously for #1531's content PR (`types-69`, `content-15`: naked loot rolls from stage 5's tiered weapons and the new shield and battery tiers); previously for the #1463 batch (`types-69`, `chain-live-4`, `content-14`: #1487's `shotgun` rename, authored catalogue draw order, `ammo-canister` and naked ammo sites in `depot` and `ruins`, and reloading + #1462's dedicated tool slot); previously for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
 
 ## Focused compound siting input (#340)
 

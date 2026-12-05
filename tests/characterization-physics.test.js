@@ -14,7 +14,7 @@ const expected = deserialize(gunzipSync(readFileSync(new URL('./fixtures/behavio
 test('the frozen physics checkpoint names the rules version and content it characterizes', () => {
   assert.equal(expected.version, PHYSICS_VERSION, 'a rules version change is a decision that recaptures this fixture');
   assert.equal(expected.content, CONTENT);
-  assert.equal(expected.checkpoint, '1538-channel-fire');
+  assert.equal(expected.checkpoint, '1558-content-17');
 });
 
 // The two whole bot matches take about thirty seconds and run in the slow tier
