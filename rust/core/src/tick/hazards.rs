@@ -94,11 +94,31 @@ pub struct SpiderTuning {
     pub damage: f64,
 }
 
+/// The share of each fire source's damage dealt as burn (17.8 "Burn answers", #1558): 0 deals none, 1 deals it all.
+/// Content without burn leaves both at 0, so its hits are wholly direct, as before.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BurnShares {
+    pub flame: f64,
+    pub wall: f64,
+}
+
+impl BurnShares {
+    /// A hit of `damage` with `share` of it as burn: the direct part and the burn part, tagged.
+    fn split(damage: f64, share: f64) -> [(DamageKind, f64); 2] {
+        let burn = damage * share;
+        [
+            (DamageKind::Direct, damage - burn),
+            (DamageKind::Burn, burn),
+        ]
+    }
+}
+
 pub struct HazardRules {
     pub mine: MineTuning,
     pub turret: TurretTuning,
     pub flame: FlameTuning,
     pub spider: SpiderTuning,
+    pub burn: BurnShares,
 }
 
 impl Default for HazardRules {
@@ -136,6 +156,7 @@ impl Default for HazardRules {
                 stun: 30,
                 damage: 10.0,
             },
+            burn: BurnShares::default(),
         }
     }
 }
@@ -157,10 +178,16 @@ impl HazardRules {
             .collect();
         for &(id, position) in &actors {
             if wall_due && start.state.hazard_x.is_some_and(|wall| position[0] < wall) {
-                hit(effects, Entity::Match, id, WALL_DAMAGE, 0.0);
+                let parts = BurnShares::split(WALL_DAMAGE, self.burn.wall);
+                hit(effects, Entity::Match, id, &parts);
             }
             if area_due && start.hazard_map.touches_area(position) {
-                hit(effects, Entity::Match, id, AREA_DAMAGE, 0.0);
+                hit(
+                    effects,
+                    Entity::Match,
+                    id,
+                    &[(DamageKind::Direct, AREA_DAMAGE)],
+                );
             }
         }
 
@@ -179,7 +206,8 @@ impl HazardRules {
                 },
                 TrapKind::Turret { .. } => self.turret.resolve(&targets, id, &mut trap, effects),
                 TrapKind::Flame { offset, .. } => {
-                    self.flame.resolve(&targets, id, trap, offset, effects)
+                    self.flame
+                        .resolve(&targets, id, trap, offset, self.burn.flame, effects)
                 }
                 TrapKind::Spider { home, target } => self
                     .spider
@@ -258,7 +286,12 @@ impl MineTuning {
                 if !targets.start.state.active(actor) {
                     continue;
                 }
-                hit(effects, Entity::Trap(id), actor, self.damage, 0.0);
+                hit(
+                    effects,
+                    Entity::Trap(id),
+                    actor,
+                    &[(DamageKind::Direct, self.damage)],
+                );
                 magnitude = magnitude.min(self.actor_impulse_limit);
             }
             if magnitude > 0.0 {
@@ -318,6 +351,7 @@ impl FlameTuning {
         id: TrapId,
         trap: Trap,
         offset: Tick,
+        burn: f64,
         effects: &mut Effects<C, P>,
     ) -> TrapKind {
         let tick = targets.start.tick;
@@ -330,7 +364,8 @@ impl FlameTuning {
                     && cos(heading(trap.position, at) - trap.heading) > self.cone
                     && targets.sight.line_clear(trap.position, at)
                 {
-                    hit(effects, Entity::Trap(id), actor, self.damage, 0.0);
+                    let parts = BurnShares::split(self.damage, burn);
+                    hit(effects, Entity::Trap(id), actor, &parts);
                 }
             }
         }
@@ -375,7 +410,12 @@ impl SpiderTuning {
             && targets.sight.line_clear(trap.position, at)
         {
             trap.ready_at = tick.saturating_add(self.cooldown);
-            hit(effects, Entity::Trap(id), actor, self.damage, 0.0);
+            hit(
+                effects,
+                Entity::Trap(id),
+                actor,
+                &[(DamageKind::Direct, self.damage)],
+            );
             extend(effects, actor, Status::Stun, tick, self.stun);
             effects.facts.push(Fact::SpiderGrappled {
                 trap: id,

@@ -55,7 +55,9 @@ use std::slice;
 /// `Bandage` loot and `Cure` item kinds, the `Kit` channel target, and `kit_channel` and `bleed` in the setup's tuning.
 /// 77: blood (#1558 step 4, 17.8 LR9): `State.blood` in the state tables, the tick's thrown blood in the change list,
 /// admitted blood per viewer, and the decal lifetime in the setup's bleed tuning.
-pub const ADAPTER_VERSION: u32 = 77;
+/// 78: burn (#1558 step 5, 17.8 LR10): `Vitals.burnt` in the actor row, and the flame and wall burn shares in the setup's
+/// hazard tuning.
+pub const ADAPTER_VERSION: u32 = 78;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

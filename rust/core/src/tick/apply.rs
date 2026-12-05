@@ -29,18 +29,19 @@ pub enum VitalEffect {
 impl VitalEffect {
     /// A hit's direct damage from `source`.
     pub fn direct(source: Entity, amount: f64) -> Self {
-        Self::Damage(Damage {
-            source,
-            kind: DamageKind::Direct,
-            amount,
-        })
+        Self::damage(source, DamageKind::Direct, amount)
     }
 
     /// A hit's bleed part from `source`: it adds to the target's pending bleed rather than damaging a layer.
     pub fn bleed(source: Entity, amount: f64) -> Self {
+        Self::damage(source, DamageKind::Bleed, amount)
+    }
+
+    /// A hit's part of any kind from `source`: damage arrives tagged, and `vitals.rs` decides what the kind does.
+    pub fn damage(source: Entity, kind: DamageKind, amount: f64) -> Self {
         Self::Damage(Damage {
             source,
-            kind: DamageKind::Bleed,
+            kind,
             amount,
         })
     }
@@ -434,7 +435,7 @@ pub(super) fn merge<C, P>(
             VitalEffect::Cure => target.settlement.cure = true,
             VitalEffect::Damage(damage) => {
                 target.settlement.add(damage);
-                if damage.amount > 0.0 && damage.kind == DamageKind::Direct {
+                if damage.amount > 0.0 && damage.kind.lands() {
                     target.hitters.insert(damage.source);
                 }
             }
@@ -447,6 +448,8 @@ pub(super) fn merge<C, P>(
             now: tick,
             // Only a contestant bleeds, and only where content has bleed.
             bleeding: bleeding.filter(|_| id.kind == ActorKind::Contestant),
+            // Only a contestant loses maximum health to burn (LR10).
+            burns: id.kind == ActorKind::Contestant,
             credit: bleeding
                 .and_then(|_| ranked_hitter(seed, tick, BLEED_CREDIT_CONTEST, id, &delta.hitters)),
         };

@@ -16,14 +16,19 @@ const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null
 
 // Render supplied state without mutating it; application callbacks own all user actions.
 /**
- * The health track's segments, as CSS percentages of max health, laid out together so adjacent ones share their edges:
- * the health fill, and pending bleed (#1558) as the end of that fill still to drain, in light pink (17.8), or null for
- * none. Burnt max health (#1558 step 5) belongs here too, at the track's end.
+ * The health track's segments, as CSS percentages of the maximum before burn, laid out together so adjacent ones share
+ * their edges: the health fill; pending bleed (#1558) as the end of that fill still to drain, in light pink (17.8), or
+ * null for none; and burnt max health (#1558 step 5, 13 F-23) as a burnt section at the track's end, or null for none.
  */
-function vitalSegments({ hp, maxHp, bleed = 0 }) {
-  const pct = value => `${100 * value / maxHp}%`, pending = Math.min(bleed, hp);
-  return { health: { width: pct(hp) }, bleed: pending > 0 ? { left: pct(hp - pending), width: pct(pending) } : null };
+function vitalSegments({ hp, maxHp, bleed = 0, burnt = 0 }) {
+  const whole = maxHp + burnt, pct = value => `${100 * value / whole}%`, pending = Math.min(bleed, hp);
+  return {
+    health: { width: pct(hp) },
+    bleed: pending > 0 ? { left: pct(hp - pending), width: pct(pending) } : null,
+    burnt: burnt > 0 ? { left: pct(maxHp), width: pct(burnt) } : null,
+  };
 }
+
 
 export function createHUDController(actions) {
   const listeners = new AbortController(), buttons = [];
@@ -45,6 +50,13 @@ export function createHUDController(actions) {
   };
   const setText = (el, text) => { const s = String(text); if (el.textContent !== s) el.textContent = s; };
   const setHidden = (el, val) => { const b = Boolean(val); if (el.hidden !== b) el.hidden = b; };
+  // Show `bar` at a health-track segment's place, or hide it for none.
+  const placeSegment = (bar, segment) => {
+    setHidden(bar, !segment);
+    if (!segment) return;
+    if (bar.style.left !== segment.left) bar.style.left = segment.left;
+    if (bar.style.width !== segment.width) bar.style.width = segment.width;
+  };
   for (let index = 0; index < SLOT_COUNT; index++) {
     const button = document.createElement('button'); button.type = 'button'; button.dataset.slot = index;
     listen(button, 'click', e => {
@@ -254,15 +266,12 @@ export function createHUDController(actions) {
       setText($('player-name'), gladiator ? kitName(me.kit, presentation).toUpperCase() : me.name.toUpperCase());
       setText($('player-level'), gladiator ? `LV ${me.level}` : 'RUNNER');
       
-      const segments = vitalSegments(me), healthBar = $('health-bar'), bleedBar = $('bleed-bar');
+      const segments = vitalSegments(me), healthBar = $('health-bar');
       if (healthBar.style.width !== segments.health.width) healthBar.style.width = segments.health.width;
       const hpBg = me.hp < me.maxHp * 0.3 ? '#ff8185' : '#c5f16f';
       if (healthBar.style.background !== hpBg) healthBar.style.background = hpBg;
-      setHidden(bleedBar, !segments.bleed);
-      if (segments.bleed) {
-        if (bleedBar.style.left !== segments.bleed.left) bleedBar.style.left = segments.bleed.left;
-        if (bleedBar.style.width !== segments.bleed.width) bleedBar.style.width = segments.bleed.width;
-      }
+      placeSegment($('bleed-bar'), segments.bleed);
+      placeSegment($('burnt-bar'), segments.burnt);
       
       setText($('health-value'), `${me.hp} HP`);
       setText($('shield-value'), gladiator ? `${me.kills} KILLS` : `${me.shield} SHIELD`);

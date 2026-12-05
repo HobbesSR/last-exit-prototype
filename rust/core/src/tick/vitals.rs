@@ -11,6 +11,11 @@
 //! Bleed is the second kind (17.8 LR9, LR10; Corey, 2026-12-04). A hit's bleed part reaches no layer. It joins a pending
 //! pool that drains into health at a fixed rate, bypassing the shield, unless the shield absorbed some of the same tick's
 //! direct damage (then that tick's bleed is lost). A holder that cannot bleed takes the bleed as direct damage at once.
+//!
+//! Burn is the third (17.8 LR10, "Burn answers"; Corey, 2026-12-04). It reaches the shield and then health, as direct
+//! damage does, and whatever reaches health also lowers the maximum by as much, for the rest of the match: healing reaches
+//! only the reduced maximum. Nothing clears it yet. A holder that cannot burn (a gladiator) takes it as direct damage.
+//! Within a tick the kinds run in [`DamageKind::ALL`] order, so direct damage meets the shield before burn does.
 
 use super::ordered_sum;
 use super::state::{ActorId, Entity, Tick};
@@ -58,17 +63,29 @@ pub enum DamageKind {
     Direct,
     /// A hit's bleed part: it reaches no layer now, and adds to the holder's pending [`Bleed`].
     Bleed,
+    /// A hit's burn part: it reaches the shield and then health, and what reaches health also lowers its maximum.
+    Burn,
 }
 
 impl DamageKind {
-    pub const ALL: [Self; 2] = [Self::Direct, Self::Bleed];
+    pub const ALL: [Self; 3] = [Self::Direct, Self::Bleed, Self::Burn];
 
     /// The layers this kind reaches, outermost first.
     pub const fn layers(self) -> &'static [Layer] {
         match self {
-            Self::Direct => &[Layer::Shield, Layer::Health],
+            Self::Direct | Self::Burn => &[Layer::Shield, Layer::Health],
             Self::Bleed => &[],
         }
+    }
+
+    /// Whether this kind lands on a layer now, so its source counts as a hitter for credit and aggression.
+    pub const fn lands(self) -> bool {
+        !self.layers().is_empty()
+    }
+
+    /// Whether what this kind takes from health also lowers health's maximum, for a holder that burns.
+    pub const fn lowers_max(self) -> bool {
+        matches!(self, Self::Burn)
     }
 }
 
@@ -106,6 +123,8 @@ pub struct Context {
     pub now: Tick,
     /// Absent when the holder cannot bleed (a gladiator) or content has no bleed.
     pub bleeding: Option<Bleeding>,
+    /// Whether burn lowers the holder's maximum health: a contestant's does, a gladiator's does not (LR10).
+    pub burns: bool,
     pub credit: Option<ActorId>,
 }
 
@@ -123,6 +142,9 @@ pub struct Vitals {
     pub health: Pool,
     pub shield: Pool,
     pub bleed: Option<Bleed>,
+    /// Maximum health lost to burn this match. `health.max` is already reduced by it; it is kept so the bar can show
+    /// the burnt section at its end (13 F-23).
+    pub burnt: f64,
 }
 
 impl Vitals {
@@ -131,6 +153,7 @@ impl Vitals {
             health,
             shield,
             bleed: None,
+            burnt: 0.0,
         }
     }
 
@@ -145,7 +168,8 @@ impl Vitals {
         self.health.current == 0.0
     }
 
-    /// Restore health to full and drop the shield, as a respawn does.
+    /// Restore health to full and drop the shield, as a respawn does. Burnt maximum stays lost: only gladiators respawn,
+    /// and burn never lowers theirs.
     pub fn renew(&mut self) {
         self.health.current = self.health.max;
         self.shield.current = 0.0;
@@ -180,18 +204,32 @@ impl Vitals {
         if tick.cure {
             self.cure();
         }
-        let bleed = tick.damage(DamageKind::Bleed);
-        let mut direct = tick.damage(DamageKind::Direct);
+        let mut amounts = DamageKind::ALL.map(|kind| tick.damage(kind));
+        let bleed = amounts[DamageKind::Bleed as usize];
         if context.bleeding.is_none() && bleed > 0.0 {
             // A holder that cannot bleed takes the net immediately as direct damage.
-            direct += bleed;
+            amounts[DamageKind::Direct as usize] += bleed;
+        }
+        let burn = amounts[DamageKind::Burn as usize];
+        if !context.burns && burn > 0.0 {
+            // A holder whose maximum burn cannot lower takes it as direct damage (LR10: gladiators, for now).
+            amounts[DamageKind::Direct as usize] += burn;
+            amounts[DamageKind::Burn as usize] = 0.0;
         }
         let shield_before = self.shield.current;
-        let mut remaining = direct;
-        for &layer in DamageKind::Direct.layers() {
-            remaining = self.layer(layer).absorb(remaining);
+        let mut landed = false;
+        // Each kind that lands runs through its layers in `ALL` order, so direct damage meets the shield before burn.
+        for kind in DamageKind::ALL.into_iter().filter(|kind| kind.lands()) {
+            let amount = amounts[kind as usize];
+            landed |= amount > 0.0;
+            let onto_health = self.reach(kind, amount);
+            if kind.lowers_max() && onto_health > 0.0 {
+                // Only what got past the shield lowers the maximum (Corey, 2026-12-04).
+                self.health.max -= onto_health;
+                self.burnt += onto_health;
+            }
         }
-        let shielded = direct > 0.0 && self.shield.current < shield_before;
+        let shielded = landed && self.shield.current < shield_before;
         let mut settled = Settled {
             shielded,
             bled: false,
@@ -213,12 +251,26 @@ impl Vitals {
                 }
             }
         }
-        if direct > 0.0
-            && let Some(held) = &mut self.bleed
-        {
+        if landed && let Some(held) = &mut self.bleed {
             held.credit = context.credit;
         }
         settled
+    }
+
+    /// Run `amount` of `kind` through its layers, outermost first, and return what health took.
+    fn reach(&mut self, kind: DamageKind, amount: f64) -> f64 {
+        let mut remaining = amount;
+        let mut onto_health = 0.0;
+        for &layer in kind.layers() {
+            let pool = self.layer(layer);
+            let taken = remaining.min(pool.current);
+            pool.current -= taken;
+            remaining -= taken;
+            if layer == Layer::Health {
+                onto_health = taken;
+            }
+        }
+        onto_health
     }
 
     /// Drain one step of the pending bleed into health once its time comes. Bleed bypasses every layer above health.
@@ -325,6 +377,7 @@ mod tests {
                 interval: 4,
                 per_tick: 3.0,
             }),
+            burns: false,
             credit: None,
         }
     }
@@ -415,6 +468,91 @@ mod tests {
         assert_eq!(vitals.bleed, None);
         with_bleed(&mut vitals, 0.0, 4.0, &bleeding());
         vitals.renew();
+        assert_eq!(vitals.bleed, None);
+    }
+
+    fn burning(vitals: &mut Vitals, direct_amount: f64, burn: f64, burns: bool) -> Settled {
+        let mut tick = Settlement::default();
+        tick.add(direct(direct_amount));
+        tick.add(Damage {
+            kind: DamageKind::Burn,
+            amount: burn,
+            ..direct(0.0)
+        });
+        vitals.settle(
+            &tick,
+            &Context {
+                burns,
+                ..Context::default()
+            },
+        )
+    }
+
+    #[test]
+    fn burn_takes_the_shield_first_and_lowers_the_maximum_by_what_reached_health() {
+        let mut vitals = Vitals::new(Pool::new(80.0, 100.0), Pool::new(6.0, 50.0));
+        let settled = burning(&mut vitals, 0.0, 10.0, true);
+        assert!(settled.shielded);
+        assert_eq!(vitals.shield.current, 0.0);
+        assert_eq!(vitals.health, Pool::new(76.0, 96.0));
+        assert_eq!(vitals.burnt, 4.0);
+        // Burn stacks for the match, and direct damage meets the shield first.
+        vitals.shield.current = 3.0;
+        burning(&mut vitals, 2.0, 5.0, true);
+        assert_eq!(vitals.health, Pool::new(72.0, 92.0));
+        assert_eq!(vitals.burnt, 8.0);
+    }
+
+    #[test]
+    fn healing_reaches_only_the_reduced_maximum() {
+        let mut vitals = Vitals::new(Pool::new(50.0, 100.0), Pool::default());
+        burning(&mut vitals, 0.0, 20.0, true);
+        assert_eq!(vitals.health, Pool::new(30.0, 80.0));
+        vitals.heal(500.0);
+        assert_eq!(vitals.health.current, 80.0);
+        let mut tick = Settlement {
+            heal: vec![500.0],
+            ..Settlement::default()
+        };
+        tick.add(direct(1.0));
+        vitals.settle(&tick, &Context::default());
+        assert_eq!(vitals.health, Pool::new(79.0, 80.0));
+        vitals.renew();
+        assert_eq!(
+            (vitals.health, vitals.burnt),
+            (Pool::new(80.0, 80.0), 20.0),
+            "nothing clears burn yet"
+        );
+    }
+
+    #[test]
+    fn a_holder_that_cannot_burn_takes_it_as_direct_damage() {
+        let mut vitals = Vitals::new(Pool::new(100.0, 100.0), Pool::new(4.0, 50.0));
+        burning(&mut vitals, 3.0, 5.0, false);
+        assert_eq!(vitals.shield.current, 0.0);
+        assert_eq!(vitals.health, Pool::new(96.0, 100.0));
+        assert_eq!(vitals.burnt, 0.0);
+    }
+
+    #[test]
+    fn burn_that_the_shield_absorbs_loses_the_tick_s_bleed() {
+        let mut vitals = Vitals::new(Pool::new(100.0, 100.0), Pool::new(4.0, 50.0));
+        let mut tick = Settlement::default();
+        for (kind, amount) in [(DamageKind::Burn, 2.0), (DamageKind::Bleed, 6.0)] {
+            tick.add(Damage {
+                kind,
+                amount,
+                ..direct(0.0)
+            });
+        }
+        let settled = vitals.settle(
+            &tick,
+            &Context {
+                burns: true,
+                ..bleeding()
+            },
+        );
+        assert!(settled.shielded && !settled.bled);
         assert_eq!(vitals.bleed, None);
     }
 

@@ -104,6 +104,7 @@ fn full_actor() -> Actor {
         source: id(8),
         expires_at: 200,
     });
+    full.vitals.burnt = 12.5;
     full.deadlines = Deadlines {
         skill_ready_at: 11,
         weapon_ready_at: 12,
@@ -1136,7 +1137,13 @@ fn sample_setup() -> Setup {
             transit_per_unit: 0.25,
             channel_ticks: 33,
         },
-        ..Combat::default()
+        hazards: HazardRules {
+            burn: BurnShares {
+                flame: 0.75,
+                wall: 0.25,
+            },
+            ..HazardRules::default()
+        },
     };
     let mut state = State::default();
     for id in [A, C] {
@@ -1229,6 +1236,13 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     );
     assert_eq!(bleed.weapons, [6.0, 3.0, 2.0, 2.5]);
     assert_eq!(bleed.melee, 10.0);
+    assert_eq!(
+        back.combat.hazards.burn,
+        BurnShares {
+            flame: 0.75,
+            wall: 0.25
+        }
+    );
     assert_eq!(back.wall, Some((960.0, 5)));
 }
 

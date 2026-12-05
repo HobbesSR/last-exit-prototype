@@ -50,7 +50,7 @@ pub use discovery::{
     DISCOVERY_INTERVAL, DISCOVERY_RADIUS, Discovery, DiscoverySample, DoorMemory, GateObservation,
     Memory, RememberedItem,
 };
-pub use hazards::{FlameTuning, HazardRules, MineTuning, SpiderTuning, TurretTuning};
+pub use hazards::{BurnShares, FlameTuning, HazardRules, MineTuning, SpiderTuning, TurretTuning};
 pub use hearing::{Cue, Hearing};
 pub use hook::HookTuning;
 pub use input::{

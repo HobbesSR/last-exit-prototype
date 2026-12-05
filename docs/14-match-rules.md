@@ -323,7 +323,7 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
 
 ### Bleed and healing loot (#1558, opt-in)
 
-`content-bleed-1` opts into bleed, the bandage and the channelled health kit over `content-16` (F-23,
+`content-bleed-1` opts into bleed, the bandage, the channelled health kit and burn over `content-16` (F-23,
 [17.8](17.8-loot-rework.md#stage-7-answers-corey-2026-12-04)). The default content has none of it.
 - **Bleed.** A weapon projectile or a gladiator's melee hit carries a bleed part beside its direct damage. On a
   contestant it joins a pending pool, which stacks and drains into health at a fixed rate, past the shield. If the
@@ -362,6 +362,16 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
   the other bleed numbers. Nothing else removes a decal: there is no cap. The count is bounded by the bleed rate, at
   most one drop per bleeding contestant per bleed interval over a lifetime, and expiry is a pure rule of a decal's
   own ticks, so every reader drops it at the same tick and a client can forget one it no longer receives (15).
+- **Burn** (#1558 step 5, [17.8](17.8-loot-rework.md#burn-answers-corey-2026-12-04)). A fire source deals a share of
+  its damage as burn: today the flame trap and the closing hazard wall. Damage is tagged with its kind where it is made,
+  so a later fire weapon tags its own. Burn takes the shield first and then health, like direct damage, and what reaches
+  a contestant's health also lowers that contestant's maximum health by as much, for the rest of the match. Healing
+  reaches only the reduced maximum, and nothing clears burn yet. A gladiator takes burn as direct damage, with no loss
+  of maximum. Burn is damage that lands, so its source counts as a hitter: a burn elimination credits it, and nobody
+  when it is the match's wall or a trap. Within one tick, direct damage meets the shield before burn does. If the
+  shield absorbs any of a tick's burn, that tick's bleed is lost, as it is for direct damage.
+- **Burn placeholders.** The flame trap's damage is all burn (share 1), and the hazard wall's is half burn (0.5).
+  These are stand-ins (17.8 "Still open"). Hazard areas, mines, turrets, spiders, weapons and skills deal none.
 
 The client shows them (#1558 step 3). A contestant's own health bar draws pending bleed as a light-pink segment
 (`#F9B6D1`, [17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)) at the end of the health fill, the share still
@@ -370,7 +380,9 @@ only, never another player's. The kit's channel shows its progress in the channe
 on the ground has its own pickup art. Bots don't seek bandages (B-06). A contestant learns of a landed decal by
 seeing it, as a line-of-sight tracking cue, and keeps it until it leaves; it is drawn in its colour at the current
 tick, even out of sight (step 4, [15](15-information-rules.md), [29.4](29.4-drawing.md)). Bots don't read blood yet
-(B-07, #1559).
+(B-07, #1559). Burnt max health is a near-black section (`#1F1714`) at the end of the own health bar, whose track
+spans the maximum before burn (step 5). The wire sends `burnt` in the viewer's own record only. Other players'
+over-head bars show health over their reduced maximum. Bots don't avoid fire for its burn yet (step 6).
 
 `content-15` also replaces three non-weapon definitions' tiers (`MatchContent.itemTiers`): medkit 1, shield 3 and
 battery 3 (Corey's playtest, [17.8](17.8-loot-rework.md#playtest-feedback-corey-2026-12-03)). A tier-3 item never comes from

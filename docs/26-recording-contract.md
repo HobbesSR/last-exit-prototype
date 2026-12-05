@@ -31,8 +31,8 @@ core tick and use the same archive contract below. Default content is `content-1
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **34**
-and `minSchema` 34 (`minimumReaderForMatch`). Since #901, archives are stored as lines
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **35**
+and `minSchema` 35 (`minimumReaderForMatch`). Since #901, archives are stored as lines
 with delta frames ([Schema 17](#schema-17-lines-and-delta-frames-901)), which no older reader can
 read, and schema 18 (#948, #949) drops dead recorded fields (`Player.path`,
 `GameMap.{modules,nodes,routes,streets}`, `physics.{profile,settings,world.pending}`) while remaining
@@ -42,6 +42,17 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 ([Schema 21](#schema-21-observations-as-commands-1283)). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
+
+## Schema 35: burnt max health in core state and stored frames (#1558 step 5)
+
+Burn moves once, in state, frames, the wire and this schema together. An actor row carries `burnt`, the maximum health
+burn has taken this match (decoded only once positive), after its bleed. The setup's hazard tuning ends with the burn
+shares option (`flame`, `wall`), absent when neither share burns. A player record carries `burnt` only once something has
+burned it; its `maxHp` is already the reduced maximum. Under content without burn, decoded state and frames are what
+schema 34 wrote, so the frozen fixture is unchanged. The core adapter is 78 and the live wire 21. A schema 34 archive
+needs no translation: nothing in it burned. Schema 35 also stores a player's `bleed`, which schema 33 promised: the frame
+builder's field list (`PLAYER_ORDER`, `tick-frame.ts`) left it out, so schema 33 and 34 archives recorded under
+`content-bleed-1` hold no pending bleed and replay without the segment (review 1348).
 
 ## Schema 34: blood in core state and stored frames (#1558 step 4)
 

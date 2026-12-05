@@ -162,6 +162,7 @@ function tuningOf(s: Game): Tuning {
       turret: { ...t.turret },
       flame: { ...t.flame },
       spider: { ...t.spider },
+      burn: c.burn ? { flame: c.burn.flame, wall: c.burn.wall } : null,
     },
   };
 }
