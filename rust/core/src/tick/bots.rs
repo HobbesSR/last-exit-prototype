@@ -16,6 +16,7 @@ mod hunting;
 mod objectives;
 mod routes;
 mod steering_sweep;
+pub(super) mod tools;
 mod trails;
 mod upgrades;
 
@@ -893,60 +894,20 @@ fn intent(
             125.0
         };
     }
-    if contestant
-        && actor.inventory.slots[inventory::TOOL_SLOT].is_some_and(|item| {
-            matches!(
-                item.equipment.kind,
-                EquipmentKind::Tool {
-                    kind: ToolKind::ConcussionGrenade
-                        | ToolKind::ThrowingStar
-                        | ToolKind::Flashbang
-                        | ToolKind::ExplosiveGrenade,
-                    ..
-                }
-            )
-        })
-    {
-        input.skill = false;
-    }
-    if contestant
-        && actor.inventory.slots[inventory::TOOL_SLOT].is_some_and(|item| {
-            matches!(
-                item.equipment.kind,
-                EquipmentKind::Tool {
-                    kind: ToolKind::Dash,
-                    ..
-                }
-            )
-        })
-    {
-        input.skill = false;
-        let move_len = hypot(dx, dy);
-        if ctx.view.tick >= actor.deadlines.skill_ready_at
-            && !active_status(actor, Status::Stun, ctx.view.tick)
-            && !equipment.kit_start
-            && move_len > 0.0
-        {
-            let dash_distance = movement::DASH_SPEED * (f64::from(movement::DASH_DURATION) / 20.0);
-            let (dir_x, dir_y) = (dx / move_len, dy / move_len);
-            let target = [
-                pos[0] + dir_x * dash_distance,
-                pos[1] + dir_y * dash_distance,
-            ];
-            let clear = ctx.swept_clear(Some(id), pos, target, clearance(id));
-            let retreat = threatened && actor.vitals.health.current < actor.vitals.health.max * 0.5;
-            let rush_wall = pos[0] < ctx.wall() + 200.0 && dir_x > 0.3;
-            let close_in = nearest.is_some_and(|(_, at, d)| {
-                d > 140.0
-                    && d < 350.0
-                    && ((at[0] - pos[0]) * dir_x + (at[1] - pos[1]) * dir_y) > 0.7 * d
-            });
-            if clear && (retreat || rush_wall || close_in) {
-                input.aim = Some(atan2(dy, dx));
-                input.attack = false;
-                input.skill = true;
-            }
-        }
+    if contestant {
+        tools::choose(
+            ctx,
+            id,
+            actor,
+            &tools::Situation {
+                pos,
+                heading: [dx, dy],
+                nearest,
+                threatened,
+                kit_start: equipment.kit_start,
+            },
+            &mut input,
+        );
     }
     if nomination.is_some() {
         let extracting = equipment.cell.is_some_and(|charge| charge >= 1)

@@ -455,6 +455,20 @@ impl ItemRules {
                                 ..
                             })
                         ))
+                    && !(record.bot
+                        && matches!(
+                            item.loot,
+                            Loot::Equipment(Equipment {
+                                kind: EquipmentKind::Tool { kind, count },
+                                quality,
+                            }) if !super::bots::tools::wants_tool(
+                                self,
+                                &record.inventory,
+                                kind,
+                                count,
+                                quality,
+                            )
+                        ))
                     // Only a bleeding contestant takes a bandage.
                     && (!matches!(item.loot, Loot::Bandage) || record.vitals.bleed.is_some())
                     && distance(origin, position) < REACH

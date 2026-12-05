@@ -6,13 +6,26 @@ use super::combat::{Blast, extend, hit, resolve_blast};
 use super::sweep::first_actor_contact;
 use super::{
     ActorId, BodyId, DamageKind, Effects, Entity, Fact, ItemCatalogue, Lifecycle, Presence,
-    Projectile, ProjectileId, ResolveView, SpawnKey, Status, ToolKind, actor_word, contest_score,
+    Projectile, ProjectileId, ResolveView, SpawnKey, Status, ThrowableTuning, ToolKind, actor_word,
+    contest_score,
 };
 
 const CONTACT_CONTEST: u64 = 0x7072_6f6a_6563_7469;
 const PROJECTILE_RADIUS: f64 = 2.0;
-const GRENADE_RADIUS: f64 = 4.0;
+pub(super) const GRENADE_RADIUS: f64 = 4.0;
 const GRENADE_DRAG: f64 = 0.90;
+
+/// How far an unobstructed grenade travels from its thrower before it detonates: one sweep per tick of its life, each
+/// slowed by [`GRENADE_DRAG`]. Bots read this to choose a throw (18, B-10).
+pub(super) fn grenade_reach(tuning: &ThrowableTuning) -> f64 {
+    let mut reach = 0.0;
+    let mut step = tuning.speed;
+    for _ in 0..tuning.life {
+        reach += step;
+        step *= GRENADE_DRAG;
+    }
+    reach
+}
 
 // Command shots use their actor and spread ordinal before stable ID allocation.
 fn provisional_contest(actor: ActorId, ordinal: u32) -> u64 {
