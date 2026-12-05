@@ -465,7 +465,7 @@ the 8,192 live dynamic-body capacity (`DYNAMIC_BODY_CAPACITY`, [29.2](29.2-physi
 props and containers) holds more moving bodies than that capacity. Opening containers and loose
 map loot start asleep when their bodies enter physics (#1476). The map payload sent to players never
 includes the container list or its rolls. A player learns of a container only through its body.
-#1469 measured what bodies cost (42.85). Admission under sustained body pressure remains open in #1301.
+#1469 measured what bodies cost (42.85), #1476/#1486 and #1468 slice 3 raised the cap to 8,192 with asleep opening insertion, and #1374 removed Node's per-body walks ([42.87](42.87-body-cost-series.md)); #1301 step 2 was closed as superseded ([17.8](17.8-loot-rework.md#proximity-admission-1301)).
 
 An active contestant opens an unopened container within reach (60 units, a placeholder) and line
 of sight. A targetless player command can pick the nearest eligible container. Bot commands
