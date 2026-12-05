@@ -59,7 +59,8 @@ pub struct Changes {
     pub exits: Vec<Extraction>,
     /// Present when the wall moved.
     pub hazard_x: Option<f64>,
-    /// Blood thrown in the tick. A decal leaves at its `until` tick, which every reader applies ([`super::blood::expire`]).
+    /// Blood the tick wrote: drops thrown, and drops landing with their settled place. A decal leaves at its `until`
+    /// tick, which every reader applies ([`super::blood::expire`]); a drop lost at touchdown is in `removed`.
     pub blood: BTreeMap<BloodId, Blood>,
     /// Ground items, projectiles and hooks that left their tables, in entity order.
     pub removed: Vec<Entity>,
@@ -99,7 +100,7 @@ impl Snapshot {
         super::blood::expire(&mut state.blood, tick);
         state.blood.extend(changes.blood.clone());
         if let Some((last, _)) = changes.blood.last_key_value() {
-            state.blood_thrown = last.0 + 1;
+            state.blood_thrown = state.blood_thrown.max(last.0 + 1);
         }
         for removed in &changes.removed {
             match *removed {
@@ -111,6 +112,9 @@ impl Snapshot {
                 }
                 Entity::Hook(id) => {
                     state.hooks.remove(&id);
+                }
+                Entity::Blood(id) => {
+                    state.blood.remove(&id);
                 }
                 other => unreachable!("{other:?} is never removed"),
             }
@@ -240,6 +244,7 @@ fn named<K: Ord + Copy, V: Clone>(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn changes(
     tick: Tick,
+    lost: &[BloodId],
     before: Before,
     mut touched: Touched,
     state: &State,
@@ -269,6 +274,7 @@ pub(super) fn changes(
         &mut removed,
         Entity::Container,
     );
+    removed.extend(lost.iter().map(|&id| Entity::Blood(id)));
     removed.sort_unstable();
 
     let mut discontinuities = Vec::new();
@@ -321,12 +327,13 @@ pub(super) fn changes(
             Vec::new()
         },
         hazard_x: state.hazard_x.filter(|_| state.hazard_x != before.hazard_x),
-        // Drops take IDs in the order thrown, so the tick's own are the table's last.
+        // Drops take IDs in the order thrown and land a fixed flight later, so the tick's are among the table's last.
         blood: state
             .blood
             .iter()
             .rev()
-            .take_while(|(_, drop)| drop.thrown == tick)
+            .take_while(|(_, drop)| drop.thrown.saturating_add(super::blood::FLIGHT_TICKS) >= tick)
+            .filter(|(_, drop)| drop.thrown == tick || drop.landed == tick)
             .map(|(&id, drop)| (id, *drop))
             .collect(),
         removed,
@@ -374,11 +381,22 @@ fn check_complete(before: &State, after: &State, changes: &Changes, tick: Tick) 
     let mut blood = before.blood.clone();
     super::blood::expire(&mut blood, tick);
     blood.extend(changes.blood.clone());
+    let lost: Vec<_> = blood
+        .keys()
+        .filter(|id| !after.blood.contains_key(id))
+        .copied()
+        .collect();
+    for id in lost {
+        blood.remove(&id);
+        removed.push(Entity::Blood(id));
+    }
     full("blood", blood != after.blood);
     let thrown = changes
         .blood
         .last_key_value()
-        .map_or(before.blood_thrown, |(last, _)| last.0 + 1);
+        .map_or(before.blood_thrown, |(last, _)| {
+            before.blood_thrown.max(last.0 + 1)
+        });
     full("blood_thrown", thrown != after.blood_thrown);
     changed(
         &before.projectiles,

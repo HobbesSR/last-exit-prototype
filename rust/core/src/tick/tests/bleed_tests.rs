@@ -616,10 +616,17 @@ fn each_bleed_step_throws_a_drop_behind_the_aim_that_lands_and_leaves_at_its_lif
         None,
         "the pool is spent"
     );
-    // Each decal leaves at the close of its `until` tick, and the change list names no removal.
+    // Each decal leaves at the close of its `until` tick, and the change list names no removal: after the throws it
+    // carries only a landing's settled drop.
     while game.state().blood.contains_key(&BloodId(0)) {
         let tick = game.step(&rules).unwrap();
-        assert!(tick.changes.blood.is_empty());
+        assert!(
+            tick.changes
+                .blood
+                .values()
+                .all(|drop| drop.landed == tick.tick)
+        );
+        assert!(tick.changes.removed.is_empty());
         assert!(tick.tick < drop.until + 1);
     }
     assert_eq!(
@@ -673,4 +680,91 @@ fn a_wall_behind_the_bleeder_stops_each_drop_where_the_whole_decal_fits() {
         gaps.iter().any(|&gap| gap < blood::DECAL_RADIUS + 0.05),
         "{gaps:?}"
     );
+}
+
+/// A's bleed throws one drop on tick 1, landing on tick 1 + the flight. A aims along +x, so the drop flies toward -x.
+fn one_drop(scenario: &mut Scenario) {
+    add_actor(scenario, A, 0.0);
+    let actor = scenario.state.actors.get_mut(&A).unwrap();
+    actor.aim = 0.0;
+    actor.vitals.bleed = Some(Bleed {
+        next_at: 1,
+        ..bleed_of(BLEEDING.per_tick)
+    });
+}
+
+#[test]
+fn a_door_shut_during_the_flight_stops_the_drop_where_the_whole_decal_fits() {
+    // An open door's face at x = -26 lies across the planned landing; B, standing clear of the doorway, shuts it the tick
+    // after the throw. The landing is settled on touchdown against the shut door. Seeds are tried until the planned
+    // landing lies past the face, so the door has something to stop.
+    const GATE: GateId = GateId(0);
+    let rules = rules();
+    for seed in 0..64 {
+        let mut scenario = Scenario::default();
+        one_drop(&mut scenario);
+        add_actor(&mut scenario, B, -60.0);
+        scenario.state.gates.insert(
+            GATE,
+            Gate {
+                building: None,
+                position: [-28.0, 0.0],
+                open: true,
+                door: true,
+                ..Gate::default()
+            },
+        );
+        scenario.gate_box_body(GATE, [-30.0, -200.0, 4.0, 400.0]);
+        keep_open(&mut scenario);
+        let mut game = scenario.start(seed, 40);
+        let thrown = game.step(&rules).unwrap();
+        let planned = thrown.changes.blood[&BloodId(0)];
+        if planned.at[0] > -26.0 - blood::DECAL_RADIUS - 1.0 {
+            continue;
+        }
+        submit(
+            &mut game,
+            B,
+            2,
+            2,
+            Input {
+                interact: true,
+                target: Some(Target::Gate(GATE)),
+                ..Input::default()
+            },
+        );
+        game.step(&rules).unwrap();
+        assert!(!game.state().gates[&GATE].open, "B shut the door");
+        let landing = hold(&mut game, &rules, planned.landed - 2);
+        assert_eq!(landing.tick, planned.landed);
+        // The landing rewrites the drop, settled against the shut door.
+        let settled = game.state().blood[&BloodId(0)];
+        assert_eq!(landing.changes.blood[&BloodId(0)], settled);
+        let gap = settled.at[0] + 26.0;
+        assert!(
+            (blood::DECAL_RADIUS - 0.05..blood::DECAL_RADIUS + 0.05).contains(&gap),
+            "{gap}"
+        );
+        return;
+    }
+    panic!("no seed planned a landing past the door");
+}
+
+#[test]
+fn a_drop_with_no_room_for_its_decal_even_at_its_origin_is_lost() {
+    // A test actor's body is narrower than a decal, so it can stand 5 units from a wall, closer than a decal's radius.
+    let rules = rules();
+    let mut scenario = Scenario::default();
+    one_drop(&mut scenario);
+    scenario.static_box(0, [-15.0, -200.0, 10.0, 400.0], false);
+    keep_open(&mut scenario);
+    let mut game = scenario.start(5, 40);
+    let thrown = game.step(&rules).unwrap();
+    let planned = thrown.changes.blood[&BloodId(0)];
+    let landing = hold(&mut game, &rules, planned.landed - thrown.tick);
+    assert_eq!(landing.tick, planned.landed);
+    assert!(landing.changes.removed.contains(&Entity::Blood(BloodId(0))));
+    assert!(!landing.changes.blood.contains_key(&BloodId(0)));
+    assert!(game.state().blood.is_empty());
+    assert_eq!(game.state().blood_thrown, 1, "its ID is not reused");
 }

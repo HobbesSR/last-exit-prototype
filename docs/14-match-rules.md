@@ -349,7 +349,11 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
   17.8's five stops ([Blood colour and age](17.8-loot-rework.md#blood-colour-and-age-corey-2026-12-04)). A drop
   never lands in static geometry: a disk of the decal's radius (9 units) is cast from the bleeder toward the landing
   point against walls, closed doors and the map's edge, and the drop's centre stops where that disk first touches, so
-  the whole decal lies on open ground (Corey, 2026-12-04, on #1565). Props and actors don't stop it. The arc draws
+  the whole decal lies on open ground (Corey, 2026-12-04, on #1565). Props and actors don't stop it. The cast at the
+  throw plans the flight; the landing is settled on the touchdown tick, after that tick's door changes, by casting again
+  from where it was thrown, so a door shut during the flight stops it short. Where even the throw's origin has no room
+  for a whole decal (a body narrower than a decal against a wall, which no shipped profile allows, or a door shut over
+  the spot), the drop is lost. The arc draws
   from its own hash domain, never a match RNG, and a drop's ID is the match's count of drops thrown, never reused, so
   content without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Flight time and
   distance are hard-coded constants for now (Corey: they may become loaded tuning, with a runtime store of values,

@@ -97,7 +97,7 @@ export interface GroundItem {
 }
 export interface GroundEntry { id: number; item: GroundItem }
 
-export type EntityKind = 'actor' | 'item' | 'projectile' | 'hook' | 'gate' | 'trap' | 'station' | 'prop' | 'geometry' | 'match' | 'container';
+export type EntityKind = 'actor' | 'item' | 'projectile' | 'hook' | 'gate' | 'trap' | 'station' | 'prop' | 'geometry' | 'match' | 'container' | 'blood';
 /** An entity: `id` is the actor word for an actor and 0 for the match. */
 export interface Entity { kind: EntityKind; id: number }
 export type BodyKind = 'actor' | 'item' | 'prop' | 'gate' | 'geometry' | 'container';
@@ -273,7 +273,10 @@ export interface Changes {
   exits: Extraction[];
   /** Present when the wall moved. */
   hazardX: number | null;
-  /** Blood thrown in the tick. Absent when none was. A decal leaves at its `until` tick, unlisted (`expireBlood`). */
+  /**
+   * Blood the tick wrote: drops thrown, and drops landing with their settled place. Absent when none. A decal leaves at its
+   * `until` tick, unlisted (`expireBlood`); a drop lost at touchdown is a removed `blood` entity.
+   */
   blood?: BloodEntry[];
   removed: Entity[];
   poses: PoseEntry[];
@@ -454,7 +457,7 @@ const SOURCES: readonly CommandSource[] = ['player', 'bot'];
 const CONTACTS: readonly ('started' | 'stopped')[] = ['started', 'stopped'];
 const STATUSES: readonly Status[] = ['boost', 'cloak', 'reveal', 'stun'];
 const RELEASES: readonly HookRelease[] = ['cancelled', 'expired', 'obstructed', 'friendlyContact', 'range', 'standoff', 'separation', 'endpointGone', 'relocated'];
-const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container'];
+const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container', 'blood'];
 const BODY_KINDS: readonly BodyKind[] = ['actor', 'item', 'prop', 'gate', 'geometry', 'container'];
 const TARGETS: readonly Target['kind'][] = ['extraction', 'station', 'gate', 'item', 'unresolved', 'container'];
 const CONTAINER_KINDS: readonly ContainerKind[] = ['gun-case', 'starred-case', 'ammo-canister'];
@@ -1314,15 +1317,16 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
   let items = upsert(s.items, changes.items, e => e.id);
   let projectiles = upsert(s.projectiles, changes.projectiles, e => e.id);
   let hooks = upsert(s.hooks, changes.hooks, e => e.id);
+  let blood = upsert(expireBlood(s.blood ?? [], tick), changes.blood ?? [], e => e.id);
   for (const gone of changes.removed) {
     if (gone.kind === 'item') items = items.filter(e => e.id !== gone.id);
     else if (gone.kind === 'projectile') projectiles = projectiles.filter(e => e.id !== gone.id);
     else if (gone.kind === 'hook') hooks = hooks.filter(e => e.id !== gone.id);
+    else if (gone.kind === 'blood') blood = blood.filter(e => e.id !== gone.id);
     else throw new RangeError(`tick-codec: ${gone.kind} is never removed`);
   }
   const containers = upsert(s.containers ?? [], changes.containers ?? [], e => e.id);
-  const blood = [...expireBlood(s.blood ?? [], tick), ...changes.blood ?? []];
-  const thrown = changes.blood?.length ? changes.blood.at(-1)!.id + 1 : s.bloodThrown;
+  const thrown = Math.max(s.bloodThrown ?? 0, (changes.blood?.at(-1)?.id ?? -1) + 1);
   const state: State = { actors: upsert(s.actors, changes.actors, e => e.word), items, projectiles, hooks,
     gates: upsert(s.gates, changes.gates, e => e.id), traps: upsert(s.traps, changes.traps, e => e.id), stations: s.stations,
     ...(containers.length ? { containers } : {}),

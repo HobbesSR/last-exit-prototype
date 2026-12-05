@@ -9,7 +9,10 @@
 //! - **Static geometry.** A drop never lands in a wall, a closed door or the map's edge: a disk of the decal's radius
 //!   ([`DECAL_RADIUS`]) is cast from the bleeder toward the landing point, and the drop stops where it first touches,
 //!   so the whole decal lies on open ground and no clipping against what is drawn above it is needed (Corey, 2026-12-04,
-//!   on #1565). A bleeder already that close lands the drop where it stands.
+//!   on #1565). The cast at the throw plans the flight. The landing is settled on the touchdown tick ([`land`]), after
+//!   that tick's gate changes commit, by casting again from where the drop was thrown: a door shut during the flight
+//!   shortens it. Where even the throw's origin has no room for the whole decal (a body narrower than a decal against a
+//!   wall, or a door shut over the spot), the drop is lost: it leaves the table as a removed entity.
 //! - **Identity.** A drop takes the match's next [`BloodId`] (`State::blood_thrown`), in the order the bleed pass drains
 //!   actors, so an ID is never reused within a match.
 //! - **Removal.** A decal leaves at the close of its `until` tick. Its lifetime is the content's placeholder; nothing
@@ -74,6 +77,35 @@ pub fn add(
         table.insert(BloodId(*thrown), drop);
         *thrown += 1;
     }
+}
+
+/// Settle each drop landing at `tick` against the committed geometry: `contact` is the cast [`throw`] takes. A drop
+/// keeps its planned place or stops short of it. Returns the IDs of drops lost because no decal fits even at the
+/// origin; they are gone from the table.
+pub fn land(
+    table: &mut BTreeMap<BloodId, Blood>,
+    tick: Tick,
+    contact: impl Fn(Point, Point, f64) -> f64,
+) -> Vec<BloodId> {
+    let mut lost = Vec::new();
+    for (&id, drop) in table.iter_mut().filter(|(_, drop)| drop.landed == tick) {
+        // A zero-length cast is the disk's overlap test: zero when it already touches.
+        if contact(drop.from, drop.from, DECAL_RADIUS) == 0.0 {
+            lost.push(id);
+            continue;
+        }
+        let f = contact(drop.from, drop.at, DECAL_RADIUS).clamp(0.0, 1.0);
+        if f < 1.0 {
+            drop.at = [
+                drop.from[0] + (drop.at[0] - drop.from[0]) * f,
+                drop.from[1] + (drop.at[1] - drop.from[1]) * f,
+            ];
+        }
+    }
+    for id in &lost {
+        table.remove(id);
+    }
+    lost
 }
 
 /// Remove every decal whose lifetime ends by `tick`: the one removal rule, which the change list's readers also apply.

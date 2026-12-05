@@ -1215,6 +1215,11 @@ impl Match {
             &deaths,
             &mut facts,
         );
+        // Blood landing now settles against the committed geometry, a door shut this tick included (`blood.rs`).
+        let bodies = &self.bodies;
+        let lost = blood::land(&mut self.state.blood, tick, |from, to, radius| {
+            bodies.contact(false, false, from, to, radius)
+        });
         let removed = &synced.removed;
         for &body in removed {
             if let BodyId::Actor(actor) = body {
@@ -1291,6 +1296,7 @@ impl Match {
         let events = self.ids.publish(tick, facts.clone());
         output::changes(
             tick,
+            &lost,
             start,
             touched,
             &self.state,

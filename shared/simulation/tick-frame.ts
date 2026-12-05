@@ -245,9 +245,15 @@ export class TickFrames {
     }
     for (const e of c.projectiles) this.#projectiles.set(e.id, e.projectile);
     for (const e of c.hooks) this.hooks.set(e.id, e.hook);
-    // The core's own removal rule (`blood::expire`), then the tick's throws, which take IDs after every kept one.
-    const kept = this.#blood.filter(b => bloodRemains(b.until, tick));
-    if (kept.length !== this.#blood.length || c.blood?.length) this.#blood = Object.freeze([...kept, ...(c.blood ?? []).map(e => Object.freeze(bloodOf(e)))]);
+    // The core's own removal rule (`blood::expire`), then the tick's written drops (thrown, or landed and settled) by ID,
+    // then any lost at touchdown.
+    const lost = new Set(c.removed.filter(gone => gone.kind === 'blood').map(gone => gone.id));
+    const kept = this.#blood.filter(b => bloodRemains(b.until, tick) && !lost.has(b.id));
+    if (kept.length !== this.#blood.length || c.blood?.length) {
+      const byId = new Map(kept.map(b => [b.id, b] as const));
+      for (const e of c.blood ?? []) byId.set(e.id, Object.freeze(bloodOf(e)));
+      this.#blood = Object.freeze([...byId.values()].sort((a, b) => a.id - b.id));
+    }
     // The bodies whose records may change: those placed last tick lose their mark, and those this tick names.
     for (const key of this.lives.placedKeys) this.#dirty.add(key);
     for (const marker of t.discontinuities) {

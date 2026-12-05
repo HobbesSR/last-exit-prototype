@@ -63,6 +63,8 @@ pub enum Entity {
     Geometry(u32),
     Container(ContainerId),
     Match,
+    /// Blood that found no clear ground at touchdown (`blood.rs`); every other drop leaves by its `until` tick.
+    Blood(BloodId),
 }
 
 impl From<BodyId> for Entity {

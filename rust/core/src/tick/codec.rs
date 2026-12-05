@@ -19,7 +19,7 @@
 //! - An **actor** is one word, [`actor_word`](super::actor_word): `(kind << 32) | seat`.
 //! - An **entity** is `(tag, value)`, a **body** the same with the tags that name a body.
 //!   Entity tags: Actor 0 (value: actor word), Item 1, Projectile 2, Hook 3, Gate 4, Trap 5,
-//!   Station 6, Prop 7, Geometry 8, Match 9 (value 0), Container 10. A body uses Actor, Item, Gate, Prop,
+//!   Station 6, Prop 7, Geometry 8, Match 9 (value 0), Container 10, Blood 11. A body uses Actor, Item, Gate, Prop,
 //!   Geometry and Container, with the same numbers.
 //! - A **point** is `x, y`.
 //! - **Fieldless enums** are the index in their declaration order: presence (Pending, Active,
@@ -91,7 +91,7 @@
 //! | Value | Words |
 //! | --- | --- |
 //! | Snapshot | tick, state tables, poses (a section of [`POSE_STRIDE`] 9: body, position, angle, velocity, spin, sleeping flag) |
-//! | Changes | actors, items, projectiles, hooks, gates, traps, containers (sections of the state rows), exits (a section, empty when no exit changed), `hazard_x` option (present, value), blood thrown in the tick (a section; a decal leaves at its `until` tick, unlisted), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
+//! | Changes | actors, items, projectiles, hooks, gates, traps, containers (sections of the state rows), exits (a section, empty when no exit changed), `hazard_x` option (present, value), blood written in the tick (a section: drops thrown, and drops landing with their settled place; a decal leaves at its `until` tick, unlisted, and a drop lost at touchdown is a removed entity), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
 //! | Event | id, tick, fact tag, fact payload ([`FACT_PAYLOAD`] 6) |
 //! | Inbound | [`INBOUND_STRIDE`] 32: tag (Command 0, Observation 1, Carried 2), payload (31) |
 //! | Command payload | actor, source, tick, seq, input ([`INPUT_WORDS`] 27) |
@@ -334,6 +334,7 @@ impl<'a> Reader<'a> {
             8 => Entity::Geometry(id(self)?),
             9 => Entity::Match,
             10 => Entity::Container(ContainerId(id(self)?)),
+            11 => Entity::Blood(BloodId(id(self)?)),
             _ => return self.fail("unknown entity tag"),
         })
     }
@@ -402,6 +403,7 @@ impl Put for Vec<f64> {
             Entity::Geometry(id) => (8, id.into()),
             Entity::Match => (9, 0),
             Entity::Container(id) => (10, id.0.into()),
+            Entity::Blood(id) => (11, id.0.into()),
         };
         self.int(tag);
         self.int(id);
