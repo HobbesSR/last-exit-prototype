@@ -28,6 +28,8 @@ export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): 
     const count = item.count ?? ('id' in item ? 1 : undefined);
     return validCount(count) && ('id' in item || (count as number) <= 3);
   }
+  // A bandage only lies on the ground (#1558), and only under content whose catalogue has it.
+  if (item.kind === 'bandage') return 'id' in item && !!s.content.itemIds?.includes('bandage');
   return item.kind === 'access' && 'id' in item;
 }
 
