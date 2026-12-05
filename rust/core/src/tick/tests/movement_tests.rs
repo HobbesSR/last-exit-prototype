@@ -18,6 +18,7 @@ fn anchored_grapple() -> Scenario {
         equipment: Equipment {
             kind: EquipmentKind::Tool {
                 kind: ToolKind::GrapplingHook,
+                count: 0,
             },
             quality: 1,
         },
@@ -91,7 +92,8 @@ fn dropping_an_equipped_tool_during_a_pull_releases_the_rope_and_preserves_the_i
         item.loot,
         Loot::Equipment(Equipment {
             kind: EquipmentKind::Tool {
-                kind: ToolKind::GrapplingHook
+                kind: ToolKind::GrapplingHook,
+                count: 0,
             },
             quality: 1,
         })

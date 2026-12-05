@@ -27,7 +27,7 @@ export type EquipmentKind =
   | { kind: 'firearm'; weapon: WeaponKind; rounds: number }
   | { kind: 'stack'; utility: Utility; count: number }
   | { kind: 'cell'; charge: number; capacity?: number }
-  | { kind: 'tool'; tool: ToolKind };
+  | { kind: 'tool'; tool: ToolKind; count?: number };
 export interface Equipment { kind: EquipmentKind; quality: number }
 export interface CarriedItem { id: number; lineage: number; equipment: Equipment }
 export type Loot =
@@ -113,7 +113,7 @@ export type BodyKind = 'actor' | 'item' | 'prop' | 'gate' | 'geometry' | 'contai
 export interface BodyRef extends Entity { kind: BodyKind }
 
 /** `bleed` is the bleed part a hit adds, present only when positive (#1558). */
-export interface Projectile { source: Entity; position: Point; velocity: Point; damage: number; bleed?: number; activeFrom: Tick; expiresAt: Tick }
+export interface Projectile { source: Entity; position: Point; velocity: Point; damage: number; bleed?: number; activeFrom: Tick; expiresAt: Tick; tool?: ToolKind }
 export interface ProjectileEntry { id: number; projectile: Projectile }
 export type HookPhase =
   | { kind: 'flying'; position: Point; direction: Point; travelled: number }
@@ -256,6 +256,7 @@ export type Fact =
   | { kind: 'shieldCracked'; actor: number; cell: number }
   | { kind: 'stunPulse'; actor: number; cell: number }
   | { kind: 'dashed'; actor: number }
+  | { kind: 'throwableDetonated'; actor: number; tool: ToolKind; at: Point }
   | { kind: 'containerOpened'; actor: number; container: number }
   | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
   | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean }
@@ -439,7 +440,7 @@ export const INVENTORY_WORDS = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 
 export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
 export const ACTOR_STRIDE = 111;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
-export const PROJECTILE_STRIDE = 11;
+export const PROJECTILE_STRIDE = 13;
 export const BLOOD_STRIDE = 8;
 export const HOOK_STRIDE = 9;
 export const GATE_STRIDE = 8;
@@ -462,7 +463,7 @@ export const CUE_STRIDE = 4;
 /** Words per effect a live step made (`put_effects`): event index, kind code, `at`, radius, expiry. */
 export const EFFECT_STRIDE = 6;
 /** The effects' kinds by code (`EffectKind` in `rust/core/src/tick/presentation.rs`). */
-export const EFFECT_KINDS = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash'] as const satisfies readonly EffectKind[];
+export const EFFECT_KINDS = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'] as const satisfies readonly EffectKind[];
 /** A body row's words before its vertices: the body (2) and `queue_add_body`'s row after its key. */
 export const BODY_HEADER = 2 + 23;
 export const SURFACE_ROW = 11;
@@ -543,7 +544,7 @@ function putEquipment(w: Writer, e: Equipment): void {
   if (k.kind === 'firearm') { w.u32(0); w.pick(WEAPONS, k.weapon, 'weapon'); w.u32(k.rounds); }
   else if (k.kind === 'stack') { w.u32(1); w.pick(UTILITIES, k.utility, 'utility'); w.u32(k.count); }
   else if (k.kind === 'cell') { w.u32(2); w.u32(k.charge); w.u32(k.capacity ?? 0); }
-  else { w.u32(3); w.pick(TOOL_KINDS, k.tool, 'tool'); w.u32(0); }
+  else { w.u32(3); w.pick(TOOL_KINDS, k.tool, 'tool'); w.u32(k.count ?? 0); }
   w.u32(e.quality);
 }
 function putLoot(w: Writer, loot: Loot): void {
@@ -613,6 +614,7 @@ function putStation(w: Writer, e: StationEntry): void { w.u32(e.id); w.pick(STAT
 function putProjectile(w: Writer, e: ProjectileEntry): void {
   const p = e.projectile;
   w.u32(e.id); w.entity(p.source); w.point(p.position); w.point(p.velocity); w.raw(p.damage, p.bleed ?? 0); w.u32(p.activeFrom); w.u32(p.expiresAt);
+  w.option(1, p.tool ?? null, tool => w.pick(TOOL_KINDS, tool, 'tool'));
 }
 function putBlood(w: Writer, e: BloodEntry): void {
   const b = e.blood;
@@ -696,6 +698,12 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
         break;
       case 'tool':
         w.u32(3);
+        w.option(11, item.throwable ?? null, t => {
+          w.u32(t.stackCapacity); w.u32(t.spawnCount); w.u32(t.cooldown);
+          w.raw(t.speed); w.u32(t.life);
+          w.raw(t.blastRadius, t.damage, t.impulse, t.actorImpulseLimit);
+          w.u32(t.stunTicks); w.flag(t.silent);
+        });
         break;
       case 'cure':
         w.u32(5);
@@ -964,7 +972,7 @@ function getEquipment(r: Reader): Equipment {
   if (tag === 0) kind = { kind: 'firearm', weapon: r.pick(WEAPONS), rounds: r.u32() };
   else if (tag === 1) kind = { kind: 'stack', utility: r.pick(UTILITIES), count: r.u32() };
   else if (tag === 2) { const charge = r.u32(), capacity = r.u32(); kind = { kind: 'cell', charge, ...(capacity ? { capacity } : {}) }; }
-  else if (tag === 3) { kind = { kind: 'tool', tool: r.pick(TOOL_KINDS) }; r.skip(1); }
+  else if (tag === 3) { const tool = r.pick(TOOL_KINDS), count = r.u32(); kind = { kind: 'tool', tool, ...(count ? { count } : {}) }; }
   else return r.fail('unknown equipment tag');
   return { kind, quality: r.u32() };
 }
@@ -1026,7 +1034,8 @@ function getItem(r: Reader): GroundEntry {
 }
 function getProjectile(r: Reader): ProjectileEntry {
   const id = r.u32(), source = r.entity(), position = r.point(), velocity = r.point(), damage = r.finite(), bleed = r.finite();
-  return { id, projectile: { source, position, velocity, damage, ...(bleed > 0 ? { bleed } : {}), activeFrom: r.u32(), expiresAt: r.u32() } };
+  const activeFrom = r.u32(), expiresAt = r.u32(), tool = r.option(1, () => r.pick(TOOL_KINDS));
+  return { id, projectile: { source, position, velocity, damage, ...(bleed > 0 ? { bleed } : {}), activeFrom, expiresAt, ...(tool ? { tool } : {}) } };
 }
 function getBlood(r: Reader): BloodEntry {
   return { id: r.u32(), blood: { from: r.point(), at: r.point(), thrown: r.u32(), landed: r.u32(), until: r.u32(), radius: r.finite() } };
@@ -1169,6 +1178,7 @@ function getFact(r: Reader): Fact {
       case 34: return { kind: 'shieldCracked', actor: r.actor(), cell: r.u32() };
       case 35: return { kind: 'stunPulse', actor: r.actor(), cell: r.u32() };
       case 36: return { kind: 'dashed', actor: r.actor() };
+      case 37: return { kind: 'throwableDetonated', actor: r.actor(), tool: r.pick(TOOL_KINDS), at: r.point() };
       default: return r.fail('unknown fact tag');
     }
   });

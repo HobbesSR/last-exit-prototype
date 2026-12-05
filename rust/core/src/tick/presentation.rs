@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use super::admission::{Learned, Radii, Spatial};
 use super::apply::{Event, Fact};
 use super::output::{Changes, Discontinuity, Pose};
-use super::{ActorId, BodyId, Memory, Point, State, Tick};
+use super::{ActorId, BodyId, ItemCatalogue, Memory, Point, State, Tick, ToolKind};
 use crate::math::{cos, sin};
 
 /// How long an effect is drawn, in ticks: its `life` on the tick it is made.
@@ -36,6 +36,9 @@ pub enum EffectKind {
     Grapple,
     StunPulse,
     Dash,
+    Explosion,
+    Flash,
+    Concussion,
 }
 
 /// Radii for the visual effects derived from match events.
@@ -145,6 +148,7 @@ impl Presentation {
         discontinuities: &[Discontinuity],
         state: &State,
         blast: f64,
+        catalogue: &ItemCatalogue,
     ) -> &[Effect] {
         self.tick = tick;
         self.space.take(changes, discontinuities);
@@ -156,7 +160,7 @@ impl Presentation {
         self.effects.retain(|e| e.expires_at > tick);
         let made = self.effects.len();
         for (index, event) in changes.events.iter().enumerate() {
-            if let Some((kind, at, radius)) = self.effect_of(event, state, blast) {
+            if let Some((kind, at, radius)) = self.effect_of(event, state, blast, catalogue) {
                 self.effects.push(Effect {
                     event: index as u32,
                     kind,
@@ -174,6 +178,7 @@ impl Presentation {
         event: &Event,
         state: &State,
         blast: f64,
+        catalogue: &ItemCatalogue,
     ) -> Option<(EffectKind, Point, f64)> {
         let actor = |id: ActorId| {
             self.at(id)
@@ -210,6 +215,18 @@ impl Presentation {
                 super::items::STUN_PULSE_RADIUS,
             ),
             Fact::Dashed { actor: id } => (EffectKind::Dash, actor(id), DASH),
+            Fact::ThrowableDetonated { tool, at, .. } => {
+                let kind = match tool {
+                    ToolKind::ExplosiveGrenade => EffectKind::Explosion,
+                    ToolKind::Flashbang => EffectKind::Flash,
+                    ToolKind::ConcussionGrenade => EffectKind::Concussion,
+                    _ => return None,
+                };
+                let radius = catalogue
+                    .throwable(tool)
+                    .map_or(0.0, |tuning| tuning.blast_radius);
+                (kind, at.position(), radius)
+            }
             _ => return None,
         })
     }
@@ -232,6 +249,9 @@ impl EffectKind {
             Self::Grapple,
             Self::StunPulse,
             Self::Dash,
+            Self::Explosion,
+            Self::Flash,
+            Self::Concussion,
         ]
         .get(code as usize)
         .copied()

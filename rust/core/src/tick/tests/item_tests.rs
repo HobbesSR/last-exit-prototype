@@ -115,6 +115,7 @@ fn grappling_hook_uses_only_the_dedicated_slot() {
     };
     let hook = loot(EquipmentKind::Tool {
         kind: ToolKind::GrapplingHook,
+        count: 0,
     });
     let mut inventory = Inventory::default();
     assert!(

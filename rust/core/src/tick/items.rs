@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::grid::Grid;
-use crate::math::hypot;
+use crate::math::{cos, hypot, sin};
 
 use super::placement::DropPlan;
 use super::*;
@@ -11,6 +11,7 @@ use super::*;
 pub(super) const REACH: f64 = 45.0;
 pub(super) const STUN_PULSE_RADIUS: f64 = 30.0;
 const STUN_PULSE_DURATION: Tick = 30;
+const THROW_PROJECTILE_ORDINAL: u32 = 8;
 const OWNER_LOCKOUT: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
@@ -124,10 +125,13 @@ impl ItemRules {
                 if self.dedicated_tool_slot
                     && !stunned
                     && command.input.skill
-                    && view.bodies.position(BodyId::Actor(id)).is_some()
-                    && let Some(intent) = self.prepare_stun_pulse(command, &mut inventory)
+                    && let Some(origin) = view.bodies.position(BodyId::Actor(id))
                 {
-                    intents.push(intent);
+                    if let Some(intent) = self.prepare_stun_pulse(command, &mut inventory) {
+                        intents.push(intent);
+                    } else {
+                        self.prepare_throw(command, actor, origin, &mut inventory, writes);
+                    }
                 }
                 let attack = self.prepare_command(
                     command,
@@ -163,7 +167,8 @@ impl ItemRules {
                 matches!(
                     item.equipment.kind,
                     EquipmentKind::Tool {
-                        kind: ToolKind::StunPulse
+                        kind: ToolKind::StunPulse,
+                        ..
                     }
                 )
             })
@@ -175,6 +180,62 @@ impl ItemRules {
             actor: command.actor,
             cell,
         })
+    }
+
+    fn prepare_throw(
+        &self,
+        command: &Command,
+        actor: &Actor,
+        origin: Point,
+        inventory: &mut Inventory,
+        writes: &mut Intake,
+    ) {
+        let dropped = command.input.drop.map(|slot| match slot {
+            DropSlot::Selected => inventory.selected,
+            DropSlot::Slot(slot) => slot,
+        });
+        let tool_slot = inventory::TOOL_SLOT as u8;
+        if dropped == Some(tool_slot) {
+            return;
+        }
+        let Some(item) = inventory.item(tool_slot) else {
+            return;
+        };
+        let EquipmentKind::Tool { kind, count } = item.equipment.kind else {
+            return;
+        };
+        let Some(tuning) = self.catalogue.throwable(kind) else {
+            return;
+        };
+        let tick = command.tick;
+        if tick < actor.deadlines.skill_ready_at {
+            writes.facts.push(Fact::Rejected {
+                actor: command.actor,
+                reason: Rejection::SkillCooldown,
+            });
+            return;
+        }
+        if count == 0 {
+            return;
+        }
+        inventory.use_tool(kind, count);
+        writes
+            .skill_ready_at
+            .insert(command.actor, tick.saturating_add(tuning.cooldown));
+        let aim = command.input.aim.unwrap_or(actor.aim);
+        writes.projectiles.insert(
+            (command.actor, THROW_PROJECTILE_ORDINAL),
+            Projectile {
+                source: Entity::Actor(command.actor),
+                position: origin,
+                velocity: [cos(aim) * tuning.speed, sin(aim) * tuning.speed],
+                damage: tuning.damage,
+                bleed: 0.0,
+                active_from: tick,
+                expires_at: tick.saturating_add(tuning.life),
+                tool: Some(kind),
+            },
+        );
     }
 
     fn prepare_command(
@@ -766,6 +827,14 @@ impl ItemRules {
                         return false;
                     }
                     equipment.kind = EquipmentKind::Stack { kind, count: 1 };
+                    count as usize
+                } else if let EquipmentKind::Tool { kind, count } = equipment.kind
+                    && let Some(tuning) = self.catalogue.throwable(kind)
+                {
+                    if !(1..=tuning.stack_capacity).contains(&count) {
+                        return false;
+                    }
+                    equipment.kind = EquipmentKind::Tool { kind, count: 1 };
                     count as usize
                 } else {
                     1

@@ -518,7 +518,14 @@ mod tests {
         gone: &[Discontinuity],
     ) {
         let tick = presented.tick + 1;
-        presented.take(tick, changes, gone, state, 0.0);
+        presented.take(
+            tick,
+            changes,
+            gone,
+            state,
+            0.0,
+            &crate::tick::ItemCatalogue::default(),
+        );
     }
 
     #[test]
@@ -689,6 +696,7 @@ mod tests {
             bleed: 0.0,
             active_from: 0,
             expires_at: 99,
+            tool: None,
         };
         state.projectiles.insert(ProjectileId(0), shot(REACH));
         state.projectiles.insert(ProjectileId(1), shot(REACH - 1.0));

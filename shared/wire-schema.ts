@@ -68,8 +68,8 @@ const TRAP = typed('Trap', words(TRAP_FIELDS), {
   cooldown: 'exact', spent: 'bool', aiming: 'bool', firing: 'bool', warning: 'bool',
 }, ['homeX', 'homeY', 'heading', 'offset', 'cooldown', 'spent', 'aiming', 'firing', 'warning']);
 const PROJECTILE = typed('Projectile', words(PROJECTILE_FIELDS), {
-  id: 'uint', owner: 'str', trap: 'bool', x: 'f64', y: 'f64', dx: 'f64', dy: 'f64', life: 'uint', damage: 'exact',
-}, ['trap']);
+  id: 'uint', owner: 'str', trap: 'bool', x: 'f64', y: 'f64', dx: 'f64', dy: 'f64', life: 'uint', damage: 'exact', tool: oneOf(TOOL_KINDS),
+}, ['trap', 'tool']);
 // Blood (#1558 step 4): where it lands and from where are content-free world positions, sent exact like the item
 // poses they sit among; its ticks are counters, and its radius (#1570) is exact like other radii.
 const BLOOD = typed('Blood', words(BLOOD_FIELDS), {

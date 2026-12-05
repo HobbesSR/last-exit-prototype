@@ -28,6 +28,19 @@ test('combat and arena events light their surroundings; pickups and idle traps d
   }
   // A wide scan is capped rather than flooding the screen.
   assert.equal(lights.find(l => l.id === 'fx:3').radius, EVENT_LIGHT.radius);
+  // Throwable detonations emit glows while silent throwing stars stay dark.
+  const throwLights = resolveEventLights({
+    effects: [
+      { id: 10, kind: 'explosion', x: 100, y: 100, radius: 120, life: 12 },
+      { id: 11, kind: 'flash', x: 200, y: 100, radius: 140, life: 12 },
+      { id: 12, kind: 'concussion', x: 300, y: 100, radius: 130, life: 12 },
+    ],
+    projectiles: [
+      { id: 20, x: 400, y: 100, dx: 48, dy: 0, tool: 'throwing-star' },
+      { id: 21, x: 500, y: 100, dx: 18, dy: 0, tool: 'explosive-grenade' },
+    ],
+  });
+  assert.deepEqual(throwLights.map(l => l.id).sort(), ['fx:10', 'fx:11', 'fx:12', 'shot:21']);
 });
 
 test('an event the viewer cannot see lights nothing, even where its glow would reach seen ground (#594, 29.4)', () => {

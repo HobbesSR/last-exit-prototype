@@ -88,6 +88,7 @@ fn full_actor() -> Actor {
                 9,
                 EquipmentKind::Tool {
                     kind: ToolKind::Dash,
+                    count: 0,
                 },
             ),
         ],
@@ -201,6 +202,7 @@ fn rich_state() -> State {
             bleed: 2.5,
             active_from: 5,
             expires_at: 25,
+            tool: None,
         },
     );
     state.projectiles.insert(
@@ -213,6 +215,20 @@ fn rich_state() -> State {
             bleed: 0.0,
             active_from: 1,
             expires_at: 2,
+            tool: None,
+        },
+    );
+    state.projectiles.insert(
+        ProjectileId(3),
+        Projectile {
+            source: Entity::Actor(A),
+            position: [4.0, 5.0],
+            velocity: [12.0, 0.0],
+            damage: 50.0,
+            bleed: 0.0,
+            active_from: 3,
+            expires_at: 21,
+            tool: Some(ToolKind::ExplosiveGrenade),
         },
     );
     state.hooks.insert(
@@ -526,6 +542,11 @@ fn every_fact() -> Vec<Fact> {
             cell: ItemId(5),
         },
         Fact::Dashed { actor: A },
+        Fact::ThrowableDetonated {
+            actor: A,
+            tool: ToolKind::ExplosiveGrenade,
+            at: spot,
+        },
         Fact::SpecterScanned { actor: B },
         Fact::HookFired { owner: B },
         Fact::HookAttached {

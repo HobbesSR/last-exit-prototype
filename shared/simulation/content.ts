@@ -181,6 +181,8 @@ SHIPPED['content-tools-3'] = { ...SHIPPED['content-tools-2']!, id: 'content-tool
   itemIds: [...SHIPPED['content-tools-2']!.itemIds!, 'stun-pulse'] };
 SHIPPED['content-tools-4'] = { ...SHIPPED['content-tools-3']!, id: 'content-tools-4',
   itemIds: [...SHIPPED['content-tools-3']!.itemIds!, 'dash'] };
+SHIPPED['content-tools-5'] = { ...SHIPPED['content-tools-4']!, id: 'content-tools-5',
+  itemIds: [...SHIPPED['content-tools-4']!.itemIds!, 'concussion-grenade', 'throwing-star', 'flashbang', 'explosive-grenade'] };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

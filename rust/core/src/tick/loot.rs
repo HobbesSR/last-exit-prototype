@@ -109,15 +109,18 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
                 .find(|kind| kind.definition_id() == id)?;
             Some(equipment(EquipmentKind::Stack { kind, count: 1 }, 1))
         }
-        ItemTuning::Tool => [
-            super::ToolKind::GrapplingHook,
-            super::ToolKind::ShieldProjector,
-            super::ToolKind::StunPulse,
-            super::ToolKind::Dash,
-        ]
-        .into_iter()
-        .find(|kind| kind.definition_id() == id)
-        .map(|kind| equipment(EquipmentKind::Tool { kind }, 1)),
+        ItemTuning::Tool(throwable) => super::ToolKind::ALL
+            .into_iter()
+            .find(|kind| kind.definition_id() == id)
+            .map(|kind| {
+                equipment(
+                    EquipmentKind::Tool {
+                        kind,
+                        count: throwable.as_ref().map_or(0, |t| t.spawn_count),
+                    },
+                    1,
+                )
+            }),
         ItemTuning::Cure => Some(Loot::Bandage),
         ItemTuning::Ammo { family, count } => Some(Loot::Ammo {
             family: *family,
@@ -162,7 +165,7 @@ mod tests {
             ItemDefinition {
                 tier: 3,
                 labels: vec![],
-                tuning: ItemTuning::Tool
+                tuning: ItemTuning::Tool(None)
             },
         ));
         assert_eq!(capacity(&tool_catalogue, "cell"), 0);

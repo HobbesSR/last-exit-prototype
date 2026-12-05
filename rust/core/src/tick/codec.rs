@@ -33,12 +33,12 @@
 //!
 //! | Row | Stride | Words |
 //! | --- | --- | --- |
-//! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2, Tool 3), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, capacity (0 uses legacy). Tool: kind (GrapplingHook 0, ShieldProjector 1, StunPulse 2, Dash 3), 0 |
+//! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2, Tool 3), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, capacity (0 uses legacy). Tool: kind (GrapplingHook 0, ShieldProjector 1, StunPulse 2, Dash 3, ExplosiveGrenade 4, Flashbang 5, ConcussionGrenade 6, ThrowingStar 7), count (0 for non-stackable) |
 //! | Inventory | [`INVENTORY_WORDS`] 51 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at) |
 //! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2, Bandage 3), then equipment (4), or family and count, zero padded |
 //! | Actor | [`ACTOR_STRIDE`] 111 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), burnt, bleed_drained, hit_damaged, deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at), projector (item ID plus 1 or 0, phase, deadline, shield), dash option (present, active_from, expires_at, aim) |
 //! | Ground item | [`ITEM_STRIDE`] 16 | id, loot (5), lineage option (2), unplaced_at option (3), dropped_by option (2), pickup_ready_at, building option (2) |
-//! | Projectile | [`PROJECTILE_STRIDE`] 11 | id, source entity (2), position, velocity, damage, bleed, active_from, expires_at |
+//! | Projectile | [`PROJECTILE_STRIDE`] 13 | id, source entity (2), position, velocity, damage, bleed, active_from, expires_at, tool option (2) |
 //! | Hook | [`HOOK_STRIDE`] 9 | id, owner, phase tag, payload (5: Flying 0 has position, direction, travelled; Pulling 1 has target actor word, length; GrappleFlying 2 has position, aim, travelled, tool item ID; Anchored 3 has point, length, tool item ID), expires_at |
 //! | Gate | [`GATE_STRIDE`] 8 | id, open, locked, door, position, building option (2) |
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
@@ -138,7 +138,7 @@ pub const INVENTORY_WORDS: usize = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 
 pub const LOOT_WORDS: usize = 1 + EQUIPMENT_WORDS;
 pub const ACTOR_STRIDE: usize = 111;
 pub const ITEM_STRIDE: usize = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
-pub const PROJECTILE_STRIDE: usize = 11;
+pub const PROJECTILE_STRIDE: usize = 13;
 pub const BLOOD_STRIDE: usize = 9;
 pub const HOOK_STRIDE: usize = 9;
 pub const GATE_STRIDE: usize = 8;
@@ -463,11 +463,15 @@ const FAMILIES: [AmmoFamily; 3] = [
     AmmoFamily::Shotgun,
 ];
 const UTILITIES: [Utility; 2] = [Utility::Medkit, Utility::Shield];
-const TOOLS: [ToolKind; 4] = [
+const TOOLS: [ToolKind; 8] = [
     ToolKind::GrapplingHook,
     ToolKind::ShieldProjector,
     ToolKind::StunPulse,
     ToolKind::Dash,
+    ToolKind::ExplosiveGrenade,
+    ToolKind::Flashbang,
+    ToolKind::ConcussionGrenade,
+    ToolKind::ThrowingStar,
 ];
 const PROJECTOR_PHASES: [projector::Phase; 4] = [
     projector::Phase::Unpowered,
@@ -511,10 +515,10 @@ fn put_equipment(w: &mut Vec<f64>, equipment: Equipment) {
             w.int(charge);
             w.int(capacity);
         }
-        EquipmentKind::Tool { kind } => {
+        EquipmentKind::Tool { kind, count } => {
             w.int(3u32);
             put_pick(w, &TOOLS, &kind);
-            w.int(0u32);
+            w.int(count);
         }
     }
     w.int(equipment.quality);
@@ -535,11 +539,10 @@ fn get_equipment(r: &mut Reader) -> Result<Equipment> {
             charge: r.u32()?,
             capacity: r.u32()?,
         },
-        3 => {
-            let kind = r.pick(&TOOLS)?;
-            r.skip(1)?;
-            EquipmentKind::Tool { kind }
-        }
+        3 => EquipmentKind::Tool {
+            kind: r.pick(&TOOLS)?,
+            count: r.u32()?,
+        },
         _ => return r.fail("unknown equipment tag"),
     };
     Ok(Equipment {
@@ -849,6 +852,7 @@ fn put_projectile(w: &mut Vec<f64>, id: ProjectileId, p: &Projectile) {
     w.push(p.bleed);
     w.int(p.active_from);
     w.int(p.expires_at);
+    put_option(w, 1, p.tool.as_ref(), |w, tool| put_pick(w, &TOOLS, tool));
 }
 
 fn get_projectile(r: &mut Reader) -> Result<(ProjectileId, Projectile)> {
@@ -862,6 +866,7 @@ fn get_projectile(r: &mut Reader) -> Result<(ProjectileId, Projectile)> {
             bleed: r.finite()?,
             active_from: r.u32()?,
             expires_at: r.u32()?,
+            tool: r.option(1, |r| r.pick(&TOOLS))?,
         },
     ))
 }
@@ -1580,6 +1585,12 @@ fn put_fact(w: &mut Vec<f64>, fact: Fact) {
             w.int(36u32);
             w.actor(actor);
         }
+        Fact::ThrowableDetonated { actor, tool, at } => {
+            w.int(37u32);
+            w.actor(actor);
+            put_pick(w, &TOOLS, &tool);
+            w.point(at.position());
+        }
         Fact::Finished => w.int(32u32),
     }
     w.pad_to(start + 1 + FACT_PAYLOAD);
@@ -1718,6 +1729,11 @@ fn get_fact(r: &mut Reader) -> Result<Fact> {
                 cell: ItemId(r.u32()?),
             },
             36 => Fact::Dashed { actor: r.actor()? },
+            37 => Fact::ThrowableDetonated {
+                actor: r.actor()?,
+                tool: r.pick(&TOOLS)?,
+                at: r.point()?.into(),
+            },
             _ => return r.fail("unknown fact tag"),
         })
     })
@@ -2454,7 +2470,19 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                 w.int(tuning.stack_capacity);
                 w.int(tuning.cooldown);
             }
-            ItemTuning::Tool => w.int(3u32),
+            ItemTuning::Tool(throwable) => {
+                w.int(3u32);
+                put_option(w, 11, throwable.as_ref(), |w, t| {
+                    w.int(t.stack_capacity);
+                    w.int(t.spawn_count);
+                    w.int(t.cooldown);
+                    w.push(t.speed);
+                    w.int(t.life);
+                    w.extend([t.blast_radius, t.damage, t.impulse, t.actor_impulse_limit]);
+                    w.int(t.stun_ticks);
+                    w.flag(t.silent);
+                });
+            }
             ItemTuning::Cure => w.int(5u32),
             ItemTuning::Ammo { family, count } => {
                 w.int(4u32);
@@ -2535,7 +2563,35 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
                 })
             }
 
-            3 => ItemTuning::Tool,
+            3 => ItemTuning::Tool(r.option(11, |r| {
+                let stack_capacity = r.u32()?;
+                let spawn_count = r.u32()?;
+                let cooldown = r.u32()?;
+                let speed = r.finite()?;
+                let life = r.u32()?;
+                let blast_radius = r.finite()?;
+                let damage = r.finite()?;
+                let impulse = r.finite()?;
+                let actor_impulse_limit = r.finite()?;
+                let stun_ticks = r.u32()?;
+                let silent = r.bool()?;
+                if stack_capacity == 0 || spawn_count == 0 || speed <= 0.0 || life == 0 {
+                    return r.fail("invalid throwable tuning");
+                }
+                Ok(ThrowableTuning {
+                    stack_capacity,
+                    spawn_count,
+                    cooldown,
+                    speed,
+                    life,
+                    blast_radius,
+                    damage,
+                    impulse,
+                    actor_impulse_limit,
+                    stun_ticks,
+                    silent,
+                })
+            })?),
             4 => ItemTuning::Ammo {
                 family: r.pick(&FAMILIES)?,
                 count: r.u32()?,
@@ -3300,6 +3356,7 @@ impl LiveMatch {
             &tick.discontinuities,
             self.game.state(),
             self.rules.hazards.mine.blast,
+            &self.rules.items.catalogue,
         );
         put_effects(&mut self.output, made);
         if self.game.sampler.is_some() {

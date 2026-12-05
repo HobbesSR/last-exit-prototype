@@ -131,6 +131,12 @@ test('families a short bot match never sends round-trip exactly', async () => {
   state.self.inventory[TOOL_SLOT] = { kind: 'tool', tool: 'dash' };
   state.effects.push({ id: 11, x: 52, y: 3134, kind: 'dash', radius: 42, life: 12 });
   assert.deepEqual(roundTrip(message), message);
+  state.self.inventory[TOOL_SLOT] = { kind: 'tool', tool: 'explosive-grenade', count: 2 };
+  state.projectiles.push(projectileFields({ id: 4, owner: 'p1', tool: 'explosive-grenade', x: 12, y: 34, dx: 24, dy: 0, life: 18, damage: 50 }));
+  state.effects.push({ id: 12, x: 64, y: 3134, kind: 'explosion', radius: 120, life: 12 });
+  state.effects.push({ id: 13, x: 74, y: 3134, kind: 'flash', radius: 140, life: 12 });
+  state.effects.push({ id: 14, x: 84, y: 3134, kind: 'concussion', radius: 130, life: 12 });
+  assert.deepEqual(roundTrip(message), message);
   // None is absent (24.3 proposal 6): a respawn instead of a reload and a channel.
   const { reload, channel, ...rest } = state.self;
   state.self = { ...rest, respawnAt: 900 };

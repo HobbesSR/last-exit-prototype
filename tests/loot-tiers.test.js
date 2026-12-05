@@ -234,3 +234,21 @@ test('experimental batteries and projector have their authored tiers and labels'
   assert.ok(projector.labels.includes('tool'));
   assert.ok(!itemCatalogue(contentById('content-tools-1')).some(item => item.id === 'shield-projector'));
 });
+
+test('experimental throwables carry tool and throwable labels and distinct tiers in content-tools-5', () => {
+  const catalogue = itemCatalogue(contentById('content-tools-5'));
+  const prior = itemCatalogue(contentById('content-tools-4'));
+  const expected = [
+    ['concussion-grenade', 1],
+    ['throwing-star', 2],
+    ['flashbang', 3],
+    ['explosive-grenade', 4],
+  ];
+  for (const [id, tier] of expected) {
+    assert.ok(!prior.some(item => item.id === id), `${id} is absent before content-tools-5`);
+    const item = catalogue.find(entry => entry.id === id);
+    assert.equal(item?.kind, 'tool');
+    assert.equal(item?.tier, tier);
+    assert.ok(item?.labels.includes('tool') && item?.labels.includes('throwable'));
+  }
+});

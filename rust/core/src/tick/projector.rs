@@ -44,7 +44,8 @@ pub(super) fn sync(actor: &mut Actor, kind: ActorKind, tick: Tick) {
             && matches!(
                 item.equipment.kind,
                 EquipmentKind::Tool {
-                    kind: ToolKind::ShieldProjector
+                    kind: ToolKind::ShieldProjector,
+                    ..
                 }
             )
     });

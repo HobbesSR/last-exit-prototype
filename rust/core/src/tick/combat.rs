@@ -191,6 +191,7 @@ impl Combat {
                     .map_or(0.0, |bleed| bleed.weapons[kind as usize]),
                 active_from: tick,
                 expires_at: tick.saturating_add(weapon.life.saturating_sub(1)),
+                tool: None,
             };
             writes.projectiles.insert((id, ordinal as u32), projectile);
         }
@@ -227,7 +228,7 @@ impl Combat {
             &self.items,
             effects,
         );
-        projectile::resolve_into(view, effects);
+        projectile::resolve_into(view, &self.items.catalogue, effects);
         self.hazards.resolve_into(view, effects);
         for intent in intents {
             match *intent {

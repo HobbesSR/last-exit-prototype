@@ -366,6 +366,7 @@ fn projectile_from_a_previously_eliminated_shooter_still_gets_credit() {
             bleed: 0.0,
             active_from: 0,
             expires_at: 10,
+            tool: None,
         },
     );
     keep_open(&mut scenario);
@@ -527,6 +528,7 @@ fn shot(id: u32, from: [f64; 2], velocity: [f64; 2]) -> (ProjectileId, Projectil
             bleed: 0.0,
             active_from: 0,
             expires_at: 10,
+            tool: None,
         },
     )
 }

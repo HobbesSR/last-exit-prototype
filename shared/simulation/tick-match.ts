@@ -1,4 +1,4 @@
-import { itemCatalogue, weaponVariant } from './item-catalogue.ts';
+import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
 import { TOOL_KINDS } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED } from '../movement.ts';
@@ -103,11 +103,18 @@ function weapon(s: Game, item: { weaponType?: WeaponType | undefined; ammo?: num
   return { quality, kind: { kind: 'firearm', weapon: type, rounds } };
 }
 
+function toolCount(tool: string, count: number | undefined, fallback?: number): number | undefined {
+  return throwableTuning(tool) ? (count ?? fallback) : count;
+}
+
 function equipmentOf(s: Game, item: InventoryItem): Equipment {
   const quality = item.quality ?? 1;
   if (item.kind === 'weapon') return weapon(s, item, quality);
   if (item.kind === 'cell') return { quality, kind: { kind: 'cell', charge: item.charge, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } };
-  if (item.kind === 'tool') return { quality, kind: { kind: 'tool', tool: item.tool } };
+  if (item.kind === 'tool') {
+    const count = toolCount(item.tool, item.count);
+    return { quality, kind: { kind: 'tool', tool: item.tool, ...(count !== undefined ? { count } : {}) } };
+  }
   return { quality, kind: { kind: 'stack', utility: item.kind === 'med' ? 'medkit' : 'shield', count: item.count } };
 }
 
@@ -121,9 +128,11 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
       return { kind: 'ammo', family: item.family, count: item.count };
     case 'weapon': return { kind: 'equipment', equipment: weapon(s, item, quality) };
     case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: 'cell', charge: item.charge ?? 0, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } } };
-    case 'tool':
+    case 'tool': {
       if (!item.tool || !TOOL_KINDS.includes(item.tool)) refuse(`ground tool ${item.id} lacks a valid tool kind`);
-      return { kind: 'equipment', equipment: { quality, kind: { kind: 'tool', tool: item.tool } } };
+      const count = toolCount(item.tool, item.count, 1);
+      return { kind: 'equipment', equipment: { quality, kind: { kind: 'tool', tool: item.tool, ...(count !== undefined ? { count } : {}) } } };
+    }
     case 'med': case 'shield':
       return { kind: 'equipment', equipment: { quality, kind: { kind: 'stack', utility: item.kind === 'med' ? 'medkit' : 'shield', count: item.count ?? 1 } } };
     case 'bandage': return { kind: 'bandage' };

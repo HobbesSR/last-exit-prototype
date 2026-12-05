@@ -337,6 +337,7 @@ impl TurretTuning {
                     bleed: 0.0,
                     active_from,
                     expires_at: active_from.saturating_add(self.life.saturating_sub(1)),
+                    tool: None,
                 },
             );
         }

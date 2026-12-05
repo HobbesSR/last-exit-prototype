@@ -17,6 +17,10 @@ const tools = {
   'stun-pulse': { name: 'Stun pulse', path: 'M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2 M13 7l-4 6h4l-2 4' },
   dash: { name: 'Dash', path: 'M4 12h12 M12 7l5 5-5 5 M2 8h6 M2 16h6' },
   'grappling-hook': { name: 'Grappling hook', path: 'M12 2v10 M5 9v4a7 7 0 0 0 14 0V9 M2 9h6 M16 9h6' },
+  'explosive-grenade': { name: 'Explosive grenade', path: 'M10 3h4v3h-4z M8 8h8l2 5-2 7H8l-2-7z M12 11v6 M9 14h6' },
+  flashbang: { name: 'Flashbang', path: 'M9 3h6v3H9z M8 8h8v11H8z M4 11h2 M18 11h2 M4 15h2 M18 15h2' },
+  'concussion-grenade': { name: 'Concussion grenade', path: 'M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14z M12 9v6 M9 12l3-3 3 3' },
+  'throwing-star': { name: 'Throwing star', path: 'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3z' },
 };
 /**
  * How a slot reads. `presentation` is the displayed match's content descriptor (shipped content when left
@@ -32,7 +36,8 @@ export function slotPresentation(item, presentation = SHIPPED_PRESENTATION) {
   const name = item.kind === 'weapon' ? weapon?.name || kind
     : item.kind === 'tool' ? tools[kind]?.name || (kind === 'tool' ? 'Tool' : kind) : { med: 'Medkit', shield: 'Shield', cell: 'Power cell' }[kind] || kind;
   const count = item.kind === 'weapon' ? String(item.ammo ?? weapon?.ammo ?? UNAVAILABLE)
-    : item.kind === 'cell' ? String(item.charge) : item.kind === 'tool' ? '' : String(item.count);
+    : item.kind === 'cell' ? String(item.charge)
+    : item.kind === 'tool' ? (item.count != null ? String(item.count) : '') : String(item.count);
   const capacity = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3 ? item.capacity : null;
   const art = pickupArt(item);
   const path = (item.kind === 'tool' ? tools[kind]?.path : Object.hasOwn(paths, artKind) ? paths[artKind] : undefined) || paths.cell;
