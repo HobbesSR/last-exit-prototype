@@ -53,6 +53,7 @@ struct CommittedPass {
     side: f64,
     started_at: Tick,
     progress_at_start: f64,
+    lat_at_start: f64,
     route_generation: u64,
     goal: Point,
 }
@@ -174,8 +175,15 @@ pub(super) struct Outcome {
 
 enum YieldStep {
     Active(Point),
+    Deferred(Point),
     Released,
     Obstructed(Point, f64),
+}
+
+enum ChokeAttempt {
+    Started(Point),
+    Deferred,
+    Blocked,
 }
 
 impl Detour {
@@ -336,7 +344,7 @@ impl Detour {
             &mut used,
             edges,
         ) {
-            YieldStep::Active(target) => {
+            YieldStep::Active(target) | YieldStep::Deferred(target) => {
                 return Outcome {
                     point: target,
                     blocked_retreat: None,
@@ -515,7 +523,7 @@ impl Detour {
                 && ((should_yield(ctx, id, blocker_id) && self.blocked_ticks >= CHOKE_YIELD_AFTER)
                     || self.blocked_ticks >= CHOKE_FALLBACK_AFTER)
             {
-                if let Some(target) = self.try_choke_yield(
+                match self.try_choke_yield(
                     ctx.view.tick,
                     pos,
                     dir,
@@ -526,16 +534,26 @@ impl Detour {
                     &mut used,
                     edges,
                 ) {
-                    return Outcome {
-                        point: target,
-                        blocked_retreat: None,
-                    };
+                    ChokeAttempt::Started(target) => {
+                        return Outcome {
+                            point: target,
+                            blocked_retreat: None,
+                        };
+                    }
+                    ChokeAttempt::Deferred => {
+                        return Outcome {
+                            point: advance(),
+                            blocked_retreat: None,
+                        };
+                    }
+                    ChokeAttempt::Blocked => {
+                        let avoid_r = radius + shape_radius(&blocker.shape) + 16.0;
+                        return Outcome {
+                            point: advance(),
+                            blocked_retreat: Some((origin(&blocker.shape), avoid_r)),
+                        };
+                    }
                 }
-                let avoid_r = radius + shape_radius(&blocker.shape) + 16.0;
-                return Outcome {
-                    point: advance(),
-                    blocked_retreat: Some((origin(&blocker.shape), avoid_r)),
-                };
             }
         }
 
@@ -584,9 +602,9 @@ impl Detour {
         let lat_dist = radius + blocker_r + MARGIN + 4.0;
         let perp = [-dir[1] * pass.side, dir[0] * pass.side];
         let cur_lat = (pos[0] - blocker_pos[0]) * perp[0] + (pos[1] - blocker_pos[1]) * perp[1];
-        // Hold the committed side while separating laterally; only release early if both actors
-        // are sliding in parallel with zero lateral separation.
-        if tick.saturating_sub(pass.started_at) >= 8 && cur_lat < 4.0 {
+        // Hold the committed side while making lateral progress; only release early if both
+        // actors are sliding in parallel without gaining lateral separation.
+        if tick.saturating_sub(pass.started_at) >= 8 && cur_lat < pass.lat_at_start + 4.0 {
             self.pass = None;
             return None;
         }
@@ -682,6 +700,7 @@ impl Detour {
                         side,
                         started_at: tick,
                         progress_at_start: distance(pos, destination),
+                        lat_at_start: cur_lat,
                         route_generation,
                         goal: destination,
                     });
@@ -745,21 +764,27 @@ impl Detour {
                     ys.waiting = true;
                     return YieldStep::Active(pos);
                 }
-                if check_edge(pos, pullout, used, edges) == Some(true) {
-                    return YieldStep::Active(pullout);
+                match check_edge(pos, pullout, used, edges) {
+                    Some(true) => return YieldStep::Active(pullout),
+                    None => return YieldStep::Deferred(pos),
+                    Some(false) => {
+                        self.yield_state = None;
+                        return YieldStep::Obstructed(blocker_pos, avoid_r);
+                    }
                 }
-                self.yield_state = None;
-                return YieldStep::Obstructed(blocker_pos, avoid_r);
             }
             // Reached an intermediate retreat point without a pullout; drop and re-evaluate further back.
             self.yield_state = None;
             return YieldStep::Released;
         }
-        if check_edge(pos, ys.retreat, used, edges) == Some(true) {
-            return YieldStep::Active(ys.retreat);
+        match check_edge(pos, ys.retreat, used, edges) {
+            Some(true) => YieldStep::Active(ys.retreat),
+            None => YieldStep::Deferred(pos),
+            Some(false) => {
+                self.yield_state = None;
+                YieldStep::Obstructed(blocker_pos, avoid_r)
+            }
         }
-        self.yield_state = None;
-        YieldStep::Obstructed(blocker_pos, avoid_r)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -774,7 +799,7 @@ impl Detour {
         check_edge: &impl Fn(Point, Point, &mut usize, &mut usize) -> Option<bool>,
         used: &mut usize,
         edges: &mut usize,
-    ) -> Option<Point> {
+    ) -> ChokeAttempt {
         let blocker_r = shape_radius(&blocker.shape);
         let pullout_dist = radius + blocker_r + MARGIN + 4.0;
         let mut fallback_retreat = None;
@@ -783,7 +808,9 @@ impl Detour {
             if d < 12.0 || d > RANGE {
                 continue;
             }
-            let clear_to_h = check_edge(pos, h, used, edges)?;
+            let Some(clear_to_h) = check_edge(pos, h, used, edges) else {
+                return ChokeAttempt::Deferred;
+            };
             if !clear_to_h {
                 continue;
             }
@@ -793,7 +820,9 @@ impl Detour {
             for side in [1.0, -1.0] {
                 let perp = [-dir[1] * side, dir[0] * side];
                 let pullout = [h[0] + perp[0] * pullout_dist, h[1] + perp[1] * pullout_dist];
-                let pullout_ok = check_edge(h, pullout, used, edges)?;
+                let Some(pullout_ok) = check_edge(h, pullout, used, edges) else {
+                    return ChokeAttempt::Deferred;
+                };
                 if pullout_ok {
                     self.yield_state = Some(YieldState {
                         blocker: blocker_id,
@@ -805,7 +834,7 @@ impl Detour {
                         reached_retreat: false,
                         waiting: false,
                     });
-                    return Some(h);
+                    return ChokeAttempt::Started(h);
                 }
             }
         }
@@ -820,9 +849,9 @@ impl Detour {
                 reached_retreat: false,
                 waiting: false,
             });
-            return Some(retreat);
+            return ChokeAttempt::Started(retreat);
         }
-        None
+        ChokeAttempt::Blocked
     }
 }
 
@@ -1603,6 +1632,189 @@ mod tests {
         assert!(
             surfaced.is_some(),
             "choke with blocked retreat should surface blocked_retreat to the route owner"
+        );
+    }
+
+    #[test]
+    fn edge_budget_deferral_preserves_yield_and_does_not_report_blocked_retreat() {
+        let top_wall = [240.0, 350.0, 140.0, 30.0];
+        let bot_wall = [240.0, 420.0, 140.0, 30.0];
+        let places = [[290.0, 400.0], [324.0, 400.0]];
+        let goal = [150.0, 400.0];
+        let memory = all_surveyed_for(2);
+        let history = vec![
+            [420.0, 400.0],
+            [400.0, 400.0],
+            [380.0, 400.0],
+            [360.0, 400.0],
+        ];
+
+        // 1. Active yield deferred by spent tick budget keeps yield_state and reports no blocked retreat.
+        let mut active = Detour {
+            history: history.clone(),
+            last_pos: Some(places[1]),
+            blocked_ticks: CHOKE_YIELD_AFTER,
+            ..Default::default()
+        };
+        let started = standing_in(
+            SIZE,
+            memory.clone(),
+            &places,
+            Vec::new(),
+            0,
+            |scenario| {
+                scenario.static_box(0, top_wall, false);
+                scenario.static_box(1, bot_wall, false);
+            },
+            |ctx, ids| {
+                active.waypoint(
+                    ctx,
+                    ids[1],
+                    1,
+                    Waypoint {
+                        pos: places[1],
+                        destination: goal,
+                        route_generation: 0,
+                    },
+                    &mut 0,
+                )
+            },
+        );
+        assert!(started.blocked_retreat.is_none());
+        assert!(active.yield_state.is_some());
+        let mut spent = EDGES_PER_TICK;
+        let deferred_active = standing_in(
+            SIZE,
+            memory.clone(),
+            &places,
+            Vec::new(),
+            1,
+            |scenario| {
+                scenario.static_box(0, top_wall, false);
+                scenario.static_box(1, bot_wall, false);
+            },
+            |ctx, ids| {
+                active.waypoint(
+                    ctx,
+                    ids[1],
+                    1,
+                    Waypoint {
+                        pos: places[1],
+                        destination: goal,
+                        route_generation: 0,
+                    },
+                    &mut spent,
+                )
+            },
+        );
+        assert!(
+            deferred_active.blocked_retreat.is_none(),
+            "budget deferral during active yield must not report blocked_retreat"
+        );
+        assert!(
+            active.yield_state.is_some(),
+            "budget deferral must preserve an active yield"
+        );
+
+        // 2. New choke yield deferred by spent tick budget reports no blocked retreat.
+        let mut fresh = Detour {
+            history,
+            last_pos: Some(places[1]),
+            blocked_ticks: CHOKE_YIELD_AFTER,
+            ..Default::default()
+        };
+        let mut spent = EDGES_PER_TICK;
+        let deferred_fresh = standing_in(
+            SIZE,
+            memory,
+            &places,
+            Vec::new(),
+            1,
+            |scenario| {
+                scenario.static_box(0, top_wall, false);
+                scenario.static_box(1, bot_wall, false);
+            },
+            |ctx, ids| {
+                fresh.waypoint(
+                    ctx,
+                    ids[1],
+                    1,
+                    Waypoint {
+                        pos: places[1],
+                        destination: goal,
+                        route_generation: 0,
+                    },
+                    &mut spent,
+                )
+            },
+        );
+        assert!(
+            deferred_fresh.blocked_retreat.is_none(),
+            "budget deferral during history scan must not report blocked_retreat"
+        );
+    }
+
+    #[test]
+    fn committed_pass_from_opposite_side_keeps_commitment_while_making_lateral_progress() {
+        // Bot 0 starts south of the blocker (negative signed offset for a north/-1.0 commitment)
+        // with a south wall forcing a north commitment, and moves slowly north so after 8 ticks
+        // `cur_lat` is still negative even though it has made steady lateral progress.
+        let south_wall = [260.0, 434.0, 120.0, 20.0];
+        let mut pos = [295.0, 418.0];
+        let blocker = [326.0, 400.0];
+        let goal = [330.0, 400.0];
+        let mut detour = Detour {
+            blocked_ticks: PASS_TRIGGER_TICKS,
+            ..Default::default()
+        };
+        let memory = all_surveyed_for(2);
+        let mut start_tick = None;
+        for tick in 0..14 {
+            let wall_present = tick < 4;
+            let next = standing_in(
+                SIZE,
+                memory.clone(),
+                &[pos, blocker],
+                Vec::new(),
+                tick,
+                |scenario| {
+                    if wall_present {
+                        scenario.static_box(0, south_wall, false);
+                    }
+                },
+                |ctx, ids| {
+                    detour
+                        .waypoint(
+                            ctx,
+                            ids[0],
+                            0,
+                            Waypoint {
+                                pos,
+                                destination: goal,
+                                route_generation: 0,
+                            },
+                            &mut 0,
+                        )
+                        .point
+                },
+            );
+            if detour.pass.is_some() {
+                start_tick.get_or_insert(tick);
+            }
+            if let Some(t0) = start_tick
+                && tick >= t0 + 8
+                && tick <= t0 + 10
+            {
+                assert!(
+                    detour.pass.as_ref().is_some_and(|p| p.side < 0.0),
+                    "tick {tick}: commitment dropped despite steady lateral progress from opposite side (pos={pos:?})"
+                );
+            }
+            pos = step_toward(pos, next, 2.0, &[blocker], 24.0);
+        }
+        assert!(
+            start_tick.is_some(),
+            "bot should establish a north commitment"
         );
     }
 }

@@ -40,6 +40,15 @@ struct Search {
     avoiding: bool,
 }
 
+struct Avoid {
+    at: Point,
+    radius: f64,
+    since: Tick,
+    /// False once an avoiding search found no confirmed alternate; keeps the same-choke retry
+    /// guard active for the full `AVOID_TTL` without re-applying the failed constraint.
+    active: bool,
+}
+
 /// State belongs to a single bot and is discarded when its navigation map changes.
 #[derive(Default)]
 pub(crate) struct RouteState {
@@ -49,7 +58,7 @@ pub(crate) struct RouteState {
     plan: Option<Plan>,
     search: Option<Search>,
     corridor: Option<Corridor>,
-    avoid: Option<(Point, f64, Tick)>,
+    avoid: Option<Avoid>,
     avoid_pending: bool,
 }
 
@@ -143,13 +152,18 @@ impl RouteState {
     /// Ask the route owner to look for an existing alternate surveyed route around a choke whose
     /// retreat is blocked. Keeps the current route intact until a confirmed alternate is found.
     pub fn try_alternate_around(&mut self, at: Point, radius: f64, tick: Tick) {
-        if let Some((prev, _, since)) = self.avoid
-            && tick.saturating_sub(since) < AVOID_TTL
-            && distance(prev, at) < 24.0
+        if let Some(prev) = &self.avoid
+            && tick.saturating_sub(prev.since) < AVOID_TTL
+            && distance(prev.at, at) < 24.0
         {
             return;
         }
-        self.avoid = Some((at, radius, tick));
+        self.avoid = Some(Avoid {
+            at,
+            radius,
+            since: tick,
+            active: true,
+        });
         self.avoid_pending = true;
         self.search = None;
         Corridor::abandon(&mut self.corridor);
@@ -178,11 +192,14 @@ impl RouteState {
         player_index: usize,
         allowance: &mut usize,
     ) -> Option<RouteStatus> {
-        if let Some((_, _, since)) = self.avoid
-            && tick.saturating_sub(since) >= AVOID_TTL
+        if let Some(avoid) = &self.avoid
+            && tick.saturating_sub(avoid.since) >= AVOID_TTL
         {
             self.avoid = None;
             self.avoid_pending = false;
+            if self.search.as_ref().is_some_and(|s| s.avoiding) {
+                self.search = None;
+            }
         }
         let scheduled = (tick as usize + player_index).is_multiple_of(REPATH as usize);
         let mut due = self.avoid_pending
@@ -237,10 +254,10 @@ impl RouteState {
                     distance(s.goal, target) >= TILE || s.knowledge.keys() != knowledge.keys()
                 }))
         {
-            let avoiding = self.avoid.is_some();
-            let search_knowledge = match self.avoid {
-                Some((at, radius, _)) => knowledge.avoiding(at, radius),
-                None => knowledge,
+            let avoiding = self.avoid.as_ref().is_some_and(|a| a.active);
+            let search_knowledge = match &self.avoid {
+                Some(avoid) if avoid.active => knowledge.avoiding(avoid.at, avoid.radius),
+                _ => knowledge,
             };
             self.avoid_pending = false;
             let search = RouteSearch::new(
@@ -282,8 +299,10 @@ impl RouteState {
         let running = self.search.take().unwrap();
         if running.avoiding && result.status != RouteStatus::Complete {
             // No known surveyed alternate exists around the blocked choke; keep the existing route
-            // so an immovable queue waits rather than abandoning its objective.
-            self.avoid = None;
+            // so an immovable queue waits, and keep the retry guard for the rest of `AVOID_TTL`.
+            if let Some(avoid) = &mut self.avoid {
+                avoid.active = false;
+            }
             return None;
         }
         let points = join_route(
@@ -745,6 +764,113 @@ mod tests {
             &mut allowance,
         );
         assert_eq!(status, None);
+        assert_eq!(state.route, original);
+    }
+
+    #[test]
+    fn avoidance_retry_guard_holds_after_failed_search_and_expiry_cancels_inflight_search() {
+        let doors = BTreeMap::new();
+        let gate_positions = BTreeMap::new();
+        let point = [96.0, 96.0];
+        let target = [864.0, 96.0];
+
+        // 1. After a failed alternate search on a single-row grid, repeated requests for the same
+        // choke within AVOID_TTL are ignored and spend zero route allowance.
+        let one_row = RuntimeNavigation::for_cells(5, 1, 0, |_, _| None);
+        let mut state = plan_route(&one_row, &doors, &gate_positions, point, target);
+        state.try_alternate_around([288.0, 96.0], 120.0, 1);
+        let mut allowance = TICK_ALLOWANCE;
+        assert_eq!(
+            state.repath(
+                Rc::clone(&one_row),
+                CONTESTANT_CLEARANCE,
+                CONTESTANT_BODY_RADIUS,
+                known_knowledge(&one_row, &doors),
+                &doors,
+                &gate_positions,
+                true,
+                point,
+                target,
+                1,
+                0,
+                &mut allowance,
+            ),
+            None
+        );
+        state.try_alternate_around([288.0, 96.0], 120.0, 2);
+        let mut second_allowance = TICK_ALLOWANCE;
+        assert_eq!(
+            state.repath(
+                Rc::clone(&one_row),
+                CONTESTANT_CLEARANCE,
+                CONTESTANT_BODY_RADIUS,
+                known_knowledge(&one_row, &doors),
+                &doors,
+                &gate_positions,
+                true,
+                point,
+                target,
+                2,
+                0,
+                &mut second_allowance,
+            ),
+            None
+        );
+        assert_eq!(
+            second_allowance, TICK_ALLOWANCE,
+            "retry guard should prevent re-running the failed alternate search within AVOID_TTL"
+        );
+
+        // 2. When AVOID_TTL expires while a sliced avoiding search is in-flight, the in-flight
+        // search is cancelled so it cannot finish and replace the route after expiry.
+        let two_row = RuntimeNavigation::for_cells(5, 2, 0, |_, _| None);
+        let mut state = plan_route(&two_row, &doors, &gate_positions, point, target);
+        let original = state.route.clone();
+        state.try_alternate_around([288.0, 96.0], 120.0, 1);
+        let mut tiny_allowance = 1;
+        assert_eq!(
+            state.repath(
+                Rc::clone(&two_row),
+                CONTESTANT_CLEARANCE,
+                CONTESTANT_BODY_RADIUS,
+                known_knowledge(&two_row, &doors),
+                &doors,
+                &gate_positions,
+                true,
+                point,
+                target,
+                1,
+                0,
+                &mut tiny_allowance,
+            ),
+            None
+        );
+        assert!(
+            state.pending_expansions().is_some(),
+            "sliced avoiding search should remain in-flight"
+        );
+        let mut full_allowance = TICK_ALLOWANCE;
+        assert_eq!(
+            state.repath(
+                Rc::clone(&two_row),
+                CONTESTANT_CLEARANCE,
+                CONTESTANT_BODY_RADIUS,
+                known_knowledge(&two_row, &doors),
+                &doors,
+                &gate_positions,
+                true,
+                point,
+                target,
+                1 + AVOID_TTL,
+                0,
+                &mut full_allowance,
+            ),
+            None
+        );
+        assert!(
+            state.pending_expansions().is_none(),
+            "expired in-flight avoiding search should be cancelled"
+        );
         assert_eq!(state.route, original);
     }
 }
