@@ -7,6 +7,7 @@ mod burn_tests;
 mod codec_tests;
 mod combat_tests;
 mod container_tests;
+mod dash_tests;
 mod hazard_tests;
 mod hazard_trap_tests;
 mod interaction_tests;
@@ -134,6 +135,7 @@ fn actor(presence: Presence) -> Actor {
         aggression: None,
         deadlines: Deadlines::default(),
         projector: None,
+        dash: None,
         statuses: BTreeMap::new(),
     }
 }

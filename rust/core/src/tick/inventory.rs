@@ -25,6 +25,7 @@ pub enum ToolKind {
     GrapplingHook,
     ShieldProjector,
     StunPulse,
+    Dash,
 }
 
 impl ToolKind {
@@ -33,6 +34,7 @@ impl ToolKind {
             Self::GrapplingHook => "grappling-hook",
             Self::ShieldProjector => "shield-projector",
             Self::StunPulse => "stun-pulse",
+            Self::Dash => "dash",
         }
     }
 }

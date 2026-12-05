@@ -63,7 +63,9 @@ use std::slice;
 /// damage animation (#1572).
 /// 81: contestant tools in catalogue, loot and inventory rows, plus grapple flight, anchored rope and snap facts (#1582).
 /// 82: shield projector state in actor rows, per-cell capacity, and shield crack facts (#1585).
-pub const ADAPTER_VERSION: u32 = 83;
+/// 83: stun pulse tool, ring effect, and stun pulse facts (#1586).
+/// 84: contestant dash tool, dash state in actor rows, dash effect, and dashed facts (#1587).
+pub const ADAPTER_VERSION: u32 = 84;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

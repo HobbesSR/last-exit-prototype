@@ -18,8 +18,8 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  * - Pregenerated map chain binary artifact (`CHAIN_WIRE_VERSION`): `map/macro/src/chain/saving.ts` (docs/53)
  */
 
-/** Wire protocol version for server<->client WebSocket and HTTP messages. Version 26 adds the stun pulse tool, effect and event. */
-export const WIRE_VERSION = 26;
+/** Wire protocol version for server<->client WebSocket and HTTP messages. Version 27 adds the dash tool and effect. */
+export const WIRE_VERSION = 27;
 
 export const MAX_MESSAGE_BYTES = 2048;
 export const MAX_BUFFERED_BYTES = 512 * 1024;

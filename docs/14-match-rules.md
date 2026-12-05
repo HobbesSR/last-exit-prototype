@@ -303,6 +303,16 @@ The ring marks the full radius and the owner's feed confirms the charge spent. T
 loses a filled pip even on a miss. An empty charge cannot power the pulse or an exit. See
 [17.8](17.8-loot-rework.md#experimental-stun-pulse-1586) for battery selection and claim timing.
 
+### Experimental contestant dash (#1587)
+
+Start the Node room host with `LAST_EXIT_CONTENT=content-tools-4`. Starred cases can roll
+the tier-2 Dash tool into the Q slot. Tap Q while active and unstunned to dash immediately
+in the current aim direction at 600 units/s for 4 ticks (0.2 s, 120 units unobstructed),
+with unlimited uses on a 120-tick (6.0 s) cooldown. Dash drives the contestant's physics motor
+through normal Rapier substepping and collision authority against map geometry, closed gates,
+props and other actors; getting stunned interrupts an active dash. Duration, speed, cooldown,
+tier and container placement are playtest stand-ins ([17.8](17.8-loot-rework.md#experimental-contestant-dash-1587)).
+
 ### Inventory controls
 
 Drag an occupied slot at least eight screen pixels to another slot to move,

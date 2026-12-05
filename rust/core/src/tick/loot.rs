@@ -113,6 +113,7 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
             super::ToolKind::GrapplingHook,
             super::ToolKind::ShieldProjector,
             super::ToolKind::StunPulse,
+            super::ToolKind::Dash,
         ]
         .into_iter()
         .find(|kind| kind.definition_id() == id)

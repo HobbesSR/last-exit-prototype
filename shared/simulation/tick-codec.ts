@@ -85,6 +85,7 @@ export interface Actor {
   /** Cumulative health lost to hits/hazards after shield absorption (#1572). Present only when positive. */
   hitDamaged?: number;
   projector?: { item: number; phase: number; deadline: number; shield: number };
+  dash?: { window: Window; aim: number };
   deadlines: Deadlines;
   /** Only the statuses that have a window. */
   statuses: Partial<Record<Status, Window>>;
@@ -254,6 +255,7 @@ export type Fact =
   | { kind: 'cellCharged'; actor: number; station: number }
   | { kind: 'shieldCracked'; actor: number; cell: number }
   | { kind: 'stunPulse'; actor: number; cell: number }
+  | { kind: 'dashed'; actor: number }
   | { kind: 'containerOpened'; actor: number; container: number }
   | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
   | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean }
@@ -435,7 +437,7 @@ export const SLOT_COUNT = 6;
 export const EQUIPMENT_WORDS = 4;
 export const INVENTORY_WORDS = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
-export const ACTOR_STRIDE = 107;
+export const ACTOR_STRIDE = 111;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 export const PROJECTILE_STRIDE = 11;
 export const BLOOD_STRIDE = 8;
@@ -460,7 +462,7 @@ export const CUE_STRIDE = 4;
 /** Words per effect a live step made (`put_effects`): event index, kind code, `at`, radius, expiry. */
 export const EFFECT_STRIDE = 6;
 /** The effects' kinds by code (`EffectKind` in `rust/core/src/tick/presentation.rs`). */
-export const EFFECT_KINDS = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail', 'charge', 'grapple', 'stun-pulse'] as const satisfies readonly EffectKind[];
+export const EFFECT_KINDS = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash'] as const satisfies readonly EffectKind[];
 /** A body row's words before its vertices: the body (2) and `queue_add_body`'s row after its key. */
 export const BODY_HEADER = 2 + 23;
 export const SURFACE_ROW = 11;
@@ -582,6 +584,7 @@ function putActor(w: Writer, entry: ActorEntry): void {
   for (const status of STATUSES) w.option(2, a.statuses[status], win => { w.u32(win.activeFrom); w.u32(win.expiresAt); });
   w.raw(a.projector ? a.projector.item + 1 : 0);
   w.u32(a.projector?.phase ?? 0); w.u32(a.projector?.deadline ?? 0); w.raw(a.projector?.shield ?? 0);
+  w.option(3, a.dash, d => { w.u32(d.window.activeFrom); w.u32(d.window.expiresAt); w.raw(d.aim); });
   if (w.length - start !== ACTOR_STRIDE) bad('actor width');
 }
 function putItem(w: Writer, id: number, item: GroundItem): void {
@@ -1004,9 +1007,10 @@ function getActor(r: Reader): ActorEntry {
   const projectorWord = r.u64(), phase = r.u32(), deadline = r.u32(), projectorShield = r.finite();
   if (projectorWord > 2 ** 32 || phase > 3) return r.fail('invalid projector');
   const projector = projectorWord ? { item: projectorWord - 1, phase, deadline, shield: projectorShield } : undefined;
+  const dash = r.option(3, () => ({ window: { activeFrom: r.u32(), expiresAt: r.u32() }, aim: r.finite() }));
   return { kind: id.kind, seat: id.seat, word, actor: { presence, kit, level, kills, hp, maxHp, shield, maxShield, aim, sneak, viewLag,
     inventory, channel, respawnAt, transit, bot, aggression, ...(bleed ? { bleed } : {}), ...(burnt > 0 ? { burnt } : {}),
-    ...(bleedDrained > 0 ? { bleedDrained } : {}), ...(hitDamaged > 0 ? { hitDamaged } : {}), ...(projector ? { projector } : {}), deadlines, statuses } };
+    ...(bleedDrained > 0 ? { bleedDrained } : {}), ...(hitDamaged > 0 ? { hitDamaged } : {}), ...(projector ? { projector } : {}), ...(dash ? { dash } : {}), deadlines, statuses } };
 }
 // Keep the public decoded row's enumerable shape stable. Consumers that need the internal
 // building slot must read it directly or copy it explicitly, since spread and structuredClone omit it.
@@ -1164,6 +1168,7 @@ function getFact(r: Reader): Fact {
       case 33: return { kind: 'containerOpened', actor: r.actor(), container: r.u32() };
       case 34: return { kind: 'shieldCracked', actor: r.actor(), cell: r.u32() };
       case 35: return { kind: 'stunPulse', actor: r.actor(), cell: r.u32() };
+      case 36: return { kind: 'dashed', actor: r.actor() };
       default: return r.fail('unknown fact tag');
     }
   });

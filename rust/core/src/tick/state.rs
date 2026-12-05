@@ -111,6 +111,12 @@ impl Window {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dash {
+    pub window: Window,
+    pub aim: f64,
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Deadlines {
     pub skill_ready_at: Tick,
@@ -130,6 +136,7 @@ pub struct Actor {
     pub view_lag: Tick,
     pub inventory: Inventory,
     pub projector: Option<super::projector::Projector>,
+    pub dash: Option<Dash>,
     pub channel: Option<Channel>,
     pub respawn_at: Option<Tick>,
     pub transit: Option<Transit>,

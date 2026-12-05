@@ -43,6 +43,13 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 41: experimental contestant dash (#1587)
+
+Core actor rows carry the active dash window and locked aim direction (`ACTOR_STRIDE` 111), and
+equipment and effect tables append the Dash tool and effect. Presentation emits a dash burst
+effect on activation, and stored frames retain the dash state and effect for deterministic replay.
+The core adapter is 84 and the live wire is 27. The experiment uses `content-tools-4`.
+
 ## Schema 40: experimental contestant stun pulse (#1586)
 
 Equipment rows append the Stun pulse subtype. The pulse fact carries the caster and spent

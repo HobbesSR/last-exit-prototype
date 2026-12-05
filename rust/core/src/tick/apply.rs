@@ -241,6 +241,9 @@ pub enum Fact {
         actor: ActorId,
         cell: ItemId,
     },
+    Dashed {
+        actor: ActorId,
+    },
     /// `slots` is what remains at exit `exit` after this escape's slot, and `remaining` what remains over every
     /// exit, so each escape keeps its own counts through canonical event order.
     Escaped {
@@ -341,6 +344,7 @@ impl Fact {
             | Self::ContainerOpened { actor, .. }
             | Self::ShieldCracked { actor, .. }
             | Self::StunPulse { actor, .. }
+            | Self::Dashed { actor }
             | Self::Escaped { actor, .. }
             | Self::ChannelStarted { actor, .. }
             | Self::ChannelStopped { actor, .. }
@@ -889,6 +893,7 @@ pub(super) fn sync(
                 record.vitals.renew();
                 record.statuses.remove(&Status::Boost);
                 record.statuses.remove(&Status::Stun);
+                record.dash = None;
                 facts.push(Fact::Respawned { actor: id });
             }
             ActorArrival::Transit(destination) => {
