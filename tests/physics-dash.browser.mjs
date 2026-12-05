@@ -11,8 +11,14 @@ import { readArchive } from './helpers/recordings.js';
 
 const content = { ...structuredClone(contentById('content-tools-4')),
   roster: { contestants: ['Runner', 'Other'], gladiators: [] } };
+const wallX = 710;
 const makeMap = () => {
-  const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }] });
+  const { map } = arena({
+    cols: 12,
+    rows: 6,
+    spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }],
+    obstacles: [{ id: 'dash-wall', kind: 'ruin-wall', x: wallX, y: 200, w: 40, h: 200 }],
+  });
   map.containers = [{ id: 'dash-case', x: 540, y: 300, kind: 'starred-case', table: 'general', labels: ['tool'] }];
   return map;
 };
@@ -53,27 +59,50 @@ try {
   await page.keyboard.press('q');
   await page.waitForFunction(() => document.getElementById('skill')?.disabled === true);
   await page.waitForFunction(x => window.arenaDebug().me.x > x + 60, before.x);
+  const liveAfterFirst = await page.evaluate(() => ({
+    tick: window.arenaDebug().tick,
+    x: window.arenaDebug().me.x,
+    y: window.arenaDebug().me.y,
+  }));
+
+  // Wait for cooldown to finish, then dash again into the wall at wallX.
+  await page.waitForFunction(() => document.getElementById('skill-cd')?.textContent === 'READY', null, { timeout: 10000 });
+  await page.mouse.move(960, 400);
+  await page.keyboard.press('q');
+  await page.waitForFunction(() => document.getElementById('skill')?.disabled === true);
+  await page.waitForFunction(tick => window.arenaDebug().tick >= tick + 8, liveAfterFirst.tick);
+  const liveAfterBlocked = await page.evaluate(() => ({
+    tick: window.arenaDebug().tick,
+    x: window.arenaDebug().me.x,
+    y: window.arenaDebug().me.y,
+  }));
+  assert.ok(liveAfterBlocked.x < wallX, `blocked dash stops outside wall (${liveAfterBlocked.x} < ${wallX})`);
 
   await page.getByRole('button', { name: 'Replays', exact: true }).click();
   await page.getByRole('button', { name: 'End match & save replay' }).click();
   await page.waitForFunction(async id => (await fetch(`/api/replays/${id}`)).ok, id);
   const replay = readArchive(await readFile(path.join(replayDir, `${id}.json.gz`)));
   assert.equal(replay.contentId, 'content-tools-4');
-  const dashFrame = replay.frames.find(({ state }) => state.effects?.some(effect => effect.kind === 'dash'));
-  assert.ok(dashFrame, 'archive retains the dash effect');
+  const dashFrames = replay.frames.filter(({ state }) => state.effects?.some(effect => effect.kind === 'dash'));
+  assert.ok(dashFrames.length >= 2, 'archive retains both dash effects');
+
   await page.locator('#archive-dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Watch replay', exact: true }).click();
   await page.getByRole('button', { name: 'Pause replay', exact: true }).click();
-  await page.locator('#replay-seek').evaluate((input, tick) => {
-    input.value = String(tick);
-    input.dispatchEvent(new Event('input'));
-  }, dashFrame.state.tick);
-  await page.waitForFunction(
-    ({ tick, startX }) => window.arenaDebug().replay && window.arenaDebug().tick === tick && window.arenaDebug().me.x > startX + 20,
-    { tick: dashFrame.state.tick, startX: before.x },
-  );
+
+  for (const liveSample of [liveAfterFirst, liveAfterBlocked]) {
+    await page.locator('#replay-seek').evaluate((input, tick) => {
+      input.value = String(tick);
+      input.dispatchEvent(new Event('input'));
+    }, liveSample.tick);
+    await page.waitForFunction(tick => window.arenaDebug().replay && window.arenaDebug().tick === tick, liveSample.tick);
+    const replaySample = await page.evaluate(() => ({ x: window.arenaDebug().me.x, y: window.arenaDebug().me.y }));
+    assert.equal(replaySample.x, liveSample.x, `replay X matches live X at tick ${liveSample.tick}`);
+    assert.equal(replaySample.y, liveSample.y, `replay Y matches live Y at tick ${liveSample.tick}`);
+  }
+
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, checks: ['starred case pickup', 'tool HUD', 'dash movement', 'cooldown', 'archive replay'] }));
+  console.log(JSON.stringify({ passed: true, checks: ['starred case pickup', 'tool HUD', 'dash movement', 'cooldown', 'blocked wall', 'archive replay exact match'] }));
 } finally {
   await browser.close();
   await server.close();

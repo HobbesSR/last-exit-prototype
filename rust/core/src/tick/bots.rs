@@ -910,8 +910,13 @@ fn intent(
             && !equipment.kit_start
             && move_len > 0.0
         {
+            let dash_distance = movement::DASH_SPEED * (f64::from(movement::DASH_DURATION) / 20.0);
             let (dir_x, dir_y) = (dx / move_len, dy / move_len);
-            let clear = ctx.line(pos, [pos[0] + dir_x * 120.0, pos[1] + dir_y * 120.0]);
+            let target = [
+                pos[0] + dir_x * dash_distance,
+                pos[1] + dir_y * dash_distance,
+            ];
+            let clear = ctx.swept_clear(Some(id), pos, target, clearance(id));
             let retreat = threatened && actor.vitals.health.current < actor.vitals.health.max * 0.5;
             let rush_wall = pos[0] < ctx.wall() + 200.0 && dir_x > 0.3;
             let close_in = nearest.is_some_and(|(_, at, d)| {
@@ -921,6 +926,7 @@ fn intent(
             });
             if clear && (retreat || rush_wall || close_in) {
                 input.aim = Some(atan2(dy, dx));
+                input.attack = false;
                 input.skill = true;
             }
         }
@@ -2033,6 +2039,85 @@ mod tests {
         assert!(
             inputs[0].skill,
             "contestant bot activates dash when rushing ahead of hazard wall on a clear line"
+        );
+    }
+
+    #[test]
+    fn contestant_bot_skips_dash_through_window_and_suppresses_shot_when_retreating_with_dash() {
+        let (bot, enemy) = (
+            contestant(0),
+            ActorId {
+                kind: ActorKind::Gladiator,
+                seat: 0,
+            },
+        );
+        let setup_bot = |scenario: &mut Scenario, hp: f64| {
+            scenario.state.hazard_x = Some(250.0);
+            scenario.state.exits.push(Extraction {
+                position: [500.0, 200.0],
+                slots: 1,
+            });
+            let mut actor = record(true);
+            actor.vitals.health.current = hp;
+            actor.inventory.slots[0] = Some(CarriedItem {
+                id: ItemId(101),
+                lineage: ItemId(101),
+                equipment: Equipment {
+                    kind: EquipmentKind::Cell {
+                        charge: 1,
+                        capacity: 1,
+                    },
+                    quality: 1,
+                },
+            });
+            actor.inventory.slots[inventory::TOOL_SLOT] = Some(CarriedItem {
+                id: ItemId(100),
+                lineage: ItemId(100),
+                equipment: Equipment {
+                    kind: EquipmentKind::Tool {
+                        kind: ToolKind::Dash,
+                    },
+                    quality: 1,
+                },
+            });
+            place(scenario, bot, [300.0, 200.0], actor);
+        };
+
+        // Window (see-through obstacle) across the dash path blocks swept_clear even though sight is clear.
+        let (blocked_inputs, _) = plan(
+            &Combat::default(),
+            &[(bot, true, true)],
+            false,
+            1,
+            |scenario| {
+                setup_bot(scenario, 100.0);
+                scenario.static_box(1, [350.0, 150.0, 16.0, 100.0], true);
+            },
+            |_| {},
+        );
+        assert!(
+            !blocked_inputs[0].skill,
+            "see-through window blocks dash traversability"
+        );
+
+        // When retreating with dash, shot is suppressed so the bot does not fire in its dash direction.
+        let (retreat_inputs, _) = plan(
+            &Combat::default(),
+            &[(bot, true, true), (enemy, false, true)],
+            false,
+            1,
+            |scenario| {
+                setup_bot(scenario, 30.0);
+                let mut glad = record(false);
+                glad.kit = Some(Kit::Warden);
+                place(scenario, enemy, [340.0, 200.0], glad);
+            },
+            |_| {},
+        );
+        assert!(retreat_inputs[0].skill, "hurt bot dashes to retreat");
+        assert!(
+            !retreat_inputs[0].attack,
+            "dash activation suppresses firing along the overridden aim"
         );
     }
 }
