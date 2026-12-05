@@ -163,6 +163,7 @@ pub(super) fn bleeding_badly(vitals: &Vitals) -> bool {
 pub(super) struct EquipmentIntent {
     pub input: Input,
     pub cell: Option<u32>,
+    pub cell_chargeable: bool,
     inventory: Inventory,
     selected: Option<u8>,
     hp: f64,
@@ -181,6 +182,7 @@ impl EquipmentIntent {
         let mut view = Self {
             input: Input::default(),
             cell: None,
+            cell_chargeable: false,
             inventory: actor.inventory,
             selected: None,
             hp: after_bleed(&actor.vitals),
@@ -194,12 +196,20 @@ impl EquipmentIntent {
         } else {
             actor.vitals.health.short()
         };
-        view.cell = actor
-            .inventory
-            .slots
-            .iter()
-            .flatten()
-            .find_map(|item| cell_charge(item.equipment.kind));
+        if let Some((charge, capacity)) =
+            actor
+                .inventory
+                .slots
+                .iter()
+                .flatten()
+                .find_map(|item| match item.equipment.kind {
+                    EquipmentKind::Cell { charge, capacity } => Some((charge, capacity)),
+                    _ => None,
+                })
+        {
+            view.cell = Some(charge);
+            view.cell_chargeable = charge < ctx.rules.items.catalogue.cell_capacity(capacity);
+        }
         if !has_inventory {
             return view;
         }
@@ -280,14 +290,6 @@ impl EquipmentIntent {
             matches!(held.equipment.kind, EquipmentKind::Firearm { rounds, .. } if (rounds == 0 || no_enemy)
                 && reloadable(ctx, &actor.inventory, held.equipment))
         })
-    }
-}
-
-fn cell_charge(kind: EquipmentKind) -> Option<u32> {
-    if let EquipmentKind::Cell { charge } = kind {
-        Some(charge)
-    } else {
-        None
     }
 }
 

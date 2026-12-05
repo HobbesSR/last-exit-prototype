@@ -101,7 +101,10 @@ mod tests {
         inventory.slots[0] = carried(
             1,
             Equipment {
-                kind: EquipmentKind::Cell { charge: 1 },
+                kind: EquipmentKind::Cell {
+                    charge: 1,
+                    capacity: 0,
+                },
                 quality: 1,
             },
         );

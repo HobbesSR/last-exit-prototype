@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { contentById } from '../shared/simulation/content.ts';
+import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import { rollLoot } from '../shared/simulation/loot-tables.ts';
+import { arena } from './helpers/arena.js';
+import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
+import { readArchive } from './helpers/recordings.js';
+
+const content = { ...structuredClone(contentById('content-tools-2')),
+  roster: { contestants: ['Runner', 'Other'], gladiators: [] } };
+const makeMap = () => {
+  const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }],
+    items: [{ id: 'battery', kind: 'cell', x: 500, y: 300, charge: 2, capacity: 2 }],
+    traps: [685, 845].map((x, index) => ({ id: `mine-${index}`, kind: 'mine', x, y: 300, heading: 0 })) });
+  map.containers = [{ id: 'projector-case', x: 540, y: 300, kind: 'starred-case', table: 'general', labels: ['tool'] }];
+  return map;
+};
+const map = makeMap();
+let seed = 4218;
+while (rollLoot(itemCatalogue(content), map, seed, map.containers[0])?.id !== 'shield-projector') seed++;
+
+const replayDir = await mkdtemp(path.join(tmpdir(), 'last-exit-shield-projector-'));
+const { server, base, browser } = await serveWithBrowser({ replayDir, roomThreads: false,
+  content: () => structuredClone(content), generateMap: makeMap });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  collectBrowserErrors(page, errors);
+  await page.goto(`${base}/?seed=${seed}`);
+  const start = page.getByRole('button', { name: 'Start match', exact: true });
+  await start.waitFor();
+  const id = new URL(page.url()).searchParams.get('room');
+  const room = server.rooms.get(id);
+  await room.ready;
+  const player = room.game.players.find(p => !p.bot);
+  Object.assign(player, { x: 500, y: 300 });
+  await start.click();
+  const state = (phase, timeout = 10000) => page.waitForFunction(
+    phase => window.arenaDebug().me?.projector?.state === phase, phase, { timeout }).catch(async error => {
+    const actual = await page.evaluate(() => ({ me: window.arenaDebug().me, skill: document.getElementById('skill-cd').textContent }));
+    throw new Error(`Expected projector ${phase}: ${JSON.stringify({ ...actual, authority: room.match.frame().players.map(p => p.projector) })}`, { cause: error });
+  });
+  const battery = page.locator('.cell-pips');
+  await page.waitForFunction(() => window.arenaDebug().caseHint && document.getElementById('interact-label').textContent === 'OPEN', null, { timeout: 8000 })
+    .catch(async error => {
+      const { phase, me, caseHint } = await page.evaluate(() => window.arenaDebug());
+      throw new Error(JSON.stringify({ phase, me, caseHint, errors }), { cause: error });
+    });
+  assert.equal(await battery.locator('i.filled').count(), 2);
+  await page.keyboard.press('e');
+  await state('charging');
+  await state('active');
+  assert.match(await page.locator('#skill-cd').textContent(), /^ACTIVE /);
+  assert.equal(await page.locator('#skill').isDisabled(), true);
+
+  // Cross the mine lane from the other side of the case so its collision does not block the input.
+  room.match.teleport(player.id, 625, 300);
+  await page.waitForFunction(() => window.arenaDebug().me?.x > 600);
+  await page.keyboard.down('d');
+  try {
+    await state('recovering');
+    await page.waitForFunction(() => document.getElementById('event-feed').textContent.includes('shield cracked'));
+  } finally { await page.keyboard.up('d'); }
+  assert.equal(await battery.locator('i').count(), 2);
+  assert.equal(await battery.locator('i.filled').count(), 1);
+  assert.match(await page.locator('#event-feed').textContent(), /battery charge.*escape/);
+  await state('active');
+
+  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await page.getByRole('button', { name: 'End match & save replay' }).click();
+  await page.waitForFunction(async id => (await fetch(`/api/replays/${id}`)).ok, id);
+  const replay = readArchive(await readFile(path.join(replayDir, `${id}.json.gz`)));
+  assert.equal(replay.contentId, 'content-tools-2');
+  const cracked = replay.frames.find(({ state }) => state.events?.some(event => event.kind === 'shield_cracked'));
+  assert.ok(cracked, 'archive retains the crack');
+  assert.ok(cracked.state.players.some(player => player.projector?.state === 'charging'
+    && player.inventory.some(item => item?.kind === 'cell' && item.charge === 1 && item.capacity === 2)));
+  await page.locator('#archive-dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Watch replay', exact: true }).click();
+  await page.getByRole('button', { name: 'Pause replay', exact: true }).click();
+  await page.locator('#replay-seek').evaluate((input, tick) => {
+    input.value = String(tick);
+    input.dispatchEvent(new Event('input'));
+  }, cracked.state.tick);
+  await page.waitForFunction(() => window.arenaDebug().replay
+    && document.getElementById('event-feed').textContent.includes('shield cracked'));
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ passed: true, checks: ['starred case pickup', 'passive HUD', 'partial damage', 'battery pips', 'crack feedback', 'archive replay'] }));
+} finally {
+  await browser.close();
+  await server.close();
+  await rm(replayDir, { recursive: true, force: true });
+}

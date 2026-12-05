@@ -136,7 +136,7 @@ fn a_burn_elimination_credits_the_burn_s_source() {
         )],
         ..TestEffects::default()
     };
-    let (deaths, _) = apply::merge(&mut state, 9, 1, None, &mut effects);
+    let (deaths, _) = apply::merge(&mut state, 9, 1, None, None, &mut effects);
     assert_eq!(deaths.len(), 1);
     assert_eq!(deaths[0].hitters, BTreeSet::from([Entity::Trap(TRAP)]));
 }

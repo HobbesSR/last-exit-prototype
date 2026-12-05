@@ -842,9 +842,7 @@ fn intent(
     // Whether E here would start a channel at a charger or an exit, within the given reaches.
     let channel_in_reach = |charger: f64, exit: f64| {
         contestant
-            && (equipment
-                .cell
-                .is_some_and(|charge| charge < ctx.rules.items.catalogue.battery_capacity())
+            && (equipment.cell_chargeable
                 && ctx.view.state.stations.values().any(|s| {
                     s.kind == StationKind::Charging
                         && distance(pos, s.position) < charger
@@ -1142,6 +1140,7 @@ mod tests {
                     bot: true,
                     aggression: None,
                     deadlines: Deadlines::default(),
+                    projector: None,
                     statuses: BTreeMap::new(),
                 },
             );
@@ -1275,7 +1274,10 @@ mod tests {
                 id: cell,
                 lineage: cell,
                 equipment: Equipment {
-                    kind: EquipmentKind::Cell { charge: 100 },
+                    kind: EquipmentKind::Cell {
+                        charge: 100,
+                        capacity: 0,
+                    },
                     quality: 1,
                 },
             });
@@ -1297,6 +1299,7 @@ mod tests {
                     bot: true,
                     aggression: None,
                     deadlines: Deadlines::default(),
+                    projector: None,
                     statuses: BTreeMap::new(),
                 },
             );
@@ -1424,6 +1427,7 @@ mod tests {
                 bot: true,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                projector: None,
                 statuses: BTreeMap::new(),
                 kills: 0,
             },
@@ -1445,6 +1449,7 @@ mod tests {
                 bot: false,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                projector: None,
                 statuses: BTreeMap::new(),
                 kills: 0,
             },
@@ -1558,6 +1563,7 @@ mod tests {
                 bot,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                projector: None,
                 statuses: BTreeMap::new(),
             };
             let body = |x: f64| BodySpec {
@@ -1580,7 +1586,10 @@ mod tests {
                 id: cell,
                 lineage: cell,
                 equipment: Equipment {
-                    kind: EquipmentKind::Cell { charge: 1 },
+                    kind: EquipmentKind::Cell {
+                        charge: 1,
+                        capacity: 0,
+                    },
                     quality: 1,
                 },
             });
@@ -1657,6 +1666,7 @@ mod tests {
             bot,
             aggression: None,
             deadlines: Deadlines::default(),
+            projector: None,
             statuses: BTreeMap::new(),
         }
     }

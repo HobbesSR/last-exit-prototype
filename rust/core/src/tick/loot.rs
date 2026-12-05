@@ -86,20 +86,30 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
                 item.tier,
             ))
         }
-        ItemTuning::Battery { .. } => Some(equipment(EquipmentKind::Cell { charge: 0 }, 1)),
+        ItemTuning::Battery { capacity } => Some(equipment(
+            EquipmentKind::Cell {
+                charge: 0,
+                capacity: if id != "cell" || catalogue.get("shield-projector").is_some() {
+                    *capacity
+                } else {
+                    0
+                },
+            },
+            1,
+        )),
         ItemTuning::Consumable(_) => {
             let kind = [Utility::Medkit, Utility::Shield]
                 .into_iter()
                 .find(|kind| kind.definition_id() == id)?;
             Some(equipment(EquipmentKind::Stack { kind, count: 1 }, 1))
         }
-        ItemTuning::Tool if id == "grappling-hook" => Some(equipment(
-            EquipmentKind::Tool {
-                kind: super::ToolKind::GrapplingHook,
-            },
-            1,
-        )),
-        ItemTuning::Tool => None,
+        ItemTuning::Tool => [
+            super::ToolKind::GrapplingHook,
+            super::ToolKind::ShieldProjector,
+        ]
+        .into_iter()
+        .find(|kind| kind.definition_id() == id)
+        .map(|kind| equipment(EquipmentKind::Tool { kind }, 1)),
         ItemTuning::Cure => Some(Loot::Bandage),
         ItemTuning::Ammo { family, count } => Some(Loot::Ammo {
             family: *family,

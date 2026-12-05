@@ -43,6 +43,14 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 39: experimental shield projector and battery capacities (#1585)
+
+Core actor rows carry the equipped projector's item ID, phase, recovery deadline and charge level.
+Core equipment rows carry each experimental battery's own capacity, and a crack fact identifies the spent
+battery. Stored frames retain the projector state and crack events for replay. Live snapshots expose the
+projector status and crack feedback to the owner. The core adapter is 82 and the live wire is 25.
+The experiment uses `content-tools-2`.
+
 ## Schema 38: experimental contestant grappling hook (#1582)
 
 Core equipment rows add a tool variant. Hook rows add contestant flight and fixed-anchor phases, and the release event can report a snap. Stored frame and live item records carry a tool subtype, and hook presentation can mark an anchored end point so the viewer can draw the rope and suspend local movement prediction while pulled. The new item and phase tags append to the existing tables. The core adapter is 81 and the live wire 24. The feature is opt-in under `content-tools-1`.

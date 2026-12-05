@@ -112,7 +112,7 @@ export type WeaponType = 'pistol' | 'rifle' | 'shotgun' | 'smg';
 export type WeaponTable<T> = Record<Exclude<WeaponType, 'smg'>, T> & { smg?: T };
 /** `bandage` lies on the ground only: a bleeding contestant consumes it where it lies (#1558). */
 export type ItemKind = 'weapon' | 'med' | 'shield' | 'cell' | 'access' | 'ammo' | 'bandage' | 'tool';
-export type ToolKind = 'grappling-hook';
+export type ToolKind = 'grappling-hook' | 'shield-projector';
 /** L2 reserve rounds (14 "Reloading"); a weapon draws from exactly one family. */
 export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med' | 'shield';
@@ -340,6 +340,7 @@ export interface WeaponItem<I extends ItemKey = ItemId> extends ItemIdentity<I> 
 export interface CellItem<I extends ItemKey = ItemId> extends ItemIdentity<I> {
   kind: 'cell';
   charge: Tick;
+  capacity?: number | undefined;
 }
 export interface StackItem<I extends ItemKey = ItemId> extends ItemIdentity<I> {
   kind: StackKind;
@@ -368,6 +369,7 @@ export interface GroundItem<I extends ItemKey = ItemId> extends ItemIdentity<I> 
   weaponType?: WeaponType | undefined;
   ammo?: number | undefined;
   charge?: Tick | undefined;
+  capacity?: number | undefined;
   /** Rounds in a `weapon`'s magazine is `ammo`; an `ammo` pickup holds `count` rounds of `family`. */
   count?: number | undefined;
   family?: AmmoFamily | undefined;
@@ -786,6 +788,7 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   hp: number;
   maxHp: number;
   shield: number;
+  projector?: { state: 'unpowered' | 'charging' | 'active' | 'recovering'; shield: number; capacity: number } | undefined;
   /** Access charges held, spent on locked doors. */
   keys: number;
   /** Renderer weapon index: 0 for none, otherwise the `WEAPONS` key order plus one. */
@@ -941,6 +944,7 @@ export interface EventParticipant { playerIdx: PlayerIdx; name: string; }
 export type GameEventPayload =
   | { kind: 'pod_powered'; actor: EventParticipant; slotsRemaining: number }
   | { kind: 'cell_charged'; actor: EventParticipant }
+  | { kind: 'shield_cracked'; actor: EventParticipant; cell: number }
   | { kind: 'eliminated'; target: EventParticipant; source?: EventParticipant }
   | { kind: 'respawned'; actor: EventParticipant }
   | { kind: 'match_finished' };

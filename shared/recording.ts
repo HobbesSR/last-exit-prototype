@@ -35,7 +35,7 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * adds cumulative `bleedDrained` and `hitDamaged` to the core's state and a player's stored record. Schema 38 (#1582)
  * adds contestant tool identity to item records and anchored grapple endpoints to stored frames.
  */
-export const SCHEMA = 38;
+export const SCHEMA = 39;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**

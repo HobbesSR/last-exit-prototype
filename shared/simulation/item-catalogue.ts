@@ -8,7 +8,7 @@ type WeaponDefinition = ItemMetadata & {
 };
 
 export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
-  | { kind: 'battery'; id: 'cell'; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
+  | { kind: 'battery'; id: string; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
   | { kind: 'consumable'; id: 'medkit' | 'shield'; amount: number; stackCapacity: number; cooldown: number }
   | { kind: 'tool'; id: string }
   /** A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed. */
@@ -30,6 +30,9 @@ const BASE_ITEMS = {
   'ammo-automatic': { kind: 'ammo', id: 'ammo-automatic', tier: 1, labels: ['ammo'], family: 'automatic', count: 30 },
   'ammo-shotgun': { kind: 'ammo', id: 'ammo-shotgun', tier: 1, labels: ['ammo'], family: 'shotgun', count: 6 },
   cell: { kind: 'battery', id: 'cell', tier: 1, labels: ['battery'], capacity: 1 },
+  'cell-2': { kind: 'battery', id: 'cell-2', tier: 2, labels: ['battery'], capacity: 2 },
+  'cell-3': { kind: 'battery', id: 'cell-3', tier: 3, labels: ['battery'], capacity: 3 },
+  'shield-projector': { kind: 'tool', id: 'shield-projector', tier: 3, labels: ['tool'] },
   medkit: { kind: 'consumable', id: 'medkit', tier: 1, labels: ['consumable', 'health'], amount: 40, stackCapacity: 3, cooldown: 20 },
   bandage: { kind: 'cure', id: 'bandage', tier: 1, labels: ['consumable', 'health'] },
   shield: { kind: 'consumable', id: 'shield', tier: 1, labels: ['consumable', 'shield'], amount: 30, stackCapacity: 3, cooldown: 20 },

@@ -129,6 +129,7 @@ pub struct Actor {
     pub sneak: bool,
     pub view_lag: Tick,
     pub inventory: Inventory,
+    pub projector: Option<super::projector::Projector>,
     pub channel: Option<Channel>,
     pub respawn_at: Option<Tick>,
     pub transit: Option<Transit>,

@@ -69,7 +69,13 @@ fn full_actor() -> Actor {
                     count: 2,
                 },
             ),
-            carried(5, EquipmentKind::Cell { charge: 40 }),
+            carried(
+                5,
+                EquipmentKind::Cell {
+                    charge: 40,
+                    capacity: 0,
+                },
+            ),
             None,
             carried(
                 7,
@@ -898,8 +904,13 @@ fn busy_scenario() -> (Scenario, GateId) {
         scenario.body(BodyId::Actor(id), body(x));
     }
     let cell = ItemId(40);
-    scenario.state.actors.get_mut(&A).unwrap().inventory.slots[0] =
-        carried(cell.0, EquipmentKind::Cell { charge: 100 });
+    scenario.state.actors.get_mut(&A).unwrap().inventory.slots[0] = carried(
+        cell.0,
+        EquipmentKind::Cell {
+            charge: 100,
+            capacity: 0,
+        },
+    );
     let gate = GateId(0);
     scenario.state.gates.insert(
         gate,

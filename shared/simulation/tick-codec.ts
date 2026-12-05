@@ -26,8 +26,8 @@ export type Utility = 'medkit' | 'shield';
 export type EquipmentKind =
   | { kind: 'firearm'; weapon: WeaponKind; rounds: number }
   | { kind: 'stack'; utility: Utility; count: number }
-  | { kind: 'cell'; charge: number }
-  | { kind: 'tool'; tool: 'grappling-hook' };
+  | { kind: 'cell'; charge: number; capacity?: number }
+  | { kind: 'tool'; tool: 'grappling-hook' | 'shield-projector' };
 export interface Equipment { kind: EquipmentKind; quality: number }
 export interface CarriedItem { id: number; lineage: number; equipment: Equipment }
 export type Loot =
@@ -84,6 +84,7 @@ export interface Actor {
   bleedDrained?: number;
   /** Cumulative health lost to hits/hazards after shield absorption (#1572). Present only when positive. */
   hitDamaged?: number;
+  projector?: { item: number; phase: number; deadline: number; shield: number };
   deadlines: Deadlines;
   /** Only the statuses that have a window. */
   statuses: Partial<Record<Status, Window>>;
@@ -251,6 +252,7 @@ export type Fact =
   | { kind: 'channelStarted'; actor: number; target: ChannelTarget }
   | { kind: 'channelStopped'; actor: number; target: ChannelTarget }
   | { kind: 'cellCharged'; actor: number; station: number }
+  | { kind: 'shieldCracked'; actor: number; cell: number }
   | { kind: 'containerOpened'; actor: number; container: number }
   | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
   | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean }
@@ -432,7 +434,7 @@ export const SLOT_COUNT = 6;
 export const EQUIPMENT_WORDS = 4;
 export const INVENTORY_WORDS = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
-export const ACTOR_STRIDE = 103;
+export const ACTOR_STRIDE = 107;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 export const PROJECTILE_STRIDE = 11;
 export const BLOOD_STRIDE = 8;
@@ -537,7 +539,7 @@ function putEquipment(w: Writer, e: Equipment): void {
   const k = e.kind;
   if (k.kind === 'firearm') { w.u32(0); w.pick(WEAPONS, k.weapon, 'weapon'); w.u32(k.rounds); }
   else if (k.kind === 'stack') { w.u32(1); w.pick(UTILITIES, k.utility, 'utility'); w.u32(k.count); }
-  else if (k.kind === 'cell') { w.u32(2); w.u32(k.charge); w.u32(0); }
+  else if (k.kind === 'cell') { w.u32(2); w.u32(k.charge); w.u32(k.capacity ?? 0); }
   else { w.u32(3); w.pick(TOOL_KINDS, k.tool, 'tool'); w.u32(0); }
   w.u32(e.quality);
 }
@@ -577,6 +579,8 @@ function putActor(w: Writer, entry: ActorEntry): void {
   w.raw(a.burnt ?? 0, a.bleedDrained ?? 0, a.hitDamaged ?? 0);
   w.u32(a.deadlines.skillReadyAt); w.u32(a.deadlines.weaponReadyAt); w.u32(a.deadlines.transitReadyAt);
   for (const status of STATUSES) w.option(2, a.statuses[status], win => { w.u32(win.activeFrom); w.u32(win.expiresAt); });
+  w.raw(a.projector ? a.projector.item + 1 : 0);
+  w.u32(a.projector?.phase ?? 0); w.u32(a.projector?.deadline ?? 0); w.raw(a.projector?.shield ?? 0);
   if (w.length - start !== ACTOR_STRIDE) bad('actor width');
 }
 function putItem(w: Writer, id: number, item: GroundItem): void {
@@ -955,7 +959,7 @@ function getEquipment(r: Reader): Equipment {
   let kind: EquipmentKind;
   if (tag === 0) kind = { kind: 'firearm', weapon: r.pick(WEAPONS), rounds: r.u32() };
   else if (tag === 1) kind = { kind: 'stack', utility: r.pick(UTILITIES), count: r.u32() };
-  else if (tag === 2) { kind = { kind: 'cell', charge: r.u32() }; r.skip(1); }
+  else if (tag === 2) { const charge = r.u32(), capacity = r.u32(); kind = { kind: 'cell', charge, ...(capacity ? { capacity } : {}) }; }
   else if (tag === 3) { kind = { kind: 'tool', tool: r.pick(TOOL_KINDS) }; r.skip(1); }
   else return r.fail('unknown equipment tag');
   return { kind, quality: r.u32() };
@@ -996,9 +1000,12 @@ function getActor(r: Reader): ActorEntry {
     const win = r.option(2, () => ({ activeFrom: r.u32(), expiresAt: r.u32() }));
     if (win) statuses[status] = win;
   }
+  const projectorWord = r.u64(), phase = r.u32(), deadline = r.u32(), projectorShield = r.finite();
+  if (projectorWord > 2 ** 32 || phase > 3) return r.fail('invalid projector');
+  const projector = projectorWord ? { item: projectorWord - 1, phase, deadline, shield: projectorShield } : undefined;
   return { kind: id.kind, seat: id.seat, word, actor: { presence, kit, level, kills, hp, maxHp, shield, maxShield, aim, sneak, viewLag,
     inventory, channel, respawnAt, transit, bot, aggression, ...(bleed ? { bleed } : {}), ...(burnt > 0 ? { burnt } : {}),
-    ...(bleedDrained > 0 ? { bleedDrained } : {}), ...(hitDamaged > 0 ? { hitDamaged } : {}), deadlines, statuses } };
+    ...(bleedDrained > 0 ? { bleedDrained } : {}), ...(hitDamaged > 0 ? { hitDamaged } : {}), ...(projector ? { projector } : {}), deadlines, statuses } };
 }
 // Keep the public decoded row's enumerable shape stable. Consumers that need the internal
 // building slot must read it directly or copy it explicitly, since spread and structuredClone omit it.
@@ -1154,6 +1161,7 @@ function getFact(r: Reader): Fact {
       case 31: return { kind: 'contact', substep: r.u32(), a: r.body(), b: r.body(), contact: r.pick(CONTACTS) };
       case 32: return { kind: 'finished' };
       case 33: return { kind: 'containerOpened', actor: r.actor(), container: r.u32() };
+      case 34: return { kind: 'shieldCracked', actor: r.actor(), cell: r.u32() };
       default: return r.fail('unknown fact tag');
     }
   });

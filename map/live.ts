@@ -186,7 +186,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     context.place(spot.x, spot.y, itemKind, {
       tier: rolled.tier,
       ...(rolled.kind === 'weapon' ? { weaponType: rolled.weaponType, ...(rolled.tier > 1 ? { quality: rolled.tier } : {}) } : {}),
-      ...(rolled.kind === 'battery' ? { charge: 0 } : {}),
+      ...(rolled.kind === 'battery' ? { charge: 0, ...(content.itemIds?.includes('cell-2') ? { capacity: rolled.capacity } : {}) } : {}),
       ...(rolled.kind === 'ammo' ? { family: rolled.family, count: rolled.count } : {}),
       ...(spot.buildingId ? { buildingId: spot.buildingId } : {}),
       ...(spot.nodeId ? { nodeId: spot.nodeId } : {}),

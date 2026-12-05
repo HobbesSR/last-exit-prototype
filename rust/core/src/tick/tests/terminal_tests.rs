@@ -25,7 +25,10 @@ fn charged_cell(scenario: &mut Scenario, actor: ActorId, id: u32) -> ItemId {
         id,
         lineage: id,
         equipment: Equipment {
-            kind: EquipmentKind::Cell { charge: 100 },
+            kind: EquipmentKind::Cell {
+                charge: 100,
+                capacity: 0,
+            },
             quality: 1,
         },
     });

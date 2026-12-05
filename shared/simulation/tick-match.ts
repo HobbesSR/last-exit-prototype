@@ -105,7 +105,7 @@ function weapon(s: Game, item: { weaponType?: WeaponType | undefined; ammo?: num
 function equipmentOf(s: Game, item: InventoryItem): Equipment {
   const quality = item.quality ?? 1;
   if (item.kind === 'weapon') return weapon(s, item, quality);
-  if (item.kind === 'cell') return { quality, kind: { kind: 'cell', charge: item.charge } };
+  if (item.kind === 'cell') return { quality, kind: { kind: 'cell', charge: item.charge, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } };
   if (item.kind === 'tool') return { quality, kind: { kind: 'tool', tool: item.tool } };
   return { quality, kind: { kind: 'stack', utility: item.kind === 'med' ? 'medkit' : 'shield', count: item.count } };
 }
@@ -119,9 +119,9 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
       if (item.family === undefined || item.count === undefined) refuse(`ground ammo ${item.id} lacks its family or count`);
       return { kind: 'ammo', family: item.family, count: item.count };
     case 'weapon': return { kind: 'equipment', equipment: weapon(s, item, quality) };
-    case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: 'cell', charge: item.charge ?? 0 } } };
+    case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: 'cell', charge: item.charge ?? 0, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } } };
     case 'tool':
-      if (item.tool !== 'grappling-hook') refuse(`ground tool ${item.id} lacks a valid tool kind`);
+      if (item.tool !== 'grappling-hook' && item.tool !== 'shield-projector') refuse(`ground tool ${item.id} lacks a valid tool kind`);
       return { kind: 'equipment', equipment: { quality, kind: { kind: 'tool', tool: item.tool } } };
     case 'med': case 'shield':
       return { kind: 'equipment', equipment: { quality, kind: { kind: 'stack', utility: item.kind === 'med' ? 'medkit' : 'shield', count: item.count ?? 1 } } };

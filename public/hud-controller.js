@@ -249,6 +249,7 @@ export function createHUDController(actions) {
       setHidden($('equipment-slots'), gladiator || !isPlay);
       const hasTool = me.inventory?.[TOOL_SLOT]?.kind === 'tool';
       setHidden($('skill'), !gladiator && !hasTool);
+      const passiveProjector = hasTool && me.inventory[TOOL_SLOT].tool === 'shield-projector';
       const slotCount = me.inventory?.length ?? SLOT_COUNT;
       let toolName = 'Tool';
       for (const button of $('equipment-slots').children) {
@@ -262,7 +263,8 @@ export function createHUDController(actions) {
         const itemKey = display.key + (toolSlot ? ':tool' : '');
         if (button.dataset.item !== itemKey) {
           const pips = display.tier ? '<span class="slot-tier-pips" aria-hidden="true">' + '<i></i>'.repeat(display.tier.tier) + '</span>' : '';
-          button.innerHTML = '<span class="slot-number">' + (toolSlot ? 'Q' : index + 1) + '</span>' + display.glyph + pips + '<span class="slot-count">' + display.count + '</span>';
+          const cellPips = display.capacity ? '<span class="cell-pips" aria-hidden="true">' + Array.from({ length: display.capacity }, (_, i) => `<i class="${i < item.charge ? 'filled' : ''}"></i>`).join('') + '</span>' : '';
+          button.innerHTML = '<span class="slot-number">' + (toolSlot ? passiveProjector ? 'PASSIVE' : 'Q' : index + 1) + '</span>' + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>';
           if (display.tier) button.style.setProperty('--weapon-tier-colour', display.tier.colour);
           else button.style.removeProperty('--weapon-tier-colour');
           button.dataset.item = itemKey;
@@ -272,9 +274,9 @@ export function createHUDController(actions) {
         button.dataset.occupied = String(!!item);
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
         
-        const slotLabel = toolSlot ? 'Tool slot (Q)' : 'Slot ' + (index + 1);
+        const slotLabel = toolSlot ? passiveProjector ? 'Passive tool slot' : 'Tool slot (Q)' : 'Slot ' + (index + 1);
         const tierLabel = display.tier ? ' · Tier ' + display.tier.tier : '';
-        const ariaLabel = slotLabel + ': ' + display.name + (display.count ? ' ' + display.count : '') + tierLabel;
+        const ariaLabel = slotLabel + ': ' + display.name + (display.capacity ? ` ${item.charge} of ${display.capacity} charges` : display.count ? ' ' + display.count : '') + tierLabel;
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
         
         const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : '');
@@ -339,14 +341,16 @@ export function createHUDController(actions) {
       setText($('weapon'), gladiator ? me.level : me.weapon);
       
       const skillName = gladiator ? kitSkill(me.kit, presentation) : hasTool ? toolName : kitSkill(null);
-      const skillTip = `${skillName} (Q)`;
+      const skillTip = passiveProjector ? `${skillName} - passive` : `${skillName} (Q)`;
       if ($('skill').dataset.tip !== skillTip) $('skill').dataset.tip = skillTip;
       
-      setText($('skill-cd'), state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
+      const projector = passiveProjector ? me.projector : null;
+      const projectorStatus = projector ? `${projector.state.toUpperCase()} ${Number(projector.shield.toFixed(1))}/${Number(projector.capacity.toFixed(1))}` : 'PASSIVE';
+      setText($('skill-cd'), passiveProjector ? projectorStatus : state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
       $('skill').classList.toggle('active', me.boost > 0 || me.cloak > 0);
       
       // A hook in flight or pulling is released by the same skill, so cooldown alone does not disable it.
-      const skillDisabled = me.cooldown > 0 && !state.hookActive || me.status !== 'active';
+      const skillDisabled = passiveProjector || me.cooldown > 0 && !state.hookActive || me.status !== 'active';
       if ($('skill').disabled !== skillDisabled) $('skill').disabled = skillDisabled;
       
       setText($('interact-label'), gladiator ? (me.railCd ? `${(me.railCd / rate).toFixed(1)}s` : 'RAIL') : 'USE');

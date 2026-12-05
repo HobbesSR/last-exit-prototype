@@ -38,7 +38,10 @@ fn the_change_list_carries_only_what_changed_and_escapes_are_removals() {
         id: cell,
         lineage: cell,
         equipment: Equipment {
-            kind: EquipmentKind::Cell { charge: 100 },
+            kind: EquipmentKind::Cell {
+                charge: 100,
+                capacity: 0,
+            },
             quality: 1,
         },
     });
@@ -117,7 +120,10 @@ fn death_drops_are_placed_and_the_dead_are_removed() {
         id: dropped,
         lineage: dropped,
         equipment: Equipment {
-            kind: EquipmentKind::Cell { charge: 80 },
+            kind: EquipmentKind::Cell {
+                charge: 80,
+                capacity: 0,
+            },
             quality: 1,
         },
     });

@@ -455,6 +455,7 @@ mod tests {
             bot: false,
             aggression: None,
             deadlines: Default::default(),
+            projector: None,
             statuses: BTreeMap::new(),
         }
     }

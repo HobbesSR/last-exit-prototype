@@ -335,7 +335,10 @@ fn a_bot_with_full_slots_opens_an_ammo_canister_for_a_carried_firearm() {
         .pose[1] = 96.0;
     let inventory = &mut scenario.state.actors.get_mut(&A).unwrap().inventory;
     for (slot, kind) in [
-        EquipmentKind::Cell { charge: 0 },
+        EquipmentKind::Cell {
+            charge: 0,
+            capacity: 0,
+        },
         EquipmentKind::Firearm {
             kind: WeaponKind::Pistol,
             rounds: 3,
@@ -400,7 +403,13 @@ fn a_bot_with_full_slots_swaps_a_firearm_for_a_visible_upgrade() {
     let mut scenario = bot_scenario(&[]);
     let inventory = &mut scenario.state.actors.get_mut(&A).unwrap().inventory;
     for (slot, (kind, quality)) in [
-        (EquipmentKind::Cell { charge: 0 }, 1),
+        (
+            EquipmentKind::Cell {
+                charge: 0,
+                capacity: 0,
+            },
+            1,
+        ),
         (
             EquipmentKind::Firearm {
                 kind: WeaponKind::Pistol,

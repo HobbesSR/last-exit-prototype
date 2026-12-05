@@ -24,6 +24,7 @@ mod output;
 mod placement;
 pub mod presentation;
 mod projectile;
+mod projector;
 mod rewind;
 mod solve;
 mod state;
@@ -216,6 +217,11 @@ pub trait Mechanics {
 
     /// How contestants bleed, for content that has bleed (17.8 LR9, LR10).
     fn bleeding(&self) -> Option<Bleeding> {
+        None
+    }
+
+    /// The fallback capacity of an untyped cell when the shield projector experiment is enabled.
+    fn projector_battery_capacity(&self) -> Option<u32> {
         None
     }
 
@@ -1096,11 +1102,13 @@ impl Match {
             }
         }
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
+        let projector_battery_capacity = mechanics.projector_battery_capacity();
         let (deaths, bled) = apply::merge(
             &mut self.state,
             self.seed,
             tick,
             mechanics.bleeding(),
+            projector_battery_capacity,
             &mut effects,
         );
         // Each bleed tick throws a drop from where the bleeder stands, before an elimination removes its body.
@@ -1295,6 +1303,11 @@ impl Match {
             synced.push(strand);
             self.queued.clear();
             facts.push(Fact::Finished);
+        }
+        if projector_battery_capacity.is_some() {
+            for (&id, actor) in &mut self.state.actors {
+                projector::sync(actor, id.kind, tick);
+            }
         }
         facts.extend(effects.facts);
         facts.extend(commit.facts);

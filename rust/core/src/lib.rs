@@ -62,7 +62,8 @@ use std::slice;
 /// 80: cumulative bleed drain (`Vitals.bleed_drained`) and hit damage (`Vitals.hit_damaged`) in the actor row for HUD
 /// damage animation (#1572).
 /// 81: contestant tools in catalogue, loot and inventory rows, plus grapple flight, anchored rope and snap facts (#1582).
-pub const ADAPTER_VERSION: u32 = 81;
+/// 82: shield projector state in actor rows, per-cell capacity, and shield crack facts (#1585).
+pub const ADAPTER_VERSION: u32 = 82;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

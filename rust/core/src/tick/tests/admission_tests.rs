@@ -117,7 +117,10 @@ fn due_arrivals_contend_for_a_single_site_then_retry_after_it_is_vacated() {
             id: ItemId(id.seat),
             lineage: ItemId(id.seat),
             equipment: Equipment {
-                kind: EquipmentKind::Cell { charge: 100 },
+                kind: EquipmentKind::Cell {
+                    charge: 100,
+                    capacity: 0,
+                },
                 quality: 1,
             },
         });
@@ -278,7 +281,10 @@ fn pending_item_retries_body_placement_after_clearance_changes() {
         id: cell,
         lineage: cell,
         equipment: Equipment {
-            kind: EquipmentKind::Cell { charge: 100 },
+            kind: EquipmentKind::Cell {
+                charge: 100,
+                capacity: 0,
+            },
             quality: 1,
         },
     });
@@ -446,7 +452,10 @@ fn pending_items_leave_the_drop_reserve_free() {
         id: held,
         lineage: held,
         equipment: Equipment {
-            kind: EquipmentKind::Cell { charge: 0 },
+            kind: EquipmentKind::Cell {
+                charge: 0,
+                capacity: 0,
+            },
             quality: 1,
         },
     });

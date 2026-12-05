@@ -17,7 +17,10 @@ fn cell(scenario: &mut Scenario, actor: ActorId, id: u32, charge: u32) {
         id,
         lineage: id,
         equipment: Equipment {
-            kind: EquipmentKind::Cell { charge },
+            kind: EquipmentKind::Cell {
+                charge,
+                capacity: 0,
+            },
             quality: 1,
         },
     });
@@ -335,7 +338,7 @@ fn a_charger_channel_adds_exactly_one_charge_and_then_the_cell_funds_an_exit_cha
         .equipment
         .kind
     {
-        EquipmentKind::Cell { charge } => charge,
+        EquipmentKind::Cell { charge, .. } => charge,
         _ => unreachable!(),
     };
     let almost = hold(&mut game, CHANNEL - 1);
@@ -785,7 +788,10 @@ fn movement_interrupts_a_channel_and_loses_its_progress() {
     assert_eq!(actor.channel, None);
     assert_eq!(
         actor.inventory.slots[0].unwrap().equipment.kind,
-        EquipmentKind::Cell { charge: 0 }
+        EquipmentKind::Cell {
+            charge: 0,
+            capacity: 0
+        }
     );
     // A fresh press needs the whole hold again.
     interact(&mut game, A, 33, None);
@@ -876,7 +882,10 @@ fn an_exit_channel_spends_from_the_cell_with_fewest_charges_and_picks_the_neares
         id: ItemId(11),
         lineage: ItemId(11),
         equipment: Equipment {
-            kind: EquipmentKind::Cell { charge: 2 },
+            kind: EquipmentKind::Cell {
+                charge: 2,
+                capacity: 0,
+            },
             quality: 1,
         },
     });
@@ -923,11 +932,17 @@ fn an_exit_channel_spends_from_the_cell_with_fewest_charges_and_picks_the_neares
     let slots = &game.state().actors[&A].inventory.slots;
     assert_eq!(
         slots[0].unwrap().equipment.kind,
-        EquipmentKind::Cell { charge: 3 }
+        EquipmentKind::Cell {
+            charge: 3,
+            capacity: 0
+        }
     );
     assert_eq!(
         slots[1].unwrap().equipment.kind,
-        EquipmentKind::Cell { charge: 1 }
+        EquipmentKind::Cell {
+            charge: 1,
+            capacity: 0
+        }
     );
     assert_eq!(
         (game.state().exits[1].slots, game.state().exits[2].slots),

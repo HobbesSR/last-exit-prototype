@@ -233,6 +233,10 @@ pub enum Fact {
         actor: ActorId,
         container: ContainerId,
     },
+    ShieldCracked {
+        actor: ActorId,
+        cell: ItemId,
+    },
     /// `slots` is what remains at exit `exit` after this escape's slot, and `remaining` what remains over every
     /// exit, so each escape keeps its own counts through canonical event order.
     Escaped {
@@ -331,6 +335,7 @@ impl Fact {
             | Self::Reloaded { actor, .. }
             | Self::Pickup { actor, .. }
             | Self::ContainerOpened { actor, .. }
+            | Self::ShieldCracked { actor, .. }
             | Self::Escaped { actor, .. }
             | Self::ChannelStarted { actor, .. }
             | Self::ChannelStopped { actor, .. }
@@ -424,8 +429,15 @@ pub(super) fn merge<C, P>(
     seed: u64,
     tick: Tick,
     bleeding: Option<Bleeding>,
+    projector_battery_capacity: Option<u32>,
     effects: &mut Effects<C, P>,
 ) -> (Vec<Elimination>, Vec<(ActorId, f64)>) {
+    if projector_battery_capacity.is_some() {
+        for (&id, actor) in &mut state.actors {
+            super::projector::sync(actor, id.kind, tick);
+            super::projector::advance(actor, tick);
+        }
+    }
     let mut incoming = BTreeMap::<ActorId, Incoming>::new();
     for (target, effect) in effects.vitals.drain(..) {
         if !state.active(target) {
@@ -456,7 +468,25 @@ pub(super) fn merge<C, P>(
             credit: bleeding
                 .and_then(|_| ranked_hitter(seed, tick, BLEED_CREDIT_CONTEST, id, &delta.hitters)),
         };
-        let settled = actor.vitals.settle(&delta.settlement, &context);
+        let settled = if let Some(capacity) = projector_battery_capacity
+            && let Some(projector) = &mut actor.projector
+            && projector.blocks()
+        {
+            let before = projector.shield;
+            let settled = actor.vitals.settle_with_projector(
+                &delta.settlement,
+                &context,
+                &mut projector.shield,
+            );
+            if projector.shield < before
+                && let Some(cell) = super::projector::absorbed(actor, tick, capacity)
+            {
+                effects.facts.push(Fact::ShieldCracked { actor: id, cell });
+            }
+            settled
+        } else {
+            actor.vitals.settle(&delta.settlement, &context)
+        };
         if let Some(source) = ranked_hitter(seed, tick, AGGRESSION_CONTEST, id, &delta.hitters) {
             actor.aggression = Some(Aggression {
                 source,
