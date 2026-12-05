@@ -99,8 +99,10 @@ async function checkControls(browser, base) {
       shieldBar.addEventListener('transitionrun', () => { shieldTransitions++; });
       bar.addEventListener('transitionrun', () => { bleedTransitions++; });
       hud.render({ ...base, state: atTick(2, { hp: 80, maxHp: 100, shield: 40, bleed: 0, bleedDrained: 0, hitDamaged: 0 }), presentation: a });
+      getComputedStyle(shieldBar).width;
       const shieldShown = [!shieldBar.hidden, shieldBar.style.left, shieldBar.style.width, shieldBar.style.transitionDuration];
       hud.render({ ...base, state: atTick(3, { hp: 80, maxHp: 100, shield: 20, bleed: 20, bleedDrained: 0, hitDamaged: 0 }), presentation: a });
+      getComputedStyle(bar).width;
       const bleedGain = [bar.style.transitionDuration, shieldBar.style.width, track.querySelectorAll('.health-chunk').length];
       hud.render({ ...base, state: atTick(4, { hp: 70, maxHp: 100, shield: 20, bleed: 10, bleedDrained: 10, hitDamaged: 0 }), presentation: a });
       const bleedTick = [health.style.transitionDuration, bar.style.transitionDuration, track.querySelectorAll('.health-chunk').length];
@@ -140,6 +142,7 @@ async function checkControls(browser, base) {
       hud.render({ ...base, state: atTick(15, { hp: 40, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 74 }), presentation: a });
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
       hud.render({ ...base, state: atTick(16, { hp: 70, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });
+      const catchupFillDuration = health.style.transitionDuration;
       const catchupChunk = track.querySelector('.health-chunk'), catchupInner = catchupChunk?.firstElementChild;
       const chunkSpanOnImpact = catchupChunk ? [catchupChunk.style.left, catchupChunk.style.width, healBar.style.width] : null;
       hud.render({ ...base, state: atTick(17, { hp: 70, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });
@@ -149,7 +152,7 @@ async function checkControls(browser, base) {
         catchupInner.addEventListener('animationend', () => setTimeout(resolve, 0), { once: true });
         setTimeout(resolve, 350);
       });
-      const catchupHealHit = [health.style.transitionDuration, chunkSpanOnImpact, chunkSpanOnNextFrame, catchupChunk?.isConnected ?? false, healBar.style.width, Boolean(catchupInner)];
+      const catchupHealHit = [catchupFillDuration, chunkSpanOnImpact, chunkSpanOnNextFrame, catchupChunk?.isConnected ?? false, healBar.style.width, Boolean(catchupInner)];
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
       // Normal heal (70 -> 95): heal preview shows endpoint immediately and bar fills smoothly with no chunk.
       hud.render({ ...base, state: atTick(18, { hp: 95, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });

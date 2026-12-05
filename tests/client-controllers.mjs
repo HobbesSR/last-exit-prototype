@@ -21,6 +21,9 @@ export async function checkClientControllers(browser, base) {
       const { createInputController } = await import('/input-controller.js');
       const { createHUDController } = await import('/hud-controller.js');
       const { cellIndexAt } = await import('/shared/discovery.ts');
+      const { initCoreSight } = await import('/shared/sight-core.ts');
+      const { pointIsLit } = await import('/shared/view.ts');
+      const core = await initCoreSight();
       const $ = id => document.getElementById(id), me = state.players[0];
       const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
       freeze(state); freeze(arenaMap);
@@ -53,7 +56,11 @@ export async function checkClientControllers(browser, base) {
         return { angle, x: eye.x + Math.cos(angle) * 500, y: eye.y + Math.sin(angle) * 500 };
       });
       const sight = { eye, points, bounds: { x: 11500, y: 5500, width: 1000, height: 1000 } };
-      const visibility = { directed: false, sight };
+      const litFor = (currentMap, currentSight) => (x, y) => {
+        const flag = core.fogPoints(currentMap, currentSight.eye, [{ x, y }], currentSight.points).flags[0];
+        return pointIsLit(currentSight, () => flag, x, y);
+      };
+      const visibility = { directed: false, sight, lit: litFor(arenaMap, sight) };
       const props = { state, arenaMap, playerId: me.id, view: 'play', savedReplay: null, selection: input.selection(), visibility };
       const canvas = $('minimap').getContext('2d'), arc = canvas.arc.bind(canvas); let dots = 0;
       canvas.arc = (...args) => { dots++; arc(...args); };
@@ -62,13 +69,15 @@ export async function checkClientControllers(browser, base) {
       const cloakedState = { ...state, players: [me, { ...state.players[1], cloak: 10 }] };
       const cloaked = render({ state: freeze(cloakedState) });
       const roofMap = freeze({ ...arenaMap, buildings: [{ id: 'roof', x: 12075, y: 5975, w: 50, h: 50 }] });
-      const roof = render({ arenaMap: roofMap });
+      const roofVisibility = { directed: false, sight, lit: litFor(roofMap, sight) };
+      const roof = render({ arenaMap: roofMap, visibility: roofVisibility });
       // A gladiator's reveal is the documented exception to concealment, so the map must show a
       // revealed player under a roof. The minimap used to test the roof first and hide them, which
       // disagreed with the world the renderer drew.
       const revealedState = freeze({ ...state, players: [{ ...me, role: 'gladiator', kit: 'warden' }, { ...state.players[1], revealed: 12, cloak: 8 }] });
-      const revealedUnderRoof = render({ state: revealedState, arenaMap: roofMap });
-      const outsideViewport = render({ visibility: { ...visibility, sight: { ...sight, bounds: { x: 11990, y: 5990, width: 20, height: 20 } } } });
+      const revealedUnderRoof = render({ state: revealedState, arenaMap: roofMap, visibility: roofVisibility });
+      const outsideSight = { ...sight, bounds: { x: 11990, y: 5990, width: 20, height: 20 } };
+      const outsideViewport = render({ visibility: { directed: false, sight: outsideSight, lit: litFor(arenaMap, outsideSight) } });
       const directed = render({ state: cloakedState, visibility: { directed: true } });
       const eliminatedState = { ...state, players: [{ ...me, status: 'eliminated' }] };
       render({ state: eliminatedState, view: 'outcome' });
@@ -85,6 +94,7 @@ export async function checkClientControllers(browser, base) {
         ...arenaMap,
         stations: [{ x: 96, y: 96 }, { x: 1000, y: 1000 }],
         chargers: [{ x: 96, y: 96 }],
+        exits: undefined,
         exit: { x: 96, y: 96 }
       });
       let fillRects = 0, strokeRects = 0, clips = 0;
