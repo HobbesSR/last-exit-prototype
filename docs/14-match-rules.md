@@ -361,7 +361,7 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
   from its own hash domain, never a match RNG, and a drop's ID is the match's count of drops thrown, never reused, so
   content without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Its decal's radius
   follows how full the pool was before the step, as a share of the unmodified maximum: 4 units for a trickle to 14 for
-  a full pool, with the area in proportion (#1570; Corey, "Possibly the size of blood splats dependent on that as
+  a full pool, the radius growing with the square root of the fullness (#1570; Corey, "Possibly the size of blood splats dependent on that as
   well"). Flight time, distance and the radius range are hard-coded constants for now (Corey: they may become loaded tuning, with a runtime store of values,
   #1566).
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`), a stand-in like

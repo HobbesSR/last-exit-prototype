@@ -401,6 +401,15 @@ fn pending_never_exceeds_the_unmodified_maximum_however_it_stacks() {
         bleed(80.0),
     );
     assert_eq!(state.actors[&A].vitals.bleed.unwrap().pending, SHARED.bound);
+    // A bound with no room holds nothing: no pool opens, so no step drains or throws.
+    let mut state = state_of(&[A]);
+    let closed = Bleeding {
+        bound: 0.0,
+        ..SHARED
+    };
+    merged_with(&mut state, 1, closed, bleed(80.0));
+    assert_eq!(state.actors[&A].vitals.bleed, None);
+    assert_eq!(closed.fullness(10.0), 0.0);
 }
 
 #[test]

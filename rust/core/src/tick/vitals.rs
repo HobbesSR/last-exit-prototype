@@ -107,12 +107,12 @@ impl Bleeding {
         (pending * self.share).max(self.floor).min(pending)
     }
 
-    /// `pending` as a share of `bound`, from 0 to 1.
+    /// `pending` as a share of `bound`, from 0 to 1. A non-positive bound holds nothing, so it reads as empty.
     pub fn fullness(self, pending: f64) -> f64 {
         if self.bound > 0.0 {
             (pending / self.bound).clamp(0.0, 1.0)
         } else {
-            1.0
+            0.0
         }
     }
 }
@@ -267,9 +267,9 @@ impl Vitals {
         let Some(rules) = context.bleeding else {
             return settled;
         };
-        if bleed > 0.0 && !shielded {
+        // What is pending never exceeds the unmodified maximum, so a bound with no room opens no pool.
+        if bleed > 0.0 && !shielded && rules.bound > 0.0 {
             settled.bled = true;
-            // What is pending never exceeds the unmodified maximum.
             match &mut self.bleed {
                 Some(held) => held.pending = (held.pending + bleed).min(rules.bound),
                 None => {

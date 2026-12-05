@@ -8,7 +8,7 @@
 //!   draws no match RNG and allocates no ID other systems share. Without bleed nothing is thrown.
 //! - **Size.** A drop's decal radius follows how full the bleeder's pool was before the step, as a share of its
 //!   unmodified maximum health (17.8 "Bleed drain", #1570): from [`MIN_RADIUS`] for a trickle to [`MAX_RADIUS`] for a
-//!   pool at that maximum, with area in proportion ([`radius`]). The decal keeps it for life.
+//!   pool at that maximum, growing with the square root of the fullness ([`radius`]). The decal keeps it for life.
 //! - **Static geometry.** A drop never lands in a wall, a closed door or the map's edge: a disk of the decal's radius
 //!   is cast from the bleeder toward the landing point, and the drop stops where it first touches,
 //!   so the whole decal lies on open ground and no clipping against what is drawn above it is needed (Corey, 2026-12-04,
@@ -41,8 +41,8 @@ pub const ARC: f64 = FRAC_PI_2;
 pub const MIN_RADIUS: f64 = 4.0;
 pub const MAX_RADIUS: f64 = 14.0;
 
-/// A decal's radius for a pool `fullness` full (0 to 1): its area grows in proportion, from [`MIN_RADIUS`] to
-/// [`MAX_RADIUS`]. `sqrt` is correctly rounded, so every platform sizes a drop alike.
+/// A decal's radius for a pool `fullness` full (0 to 1): from [`MIN_RADIUS`] to [`MAX_RADIUS`], the step above the
+/// minimum growing with the square root of the fullness, so a small pool's drops still differ visibly. `sqrt` is correctly rounded, so every platform sizes a drop alike.
 pub fn radius(fullness: f64) -> f64 {
     MIN_RADIUS + (MAX_RADIUS - MIN_RADIUS) * fullness.clamp(0.0, 1.0).sqrt()
 }
