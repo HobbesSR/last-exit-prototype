@@ -71,7 +71,7 @@ function vitalTransition(prev, next, tick) {
 export function createHUDController(actions) {
   const listeners = new AbortController(), buttons = [];
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
-  let drag, dragEnabled = false, lastVital = null;
+  let drag, dragEnabled = false, lastVital = null, pendingHealPeak = null;
   const suppressedClicks = new WeakSet();
   const cancelDrag = () => {
     if (!drag) return;
@@ -307,8 +307,17 @@ export function createHUDController(actions) {
       const segments = vitalSegments(me), healBar = $('heal-bar'), healthBar = $('health-bar'), bleedBar = $('bleed-bar'), shieldBar = $('shield-bar');
       const healthTrack = healthBar.parentElement;
       const transition = vitalTransition(lastVital, me, state.tick);
-      if (transition.reset) healthTrack.querySelectorAll('.health-chunk').forEach(el => el.remove());
-      const healWidth = segments.pct(transition.healPeak);
+      if (transition.reset) { pendingHealPeak = null; healthTrack.querySelectorAll('.health-chunk').forEach(el => el.remove()); }
+      const chunkWidth = Math.min(transition.directLoss, Math.max(0, me.maxHp - me.hp));
+      let chunkToken = null;
+      if (transition.healPeak > me.hp && chunkWidth > 0) {
+        chunkToken = {};
+        pendingHealPeak = { peak: transition.healPeak, token: chunkToken };
+      } else if (lastVital && (me.hp !== lastVital.hp || transition.directLoss > 0)) {
+        pendingHealPeak = null;
+      }
+      const healTarget = pendingHealPeak ? Math.max(me.hp, pendingHealPeak.peak) : me.hp;
+      const healWidth = segments.pct(healTarget);
       if (healBar.style.width !== healWidth) healBar.style.width = healWidth;
       if (healthBar.style.transitionDuration !== transition.hpDuration) healthBar.style.transitionDuration = transition.hpDuration;
       if (bleedBar.style.transitionDuration !== transition.bleedDuration) bleedBar.style.transitionDuration = transition.bleedDuration;
@@ -319,17 +328,17 @@ export function createHUDController(actions) {
       placeSegment(bleedBar, segments.bleed);
       placeSegment($('burnt-bar'), segments.burnt);
       placeSegment(shieldBar, segments.shield);
-      const chunkWidth = Math.min(transition.directLoss, Math.max(0, me.maxHp - me.hp));
       if (chunkWidth > 0 && segments.whole > 0) {
         const chunk = document.createElement('span');
         chunk.className = 'health-chunk';
         chunk.style.left = segments.pct(me.hp);
         chunk.style.width = segments.pct(chunkWidth);
-        const settledWidth = segments.health.width, chunkOwner = me.id, chunkTick = state.tick;
+        const settledWidth = segments.health.width;
         const drop = () => {
           chunk.remove();
-          if (lastVital?.playerId === chunkOwner && lastVital.tick === chunkTick && healBar.style.width !== settledWidth) {
-            healBar.style.width = settledWidth;
+          if (chunkToken && pendingHealPeak?.token === chunkToken) {
+            pendingHealPeak = null;
+            if (healBar.style.width !== settledWidth) healBar.style.width = settledWidth;
           }
         };
         chunk.addEventListener('animationend', drop, { once: true });
@@ -387,7 +396,7 @@ export function createHUDController(actions) {
         }
       }
     } else {
-      lastVital = null;
+      lastVital = null; pendingHealPeak = null;
     }
     if (!visibility?.deferMinimap) drawMinimap({ arenaMap, state, playerId, visibility, discovery, transit });
   }
@@ -538,6 +547,6 @@ export function createHUDController(actions) {
     },
     setSneak: value => $('sneak').classList.toggle('active', value),
     cancelDrag,
-    destroy() { cancelDrag(); lastVital = null; $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
+    destroy() { cancelDrag(); lastVital = null; pendingHealPeak = null; $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
   };
 }
