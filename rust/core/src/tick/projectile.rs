@@ -3,8 +3,8 @@
 use super::combat::hit;
 use super::sweep::first_actor_contact;
 use super::{
-    ActorId, Effects, Entity, Lifecycle, Projectile, ProjectileId, ResolveView, SpawnKey,
-    actor_word, contest_score,
+    ActorId, DamageKind, Effects, Entity, Lifecycle, Projectile, ProjectileId, ResolveView,
+    SpawnKey, actor_word, contest_score,
 };
 
 const CONTACT_CONTEST: u64 = 0x7072_6f6a_6563_7469;
@@ -48,8 +48,10 @@ fn sweep<C, P>(
             effects,
             projectile.source,
             target,
-            projectile.damage,
-            projectile.bleed,
+            &[
+                (DamageKind::Direct, projectile.damage),
+                (DamageKind::Bleed, projectile.bleed),
+            ],
         );
         return None;
     }

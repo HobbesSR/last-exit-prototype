@@ -67,7 +67,9 @@ rest of 8 ([17.4](17.4-live-service.md) #17). Snapshots and recordings are uncha
   - The client's normalizer (`envelope`, `withMatchConstants` in `shared/relational-frame.ts`) puts the profile
     back on a frame with bodies and the motor on one with `self`, so readers see the frames they did.
 - **One "none".** Own `reload`, `channel` and `respawnAt` are absent for none, never `null`. Own `bleed`
-  (#1558, `WIRE_VERSION` 19) is present only while bleeding; no other player's bleed is sent. Inventory slots stay
+  (#1558, `WIRE_VERSION` 19) is present only while bleeding; no other player's bleed is sent. Own `burnt` (#1558
+  step 5, `WIRE_VERSION` 21), the maximum health lost to burn, is present only once burned; other players' `maxHp`
+  already shows the reduced maximum. Inventory slots stay
   positional, `null` when empty.
 - **No unread fields.** `directed` left, since the client knows how it joined. So did own `cell`, `nodeId` and
   `attackCd`, body `omega` and `sleeping`, and item `droppedBy`, `pickupAfter`, `nodeId`, `instanceId` and

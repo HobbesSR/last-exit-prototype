@@ -29,9 +29,10 @@ export const EXIT_SLOTS_SCHEMA = 31;
 
 /**
  * The recording schema the default tick writes. Schema 33 (#1558) adds a player's pending `bleed` and the kit channel to
- * stored frames; schema 34 (#1558 step 4) adds blood to the core's state and stored frames.
+ * stored frames; schema 34 (#1558 step 4) adds blood to the core's state and stored frames; schema 35 (#1558 step 5) adds
+ * burnt maximum health to the core's state and a player's stored `burnt`.
  */
-export const SCHEMA = 34;
+export const SCHEMA = 35;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**

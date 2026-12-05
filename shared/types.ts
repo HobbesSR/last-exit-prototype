@@ -257,6 +257,11 @@ export interface MatchContent {
    * step throws blood, whose decal lasts `bloodTicks` once landed (#1558 step 4). Absent: no bleed.
    */
   bleed?: { intervalTicks: Tick; perTick: number; weapons: Partial<Record<WeaponType, number>>; melee: number; bloodTicks: Tick } | undefined;
+  /**
+   * Burn (17.8 LR10, #1558 step 5): the share, 0 to 1, of the flame trap's and the hazard wall's damage dealt as burn.
+   * Burn that reaches a contestant's health also lowers its maximum for the match. Absent: nothing burns.
+   */
+  burn?: { flame: number; wall: number } | undefined;
   gladiatorRespawnTicks: Tick;
   hazardGraceTicks: Tick;
   discovery?: boolean | undefined;
@@ -822,6 +827,8 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   channel?: PlayerChannel | null | undefined;
   /** Pending bleed (#1558): the health still to drain, present only while bleeding. */
   bleed?: number | undefined;
+  /** Maximum health lost to burn this match (#1558 step 5); `maxHp` is already reduced by it. Present only once burned. */
+  burnt?: number | undefined;
   respawnAt?: Tick | null | undefined;
   /** Where a gladiator in transit lands, and on which tick (#692); present only while `status` is `transit`. */
   transit?: { to: StationId; arriveAt: Tick } | undefined;

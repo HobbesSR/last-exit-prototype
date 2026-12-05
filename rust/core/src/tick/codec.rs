@@ -36,7 +36,7 @@
 //! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, 0 |
 //! | Inventory | [`INVENTORY_WORDS`] 51 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at) |
 //! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2, Bandage 3), then equipment (4), or family and count, zero padded |
-//! | Actor | [`ACTOR_STRIDE`] 100 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at) |
+//! | Actor | [`ACTOR_STRIDE`] 101 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), burnt, deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at) |
 //! | Ground item | [`ITEM_STRIDE`] 16 | id, loot (5), lineage option (2), unplaced_at option (3), dropped_by option (2), pickup_ready_at, building option (2) |
 //! | Projectile | [`PROJECTILE_STRIDE`] 11 | id, source entity (2), position, velocity, damage, bleed, active_from, expires_at |
 //! | Hook | [`HOOK_STRIDE`] 9 | id, owner, phase tag (Flying 0, Pulling 1), payload (5: Flying position, direction, travelled; Pulling target actor word, length), expires_at |
@@ -134,7 +134,7 @@ use crate::sight::{GateSet, SightIndex};
 pub const EQUIPMENT_WORDS: usize = 4;
 pub const INVENTORY_WORDS: usize = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 pub const LOOT_WORDS: usize = 1 + EQUIPMENT_WORDS;
-pub const ACTOR_STRIDE: usize = 100;
+pub const ACTOR_STRIDE: usize = 101;
 pub const ITEM_STRIDE: usize = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 pub const PROJECTILE_STRIDE: usize = 11;
 pub const BLOOD_STRIDE: usize = 8;
@@ -645,6 +645,7 @@ fn put_actor(w: &mut Vec<f64>, id: ActorId, actor: &Actor) {
         w.int(bleed.next_at);
         put_option(w, 1, bleed.credit, |w, credit| w.actor(credit));
     });
+    w.push(actor.vitals.burnt);
     w.int(actor.deadlines.skill_ready_at);
     w.int(actor.deadlines.weapon_ready_at);
     w.int(actor.deadlines.transit_ready_at);
@@ -702,6 +703,7 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
             credit: r.option(1, |r| r.actor())?,
         })
     })?;
+    let burnt = r.finite()?;
     let deadlines = Deadlines {
         skill_ready_at: r.u32()?,
         weapon_ready_at: r.u32()?,
@@ -726,6 +728,7 @@ fn get_actor(r: &mut Reader) -> Result<(ActorId, Actor)> {
         kills,
         vitals: Vitals {
             bleed,
+            burnt,
             ..Vitals::new(Pool::new(hp, max_hp), Pool::new(shield, max_shield))
         },
         aim,
@@ -2564,6 +2567,9 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     w.int(hz.spider.cooldown);
     w.int(hz.spider.stun);
     w.push(hz.spider.damage);
+    // Burn shares (#1558 step 5): absent for content without burn, so its setup is all-zero shares.
+    let burn = (hz.burn != BurnShares::default()).then_some(hz.burn);
+    put_option(w, 2, burn, |w, burn| w.extend([burn.flame, burn.wall]));
 }
 
 #[allow(clippy::field_reassign_with_default)]
@@ -2684,6 +2690,21 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
             stun: r.u32()?,
             damage: r.finite()?,
         },
+        burn: r
+            .option(2, |r| {
+                let burn = BurnShares {
+                    flame: r.finite()?,
+                    wall: r.finite()?,
+                };
+                if ![burn.flame, burn.wall]
+                    .iter()
+                    .all(|s| (0.0..=1.0).contains(s))
+                {
+                    return r.fail("burn share outside 0..1");
+                }
+                Ok(burn)
+            })?
+            .unwrap_or_default(),
     };
     Ok(Combat {
         movement,

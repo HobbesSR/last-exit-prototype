@@ -382,3 +382,39 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     assert.deepEqual(healing.channel, { kit: true, started: 2, until: 2 + content.channelTicks });
   } finally { match?.dispose(); disposePhysics(s); }
 });
+
+test("content-bleed-1 burns: the wall lowers a contestant's max health but not a gladiator's, and frames carry it (#1558 step 5)", async () => {
+  const { map } = arena({ cols: 6, rows: 4, seed: 11, spawns: [{ x: 150, y: 300 }], hunterSpawns: [{ x: 1000, y: 300 }] });
+  const content = contentById('content-bleed-1');
+  assert.ok(content.burn);
+  // A short match with no grace sweeps the wall past both players within a few wall intervals.
+  const s = await createGame(11, map, { ...structuredClone(content), durationTicks: 40, hazardGraceTicks: 0,
+    roster: { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'warden' }] } });
+  let match;
+  try {
+    const [c0, g] = s.players;
+    Object.assign(c0, { x: 150, y: 300 });
+    Object.assign(g, { x: 150, y: 500 });
+    const { setup, ids } = matchSetup(s);
+    assert.deepEqual(setup.tuning.hazards.burn, content.burn);
+    match = new TickMatch(s, setup, ids);
+    const [contestant, gladiator] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
+    const actorOf = word => match.snapshot().state.actors.find(a => a.word === word).actor;
+    const [maxHp, gladiatorMax] = [actorOf(contestant).maxHp, actorOf(gladiator).maxHp];
+    assert.equal('burnt' in actorOf(contestant), false, 'no key until something burns');
+    let tick = 0;
+    while (tick < 30 && !actorOf(contestant).burnt) { match.step(); tick++; }
+    const burnt = actorOf(contestant);
+    assert.ok(burnt.burnt > 0, 'the wall burned the contestant');
+    assert.equal(burnt.maxHp, maxHp - burnt.burnt);
+    const hunter = actorOf(gladiator);
+    assert.ok(hunter.hp < hunter.maxHp, 'the wall reached the gladiator too');
+    assert.equal(hunter.maxHp, gladiatorMax);
+    assert.equal('burnt' in hunter, false);
+    const frame = {}, clean = {}, ctx = contextOf(s, match);
+    writeActor(ctx, frame, contestant, burnt, tick);
+    assert.deepEqual([frame.maxHp, frame.burnt], [burnt.maxHp, burnt.burnt]);
+    writeActor(ctx, clean, gladiator, hunter, tick);
+    assert.equal('burnt' in clean, false);
+  } finally { match?.dispose(); disposePhysics(s); }
+});

@@ -3,6 +3,7 @@ use crate::physics::{BodyParams, KIND_ACTOR, SHAPE_CIRCLE};
 
 mod admission_tests;
 mod bleed_tests;
+mod burn_tests;
 mod codec_tests;
 mod combat_tests;
 mod container_tests;

@@ -121,8 +121,8 @@ test('families a short bot match never sends round-trip exactly', async () => {
   // An exit channel names the exit by its index in the map's exit list.
   state.self = { ...rest, channel: { exit: 2, started: 40, until: 100 } };
   assert.deepEqual(roundTrip(message), message);
-  // A health kit's channel and pending bleed (#1558), and a bandage on the ground.
-  state.self = { ...rest, channel: { kit: true, started: 40, until: 100 }, bleed: 7.5 };
+  // A health kit's channel, pending bleed and burnt max health (#1558), and a bandage on the ground.
+  state.self = { ...rest, channel: { kit: true, started: 40, until: 100 }, bleed: 7.5, burnt: 12.25 };
   assert.deepEqual(roundTrip(message), message);
 });
 

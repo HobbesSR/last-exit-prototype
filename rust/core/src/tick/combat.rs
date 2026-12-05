@@ -307,7 +307,8 @@ impl Combat {
             let damage = self.rules.melee_damage[kit as usize]
                 + 4.0 * f64::from(actor.level.saturating_sub(1));
             let bleed = self.rules.bleed.map_or(0.0, |bleed| bleed.melee);
-            hit(effects, Entity::Actor(caster), target, damage, bleed);
+            let parts = [(DamageKind::Direct, damage), (DamageKind::Bleed, bleed)];
+            hit(effects, Entity::Actor(caster), target, &parts);
         }
     }
 }
@@ -334,7 +335,12 @@ fn warden<C, P>(view: &ResolveView<'_>, effects: &mut Effects<C, P>, caster: Act
             && hypot(position[0] - origin[0], position[1] - origin[1]) < WARDEN_REACH
             && rewind.line_clear(origin, position)
         {
-            hit(effects, Entity::Actor(caster), target, damage, 0.0);
+            hit(
+                effects,
+                Entity::Actor(caster),
+                target,
+                &[(DamageKind::Direct, damage)],
+            );
             extend(effects, target, Status::Stun, view.start.tick, WARDEN_STUN);
         }
     }
@@ -377,22 +383,21 @@ pub(super) fn extend<C, P>(
         .push((target, kind, StatusEffect::Extend(window)));
 }
 
-/// A hit: its direct damage and, if it bleeds, its bleed part from the same source.
+/// A hit: its parts from one source, each tagged with its kind, so the vitals rule needs nothing of where it came from.
+/// The direct part is always applied, as a hit always was; another part only when it is positive.
 pub(super) fn hit<C, P>(
     effects: &mut Effects<C, P>,
     source: Entity,
     target: ActorId,
-    amount: f64,
-    bleed: f64,
+    parts: &[(DamageKind, f64)],
 ) {
     effects.facts.push(Fact::Hit { source, target });
-    effects
-        .vitals
-        .push((target, VitalEffect::direct(source, amount)));
-    if bleed > 0.0 {
-        effects
-            .vitals
-            .push((target, VitalEffect::bleed(source, bleed)));
+    for &(kind, amount) in parts {
+        if kind == DamageKind::Direct || amount > 0.0 {
+            effects
+                .vitals
+                .push((target, VitalEffect::damage(source, kind, amount)));
+        }
     }
 }
 
