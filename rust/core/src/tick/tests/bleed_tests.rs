@@ -15,6 +15,7 @@ fn rules() -> Combat {
         bleeding: BLEEDING,
         weapons: [4.0, 3.0, 2.0, 1.0],
         melee: 7.0,
+        blood_lifetime: 50,
     });
     rules
 }
@@ -208,7 +209,7 @@ fn merged(state: &mut State, tick: Tick, vitals: Vec<(ActorId, VitalEffect)>) ->
         vitals,
         ..TestEffects::default()
     };
-    apply::merge(state, 9, tick, Some(BLEEDING), &mut effects)
+    apply::merge(state, 9, tick, Some(BLEEDING), &mut effects).0
 }
 
 fn state_of(ids: &[ActorId]) -> State {
@@ -569,4 +570,77 @@ fn without_the_kit_channel_a_medkit_stays_instant() {
         game.state().actors[&A].vitals.health.current,
         40.0 + rules.items.catalogue.consumable(Utility::Medkit).amount
     );
+}
+
+// ---- Blood (step 4)
+
+#[test]
+fn each_bleed_step_throws_a_drop_behind_the_aim_that_lands_and_leaves_at_its_lifetime() {
+    let mut rules = rules();
+    rules.rules.bleed.as_mut().unwrap().blood_lifetime = 6;
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    let actor = scenario.state.actors.get_mut(&A).unwrap();
+    actor.aim = 0.0;
+    actor.vitals.bleed = Some(Bleed {
+        next_at: 2,
+        ..bleed_of(2.0 * BLEEDING.per_tick)
+    });
+    keep_open(&mut scenario);
+    let mut game = scenario.start(5, 40);
+    let quiet = game.step(&rules).unwrap();
+    assert!(quiet.changes.blood.is_empty() && game.state().blood.is_empty());
+    let first = game.step(&rules).unwrap();
+    let thrown: Vec<_> = first.changes.blood.values().copied().collect();
+    assert_eq!(thrown.len(), 1, "one drop per bleed step");
+    assert_eq!(
+        game.state().blood.values().copied().collect::<Vec<_>>(),
+        thrown
+    );
+    let drop = thrown[0];
+    let from = game.state().blood.values().next().unwrap().from;
+    // Aiming along +x, behind is -x: within the 90° arc, past the body.
+    let (dx, dy) = (drop.at[0] - from[0], drop.at[1] - from[1]);
+    assert!(dx < 0.0 && dy.abs() <= -dx + 1e-9, "{dx}, {dy}");
+    assert_eq!(drop.thrown, 2);
+    assert!(drop.landed > drop.thrown);
+    assert_eq!(drop.until, drop.landed + 6);
+    // The second step throws a second drop with the next ID; nothing else adds one.
+    hold(&mut game, &rules, BLEEDING.interval);
+    assert_eq!(
+        game.state().blood.keys().map(|id| id.0).collect::<Vec<_>>(),
+        [0, 1]
+    );
+    assert_eq!(
+        game.state().actors[&A].vitals.bleed,
+        None,
+        "the pool is spent"
+    );
+    // Each decal leaves at the close of its `until` tick, and the change list names no removal.
+    while game.state().blood.contains_key(&BloodId(0)) {
+        let tick = game.step(&rules).unwrap();
+        assert!(tick.changes.blood.is_empty());
+        assert!(tick.tick < drop.until + 1);
+    }
+    assert_eq!(
+        game.state().blood.keys().map(|id| id.0).collect::<Vec<_>>(),
+        [1]
+    );
+    hold(&mut game, &rules, BLEEDING.interval);
+    assert!(game.state().blood.is_empty());
+}
+
+#[test]
+fn without_bleed_content_no_blood_is_thrown() {
+    let rules = Combat::default();
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    scenario.state.actors.get_mut(&A).unwrap().vitals.bleed = Some(Bleed {
+        next_at: 1,
+        ..bleed_of(4.0)
+    });
+    keep_open(&mut scenario);
+    let mut game = scenario.start(5, 40);
+    hold(&mut game, &rules, 8);
+    assert!(game.state().blood.is_empty());
 }

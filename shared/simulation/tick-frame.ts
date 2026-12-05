@@ -6,15 +6,16 @@ import { publishBodies } from './frame-bodies.ts';
 import { shareGatePublication } from './frame-gates.ts';
 import { addItems, groundItem, indexGround, publishItems, removeItem, replaceItem, shareItemPublication } from './ground-items.ts';
 import { bodyKey, bodyOrder, PRESENTS_NOTHING } from './tick-codec.ts';
+import { bloodRemains } from '../blood.ts';
 import { event } from './event-records.ts';
 import { BodyLives, contextOf, groundOf, participantOf, present, projectileOf, writeActor, writeTrap } from './tick-records.ts';
 import type { FramePresentation } from './visibility.ts';
 import type { BodyShape, NumericHookFlight, NumericPhysicsBody, NumericPhysicsTether, PhysicsBodyOwner } from '../physics/types.ts';
-import type { Actor, BodyRef, DecodedTick, Hook, Inbound, Point, PoseEntry, Presented, Projectile as CoreProjectile, Snapshot as CoreSnapshot, Tick,
+import type { Actor, BloodEntry, BodyRef, DecodedTick, Hook, Inbound, Point, PoseEntry, Presented, Projectile as CoreProjectile, Snapshot as CoreSnapshot, Tick,
   Trap as CoreTrap } from './tick-codec.ts';
 import type { BodyLife, Cast, Context, Stage } from './tick-records.ts';
 import type { TickMatch } from './tick-match.ts';
-import type { Effect, Game, GameEvent, GameEventPayload, GateIdx, GateState, GroundItem, ItemId, Player, PlayerIdx, PropId, Snapshot, TetherId, Trap } from '../types.ts';
+import type { BloodDrop, Effect, Game, GameEvent, GameEventPayload, GateIdx, GateState, GroundItem, ItemId, Player, PlayerIdx, PropId, Snapshot, TetherId, Trap } from '../types.ts';
 
 // The new tick's frames (docs/27.2 "Frames"), built from the core's output: the `Snapshot` the recording writer stores and
 // `playerView` projects. The store follows the match's completed ticks (`TickMatch.follow`) and keeps the records it last
@@ -71,6 +72,14 @@ export interface FrameRecords {
   /** Each exit's unclaimed slots, in the map's exit order. */
   exitSlots: number[];
   hazardX: number;
+  /** Blood in flight and landed, by ID (#1558 step 4). */
+  blood: BloodDrop[];
+}
+
+/** A frame's record of the core's blood: where it lands and from where, and its ticks. */
+function bloodOf(e: BloodEntry): BloodDrop {
+  const b = e.blood;
+  return { id: e.id, x: b.at[0], y: b.at[1], fromX: b.from[0], fromY: b.from[1], thrown: b.thrown, landed: b.landed, until: b.until };
 }
 
 /** The ground list holder the ground-list helpers edit: the store's own, never the game's. */
@@ -89,6 +98,8 @@ export class TickFrames {
   readonly #ground: Ground = { items: [] };
   #itemSerial: number | undefined;
   readonly #projectiles = new Map<number, CoreProjectile>();
+  /** Blood in ID order, replaced rather than edited, so frames may share it; its records are frozen. */
+  #blood: readonly BloodDrop[] = [];
   /** Each trap's static fields, from the game, and its last core record. */
   readonly #trapBase: readonly Trap[];
   readonly #traps: CoreTrap[] = [];
@@ -179,6 +190,7 @@ export class TickFrames {
     this.lives.start(snap.poses.map(p => bodyKey(p.body)));
     for (const e of snap.state.hooks) this.hooks.set(e.id, e.hook);
     for (const e of snap.state.projectiles) this.#projectiles.set(e.id, e.projectile);
+    this.#blood = Object.freeze((snap.state.blood ?? []).map(e => Object.freeze(bloodOf(e))));
     match.follow((t, presented) => this.take(t, presented), (tick, rows) => this.#queued(tick, rows));
   }
 
@@ -233,6 +245,9 @@ export class TickFrames {
     }
     for (const e of c.projectiles) this.#projectiles.set(e.id, e.projectile);
     for (const e of c.hooks) this.hooks.set(e.id, e.hook);
+    // The core's own removal rule (`blood::expire`), then the tick's throws, which take IDs after every kept one.
+    const kept = this.#blood.filter(b => bloodRemains(b.until, tick));
+    if (kept.length !== this.#blood.length || c.blood?.length) this.#blood = Object.freeze([...kept, ...(c.blood ?? []).map(e => Object.freeze(bloodOf(e)))]);
     // The bodies whose records may change: those placed last tick lose their mark, and those this tick names.
     for (const key of this.lives.placedKeys) this.#dirty.add(key);
     for (const marker of t.discontinuities) {
@@ -289,7 +304,8 @@ export class TickFrames {
     const frame = { version: s.version, duration: s.content.durationTicks, tick: this.#tick,
       phase: this.#phase, hazardX: this.#hazardX, slots: this.#slots, exitSlots: this.#exitSlots, serial: stage.serial, players, items, gates: this.#publishedGates(),
       traps: records.traps, projectiles: records.projectiles, effects: stage.effects.map(e => ({ ...e })) as Effect[],
-      events: structuredClone(stage.events) as GameEvent[], ...(this.#itemSerial !== undefined ? { itemSerial: this.#itemSerial } : {}),
+      events: structuredClone(stage.events) as GameEvent[], ...(this.#blood.length ? { blood: this.#blood } : {}),
+      ...(this.#itemSerial !== undefined ? { itemSerial: this.#itemSerial } : {}),
       physicsProfile: presentation.physicsProfile, bodies: presentation.bodies, tethers: presentation.tethers, hookFlights: presentation.hookFlights,
     } as unknown as Snapshot;
     this.#given.set(frame, { tick: this.#tick, stranded: this.stranded });
@@ -350,7 +366,7 @@ export class TickFrames {
       gates: this.#gates.map(g => ({ ...g })),
       containers: this.#opened.map(opened => ({ opened })),
       traps: this.#trapBase.map((base, i) => this.#trap(base, this.#traps[i], tick)),
-      slots: this.#slots, exitSlots: [...this.#exitSlots], hazardX: this.#hazardX,
+      slots: this.#slots, exitSlots: [...this.#exitSlots], hazardX: this.#hazardX, blood: [...this.#blood],
     };
   }
 
@@ -370,6 +386,7 @@ export class TickFrames {
       containers: ctx.ids.containerIds.map((_, i) => ({ opened: snap.state.containers?.find(e => e.id === i)?.container.opened ?? false })),
       traps: snap.state.traps.map(e => this.#trap(this.#trapBase[e.id]!, e.trap, tick)),
       slots: totalSlots(snap.state.exits, this.#slots), exitSlots: snap.state.exits.map(exit => exit.slots), hazardX: snap.state.hazardX ?? this.#hazardX,
+      blood: (snap.state.blood ?? []).map(bloodOf),
     };
   }
 

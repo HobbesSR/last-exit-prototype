@@ -1,6 +1,7 @@
 import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, EffectKind, Kit, WeaponType } from '../types.ts';
 import { WEAPONS } from '../enum-tables.ts';
+import { bloodRemains } from '../blood.ts';
 
 // The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.2 "Live adapter (3d.1)"). Every
 // constant here has the Rust name and value, and every row is written and read in the order its module documentation gives.
@@ -127,6 +128,13 @@ export interface ContainerRoll { key: string; weights: readonly [number, number,
 export interface CoreContainer { kind: ContainerKind; opened: boolean; roll: ContainerRoll }
 export interface ContainerEntry { id: number; container: CoreContainer }
 
+/**
+ * Blood a bleed tick threw (#1558 step 4, `blood.rs`): in flight from `from` until `landed`, then a decal at `at` until
+ * `until`, when every reader drops it (`expireBlood`). Its age is the tick less `landed`, over `until` less `landed`.
+ */
+export interface Blood { from: Point; at: Point; thrown: Tick; landed: Tick; until: Tick }
+export interface BloodEntry { id: number; blood: Blood }
+
 export interface Station { kind: 'charging' | 'transit'; position: Point }
 export interface StationEntry { id: number; station: Station }
 export interface Extraction { position: Point; slots: number }
@@ -146,6 +154,8 @@ export interface State {
   sensors: Point[];
   /** The advancing wall's x, or null for a match without a wall. */
   hazardX: number | null;
+  /** Blood in flight and landed, by ID. Absent when there is none, so state without bleed decodes as before. */
+  blood?: BloodEntry[];
 }
 
 /** A dynamic body's committed pose (`tick::Pose`): position, rotation, motion and whether Rapier put it to sleep. */
@@ -261,6 +271,8 @@ export interface Changes {
   exits: Extraction[];
   /** Present when the wall moved. */
   hazardX: number | null;
+  /** Blood thrown in the tick. Absent when none was. A decal leaves at its `until` tick, unlisted (`expireBlood`). */
+  blood?: BloodEntry[];
   removed: Entity[];
   poses: PoseEntry[];
   events: GameEvent[];
@@ -344,8 +356,8 @@ export interface Tuning {
     specterCooldown: Tick;
     respawnTicks: Tick;
     hearing: { ticks: Tick; width: number; height: number; cellSize: number } | null;
-    /** Absent for content without bleed (#1558). `weapons` are in `WEAPONS` order. */
-    bleed?: { interval: Tick; perTick: number; weapons: [number, number, number, number]; melee: number } | null;
+    /** Absent for content without bleed (#1558). `weapons` are in `WEAPONS` order; `bloodLifetime` is a landed decal's. */
+    bleed?: { interval: Tick; perTick: number; weapons: [number, number, number, number]; melee: number; bloodLifetime: Tick } | null;
   };
   items: {
     dedicatedToolSlot?: boolean;
@@ -402,6 +414,7 @@ export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
 export const ACTOR_STRIDE = 100;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 export const PROJECTILE_STRIDE = 11;
+export const BLOOD_STRIDE = 8;
 export const HOOK_STRIDE = 9;
 export const GATE_STRIDE = 8;
 export const TRAP_STRIDE = 10;
@@ -570,6 +583,10 @@ function putProjectile(w: Writer, e: ProjectileEntry): void {
   const p = e.projectile;
   w.u32(e.id); w.entity(p.source); w.point(p.position); w.point(p.velocity); w.raw(p.damage, p.bleed ?? 0); w.u32(p.activeFrom); w.u32(p.expiresAt);
 }
+function putBlood(w: Writer, e: BloodEntry): void {
+  const b = e.blood;
+  w.u32(e.id); w.point(b.from); w.point(b.at); w.u32(b.thrown); w.u32(b.landed); w.u32(b.until);
+}
 function putHook(w: Writer, e: HookEntry): void {
   w.u32(e.id); w.actor(e.hook.owner);
   const start = w.length, p = e.hook.phase;
@@ -606,6 +623,7 @@ export function putState(w: Writer, s: State): void {
   w.u32(s.sensors.length);
   for (const p of s.sensors) w.point(p);
   w.option(1, s.hazardX, x => w.raw(x));
+  putTable(w, s.blood ?? [], e => putBlood(w, e));
 }
 
 function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
@@ -692,7 +710,7 @@ function putTuning(w: Writer, t: Tuning): void {
   w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
   w.raw(t.interactions.transitBase, t.interactions.transitPerUnit); w.u32(t.interactions.channelTicks);
   w.flag(t.interactions.kitChannel ?? false);
-  w.option(7, t.rules.bleed ?? null, b => { w.u32(b.interval); w.raw(b.perTick, ...b.weapons, b.melee); });
+  w.option(8, t.rules.bleed ?? null, b => { w.u32(b.interval); w.raw(b.perTick, ...b.weapons, b.melee); w.u32(b.bloodLifetime); });
   const hz = t.hazards;
   w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);
   w.u32(hz.turret.cooldown);
@@ -966,6 +984,9 @@ function getProjectile(r: Reader): ProjectileEntry {
   const id = r.u32(), source = r.entity(), position = r.point(), velocity = r.point(), damage = r.finite(), bleed = r.finite();
   return { id, projectile: { source, position, velocity, damage, ...(bleed > 0 ? { bleed } : {}), activeFrom: r.u32(), expiresAt: r.u32() } };
 }
+function getBlood(r: Reader): BloodEntry {
+  return { id: r.u32(), blood: { from: r.point(), at: r.point(), thrown: r.u32(), landed: r.u32(), until: r.u32() } };
+}
 function getHook(r: Reader): HookEntry {
   const id = r.u32(), owner = r.actor(), tag = r.u32();
   const phase = r.padded<HookPhase>(5, () => tag === 0 ? { kind: 'flying', position: r.point(), direction: r.point(), travelled: r.finite() }
@@ -1025,7 +1046,9 @@ export function getState(r: Reader): State {
   const count = r.count(2), sensors: Point[] = [];
   for (let i = 0; i < count; i++) sensors.push(r.point());
   // Absent, not empty, for a match with no containers, so a snapshot of one is what it was before containers.
-  return { actors, items, projectiles, hooks, gates, traps, stations, ...(containers.length ? { containers } : {}), exits, sensors, hazardX: r.option(1, () => r.finite()) };
+  const hazardX = r.option(1, () => r.finite()), blood = getTable(r, BLOOD_STRIDE, () => getBlood(r));
+  return { actors, items, projectiles, hooks, gates, traps, stations, ...(containers.length ? { containers } : {}), exits, sensors, hazardX,
+    ...(blood.length ? { blood } : {}) };
 }
 export function decodeSnapshot(words: ArrayLike<number>): Snapshot {
   const r = new Reader(words), tick = r.u32(), state = getState(r), poses = getPoses(r);
@@ -1107,7 +1130,7 @@ function getChanges(r: Reader): Changes {
   const projectiles = getTable(r, PROJECTILE_STRIDE, () => getProjectile(r)), hooks = getTable(r, HOOK_STRIDE, () => getHook(r));
   const gates = getTable(r, GATE_STRIDE, () => getGate(r)), traps = getTable(r, TRAP_STRIDE, () => getTrap(r));
   const containers = getTable(r, CONTAINER_MIN_STRIDE, () => getContainer(r));
-  const exits = getExits(r), hazardX = r.option(1, () => r.finite());
+  const exits = getExits(r), hazardX = r.option(1, () => r.finite()), blood = getTable(r, BLOOD_STRIDE, () => getBlood(r));
   let count = r.count(2);
   const removed: Entity[] = [];
   for (let i = 0; i < count; i++) removed.push(r.entity());
@@ -1115,7 +1138,8 @@ function getChanges(r: Reader): Changes {
   count = r.count(EVENT_STRIDE);
   const events: GameEvent[] = [];
   for (let i = 0; i < count; i++) events.push(getEvent(r));
-  return { actors, items, projectiles, hooks, gates, traps, ...(containers.length ? { containers } : {}), exits, hazardX, removed, poses, events };
+  return { actors, items, projectiles, hooks, gates, traps, ...(containers.length ? { containers } : {}), exits, hazardX,
+    ...(blood.length ? { blood } : {}), removed, poses, events };
 }
 
 function getInput(r: Reader): Input {
@@ -1229,7 +1253,7 @@ export function decodeMemory(words: ArrayLike<number>): Memory | null {
  */
 export interface Admission {
   actor: number; players: number[]; items: number[]; bodies: BodyRef[]; tethers: number[]; flights: number[]; traps: number[];
-  projectiles: number[]; effects: number[]; total: number; discovered: number[]; heard: Cue[];
+  projectiles: number[]; effects: number[]; blood: number[]; total: number; discovered: number[]; heard: Cue[];
 }
 /** `match_admit`'s words: the tick, then each viewer's admission in the order asked. */
 export function decodeAdmissions(words: ArrayLike<number>): { tick: Tick; admissions: Admission[] } {
@@ -1238,11 +1262,11 @@ export function decodeAdmissions(words: ArrayLike<number>): { tick: Tick; admiss
   for (let i = 0; i < count; i++) {
     const actor = r.actor(), players = Array.from({ length: r.count(1) }, () => r.actor()), items = ids();
     const bodies = Array.from({ length: r.count(2) }, () => r.body());
-    const tethers = ids(), flights = ids(), traps = ids(), projectiles = ids(), effects = ids();
+    const tethers = ids(), flights = ids(), traps = ids(), projectiles = ids(), effects = ids(), blood = ids();
     const total = r.finite(), discovered = ids();
     const heard: Cue[] = [];
     for (let n = r.count(CUE_STRIDE), c = 0; c < n; c++) heard.push({ at: r.point(), tick: r.u32(), until: r.u32() });
-    admissions.push({ actor, players, items, bodies, tethers, flights, traps, projectiles, effects, total, discovered, heard });
+    admissions.push({ actor, players, items, bodies, tethers, flights, traps, projectiles, effects, blood, total, discovered, heard });
   }
   if (!r.empty) r.fail('trailing words');
   return { tick, admissions };
@@ -1258,6 +1282,11 @@ export function decodeCues(words: ArrayLike<number>): Cue[] {
 // ---------------------------------------------------------------------------
 // Folding a change list into a snapshot (`Snapshot::apply`)
 // ---------------------------------------------------------------------------
+
+/** `blood::expire`: the blood still on the table at the close of `tick` (`bloodRemains`, `shared/blood.ts`). */
+export function expireBlood(rows: readonly BloodEntry[], tick: Tick): BloodEntry[] {
+  return rows.every(e => bloodRemains(e.blood.until, tick)) ? rows as BloodEntry[] : rows.filter(e => bloodRemains(e.blood.until, tick));
+}
 
 /** Replace by ID, or add, keeping ascending ID order. */
 function upsert<T>(rows: readonly T[], changed: readonly T[], idOf: (row: T) => number): T[] {
@@ -1289,10 +1318,12 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
     else throw new RangeError(`tick-codec: ${gone.kind} is never removed`);
   }
   const containers = upsert(s.containers ?? [], changes.containers ?? [], e => e.id);
+  const blood = [...expireBlood(s.blood ?? [], tick), ...changes.blood ?? []];
   const state: State = { actors: upsert(s.actors, changes.actors, e => e.word), items, projectiles, hooks,
     gates: upsert(s.gates, changes.gates, e => e.id), traps: upsert(s.traps, changes.traps, e => e.id), stations: s.stations,
     ...(containers.length ? { containers } : {}),
-    exits: changes.exits.length ? changes.exits : s.exits, sensors: s.sensors, hazardX: changes.hazardX ?? s.hazardX };
+    exits: changes.exits.length ? changes.exits : s.exits, sensors: s.sensors, hazardX: changes.hazardX ?? s.hazardX,
+    ...(blood.length ? { blood } : {}) };
   const poses = new Map(snapshot.poses.map(p => [bodyKey(p.body), p] as const));
   for (const marker of discontinuities) if (marker.kind === 'removed') poses.delete(bodyKey(marker.body));
   for (const pose of changes.poses) poses.set(bodyKey(pose.body), pose);

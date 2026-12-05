@@ -222,13 +222,13 @@ impl Vitals {
     }
 
     /// Drain one step of the pending bleed into health once its time comes. Bleed bypasses every layer above health.
-    /// Returns whether health reached zero.
-    pub fn bleed_out(&mut self, now: Tick, rules: Bleeding) -> bool {
+    /// Returns whether a step drained, and whether health reached zero.
+    pub fn bleed_out(&mut self, now: Tick, rules: Bleeding) -> (bool, bool) {
         let Some(held) = &mut self.bleed else {
-            return false;
+            return (false, false);
         };
         if now < held.next_at {
-            return false;
+            return (false, false);
         }
         let amount = rules.per_tick.min(held.pending);
         held.pending -= amount;
@@ -239,7 +239,7 @@ impl Vitals {
         if spent || depleted {
             self.bleed = None;
         }
-        depleted
+        (true, depleted)
     }
 }
 

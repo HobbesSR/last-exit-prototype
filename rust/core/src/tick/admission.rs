@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::output::{Changes, Discontinuity, Pose};
 use super::presentation::Presentation;
 use super::{
-    ActorId, ActorKind, BodyId, BodySpec, ContainerId, Entity, HookId, HookPhase, ItemId, Point,
-    Presence, ProjectileId, State, Status, TrapId,
+    ActorId, ActorKind, BloodId, BodyId, BodySpec, ContainerId, Entity, HookId, HookPhase, ItemId,
+    Point, Presence, ProjectileId, State, Status, TrapId,
 };
 use crate::math::hypot;
 use crate::physics::{SHAPE_BOX, SHAPE_CIRCLE};
@@ -285,6 +285,8 @@ pub struct Admitted {
     pub projectiles: Vec<ProjectileId>,
     /// Indices into the live effects, ascending.
     pub effects: Vec<u32>,
+    /// Blood whose landing point is within reach, ascending; the viewer's client decides which it has seen (15).
+    pub blood: Vec<BloodId>,
 }
 
 impl Presentation {
@@ -390,6 +392,12 @@ impl Presentation {
             .filter(|(_, effect)| near(Some(effect.at), effect.radius))
             .map(|(index, _)| index as u32)
             .collect();
+        let blood = state
+            .blood
+            .iter()
+            .filter(|(_, drop)| near(Some(drop.at), 0.0))
+            .map(|(&id, _)| id)
+            .collect();
         Admitted {
             players,
             items,
@@ -399,6 +407,7 @@ impl Presentation {
             traps,
             projectiles,
             effects,
+            blood,
         }
     }
 }
@@ -662,7 +671,7 @@ mod tests {
     }
 
     #[test]
-    fn traps_projectiles_and_effects_are_ranged() {
+    fn traps_projectiles_blood_and_effects_are_ranged() {
         let (mut state, mut presented) = world(5000.0);
         state.traps.insert(TrapId(0), trap([REACH - 1.0, 0.0]));
         state.traps.insert(TrapId(1), trap([REACH, 0.0]));
@@ -677,6 +686,16 @@ mod tests {
         };
         state.projectiles.insert(ProjectileId(0), shot(REACH));
         state.projectiles.insert(ProjectileId(1), shot(REACH - 1.0));
+        // Blood is ranged by where it lands, in flight or not.
+        let drop = |x: f64| super::super::Blood {
+            from: [0.0; 2],
+            at: [x, 0.0],
+            thrown: 0,
+            landed: 4,
+            until: 99,
+        };
+        state.blood.insert(BloodId(0), drop(REACH - 1.0));
+        state.blood.insert(BloodId(1), drop(REACH));
         let changes = Changes {
             traps: state.traps.clone(),
             ..Changes::default()
@@ -685,6 +704,7 @@ mod tests {
         let seen = presented.admit(&state, V, REACH, false);
         assert_eq!(seen.traps, vec![TrapId(0)]);
         assert_eq!(seen.projectiles, vec![ProjectileId(1)]);
+        assert_eq!(seen.blood, vec![BloodId(0)]);
     }
 
     #[test]

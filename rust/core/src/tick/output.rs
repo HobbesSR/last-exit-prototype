@@ -16,8 +16,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::apply::{Event, Fact, Lifecycle, Synced};
 use super::solve::{Bodies, Solved};
 use super::{
-    Actor, ActorId, BodyId, Container, ContainerId, Entity, Extraction, Gate, GateId, GroundItem,
-    Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick, Trap, TrapId,
+    Actor, ActorId, Blood, BloodId, BodyId, Container, ContainerId, Entity, Extraction, Gate,
+    GateId, GroundItem, Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick, Trap,
+    TrapId,
 };
 
 /// A body that moved without the solver, so a viewer must not interpolate across it.
@@ -58,6 +59,8 @@ pub struct Changes {
     pub exits: Vec<Extraction>,
     /// Present when the wall moved.
     pub hazard_x: Option<f64>,
+    /// Blood thrown in the tick. A decal leaves at its `until` tick, which every reader applies ([`super::blood::expire`]).
+    pub blood: BTreeMap<BloodId, Blood>,
     /// Ground items, projectiles and hooks that left their tables, in entity order.
     pub removed: Vec<Entity>,
     /// Dynamic bodies' committed poses that changed (position, rotation, motion or sleep) or
@@ -93,6 +96,8 @@ impl Snapshot {
         if let Some(x) = changes.hazard_x {
             state.hazard_x = Some(x);
         }
+        super::blood::expire(&mut state.blood, tick);
+        state.blood.extend(changes.blood.clone());
         for removed in &changes.removed {
             match *removed {
                 Entity::Item(id) => {
@@ -231,6 +236,7 @@ fn named<K: Ord + Copy, V: Clone>(
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn changes(
+    tick: Tick,
     before: Before,
     mut touched: Touched,
     state: &State,
@@ -312,18 +318,26 @@ pub(super) fn changes(
             Vec::new()
         },
         hazard_x: state.hazard_x.filter(|_| state.hazard_x != before.hazard_x),
+        // Drops take IDs in the order thrown, so the tick's own are the table's last.
+        blood: state
+            .blood
+            .iter()
+            .rev()
+            .take_while(|(_, drop)| drop.thrown == tick)
+            .map(|(&id, drop)| (id, *drop))
+            .collect(),
         removed,
         poses,
         events,
     };
     #[cfg(test)]
-    check_complete(&before.whole, state, &changes);
+    check_complete(&before.whole, state, &changes, tick);
     (changes, discontinuities)
 }
 
 /// Test builds only: the change list holds every write to every table.
 #[cfg(test)]
-fn check_complete(before: &State, after: &State, changes: &Changes) {
+fn check_complete(before: &State, after: &State, changes: &Changes, tick: Tick) {
     let mut expected = Vec::new();
     let mut full = |name: &str, missing: bool| {
         if missing {
@@ -354,6 +368,10 @@ fn check_complete(before: &State, after: &State, changes: &Changes) {
     );
     full("stations", before.stations != after.stations);
     full("sensors", before.sensors != after.sensors);
+    let mut blood = before.blood.clone();
+    super::blood::expire(&mut blood, tick);
+    blood.extend(changes.blood.clone());
+    full("blood", blood != after.blood);
     changed(
         &before.projectiles,
         &after.projectiles,

@@ -147,7 +147,7 @@ function tuningOf(s: Game): Tuning {
       wardenCooldown: kit('warden').cooldown,
       specterCooldown: kit('specter').cooldown,
       respawnTicks: c.gladiatorRespawnTicks,
-      bleed: c.bleed ? { interval: c.bleed.intervalTicks, perTick: c.bleed.perTick, melee: c.bleed.melee,
+      bleed: c.bleed ? { interval: c.bleed.intervalTicks, perTick: c.bleed.perTick, melee: c.bleed.melee, bloodLifetime: c.bleed.bloodTicks,
         weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0] } : null,
       hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },

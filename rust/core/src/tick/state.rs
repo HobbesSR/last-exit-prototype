@@ -22,7 +22,8 @@ ids!(
     GateId,
     TrapId,
     StationId,
-    ContainerId
+    ContainerId,
+    BloodId
 );
 
 /// The order of these variants is the actor-kind order in 27.2 A6.
@@ -310,6 +311,18 @@ pub struct Container {
     pub roll: ContainerRoll,
 }
 
+/// Blood a bleed tick threw (#1558 step 4, 17.8 LR9): in flight from `from` until `landed`, then a decal at `at` until
+/// `until`, when it leaves the table. Its age is the tick less `landed`, over `until` less `landed` (17.8 "Blood colour
+/// and age"). It names no actor: a tracking cue says where someone bled, not who.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blood {
+    pub from: Point,
+    pub at: Point,
+    pub thrown: Tick,
+    pub landed: Tick,
+    pub until: Tick,
+}
+
 /// Geometry belongs to the map and physics. These tables hold discrete match state.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
@@ -325,6 +338,8 @@ pub struct State {
     pub sensors: Vec<Point>,
     /// The advancing wall's x, or none for a match without a wall.
     pub hazard_x: Option<f64>,
+    /// Blood in flight and landed (`blood.rs`), in the order it was thrown. Empty without bleed.
+    pub blood: BTreeMap<BloodId, Blood>,
 }
 
 impl State {

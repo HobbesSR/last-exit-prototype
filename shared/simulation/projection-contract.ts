@@ -65,6 +65,9 @@ export const TRAP_FIELDS = 'id kind x y homeX homeY heading offset cooldown spen
 export const trapFields = projection(TRAP_FIELDS);
 export const PROJECTILE_FIELDS = 'id owner trap x y dx dy life damage';
 export const projectileFields = projection(PROJECTILE_FIELDS, WIRE_ID_FIELDS.projectile);
+// Blood's ID is the core's own per-match count (`blood.rs`), the same on every path, so it is not mapped.
+export const BLOOD_FIELDS = 'id x y fromX fromY thrown landed until';
+export const bloodFields = projection(BLOOD_FIELDS);
 export const EFFECT_FIELDS = 'id x y kind radius life';
 export const effectFields = projection(EFFECT_FIELDS, WIRE_ID_FIELDS.effect);
 export const EVENT_FIELDS = 'id tick kind actor target source slotsRemaining text';

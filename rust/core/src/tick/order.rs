@@ -55,6 +55,13 @@ pub(super) fn shot_deviation(seed: u64, tick: Tick, shooter: ActorId) -> f64 {
     (f64::from(sample) / f64::from(u32::MAX)) * 2.0 - 1.0
 }
 
+/// A thrown drop's arc position and distance (`blood.rs`), each in 0..=1, from its own domain: no match RNG advances.
+pub(super) fn blood_sample(seed: u64, tick: Tick, bleeder: ActorId) -> [f64; 2] {
+    let word = hash(seed, tick, &[3, actor_word(bleeder)]);
+    let unit = |half: u64| (half & 0xffff_ffff) as f64 / f64::from(u32::MAX);
+    [unit(word >> 32), unit(word)]
+}
+
 /// The inverse of [`actor_word`]: none for a word no actor has.
 pub fn actor_from_word(word: u64) -> Option<ActorId> {
     let kind = match word >> 32 {
