@@ -17,9 +17,10 @@ const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null
 // Render supplied state without mutating it; application callbacks own all user actions.
 /**
  * The health track's segments, as CSS percentages of the maximum before burn, laid out together so adjacent ones share
- * their edges: pending bleed (#1558, #1572) at the bottom (start) of the fill in light pink (17.8), or null for none;
- * the health fill behind it; burnt max health (#1558 step 5, 13 F-23) at the track's end, or null for none; and shield
- * (#1572) as an underline bar along the bottom edge of the track, or null for none.
+ * their edges: pending bleed (#1558, #1572) at the bottom (start) of the fill in light pink (17.8), kept rendered at
+ * 0% when empty so gains and drains animate; the health fill behind it; burnt max health (#1558 step 5, 13 F-23) at
+ * the track's end, or null for none; and shield (#1572) as an underline bar along the bottom edge, kept rendered at 0%
+ * when empty so gains and breaks animate.
  */
 function vitalSegments({ hp, maxHp, bleed = 0, burnt = 0, shield = 0 }) {
   const whole = maxHp + burnt, pct = value => whole > 0 ? `${100 * value / whole}%` : '0%';
@@ -28,16 +29,18 @@ function vitalSegments({ hp, maxHp, bleed = 0, burnt = 0, shield = 0 }) {
     whole,
     pct,
     health: { width: pct(hp) },
-    bleed: pending > 0 ? { left: '0%', width: pct(pending) } : null,
+    bleed: { left: '0%', width: pct(pending) },
     burnt: burnt > 0 ? { left: pct(maxHp), width: pct(burnt) } : null,
-    shield: shieldFill > 0 ? { left: '0%', width: pct(shieldFill) } : null,
+    shield: { left: '0%', width: pct(shieldFill) },
   };
 }
 
 /**
  * Classify a frame-to-frame change in the player's vitals (#1572): direct HP loss snaps and drops a flashing chunk,
  * bleed ticks shrink the bleed segment so non-bleed health slides down, bleed/heal gains fill smoothly, and shield
- * shrinks immediately.
+ * shrinks immediately. Snapshot totals cannot distinguish a simultaneous bleed gain equal to a bleed drain, so any
+ * non-decreasing bleed total attributes HP loss to direct damage; lethal hits that cure a pool exceeding HP still drop
+ * a full chunk.
  */
 function vitalTransition(prev, next, tick) {
   if (!prev || prev.playerId !== next.id || Math.abs(tick - prev.tick) > 20) {
@@ -46,7 +49,8 @@ function vitalTransition(prev, next, tick) {
   const nextBleed = next.bleed ?? 0, nextShield = next.shield ?? 0;
   const hpDelta = next.hp - prev.hp;
   const prevPending = Math.min(prev.bleed, prev.hp), nextPending = Math.min(nextBleed, next.hp);
-  const bleedDrained = hpDelta < 0 && nextBleed < prev.bleed ? Math.min(-hpDelta, prev.bleed - nextBleed) : 0;
+  const curedOnDeath = next.hp === 0 && nextBleed === 0 && prev.bleed > prev.hp;
+  const bleedDrained = !curedOnDeath && hpDelta < 0 && nextBleed < prev.bleed ? Math.min(-hpDelta, prev.bleed - nextBleed) : 0;
   const directLoss = hpDelta < 0 ? Math.max(0, -hpDelta - bleedDrained) : 0;
   const hpDuration = directLoss > 0 ? '0s' : hpDelta < 0 ? '0.18s' : hpDelta > 0 ? '0.25s' : '0.15s';
   const bleedDuration = directLoss > 0 && nextPending < prevPending ? '0s'
