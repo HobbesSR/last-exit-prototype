@@ -578,7 +578,7 @@ The match finishes when every exit is spent, no active contestants remain, or th
 
 ## Live chain maps
 
-Live matches use `chain-live-5` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-6` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`

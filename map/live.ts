@@ -178,7 +178,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       : rolled.kind === 'battery' ? 'cell'
       : rolled.kind === 'consumable' ? (rolled.id === 'medkit' ? 'med' : 'shield')
       : rolled.kind === 'ammo' ? 'ammo'
-      : rolled.kind === 'cure' ? 'bandage'
+      : rolled.kind === 'cure' ? rolled.id // a cure's id names its ground kind, so a new cure must add one
       : undefined;
     if (!itemKind) continue;
     context.place(spot.x, spot.y, itemKind, {
