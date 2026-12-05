@@ -50,11 +50,14 @@ function frozenShape(shape: BodyShape): Shape {
     : { ...shape });
 }
 
-/** A frame player's fields, in order. Absent optional fields are left out. */
+/**
+ * A frame player's fields, in order. Absent optional fields are left out, so a field `writeActor` sets reaches a frame
+ * only when it is listed here: `bleed` (#1558 step 3) and `burnt` (step 5) are present only once they apply.
+ */
 const PLAYER_ORDER = ['id', 'name', 'role', 'kit', 'bot', 'x', 'y', 'hp', 'maxHp', 'shield', 'keys', 'weapon', 'kills', 'level', 'status',
   'cooldown', 'attackCd', 'railCd', 'cloak', 'revealed', 'boost', 'stun', 'heading', 'input', 'lastSeq', 'seat', 'inventory', 'selectedSlot',
-  'reserves', 'inputStalled', 'inputMargin', 'inputLeadTicks', 'viewLagTicks', 'reload', 'channel', 'respawnAt', 'transit', 'aggressor',
-  'aggressionUntil'] as const;
+  'reserves', 'inputStalled', 'inputMargin', 'inputLeadTicks', 'viewLagTicks', 'reload', 'channel', 'bleed', 'burnt', 'respawnAt', 'transit',
+  'aggressor', 'aggressionUntil'] as const;
 /** What a frame player takes from the roster and the receive boundary, not from the core. */
 const ROSTER = new Set(['name', 'role', 'kit', 'seat', 'lastSeq', 'inputStalled', 'inputMargin', 'inputLeadTicks']);
 

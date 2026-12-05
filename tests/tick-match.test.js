@@ -6,6 +6,8 @@ import { actorRadius } from '../shared/simulation/actor-physics.ts';
 import { matchSetup, TickMatch, createTickMatch } from '../shared/simulation/tick-match.ts';
 import { emptyInput, foldChanges } from '../shared/simulation/tick-codec.ts';
 import { contextOf, writeActor } from '../shared/simulation/tick-records.ts';
+import { TickFrames } from '../shared/simulation/tick-frame.ts';
+import { ownPlayerFields } from '../shared/simulation/projection-contract.ts';
 import { arena } from './helpers/arena.js';
 import { withReloading } from './helpers/reloading-content.js';
 
@@ -359,6 +361,7 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     assert.equal(setup.tuning.interactions.kitChannel, true);
     assert.ok(setup.tuning.catalogue.some(item => item.kind === 'cure' && item.id === 'bandage'));
     match = new TickMatch(s, setup, ids);
+    const frames = new TickFrames(s, match);
     const [victim, striker] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
     assert.equal(match.snapshot().state.actors.find(a => a.word === victim).actor.bleed, undefined, 'no key until it bleeds');
     const command = { type: 'command', command: { actor: striker, source: 'player', tick: 1, seq: 1, input: { ...emptyInput(), attack: true, aim: Math.PI } } };
@@ -368,15 +371,14 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     assert.ok(bleed, 'the struck contestant bleeds');
     assert.equal(bleed.credit, striker);
     assert.ok(bleed.pending > 0 && bleed.nextAt > 1);
-    // Frames carry the pending bleed and a kit channel (#1558 step 3); a player who isn't bleeding has no key.
+    // The frames and the viewer's own projection carry the pending bleed (#1558 step 3); a player who isn't bleeding has
+    // no key. Read through `TickFrames`, which lists a frame player's fields, so a field it leaves out fails here.
+    const record = id => frames.players().find(p => p.id === id);
+    assert.equal(record(c0.id).bleed, bleed.pending);
+    assert.equal(ownPlayerFields(record(c0.id)).bleed, bleed.pending);
+    assert.equal('bleed' in record(c1.id), false);
     const ctx = contextOf(s, match), actors = match.snapshot().state.actors, tick = 3;
-    const bleeding = {};
-    writeActor(ctx, bleeding, victim, actors.find(a => a.word === victim).actor, tick);
-    assert.equal(bleeding.bleed, bleed.pending);
     const other = ids.actorOfPlayer.get(c1.id), otherActor = actors.find(a => a.word === other).actor;
-    const clean = {};
-    writeActor(ctx, clean, other, otherActor, tick);
-    assert.equal('bleed' in clean, false);
     const healing = {};
     writeActor(ctx, healing, other, { ...otherActor, channel: { target: { kind: 'kit' }, cell: 0, started: 2 } }, tick);
     assert.deepEqual(healing.channel, { kit: true, started: 2, until: 2 + content.channelTicks });
@@ -398,6 +400,7 @@ test("content-bleed-1 burns: the wall lowers a contestant's max health but not a
     const { setup, ids } = matchSetup(s);
     assert.deepEqual(setup.tuning.hazards.burn, content.burn);
     match = new TickMatch(s, setup, ids);
+    const frames = new TickFrames(s, match);
     const [contestant, gladiator] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
     const actorOf = word => match.snapshot().state.actors.find(a => a.word === word).actor;
     const [maxHp, gladiatorMax] = [actorOf(contestant).maxHp, actorOf(gladiator).maxHp];
@@ -411,10 +414,11 @@ test("content-bleed-1 burns: the wall lowers a contestant's max health but not a
     assert.ok(hunter.hp < hunter.maxHp, 'the wall reached the gladiator too');
     assert.equal(hunter.maxHp, gladiatorMax);
     assert.equal('burnt' in hunter, false);
-    const frame = {}, clean = {}, ctx = contextOf(s, match);
-    writeActor(ctx, frame, contestant, burnt, tick);
-    assert.deepEqual([frame.maxHp, frame.burnt], [burnt.maxHp, burnt.burnt]);
-    writeActor(ctx, clean, gladiator, hunter, tick);
-    assert.equal('burnt' in clean, false);
+    // Through `TickFrames` and the viewer's own projection, as the room sends it.
+    const record = id => frames.players().find(p => p.id === id), own = record(c0.id);
+    assert.deepEqual([own.maxHp, own.burnt], [burnt.maxHp, burnt.burnt]);
+    const projected = ownPlayerFields(own);
+    assert.deepEqual([projected.maxHp, projected.burnt], [burnt.maxHp, burnt.burnt]);
+    assert.equal('burnt' in record(g.id), false);
   } finally { match?.dispose(); disposePhysics(s); }
 });

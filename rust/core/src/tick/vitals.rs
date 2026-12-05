@@ -82,6 +82,11 @@ impl DamageKind {
     pub const fn lands(self) -> bool {
         !self.layers().is_empty()
     }
+
+    /// Whether what this kind takes from health also lowers health's maximum, for a holder that burns.
+    pub const fn lowers_max(self) -> bool {
+        matches!(self, Self::Burn)
+    }
 }
 
 /// How a holder bleeds: the fixed rate its pending pool drains at.
@@ -199,27 +204,31 @@ impl Vitals {
         if tick.cure {
             self.cure();
         }
-        let bleed = tick.damage(DamageKind::Bleed);
-        let mut direct = tick.damage(DamageKind::Direct);
-        let mut burn = tick.damage(DamageKind::Burn);
+        let mut amounts = DamageKind::ALL.map(|kind| tick.damage(kind));
+        let bleed = amounts[DamageKind::Bleed as usize];
         if context.bleeding.is_none() && bleed > 0.0 {
             // A holder that cannot bleed takes the net immediately as direct damage.
-            direct += bleed;
+            amounts[DamageKind::Direct as usize] += bleed;
         }
+        let burn = amounts[DamageKind::Burn as usize];
         if !context.burns && burn > 0.0 {
             // A holder whose maximum burn cannot lower takes it as direct damage (LR10: gladiators, for now).
-            direct += burn;
-            burn = 0.0;
+            amounts[DamageKind::Direct as usize] += burn;
+            amounts[DamageKind::Burn as usize] = 0.0;
         }
         let shield_before = self.shield.current;
-        self.reach(DamageKind::Direct, direct);
-        let burnt = self.reach(DamageKind::Burn, burn);
-        if burnt > 0.0 {
-            // Only what got past the shield lowers the maximum (Corey, 2026-12-04).
-            self.health.max -= burnt;
-            self.burnt += burnt;
+        let mut landed = false;
+        // Each kind that lands runs through its layers in `ALL` order, so direct damage meets the shield before burn.
+        for kind in DamageKind::ALL.into_iter().filter(|kind| kind.lands()) {
+            let amount = amounts[kind as usize];
+            landed |= amount > 0.0;
+            let onto_health = self.reach(kind, amount);
+            if kind.lowers_max() && onto_health > 0.0 {
+                // Only what got past the shield lowers the maximum (Corey, 2026-12-04).
+                self.health.max -= onto_health;
+                self.burnt += onto_health;
+            }
         }
-        let landed = direct > 0.0 || burn > 0.0;
         let shielded = landed && self.shield.current < shield_before;
         let mut settled = Settled {
             shielded,

@@ -50,7 +50,9 @@ burn has taken this match (decoded only once positive), after its bleed. The set
 shares option (`flame`, `wall`), absent when neither share burns. A player record carries `burnt` only once something has
 burned it; its `maxHp` is already the reduced maximum. Under content without burn, decoded state and frames are what
 schema 34 wrote, so the frozen fixture is unchanged. The core adapter is 78 and the live wire 21. A schema 34 archive
-needs no translation: nothing in it burned.
+needs no translation: nothing in it burned. Schema 35 also stores a player's `bleed`, which schema 33 promised: the frame
+builder's field list (`PLAYER_ORDER`, `tick-frame.ts`) left it out, so schema 33 and 34 archives recorded under
+`content-bleed-1` hold no pending bleed and replay without the segment (review 1348).
 
 ## Schema 34: blood in core state and stored frames (#1558 step 4)
 
