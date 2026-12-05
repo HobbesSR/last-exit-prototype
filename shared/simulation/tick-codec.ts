@@ -1,5 +1,5 @@
 import type { ItemDefinition } from './item-catalogue.ts';
-import type { AmmoFamily, ContainerKind, EffectKind, Kit, WeaponType } from '../types.ts';
+import type { AmmoFamily, ContainerKind, EffectKind, Kit, ToolKind, WeaponType } from '../types.ts';
 import { TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 
@@ -27,7 +27,7 @@ export type EquipmentKind =
   | { kind: 'firearm'; weapon: WeaponKind; rounds: number }
   | { kind: 'stack'; utility: Utility; count: number }
   | { kind: 'cell'; charge: number; capacity?: number }
-  | { kind: 'tool'; tool: 'grappling-hook' | 'shield-projector' };
+  | { kind: 'tool'; tool: ToolKind };
 export interface Equipment { kind: EquipmentKind; quality: number }
 export interface CarriedItem { id: number; lineage: number; equipment: Equipment }
 export type Loot =
@@ -253,6 +253,7 @@ export type Fact =
   | { kind: 'channelStopped'; actor: number; target: ChannelTarget }
   | { kind: 'cellCharged'; actor: number; station: number }
   | { kind: 'shieldCracked'; actor: number; cell: number }
+  | { kind: 'stunPulse'; actor: number; cell: number; at: Point }
   | { kind: 'containerOpened'; actor: number; container: number }
   | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
   | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean }
@@ -459,7 +460,7 @@ export const CUE_STRIDE = 4;
 /** Words per effect a live step made (`put_effects`): event index, kind code, `at`, radius, expiry. */
 export const EFFECT_STRIDE = 6;
 /** The effects' kinds by code (`EffectKind` in `rust/core/src/tick/presentation.rs`). */
-export const EFFECT_KINDS = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail', 'charge', 'grapple'] as const satisfies readonly EffectKind[];
+export const EFFECT_KINDS = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail', 'charge', 'grapple', 'stun-pulse'] as const satisfies readonly EffectKind[];
 /** A body row's words before its vertices: the body (2) and `queue_add_body`'s row after its key. */
 export const BODY_HEADER = 2 + 23;
 export const SURFACE_ROW = 11;
@@ -1162,6 +1163,7 @@ function getFact(r: Reader): Fact {
       case 32: return { kind: 'finished' };
       case 33: return { kind: 'containerOpened', actor: r.actor(), container: r.u32() };
       case 34: return { kind: 'shieldCracked', actor: r.actor(), cell: r.u32() };
+      case 35: return { kind: 'stunPulse', actor: r.actor(), cell: r.u32(), at: r.point() };
       default: return r.fail('unknown fact tag');
     }
   });

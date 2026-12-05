@@ -151,10 +151,12 @@ async function stagedScene(observe) {
     // Blood (#1558) needs bleed content; its records are arranged on the frame, within everyone's reach.
     frame.blood = [{ id: 0, x: 150, y: 220, fromX: 120, fromY: 200, thrown: 1, landed: 5, until: 50, radius: 9 },
       { id: 3, x: 580, y: 210, fromX: 600, fromY: 200, thrown: 2, landed: 6, until: 51, radius: 5.5 }];
-    frame.events.push({ id: 999, tick: frame.tick, kind: 'shield_cracked', actor: { playerIdx: 0, name: 'A' }, cell: 12 });
-    assert.ok(playerView(s, frame, a.id).events.some(event => event.kind === 'shield_cracked'));
-    assert.ok(!playerView(s, frame, b.id).events.some(event => event.kind === 'shield_cracked'));
-    assert.ok(!playerView(s, frame, null).events.some(event => event.kind === 'shield_cracked'));
+    for (const [index, kind] of ['shield_cracked', 'stun_pulse'].entries()) {
+      frame.events.push({ id: 999 + index, tick: frame.tick, kind, actor: { playerIdx: 0, name: 'A' }, cell: 12 });
+      assert.ok(playerView(s, frame, a.id).events.some(event => event.kind === kind));
+      assert.ok(!playerView(s, frame, b.id).events.some(event => event.kind === kind));
+      assert.ok(!playerView(s, frame, null).events.some(event => event.kind === kind));
+    }
     observe(s, frame);
   } finally { disposePhysics(s); }
 }

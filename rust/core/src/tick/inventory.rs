@@ -24,6 +24,7 @@ pub enum Utility {
 pub enum ToolKind {
     GrapplingHook,
     ShieldProjector,
+    StunPulse,
 }
 
 impl ToolKind {
@@ -31,6 +32,7 @@ impl ToolKind {
         match self {
             Self::GrapplingHook => "grappling-hook",
             Self::ShieldProjector => "shield-projector",
+            Self::StunPulse => "stun-pulse",
         }
     }
 }
@@ -67,6 +69,34 @@ pub struct CarriedItem {
     pub id: ItemId,
     pub lineage: ItemId,
     pub equipment: Equipment,
+}
+
+impl Inventory {
+    /// Prefer a charged battery with the fewest charges, then the smallest capacity,
+    /// then the earliest slot. An outgoing item cannot power the action.
+    pub(super) fn spend_cell(
+        &mut self,
+        catalogue: &ItemCatalogue,
+        excluded_slot: Option<u8>,
+    ) -> Option<ItemId> {
+        let (id, charge, _) = self
+            .slots
+            .iter_mut()
+            .enumerate()
+            .filter(|(slot, _)| Some(*slot as u8) != excluded_slot)
+            .filter_map(|(_, slot)| {
+                let item = slot.as_mut()?;
+                match &mut item.equipment.kind {
+                    EquipmentKind::Cell { charge, capacity } if *charge > 0 => {
+                        Some((item.id, charge, catalogue.cell_capacity(*capacity)))
+                    }
+                    _ => None,
+                }
+            })
+            .min_by_key(|(_, charge, capacity)| (**charge, *capacity))?;
+        *charge -= 1;
+        Some(id)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

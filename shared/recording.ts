@@ -33,9 +33,10 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * burnt maximum health to the core's state and a player's stored `burnt`; schema 36 (#1570) adds each blood drop's decal
  * `radius` to the core's state and stored frames, and the bleed drain's share and floor to the setup; schema 37 (#1572)
  * adds cumulative `bleedDrained` and `hitDamaged` to the core's state and a player's stored record. Schema 38 (#1582)
- * adds contestant tool identity to item records and anchored grapple endpoints to stored frames.
+ * adds contestant tool identity to item records and anchored grapple endpoints to stored frames. Schema 39 (#1585)
+ * adds projector state and battery capacities. Schema 40 (#1586) adds the stun pulse tool, ring and charge-spend event.
  */
-export const SCHEMA = 39;
+export const SCHEMA = 40;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**

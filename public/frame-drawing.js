@@ -341,6 +341,7 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
     }
     else if (item.kind === 'cell') { g.strokeRect(item.x - 5, y - 7, 10, 14); g.fillRect(item.x - 2, y - 10, 4, 3); if (item.charge > 0) g.fillRect(item.x - 3, y - 3, 6, 8); }
     else if (item.kind === 'tool' && item.tool === 'shield-projector') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x - 4, y, item.x + 4, y); g.lineBetween(item.x, y - 4, item.x, y + 4); }
+    else if (item.kind === 'tool' && item.tool === 'stun-pulse') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x + 1, y - 4, item.x - 2, y); g.lineBetween(item.x - 2, y, item.x + 2, y); g.lineBetween(item.x + 2, y, item.x - 1, y + 4); }
     else if (item.kind === 'tool') { g.lineBetween(item.x, y - 8, item.x, y + 5); g.lineBetween(item.x - 6, y, item.x - 4, y + 5); g.lineBetween(item.x - 4, y + 5, item.x + 4, y + 5); g.lineBetween(item.x + 4, y + 5, item.x + 6, y); }
     else g.fillTriangle(item.x - 7, y - 5, item.x + 7, y - 5, item.x, y + 8);
     if (cellPips) {
@@ -446,7 +447,15 @@ export function drawShots(g, shots, { lit }) {
 export function drawEffects(g, effects, { lit, alpha }) {
   for (const e of effects) {
     if (!lit(e.x, e.y)) continue;
-    const a = Math.max(0, e.life - alpha) / 12; g.lineStyle(3, ['shock', 'slash'].includes(e.kind) ? 0xff777e : ['scan', 'rail'].includes(e.kind) ? 0x96dcf4 : 0xeafdc1, a); g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.7));
+    const a = Math.max(0, e.life - alpha) / 12;
+    if (e.kind === 'stun-pulse') {
+      g.fillStyle(0xe4bdff, a * 0.19);
+      g.fillCircle(e.x, e.y, e.radius);
+      g.lineStyle(3, 0xe4bdff, a);
+      g.strokeCircle(e.x, e.y, e.radius);
+      continue;
+    }
+    g.lineStyle(3, ['shock', 'slash'].includes(e.kind) ? 0xff777e : ['scan', 'rail'].includes(e.kind) ? 0x96dcf4 : 0xeafdc1, a); g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.7));
     if (e.kind === 'smoke') { g.fillStyle(0xeaf4de, a * 0.45); g.fillCircle(e.x, e.y, e.radius * (1 - a * 0.6)); }
   }
 }

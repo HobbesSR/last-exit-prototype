@@ -184,6 +184,7 @@ export function present(stage: Stage, facts: readonly Fact[], made: readonly Mad
     switch (f.kind) {
       case 'escaped': event(stage, { kind: 'pod_powered', actor: cast.participant(f.actor), slotsRemaining: f.remaining }); break;
       case 'shieldCracked': event(stage, { kind: 'shield_cracked', actor: cast.participant(f.actor), cell: f.cell }); break;
+      case 'stunPulse': event(stage, { kind: 'stun_pulse', actor: cast.participant(f.actor), cell: f.cell }); break;
       case 'cellCharged': event(stage, { kind: 'cell_charged', actor: cast.participant(f.actor) }); break;
       case 'eliminated': {
         const source = credited.get(f.actor);

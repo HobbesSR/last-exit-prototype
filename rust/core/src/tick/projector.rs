@@ -111,20 +111,7 @@ pub(super) fn absorbed(actor: &mut Actor, tick: Tick, catalogue: &ItemCatalogue)
         projector.ready_at = tick.saturating_add(RECOVERY_DELAY);
         return None;
     }
-    // Iterator order is the final tie-break, independent of item identity.
-    let (item, charge, _) = actor
-        .inventory
-        .slots
-        .iter_mut()
-        .flatten()
-        .filter_map(|item| match &mut item.equipment.kind {
-            EquipmentKind::Cell { charge, capacity } if *charge > 0 => {
-                Some((item.id, charge, catalogue.cell_capacity(*capacity)))
-            }
-            _ => None,
-        })
-        .min_by_key(|(_, charge, capacity)| (**charge, *capacity))?;
-    *charge -= 1;
+    let item = actor.inventory.spend_cell(catalogue, None)?;
     let powered = has_power(actor);
     let projector = actor.projector.as_mut().expect("projector cracked");
     if powered {

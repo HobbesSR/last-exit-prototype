@@ -250,6 +250,8 @@ export function createHUDController(actions) {
       const hasTool = me.inventory?.[TOOL_SLOT]?.kind === 'tool';
       setHidden($('skill'), !gladiator && !hasTool);
       const passiveProjector = hasTool && me.inventory[TOOL_SLOT].tool === 'shield-projector';
+      const stunPulse = hasTool && me.inventory[TOOL_SLOT].tool === 'stun-pulse';
+      const pulseHasCharge = stunPulse && me.inventory.some(item => item?.kind === 'cell' && item.charge > 0);
       const slotCount = me.inventory?.length ?? SLOT_COUNT;
       let toolName = 'Tool';
       for (const button of $('equipment-slots').children) {
@@ -343,7 +345,7 @@ export function createHUDController(actions) {
       setText($('weapon'), gladiator ? me.level : me.weapon);
       
       const skillName = gladiator ? kitSkill(me.kit, presentation) : hasTool ? toolName : kitSkill(null);
-      const skillTip = passiveProjector ? `${skillName} - passive` : `${skillName} (Q)`;
+      const skillTip = passiveProjector ? `${skillName} - passive` : stunPulse ? `${skillName} (Q) · 1 battery charge` : `${skillName} (Q)`;
       if ($('skill').dataset.tip !== skillTip) $('skill').dataset.tip = skillTip;
       
       const projector = passiveProjector ? me.projector : null;
@@ -353,11 +355,11 @@ export function createHUDController(actions) {
       const projectorFill = projector?.capacity > 0 ? Math.max(0, Math.min(100, 100 * projector.shield / projector.capacity)) : 0;
       $('projector-bar').style.width = `${projectorFill}%`;
       $('skill').classList.toggle('passive', passiveProjector);
-      setText($('skill-cd'), passiveProjector ? 'PASSIVE' : state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
+      setText($('skill-cd'), passiveProjector ? 'PASSIVE' : stunPulse ? (pulseHasCharge ? '1 CHARGE' : 'NO CHARGE') : state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
       $('skill').classList.toggle('active', me.boost > 0 || me.cloak > 0);
       
       // A hook in flight or pulling is released by the same skill, so cooldown alone does not disable it.
-      const skillDisabled = passiveProjector || me.cooldown > 0 && !state.hookActive || me.status !== 'active';
+      const skillDisabled = passiveProjector || (stunPulse ? !pulseHasCharge : me.cooldown > 0 && !state.hookActive) || me.status !== 'active';
       if ($('skill').disabled !== skillDisabled) $('skill').disabled = skillDisabled;
       
       setText($('interact-label'), gladiator ? (me.railCd ? `${(me.railCd / rate).toFixed(1)}s` : 'RAIL') : 'USE');

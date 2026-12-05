@@ -14,6 +14,7 @@ mod item_tests;
 mod movement_tests;
 mod output_tests;
 mod projector_tests;
+mod stun_pulse_tests;
 mod terminal_tests;
 
 const A: ActorId = ActorId {

@@ -33,6 +33,7 @@ const BASE_ITEMS = {
   'cell-2': { kind: 'battery', id: 'cell-2', tier: 2, labels: ['battery'], capacity: 2 },
   'cell-3': { kind: 'battery', id: 'cell-3', tier: 3, labels: ['battery'], capacity: 3 },
   'shield-projector': { kind: 'tool', id: 'shield-projector', tier: 3, labels: ['tool'] },
+  'stun-pulse': { kind: 'tool', id: 'stun-pulse', tier: 3, labels: ['tool'] },
   medkit: { kind: 'consumable', id: 'medkit', tier: 1, labels: ['consumable', 'health'], amount: 40, stackCapacity: 3, cooldown: 20 },
   bandage: { kind: 'cure', id: 'bandage', tier: 1, labels: ['consumable', 'health'] },
   shield: { kind: 'consumable', id: 'shield', tier: 1, labels: ['consumable', 'shield'], amount: 30, stackCapacity: 3, cooldown: 20 },
