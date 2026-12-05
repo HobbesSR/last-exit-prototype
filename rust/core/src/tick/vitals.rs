@@ -154,6 +154,9 @@ pub struct Context {
     pub bleeding: Option<Bleeding>,
     /// Whether burn lowers the holder's maximum health: a contestant's does, a gladiator's does not (LR10).
     pub burns: bool,
+    /// Whether to accumulate `Vitals.hit_damaged` for HUD chunks: match-level bleed eligibility (so both contestants
+    /// and gladiators account hits under bleed content, while legacy `content-16` fixtures stay unchanged).
+    pub track_hit_damage: bool,
     pub credit: Option<ActorId>,
 }
 
@@ -261,7 +264,7 @@ impl Vitals {
             let amount = amounts[kind as usize];
             landed |= amount > 0.0;
             let onto_health = self.reach(kind, amount);
-            if context.bleeding.is_some() && onto_health > 0.0 {
+            if context.track_hit_damage && onto_health > 0.0 {
                 self.hit_damaged += onto_health;
             }
             if kind.lowers_max() && onto_health > 0.0 {
@@ -423,6 +426,7 @@ mod tests {
                 bound: 100.0,
             }),
             burns: false,
+            track_hit_damage: true,
             credit: None,
         }
     }

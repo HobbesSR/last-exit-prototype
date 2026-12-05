@@ -385,9 +385,11 @@ to drain, and the normal colour returns when the bleed ends. Shield draws as a t
 own health track. On the own HUD bar, bleed damage fills smoothly, healing shows a faint preview at the new endpoint immediately while
 the solid fill catches up, bleed ticks and shield damage shrink smoothly (without chunks), and direct health damage after
 shield absorption snaps and drops a flashing chunk off the top of the fill (into bleed if bleed maxes out remaining
-health). Under bleed content (`content-bleed-1`), cumulative `bleedDrained` and `hitDamaged` on the viewer's own record
-preserve exact chunks and bleed shrinks across lethal ticks, mixed ticks, and catch-up batches where healing and hits
-occur between published frames. The live wire sends pending bleed in the viewer's own record
+health). Under bleed content (`content-bleed-1`), cumulative `bleedDrained` and `hitDamaged` on every actor's own record
+(contestants and gladiators alike) preserve exact chunks and bleed shrinks across lethal ticks, mixed ticks, and catch-up
+batches; when net HP rises alongside a hit in the same published batch, the heal preview approximates the pre-hit peak
+as `min(maxHp, hp + directLoss)` (exact when healing precedes hits, and an approximation if a hit preceded a larger
+heal across skipped ticks). The live wire sends pending bleed in the viewer's own record
 only, never another player's. The kit's channel shows its progress in the channel bar, read as healing. A bandage
 on the ground has its own pickup art. A contestant learns of a landed decal by
 seeing it, as a line-of-sight tracking cue, and keeps it until it leaves; it is drawn in its colour at the current

@@ -28,7 +28,6 @@ function vitalSegments({ hp, maxHp, bleed = 0, burnt = 0, shield = 0 }) {
   return {
     whole,
     pct,
-    heal: { width: pct(hp) },
     health: { width: pct(hp) },
     bleed: { left: '0%', width: pct(pending) },
     burnt: burnt > 0 ? { left: pct(maxHp), width: pct(burnt) } : null,
@@ -43,11 +42,14 @@ const VITAL_EPSILON = 1e-6;
  * bleed ticks shrink the bleed segment so non-bleed health slides down, bleed/heal gains fill smoothly (with `#heal-bar`
  * showing the heal endpoint immediately), and shield shrinks immediately. When `hitDamaged` and `bleedDrained` counters
  * are active (`content-bleed-1` / adoption), exact per-cause deltas preserve chunks across catch-up batches and keep
- * pure bleed ticks free of rounding noise. Under `content-16` (no counters yet), net HP loss drops a chunk.
+ * pure bleed ticks free of rounding noise. When net HP rises (`hpDelta > 0`) alongside `directLoss > 0`, `#heal-bar`
+ * reconstructs the pre-hit heal peak as `min(maxHp, hp + directLoss)` — exact when healing precedes hits (single-tick
+ * settlement or heal-then-hit catch-up like `40 -> 80 -> 70`), and an approximation if a hit preceded a larger heal
+ * across skipped ticks in one batch. Under `content-16` (no counters yet), net HP loss drops a chunk.
  */
 function vitalTransition(prev, next, tick) {
   if (!prev || prev.playerId !== next.id || Math.abs(tick - prev.tick) > 20) {
-    return { reset: true, directLoss: 0, hpDuration: '0s', bleedDuration: '0s', shieldDuration: '0s' };
+    return { reset: true, directLoss: 0, healPeak: next.hp, hpDuration: '0s', bleedDuration: '0s', shieldDuration: '0s' };
   }
   const nextBleed = next.bleed ?? 0, nextHit = next.hitDamaged ?? 0, nextDrained = next.bleedDrained ?? 0;
   const hpDelta = next.hp - prev.hp;
@@ -57,11 +59,12 @@ function vitalTransition(prev, next, tick) {
   const bleedDrained = bleedDelta > VITAL_EPSILON ? bleedDelta : 0;
   const rawDirect = hasCounters ? Math.max(0, nextHit - prev.hitDamaged) : (hpDelta < 0 ? -hpDelta : 0);
   const directLoss = rawDirect > VITAL_EPSILON ? rawDirect : 0;
+  const healPeak = hpDelta > 0 && directLoss > 0 ? Math.min(next.maxHp, next.hp + directLoss) : next.hp;
   const hpDuration = hpDelta > 0 ? '0.25s' : directLoss > 0 ? '0s' : hpDelta < 0 ? '0.18s' : '0.15s';
   const bleedDuration = directLoss > 0 && nextPending < prevPending && bleedDrained === 0 ? '0s'
     : nextPending > prevPending ? '0.22s'
     : nextPending < prevPending && bleedDrained > 0 ? '0.18s' : '0.15s';
-  return { reset: false, directLoss, hpDuration, bleedDuration, shieldDuration: '0.1s' };
+  return { reset: false, directLoss, healPeak, hpDuration, bleedDuration, shieldDuration: '0.1s' };
 }
 
 
@@ -305,7 +308,8 @@ export function createHUDController(actions) {
       const healthTrack = healthBar.parentElement;
       const transition = vitalTransition(lastVital, me, state.tick);
       if (transition.reset) healthTrack.querySelectorAll('.health-chunk').forEach(el => el.remove());
-      if (healBar.style.width !== segments.heal.width) healBar.style.width = segments.heal.width;
+      const healWidth = segments.pct(transition.healPeak);
+      if (healBar.style.width !== healWidth) healBar.style.width = healWidth;
       if (healthBar.style.transitionDuration !== transition.hpDuration) healthBar.style.transitionDuration = transition.hpDuration;
       if (bleedBar.style.transitionDuration !== transition.bleedDuration) bleedBar.style.transitionDuration = transition.bleedDuration;
       if (shieldBar.style.transitionDuration !== transition.shieldDuration) shieldBar.style.transitionDuration = transition.shieldDuration;
@@ -321,7 +325,13 @@ export function createHUDController(actions) {
         chunk.className = 'health-chunk';
         chunk.style.left = segments.pct(me.hp);
         chunk.style.width = segments.pct(chunkWidth);
-        const drop = () => chunk.remove();
+        const settledWidth = segments.health.width, chunkOwner = me.id, chunkTick = state.tick;
+        const drop = () => {
+          chunk.remove();
+          if (lastVital?.playerId === chunkOwner && lastVital.tick === chunkTick && healBar.style.width !== settledWidth) {
+            healBar.style.width = settledWidth;
+          }
+        };
         chunk.addEventListener('animationend', drop, { once: true });
         setTimeout(drop, 300);
         healthTrack.append(chunk);

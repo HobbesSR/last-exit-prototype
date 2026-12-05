@@ -434,5 +434,7 @@ test("content-bleed-1 burns: the wall lowers a contestant's max health but not a
     const projected = ownPlayerFields(own);
     assert.deepEqual([projected.maxHp, projected.burnt], [burnt.maxHp, burnt.burnt]);
     assert.equal('burnt' in record(g.id), false);
+    assert.equal(record(g.id).hitDamaged, gladiatorMax - hunter.hp, 'gladiator hit accounting works under bleed content');
+    assert.equal(ownPlayerFields(record(g.id)).hitDamaged, gladiatorMax - hunter.hp);
   } finally { match?.dispose(); disposePhysics(s); }
 });

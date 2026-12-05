@@ -136,7 +136,7 @@ async function checkControls(browser, base) {
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
       hud.render({ ...base, state: atTick(14, { hp: 33, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 74 }), presentation: a });
       const fractionalBleed = [health.style.transitionDuration, bar.style.transitionDuration, track.querySelectorAll('.health-chunk').length];
-      // Catch-up +40 heal and -10 hit (40 -> 70): heal preview snaps to 70%, bar fills smoothly, and 10% chunk drops from 70%.
+      // Catch-up +40 heal and -10 hit (40 -> 80 -> 70): heal preview reaches 80% immediately, bar fills smoothly to 70%, and 10% chunk drops from 70%.
       hud.render({ ...base, state: atTick(15, { hp: 40, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 74 }), presentation: a });
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
       hud.render({ ...base, state: atTick(16, { hp: 70, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });
@@ -193,7 +193,7 @@ async function checkControls(browser, base) {
     assert.deepEqual(result.bleedElim, ['0.18s', '0.18s', 0, '0%'], 'pure bleed elimination shrinks without spawning a chunk');
     assert.deepEqual(result.risingMixedHit, ['0s', '0.22s', '66%', '10%'], 'mixed hit with rising net bleed drops a chunk only for the 10 HP direct hit');
     assert.deepEqual(result.fractionalBleed, ['0.18s', '0.18s', 0], 'fractional pure-bleed drain tolerates IEEE-754 rounding without dropping a chunk');
-    assert.deepEqual(result.catchupHealHit, ['0.25s', '70%', '70%', '10%'], 'catch-up heal+hit shows heal preview to 70%, fills smoothly, and drops a 10% chunk from 70%');
+    assert.deepEqual(result.catchupHealHit, ['0.25s', '80%', '70%', '10%'], 'catch-up heal+hit previews the 80% pre-hit peak, fills smoothly, and drops a 10% chunk from 70%');
     assert.deepEqual(result.healGain, ['0.25s', '95%', '0%', 0], 'healing previews endpoint immediately, fills smoothly, and keeps shield at 0% width');
     assert.ok(result.shieldTransitions >= 1 && result.bleedTransitions >= 1, 'shield and bleed fire real CSS width transitions across zero boundaries');
     assert.deepEqual(result.bandage, { texture: 'pickup-bandage', served: true }, 'a ground bandage has its own pickup art');
