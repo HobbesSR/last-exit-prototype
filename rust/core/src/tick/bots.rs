@@ -823,7 +823,7 @@ fn intent(
             (dx, dy) = (x, y);
         }
     }
-    let next = bot.detour.waypoint(
+    let outcome = bot.detour.waypoint(
         ctx,
         id,
         index,
@@ -834,6 +834,10 @@ fn intent(
         },
         detour_edges,
     );
+    if let Some((at, avoid_r)) = outcome.blocked_retreat {
+        bot.route.try_alternate_around(at, avoid_r, tick);
+    }
+    let next = outcome.point;
     (dx, dy) = (next[0] - pos[0], next[1] - pos[1]);
     // Whether E here would start a channel at a charger or an exit, within the given reaches.
     let channel_in_reach = |charger: f64, exit: f64| {

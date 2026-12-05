@@ -212,7 +212,10 @@ surveyed positions (at most 24 points spaced at least 16 units apart) to the
 nearest pullout off the travel line and waits until the blocker passes or a
 90-tick (4.5 s) timeout; if a blocked retreat persists for 60 ticks (3 s), a
 non-yielder also tries retreating so multi-actor queues in a single-file choke
-can clear. All pass and choke-retreat clearance checks count against the same
+can clear. When every retreat is blocked or a retreat fills mid-retreat, the
+detour surfaces the choke to the route owner, which searches for an existing
+alternate surveyed route around the blocker for 60 ticks (3 s) and keeps the
+existing route intact if none exists so an immovable queue still waits. All pass and choke-retreat clearance checks count against the same
 192-per-bot and 1,536-per-tick edge budgets and enforce observed bodies,
 surveyed ground and remembered doors. A failed/deferred local route
 advances along the existing leg toward the first observed actor, stopping with

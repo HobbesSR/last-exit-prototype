@@ -58,6 +58,8 @@ struct CommittedPass {
 }
 struct YieldState {
     blocker: ActorId,
+    crossing: Point,
+    dir: Point,
     retreat: Point,
     pullout: Option<Point>,
     started_at: Tick,
@@ -74,48 +76,29 @@ pub(super) struct Detour {
     blocked_ticks: u32,
 }
 
-fn clear_bodies(bodies: &[Body], a: Point, b: Point, radius: f64, actors_only: bool) -> bool {
-    let left = a[0].min(b[0]) - radius - MARGIN;
-    let right = a[0].max(b[0]) + radius + MARGIN;
-    let top = a[1].min(b[1]) - radius - MARGIN;
-    let bottom = a[1].max(b[1]) + radius + MARGIN;
-    bodies.iter().all(|body| {
-        if actors_only && !body.is_actor() {
-            return true;
-        }
-        let [x, y, w, h] = body.shape.bounds();
-        if x > right || y > bottom || x + w < left || y + h < top {
-            return true;
-        }
-        let gap = segment_shape_distance(a, b, &body.shape);
-        if gap >= radius + MARGIN {
-            return true;
-        }
-        let start = segment_shape_distance(a, a, &body.shape);
-        start > 0.0
-            && start < radius + MARGIN
-            && gap >= start - 0.001
-            && segment_shape_distance(b, b, &body.shape) > start + 0.001
-    })
-}
-fn body_blocks_segment(body: &Body, a: Point, b: Point, radius: f64) -> bool {
+fn body_clears_segment(body: &Body, a: Point, b: Point, radius: f64) -> bool {
     let left = a[0].min(b[0]) - radius - MARGIN;
     let right = a[0].max(b[0]) + radius + MARGIN;
     let top = a[1].min(b[1]) - radius - MARGIN;
     let bottom = a[1].max(b[1]) + radius + MARGIN;
     let [x, y, w, h] = body.shape.bounds();
     if x > right || y > bottom || x + w < left || y + h < top {
-        return false;
+        return true;
     }
     let gap = segment_shape_distance(a, b, &body.shape);
     if gap >= radius + MARGIN {
-        return false;
+        return true;
     }
     let start = segment_shape_distance(a, a, &body.shape);
-    !(start > 0.0
+    start > 0.0
         && start < radius + MARGIN
         && gap >= start - 0.001
-        && segment_shape_distance(b, b, &body.shape) > start + 0.001)
+        && segment_shape_distance(b, b, &body.shape) > start + 0.001
+}
+fn clear_bodies(bodies: &[Body], a: Point, b: Point, radius: f64, actors_only: bool) -> bool {
+    bodies
+        .iter()
+        .all(|body| (actors_only && !body.is_actor()) || body_clears_segment(body, a, b, radius))
 }
 fn should_yield(ctx: &Context<'_>, id: ActorId, blocker: ActorId) -> bool {
     let rank = |actor: ActorId| {
@@ -182,6 +165,19 @@ pub(super) struct Waypoint {
     pub(super) route_generation: u64,
 }
 
+pub(super) struct Outcome {
+    pub(super) point: Point,
+    /// When a choke yield cannot find or keep a clear retreat, the blocker's position and avoidance
+    /// radius so the route owner can seek an alternate surveyed route around the choke.
+    pub(super) blocked_retreat: Option<(Point, f64)>,
+}
+
+enum YieldStep {
+    Active(Point),
+    Released,
+    Obstructed(Point, f64),
+}
+
 impl Detour {
     pub(super) fn waypoint(
         &mut self,
@@ -190,7 +186,7 @@ impl Detour {
         idx: usize,
         waypoint: Waypoint,
         edges: &mut usize,
-    ) -> Point {
+    ) -> Outcome {
         let Waypoint {
             pos,
             destination,
@@ -271,7 +267,10 @@ impl Detour {
             self.pass = None;
             self.yield_state = None;
             self.blocked_ticks = 0;
-            return destination;
+            return Outcome {
+                point: destination,
+                blocked_retreat: None,
+            };
         }
         let dir = [
             (destination[0] - pos[0]) / length,
@@ -286,28 +285,6 @@ impl Detour {
             pos[0] + (destination[0] - pos[0]) * scale,
             pos[1] + (destination[1] - pos[1]) * scale,
         ];
-        if clear_bodies(&bodies, pos, goal, radius, false) {
-            self.saved = None;
-            self.pass = None;
-            self.yield_state = None;
-            self.blocked_ticks = 0;
-            return destination;
-        }
-        let blocker = bodies
-            .iter()
-            .filter(|b| b.is_actor() && body_blocks_segment(b, pos, goal, radius))
-            .min_by(|a, b| {
-                distance(pos, origin(&a.shape)).total_cmp(&distance(pos, origin(&b.shape)))
-            });
-        if blocker.is_some() {
-            if moved < 1.5 {
-                self.blocked_ticks = self.blocked_ticks.saturating_add(1);
-            } else if self.pass.is_none() && self.yield_state.is_none() && moved >= 3.0 {
-                self.blocked_ticks = 0;
-            }
-        } else {
-            self.blocked_ticks = 0;
-        }
         let advance = || {
             if clear_bodies(&bodies, pos, goal, radius, true) {
                 return destination;
@@ -346,18 +323,57 @@ impl Detour {
                 Some(clear(a, b))
             };
 
-        // 1. Continue an active choke yield (retreat to pullout and wait for the blocker to pass).
-        if let Some(target) = self.step_choke_yield(
+        // 1. Continue an active choke yield BEFORE the direct-leg early return so stepping into a
+        // pullout alcove (where the ray from the pullout clears the blocker) does not discard the
+        // wait before the blocker clears the crossing.
+        match self.step_choke_yield(
             ctx.view.tick,
             pos,
-            dir,
+            goal,
             radius,
             &bodies,
             &check_edge,
             &mut used,
             edges,
         ) {
-            return target;
+            YieldStep::Active(target) => {
+                return Outcome {
+                    point: target,
+                    blocked_retreat: None,
+                };
+            }
+            YieldStep::Obstructed(at, avoid_r) => {
+                return Outcome {
+                    point: advance(),
+                    blocked_retreat: Some((at, avoid_r)),
+                };
+            }
+            YieldStep::Released => {}
+        }
+
+        if clear_bodies(&bodies, pos, goal, radius, false) {
+            self.saved = None;
+            self.pass = None;
+            self.blocked_ticks = 0;
+            return Outcome {
+                point: destination,
+                blocked_retreat: None,
+            };
+        }
+        let blocker = bodies
+            .iter()
+            .filter(|b| b.is_actor() && !body_clears_segment(b, pos, goal, radius))
+            .min_by(|a, b| {
+                distance(pos, origin(&a.shape)).total_cmp(&distance(pos, origin(&b.shape)))
+            });
+        if blocker.is_some() {
+            if moved < 1.5 {
+                self.blocked_ticks = self.blocked_ticks.saturating_add(1);
+            } else if self.pass.is_none() && self.yield_state.is_none() && moved >= 3.0 {
+                self.blocked_ticks = 0;
+            }
+        } else {
+            self.blocked_ticks = 0;
         }
 
         // 2. Continue an active committed open-space pass across off-cadence ticks while clear.
@@ -373,7 +389,10 @@ impl Detour {
             &mut used,
             edges,
         ) {
-            return target;
+            return Outcome {
+                point: target,
+                blocked_retreat: None,
+            };
         }
 
         // 3. Existing Detour.saved and Dijkstra graph search as first resort.
@@ -389,7 +408,10 @@ impl Detour {
                 && clear(pos, next)
             {
                 old.last = pos;
-                return next;
+                return Outcome {
+                    point: next,
+                    blocked_retreat: None,
+                };
             }
         }
         self.saved = None;
@@ -442,7 +464,10 @@ impl Detour {
                         route,
                         generation: route_generation,
                     });
-                    return next;
+                    return Outcome {
+                        point: next,
+                        blocked_retreat: None,
+                    };
                 }
                 closed[at] = true;
                 for i in 1..nodes.len() {
@@ -481,12 +506,16 @@ impl Detour {
                 &mut used,
                 edges,
             ) {
-                return target;
+                return Outcome {
+                    point: target,
+                    blocked_retreat: None,
+                };
             }
             if !is_stationary_queue(ctx, blocker, destination)
                 && ((should_yield(ctx, id, blocker_id) && self.blocked_ticks >= CHOKE_YIELD_AFTER)
                     || self.blocked_ticks >= CHOKE_FALLBACK_AFTER)
-                && let Some(target) = self.try_choke_yield(
+            {
+                if let Some(target) = self.try_choke_yield(
                     ctx.view.tick,
                     pos,
                     dir,
@@ -496,13 +525,24 @@ impl Detour {
                     &check_edge,
                     &mut used,
                     edges,
-                )
-            {
-                return target;
+                ) {
+                    return Outcome {
+                        point: target,
+                        blocked_retreat: None,
+                    };
+                }
+                let avoid_r = radius + shape_radius(&blocker.shape) + 16.0;
+                return Outcome {
+                    point: advance(),
+                    blocked_retreat: Some((origin(&blocker.shape), avoid_r)),
+                };
             }
         }
 
-        advance()
+        Outcome {
+            point: advance(),
+            blocked_retreat: None,
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -542,30 +582,14 @@ impl Detour {
             return None;
         }
         let lat_dist = radius + blocker_r + MARGIN + 4.0;
-        // If we had to commit to the non-preferred side (-1.0), prefer switching back to +1.0
-        // once room opens up (e.g. after both wall-hugging bots step away from a wall).
-        if pass.side < 0.0 {
-            let right = [-dir[1], dir[0]];
-            let right_alongside = [
-                blocker_pos[0] + right[0] * lat_dist,
-                blocker_pos[1] + right[1] * lat_dist,
-            ];
-            let right_past = [
-                blocker_pos[0] + right[0] * lat_dist + dir[0] * (radius + blocker_r + MARGIN + 8.0),
-                blocker_pos[1] + right[1] * lat_dist + dir[1] * (radius + blocker_r + MARGIN + 8.0),
-            ];
-            if distance(pos, right_alongside) >= 4.0
-                && check_edge(pos, right_alongside, used, edges) == Some(true)
-                && check_edge(right_alongside, right_past, used, edges) == Some(true)
-            {
-                if let Some(p) = self.pass.as_mut() {
-                    p.side = 1.0;
-                }
-                return Some(right_alongside);
-            }
-        }
         let perp = [-dir[1] * pass.side, dir[0] * pass.side];
         let cur_lat = (pos[0] - blocker_pos[0]) * perp[0] + (pos[1] - blocker_pos[1]) * perp[1];
+        // Hold the committed side while separating laterally; only release early if both actors
+        // are sliding in parallel with zero lateral separation.
+        if tick.saturating_sub(pass.started_at) >= 8 && cur_lat < 4.0 {
+            self.pass = None;
+            return None;
+        }
         let past = [
             blocker_pos[0] + perp[0] * lat_dist + dir[0] * (radius + blocker_r + MARGIN + 8.0),
             blocker_pos[1] + perp[1] * lat_dist + dir[1] * (radius + blocker_r + MARGIN + 8.0),
@@ -673,35 +697,44 @@ impl Detour {
         &mut self,
         tick: Tick,
         pos: Point,
-        dir: Point,
+        goal: Point,
         radius: f64,
         bodies: &[Body],
         check_edge: &impl Fn(Point, Point, &mut usize, &mut usize) -> Option<bool>,
         used: &mut usize,
         edges: &mut usize,
-    ) -> Option<Point> {
-        let ys = self.yield_state.as_mut()?;
+    ) -> YieldStep {
+        let Some(ys) = self.yield_state.as_mut() else {
+            return YieldStep::Released;
+        };
         if tick.saturating_sub(ys.started_at) >= YIELD_TIMEOUT {
             self.yield_state = None;
-            return None;
+            return YieldStep::Released;
         }
         let Some(blocker) = bodies.iter().find(|b| b.actor_id == Some(ys.blocker)) else {
             self.yield_state = None;
-            return None;
+            return YieldStep::Released;
         };
         let blocker_pos = origin(&blocker.shape);
         let blocker_r = shape_radius(&blocker.shape);
-        // Release once the blocker has moved past our retreat point or well clear of the choke.
-        let blocker_along_retreat =
-            (blocker_pos[0] - ys.retreat[0]) * dir[0] + (blocker_pos[1] - ys.retreat[1]) * dir[1];
-        if blocker_along_retreat < -(radius + blocker_r) * 0.5
-            || distance(blocker_pos, ys.retreat) > 128.0
+        let avoid_r = radius + blocker_r + 16.0;
+        let passed_retreat = (blocker_pos[0] - ys.retreat[0]) * ys.dir[0]
+            + (blocker_pos[1] - ys.retreat[1]) * ys.dir[1]
+            < -(radius + blocker_r) * 0.5;
+        let passed_crossing = (blocker_pos[0] - ys.crossing[0]) * ys.dir[0]
+            + (blocker_pos[1] - ys.crossing[1]) * ys.dir[1]
+            < -(radius + blocker_r) * 0.5;
+        // Release once the blocker has passed our retreat point, or while waiting at the pullout
+        // once the crossing itself is observed clear of the blocker.
+        if passed_retreat
+            || (ys.waiting
+                && (passed_crossing || clear_bodies(bodies, ys.crossing, goal, radius, true)))
         {
             self.yield_state = None;
-            return None;
+            return YieldStep::Released;
         }
         if ys.waiting {
-            return Some(pos);
+            return YieldStep::Active(pos);
         }
         if !ys.reached_retreat && distance(pos, ys.retreat) < 6.0 {
             ys.reached_retreat = true;
@@ -710,23 +743,23 @@ impl Detour {
             if let Some(pullout) = ys.pullout {
                 if distance(pos, pullout) < 6.0 {
                     ys.waiting = true;
-                    return Some(pos);
+                    return YieldStep::Active(pos);
                 }
                 if check_edge(pos, pullout, used, edges) == Some(true) {
-                    return Some(pullout);
+                    return YieldStep::Active(pullout);
                 }
                 self.yield_state = None;
-                return None;
+                return YieldStep::Obstructed(blocker_pos, avoid_r);
             }
             // Reached an intermediate retreat point without a pullout; drop and re-evaluate further back.
             self.yield_state = None;
-            return None;
+            return YieldStep::Released;
         }
         if check_edge(pos, ys.retreat, used, edges) == Some(true) {
-            return Some(ys.retreat);
+            return YieldStep::Active(ys.retreat);
         }
         self.yield_state = None;
-        None
+        YieldStep::Obstructed(blocker_pos, avoid_r)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -764,6 +797,8 @@ impl Detour {
                 if pullout_ok {
                     self.yield_state = Some(YieldState {
                         blocker: blocker_id,
+                        crossing: pos,
+                        dir,
                         retreat: h,
                         pullout: Some(pullout),
                         started_at: tick,
@@ -777,6 +812,8 @@ impl Detour {
         if let Some(retreat) = fallback_retreat {
             self.yield_state = Some(YieldState {
                 blocker: blocker_id,
+                crossing: pos,
+                dir,
                 retreat,
                 pullout: None,
                 started_at: tick,
@@ -900,17 +937,19 @@ mod tests {
             0,
             arrange,
             |ctx, ids| {
-                Detour::default().waypoint(
-                    ctx,
-                    ids[0],
-                    0,
-                    Waypoint {
-                        pos: BOT,
-                        destination: GOAL,
-                        route_generation: 0,
-                    },
-                    &mut 0,
-                )
+                Detour::default()
+                    .waypoint(
+                        ctx,
+                        ids[0],
+                        0,
+                        Waypoint {
+                            pos: BOT,
+                            destination: GOAL,
+                            route_generation: 0,
+                        },
+                        &mut 0,
+                    )
+                    .point
             },
         )
     }
@@ -1032,17 +1071,19 @@ mod tests {
                 },
             )]);
             standing_on(size, memory, &places, Vec::new(), 0, |ctx, ids| {
-                Detour::default().waypoint(
-                    ctx,
-                    ids[0],
-                    0,
-                    Waypoint {
-                        pos: places[0],
-                        destination: [480.0, 400.0],
-                        route_generation: 0,
-                    },
-                    &mut 0,
-                )
+                Detour::default()
+                    .waypoint(
+                        ctx,
+                        ids[0],
+                        0,
+                        Waypoint {
+                            pos: places[0],
+                            destination: [480.0, 400.0],
+                            route_generation: 0,
+                        },
+                        &mut 0,
+                    )
+                    .point
             })
         };
         // Nothing surveyed: no side step is known clear, so it advances along its line toward the observed actor.
@@ -1111,17 +1152,19 @@ mod tests {
                     let mut out = Vec::new();
                     for (idx, &id) in ids.iter().enumerate() {
                         let before = edges;
-                        let target = detours[idx].waypoint(
-                            ctx,
-                            id,
-                            idx,
-                            Waypoint {
-                                pos: places[idx],
-                                destination: goals[idx],
-                                route_generation: 0,
-                            },
-                            &mut edges,
-                        );
+                        let target = detours[idx]
+                            .waypoint(
+                                ctx,
+                                id,
+                                idx,
+                                Waypoint {
+                                    pos: places[idx],
+                                    destination: goals[idx],
+                                    route_generation: 0,
+                                },
+                                &mut edges,
+                            )
+                            .point;
                         assert!(edges - before <= EDGES_PER_BOT);
                         out.push(target);
                     }
@@ -1185,17 +1228,19 @@ mod tests {
                     ids.iter()
                         .enumerate()
                         .map(|(idx, &id)| {
-                            detours[idx].waypoint(
-                                ctx,
-                                id,
-                                idx,
-                                Waypoint {
-                                    pos: places[idx],
-                                    destination: goals[idx],
-                                    route_generation: 0,
-                                },
-                                &mut edges,
-                            )
+                            detours[idx]
+                                .waypoint(
+                                    ctx,
+                                    id,
+                                    idx,
+                                    Waypoint {
+                                        pos: places[idx],
+                                        destination: goals[idx],
+                                        route_generation: 0,
+                                    },
+                                    &mut edges,
+                                )
+                                .point
                         })
                         .collect::<Vec<_>>()
                 },
@@ -1269,17 +1314,19 @@ mod tests {
                     ids.iter()
                         .enumerate()
                         .map(|(idx, &id)| {
-                            detours[idx].waypoint(
-                                ctx,
-                                id,
-                                idx,
-                                Waypoint {
-                                    pos: places[idx],
-                                    destination: goals[idx],
-                                    route_generation: 0,
-                                },
-                                &mut edges,
-                            )
+                            detours[idx]
+                                .waypoint(
+                                    ctx,
+                                    id,
+                                    idx,
+                                    Waypoint {
+                                        pos: places[idx],
+                                        destination: goals[idx],
+                                        route_generation: 0,
+                                    },
+                                    &mut edges,
+                                )
+                                .point
                         })
                         .collect::<Vec<_>>()
                 },
@@ -1352,17 +1399,19 @@ mod tests {
                     }
                 },
                 |ctx, ids| {
-                    detour.waypoint(
-                        ctx,
-                        ids[1],
-                        1,
-                        Waypoint {
-                            pos: places[1],
-                            destination: charger,
-                            route_generation: 0,
-                        },
-                        &mut 0,
-                    )
+                    detour
+                        .waypoint(
+                            ctx,
+                            ids[1],
+                            1,
+                            Waypoint {
+                                pos: places[1],
+                                destination: charger,
+                                route_generation: 0,
+                            },
+                            &mut 0,
+                        )
+                        .point
                 },
             );
             assert!(
@@ -1371,5 +1420,189 @@ mod tests {
                 next
             );
         }
+    }
+
+    #[test]
+    fn choke_yield_completes_long_retreat_and_waits_at_pullout_until_crossing_clears() {
+        // Single-file corridor x=240..435, y=380..420; pullout room east of x=435.
+        // Blocker c0 is 34 units ahead of yielder c1; first pullout at x=455 is 131 units behind c1
+        // (165 units from c0, exceeding the old 128-unit cap while remaining within RANGE=192).
+        let top_wall = [240.0, 350.0, 195.0, 30.0];
+        let bot_wall = [240.0, 420.0, 195.0, 30.0];
+        let mut places = vec![[290.0, 400.0], [324.0, 400.0]];
+        let goal = [150.0, 400.0];
+        let mut detour = Detour {
+            history: vec![
+                [475.0, 400.0],
+                [455.0, 400.0],
+                [420.0, 400.0],
+                [385.0, 400.0],
+                [355.0, 400.0],
+            ],
+            ..Default::default()
+        };
+        let memory = all_surveyed_for(2);
+        let mut reached_pullout_at = None;
+        let mut waited_at_pullout_ticks = 0;
+        for tick in 0..85 {
+            // Keep c0 stationary inside the choke for ticks 0..60, then move c0 east past the pullout.
+            if tick >= 60 {
+                places[0][0] += 10.0;
+            }
+            let outcome = standing_in(
+                SIZE,
+                memory.clone(),
+                &places,
+                Vec::new(),
+                tick,
+                |scenario| {
+                    scenario.static_box(0, top_wall, false);
+                    scenario.static_box(1, bot_wall, false);
+                },
+                |ctx, ids| {
+                    detour.waypoint(
+                        ctx,
+                        ids[1],
+                        1,
+                        Waypoint {
+                            pos: places[1],
+                            destination: goal,
+                            route_generation: 0,
+                        },
+                        &mut 0,
+                    )
+                },
+            );
+            let next = outcome.point;
+            let prev = places[1];
+            places[1] = step_toward(places[1], next, 8.0, &[places[0]], 24.0);
+            if places[1][0] >= 445.0 && (places[1][1] - 400.0).abs() > 16.0 {
+                reached_pullout_at.get_or_insert(tick);
+                if tick < 60 && distance(prev, places[1]) < 0.1 {
+                    waited_at_pullout_ticks += 1;
+                }
+            }
+        }
+        assert!(
+            reached_pullout_at.is_some(),
+            "yielder should complete the 131-unit retreat to the pullout; ended at {:?}",
+            places[1]
+        );
+        assert!(
+            waited_at_pullout_ticks >= 5,
+            "yielder should wait at the pullout while blocker stays in the choke (waited {waited_at_pullout_ticks} ticks)"
+        );
+        assert!(
+            places[1][0] < 445.0,
+            "yielder should resume west once blocker passes; ended at {:?}",
+            places[1]
+        );
+    }
+
+    #[test]
+    fn left_committed_pass_does_not_flip_when_right_opens_later() {
+        // Bot 0 walks east toward a goal inside Bot 1's clearance. Initially a south wall blocks
+        // travel-relative right (+1.0), forcing a left (-1.0, north) commitment. Once Bot 0 has
+        // moved north, the south wall is removed (opening right); Bot 0 must hold its north side
+        // without reversing south.
+        let south_wall = [260.0, 415.0, 120.0, 20.0];
+        let mut pos = [300.0, 400.0];
+        let blocker = [326.0, 400.0];
+        let goal = [330.0, 400.0];
+        let mut detour = Detour::default();
+        let memory = all_surveyed_for(2);
+        let mut committed_north = false;
+        for tick in 0..14 {
+            let wall_present = tick < 6;
+            let next = standing_in(
+                SIZE,
+                memory.clone(),
+                &[pos, blocker],
+                Vec::new(),
+                tick,
+                |scenario| {
+                    if wall_present {
+                        scenario.static_box(0, south_wall, false);
+                    }
+                },
+                |ctx, ids| {
+                    detour
+                        .waypoint(
+                            ctx,
+                            ids[0],
+                            0,
+                            Waypoint {
+                                pos,
+                                destination: goal,
+                                route_generation: 0,
+                            },
+                            &mut 0,
+                        )
+                        .point
+                },
+            );
+            if tick >= 6 {
+                assert!(
+                    next[1] < blocker[1] - 10.0,
+                    "tick {tick}: committed left (north) pass flipped south when right opened: pos={pos:?} next={next:?}"
+                );
+            }
+            pos = step_toward(pos, next, 6.0, &[blocker], 24.0);
+            if pos[1] < 395.0 {
+                committed_north = true;
+            }
+        }
+        assert!(committed_north, "bot should commit north around blocker");
+        assert!(
+            pos[1] < 385.0,
+            "bot should stay on its committed north side; ended at {pos:?}"
+        );
+    }
+
+    #[test]
+    fn blocked_retreat_surfaces_outcome_to_route_owner() {
+        // Yielder c1 in a single-file choke with empty/obstructed retreat history surfaces
+        // `blocked_retreat` once CHOKE_YIELD_AFTER is reached.
+        let top_wall = [240.0, 350.0, 140.0, 30.0];
+        let bot_wall = [240.0, 420.0, 140.0, 30.0];
+        let places = [[290.0, 400.0], [324.0, 400.0]];
+        let goal = [150.0, 400.0];
+        let mut detour = Detour::default();
+        let memory = all_surveyed_for(2);
+        let mut surfaced = None;
+        for tick in 0..(CHOKE_YIELD_AFTER + 4) {
+            let outcome = standing_in(
+                SIZE,
+                memory.clone(),
+                &places,
+                Vec::new(),
+                tick,
+                |scenario| {
+                    scenario.static_box(0, top_wall, false);
+                    scenario.static_box(1, bot_wall, false);
+                },
+                |ctx, ids| {
+                    detour.waypoint(
+                        ctx,
+                        ids[1],
+                        1,
+                        Waypoint {
+                            pos: places[1],
+                            destination: goal,
+                            route_generation: 0,
+                        },
+                        &mut 0,
+                    )
+                },
+            );
+            if outcome.blocked_retreat.is_some() {
+                surfaced = outcome.blocked_retreat;
+                break;
+            }
+        }
+        assert!(
+            surfaced.is_some(),
+            "choke with blocked retreat should surface blocked_retreat to the route owner"
+        );
     }
 }

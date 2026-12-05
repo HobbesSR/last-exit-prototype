@@ -35,9 +35,15 @@ pub struct Knowledge {
     doors: Vec<Option<DoorMemory>>,
     keys: usize,
     revision: u64,
+    avoid: Option<(Point, f64)>,
 }
 
 impl Knowledge {
+    pub(crate) fn avoiding(mut self, at: Point, radius: f64) -> Self {
+        self.avoid = Some((at, radius));
+        self
+    }
+
     pub(crate) fn known(&self, cell: usize) -> bool {
         self.known.get(cell).copied().unwrap_or(false)
     }
@@ -63,6 +69,7 @@ impl Knowledge {
             doors,
             keys,
             revision: memory.revision,
+            avoid: None,
         }
     }
 
@@ -87,6 +94,7 @@ impl Knowledge {
             doors,
             keys,
             revision,
+            avoid: None,
         }
     }
 
@@ -116,6 +124,7 @@ impl Knowledge {
                 .collect(),
             keys,
             revision,
+            avoid: None,
         })
     }
 }
@@ -421,6 +430,12 @@ impl RouteSearch {
         };
         let [p, q] = edge;
         let crossing = geometry::closest(from.state.at, p, q);
+        if let Some((at, radius)) = self.knowledge.avoid
+            && distance(crossing, at) < radius
+            && distance(self.to, at) >= radius
+        {
+            return;
+        }
         let oriented = if geometry::cross(p, q, centre) > 0.0 {
             edge
         } else {

@@ -18,6 +18,7 @@ const REPLAN_AFTER: Tick = 100;
 const SLICE: usize = 2_000;
 const BUDGET: usize = 100_000;
 const REPAIR_BUDGET: usize = 500;
+const AVOID_TTL: Tick = 60;
 
 struct Plan {
     goal: Point,
@@ -36,6 +37,7 @@ struct Search {
     goal: Point,
     trail: Vec<Point>,
     doors: BTreeMap<GateId, DoorMemory>,
+    avoiding: bool,
 }
 
 /// State belongs to a single bot and is discarded when its navigation map changes.
@@ -47,6 +49,8 @@ pub(crate) struct RouteState {
     plan: Option<Plan>,
     search: Option<Search>,
     corridor: Option<Corridor>,
+    avoid: Option<(Point, f64, Tick)>,
+    avoid_pending: bool,
 }
 
 fn unknown_along(
@@ -132,6 +136,23 @@ impl RouteState {
     pub fn retarget(&mut self) {
         self.clear_route();
         self.search = None;
+        self.avoid = None;
+        self.avoid_pending = false;
+    }
+
+    /// Ask the route owner to look for an existing alternate surveyed route around a choke whose
+    /// retreat is blocked. Keeps the current route intact until a confirmed alternate is found.
+    pub fn try_alternate_around(&mut self, at: Point, radius: f64, tick: Tick) {
+        if let Some((prev, _, since)) = self.avoid
+            && tick.saturating_sub(since) < AVOID_TTL
+            && distance(prev, at) < 24.0
+        {
+            return;
+        }
+        self.avoid = Some((at, radius, tick));
+        self.avoid_pending = true;
+        self.search = None;
+        Corridor::abandon(&mut self.corridor);
     }
 
     pub fn leg_goal(&mut self, map: &RuntimeNavigation, point: Point, target: Point) -> Point {
@@ -157,11 +178,18 @@ impl RouteState {
         player_index: usize,
         allowance: &mut usize,
     ) -> Option<RouteStatus> {
+        if let Some((_, _, since)) = self.avoid
+            && tick.saturating_sub(since) >= AVOID_TTL
+        {
+            self.avoid = None;
+            self.avoid_pending = false;
+        }
         let scheduled = (tick as usize + player_index).is_multiple_of(REPATH as usize);
-        let mut due = self
-            .plan
-            .as_ref()
-            .map_or(scheduled, |p| self.generation != p.generation);
+        let mut due = self.avoid_pending
+            || self
+                .plan
+                .as_ref()
+                .map_or(scheduled, |p| self.generation != p.generation);
         if !due
             && contestant
             && !self.route.is_empty()
@@ -204,21 +232,28 @@ impl RouteState {
             };
         }
         if due
-            && self.search.as_ref().is_none_or(|s| {
-                distance(s.goal, target) >= TILE || s.knowledge.keys() != knowledge.keys()
-            })
+            && (self.avoid_pending
+                || self.search.as_ref().is_none_or(|s| {
+                    distance(s.goal, target) >= TILE || s.knowledge.keys() != knowledge.keys()
+                }))
         {
+            let avoiding = self.avoid.is_some();
+            let search_knowledge = match self.avoid {
+                Some((at, radius, _)) => knowledge.avoiding(at, radius),
+                None => knowledge,
+            };
+            self.avoid_pending = false;
             let search = RouteSearch::new(
                 Rc::clone(&map),
                 clearance,
-                knowledge.clone(),
+                search_knowledge.clone(),
                 point,
                 target,
                 BUDGET,
             )?;
             self.search = Some(Search {
                 search,
-                knowledge,
+                knowledge: search_knowledge,
                 goal: target,
                 trail: Vec::new(),
                 doors: if contestant {
@@ -226,6 +261,7 @@ impl RouteState {
                 } else {
                     BTreeMap::new()
                 },
+                avoiding,
             });
         }
         let running = self.search.as_mut()?;
@@ -244,6 +280,12 @@ impl RouteState {
         *allowance -= running.search.expansions() - before;
         let result = result?;
         let running = self.search.take().unwrap();
+        if running.avoiding && result.status != RouteStatus::Complete {
+            // No known surveyed alternate exists around the blocked choke; keep the existing route
+            // so an immovable queue waits rather than abandoning its objective.
+            self.avoid = None;
+            return None;
+        }
         let points = join_route(
             point,
             &result.points,
@@ -642,5 +684,67 @@ mod tests {
         );
         assert_eq!(status, Some(RouteStatus::NoKnownRoute));
         assert_eq!(state.generation, original_gen + 1);
+    }
+
+    #[test]
+    fn blocked_retreat_takes_known_alternate_surveyed_route_and_waits_when_none_exists() {
+        let doors = BTreeMap::new();
+        let gate_positions = BTreeMap::new();
+        let point = [96.0, 96.0];
+        let target = [864.0, 96.0];
+
+        // 1. Two-row surveyed grid: avoiding the choke at [288, 96] finds the alternate route via row 1.
+        let two_row = RuntimeNavigation::for_cells(5, 2, 0, |_, _| None);
+        let mut state = plan_route(&two_row, &doors, &gate_positions, point, target);
+        assert!(
+            state.route.iter().all(|p| p[1] < 192.0),
+            "initial route stays in row 0: {:?}",
+            state.route
+        );
+        state.try_alternate_around([288.0, 96.0], 120.0, 1);
+        let mut allowance = TICK_ALLOWANCE;
+        let status = state.repath(
+            Rc::clone(&two_row),
+            CONTESTANT_CLEARANCE,
+            CONTESTANT_BODY_RADIUS,
+            known_knowledge(&two_row, &doors),
+            &doors,
+            &gate_positions,
+            true,
+            point,
+            target,
+            1,
+            0,
+            &mut allowance,
+        );
+        assert_eq!(status, Some(RouteStatus::Complete));
+        assert!(
+            state.route.iter().any(|p| p[1] >= 192.0),
+            "alternate surveyed route should route around the blocked choke via row 1: {:?}",
+            state.route
+        );
+
+        // 2. Single-row grid: no alternate exists, so the existing route is preserved (immovable queue waits).
+        let one_row = RuntimeNavigation::for_cells(5, 1, 0, |_, _| None);
+        let mut state = plan_route(&one_row, &doors, &gate_positions, point, target);
+        let original = state.route.clone();
+        state.try_alternate_around([288.0, 96.0], 120.0, 1);
+        let mut allowance = TICK_ALLOWANCE;
+        let status = state.repath(
+            Rc::clone(&one_row),
+            CONTESTANT_CLEARANCE,
+            CONTESTANT_BODY_RADIUS,
+            known_knowledge(&one_row, &doors),
+            &doors,
+            &gate_positions,
+            true,
+            point,
+            target,
+            1,
+            0,
+            &mut allowance,
+        );
+        assert_eq!(status, None);
+        assert_eq!(state.route, original);
     }
 }
