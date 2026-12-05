@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { initCore } from '../shared/core.ts';
 import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, expandWeaponTemplate, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
-import { drawLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
+import { drawLoot, rollLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
 import { encodeLootDraw } from '../shared/simulation/tick-codec.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
 import { openArea } from './helpers/arena.js';
@@ -99,12 +99,15 @@ test('a contestant opens a container through the match: the frames record it and
   assert.deepEqual(stateOf(s).containers, [{ opened: true }, { opened: false }]);
 });
 
-test('an opt-in container hook equips in the Q slot, reels toward a wall and cancels on Q', async t => {
+test('a container hook equips in the Q slot, reels toward a wall and cancels on Q', async t => {
   const site = { ...container('tool-case', 160, 200, 'starred-case'), table: 'general', labels: ['tool'] };
   const map = arena([site]);
   map.obstacles.push({ id: 'hook-wall', x: 300, y: 120, w: 24, h: 160 });
-  const s = await createGame(17, map, {
-    ...contentById('content-tools-1'), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false,
+  // The shipped content has several tools; take the first seed whose case rolls the hook.
+  let seed = 17;
+  while (seed < 10017 && rollLoot(itemCatalogue(contentById(CONTENT_ID)), map, seed, site)?.id !== 'grappling-hook') seed++;
+  const s = await createGame(seed, map, {
+    ...contentById(CONTENT_ID), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false,
   });
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
