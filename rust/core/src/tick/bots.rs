@@ -16,6 +16,7 @@ mod hunting;
 mod objectives;
 mod routes;
 mod steering_sweep;
+mod trails;
 mod upgrades;
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +61,7 @@ struct Bot {
     case_approach: containers::Approach,
     case_goal: Option<(ContainerId, Point)>,
     lead: Option<Lead>,
+    trail: trails::Trail,
     sweeping: hunting::Sweep,
 }
 
@@ -499,6 +501,9 @@ fn intent(
     let tick = ctx.view.tick;
     let actor = &ctx.view.state.actors[&id];
     let contestant = id.kind == ActorKind::Contestant;
+    // A contestant whose maximum burn has cut far below its base starts no fights and avoids gunfire, as a cautious
+    // bot does (B-08). Fights others start it still answers.
+    let opportunistic = opportunistic && !burnt_low(&actor.vitals);
     let nearest = ctx
         .settings
         .roster
@@ -562,10 +567,16 @@ fn intent(
     } else {
         None
     };
+    // Heard gunfire and sight outrank a blood trail (B-07, Corey 2026-12-04).
+    let trail = if !contestant && nearest.is_none() && lead.is_none() {
+        bot.trail.follow(ctx, id, index, pos)
+    } else {
+        None
+    };
     let hunt = !contestant && ctx.settings.hunting != Hunting::None;
     let mut sweep = None;
     if hunt {
-        bot.sweeping.targeted = nearest.is_some() || lead.is_some();
+        bot.sweeping.targeted = nearest.is_some() || lead.is_some() || trail.is_some();
         front.update(ctx);
         if !bot.sweeping.targeted {
             sweep = hunting::target(ctx, front, id, pos, &mut bot.sweeping, peers, |at| {
@@ -579,6 +590,7 @@ fn intent(
         target = nearest
             .map(|(_, at, _)| at)
             .or(lead)
+            .or(trail)
             .or(sweep)
             .or_else(|| {
                 ctx.view
@@ -603,7 +615,7 @@ fn intent(
         }
     }
 
-    let mut equipment = objectives::EquipmentIntent::new(ctx, id, inventory);
+    let mut equipment = objectives::EquipmentIntent::new(ctx, id, inventory, threatened);
     let mut exploring = false;
     let mut loot = None;
     let mut nomination = None;
@@ -732,7 +744,9 @@ fn intent(
                 {
                     lead.done = true;
                 }
-                if lead.is_none() && sweep.is_some() {
+                if lead.is_none() && trail.is_some() {
+                    bot.trail.give_up();
+                } else if lead.is_none() && sweep.is_some() {
                     bot.sweeping.give_up(tick);
                 }
             }
@@ -853,7 +867,11 @@ fn intent(
     }
     input.transit = transit;
     let length = hypot(dx, dy).max(9.0);
-    input.movement = [dx / length, dy / length];
+    input.movement = if equipment.kit_start {
+        [0.0, 0.0]
+    } else {
+        [dx / length, dy / length]
+    };
     input.aim = Some(match nearest {
         Some((_, at, _)) => atan2(at[1] - pos[1], at[0] - pos[0]),
         None if dx == 0.0 && dy == 0.0 => actor.aim,
@@ -908,6 +926,14 @@ fn intent(
         contestant || pos[0] < ctx.wall() + 200.0 || closed_gate.is_some()
     };
     input
+}
+
+/// Below this share of its base, a contestant's burnt maximum health makes it cautious (B-08). An agent's placeholder.
+const BURNT_CAUTION: f64 = 0.75;
+
+/// Whether burn has cut the maximum health below [`BURNT_CAUTION`] of what it would be without burn (B-08).
+fn burnt_low(vitals: &Vitals) -> bool {
+    vitals.burnt > 0.0 && vitals.health.max < BURNT_CAUTION * (vitals.health.max + vitals.burnt)
 }
 
 /// Whether a contestant shooting from `pos` at `enemy` at `at` would cross another active contestant.
@@ -1604,5 +1630,275 @@ mod tests {
         assert!(!threatened.interact);
         assert_eq!(threatened.aim, Some(0.0));
         assert!(threatened.attack);
+    }
+
+    /// A seat in a planning pass: the actor, whether opportunistic, whether it has an inventory.
+    pub(super) type Seat = (ActorId, bool, bool);
+
+    /// An active actor at full health with an empty shield, controlled by a bot or not.
+    pub(super) fn record(bot: bool) -> Actor {
+        Actor {
+            presence: Presence::Active,
+            kit: None,
+            level: 1,
+            kills: 0,
+            vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 75.0)),
+            aim: 0.0,
+            sneak: false,
+            view_lag: 0,
+            inventory: Inventory::default(),
+            channel: None,
+            respawn_at: None,
+            transit: None,
+            bot,
+            aggression: None,
+            deadlines: Deadlines::default(),
+            statuses: BTreeMap::new(),
+        }
+    }
+
+    /// Put `actor` in the scenario as `id`, with a contestant-sized body at `at`.
+    pub(super) fn place(scenario: &mut Scenario, id: ActorId, at: Point, actor: Actor) {
+        use crate::physics::{BodyParams, KIND_ACTOR, SHAPE_CIRCLE};
+        scenario.state.actors.insert(id, actor);
+        scenario.body(
+            BodyId::Actor(id),
+            BodySpec {
+                params: BodyParams {
+                    kind: KIND_ACTOR,
+                    map_geometry: false,
+                    pose: [at[0], at[1], 0.0, 0.0, 0.0, 0.0],
+                    material: [1.0, 0.0, 0.0],
+                    damping: [Some(0.0); 2],
+                    groups: 0xffff_ffff,
+                },
+                shape: SHAPE_CIRCLE,
+                dimensions: [12.0, 0.0],
+                vertices: Vec::new(),
+                speed_limit: 1_000.0,
+                tip_radius: 0.0,
+            },
+        );
+    }
+
+    /// One planning pass at `tick` on an open 1,400 × 400 map with no discovery memory. `arrange` places the actors;
+    /// `seats` is the roster in order, and `hearing` turns on heard leads. `before` sees the match before planning, to
+    /// publish cues, say. Returns each bot's input in roster order and the match, to plan again.
+    pub(super) fn plan(
+        rules: &Combat,
+        seats: &[Seat],
+        hearing: bool,
+        tick: Tick,
+        arrange: impl FnOnce(&mut Scenario),
+        before: impl FnOnce(&mut Match),
+    ) -> (Vec<Input>, Match) {
+        let mut scenario = Scenario::default();
+        scenario.bounds([0.0, 0.0], [1400.0, 400.0]);
+        arrange(&mut scenario);
+        let mut game = scenario.start(1, 20);
+        game.bots = Planner::new(
+            Settings {
+                hearing,
+                roster: seats
+                    .iter()
+                    .enumerate()
+                    .map(|(rank, &(id, opportunistic, inventory))| {
+                        (id, opportunistic, inventory, rank)
+                    })
+                    .collect(),
+                ..Settings::default()
+            },
+            0.0,
+            None,
+        );
+        game.tick = tick;
+        before(&mut game);
+        let inputs = collect(&mut game, rules, tick + 1, &[])
+            .into_iter()
+            .map(|command| command.input)
+            .collect();
+        (inputs, game)
+    }
+
+    pub(super) fn hunter(seat: u32) -> ActorId {
+        ActorId {
+            kind: ActorKind::Gladiator,
+            seat,
+        }
+    }
+
+    fn medkit() -> Option<CarriedItem> {
+        Some(CarriedItem {
+            id: ItemId(10),
+            lineage: ItemId(10),
+            equipment: Equipment {
+                kind: EquipmentKind::Stack {
+                    kind: Utility::Medkit,
+                    count: 1,
+                },
+                quality: 1,
+            },
+        })
+    }
+
+    fn bleeding(pending: f64) -> Option<Bleed> {
+        Some(Bleed {
+            pending,
+            next_at: 1_000,
+            credit: None,
+        })
+    }
+
+    #[test]
+    fn a_bot_channels_its_kit_when_bleeding_badly_and_no_threat_is_in_sight() {
+        // Magnitudes are test-local: the medkit line is the bot's own, and the bleed amounts sit either side of it.
+        let bot = contestant(0);
+        let kit = |kit_channel: bool, health: f64, pending: f64, threat: bool| {
+            let mut rules = Combat::default();
+            rules.items.kit_channel = kit_channel;
+            let mut seats = vec![(bot, false, true)];
+            if threat {
+                seats.push((hunter(0), false, false));
+            }
+            plan(
+                &rules,
+                &seats,
+                false,
+                700,
+                |scenario| {
+                    let mut actor = record(true);
+                    actor.vitals.health.current = health;
+                    actor.vitals.bleed = bleeding(pending);
+                    actor.inventory.slots[0] = medkit();
+                    place(scenario, bot, [200.0, 200.0], actor);
+                    if threat {
+                        place(scenario, hunter(0), [600.0, 200.0], record(false));
+                    }
+                },
+                |_| {},
+            )
+            .0[0]
+        };
+        // Unhurt, a small bleed is no reason to channel; one that would cross the line is, even at full health.
+        assert_eq!(kit(true, 100.0, 10.0, false).utility_slot, None);
+        let starts = kit(true, 100.0, 50.0, false);
+        assert_eq!(starts.utility_slot, Some(0));
+        // It stands still on the tick it starts, so the channel is not interrupted (review 1350).
+        assert_eq!(starts.movement, [0.0, 0.0]);
+        // A threat in sight starts no channel, and the kit is not selected to fire it either (B-04).
+        let threatened = kit(true, 100.0, 50.0, true);
+        assert_eq!(threatened.utility_slot, None);
+        assert!(threatened.slot.is_none_or(|slot| slot != 0));
+        // An instant medkit cannot mend bleed, so at full health it is kept.
+        assert_eq!(kit(false, 100.0, 50.0, false).utility_slot, None);
+        // Without bleed, the line is unchanged.
+        assert_eq!(kit(false, 60.0, 0.0, false).utility_slot, Some(0));
+        assert_eq!(kit(true, 70.0, 0.0, false).utility_slot, None);
+        // A kit that could not take is not selected: burn has cut the maximum below the line, at full health.
+        let burnt = |kit_channel: bool| {
+            let mut rules = Combat::default();
+            rules.items.kit_channel = kit_channel;
+            plan(
+                &rules,
+                &[(bot, false, true)],
+                false,
+                700,
+                |scenario| {
+                    let mut actor = record(true);
+                    actor.vitals.health = Pool::new(50.0, 50.0);
+                    actor.vitals.burnt = 50.0;
+                    actor.inventory.slots[1] = medkit();
+                    place(scenario, bot, [200.0, 200.0], actor);
+                },
+                |_| {},
+            )
+            .0[0]
+        };
+        for kit_channel in [false, true] {
+            let input = burnt(kit_channel);
+            assert_eq!(input.utility_slot, None);
+            assert_ne!(input.slot, Some(1), "kit channel {kit_channel}");
+        }
+    }
+
+    #[test]
+    fn a_bot_seeks_a_bandage_it_sees_only_when_bleeding_badly() {
+        let bot = contestant(0);
+        // The exit lies west and a bandage east, near enough to detour for.
+        let movement = |pending: Option<f64>| {
+            plan(
+                &Combat::default(),
+                &[(bot, false, true)],
+                false,
+                700,
+                |scenario| {
+                    scenario.state.exits = vec![Extraction {
+                        position: [40.0, 200.0],
+                        slots: 1,
+                    }];
+                    let mut actor = record(true);
+                    actor.vitals.bleed = pending.and_then(bleeding);
+                    place(scenario, bot, [400.0, 200.0], actor);
+                    scenario.state.items.insert(
+                        ItemId(20),
+                        GroundItem {
+                            building: None,
+                            loot: Loot::Bandage,
+                            lineage: None,
+                            unplaced_at: Some([550.0, 200.0]),
+                            dropped_by: None,
+                            pickup_ready_at: 0,
+                        },
+                    );
+                },
+                |_| {},
+            )
+            .0[0]
+                .movement
+        };
+        assert!(movement(Some(50.0))[0] > 0.0, "bleeding badly: the bandage");
+        assert!(movement(Some(10.0))[0] < 0.0, "a light bleed: the exit");
+        assert!(movement(None)[0] < 0.0, "not bleeding: the exit");
+    }
+
+    #[test]
+    fn a_burnt_opportunist_starts_no_fight_but_answers_one() {
+        let (bot, rival) = (contestant(0), contestant(1));
+        // Test-local burn either side of the bot's caution share.
+        let attacks = |burnt: f64, attacked: bool| {
+            plan(
+                &Combat::default(),
+                &[(bot, true, false), (rival, false, false)],
+                false,
+                700,
+                |scenario| {
+                    let mut actor = record(true);
+                    actor.vitals.health.max -= burnt;
+                    actor.vitals.health.current = actor.vitals.health.max;
+                    actor.vitals.burnt = burnt;
+                    if attacked {
+                        actor.aggression = Some(Aggression {
+                            source: rival,
+                            expires_at: 10_000,
+                        });
+                    }
+                    place(scenario, bot, [200.0, 200.0], actor);
+                    place(scenario, rival, [320.0, 200.0], record(false));
+                },
+                |_| {},
+            )
+            .0[0]
+                .attack
+        };
+        assert!(
+            attacks(0.0, false),
+            "unburnt, an opportunist picks the fight"
+        );
+        assert!(attacks(10.0, false), "a little burn changes nothing");
+        assert!(
+            !attacks(40.0, false),
+            "deeply burnt, it leaves the rival be"
+        );
+        assert!(attacks(40.0, true), "but fights back when attacked");
     }
 }

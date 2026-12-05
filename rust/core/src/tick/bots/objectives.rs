@@ -146,24 +146,53 @@ impl Pursuit {
     }
 }
 
+/// Below this health a contestant bot uses a medkit.
+const MEDKIT_LINE: f64 = 65.0;
+
+/// Health once the pending bleed has drained: what a bot judges its health by (B-06).
+fn after_bleed(vitals: &Vitals) -> f64 {
+    vitals.health.current - vitals.bleed.map_or(0.0, |bleed| bleed.pending)
+}
+
+/// Bleeding badly: the pending bleed would take health below the medkit line, so the bot seeks a cure or heals (B-06,
+/// Corey 2026-12-04). A bot that is not bleeding is never bleeding badly; below the line it heals as before.
+pub(super) fn bleeding_badly(vitals: &Vitals) -> bool {
+    vitals.bleed.is_some() && after_bleed(vitals) < MEDKIT_LINE
+}
+
 pub(super) struct EquipmentIntent {
     pub input: Input,
     pub cell: Option<u32>,
     inventory: Inventory,
     selected: Option<u8>,
     hp: f64,
+    /// Whether the bot would take a bandage it knows of nearby (B-06): bleeding badly with no kit about to cure it.
+    wants_bandage: bool,
+    /// The bot starts a channelled kit this tick, so it stands still, as at a charger (review 1350).
+    pub kit_start: bool,
 }
 
 impl EquipmentIntent {
-    pub fn new(ctx: &Context<'_>, id: ActorId, has_inventory: bool) -> Self {
+    /// `threatened`: a threat is in sight, so a channelled kit is not started (B-04).
+    pub fn new(ctx: &Context<'_>, id: ActorId, has_inventory: bool, threatened: bool) -> Self {
         let actor = &ctx.view.state.actors[&id];
         let tick = ctx.view.tick;
+        let kit_channel = ctx.rules.items.kit_channel;
         let mut view = Self {
             input: Input::default(),
             cell: None,
             inventory: actor.inventory,
             selected: None,
-            hp: actor.vitals.health.current,
+            hp: after_bleed(&actor.vitals),
+            wants_bandage: id.kind == ActorKind::Contestant && bleeding_badly(&actor.vitals),
+            kit_start: false,
+        };
+        // Whether a medkit used now would take: the core's own test, so a kit it cannot use is never selected (a burnt
+        // maximum below the line at full health, say). A channelled kit also mends bleed alone.
+        let kit_applies = if kit_channel {
+            actor.vitals.hurt()
+        } else {
+            actor.vitals.health.short()
         };
         view.cell = actor
             .inventory
@@ -177,10 +206,15 @@ impl EquipmentIntent {
         let slots = &actor.inventory.slots;
         let utility = slots.iter().position(|item| {
             item.is_some_and(|item| match item.equipment.kind {
+                // A channelled kit starts only with no threat in sight (B-04).
                 EquipmentKind::Stack {
                     kind: Utility::Medkit,
                     ..
-                } => actor.vitals.health.current < 65.0,
+                } => {
+                    after_bleed(&actor.vitals) < MEDKIT_LINE
+                        && kit_applies
+                        && !(kit_channel && threatened)
+                }
                 EquipmentKind::Stack {
                     kind: Utility::Shield,
                     ..
@@ -216,14 +250,21 @@ impl EquipmentIntent {
             && let EquipmentKind::Stack { kind, count } = slots[utility].unwrap().equipment.kind
         {
             let applies = match kind {
-                Utility::Medkit => actor.vitals.health.short(),
+                Utility::Medkit => kit_applies,
                 Utility::Shield => actor.vitals.shield.short(),
             };
             if applies {
                 view.input.utility_slot = Some(utility as u8);
                 if kind == Utility::Medkit {
-                    view.hp = (view.hp
-                        + ctx.rules.items.catalogue.consumable(Utility::Medkit).amount)
+                    // A completed kit channel ends the bleed as well as healing.
+                    let from = if kit_channel {
+                        view.wants_bandage = false;
+                        view.kit_start = true;
+                        actor.vitals.health.current
+                    } else {
+                        view.hp
+                    };
+                    view.hp = (from + ctx.rules.items.catalogue.consumable(Utility::Medkit).amount)
                         .min(actor.vitals.health.max);
                 }
                 if count <= 1 {
@@ -323,8 +364,8 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     };
     match loot {
         Loot::AccessKey => true,
-        // Bots do not seek bandages (B-06 to B-08 are open).
-        Loot::Bandage => false,
+        // Sought only while bleeding badly (B-06); the core lets a bleeding contestant take one in reach regardless.
+        Loot::Bandage => equip.wants_bandage,
         Loot::Ammo { family, .. } => carried_ammo_room(ctx, inventory, Some(family)),
         Loot::Equipment(source) => {
             let empty = inventory.slots[..items.ordinary_slot_count()]

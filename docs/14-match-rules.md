@@ -377,12 +377,25 @@ The client shows them (#1558 step 3). A contestant's own health bar draws pendin
 (`#F9B6D1`, [17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)) at the end of the health fill, the share still
 to drain, and the normal colour returns when the bleed ends. The live wire sends pending bleed in the viewer's own record
 only, never another player's. The kit's channel shows its progress in the channel bar, read as healing. A bandage
-on the ground has its own pickup art. Bots don't seek bandages (B-06). A contestant learns of a landed decal by
+on the ground has its own pickup art. A contestant learns of a landed decal by
 seeing it, as a line-of-sight tracking cue, and keeps it until it leaves; it is drawn in its colour at the current
-tick, even out of sight (step 4, [15](15-information-rules.md), [29.4](29.4-drawing.md)). Bots don't read blood yet
-(B-07, #1559). Burnt max health is a near-black section (`#1F1714`) at the end of the own health bar, whose track
+tick, even out of sight (step 4, [15](15-information-rules.md), [29.4](29.4-drawing.md)). Burnt max health is a near-black section (`#1F1714`) at the end of the own health bar, whose track
 spans the maximum before burn (step 5). The wire sends `burnt` in the viewer's own record only. Other players'
-over-head bars show health over their reduced maximum. Bots don't avoid fire for its burn yet (step 6).
+over-head bars show health over their reduced maximum.
+
+Bots (#1558 step 6, [18](18-bot-intelligence.md) B-06 to B-08; `rust/core/src/tick/bots/`):
+- **Bleeding badly** (B-06). A contestant bot judges its health as health less its pending bleed. Below the medkit line
+  (65, the line it already used a medkit at) it uses its kit: with the channelled kit, even at full health, and only with
+  no threat in sight (B-04), so it never selects the kit to fire it under threat. It selects a kit only when using it would take, and stands still on the tick a channel starts. While bleeding badly and no kit is
+  about to cure it, it detours for a bandage it sees nearby, as for any wanted loot.
+- **Blood trails** (B-07, #1559). A gladiator follows the freshest landed decal it can see, by the sight test it sees
+  actors with, while the decal's age is at most half its lifetime. Sight and heard gunfire outrank a trail. It looks
+  every discovery interval, staggered by roster slot, and at once after investigating a decal. A decal is investigated
+  when the gladiator comes within 48 units, stalls for 200 ticks or finds no route; from then on only blood that landed
+  later, or another decal that landed on the same tick, is a lead. Contestant bots keep no blood memory (Corey, 2026-12-04).
+- **Burn** (B-08). An opportunistic contestant whose maximum health burn has cut below 75% of its base (maximum plus
+  burnt, an agent placeholder) plays as a cautious one: it starts no fights with rivals and avoids heard gunfire. It
+  still fights back when attacked. Bots don't avoid fire (B-13).
 
 `content-15` also replaces three non-weapon definitions' tiers (`MatchContent.itemTiers`): medkit 1, shield 3 and
 battery 3 (Corey's playtest, [17.8](17.8-loot-rework.md#playtest-feedback-corey-2026-12-03)). A tier-3 item never comes from
