@@ -10,6 +10,7 @@ import { TickFrames } from '../shared/simulation/tick-frame.ts';
 import { ownPlayerFields } from '../shared/simulation/projection-contract.ts';
 import { arena } from './helpers/arena.js';
 import { withReloading } from './helpers/reloading-content.js';
+import { CONTESTANT_HP } from '../shared/simulation/rules.ts';
 
 // The loader half of the live adapter (27.2 "Live adapter (3d.1)"): a small real game, mapped into the new tick's setup.
 // One game serves the mapping assertions; the refusals each mutate it, so they share it too (it is only read from).
@@ -356,7 +357,8 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     Object.assign(g, { x: 530, y: 300 });
     const { setup, ids } = matchSetup(s);
     const b = content.bleed;
-    assert.deepEqual(setup.tuning.rules.bleed, { interval: b.intervalTicks, perTick: b.perTick, melee: b.melee, bloodLifetime: b.bloodTicks,
+    assert.deepEqual(setup.tuning.rules.bleed, { interval: b.intervalTicks, share: b.share, floor: b.floor, bound: CONTESTANT_HP, melee: b.melee,
+      bloodLifetime: b.bloodTicks,
       weapons: ['pistol', 'rifle', 'shotgun', 'smg'].map(w => b.weapons[w] ?? 0) });
     assert.equal(setup.tuning.interactions.kitChannel, true);
     assert.ok(setup.tuning.catalogue.some(item => item.kind === 'cure' && item.id === 'bandage'));

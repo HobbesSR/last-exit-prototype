@@ -1092,23 +1092,23 @@ impl Match {
         if let Some(lifetime) = mechanics.blood_lifetime() {
             let stood: Vec<_> = bled
                 .into_iter()
-                .filter_map(|actor| Some((actor, self.bodies.position(BodyId::Actor(actor))?)))
+                .filter_map(|(actor, fullness)| {
+                    Some(blood::Bleeder {
+                        actor,
+                        at: self.bodies.position(BodyId::Actor(actor))?,
+                        aim: self.state.actors[&actor].aim,
+                        fullness,
+                    })
+                })
                 .collect();
             // Walls, closed doors and the map's edge stop a drop, never props or actors.
             let bodies = &self.bodies;
             let drops: Vec<_> = stood
                 .into_iter()
-                .map(|(actor, at)| {
-                    let aim = self.state.actors[&actor].aim;
-                    blood::throw(
-                        self.seed,
-                        tick,
-                        actor,
-                        at,
-                        aim,
-                        lifetime,
-                        |from, to, radius| bodies.contact(false, false, from, to, radius),
-                    )
+                .map(|bleeder| {
+                    blood::throw(self.seed, tick, bleeder, lifetime, |from, to, radius| {
+                        bodies.contact(false, false, from, to, radius)
+                    })
                 })
                 .collect();
             blood::add(&mut self.state.blood, &mut self.state.blood_thrown, drops);

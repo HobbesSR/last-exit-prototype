@@ -4,11 +4,9 @@
 // the one owner of the removal rule and of age, which the core's mirror, frames, the client and bots (#1559) read.
 import type { Tick } from './types.ts';
 
-/**
- * The farthest a drawn decal reaches from its centre, in world units: `DECAL_RADIUS` in `blood.rs`. The core stops a drop
- * this far from static geometry, so the whole decal lies on open ground (Corey, 2026-12-04, on #1565).
- */
-export const BLOOD_DECAL_RADIUS = 9;
+// A drop's `radius` is the farthest its drawn decal reaches from its centre, in world units. The core sizes it by how full
+// the bleeder's pool was (`blood::radius`, #1570) and stops the drop that far from static geometry, so the whole decal
+// lies on open ground (Corey, 2026-12-04, on #1565).
 
 /** The ticks a drop carries. */
 export interface BloodTicks { thrown: Tick; landed: Tick; until: Tick }

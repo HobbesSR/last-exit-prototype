@@ -89,15 +89,44 @@ impl DamageKind {
     }
 }
 
-/// How a holder bleeds: the fixed rate its pending pool drains at.
+/// How a holder bleeds (17.8 "Bleed drain", #1570): every `interval` ticks its pending pool drains `share` of what is
+/// pending, never less than `floor` and never more than what is left, so a large bleed drains fast and a small one tails
+/// off at the floor. `bound` is the holder's unmodified maximum health (before burn and kill growth): it only bounds what
+/// can be pending (Corey, 2026-12-04), and what was pending over it sizes the drop a step throws (`blood.rs`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bleeding {
     pub interval: Tick,
-    pub per_tick: f64,
+    pub share: f64,
+    pub floor: f64,
+    pub bound: f64,
 }
 
-/// A pending pool of bleed. It drains `per_tick` into health every `interval` ticks, from `next_at`. `credit` is who
-/// last dealt the holder direct damage, whom a bleed-out credits.
+impl Bleeding {
+    /// What one step drains from `pending`: `share` of it, at least `floor`, at most all of it.
+    pub fn step(self, pending: f64) -> f64 {
+        (pending * self.share).max(self.floor).min(pending)
+    }
+
+    /// `pending` as a share of `bound`, from 0 to 1. A non-positive bound holds nothing, so it reads as empty.
+    pub fn fullness(self, pending: f64) -> f64 {
+        if self.bound > 0.0 {
+            (pending / self.bound).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+}
+
+/// What one bleed step did: how full the pool was before it ([`Bleeding::fullness`]), which sizes the drop it throws, and
+/// whether health reached zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drained {
+    pub fullness: f64,
+    pub depleted: bool,
+}
+
+/// A pending pool of bleed. It drains a step into health every `interval` ticks, from `next_at` ([`Bleeding`]).
+/// `credit` is who last dealt the holder direct damage, whom a bleed-out credits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bleed {
     pub pending: f64,
@@ -238,13 +267,14 @@ impl Vitals {
         let Some(rules) = context.bleeding else {
             return settled;
         };
-        if bleed > 0.0 && !shielded {
+        // What is pending never exceeds the unmodified maximum, so a bound with no room opens no pool.
+        if bleed > 0.0 && !shielded && rules.bound > 0.0 {
             settled.bled = true;
             match &mut self.bleed {
-                Some(held) => held.pending += bleed,
+                Some(held) => held.pending = (held.pending + bleed).min(rules.bound),
                 None => {
                     self.bleed = Some(Bleed {
-                        pending: bleed,
+                        pending: bleed.min(rules.bound),
                         next_at: context.now.saturating_add(rules.interval.max(1)),
                         credit: None,
                     });
@@ -274,15 +304,14 @@ impl Vitals {
     }
 
     /// Drain one step of the pending bleed into health once its time comes. Bleed bypasses every layer above health.
-    /// Returns whether a step drained, and whether health reached zero.
-    pub fn bleed_out(&mut self, now: Tick, rules: Bleeding) -> (bool, bool) {
-        let Some(held) = &mut self.bleed else {
-            return (false, false);
-        };
+    /// Returns the step, if one drained.
+    pub fn bleed_out(&mut self, now: Tick, rules: Bleeding) -> Option<Drained> {
+        let held = self.bleed.as_mut()?;
         if now < held.next_at {
-            return (false, false);
+            return None;
         }
-        let amount = rules.per_tick.min(held.pending);
+        let fullness = rules.fullness(held.pending);
+        let amount = rules.step(held.pending);
         held.pending -= amount;
         held.next_at = held.next_at.saturating_add(rules.interval.max(1));
         let spent = held.pending <= 0.0;
@@ -291,7 +320,7 @@ impl Vitals {
         if spent || depleted {
             self.bleed = None;
         }
-        (true, depleted)
+        Some(Drained { fullness, depleted })
     }
 }
 
@@ -375,7 +404,9 @@ mod tests {
             now: 10,
             bleeding: Some(Bleeding {
                 interval: 4,
-                per_tick: 3.0,
+                share: 0.0,
+                floor: 3.0,
+                bound: 100.0,
             }),
             burns: false,
             credit: None,

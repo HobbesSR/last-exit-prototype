@@ -82,7 +82,7 @@ export interface FrameRecords {
 /** A frame's record of the core's blood: where it lands and from where, and its ticks. */
 function bloodOf(e: BloodEntry): BloodDrop {
   const b = e.blood;
-  return { id: e.id, x: b.at[0], y: b.at[1], fromX: b.from[0], fromY: b.from[1], thrown: b.thrown, landed: b.landed, until: b.until };
+  return { id: e.id, x: b.at[0], y: b.at[1], fromX: b.from[0], fromY: b.from[1], thrown: b.thrown, landed: b.landed, until: b.until, radius: b.radius };
 }
 
 /** The ground list holder the ground-list helpers edit: the store's own, never the game's. */

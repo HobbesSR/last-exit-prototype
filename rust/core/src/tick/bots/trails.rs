@@ -129,6 +129,7 @@ mod tests {
     /// A decal at `at` that landed at `landed` and lasts `life` from then.
     fn decal(at: Point, landed: Tick, life: Tick) -> Blood {
         Blood {
+            radius: 9.0,
             from: at,
             at,
             thrown: landed - 4,

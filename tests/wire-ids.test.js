@@ -149,8 +149,8 @@ async function stagedScene(observe) {
     const frame = snapshot(s);
     assert.ok(now(s, a).reload && frame.projectiles.length && frame.hookFlights?.length, 'the scene stages all three');
     // Blood (#1558) needs bleed content; its records are arranged on the frame, within everyone's reach.
-    frame.blood = [{ id: 0, x: 150, y: 220, fromX: 120, fromY: 200, thrown: 1, landed: 5, until: 50 },
-      { id: 3, x: 580, y: 210, fromX: 600, fromY: 200, thrown: 2, landed: 6, until: 51 }];
+    frame.blood = [{ id: 0, x: 150, y: 220, fromX: 120, fromY: 200, thrown: 1, landed: 5, until: 50, radius: 9 },
+      { id: 3, x: 580, y: 210, fromX: 600, fromY: 200, thrown: 2, landed: 6, until: 51, radius: 5.5 }];
     observe(s, frame);
   } finally { disposePhysics(s); }
 }

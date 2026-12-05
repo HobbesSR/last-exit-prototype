@@ -6,8 +6,11 @@
 //!
 //! - **Randomness.** The arc's angle and distance come from their own hash domain ([`super::order`]), so throwing blood
 //!   draws no match RNG and allocates no ID other systems share. Without bleed nothing is thrown.
+//! - **Size.** A drop's decal radius follows how full the bleeder's pool was before the step, as a share of its
+//!   unmodified maximum health (17.8 "Bleed drain", #1570): from [`MIN_RADIUS`] for a trickle to [`MAX_RADIUS`] for a
+//!   pool at that maximum, growing with the square root of the fullness ([`radius`]). The decal keeps it for life.
 //! - **Static geometry.** A drop never lands in a wall, a closed door or the map's edge: a disk of the decal's radius
-//!   ([`DECAL_RADIUS`]) is cast from the bleeder toward the landing point, and the drop stops where it first touches,
+//!   is cast from the bleeder toward the landing point, and the drop stops where it first touches,
 //!   so the whole decal lies on open ground and no clipping against what is drawn above it is needed (Corey, 2026-12-04,
 //!   on #1565). The cast at the throw plans the flight. The landing is settled on the touchdown tick ([`land`]), after
 //!   that tick's gate changes commit, by casting again from where the drop was thrown: a door shut during the flight
@@ -33,29 +36,45 @@ pub const NEAR: f64 = 20.0;
 pub const FAR: f64 = 44.0;
 /// The arc's full width, centred behind the aim (LR9: "behind the player in a 90 degree arc").
 pub const ARC: f64 = FRAC_PI_2;
-/// The farthest a drawn decal reaches from its centre (`BLOOD_DECAL_RADIUS` in `shared/blood.ts`, which the client
-/// sizes its splat by).
-pub const DECAL_RADIUS: f64 = 9.0;
+/// The range of how far a drawn decal reaches from its centre, in world units: presentation-scale constants, like
+/// [`FLIGHT_TICKS`]. The client sizes its splat by each drop's `radius`.
+pub const MIN_RADIUS: f64 = 4.0;
+pub const MAX_RADIUS: f64 = 14.0;
 
-/// One drop thrown at `tick` by `actor`, standing at `at` and aiming along `aim`, to last `lifetime` once landed.
-/// `contact` is the static-geometry cast: the fraction along `from -> to` where a disk of `radius` first touches, or
-/// infinity when clear.
+/// A decal's radius for a pool `fullness` full (0 to 1): from [`MIN_RADIUS`] to [`MAX_RADIUS`], the step above the
+/// minimum growing with the square root of the fullness, so a small pool's drops still differ visibly. `sqrt` is correctly rounded, so every platform sizes a drop alike.
+pub fn radius(fullness: f64) -> f64 {
+    MIN_RADIUS + (MAX_RADIUS - MIN_RADIUS) * fullness.clamp(0.0, 1.0).sqrt()
+}
+
+/// Who throws a drop: `actor`, standing at `at` and aiming along `aim`, whose pool was `fullness` full before the step.
+#[derive(Clone, Copy, Debug)]
+pub struct Bleeder {
+    pub actor: ActorId,
+    pub at: Point,
+    pub aim: f64,
+    pub fullness: f64,
+}
+
+/// One drop thrown at `tick` by `bleeder`, to last `lifetime` once landed. `contact` is the static-geometry cast: the
+/// fraction along `from -> to` where a disk of `radius` first touches, or infinity when clear.
 pub fn throw(
     seed: u64,
     tick: Tick,
-    actor: ActorId,
-    at: Point,
-    aim: f64,
+    bleeder: Bleeder,
     lifetime: Tick,
     contact: impl FnOnce(Point, Point, f64) -> f64,
 ) -> Blood {
+    let Bleeder { actor, at, aim, .. } = bleeder;
     let [angle, reach] = blood_sample(seed, tick, actor);
     let heading = aim + PI + (angle - 0.5) * ARC;
     let full = NEAR + reach * (FAR - NEAR);
     let target = [at[0] + cos(heading) * full, at[1] + sin(heading) * full];
-    let distance = full * contact(at, target, DECAL_RADIUS).clamp(0.0, 1.0);
+    let size = radius(bleeder.fullness);
+    let distance = full * contact(at, target, size).clamp(0.0, 1.0);
     let landed = tick.saturating_add(FLIGHT_TICKS);
     Blood {
+        radius: size,
         from: at,
         at: [
             at[0] + cos(heading) * distance,
@@ -90,11 +109,11 @@ pub fn land(
     let mut lost = Vec::new();
     for (&id, drop) in table.iter_mut().filter(|(_, drop)| drop.landed == tick) {
         // A zero-length cast is the disk's overlap test: zero when it already touches.
-        if contact(drop.from, drop.from, DECAL_RADIUS) == 0.0 {
+        if contact(drop.from, drop.from, drop.radius) == 0.0 {
             lost.push(id);
             continue;
         }
-        let f = contact(drop.from, drop.at, DECAL_RADIUS).clamp(0.0, 1.0);
+        let f = contact(drop.from, drop.at, drop.radius).clamp(0.0, 1.0);
         if f < 1.0 {
             drop.at = [
                 drop.from[0] + (drop.at[0] - drop.from[0]) * f,
@@ -123,6 +142,15 @@ mod tests {
         seat: 0,
     };
 
+    fn at(at: Point, aim: f64) -> Bleeder {
+        Bleeder {
+            actor: A,
+            at,
+            aim,
+            fullness: 0.25,
+        }
+    }
+
     /// Open ground: nothing in the way.
     fn open(_: Point, _: Point, _: f64) -> f64 {
         f64::INFINITY
@@ -132,7 +160,7 @@ mod tests {
     fn a_drop_lands_behind_the_aim_within_the_arc_and_range() {
         for tick in 0..400 {
             for aim in [0.0, 1.0, -2.5] {
-                let drop = throw(7, tick, A, [100.0, 50.0], aim, 30, open);
+                let drop = throw(7, tick, at([100.0, 50.0], aim), 30, open);
                 let (dx, dy) = (drop.at[0] - 100.0, drop.at[1] - 50.0);
                 let distance = crate::math::hypot(dx, dy);
                 assert!((NEAR - 1e-9..=FAR + 1e-9).contains(&distance), "{distance}");
@@ -152,34 +180,58 @@ mod tests {
     #[test]
     fn the_arc_is_spread_and_the_same_inputs_throw_the_same_drop() {
         let drops: Vec<_> = (0..64)
-            .map(|tick| throw(3, tick, A, [0.0, 0.0], 0.0, 10, open))
+            .map(|tick| throw(3, tick, at([0.0, 0.0], 0.0), 10, open))
             .collect();
-        assert_eq!(drops[5], throw(3, 5, A, [0.0, 0.0], 0.0, 10, open));
+        assert_eq!(drops[5], throw(3, 5, at([0.0, 0.0], 0.0), 10, open));
         let left = drops.iter().filter(|drop| drop.at[1] < 0.0).count();
         assert!(left > 0 && left < drops.len(), "both sides of the arc");
     }
 
     #[test]
     fn geometry_stops_a_drop_where_a_decal_s_disk_first_touches_it() {
-        let free = throw(3, 5, A, [0.0, 0.0], 0.0, 10, open);
+        let free = throw(3, 5, at([0.0, 0.0], 0.0), 10, open);
         // The cast is asked for the full throw with the decal's radius; a touch at 40% stops it there.
-        let stopped = throw(3, 5, A, [0.0, 0.0], 0.0, 10, |from, to, radius| {
-            assert_eq!((from, to, radius), ([0.0, 0.0], free.at, DECAL_RADIUS));
+        let stopped = throw(3, 5, at([0.0, 0.0], 0.0), 10, |from, to, radius| {
+            assert_eq!((from, to, radius), ([0.0, 0.0], free.at, free.radius));
             0.4
         });
         assert!((stopped.at[0] - free.at[0] * 0.4).abs() < 1e-12);
         assert!((stopped.at[1] - free.at[1] * 0.4).abs() < 1e-12);
         // Already touching: the drop lands where the bleeder stands.
         assert_eq!(
-            throw(3, 5, A, [7.0, 8.0], 0.0, 10, |_, _, _| 0.0).at,
+            throw(3, 5, at([7.0, 8.0], 0.0), 10, |_, _, _| 0.0).at,
             [7.0, 8.0]
         );
+    }
+
+    #[test]
+    fn a_fuller_pool_throws_a_larger_drop_within_the_range() {
+        assert_eq!(radius(0.0), MIN_RADIUS);
+        assert_eq!(radius(1.0), MAX_RADIUS);
+        assert_eq!(radius(2.0), MAX_RADIUS, "clamped");
+        // Area in proportion: a quarter-full pool reaches half way.
+        assert_eq!(radius(0.25), (MIN_RADIUS + MAX_RADIUS) / 2.0);
+        let size = |fullness| {
+            throw(
+                3,
+                5,
+                Bleeder {
+                    fullness,
+                    ..at([0.0; 2], 0.0)
+                },
+                10,
+                open,
+            )
+            .radius
+        };
+        assert!(size(0.1) < size(0.6));
     }
 
     #[test]
     fn ids_are_never_reused_and_a_decal_leaves_at_its_until_tick() {
         let (mut table, mut thrown) = (BTreeMap::new(), 0);
         let drop = |until| Blood {
+            radius: MIN_RADIUS,
             from: [0.0; 2],
             at: [0.0; 2],
             thrown: 0,

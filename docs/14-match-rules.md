@@ -326,7 +326,10 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
 `content-bleed-1` opts into bleed, the bandage, the channelled health kit and burn over `content-16` (F-23,
 [17.8](17.8-loot-rework.md#stage-7-answers-corey-2026-12-04)). The default content has none of it.
 - **Bleed.** A weapon projectile or a gladiator's melee hit carries a bleed part beside its direct damage. On a
-  contestant it joins a pending pool, which stacks and drains into health at a fixed rate, past the shield. If the
+  contestant it joins a pending pool, which stacks and drains into health past the shield. What is pending never
+  exceeds the contestant's unmodified maximum health (before burn and kill growth). Each bleed step drains a fixed share
+  of what is pending, never less than a floor and never more than is left, so a large bleed drains fast and a small one
+  tails off at the floor (17.8 "Bleed drain", #1570). If the
   shield absorbed any of a tick's direct damage, that tick's bleed is lost. A gladiator takes the bleed part at once as
   direct damage, so it never bleeds. A bleed tick can eliminate. The kill goes to the last actor that dealt the
   contestant direct damage, even damage the shield absorbed whole, since Corey's rule names the kind of damage and not
@@ -339,7 +342,8 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
   so does the kit leaving the inventory. Starting it while channelling at a charger or an exit replaces that channel,
   as any new channel does. On completion it spends one kit, heals 40 and ends the bleed; if the
   contestant is no longer hurt or bleeding, it ends without spending. Shields stay instant.
-- **Placeholders.** Bleed ticks every 10 ticks for 2. Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
+- **Placeholders.** Bleed steps every 10 ticks, draining a fifth (0.2) of what is pending, at least 2
+  (`bleed.share`, `bleed.floor`). The unmodified maximum is a contestant's starting 100 (`CONTESTANT_HP`). Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
   and melee 10. These are generous stand-ins (17.8 "Still open").
 
 - **Blood** (#1558 step 4). Each bleed step that drains a contestant's pool throws one drop. It flies for 4 ticks
@@ -347,7 +351,7 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
   (`rust/core/src/tick/blood.rs`). There it stays as a decal, carrying the tick it landed on, until its lifetime is
   spent, and then it leaves. Its age is the current tick less that tick, over the lifetime, and its colour follows
   17.8's five stops ([Blood colour and age](17.8-loot-rework.md#blood-colour-and-age-corey-2026-12-04)). A drop
-  never lands in static geometry: a disk of the decal's radius (9 units) is cast from the bleeder toward the landing
+  never lands in static geometry: a disk of the decal's radius is cast from the bleeder toward the landing
   point against walls, closed doors and the map's edge, and the drop's centre stops where that disk first touches, so
   the whole decal lies on open ground (Corey, 2026-12-04, on #1565). Props and actors don't stop it. The cast at the
   throw plans the flight; the landing is settled on the touchdown tick, after that tick's door changes, by casting again
@@ -355,8 +359,10 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
   for a whole decal (a body narrower than a decal against a wall, which no shipped profile allows, or a door shut over
   the spot), the drop is lost. The arc draws
   from its own hash domain, never a match RNG, and a drop's ID is the match's count of drops thrown, never reused, so
-  content without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Flight time and
-  distance are hard-coded constants for now (Corey: they may become loaded tuning, with a runtime store of values,
+  content without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Its decal's radius
+  follows how full the pool was before the step, as a share of the unmodified maximum: 4 units for a trickle to 14 for
+  a full pool, the radius growing with the square root of the fullness (#1570; Corey, "Possibly the size of blood splats dependent on that as
+  well"). Flight time, distance and the radius range are hard-coded constants for now (Corey: they may become loaded tuning, with a runtime store of values,
   #1566).
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`), a stand-in like
   the other bleed numbers. Nothing else removes a decal: there is no cap. The count is bounded by the bleed rate, at

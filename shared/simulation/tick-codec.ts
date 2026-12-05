@@ -133,8 +133,9 @@ export interface ContainerEntry { id: number; container: CoreContainer }
 /**
  * Blood a bleed tick threw (#1558 step 4, `blood.rs`): in flight from `from` until `landed`, then a decal at `at` until
  * `until`, when every reader drops it (`expireBlood`). Its age is the tick less `landed`, over `until` less `landed`.
+ * `radius` is how far its decal reaches, which followed how full the bleeder's pool was (#1570).
  */
-export interface Blood { from: Point; at: Point; thrown: Tick; landed: Tick; until: Tick }
+export interface Blood { from: Point; at: Point; thrown: Tick; landed: Tick; until: Tick; radius: number }
 export interface BloodEntry { id: number; blood: Blood }
 
 export interface Station { kind: 'charging' | 'transit'; position: Point }
@@ -363,8 +364,12 @@ export interface Tuning {
     specterCooldown: Tick;
     respawnTicks: Tick;
     hearing: { ticks: Tick; width: number; height: number; cellSize: number } | null;
-    /** Absent for content without bleed (#1558). `weapons` are in `WEAPONS` order; `bloodLifetime` is a landed decal's. */
-    bleed?: { interval: Tick; perTick: number; weapons: [number, number, number, number]; melee: number; bloodLifetime: Tick } | null;
+    /**
+     * Absent for content without bleed (#1558). Each step drains `share` of what is pending, at least `floor` and at most
+     * the rest; `bound` is a contestant's unmodified maximum health, which caps what is pending (#1570). `weapons` are in
+     * `WEAPONS` order; `bloodLifetime` is a landed decal's.
+     */
+    bleed?: { interval: Tick; share: number; floor: number; bound: number; weapons: [number, number, number, number]; melee: number; bloodLifetime: Tick } | null;
   };
   items: {
     dedicatedToolSlot?: boolean;
@@ -595,7 +600,7 @@ function putProjectile(w: Writer, e: ProjectileEntry): void {
 }
 function putBlood(w: Writer, e: BloodEntry): void {
   const b = e.blood;
-  w.u32(e.id); w.point(b.from); w.point(b.at); w.u32(b.thrown); w.u32(b.landed); w.u32(b.until);
+  w.u32(e.id); w.point(b.from); w.point(b.at); w.u32(b.thrown); w.u32(b.landed); w.u32(b.until); w.raw(b.radius);
 }
 function putHook(w: Writer, e: HookEntry): void {
   w.u32(e.id); w.actor(e.hook.owner);
@@ -721,7 +726,7 @@ function putTuning(w: Writer, t: Tuning): void {
   w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
   w.raw(t.interactions.transitBase, t.interactions.transitPerUnit); w.u32(t.interactions.channelTicks);
   w.flag(t.interactions.kitChannel ?? false);
-  w.option(8, t.rules.bleed ?? null, b => { w.u32(b.interval); w.raw(b.perTick, ...b.weapons, b.melee); w.u32(b.bloodLifetime); });
+  w.option(10, t.rules.bleed ?? null, b => { w.u32(b.interval); w.raw(b.share, b.floor, b.bound, ...b.weapons, b.melee); w.u32(b.bloodLifetime); });
   const hz = t.hazards;
   w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);
   w.u32(hz.turret.cooldown);
@@ -1000,7 +1005,7 @@ function getProjectile(r: Reader): ProjectileEntry {
   return { id, projectile: { source, position, velocity, damage, ...(bleed > 0 ? { bleed } : {}), activeFrom: r.u32(), expiresAt: r.u32() } };
 }
 function getBlood(r: Reader): BloodEntry {
-  return { id: r.u32(), blood: { from: r.point(), at: r.point(), thrown: r.u32(), landed: r.u32(), until: r.u32() } };
+  return { id: r.u32(), blood: { from: r.point(), at: r.point(), thrown: r.u32(), landed: r.u32(), until: r.u32(), radius: r.finite() } };
 }
 function getHook(r: Reader): HookEntry {
   const id = r.u32(), owner = r.actor(), tag = r.u32();

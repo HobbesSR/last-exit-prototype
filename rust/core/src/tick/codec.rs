@@ -45,7 +45,7 @@
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
 //! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
 //! | Exit | [`EXTRACTION_WORDS`] 3 | position, slots. The exits are a section of these |
-//! | Blood | [`BLOOD_STRIDE`] 8 | id, from, at, thrown, landed, until (`blood.rs`) |
+//! | Blood | [`BLOOD_STRIDE`] 9 | id, from, at, thrown, landed, until, radius (`blood.rs`) |
 //!
 //! # State tables
 //!
@@ -137,7 +137,7 @@ pub const LOOT_WORDS: usize = 1 + EQUIPMENT_WORDS;
 pub const ACTOR_STRIDE: usize = 101;
 pub const ITEM_STRIDE: usize = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 pub const PROJECTILE_STRIDE: usize = 11;
-pub const BLOOD_STRIDE: usize = 8;
+pub const BLOOD_STRIDE: usize = 9;
 pub const HOOK_STRIDE: usize = 9;
 pub const GATE_STRIDE: usize = 8;
 pub const TRAP_STRIDE: usize = 10;
@@ -804,6 +804,7 @@ fn put_blood(w: &mut Vec<f64>, id: BloodId, b: &Blood) {
     w.int(b.thrown);
     w.int(b.landed);
     w.int(b.until);
+    w.push(b.radius);
 }
 
 fn get_blood(r: &mut Reader) -> Result<(BloodId, Blood)> {
@@ -815,6 +816,7 @@ fn get_blood(r: &mut Reader) -> Result<(BloodId, Blood)> {
             thrown: r.u32()?,
             landed: r.u32()?,
             until: r.u32()?,
+            radius: r.finite()?,
         },
     ))
 }
@@ -2534,9 +2536,13 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     w.extend([i.transit_base, i.transit_per_unit]);
     w.int(i.channel_ticks);
     w.flag(items.kit_channel);
-    put_option(w, 8, combat.rules.bleed, |w, bleed| {
+    put_option(w, 10, combat.rules.bleed, |w, bleed| {
         w.int(bleed.bleeding.interval);
-        w.push(bleed.bleeding.per_tick);
+        w.extend([
+            bleed.bleeding.share,
+            bleed.bleeding.floor,
+            bleed.bleeding.bound,
+        ]);
         w.extend(bleed.weapons);
         w.push(bleed.melee);
         w.int(bleed.blood_lifetime);
@@ -2641,10 +2647,12 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
         channel_ticks: r.u32()?,
     };
     let kit_channel = r.bool()?;
-    rules.bleed = r.option(8, |r| {
+    rules.bleed = r.option(10, |r| {
         let bleeding = Bleeding {
             interval: r.u32()?,
-            per_tick: r.finite()?,
+            share: r.finite()?,
+            floor: r.finite()?,
+            bound: r.finite()?,
         };
         Ok(BleedRules {
             bleeding,

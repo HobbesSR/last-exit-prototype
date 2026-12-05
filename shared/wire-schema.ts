@@ -71,9 +71,9 @@ const PROJECTILE = typed('Projectile', words(PROJECTILE_FIELDS), {
   id: 'uint', owner: 'str', trap: 'bool', x: 'f64', y: 'f64', dx: 'f64', dy: 'f64', life: 'uint', damage: 'exact',
 }, ['trap']);
 // Blood (#1558 step 4): where it lands and from where are content-free world positions, sent exact like the item
-// poses they sit among; its ticks are counters.
+// poses they sit among; its ticks are counters, and its radius (#1570) is exact like other radii.
 const BLOOD = typed('Blood', words(BLOOD_FIELDS), {
-  id: 'uint', x: 'exact', y: 'exact', fromX: 'exact', fromY: 'exact', thrown: 'uint', landed: 'uint', until: 'uint',
+  id: 'uint', x: 'exact', y: 'exact', fromX: 'exact', fromY: 'exact', thrown: 'uint', landed: 'uint', until: 'uint', radius: 'exact',
 });
 const EFFECT = typed('Effect', words(EFFECT_FIELDS), { id: 'uint', x: 'exact', y: 'exact', kind: oneOf(EFFECT_KINDS), radius: 'exact', life: 'uint' });
 const EVENT = typed('Event', words(EVENT_FIELDS), {

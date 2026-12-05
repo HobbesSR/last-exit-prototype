@@ -21,8 +21,8 @@ try {
       obstacles: [{ id: 'wall', kind: 'wall', x: 700, y: 250, w: 40, h: 300 }] };
     const player = { id: 'self', name: 'Tester', role: 'contestant', x: 500, y: 400, heading: 0, status: 'active', hp: 100, maxHp: 100 };
     // Lands at tick 4 and leaves at 84: 80 ticks of life over BLOOD_AGE_STEPS steps.
-    const near = { id: 0, x: 560, y: 470, fromX: 500, fromY: 400, thrown: 0, landed: 4, until: 84 };
-    const hidden = { id: 1, x: 800, y: 400, fromX: 820, fromY: 400, thrown: 0, landed: 4, until: 84 };
+    const near = { id: 0, x: 560, y: 470, fromX: 500, fromY: 400, thrown: 0, landed: 4, until: 84, radius: 9 };
+    const hidden = { id: 1, x: 800, y: 400, fromX: 820, fromY: 400, thrown: 0, landed: 4, until: 84, radius: 9 };
     const state = { tick: 4, players: [player], gates: [], items: [], traps: [], projectiles: [], effects: [], blood: [near, hidden] };
     const { initCoreSight } = await import('/shared/sight-core.ts');
     const api = { sight: await initCoreSight(), map: () => window.fixture.map, state: () => window.fixture.state, self: () => player, playerId: () => player.id,

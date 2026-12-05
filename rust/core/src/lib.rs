@@ -57,7 +57,9 @@ use std::slice;
 /// admitted blood per viewer, and the decal lifetime in the setup's bleed tuning.
 /// 78: burn (#1558 step 5, 17.8 LR10): `Vitals.burnt` in the actor row, and the flame and wall burn shares in the setup's
 /// hazard tuning.
-pub const ADAPTER_VERSION: u32 = 78;
+/// 79: the bleed drain (#1570, 17.8 "Bleed drain"): the setup's bleed tuning has a share, a floor and the unmodified
+/// maximum health in place of a fixed per-step drain, and a blood row carries its decal `radius`.
+pub const ADAPTER_VERSION: u32 = 79;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
