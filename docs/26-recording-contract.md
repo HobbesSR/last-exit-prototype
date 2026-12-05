@@ -43,12 +43,13 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
-## Schema 37: cumulative bleed drain in core state and stored frames (#1572)
+## Schema 37: cumulative bleed drain and hit damage in core state and stored frames (#1572)
 
-`bleedDrained` moves once, in state, frames, the wire and this schema together. An actor row carries `bleed_drained`,
-cumulative health lost to bleed drain this match (decoded only once positive), after `burnt`. A player record carries
-`bleedDrained` only once bleed has drained, so the viewer's HUD separates bleed drain from direct damage even on lethal
-ticks and mixed hit-plus-drain ticks. Under content without bleed, `bleed_drained` stays zero and decoded state and
+`bleedDrained` and `hitDamaged` move once, in state, frames, the wire and this schema together. An actor row carries
+`bleed_drained` (cumulative health lost to bleed drain) and `hit_damaged` (cumulative health lost to hits/hazards after
+shield absorption when bleed rules are active, both decoded only once positive), after `burnt`. A player record carries
+`bleedDrained` and `hitDamaged` only once positive, so the viewer's HUD separates bleed drain from direct damage across
+lethal ticks, mixed ticks, and catch-up batches. Under content without bleed, both stay zero and decoded state and
 frames are what schema 36 wrote, so the frozen fixture is unchanged. The core adapter is 80 and the live wire 23. A
 schema 36 archive needs no translation.
 

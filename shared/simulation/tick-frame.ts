@@ -56,7 +56,7 @@ function frozenShape(shape: BodyShape): Shape {
  */
 const PLAYER_ORDER = ['id', 'name', 'role', 'kit', 'bot', 'x', 'y', 'hp', 'maxHp', 'shield', 'keys', 'weapon', 'kills', 'level', 'status',
   'cooldown', 'attackCd', 'railCd', 'cloak', 'revealed', 'boost', 'stun', 'heading', 'input', 'lastSeq', 'seat', 'inventory', 'selectedSlot',
-  'reserves', 'inputStalled', 'inputMargin', 'inputLeadTicks', 'viewLagTicks', 'reload', 'channel', 'bleed', 'burnt', 'bleedDrained', 'respawnAt', 'transit',
+  'reserves', 'inputStalled', 'inputMargin', 'inputLeadTicks', 'viewLagTicks', 'reload', 'channel', 'bleed', 'burnt', 'bleedDrained', 'hitDamaged', 'respawnAt', 'transit',
   'aggressor', 'aggressionUntil'] as const;
 /** What a frame player takes from the roster and the receive boundary, not from the core. */
 const ROSTER = new Set(['name', 'role', 'kit', 'seat', 'lastSeq', 'inputStalled', 'inputMargin', 'inputLeadTicks']);

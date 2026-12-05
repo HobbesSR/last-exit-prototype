@@ -52,7 +52,7 @@ const OWN = typed('Own', [...OWN_DECLARED, 'playerIdx', 'heard'], {
   stun: 'uint', heading: 'f64', lastSeq: 'sint', inputStalled: 'uint', inputMargin: 'sint', inventory: list(nullable('Item')),
   // `reload`, `channel` and `respawnAt` are absent for none, never null (24.3 proposal 6).
   selectedSlot: 'uint', reserves: { enumMap: [AMMO_FAMILIES, 'uint'] }, reload: 'Reload', channel: 'Channel',
-  bleed: 'exact', burnt: 'exact', bleedDrained: 'exact', respawnAt: 'uint', discovered: layer('uint'), playerIdx: 'uint', heard: list('Heard'),
+  bleed: 'exact', burnt: 'exact', bleedDrained: 'exact', hitDamaged: 'exact', respawnAt: 'uint', discovered: layer('uint'), playerIdx: 'uint', heard: list('Heard'),
 }, 'all');
 
 const OBSERVED_RECORD = typed('Observed', ['playerIdx', ...OBSERVED, 'x', 'y'], {

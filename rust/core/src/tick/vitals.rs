@@ -177,6 +177,10 @@ pub struct Vitals {
     /// Cumulative health lost to bleed drain this match (#1572), so the viewer's HUD separates bleed drain from direct
     /// damage even on lethal ticks, simultaneous hit+drain ticks, and dropped frames.
     pub bleed_drained: f64,
+    /// Cumulative health lost to hits/hazards after shield absorption (#1572), tracked when bleeding rules are active
+    /// so `content-16` fixtures stay unchanged until adoption while `content-bleed-1` preserves exact hit chunks across
+    /// catch-up batches.
+    pub hit_damaged: f64,
 }
 
 impl Vitals {
@@ -187,6 +191,7 @@ impl Vitals {
             bleed: None,
             burnt: 0.0,
             bleed_drained: 0.0,
+            hit_damaged: 0.0,
         }
     }
 
@@ -256,6 +261,9 @@ impl Vitals {
             let amount = amounts[kind as usize];
             landed |= amount > 0.0;
             let onto_health = self.reach(kind, amount);
+            if context.bleeding.is_some() && onto_health > 0.0 {
+                self.hit_damaged += onto_health;
+            }
             if kind.lowers_max() && onto_health > 0.0 {
                 // Only what got past the shield lowers the maximum (Corey, 2026-12-04).
                 self.health.max -= onto_health;

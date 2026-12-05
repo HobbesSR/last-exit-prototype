@@ -32,7 +32,7 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * stored frames; schema 34 (#1558 step 4) adds blood to the core's state and stored frames; schema 35 (#1558 step 5) adds
  * burnt maximum health to the core's state and a player's stored `burnt`; schema 36 (#1570) adds each blood drop's decal
  * `radius` to the core's state and stored frames, and the bleed drain's share and floor to the setup; schema 37 (#1572)
- * adds cumulative `bleedDrained` to the core's state and a player's stored record.
+ * adds cumulative `bleedDrained` and `hitDamaged` to the core's state and a player's stored record.
  */
 export const SCHEMA = 37;
 /** The opt-in tick's spent-queue archive format (26). */

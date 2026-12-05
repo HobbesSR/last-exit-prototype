@@ -354,7 +354,7 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     const [c0, c1, g] = s.players;
     Object.assign(c0, { x: 500, y: 300 });
     Object.assign(c1, { x: 150, y: 500 });
-    Object.assign(g, { x: 530, y: 300 });
+    Object.assign(g, { x: 530, y: 300, bot: false });
     const { setup, ids } = matchSetup(s);
     const b = content.bleed;
     assert.deepEqual(setup.tuning.rules.bleed, { interval: b.intervalTicks, share: b.share, floor: b.floor, bound: CONTESTANT_HP, melee: b.melee,
@@ -379,10 +379,16 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     assert.equal(record(c0.id).bleed, bleed.pending);
     assert.equal(ownPlayerFields(record(c0.id)).bleed, bleed.pending);
     assert.equal('bleed' in record(c1.id), false);
+    const hitDamaged = record(c0.id).hitDamaged;
+    assert.ok(hitDamaged > 0, 'hit damage accumulates on struck contestant under content-bleed-1');
+    assert.equal(ownPlayerFields(record(c0.id)).hitDamaged, hitDamaged);
+    assert.equal('hitDamaged' in record(c1.id), false);
     assert.equal('bleedDrained' in record(c0.id), false, 'no bleedDrained until bleed drains');
     for (let i = 0; i < b.intervalTicks + 2 && !record(c0.id).bleedDrained; i++) match.step();
     const drained = record(c0.id).bleedDrained;
     assert.ok(drained > 0, 'bleed drain accumulates on the bleeder');
+    assert.equal(record(c0.id).hitDamaged, hitDamaged, 'pure bleed drain does not advance hitDamaged');
+    assert.equal(record(c0.id).hp, record(c0.id).maxHp - hitDamaged - drained);
     assert.equal(ownPlayerFields(record(c0.id)).bleedDrained, drained);
     assert.equal('bleedDrained' in record(c1.id), false);
     const ctx = contextOf(s, match), actors = match.snapshot().state.actors, tick = 3;

@@ -382,9 +382,12 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
 The client shows them (#1558 step 3, #1572). A contestant's own health bar draws pending bleed as a light-pink segment
 (`#F9B6D1`, [17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)) at the bottom (start) of the health fill, the share still
 to drain, and the normal colour returns when the bleed ends. Shield draws as a thin underline bar along the bottom edge of the
-own health track. On the own HUD bar, bleed damage and healing fill smoothly, bleed ticks and shield damage shrink smoothly
-(without chunks), and net direct health damage across published frames snaps and drops a flashing chunk off the top of the fill (into bleed if bleed
-maxes out remaining health). The live wire sends pending bleed in the viewer's own record
+own health track. On the own HUD bar, bleed damage fills smoothly, healing shows a faint preview at the new endpoint immediately while
+the solid fill catches up, bleed ticks and shield damage shrink smoothly (without chunks), and direct health damage after
+shield absorption snaps and drops a flashing chunk off the top of the fill (into bleed if bleed maxes out remaining
+health). Under bleed content (`content-bleed-1`), cumulative `bleedDrained` and `hitDamaged` on the viewer's own record
+preserve exact chunks and bleed shrinks across lethal ticks, mixed ticks, and catch-up batches where healing and hits
+occur between published frames. The live wire sends pending bleed in the viewer's own record
 only, never another player's. The kit's channel shows its progress in the channel bar, read as healing. A bandage
 on the ground has its own pickup art. A contestant learns of a landed decal by
 seeing it, as a line-of-sight tracking cue, and keeps it until it leaves; it is drawn in its colour at the current

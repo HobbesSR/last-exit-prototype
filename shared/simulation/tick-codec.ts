@@ -81,6 +81,8 @@ export interface Actor {
   burnt?: number;
   /** Cumulative health lost to bleed drain this match (#1572). Present only when positive. */
   bleedDrained?: number;
+  /** Cumulative health lost to hits/hazards after shield absorption (#1572). Present only when positive. */
+  hitDamaged?: number;
   deadlines: Deadlines;
   /** Only the statuses that have a window. */
   statuses: Partial<Record<Status, Window>>;
@@ -427,7 +429,7 @@ export const SLOT_COUNT = 6;
 export const EQUIPMENT_WORDS = 4;
 export const INVENTORY_WORDS = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
 export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
-export const ACTOR_STRIDE = 102;
+export const ACTOR_STRIDE = 103;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 export const PROJECTILE_STRIDE = 11;
 export const BLOOD_STRIDE = 8;
@@ -568,7 +570,7 @@ function putActor(w: Writer, entry: ActorEntry): void {
   w.flag(a.bot);
   w.option(2, a.aggression, g => { w.actor(g.source); w.u32(g.expiresAt); });
   w.option(4, a.bleed ?? null, b => { w.raw(b.pending); w.u32(b.nextAt); w.option(1, b.credit, c => w.actor(c)); });
-  w.raw(a.burnt ?? 0, a.bleedDrained ?? 0);
+  w.raw(a.burnt ?? 0, a.bleedDrained ?? 0, a.hitDamaged ?? 0);
   w.u32(a.deadlines.skillReadyAt); w.u32(a.deadlines.weaponReadyAt); w.u32(a.deadlines.transitReadyAt);
   for (const status of STATUSES) w.option(2, a.statuses[status], win => { w.u32(win.activeFrom); w.u32(win.expiresAt); });
   if (w.length - start !== ACTOR_STRIDE) bad('actor width');
@@ -980,7 +982,7 @@ function getActor(r: Reader): ActorEntry {
   const bot = r.bool();
   const aggression = r.option(2, () => ({ source: r.actor(), expiresAt: r.u32() }));
   const bleed = r.option(4, () => ({ pending: r.finite(), nextAt: r.u32(), credit: r.option(1, () => r.actor()) }));
-  const burnt = r.finite(), bleedDrained = r.finite();
+  const burnt = r.finite(), bleedDrained = r.finite(), hitDamaged = r.finite();
   const deadlines = { skillReadyAt: r.u32(), weaponReadyAt: r.u32(), transitReadyAt: r.u32() };
   const statuses: Actor['statuses'] = {};
   for (const status of STATUSES) {
@@ -989,7 +991,7 @@ function getActor(r: Reader): ActorEntry {
   }
   return { kind: id.kind, seat: id.seat, word, actor: { presence, kit, level, kills, hp, maxHp, shield, maxShield, aim, sneak, viewLag,
     inventory, channel, respawnAt, transit, bot, aggression, ...(bleed ? { bleed } : {}), ...(burnt > 0 ? { burnt } : {}),
-    ...(bleedDrained > 0 ? { bleedDrained } : {}), deadlines, statuses } };
+    ...(bleedDrained > 0 ? { bleedDrained } : {}), ...(hitDamaged > 0 ? { hitDamaged } : {}), deadlines, statuses } };
 }
 // Keep the public decoded row's enumerable shape stable. Consumers that need the internal
 // building slot must read it directly or copy it explicitly, since spread and structuredClone omit it.
