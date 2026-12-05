@@ -73,7 +73,7 @@ test('slot selection is validated and held; firing uses the selected weapon and 
   setInput(s, p.id, { seq: 3, slot: 999 }); step(s); assert.equal(now(s, p).selectedSlot, 2);
   while (now(s, p).attackCd > 0) step(s);
   setInput(s, p.id, { seq: 4, slot: 3 }); step(s);
-  // The default kit channels (content-17, #1558): it heals once the holder has held still through the channel.
+  // The default kit channels (since content-17, #1558): it heals once the holder has held still through the channel.
   setInput(s, p.id, { seq: 5, attack: true }); step(s);
   assert.equal(now(s, p).hp, 50); assert.ok(now(s, p).channel);
   for (let i = 0; i < s.content.channelTicks; i++) step(s);

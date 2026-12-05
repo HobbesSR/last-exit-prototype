@@ -26,7 +26,7 @@ commands; older readers ignore the fields and draw an ammo pickup as an unknown 
 stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
-core tick and use the same archive contract below. Default content is `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
+core tick and use the same archive contract below. Default content is `content-18` (#1590, adopting `content-tools-5`'s stage 8 tools; a content switch that moves no setup, state or frame shape, so the adapter stays 85, the wire 28 and the schema 42) over `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
 `last-exit-0.12-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and

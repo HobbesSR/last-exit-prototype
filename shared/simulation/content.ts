@@ -26,6 +26,9 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
+ * `content-18` (#1590) adopts stage 8's `content-tools-5`: the Q-slot grappling hook, shield projector with 1-, 2- and 3-charge
+ * cells, stun pulse, dash and four throwables, and bots that use the stun pulse and throwables (F-21, B-10). Corey adopted the
+ * whole set to playtest it as the default; its tiers and tuning are stand-ins (17.8).
  * `content-17` (#1558) adopts stage 7's `content-bleed-1`: bleed with its blood, the bandage, the channelled health kit and
  * burn from fire (F-23). Its numbers are stand-ins (14, 17.8 "Still open").
  * `content-16` (#1538) carries the channel and the exit list: `channelTicks` (a charge or an escape holds that long; movement
@@ -40,7 +43,7 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-17';
+export const CONTENT_ID = 'content-18';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -183,6 +186,9 @@ SHIPPED['content-tools-4'] = { ...SHIPPED['content-tools-3']!, id: 'content-tool
   itemIds: [...SHIPPED['content-tools-3']!.itemIds!, 'dash'] };
 SHIPPED['content-tools-5'] = { ...SHIPPED['content-tools-4']!, id: 'content-tools-5',
   itemIds: [...SHIPPED['content-tools-4']!.itemIds!, 'concussion-grenade', 'throwing-star', 'flashbang', 'explosive-grenade'] };
+
+// Stage 8 by default (#1590): every tool experiment, with the same stand-ins. The content-tools sets stay for replays.
+SHIPPED['content-18'] = { ...SHIPPED['content-tools-5']!, id: 'content-18' };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {
