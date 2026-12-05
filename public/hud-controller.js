@@ -35,11 +35,15 @@ function vitalSegments({ hp, maxHp, bleed = 0, burnt = 0, shield = 0 }) {
   };
 }
 
+const VITAL_EPSILON = 1e-6;
+
 /**
  * Classify a frame-to-frame change in the player's vitals (#1572): direct HP loss snaps and drops a flashing chunk,
  * bleed ticks shrink the bleed segment so non-bleed health slides down, bleed/heal gains fill smoothly, and shield
  * shrinks immediately. `bleedDrained` (cumulative HP drained by bleed_out) authoritatively separates bleed drain from
- * direct damage on lethal ticks, mixed hit+drain ticks, and dropped frames.
+ * direct damage on lethal ticks, mixed hit+drain ticks, and dropped frames, with a small epsilon so IEEE-754 rounding
+ * between `hp` and cumulative `bleedDrained` does not turn a pure bleed tick into a direct hit. Chunks apply to net HP
+ * declines across published frames: if healing in the same published batch exceeds a hit, the bar plays the net heal.
  */
 function vitalTransition(prev, next, tick) {
   if (!prev || prev.playerId !== next.id || Math.abs(tick - prev.tick) > 20) {
@@ -49,7 +53,8 @@ function vitalTransition(prev, next, tick) {
   const hpDelta = next.hp - prev.hp;
   const prevPending = Math.min(prev.bleed, prev.hp), nextPending = Math.min(nextBleed, next.hp);
   const bleedDrained = hpDelta < 0 ? Math.min(-hpDelta, Math.max(0, nextDrained - prev.bleedDrained)) : 0;
-  const directLoss = hpDelta < 0 ? Math.max(0, -hpDelta - bleedDrained) : 0;
+  const rawDirect = hpDelta < 0 ? -hpDelta - bleedDrained : 0;
+  const directLoss = rawDirect > VITAL_EPSILON ? rawDirect : 0;
   const hpDuration = directLoss > 0 ? '0s' : hpDelta < 0 ? '0.18s' : hpDelta > 0 ? '0.25s' : '0.15s';
   const bleedDuration = directLoss > 0 && nextPending < prevPending ? '0s'
     : nextPending > prevPending ? '0.22s'

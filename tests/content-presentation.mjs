@@ -131,9 +131,16 @@ async function checkControls(browser, base) {
       hud.render({ ...base, state: atTick(12, { hp: 66, maxHp: 100, shield: 0, bleed: 28, bleedDrained: 23 }), presentation: a });
       const risingMixedChunk = track.querySelector('.health-chunk');
       const risingMixedHit = [health.style.transitionDuration, bar.style.transitionDuration, risingMixedChunk?.style.left, risingMixedChunk?.style.width];
-      // Healing from low HP fills smoothly.
-      hud.render({ ...base, state: atTick(13, { hp: 75, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 23 }), presentation: a });
-      const healGain = [health.style.transitionDuration, shieldBar.style.width];
+      // Fractional pure-bleed sequence where IEEE-754 subtraction leaves ~7.1e-15 remainder still animates as bleed.
+      hud.render({ ...base, state: atTick(13, { hp: 33.992587776, maxHp: 100, shield: 0, bleed: 0.992587776, bleedDrained: 66.007412224 }), presentation: a });
+      track.querySelectorAll('.health-chunk').forEach(el => el.remove());
+      hud.render({ ...base, state: atTick(14, { hp: 33, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67 }), presentation: a });
+      const fractionalBleed = [health.style.transitionDuration, bar.style.transitionDuration, track.querySelectorAll('.health-chunk').length];
+      // Healing from low HP (including a net-positive heal+hit catch-up batch) fills smoothly without a chunk.
+      hud.render({ ...base, state: atTick(15, { hp: 40, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67 }), presentation: a });
+      track.querySelectorAll('.health-chunk').forEach(el => el.remove());
+      hud.render({ ...base, state: atTick(16, { hp: 70, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67 }), presentation: a });
+      const healGain = [health.style.transitionDuration, shieldBar.style.width, track.querySelectorAll('.health-chunk').length];
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       // A bandage on the ground has its own art (#1558).
       const { pickupArt } = await import('/pickup-art.js'), bandageArt = pickupArt({ kind: 'bandage' });
@@ -154,7 +161,7 @@ async function checkControls(browser, base) {
       fillFollowOptions(follow, roster, a); const followA = follow.options[1].textContent;
       fillFollowOptions(follow, roster, null); const followUnknown = follow.options[1].textContent;
       fillFollowOptions(follow, roster); const followShipped = follow.options[1].textContent;
-      return { first, replaced, unknown, unknownTimed, fallback, channel, healing, bleedCleared, burnt, burntHidden, shieldShown, bleedGain, bleedTick, directHit, mixedHit, lethalHit, bleedElim, risingMixedHit, healGain, shieldTransitions, bleedTransitions, bandage, waitingHidden, spectatorHidden, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
+      return { first, replaced, unknown, unknownTimed, fallback, channel, healing, bleedCleared, burnt, burntHidden, shieldShown, bleedGain, bleedTick, directHit, mixedHit, lethalHit, bleedElim, risingMixedHit, fractionalBleed, healGain, shieldTransitions, bleedTransitions, bandage, waitingHidden, spectatorHidden, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
     }, { state: snapshot(game), arenaMap: game.map, hunterId: hunter.id, a: describeContent(contentA()), b: describeContent(contentB()) });
     assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
     assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'labels follow a replaced descriptor');
@@ -180,7 +187,8 @@ async function checkControls(browser, base) {
     assert.deepEqual(result.lethalHit, ['0s', '0%', '10%', '0%'], 'lethal direct hit with smaller bleed pool drops a chunk for all remaining HP');
     assert.deepEqual(result.bleedElim, ['0.18s', '0.18s', 0, '0%'], 'pure bleed elimination shrinks without spawning a chunk');
     assert.deepEqual(result.risingMixedHit, ['0s', '0.22s', '66%', '10%'], 'mixed hit with rising net bleed drops a chunk only for the 10 HP direct hit');
-    assert.deepEqual(result.healGain, ['0.25s', '0%'], 'healing fills smoothly and keeps shield at 0% width');
+    assert.deepEqual(result.fractionalBleed, ['0.18s', '0.18s', 0], 'fractional pure-bleed drain tolerates IEEE-754 rounding without dropping a chunk');
+    assert.deepEqual(result.healGain, ['0.25s', '0%', 0], 'healing fills smoothly without dropping a chunk and keeps shield at 0% width');
     assert.ok(result.shieldTransitions >= 1 && result.bleedTransitions >= 1, 'shield and bleed fire real CSS width transitions across zero boundaries');
     assert.deepEqual(result.bandage, { texture: 'pickup-bandage', served: true }, 'a ground bandage has its own pickup art');
     assert.equal(result.waitingHidden, true, 'a waiting frame hides the channel bar');

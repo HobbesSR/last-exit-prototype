@@ -383,7 +383,7 @@ The client shows them (#1558 step 3, #1572). A contestant's own health bar draws
 (`#F9B6D1`, [17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)) at the bottom (start) of the health fill, the share still
 to drain, and the normal colour returns when the bleed ends. Shield draws as a thin underline bar along the bottom edge of the
 own health track. On the own HUD bar, bleed damage and healing fill smoothly, bleed ticks and shield damage shrink smoothly
-(without chunks), and direct health damage snaps and drops a flashing chunk off the top of the fill (into bleed if bleed
+(without chunks), and net direct health damage across published frames snaps and drops a flashing chunk off the top of the fill (into bleed if bleed
 maxes out remaining health). The live wire sends pending bleed in the viewer's own record
 only, never another player's. The kit's channel shows its progress in the channel bar, read as healing. A bandage
 on the ground has its own pickup art. A contestant learns of a landed decal by
