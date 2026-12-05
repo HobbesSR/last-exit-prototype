@@ -17,7 +17,7 @@ import { gunzip } from './gzip.ts';
 import { createDescriptorCodec, readVarintAt, type DecodeOptions, type DescriptorCodec, type FieldDef, type FieldType, type RecordDef, type Schema } from './wire-codec.ts';
 import { AMMO_FAMILIES, BODY_KINDS, EFFECT_KINDS, EVENT_KINDS, ITEM_KINDS, PHASES, PLAYER_STATUSES, TRAP_KINDS, WEAPONS } from './enum-tables.ts';
 import {
-  EFFECT_FIELDS, EVENT_FIELDS, FRAME_FIELDS, GATE_FIELDS, ITEM_FIELDS, OBSERVED, OWN_FIELDS, PROJECTILE_FIELDS, TRAP_FIELDS,
+  BLOOD_FIELDS, EFFECT_FIELDS, EVENT_FIELDS, FRAME_FIELDS, GATE_FIELDS, ITEM_FIELDS, OBSERVED, OWN_FIELDS, PROJECTILE_FIELDS, TRAP_FIELDS,
 } from './simulation/projection-contract.ts';
 
 const list = (type: FieldType): FieldType => ({ list: type });
@@ -70,6 +70,11 @@ const TRAP = typed('Trap', words(TRAP_FIELDS), {
 const PROJECTILE = typed('Projectile', words(PROJECTILE_FIELDS), {
   id: 'uint', owner: 'str', trap: 'bool', x: 'f64', y: 'f64', dx: 'f64', dy: 'f64', life: 'uint', damage: 'exact',
 }, ['trap']);
+// Blood (#1558 step 4): where it lands and from where are content-free world positions, sent exact like the item
+// poses they sit among; its ticks are counters.
+const BLOOD = typed('Blood', words(BLOOD_FIELDS), {
+  id: 'uint', x: 'exact', y: 'exact', fromX: 'exact', fromY: 'exact', thrown: 'uint', landed: 'uint', until: 'uint',
+});
 const EFFECT = typed('Effect', words(EFFECT_FIELDS), { id: 'uint', x: 'exact', y: 'exact', kind: oneOf(EFFECT_KINDS), radius: 'exact', life: 'uint' });
 const EVENT = typed('Event', words(EVENT_FIELDS), {
   id: 'uint', tick: 'uint', kind: oneOf(EVENT_KINDS), actor: 'Participant', target: 'Participant', source: 'Participant',
@@ -114,7 +119,9 @@ const frame = typed('Frame', words(FRAME_FIELDS), FRAME_TYPES).fields.filter(f =
 const MATCH_STATE: RecordDef = { fields: [
   ...frame, { name: 'contestantsActive', type: 'uint' }, ...PHYSICS,
   { name: 'predictionTethered', type: 'bool', optional: true }, { name: 'hookActive', type: 'bool', optional: true },
-  { name: 'self', type: 'Own', optional: true }, ...STATE_TAIL, { name: 'events', type: list('Event'), optional: true }, ROSTER_REVISION,
+  { name: 'self', type: 'Own', optional: true }, ...STATE_TAIL,
+  // Present only while blood lies within reach, so a match without bleed sends what it did before (#1558 step 4).
+  { name: 'blood', type: list('Blood'), optional: true }, { name: 'events', type: list('Event'), optional: true }, ROSTER_REVISION,
 ] };
 // The waiting yard's frame (shared/simulation/waiting.ts waitingView), in the match frame's shape.
 const WAITING_STATE: RecordDef = { fields: [
@@ -127,7 +134,7 @@ const WAITING_STATE: RecordDef = { fields: [
 // key, so a delta carries a list's changed entries rather than the list (wire-codec.ts "Deltas").
 const FAST_KEYS: Readonly<Record<string, readonly [string, string]>> = {
   bodies: ['Body', 'id'], tethers: ['Tether', 'id'], hookFlights: ['HookFlight', 'id'], players: ['Observed', 'playerIdx'],
-  traps: ['Trap', 'id'], projectiles: ['Projectile', 'id'], effects: ['Effect', 'id'], events: ['Event', 'id'],
+  traps: ['Trap', 'id'], projectiles: ['Projectile', 'id'], effects: ['Effect', 'id'], blood: ['Blood', 'id'], events: ['Event', 'id'],
 };
 const FAST_LEFT_OUT = new Set<string>([...SLOW_FIELDS, ROSTER_REVISION.name]);
 // The fast part rounds FAST_QUANTA's fields (fast-state.ts, 24.2 decision 3): its records for those lists are
@@ -165,7 +172,7 @@ export const STATE_SCHEMA: Schema = Object.freeze({
       { name: 'started', type: 'uint' }, { name: 'until', type: 'uint' },
     ] },
     Heard: { fields: [{ name: 'x', type: 'exact' }, { name: 'y', type: 'exact' }, { name: 'tick', type: 'uint' }, { name: 'until', type: 'uint' }] },
-    Gate: GATE, Trap: TRAP, Projectile: PROJECTILE, Effect: EFFECT, Event: EVENT,
+    Gate: GATE, Trap: TRAP, Projectile: PROJECTILE, Blood: BLOOD, Effect: EFFECT, Event: EVENT,
     Participant: { fields: [{ name: 'playerIdx', type: 'uint' }, { name: 'name', type: 'str' }] },
     Body: BODY,
     ShapeCircle: { fields: [{ name: 'radius', type: 'exact' }] },

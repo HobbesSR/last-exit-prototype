@@ -19,7 +19,7 @@
 //! - An **actor** is one word, [`actor_word`](super::actor_word): `(kind << 32) | seat`.
 //! - An **entity** is `(tag, value)`, a **body** the same with the tags that name a body.
 //!   Entity tags: Actor 0 (value: actor word), Item 1, Projectile 2, Hook 3, Gate 4, Trap 5,
-//!   Station 6, Prop 7, Geometry 8, Match 9 (value 0), Container 10. A body uses Actor, Item, Gate, Prop,
+//!   Station 6, Prop 7, Geometry 8, Match 9 (value 0), Container 10, Blood 11. A body uses Actor, Item, Gate, Prop,
 //!   Geometry and Container, with the same numbers.
 //! - A **point** is `x, y`.
 //! - **Fieldless enums** are the index in their declaration order: presence (Pending, Active,
@@ -45,12 +45,13 @@
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
 //! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
 //! | Exit | [`EXTRACTION_WORDS`] 3 | position, slots. The exits are a section of these |
+//! | Blood | [`BLOOD_STRIDE`] 8 | id, from, at, thrown, landed, until (`blood.rs`) |
 //!
 //! # State tables
 //!
 //! The one table encoding, shared by setup, the change list and the snapshot: actors, ground
 //! items, projectiles, hooks, gates, traps, stations and containers (each a section), the exit list,
-//! the sensors (a section of points) and the `hazard_x` option. A snapshot's tables therefore decode as a
+//! the sensors (a section of points), the `hazard_x` option, the blood (a section) and the count of drops thrown. A snapshot's tables therefore decode as a
 //! valid setup's tables.
 //!
 //! # Setup
@@ -90,7 +91,7 @@
 //! | Value | Words |
 //! | --- | --- |
 //! | Snapshot | tick, state tables, poses (a section of [`POSE_STRIDE`] 9: body, position, angle, velocity, spin, sleeping flag) |
-//! | Changes | actors, items, projectiles, hooks, gates, traps, containers (sections of the state rows), exits (a section, empty when no exit changed), `hazard_x` option (present, value), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
+//! | Changes | actors, items, projectiles, hooks, gates, traps, containers (sections of the state rows), exits (a section, empty when no exit changed), `hazard_x` option (present, value), blood written in the tick (a section: drops thrown, and drops landing with their settled place; a decal leaves at its `until` tick, unlisted, and a drop lost at touchdown is a removed entity), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
 //! | Event | id, tick, fact tag, fact payload ([`FACT_PAYLOAD`] 6) |
 //! | Inbound | [`INBOUND_STRIDE`] 32: tag (Command 0, Observation 1, Carried 2), payload (31) |
 //! | Command payload | actor, source, tick, seq, input ([`INPUT_WORDS`] 27) |
@@ -103,7 +104,7 @@
 //! | Discovery | a section of gate observations, a section of samples |
 //! | Completed tick | tick, inbound section, changes, discontinuities section, discovery. The solved paths stay in Rust |
 //! | Live step | a completed tick, then the effects it made (a section of [`EFFECT_STRIDE`] 6: event index, kind code, `at`, radius, the first tick it is no longer drawn; `presentation.rs`) |
-//! | Admission | tick, viewer count, then per viewer: its actor word; sections (a count, then rows) of players (actor words), items (IDs), bodies (2 words each), tethers, flights, traps, projectiles (IDs) and effects (indices into the live effects); the count of its discovered cells, or -1 for none; a section of the cells from the caller's `held` on, in the order learned; its live cues, in the layout of Cue (`admission.rs`) |
+//! | Admission | tick, viewer count, then per viewer: its actor word; sections (a count, then rows) of players (actor words), items (IDs), bodies (2 words each), tethers, flights, traps, projectiles (IDs), effects (indices into the live effects) and blood (IDs); the count of its discovered cells, or -1 for none; a section of the cells from the caller's `held` on, in the order learned; its live cues, in the layout of Cue (`admission.rs`) |
 //! | Memory | presence word (0 for no memory), then `discovered`, `seen`, `surveyed` (sections of cell words), items (a section of [`REMEMBERED_ITEM_STRIDE`] 18: position, ground item row), gates (a section of [`DOOR_MEMORY_STRIDE`] 3: gate, open, locked), revision |
 //! | Cue | [`CUE_STRIDE`] 4: `at`, tick, until. Heard is a section of cues, oldest first |
 //!
@@ -136,6 +137,7 @@ pub const LOOT_WORDS: usize = 1 + EQUIPMENT_WORDS;
 pub const ACTOR_STRIDE: usize = 100;
 pub const ITEM_STRIDE: usize = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 pub const PROJECTILE_STRIDE: usize = 11;
+pub const BLOOD_STRIDE: usize = 8;
 pub const HOOK_STRIDE: usize = 9;
 pub const GATE_STRIDE: usize = 8;
 pub const TRAP_STRIDE: usize = 10;
@@ -332,6 +334,7 @@ impl<'a> Reader<'a> {
             8 => Entity::Geometry(id(self)?),
             9 => Entity::Match,
             10 => Entity::Container(ContainerId(id(self)?)),
+            11 => Entity::Blood(BloodId(id(self)?)),
             _ => return self.fail("unknown entity tag"),
         })
     }
@@ -400,6 +403,7 @@ impl Put for Vec<f64> {
             Entity::Geometry(id) => (8, id.into()),
             Entity::Match => (9, 0),
             Entity::Container(id) => (10, id.0.into()),
+            Entity::Blood(id) => (11, id.0.into()),
         };
         self.int(tag);
         self.int(id);
@@ -790,6 +794,28 @@ fn get_projectile(r: &mut Reader) -> Result<(ProjectileId, Projectile)> {
     ))
 }
 
+fn put_blood(w: &mut Vec<f64>, id: BloodId, b: &Blood) {
+    w.int(id.0);
+    w.point(b.from);
+    w.point(b.at);
+    w.int(b.thrown);
+    w.int(b.landed);
+    w.int(b.until);
+}
+
+fn get_blood(r: &mut Reader) -> Result<(BloodId, Blood)> {
+    Ok((
+        BloodId(r.u32()?),
+        Blood {
+            from: r.point()?,
+            at: r.point()?,
+            thrown: r.u32()?,
+            landed: r.u32()?,
+            until: r.u32()?,
+        },
+    ))
+}
+
 fn put_hook(w: &mut Vec<f64>, id: HookId, hook: &Hook) {
     w.int(id.0);
     w.actor(hook.owner);
@@ -1097,6 +1123,8 @@ pub fn put_state(w: &mut Vec<f64>, state: &State) {
         w.point(sensor);
     }
     put_option(w, 1, state.hazard_x, |w, x| w.push(x));
+    put_table(w, &state.blood, put_blood);
+    w.int(state.blood_thrown);
 }
 
 pub fn get_state(r: &mut Reader) -> Result<State> {
@@ -1123,6 +1151,8 @@ pub fn get_state(r: &mut Reader) -> Result<State> {
         exits,
         sensors,
         hazard_x: r.option(1, |r| r.finite())?,
+        blood: get_table(r, BLOOD_STRIDE, get_blood)?,
+        blood_thrown: r.u32()?,
     })
 }
 
@@ -1588,6 +1618,7 @@ pub fn put_changes(w: &mut Vec<f64>, changes: &Changes) {
     put_table(w, &changes.containers, put_container);
     put_exits(w, &changes.exits);
     put_option(w, 1, changes.hazard_x, |w, x| w.push(x));
+    put_table(w, &changes.blood, put_blood);
     w.size(changes.removed.len());
     for &entity in &changes.removed {
         w.entity(entity);
@@ -1609,6 +1640,7 @@ pub fn get_changes(r: &mut Reader) -> Result<Changes> {
     let containers = get_table(r, CONTAINER_MIN_STRIDE, get_container)?;
     let exits = get_exits(r)?;
     let hazard_x = r.option(1, |r| r.finite())?;
+    let blood = get_table(r, BLOOD_STRIDE, get_blood)?;
     let count = r.count(2)?;
     let removed = (0..count).map(|_| r.entity()).collect::<Result<Vec<_>>>()?;
     let poses = get_poses(r)?;
@@ -1626,6 +1658,7 @@ pub fn get_changes(r: &mut Reader) -> Result<Changes> {
         containers,
         exits,
         hazard_x,
+        blood,
         removed,
         poses,
         events,
@@ -2498,11 +2531,12 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     w.extend([i.transit_base, i.transit_per_unit]);
     w.int(i.channel_ticks);
     w.flag(items.kit_channel);
-    put_option(w, 7, combat.rules.bleed, |w, bleed| {
+    put_option(w, 8, combat.rules.bleed, |w, bleed| {
         w.int(bleed.bleeding.interval);
         w.push(bleed.bleeding.per_tick);
         w.extend(bleed.weapons);
         w.push(bleed.melee);
+        w.int(bleed.blood_lifetime);
     });
     let hz = &combat.hazards;
     w.extend([
@@ -2601,7 +2635,7 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
         channel_ticks: r.u32()?,
     };
     let kit_channel = r.bool()?;
-    rules.bleed = r.option(7, |r| {
+    rules.bleed = r.option(8, |r| {
         let bleeding = Bleeding {
             interval: r.u32()?,
             per_tick: r.finite()?,
@@ -2610,6 +2644,7 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
             bleeding,
             weapons: [r.finite()?, r.finite()?, r.finite()?, r.finite()?],
             melee: r.finite()?,
+            blood_lifetime: r.u32()?,
         })
     })?;
     let items = ItemRules {
@@ -3215,6 +3250,10 @@ impl LiveMatch {
             w.size(admitted.effects.len());
             for &index in &admitted.effects {
                 w.int(index);
+            }
+            w.size(admitted.blood.len());
+            for id in &admitted.blood {
+                w.int(id.0);
             }
             match viewer.and_then(|viewer| presented.learned(viewer)) {
                 Some(cells) => {

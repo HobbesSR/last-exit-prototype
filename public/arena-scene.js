@@ -1,7 +1,8 @@
 import { bodyRelations } from '../shared/relational-frame.ts';
 import { sweptClear } from '/shared/movement.ts';
 import { mapExits } from '/shared/map/world.ts';
-import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, observeExits, previewGateViews, rememberGates, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
+import { bloodLanded } from '/shared/blood.ts';
+import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, observeExits, observeBlood, previewGateViews, rememberGates, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
 import { bodyRadius } from '/shared/physics/presentation-geometry.ts';
 import { observe, start, stop, count, frame as endProfileFrame } from '/shared/profiler.ts';
 import { noteFrame } from '/diagnostics.js';
@@ -12,6 +13,7 @@ import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import { PICKUP_ART, PickupImages } from './pickup-art.js';
+import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
 import {
   FrameView, fadeRoofs, visibleBodies, openableCase, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
@@ -57,7 +59,10 @@ export function makeArenaScene(api) {
       const pickupLayer = this.add.container(0, 0);
       this.pickupImages = new PickupImages(this, pickupLayer);
       this.foreground = this.add.graphics();
-      this.world.add([this.decor, this.fixtures, this.eventLight, this.shade, this.dynamic, pickupLayer, this.foreground]);
+      // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
+      const bloodLayer = this.add.container(0, 0);
+      this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
+      this.world.add([this.decor, bloodLayer, this.fixtures, this.eventLight, this.shade, this.dynamic, pickupLayer, this.foreground]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -114,6 +119,7 @@ export function makeArenaScene(api) {
       const map = api.map();
       if (!map?.obstacles) return;
       this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
+      this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => a.container.destroy()); this.actors.clear();
       this.pickupImages.reset();
@@ -176,6 +182,17 @@ export function makeArenaScene(api) {
     cameraView() {
       const camera = this.cameras.main;
       return { x: camera.scrollX + camera.width / 2, y: camera.scrollY + camera.height / 2, zoom: camera.zoom };
+    }
+    /**
+     * The blood decals the fogged view's subject has seen (#1558). It belongs to that subject and to time running
+     * forward: another subject, or a seek back, starts it empty, since neither has seen what it holds. A cut that keeps
+     * the subject and the time, such as the tab coming back into view, keeps it.
+     */
+    bloodMemoryFor(subject, tick) {
+      const id = subject?.playerIdx ?? subject?.id ?? null;
+      if (id !== this.bloodSubject || tick < (this.bloodTick ?? 0)) this.bloodMemory = new Map();
+      this.bloodSubject = id; this.bloodTick = tick;
+      return this.bloodMemory;
     }
     /** Drop the smoothed eye and the old subject's gate memory, so the next frame cuts to a new subject. */
     cutTo() {
@@ -353,6 +370,7 @@ export function makeArenaScene(api) {
       const view = this.view, camera = this.cameras.main;
       view.fogged = fogged; view.now = now; view.alpha = api.frameAlpha();
       this.shots = projectShots(state.projectiles, view.alpha);
+      this.bloodFlights = projectBloodFlights(state.blood ?? [], state.tick + view.alpha);
       const points = fogged && eye ? [
         ...state.players.map(p => actorBodies.byActor(p.playerIdx ?? p.id) ?? p),
         ...(api.minimapPlayers?.() ?? state.players),
@@ -361,6 +379,9 @@ export function makeArenaScene(api) {
         ...(state.hookFlights ?? []), ...(state.traps ?? []), ...this.shots, ...state.effects,
         // Each exit's pad: whether it is lit decides if a fogged view learns that it is spent (15).
         ...mapExits(map),
+        // Where blood lands: whether it is lit decides if a fogged view learns of the decal (15, #1558). Blood in flight
+        // is lit where it is now, as a shot is.
+        ...(state.blood ?? []), ...this.bloodFlights,
       ] : [];
       const directed = api.directed();
       const ease = 1 - Math.exp(-(rawDelta ?? delta) / 250);
@@ -377,6 +398,10 @@ export function makeArenaScene(api) {
       // view what it has seen, learned from this frame's sight first; an unfogged view the truth.
       const exits = mapExits(map);
       this.spentExits = fogged ? observeExits(exits, state.exitSlots, view.lit, this.exitMemory) : exits.map((_, i) => state.exitSlots?.[i] === 0);
+      // Which blood decals this view knows of: a fogged view those it has seen, kept until they leave; an unfogged view all
+      // that have landed. Each is drawn in its colour at the current tick (17.8 "Blood colour and age").
+      const knownBlood = fogged ? observeBlood(state.blood, state.tick, view.lit, this.bloodMemoryFor(rawViewer, state.tick))
+        : (state.blood ?? []).filter(drop => bloodLanded(drop, state.tick));
       this.insideBlend = !directed && roof ? indoor : outdoor;
       if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
       view.setCamera(this.cameraView(), camera.width, camera.height);
@@ -409,6 +434,7 @@ export function makeArenaScene(api) {
       if (caseHint !== this.caseHint) { this.caseHint = caseHint; api.onCaseHint?.(caseHint); }
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);
+      start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);
       drawContainers(g, bodies, view);
       drawGates(fixed, fogged ? this.rememberedGates : state.gates, view);
@@ -419,6 +445,7 @@ export function makeArenaScene(api) {
       drawExits(fixed, mapExits(map), this.spentExits, view);
       drawTraps(foreground, state.traps || [], view);
       drawShots(foreground, this.shots, view);
+      drawBloodInFlight(foreground, this.bloodFlights, view);
       drawEffects(foreground, state.effects, view);
       drawHazard(fixed, state.hazardX, map);
       // Read from the frame's own record: a predicted copy of the player may not carry the latest cues.

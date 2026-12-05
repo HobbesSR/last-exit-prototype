@@ -161,7 +161,8 @@ SHIPPED['content-bleed-1'] = {
   id: 'content-bleed-1',
   itemIds: [...SHIPPED['content-16']!.itemIds!, 'bandage'],
   kitChannel: true,
-  bleed: { intervalTicks: 10, perTick: 2, weapons: { pistol: 6, rifle: 3, shotgun: 2, smg: 2 }, melee: 10 },
+  // A decal lasts a minute (1,200 ticks) once landed: long enough to follow a trail, short enough to tell old from new.
+  bleed: { intervalTicks: 10, perTick: 2, weapons: { pistol: 6, rifle: 3, shotgun: 2, smg: 2 }, melee: 10, bloodTicks: 1200 },
 };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */

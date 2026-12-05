@@ -132,6 +132,17 @@ fn rich_state() -> State {
     state.actors.insert(id(8), actor(Presence::Pending));
     state.actors.insert(C, actor(Presence::Eliminated));
     state.items.insert(ItemId(1), item(1, Loot::AccessKey));
+    state.blood.insert(
+        BloodId(4),
+        Blood {
+            from: [10.5, -2.0],
+            at: [-20.25, 3.0],
+            thrown: 6,
+            landed: 10,
+            until: 50,
+        },
+    );
+    state.blood_thrown = 5;
     state.items.insert(
         ItemId(2),
         item(
@@ -313,9 +324,9 @@ fn state_round_trip(state: &State) -> State {
 fn every_row_has_its_documented_stride() {
     let state = rich_state();
     let base = encoded(|w| put_state(w, &State::default())).len();
-    // An empty state is nine empty sections (the exit list is the ninth), an empty sensor section
-    // and the hazard wall's option (present, x).
-    assert_eq!(base, 9 + 1 + 2);
+    // An empty state is nine empty sections (the exit list is the ninth), an empty sensor section,
+    // the hazard wall's option (present, x), an empty blood section and the count of drops thrown.
+    assert_eq!(base, 9 + 1 + 2 + 1 + 1);
     let mut one = State::default();
     one.actors.insert(A, state.actors[&A].clone());
     assert_eq!(encoded(|w| put_state(w, &one)).len() - base, ACTOR_STRIDE);
@@ -331,6 +342,13 @@ fn every_row_has_its_documented_stride() {
         ITEM_STRIDE
     );
     for (name, stride, row) in [
+        (
+            "blood",
+            BLOOD_STRIDE,
+            size(|s| {
+                s.blood.insert(BloodId(4), rich_state().blood[&BloodId(4)]);
+            }),
+        ),
         (
             "projectile",
             PROJECTILE_STRIDE,
@@ -612,6 +630,7 @@ fn changes_round_trip_every_field() {
         containers: state.containers.clone(),
         exits: state.exits.clone(),
         hazard_x: Some(-80.0),
+        blood: state.blood.clone(),
         removed: vec![
             Entity::Item(ItemId(1)),
             Entity::Projectile(ProjectileId(2)),
@@ -1052,6 +1071,7 @@ fn sample_setup() -> Setup {
             },
             weapons: [6.0, 3.0, 2.0, 2.5],
             melee: 10.0,
+            blood_lifetime: 90,
         }),
         ..CombatRules::default()
     };

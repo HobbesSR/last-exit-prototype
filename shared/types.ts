@@ -253,9 +253,10 @@ export interface MatchContent {
   kitChannel?: boolean | undefined;
   /**
    * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool that drains `perTick` into health every
-   * `intervalTicks`. `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Absent: no bleed.
+   * `intervalTicks`. `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Each drained
+   * step throws blood, whose decal lasts `bloodTicks` once landed (#1558 step 4). Absent: no bleed.
    */
-  bleed?: { intervalTicks: Tick; perTick: number; weapons: Partial<Record<WeaponType, number>>; melee: number } | undefined;
+  bleed?: { intervalTicks: Tick; perTick: number; weapons: Partial<Record<WeaponType, number>>; melee: number; bloodTicks: Tick } | undefined;
   gladiatorRespawnTicks: Tick;
   hazardGraceTicks: Tick;
   discovery?: boolean | undefined;
@@ -895,6 +896,20 @@ export interface Projectile extends Vec2 {
   damage: number;
 }
 
+/**
+ * Blood a bleed tick threw (#1558 step 4; 13 F-23; 17.8 LR9): at `x`, `y` it lands, from `fromX`, `fromY` where the
+ * bleeder stood. It is in flight from `thrown` to `landed`, then a decal until `until`, when it is gone. A decal's
+ * normalized age is the tick less `landed` over `until` less `landed` (17.8 "Blood colour and age"). It names nobody.
+ */
+export interface BloodDrop extends Vec2 {
+  id: number;
+  fromX: World;
+  fromY: World;
+  thrown: Tick;
+  landed: Tick;
+  until: Tick;
+}
+
 export interface Effect extends Vec2 {
   id: Serial;
   kind: EffectKind;
@@ -988,6 +1003,8 @@ export interface Snapshot<I extends ItemKey = ItemId> {
   projectiles: Projectile[];
   effects: Effect[];
   events: GameEvent[];
+  /** Blood in flight and landed, in ID order: present only while there is some, so content without bleed is unchanged. */
+  blood?: BloodDrop[];
 }
 
 /**

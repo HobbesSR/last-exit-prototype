@@ -147,7 +147,7 @@ export class TickProjection {
       if (!life) throw new RangeError(`tick-projection: the core admitted ${bodyKey(body)}, which has no lifetime`);
       return life.id as number;
     });
-    const tethers = new Set(a.tethers), flights = new Set(a.flights), shots = new Set(a.projectiles), effects = new Set(a.effects);
+    const tethers = new Set(a.tethers), flights = new Set(a.flights), shots = new Set(a.projectiles), effects = new Set(a.effects), blood = new Set(a.blood);
     const traps = frame.traps ?? [];
     return {
       players: players.filter(p => admitted.has(p.playerIdx)),
@@ -162,6 +162,7 @@ export class TickProjection {
       }),
       projectiles: frame.projectiles.filter(p => shots.has(p.id)),
       effects: frame.effects.filter((_, i) => effects.has(i)),
+      blood: (frame.blood ?? []).filter(drop => blood.has(drop.id)),
       discovered: this.#remembers.get(slot) ? this.#discovered.get(slot)! : null,
       heard: this.#heard.get(slot)!,
     };

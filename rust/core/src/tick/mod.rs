@@ -3,6 +3,7 @@
 
 mod admission;
 mod apply;
+mod blood;
 mod bots;
 mod catalogue;
 pub mod codec;
@@ -211,6 +212,11 @@ pub trait Mechanics {
 
     /// How contestants bleed, for content that has bleed (17.8 LR9, LR10).
     fn bleeding(&self) -> Option<Bleeding> {
+        None
+    }
+
+    /// How long a landed blood decal lasts, for content that has bleed (`blood.rs`).
+    fn blood_lifetime(&self) -> Option<Tick> {
         None
     }
 
@@ -1074,13 +1080,39 @@ impl Match {
             roster,
         } = intaken;
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
-        let deaths = apply::merge(
+        let (deaths, bled) = apply::merge(
             &mut self.state,
             self.seed,
             tick,
             mechanics.bleeding(),
             &mut effects,
         );
+        // Each bleed tick throws a drop from where the bleeder stands, before an elimination removes its body.
+        blood::expire(&mut self.state.blood, tick);
+        if let Some(lifetime) = mechanics.blood_lifetime() {
+            let stood: Vec<_> = bled
+                .into_iter()
+                .filter_map(|actor| Some((actor, self.bodies.position(BodyId::Actor(actor))?)))
+                .collect();
+            // Walls, closed doors and the map's edge stop a drop, never props or actors.
+            let bodies = &self.bodies;
+            let drops: Vec<_> = stood
+                .into_iter()
+                .map(|(actor, at)| {
+                    let aim = self.state.actors[&actor].aim;
+                    blood::throw(
+                        self.seed,
+                        tick,
+                        actor,
+                        at,
+                        aim,
+                        lifetime,
+                        |from, to, radius| bodies.contact(false, false, from, to, radius),
+                    )
+                })
+                .collect();
+            blood::add(&mut self.state.blood, &mut self.state.blood_thrown, drops);
+        }
         let mut commit = Commit {
             lifecycle: effects.lifecycle,
             ..Commit::default()
@@ -1183,6 +1215,11 @@ impl Match {
             &deaths,
             &mut facts,
         );
+        // Blood landing now settles against the committed geometry, a door shut this tick included (`blood.rs`).
+        let bodies = &self.bodies;
+        let lost = blood::land(&mut self.state.blood, tick, |from, to, radius| {
+            bodies.contact(false, false, from, to, radius)
+        });
         let removed = &synced.removed;
         for &body in removed {
             if let BodyId::Actor(actor) = body {
@@ -1258,6 +1295,8 @@ impl Match {
         });
         let events = self.ids.publish(tick, facts.clone());
         output::changes(
+            tick,
+            &lost,
             start,
             touched,
             &self.state,

@@ -53,7 +53,9 @@ use std::slice;
 /// batteries with a `capacity`, `channel_ticks` in the interaction rules, and `ChannelStarted` and `ChannelStopped` facts.
 /// 76: bleed, the bandage and the channelled health kit (#1558, 17.8 LR9, LR10): `Vitals.bleed`, `Projectile.bleed`, the
 /// `Bandage` loot and `Cure` item kinds, the `Kit` channel target, and `kit_channel` and `bleed` in the setup's tuning.
-pub const ADAPTER_VERSION: u32 = 76;
+/// 77: blood (#1558 step 4, 17.8 LR9): `State.blood` in the state tables, the tick's thrown blood in the change list,
+/// admitted blood per viewer, and the decal lifetime in the setup's bleed tuning.
+pub const ADAPTER_VERSION: u32 = 77;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

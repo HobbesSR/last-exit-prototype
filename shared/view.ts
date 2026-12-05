@@ -3,7 +3,8 @@ import { bounds as shapeBounds, nearBounds, polygon, clipPolygonToRect } from '.
 import { contains, overlaps, prepare, type Prepared } from './shape-queries.ts';
 import type { Shape } from './shape.ts';
 import type { VisibilityPoint } from './sight.ts';
-import type { Building, Cell, CollisionMap, GameMap, Gate, GateId, ObservedGate, PlayableArea, Player, Roof, Tick, Vec2, ViewBounds, World } from './types.ts';
+import { bloodLanded, bloodRemains } from './blood.ts';
+import type { BloodDrop, Building, Cell, CollisionMap, GameMap, Gate, GateId, ObservedGate, PlayableArea, Player, Roof, Tick, Vec2, ViewBounds, World } from './types.ts';
 import { hypot } from './math.ts';
 
 /** A gate as last seen, kept per client so an unobserved gate is drawn stale rather than current. */
@@ -113,6 +114,18 @@ export function observeExits(exits: readonly Vec2[], exitSlots: readonly number[
     remember(memory, i, seen);
     return seen.state;
   });
+}
+/**
+ * The blood decals a fogged view knows of at `tick` (13 F-23, 15, 17.8 LR9): each landed decal it sees lit now is
+ * learned, and a learned one stays known out of sight and out of reach until it leaves at its `until` tick. Only where a
+ * decal lies and its ticks are kept: its age, and so its colour, is the current tick's (17.8 "Blood colour and age").
+ * `memory` maps a decal's ID to it and is updated in place; the lit predicate is the caller's. In ID order.
+ */
+export function observeBlood(blood: readonly BloodDrop[] | undefined, tick: Tick, lit: (x: World, y: World) => boolean,
+  memory: Map<number, BloodDrop>): BloodDrop[] {
+  for (const [id, drop] of memory) if (!bloodRemains(drop.until, tick) || !bloodLanded(drop, tick)) memory.delete(id);
+  for (const drop of blood ?? []) if (bloodLanded(drop, tick) && !memory.has(drop.id) && lit(drop.x, drop.y)) memory.set(drop.id, drop);
+  return [...memory.values()].sort((a, b) => a.id - b.id);
 }
 /** One viewer's computed sight: where they look from, what the camera covers, and the lit polygon. */
 export interface Sight {

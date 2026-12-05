@@ -524,3 +524,44 @@ test("the core's projection keeps arranged effects aligned and redecides when a 
     checkProjection(s, projection, frame, s.tick);
   } finally { disposePhysics(s); }
 });
+
+test('blood a bleed throws lands behind the bleeder, reaches frames, views and recordings, and leaves at its lifetime (#1558)', async () => {
+  // Test-local bleed: a long pool draining every other tick, and a short decal lifetime, so drops land and leave quickly.
+  const LIFETIME = 6;
+  await run((s, { boundary, frames, match, projection }, step) => {
+    const g = s.players.find(p => p.role === 'gladiator'), c = s.players.find(p => p.role === 'contestant');
+    // Both held still by their seats: the gladiator strikes until the contestant bleeds, then stops.
+    boundary.seat(g.id, 'join'); boundary.seat(c.id, 'join');
+    assert.ok(boundary.teleport(g.id, [now(s, c).x, now(s, c).y + 40]));
+    step();
+    const record = recordingRoundTrip(), word = match.ids.actorOfPlayer.get(c.id);
+    const bleeding = () => match.snapshot().state.actors.find(e => e.word === word).actor.bleed !== undefined;
+    const seen = new Map();
+    let gone = 0, struck = false;
+    for (let seq = 1; seq <= 40; seq++) {
+      const [at, to] = [now(s, g), now(s, c)];
+      struck ||= bleeding();
+      boundary.input(g.id, { seq, aim: Math.atan2(to.y - at.y, to.x - at.x), attack: !struck });
+      const t = step();
+      if (!t) break;
+      const snap = match.snapshot(), frame = frames.frame();
+      checkRecords(frames, snap, t.tick);
+      checkProjection(s, projection, frame, t.tick);
+      assert.deepEqual(record(frame), JSON.parse(JSON.stringify(frame)), `tick ${t.tick}`);
+      // Present only while there is blood, and only what the core holds, in ID order.
+      assert.deepEqual((frame.blood ?? []).map(b => b.id), (snap.state.blood ?? []).map(e => e.id), `tick ${t.tick}`);
+      if (frame.blood) assert.ok(Object.isFrozen(frame.blood));
+      for (const drop of frame.blood ?? []) {
+        assert.ok(drop.until > t.tick, `tick ${t.tick}: a decal leaves at its until tick`);
+        assert.ok(drop.landed > drop.thrown && drop.until - drop.landed === LIFETIME);
+        if (!seen.has(drop.id)) seen.set(drop.id, drop);
+      }
+      for (const [id, drop] of seen) if (drop.until <= t.tick && !(frame.blood ?? []).some(b => b.id === id)) gone++;
+    }
+    assert.ok(seen.size >= 3, `${seen.size} drops`);
+    assert.ok(gone > 0, 'some decal left');
+  }, content => {
+    content.bleed = { intervalTicks: 2, perTick: 1, weapons: {}, melee: 40, bloodTicks: LIFETIME };
+    content.roster.gladiators = [{ name: 'G', kit: 'striker' }];
+  });
+});

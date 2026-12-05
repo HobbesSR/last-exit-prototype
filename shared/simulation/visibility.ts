@@ -8,8 +8,8 @@ import { POTENTIAL_RADIUS } from '../view.ts';
 import { distance } from './geometry.ts';
 import { start, stop } from '../profiler.ts';
 import { mapExits } from '../map/world.ts';
-import { OBSERVED, frameFields, ownPlayerFields, itemFields, trapFields, projectileFields, effectFields, eventFields } from './projection-contract.ts';
-import type { Effect, Game, Gate, GateState, GateIdx, GroundItem, HeardCue, ItemKey, Player, PlayerId, PlayerIdx, Projectile, Projected, Snapshot, Tick, Trap, Vec2, World } from '../types.ts';
+import { OBSERVED, frameFields, ownPlayerFields, itemFields, trapFields, projectileFields, bloodFields, effectFields, eventFields } from './projection-contract.ts';
+import type { BloodDrop, Effect, Game, Gate, GateState, GateIdx, GroundItem, HeardCue, ItemKey, Player, PlayerId, PlayerIdx, Projectile, Projected, Snapshot, Tick, Trap, Vec2, World } from '../types.ts';
 import { publishItems, framedItems, shareItemPublication } from './ground-items.ts';
 import { publishGates, publishedGates, shareGatePublication } from './frame-gates.ts';
 import { settledLayer } from '../frame-layers.ts';
@@ -130,6 +130,8 @@ export interface ViewDecision extends AuthorizedPresentation {
   traps: readonly Trap[];
   projectiles: readonly Projectile[];
   effects: readonly Effect[];
+  /** Blood landing within reach (#1558 step 4). Which decals the viewer has seen is its client's to decide (15). */
+  blood: readonly BloodDrop[];
   /** The viewer's discovered cells in the order learned, or null when it keeps none. */
   discovered: Iterable<number> | null;
   /** The cues the viewer hears at the frame's tick. */
@@ -165,6 +167,7 @@ function decideByRules(source: ViewSource, read: ReadFrame, viewer: FramePlayer 
     players: authorized, items,
     ...(frame.bodies ? authorizePresentation(frame, viewer, new Set(authorized.map(p => p.playerIdx)), items, inRange) : { bodies: [], tethers: [], hookFlights: undefined }),
     traps: (frame.traps || []).filter(inRange), projectiles: frame.projectiles.filter(inRange), effects: frame.effects.filter(inRange),
+    blood: (frame.blood ?? []).filter(inRange),
     // Discovery stays out of snapshots, so the knowledge cache is its only source; heard gunfire likewise, read at the
     // frame's tick, which a player's own view is never behind.
     discovered: liveIdx === undefined ? null : source.knowledge.discovered(liveIdx),
@@ -201,7 +204,8 @@ export function assembleView(read: ReadFrame, viewer: FramePlayer | undefined, d
     players: d.players.filter(p => p !== viewer).map(p => projectPlayer(p)),
     items: d.items.map(item => { const projected = projectedItem(item, wire, projectedItems); return itemBodies.has(item.id) ? omitPose(projected) : projected; }), gates: frame.gates,
     traps: d.traps.map(trap => trapFields(trap)), projectiles: d.projectiles.map(shot => projectileFields(shot, wire)),
-    effects: d.effects.map(effect => effectFields(effect, wire)), events: frame.events?.map(event => eventFields(event, wire)) };
+    effects: d.effects.map(effect => effectFields(effect, wire)), ...(d.blood.length ? { blood: d.blood.map(drop => bloodFields(drop, wire)) } : {}),
+    events: frame.events?.map(event => eventFields(event, wire)) };
 }
 /**
  * Whether the viewer's own body is tethered and whether it has a hook out, which hidden endpoints may omit from the

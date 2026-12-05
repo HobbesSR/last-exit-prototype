@@ -31,8 +31,8 @@ core tick and use the same archive contract below. Default content is `content-1
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **33**
-and `minSchema` 33 (`minimumReaderForMatch`). Since #901, archives are stored as lines
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **34**
+and `minSchema` 34 (`minimumReaderForMatch`). Since #901, archives are stored as lines
 with delta frames ([Schema 17](#schema-17-lines-and-delta-frames-901)), which no older reader can
 read, and schema 18 (#948, #949) drops dead recorded fields (`Player.path`,
 `GameMap.{modules,nodes,routes,streets}`, `physics.{profile,settings,world.pending}`) while remaining
@@ -42,6 +42,17 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 ([Schema 21](#schema-21-observations-as-commands-1283)). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
+
+## Schema 34: blood in core state and stored frames (#1558 step 4)
+
+Blood moves once, in state, frames, the wire and this schema together. The core's state tables end with a blood
+section (`from`, `at`, `thrown`, `landed`, `until`) and the count of drops thrown (`bloodThrown`, decoded only once
+nonzero), so an ID is never reused; the change list carries the blood the tick wrote (drops thrown, and drops landing
+with their settled place), and every reader removes a decal at its `until` tick, so no expiry is listed. A drop lost at
+touchdown, with no room for its decal, is a removed entity (`Blood`, tag 11). The setup's bleed tuning ends with the decal
+lifetime. A frame carries `blood`, each drop's `{ id, x, y, fromX, fromY, thrown, landed, until }`, only while there is
+some, so under content without bleed decoded state and frames are what schema 33 wrote and the frozen fixture is
+unchanged. The core adapter is 77 and the live wire 20. A schema 33 archive needs no translation: it holds no blood.
 
 ## Schema 33: pending bleed and the kit channel in stored frames (#1558)
 

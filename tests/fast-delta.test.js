@@ -75,9 +75,14 @@ test('the changes bots rarely make rebuild exactly: drops, additions, reorders, 
     'an optional list gone': s => { delete s.events; delete s.hookFlights; },
     'the phase changing': s => { s.phase = 'finished'; },
     'nothing at all': () => {},
+    // Blood (#1558 step 4): a decal leaving while another lands, and the list gone once none is in reach.
+    'blood leaving and landing': s => { s.blood = [s.blood[1], { id: 9, x: 5.5, y: -2, fromX: 30, fromY: 0, thrown: 40, landed: 44, until: 1244 }]; },
+    'blood gone': s => { delete s.blood; },
     'string keys reordered': s => { s.traps = [{ id: 'b', kind: 'mine', x: 1, y: 2, heading: 0 }, { id: 'a', kind: 'mine', x: 3, y: 4, heading: 0 }]; },
   };
   base.traps = [{ id: 'a', kind: 'mine', x: 3, y: 4, heading: 0 }, { id: 'b', kind: 'mine', x: 1, y: 2, heading: 0 }];
+  base.blood = [{ id: 0, x: 10.25, y: 20, fromX: 40, fromY: 21, thrown: 1, landed: 5, until: 1205 },
+    { id: 1, x: 12, y: 18.5, fromX: 40, fromY: 21, thrown: 11, landed: 15, until: 1215 }];
   for (const [why, change] of Object.entries(variants)) {
     const now = structuredClone(base); change(now);
     const bytes = codec.encode(message(1, against(5, base, now)));
