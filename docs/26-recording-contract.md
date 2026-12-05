@@ -46,7 +46,8 @@ Storage-only changes must preserve frozen gameplay fixtures.
 ## Schema 34: blood in core state and stored frames (#1558 step 4)
 
 Blood moves once, in state, frames, the wire and this schema together. The core's state tables end with a blood
-section (`from`, `at`, `thrown`, `landed`, `until`), the change list carries the blood thrown in the tick, and every
+section (`from`, `at`, `thrown`, `landed`, `until`) and the count of drops thrown (`bloodThrown`, decoded only once
+nonzero), so an ID is never reused; the change list carries the blood thrown in the tick, and every
 reader removes a decal at its `until` tick, so no removal is listed. The setup's bleed tuning ends with the decal
 lifetime. A frame carries `blood`, each drop's `{ id, x, y, fromX, fromY, thrown, landed, until }`, only while there is
 some, so under content without bleed decoded state and frames are what schema 33 wrote and the frozen fixture is

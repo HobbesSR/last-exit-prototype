@@ -340,6 +340,8 @@ pub struct State {
     pub hazard_x: Option<f64>,
     /// Blood in flight and landed (`blood.rs`), in the order it was thrown. Empty without bleed.
     pub blood: BTreeMap<BloodId, Blood>,
+    /// How many drops the match has thrown: the next [`BloodId`], so an ID is never reused (`blood.rs`).
+    pub blood_thrown: u32,
 }
 
 impl State {

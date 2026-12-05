@@ -142,6 +142,7 @@ fn rich_state() -> State {
             until: 50,
         },
     );
+    state.blood_thrown = 5;
     state.items.insert(
         ItemId(2),
         item(
@@ -324,8 +325,8 @@ fn every_row_has_its_documented_stride() {
     let state = rich_state();
     let base = encoded(|w| put_state(w, &State::default())).len();
     // An empty state is nine empty sections (the exit list is the ninth), an empty sensor section,
-    // the hazard wall's option (present, x) and an empty blood section.
-    assert_eq!(base, 9 + 1 + 2 + 1);
+    // the hazard wall's option (present, x), an empty blood section and the count of drops thrown.
+    assert_eq!(base, 9 + 1 + 2 + 1 + 1);
     let mut one = State::default();
     one.actors.insert(A, state.actors[&A].clone());
     assert_eq!(encoded(|w| put_state(w, &one)).len() - base, ACTOR_STRIDE);

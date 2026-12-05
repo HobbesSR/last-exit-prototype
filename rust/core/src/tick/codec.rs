@@ -51,7 +51,7 @@
 //!
 //! The one table encoding, shared by setup, the change list and the snapshot: actors, ground
 //! items, projectiles, hooks, gates, traps, stations and containers (each a section), the exit list,
-//! the sensors (a section of points), the `hazard_x` option and the blood (a section). A snapshot's tables therefore decode as a
+//! the sensors (a section of points), the `hazard_x` option, the blood (a section) and the count of drops thrown. A snapshot's tables therefore decode as a
 //! valid setup's tables.
 //!
 //! # Setup
@@ -1122,6 +1122,7 @@ pub fn put_state(w: &mut Vec<f64>, state: &State) {
     }
     put_option(w, 1, state.hazard_x, |w, x| w.push(x));
     put_table(w, &state.blood, put_blood);
+    w.int(state.blood_thrown);
 }
 
 pub fn get_state(r: &mut Reader) -> Result<State> {
@@ -1149,6 +1150,7 @@ pub fn get_state(r: &mut Reader) -> Result<State> {
         sensors,
         hazard_x: r.option(1, |r| r.finite())?,
         blood: get_table(r, BLOOD_STRIDE, get_blood)?,
+        blood_thrown: r.u32()?,
     })
 }
 

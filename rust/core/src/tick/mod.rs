@@ -1090,15 +1090,28 @@ impl Match {
         // Each bleed tick throws a drop from where the bleeder stands, before an elimination removes its body.
         blood::expire(&mut self.state.blood, tick);
         if let Some(lifetime) = mechanics.blood_lifetime() {
-            let drops: Vec<_> = bled
+            let stood: Vec<_> = bled
                 .into_iter()
-                .filter_map(|actor| {
-                    let at = self.bodies.position(BodyId::Actor(actor))?;
+                .filter_map(|actor| Some((actor, self.bodies.position(BodyId::Actor(actor))?)))
+                .collect();
+            // Walls, closed doors and the map's edge stop a drop, never props or actors.
+            let bodies = &self.bodies;
+            let drops: Vec<_> = stood
+                .into_iter()
+                .map(|(actor, at)| {
                     let aim = self.state.actors[&actor].aim;
-                    Some(blood::throw(self.seed, tick, actor, at, aim, lifetime))
+                    blood::throw(
+                        self.seed,
+                        tick,
+                        actor,
+                        at,
+                        aim,
+                        lifetime,
+                        |from, to, radius| bodies.contact(false, false, from, to, radius),
+                    )
                 })
                 .collect();
-            blood::add(&mut self.state.blood, drops);
+            blood::add(&mut self.state.blood, &mut self.state.blood_thrown, drops);
         }
         let mut commit = Commit {
             lifecycle: effects.lifecycle,

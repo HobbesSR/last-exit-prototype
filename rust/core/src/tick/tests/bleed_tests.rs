@@ -644,3 +644,33 @@ fn without_bleed_content_no_blood_is_thrown() {
     hold(&mut game, &rules, 8);
     assert!(game.state().blood.is_empty());
 }
+
+#[test]
+fn a_wall_behind_the_bleeder_stops_each_drop_where_the_whole_decal_fits() {
+    // Behind A (aiming +x) is -x, and a wall's face is at x = -25. No drop's decal crosses the face, and those thrown far
+    // enough stop with the decal's disk touching it.
+    let rules = rules();
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    let actor = scenario.state.actors.get_mut(&A).unwrap();
+    actor.aim = 0.0;
+    actor.vitals.bleed = Some(Bleed {
+        next_at: 1,
+        ..bleed_of(20.0 * BLEEDING.per_tick)
+    });
+    scenario.static_box(0, [-35.0, -200.0, 10.0, 400.0], false);
+    keep_open(&mut scenario);
+    let mut game = scenario.start(5, 80);
+    hold(&mut game, &rules, 30);
+    let drops: Vec<_> = game.state().blood.values().copied().collect();
+    assert!(drops.len() >= 5, "{}", drops.len());
+    let gaps: Vec<f64> = drops.iter().map(|drop| drop.at[0] + 25.0).collect();
+    assert!(
+        gaps.iter().all(|&gap| gap >= blood::DECAL_RADIUS - 0.05),
+        "{gaps:?}"
+    );
+    assert!(
+        gaps.iter().any(|&gap| gap < blood::DECAL_RADIUS + 0.05),
+        "{gaps:?}"
+    );
+}

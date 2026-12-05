@@ -1,5 +1,5 @@
-// Keyed outward IDs (#1164, 24.4 "Keyed outward IDs"). Match-wide counters (bodies, tethers, items and
-// `s.serial` for events, effects and projectiles) run for the whole match and are allocated before
+// Keyed outward IDs (#1164, 24.4 "Keyed outward IDs"). Match-wide counters (bodies, tethers, items,
+// `s.serial` for events, effects and projectiles, and blood's own count, #1558) run for the whole match and are allocated before
 // per-view filtering, so a client that saw them raw could count allocations it cannot see. Each outward
 // ID instead passes through a keyed one-to-one mapping at the projection boundary. Internal IDs, their
 // allocation order and every ordering that reads them stay as they are; recordings keep internal IDs.
@@ -26,7 +26,7 @@ export type WireIdKey = readonly number[];
  * The counters whose IDs are mapped. Each has its own permutation, derived from the match key, so equal
  * internal values in two domains (body 7 and item 7) do not show as equal outward IDs.
  */
-export const WIRE_ID_DOMAINS = ['item', 'body', 'tether', 'serial'] as const;
+export const WIRE_ID_DOMAINS = ['item', 'body', 'tether', 'serial', 'blood'] as const;
 export type WireIdDomain = typeof WIRE_ID_DOMAINS[number];
 
 export interface WireIds {
@@ -121,13 +121,16 @@ const checkedFrames = new WeakSet<object>();
  * maps (tests use the identity) still notices. Once per frame, not per view. `serial` and `itemSerial`
  * are the next IDs to allocate, so this fires one ID early, which the margin (24.4) makes harmless.
  */
-export function assertWireDomain(frame: { serial?: number; itemSerial?: number | undefined; bodies?: readonly { id: number }[] | undefined; tethers?: readonly { id: number }[] | undefined; hookFlights?: readonly { id: number }[] | undefined }): void {
+export function assertWireDomain(frame: { serial?: number; itemSerial?: number | undefined; bodies?: readonly { id: number }[] | undefined; tethers?: readonly { id: number }[] | undefined; hookFlights?: readonly { id: number }[] | undefined; blood?: readonly { id: number }[] | undefined }): void {
   if (checkedFrames.has(frame)) return;
   let max = Math.max(frame.serial ?? 0, frame.itemSerial ?? 0);
   for (const body of frame.bodies ?? []) if (body.id > max) max = body.id;
   for (const tether of frame.tethers ?? []) if (tether.id > max) max = tether.id;
   // A hook in flight holds a tether ID before any tether exists.
   for (const flight of frame.hookFlights ?? []) if (flight.id > max) max = flight.id;
+  // Blood counts its own drops, newest last.
+  const drop = frame.blood?.at(-1);
+  if (drop && drop.id > max) max = drop.id;
   if (max >= WIRE_ID_LIMIT) throw new RangeError(`a match counter reached ${max}, outside the outward ID domain [0, ${WIRE_ID_LIMIT})`);
   checkedFrames.add(frame);
 }

@@ -1,4 +1,4 @@
-import { bloodAge, bloodFlight, bloodLanded, bloodStep } from '../shared/blood.ts';
+import { BLOOD_DECAL_RADIUS, bloodAge, bloodFlight, bloodLanded, bloodStep } from '../shared/blood.ts';
 
 // Blood (#1558 step 4; 13 F-23; 17.8 "Blood colour and age"; 29.4). A landed decal is an opaque splat on the ground
 // plane whose colour follows its age through Corey's five stops. Its shape never changes with age. Age is rounded to
@@ -13,8 +13,11 @@ export const BLOOD_AGE_STEPS = 8;
 
 const TEXTURE = 'blood-decal';
 const TEXTURE_SIZE = 32;
-/** A decal's size in world units, and a drop's radius in flight. */
-const DECAL_SIZE = 18;
+/** How far the splat's paint reaches from the texture's centre, in texels (`ensureTexture`). */
+const SPLAT_REACH = 13;
+/** A decal's displayed size at full scale: its paint reaches exactly `BLOOD_DECAL_RADIUS`, which the core keeps clear. */
+const DECAL_SIZE = BLOOD_DECAL_RADIUS * TEXTURE_SIZE / SPLAT_REACH;
+/** A drop's radius in flight. */
 const DROP_RADIUS = 2.5;
 
 /** The colour at normalized age `t`, interpolated in RGB between the two stops around it. */
@@ -37,10 +40,10 @@ export function decalColour(drop, tick, steps = BLOOD_AGE_STEPS) {
 function variety(id) {
   let h = Math.imul(id + 1, 0x9e3779b1) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
-  return { angle: (h & 0xffff) / 0x10000 * Math.PI * 2, scale: 0.8 + ((h >>> 16) & 0xff) / 255 * 0.4 };
+  return { angle: (h & 0xffff) / 0x10000 * Math.PI * 2, scale: 0.8 + ((h >>> 16) & 0xff) / 255 * 0.2 };
 }
 
-/** A white splat, tinted per decal: a body and three satellites. Made once per scene. */
+/** A white splat, tinted per decal: a body and three satellites, all within `SPLAT_REACH` of the centre. Made once per scene. */
 function ensureTexture(scene) {
   if (scene.textures.exists(TEXTURE)) return;
   const g = scene.make.graphics({ x: 0, y: 0, add: false }), c = TEXTURE_SIZE / 2;
@@ -95,12 +98,25 @@ export class BloodDecals {
   }
 }
 
-/** Blood in flight, lit where it will land, between where it was thrown and where it lands at the drawn tick. */
-export function drawBloodInFlight(g, blood, tick, { lit, nearView }) {
+/**
+ * Blood in flight at the drawn `tick` (fractional): each drop not yet landed, at its place between where it was thrown
+ * and where it lands. Made once per frame, so the sight sample and the draw read the same positions, as shots do.
+ */
+export function projectBloodFlights(blood, tick) {
+  const flights = [];
   for (const drop of blood) {
-    if (bloodLanded(drop, Math.floor(tick)) || !nearView(drop.x, drop.y) || !lit(drop.x, drop.y)) continue;
+    if (bloodLanded(drop, Math.floor(tick))) continue;
     const f = bloodFlight(drop, tick);
+    flights.push({ id: drop.id, x: drop.fromX + (drop.x - drop.fromX) * f, y: drop.fromY + (drop.y - drop.fromY) * f });
+  }
+  return flights;
+}
+
+/** Blood in flight, each drop where it is now, drawn only while that spot is lit. */
+export function drawBloodInFlight(g, flights, { lit, nearView }) {
+  for (const drop of flights) {
+    if (!nearView(drop.x, drop.y) || !lit(drop.x, drop.y)) continue;
     g.fillStyle(BLOOD_STOPS[0][1], 1);
-    g.fillCircle(drop.fromX + (drop.x - drop.fromX) * f, drop.fromY + (drop.y - drop.fromY) * f, DROP_RADIUS);
+    g.fillCircle(drop.x, drop.y, DROP_RADIUS);
   }
 }

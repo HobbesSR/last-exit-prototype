@@ -98,6 +98,9 @@ impl Snapshot {
         }
         super::blood::expire(&mut state.blood, tick);
         state.blood.extend(changes.blood.clone());
+        if let Some((last, _)) = changes.blood.last_key_value() {
+            state.blood_thrown = last.0 + 1;
+        }
         for removed in &changes.removed {
             match *removed {
                 Entity::Item(id) => {
@@ -372,6 +375,11 @@ fn check_complete(before: &State, after: &State, changes: &Changes, tick: Tick) 
     super::blood::expire(&mut blood, tick);
     blood.extend(changes.blood.clone());
     full("blood", blood != after.blood);
+    let thrown = changes
+        .blood
+        .last_key_value()
+        .map_or(before.blood_thrown, |(last, _)| last.0 + 1);
+    full("blood_thrown", thrown != after.blood_thrown);
     changed(
         &before.projectiles,
         &after.projectiles,

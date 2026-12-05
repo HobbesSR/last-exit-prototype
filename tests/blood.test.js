@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bloodAge, bloodFlight, bloodLanded, bloodRemains, bloodStep } from '../shared/blood.ts';
+import { readFileSync } from 'node:fs';
+import { BLOOD_DECAL_RADIUS, bloodAge, bloodFlight, bloodLanded, bloodRemains, bloodStep } from '../shared/blood.ts';
 import { observeBlood } from '../shared/view.ts';
-import { BLOOD_STOPS, BloodDecals, bloodColour, decalColour, drawBloodInFlight } from '../public/blood-drawing.js';
+import { BLOOD_STOPS, BloodDecals, bloodColour, decalColour, drawBloodInFlight, projectBloodFlights } from '../public/blood-drawing.js';
 
 // Blood on the client (#1558 step 4; 17.8 "Blood colour and age"; 29.4): which decals a fogged view knows of, the colour
 // a decal's age gives it, and that aging retints a decal only when it crosses a step. Every tick and lifetime here is
@@ -75,12 +76,19 @@ test('aging retints a decal only when it crosses a step; a decal is drawn when i
   assert.equal(images[1].destroyed && !images[2].destroyed, true);
 });
 
-test('blood in flight is drawn between where it was thrown and where it lands, only while lit and not landed', () => {
+test('blood in flight is where it is now, between where it was thrown and where it lands, and drawn only where lit', () => {
+  const d = drop(0, 0, { thrown: 0, landed: 4 });
+  assert.deepEqual(projectBloodFlights([d], 2), [{ id: 0, x: 15, y: 0 }]);
+  assert.deepEqual(projectBloodFlights([d], 4.5), [], 'landed');
   const circles = [], g = { fillStyle() {}, fillCircle(x, y) { circles.push([x, y]); } };
-  const view = { lit: () => true, nearView: () => true }, d = drop(0, 0, { thrown: 0, landed: 4 });
-  drawBloodInFlight(g, [d], 2, view);
+  // Lit is asked at the drop's current place, not where it lands.
+  const lit = (x) => x > 10;
+  drawBloodInFlight(g, projectBloodFlights([d], 2), { lit, nearView: () => true });
+  drawBloodInFlight(g, projectBloodFlights([d], 3.5), { lit, nearView: () => true });
   assert.deepEqual(circles, [[15, 0]]);
-  drawBloodInFlight(g, [d], 4.5, view);
-  drawBloodInFlight(g, [d], 1, { ...view, lit: () => false });
-  assert.equal(circles.length, 1);
+});
+
+test("the client's decal radius is the core's, which keeps it clear of static geometry", () => {
+  const rust = readFileSync(new URL('../rust/core/src/tick/blood.rs', import.meta.url), 'utf8');
+  assert.equal(Number(/pub const DECAL_RADIUS: f64 = ([\d.]+);/.exec(rust)?.[1]), BLOOD_DECAL_RADIUS);
 });

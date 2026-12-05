@@ -204,7 +204,7 @@ export function assembleView(read: ReadFrame, viewer: FramePlayer | undefined, d
     players: d.players.filter(p => p !== viewer).map(p => projectPlayer(p)),
     items: d.items.map(item => { const projected = projectedItem(item, wire, projectedItems); return itemBodies.has(item.id) ? omitPose(projected) : projected; }), gates: frame.gates,
     traps: d.traps.map(trap => trapFields(trap)), projectiles: d.projectiles.map(shot => projectileFields(shot, wire)),
-    effects: d.effects.map(effect => effectFields(effect, wire)), ...(d.blood.length ? { blood: d.blood.map(drop => bloodFields(drop)) } : {}),
+    effects: d.effects.map(effect => effectFields(effect, wire)), ...(d.blood.length ? { blood: d.blood.map(drop => bloodFields(drop, wire)) } : {}),
     events: frame.events?.map(event => eventFields(event, wire)) };
 }
 /**

@@ -35,7 +35,8 @@ try {
   await page.evaluate(() => {
     const f = window.fixture, s = f.scene;
     s.scene.pause();
-    f.at = async tick => { f.state = { ...f.state, tick }; s.cutTo(); s.update(performance.now(), 16); await new Promise(r => requestAnimationFrame(r)); s.update(performance.now(), 16); };
+    // Ordinary progression: no cut, as a live view advances.
+    f.at = async tick => { f.state = { ...f.state, tick }; s.update(performance.now(), 16); await new Promise(r => requestAnimationFrame(r)); s.update(performance.now(), 16); };
     f.pixel = (wx, wy) => {
       const c = s.cameras.main, gl = f.game.renderer.gl, rgba = new Uint8Array(4);
       const px = Math.round((wx - c.worldView.x) * c.zoom), py = Math.round((wy - c.worldView.y) * c.zoom);
@@ -51,7 +52,7 @@ try {
   const close = (a, b, label) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) <= 3), `${label}: ${a} vs ${b}`);
   const sample = () => page.evaluate(() => { const f = window.fixture; return { pixel: f.pixel(f.near.x, f.near.y), redraws: f.scene.bloodDecals.redraws, known: [...f.scene.bloodMemory.keys()] }; });
 
-  await page.evaluate(() => window.fixture.at(4));
+  await page.evaluate(async () => { window.fixture.scene.cutTo(); await window.fixture.at(4); });
   const fresh = await sample();
   await page.screenshot({ path: 'test-results/blood-decal.png' });
   close(fresh.pixel, rgb(colours[0]), 'a fresh decal is drawn in the first stop');
@@ -69,7 +70,21 @@ try {
   const remembered = await page.evaluate(() => { const f = window.fixture, d = f.scene.bloodDecals.decals.get(0); return { known: [...f.scene.bloodMemory.keys()], step: d?.step }; });
   assert.deepEqual(remembered.known, [0], 'a seen decal stays known out of sight');
   assert.equal(remembered.step, steps / 2, 'and ages at the current tick');
-  await page.evaluate(t => window.fixture.at(t), 4 + lifetime);
+  // A cut that keeps the subject and the time (the tab coming back) keeps what it knows.
+  await page.evaluate(async t => { window.fixture.scene.cutTo(); await window.fixture.at(t); }, 4 + lifetime / 2 + 1);
+  assert.deepEqual((await sample()).known, [0], 'a same-subject cut keeps the memory');
+  // A seek back, or another subject, has not seen it.
+  await page.evaluate(async t => { window.fixture.scene.cutTo(); await window.fixture.at(t); }, 10);
+  assert.deepEqual((await sample()).known, [], 'a seek back starts the memory empty');
+  await page.evaluate(async t => {
+    const f = window.fixture; f.state = { ...f.state, blood: [f.near] }; f.player.x = 500; f.player.y = 400;
+    await f.at(t);
+  }, 12);
+  assert.deepEqual((await sample()).known, [0], 'learned again in sight');
+  await page.evaluate(async t => { const f = window.fixture; f.player.id = 'other'; f.player.playerIdx = 1; f.state = { ...f.state, blood: [] }; f.player.x = 900; f.player.y = 1500; await f.at(t); }, 13);
+  assert.deepEqual((await sample()).known, [], 'another subject has not seen it');
+  await page.evaluate(async t => { const f = window.fixture; f.player.id = 'self'; delete f.player.playerIdx; f.state = { ...f.state, blood: [f.near] }; f.player.x = 500; f.player.y = 400; await f.at(t); }, 14);
+  await page.evaluate(async t => { const f = window.fixture; f.state = { ...f.state, blood: [] }; await f.at(t); }, 4 + lifetime);
   assert.deepEqual((await sample()).known, [], 'gone at its until tick');
   assert.equal(await page.evaluate(() => window.fixture.scene.bloodDecals.decals.size), 0);
   assert.deepEqual(errors, []);

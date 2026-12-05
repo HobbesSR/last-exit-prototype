@@ -156,6 +156,8 @@ export interface State {
   hazardX: number | null;
   /** Blood in flight and landed, by ID. Absent when there is none, so state without bleed decodes as before. */
   blood?: BloodEntry[];
+  /** How many drops the match has thrown: the next blood ID, never reused. Absent while none has been. */
+  bloodThrown?: number;
 }
 
 /** A dynamic body's committed pose (`tick::Pose`): position, rotation, motion and whether Rapier put it to sleep. */
@@ -624,6 +626,7 @@ export function putState(w: Writer, s: State): void {
   for (const p of s.sensors) w.point(p);
   w.option(1, s.hazardX, x => w.raw(x));
   putTable(w, s.blood ?? [], e => putBlood(w, e));
+  w.u32(s.bloodThrown ?? 0);
 }
 
 function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
@@ -1046,9 +1049,9 @@ export function getState(r: Reader): State {
   const count = r.count(2), sensors: Point[] = [];
   for (let i = 0; i < count; i++) sensors.push(r.point());
   // Absent, not empty, for a match with no containers, so a snapshot of one is what it was before containers.
-  const hazardX = r.option(1, () => r.finite()), blood = getTable(r, BLOOD_STRIDE, () => getBlood(r));
+  const hazardX = r.option(1, () => r.finite()), blood = getTable(r, BLOOD_STRIDE, () => getBlood(r)), bloodThrown = r.u32();
   return { actors, items, projectiles, hooks, gates, traps, stations, ...(containers.length ? { containers } : {}), exits, sensors, hazardX,
-    ...(blood.length ? { blood } : {}) };
+    ...(blood.length ? { blood } : {}), ...(bloodThrown ? { bloodThrown } : {}) };
 }
 export function decodeSnapshot(words: ArrayLike<number>): Snapshot {
   const r = new Reader(words), tick = r.u32(), state = getState(r), poses = getPoses(r);
@@ -1319,11 +1322,12 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
   }
   const containers = upsert(s.containers ?? [], changes.containers ?? [], e => e.id);
   const blood = [...expireBlood(s.blood ?? [], tick), ...changes.blood ?? []];
+  const thrown = changes.blood?.length ? changes.blood.at(-1)!.id + 1 : s.bloodThrown;
   const state: State = { actors: upsert(s.actors, changes.actors, e => e.word), items, projectiles, hooks,
     gates: upsert(s.gates, changes.gates, e => e.id), traps: upsert(s.traps, changes.traps, e => e.id), stations: s.stations,
     ...(containers.length ? { containers } : {}),
     exits: changes.exits.length ? changes.exits : s.exits, sensors: s.sensors, hazardX: changes.hazardX ?? s.hazardX,
-    ...(blood.length ? { blood } : {}) };
+    ...(blood.length ? { blood } : {}), ...(thrown ? { bloodThrown: thrown } : {}) };
   const poses = new Map(snapshot.poses.map(p => [bodyKey(p.body), p] as const));
   for (const marker of discontinuities) if (marker.kind === 'removed') poses.delete(bodyKey(marker.body));
   for (const pose of changes.poses) poses.set(bodyKey(pose.body), pose);

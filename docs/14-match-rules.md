@@ -346,10 +346,14 @@ their tier colours. The default `content-15` (#1531) adopts it; `content-14` sel
   and lands behind the bleeder, in a 90° arc centred opposite its aim, 20 to 44 units from where it stood
   (`rust/core/src/tick/blood.rs`). There it stays as a decal, carrying the tick it landed on, until its lifetime is
   spent, and then it leaves. Its age is the current tick less that tick, over the lifetime, and its colour follows
-  17.8's five stops ([Blood colour and age](17.8-loot-rework.md#blood-colour-and-age-corey-2026-12-04)). The arc
-  draws from its own hash domain, never a match RNG, and a drop's ID is the next after the table's last, so content
-  without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Flight time and distance
-  are presentation-scale constants chosen with step 4.
+  17.8's five stops ([Blood colour and age](17.8-loot-rework.md#blood-colour-and-age-corey-2026-12-04)). A drop
+  never lands in static geometry: a disk of the decal's radius (9 units) is cast from the bleeder toward the landing
+  point against walls, closed doors and the map's edge, and the drop's centre stops where that disk first touches, so
+  the whole decal lies on open ground (Corey, 2026-12-04, on #1565). Props and actors don't stop it. The arc draws
+  from its own hash domain, never a match RNG, and a drop's ID is the match's count of drops thrown, never reused, so
+  content without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Flight time and
+  distance are hard-coded constants for now (Corey: they may become loaded tuning, with a runtime store of values,
+  #1566).
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`), a stand-in like
   the other bleed numbers. Nothing else removes a decal: there is no cap. The count is bounded by the bleed rate, at
   most one drop per bleeding contestant per bleed interval over a lifetime, and expiry is a pure rule of a decal's

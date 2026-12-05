@@ -71,6 +71,7 @@ const LOCATIONS = {
   tether: v => v.tethers ?? [],
   hookFlight: v => v.hookFlights ?? [],
   projectile: v => v.projectiles ?? [],
+  blood: v => v.blood ?? [],
   effect: v => v.effects ?? [],
   event: v => v.events ?? [],
 };
@@ -147,6 +148,9 @@ async function stagedScene(observe) {
     step(s); step(s);
     const frame = snapshot(s);
     assert.ok(now(s, a).reload && frame.projectiles.length && frame.hookFlights?.length, 'the scene stages all three');
+    // Blood (#1558) needs bleed content; its records are arranged on the frame, within everyone's reach.
+    frame.blood = [{ id: 0, x: 150, y: 220, fromX: 120, fromY: 200, thrown: 1, landed: 5, until: 50 },
+      { id: 3, x: 580, y: 210, fromX: 600, fromY: 200, thrown: 2, landed: 6, until: 51 }];
     observe(s, frame);
   } finally { disposePhysics(s); }
 }
