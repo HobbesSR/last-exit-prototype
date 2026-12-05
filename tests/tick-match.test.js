@@ -354,7 +354,7 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     const [c0, c1, g] = s.players;
     Object.assign(c0, { x: 500, y: 300 });
     Object.assign(c1, { x: 150, y: 500 });
-    Object.assign(g, { x: 530, y: 300 });
+    Object.assign(g, { x: 530, y: 300, bot: false });
     const { setup, ids } = matchSetup(s);
     const b = content.bleed;
     assert.deepEqual(setup.tuning.rules.bleed, { interval: b.intervalTicks, share: b.share, floor: b.floor, bound: CONTESTANT_HP, melee: b.melee,
@@ -379,6 +379,18 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     assert.equal(record(c0.id).bleed, bleed.pending);
     assert.equal(ownPlayerFields(record(c0.id)).bleed, bleed.pending);
     assert.equal('bleed' in record(c1.id), false);
+    const hitDamaged = record(c0.id).hitDamaged;
+    assert.ok(hitDamaged > 0, 'hit damage accumulates on struck contestant under content-bleed-1');
+    assert.equal(ownPlayerFields(record(c0.id)).hitDamaged, hitDamaged);
+    assert.equal('hitDamaged' in record(c1.id), false);
+    assert.equal('bleedDrained' in record(c0.id), false, 'no bleedDrained until bleed drains');
+    for (let i = 0; i < b.intervalTicks + 2 && !record(c0.id).bleedDrained; i++) match.step();
+    const drained = record(c0.id).bleedDrained;
+    assert.ok(drained > 0, 'bleed drain accumulates on the bleeder');
+    assert.equal(record(c0.id).hitDamaged, hitDamaged, 'pure bleed drain does not advance hitDamaged');
+    assert.equal(record(c0.id).hp, record(c0.id).maxHp - hitDamaged - drained);
+    assert.equal(ownPlayerFields(record(c0.id)).bleedDrained, drained);
+    assert.equal('bleedDrained' in record(c1.id), false);
     const ctx = contextOf(s, match), actors = match.snapshot().state.actors, tick = 3;
     const other = ids.actorOfPlayer.get(c1.id), otherActor = actors.find(a => a.word === other).actor;
     const healing = {};
@@ -422,5 +434,32 @@ test("content-bleed-1 burns: the wall lowers a contestant's max health but not a
     const projected = ownPlayerFields(own);
     assert.deepEqual([projected.maxHp, projected.burnt], [burnt.maxHp, burnt.burnt]);
     assert.equal('burnt' in record(g.id), false);
+    assert.equal(record(g.id).hitDamaged, gladiatorMax - hunter.hp, 'gladiator hit accounting works under bleed content');
+    assert.equal(ownPlayerFields(record(g.id)).hitDamaged, gladiatorMax - hunter.hp);
+  } finally { match?.dispose(); disposePhysics(s); }
+});
+
+test('content-16 without bleed also accumulates hitDamaged unconditionally (#1572)', async () => {
+  const { map } = arena({ cols: 6, rows: 4, seed: 11, spawns: [{ x: 150, y: 300 }], hunterSpawns: [{ x: 1000, y: 300 }] });
+  const content = contentById('content-16');
+  assert.equal(content.bleed, undefined);
+  const s = await createGame(11, map, { ...structuredClone(content), roster: { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'warden' }] } });
+  let match;
+  try {
+    const [c0, g] = s.players;
+    Object.assign(c0, { x: 500, y: 300, bot: false });
+    Object.assign(g, { x: 530, y: 300, bot: false });
+    const { setup, ids } = matchSetup(s);
+    match = new TickMatch(s, setup, ids);
+    const frames = new TickFrames(s, match);
+    const [victim, striker] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
+    assert.equal('hitDamaged' in frames.players().find(p => p.id === c0.id), false);
+    const command = { type: 'command', command: { actor: striker, source: 'player', tick: 1, seq: 1, input: { ...emptyInput(), attack: true, aim: Math.PI } } };
+    assert.deepEqual(match.submit(1, [command]), [true]);
+    for (let i = 0; i < 3; i++) match.step();
+    const record = frames.players().find(p => p.id === c0.id);
+    const actor = match.snapshot().state.actors.find(a => a.word === victim).actor;
+    assert.ok(record.hitDamaged > 0 && record.hitDamaged === actor.maxHp - actor.hp, 'non-bleed content accumulates hitDamaged');
+    assert.equal(ownPlayerFields(record).hitDamaged, record.hitDamaged);
   } finally { match?.dispose(); disposePhysics(s); }
 });

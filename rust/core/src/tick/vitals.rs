@@ -174,6 +174,12 @@ pub struct Vitals {
     /// Maximum health lost to burn this match. `health.max` is already reduced by it; it is kept so the bar can show
     /// the burnt section at its end (13 F-23).
     pub burnt: f64,
+    /// Cumulative health lost to bleed drain this match (#1572), so the viewer's HUD separates bleed drain from direct
+    /// damage even on lethal ticks, simultaneous hit+drain ticks, and dropped frames.
+    pub bleed_drained: f64,
+    /// Cumulative health lost to hits/hazards after shield absorption (#1572), so the viewer's HUD preserves exact hit
+    /// chunks across mixed ticks, catch-up batches, and dropped frames.
+    pub hit_damaged: f64,
 }
 
 impl Vitals {
@@ -183,6 +189,8 @@ impl Vitals {
             shield,
             bleed: None,
             burnt: 0.0,
+            bleed_drained: 0.0,
+            hit_damaged: 0.0,
         }
     }
 
@@ -252,6 +260,9 @@ impl Vitals {
             let amount = amounts[kind as usize];
             landed |= amount > 0.0;
             let onto_health = self.reach(kind, amount);
+            if onto_health > 0.0 {
+                self.hit_damaged += onto_health;
+            }
             if kind.lowers_max() && onto_health > 0.0 {
                 // Only what got past the shield lowers the maximum (Corey, 2026-12-04).
                 self.health.max -= onto_health;
@@ -315,7 +326,9 @@ impl Vitals {
         held.pending -= amount;
         held.next_at = held.next_at.saturating_add(rules.interval.max(1));
         let spent = held.pending <= 0.0;
+        let before = self.health.current;
         self.health.absorb(amount);
+        self.bleed_drained += before - self.health.current;
         let depleted = self.depleted();
         if spent || depleted {
             self.bleed = None;

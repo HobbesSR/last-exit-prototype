@@ -338,6 +338,11 @@ export function makeArenaScene(api) {
         if (p.revealed) { actor.ring.lineStyle(2, 0xff7769); actor.ring.strokeCircle(0, 0, 29); }
         if (p.shield) { actor.ring.lineStyle(2, 0x98ddff, 0.7); actor.ring.strokeCircle(0, 0, 23); }
         actor.bar.fillStyle(0x254939); actor.bar.fillRect(-18, 29, 36, 4); actor.bar.fillStyle(p.role === 'gladiator' ? 0xff8185 : 0xc5f16f); actor.bar.fillRect(-18, 29, 36 * p.hp / p.maxHp, 4);
+        if (p.shield > 0) {
+          const shieldFrac = Math.min(1, p.shield / p.maxHp);
+          actor.bar.fillStyle(0x254939); actor.bar.fillRect(-18, 34, 36, 2);
+          actor.bar.fillStyle(0x98ddff); actor.bar.fillRect(-18, 34, 36 * shieldFrac, 2);
+        }
         if (p.weapon && p.role === 'contestant') {
           const angle = controlled ? api.aim() : p.heading;
           actor.ring.lineStyle(7, 0x344b4f); actor.ring.lineBetween(Math.cos(angle) * 15, Math.sin(angle) * 15, Math.cos(angle) * 34, Math.sin(angle) * 34);

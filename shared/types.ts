@@ -830,6 +830,10 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   bleed?: number | undefined;
   /** Maximum health lost to burn this match (#1558 step 5); `maxHp` is already reduced by it. Present only once burned. */
   burnt?: number | undefined;
+  /** Cumulative health lost to bleed drain this match (#1572); present only once bleed has drained. */
+  bleedDrained?: number | undefined;
+  /** Cumulative health lost to hits/hazards after shield absorption (#1572); present only once positive. */
+  hitDamaged?: number | undefined;
   respawnAt?: Tick | null | undefined;
   /** Where a gladiator in transit lands, and on which tick (#692); present only while `status` is `transit`. */
   transit?: { to: StationId; arriveAt: Tick } | undefined;

@@ -380,15 +380,21 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
 - **Burn placeholders.** The flame trap's damage is all burn (share 1), and the hazard wall's is half burn (0.5).
   These are stand-ins (17.8 "Still open"). Hazard areas, mines, turrets, spiders, weapons and skills deal none.
 
-The client shows them (#1558 step 3). A contestant's own health bar draws pending bleed as a light-pink segment
-(`#F9B6D1`, [17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)) at the end of the health fill, the share still
-to drain, and the normal colour returns when the bleed ends. The live wire sends pending bleed in the viewer's own record
+The client shows them (#1558 step 3, #1572). A contestant's own health bar draws pending bleed as a light-pink segment
+(`#F9B6D1`, [17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)) at the bottom (start) of the health fill, the share still
+to drain, and the normal colour returns when the bleed ends. Shield draws as a thin underline bar along the bottom edge of the
+own health track. On the own HUD bar, bleed damage fills smoothly, healing shows a faint preview at the new endpoint immediately while
+the solid fill catches up, bleed ticks and shield damage shrink smoothly (without chunks), and direct health damage after
+shield absorption snaps and drops a flashing chunk off the top of the fill (into bleed if bleed maxes out remaining
+health; when healing and a hit land together, the chunk itself holds the faint preview span above the fill while its
+inner piece flashes and falls). Cumulative `bleedDrained` and `hitDamaged` on every actor's own record preserve exact
+chunks and bleed shrinks across lethal ticks, mixed ticks, and catch-up batches. The live wire sends pending bleed in the viewer's own record
 only, never another player's. The kit's channel shows its progress in the channel bar, read as healing. A bandage
 on the ground has its own pickup art. A contestant learns of a landed decal by
 seeing it, as a line-of-sight tracking cue, and keeps it until it leaves; it is drawn in its colour at the current
 tick, even out of sight (step 4, [15](15-information-rules.md), [29.4](29.4-drawing.md)). Burnt max health is a near-black section (`#1F1714`) at the end of the own health bar, whose track
 spans the maximum before burn (step 5). The wire sends `burnt` in the viewer's own record only. Other players'
-over-head bars show health over their reduced maximum.
+over-head bars update immediately, showing health over their reduced maximum and shield as a second bar below it (no bleed or burnt).
 
 Bots (#1558 step 6, [18](18-bot-intelligence.md) B-06 to B-08; `rust/core/src/tick/bots/`):
 - **Bleeding badly** (B-06). A contestant bot judges its health as health less its pending bleed. Below the medkit line

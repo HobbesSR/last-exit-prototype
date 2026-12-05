@@ -105,6 +105,8 @@ fn full_actor() -> Actor {
         expires_at: 200,
     });
     full.vitals.burnt = 12.5;
+    full.vitals.bleed_drained = 18.25;
+    full.vitals.hit_damaged = 24.5;
     full.deadlines = Deadlines {
         skill_ready_at: 11,
         weapon_ready_at: 12,
