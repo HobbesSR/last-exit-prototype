@@ -13,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 3,736 ticks and seed 4217 runs 4,067.
+  Seed 9 runs 3,746 ticks and seed 4217 runs 4,519.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -32,12 +32,12 @@ and single-file choke yield/pullout retreat, while counting all new clearance ch
 `192`/`1,536` edge budgets. The arenas are carried forward unchanged (`tools/compare-physics-fixture.mjs`:
 arenas equal). The scripted trace differs from `1558-content-17` only in `hitDamaged` fields introduced
 on `main` by #1575 (`dba20a33`, which predates this branch and had not yet recaptured the fixture);
-no bot-controlled actor moves in `scripted`. In the bot matches, seed 9 runs 3,736 ticks (was 6,167) and
-seed 4217 runs 4,067 (was 4,278). `node tools/fixture-bot-escapes.mjs`: seed 9 has 3 escaped, 3
-eliminated and 2 stranded, spending all three exits (exits 2, 0, 1 at ticks 3,170, 3,577 and 3,736);
-seed 4217 has 2 escaped and 6 eliminated (exits 0 and 2 at ticks 3,920 and 4,067, exit 1 unspent).
+no bot-controlled actor moves in `scripted`. In the bot matches, seed 9 runs 3,746 ticks (was 6,167) and
+seed 4217 runs 4,519 (was 4,278). `node tools/fixture-bot-escapes.mjs`: seed 9 has 3 escaped, 2
+eliminated and 3 stranded, spending all three exits (exits 2, 0, 1 at ticks 3,448, 3,512 and 3,746);
+seed 4217 has 2 escaped and 6 eliminated (exits 0 and 2 at ticks 3,954 and 4,519, exit 1 unspent).
 The arenas' serialized SHA-256 is `dfc20983a286dac41d1d848e8bcb898b252b6004cccae07aecfbad3d8e1015b8`.
-Gzip SHA-256 `98fd56c8fe32d09f77ce44dd1eccefb79c6d4bf15b1cf6af6c7c1eb3a1aae7c3`. Scripted JSON SHA-256
+Gzip SHA-256 `2e40340187b8fa6fd8b5d1ffd2d9561c9158f42ac557c8eb4fcb8f5a20372ed2`. Scripted JSON SHA-256
 `015d9c4f890c94706bbba20e56cdaeb43616684380732f9e7c16a613e061fbad`.
 Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1568-local-avoidance`.
 
