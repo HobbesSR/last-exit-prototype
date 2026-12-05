@@ -33,6 +33,7 @@ const BASE_ITEMS = {
   medkit: { kind: 'consumable', id: 'medkit', tier: 1, labels: ['consumable', 'health'], amount: 40, stackCapacity: 3, cooldown: 20 },
   bandage: { kind: 'cure', id: 'bandage', tier: 1, labels: ['consumable', 'health'] },
   shield: { kind: 'consumable', id: 'shield', tier: 1, labels: ['consumable', 'shield'], amount: 30, stackCapacity: 3, cooldown: 20 },
+  'grappling-hook': { kind: 'tool', id: 'grappling-hook', tier: 4, labels: ['tool'] },
 } satisfies Record<string, ItemDefinition>;
 
 export const AMMO_ITEM_IDS = ['ammo-pistol', 'ammo-automatic', 'ammo-shotgun'] as const;

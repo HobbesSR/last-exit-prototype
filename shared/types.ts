@@ -111,7 +111,8 @@ export type WeaponType = 'pistol' | 'rifle' | 'shotgun' | 'smg';
 /** The SMG is absent from archived and default content sets. */
 export type WeaponTable<T> = Record<Exclude<WeaponType, 'smg'>, T> & { smg?: T };
 /** `bandage` lies on the ground only: a bleeding contestant consumes it where it lies (#1558). */
-export type ItemKind = 'weapon' | 'med' | 'shield' | 'cell' | 'access' | 'ammo' | 'bandage';
+export type ItemKind = 'weapon' | 'med' | 'shield' | 'cell' | 'access' | 'ammo' | 'bandage' | 'tool';
+export type ToolKind = 'grappling-hook';
 /** L2 reserve rounds (14 "Reloading"); a weapon draws from exactly one family. */
 export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med' | 'shield';
@@ -346,7 +347,11 @@ export interface StackItem<I extends ItemKey = ItemId> extends ItemIdentity<I> {
 }
 
 /** A carried item. The discriminant guarantees `ammo`, `charge` and `count` cannot be confused. */
-export type InventoryItem<I extends ItemKey = ItemId> = WeaponItem<I> | CellItem<I> | StackItem<I>;
+export interface ToolItem<I extends ItemKey = ItemId> extends ItemIdentity<I> {
+  kind: 'tool';
+  tool: ToolKind;
+}
+export type InventoryItem<I extends ItemKey = ItemId> = WeaponItem<I> | CellItem<I> | StackItem<I> | ToolItem<I>;
 
 /** A fixed-length array of `SLOT_COUNT` slots, each either an item or empty. */
 export type Inventory<I extends ItemKey = ItemId> = (InventoryItem<I> | null)[];
@@ -366,6 +371,7 @@ export interface GroundItem<I extends ItemKey = ItemId> extends ItemIdentity<I> 
   /** Rounds in a `weapon`'s magazine is `ammo`; an `ammo` pickup holds `count` rounds of `family`. */
   count?: number | undefined;
   family?: AmmoFamily | undefined;
+  tool?: ToolKind | undefined;
   buildingId?: BuildingId | undefined;
   droppedBy?: PlayerId | undefined;
   pickupAfter?: Tick | undefined;

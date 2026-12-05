@@ -61,7 +61,8 @@ use std::slice;
 /// maximum health in place of a fixed per-step drain, and a blood row carries its decal `radius`.
 /// 80: cumulative bleed drain (`Vitals.bleed_drained`) and hit damage (`Vitals.hit_damaged`) in the actor row for HUD
 /// damage animation (#1572).
-pub const ADAPTER_VERSION: u32 = 80;
+/// 81: contestant tools in catalogue, loot and inventory rows, plus grapple flight, anchored rope and snap facts (#1582).
+pub const ADAPTER_VERSION: u32 = 81;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

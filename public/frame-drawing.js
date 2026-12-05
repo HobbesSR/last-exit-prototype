@@ -14,7 +14,7 @@ import { weaponTier } from './weapon-tiers.js';
 
 // Heard gunfire's ring and edge arrow (#684).
 const HEARD = 0xffba62;
-const COLORS = { access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, shield: 0xa3b9ff, cell: 0xffe98a, ammo: 0xc5f16f, bandage: 0xe9c9a8 };
+const COLORS = { access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, shield: 0xa3b9ff, cell: 0xffe98a, ammo: 0xc5f16f, bandage: 0xe9c9a8, tool: 0x8eddeb };
 const TIERED_TILE = 0x192a37;
 const TIERED_GLYPH = 0xb9cbd0;
 
@@ -339,6 +339,7 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
       }
     }
     else if (item.kind === 'cell') { g.strokeRect(item.x - 5, y - 7, 10, 14); g.fillRect(item.x - 2, y - 10, 4, 3); if (item.charge > 0) g.fillRect(item.x - 3, y - 3, 6, 8); }
+    else if (item.kind === 'tool') { g.lineBetween(item.x, y - 8, item.x, y + 5); g.lineBetween(item.x - 6, y, item.x - 4, y + 5); g.lineBetween(item.x - 4, y + 5, item.x + 4, y + 5); g.lineBetween(item.x + 4, y + 5, item.x + 6, y); }
     else g.fillTriangle(item.x - 7, y - 5, item.x + 7, y - 5, item.x, y + 8);
     if (tier) drawTierPips(foreground, tier.tier, item.x, y + 15);
   }

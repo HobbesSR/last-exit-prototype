@@ -201,6 +201,17 @@ pub enum HookPhase {
         target: ActorId,
         length: f64,
     },
+    GrappleFlying {
+        position: Point,
+        aim: f64,
+        travelled: f64,
+        item: ItemId,
+    },
+    Anchored {
+        point: Point,
+        length: f64,
+        item: ItemId,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -208,6 +219,21 @@ pub struct Hook {
     pub owner: ActorId,
     pub phase: HookPhase,
     pub expires_at: Tick,
+}
+
+impl Hook {
+    pub(super) fn tool(self) -> Option<ItemId> {
+        match self.phase {
+            HookPhase::GrappleFlying { item, .. } | HookPhase::Anchored { item, .. } => Some(item),
+            _ => None,
+        }
+    }
+
+    pub(super) fn has_tool(self, actor: &Actor) -> bool {
+        self.tool().is_some_and(|id| {
+            actor.inventory.slots[super::inventory::TOOL_SLOT].is_some_and(|item| item.id == id)
+        })
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -172,6 +172,8 @@ SHIPPED['content-bleed-1'] = {
 
 // Stage 7 by default (#1558 step 7): bleed, blood, the bandage, the channelled kit and burn, with the same stand-ins.
 SHIPPED['content-17'] = { ...SHIPPED['content-bleed-1'], id: 'content-17' };
+SHIPPED['content-tools-1'] = { ...SHIPPED['content-17'], id: 'content-tools-1',
+  itemIds: [...SHIPPED['content-17']!.itemIds!, 'grappling-hook'] };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

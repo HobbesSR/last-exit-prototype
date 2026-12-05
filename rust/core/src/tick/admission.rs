@@ -365,7 +365,11 @@ impl Presentation {
                         tethers.push(id);
                     }
                 }
-                HookPhase::Flying { position, .. } => {
+                HookPhase::Flying { position, .. }
+                | HookPhase::GrappleFlying { position, .. }
+                | HookPhase::Anchored {
+                    point: position, ..
+                } => {
                     if admitted.contains(&hook.owner) && near(Some(position), 0.0) {
                         flights.push(id);
                     }

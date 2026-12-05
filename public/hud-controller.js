@@ -247,14 +247,17 @@ export function createHUDController(actions) {
       if (arr.getAttribute('aria-pressed') !== String(moveFrom !== null)) arr.setAttribute('aria-pressed', String(moveFrom !== null));
       
       setHidden($('equipment-slots'), gladiator || !isPlay);
-      setHidden($('skill'), !gladiator);
+      const hasTool = me.inventory?.[TOOL_SLOT]?.kind === 'tool';
+      setHidden($('skill'), !gladiator && !hasTool);
       const slotCount = me.inventory?.length ?? SLOT_COUNT;
+      let toolName = 'Tool';
       for (const button of $('equipment-slots').children) {
         const index = Number(button.dataset.slot), item = me.inventory?.[index];
         const toolSlot = slotCount === TOOL_LAYOUT_SLOT_COUNT && index === TOOL_SLOT;
         setHidden(button, index >= slotCount);
         button.classList.toggle('tool-slot', toolSlot);
         const display = slotPresentation(item, presentation);
+        if (index === TOOL_SLOT && hasTool) toolName = display.name;
         // The tool slot shows its activation key, the gladiators' ability input (F-21), in place of a number.
         const itemKey = display.key + (toolSlot ? ':tool' : '');
         if (button.dataset.item !== itemKey) {
@@ -335,7 +338,7 @@ export function createHUDController(actions) {
       setText($('keys'), me.keys); 
       setText($('weapon'), gladiator ? me.level : me.weapon);
       
-      const skillName = gladiator ? kitSkill(me.kit, presentation) : kitSkill(null);
+      const skillName = gladiator ? kitSkill(me.kit, presentation) : hasTool ? toolName : kitSkill(null);
       const skillTip = `${skillName} (Q)`;
       if ($('skill').dataset.tip !== skillTip) $('skill').dataset.tip = skillTip;
       

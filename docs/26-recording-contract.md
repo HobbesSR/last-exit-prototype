@@ -43,6 +43,10 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+## Schema 38: experimental contestant grappling hook (#1582)
+
+Core equipment rows add a tool variant. Hook rows add contestant flight and fixed-anchor phases, and the release event can report a snap. Stored frame and live item records carry a tool subtype, and hook presentation can mark an anchored end point so the viewer can draw the rope and suspend local movement prediction while pulled. The new item and phase tags append to the existing tables. The core adapter is 81 and the live wire 24. The feature is opt-in under `content-tools-1`.
+
 ## Schema 37: cumulative bleed drain and hit damage in core state and stored frames (#1572)
 
 `bleedDrained` and `hitDamaged` move once, in state, frames, the wire and this schema together. An actor row carries

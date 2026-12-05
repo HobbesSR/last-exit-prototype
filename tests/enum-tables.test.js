@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ROLES, KITS, WEAPONS, PHASES, AMMO_FAMILIES, ITEM_KINDS, BODY_KINDS,
-  SHAPE_KINDS, EFFECT_KINDS, TRAP_KINDS, EVENT_KINDS, PLAYER_STATUSES,
+  SHAPE_KINDS, EFFECT_KINDS, TRAP_KINDS, EVENT_KINDS, PLAYER_STATUSES, TOOL_KINDS,
 } from '../shared/enum-tables.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { describeContent } from '../shared/presentation.ts';
@@ -11,7 +11,7 @@ import { createGameRecord } from '../shared/simulation/state.ts';
 import { arena } from './helpers/arena.js';
 
 test('closed enum tables preserve the established vocabulary order', () => {
-  for (const table of [ROLES, KITS, WEAPONS, PHASES, AMMO_FAMILIES, ITEM_KINDS, BODY_KINDS, SHAPE_KINDS, EFFECT_KINDS, TRAP_KINDS, EVENT_KINDS, PLAYER_STATUSES]) {
+  for (const table of [ROLES, KITS, WEAPONS, PHASES, AMMO_FAMILIES, ITEM_KINDS, BODY_KINDS, SHAPE_KINDS, EFFECT_KINDS, TRAP_KINDS, EVENT_KINDS, PLAYER_STATUSES, TOOL_KINDS]) {
     assert.equal(Object.isFrozen(table), true);
   }
   assert.deepEqual(ROLES, ['contestant', 'gladiator']);
@@ -19,8 +19,8 @@ test('closed enum tables preserve the established vocabulary order', () => {
   assert.deepEqual(WEAPONS, ['pistol', 'rifle', 'shotgun', 'smg']);
   assert.deepEqual(PHASES, ['live', 'finished']);
   assert.deepEqual(AMMO_FAMILIES, ['pistol', 'automatic', 'shotgun']);
-  // Appended last (#1558), so the earlier kinds keep their indices.
-  assert.deepEqual(ITEM_KINDS, ['weapon', 'med', 'shield', 'cell', 'access', 'ammo', 'bandage']);
+  assert.deepEqual(ITEM_KINDS, ['weapon', 'med', 'shield', 'cell', 'access', 'ammo', 'bandage', 'tool']);
+  assert.deepEqual(TOOL_KINDS, ['grappling-hook']);
   assert.deepEqual(BODY_KINDS, ['actor', 'prop', 'static']);
   assert.deepEqual(SHAPE_KINDS, ['circle', 'box', 'convex']);
   assert.deepEqual(EFFECT_KINDS, ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple']);

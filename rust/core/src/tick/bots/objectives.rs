@@ -396,7 +396,7 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
                         && !matched.clone().any(|r| !refill(kind, source.quality, r))
                         && (empty || matched.any(|r| refill(kind, source.quality, r)))
                 }
-                EquipmentKind::Cell { .. } => false,
+                EquipmentKind::Cell { .. } | EquipmentKind::Tool { .. } => false,
             }
         }
     }

@@ -1,6 +1,6 @@
 import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, EffectKind, Kit, WeaponType } from '../types.ts';
-import { WEAPONS } from '../enum-tables.ts';
+import { TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 
 // The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.2 "Live adapter (3d.1)"). Every
@@ -26,7 +26,8 @@ export type Utility = 'medkit' | 'shield';
 export type EquipmentKind =
   | { kind: 'firearm'; weapon: WeaponKind; rounds: number }
   | { kind: 'stack'; utility: Utility; count: number }
-  | { kind: 'cell'; charge: number };
+  | { kind: 'cell'; charge: number }
+  | { kind: 'tool'; tool: 'grappling-hook' };
 export interface Equipment { kind: EquipmentKind; quality: number }
 export interface CarriedItem { id: number; lineage: number; equipment: Equipment }
 export type Loot =
@@ -114,7 +115,9 @@ export interface Projectile { source: Entity; position: Point; velocity: Point; 
 export interface ProjectileEntry { id: number; projectile: Projectile }
 export type HookPhase =
   | { kind: 'flying'; position: Point; direction: Point; travelled: number }
-  | { kind: 'pulling'; target: number; length: number };
+  | { kind: 'pulling'; target: number; length: number }
+  | { kind: 'grappleFlying'; position: Point; aim: number; travelled: number; item: number }
+  | { kind: 'anchored'; point: Point; length: number; item: number };
 export interface Hook { owner: number; phase: HookPhase; expiresAt: Tick }
 export interface HookEntry { id: number; hook: Hook }
 
@@ -221,7 +224,7 @@ export const emptyInput = (): Input => ({ movement: [0, 0], aim: null, sneak: fa
 
 // --- Events -----------------------------------------------------------------
 
-export type HookRelease = 'cancelled' | 'expired' | 'obstructed' | 'friendlyContact' | 'range' | 'standoff' | 'separation' | 'endpointGone' | 'relocated';
+export type HookRelease = 'cancelled' | 'expired' | 'obstructed' | 'friendlyContact' | 'range' | 'standoff' | 'separation' | 'endpointGone' | 'relocated' | 'snapped';
 export type Rejection =
   | { kind: 'skillCooldown' } | { kind: 'hookCapacity' } | { kind: 'drop' } | { kind: 'dropAmmo'; family: AmmoFamily }
   | { kind: 'reload' } | { kind: 'selectSlot' } | { kind: 'moveSlot' }
@@ -469,7 +472,7 @@ const STATION_KINDS: readonly ('charging' | 'transit')[] = ['charging', 'transit
 const SOURCES: readonly CommandSource[] = ['player', 'bot'];
 const CONTACTS: readonly ('started' | 'stopped')[] = ['started', 'stopped'];
 const STATUSES: readonly Status[] = ['boost', 'cloak', 'reveal', 'stun'];
-const RELEASES: readonly HookRelease[] = ['cancelled', 'expired', 'obstructed', 'friendlyContact', 'range', 'standoff', 'separation', 'endpointGone', 'relocated'];
+const RELEASES: readonly HookRelease[] = ['cancelled', 'expired', 'obstructed', 'friendlyContact', 'range', 'standoff', 'separation', 'endpointGone', 'relocated', 'snapped'];
 const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container', 'blood'];
 const BODY_KINDS: readonly BodyKind[] = ['actor', 'item', 'prop', 'gate', 'geometry', 'container'];
 const TARGETS: readonly Target['kind'][] = ['extraction', 'station', 'gate', 'item', 'unresolved', 'container'];
@@ -534,7 +537,8 @@ function putEquipment(w: Writer, e: Equipment): void {
   const k = e.kind;
   if (k.kind === 'firearm') { w.u32(0); w.pick(WEAPONS, k.weapon, 'weapon'); w.u32(k.rounds); }
   else if (k.kind === 'stack') { w.u32(1); w.pick(UTILITIES, k.utility, 'utility'); w.u32(k.count); }
-  else { w.u32(2); w.u32(k.charge); w.u32(0); }
+  else if (k.kind === 'cell') { w.u32(2); w.u32(k.charge); w.u32(0); }
+  else { w.u32(3); w.pick(TOOL_KINDS, k.tool, 'tool'); w.u32(0); }
   w.u32(e.quality);
 }
 function putLoot(w: Writer, loot: Loot): void {
@@ -610,7 +614,9 @@ function putHook(w: Writer, e: HookEntry): void {
   w.u32(e.id); w.actor(e.hook.owner);
   const start = w.length, p = e.hook.phase;
   if (p.kind === 'flying') { w.u32(0); w.point(p.position); w.point(p.direction); w.raw(p.travelled); }
-  else { w.u32(1); w.actor(p.target); w.raw(p.length); }
+  else if (p.kind === 'pulling') { w.u32(1); w.actor(p.target); w.raw(p.length); }
+  else if (p.kind === 'grappleFlying') { w.u32(2); w.point(p.position); w.raw(p.aim); w.raw(p.travelled); w.u32(p.item); }
+  else { w.u32(3); w.point(p.point); w.raw(p.length); w.u32(p.item); }
   w.padTo(start + 6);
   w.u32(e.hook.expiresAt);
 }
@@ -950,6 +956,7 @@ function getEquipment(r: Reader): Equipment {
   if (tag === 0) kind = { kind: 'firearm', weapon: r.pick(WEAPONS), rounds: r.u32() };
   else if (tag === 1) kind = { kind: 'stack', utility: r.pick(UTILITIES), count: r.u32() };
   else if (tag === 2) { kind = { kind: 'cell', charge: r.u32() }; r.skip(1); }
+  else if (tag === 3) { kind = { kind: 'tool', tool: r.pick(TOOL_KINDS) }; r.skip(1); }
   else return r.fail('unknown equipment tag');
   return { kind, quality: r.u32() };
 }
@@ -1015,7 +1022,9 @@ function getBlood(r: Reader): BloodEntry {
 function getHook(r: Reader): HookEntry {
   const id = r.u32(), owner = r.actor(), tag = r.u32();
   const phase = r.padded<HookPhase>(5, () => tag === 0 ? { kind: 'flying', position: r.point(), direction: r.point(), travelled: r.finite() }
-    : tag === 1 ? { kind: 'pulling', target: r.actor(), length: r.finite() } : r.fail('unknown hook phase'));
+    : tag === 1 ? { kind: 'pulling', target: r.actor(), length: r.finite() }
+    : tag === 2 ? { kind: 'grappleFlying', position: r.point(), aim: r.finite(), travelled: r.finite(), item: r.u32() }
+    : tag === 3 ? { kind: 'anchored', point: r.point(), length: r.finite(), item: r.u32() } : r.fail('unknown hook phase'));
   return { id, hook: { owner, phase, expiresAt: r.u32() } };
 }
 function getGate(r: Reader): GateEntry {

@@ -104,6 +104,30 @@ fn dedicated_tool_slot_does_not_expand_ordinary_pickup_capacity() {
     assert_eq!(inventory.slots[2].unwrap().id, ItemId(5));
 }
 
+#[test]
+fn grappling_hook_uses_only_the_dedicated_slot() {
+    let rules = ItemRules {
+        dedicated_tool_slot: true,
+        ..ItemRules::default()
+    };
+    let hook = loot(EquipmentKind::Tool {
+        kind: ToolKind::GrapplingHook,
+    });
+    let mut inventory = Inventory::default();
+    assert!(
+        inventory
+            .take(ItemId(1), ItemId(1), hook, &ItemRules::default())
+            .is_none()
+    );
+    assert!(inventory.take(ItemId(1), ItemId(1), hook, &rules).is_some());
+    assert_eq!(inventory.slots[4].unwrap().id, ItemId(1));
+    assert_eq!(inventory.selected, 0);
+    assert!(inventory.take(ItemId(2), ItemId(2), hook, &rules).is_none());
+    inventory.remove(4);
+    assert!(inventory.take(ItemId(2), ItemId(2), hook, &rules).is_some());
+    assert_eq!(inventory.slots[4].unwrap().id, ItemId(2));
+}
+
 fn nominate(game: &mut Match, actor: ActorId, item: ItemId) {
     submit(
         game,
@@ -1320,6 +1344,7 @@ fn forty_transfers_between_actors_conserve_units_rounds_charge_and_identity() {
             EquipmentKind::Stack { count, .. } => units += count,
             EquipmentKind::Firearm { rounds: r, .. } => rounds += r,
             EquipmentKind::Cell { charge: c } => charge += c,
+            EquipmentKind::Tool { .. } => {}
         };
         for actor in state.actors.values() {
             for item in actor.inventory.slots.iter().flatten() {

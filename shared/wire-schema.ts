@@ -15,7 +15,7 @@ import { UNITS_PER_METRE } from './physics/units.ts';
 import { FAST_QUANTA, SLOW_FIELDS } from './fast-state.ts';
 import { gunzip } from './gzip.ts';
 import { createDescriptorCodec, readVarintAt, type DecodeOptions, type DescriptorCodec, type FieldDef, type FieldType, type RecordDef, type Schema } from './wire-codec.ts';
-import { AMMO_FAMILIES, BODY_KINDS, EFFECT_KINDS, EVENT_KINDS, ITEM_KINDS, PHASES, PLAYER_STATUSES, TRAP_KINDS, WEAPONS } from './enum-tables.ts';
+import { AMMO_FAMILIES, BODY_KINDS, EFFECT_KINDS, EVENT_KINDS, ITEM_KINDS, PHASES, PLAYER_STATUSES, TOOL_KINDS, TRAP_KINDS, WEAPONS } from './enum-tables.ts';
 import {
   BLOOD_FIELDS, EFFECT_FIELDS, EVENT_FIELDS, FRAME_FIELDS, GATE_FIELDS, ITEM_FIELDS, OBSERVED, OWN_FIELDS, PROJECTILE_FIELDS, TRAP_FIELDS,
 } from './simulation/projection-contract.ts';
@@ -41,7 +41,7 @@ const words = (declared: string) => declared.split(' ');
 
 const ITEM = typed('Item', words(ITEM_FIELDS), {
   id: 'uint', x: 'exact', y: 'exact', kind: oneOf(ITEM_KINDS), weaponType: oneOf(WEAPONS), ammo: 'uint', charge: 'uint', count: 'uint',
-  buildingId: 'str', tier: 'uint', quality: 'exact', family: oneOf(AMMO_FAMILIES),
+  buildingId: 'str', tier: 'uint', quality: 'exact', family: oneOf(AMMO_FAMILIES), tool: oneOf(TOOL_KINDS),
 }, 'all'); // copied when present; a physical item's pose is its body's (24.4)
 
 const OWN_DECLARED = words(OWN_FIELDS);
@@ -85,6 +85,7 @@ const EVENT = typed('Event', words(EVENT_FIELDS), {
 
 const HOOK_FLIGHT: RecordDef = { fields: [
   { name: 'id', type: 'uint' }, { name: 'a', type: 'uint' }, { name: 'casterIdx', type: 'uint' }, { name: 'x', type: 'exact' }, { name: 'y', type: 'exact' },
+  { name: 'anchored', type: 'bool', optional: true },
 ] };
 
 const BODY: RecordDef = { fields: [

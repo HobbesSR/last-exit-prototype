@@ -128,6 +128,9 @@ impl ItemCatalogue {
             EquipmentKind::Firearm { kind, .. } => (kind.definition_id(), 0),
             EquipmentKind::Cell { .. } => ("cell", 1),
             EquipmentKind::Stack { kind, .. } => (kind.definition_id(), 2),
+            EquipmentKind::Tool {
+                kind: super::ToolKind::GrapplingHook,
+            } => ("grappling-hook", 3),
         };
         match (self.get(id), tag, kind) {
             (
@@ -153,6 +156,14 @@ impl ItemCatalogue {
                     ..
                 }),
                 2,
+                _,
+            ) => true,
+            (
+                Some(ItemDefinition {
+                    tuning: ItemTuning::Tool,
+                    ..
+                }),
+                3,
                 _,
             ) => true,
             _ => false,

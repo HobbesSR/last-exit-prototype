@@ -1,8 +1,9 @@
 //! Current-state hook flight and bounded tether policy (27.2 R5–R6).
 
-use crate::math::hypot;
+use crate::math::{cos, hypot, sin};
 use crate::physics::{DT, SUBSTEPS};
 
+use super::solve::TetherEnd;
 use super::sweep::first_actor_contact;
 use super::{
     BodyId, Hook, HookPhase, HookRelease, IntakeView, Point, ResolveView, Tether, actor_word,
@@ -10,6 +11,23 @@ use super::{
 
 const TICK_SECONDS: f64 = DT * SUBSTEPS as f64;
 const CONTACT_CONTEST: u64 = 0x686f_6f6b_0000_0000;
+
+// Independent stand-ins for the first contestant tool playtest.
+pub(super) const GRAPPLE: HookTuning = HookTuning {
+    range: 360.0,
+    speed: 1_200.0,
+    max_force: 8_000.0,
+    stiffness: 180.0,
+    damping: 20.0,
+    pull_speed: 270.0,
+    duration: 50,
+    cooldown: 100,
+    standoff: 28.0,
+    target_distance: 22.0,
+    break_distance: 410.0,
+};
+const GRAPPLE_BREAK_FORCE: f64 = 12_000.0;
+const ANCHOR_TOLERANCE: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct HookTuning {
@@ -58,6 +76,50 @@ pub(super) fn prepare(
     }
     let a = BodyId::Actor(hook.owner);
     let from = view.bodies.position(a).ok_or(HookRelease::EndpointGone)?;
+    if let HookPhase::Anchored {
+        point,
+        length,
+        item,
+    } = hook.phase
+    {
+        let distance = separation(from, point);
+        if distance <= tuning.standoff {
+            return Err(HookRelease::Standoff);
+        }
+        let direction = [
+            (point[0] - from[0]) / distance,
+            (point[1] - from[1]) / distance,
+        ];
+        let probe = [
+            point[0] + direction[0] * ANCHOR_TOLERANCE,
+            point[1] + direction[1] * ANCHOR_TOLERANCE,
+        ];
+        let hit = view.start.grapple_contact(from, probe) * (distance + ANCHOR_TOLERANCE);
+        if !hit.is_finite() || hit < distance - ANCHOR_TOLERANCE {
+            return Err(HookRelease::Obstructed);
+        }
+        let length = (length - tuning.pull_speed * TICK_SECONDS).max(tuning.target_distance);
+        hook.phase = HookPhase::Anchored {
+            point,
+            length,
+            item,
+        };
+        return Ok(Some((
+            hook,
+            Tether {
+                a,
+                b: TetherEnd::Anchor {
+                    point,
+                    break_force: GRAPPLE_BREAK_FORCE,
+                },
+                length,
+                stiffness: tuning.stiffness,
+                damping: tuning.damping,
+                max_force: tuning.max_force,
+                break_distance: tuning.break_distance,
+            },
+        )));
+    }
     let HookPhase::Pulling { target, length } = hook.phase else {
         return Ok(None);
     };
@@ -83,7 +145,7 @@ pub(super) fn prepare(
         hook,
         Tether {
             a,
-            b,
+            b: TetherEnd::Body(b),
             length,
             stiffness: tuning.stiffness,
             damping: tuning.damping,
@@ -98,6 +160,49 @@ pub(super) fn sweep(
     view: &ResolveView<'_>,
     mut hook: Hook,
 ) -> Result<Hook, HookRelease> {
+    if let HookPhase::GrappleFlying {
+        position,
+        aim,
+        travelled,
+        item,
+    } = hook.phase
+    {
+        let step = (tuning.speed * TICK_SECONDS).min(tuning.range - travelled);
+        if step <= 0.0 {
+            return Err(HookRelease::Range);
+        }
+        let delta = [cos(aim) * step, sin(aim) * step];
+        let end = [position[0] + delta[0], position[1] + delta[1]];
+        let hit = view.start.grapple_contact(position, end);
+        if hit.is_finite() {
+            let point = [position[0] + delta[0] * hit, position[1] + delta[1] * hit];
+            let from = view
+                .solved
+                .position(BodyId::Actor(hook.owner))
+                .ok_or(HookRelease::EndpointGone)?;
+            let length = separation(from, point);
+            if length > tuning.range {
+                return Err(HookRelease::Range);
+            }
+            hook.phase = HookPhase::Anchored {
+                point,
+                length,
+                item,
+            };
+        } else if travelled + step >= tuning.range {
+            return Err(HookRelease::Range);
+        } else if view.start.tick + 1 >= hook.expires_at {
+            return Err(HookRelease::Expired);
+        } else {
+            hook.phase = HookPhase::GrappleFlying {
+                position: end,
+                aim,
+                travelled: travelled + step,
+                item,
+            };
+        }
+        return Ok(hook);
+    }
     let HookPhase::Flying {
         position,
         direction,

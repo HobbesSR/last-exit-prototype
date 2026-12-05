@@ -9,10 +9,19 @@ use crate::grid::Grid;
 use crate::math::{cos, sin};
 
 use super::hook;
+use super::inventory::TOOL_SLOT;
 use super::motor::{MotorInput, motor, surface_order};
 use super::*;
 
 const HOOK_CAPACITY_CONTEST: u64 = 0x686f_6f6b_0000_0001;
+
+fn drops_tool(input: Input, inventory: &Inventory) -> bool {
+    match input.drop {
+        Some(DropSlot::Slot(slot)) => usize::from(slot) == TOOL_SLOT,
+        Some(DropSlot::Selected) => usize::from(inventory.selected) == TOOL_SLOT,
+        None => false,
+    }
+}
 
 pub struct Movement {
     pub motor: MotorTuning,
@@ -97,7 +106,16 @@ impl Movement {
         let mut active_hooks = 0;
         for (&id, &record) in &state.hooks {
             let owns_hook = state.actors.get(&record.owner).is_some_and(|owner| {
-                owner.presence == Presence::Active && owner.kit == Some(Kit::Hook)
+                owner.presence == Presence::Active
+                    && if record.tool().is_some() {
+                        record.has_tool(owner)
+                            && !inputs
+                                .get(&record.owner)
+                                .copied()
+                                .is_some_and(|input| drops_tool(input, &owner.inventory))
+                    } else {
+                        owner.kit == Some(Kit::Hook)
+                    }
             });
             let change = if !owns_hook {
                 Err(HookRelease::EndpointGone)
@@ -107,7 +125,7 @@ impl Movement {
                 consumed_skill.insert(record.owner);
                 Err(HookRelease::Cancelled)
             } else {
-                hook::prepare(&self.hook, view, record)
+                hook::prepare(self.hook_tuning(record), view, record)
             };
             match change {
                 Ok(update) => {
@@ -149,6 +167,37 @@ impl Movement {
                     .is_some_and(|window| window.contains(tick))
             };
             let mut boosted = status(Status::Boost);
+            if id.kind == ActorKind::Contestant
+                && input.skill
+                && !consumed_skill.contains(&id)
+                && !status(Status::Stun)
+                && !drops_tool(input, &actor.inventory)
+                && let Some(item) = actor.inventory.slots[TOOL_SLOT]
+                && matches!(
+                    item.equipment.kind,
+                    EquipmentKind::Tool {
+                        kind: ToolKind::GrapplingHook
+                    }
+                )
+            {
+                if tick < actor.deadlines.skill_ready_at {
+                    writes.facts.push(Fact::Rejected {
+                        actor: id,
+                        reason: Rejection::SkillCooldown,
+                    });
+                } else {
+                    launches.push(Hook {
+                        owner: id,
+                        expires_at: tick.saturating_add(hook::GRAPPLE.duration),
+                        phase: HookPhase::GrappleFlying {
+                            position,
+                            aim,
+                            travelled: 0.0,
+                            item: item.id,
+                        },
+                    });
+                }
+            }
             if input.skill && id.kind == ActorKind::Gladiator && !consumed_skill.contains(&id) {
                 match actor.kit {
                     Some(Kit::Striker | Kit::Hook) if tick < actor.deadlines.skill_ready_at => {
@@ -225,9 +274,10 @@ impl Movement {
         }
         for (index, launch) in launches.into_iter().enumerate() {
             if index < available {
-                writes
-                    .skill_ready_at
-                    .insert(launch.owner, tick.saturating_add(self.hook.cooldown));
+                writes.skill_ready_at.insert(
+                    launch.owner,
+                    tick.saturating_add(self.hook_tuning(launch).cooldown),
+                );
                 intents.push(MovementIntent::Launch(launch));
             } else {
                 writes.facts.push(Fact::Rejected {
@@ -237,6 +287,14 @@ impl Movement {
             }
         }
         intents
+    }
+
+    fn hook_tuning(&self, hook: Hook) -> &HookTuning {
+        if hook.tool().is_some() {
+            &hook::GRAPPLE
+        } else {
+            &self.hook
+        }
     }
 
     pub fn resolve_into<C, P>(
@@ -250,9 +308,15 @@ impl Movement {
             .extend(view.solved.contacts.iter().copied().map(Fact::Contact));
         for (&id, &record) in &view.start.state.hooks {
             let result = match record.phase {
-                HookPhase::Flying { .. } => hook::sweep(&self.hook, view, record),
+                HookPhase::Flying { .. } | HookPhase::GrappleFlying { .. } => {
+                    hook::sweep(self.hook_tuning(record), view, record)
+                }
                 HookPhase::Pulling { .. } if view.solved.tether_broke(id) => {
                     Err(HookRelease::Separation)
+                }
+                HookPhase::Anchored { item, .. } if view.solved.tether_broke(id) => {
+                    effects.snapped_tools.insert(record.owner, item);
+                    Err(HookRelease::Snapped)
                 }
                 _ => continue,
             };
@@ -282,7 +346,7 @@ impl Movement {
                     effects.facts.push(Fact::HookFired {
                         owner: launch.owner,
                     });
-                    match hook::sweep(&self.hook, view, launch) {
+                    match hook::sweep(self.hook_tuning(launch), view, launch) {
                         Ok(next) => {
                             effects.new_hooks.insert(launch.owner, next);
                             attached(&mut effects.facts, next);

@@ -65,6 +65,7 @@ function equipmentFields(e: Equipment): Pick<InventoryItem, 'kind'> & Record<str
   switch (e.kind.kind) {
     case 'firearm': return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
     case 'cell': return { kind: 'cell', charge: e.kind.charge, ...quality };
+    case 'tool': return { kind: 'tool', tool: e.kind.tool, ...quality };
     case 'stack': return { kind: e.kind.utility === 'medkit' ? 'med' : 'shield', count: e.kind.count, ...quality };
   }
 }

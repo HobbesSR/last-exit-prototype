@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
+import { createGame, disposePhysics, setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { initCore } from '../shared/core.ts';
 import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, expandWeaponTemplate, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
@@ -97,6 +97,38 @@ test('a contestant opens a container through the match: the frames record it and
   setInput(s, a.id, { seq: 2, interact: true });
   step(s);
   assert.deepEqual(stateOf(s).containers, [{ opened: true }, { opened: false }]);
+});
+
+test('an opt-in container hook equips in the Q slot, reels toward a wall and cancels on Q', async t => {
+  const site = { ...container('tool-case', 160, 200, 'starred-case'), table: 'general', labels: ['tool'] };
+  const map = arena([site]);
+  map.obstacles.push({ id: 'hook-wall', x: 300, y: 120, w: 24, h: 160 });
+  const s = await createGame(17, map, {
+    ...contentById('content-tools-1'), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false,
+  });
+  t.after(() => disposePhysics(s));
+  for (const p of s.players) { p.bot = false; p.input = {}; }
+  const [a] = s.players;
+  let seq = 0;
+  const input = command => { setInput(s, a.id, { seq: ++seq, ...command }); step(s); };
+  const current = () => stateOf(s).players[0];
+
+  input({ interact: true });
+  assert.equal(stateOf(s).items[0]?.tool, 'grappling-hook');
+  for (let i = 0; i < 8 && !current().inventory[4]; i++) input({ x: 1, aim: 0 });
+  assert.equal(current().inventory[4]?.tool, 'grappling-hook');
+  input({ skill: true, aim: 0 });
+  assert.ok(snapshot(s).hookFlights?.length);
+  for (let i = 0; i < 6 && !snapshot(s).hookFlights?.[0]?.anchored; i++) input({});
+  assert.equal(snapshot(s).hookFlights?.[0]?.anchored, true);
+  const origin = current().x;
+  for (let i = 0; i < 5; i++) input({});
+  assert.ok(current().x > origin + 2);
+  input({ skill: true });
+  assert.equal(snapshot(s).hookFlights?.length, 0);
+  assert.equal(current().inventory[4]?.tool, 'grappling-hook');
+  input({ skill: true });
+  assert.equal(snapshot(s).hookFlights?.length, 0, 'cancelling does not reset cooldown');
 });
 
 test('an opt-in weapon definition rolls to its model and tier with its own starting ammo', async t => {

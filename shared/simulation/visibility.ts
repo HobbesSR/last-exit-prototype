@@ -217,8 +217,10 @@ function tetherState(frame: Snapshot, viewer: Player<ItemKey> & { playerIdx: Pla
   if (frame.physics) return { predictionTethered: frame.physics.world.constraints.some(c => c.a === `actor:${viewer.id}` || c.b === `actor:${viewer.id}`),
     ...(frame.physics.hooks ? { hookActive: frame.physics.hooks.some(hook => hook.caster === viewer.id) } : {}) };
   const tethers = frame.tethers ?? [];
-  return { predictionTethered: own !== undefined && tethers.some(t => t.a === own || t.b === own),
-    hookActive: (frame.hookFlights ?? []).some(hook => hook.casterIdx === viewer.playerIdx) || (own !== undefined && tethers.some(t => t.a === own)) };
+  const flights = frame.hookFlights ?? [];
+  return { predictionTethered: flights.some(hook => hook.anchored && hook.casterIdx === viewer.playerIdx)
+      || (own !== undefined && tethers.some(t => t.a === own || t.b === own)),
+    hookActive: flights.some(hook => hook.casterIdx === viewer.playerIdx) || (own !== undefined && tethers.some(t => t.a === own)) };
 }
 /** What a frame's physics presentation holds: the old world's capture, or the new tick's, which has no private `physics`. */
 export type FramePresentation = Omit<PhysicsPresentation, 'physics'> & { physics?: PhysicsPresentation['physics'] };
