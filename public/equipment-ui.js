@@ -11,7 +11,9 @@ const paths = {
   med: 'M8 3h8v5h5v8h-5v5H8v-5H3V8h5z',
   shield: 'M12 2l9 4v7c0 4-5 8-9 10-4-2-9-6-9-10V6z',
   cell: 'M9 2h6v3H9z M6 5h12v17H6z M13 8l-4 6h4l-2 5',
-  tool: 'M12 2v10 M5 9v4a7 7 0 0 0 14 0V9 M2 9h6 M16 9h6',
+};
+const tools = {
+  'grappling-hook': { name: 'Grappling hook', path: 'M12 2v10 M5 9v4a7 7 0 0 0 14 0V9 M2 9h6 M16 9h6' },
 };
 /**
  * How a slot reads. `presentation` is the displayed match's content descriptor (shipped content when left
@@ -20,15 +22,16 @@ const paths = {
  */
 export function slotPresentation(item, presentation = SHIPPED_PRESENTATION) {
   if (!item) return { name: 'Empty', glyph: '', count: '', key: 'empty' };
-  const kind = item.weaponType || item.kind;
+  const kind = item.kind === 'tool' ? item.tool || 'tool' : item.weaponType || item.kind;
   const artKind = canonicalWeaponType(kind);
   const weapons = presentation?.weapons;
   const weapon = item.kind === 'weapon' ? weapons?.find(w => w.id === artKind) ?? weapons?.find(w => canonicalWeaponType(w.id) === artKind) : undefined;
-  const name = item.kind === 'weapon' ? weapon?.name || kind : { med: 'Medkit', shield: 'Shield', cell: 'Power cell', tool: 'Grappling hook' }[kind] || kind;
+  const name = item.kind === 'weapon' ? weapon?.name || kind
+    : item.kind === 'tool' ? tools[kind]?.name || (kind === 'tool' ? 'Tool' : kind) : { med: 'Medkit', shield: 'Shield', cell: 'Power cell' }[kind] || kind;
   const count = item.kind === 'weapon' ? String(item.ammo ?? weapon?.ammo ?? UNAVAILABLE)
     : item.kind === 'cell' ? String(item.charge) : item.kind === 'tool' ? '' : String(item.count);
   const art = pickupArt(item);
-  const path = Object.hasOwn(paths, artKind) ? paths[artKind] : paths.cell;
+  const path = (item.kind === 'tool' ? tools[kind]?.path : Object.hasOwn(paths, artKind) ? paths[artKind] : undefined) || paths.cell;
   const glyph = art ? `<img class="slot-art" alt="" draggable="false" src="${art.url}">`
     : `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${path}"/></svg>`;
   const tier = weaponTier(item);

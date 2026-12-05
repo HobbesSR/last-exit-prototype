@@ -273,7 +273,7 @@ Default content has four ordinary slots and an empty dedicated tool slot, inheri
 
 ### Experimental grappling hook (#1582)
 
-`content-tools-1` adds the grappling hook as a tier-4 tool to starred-case rolls in live maps. It starts on the ground when the case opens and pickup fills the dedicated Q slot. With that slot occupied, drop the held tool before picking up another. The tool can be dragged from the Q slot into the arena to drop it.
+`content-tools-1` adds the grappling hook as a tier-4 tool to starred-case rolls in live maps. It starts on the ground when the case opens. Pickup fills the dedicated Q slot and preserves the current selection. With the Q slot occupied, drop the held tool before picking up another. The tool can be dragged from the Q slot into the arena to drop it.
 
 Q fires in the aimed direction. Flight can attach to static geometry or a closed gate, then reels the contestant toward that point with a bounded rope force. Q again cancels flight or the pull. The rope releases near the anchor, when the anchor is lost or blocked, on timeout, or on relocation or loss of the holder or item. A solver break from excessive tension or separation consumes the hook. There is a five-second cooldown from launch, including misses. The range (360 units), standoff (28 units), maximum force (8,000), tension threshold (12,000), and other tuning are playtest stand-ins. The first slice supports human activation. Start the Node room host with `LAST_EXIT_CONTENT=content-tools-1` to opt in.
 

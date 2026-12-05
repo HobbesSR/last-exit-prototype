@@ -158,6 +158,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
   const lootSites = built.regions.flatMap(r => r.loot);
   const catalogue = itemCatalogue(content);
+  const hasTool = catalogue.some(item => item.kind === 'tool');
   const containers: Container[] = [];
   for (const [i, spot] of context.spots.entries()) {
     const site = lootSites[i]!;
@@ -165,7 +166,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     const labels = [...(site.labels ?? [])];
     const table = site.table as LootTableName;
     if (site.kind !== undefined) {
-      if (site.kind === 'starred-case' && content.itemIds?.includes('grappling-hook') && !labels.includes('tool')) labels.push('tool');
+      if (site.kind === 'starred-case' && hasTool && !labels.includes('tool')) labels.push('tool');
       // Builders reserved the kind's authored footprint, not the body (#1535); a body that outgrew it needs a new footprint.
       const { hx, hy } = CONTAINER_BODIES[site.kind], footprint = CONTAINER_FOOTPRINTS[site.kind];
       if (hx > footprint.hx || hy > footprint.hy) throw new Error(`Live container ${id}: the ${site.kind} body (${hx} by ${hy}) is larger than its footprint (${footprint.hx} by ${footprint.hy}).`);

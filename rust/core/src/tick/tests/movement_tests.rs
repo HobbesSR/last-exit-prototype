@@ -8,6 +8,97 @@ fn skill() -> Input {
     }
 }
 
+fn anchored_grapple() -> Scenario {
+    let mut scenario = Scenario::default();
+    let mut owner = actor(Presence::Active);
+    let id = ItemId(40);
+    owner.inventory.slots[inventory::TOOL_SLOT] = Some(CarriedItem {
+        id,
+        lineage: id,
+        equipment: Equipment {
+            kind: EquipmentKind::Tool {
+                kind: ToolKind::GrapplingHook,
+            },
+            quality: 1,
+        },
+    });
+    scenario.state.actors.insert(A, owner);
+    scenario.body(BodyId::Actor(A), body(0.0));
+    let mut wall = body(100.0);
+    wall.params.kind = KIND_STATIC;
+    scenario.body(BodyId::Geometry(7), wall);
+    scenario.state.hooks.insert(
+        HookId(10),
+        Hook {
+            owner: A,
+            expires_at: 60,
+            phase: HookPhase::Anchored {
+                point: [99.0, 0.0],
+                length: 22.0,
+                item: id,
+            },
+        },
+    );
+    scenario
+}
+
+#[test]
+fn excessive_anchored_tension_snaps_and_consumes_the_equipped_tool() {
+    let mut game = anchored_grapple().start(4217, 10);
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(
+        has(
+            &tick,
+            Fact::HookReleased {
+                owner: A,
+                reason: HookRelease::Snapped
+            }
+        ),
+        "{:?}",
+        tick.changes.events
+    );
+    assert!(game.state().hooks.is_empty());
+    assert!(game.state().actors[&A].inventory.slots[inventory::TOOL_SLOT].is_none());
+    assert!(!game.state().items.contains_key(&ItemId(40)));
+}
+
+#[test]
+fn dropping_an_equipped_tool_during_a_pull_releases_the_rope_and_preserves_the_item() {
+    let mut game = anchored_grapple().start(4217, 10);
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            drop: Some(DropSlot::Slot(inventory::TOOL_SLOT as u8)),
+            ..Input::default()
+        },
+    );
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(has(
+        &tick,
+        Fact::HookReleased {
+            owner: A,
+            reason: HookRelease::EndpointGone
+        }
+    ));
+    assert!(game.state().hooks.is_empty());
+    assert!(game.state().actors[&A].inventory.slots[inventory::TOOL_SLOT].is_none());
+    let item = game.state().items[&ItemId(40)];
+    assert_eq!(item.lineage, Some(ItemId(40)));
+    assert_eq!(
+        item.loot,
+        Loot::Equipment(Equipment {
+            kind: EquipmentKind::Tool {
+                kind: ToolKind::GrapplingHook
+            },
+            quality: 1,
+        })
+    );
+    assert!(game.position(BodyId::Item(ItemId(40))).is_some());
+}
+
 fn fight(target_x: f64) -> Scenario {
     let mut scenario = Scenario::default();
     let mut caster = actor(Presence::Active);

@@ -25,6 +25,8 @@ pub const DT: f64 = 0.0125;
 /// Values per entry in each section of the step input written by `Bodies`.
 pub const DYNAMIC_STRIDE: usize = 5;
 pub const PUSH_STRIDE: usize = 3;
+/// An anchored rope uses -1 for body B, puts its break-force threshold in the spring rest-length
+/// field (`row[4]`), and stores the world anchor in the B offset fields (`row[11..13]`).
 pub const CONSTRAINT_STRIDE: usize = 13;
 /// Values per output event.
 pub const EVENT_STRIDE: usize = 4;
@@ -273,20 +275,21 @@ fn shape(kind: u32, a: f64, b: f64, vertices: &[f64]) -> Option<ColliderBuilder>
 type Anchor = (f64, f64, f64, f64);
 
 /// Compute the spring or rope constraint force for one constraint row of the step's input:
-/// returns the bounded force `(fx, fy)` on the first body in world units and the distance between anchors.
-fn constraint_force(row: &[f64], a: Anchor, b: Anchor) -> (f64, f64, f64) {
+/// Returns the bounded force `(fx, fy)` on the first body in world units, distance between anchors,
+/// and signed force along the constraint before limiting it.
+fn constraint_force(row: &[f64], a: Anchor, b: Anchor) -> (f64, f64, f64, f64) {
     let (rope, max_distance, rest_length, stiffness, damping, max_force) =
         (row[2] == 1.0, row[3], row[4], row[5], row[6], row[7]);
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let distance = math::hypot(dx, dy);
     if distance == 0.0 {
-        return (0.0, 0.0, distance);
+        return (0.0, 0.0, distance, 0.0);
     }
     let (nx, ny) = (dx / distance, dy / distance);
     let length = if rope { max_distance } else { rest_length };
     let stretch = distance - length;
     if rope && stretch <= 0.0 {
-        return (0.0, 0.0, distance);
+        return (0.0, 0.0, distance, 0.0);
     }
     let relative_speed = (b.2 - a.2) * nx + (b.3 - a.3) * ny;
     let raw = stiffness * stretch + damping * relative_speed;
@@ -295,7 +298,7 @@ fn constraint_force(row: &[f64], a: Anchor, b: Anchor) -> (f64, f64, f64) {
     } else {
         (-max_force).max(max_force.min(raw))
     };
-    (nx * magnitude, ny * magnitude, distance)
+    (nx * magnitude, ny * magnitude, distance, raw)
 }
 
 /// What `add_body` needs beyond the shape, in world units: pose, velocity, material, damping
@@ -793,15 +796,9 @@ impl World {
             } else {
                 self.anchor(b.unwrap(), row[11], row[12])
             };
-            let (fx, fy, distance) = constraint_force(row, pa, pb);
-            let anchor_breaks = if anchored && row[2] == 1.0 && distance > row[3] {
-                let (dx, dy) = (pb.0 - pa.0, pb.1 - pa.1);
-                let relative_speed = (pb.2 - pa.2) * dx / distance + (pb.3 - pa.3) * dy / distance;
-                let uncapped_tension = row[5] * (distance - row[3]) + row[6] * relative_speed;
-                uncapped_tension.max(0.0) > row[4]
-            } else {
-                false
-            };
+            let (fx, fy, distance, raw_force) = constraint_force(row, pa, pb);
+            let anchor_breaks =
+                anchored && row[2] == 1.0 && distance > row[3] && raw_force.max(0.0) > row[4];
             if (!row[8].is_nan() && distance > row[8]) || anchor_breaks {
                 broken[index] = true;
                 self.wake(a);
@@ -1173,10 +1170,13 @@ mod tests {
         let spring = [0.0, 1.0, 0.0, 10.0, 10.0, 2000.0, 60.0, 500.0];
         assert_eq!(
             constraint_force(&spring, at(0.0), at(30.0)),
-            (500.0, 0.0, 30.0)
+            (500.0, 0.0, 30.0, 40_000.0)
         );
         let rope = [0.0, 1.0, 1.0, 40.0, 0.0, 2000.0, 60.0, 500.0];
-        assert_eq!(constraint_force(&rope, at(0.0), at(30.0)), (0.0, 0.0, 30.0));
+        assert_eq!(
+            constraint_force(&rope, at(0.0), at(30.0)),
+            (0.0, 0.0, 30.0, 0.0)
+        );
     }
 
     #[test]

@@ -121,6 +121,7 @@ fn grappling_hook_uses_only_the_dedicated_slot() {
     );
     assert!(inventory.take(ItemId(1), ItemId(1), hook, &rules).is_some());
     assert_eq!(inventory.slots[4].unwrap().id, ItemId(1));
+    assert_eq!(inventory.selected, 0);
     assert!(inventory.take(ItemId(2), ItemId(2), hook, &rules).is_none());
     inventory.remove(4);
     assert!(inventory.take(ItemId(2), ItemId(2), hook, &rules).is_some());

@@ -401,9 +401,10 @@ impl Inventory {
     }
 
     fn insert(&mut self, slot: usize, id: ItemId, lineage: ItemId, equipment: Equipment) {
-        let select = self.selected_item().is_none()
-            || matches!(equipment.kind, EquipmentKind::Firearm { .. })
-                && self.selected_weapon().is_none();
+        let select = !matches!(equipment.kind, EquipmentKind::Tool { .. })
+            && (self.selected_item().is_none()
+                || matches!(equipment.kind, EquipmentKind::Firearm { .. })
+                    && self.selected_weapon().is_none());
         self.slots[slot] = Some(CarriedItem {
             id,
             lineage,
