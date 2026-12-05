@@ -15,6 +15,7 @@ const paths = {
 const tools = {
   'shield-projector': { name: 'Shield projector', path: 'M12 2l8 4v6c0 4-4 7-8 10-4-3-8-6-8-10V6z M8 12h8 M12 8v8 M3 3l3 3 M21 3l-3 3' },
   'stun-pulse': { name: 'Stun pulse', path: 'M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2 M13 7l-4 6h4l-2 4' },
+  dash: { name: 'Dash', path: 'M4 12h12 M12 7l5 5-5 5 M2 8h6 M2 16h6' },
   'grappling-hook': { name: 'Grappling hook', path: 'M12 2v10 M5 9v4a7 7 0 0 0 14 0V9 M2 9h6 M16 9h6' },
 };
 /**

@@ -14,6 +14,10 @@ use super::motor::{MotorInput, motor, surface_order};
 use super::*;
 
 const HOOK_CAPACITY_CONTEST: u64 = 0x686f_6f6b_0000_0001;
+pub const DASH_DURATION: Tick = 4;
+pub const DASH_COOLDOWN: Tick = 120;
+pub const DASH_SPEED: f64 = 600.0;
+const DASH_ACCEL: f64 = 48_000.0;
 
 fn drops_tool(input: Input, inventory: &Inventory) -> bool {
     match input.drop {
@@ -55,6 +59,7 @@ impl Default for Movement {
 #[derive(Clone, Copy, Debug)]
 pub enum MovementIntent {
     Boost(ActorId),
+    Dash(ActorId),
     Launch(Hook),
     Release { owner: ActorId, reason: HookRelease },
 }
@@ -167,36 +172,69 @@ impl Movement {
                     .is_some_and(|window| window.contains(tick))
             };
             let mut boosted = status(Status::Boost);
+            let stunned = status(Status::Stun);
+            let mut active_dash = if stunned {
+                None
+            } else {
+                actor.dash.filter(|dash| dash.window.contains(tick))
+            };
             if id.kind == ActorKind::Contestant
                 && input.skill
                 && !consumed_skill.contains(&id)
-                && !status(Status::Stun)
+                && !stunned
                 && !drops_tool(input, &actor.inventory)
                 && let Some(item) = actor.inventory.slots[TOOL_SLOT]
-                && matches!(
-                    item.equipment.kind,
-                    EquipmentKind::Tool {
-                        kind: ToolKind::GrapplingHook
-                    }
-                )
             {
-                if tick < actor.deadlines.skill_ready_at {
-                    writes.facts.push(Fact::Rejected {
-                        actor: id,
-                        reason: Rejection::SkillCooldown,
-                    });
-                } else {
-                    launches.push(Hook {
-                        owner: id,
-                        expires_at: tick.saturating_add(hook::GRAPPLE.duration),
-                        phase: HookPhase::GrappleFlying {
-                            position,
-                            aim,
-                            travelled: 0.0,
-                            item: item.id,
-                        },
-                    });
+                match item.equipment.kind {
+                    EquipmentKind::Tool {
+                        kind: ToolKind::GrapplingHook,
+                    } => {
+                        if tick < actor.deadlines.skill_ready_at {
+                            writes.facts.push(Fact::Rejected {
+                                actor: id,
+                                reason: Rejection::SkillCooldown,
+                            });
+                        } else {
+                            launches.push(Hook {
+                                owner: id,
+                                expires_at: tick.saturating_add(hook::GRAPPLE.duration),
+                                phase: HookPhase::GrappleFlying {
+                                    position,
+                                    aim,
+                                    travelled: 0.0,
+                                    item: item.id,
+                                },
+                            });
+                        }
+                    }
+                    EquipmentKind::Tool {
+                        kind: ToolKind::Dash,
+                    } => {
+                        if tick < actor.deadlines.skill_ready_at {
+                            writes.facts.push(Fact::Rejected {
+                                actor: id,
+                                reason: Rejection::SkillCooldown,
+                            });
+                        } else {
+                            let dash = Dash {
+                                window: Window {
+                                    active_from: tick,
+                                    expires_at: tick.saturating_add(DASH_DURATION),
+                                },
+                                aim,
+                            };
+                            writes
+                                .skill_ready_at
+                                .insert(id, tick.saturating_add(DASH_COOLDOWN));
+                            writes.dashes.insert(id, Some(dash));
+                            active_dash = Some(dash);
+                            intents.push(MovementIntent::Dash(id));
+                        }
+                    }
+                    _ => {}
                 }
+            } else if actor.dash.is_some() && active_dash.is_none() {
+                writes.dashes.insert(id, None);
             }
             if input.skill && id.kind == ActorKind::Gladiator && !consumed_skill.contains(&id) {
                 match actor.kit {
@@ -240,21 +278,28 @@ impl Movement {
             }
             writes.motors.insert(
                 body,
-                motor(
-                    &self.motor,
-                    self.surface_index
-                        .at(position[0], position[1])
-                        .into_iter()
-                        .map(|i| &self.surfaces[i as usize]),
-                    MotorInput {
-                        kind: id.kind,
-                        position,
-                        axes: input.movement,
-                        boosted,
-                        stunned: status(Status::Stun),
-                        sneak,
-                    },
-                ),
+                if let Some(dash) = active_dash {
+                    Motor {
+                        velocity: [cos(dash.aim) * DASH_SPEED, sin(dash.aim) * DASH_SPEED],
+                        acceleration: DASH_ACCEL,
+                    }
+                } else {
+                    motor(
+                        &self.motor,
+                        self.surface_index
+                            .at(position[0], position[1])
+                            .into_iter()
+                            .map(|i| &self.surfaces[i as usize]),
+                        MotorInput {
+                            kind: id.kind,
+                            position,
+                            axes: input.movement,
+                            boosted,
+                            stunned,
+                            sneak,
+                        },
+                    )
+                },
             );
         }
 
@@ -339,6 +384,7 @@ impl Movement {
         for intent in intents {
             match intent {
                 MovementIntent::Boost(actor) => effects.facts.push(Fact::Boosted { actor }),
+                MovementIntent::Dash(actor) => effects.facts.push(Fact::Dashed { actor }),
                 MovementIntent::Release { owner, reason } => {
                     effects.facts.push(Fact::HookReleased { owner, reason })
                 }

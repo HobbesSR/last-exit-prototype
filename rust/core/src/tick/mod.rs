@@ -126,6 +126,7 @@ pub struct Intake {
     pub aim: BTreeMap<ActorId, f64>,
     pub sneak: BTreeMap<ActorId, bool>,
     pub boosts: BTreeMap<ActorId, Window>,
+    pub dashes: BTreeMap<ActorId, Option<Dash>>,
     pub skill_ready_at: BTreeMap<ActorId, Tick>,
     pub weapon_ready_at: BTreeMap<ActorId, Tick>,
     pub inventories: BTreeMap<ActorId, Inventory>,
@@ -703,6 +704,11 @@ impl Match {
         for (id, window) in writes.boosts {
             if let Some(actor) = self.state.actors.get_mut(&id) {
                 actor.statuses.insert(Status::Boost, window);
+            }
+        }
+        for (id, dash) in writes.dashes {
+            if let Some(actor) = self.state.actors.get_mut(&id) {
+                actor.dash = dash;
             }
         }
         for (id, ready_at) in writes.skill_ready_at {

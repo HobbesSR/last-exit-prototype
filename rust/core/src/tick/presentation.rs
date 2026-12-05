@@ -35,6 +35,7 @@ pub enum EffectKind {
     Charge,
     Grapple,
     StunPulse,
+    Dash,
 }
 
 /// Radii for the visual effects derived from match events.
@@ -47,6 +48,7 @@ const LOOT: f64 = 30.0;
 const RAIL: f64 = 60.0;
 const CHARGE: f64 = 70.0;
 const GRAPPLE: f64 = 35.0;
+const DASH: f64 = 42.0;
 
 /// One effect a tick made: the event it presents (its index in T's events), its kind, where it
 /// is drawn and how far it reaches, and the first tick it is no longer drawn.
@@ -207,6 +209,7 @@ impl Presentation {
                 actor(id),
                 super::items::STUN_PULSE_RADIUS,
             ),
+            Fact::Dashed { actor: id } => (EffectKind::Dash, actor(id), DASH),
             _ => return None,
         })
     }
@@ -228,6 +231,7 @@ impl EffectKind {
             Self::Charge,
             Self::Grapple,
             Self::StunPulse,
+            Self::Dash,
         ]
         .get(code as usize)
         .copied()

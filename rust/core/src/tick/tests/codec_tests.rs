@@ -87,7 +87,7 @@ fn full_actor() -> Actor {
             carried(
                 9,
                 EquipmentKind::Tool {
-                    kind: ToolKind::StunPulse,
+                    kind: ToolKind::Dash,
                 },
             ),
         ],
@@ -100,6 +100,13 @@ fn full_actor() -> Actor {
             ready_at: 90,
         }),
     };
+    full.dash = Some(Dash {
+        window: Window {
+            active_from: 100,
+            expires_at: 104,
+        },
+        aim: 0.75,
+    });
     full.channel = Some(Channel {
         target: ChannelTarget::Exit(1),
         cell: ItemId(5),
@@ -518,6 +525,7 @@ fn every_fact() -> Vec<Fact> {
             actor: A,
             cell: ItemId(5),
         },
+        Fact::Dashed { actor: A },
         Fact::SpecterScanned { actor: B },
         Fact::HookFired { owner: B },
         Fact::HookAttached {

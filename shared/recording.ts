@@ -35,8 +35,9 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * adds cumulative `bleedDrained` and `hitDamaged` to the core's state and a player's stored record. Schema 38 (#1582)
  * adds contestant tool identity to item records and anchored grapple endpoints to stored frames. Schema 39 (#1585)
  * adds projector state and battery capacities. Schema 40 (#1586) adds the stun pulse tool, ring and charge-spend event.
+ * Schema 41 (#1587) adds the contestant dash tool, dash state in actor rows and dash effect.
  */
-export const SCHEMA = 40;
+export const SCHEMA = 41;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**
