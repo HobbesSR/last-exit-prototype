@@ -1629,3 +1629,84 @@ fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
         "past the guard"
     );
 }
+
+#[test]
+fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stacks() {
+    let tuning = |spawn_count| ThrowableTuning {
+        stack_capacity: 3,
+        spawn_count,
+        cooldown: 30,
+        speed: 24.0,
+        life: 18,
+        blast_radius: 120.0,
+        damage: 50.0,
+        impulse: 300.0,
+        actor_impulse_limit: 600.0,
+        stun_ticks: 0,
+        silent: false,
+    };
+    let grenade_def = |spawn_count| ItemDefinition {
+        tier: 4,
+        labels: vec!["tool".into(), "throwable".into()],
+        tuning: ItemTuning::Tool(Some(tuning(spawn_count))),
+    };
+
+    // Catalogue decode refuses spawn_count > stack_capacity.
+    let mut bad_spawn = sample_setup();
+    bad_spawn
+        .combat
+        .items
+        .catalogue
+        .insert("explosive-grenade".into(), grenade_def(4));
+    assert_eq!(
+        Setup::decode(&bad_spawn.encode()).err().map(|e| e.what),
+        Some("invalid throwable tuning")
+    );
+
+    // Opening validation permits oversized ground stacks (> stack_capacity).
+    let mut ground_oversized = sample_setup();
+    ground_oversized
+        .combat
+        .items
+        .catalogue
+        .insert("explosive-grenade".into(), grenade_def(2));
+    ground_oversized.state.items.insert(
+        ItemId(99),
+        item(
+            99,
+            Loot::Equipment(equipment(EquipmentKind::Tool {
+                kind: ToolKind::ExplosiveGrenade,
+                count: 4,
+            })),
+        ),
+    );
+    assert!(Setup::decode(&ground_oversized.encode()).is_ok());
+
+    // Opening validation still refuses carried Q-slot stacks exceeding stack_capacity.
+    let mut carried_oversized = sample_setup();
+    carried_oversized
+        .combat
+        .items
+        .catalogue
+        .insert("explosive-grenade".into(), grenade_def(2));
+    carried_oversized.combat.items.dedicated_tool_slot = true;
+    carried_oversized
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .inventory
+        .slots[inventory::TOOL_SLOT] = carried(
+        77,
+        EquipmentKind::Tool {
+            kind: ToolKind::ExplosiveGrenade,
+            count: 4,
+        },
+    );
+    assert_eq!(
+        Setup::decode(&carried_oversized.encode())
+            .err()
+            .map(|e| e.what),
+        Some("opening equipment has no matching item definition")
+    );
+}

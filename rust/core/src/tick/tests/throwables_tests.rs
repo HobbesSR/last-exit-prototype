@@ -593,3 +593,70 @@ fn dropping_throwable_stack_scatters_single_units_that_restack_on_pickup() {
         .collect();
     assert_eq!(stars.len(), 3, "dropping a 3-stack scatters 3 single units");
 }
+
+#[test]
+fn oversized_ground_throwable_splits_with_distinct_id_and_preserved_lineage() {
+    let rules = combat();
+    let mut inv = Inventory::default();
+    let split = inv
+        .take(
+            ItemId(20),
+            ItemId(7),
+            tool_item(ToolKind::ExplosiveGrenade, 4),
+            &rules.items,
+        )
+        .expect("empty Q takes capacity from oversized ground stack");
+    assert_eq!(split.count, 3);
+    assert_eq!(split.split_slots, vec![inventory::TOOL_SLOT]);
+    assert_eq!(
+        split.remaining,
+        Some(tool_item(ToolKind::ExplosiveGrenade, 1))
+    );
+
+    let mut scenario = Scenario::default();
+    scenario.state.actors.insert(A, actor(Presence::Active));
+    scenario.body(BodyId::Actor(A), body(0.0));
+    scenario.state.items.insert(
+        ItemId(20),
+        GroundItem {
+            building: None,
+            loot: tool_item(ToolKind::ExplosiveGrenade, 4),
+            lineage: Some(ItemId(7)),
+            unplaced_at: Some([10.0, 0.0]),
+            dropped_by: None,
+            pickup_ready_at: 0,
+        },
+    );
+    let mut game = scenario.start(1, 200);
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            interact: true,
+            target: Some(Target::Item(ItemId(20))),
+            ..Input::default()
+        },
+    );
+    game.step(&rules).unwrap();
+
+    let carried = game.state().actors[&A].inventory.slots[inventory::TOOL_SLOT]
+        .expect("oversized ground stack fills Q");
+    assert_ne!(carried.id, ItemId(20), "split Q stack gets a fresh ItemId");
+    assert_eq!(carried.lineage, ItemId(7), "split preserves lineage");
+    assert_eq!(
+        carried.equipment.kind,
+        EquipmentKind::Tool {
+            kind: ToolKind::ExplosiveGrenade,
+            count: 3,
+        }
+    );
+    let remaining = game
+        .state()
+        .items
+        .get(&ItemId(20))
+        .expect("remainder stays on the ground under its original ItemId");
+    assert_eq!(remaining.lineage, Some(ItemId(7)));
+    assert_eq!(remaining.loot, tool_item(ToolKind::ExplosiveGrenade, 1));
+}

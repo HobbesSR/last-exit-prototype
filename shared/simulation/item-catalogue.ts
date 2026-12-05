@@ -155,6 +155,12 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
       weaponTiers.add(key);
       return resolveWeapon(content, item);
     }
+    if (item.kind === 'tool' && item.throwable) {
+      const { stackCapacity, spawnCount, speed, life } = item.throwable;
+      if (stackCapacity < 1 || spawnCount < 1 || spawnCount > stackCapacity || speed <= 0 || life < 1) {
+        throw new RangeError(`Item ${id} has invalid throwable tuning`);
+      }
+    }
     return item;
   });
 }

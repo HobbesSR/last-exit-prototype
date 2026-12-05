@@ -2,7 +2,7 @@
 
 use crate::math::hypot;
 
-use super::combat::{extend, hit};
+use super::combat::{Blast, extend, hit, resolve_blast};
 use super::sweep::first_actor_contact;
 use super::{
     ActorId, BodyId, DamageKind, Effects, Entity, Fact, ItemCatalogue, Lifecycle, Presence,
@@ -76,42 +76,29 @@ fn sweep_grenade<C, P>(
         }
     }
     if tuning.damage > 0.0 || tuning.impulse > 0.0 {
-        for body in view.solved.bodies() {
-            let at = view.solved.position(body).expect("solved body");
-            let range = hypot(at[0] - origin[0], at[1] - origin[1]);
-            if range > tuning.blast_radius || !sight.line_clear(origin, at) {
-                continue;
-            }
-            if let BodyId::Actor(target) = body {
-                if !view.start.state.active(target) {
-                    continue;
-                }
+        resolve_blast(
+            view.start.state,
+            &view.solved,
+            &sight,
+            effects,
+            Blast {
+                origin,
+                radius: tuning.blast_radius,
+                inclusive: true,
+                impulse: tuning.impulse,
+                actor_impulse_limit: tuning.actor_impulse_limit,
+            },
+            |effects, actor| {
                 if tuning.damage > 0.0 {
                     hit(
                         effects,
                         projectile.source,
-                        target,
+                        actor,
                         &[(DamageKind::Direct, tuning.damage)],
                     );
                 }
-            }
-            if tuning.impulse > 0.0 {
-                let mut magnitude = tuning.impulse * (1.0 - range / tuning.blast_radius);
-                if matches!(body, BodyId::Actor(_)) {
-                    magnitude = magnitude.min(tuning.actor_impulse_limit);
-                }
-                if magnitude > 0.0 {
-                    let [dx, dy] = if range == 0.0 {
-                        [1.0, 0.0]
-                    } else {
-                        [(at[0] - origin[0]) / range, (at[1] - origin[1]) / range]
-                    };
-                    effects
-                        .impulses
-                        .push((body, [dx * magnitude, dy * magnitude]));
-                }
-            }
-        }
+            },
+        );
     }
     None
 }

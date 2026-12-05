@@ -3,7 +3,7 @@
 use crate::grid::Grid;
 use crate::math::{atan2, cos, hypot, js_round, sin};
 
-use super::combat::{extend, hit};
+use super::combat::{Blast, extend, hit, resolve_blast};
 use super::*;
 
 const WALL_INTERVAL: Tick = 5;
@@ -275,36 +275,27 @@ impl MineTuning {
             return false;
         }
         effects.facts.push(Fact::MineExploded { trap: id });
-        for body in targets.solved.bodies() {
-            let at = targets.solved.position(body).expect("solved body");
-            let range = distance(origin, at);
-            if range >= self.blast || !targets.sight.line_clear(origin, at) {
-                continue;
-            }
-            let mut magnitude = self.world_impulse * (1.0 - range / self.blast);
-            if let BodyId::Actor(actor) = body {
-                if !targets.start.state.active(actor) {
-                    continue;
-                }
+        resolve_blast(
+            targets.start.state,
+            &targets.solved,
+            &targets.sight,
+            effects,
+            Blast {
+                origin,
+                radius: self.blast,
+                inclusive: false,
+                impulse: self.world_impulse,
+                actor_impulse_limit: self.actor_impulse_limit,
+            },
+            |effects, actor| {
                 hit(
                     effects,
                     Entity::Trap(id),
                     actor,
                     &[(DamageKind::Direct, self.damage)],
                 );
-                magnitude = magnitude.min(self.actor_impulse_limit);
-            }
-            if magnitude > 0.0 {
-                let [dx, dy] = if range == 0.0 {
-                    [1.0, 0.0]
-                } else {
-                    [(at[0] - origin[0]) / range, (at[1] - origin[1]) / range]
-                };
-                effects
-                    .impulses
-                    .push((body, [dx * magnitude, dy * magnitude]));
-            }
-        }
+            },
+        );
         true
     }
 }

@@ -179,11 +179,21 @@ impl ItemCatalogue {
                 3,
                 EquipmentKind::Tool { count, .. },
             ) => match throwable {
-                Some(tuning) => (1..=tuning.stack_capacity).contains(&count),
+                Some(_) => count >= 1,
                 None => count == 0,
             },
             _ => false,
         }
+    }
+
+    /// Validates equipment carried inside an inventory slot (`Stack` capacities apply elsewhere; throwables cap Q).
+    pub fn supports_carried(&self, kind: EquipmentKind) -> bool {
+        if let EquipmentKind::Tool { kind: tool, count } = kind
+            && let Some(tuning) = self.throwable(tool)
+        {
+            return (1..=tuning.stack_capacity).contains(&count);
+        }
+        self.supports(kind)
     }
 
     pub fn weapon_at_tier(&self, kind: WeaponKind, tier: u8) -> &WeaponDefinition {

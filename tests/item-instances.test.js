@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
 import { createGameRecord, createGame, disposePhysics, PHYSICS_VERSION, setInput, stateOf, step as stepRaw, snapshot as snapshotRaw } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { allocateItemId, commitItemAllocation, forkItemAllocation, itemIdForLabel, itemLabel, registerItemLabel } from '../shared/item-instances.ts';
+import { allocateItemId, commitItemAllocation, forkItemAllocation, itemIdForLabel, itemLabel, registerItemLabel, validateItemPayload } from '../shared/item-instances.ts';
 import { SCHEMA, minimumReaderForMatch, recordingFit } from '../shared/recording.ts';
 import { createReplayWriter } from '../server/replay-writer.js';
 import { createReplayTimeline } from '../public/replay-timeline.js';
@@ -57,6 +57,32 @@ test('content-13 keeps the dedicated tool slot empty through setup and input', a
   setInput(s, p.id, { seq: 3, slot: 4 });
   step(s);
   assert.equal(now(s, p).selectedSlot, 4);
+});
+
+test('oversized ground throwables load cleanly and split into a full Q stack (#1588)', async t => {
+  const groundGrenades = { id: 'grenades-4', kind: 'tool', tool: 'explosive-grenade', count: 4, x: 120, y: 200 };
+  const map = { ...arena(), items: [groundGrenades] };
+  const s = await createGame(17, map, { ...structuredClone(contentById('content-tools-5')),
+    roster: { contestants: ['A'], gladiators: [] }, discovery: false });
+  t.after(() => disposePhysics(s));
+  const p = s.players[0];
+  p.bot = false;
+  assert.equal(validateItemPayload(groundGrenades, s), true);
+  assert.equal(validateItemPayload({ kind: 'tool', tool: 'explosive-grenade', count: 4 }, s), false);
+  identifyItems(s);
+  const remainderId = itemId(s, 'grenades-4');
+  startGame(s);
+
+  setInput(s, p.id, { seq: 1, interact: true, interactTarget: { kind: 'item', id: 'grenades-4' } });
+  step(s);
+  const qItem = now(s, p).inventory[4];
+  assert.equal(qItem?.kind, 'tool');
+  assert.equal(qItem?.tool, 'explosive-grenade');
+  assert.equal(qItem?.count, 3);
+  const remainder = stateOf(s).items.find(item => item.id === remainderId);
+  assert.equal(remainder?.count, 1);
+  assert.notEqual(qItem?.instanceId, remainder?.id);
+  assert.equal(qItem?.lineageId, remainder?.lineageId ?? remainder?.id);
 });
 
 test('a content-13 bot gives up a loaded weapon to keep a battery', async t => {

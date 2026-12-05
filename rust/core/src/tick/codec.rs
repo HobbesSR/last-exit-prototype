@@ -2575,7 +2575,12 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
                 let actor_impulse_limit = r.finite()?;
                 let stun_ticks = r.u32()?;
                 let silent = r.bool()?;
-                if stack_capacity == 0 || spawn_count == 0 || speed <= 0.0 || life == 0 {
+                if stack_capacity == 0
+                    || spawn_count == 0
+                    || spawn_count > stack_capacity
+                    || speed <= 0.0
+                    || life == 0
+                {
                     return r.fail("invalid throwable tuning");
                 }
                 Ok(ThrowableTuning {
@@ -3037,11 +3042,11 @@ impl Setup {
         {
             return r.fail("invalid opening inventory for the dedicated tool layout");
         }
-        let ground_equipment = state.items.values().filter_map(|item| match item.loot {
+        let mut ground_equipment = state.items.values().filter_map(|item| match item.loot {
             Loot::Equipment(equipment) => Some(equipment.kind),
             Loot::AccessKey | Loot::Ammo { .. } | Loot::Bandage => None,
         });
-        let carried_equipment = state.actors.values().flat_map(|actor| {
+        let mut carried_equipment = state.actors.values().flat_map(|actor| {
             actor
                 .inventory
                 .slots
@@ -3049,9 +3054,8 @@ impl Setup {
                 .flatten()
                 .map(|item| item.equipment.kind)
         });
-        if !ground_equipment
-            .chain(carried_equipment)
-            .all(|kind| combat.items.catalogue.supports(kind))
+        if !ground_equipment.all(|kind| combat.items.catalogue.supports(kind))
+            || !carried_equipment.all(|kind| combat.items.catalogue.supports_carried(kind))
         {
             return r.fail("opening equipment has no matching item definition");
         }

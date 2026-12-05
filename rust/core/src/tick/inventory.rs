@@ -444,16 +444,17 @@ impl Inventory {
                 return Some(if take == count {
                     Transfer::whole(take)
                 } else {
-                    Transfer::partial(
-                        take,
-                        Loot::Equipment(Equipment {
+                    Transfer {
+                        count: take,
+                        remaining: Some(Loot::Equipment(Equipment {
                             kind: EquipmentKind::Tool {
                                 kind,
                                 count: count - take,
                             },
                             ..equipment
-                        }),
-                    )
+                        })),
+                        split_slots: vec![TOOL_SLOT],
+                    }
                 });
             }
             if self.slots[TOOL_SLOT].is_some() {
