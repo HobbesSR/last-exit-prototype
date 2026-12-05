@@ -33,13 +33,13 @@
 //!
 //! | Row | Stride | Words |
 //! | --- | --- | --- |
-//! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, 0 |
+//! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2, Tool 3), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, 0. Tool: kind (GrapplingHook 0), 0 |
 //! | Inventory | [`INVENTORY_WORDS`] 51 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at) |
 //! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2, Bandage 3), then equipment (4), or family and count, zero padded |
 //! | Actor | [`ACTOR_STRIDE`] 103 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), burnt, bleed_drained, hit_damaged, deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at) |
 //! | Ground item | [`ITEM_STRIDE`] 16 | id, loot (5), lineage option (2), unplaced_at option (3), dropped_by option (2), pickup_ready_at, building option (2) |
 //! | Projectile | [`PROJECTILE_STRIDE`] 11 | id, source entity (2), position, velocity, damage, bleed, active_from, expires_at |
-//! | Hook | [`HOOK_STRIDE`] 9 | id, owner, phase tag (Flying 0, Pulling 1), payload (5: Flying position, direction, travelled; Pulling target actor word, length), expires_at |
+//! | Hook | [`HOOK_STRIDE`] 9 | id, owner, phase tag, payload (5: Flying 0 has position, direction, travelled; Pulling 1 has target actor word, length; GrappleFlying 2 has position, aim, travelled, tool item ID; Anchored 3 has point, length, tool item ID), expires_at |
 //! | Gate | [`GATE_STRIDE`] 8 | id, open, locked, door, position, building option (2) |
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
@@ -465,7 +465,7 @@ const STATION_KINDS: [StationKind; 2] = [StationKind::Charging, StationKind::Tra
 const SOURCES: [CommandSource; 2] = [CommandSource::Player, CommandSource::Bot];
 const CONTACTS: [ContactKind; 2] = [ContactKind::Started, ContactKind::Stopped];
 const STATUSES: [Status; 4] = [Status::Boost, Status::Cloak, Status::Reveal, Status::Stun];
-const RELEASES: [HookRelease; 9] = [
+const RELEASES: [HookRelease; 10] = [
     HookRelease::Cancelled,
     HookRelease::Expired,
     HookRelease::Obstructed,
@@ -475,6 +475,7 @@ const RELEASES: [HookRelease; 9] = [
     HookRelease::Separation,
     HookRelease::EndpointGone,
     HookRelease::Relocated,
+    HookRelease::Snapped,
 ];
 
 // ---- Inventory and loot
@@ -496,6 +497,13 @@ fn put_equipment(w: &mut Vec<f64>, equipment: Equipment) {
             w.int(charge);
             w.int(0u32);
         }
+        EquipmentKind::Tool {
+            kind: ToolKind::GrapplingHook,
+        } => {
+            w.int(3u32);
+            w.int(0u32);
+            w.int(0u32);
+        }
     }
     w.int(equipment.quality);
 }
@@ -515,6 +523,15 @@ fn get_equipment(r: &mut Reader) -> Result<Equipment> {
             let charge = r.u32()?;
             r.skip(1)?;
             EquipmentKind::Cell { charge }
+        }
+        3 => {
+            if r.u32()? != 0 {
+                return r.fail("unknown tool kind");
+            }
+            r.skip(1)?;
+            EquipmentKind::Tool {
+                kind: ToolKind::GrapplingHook,
+            }
         }
         _ => return r.fail("unknown equipment tag"),
     };
@@ -847,6 +864,27 @@ fn put_hook(w: &mut Vec<f64>, id: HookId, hook: &Hook) {
             w.actor(target);
             w.push(length);
         }
+        HookPhase::GrappleFlying {
+            position,
+            aim,
+            travelled,
+            item,
+        } => {
+            w.int(2u32);
+            w.point(position);
+            w.extend([aim, travelled]);
+            w.int(item.0);
+        }
+        HookPhase::Anchored {
+            point,
+            length,
+            item,
+        } => {
+            w.int(3u32);
+            w.point(point);
+            w.push(length);
+            w.int(item.0);
+        }
     }
     w.pad_to(start + 6);
     w.int(hook.expires_at);
@@ -866,6 +904,17 @@ fn get_hook(r: &mut Reader) -> Result<(HookId, Hook)> {
             1 => HookPhase::Pulling {
                 target: r.actor()?,
                 length: r.finite()?,
+            },
+            2 => HookPhase::GrappleFlying {
+                position: r.point()?,
+                aim: r.finite()?,
+                travelled: r.finite()?,
+                item: ItemId(r.u32()?),
+            },
+            3 => HookPhase::Anchored {
+                point: r.point()?,
+                length: r.finite()?,
+                item: ItemId(r.u32()?),
             },
             _ => return r.fail("unknown hook phase"),
         })
@@ -2851,7 +2900,14 @@ impl Setup {
                 let ordinary = combat.items.ordinary_slot_count();
                 let inventory = &actor.inventory;
                 usize::from(inventory.selected) > ordinary
-                    || inventory.slots[ordinary..].iter().any(Option::is_some)
+                    || inventory.slots[..ordinary]
+                        .iter()
+                        .flatten()
+                        .any(|item| matches!(item.equipment.kind, EquipmentKind::Tool { .. }))
+                    || inventory.slots[ordinary].is_some_and(|item| {
+                        !matches!(item.equipment.kind, EquipmentKind::Tool { .. })
+                    })
+                    || inventory.slots[ordinary + 1..].iter().any(Option::is_some)
             })
         {
             return r.fail("invalid opening inventory for the dedicated tool layout");

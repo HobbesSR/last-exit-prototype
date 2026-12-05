@@ -157,6 +157,7 @@ pub enum HookRelease {
     Separation,
     EndpointGone,
     Relocated,
+    Snapped,
 }
 
 /// Retain the exact solved pose in the event while keeping a total order for publication.
@@ -371,6 +372,7 @@ pub struct Effects<C, P> {
     pub claims: Vec<(ActorId, C)>,
     pub placements: Vec<P>,
     pub new_hooks: BTreeMap<ActorId, Hook>,
+    pub snapped_tools: BTreeMap<ActorId, ItemId>,
     pub new_projectiles: BTreeMap<SpawnKey, Projectile>,
     pub lifecycle: Vec<Lifecycle>,
     pub facts: Vec<Fact>,
@@ -385,6 +387,7 @@ impl<C, P> Default for Effects<C, P> {
             claims: Vec::new(),
             placements: Vec::new(),
             new_hooks: BTreeMap::new(),
+            snapped_tools: BTreeMap::new(),
             new_projectiles: BTreeMap::new(),
             lifecycle: Vec::new(),
             facts: Vec::new(),
@@ -880,7 +883,9 @@ pub(super) fn sync(
     let actors = &state.actors;
     state.hooks.retain(|_, hook| {
         let target = match hook.phase {
-            HookPhase::Flying { .. } => None,
+            HookPhase::Flying { .. }
+            | HookPhase::GrappleFlying { .. }
+            | HookPhase::Anchored { .. } => None,
             HookPhase::Pulling { target, .. } => Some(target),
         };
         let active = |id| {
@@ -889,13 +894,18 @@ pub(super) fn sync(
                 .is_some_and(|actor| actor.presence == Presence::Active)
         };
         let warped = |id| warps.contains_key(&BodyId::Actor(id));
-        let reason = if !active(hook.owner) || target.is_some_and(|target| !active(target)) {
-            HookRelease::EndpointGone
-        } else if warped(hook.owner) || target.is_some_and(warped) {
-            HookRelease::Relocated
-        } else {
-            return true;
-        };
+        let lost_tool = hook.tool().is_some()
+            && !actors
+                .get(&hook.owner)
+                .is_some_and(|actor| hook.has_tool(actor));
+        let reason =
+            if !active(hook.owner) || lost_tool || target.is_some_and(|target| !active(target)) {
+                HookRelease::EndpointGone
+            } else if warped(hook.owner) || target.is_some_and(warped) {
+                HookRelease::Relocated
+            } else {
+                return true;
+            };
         facts.push(Fact::HookReleased {
             owner: hook.owner,
             reason,

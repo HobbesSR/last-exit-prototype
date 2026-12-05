@@ -34,7 +34,7 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * `radius` to the core's state and stored frames, and the bleed drain's share and floor to the setup; schema 37 (#1572)
  * adds cumulative `bleedDrained` and `hitDamaged` to the core's state and a player's stored record.
  */
-export const SCHEMA = 37;
+export const SCHEMA = 38;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**

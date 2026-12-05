@@ -7,6 +7,7 @@ import { encodeCompressedMessage } from '../server/room-views.js';
 import { gunzip } from '../shared/gzip.ts';
 import { createDescriptorCodec, FORMAT } from '../shared/wire-codec.ts';
 import { WIRE_VERSION } from '../shared/protocol.ts';
+import { TOOL_SLOT } from '../shared/equipment.ts';
 import {
   eventFields, ownPlayerFields, physicsBodyFields, physicsHookFlightFields, physicsTetherFields, projectileFields, trapFields,
 } from '../shared/simulation/projection-contract.ts';
@@ -69,7 +70,7 @@ test('records the projection constructs have exactly the schema fields', async (
   for (const owner of owners) assert.deepEqual(Object.keys(physicsBodyFields(body(shapes[0], owner)).owner).filter(k => k !== 'kind'), fieldNames(variant[owner.kind]));
   assert.deepEqual(Object.keys(physicsBodyFields(body(shapes[2], owners[0])).shape.vertices[0]), fieldNames('Vertex'));
   assert.deepEqual(Object.keys(physicsTetherFields({ id: 1, a: 2, b: 3 })), fieldNames('Tether'));
-  assert.deepEqual(Object.keys(physicsHookFlightFields({ id: 1, a: 2, casterIdx: 0, x: 1, y: 2 })), fieldNames('HookFlight'));
+  assert.deepEqual(Object.keys(physicsHookFlightFields({ id: 1, a: 2, casterIdx: 0, x: 1, y: 2, anchored: true })), fieldNames('HookFlight'));
   const own = ownPlayerFields({ x: 1, y: 2, hp: 3, inventory: [], reload: { slot: 0, instanceId: 4, until: 9 } }, { discovered: new Set([5]) }, [{ x: 1, y: 2, tick: 3, until: 4 }], 0);
   assert.deepEqual(Object.keys(own.heard[0]), fieldNames('Heard'));
   assert.deepEqual(Object.keys(own.reload), fieldNames('Reload'));
@@ -92,7 +93,7 @@ test('families a short bot match never sends round-trip exactly', async () => {
     set: [physicsBodyFields(body(shapes[1], owners[1], { discontinuity: 'placed' }))], drop: [3, 1048575] };
   delete state.bodies.set[0].shape; // a change set omits a shape its keyframe holds (24.4)
   state.tethers = [physicsTetherFields({ id: 5, a: 7, b: 8 })];
-  state.hookFlights = [physicsHookFlightFields({ id: 5, a: 7, casterIdx: 2, x: 10.123456789, y: -4 })];
+  state.hookFlights = [physicsHookFlightFields({ id: 5, a: 7, casterIdx: 2, x: 10.123456789, y: -4, anchored: true })];
   state.predictionTethered = true; state.hookActive = true;
   // Traps as authored carry only their kind's fields; `spent` appears only once a mine has fired (rust/core/src/tick/hazards.rs).
   state.traps = [
@@ -112,6 +113,10 @@ test('families a short bot match never sends round-trip exactly', async () => {
     inventory: [null, { id: 4, kind: 'weapon', weaponType: 'rifle', ammo: 30, quality: 2 }, null], selectedSlot: 1,
     reserves: { pistol: 12, shotgun: 0 }, reload: { slot: 1, until: 1234.5 }, channel: { station: 'station-3', started: 1200, until: 1260 },
     heard: [{ x: 120, y: 360, tick: 50, until: 70 }] };
+  const grapplingHook = { id: 42, kind: 'tool', tool: 'grappling-hook', tier: 4 };
+  state.self.inventory = Array.from({ length: TOOL_SLOT + 1 }, (_, slot) => state.self.inventory[slot] ?? null);
+  state.self.inventory[TOOL_SLOT] = grapplingHook;
+  state.items = { k: 9, all: [{ ...grapplingHook, id: 43, x: 12, y: 34 }] };
   const message = { type: 'state', state };
   assert.deepEqual(roundTrip(message), message);
   // None is absent (24.3 proposal 6): a respawn instead of a reload and a channel.

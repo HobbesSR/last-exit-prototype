@@ -1,6 +1,7 @@
 use super::{AmmoFamily, ItemCatalogue, ItemId, ItemRules, Tick, WeaponKind};
 
 pub const SLOT_COUNT: usize = 6;
+pub const TOOL_SLOT: usize = 4;
 
 pub struct MagazineTuning {
     pub family: AmmoFamily,
@@ -20,10 +21,16 @@ pub enum Utility {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ToolKind {
+    GrapplingHook,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EquipmentKind {
     Firearm { kind: WeaponKind, rounds: u32 },
     Stack { kind: Utility, count: u32 },
     Cell { charge: u32 },
+    Tool { kind: ToolKind },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -293,6 +300,13 @@ impl Inventory {
             // A bandage is consumed where it lies (`ItemRules::award`), never carried.
             Loot::Bandage => return None,
         };
+        if matches!(equipment.kind, EquipmentKind::Tool { .. }) {
+            if !rules.dedicated_tool_slot || self.slots[TOOL_SLOT].is_some() {
+                return None;
+            }
+            self.insert(TOOL_SLOT, id, lineage, equipment);
+            return Some(Transfer::whole(1));
+        }
         if let EquipmentKind::Firearm { kind, rounds } = equipment.kind
             && let Some(existing) = self.slots.iter_mut().flatten().find(|item| {
                 item.equipment.quality == equipment.quality

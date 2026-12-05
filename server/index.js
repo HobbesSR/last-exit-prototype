@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { createHash } from 'node:crypto';
 import { HZ } from '../shared/simulation/rules.ts';
+import { contentById } from '../shared/simulation/content.ts';
 import * as profiler from '../shared/profiler.ts';
 import { createFileReplayStore } from './replay-store.js';
 import { createRoomService } from './room-service.js';
@@ -53,18 +54,20 @@ function printListeningUrls(host, port, policy) {
  * does not offer. `generateMap` replaces the worker, for tests that need to control generation. `mapPool` is how many maps
  * to keep ready per size (#266); none unless asked, so tests and benchmarks run without background generation.
  * `edgeLink` is the loopback TCP port (0 for any) where the Rust edge connects (24.5).
- * `content` supplies new rooms' content, for tests that need a set this build does not ship; never a request input.
+ * `content` supplies new rooms' content for tests. `contentId` pins a shipped set for rooms and map workers.
  */
-export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, mapPool = 0, content, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
+export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, mapPool = 0, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
+  if (content && contentId) throw new Error('Choose either content or contentId.');
+  const selectedContent = contentId ? contentById(contentId) : undefined;
   profiler.enable(profile);
   const policy = devToolsPolicy(devTools);
   const replays = await createFileReplayStore(replayDir);
   // Maps are generated on a worker thread, so creating a room never stalls the others (#253).
-  const maps = generateMap ? null : createMapGenerator();
+  const maps = generateMap ? null : createMapGenerator(selectedContent);
   // The pool refills on its own worker, so a room asking for a particular seed never queues behind it.
-  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator() : null;
+  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator(selectedContent) : null;
   const pool = mapPool > 0 ? createMapPool({ generate: generateMap ?? poolMaps.generate, perSize: mapPool }) : null;
-  const service = createRoomService({ replays, devTools: policy, content, matchFactory, strictProtocol, threads: roomThreads, wireKey });
+  const service = createRoomService({ replays, devTools: policy, content: selectedContent ? () => selectedContent : content, matchFactory, strictProtocol, threads: roomThreads, wireKey });
   const directory = createRoomDirectory({ host: service, generateMap: generateMap ?? maps.generate, pool, devTools: policy });
   const app = express();
   app.disable('x-powered-by');
@@ -147,7 +150,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!(Number.isInteger(edgeLink) && edgeLink >= 0 && edgeLink <= 65535)) {
     console.error(`EDGE_LINK_PORT must be a port number from 0 to 65535, not ${JSON.stringify(process.env.EDGE_LINK_PORT)}.`); process.exit(1);
   }
-  const arena = await createArenaServer(devTools === undefined ? { mapPool, edgeLink } : { devTools, mapPool, edgeLink });
+  // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
+  const contentId = process.env.LAST_EXIT_CONTENT || undefined;
+  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');
   // The default starts at 3100, clear of the commonly taken 3000. An explicit PORT (e.g. a worktree's .env.local) is

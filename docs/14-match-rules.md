@@ -269,7 +269,13 @@ Each cell occupies one of the six ordinary equipment slots and never stacks; car
 
 ## Equipment and inventory
 
-Default content (`content-14`, inheriting `content-13`'s layout from #1462) has four ordinary slots and a dedicated tool slot, which stays empty until the tools stage; older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates it. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit/shield stacks combine up to three and other items swap. Medkits restore 40 HP and shields restore 30 (75 maximum). Each cell takes one ordinary slot and never stacks.
+Default content has four ordinary slots and an empty dedicated tool slot, inheriting `content-13`'s layout from #1462. Older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates ordinary items. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit/shield stacks combine up to three and other items swap. Medkits restore 40 HP and shields restore 30 (75 maximum). Each cell takes one ordinary slot and never stacks.
+
+### Experimental grappling hook (#1582)
+
+`content-tools-1` adds the grappling hook as a tier-4 tool to starred-case rolls in live maps. It starts on the ground when the case opens and pickup fills the dedicated Q slot. With that slot occupied, drop the held tool before picking up another. The tool can be dragged from the Q slot into the arena to drop it.
+
+Q fires in the aimed direction. Flight can attach to static geometry or a closed gate, then reels the contestant toward that point with a bounded rope force. Q again cancels flight or the pull. The rope releases near the anchor, when the anchor is lost or blocked, on timeout, or on relocation or loss of the holder or item. A solver break from excessive tension or separation consumes the hook. There is a five-second cooldown from launch, including misses. The range (360 units), standoff (28 units), maximum force (8,000), tension threshold (12,000), and other tuning are playtest stand-ins. The first slice supports human activation. Start the Node room host with `LAST_EXIT_CONTENT=content-tools-1` to opt in.
 
 Drag an occupied slot at least eight screen pixels to another slot to move,
 swap or merge it. Release over the arena canvas to drop that source item beside

@@ -459,7 +459,8 @@ impl ItemRules {
                     .is_some();
                 let swap = if full
                     && (!record.bot || nominated == Some(id))
-                    && matches!(item.loot, Loot::Equipment(_))
+                    && matches!(item.loot, Loot::Equipment(equipment) if !matches!(equipment.kind, EquipmentKind::Tool { .. }))
+                    && !record.inventory.selected_item().is_some_and(|held| matches!(held.equipment.kind, EquipmentKind::Tool { .. }))
                     && self.swap_fits(record.inventory, id, *item)
                 {
                     record.inventory.selected_item()

@@ -247,7 +247,8 @@ export function createHUDController(actions) {
       if (arr.getAttribute('aria-pressed') !== String(moveFrom !== null)) arr.setAttribute('aria-pressed', String(moveFrom !== null));
       
       setHidden($('equipment-slots'), gladiator || !isPlay);
-      setHidden($('skill'), !gladiator);
+      const hasTool = me.inventory?.[TOOL_SLOT]?.kind === 'tool';
+      setHidden($('skill'), !gladiator && !hasTool);
       const slotCount = me.inventory?.length ?? SLOT_COUNT;
       for (const button of $('equipment-slots').children) {
         const index = Number(button.dataset.slot), item = me.inventory?.[index];
@@ -335,7 +336,7 @@ export function createHUDController(actions) {
       setText($('keys'), me.keys); 
       setText($('weapon'), gladiator ? me.level : me.weapon);
       
-      const skillName = gladiator ? kitSkill(me.kit, presentation) : kitSkill(null);
+      const skillName = gladiator ? kitSkill(me.kit, presentation) : hasTool ? 'Grappling hook' : kitSkill(null);
       const skillTip = `${skillName} (Q)`;
       if ($('skill').dataset.tip !== skillTip) $('skill').dataset.tip = skillTip;
       

@@ -24,6 +24,7 @@ export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): 
     return 'id' in item && !!s.content.reloading && typeof family === 'string' && Object.hasOwn(s.content.reloading.reserves, family) && validCount(item.count);
   }
   if (item.kind === 'cell') return Number.isSafeInteger(item.charge ?? 0) && (item.charge ?? 0) >= 0;
+  if (item.kind === 'tool') return item.tool === 'grappling-hook' && !!s.content.itemIds?.includes(item.tool);
   if (item.kind === 'med' || item.kind === 'shield') {
     const count = item.count ?? ('id' in item ? 1 : undefined);
     return validCount(count) && ('id' in item || (count as number) <= 3);

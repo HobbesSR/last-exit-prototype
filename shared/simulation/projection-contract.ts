@@ -58,7 +58,7 @@ const ownFieldsWithoutPose = projection(OWN_STATE_FIELDS);
 export const OBSERVED = ['heading', 'status', 'hp', 'maxHp', 'shield', 'weapon', 'cloak', 'revealed'] as const;
 // Fields without a reader are added when something uses them (Corey, 17.4 #17): `droppedBy`, `pickupAfter`,
 // `nodeId`, `instanceId` and `lineageId` left in #1131 stage 3.
-export const ITEM_FIELDS = 'id x y kind weaponType ammo charge count buildingId tier quality family';
+export const ITEM_FIELDS = 'id x y kind weaponType ammo charge count buildingId tier quality family tool';
 export const itemFields = projection(ITEM_FIELDS, WIRE_ID_FIELDS.item);
 export const GATE_FIELDS = 'gateIdx open locked';
 export const gateFields = projection(GATE_FIELDS);
@@ -123,8 +123,8 @@ export function physicsTetherFields({ id, a, b }: PhysicsTetherView, wire: WireI
   mapIds(result as unknown as Record<string, unknown>, TETHER_IDS, wire);
   return result;
 }
-export function physicsHookFlightFields({ id, a, casterIdx, x, y }: import('../physics/types.ts').NumericHookFlight, wire: WireIds = IDENTITY) {
-  const result = { id, a, casterIdx, x, y };
+export function physicsHookFlightFields({ id, a, casterIdx, x, y, anchored }: import('../physics/types.ts').NumericHookFlight, wire: WireIds = IDENTITY) {
+  const result = { id, a, casterIdx, x, y, ...(anchored ? { anchored } : {}) };
   mapIds(result as unknown as Record<string, unknown>, FLIGHT_IDS, wire);
   return result;
 }

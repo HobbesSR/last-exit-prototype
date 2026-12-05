@@ -435,7 +435,16 @@ export class TickFrames {
       if (hook.phase.kind === 'pulling') {
         const b = actorBody(hook.phase.target);
         if (b !== undefined) tethers.push({ id: tether, a, b });
-      } else hookFlights.push({ id: tether, a, casterIdx: roster.get(hook.owner)!, x: hook.phase.position[0], y: hook.phase.position[1] });
+      } else {
+        const casterIdx = roster.get(hook.owner)!;
+        if (hook.phase.kind === 'anchored') {
+          const [x, y] = hook.phase.point;
+          hookFlights.push({ id: tether, a, casterIdx, x, y, anchored: true });
+        } else {
+          const [x, y] = hook.phase.position;
+          hookFlights.push({ id: tether, a, casterIdx, x, y });
+        }
+      }
     }
     return { physicsProfile: this.s.version, bodies, tethers, hookFlights };
   }

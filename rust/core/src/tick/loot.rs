@@ -68,7 +68,7 @@ pub fn draw_loot<'a>(
 }
 
 /// What a drawn definition lies on the ground as. A weapon carries its tier as its quality and the content's initial
-/// rounds, a battery an empty charge and a consumable one use; a tool has no ground form yet, so it draws nothing.
+/// rounds, a battery an empty charge and a consumable one use; the grappling hook becomes a tool.
 pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Option<Loot> {
     let equipment = |kind, quality| Loot::Equipment(Equipment { kind, quality });
     match &item.tuning {
@@ -93,6 +93,12 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
                 .find(|kind| kind.definition_id() == id)?;
             Some(equipment(EquipmentKind::Stack { kind, count: 1 }, 1))
         }
+        ItemTuning::Tool if id == "grappling-hook" => Some(equipment(
+            EquipmentKind::Tool {
+                kind: super::ToolKind::GrapplingHook,
+            },
+            1,
+        )),
         ItemTuning::Tool => None,
         ItemTuning::Cure => Some(Loot::Bandage),
         ItemTuning::Ammo { family, count } => Some(Loot::Ammo {

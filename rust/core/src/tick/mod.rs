@@ -59,7 +59,7 @@ pub use input::{
 pub use interaction::{InteractionClaim, InteractionIntent, InteractionRules};
 pub use inventory::{
     CarriedItem, Equipment, EquipmentKind, Inventory, Loot, MagazineTuning, Reload, ReloadTuning,
-    SLOT_COUNT, Utility,
+    SLOT_COUNT, ToolKind, Utility,
 };
 pub use items::{DropRequest, ItemClaim, ItemIntent, ItemRules};
 pub use motor::{MotorQuery, MotorSurface, MotorTuning};
@@ -100,6 +100,10 @@ pub struct View<'a> {
 impl View<'_> {
     pub fn solid_contact(&self, from: Point, to: Point) -> f64 {
         self.bodies.contact(false, true, from, to, 0.0)
+    }
+
+    pub(super) fn grapple_contact(&self, from: Point, to: Point) -> f64 {
+        self.bodies.contact(false, false, from, to, 0.0)
     }
 
     pub(super) fn shot_contact(&self, from: Point, to: Point, radius: f64) -> f64 {
@@ -1079,6 +1083,18 @@ impl Match {
             start,
             roster,
         } = intaken;
+        // A snapped tool is gone before eliminations or pickups can transfer it.
+        for (owner, item) in std::mem::take(&mut effects.snapped_tools) {
+            let inventory = &mut self
+                .state
+                .actors
+                .get_mut(&owner)
+                .expect("grapple owner")
+                .inventory;
+            if inventory.slots[inventory::TOOL_SLOT].is_some_and(|held| held.id == item) {
+                inventory.remove(inventory::TOOL_SLOT);
+            }
+        }
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
         let (deaths, bled) = apply::merge(
             &mut self.state,
@@ -1190,7 +1206,9 @@ impl Match {
         let placed = mechanics.place(&mut self.state, view, placement, &mut commit);
         let hooks = effects.new_hooks.into_iter().filter_map(|(owner, hook)| {
             let lost_target = matches!(hook.phase, HookPhase::Pulling { target, .. } if !self.state.active(target));
-            if !self.state.active(owner) || lost_target {
+            let lost_tool = hook.tool().is_some()
+                && !self.state.actors.get(&owner).is_some_and(|actor| hook.has_tool(actor));
+            if !self.state.active(owner) || lost_target || lost_tool {
                 facts.push(Fact::HookReleased { owner, reason: HookRelease::EndpointGone });
                 return None;
             }

@@ -49,9 +49,15 @@ pub struct Motor {
 pub type Path = [Point; SUBSTEPS + 1];
 
 #[derive(Clone, Copy, Debug)]
+pub enum TetherEnd {
+    Body(BodyId),
+    Anchor { point: Point, break_force: f64 },
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Tether {
     pub a: BodyId,
-    pub b: BodyId,
+    pub b: TetherEnd,
     pub length: f64,
     pub stiffness: f64,
     pub damping: f64,
@@ -703,10 +709,15 @@ impl Bodies {
             .collect();
         for tether in tethers.values() {
             driven.extend(
-                [tether.a, tether.b]
+                [tether.a]
                     .into_iter()
                     .filter(|id| self.dynamic.contains_key(id)),
             );
+            if let TetherEnd::Body(b) = tether.b
+                && self.dynamic.contains_key(&b)
+            {
+                driven.insert(b);
+            }
         }
         for spring in &self.lab_springs {
             driven.extend([spring[0], spring[1]].map(|slot| self.names[&(slot as u32)]));
@@ -735,24 +746,32 @@ impl Bodies {
         }
         let mut constraints = Vec::new();
         for (&id, tether) in tethers {
-            let (Some(&a), Some(&b)) = (self.slots.get(&tether.a), self.slots.get(&tether.b))
-            else {
+            let Some(&a) = self.slots.get(&tether.a) else {
                 continue;
+            };
+            let (b, break_force, anchor) = match tether.b {
+                TetherEnd::Body(body) => {
+                    let Some(&b) = self.slots.get(&body) else {
+                        continue;
+                    };
+                    (f64::from(b), 0.0, [0.0, 0.0])
+                }
+                TetherEnd::Anchor { point, break_force } => (-1.0, break_force, point),
             };
             let row: [f64; CONSTRAINT_STRIDE] = [
                 f64::from(a),
-                f64::from(b),
+                b,
                 1.0,
                 tether.length,
-                0.0,
+                break_force,
                 tether.stiffness,
                 tether.damping,
                 tether.max_force,
                 tether.break_distance,
                 0.0,
                 0.0,
-                0.0,
-                0.0,
+                anchor[0],
+                anchor[1],
             ];
             input.extend_from_slice(&row);
             constraints.push(id);

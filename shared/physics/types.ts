@@ -53,7 +53,7 @@ export type PhysicsBodyView = Pick<Transform, 'x' | 'y' | 'angle'> & Partial<Pic
 export type NumericPhysicsBody = PhysicsBodyView & Transform;
 export type PhysicsTetherView = { id: TetherId; a: BodyId; b: BodyId };
 export type NumericPhysicsTether = PhysicsTetherView;
-export type NumericHookFlight = { id: TetherId; a: BodyId; casterIdx: PlayerIdx; x: number; y: number };
+export type NumericHookFlight = { id: TetherId; a: BodyId; casterIdx: PlayerIdx; x: number; y: number; anchored?: true };
 
 /** Private, engine-free authoritative state. This is not a backend continuation checkpoint. */
 export interface PhysicsGameplayState {

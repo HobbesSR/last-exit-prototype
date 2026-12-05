@@ -784,14 +784,30 @@ impl World {
             if broken[index] {
                 continue;
             }
-            let (a, b) = (row[0] as u32, row[1] as u32);
+            let a = row[0] as u32;
+            let anchored = row[1] == -1.0;
+            let b = if anchored { None } else { Some(row[1] as u32) };
             let pa = self.anchor(a, row[9], row[10]);
-            let pb = self.anchor(b, row[11], row[12]);
+            let pb = if anchored {
+                (row[11], row[12], 0.0, 0.0)
+            } else {
+                self.anchor(b.unwrap(), row[11], row[12])
+            };
             let (fx, fy, distance) = constraint_force(row, pa, pb);
-            if !row[8].is_nan() && distance > row[8] {
+            let anchor_breaks = if anchored && row[2] == 1.0 && distance > row[3] {
+                let (dx, dy) = (pb.0 - pa.0, pb.1 - pa.1);
+                let relative_speed = (pb.2 - pa.2) * dx / distance + (pb.3 - pa.3) * dy / distance;
+                let uncapped_tension = row[5] * (distance - row[3]) + row[6] * relative_speed;
+                uncapped_tension.max(0.0) > row[4]
+            } else {
+                false
+            };
+            if (!row[8].is_nan() && distance > row[8]) || anchor_breaks {
                 broken[index] = true;
                 self.wake(a);
-                self.wake(b);
+                if let Some(b) = b {
+                    self.wake(b);
+                }
                 continue;
             }
             let (fx, fy) = (fx / SCALE, fy / SCALE);
@@ -800,10 +816,15 @@ impl World {
             }
             let force = Vector::new(fx, fy);
             let at_a = vector(pa.0, pa.1);
-            let at_b = vector(pb.0, pb.1);
-            self.body_mut(a).add_force_at_point(force, at_a, true);
-            self.body_mut(b)
-                .add_force_at_point(Vector::new(-fx, -fy), at_b, true);
+            if anchored {
+                self.body_mut(a).add_force_at_point(force, at_a, true);
+            } else {
+                let b = b.unwrap();
+                let at_b = vector(pb.0, pb.1);
+                self.body_mut(a).add_force_at_point(force, at_a, true);
+                self.body_mut(b)
+                    .add_force_at_point(Vector::new(-fx, -fy), at_b, true);
+            }
         }
     }
 
@@ -1156,6 +1177,35 @@ mod tests {
         );
         let rope = [0.0, 1.0, 1.0, 40.0, 0.0, 2000.0, 60.0, 500.0];
         assert_eq!(constraint_force(&rope, at(0.0), at(30.0)), (0.0, 0.0, 30.0));
+    }
+
+    #[test]
+    fn an_anchored_rope_breaks_on_uncapped_tension() {
+        let mut world = World::new();
+        let a = prop(&mut world, 30.0, 0.0);
+        let input = world.input(DYNAMIC_STRIDE + CONSTRAINT_STRIDE);
+        input[..DYNAMIC_STRIDE].copy_from_slice(&[f64::from(a), 0.0, 0.0, 0.0, 0.0]);
+        input[DYNAMIC_STRIDE..].copy_from_slice(&[
+            f64::from(a),
+            -1.0,
+            1.0,
+            10.0,
+            500.0,
+            100.0,
+            0.0,
+            1.0,
+            f64::NAN,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        ]);
+
+        let out = world.step(1, 0, 0, 1);
+        let broken_start =
+            HEADER + out[4] as usize * STEPPED_STRIDE + out[2] as usize * EVENT_STRIDE;
+        assert_eq!(out[3], 1.0);
+        assert_eq!(out[broken_start], 0.0);
     }
 
     #[test]
