@@ -450,8 +450,6 @@ pub(super) fn merge<C, P>(
             bleeding: bleeding.filter(|_| id.kind == ActorKind::Contestant),
             // Only a contestant loses maximum health to burn (LR10).
             burns: id.kind == ActorKind::Contestant,
-            // Match-level hit accounting applies to every actor under bleed content, including gladiators (#1572).
-            track_hit_damage: bleeding.is_some(),
             credit: bleeding
                 .and_then(|_| ranked_hitter(seed, tick, BLEED_CREDIT_CONTEST, id, &delta.hitters)),
         };

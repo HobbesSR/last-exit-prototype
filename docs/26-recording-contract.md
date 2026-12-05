@@ -47,11 +47,9 @@ Storage-only changes must preserve frozen gameplay fixtures.
 
 `bleedDrained` and `hitDamaged` move once, in state, frames, the wire and this schema together. An actor row carries
 `bleed_drained` (cumulative health lost to bleed drain) and `hit_damaged` (cumulative health lost to hits/hazards after
-shield absorption when bleed rules are active, both decoded only once positive), after `burnt`. A player record carries
-`bleedDrained` and `hitDamaged` only once positive, so the viewer's HUD separates bleed drain from direct damage across
-lethal ticks, mixed ticks, and catch-up batches. Under content without bleed, both stay zero and decoded state and
-frames are what schema 36 wrote, so the frozen fixture is unchanged. The core adapter is 80 and the live wire 23. A
-schema 36 archive needs no translation.
+shield absorption, both decoded only once positive), after `burnt`. A player record carries `bleedDrained` and `hitDamaged`
+only once positive, so the viewer's HUD separates bleed drain from direct damage across lethal ticks, mixed ticks, and
+catch-up batches. A schema 36 archive needs no translation. The core adapter is 80 and the live wire 23.
 
 ## Schema 36: the bleed drain and blood's radius (#1570)
 

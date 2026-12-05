@@ -136,20 +136,20 @@ async function checkControls(browser, base) {
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
       hud.render({ ...base, state: atTick(14, { hp: 33, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 74 }), presentation: a });
       const fractionalBleed = [health.style.transitionDuration, bar.style.transitionDuration, track.querySelectorAll('.health-chunk').length];
-      // Catch-up +40 heal and -10 hit (40 -> 80 -> 70): heal preview reaches 80% immediately, holds 80% across an unchanged frame while the chunk falls, and settles to 70% on animation end.
+      // Catch-up +40 heal and -10 hit (40 -> 80 -> 70): heal bar sits at 70%, the chunk's own outer preview reaches 80% across an unchanged frame while its inner piece falls, and removes itself on animationend.
       hud.render({ ...base, state: atTick(15, { hp: 40, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 74 }), presentation: a });
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
       hud.render({ ...base, state: atTick(16, { hp: 70, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });
-      const catchupChunk = track.querySelector('.health-chunk'), previewOnImpact = healBar.style.width;
+      const catchupChunk = track.querySelector('.health-chunk'), catchupInner = catchupChunk?.firstElementChild;
+      const chunkSpanOnImpact = catchupChunk ? [catchupChunk.style.left, catchupChunk.style.width, healBar.style.width] : null;
       hud.render({ ...base, state: atTick(17, { hp: 70, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });
-      const previewOnNextFrame = healBar.style.width;
+      const chunkSpanOnNextFrame = catchupChunk?.isConnected ? [catchupChunk.style.left, catchupChunk.style.width, healBar.style.width] : null;
       await new Promise(resolve => {
-        if (!catchupChunk?.isConnected) { resolve(); return; }
-        catchupChunk.addEventListener('animationend', () => setTimeout(resolve, 0), { once: true });
+        if (!catchupInner || !catchupChunk?.isConnected) { resolve(); return; }
+        catchupInner.addEventListener('animationend', () => setTimeout(resolve, 0), { once: true });
         setTimeout(resolve, 350);
       });
-      const previewAfterDrop = healBar.style.width;
-      const catchupHealHit = [health.style.transitionDuration, previewOnImpact, previewOnNextFrame, previewAfterDrop, catchupChunk?.style.left, catchupChunk?.style.width];
+      const catchupHealHit = [health.style.transitionDuration, chunkSpanOnImpact, chunkSpanOnNextFrame, catchupChunk?.isConnected ?? false, healBar.style.width, Boolean(catchupInner)];
       track.querySelectorAll('.health-chunk').forEach(el => el.remove());
       // Normal heal (70 -> 95): heal preview shows endpoint immediately and bar fills smoothly with no chunk.
       hud.render({ ...base, state: atTick(18, { hp: 95, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });
@@ -201,7 +201,8 @@ async function checkControls(browser, base) {
     assert.deepEqual(result.bleedElim, ['0.18s', '0.18s', 0, '0%'], 'pure bleed elimination shrinks without spawning a chunk');
     assert.deepEqual(result.risingMixedHit, ['0s', '0.22s', '66%', '10%'], 'mixed hit with rising net bleed drops a chunk only for the 10 HP direct hit');
     assert.deepEqual(result.fractionalBleed, ['0.18s', '0.18s', 0], 'fractional pure-bleed drain tolerates IEEE-754 rounding without dropping a chunk');
-    assert.deepEqual(result.catchupHealHit, ['0.25s', '80%', '80%', '70%', '70%', '10%'], 'catch-up heal+hit previews 80% on impact and across an unchanged frame, settles to 70% after drop, and drops a 10% chunk from 70%');
+    assert.deepEqual(result.catchupHealHit, ['0.25s', ['70%', '10%', '70%'], ['70%', '10%', '70%'], false, '70%', true],
+      'catch-up heal+hit fills to 70%, holds the chunk preview spanning 70–80% across an unchanged frame, and removes the chunk on inner animationend');
     assert.deepEqual(result.healGain, ['0.25s', '95%', '0%', 0], 'healing previews endpoint immediately, fills smoothly, and keeps shield at 0% width');
     assert.ok(result.shieldTransitions >= 1 && result.bleedTransitions >= 1, 'shield and bleed fire real CSS width transitions across zero boundaries');
     assert.deepEqual(result.bandage, { texture: 'pickup-bandage', served: true }, 'a ground bandage has its own pickup art');

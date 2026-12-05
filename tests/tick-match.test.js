@@ -438,3 +438,28 @@ test("content-bleed-1 burns: the wall lowers a contestant's max health but not a
     assert.equal(ownPlayerFields(record(g.id)).hitDamaged, gladiatorMax - hunter.hp);
   } finally { match?.dispose(); disposePhysics(s); }
 });
+
+test('content-16 without bleed also accumulates hitDamaged unconditionally (#1572)', async () => {
+  const { map } = arena({ cols: 6, rows: 4, seed: 11, spawns: [{ x: 150, y: 300 }], hunterSpawns: [{ x: 1000, y: 300 }] });
+  const content = contentById('content-16');
+  assert.equal(content.bleed, undefined);
+  const s = await createGame(11, map, { ...structuredClone(content), roster: { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'warden' }] } });
+  let match;
+  try {
+    const [c0, g] = s.players;
+    Object.assign(c0, { x: 500, y: 300, bot: false });
+    Object.assign(g, { x: 530, y: 300, bot: false });
+    const { setup, ids } = matchSetup(s);
+    match = new TickMatch(s, setup, ids);
+    const frames = new TickFrames(s, match);
+    const [victim, striker] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
+    assert.equal('hitDamaged' in frames.players().find(p => p.id === c0.id), false);
+    const command = { type: 'command', command: { actor: striker, source: 'player', tick: 1, seq: 1, input: { ...emptyInput(), attack: true, aim: Math.PI } } };
+    assert.deepEqual(match.submit(1, [command]), [true]);
+    for (let i = 0; i < 3; i++) match.step();
+    const record = frames.players().find(p => p.id === c0.id);
+    const actor = match.snapshot().state.actors.find(a => a.word === victim).actor;
+    assert.ok(record.hitDamaged > 0 && record.hitDamaged === actor.maxHp - actor.hp, 'non-bleed content accumulates hitDamaged');
+    assert.equal(ownPlayerFields(record).hitDamaged, record.hitDamaged);
+  } finally { match?.dispose(); disposePhysics(s); }
+});

@@ -339,7 +339,7 @@ export function makeArenaScene(api) {
         if (p.shield) { actor.ring.lineStyle(2, 0x98ddff, 0.7); actor.ring.strokeCircle(0, 0, 23); }
         actor.bar.fillStyle(0x254939); actor.bar.fillRect(-18, 29, 36, 4); actor.bar.fillStyle(p.role === 'gladiator' ? 0xff8185 : 0xc5f16f); actor.bar.fillRect(-18, 29, 36 * p.hp / p.maxHp, 4);
         if (p.shield > 0) {
-          const shieldFrac = Math.min(1, p.shield / (p.maxShield || 75));
+          const shieldFrac = Math.min(1, p.shield / p.maxHp);
           actor.bar.fillStyle(0x254939); actor.bar.fillRect(-18, 34, 36, 2);
           actor.bar.fillStyle(0x98ddff); actor.bar.fillRect(-18, 34, 36 * shieldFrac, 2);
         }

@@ -154,9 +154,6 @@ pub struct Context {
     pub bleeding: Option<Bleeding>,
     /// Whether burn lowers the holder's maximum health: a contestant's does, a gladiator's does not (LR10).
     pub burns: bool,
-    /// Whether to accumulate `Vitals.hit_damaged` for HUD chunks: match-level bleed eligibility (so both contestants
-    /// and gladiators account hits under bleed content, while legacy `content-16` fixtures stay unchanged).
-    pub track_hit_damage: bool,
     pub credit: Option<ActorId>,
 }
 
@@ -180,9 +177,8 @@ pub struct Vitals {
     /// Cumulative health lost to bleed drain this match (#1572), so the viewer's HUD separates bleed drain from direct
     /// damage even on lethal ticks, simultaneous hit+drain ticks, and dropped frames.
     pub bleed_drained: f64,
-    /// Cumulative health lost to hits/hazards after shield absorption (#1572), tracked when bleeding rules are active
-    /// so `content-16` fixtures stay unchanged until adoption while `content-bleed-1` preserves exact hit chunks across
-    /// catch-up batches.
+    /// Cumulative health lost to hits/hazards after shield absorption (#1572), so the viewer's HUD preserves exact hit
+    /// chunks across mixed ticks, catch-up batches, and dropped frames.
     pub hit_damaged: f64,
 }
 
@@ -264,7 +260,7 @@ impl Vitals {
             let amount = amounts[kind as usize];
             landed |= amount > 0.0;
             let onto_health = self.reach(kind, amount);
-            if context.track_hit_damage && onto_health > 0.0 {
+            if onto_health > 0.0 {
                 self.hit_damaged += onto_health;
             }
             if kind.lowers_max() && onto_health > 0.0 {
@@ -426,7 +422,6 @@ mod tests {
                 bound: 100.0,
             }),
             burns: false,
-            track_hit_damage: true,
             credit: None,
         }
     }
