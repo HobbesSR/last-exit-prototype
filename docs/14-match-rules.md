@@ -197,7 +197,24 @@ most 256 units ahead; it never moves an actor directly or edits static meshes.
 At most eight nearby blockers supply detour corners; every observed blocker
 still judges every segment. Search admits at most 192 edges per attempt and
 1,536 per room tick, with new attempts staggered across four ticks. Cached next
-legs are checked against fresh observations. A failed/deferred local route
+legs are checked against fresh observations. When the local visibility graph
+fails to reach its goal (for example when the goal lies inside an actor's
+clearance or across off-cadence ticks) and the bot has been impeded for at least
+2 ticks, it tries two short lateral pass
+candidates around the nearest blocking actor (preferring travel-relative right,
+then left) with room to continue past it; a clear side is held in per-bot state
+across off-cadence ticks until past the blocker or a 40-tick (2 s) timeout
+(#1568, #1517). Where neither lateral pass fits, after 12 actor-blocked ticks
+(0.6 s) without progress (excluding actors stationary by design, such as a bot
+channelling or queued at the same charger or free exit), the higher-ranked actor
+in the shared lexical order retreats along its bounded history of recent own
+surveyed positions (at most 24 points spaced at least 16 units apart) to the
+nearest pullout off the travel line and waits until the blocker passes or a
+90-tick (4.5 s) timeout; if a blocked retreat persists for 60 ticks (3 s), a
+non-yielder also tries retreating so multi-actor queues in a single-file choke
+can clear. All pass and choke-retreat clearance checks count against the same
+192-per-bot and 1,536-per-tick edge budgets and enforce observed bodies,
+surveyed ground and remembered doors. A failed/deferred local route
 advances along the existing leg toward the first observed actor, stopping with
 a 2-unit margin (14 bounded prefix bisections). It does not stop at observation
 range. Solid props remain pushable through the existing bounded motor and

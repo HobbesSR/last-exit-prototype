@@ -2,12 +2,19 @@
 use super::Context;
 use crate::math::distance;
 use crate::swept::{Shape, segment_shape_distance};
-use crate::tick::{ActorId, ActorKind, Point, Presence};
+use crate::tick::{ActorId, ActorKind, Point, Presence, StationKind, Tick};
 
 const RANGE: f64 = 192.0;
 const MARGIN: f64 = 2.0;
 const EDGES_PER_BOT: usize = 192;
 const EDGES_PER_TICK: usize = 1536;
+const PASS_TRIGGER_TICKS: u32 = 2;
+const PASS_TIMEOUT: Tick = 40;
+const CHOKE_YIELD_AFTER: u32 = 12;
+const CHOKE_FALLBACK_AFTER: u32 = 60;
+const YIELD_TIMEOUT: Tick = 90;
+const HISTORY_LIMIT: usize = 24;
+const HISTORY_STEP: f64 = 16.0;
 
 fn origin(shape: &Shape) -> Point {
     match shape {
@@ -16,9 +23,24 @@ fn origin(shape: &Shape) -> Point {
         }
     }
 }
+fn shape_radius(shape: &Shape) -> f64 {
+    match shape {
+        Shape::Circle { r, .. } => *r,
+        _ => {
+            let [_, _, w, h] = shape.bounds();
+            w.max(h) * 0.5
+        }
+    }
+}
 struct Body {
     shape: Shape,
-    actor: bool,
+    actor_id: Option<ActorId>,
+    channeling: bool,
+}
+impl Body {
+    fn is_actor(&self) -> bool {
+        self.actor_id.is_some()
+    }
 }
 struct Saved {
     goal: Point,
@@ -26,9 +48,30 @@ struct Saved {
     route: Vec<Point>,
     generation: u64,
 }
+struct CommittedPass {
+    blocker: ActorId,
+    side: f64,
+    started_at: Tick,
+    progress_at_start: f64,
+    route_generation: u64,
+    goal: Point,
+}
+struct YieldState {
+    blocker: ActorId,
+    retreat: Point,
+    pullout: Option<Point>,
+    started_at: Tick,
+    reached_retreat: bool,
+    waiting: bool,
+}
 #[derive(Default)]
 pub(super) struct Detour {
     saved: Option<Saved>,
+    pass: Option<CommittedPass>,
+    yield_state: Option<YieldState>,
+    history: Vec<Point>,
+    last_pos: Option<Point>,
+    blocked_ticks: u32,
 }
 
 fn clear_bodies(bodies: &[Body], a: Point, b: Point, radius: f64, actors_only: bool) -> bool {
@@ -37,7 +80,7 @@ fn clear_bodies(bodies: &[Body], a: Point, b: Point, radius: f64, actors_only: b
     let top = a[1].min(b[1]) - radius - MARGIN;
     let bottom = a[1].max(b[1]) + radius + MARGIN;
     bodies.iter().all(|body| {
-        if actors_only && !body.actor {
+        if actors_only && !body.is_actor() {
             return true;
         }
         let [x, y, w, h] = body.shape.bounds();
@@ -54,6 +97,58 @@ fn clear_bodies(bodies: &[Body], a: Point, b: Point, radius: f64, actors_only: b
             && gap >= start - 0.001
             && segment_shape_distance(b, b, &body.shape) > start + 0.001
     })
+}
+fn body_blocks_segment(body: &Body, a: Point, b: Point, radius: f64) -> bool {
+    let left = a[0].min(b[0]) - radius - MARGIN;
+    let right = a[0].max(b[0]) + radius + MARGIN;
+    let top = a[1].min(b[1]) - radius - MARGIN;
+    let bottom = a[1].max(b[1]) + radius + MARGIN;
+    let [x, y, w, h] = body.shape.bounds();
+    if x > right || y > bottom || x + w < left || y + h < top {
+        return false;
+    }
+    let gap = segment_shape_distance(a, b, &body.shape);
+    if gap >= radius + MARGIN {
+        return false;
+    }
+    let start = segment_shape_distance(a, a, &body.shape);
+    !(start > 0.0
+        && start < radius + MARGIN
+        && gap >= start - 0.001
+        && segment_shape_distance(b, b, &body.shape) > start + 0.001)
+}
+fn should_yield(ctx: &Context<'_>, id: ActorId, blocker: ActorId) -> bool {
+    let rank = |actor: ActorId| {
+        ctx.lexical
+            .iter()
+            .position(|&a| a == actor)
+            .unwrap_or(usize::MAX)
+    };
+    rank(id) > rank(blocker)
+}
+fn is_stationary_queue(ctx: &Context<'_>, blocker: &Body, destination: Point) -> bool {
+    if blocker.channeling {
+        return true;
+    }
+    let Some(blocker_id) = blocker.actor_id else {
+        return false;
+    };
+    if blocker_id.kind != ActorKind::Contestant {
+        return false;
+    }
+    let at_station = ctx
+        .view
+        .state
+        .stations
+        .values()
+        .any(|s| s.kind == StationKind::Charging && distance(destination, s.position) < 55.0)
+        || ctx
+            .view
+            .state
+            .exits
+            .iter()
+            .any(|e| e.slots > 0 && distance(destination, e.position) < 55.0);
+    at_station && distance(origin(&blocker.shape), destination) < 55.0
 }
 fn known_segment(ctx: &Context<'_>, id: ActorId, a: Point, b: Point, radius: f64) -> bool {
     if id.kind == ActorKind::Gladiator {
@@ -103,14 +198,10 @@ impl Detour {
         } = waypoint;
         let mut bodies = Vec::new();
         for &other in ctx.lexical {
-            if other == id
-                || !ctx
-                    .view
-                    .state
-                    .actors
-                    .get(&other)
-                    .is_some_and(|a| a.presence == Presence::Active)
-            {
+            let Some(actor) = ctx.view.state.actors.get(&other) else {
+                continue;
+            };
+            if other == id || actor.presence != Presence::Active {
                 continue;
             }
             let Some(at) = ctx.point(other) else {
@@ -123,7 +214,8 @@ impl Detour {
                         y: at[1],
                         r: ctx.radius(other),
                     },
-                    actor: true,
+                    actor_id: Some(other),
+                    channeling: actor.channel.is_some(),
                 });
             }
         }
@@ -132,7 +224,8 @@ impl Detour {
             if distance(pos, at) <= RANGE && ctx.visible_point(pos, at) {
                 bodies.push(Body {
                     shape: shape.clone(),
-                    actor: false,
+                    actor_id: None,
+                    channeling: false,
                 });
             }
         }
@@ -144,13 +237,46 @@ impl Detour {
                 {
                     bodies.push(Body {
                         shape,
-                        actor: false,
+                        actor_id: None,
+                        channeling: false,
                     });
                 }
             }
         }
         let radius = ctx.radius(id);
+        let moved = self
+            .last_pos
+            .map_or(f64::INFINITY, |prev| distance(prev, pos));
+        if moved >= 64.0 && self.last_pos.is_some() {
+            self.history.clear();
+            self.pass = None;
+            self.yield_state = None;
+            self.blocked_ticks = 0;
+        }
+        self.last_pos = Some(pos);
+        if self.yield_state.is_none()
+            && self
+                .history
+                .last()
+                .is_none_or(|&last| distance(last, pos) >= HISTORY_STEP)
+        {
+            self.history.push(pos);
+            if self.history.len() > HISTORY_LIMIT {
+                self.history.remove(0);
+            }
+        }
         let length = distance(pos, destination);
+        if length < 1e-6 {
+            self.saved = None;
+            self.pass = None;
+            self.yield_state = None;
+            self.blocked_ticks = 0;
+            return destination;
+        }
+        let dir = [
+            (destination[0] - pos[0]) / length,
+            (destination[1] - pos[1]) / length,
+        ];
         let scale = if length > RANGE + 64.0 {
             (RANGE + 64.0) / length
         } else {
@@ -162,7 +288,25 @@ impl Detour {
         ];
         if clear_bodies(&bodies, pos, goal, radius, false) {
             self.saved = None;
+            self.pass = None;
+            self.yield_state = None;
+            self.blocked_ticks = 0;
             return destination;
+        }
+        let blocker = bodies
+            .iter()
+            .filter(|b| b.is_actor() && body_blocks_segment(b, pos, goal, radius))
+            .min_by(|a, b| {
+                distance(pos, origin(&a.shape)).total_cmp(&distance(pos, origin(&b.shape)))
+            });
+        if blocker.is_some() {
+            if moved < 1.5 {
+                self.blocked_ticks = self.blocked_ticks.saturating_add(1);
+            } else if self.pass.is_none() && self.yield_state.is_none() && moved >= 3.0 {
+                self.blocked_ticks = 0;
+            }
+        } else {
+            self.blocked_ticks = 0;
         }
         let advance = || {
             if clear_bodies(&bodies, pos, goal, radius, true) {
@@ -191,6 +335,48 @@ impl Detour {
                 && known_segment(ctx, id, a, b, radius)
                 && ctx.swept_clear(Some(id), a, b, radius)
         };
+        let mut used = 0;
+        let check_edge =
+            |a: Point, b: Point, used: &mut usize, edges: &mut usize| -> Option<bool> {
+                if *used >= EDGES_PER_BOT || *edges >= EDGES_PER_TICK {
+                    return None;
+                }
+                *used += 1;
+                *edges += 1;
+                Some(clear(a, b))
+            };
+
+        // 1. Continue an active choke yield (retreat to pullout and wait for the blocker to pass).
+        if let Some(target) = self.step_choke_yield(
+            ctx.view.tick,
+            pos,
+            dir,
+            radius,
+            &bodies,
+            &check_edge,
+            &mut used,
+            edges,
+        ) {
+            return target;
+        }
+
+        // 2. Continue an active committed open-space pass across off-cadence ticks while clear.
+        if let Some(target) = self.step_committed_pass(
+            ctx.view.tick,
+            pos,
+            destination,
+            dir,
+            radius,
+            route_generation,
+            &bodies,
+            &check_edge,
+            &mut used,
+            edges,
+        ) {
+            return target;
+        }
+
+        // 3. Existing Detour.saved and Dijkstra graph search as first resort.
         if let Some(old) = &mut self.saved
             && old.generation == route_generation
             && distance(old.last, pos) < 64.0
@@ -207,76 +393,399 @@ impl Detour {
             }
         }
         self.saved = None;
-        if !(ctx.view.tick as usize + idx).is_multiple_of(4) {
-            return advance();
-        }
-        let mut nodes = vec![pos, goal];
-        let mut nearest: Vec<_> = bodies.iter().collect();
-        nearest.sort_by(|a, b| {
-            distance(pos, origin(&a.shape)).total_cmp(&distance(pos, origin(&b.shape)))
-        });
-        for body in nearest.into_iter().take(8) {
-            let [x, y, w, h] = body.shape.bounds();
-            let pad = radius + MARGIN + 1.0;
-            for px in [x - pad, x + w + pad] {
-                for py in [y - pad, y + h + pad] {
-                    let point = [px, py];
-                    if distance(pos, point) <= RANGE + 64.0 {
-                        nodes.push(point);
+        let mut budget_exhausted = false;
+        if (ctx.view.tick as usize + idx).is_multiple_of(4) {
+            let mut nodes = vec![pos, goal];
+            let mut nearest: Vec<_> = bodies.iter().collect();
+            nearest.sort_by(|a, b| {
+                distance(pos, origin(&a.shape)).total_cmp(&distance(pos, origin(&b.shape)))
+            });
+            for body in nearest.into_iter().take(8) {
+                let [x, y, w, h] = body.shape.bounds();
+                let pad = radius + MARGIN + 1.0;
+                for px in [x - pad, x + w + pad] {
+                    for py in [y - pad, y + h + pad] {
+                        let point = [px, py];
+                        if distance(pos, point) <= RANGE + 64.0 {
+                            nodes.push(point);
+                        }
+                    }
+                }
+            }
+            let mut costs = vec![f64::INFINITY; nodes.len()];
+            let mut parents = vec![0; nodes.len()];
+            let mut closed = vec![false; nodes.len()];
+            costs[0] = 0.0;
+            'search: loop {
+                let mut at = None;
+                for i in 0..nodes.len() {
+                    if !closed[i] && costs[i].is_finite() && at.is_none_or(|j| costs[i] < costs[j])
+                    {
+                        at = Some(i);
+                    }
+                }
+                let Some(at) = at else {
+                    break;
+                };
+                if at == 1 {
+                    let mut route = Vec::new();
+                    let mut i = 1;
+                    while i != 0 {
+                        route.push(nodes[i]);
+                        i = parents[i];
+                    }
+                    route.reverse();
+                    let next = route[0];
+                    self.saved = Some(Saved {
+                        goal: destination,
+                        last: pos,
+                        route,
+                        generation: route_generation,
+                    });
+                    return next;
+                }
+                closed[at] = true;
+                for i in 1..nodes.len() {
+                    let candidate = costs[at] + distance(nodes[at], nodes[i]);
+                    if closed[i] || candidate >= costs[i] {
+                        continue;
+                    }
+                    let Some(ok) = check_edge(nodes[at], nodes[i], &mut used, edges) else {
+                        budget_exhausted = true;
+                        break 'search;
+                    };
+                    if ok {
+                        costs[i] = candidate;
+                        parents[i] = at;
                     }
                 }
             }
         }
-        let mut costs = vec![f64::INFINITY; nodes.len()];
-        let mut parents = vec![0; nodes.len()];
-        let mut closed = vec![false; nodes.len()];
-        costs[0] = 0.0;
-        let mut used = 0;
-        loop {
-            let mut at = None;
-            for i in 0..nodes.len() {
-                if !closed[i] && costs[i].is_finite() && at.is_none_or(|j| costs[i] < costs[j]) {
-                    at = Some(i);
-                }
+
+        // 4. Failure path: once impeded by an actor, try committed open-space pass, then choke yield.
+        if !budget_exhausted
+            && self.blocked_ticks >= PASS_TRIGGER_TICKS
+            && let Some(blocker) = blocker
+            && let Some(blocker_id) = blocker.actor_id
+        {
+            if let Some(target) = self.try_committed_pass(
+                ctx.view.tick,
+                pos,
+                destination,
+                dir,
+                radius,
+                route_generation,
+                blocker,
+                blocker_id,
+                &check_edge,
+                &mut used,
+                edges,
+            ) {
+                return target;
             }
-            let Some(at) = at else {
-                break;
-            };
-            if at == 1 {
-                let mut route = Vec::new();
-                let mut i = 1;
-                while i != 0 {
-                    route.push(nodes[i]);
-                    i = parents[i];
-                }
-                route.reverse();
-                let next = route[0];
-                self.saved = Some(Saved {
-                    goal: destination,
-                    last: pos,
-                    route,
-                    generation: route_generation,
-                });
-                return next;
+            if !is_stationary_queue(ctx, blocker, destination)
+                && ((should_yield(ctx, id, blocker_id) && self.blocked_ticks >= CHOKE_YIELD_AFTER)
+                    || self.blocked_ticks >= CHOKE_FALLBACK_AFTER)
+                && let Some(target) = self.try_choke_yield(
+                    ctx.view.tick,
+                    pos,
+                    dir,
+                    radius,
+                    blocker,
+                    blocker_id,
+                    &check_edge,
+                    &mut used,
+                    edges,
+                )
+            {
+                return target;
             }
-            closed[at] = true;
-            for i in 1..nodes.len() {
-                let candidate = costs[at] + distance(nodes[at], nodes[i]);
-                if closed[i] || candidate >= costs[i] {
+        }
+
+        advance()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn step_committed_pass(
+        &mut self,
+        tick: Tick,
+        pos: Point,
+        destination: Point,
+        dir: Point,
+        radius: f64,
+        route_generation: u64,
+        bodies: &[Body],
+        check_edge: &impl Fn(Point, Point, &mut usize, &mut usize) -> Option<bool>,
+        used: &mut usize,
+        edges: &mut usize,
+    ) -> Option<Point> {
+        let pass = self.pass.as_ref()?;
+        if tick.saturating_sub(pass.started_at) >= PASS_TIMEOUT
+            || (pass.route_generation != route_generation
+                && distance(pass.goal, destination) >= 48.0)
+        {
+            self.pass = None;
+            return None;
+        }
+        let Some(blocker) = bodies.iter().find(|b| b.actor_id == Some(pass.blocker)) else {
+            self.pass = None;
+            return None;
+        };
+        let blocker_pos = origin(&blocker.shape);
+        let blocker_r = shape_radius(&blocker.shape);
+        let along = (blocker_pos[0] - pos[0]) * dir[0] + (blocker_pos[1] - pos[1]) * dir[1];
+        if along < -(radius + blocker_r) * 0.5
+            || (along <= 0.0
+                && distance(pos, destination) + (radius + blocker_r) < pass.progress_at_start)
+        {
+            self.pass = None;
+            return None;
+        }
+        let lat_dist = radius + blocker_r + MARGIN + 4.0;
+        // If we had to commit to the non-preferred side (-1.0), prefer switching back to +1.0
+        // once room opens up (e.g. after both wall-hugging bots step away from a wall).
+        if pass.side < 0.0 {
+            let right = [-dir[1], dir[0]];
+            let right_alongside = [
+                blocker_pos[0] + right[0] * lat_dist,
+                blocker_pos[1] + right[1] * lat_dist,
+            ];
+            let right_past = [
+                blocker_pos[0] + right[0] * lat_dist + dir[0] * (radius + blocker_r + MARGIN + 8.0),
+                blocker_pos[1] + right[1] * lat_dist + dir[1] * (radius + blocker_r + MARGIN + 8.0),
+            ];
+            if distance(pos, right_alongside) >= 4.0
+                && check_edge(pos, right_alongside, used, edges) == Some(true)
+                && check_edge(right_alongside, right_past, used, edges) == Some(true)
+            {
+                if let Some(p) = self.pass.as_mut() {
+                    p.side = 1.0;
+                }
+                return Some(right_alongside);
+            }
+        }
+        let perp = [-dir[1] * pass.side, dir[0] * pass.side];
+        let cur_lat = (pos[0] - blocker_pos[0]) * perp[0] + (pos[1] - blocker_pos[1]) * perp[1];
+        let past = [
+            blocker_pos[0] + perp[0] * lat_dist + dir[0] * (radius + blocker_r + MARGIN + 8.0),
+            blocker_pos[1] + perp[1] * lat_dist + dir[1] * (radius + blocker_r + MARGIN + 8.0),
+        ];
+        if cur_lat >= lat_dist - 4.0 {
+            if check_edge(pos, past, used, edges) == Some(true) {
+                return Some(past);
+            }
+            self.pass = None;
+            return None;
+        }
+        let alongside = [
+            blocker_pos[0] + perp[0] * lat_dist,
+            blocker_pos[1] + perp[1] * lat_dist,
+        ];
+        if distance(pos, alongside) >= 4.0 && check_edge(pos, alongside, used, edges) == Some(true)
+        {
+            return Some(alongside);
+        }
+        let step_len = (lat_dist - cur_lat).max(16.0);
+        let sidestep = [pos[0] + perp[0] * step_len, pos[1] + perp[1] * step_len];
+        if check_edge(pos, sidestep, used, edges) == Some(true) {
+            return Some(sidestep);
+        }
+        // When close to the blocker and `dir` is slanted toward it, step perpendicular to the
+        // blocker vector itself so the segment never approaches the blocker.
+        let to_blocker = distance(pos, blocker_pos);
+        if to_blocker > 1e-6 {
+            let axis = [
+                (blocker_pos[0] - pos[0]) / to_blocker,
+                (blocker_pos[1] - pos[1]) / to_blocker,
+            ];
+            let safe_perp = [-axis[1] * pass.side, axis[0] * pass.side];
+            let safe_step = [
+                pos[0] + safe_perp[0] * step_len,
+                pos[1] + safe_perp[1] * step_len,
+            ];
+            if check_edge(pos, safe_step, used, edges) == Some(true) {
+                return Some(safe_step);
+            }
+        }
+        self.pass = None;
+        None
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn try_committed_pass(
+        &mut self,
+        tick: Tick,
+        pos: Point,
+        destination: Point,
+        dir: Point,
+        radius: f64,
+        route_generation: u64,
+        blocker: &Body,
+        blocker_id: ActorId,
+        check_edge: &impl Fn(Point, Point, &mut usize, &mut usize) -> Option<bool>,
+        used: &mut usize,
+        edges: &mut usize,
+    ) -> Option<Point> {
+        let blocker_pos = origin(&blocker.shape);
+        let blocker_r = shape_radius(&blocker.shape);
+        let lat_dist = radius + blocker_r + MARGIN + 4.0;
+        // Prefer travel-relative right (+1.0) so opposing bots share a passing lane.
+        for side in [1.0, -1.0] {
+            let perp = [-dir[1] * side, dir[0] * side];
+            let past = [
+                blocker_pos[0] + perp[0] * lat_dist + dir[0] * (radius + blocker_r + MARGIN + 8.0),
+                blocker_pos[1] + perp[1] * lat_dist + dir[1] * (radius + blocker_r + MARGIN + 8.0),
+            ];
+            let alongside = [
+                blocker_pos[0] + perp[0] * lat_dist,
+                blocker_pos[1] + perp[1] * lat_dist,
+            ];
+            let cur_lat = (pos[0] - blocker_pos[0]) * perp[0] + (pos[1] - blocker_pos[1]) * perp[1];
+            let step_len = (lat_dist - cur_lat).max(16.0);
+            let sidestep = [pos[0] + perp[0] * step_len, pos[1] + perp[1] * step_len];
+            for cand in [alongside, sidestep] {
+                if distance(pos, cand) < 4.0 {
                     continue;
                 }
-                if used >= EDGES_PER_BOT || *edges >= EDGES_PER_TICK {
-                    return advance();
+                let first_ok = check_edge(pos, cand, used, edges)?;
+                if !first_ok {
+                    continue;
                 }
-                used += 1;
-                *edges += 1;
-                if clear(nodes[at], nodes[i]) {
-                    costs[i] = candidate;
-                    parents[i] = at;
+                let cont_ok = check_edge(cand, past, used, edges)?;
+                if cont_ok {
+                    self.pass = Some(CommittedPass {
+                        blocker: blocker_id,
+                        side,
+                        started_at: tick,
+                        progress_at_start: distance(pos, destination),
+                        route_generation,
+                        goal: destination,
+                    });
+                    return Some(cand);
                 }
             }
         }
-        advance()
+        None
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn step_choke_yield(
+        &mut self,
+        tick: Tick,
+        pos: Point,
+        dir: Point,
+        radius: f64,
+        bodies: &[Body],
+        check_edge: &impl Fn(Point, Point, &mut usize, &mut usize) -> Option<bool>,
+        used: &mut usize,
+        edges: &mut usize,
+    ) -> Option<Point> {
+        let ys = self.yield_state.as_mut()?;
+        if tick.saturating_sub(ys.started_at) >= YIELD_TIMEOUT {
+            self.yield_state = None;
+            return None;
+        }
+        let Some(blocker) = bodies.iter().find(|b| b.actor_id == Some(ys.blocker)) else {
+            self.yield_state = None;
+            return None;
+        };
+        let blocker_pos = origin(&blocker.shape);
+        let blocker_r = shape_radius(&blocker.shape);
+        // Release once the blocker has moved past our retreat point or well clear of the choke.
+        let blocker_along_retreat =
+            (blocker_pos[0] - ys.retreat[0]) * dir[0] + (blocker_pos[1] - ys.retreat[1]) * dir[1];
+        if blocker_along_retreat < -(radius + blocker_r) * 0.5
+            || distance(blocker_pos, ys.retreat) > 128.0
+        {
+            self.yield_state = None;
+            return None;
+        }
+        if ys.waiting {
+            return Some(pos);
+        }
+        if !ys.reached_retreat && distance(pos, ys.retreat) < 6.0 {
+            ys.reached_retreat = true;
+        }
+        if ys.reached_retreat {
+            if let Some(pullout) = ys.pullout {
+                if distance(pos, pullout) < 6.0 {
+                    ys.waiting = true;
+                    return Some(pos);
+                }
+                if check_edge(pos, pullout, used, edges) == Some(true) {
+                    return Some(pullout);
+                }
+                self.yield_state = None;
+                return None;
+            }
+            // Reached an intermediate retreat point without a pullout; drop and re-evaluate further back.
+            self.yield_state = None;
+            return None;
+        }
+        if check_edge(pos, ys.retreat, used, edges) == Some(true) {
+            return Some(ys.retreat);
+        }
+        self.yield_state = None;
+        None
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn try_choke_yield(
+        &mut self,
+        tick: Tick,
+        pos: Point,
+        dir: Point,
+        radius: f64,
+        blocker: &Body,
+        blocker_id: ActorId,
+        check_edge: &impl Fn(Point, Point, &mut usize, &mut usize) -> Option<bool>,
+        used: &mut usize,
+        edges: &mut usize,
+    ) -> Option<Point> {
+        let blocker_r = shape_radius(&blocker.shape);
+        let pullout_dist = radius + blocker_r + MARGIN + 4.0;
+        let mut fallback_retreat = None;
+        for &h in self.history.iter().rev() {
+            let d = distance(pos, h);
+            if d < 12.0 || d > RANGE {
+                continue;
+            }
+            let clear_to_h = check_edge(pos, h, used, edges)?;
+            if !clear_to_h {
+                continue;
+            }
+            if fallback_retreat.is_none() && d >= 20.0 {
+                fallback_retreat = Some(h);
+            }
+            for side in [1.0, -1.0] {
+                let perp = [-dir[1] * side, dir[0] * side];
+                let pullout = [h[0] + perp[0] * pullout_dist, h[1] + perp[1] * pullout_dist];
+                let pullout_ok = check_edge(h, pullout, used, edges)?;
+                if pullout_ok {
+                    self.yield_state = Some(YieldState {
+                        blocker: blocker_id,
+                        retreat: h,
+                        pullout: Some(pullout),
+                        started_at: tick,
+                        reached_retreat: false,
+                        waiting: false,
+                    });
+                    return Some(h);
+                }
+            }
+        }
+        if let Some(retreat) = fallback_retreat {
+            self.yield_state = Some(YieldState {
+                blocker: blocker_id,
+                retreat,
+                pullout: None,
+                started_at: tick,
+                reached_retreat: false,
+                waiting: false,
+            });
+            return Some(retreat);
+        }
+        None
     }
 }
 
@@ -543,5 +1052,324 @@ mod tests {
         // Fully surveyed, it plans a lateral detour.
         let sighted = next((0..(grid.cols * grid.rows) as u32).collect());
         assert_ne!(sighted[1], places[0][1]);
+    }
+
+    fn all_surveyed_for(count: usize) -> BTreeMap<ActorId, Memory> {
+        let cells: BTreeSet<u32> = every_cell().collect();
+        (0..count)
+            .map(|i| {
+                (
+                    contestant(i as u32),
+                    Memory {
+                        surveyed: cells.clone(),
+                        ..Memory::default()
+                    },
+                )
+            })
+            .collect()
+    }
+
+    fn step_toward(from: Point, to: Point, max_step: f64, others: &[Point], min_sep: f64) -> Point {
+        let d = distance(from, to);
+        if d < 1e-6 {
+            return from;
+        }
+        let step = d.min(max_step);
+        let cand = [
+            from[0] + (to[0] - from[0]) / d * step,
+            from[1] + (to[1] - from[1]) / d * step,
+        ];
+        if others.iter().all(|&o| distance(cand, o) >= min_sep) {
+            cand
+        } else {
+            from
+        }
+    }
+
+    #[test]
+    fn committed_open_space_pass_resolves_wall_hugging_head_on_bots() {
+        // Two bots facing each other along a south wall, each with its destination inside the other's
+        // clearance so Dijkstra cannot reach goal; committed open-space pass steps north and swaps them.
+        let south_wall = [200.0, 420.0, 400.0, 20.0];
+        let mut places = vec![[360.0, 400.0], [386.0, 400.0]];
+        let goals = [[390.0, 400.0], [356.0, 400.0]];
+        let mut detours = [Detour::default(), Detour::default()];
+        let memory = all_surveyed_for(2);
+        let mut swapped = false;
+        for tick in 0..80 {
+            let nexts = standing_in(
+                SIZE,
+                memory.clone(),
+                &places,
+                Vec::new(),
+                tick,
+                |scenario| {
+                    scenario.static_box(0, south_wall, false);
+                },
+                |ctx, ids| {
+                    let mut edges = 0;
+                    let mut out = Vec::new();
+                    for (idx, &id) in ids.iter().enumerate() {
+                        let before = edges;
+                        let target = detours[idx].waypoint(
+                            ctx,
+                            id,
+                            idx,
+                            Waypoint {
+                                pos: places[idx],
+                                destination: goals[idx],
+                                route_generation: 0,
+                            },
+                            &mut edges,
+                        );
+                        assert!(edges - before <= EDGES_PER_BOT);
+                        out.push(target);
+                    }
+                    assert!(edges <= EDGES_PER_TICK);
+                    out
+                },
+            );
+            for i in 0..2 {
+                let others: Vec<Point> = places
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, _)| j != i)
+                    .map(|(_, &p)| p)
+                    .collect();
+                places[i] = step_toward(places[i], nexts[i], 6.0, &others, 24.0);
+            }
+            if places[0][0] > places[1][0] + 10.0 {
+                swapped = true;
+                break;
+            }
+        }
+        assert!(
+            swapped,
+            "head-on wall-hugging bots should pass each other; ended at {:?}",
+            places
+        );
+    }
+
+    #[test]
+    fn choke_yield_retreats_to_pullout_and_lets_non_yielder_pass() {
+        // Single-file corridor (y=380..420, x=240..380) with open pullout room east of x=380.
+        let top_wall = [240.0, 350.0, 140.0, 30.0];
+        let bot_wall = [240.0, 420.0, 140.0, 30.0];
+        let mut places = vec![[290.0, 400.0], [340.0, 400.0]];
+        let goals = [[500.0, 400.0], [150.0, 400.0]];
+        let mut detours = [Detour::default(), Detour::default()];
+        detours[0].history = vec![[200.0, 400.0], [230.0, 400.0], [260.0, 400.0]];
+        detours[1].history = vec![
+            [440.0, 400.0],
+            [420.0, 400.0],
+            [400.0, 400.0],
+            [380.0, 400.0],
+            [360.0, 400.0],
+        ];
+        let memory = all_surveyed_for(2);
+        let mut yielded_off_line = false;
+        let mut both_passed = false;
+        for tick in 0..160 {
+            let nexts = standing_in(
+                SIZE,
+                memory.clone(),
+                &places,
+                Vec::new(),
+                tick,
+                |scenario| {
+                    scenario.static_box(0, top_wall, false);
+                    scenario.static_box(1, bot_wall, false);
+                },
+                |ctx, ids| {
+                    let mut edges = 0;
+                    ids.iter()
+                        .enumerate()
+                        .map(|(idx, &id)| {
+                            detours[idx].waypoint(
+                                ctx,
+                                id,
+                                idx,
+                                Waypoint {
+                                    pos: places[idx],
+                                    destination: goals[idx],
+                                    route_generation: 0,
+                                },
+                                &mut edges,
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                },
+            );
+            for i in 0..2 {
+                let others: Vec<Point> = places
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, _)| j != i)
+                    .map(|(_, &p)| p)
+                    .collect();
+                places[i] = step_toward(places[i], nexts[i], 6.0, &others, 24.0);
+            }
+            if (places[1][1] - 400.0).abs() > 16.0 {
+                yielded_off_line = true;
+            }
+            if places[0][0] > 420.0 && places[1][0] < 320.0 {
+                both_passed = true;
+                break;
+            }
+        }
+        assert!(yielded_off_line, "yielder should pull off the travel line");
+        assert!(
+            both_passed,
+            "non-yielder should pass through choke and yielder resume; ended at {:?}",
+            places
+        );
+    }
+
+    #[test]
+    fn third_actor_behind_yielder_clears_retreat() {
+        // Single-file corridor with pullout east of x=380:
+        // c0 (rank 0) heads east; c2 (rank 2, yielder to c0) heads west; c1 (rank 1) is behind c2.
+        let top_wall = [240.0, 350.0, 140.0, 30.0];
+        let bot_wall = [240.0, 420.0, 140.0, 30.0];
+        // Index 0 = c0, index 1 = c1 (behind c2), index 2 = c2 (front yielder).
+        let mut places = vec![[290.0, 400.0], [350.0, 400.0], [320.0, 400.0]];
+        let goals = [[500.0, 400.0], [150.0, 400.0], [150.0, 400.0]];
+        let mut detours = [Detour::default(), Detour::default(), Detour::default()];
+        detours[0].history = vec![[200.0, 400.0], [230.0, 400.0], [260.0, 400.0]];
+        detours[1].history = vec![
+            [460.0, 400.0],
+            [440.0, 400.0],
+            [420.0, 400.0],
+            [400.0, 400.0],
+            [380.0, 400.0],
+        ];
+        detours[2].history = vec![
+            [440.0, 400.0],
+            [420.0, 400.0],
+            [400.0, 400.0],
+            [380.0, 400.0],
+            [360.0, 400.0],
+            [340.0, 400.0],
+        ];
+        let memory = all_surveyed_for(3);
+        let mut c0_passed = false;
+        for tick in 0..220 {
+            let nexts = standing_in(
+                SIZE,
+                memory.clone(),
+                &places,
+                Vec::new(),
+                tick,
+                |scenario| {
+                    scenario.static_box(0, top_wall, false);
+                    scenario.static_box(1, bot_wall, false);
+                },
+                |ctx, ids| {
+                    let mut edges = 0;
+                    ids.iter()
+                        .enumerate()
+                        .map(|(idx, &id)| {
+                            detours[idx].waypoint(
+                                ctx,
+                                id,
+                                idx,
+                                Waypoint {
+                                    pos: places[idx],
+                                    destination: goals[idx],
+                                    route_generation: 0,
+                                },
+                                &mut edges,
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                },
+            );
+            for i in 0..3 {
+                let others: Vec<Point> = places
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, _)| j != i)
+                    .map(|(_, &p)| p)
+                    .collect();
+                places[i] = step_toward(places[i], nexts[i], 6.0, &others, 24.0);
+            }
+            if places[0][0] > 420.0 {
+                c0_passed = true;
+                break;
+            }
+        }
+        assert!(
+            c0_passed,
+            "third actor behind yielder should clear the retreat so c0 passes; ended at {:?}",
+            places
+        );
+    }
+
+    #[test]
+    fn shared_charger_queue_waits_without_retreating() {
+        use crate::tick::{Channel, ChannelTarget, ItemId, Station, StationId};
+        // Narrow alcove ending at a charging station at [370, 400].
+        // c0 is actively channeling at [360, 400]; c1 waits behind it at [330, 400] with retreat history.
+        let top_wall = [240.0, 350.0, 160.0, 30.0];
+        let bot_wall = [240.0, 420.0, 160.0, 30.0];
+        let end_wall = [400.0, 350.0, 20.0, 100.0];
+        let places = [[360.0, 400.0], [330.0, 400.0]];
+        let charger = [370.0, 400.0];
+        let mut detour = Detour {
+            history: vec![
+                [250.0, 400.0],
+                [270.0, 400.0],
+                [290.0, 400.0],
+                [310.0, 400.0],
+            ],
+            ..Default::default()
+        };
+        let memory = all_surveyed_for(2);
+        for tick in 0..(CHOKE_FALLBACK_AFTER + 20) {
+            let next = standing_in(
+                SIZE,
+                memory.clone(),
+                &places,
+                Vec::new(),
+                tick,
+                |scenario| {
+                    scenario.static_box(0, top_wall, false);
+                    scenario.static_box(1, bot_wall, false);
+                    scenario.static_box(2, end_wall, false);
+                    scenario.state.stations.insert(
+                        StationId(0),
+                        Station {
+                            kind: StationKind::Charging,
+                            position: charger,
+                        },
+                    );
+                    if let Some(c0) = scenario.state.actors.get_mut(&contestant(0)) {
+                        c0.channel = Some(Channel {
+                            target: ChannelTarget::Station(StationId(0)),
+                            cell: ItemId(0),
+                            started: 0,
+                        });
+                    }
+                },
+                |ctx, ids| {
+                    detour.waypoint(
+                        ctx,
+                        ids[1],
+                        1,
+                        Waypoint {
+                            pos: places[1],
+                            destination: charger,
+                            route_generation: 0,
+                        },
+                        &mut 0,
+                    )
+                },
+            );
+            assert!(
+                next[0] >= places[1][0] - 0.01,
+                "tick {tick}: queued bot at charger should wait, not retreat to {:?}",
+                next
+            );
+        }
     }
 }
