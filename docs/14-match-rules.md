@@ -705,9 +705,10 @@ the live profile does not claim that the hunter is blocked by every
 
 Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, [17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls; a rolled bandage lies as a bandage (`chain-live-6`, #1558). Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
 
-`chain-live-7` places a naked test pickup for each tool enabled by the selected
-content on clear ground near contestant starts. The default `content-18` enables
-all eight. Pickups use each definition's catalogue tier and throwable spawn count.
+`chain-live-7` temporarily adds naked test pickups to default live matches for
+playtesting. It places one pickup per enabled tool on clear ground near contestant
+starts. The default `content-18` enables all eight. Pickups use each definition's
+catalogue tier and throwable spawn count.
 Placement reserves contestant and hunter starts, exits, containers, chargers and
 transit stations, and fails explicitly if it cannot place every enabled tool.
 
