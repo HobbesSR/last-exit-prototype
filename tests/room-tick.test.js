@@ -368,6 +368,22 @@ test('an opt-in replay restores an SMG and its quality by content ID', async t =
   assert.equal(smg?.quality, 4);
 });
 
+test('a replay rebuilds under the content values it recorded, not the shipped set of that ID (#1566)', async t => {
+  const { archive } = await openingArchive(t);
+  assert.deepEqual(archive.setup.content, JSON.parse(JSON.stringify(defaultContent())), 'the header carries the effective values');
+  const tuned = structuredClone(archive);
+  tuned.setup.content.bleed.share = 0.5;
+  tuned.setup.content.bleed.flight.farDistance = 60;
+  const rebuilt = await reconstructReplayStart(tuned);
+  t.after(() => rebuilt.dispose());
+  assert.deepEqual(rebuilt.recordingSetup().content, tuned.setup.content);
+  // An archive from before schema 45 names its set only, so it rebuilds under the shipped values.
+  const { content: _content, ...withoutContent } = archive.setup;
+  const older = await reconstructReplayStart({ ...archive, schema: 44, setup: withoutContent });
+  t.after(() => older.dispose());
+  assert.deepEqual(older.recordingSetup().content, archive.setup.content);
+});
+
 test('a graphless replay restores the opening seats and measurements and reports missing setup', async t => {
   const { archive, room, playerId } = await openingArchive(t);
   assert.equal(archive.setup.portalGraph, null);
@@ -390,7 +406,10 @@ test('a graphless replay restores the opening seats and measurements and reports
   const priorRules = { ...archive, version: 'last-exit-0.8-physics' };
   assert.equal(recordingFit(priorRules), 'ok', 'stored frames remain playable across the rules change');
   await assert.rejects(reconstructReplayStart(priorRules), /Unsupported replay rules: last-exit-0\.8-physics/);
-  await assert.rejects(reconstructReplayStart({ ...archive, contentId: 'missing-content' }), /Unknown content id/);
+  await assert.rejects(reconstructReplayStart({ ...archive, contentId: 'missing-content' }), /setup\.content is content-\d+, not missing-content/);
+  const { content: _content, ...withoutContent } = archive.setup;
+  await assert.rejects(reconstructReplayStart({ ...archive, setup: withoutContent }), /Missing replay setup\.content/);
+  await assert.rejects(reconstructReplayStart({ ...archive, schema: 44, setup: withoutContent, contentId: 'missing-content' }), /Unknown content id/);
   await assert.rejects(reconstructReplayStart({ ...archive, botPlannerVersion: BOT_PLANNER_VERSION - 1 }), /Unsupported replay bot planner/);
   const [start] = archive.frames;
   const badRoster = { ...start, commands: [{ type: 'start' }] };

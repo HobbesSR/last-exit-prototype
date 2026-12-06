@@ -260,17 +260,25 @@ export interface MatchContent {
   /** Firing while the selected firearm's magazine is empty starts a reload when compatible reserve ammo is held (#1615). Absent or false: fire does nothing. */
   autoReload?: boolean | undefined;
   manualWeaponPickup?: boolean | undefined;
-  /** An eliminated actor throws a radial burst of blood splatters around its body (#1621). Absent or false: none. */
-  deathBlood?: boolean | undefined;
+  /**
+   * An eliminated actor throws a radial burst of `count` blood splatters around its body (#1621), each flying
+   * `flightTicks` to land between `nearDistance` and `farDistance` away with a fullness from `minFullness` to
+   * `maxFullness`, and lasting `lifetime` ticks once landed. Absent: none.
+   */
+  deathBlood?: { lifetime: Tick; count: number; flightTicks: Tick; nearDistance: number; farDistance: number;
+    minFullness: number; maxFullness: number } | undefined;
   /** Gladiators remember and investigate seen blood, then search locally (#1633). */
   bloodSearch?: boolean | undefined;
   /**
    * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool, which a contestant's unmodified maximum health
    * caps. Every `intervalTicks` the pool drains `share` of what is pending into health, never less than `floor` and never
    * more than is left (17.8 "Bleed drain", #1570). `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Each drained
-   * step throws blood, whose decal lasts `bloodTicks` once landed (#1558 step 4). Absent: no bleed.
+   * step throws blood, whose decal lasts `bloodTicks` once landed (#1558 step 4). The drop flies `flight.flightTicks` to
+   * land between `flight.nearDistance` and `flight.farDistance` away, within `flight.arcRadians` of the hit's direction.
+   * Absent: no bleed.
    */
-  bleed?: { intervalTicks: Tick; share: number; floor: number; weapons: Partial<Record<WeaponType, number>>; melee: number; bloodTicks: Tick } | undefined;
+  bleed?: { intervalTicks: Tick; share: number; floor: number; weapons: Partial<Record<WeaponType, number>>; melee: number; bloodTicks: Tick;
+    flight: { flightTicks: Tick; nearDistance: number; farDistance: number; arcRadians: number } } | undefined;
   /**
    * Burn (17.8 LR10, #1558 step 5): the share, 0 to 1, of the flame trap's and the hazard wall's damage dealt as burn.
    * Burn that reaches a contestant's health also lowers its maximum for the match. Absent: nothing burns.

@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, canonicalWeaponType, reserveForFamily } from '../shared/equipment.ts';
-import { AMMO_NAMES_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { mapExits } from '../shared/map/world.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, recordedContent } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { BOT_PLANNER_VERSION, createMatch } from './match.js';
@@ -60,7 +60,10 @@ export async function reconstructReplayStart(archive) {
   if (!archive.map || !Array.isArray(archive.map.gates) || !Array.isArray(archive.map.traps)) {
     throw new RangeError('Missing or invalid replay map');
   }
-  const content = contentById(archive.contentId);
+  if (archive.schema >= CONTENT_SETUP_SCHEMA && archive.setup.content === undefined) throw new RangeError('Missing replay setup.content');
+  // The values the match ran under (#1566); an older archive names only its shipped set.
+  const content = archive.setup.content === undefined ? contentById(archive.contentId) : recordedContent(archive.setup.content);
+  if (content.id !== archive.contentId) throw new RangeError(`Replay setup.content is ${content.id}, not ${archive.contentId}`);
   const first = archive.frames?.[0];
   if (first?.state?.tick !== 0 || first.state.phase !== 'live') throw new RangeError('Missing replay opening frame');
   const { commands } = first;

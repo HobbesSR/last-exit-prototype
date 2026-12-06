@@ -441,7 +441,7 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   so does the kit leaving the inventory. Starting it while channelling at a charger or an exit replaces that channel,
   as any new channel does. On completion it spends one kit, heals 40 and ends the bleed; if the
   contestant is no longer hurt or bleeding, it ends without spending. Shields stay instant.
-- **Placeholders.** Bleed steps every 10 ticks, draining a fifth (0.2) of what is pending in `content-18`, or 15% (0.15) from `bleedTuning` in `shared/runtime-tuning.ts` under opt-in `content-bleed-2` (#1620, #1566, batched for `content-19` in #1625), at least a fixed 2 HP (`bleed.share`, `bleed.floor`). The unmodified maximum is a contestant's starting 100 (`CONTESTANT_HP`). Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
+- **Placeholders.** Bleed steps every 10 ticks, draining a fifth (0.2) of what is pending in `content-18`, or 15% (0.15) under opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625), at least a fixed 2 HP (`bleed.share`, `bleed.floor`). The unmodified maximum is a contestant's starting 100 (`CONTESTANT_HP`). Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
   and melee 10. These are generous stand-ins (17.8 "Still open").
 
 - **Blood** (#1558 step 4). Each bleed step that drains a contestant's pool throws one drop. It flies for 4 ticks
@@ -460,18 +460,18 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   content without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Its decal's radius
   follows how full the pool was before the step, as a share of the unmodified maximum: 4 units for a trickle to 14 for
   a full pool, the radius growing with the square root of the fullness (#1570; Corey, "Possibly the size of blood splats dependent on that as
-  well"). The flight time, distance and arc come from the fixed tuning defaults in `shared/runtime-tuning.ts`
-  (#1566, [27.2](27.2-tick-architecture.md#live-adapter-3d1)). The radius range of 4 to 14 is a stand-in defined by
+  well"). The flight time, distance and arc are content parameters (`bleed.flight`: 4 ticks, 20 to 44 units, a quarter
+  turn either side; #1566, [27.2](27.2-tick-architecture.md#live-adapter-3d1)). The radius range of 4 to 14 is a stand-in defined by
   the core's blood stage. Under opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625), an
-  eliminated actor throws a radial burst of `bloodTuning.death.count` (8) drops around its body before its body is
-  removed, using `bloodTuning.death` (6-tick flight, 16 to 56 units, 0.4 to 1.0 fullness, 1,200-tick lifetime) and its
+  eliminated actor throws a radial burst of `deathBlood.count` (8) drops around its body before its body is
+  removed, using the content's `deathBlood` (6-tick flight, 16 to 56 units, 0.4 to 1.0 fullness, 1,200-tick lifetime) and its
   own hash domain (`death_blood_sample` in `rust/core/src/tick/order.rs`), drawing no match RNG. Whether gladiators
   also throw death blood or contestants only is an open implementer assumption recorded in
   [17.5](17.5-playtests.md#open-playtest-questions) to confirm with Corey at #1625 adoption.
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`, or
-  `bloodTuning.death.lifetime` for death bursts), a stand-in like the other bleed numbers. Nothing else removes a decal:
+  `deathBlood.lifetime` for death bursts), a stand-in like the other bleed numbers. Nothing else removes a decal:
   there is no cap. Over a decal's lifetime, the count is bounded by the bleed rate (at most one drop per bleeding
-  contestant per bleed interval) plus `bloodTuning.death.count` (8) drops per elimination when `deathBlood` is enabled,
+  contestant per bleed interval) plus `deathBlood.count` (8) drops per elimination when the content has `deathBlood`,
   and expiry is a pure rule of a decal's own ticks, so every reader drops it at the same tick and a client can forget one
   it no longer receives (15).
 - **Burn** (#1558 step 5, [17.8](17.8-loot-rework.md#burn-answers-corey-2026-12-04)). A fire source deals a share of
