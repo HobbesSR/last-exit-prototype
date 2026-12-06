@@ -565,7 +565,6 @@ impl ItemRules {
         actor: ActorId,
         origin: Point,
         nominated: Option<ItemId>,
-        source: CommandSource,
     ) -> Vec<ItemClaim> {
         let Some(record) = view.start.state.actors.get(&actor) else {
             return Vec::new();
@@ -576,8 +575,7 @@ impl ItemRules {
         let full = record.inventory.slots[..self.ordinary_slot_count()]
             .iter()
             .all(Option::is_some);
-        let manual_interact = self.manual_weapon_pickup && source == CommandSource::Player;
-        if nominated.is_none() && (!full || record.bot) && !manual_interact {
+        if nominated.is_none() && (record.bot || !full && !self.manual_weapon_pickup) {
             return Vec::new();
         }
         let items = &view.start.state.items;
@@ -599,7 +597,7 @@ impl ItemRules {
                     return None;
                 }
                 let manual_weapon = self.manual_firearm(item.loot);
-                if nominated.is_none() && (!full || record.bot) && !manual_weapon {
+                if nominated.is_none() && !full && !manual_weapon {
                     return None;
                 }
                 let current = item.position(view.solved.position(BodyId::Item(id)))?;
@@ -612,7 +610,7 @@ impl ItemRules {
                     .take(id, item.lineage.unwrap_or(id), item.loot, self)
                     .is_some();
                 let swap = if full
-                    && (!record.bot || nominated == Some(id) || manual_weapon && manual_interact)
+                    && (!record.bot || nominated == Some(id))
                     && matches!(item.loot, Loot::Equipment(equipment) if !matches!(equipment.kind, EquipmentKind::Tool { .. }))
                     && !record.inventory.selected_item().is_some_and(|held| matches!(held.equipment.kind, EquipmentKind::Tool { .. }))
                     && self.swap_fits(record.inventory, id, *item)

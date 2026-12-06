@@ -292,6 +292,18 @@ const ArenaScene = makeArenaScene({
     replayController.renderFrame();
   },
   onCaseHint: open => hudController.setCaseHint(open),
+  onWeaponHint: hint => hudController.setWeaponHint(hint),
+  manualWeaponPickup: (() => {
+    let lastId, enabled = false;
+    return () => {
+      const id = displayPresentation()?.contentId;
+      if (id !== lastId) {
+        lastId = id;
+        try { enabled = !!contentById(id).manualWeaponPickup; } catch { enabled = false; }
+      }
+      return enabled;
+    };
+  })(),
   minimapPlayers: () => (directed() ? presentationFrame() : state)?.players,
   onSight: () => {
     const isDirected = directed();

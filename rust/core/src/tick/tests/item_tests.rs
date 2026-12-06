@@ -629,6 +629,7 @@ fn manual_firearm_pickup_fills_an_empty_slot_and_leaves_bundle_overflow_as_loose
 fn manual_firearm_swap_preserves_the_dropped_magazine_and_ignores_owner_locked_drops() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
+    scenario.state.actors.get_mut(&A).unwrap().bot = true;
     equip(&mut scenario, A, 0, 10, pistol(5));
     equip(&mut scenario, A, 1, 11, pistol(8));
     equip(&mut scenario, A, 2, 12, cell(1));
@@ -644,6 +645,15 @@ fn manual_firearm_swap_preserves_the_dropped_magazine_and_ignores_owner_locked_d
     rules.items.dedicated_tool_slot = true;
     rules.items.manual_weapon_pickup = true;
 
+    // A spectator taking over the bot can swap on their first player input tick.
+    assert!(game.submit(
+        1,
+        Inbound::Observation(Observation::Join {
+            actor: A,
+            kit: None,
+            bot_label: None,
+        })
+    ));
     submit(
         &mut game,
         A,

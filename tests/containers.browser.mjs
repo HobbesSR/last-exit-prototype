@@ -51,7 +51,7 @@ try {
     drawContainers(g, new Map([{ ...closedStar[1], x: 160, y: 90, id: 6 }].map(b => [b.id, b])), { ...view, lowLod: true });
     // The HUD's open hint reads only the cases the view shows (#1468, review 1230). A sight boundary stops at a wall at
     // x = 150: the case at 130 is seen, the one at 175 is hidden though both are in reach of a contestant at 145.
-    const { visibleBodies, openableCase } = await import('/frame-drawing.js');
+    const { visibleBodies, openableCase, firearmHint } = await import('/frame-drawing.js');
     const me = { x: 145, y: 100 };
     const seenCase = body(7, 'gun-case', false, 130, 100, 0)[1], hiddenCase = body(8, 'gun-case', false, 175, 100, 0)[1];
     const sightTo = wall => {
@@ -63,8 +63,18 @@ try {
     const hint = (wall, cases) => openableCase(shown(wall, cases), me)?.id ?? null;
     const hud = { behindWall: hint(150, [hiddenCase]), seenBeside: hint(150, [hiddenCase, seenCase]), wallGone: hint(400, [hiddenCase]),
       openedIgnored: hint(400, [{ ...hiddenCase, owner: { ...hiddenCase.owner, opened: true } }]) };
-    return { looks, drawn, offscreen, hud };
+    const player = { x: 0, y: 0, role: 'contestant', status: 'active', inventory: [null, null, null, null, null], selectedSlot: 0 };
+    const gun = { id: 1, kind: 'weapon', x: 20, y: 0 };
+    const itemView = { nearView: () => true, lit: x => x < 40 };
+    const weapon = (items, who = player, enabled = true) => firearmHint(items, new Map(), who, itemView, enabled);
+    const full = { ...player, inventory: [{ kind: 'weapon' }, { kind: 'med' }, { kind: 'med' }, { kind: 'med' }, null] };
+    const weapons = [weapon([gun]), weapon([gun], full), weapon([gun], player, false),
+      firearmHint([{ ...gun, x: 45 }], new Map(), player, { ...itemView, lit: () => true }, true),
+      weapon([{ ...gun, x: 41 }]), weapon([gun], { ...player, role: 'gladiator' }),
+      weapon([gun], { ...full, selectedSlot: 4 }), weapon([{ ...gun, kind: 'ammo' }])];
+    return { looks, drawn, offscreen, hud, weapons };
   });
+  assert.deepEqual(result.weapons, ['TAKE', 'SWAP', null, null, null, null, null, null], 'firearm hints respect content, range, visibility, role and inventory');
   assert.ok(result.drawn > 20, 'all four draw');
   assert.equal(result.offscreen, 0, 'an off-camera container is skipped');
   const kinds = Object.values(result.looks);
