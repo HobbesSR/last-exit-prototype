@@ -38,6 +38,13 @@ test('content-18 is the adopted content-tools-5 under its own id (#1590)', () =>
   assert.deepEqual(adopted, tools);
 });
 
+test('defaultContent excludes the removed ordinary shield consumable (#1602)', () => {
+  const current = defaultContent();
+  assert.ok(!current.itemIds.includes('shield'));
+  assert.equal(current.itemTiers.shield, undefined);
+  assert.ok(current.itemIds.includes('shield-projector'));
+});
+
 test('shipped content ids return independent deeply frozen copies, and retired ids none', () => {
   const six = contentById('content-6'), sixAgain = contentById('content-6'), current = contentById(CONTENT_ID);
   assert.equal(defaultContent().id, 'content-18');

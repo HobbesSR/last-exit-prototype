@@ -36,8 +36,8 @@ export const traceArenas = () => Object.fromEntries(seeds.map(seed => [seed, are
 /** A fresh copy of a stored arena's map, carrying its own copy of the portal graph. */
 export function copyTraceArena(arena) {
   const map = structuredClone(arena.map);
-  // The stored arena predates schema 28. Translate the input while keeping the captured evidence intact.
-  map.items = map.items.map(canonicalItemNames);
+  // The stored arena predates schema 28 and still carries shield items (stale fixture: re-enable at the #1583 recapture (#1602)).
+  map.items = map.items.filter(item => item.kind !== 'shield').map(canonicalItemNames);
   if (arena.graph) attachPortalGraph(map, structuredClone(arena.graph));
   return map;
 }

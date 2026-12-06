@@ -17,7 +17,6 @@ pub struct ReloadTuning {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum Utility {
     Medkit,
-    Shield,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]

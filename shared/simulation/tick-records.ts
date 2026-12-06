@@ -66,7 +66,7 @@ function equipmentFields(e: Equipment): Pick<InventoryItem, 'kind'> & Record<str
     case 'firearm': return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
     case 'cell': return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity !== undefined ? { capacity: e.kind.capacity } : {}), ...quality };
     case 'tool': return { kind: 'tool', tool: e.kind.tool, ...(e.kind.count !== undefined ? { count: e.kind.count } : {}), ...quality };
-    case 'stack': return { kind: e.kind.utility === 'medkit' ? 'med' : 'shield', count: e.kind.count, ...quality };
+    case 'stack': return { kind: 'med', count: e.kind.count, ...quality };
   }
 }
 function lootFields(loot: Loot): Record<string, unknown> {

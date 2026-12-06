@@ -9,7 +9,6 @@ const paths = {
   rifle: 'M2 9h18v4H9v6H6v-6H2z M20 10h3 M13 9V6h4v3',
   shotgun: 'M2 8h21v4H10l-4 8H2l4-8H2z M14 8v4',
   med: 'M8 3h8v5h5v8h-5v5H8v-5H3V8h5z',
-  shield: 'M12 2l9 4v7c0 4-5 8-9 10-4-2-9-6-9-10V6z',
   cell: 'M9 2h6v3H9z M6 5h12v17H6z M13 8l-4 6h4l-2 5',
 };
 const tools = {
@@ -34,7 +33,7 @@ export function slotPresentation(item, presentation = SHIPPED_PRESENTATION) {
   const weapons = presentation?.weapons;
   const weapon = item.kind === 'weapon' ? weapons?.find(w => w.id === artKind) ?? weapons?.find(w => canonicalWeaponType(w.id) === artKind) : undefined;
   const name = item.kind === 'weapon' ? weapon?.name || kind
-    : item.kind === 'tool' ? tools[kind]?.name || (kind === 'tool' ? 'Tool' : kind) : { med: 'Medkit', shield: 'Shield', cell: 'Power cell' }[kind] || kind;
+    : item.kind === 'tool' ? tools[kind]?.name || (kind === 'tool' ? 'Tool' : kind) : { med: 'Medkit', cell: 'Power cell' }[kind] || kind;
   const count = item.kind === 'weapon' ? String(item.ammo ?? weapon?.ammo ?? UNAVAILABLE)
     : item.kind === 'cell' ? String(item.charge)
     : item.kind === 'tool' ? (item.count != null ? String(item.count) : '') : String(item.count);

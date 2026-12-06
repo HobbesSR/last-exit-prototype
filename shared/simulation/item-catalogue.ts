@@ -23,7 +23,7 @@ export interface ThrowableTuning {
 
 export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
   | { kind: 'battery'; id: string; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
-  | { kind: 'consumable'; id: 'medkit' | 'shield'; amount: number; stackCapacity: number; cooldown: number }
+  | { kind: 'consumable'; id: 'medkit'; amount: number; stackCapacity: number; cooldown: number }
   | { kind: 'tool'; id: string; throwable?: ThrowableTuning }
   /** A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed. */
   | { kind: 'cure'; id: 'bandage' }
@@ -51,7 +51,6 @@ const BASE_ITEMS = {
   dash: { kind: 'tool', id: 'dash', tier: 2, labels: ['tool'] },
   medkit: { kind: 'consumable', id: 'medkit', tier: 1, labels: ['consumable', 'health'], amount: 40, stackCapacity: 3, cooldown: 20 },
   bandage: { kind: 'cure', id: 'bandage', tier: 1, labels: ['consumable', 'health'] },
-  shield: { kind: 'consumable', id: 'shield', tier: 1, labels: ['consumable', 'shield'], amount: 30, stackCapacity: 3, cooldown: 20 },
   'grappling-hook': { kind: 'tool', id: 'grappling-hook', tier: 4, labels: ['tool'] },
   'concussion-grenade': { kind: 'tool', id: 'concussion-grenade', tier: 1, labels: ['tool', 'throwable'],
     throwable: { stackCapacity: 3, spawnCount: 2, cooldown: 30, speed: 24, life: 18, blastRadius: 130, damage: 0, impulse: 500, actorImpulseLimit: 600, stunTicks: 0, silent: false } },
@@ -65,7 +64,7 @@ const BASE_ITEMS = {
 
 export const AMMO_ITEM_IDS = ['ammo-pistol', 'ammo-automatic', 'ammo-shotgun'] as const;
 
-export const SHIPPED_ITEM_IDS = ['pistol', 'rifle', 'shotgun', 'cell', 'medkit', 'shield'] as const;
+export const SHIPPED_ITEM_IDS = ['pistol', 'rifle', 'shotgun', 'cell', 'medkit'] as const;
 
 function validTier(tier: number): boolean {
   return Number.isInteger(tier) && tier >= 1 && tier <= 5;

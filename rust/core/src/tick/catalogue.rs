@@ -91,7 +91,6 @@ impl Utility {
     pub fn definition_id(self) -> &'static str {
         match self {
             Self::Medkit => "medkit",
-            Self::Shield => "shield",
         }
     }
 }
@@ -311,15 +310,6 @@ impl Default for ItemCatalogue {
                 "medkit",
                 ItemTuning::Consumable(ConsumableDefinition {
                     amount: 40.0,
-                    stack_capacity: 3,
-                    cooldown: 20,
-                }),
-                "consumable",
-            ),
-            (
-                "shield",
-                ItemTuning::Consumable(ConsumableDefinition {
-                    amount: 30.0,
                     stack_capacity: 3,
                     cooldown: 20,
                 }),

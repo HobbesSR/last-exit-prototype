@@ -115,7 +115,7 @@ function equipmentOf(s: Game, item: InventoryItem): Equipment {
     const count = toolCount(item.tool, item.count);
     return { quality, kind: { kind: 'tool', tool: item.tool, ...(count !== undefined ? { count } : {}) } };
   }
-  return { quality, kind: { kind: 'stack', utility: item.kind === 'med' ? 'medkit' : 'shield', count: item.count } };
+  return { quality, kind: { kind: 'stack', utility: 'medkit', count: item.count } };
 }
 
 /** The loot a ground record stands for. */
@@ -133,8 +133,8 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
       const count = toolCount(item.tool, item.count, 1);
       return { kind: 'equipment', equipment: { quality, kind: { kind: 'tool', tool: item.tool, ...(count !== undefined ? { count } : {}) } } };
     }
-    case 'med': case 'shield':
-      return { kind: 'equipment', equipment: { quality, kind: { kind: 'stack', utility: item.kind === 'med' ? 'medkit' : 'shield', count: item.count ?? 1 } } };
+    case 'med':
+      return { kind: 'equipment', equipment: { quality, kind: { kind: 'stack', utility: 'medkit', count: item.count ?? 1 } } };
     case 'bandage': return { kind: 'bandage' };
   }
 }
