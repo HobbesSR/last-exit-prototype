@@ -78,3 +78,12 @@ test('recording headers resolve embedded, retained and unknown display in order'
   assert.deepEqual(resolve({ schema: 2 }), ['unknown', null]);
   assert.deepEqual(resolve(null), ['unknown', null]);
 });
+
+test('describeContent resolves durationTicks for the given map or zone size (#1626)', () => {
+  const custom = structuredClone(defaultContent());
+  custom.durationTicksBySize = { '12x6': 7200, '24x12': 10800, '36x18': 14400 };
+  assert.equal(describeContent(custom).durationTicks, 12000);
+  assert.equal(describeContent(custom, { zoneWidth: 12, zoneHeight: 6 }).durationTicks, 7200);
+  assert.equal(describeContent(custom, { width: 34560, height: 17280 }).durationTicks, 10800);
+  assert.equal(describeContent(custom, { width: 51840, height: 25920 }).durationTicks, 14400);
+});

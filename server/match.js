@@ -104,9 +104,9 @@ const nowhere = () => ({ spawns: [], stations: [], items: [], exit: { x: 0, y: 0
  * The seats of a room whose map is still being generated (#258): the same roster the match will have,
  * from the same content, with no simulation behind it. The room hands its commands to the match's `seat`.
  */
-export function createLobby(content = defaultContent()) {
+export function createLobby(content = defaultContent(), size = undefined) {
   // Described once, from the content the match will be pinned to, for every welcome and the recording (22.7).
-  return { content, presentation: describeContent(content), ...seatsOf(createGameRecord(0, nowhere(), content)) };
+  return { content, presentation: describeContent(content, size), ...seatsOf(createGameRecord(0, nowhere(), content)) };
 }
 
 // The application's only mutable access to simulation. Returned frames/commands are detached.
@@ -190,7 +190,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     get phase() { return game.phase; },
     get seed() { return game.seed; },
     get contentId() { return game.content.id; },
-    presentation: describeContent(game.content),
+    presentation: describeContent(game.content, game.map),
     ...seats,
     recordingSchema: TICK_RECORDING_SCHEMA,
     botPlannerVersion: BOT_PLANNER_VERSION,

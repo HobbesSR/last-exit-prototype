@@ -59,6 +59,9 @@ export interface ViewBounds {
  */
 export type Tick = number;
 
+/** Authored live map size keys (`<zoneWidth>x<zoneHeight>`). */
+export type MapSize = '12x6' | '24x12' | '36x18';
+
 // ---------------------------------------------------------------------------
 // Identifiers
 // ---------------------------------------------------------------------------
@@ -246,6 +249,8 @@ export interface MatchContent {
   kits: Record<Kit, KitSpec>;
   traps: TrapContent;
   durationTicks: Tick;
+  /** Optional per-map-size match duration overrides (#1626); falls back to `durationTicks`. */
+  durationTicksBySize?: Partial<Record<MapSize, Tick>> | undefined;
   /** How long a charge or an escape channel must hold before it completes; movement or a stun loses its progress (17.8 LR12). */
   channelTicks: Tick;
   /** Escape slots at each exit (17.8 LR11). */

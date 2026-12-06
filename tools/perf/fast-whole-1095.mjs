@@ -21,6 +21,7 @@ import { cliArgs } from '../../tests/helpers/args.js';
 import { roomHarness } from '../../tests/helpers/room-harness.js';
 import { LIVE_ZONE_SIZES, zoneSizeName } from '../../map/live.ts';
 import { TICK_MS } from '../../server/scheduler.js';
+import { matchDuration } from '../../shared/simulation/content.ts';
 import { fastMessage } from '../../shared/protocol.ts';
 import { wireCodec } from '../../shared/wire-schema.ts';
 import { against } from '../../shared/wire-codec.ts';
@@ -59,7 +60,7 @@ async function measure(size) {
     h.joined(room, { mode: 'spectator', ownerKey: room.ownerKey });
     h.service.disconnect(owner.session);
     const windows = new Map(), previous = new Map(), slow = new Map();
-    const limit = Math.min(room.content.durationTicks, tickLimit);
+    const limit = Math.min(matchDuration(room.content, room.game.map), tickLimit);
     for (; ticks < limit && !room.finished; ticks++) {
       h.wake(TICK_MS);
       const frame = room.match.snapshot();

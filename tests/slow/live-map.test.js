@@ -7,7 +7,7 @@ import { chainMapToBson, chainMapToJson, decodeChainMap, readChainMap } from '..
 import { builtMapFrame } from '../../map/micro/adapter.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
 import { canOccupy, moveBody, sweptClear } from '../../shared/movement.ts';
-import { defaultContent } from '../../shared/simulation/content.ts';
+import { defaultContent, matchDuration } from '../../shared/simulation/content.ts';
 import { itemCatalogue } from '../../shared/simulation/item-catalogue.ts';
 import { DEPOT_WAREHOUSE_APPEARANCE } from '../../map/micro/strategies/depot.ts';
 import { resolveBuildingAppearance } from '../../public/appearance.js';
@@ -38,7 +38,7 @@ test('combat-neutralized bots fill every extraction slot on representative live 
         else player.shield = 1000000;
       }
       // The match ends at its declared duration however play goes, so a stalled one fails here.
-      const limit = game.content.durationTicks;
+      const limit = matchDuration(game.content, game.map);
       for (let i = 0; i <= limit && game.phase === 'live'; i++) step(game);
       assert.notEqual(game.phase, 'live', `seed ${seed}: the match ended within its ${limit}-tick duration`);
       // What the match did, as of its last tick; the game itself is the arrangement it started from.

@@ -1,4 +1,4 @@
-import { contentById } from './simulation/content.ts';
+import { contentById, matchDuration, type MapExtent } from './simulation/content.ts';
 import { assertEnumKeys, KITS, WEAPONS } from './enum-tables.ts';
 import type { ContentPresentation, MatchContent, RecordingPresentation } from './types.ts';
 
@@ -26,7 +26,7 @@ const copyGeometry = (geometry: NonNullable<ContentPresentation['actorGeometry']
 });
 
 /** Describe content for display in the declared vocabulary order. */
-export function describeContent(content: MatchContent): ContentPresentation {
+export function describeContent(content: MatchContent, extent?: MapExtent): ContentPresentation {
   assertEnumKeys(content.weapons, WEAPONS, 'weapon');
   assertEnumKeys(content.kits, KITS, 'kit');
   return freeze({
@@ -38,7 +38,7 @@ export function describeContent(content: MatchContent): ContentPresentation {
     // The kits on offer, not only those the roster starts with, which may seat fewer kits than it offers.
     kits: KITS.filter(id => Object.hasOwn(content.kits, id)).map(id => ({ id, name: content.kits[id].name, skill: content.kits[id].skill, color: content.kits[id].color })),
     capacity: { contestant: content.roster.contestants.length, gladiator: content.roster.gladiators.length },
-    durationTicks: content.durationTicks,
+    durationTicks: matchDuration(content, extent),
     actorGeometry: copyGeometry(content.actorPhysics.geometry),
   });
 }

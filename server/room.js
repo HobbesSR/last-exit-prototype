@@ -148,7 +148,7 @@ export function createRoom({
     // The host mints a room's identity (room-service.js, #1187); a room never invents its own.
     if (typeof id !== 'string' || !id || typeof ownerKey !== 'string' || !ownerKey) throw new Error('a room is created with its id and owner key');
     if (state) throw new Error('Room already created');
-    const lobby = createLobby(content);
+    const lobby = createLobby(content, size);
     state = {
       id,
       ownerKey,
@@ -257,7 +257,7 @@ export function createRoom({
     // Nothing is recorded before the start, so every command so far is a seat the lobby gave out.
     match.seat(state.inputs);
     // `game` stays the tests' and benchmarks' escape hatch; nothing here reads it.
-    Object.assign(state, { match, seats: match, game: match.diagnosticState });
+    Object.assign(state, { match, seats: match, game: match.diagnosticState, presentation: match.presentation });
     broadcastLobby(state);
     if (state.startRequested) startMatch();
   }
