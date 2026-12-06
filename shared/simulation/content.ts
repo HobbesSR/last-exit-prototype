@@ -26,7 +26,7 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
- * `content-19` removes the ordinary `shield` consumable so only the `shield-projector` tool provides shields.
+ * `content-19` (#1602) removes the ordinary `shield` consumable so only the `shield-projector` tool provides shields.
  * `content-18` (#1590) adopts stage 8's `content-tools-5`: the Q-slot grappling hook, shield projector with 1-, 2- and 3-charge
  * cells, stun pulse, dash and four throwables, and bots that use the stun pulse and throwables (F-21, B-10). Corey adopted the
  * whole set to playtest it as the default; its tiers and tuning are stand-ins (17.8).
@@ -191,7 +191,7 @@ SHIPPED['content-tools-5'] = { ...SHIPPED['content-tools-4']!, id: 'content-tool
 // Stage 8 by default (#1590): every tool experiment, with the same stand-ins. The content-tools sets stay for replays.
 SHIPPED['content-18'] = { ...SHIPPED['content-tools-5']!, id: 'content-18' };
 
-// Remove the ordinary shield consumable so only the shield-projector tool provides shields.
+// Remove the ordinary shield consumable (#1602) so only the shield-projector tool provides shields.
 const { shield: _removedShieldTier, ...content19ItemTiers } = SHIPPED['content-18']!.itemTiers!;
 SHIPPED['content-19'] = {
   ...SHIPPED['content-18']!,

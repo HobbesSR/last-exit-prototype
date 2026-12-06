@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-19` (removing the ordinary `shield` consumable over `content-18` so only the `shield-projector` tool provides shields), `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
+`content-19` (#1602: removing the ordinary `shield` consumable over `content-18` so only the `shield-projector` tool provides shields), `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -269,9 +269,9 @@ Each cell occupies one of the six ordinary equipment slots and never stacks; car
 
 ## Equipment and inventory
 
-Default content has four ordinary slots and an empty dedicated tool slot, inheriting `content-13`'s layout from #1462. Older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates ordinary items. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit/shield stacks combine up to three and other items swap. Medkits restore 40 HP and shields restore 30 (75 maximum). Each cell takes one ordinary slot and never stacks.
+Default content has four ordinary slots and an empty dedicated tool slot, inheriting `content-13`'s layout from #1462. Older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates ordinary items. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit stacks (and shield stacks in `content-18` and earlier) combine up to three and other items swap. Medkits restore 40 HP; in `content-18` and earlier, shields restore 30 (75 maximum). Each cell takes one ordinary slot and never stacks.
 
-The default `content-19` removes the ordinary `shield` consumable from the live item pool so only the `shield-projector` tool provides shields; `content-18` (#1590) adopted every stage 8 tool from `content-tools-5` with its values unchanged: the
+The default `content-19` (#1602) removes the ordinary `shield` consumable from the live item pool so only the `shield-projector` tool provides shields; `content-18` (#1590) adopted every stage 8 tool from `content-tools-5` with its values unchanged: the
 grappling hook, shield projector, stun pulse, dash and four throwables below, and bot use of the stun pulse, dash and
 throwables ([17.8](17.8-loot-rework.md#adoption-1590-2026-12-05)). Corey playtests them as the default; their tiers,
 placement and tuning are stand-ins. `content-17` and older sets have no tools, and `content-tools-1` to `content-tools-5`
@@ -292,7 +292,7 @@ The tool is passive. Its charge and phase appear beside the wearer's health, and
 glows while it can absorb damage. Partially depleted shielding begins recovering after three seconds without
 shield damage. A crack spends one battery charge and leaves the projector inactive until it refills. A spent
 charge is also unavailable to spend at an exit. A charger restores individual battery charges, shown as
-filled and empty pips on batteries with capacities of one, two or three. In `content-19`, the ordinary shield
+filled and empty pips on batteries with capacities of one, two or three. In `content-19` (#1602), the ordinary shield
 consumable is removed so only the shield projector provides shields (`content-18` and earlier sets retain the consumable
 for replays). See [17.8](17.8-loot-rework.md#experimental-shielding-decision-corey-2026-12-05-1585)
 for the spend order and provisional tuning.
@@ -509,11 +509,11 @@ Bots (#1558 step 6, [18](18-bot-intelligence.md) B-06 to B-08; `rust/core/src/ti
   burnt, an agent placeholder) plays as a cautious one: it starts no fights with rivals and avoids heard gunfire. It
   still fights back when attacked. Bots don't avoid fire (B-13).
 
-`content-15` also replaces three non-weapon definitions' tiers (`MatchContent.itemTiers`): medkit 1, shield 3 and
+`content-15` through `content-18` also replace three non-weapon definitions' tiers (`MatchContent.itemTiers`): medkit 1, shield 3 and
 battery 3 (Corey's playtest, [17.8](17.8-loot-rework.md#playtest-feedback-corey-2026-12-03)). A tier-3 item never comes from
-the `starter` table, so shields and batteries come from `general` draws, which favour higher tiers farther right.
+the `starter` table, so in those sets shields and batteries come from `general` draws, which favour higher tiers farther right.
 `content-18` keeps those except the battery: from `content-tools-2` (#1585) the one-charge cell is tier 1, and
-the two- and three-charge cells (`cell-2`, `cell-3`) are tiers 2 and 3. The default `content-19` removes the ordinary
+the two- and three-charge cells (`cell-2`, `cell-3`) are tiers 2 and 3. The default `content-19` (#1602) removes the ordinary
 shield consumable altogether.
 
 The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits

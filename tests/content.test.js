@@ -38,13 +38,20 @@ test('content-18 is the adopted content-tools-5 under its own id (#1590)', () =>
   assert.deepEqual(adopted, tools);
 });
 
-test('content-19 removes the ordinary shield consumable from content-18 while keeping content-18 for replays', () => {
+test('content-19 removes the ordinary shield consumable from content-18 while keeping content-18 for replays (#1602)', () => {
   const eighteen = contentById('content-18'), nineteen = contentById('content-19');
   assert.ok(eighteen.itemIds.includes('shield'));
   assert.equal(eighteen.itemTiers.shield, 3);
   assert.ok(!nineteen.itemIds.includes('shield'));
   assert.equal(nineteen.itemTiers.shield, undefined);
   assert.ok(nineteen.itemIds.includes('shield-projector'));
+  const mapWithShield = () => {
+    const map = structuredClone(generatedMap());
+    map.items.push({ id: 'extra-shield', kind: 'shield', x: 300, y: 300, count: 1 });
+    return map;
+  };
+  assert.doesNotThrow(() => createGameRecord(4217, mapWithShield(), eighteen));
+  assert.throws(() => createGameRecord(4217, mapWithShield(), nineteen), /Invalid map item/);
 });
 
 test('shipped content ids return independent deeply frozen copies, and retired ids none', () => {

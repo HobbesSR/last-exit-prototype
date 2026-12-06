@@ -35,6 +35,7 @@ export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): 
     return item.count === undefined;
   }
   if (item.kind === 'med' || item.kind === 'shield') {
+    if (item.kind === 'shield' && !s.content.itemIds?.includes('shield')) return false;
     const count = item.count ?? ('id' in item ? 1 : undefined);
     return validCount(count) && ('id' in item || (count as number) <= 3);
   }
