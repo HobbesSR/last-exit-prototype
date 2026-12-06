@@ -386,6 +386,8 @@ export interface Tuning {
      */
     bleed?: { interval: Tick; share: number; floor: number; bound: number; weapons: [number, number, number, number]; melee: number; bloodLifetime: Tick;
       flight: { flightTicks: Tick; nearDistance: number; farDistance: number; arcRadians: number } } | null;
+    /** Radial burst of blood splatters on actor elimination (#1621). Absent: none. */
+    deathBlood?: { lifetime: Tick; count: number; flightTicks: Tick; nearDistance: number; farDistance: number; minFullness: number; maxFullness: number } | null;
   };
   items: {
     dedicatedToolSlot?: boolean;
@@ -766,6 +768,12 @@ function putTuning(w: Writer, t: Tuning): void {
     w.u32(b.bloodLifetime);
     w.u32(b.flight.flightTicks);
     w.raw(b.flight.nearDistance, b.flight.farDistance, b.flight.arcRadians);
+  });
+  w.option(7, t.rules.deathBlood ?? null, d => {
+    w.u32(d.lifetime);
+    w.u32(d.count);
+    w.u32(d.flightTicks);
+    w.raw(d.nearDistance, d.farDistance, d.minFullness, d.maxFullness);
   });
   const hz = t.hazards;
   w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);

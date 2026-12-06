@@ -62,6 +62,15 @@ pub(super) fn blood_sample(seed: u64, tick: Tick, bleeder: ActorId) -> [f64; 2] 
     [unit(word >> 32), unit(word)]
 }
 
+/// A death burst drop's sector offset, reach and size (`blood.rs`), each in [0, 1), from its own domain: no match RNG advances.
+pub(super) fn death_blood_sample(seed: u64, tick: Tick, actor: ActorId, index: u32) -> [f64; 3] {
+    let word = hash(seed, tick, &[4, actor_word(actor), u64::from(index)]);
+    let mask = (1_u64 << 21) - 1;
+    let scale = (1_u64 << 21) as f64;
+    let unit = |shift: u32| ((word >> shift) & mask) as f64 / scale;
+    [unit(42), unit(21), unit(0)]
+}
+
 /// The inverse of [`actor_word`]: none for a word no actor has.
 pub fn actor_from_word(word: u64) -> Option<ActorId> {
     let kind = match word >> 32 {

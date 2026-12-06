@@ -199,6 +199,8 @@ SHIPPED['content-bleed-2'] = {
   id: 'content-bleed-2',
   bleed: { ...SHIPPED['content-18']!.bleed!, ...bleedTuning },
 };
+// Opt-in death blood fountain (#1621, batched for #1625).
+SHIPPED['content-death-blood-1'] = { ...SHIPPED['content-18']!, id: 'content-death-blood-1', deathBlood: true };
 // Opt-in match and wall schedule by map size (#1613, batched for #1625).
 SHIPPED['content-match-timing-1'] = {
   ...SHIPPED['content-18']!,
