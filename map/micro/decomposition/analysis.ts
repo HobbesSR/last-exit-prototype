@@ -62,7 +62,7 @@ function componentsFromCanonical(cells: readonly Cell[], budget: WorkBudget, blo
 
 export function connectedComponents(cells: readonly Cell[], budget = new WorkBudget()): Cell[][] { return componentsFromCanonical(canonicalCells(cells, budget), budget); }
 
-function emptyTopology(cells: Cell[], own: Set<string>, bounds: CellRect, budget: WorkBudget): { holes: Cell[][]; outside: Set<string> } {
+function emptyTopology(cells: readonly Cell[], own: Set<string>, bounds: CellRect, budget: WorkBudget): { holes: Cell[][]; outside: Set<string> } {
   if (!cells.length) return { holes: [], outside: new Set() };
   const minX = bounds.x - 1, maxX = bounds.x + bounds.w, minY = bounds.y - 1, maxY = bounds.y + bounds.h;
   const outside = new Set<string>(), queue: Cell[] = [{ x: minX, y: minY }]; outside.add(cellKey(queue[0]));
@@ -81,6 +81,24 @@ function emptyTopology(cells: Cell[], own: Set<string>, bounds: CellRect, budget
     if (!own.has(key) && !outside.has(key)) enclosed.push({ x, y });
   }
   return { holes: componentsFromCanonical(enclosed, budget), outside };
+}
+
+/** Find four-connected enclosed empty cells without running decomposition analysis. */
+export function enclosedCellComponents(cells: readonly Cell[], budget = new WorkBudget()): Cell[][] {
+  if (!cells.length) return [];
+  const bounds = cellBounds(cells);
+  budget.spend(cells.length + (bounds.w + 2) * (bounds.h + 2));
+  return emptyTopology(cells, new Set(cells.map(cellKey)), bounds, budget).holes;
+}
+
+function cellBounds(cells: readonly Cell[]): CellRect {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const cell of cells) {
+    minX = Math.min(minX, cell.x); maxX = Math.max(maxX, cell.x);
+    minY = Math.min(minY, cell.y); maxY = Math.max(maxY, cell.y);
+  }
+  const w = maxX - minX + 1, h = maxY - minY + 1;
+  return cells.length ? { x: minX, y: minY, w, h, area: w * h } : { x: 0, y: 0, w: 0, h: 0, area: 0 };
 }
 
 function maximalRectangles(cells: Cell[], bounds: CellRect, budget: WorkBudget): CellRect[] {
@@ -114,9 +132,7 @@ export function analyzeRegion(input: readonly Cell[], budget = new WorkBudget())
   // boundary seeds, run setup, monotonicity, articulation output and metadata.
   // Variable floods, run lengths, DFS and rectangles are charged separately.
   budget.spend(cells.length * 20);
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const cell of cells) { minX = Math.min(minX, cell.x); maxX = Math.max(maxX, cell.x); minY = Math.min(minY, cell.y); maxY = Math.max(maxY, cell.y); }
-  const bounds: CellRect = cells.length ? { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1, area: (maxX - minX + 1) * (maxY - minY + 1) } : { x: 0, y: 0, w: 0, h: 0, area: 0 };
+  const bounds = cellBounds(cells);
   // Refuse unaffordable sparse boxes before the outside flood allocates cells.
   budget.spend(cells.length ? (bounds.w + 2) * (bounds.h + 2) : 0);
   const own = new Set(cells.map(cellKey)), { holes } = emptyTopology(cells, own, bounds, budget);

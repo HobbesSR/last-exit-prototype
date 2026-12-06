@@ -6,6 +6,7 @@ import type { PlacedSlot, SetPieceInstance } from "../../macro/src/chain/types.t
 import { CONTAINER_FOOTPRINTS, type RegionBrief } from "../../kernel/contract.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
 import type { RegionElement } from "../../micro/types.ts";
+import type { RegionNotablePoint } from "../../micro/sdk.ts";
 import { designsNotUsed, drawAllocation, drawDesignGraph, drawOpenings, drawSpans, guidanceNotMet, traceSummary } from "../../micro/building/draw.ts";
 import type { BuildingTrace } from "../../micro/building/trace.ts";
 import type { RouteMeasure } from "../routes.ts";
@@ -94,6 +95,7 @@ export interface LayerContext {
   readonly check: MapCheck | null;
   readonly diagnosis: { brokenPromises: BrokenPromise[] } | null;
   readonly drill: Drill | null;
+  readonly notablePoints: readonly RegionNotablePoint[];
   readonly routes: { measure: RouteMeasure | null } | null;
   readonly parts: BuiltParts | null;
   readonly slotAt: Map<string, { slot: PlacedSlot; piece?: SetPieceInstance }>;
@@ -462,6 +464,18 @@ export function createLayers(state: LayerContext): Layer[] {
           `Internal guaranteed runs: ${(brief.internalGuaranteed ?? []).length}`,
           ...(brief.parameters ? [`Parameters: ${Object.entries(brief.parameters).map(([name, value]) => `${name} ${value}`).join(", ")}`] : []),
         ];
+      },
+    },
+    {
+      id: "notablePoints", pass: "marks", label: "Selected region notable points", stage: "briefs", on: false, opacity: 1,
+      legend: () => [["convex corner", "#59d7ff"], ["reflex corner", "#ff8b66"], ["neck", "#f8de62"], ["hole centre", "#db91ff"]],
+      paint: (g, v, px) => {
+        const colours = { "convex-corner": "#59d7ff", "reflex-corner": "#ff8b66", neck: "#f8de62", "hole-centre": "#db91ff" };
+        for (const { point, kind } of state.notablePoints) {
+          g.fillStyle = colours[kind];
+          dot(g, point.x / v.built.cellSize, point.y / v.built.cellSize, 5 * px);
+        }
+        state.drawnTraces.notablePoints = { points: state.notablePoints.map(({ point, kind }) => ({ kind, x: point.x / v.built.cellSize, y: point.y / v.built.cellSize })) };
       },
     },
     {
