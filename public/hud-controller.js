@@ -331,12 +331,12 @@ export function createHUDController(actions) {
         const ariaPressed = String(selectedSlot === index);
         if (button.getAttribute('aria-pressed') !== ariaPressed) button.setAttribute('aria-pressed', ariaPressed);
       }
-      if (!reloadState && lastReload && lastReload.playerId === me.id && Math.abs(state.tick - lastReload.tick) <= VITAL_RESET_TICKS) {
-        const reloadedItem = me.inventory?.[lastReload.slot];
-        const completed = isPlay && !gladiator && me.status === 'active'
-          && (me.selectedSlot ?? 0) === lastReload.slot
-          && reloadedItem?.kind === 'weapon' && (reloadedItem.ammo ?? 0) > lastReload.ammo;
-        const slotButton = completed ? buttons[lastReload.slot] : null;
+      const sameReloadSpan = lastReload?.playerId === me.id && Math.abs(state.tick - lastReload.tick) <= VITAL_RESET_TICKS;
+      const prevReloadsCompleted = sameReloadSpan ? lastReload.reloadsCompleted : (me.reloadsCompleted ?? 0);
+      const nextReloadsCompleted = me.reloadsCompleted ?? 0;
+      if (isPlay && !gladiator && sameReloadSpan && nextReloadsCompleted > prevReloadsCompleted) {
+        const flashSlot = lastReload?.slot ?? me.selectedSlot ?? 0;
+        const slotButton = buttons[flashSlot];
         if (slotButton) {
           slotButton.classList.remove('reload-complete');
           void slotButton.offsetWidth;
@@ -347,7 +347,13 @@ export function createHUDController(actions) {
           slotButton._reloadFlashTimer = setTimeout(finishFlash, 260);
         }
       }
-      lastReload = reloadState ? { playerId: me.id, ...reloadState, tick: state.tick } : null;
+      lastReload = {
+        playerId: me.id,
+        slot: reloadState?.slot ?? null,
+        ...(reloadState ? { started: reloadState.started, span: reloadState.span, until: reloadState.until } : {}),
+        reloadsCompleted: nextReloadsCompleted,
+        tick: state.tick,
+      };
       setHidden($('objective'), gladiator || !isPlay);
       // Batteries count in whole charges (17.8); a channel in progress is the player's own and shows its share done.
       const channel = me.channel, span = channel ? channel.until - channel.started : 0;

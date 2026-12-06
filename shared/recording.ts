@@ -38,8 +38,9 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * Schema 41 (#1587) adds the contestant dash tool, dash state in actor rows and dash effect. Schema 42 (#1588) adds
  * stackable throwable tools, throwable projectile tags, detonation facts and explosion/flash/concussion effects.
  * Schema 43 (#1602) removes the ordinary shield consumable from the item/utility tables.
+ * Schema 44 (#1614) adds cumulative `reloadsCompleted` to inventory state and player records.
  */
-export const SCHEMA = 43;
+export const SCHEMA = 44;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**

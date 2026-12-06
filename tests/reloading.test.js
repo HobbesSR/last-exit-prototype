@@ -206,3 +206,38 @@ test('current recordings keep reserves, reloads and ammo pickups exactly through
   const timeline = createReplayTimeline(archive);
   for (const at of [3, 0, 2, 1, 3]) assert.deepEqual(timeline.at(frames[at].tick).state, renderedSnapshot(s.map, frames[at]));
 });
+
+test('reloadsCompleted tracks 1-round fire-held completions, ignores same-slot swaps, and stays owner-only (#1614)', async t => {
+  const map = arena();
+  map.items.push({ id: 'swap-rifle', kind: 'weapon', weaponType: 'rifle', ammo: 30, x: 120, y: 200 });
+  const { s, p, q } = await fixture(t, reloadingRules(), map);
+  const med = id => ({ kind: 'med', count: 1, instanceId: id, lineageId: id });
+  p.inventory = [pistol(2, 'p-gun'), med('m1'), med('m2'), med('m3'), med('m4'), med('m5')];
+  p.reserves.pistol = 10;
+  q.x = p.x + 120; q.y = p.y;
+  q.inventory[0] = pistol(3, 'q-gun');
+  q.reserves.pistol = 1;
+
+  // Same-slot interact swap before reload deadline cancels reload without advancing reloadsCompleted.
+  tick(s, p, { reload: true });
+  assert.ok(now(s, p).reload);
+  tick(s, p, { interact: true });
+  assert.equal(now(s, p).inventory[0].weaponType, 'rifle');
+  assert.equal(now(s, p).inventory[0].ammo, 30);
+  assert.equal(now(s, p).reload, null);
+  assert.equal(now(s, p).reloadsCompleted, undefined);
+
+  // A 1-round reload with fire held advances reloadsCompleted even though end-of-tick ammo stays at 3.
+  tick(s, q, { reload: true });
+  for (let i = 1; i < AMMO.reloading.weapons.pistol.reloadTicks; i++) tick(s, q, { attack: true });
+  tick(s, q, { attack: true });
+  const after = now(s, q);
+  assert.equal(after.inventory[0].ammo, 3);
+  assert.equal(after.reserves.pistol, 0);
+  assert.equal(after.reload, null);
+  assert.equal(after.reloadsCompleted, 1);
+
+  const frame = snapshot(s);
+  assert.equal(playerView(s, frame, q.id).self.reloadsCompleted, 1);
+  assert.equal(playerView(s, frame, p.id).players.find(r => r.id === q.id)?.reloadsCompleted, undefined);
+});

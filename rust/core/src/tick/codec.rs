@@ -34,9 +34,9 @@
 //! | Row | Stride | Words |
 //! | --- | --- | --- |
 //! | Equipment | [`EQUIPMENT_WORDS`] 4 | tag (Firearm 0, Stack 1, Cell 2, Tool 3), p1, p2, quality. Firearm: weapon, rounds. Stack: utility, count. Cell: charge, capacity (0 uses legacy). Tool: kind (GrapplingHook 0, ShieldProjector 1, StunPulse 2, Dash 3, ExplosiveGrenade 4, Flashbang 5, ConcussionGrenade 6, ThrowingStar 7), count (0 for non-stackable) |
-//! | Inventory | [`INVENTORY_WORDS`] 51 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at) |
+//! | Inventory | [`INVENTORY_WORDS`] 52 | 6 slots of (present, id, lineage, equipment) = 42, selected, 3 reserves, keys, reload option (present, slot, item, ready_at), reloads_completed |
 //! | Loot | [`LOOT_WORDS`] 5 | tag (AccessKey 0, Equipment 1, Ammo 2, Bandage 3), then equipment (4), or family and count, zero padded |
-//! | Actor | [`ACTOR_STRIDE`] 111 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (51), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), burnt, bleed_drained, hit_damaged, deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at), projector (item ID plus 1 or 0, phase, deadline, shield), dash option (present, active_from, expires_at, aim) |
+//! | Actor | [`ACTOR_STRIDE`] 112 | actor word, presence, kit option (2), level, kills, hp, max_hp, shield, max_shield, aim, sneak, view_lag, inventory (52), channel option (present, target tag Station 0, Exit 1 or Kit 2, target value, cell, started), respawn_at option (2), transit option (present, destination, origin x, y, arrive_at), bot, aggression option (present, source actor word, expires_at), bleed option (present, pending, next_at, credit option (present, actor word)), burnt, bleed_drained, hit_damaged, deadlines (skill, weapon, transit), statuses (Boost, Cloak, Reveal, Stun: each present, active_from, expires_at), projector (item ID plus 1 or 0, phase, deadline, shield), dash option (present, active_from, expires_at, aim) |
 //! | Ground item | [`ITEM_STRIDE`] 16 | id, loot (5), lineage option (2), unplaced_at option (3), dropped_by option (2), pickup_ready_at, building option (2) |
 //! | Projectile | [`PROJECTILE_STRIDE`] 13 | id, source entity (2), position, velocity, damage, bleed, active_from, expires_at, tool option (2) |
 //! | Hook | [`HOOK_STRIDE`] 9 | id, owner, phase tag, payload (5: Flying 0 has position, direction, travelled; Pulling 1 has target actor word, length; GrappleFlying 2 has position, aim, travelled, tool item ID; Anchored 3 has point, length, tool item ID), expires_at |
@@ -134,9 +134,9 @@ use crate::physics::{self, BodyParams, KIND_PROP, LOOT_GROUP};
 use crate::sight::{GateSet, SightIndex};
 
 pub const EQUIPMENT_WORDS: usize = 4;
-pub const INVENTORY_WORDS: usize = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
+pub const INVENTORY_WORDS: usize = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4 + 1;
 pub const LOOT_WORDS: usize = 1 + EQUIPMENT_WORDS;
-pub const ACTOR_STRIDE: usize = 111;
+pub const ACTOR_STRIDE: usize = 112;
 pub const ITEM_STRIDE: usize = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 pub const PROJECTILE_STRIDE: usize = 13;
 pub const BLOOD_STRIDE: usize = 9;
@@ -603,6 +603,7 @@ fn put_inventory(w: &mut Vec<f64>, inventory: &Inventory) {
         w.int(reload.item.0);
         w.int(reload.ready_at);
     });
+    w.int(inventory.reloads_completed);
     debug_assert_eq!(w.len() - start, INVENTORY_WORDS);
 }
 
@@ -629,6 +630,7 @@ fn get_inventory(r: &mut Reader) -> Result<Inventory> {
             ready_at: r.u32()?,
         })
     })?;
+    inventory.reloads_completed = r.u32()?;
     Ok(inventory)
 }
 

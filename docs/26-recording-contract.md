@@ -26,7 +26,7 @@ commands; older readers ignore the fields and draw an ammo pickup as an unknown 
 stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
-core tick and use the same archive contract below. Default content is `content-18` (#1590, adopting `content-tools-5`'s stage 8 tools; #1602 removed the ordinary `shield` consumable, bumping the adapter to 86, the wire to 29 and the schema to 43) over `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
+core tick and use the same archive contract below. Default content is `content-18` (#1590, adopting `content-tools-5`'s stage 8 tools; #1602 removed the ordinary `shield` consumable, bumping the adapter to 86, the wire to 29 and the schema to 43; #1614 adds `reloadsCompleted` to inventory state and player records, bumping the adapter to 87, the wire to 30 and the schema to 44) over `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
 `last-exit-0.12-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
@@ -42,6 +42,13 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 ([Schema 21](#schema-21-observations-as-commands-1283)). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
+
+## Schema 44: cumulative reload completion counter (#1614)
+
+Core inventory rows append `reloads_completed` (`INVENTORY_WORDS` 52, `ACTOR_STRIDE` 112), incremented whenever
+`complete_reload` finishes a reload. Player records carry `reloadsCompleted` only once positive, projected owner-only
+so the HUD completion cue distinguishes completed reloads from same-slot swaps and detects 1-round completions when
+fire is held on the same tick. A schema 43 archive needs no translation. The core adapter is 87 and the live wire is 30.
 
 ## Schema 42: experimental stackable throwables (#1588)
 

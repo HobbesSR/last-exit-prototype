@@ -100,6 +100,7 @@ fn full_actor() -> Actor {
             item: ItemId(1),
             ready_at: 90,
         }),
+        reloads_completed: 2,
     };
     full.dash = Some(Dash {
         window: Window {

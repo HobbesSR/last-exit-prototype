@@ -349,7 +349,7 @@ export function makeArenaScene(api) {
           actor.bar.fillStyle(0x254939); actor.bar.fillRect(-18, 34, 36, 2);
           actor.bar.fillStyle(0x98ddff); actor.bar.fillRect(-18, 34, 36 * shieldFrac, 2);
         }
-        const showReload = p.reload && (own || api.directed() && p.id === viewer?.id);
+        const showReload = p.reload && own;
         if (showReload) {
           const rel = reloadProgress(p, state.tick + this.view.alpha, api.presentation?.(), this.reloadTrackers.get(p.id));
           if (rel) {

@@ -108,6 +108,7 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   if (shape.reserves) p.reserves = { pistol: inv.reserves[0], automatic: inv.reserves[1], shotgun: inv.reserves[2] };
   p.keys = inv.keys;
   p.reload = inv.reload ? { slot: inv.reload.slot, instanceId: inv.reload.item as never, until: inv.reload.readyAt } : null;
+  set(p, 'reloadsCompleted', inv.reloadsCompleted && inv.reloadsCompleted > 0 ? inv.reloadsCompleted : undefined);
   p.channel = channelOf(ctx, a.channel);
   // Present only while bleeding, so frames under content without bleed keep their shape (#1558).
   set(p, 'bleed', a.bleed && a.bleed.pending > 0 ? a.bleed.pending : undefined);

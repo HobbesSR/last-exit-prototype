@@ -67,7 +67,8 @@ use std::slice;
 /// 84: contestant dash tool, dash state in actor rows, dash effect, and dashed facts (#1587).
 /// 85: stackable throwable tools, throwable projectile tags, detonation facts and effects (#1588).
 /// 86: remove the ordinary shield consumable item and Utility::Shield (#1602).
-pub const ADAPTER_VERSION: u32 = 86;
+/// 87: cumulative `Inventory.reloads_completed` for HUD reload completion feedback (#1614).
+pub const ADAPTER_VERSION: u32 = 87;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
