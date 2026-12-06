@@ -2710,6 +2710,7 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     });
     let items = &combat.items;
     w.flag(items.dedicated_tool_slot);
+    w.flag(items.auto_reload);
     put_option(w, 3, items.reloading.as_ref(), |w, tuning| {
         for capacity in tuning.reserve_capacity {
             w.int(capacity);
@@ -2815,6 +2816,7 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
     let items = ItemRules {
         catalogue,
         dedicated_tool_slot: r.bool()?,
+        auto_reload: r.bool()?,
         reloading: r.option(3, |r| {
             Ok(ReloadTuning {
                 reserve_capacity: [r.u32()?, r.u32()?, r.u32()?],

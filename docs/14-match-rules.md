@@ -625,7 +625,7 @@ while reloading does nothing. Movement continues; attacking is blocked. A change
 of selected slot or weapon (switch, move, drop, swap), a stun or elimination
 cancels it with nothing transferred. On completion it moves exactly
 `min(magazine - loaded, reserve)` once and keeps every unused loaded round.
-There is no automatic reload for players. The client shows the player's own reload progress on the reloading HUD slot, the Reload button, and a compact bar below the player's own actor in the arena, clearing immediately when cancelled and flashing the slot on completion ([29.4](29.4-drawing.md#hud-vitals-and-reload-feedback)); other players' reloads remain private ([15](15-information-rules.md)). Within one tick the order is: slot,
+There is no automatic reload for players in `content-18`; opt-in `content-auto-reload-1` (`autoReload: true`, batched for `content-19` in #1625) starts a reload when firing with an empty magazine and compatible reserve ammo (gated by weapon cooldown, stun and same-tick reserve drops), and holding fire resumes shooting once the reload completes (#1615). The client shows the player's own reload progress on the reloading HUD slot, the Reload button, and a compact bar below the player's own actor in the arena, clearing immediately when cancelled and flashing the slot on completion ([29.4](29.4-drawing.md#hud-vitals-and-reload-feedback)); other players' reloads remain private ([15](15-information-rules.md)). Within one tick the order is: slot,
 move, drop, ammo drop, reload, attack, interact, so R+M in one input moves first
 and then reloads the still-selected weapon.
 

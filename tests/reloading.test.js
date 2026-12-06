@@ -241,3 +241,43 @@ test('reloadsCompleted tracks 1-round fire-held completions, ignores same-slot s
   assert.equal(playerView(s, frame, q.id).self.reloadsCompleted, 1);
   assert.equal(playerView(s, frame, p.id).players.find(r => r.id === q.id)?.reloadsCompleted, undefined);
 });
+
+test('content-auto-reload-1 starts a reload when firing an empty weapon and keeps content-18 off (#1615)', async t => {
+  const defaultContent = contentById('content-18');
+  assert.equal(defaultContent.autoReload, undefined);
+  const autoContent = contentById('content-auto-reload-1');
+  assert.equal(autoContent.autoReload, true);
+
+  const run = async (selectedContent) => {
+    const s = await createGame(17, arena(), { ...structuredClone(selectedContent), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
+    t.after(() => disposePhysics(s));
+    for (const p of s.players) { p.bot = false; p.input = {}; }
+    const p = s.players[0];
+    p.inventory[0] = pistol(0);
+    p.reserves.pistol = 5;
+    tick(s, p, { attack: true });
+    return { s, p };
+  };
+
+  const off = await run(defaultContent);
+  assert.equal(now(off.s, off.p).reload, null, 'content-18 does not auto-reload on fire');
+  assert.deepEqual([now(off.s, off.p).inventory[0].ammo, now(off.s, off.p).reserves.pistol], [0, 5]);
+
+  const on = await run(autoContent);
+  assert.ok(now(on.s, on.p).reload, 'content-auto-reload-1 starts reload when firing empty');
+  assert.equal(stateOf(on.s).projectiles.length, 0);
+  for (let i = 1; i < autoContent.reloading.weapons.pistol.reloadTicks; i++) tick(on.s, on.p, { attack: true });
+  assert.equal(now(on.s, on.p).inventory[0].ammo, 0);
+  tick(on.s, on.p, { attack: true });
+  const after = now(on.s, on.p);
+  assert.equal(after.reload, null);
+  assert.equal(after.reloadsCompleted, 1);
+  assert.equal(after.inventory[0].ammo, 4, 'holding fire shoots the first reloaded round on completion');
+  assert.equal(after.reserves.pistol, 0);
+  assert.equal(stateOf(on.s).projectiles.length, 1);
+  // With no reserve ammo left and an empty magazine, firing does nothing.
+  for (let i = 0; i < 40; i++) tick(on.s, on.p, { attack: true });
+  assert.equal(now(on.s, on.p).inventory[0].ammo, 0);
+  assert.equal(now(on.s, on.p).reload, null);
+  assert.equal(now(on.s, on.p).reloadsCompleted, 1);
+});

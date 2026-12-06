@@ -189,6 +189,8 @@ SHIPPED['content-tools-5'] = { ...SHIPPED['content-tools-4']!, id: 'content-tool
 
 // Stage 8 by default (#1590): every tool experiment, with the same stand-ins. The content-tools sets stay for replays.
 SHIPPED['content-18'] = { ...SHIPPED['content-tools-5']!, id: 'content-18' };
+// Opt-in auto-reload when firing an empty weapon (#1615, batched for #1625).
+SHIPPED['content-auto-reload-1'] = { ...SHIPPED['content-18']!, id: 'content-auto-reload-1', autoReload: true };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

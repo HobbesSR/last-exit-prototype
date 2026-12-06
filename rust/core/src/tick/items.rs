@@ -21,6 +21,9 @@ pub struct ItemRules {
     pub reloading: Option<ReloadTuning>,
     pub drops: DropTuning,
     pub dedicated_tool_slot: bool,
+    /// Firing while the selected firearm's magazine is empty starts a reload when compatible reserve ammo is held
+    /// (#1615).
+    pub auto_reload: bool,
     /// A medkit channels for `channel_ticks` and heals and ends bleeding on completion, instead of healing at once
     /// (#1558).
     pub kit_channel: bool,
@@ -377,6 +380,20 @@ impl ItemRules {
                 tick.saturating_add(self.catalogue.consumable(kind).cooldown),
             );
             intents.push(ItemIntent::Utility { actor: id, kind });
+            return false;
+        }
+        if self.auto_reload
+            && self.reloading.is_some()
+            && input.attack
+            && !drops_reload_family
+            && let Some((_, 0, _)) = inventory.selected_weapon()
+        {
+            if let Some(reload) = inventory.start_reload(tick, stunned, &self.catalogue) {
+                writes.facts.push(Fact::ReloadStarted {
+                    actor: id,
+                    ready_at: reload.ready_at,
+                });
+            }
             return false;
         }
         input.attack

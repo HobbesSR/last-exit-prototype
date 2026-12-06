@@ -68,7 +68,8 @@ use std::slice;
 /// 85: stackable throwable tools, throwable projectile tags, detonation facts and effects (#1588).
 /// 86: remove the ordinary shield consumable item and Utility::Shield (#1602).
 /// 87: cumulative `Inventory.reloads_completed` for HUD reload completion feedback (#1614).
-pub const ADAPTER_VERSION: u32 = 87;
+/// 88: `ItemRules.auto_reload` in setup tuning (#1615).
+pub const ADAPTER_VERSION: u32 = 88;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
