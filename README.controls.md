@@ -34,6 +34,7 @@ Drag an occupied slot at least eight pixels to another slot to move, swap, or me
 - **In-Match Dev View (`--dev-tools=all|owner`):** Press `` ` `` (backquote) or click the telescope button in the top bar (or open `?room=<id>&dev`) to step into an undelayed, unfogged whole-arena overview:
   - Drag or use `WASD` to pan; scroll the mouse wheel to zoom (`0` resets to the whole arena).
   - Click any player or bot to follow them in their own sight (`V` toggles their fog of war; `Esc` stops following).
+  - Follow an active bot by clicking it or choosing it from **Camera focus**, then click **Take over bot**. You enter play with that bot's current position, health, and equipment. If you stepped out from a player, your previous character returns to bot control.
   - Press `T` to teleport the followed actor, or your own actor when stepped out, to the cursor. Press `Space` to pause and resume the room.
 
 ## Replays

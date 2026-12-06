@@ -9,7 +9,7 @@ import { createMatch, createLobby } from './match.js';
 import { randomWireIdKey } from './wire-key.js';
 import { DEFAULT_LIVE_ZONE_SIZE, zoneSizeName } from '../map/live.ts';
 import { TICK_MS, MAX_CATCHUP } from './scheduler.js';
-import { send, broadcast, broadcastLobby, broadcastWaiting, spectatorFrame, remember, rosterRevision, viewEncoders, SPECTATOR_DELAY_TICKS } from './room-views.js';
+import { send, sendLobby, broadcast, broadcastLobby, broadcastWaiting, spectatorFrame, remember, rosterRevision, viewEncoders, SPECTATOR_DELAY_TICKS } from './room-views.js';
 import { createWaiting, enterWaiting, changeWaiting, leaveWaiting, waitingInput, waitingSanitizedInput, stepWaiting, waitingView, waitingSeats, waitingConstants } from '../shared/simulation/waiting.ts';
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { JSON_STATE_REFUSED } from '../shared/protocol.ts';
@@ -445,9 +445,11 @@ export function createRoom({
       return refuseJoin(clientId, devTools === 'owner' ? 'The dev view of this arena requires its owner key.' : 'The dev view is not enabled on this server.');
     }
     // A spectator without the delay: no slot, no input authority, no recording of its own.
-    return admitWatcher(clientId, { owner, dev: true, devTools: true, stateEncoding }, client => devWelcomeMessage({
+    const joined = admitWatcher(clientId, { owner, dev: true, devTools: true, stateEncoding }, client => devWelcomeMessage({
       room: state.id, owner, started: state.started, ready: !!state.match, paused: state.pausedAt != null, stateEncoding, ...described(), ...view(client),
     }));
+    if (joined.ok) sendLobby(state, clientMap.get(clientId));
+    return joined;
   }
 
   function joinSpectator(clientId, owner, stateEncoding) {
@@ -463,15 +465,15 @@ export function createRoom({
 
   /** @returns {JoinResult} */
   function joinPlayer(clientId, owner, options, transport) {
-    const asked = options.role === 'gladiator' ? 'gladiator' : 'contestant';
-    // Before the start a full side falls back to the other, since the lobby lets a player change (#235).
-    const role = state.matchmade ? state.seats.preferredRole(options.role) : state.started ? asked : state.seats.preferredRole(asked);
-    // Validated against the content this match was pinned to, not whatever the process ships.
-    const kit = state.seats.hasKit(options.kit) ? options.kit : DEFAULT_KIT;
-    const resumedId = options.resumeKey ? state.resumes.get(options.resumeKey) : null;
-    let p = resumedId && state.seats.player(resumedId);
+    const takeover = options.mode === 'takeover';
+    const resumedId = !takeover && options.resumeKey ? state.resumes.get(options.resumeKey) : null;
+    let p;
     let replacedClientId = null;
-    if (p) {
+    if (takeover) {
+      if (!devAllowed(owner)) return refuseJoin(clientId, 'Bot takeovers require access to the dev view.');
+      p = state.started && state.match.resume(options.botId, true);
+      if (!p) return refuseJoin(clientId, 'That bot is no longer available to take over.');
+    } else if (resumedId && (p = state.seats.player(resumedId))) {
       for (const old of state.clients) {
         if (old.playerId === p.id) {
           replacedClientId = old.connectionId;
@@ -482,9 +484,14 @@ export function createRoom({
       }
       p = state.seats.resume(resumedId);
     } else {
+      const asked = options.role === 'gladiator' ? 'gladiator' : 'contestant';
+      // Before the start a full side falls back to the other, since the lobby lets a player change (#235).
+      const role = state.matchmade ? state.seats.preferredRole(options.role) : state.started ? asked : state.seats.preferredRole(asked);
+      // Validated against the content this match was pinned to, not whatever the process ships.
+      const kit = state.seats.hasKit(options.kit) ? options.kit : DEFAULT_KIT;
       p = role && state.seats.join(clientId, role, kit, options.name ?? DEFAULT_PLAYER_NAME);
+      if (!p) return refuseJoin(clientId, `No ${role} places remain in this match.`);
     }
-    if (!p) return refuseJoin(clientId, `No ${role} places remain in this match.`);
     const stateEncoding = options.stateEncoding;
     const client = makeClientRecord(clientId, { playerId: p.id, owner, dev: false, devTools: devAllowed(owner), stateEncoding, datagrams: !!transport.datagrams });
     state.clients.add(client);
@@ -493,7 +500,7 @@ export function createRoom({
     const resumeKey = randomUUID();
     state.resumes.set(resumeKey, p.id);
     if (state.matchmade && !state.startsAt) state.startsAt = wallNow() + MATCHMAKING_COUNTDOWN_MS;
-    state.inputs.push({ type: resumedId ? 'resume' : 'join', id: p.id, role: p.role, kit: p.kit, name: p.name });
+    state.inputs.push({ type: takeover || resumedId ? 'resume' : 'join', id: p.id, role: p.role, kit: p.kit, name: p.name });
     if (state.waiting) enterWaiting(state.waiting, p.id, p.role, p.kit, p.name);
     sendWelcome(client, playerWelcomeMessage({
       id: p.id, resumeKey, room: state.id, owner: client.owner, devTools: client.devTools, stateEncoding,

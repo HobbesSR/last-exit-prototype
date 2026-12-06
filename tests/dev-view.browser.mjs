@@ -8,6 +8,7 @@ import { SCHEMA, MIN_SCHEMA } from '../shared/recording.ts';
 import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
 import { reusedMap } from './helpers/room-harness.js';
 import { stateOf } from '../shared/simulation/tick.ts';
+import { hydrateFrame } from '../shared/relational-frame.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 
 await mkdir('test-results', { recursive: true });
@@ -306,6 +307,29 @@ try {
   for (const input of resumedInputs) assert.ok(input.tick - (input.frameTick + 1) <= lead,
     `first resumed input fits the measured lead ${lead}: ${JSON.stringify(input)}`);
   await until(() => body.lastSeq >= body.receivedSeq - 3, () => 'resumed input is spent without a sync-window stall');
+
+  const takeover = dev.getByRole('button', { name: 'Take over bot' });
+  await dev.locator('#dev-focus').selectOption(subject);
+  assert.equal(await takeover.isDisabled(), true, 'a human-controlled seat cannot be taken over');
+  await dev.getByRole('button', { name: 'Pause match', exact: true }).click();
+  await dev.waitForFunction(() => window.arenaDebug().paused);
+  const bot = hydrateFrame(room.match.frame()).players.findLast(p => p.bot && p.status === 'active');
+  await dev.locator('#dev-focus').selectOption(bot.id);
+  await takeover.click();
+  await dev.waitForFunction(id => window.arenaDebug().me?.id === id && !window.arenaDebug().dev, bot.id);
+  const claimed = await dev.evaluate(() => window.arenaDebug().me);
+  assert.deepEqual([claimed.x, claimed.y, claimed.hp], [bot.x, bot.y, bot.hp], 'play starts from the selected bot’s current state');
+  assert.equal(await takeover.isVisible(), false);
+  // Resume from the owner tab's dev view, as the test still has live rooms to visit.
+  await page.keyboard.press('Backquote');
+  await page.waitForFunction(() => window.arenaDebug().devFeed);
+  await page.getByRole('button', { name: 'Resume match', exact: true }).click();
+  await page.waitForFunction(() => !window.arenaDebug().paused);
+  const nextBot = room.match.frame().players.find(p => p.bot && p.status === 'active' && p.role === me.role);
+  await page.locator('#dev-focus').selectOption(nextBot.id);
+  await page.getByRole('button', { name: 'Take over bot' }).click();
+  await page.waitForFunction(id => window.arenaDebug().me?.id === id && !window.arenaDebug().devFeed, nextBot.id);
+  await until(() => !room.match.roster().some(p => p.id === subject), () => 'stepping into the bot released the old seat');
   await dev.close();
 
   // The lobby browser (#254) offers a dev view of a listed room under this policy. The role Join uses

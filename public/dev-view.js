@@ -13,14 +13,25 @@ import { $, fillFollowOptions } from '/ui.js';
 // primary socket and opens no second one.
 export function createDevView({
   director, standalone, getRoomId, getOwnerKey, getPlayerId, canEnter, onEnter, showMap, showState, restoreLive,
-  presentationChanged, updateHUD, showStatus, cut, pointer, replaying, sendDev, togglePause, toast, icon, icons,
+  presentationChanged, updateHUD, showStatus, cut, pointer, replaying, sendDev, takeOver, togglePause, toast, icon, icons,
 }) {
   let feed = null, presentation = null;
   // The roster the focus list was last built from.
   let roster = '';
+  let humans = null, activePlayers = [];
   // The framing a player left the dev view with, restored when they step back out in the same room.
   let savedCamera = null;
   const active = () => standalone() || !!feed;
+  const takeoverButton = $('dev-takeover');
+  function takeoverTarget(id = director.followId()) {
+    if (!humans || humans.has(id)) return;
+    return activePlayers.find(p => p.id === id && p.status === 'active');
+  }
+  function updateTakeover(id) { takeoverButton.disabled = !takeoverTarget(id); }
+  function setHumanRoster(players) {
+    humans = new Set(players.map(p => p.id));
+    updateTakeover();
+  }
   function show() {
     const on = active();
     $('dev-controls').hidden = !on; $('dev-leave').hidden = !feed;
@@ -65,6 +76,7 @@ export function createDevView({
         showState(frame);
       }
       else if (data.type === SERVER_MESSAGE.SEATS) { frames.seats(data.roster, data.revision); roster = ''; }
+      else if (data.type === SERVER_MESSAGE.LOBBY) setHumanRoster(data.players);
       else if (data.type === SERVER_MESSAGE.ERROR) { toast(data.message); leave(); }
     });
     socket.addEventListener('close', () => { if (feed === socket) leave(); });
@@ -73,7 +85,7 @@ export function createDevView({
     const socket = feed;
     if (!socket) return;
     savedCamera = { roomId: getRoomId(), camera: director.snapshot() };
-    feed = null; presentation = null; roster = ''; socket.close(); director.reset();
+    feed = null; presentation = null; roster = ''; humans = null; activePlayers = []; socket.close(); director.reset();
     restoreLive();
     show(); cut();
   }
@@ -96,6 +108,11 @@ export function createDevView({
   $('dev-view').onclick = () => feed ? leave() : enter();
   $('dev-leave').onclick = () => leave();
   $('dev-focus').onchange = () => director.setFollow($('dev-focus').value);
+  takeoverButton.onclick = () => {
+    const bot = takeoverTarget();
+    if (bot && active() && !replaying()) takeOver(bot);
+    takeoverButton.blur();
+  };
   $('dev-fog').onclick = () => director.setFog(!director.fog());
   $('dev-whole').onclick = () => director.whole();
   // Focus would leave Space pressing this button as well as toggling the pause, which cancels out.
@@ -109,13 +126,16 @@ export function createDevView({
     /** The dev feed's own descriptor (22.7), set only by that feed. */
     presentation: () => presentation,
     /** A new connection: the last room's framing and roster are not this one's. */
-    forget() { savedCamera = null; roster = ''; },
+    forget() { savedCamera = null; roster = ''; humans = null; activePlayers = []; updateTakeover(); },
+    setHumanRoster,
     /** What a welcome permits: the button to step out, or the controls of a connection that is the dev view. */
     offer(devTools) { $('dev-view').hidden = !devTools || standalone(); $('dev-controls').hidden = !standalone(); },
     /** Labels changed: the next refresh rebuilds the focus list even for the same roster. */
     staleRoster() { roster = ''; },
     // The focus list tracks the live roster: players join, and bots fill slots at the start.
-    refreshRoster(players, described) {
+    refreshRoster({ players, phase }, described) {
+      activePlayers = phase === 'live' ? players : [];
+      updateTakeover();
       const key = players.map(p => p.id).join();
       if (key === roster) return;
       const select = $('dev-focus'), id = director.followId();
@@ -136,7 +156,7 @@ export function createDevView({
         icons();
       }
     },
-    showFollow(id) { $('dev-focus').value = id || ''; },
+    showFollow(id) { $('dev-focus').value = id || ''; updateTakeover(id); },
     showFog(fog) { $('dev-fog').classList.toggle('active', fog); $('dev-fog').setAttribute('aria-pressed', String(fog)); },
     showPaused(paused) {
       $('dev-pause').innerHTML = icon(paused ? 'play' : 'pause'); $('dev-pause').ariaLabel = paused ? 'Resume match' : 'Pause match';

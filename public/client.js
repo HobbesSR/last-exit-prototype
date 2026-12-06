@@ -129,7 +129,8 @@ function hideLobby() {
 const room = createRoomConnection({
   toast, showStatus: connection,
   // Nothing of the previous room's view carries over.
-  onJoining({ kit }) {
+  onJoining({ kit, takeover }) {
+    if (takeover) { devView.leave(); devView.forget(); }
     clearInput(); prediction.reset();
     state = null; snapshots.reset(); presentation = null;
     // A replay still loading belongs to the view being left.
@@ -159,6 +160,7 @@ const room = createRoomConnection({
   },
   onState(frame) { if (!replayController.active() && !devView.feeding()) acceptState(frame); },
   onLobby(data) {
+    if (room.isDev()) devView.setHumanRoster(data.players);
     lobby.update(data);
     if (data.started) { if (!room.isDev()) { hideLobby(); connection(devView.feeding() ? 'DEV VIEW' : 'LIVE'); } }
     else if (room.playerId()) showLobby(data);
@@ -213,7 +215,7 @@ function acceptState(next) {
   else if (!own && !directed()) prediction.abandon();
   updateHUD();
 }
-function refreshDevRoster() { if (devView.active()) devView.refreshRoster(state.players, displayPresentation()); }
+function refreshDevRoster() { if (devView.active()) devView.refreshRoster(state, displayPresentation()); }
 // What the renderer draws: the buffered, interpolated view when live, and the frame a replay's own
 // playhead selects when a recording is open. `state` stays the newest authoritative frame, which is
 // what the HUD, prediction and every gameplay read use.
@@ -393,6 +395,7 @@ const devView = createDevView({
   showStatus: on => { if (room.isOpen() && !replayController.active()) connection(on ? 'DEV VIEW' : 'LIVE'); },
   cut: () => scene?.cutTo(), pointer: () => scene?.pointerWorld(), replaying: () => replayController.active(),
   sendDev: command => room.send({ type: CLIENT_MESSAGE.DEV, ...command }),
+  takeOver: bot => room.join({ room: room.roomId(), key: room.ownerKey(), mode: 'takeover', botId: bot.id, role: bot.role, kit: bot.kit, name: bot.name }),
 });
 const watchReplay = id => { devView.leave(); void replayController.watch(id); };
 for (const [id, { label }] of Object.entries(THEMES)) $('dev-palette').add(new Option(label, id));

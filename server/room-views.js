@@ -52,6 +52,9 @@ const lobbyPayload = room => lobbyMessage({
   capacity: { contestant: room.seats.capacity('contestant'), gladiator: room.seats.capacity('gladiator') },
   players: room.seats.roster().map(p => ({ id: p.id, name: p.name, role: p.role, kit: p.kit }))
 });
+export function sendLobby(room, session) {
+  session.deliver(JSON.stringify(lobbyPayload(room)));
+}
 export function broadcastLobby(room) {
   const payload = JSON.stringify(lobbyPayload(room));
   for (const session of room.clients) session.deliver(payload);

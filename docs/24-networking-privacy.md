@@ -249,6 +249,8 @@ committed warp. While paused, an admitted request explicitly runs one tick so it
 warp publishes the paused state. If that tick ends the match, the room broadcasts the terminal frame for either
 reply. Scheduler wakes leave the room paused. See [27.2](27.2-tick-architecture.md#the-opt-in-room-tick-3d4c).
 
+The dev view receives the lobby's human roster on admission and as it changes. It offers **Take over bot** when the followed actor is active in a live frame and absent from that roster. The button opens a player connection with `{ type: 'join', mode: 'takeover', room, ownerKey, botId, role }`. The role is a hint for pending seat counts; the room checks dev-tools permission and admits only the specified active bot in a started match. It preserves that actor's identity, pose, and loadout and uses the existing resume observation to hand over input. A stale or unauthorized request receives `error` and the spectator connection stays open. On welcome the page switches to the new player connection and closes the previous connection(s), returning any previously held seat to bot control. The additional join mode is rejected by older servers as an unknown mode.
+
 A socket that has fallen 512 KB behind skips state frames, which the next frame supersedes; every other message (a pause, a lobby change, a saved replay) is sent regardless (`deliverable` in `server/protocol.js`). A session's `deliver` says whether it sent, so a skipped frame is known not to have delivered a keyframe (below).
 
 <a id="layered-frames"></a>

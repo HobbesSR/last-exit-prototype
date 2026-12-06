@@ -46,13 +46,11 @@ export const deliveredAs = (data, encoding) => (typeof data === 'string' ? 'json
 export function createRoomConnection({
   toast, showStatus, onJoining, onWelcome, onReady, onState, onLobby, onTeleport, onPaused, onSaved, onError, onClose,
 }) {
-  let ws, disconnecting = false;
+  let ws, pendingTakeover = null, disconnecting = false;
   let roomId, ownerKey, playerId, owner = false;
   // This connection is the dev view (24): undelayed and unfogged, with the director's free camera.
   let dev = false;
   let liveMap, liveState, presentation = null;
-  // The `state` encoding this socket's welcome confirmed; until then no state message is read.
-  let stateEncoding = null;
   const discovery = createDiscoveryDecoder();
   // When this socket last delivered a frame. It is the network's own measure, kept by the socket that
   // receives the frames rather than by whatever is being drawn: a replay or the dev feed showing in its
@@ -87,47 +85,67 @@ export function createRoomConnection({
     liveState = frame;
     onState(frame);
   }
-  function join({ room, key, mode = 'player', role = 'contestant', kit = DEFAULT_KIT, name = DEFAULT_CALLSIGN, matchmake = false }) {
+  function join({ room, key, mode = 'player', role = 'contestant', kit = DEFAULT_KIT, name = DEFAULT_CALLSIGN, matchmake = false, botId }) {
+    const takeover = mode === 'takeover';
+    if (pendingTakeover) {
+      if (takeover) return;
+      const pending = pendingTakeover;
+      pendingTakeover = null;
+      pending.close();
+    }
     const saved = ownerRecord(room);
     // A dev view borrows the owner key for an `owner` policy, but never the owner's player slot.
     if (!key && saved?.key) { key = saved.key; if (mode === 'player') { role = saved.role; kit = saved.kit; name = saved.name; } }
-    if (ws) { disconnecting = true; ws.close(); }
-    // Nothing of the previous room carries over: a room still generating sends no state until `ready`,
-    // and an error before then must find this room stateless, not the last one's frame.
-    savedReplay = null; recordingFailed = false; playerId = null;
-    liveMap = null; liveState = null; presentation = null; roundTripMs = null; lastStateAt = 0; stateEncoding = null;
-    owner = false; dev = false;
-    onJoining({ kit });
-    setPaused(false);
-    discovery.reset();
-    roomId = room; ownerKey = key;
-    showStatus('CONNECTING');
+    function activate() {
+      if (ws) { disconnecting = true; ws.close(); }
+      // Reset the old room's state even if the new room cannot send a map until `ready`.
+      savedReplay = null; recordingFailed = false; playerId = null;
+      liveMap = null; liveState = null; presentation = null; roundTripMs = null; lastStateAt = 0;
+      owner = false; dev = false;
+      onJoining({ kit, takeover });
+      setPaused(false);
+      discovery.reset();
+      roomId = room; ownerKey = key;
+    }
+    if (!takeover) { activate(); showStatus('CONNECTING'); }
     const socket = openArenaSocket();
+    if (takeover) pendingTakeover = socket;
+    else ws = socket;
+    function refuseTakeover(message) {
+      pendingTakeover = null;
+      socket.close();
+      toast(message);
+    }
     // Items and gates arrive as changes against a keyframe this socket was sent (shared/frame-layers.ts).
-    ws = socket; const layers = createLayerDecoder(), frames = createFrameNormalizer();
+    const layers = createLayerDecoder(), frames = createFrameNormalizer();
     // A player on datagrams is sent `fast` and `slow` instead of `state` (24.5 "Stage 3's contracts"). A room
     // plays one match, so the reader lasts the socket. Datagrams can overtake the stream: a match frame may
     // arrive before the `ready` that carries the match's map, so it is kept and acknowledged at once, and drawn
     // only once the match's envelope (`ready`, or the welcome to a started room) has arrived.
     const fast = createFastReader(), decodeOptions = { baseline: fast.baseline };
-    let matchEnvelope = false;
+    let matchEnvelope = false, stateEncoding = null;
     // State may arrive in the descriptor codec's binary form as well as JSON (#1131, 24.1).
     socket.binaryType = 'arraybuffer';
     socket.addEventListener('open', () => {
-      disconnecting = false;
+      if (ws !== socket && pendingTakeover !== socket) return;
+      if (ws === socket) disconnecting = false;
       let resumeKey;
-      try { if (room) resumeKey = sessionStorage.getItem(`last-exit:resume:${room}`); } catch { /* Optional recovery. */ }
+      try { if (room && !takeover) resumeKey = sessionStorage.getItem(`last-exit:resume:${room}`); } catch { /* Optional recovery. */ }
       const negotiation = pageNegotiation();
       socket.send(JSON.stringify(matchmake
         ? { type: CLIENT_MESSAGE.MATCH, role, kit, name, ...negotiation }
-        : { type: CLIENT_MESSAGE.JOIN, room, ownerKey: key, resumeKey, mode, ...(mode === 'player' ? { role, kit, name } : {}), ...negotiation }));
+        : { type: CLIENT_MESSAGE.JOIN, room, ownerKey: key, resumeKey, mode, ...(takeover ? { botId, role } : mode === 'player' ? { role, kit, name } : {}), ...negotiation }));
     });
     socket.addEventListener('message', event => {
-      if (ws !== socket) return;
+      const pending = pendingTakeover === socket;
+      if (!pending && ws !== socket) return;
       let data;
       // A message this build cannot read ends the connection: never a guess, and never a silent fallback.
       // That includes a state message in another encoding than the welcome confirmed.
-      const unreadable = () => { toast('The arena sent a message this browser cannot read.'); showStatus('UNAVAILABLE'); disconnecting = true; socket.close(); };
+      const unreadable = (message = 'The arena sent a message this browser cannot read.') => {
+        if (pending) return refuseTakeover(message);
+        toast(message); showStatus('UNAVAILABLE'); disconnecting = true; socket.close();
+      };
       // Draws a frame of the split once its roster and the match's envelope are held. `bytes` is what it weighed,
       // or 0 for a held frame drawn now. Anything but a missing roster is unreadable, as for a `state`.
       const drawFast = (frame, weighed = 0) => {
@@ -145,10 +163,28 @@ export function createRoomConnection({
       // the welcome itself, before the encoding is known: it is kept, and waits for the envelope like any other.
       const split = data.type === SERVER_MESSAGE.FAST || data.type === SERVER_MESSAGE.SLOW;
       if (split && (!deliveredAs(event.data, 'binary') || (stateEncoding !== null && stateEncoding !== 'binary'))) { unreadable(); return; }
+      if (data.type === SERVER_MESSAGE.PING) {
+        // The host can ping a takeover socket while its join is pending in a room worker. Echo on
+        // that socket immediately, and keep the displayed measurement tied to the active socket.
+        socket.send(JSON.stringify({ type: CLIENT_MESSAGE.PONG, token: data.token }));
+        if (!pending) roundTripMs = data.rtt ?? null;
+        return;
+      }
+      if (pending && data.type === SERVER_MESSAGE.ERROR) return refuseTakeover(data.message);
+      // Welcome, slow layers and seats use the same ordered stream (24.5). Of the frame messages,
+      // only a fast datagram can overtake welcome, and its baseline belongs to this pending socket.
+      if (pending && data.type !== SERVER_MESSAGE.WELCOME && data.type !== SERVER_MESSAGE.FAST) return;
+      if (pending && data.type === SERVER_MESSAGE.WELCOME && data.id !== botId) { unreadable(); return; }
       const bytes = typeof event.data === 'string' ? event.data.length : event.data.byteLength;
       if (data.type === SERVER_MESSAGE.WELCOME || data.type === SERVER_MESSAGE.READY) {
         const described = envelopePresentation(data);
-        if (!described) { toast('The arena sent a match this browser cannot read.'); showStatus('UNAVAILABLE'); disconnecting = true; socket.close(); return; }
+        if (!described) { unreadable('The arena sent a match this browser cannot read.'); return; }
+        if (pending) {
+          pendingTakeover = null;
+          activate();
+          ws = socket;
+          disconnecting = false;
+        }
         presentation = described;
         frames.envelope(data);
         data.state = frames.normalize(data.state);
@@ -160,11 +196,13 @@ export function createRoomConnection({
         stateEncoding = data.stateEncoding; matchEnvelope = !!data.started;
         learn(data.state);
         if (owner && !dev) {
-          try { sessionStorage.setItem(`last-exit:owner:${room}`, JSON.stringify({ key, role, kit, name })); }
+          const seat = takeover && data.state?.players.find(p => p.id === playerId);
+          try { sessionStorage.setItem(`last-exit:owner:${room}`, JSON.stringify({ key, role: seat?.role ?? role, kit: seat?.kit ?? kit, name: seat?.name ?? name })); }
           catch { toast('Owner recovery is unavailable in this browser session. Keep this tab open.'); }
         }
         setPaused(!!data.paused);
         onWelcome(data);
+        if (pending) drawFast(fast.current());
       } else if (data.type === SERVER_MESSAGE.READY) {
         liveMap = data.map; liveState = data.state;
         onReady(data);
@@ -182,7 +220,7 @@ export function createRoomConnection({
         // The newest frame again, when it was waiting for these layers.
         drawFast(fast.slow(data.items, data.gates, data.slowVersion));
       } else if (data.type === SERVER_MESSAGE.FAST) {
-        notePacket(bytes);
+        if (!pending) notePacket(bytes);
         const frame = fast.fast(data);
         socket.acknowledge(fast.newest());
         // On datagrams a frame may outrun the `seats` its roster came in: it is kept as a baseline, and drawn when
@@ -191,11 +229,6 @@ export function createRoomConnection({
       } else if (data.type === SERVER_MESSAGE.SEATS) {
         frames.seats(data.roster, data.revision);
         drawFast(fast.current());
-      } else if (data.type === SERVER_MESSAGE.PING) {
-        // Echoed immediately and unmodified. The server times its own round trip; this end
-        // states nothing about latency, it only returns a token it could not have held earlier.
-        socket.send(JSON.stringify({ type: CLIENT_MESSAGE.PONG, token: data.token }));
-        roundTripMs = data.rtt ?? null;
       } else if (data.type === SERVER_MESSAGE.LOBBY) {
         onLobby(data);
       } else if (data.type === SERVER_MESSAGE.CHOOSE) {
@@ -216,8 +249,14 @@ export function createRoomConnection({
       }
     });
     // A close clears nothing here: the last frame stays available to whatever is showing it.
-    socket.addEventListener('close', () => { if (ws === socket && !disconnecting) onClose(); });
-    socket.addEventListener('error', () => { if (ws === socket) toast('Unable to connect to the arena server.'); });
+    socket.addEventListener('close', () => {
+      if (pendingTakeover === socket) refuseTakeover('Connection closed before taking over the bot.');
+      if (ws === socket && !disconnecting) onClose();
+    });
+    socket.addEventListener('error', () => {
+      if (pendingTakeover === socket) refuseTakeover('Unable to connect to the arena server.');
+      else if (ws === socket) toast('Unable to connect to the arena server.');
+    });
   }
   return {
     join,
