@@ -296,6 +296,12 @@ filled and empty pips on batteries with capacities of one, two or three. Only th
 shields (#1602 removed the ordinary shield consumable). See [17.8](17.8-loot-rework.md#experimental-shielding-decision-corey-2026-12-05-1585)
 for the spend order and provisional tuning.
 
+Contestant bots seek and automatically pick up a shield projector into an empty tool slot only when their
+total carried battery charge exceeds the existing one-charge extraction reserve. An equipped bot projector
+is powered only while total carried charge exceeds that reserve. If a crack leaves only the reserve charge,
+the projector goes unpowered. Recharging spare charge powers it again through its normal wind-up. Bot use is
+passive and has no Q action.
+
 ### Stun pulse (#1586)
 
 `content-tools-3` adds it: starred cases can roll

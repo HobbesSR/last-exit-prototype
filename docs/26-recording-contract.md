@@ -286,6 +286,7 @@ An archive from another version still plays from its stored frames, but its bot 
 - 2 (#1538): contestant bots learn by sight whether an exit is spent, as doors, instead of reading the live slots.
 - 3 (#1538): gladiators goalkeep over every free exit, and contestant bots channel only with no threat in sight (18 B-03, B-04).
 - 4 (#1568, #1517): local dynamic detours add committed open-space lateral passing and single-file choke yield/pullout retreat (`rust/core/src/tick/bots/dynamic.rs`).
+- 5 (#1603): contestant bots seek shield projectors when they have an empty tool slot and charge to spare above their extraction reserve (18 B-10).
 
 ## Schema 22: the inbound queue as commands (#1283)
 

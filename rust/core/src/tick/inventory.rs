@@ -2,6 +2,8 @@ use super::{AmmoFamily, ItemCatalogue, ItemId, ItemRules, Tick, WeaponKind};
 
 pub const SLOT_COUNT: usize = 6;
 pub const TOOL_SLOT: usize = 4;
+/// Charge a bot keeps for extraction before spending on battery-powered tools.
+pub(super) const EXTRACTION_RESERVE: u32 = 1;
 
 pub struct MagazineTuning {
     pub family: AmmoFamily,
@@ -93,6 +95,20 @@ pub struct CarriedItem {
 }
 
 impl Inventory {
+    /// Whether the total charge across carried cells is above the given reserve.
+    pub(super) fn has_charge_above(&self, reserve: u32) -> bool {
+        let charge: u64 = self
+            .slots
+            .iter()
+            .flatten()
+            .map(|item| match item.equipment.kind {
+                EquipmentKind::Cell { charge, .. } => u64::from(charge),
+                _ => 0,
+            })
+            .sum();
+        charge > u64::from(reserve)
+    }
+
     /// Prefer a charged battery with the fewest charges, then the smallest capacity,
     /// then the earliest slot. An outgoing item cannot power the action.
     pub(super) fn spend_cell(
