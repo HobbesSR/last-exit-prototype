@@ -7,6 +7,7 @@ import { bodyRadius } from '/shared/physics/presentation-geometry.ts';
 import { observe, start, stop, count, frame as endProfileFrame } from '/shared/profiler.ts';
 import { noteFrame } from '/diagnostics.js';
 import { PREDICTION_LIMITS } from '/physics-prediction-limits.js';
+import { reloadProgress } from './ui.js';
 import { DEFAULT_THEME, themeColors, css } from './palette.js';
 import { sampleSpatialLight, getCanonicalFields, actorBaseTint, resolveActorTint } from './appearance.js';
 import { resolveEventLights, drawEventLights } from './event-light.js';
@@ -69,7 +70,7 @@ export function makeArenaScene(api) {
       this.overheadLayer.add([this.overheadCanopies, this.overheadRoofs]); this.world.add(this.overheadLayer);
       this.tileCache = new TileCache(this, this.world, { canopy: this.overheadCanopies, roof: this.overheadRoofs });
       this.view = new FrameView();
-      this.actors = new Map(); this.labels = []; this.eye = null;
+      this.actors = new Map(); this.labels = []; this.eye = null; this.reloadTrackers = new Map();
       this.marker = 1; this.nameScale = 1 / LABEL_FONT_PX;
       this.vision = this.make.graphics({ x: 0, y: 0, add: false });
       this.shadeMask = this.vision.createGeometryMask();
@@ -121,7 +122,7 @@ export function makeArenaScene(api) {
       this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
-      this.actors.forEach(a => a.container.destroy()); this.actors.clear();
+      this.actors.forEach(a => a.container.destroy()); this.actors.clear(); this.reloadTrackers.clear();
       this.pickupImages.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
       // that subject at every viewport/zoom; its authoritative position is bounded.
@@ -197,7 +198,7 @@ export function makeArenaScene(api) {
     /** Drop the smoothed eye and the old subject's gate memory, so the next frame cuts to a new subject. */
     cutTo() {
       this.eye = null; this.view.setSight(null);
-      this.gateMemory?.clear(); this.exitMemory?.clear(); this.rememberedGates = []; this.vision?.clear(); this.updateCamera();
+      this.gateMemory?.clear(); this.exitMemory?.clear(); this.rememberedGates = []; this.reloadTrackers?.clear(); this.vision?.clear(); this.updateCamera();
     }
     updateCamera() {
       const state = api.state(), map = api.map(); if (!state || !map) return;
@@ -348,6 +349,19 @@ export function makeArenaScene(api) {
           actor.bar.fillStyle(0x254939); actor.bar.fillRect(-18, 34, 36, 2);
           actor.bar.fillStyle(0x98ddff); actor.bar.fillRect(-18, 34, 36 * shieldFrac, 2);
         }
+        const showReload = p.reload && own;
+        if (showReload) {
+          const rel = reloadProgress(p, state.tick + this.view.alpha, api.presentation?.(), this.reloadTrackers.get(p.id));
+          if (rel) {
+            this.reloadTrackers.set(p.id, { playerId: p.id, ...rel });
+            const barY = p.shield > 0 ? 38 : 35;
+            actor.bar.fillStyle(0x172a2b, 0.92); actor.bar.fillRect(-18, barY, 36, 4);
+            actor.bar.lineStyle(1, 0xffe98a, 0.8); actor.bar.strokeRect(-18, barY, 36, 4);
+            if (rel.progress > 0) {
+              actor.bar.fillStyle(0xffe98a); actor.bar.fillRect(-17, barY + 1, 34 * rel.progress, 2);
+            }
+          }
+        } else this.reloadTrackers.delete(p.id);
         if (p.weapon && p.role === 'contestant') {
           const angle = controlled ? api.aim() : p.heading;
           actor.ring.lineStyle(7, 0x344b4f); actor.ring.lineBetween(Math.cos(angle) * 15, Math.sin(angle) * 15, Math.cos(angle) * 34, Math.sin(angle) * 34);

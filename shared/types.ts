@@ -832,6 +832,8 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   reserves?: Record<AmmoFamily, number> | undefined;
   /** An L2 reload in progress: the slot and weapon instance it fills, and the tick it completes. */
   reload?: { slot: SlotIndex; instanceId: I; until: Tick } | null | undefined;
+  /** Cumulative reloads completed this match (#1614); present only once positive. */
+  reloadsCompleted?: number | undefined;
   /** Remaining bot route in world points, for content that plans over free-space tiles (22.6). */
   route?: Vec2[] | undefined;
   /** The channel the player holds (F-22), or null for none: absent from a projection when none. */

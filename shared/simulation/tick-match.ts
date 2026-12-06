@@ -259,7 +259,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       presence: PRESENCE[p.status], kit: kitOf(p), level: p.level, kills: p.kills,
       hp: p.hp, maxHp: p.maxHp, shield: p.shield, maxShield: MAX_SHIELD,
       aim: p.heading, sneak: p.input.sneak ?? false, viewLag: p.viewLagTicks ?? 0,
-      inventory: { slots, selected: p.selectedSlot ?? 0, reserves: [p.reserves?.pistol ?? 0, p.reserves?.automatic ?? 0, p.reserves?.shotgun ?? 0], keys: p.keys, reload: null },
+      inventory: { slots, selected: p.selectedSlot ?? 0, reserves: [p.reserves?.pistol ?? 0, p.reserves?.automatic ?? 0, p.reserves?.shotgun ?? 0], keys: p.keys, reload: null, ...(p.reloadsCompleted ? { reloadsCompleted: p.reloadsCompleted } : {}) },
       channel: null, respawnAt: p.respawnAt ?? null, transit: null, bot: p.bot,
       aggression: source !== undefined && p.aggressionUntil !== undefined ? { source, expiresAt: p.aggressionUntil } : null,
       deadlines: { skillReadyAt: deadline(tick, p.cooldown), weaponReadyAt: deadline(tick, p.attackCd), transitReadyAt: deadline(tick, p.railCd) },

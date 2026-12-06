@@ -23,6 +23,7 @@ export async function checkReloadControls(browser, base) {
     const result = await page.evaluate(async ({ state, arenaMap }) => {
       const { createInputController } = await import('/input-controller.js');
       const { createHUDController } = await import('/hud-controller.js');
+      const { SHIPPED_PRESENTATION, reloadProgress } = await import('/ui.js');
       const $ = id => document.getElementById(id);
       let me = state.players[0];
       const input = createInputController({ getPlayer: () => me, onSelectionChange: () => {}, onToggleFullscreen: () => {}, onToggleReplay: () => {} });
@@ -30,8 +31,12 @@ export async function checkReloadControls(browser, base) {
         moveSlot: input.moveSlot, dropSlot: input.dropSlot, cancelPointerFire: () => input.setPointerFire(false), toggleFullscreen: () => {} });
       const key = code => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
       const collect = (blocked = false) => input.collectIntent({ blocked, pointerAim: 0 });
-      const render = (extra = {}) => hud.render({ state: { ...state, players: [me] }, arenaMap, playerId: me.id, view: 'play', savedReplay: null, selection: input.selection(), visibility: { directed: false }, ...extra });
+      const render = (extra = {}) => hud.render({ state: { ...state, players: [me], ...(extra.tick !== undefined ? { tick: extra.tick } : {}) }, arenaMap, playerId: me.id, view: extra.view ?? 'play', savedReplay: null, selection: input.selection(), visibility: { directed: false }, ...(extra.presentation !== undefined ? { presentation: extra.presentation } : {}) });
       const panel = () => ({ hidden: $('ammo-panel').hidden, reload: $('reload-item').textContent, arrange: $('arrange-item').textContent,
+        reloadingBtn: $('reload-item').classList.contains('reloading'),
+        slot0Reloading: $('equipment-slots').children[0].classList.contains('reloading'),
+        slot0Progress: $('equipment-slots').children[0].style.getPropertyValue('--reload-progress'),
+        slot0Complete: $('equipment-slots').children[0].classList.contains('reload-complete'),
         chips: [...$('ammo-reserves').children].map(chip => [chip.textContent, chip.disabled, chip.ariaLabel]) });
       render();
       const shown = panel();
@@ -43,10 +48,37 @@ export async function checkReloadControls(browser, base) {
       $('ammo-reserves').children[0].click(); const dropped = collect(), afterDrop = collect();
       $('ammo-reserves').children[1].click(); const emptyFamily = collect();
       me = { ...me, reload: { slot: 0, instanceId: 'gun', until: 999 } }; render(); const reloading = panel();
+      // Shipped content-18 pistol reloadTicks = 20: start -> mid -> completion flash (via reloadsCompleted),
+      // 1-round completion with fire held, same-slot swap before deadline, and cancel cases.
+      me = { ...me, reload: { slot: 0, until: 120 }, reloadsCompleted: 0 }; render({ tick: 100, presentation: SHIPPED_PRESENTATION }); const reloadStart = panel();
+      render({ tick: 110, presentation: SHIPPED_PRESENTATION }); const reloadMid = panel();
+      me = { ...me, reload: undefined, reloadsCompleted: 1, inventory: [{ ...me.inventory[0], ammo: 12 }, ...me.inventory.slice(1)] };
+      render({ tick: 120, presentation: SHIPPED_PRESENTATION }); const reloadDone = panel();
+      me = { ...me, reload: { slot: 0, until: 145 }, reloadsCompleted: 1, inventory: [{ ...state.players[0].inventory[0], ammo: 3 }, ...state.players[0].inventory.slice(1)] };
+      render({ tick: 125, presentation: SHIPPED_PRESENTATION });
+      // 1-round reload completes and fire consumes the round in the same tick: ammo stays 3, reloadsCompleted advances.
+      me = { ...me, reload: undefined, reloadsCompleted: 2 };
+      render({ tick: 145, presentation: SHIPPED_PRESENTATION }); const reloadOneRoundFire = { reloadingBtn: $('reload-item').classList.contains('reloading'), slot0Reloading: $('equipment-slots').children[0].classList.contains('reloading'), slot0Complete: $('equipment-slots').children[0].classList.contains('reload-complete') };
+      const cancelSnapshot = () => ({ reloadingBtn: $('reload-item').classList.contains('reloading'), slot0Reloading: $('equipment-slots').children[0].classList.contains('reloading'), slot0Complete: $('equipment-slots').children[0].classList.contains('reload-complete') });
+      const runCancel = (baseTick, mutate) => {
+        me = { ...state.players[0], reload: { slot: 0, until: baseTick + 20 }, reloadsCompleted: 2 };
+        render({ tick: baseTick + 5, presentation: SHIPPED_PRESENTATION });
+        me = mutate(me);
+        render({ tick: baseTick + 6, presentation: SHIPPED_PRESENTATION });
+        return cancelSnapshot();
+      };
+      // Same-slot interact swap before deadline replaces slot 0 with a fuller weapon without advancing reloadsCompleted.
+      const cancelledSwap = runCancel(150, p => ({ ...p, reload: undefined, reloadsCompleted: 2, inventory: [{ kind: 'weapon', weaponType: 'rifle', ammo: 30, instanceId: 'swap' }, ...p.inventory.slice(1)] }));
+      const cancelledSwitch = runCancel(180, p => ({ ...p, reload: undefined, selectedSlot: 1 }));
+      const cancelledDrop = runCancel(210, p => ({ ...p, reload: undefined, inventory: [null, ...p.inventory.slice(1)] }));
+      const cancelledStun = runCancel(240, p => ({ ...p, reload: undefined, stun: 10 }));
+      const cancelledDeath = runCancel(270, p => ({ ...p, reload: undefined, status: 'eliminated' }));
+      const helperMid = reloadProgress({ id: 'p0', inventory: [{ kind: 'weapon', weaponType: 'rifle', ammo: 5 }], reload: { slot: 0, until: 40 } }, 25, SHIPPED_PRESENTATION);
+      me = state.players[0];
       render({ view: 'replay' }); const replay = panel();
       me = { ...me, reserves: undefined, reload: undefined }; render(); const legacy = panel();
       hud.destroy(); input.destroy();
-      return { shown, reloaded, once, arranging, moved, both, blocked, afterBlocked, button, dropped, afterDrop, emptyFamily, reloading, replay, legacy };
+      return { shown, reloaded, once, arranging, moved, both, blocked, afterBlocked, button, dropped, afterDrop, emptyFamily, reloading, reloadStart, reloadMid, reloadDone, reloadOneRoundFire, cancelledSwap, cancelledSwitch, cancelledDrop, cancelledStun, cancelledDeath, helperMid, replay, legacy };
     }, { state: snapshot(game), arenaMap: game.map });
     assert.equal(result.shown.hidden, false);
     assert.equal(result.shown.reload, 'Reload · R');
@@ -63,6 +95,20 @@ export async function checkReloadControls(browser, base) {
     assert.deepEqual(result.dropped.dropAmmo, { family: 'pistol', count: 36 }); assert.equal(result.afterDrop.dropAmmo, undefined);
     assert.equal(result.emptyFamily.dropAmmo, undefined, 'an empty reserve chip is disabled');
     assert.equal(result.reloading.reload, 'Reloading…');
+    assert.equal(result.reloadStart.reloadingBtn, true);
+    assert.equal(result.reloadStart.slot0Reloading, true);
+    assert.equal(result.reloadStart.slot0Progress, '0.0%');
+    assert.equal(result.reloadMid.slot0Reloading, true);
+    assert.equal(result.reloadMid.slot0Progress, '50.0%');
+    assert.equal(result.reloadDone.reloadingBtn, false);
+    assert.equal(result.reloadDone.slot0Reloading, false);
+    assert.equal(result.reloadDone.slot0Progress, '');
+    assert.equal(result.reloadDone.slot0Complete, true, 'completed reload flashes the slot');
+    assert.deepEqual(result.reloadOneRoundFire, { reloadingBtn: false, slot0Reloading: false, slot0Complete: true }, '1-round completion with fire held still flashes via reloadsCompleted');
+    for (const [label, cancelled] of [['swap', result.cancelledSwap], ['switch', result.cancelledSwitch], ['drop', result.cancelledDrop], ['stun', result.cancelledStun], ['death', result.cancelledDeath]]) {
+      assert.deepEqual(cancelled, { reloadingBtn: false, slot0Reloading: false, slot0Complete: false }, `cancelled reload (${label}) clears immediately without flashing`);
+    }
+    assert.equal(result.helperMid.progress, 0.5, 'known content reloadTicks computes exact mid-reload progress');
     assert.equal(result.replay.hidden, true, 'replays show no live reload controls');
     assert.equal(result.legacy.hidden, true, 'content without reserves shows none');
   } finally { await page.close(); }

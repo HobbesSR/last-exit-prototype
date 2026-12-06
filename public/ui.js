@@ -1,5 +1,5 @@
 import { DEFAULT_KIT, HZ, INTERPOLATION_DELAY_TICKS } from '/shared/simulation/rules.ts';
-import { defaultContent } from '/shared/simulation/content.ts';
+import { contentById, defaultContent } from '/shared/simulation/content.ts';
 import { describeContent } from '/shared/presentation.ts';
 
 // Presentation vocabulary shared by the client modules. Names and abilities come from the displayed
@@ -52,4 +52,34 @@ export function fillKitOptions(select, presentation, preferred = select.value) {
   select.value = offered(preferred) ? preferred : offered(DEFAULT_KIT) ? DEFAULT_KIT : kits[0]?.id ?? '';
   select.disabled = !kits.length;
   return select.value;
+}
+/**
+ * Progress of a player's active weapon reload (#1614), in `[0, 1]`. Reads `reloadTicks` from known
+ * match content when available, falling back to the tick this reload was first observed in `tracker`.
+ */
+export function reloadProgress(player, tick, presentation = SHIPPED_PRESENTATION, tracker = null) {
+  const reload = player?.reload;
+  if (!reload || !Number.isFinite(reload.until) || !Number.isFinite(tick)) return null;
+  const weapon = player.inventory?.[reload.slot];
+  const weaponType = weapon?.kind === 'weapon' ? weapon.weaponType : null;
+  let configuredTicks = null;
+  if (weaponType && presentation?.contentId) {
+    try {
+      const ticks = contentById(presentation.contentId).reloading?.weapons?.[weaponType]?.reloadTicks;
+      if (Number.isFinite(ticks) && ticks > 0) configuredTicks = ticks;
+    } catch { /* Unknown content IDs fall back to the first-seen span below. */ }
+  }
+  let started, span;
+  if (configuredTicks !== null) {
+    span = configuredTicks;
+    started = reload.until - span;
+  } else if (tracker && tracker.playerId === player.id && tracker.slot === reload.slot && tracker.until === reload.until && tick >= tracker.started) {
+    started = tracker.started;
+    span = tracker.span;
+  } else {
+    started = Math.min(Math.floor(tick), reload.until - 1);
+    span = Math.max(1, reload.until - started);
+  }
+  const progress = Math.max(0, Math.min(1, (tick - started) / span));
+  return { slot: reload.slot, until: reload.until, started, span, progress, ammo: weapon?.ammo ?? 0 };
 }

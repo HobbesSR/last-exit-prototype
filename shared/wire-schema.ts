@@ -51,7 +51,7 @@ const OWN = typed('Own', [...OWN_DECLARED, 'playerIdx', 'heard'], {
   status: oneOf(PLAYER_STATUSES), cooldown: 'exact', railCd: 'uint', cloak: 'uint', revealed: 'uint', boost: 'uint',
   stun: 'uint', heading: 'f64', lastSeq: 'sint', inputStalled: 'uint', inputMargin: 'sint', inventory: list(nullable('Item')),
   // `reload`, `channel` and `respawnAt` are absent for none, never null (24.3 proposal 6).
-  selectedSlot: 'uint', reserves: { enumMap: [AMMO_FAMILIES, 'uint'] }, reload: 'Reload', channel: 'Channel',
+  selectedSlot: 'uint', reserves: { enumMap: [AMMO_FAMILIES, 'uint'] }, reload: 'Reload', reloadsCompleted: 'uint', channel: 'Channel',
   bleed: 'exact', burnt: 'exact', bleedDrained: 'exact', hitDamaged: 'exact', respawnAt: 'uint', discovered: layer('uint'), projector: 'Projector', playerIdx: 'uint', heard: list('Heard'),
 }, 'all');
 

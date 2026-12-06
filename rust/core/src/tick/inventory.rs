@@ -146,6 +146,7 @@ pub struct Inventory {
     pub reserves: [u32; 3],
     pub keys: u32,
     pub reload: Option<Reload>,
+    pub reloads_completed: u32,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -328,6 +329,7 @@ impl Inventory {
         let take = available(*reserve, *rounds, magazine.capacity);
         *reserve -= take;
         *rounds += take;
+        self.reloads_completed += 1;
         Some((*kind, take))
     }
 

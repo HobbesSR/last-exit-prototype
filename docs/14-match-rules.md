@@ -478,7 +478,7 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
 - **Burn placeholders.** The flame trap's damage is all burn (share 1), and the hazard wall's is half burn (0.5).
   These are stand-ins (17.8 "Still open"). Hazard areas, mines, turrets, spiders, weapons and skills deal none.
 
-The client shows them (#1558 step 3, #1572). A contestant's own health bar draws pending bleed as a light-pink segment
+The client shows them (#1558 step 3, #1572, #1622). A contestant's own health bar is a framed red bar (`public/style.css`) that draws pending bleed as a light-pink segment
 (`#F9B6D1`, [17.8](17.8-loot-rework.md#tier-colours-corey-2026-12-03)) at the bottom (start) of the health fill, the share still
 to drain, and the normal colour returns when the bleed ends. Shield draws as a thin underline bar along the bottom edge of the
 own health track. On the own HUD bar, bleed damage fills smoothly, healing shows a faint preview at the new endpoint immediately while
@@ -625,7 +625,7 @@ while reloading does nothing. Movement continues; attacking is blocked. A change
 of selected slot or weapon (switch, move, drop, swap), a stun or elimination
 cancels it with nothing transferred. On completion it moves exactly
 `min(magazine - loaded, reserve)` once and keeps every unused loaded round.
-There is no automatic reload for players. Within one tick the order is: slot,
+There is no automatic reload for players. The client shows the player's own reload progress on the reloading HUD slot, the Reload button, and a compact bar below the player's own actor in the arena, clearing immediately when cancelled and flashing the slot on completion ([29.4](29.4-drawing.md#hud-vitals-and-reload-feedback)); other players' reloads remain private ([15](15-information-rules.md)). Within one tick the order is: slot,
 move, drop, ammo drop, reload, attack, interact, so R+M in one input moves first
 and then reloads the still-selected weapon.
 

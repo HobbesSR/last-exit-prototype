@@ -45,6 +45,8 @@ export interface Inventory {
   reserves: [number, number, number];
   keys: number;
   reload: Reload | null;
+  /** Cumulative completed reloads (#1614); present only when positive. */
+  reloadsCompleted?: number;
 }
 
 /** What a channel works on: a charging station by core number, an exit by its index in the exit list, or a carried health kit (#1558). */
@@ -436,9 +438,9 @@ export interface KnownSetup {
 
 export const SLOT_COUNT = 6;
 export const EQUIPMENT_WORDS = 4;
-export const INVENTORY_WORDS = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4;
+export const INVENTORY_WORDS = SLOT_COUNT * (3 + EQUIPMENT_WORDS) + 1 + 3 + 1 + 4 + 1;
 export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
-export const ACTOR_STRIDE = 111;
+export const ACTOR_STRIDE = 112;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 export const PROJECTILE_STRIDE = 13;
 export const BLOOD_STRIDE = 8;
@@ -563,6 +565,7 @@ function putInventory(w: Writer, inv: Inventory): void {
   for (const reserve of inv.reserves) w.u32(reserve);
   w.u32(inv.keys);
   w.option(3, inv.reload, r => { w.u32(r.slot); w.u32(r.item); w.u32(r.readyAt); });
+  w.u32(inv.reloadsCompleted ?? 0);
   if (w.length - start !== INVENTORY_WORDS) bad('inventory width');
 }
 function putActor(w: Writer, entry: ActorEntry): void {
@@ -991,7 +994,8 @@ function getInventory(r: Reader): Inventory {
   for (let i = 0; i < SLOT_COUNT; i++) slots.push(r.option(2 + EQUIPMENT_WORDS, () => ({ id: r.u32(), lineage: r.u32(), equipment: getEquipment(r) })));
   const selected = r.u32(), reserves: [number, number, number] = [r.u32(), r.u32(), r.u32()], keys = r.u32();
   const reload = r.option(3, () => ({ slot: r.u32(), item: r.u32(), readyAt: r.u32() }));
-  return { slots, selected, reserves, keys, reload };
+  const reloadsCompleted = r.u32();
+  return { slots, selected, reserves, keys, reload, ...(reloadsCompleted > 0 ? { reloadsCompleted } : {}) };
 }
 function getActor(r: Reader): ActorEntry {
   const word = r.actor(), id = actorOfWord(word)!;
