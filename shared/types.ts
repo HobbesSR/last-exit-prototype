@@ -274,6 +274,8 @@ export interface MatchContent {
   burn?: { flame: number; wall: number } | undefined;
   gladiatorRespawnTicks: Tick;
   hazardGraceTicks: Tick;
+  /** How far before the hard match limit the wall finishes closing (#1613). Absent: closes at the limit. */
+  hazardCloseLeadTicks?: Tick | undefined;
   discovery?: boolean | undefined;
   /** P8 local avoidance and actor/solid-prop drop placement (required since #976). */
   dynamicNavigation: boolean;

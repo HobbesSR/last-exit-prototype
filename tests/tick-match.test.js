@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { describeContent } from '../shared/presentation.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
 import { matchSetup, TickMatch, createTickMatch } from '../shared/simulation/tick-match.ts';
 import { emptyInput, foldChanges } from '../shared/simulation/tick-codec.ts';
@@ -79,6 +80,27 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     }
     assert.ok(setup.bodies.some(b => b.id.kind === 'actor' && b.body.damping[0] === null));
   } finally { disposePhysics(s); }
+});
+
+test('match duration and wall close follow the content and declared map size', async () => {
+  const { map } = arena({ cols: 6, rows: 4, seed: 11 });
+  const timing = contentById('content-match-timing-1');
+  const cases = [
+    [timing, '12x6', 6 * 60, 30],
+    [timing, '24x12', 9 * 60, 30],
+    [timing, '36x18', 12 * 60, 30],
+    [timing, { zoneWidth: 6, zoneHeight: 4 }, 10 * 60, 30],
+    [defaultContent(), '12x6', 10 * 60, 0],
+  ];
+  for (const [content, size, seconds, leadSeconds] of cases) {
+    const s = await createGame(11, structuredClone(map), content, undefined, size);
+    try {
+      const { setup } = matchSetup(s);
+      assert.equal(setup.timeLimit, seconds * 20);
+      assert.equal(setup.hazardWall.closeTick, (seconds - leadSeconds) * 20);
+      assert.equal(describeContent(content, size).durationTicks, seconds * 20);
+    } finally { disposePhysics(s); }
+  }
 });
 
 test('countdowns become deadlines and windows at the game\'s tick', async () => {
