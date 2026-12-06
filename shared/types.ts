@@ -274,7 +274,8 @@ export interface MatchContent {
    * caps. Every `intervalTicks` the pool drains `share` of what is pending into health, never less than `floor` and never
    * more than is left (17.8 "Bleed drain", #1570). `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Each drained
    * step throws blood, whose decal lasts `bloodTicks` once landed (#1558 step 4). The drop flies `flight.flightTicks` to
-   * land between `flight.nearDistance` and `flight.farDistance` away, within `flight.arcRadians` of the hit's direction.
+   * land between `flight.nearDistance` and `flight.farDistance` away, within a total arc of `flight.arcRadians` centred opposite
+   * the bleeder's aim.
    * Absent: no bleed.
    */
   bleed?: { intervalTicks: Tick; share: number; floor: number; weapons: Partial<Record<WeaponType, number>>; melee: number; bloodTicks: Tick;

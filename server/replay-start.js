@@ -39,6 +39,14 @@ function exitSlotsOpening(state, map, content) {
   return { ...rest, exitSlots: mapExits(map).map(() => content.exitSlots), players };
 }
 
+/** A schema 45 archive's own content: required, and the set its header names (26). */
+function recordedReplayContent(archive) {
+  if (archive.setup.content === undefined) throw new RangeError('Missing replay setup.content');
+  const content = recordedContent(archive.setup.content);
+  if (content.id !== archive.contentId) throw new RangeError(`Replay setup.content is ${content.id}, not ${archive.contentId}`);
+  return content;
+}
+
 const seatCommands = new Set(['join', 'resume', 'choose', 'leave']);
 
 /**
@@ -60,10 +68,8 @@ export async function reconstructReplayStart(archive) {
   if (!archive.map || !Array.isArray(archive.map.gates) || !Array.isArray(archive.map.traps)) {
     throw new RangeError('Missing or invalid replay map');
   }
-  if (archive.schema >= CONTENT_SETUP_SCHEMA && archive.setup.content === undefined) throw new RangeError('Missing replay setup.content');
-  // The values the match ran under (#1566); an older archive names only its shipped set.
-  const content = archive.setup.content === undefined ? contentById(archive.contentId) : recordedContent(archive.setup.content);
-  if (content.id !== archive.contentId) throw new RangeError(`Replay setup.content is ${content.id}, not ${archive.contentId}`);
+  // Schema 45 records the values the match ran under (#1566); an older archive names only its shipped set.
+  const content = archive.schema < CONTENT_SETUP_SCHEMA ? contentById(archive.contentId) : recordedReplayContent(archive);
   const first = archive.frames?.[0];
   if (first?.state?.tick !== 0 || first.state.phase !== 'live') throw new RangeError('Missing replay opening frame');
   const { commands } = first;

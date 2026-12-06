@@ -301,6 +301,12 @@ test('the threaded host archives authored loot and the planner graph beside stor
   }
 });
 
+/** An archive in a pre-45 writer's form: its replay setup without the content block (26, #1566). */
+function legacySetup(archive) {
+  const { content: _content, ...setup } = archive.setup;
+  return { ...archive, setup };
+}
+
 async function openingArchive(t, { corridor, items, content = defaultContent() } = {}) {
   const seed = 9;
   const h = roomHarness({ content: () => content, generateMap: () => arena({
@@ -332,7 +338,7 @@ test('a graph-backed replay rebuilds tick zero with the exact archived graph and
 test('schema 27 replay reconstruction translates the old firearm name', async t => {
   const items = [{ id: 'authored-shotgun', kind: 'weapon', weaponType: 'shotgun', x: 300, y: 350 }];
   const { archive } = await openingArchive(t, { items });
-  const legacy = JSON.parse(JSON.stringify({ ...archive, schema: 27 })
+  const legacy = JSON.parse(JSON.stringify(legacySetup({ ...archive, schema: 27 }))
     .replaceAll('"weaponType":"shotgun"', '"weaponType":"scattergun"'));
   const match = await reconstructReplayStart(legacy);
   t.after(() => match.dispose());
@@ -347,7 +353,7 @@ test('schema 30 replay reconstruction translates the opening frame to per-exit s
   assert.ok(Array.isArray(opening.exitSlots) && opening.players.every(p => 'channel' in p), 'the current writer stores both');
   const { exitSlots: _slots, ...stored } = opening;
   const players = stored.players.map(({ channel, ...p }) => ({ ...p, charging: channel }));
-  const legacy = structuredClone({ ...archive, schema: 30, frames: [{ ...archive.frames[0], state: { ...stored, cellChargeTicks: 1, players } }, ...archive.frames.slice(1)] });
+  const legacy = structuredClone({ ...legacySetup(archive), schema: 30, frames: [{ ...archive.frames[0], state: { ...stored, cellChargeTicks: 1, players } }, ...archive.frames.slice(1)] });
   const match = await reconstructReplayStart(legacy);
   t.after(() => match.dispose());
   assert.equal(match.tick, 0);
@@ -369,19 +375,17 @@ test('an opt-in replay restores an SMG and its quality by content ID', async t =
 });
 
 test('a replay rebuilds under the content values it recorded, not the shipped set of that ID (#1566)', async t => {
-  const { archive } = await openingArchive(t);
-  assert.deepEqual(archive.setup.content, JSON.parse(JSON.stringify(defaultContent())), 'the header carries the effective values');
-  const tuned = structuredClone(archive);
-  tuned.setup.content.bleed.share = 0.5;
-  tuned.setup.content.bleed.flight.farDistance = 60;
-  const rebuilt = await reconstructReplayStart(tuned);
+  // A room that really runs tuned content: two escape slots at its one exit, which the core puts in the opening frame.
+  const tuned = { ...defaultContent(), exitSlots: 2 };
+  const { archive } = await openingArchive(t, { content: tuned });
+  assert.deepEqual(archive.frames[0].state.exitSlots, [2], 'the tuned value reaches the core and the recorded frame');
+  assert.deepEqual(archive.setup.content, JSON.parse(JSON.stringify(tuned)), 'the header carries the effective values');
+  const rebuilt = await reconstructReplayStart(archive);
   t.after(() => rebuilt.dispose());
-  assert.deepEqual(rebuilt.recordingSetup().content, tuned.setup.content);
-  // An archive from before schema 45 names its set only, so it rebuilds under the shipped values.
-  const { content: _content, ...withoutContent } = archive.setup;
-  const older = await reconstructReplayStart({ ...archive, schema: 44, setup: withoutContent });
-  t.after(() => older.dispose());
-  assert.deepEqual(older.recordingSetup().content, archive.setup.content);
+  assert.deepEqual(rebuilt.frame().exitSlots, [2], 'the rebuilt core runs under the recorded values');
+  // Below schema 45 the shipped set of that ID decides, whatever block the archive holds, so the opening differs.
+  await assert.rejects(reconstructReplayStart({ ...archive, schema: 44 }), /opening frame differs at (slots|exitSlots)/);
+  await assert.rejects(reconstructReplayStart(legacySetup({ ...archive, schema: 44 })), /opening frame differs at (slots|exitSlots)/);
 });
 
 test('a graphless replay restores the opening seats and measurements and reports missing setup', async t => {
@@ -400,16 +404,15 @@ test('a graphless replay restores the opening seats and measurements and reports
     /Missing replay setup\.portalGraph/);
   await assert.rejects(reconstructReplayStart({ ...archive, frames: [] }), /Missing replay opening frame/);
   // Schema 27 only adds container bodies (#1468), so a schema 26 archive still rebuilds; others are refused.
-  const older = await reconstructReplayStart({ ...archive, schema: 26 });
+  const older = await reconstructReplayStart(legacySetup({ ...archive, schema: 26 }));
   older.dispose();
   for (const schema of [25, SCHEMA + 1]) await assert.rejects(reconstructReplayStart({ ...archive, schema }), /Unsupported replay schema/);
   const priorRules = { ...archive, version: 'last-exit-0.8-physics' };
   assert.equal(recordingFit(priorRules), 'ok', 'stored frames remain playable across the rules change');
   await assert.rejects(reconstructReplayStart(priorRules), /Unsupported replay rules: last-exit-0\.8-physics/);
   await assert.rejects(reconstructReplayStart({ ...archive, contentId: 'missing-content' }), /setup\.content is content-\d+, not missing-content/);
-  const { content: _content, ...withoutContent } = archive.setup;
-  await assert.rejects(reconstructReplayStart({ ...archive, setup: withoutContent }), /Missing replay setup\.content/);
-  await assert.rejects(reconstructReplayStart({ ...archive, schema: 44, setup: withoutContent, contentId: 'missing-content' }), /Unknown content id/);
+  await assert.rejects(reconstructReplayStart(legacySetup(archive)), /Missing replay setup\.content/);
+  await assert.rejects(reconstructReplayStart(legacySetup({ ...archive, schema: 44, contentId: 'missing-content' })), /Unknown content id/);
   await assert.rejects(reconstructReplayStart({ ...archive, botPlannerVersion: BOT_PLANNER_VERSION - 1 }), /Unsupported replay bot planner/);
   const [start] = archive.frames;
   const badRoster = { ...start, commands: [{ type: 'start' }] };

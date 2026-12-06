@@ -53,9 +53,9 @@ drop owner used to distinguish spawn ammo from retained magazines.
 `setup.content` records the match's own content: every value of the `MatchContent` it was pinned to, as the match ran
 under it. Tunable values that shape a match are content parameters (Corey, 2026-12-06), so this is what lets a replay
 resimulate under the values it was recorded with, even after the build changes what it ships under the same ID. Start
-reconstruction builds the match from it and refuses an archive whose `setup.content` names another set than
-`contentId`, or a schema 45 archive without it. An older archive names only its set, which reconstruction resolves
-through `contentById` as before. Stored frames are unchanged, so stored-frame playback reads either schema as before.
+reconstruction builds a schema 45 match from it and refuses one without it or whose `setup.content` names another set
+than `contentId`. Reconstruction chooses by schema: an older archive names only its set, which it resolves through
+`contentById` as before, ignoring any `setup.content` the archive holds. Stored frames are unchanged, so stored-frame playback reads either schema as before.
 Content values are fixed for a match: a mid-match change, as a later runtime console might make, is not recorded yet.
 
 ## Schema 44: cumulative reload completion counter (#1614)

@@ -168,7 +168,7 @@ SHIPPED['content-bleed-1'] = {
   kitChannel: true,
   // A decal lasts a minute (1,200 ticks) once landed: long enough to follow a trail, short enough to tell old from new.
   // Each step drains a fifth of what is pending, never less than 2 (#1570): stand-ins, like the rest.
-  // A drop flies 4 ticks and lands 20 to 44 units away within a quarter turn either side of the hit (#1558 step 4).
+  // A drop flies 4 ticks and lands 20 to 44 units away, within a quarter-turn arc centred opposite the bleeder's aim (#1558 step 4).
   bleed: { intervalTicks: 10, share: 0.2, floor: 2, weapons: { pistol: 6, rifle: 3, shotgun: 2, smg: 2 }, melee: 10, bloodTicks: 1200,
     flight: { flightTicks: 4, nearDistance: 20, farDistance: 44, arcRadians: Math.PI / 2 } },
   // Burn (#1558 step 5): the flame is all fire and the closing wall half, placeholders like the bleed numbers.
