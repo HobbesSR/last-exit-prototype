@@ -1361,6 +1361,7 @@ fn setup_rejects_invalid_death_blood() {
     let nominal = setup.combat.rules.death_blood.unwrap();
     for death in [
         DeathBloodRules { count: 0, ..nominal },
+        DeathBloodRules { count: 65, ..nominal },
         DeathBloodRules {
             flight_ticks: 0,
             ..nominal

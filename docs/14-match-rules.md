@@ -462,11 +462,18 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   a full pool, the radius growing with the square root of the fullness (#1570; Corey, "Possibly the size of blood splats dependent on that as
   well"). The flight time, distance and arc come from the fixed tuning defaults in `shared/runtime-tuning.ts`
   (#1566, [27.2](27.2-tick-architecture.md#live-adapter-3d1)). The radius range of 4 to 14 is a stand-in defined by
-  the core's blood stage. Under opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625), any eliminated actor (contestant or gladiator) also throws a radial burst of `bloodTuning.death.count` (8) drops around its body before its body is removed, using its own hash domain (`death_blood_sample` in `rust/core/src/tick/order.rs`) and drawing no match RNG.
-- **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`), a stand-in like
-  the other bleed numbers. Nothing else removes a decal: there is no cap. The count is bounded by the bleed rate, at
-  most one drop per bleeding contestant per bleed interval over a lifetime, and expiry is a pure rule of a decal's
-  own ticks, so every reader drops it at the same tick and a client can forget one it no longer receives (15).
+  the core's blood stage. Under opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625), an
+  eliminated actor throws a radial burst of `bloodTuning.death.count` (8) drops around its body before its body is
+  removed, using `bloodTuning.death` (6-tick flight, 16 to 56 units, 0.4 to 1.0 fullness, 1,200-tick lifetime) and its
+  own hash domain (`death_blood_sample` in `rust/core/src/tick/order.rs`), drawing no match RNG. Whether gladiators
+  also throw death blood or contestants only is an open implementer assumption recorded in
+  [17.5](17.5-playtests.md#open-playtest-questions) to confirm with Corey at #1625 adoption.
+- **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`, or
+  `bloodTuning.death.lifetime` for death bursts), a stand-in like the other bleed numbers. Nothing else removes a decal:
+  there is no cap. The count is bounded by the bleed rate (at most one drop per bleeding contestant per bleed interval)
+  plus `bloodTuning.death.count` (8) drops per elimination when `deathBlood` is enabled over a lifetime, and expiry is a
+  pure rule of a decal's own ticks, so every reader drops it at the same tick and a client can forget one it no longer
+  receives (15).
 - **Burn** (#1558 step 5, [17.8](17.8-loot-rework.md#burn-answers-corey-2026-12-04)). A fire source deals a share of
   its damage as burn: today the flame trap and the closing hazard wall. Damage is tagged with its kind where it is made,
   so a later fire weapon tags its own. Burn takes the shield first and then health, like direct damage, and what reaches

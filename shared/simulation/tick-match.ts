@@ -165,7 +165,7 @@ function tuningOf(s: Game): Tuning {
       bleed: c.bleed ? { interval: c.bleed.intervalTicks, share: c.bleed.share, floor: c.bleed.floor, bound: CONTESTANT_HP, melee: c.bleed.melee,
         bloodLifetime: c.bleed.bloodTicks, flight: bloodTuning.flight,
         weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0] } : null,
-      deathBlood: c.deathBlood ? { lifetime: c.bleed?.bloodTicks ?? 1200, ...bloodTuning.death } : null,
+      deathBlood: c.deathBlood ? bloodTuning.death : null,
       hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },
     items: {

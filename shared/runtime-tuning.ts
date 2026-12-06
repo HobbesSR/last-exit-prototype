@@ -7,6 +7,7 @@ export const bloodTuning = Object.freeze({
     arcRadians: Math.PI / 2,
   }),
   death: Object.freeze({
+    lifetime: 1200,
     count: 8,
     flightTicks: 6,
     nearDistance: 16,

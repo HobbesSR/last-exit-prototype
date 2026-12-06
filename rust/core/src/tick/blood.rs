@@ -5,10 +5,14 @@
 //! age follows from the tick it landed on, so whoever knows of it knows its age exactly.
 //!
 //! - **Randomness.** The arc's angle and distance come from their own hash domain ([`super::order`]), so throwing blood
-//!   draws no match RNG and allocates no ID other systems share. Without bleed nothing is thrown.
+//!   draws no match RNG and allocates no ID other systems share. Without bleed or death blood nothing is thrown.
+//! - **Death burst.** When [`DeathBloodRules`] is enabled (#1621), each eliminated actor throws `count` drops in equal
+//!   angular sectors around its body using its own hash domain (`death_blood_sample` in [`super::order`]), thrown after
+//!   the tick's bleed drops and before `apply::sync` removes its body.
 //! - **Size.** A drop's decal radius follows how full the bleeder's pool was before the step, as a share of its
 //!   unmodified maximum health (17.8 "Bleed drain", #1570): from [`MIN_RADIUS`] for a trickle to [`MAX_RADIUS`] for a
-//!   pool at that maximum, growing with the square root of the fullness ([`radius`]). The decal keeps it for life.
+//!   pool at that maximum, growing with the square root of the fullness ([`radius`]). Death bursts sample fullness
+//!   between `min_fullness` and `max_fullness`. The decal keeps it for life.
 //! - **Static geometry.** A drop never lands in a wall, a closed door or the map's edge: a disk of the decal's radius
 //!   is cast from the bleeder toward the landing point, and the drop stops where it first touches,
 //!   so the whole decal lies on open ground and no clipping against what is drawn above it is needed (Corey, 2026-12-04,
@@ -17,10 +21,11 @@
 //!   shortens it. Where even the throw's origin has no room for the whole decal (a body narrower than a decal against a
 //!   wall, or a door shut over the spot), the drop is lost: it leaves the table as a removed entity.
 //! - **Identity.** A drop takes the match's next [`BloodId`] (`State::blood_thrown`), in the order the bleed pass drains
-//!   actors, so an ID is never reused within a match.
+//!   actors and then in elimination order for death bursts, so an ID is never reused within a match.
 //! - **Removal.** A decal leaves at the close of its `until` tick. Its lifetime is the content's placeholder; nothing
-//!   else removes one, so the table holds at most one drop per bleeding contestant per bleed interval per lifetime.
-//!   Every reader of the change list applies the same rule ([`expire`]), so removals are not listed.
+//!   else removes one, so the table holds at most one drop per bleeding contestant per bleed interval plus `count` drops
+//!   per elimination over a lifetime. Every reader of the change list applies the same rule ([`expire`]), so removals
+//!   are not listed.
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;

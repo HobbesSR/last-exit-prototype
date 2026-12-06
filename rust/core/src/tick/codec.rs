@@ -2897,6 +2897,7 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
             max_fullness: r.finite()?,
         };
         if death.count == 0
+            || death.count > 64
             || death.flight_ticks == 0
             || death.near_distance < 0.0
             || death.far_distance < death.near_distance
