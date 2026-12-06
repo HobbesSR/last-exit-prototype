@@ -384,7 +384,8 @@ export interface Tuning {
      * the rest; `bound` is a contestant's unmodified maximum health, which caps what is pending (#1570). `weapons` are in
      * `WEAPONS` order; `bloodLifetime` is a landed decal's.
      */
-    bleed?: { interval: Tick; share: number; floor: number; bound: number; weapons: [number, number, number, number]; melee: number; bloodLifetime: Tick } | null;
+    bleed?: { interval: Tick; share: number; floor: number; bound: number; weapons: [number, number, number, number]; melee: number; bloodLifetime: Tick;
+      flight: { flightTicks: Tick; nearDistance: number; farDistance: number; arcRadians: number } } | null;
   };
   items: {
     dedicatedToolSlot?: boolean;
@@ -759,7 +760,13 @@ function putTuning(w: Writer, t: Tuning): void {
   w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
   w.raw(t.interactions.transitBase, t.interactions.transitPerUnit); w.u32(t.interactions.channelTicks);
   w.flag(t.interactions.kitChannel ?? false);
-  w.option(10, t.rules.bleed ?? null, b => { w.u32(b.interval); w.raw(b.share, b.floor, b.bound, ...b.weapons, b.melee); w.u32(b.bloodLifetime); });
+  w.option(14, t.rules.bleed ?? null, b => {
+    w.u32(b.interval);
+    w.raw(b.share, b.floor, b.bound, ...b.weapons, b.melee);
+    w.u32(b.bloodLifetime);
+    w.u32(b.flight.flightTicks);
+    w.raw(b.flight.nearDistance, b.flight.farDistance, b.flight.arcRadians);
+  });
   const hz = t.hazards;
   w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);
   w.u32(hz.turret.cooldown);

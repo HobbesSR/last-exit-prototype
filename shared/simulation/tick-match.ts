@@ -6,6 +6,7 @@ import { mapExits } from '../map/world.ts';
 import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec, QueryGroup } from '../physics/types.ts';
 import { seeThrough } from '../sight.ts';
+import { bloodTuning } from '../runtime-tuning.ts';
 import { MAX_SHIELD } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { CONTESTANT_HP, HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
@@ -162,7 +163,7 @@ function tuningOf(s: Game): Tuning {
       specterCooldown: kit('specter').cooldown,
       respawnTicks: c.gladiatorRespawnTicks,
       bleed: c.bleed ? { interval: c.bleed.intervalTicks, share: c.bleed.share, floor: c.bleed.floor, bound: CONTESTANT_HP, melee: c.bleed.melee,
-        bloodLifetime: c.bleed.bloodTicks,
+        bloodLifetime: c.bleed.bloodTicks, flight: bloodTuning.flight,
         weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0] } : null,
       hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },

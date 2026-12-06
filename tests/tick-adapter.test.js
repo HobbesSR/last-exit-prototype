@@ -553,7 +553,8 @@ test('blood a bleed throws lands behind the bleeder, reaches frames, views and r
       if (frame.blood) assert.ok(Object.isFrozen(frame.blood));
       for (const drop of frame.blood ?? []) {
         assert.ok(drop.until > t.tick, `tick ${t.tick}: a decal leaves at its until tick`);
-        assert.ok(drop.landed > drop.thrown && drop.until - drop.landed === LIFETIME);
+        assert.equal(drop.landed - drop.thrown, 4);
+        assert.equal(drop.until - drop.landed, LIFETIME);
         if (!seen.has(drop.id)) seen.set(drop.id, drop);
       }
       for (const [id, drop] of seen) if (drop.until <= t.tick && !(frame.blood ?? []).some(b => b.id === id)) gone++;

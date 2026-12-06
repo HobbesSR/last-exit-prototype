@@ -1,4 +1,5 @@
 import { bloodAge, bloodFlight, bloodLanded, bloodStep } from '../shared/blood.ts';
+import { bloodTuning } from '../shared/runtime-tuning.ts';
 
 // Blood (#1558 step 4; 13 F-23; 17.8 "Blood colour and age"; 29.4). A landed decal is an opaque splat on the ground
 // plane whose colour follows its age through Corey's five stops. Its shape never changes with age. Age is rounded to
@@ -8,8 +9,8 @@ import { bloodAge, bloodFlight, bloodLanded, bloodStep } from '../shared/blood.t
 /** Corey's colours by normalized age, fresh to old (17.8). Decided, though he expects to tune them. */
 export const BLOOD_STOPS = Object.freeze([[0, 0xbd173f], [0.25, 0x9d2034], [0.5, 0x7d252d], [0.75, 0x5d2729], [1, 0x402322]]);
 
-/** How many steps a decal's age is rounded to: a run-time parameter, hard-coded for now (17.8, 29.4). */
-export const BLOOD_AGE_STEPS = 8;
+/** How many steps a decal's age is rounded to by default (17.8, 29.4). */
+export const BLOOD_AGE_STEPS = bloodTuning.ageSteps;
 
 const TEXTURE = 'blood-decal';
 const TEXTURE_SIZE = 32;

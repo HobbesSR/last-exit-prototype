@@ -1,6 +1,6 @@
 //! Blood (#1558 step 4; 13 F-23; 17.8 LR9, "Blood colour and age"). Each bleed tick that drains a contestant's pending
-//! pool throws one drop. It flies for [`FLIGHT_TICKS`] and lands behind the bleeder, in a 90° arc centred opposite its
-//! aim, between [`NEAR`] and [`FAR`] from where it stood. There it stays as a decal until its lifetime is spent, and
+//! pool throws one drop. It lands behind the bleeder, with flight time, angular spread and range given by
+//! [`BloodRules`]. There it stays as a decal until its lifetime is spent, and
 //! then it leaves the table. A tracking cue is simulation state: other contestants discover it by line of sight, and its
 //! age follows from the tick it landed on, so whoever knows of it knows its age exactly.
 //!
@@ -23,21 +23,14 @@
 //!   Every reader of the change list applies the same rule ([`expire`]), so removals are not listed.
 
 use std::collections::BTreeMap;
-use std::f64::consts::{FRAC_PI_2, PI};
+use std::f64::consts::PI;
 
 use super::order::blood_sample;
 use super::{ActorId, Blood, BloodId, Point, Tick};
 use crate::math::{cos, sin};
 
-/// How long a drop is in flight. A presentation-scale constant, not tuning that 17.8 left open.
-pub const FLIGHT_TICKS: Tick = 4;
-/// The landing distance's range from the bleeder's centre, in world units: past a contestant's body.
-pub const NEAR: f64 = 20.0;
-pub const FAR: f64 = 44.0;
-/// The arc's full width, centred behind the aim (LR9: "behind the player in a 90 degree arc").
-pub const ARC: f64 = FRAC_PI_2;
-/// The range of how far a drawn decal reaches from its centre, in world units: presentation-scale constants, like
-/// [`FLIGHT_TICKS`]. The client sizes its splat by each drop's `radius`.
+/// The range of how far a drawn decal reaches from its centre, in world units.
+/// The client sizes its splat by each drop's `radius`.
 pub const MIN_RADIUS: f64 = 4.0;
 pub const MAX_RADIUS: f64 = 14.0;
 
@@ -56,23 +49,33 @@ pub struct Bleeder {
     pub fullness: f64,
 }
 
-/// One drop thrown at `tick` by `bleeder`, to last `lifetime` once landed. `contact` is the static-geometry cast: the
-/// fraction along `from -> to` where a disk of `radius` first touches, or infinity when clear.
+/// Fixed for the match. The range is in world units and the full arc is centred opposite the bleeder's aim.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BloodRules {
+    pub lifetime: Tick,
+    pub flight_ticks: Tick,
+    pub near_distance: f64,
+    pub far_distance: f64,
+    pub arc_radians: f64,
+}
+
+/// One drop thrown at `tick` by `bleeder`. `contact` is the fraction along the cast where a disk of the drop's
+/// radius first touches static geometry, or infinity when clear.
 pub fn throw(
     seed: u64,
     tick: Tick,
     bleeder: Bleeder,
-    lifetime: Tick,
+    rules: BloodRules,
     contact: impl FnOnce(Point, Point, f64) -> f64,
 ) -> Blood {
     let Bleeder { actor, at, aim, .. } = bleeder;
     let [angle, reach] = blood_sample(seed, tick, actor);
-    let heading = aim + PI + (angle - 0.5) * ARC;
-    let full = NEAR + reach * (FAR - NEAR);
+    let heading = aim + PI + (angle - 0.5) * rules.arc_radians;
+    let full = rules.near_distance + reach * (rules.far_distance - rules.near_distance);
     let target = [at[0] + cos(heading) * full, at[1] + sin(heading) * full];
     let size = radius(bleeder.fullness);
     let distance = full * contact(at, target, size).clamp(0.0, 1.0);
-    let landed = tick.saturating_add(FLIGHT_TICKS);
+    let landed = tick.saturating_add(rules.flight_ticks);
     Blood {
         radius: size,
         from: at,
@@ -82,7 +85,7 @@ pub fn throw(
         ],
         thrown: tick,
         landed,
-        until: landed.saturating_add(lifetime),
+        until: landed.saturating_add(rules.lifetime),
     }
 }
 
@@ -141,6 +144,13 @@ mod tests {
         kind: ActorKind::Contestant,
         seat: 0,
     };
+    const RULES: BloodRules = BloodRules {
+        lifetime: 30,
+        flight_ticks: 5,
+        near_distance: 16.0,
+        far_distance: 29.0,
+        arc_radians: std::f64::consts::FRAC_PI_4,
+    };
 
     fn at(at: Point, aim: f64) -> Bleeder {
         Bleeder {
@@ -160,17 +170,24 @@ mod tests {
     fn a_drop_lands_behind_the_aim_within_the_arc_and_range() {
         for tick in 0..400 {
             for aim in [0.0, 1.0, -2.5] {
-                let drop = throw(7, tick, at([100.0, 50.0], aim), 30, open);
+                let drop = throw(7, tick, at([100.0, 50.0], aim), RULES, open);
                 let (dx, dy) = (drop.at[0] - 100.0, drop.at[1] - 50.0);
                 let distance = crate::math::hypot(dx, dy);
-                assert!((NEAR - 1e-9..=FAR + 1e-9).contains(&distance), "{distance}");
+                assert!(
+                    (RULES.near_distance - 1e-9..=RULES.far_distance + 1e-9).contains(&distance),
+                    "{distance}"
+                );
                 // Behind: the angle between the throw and the aim's reverse is within half the arc.
                 let behind = [-cos(aim), -sin(aim)];
                 let along = (dx * behind[0] + dy * behind[1]) / distance;
-                assert!(along >= cos(ARC / 2.0) - 1e-9, "{along}");
+                assert!(along >= cos(RULES.arc_radians / 2.0) - 1e-9, "{along}");
                 assert_eq!(
                     (drop.thrown, drop.landed, drop.until),
-                    (tick, tick + FLIGHT_TICKS, tick + FLIGHT_TICKS + 30)
+                    (
+                        tick,
+                        tick + RULES.flight_ticks,
+                        tick + RULES.flight_ticks + RULES.lifetime
+                    )
                 );
                 assert_eq!(drop.from, [100.0, 50.0]);
             }
@@ -180,18 +197,18 @@ mod tests {
     #[test]
     fn the_arc_is_spread_and_the_same_inputs_throw_the_same_drop() {
         let drops: Vec<_> = (0..64)
-            .map(|tick| throw(3, tick, at([0.0, 0.0], 0.0), 10, open))
+            .map(|tick| throw(3, tick, at([0.0, 0.0], 0.0), RULES, open))
             .collect();
-        assert_eq!(drops[5], throw(3, 5, at([0.0, 0.0], 0.0), 10, open));
+        assert_eq!(drops[5], throw(3, 5, at([0.0, 0.0], 0.0), RULES, open));
         let left = drops.iter().filter(|drop| drop.at[1] < 0.0).count();
         assert!(left > 0 && left < drops.len(), "both sides of the arc");
     }
 
     #[test]
     fn geometry_stops_a_drop_where_a_decal_s_disk_first_touches_it() {
-        let free = throw(3, 5, at([0.0, 0.0], 0.0), 10, open);
+        let free = throw(3, 5, at([0.0, 0.0], 0.0), RULES, open);
         // The cast is asked for the full throw with the decal's radius; a touch at 40% stops it there.
-        let stopped = throw(3, 5, at([0.0, 0.0], 0.0), 10, |from, to, radius| {
+        let stopped = throw(3, 5, at([0.0, 0.0], 0.0), RULES, |from, to, radius| {
             assert_eq!((from, to, radius), ([0.0, 0.0], free.at, free.radius));
             0.4
         });
@@ -199,7 +216,7 @@ mod tests {
         assert!((stopped.at[1] - free.at[1] * 0.4).abs() < 1e-12);
         // Already touching: the drop lands where the bleeder stands.
         assert_eq!(
-            throw(3, 5, at([7.0, 8.0], 0.0), 10, |_, _, _| 0.0).at,
+            throw(3, 5, at([7.0, 8.0], 0.0), RULES, |_, _, _| 0.0).at,
             [7.0, 8.0]
         );
     }
@@ -219,7 +236,7 @@ mod tests {
                     fullness,
                     ..at([0.0; 2], 0.0)
                 },
-                10,
+                RULES,
                 open,
             )
             .radius

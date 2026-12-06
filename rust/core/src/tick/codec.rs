@@ -2725,7 +2725,7 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     w.extend([i.transit_base, i.transit_per_unit]);
     w.int(i.channel_ticks);
     w.flag(items.kit_channel);
-    put_option(w, 10, combat.rules.bleed, |w, bleed| {
+    put_option(w, 14, combat.rules.bleed, |w, bleed| {
         w.int(bleed.bleeding.interval);
         w.extend([
             bleed.bleeding.share,
@@ -2734,7 +2734,13 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
         ]);
         w.extend(bleed.weapons);
         w.push(bleed.melee);
-        w.int(bleed.blood_lifetime);
+        w.int(bleed.blood.lifetime);
+        w.int(bleed.blood.flight_ticks);
+        w.extend([
+            bleed.blood.near_distance,
+            bleed.blood.far_distance,
+            bleed.blood.arc_radians,
+        ]);
     });
     let hz = &combat.hazards;
     w.extend([
@@ -2838,18 +2844,35 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
         channel_ticks: r.u32()?,
     };
     let kit_channel = r.bool()?;
-    rules.bleed = r.option(10, |r| {
+    rules.bleed = r.option(14, |r| {
         let bleeding = Bleeding {
             interval: r.u32()?,
             share: r.finite()?,
             floor: r.finite()?,
             bound: r.finite()?,
         };
+        let weapons = [r.finite()?, r.finite()?, r.finite()?, r.finite()?];
+        let melee = r.finite()?;
+        let blood = BloodRules {
+            lifetime: r.u32()?,
+            flight_ticks: r.u32()?,
+            near_distance: r.finite()?,
+            far_distance: r.finite()?,
+            arc_radians: r.finite()?,
+        };
+        if blood.flight_ticks == 0
+            || blood.near_distance < 0.0
+            || blood.far_distance < blood.near_distance
+            || blood.arc_radians <= 0.0
+            || blood.arc_radians > std::f64::consts::TAU
+        {
+            return r.fail("invalid blood flight");
+        }
         Ok(BleedRules {
             bleeding,
-            weapons: [r.finite()?, r.finite()?, r.finite()?, r.finite()?],
-            melee: r.finite()?,
-            blood_lifetime: r.u32()?,
+            weapons,
+            melee,
+            blood,
         })
     })?;
     let items = ItemRules {

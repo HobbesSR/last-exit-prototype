@@ -21,8 +21,7 @@ pub struct BleedRules {
     /// Pistol, Rifle, Shotgun and Smg, in `WeaponKind` order. A shotgun's every pellet carries it.
     pub weapons: [f64; 4],
     pub melee: f64,
-    /// How long a landed blood decal lasts (`blood.rs`): a placeholder (17.8 "Still open").
-    pub blood_lifetime: Tick,
+    pub blood: BloodRules,
 }
 
 pub struct CombatRules {
@@ -509,8 +508,8 @@ impl Mechanics for Combat {
         Some(catalogue)
     }
 
-    fn blood_lifetime(&self) -> Option<Tick> {
-        self.rules.bleed.map(|bleed| bleed.blood_lifetime)
+    fn blood_rules(&self) -> Option<BloodRules> {
+        self.rules.bleed.map(|bleed| bleed.blood)
     }
 
     fn eliminations(
