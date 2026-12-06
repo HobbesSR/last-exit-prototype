@@ -66,7 +66,8 @@ use std::slice;
 /// 83: stun pulse tool, ring effect, and stun pulse facts (#1586).
 /// 84: contestant dash tool, dash state in actor rows, dash effect, and dashed facts (#1587).
 /// 85: stackable throwable tools, throwable projectile tags, detonation facts and effects (#1588).
-pub const ADAPTER_VERSION: u32 = 85;
+/// 86: remove the ordinary shield consumable item and Utility::Shield (#1602).
+pub const ADAPTER_VERSION: u32 = 86;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
