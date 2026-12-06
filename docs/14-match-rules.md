@@ -611,13 +611,27 @@ Provisional numbers (the user will rebalance, 17.3 Q4):
 | Rifle | automatic | 30 | 120 | 30 ticks (1.5 s) |
 | Shotgun | shotgun | 6 | 30 | 30 ticks (1.5 s), whole magazine |
 
-Map weapons and container spills hold one full magazine when the content enables reloading and their starting rounds fill it. A pistol with 48 starting rounds holds 12, and no reserve pickup is created beside it. `content-14` (#1487, #1463) enables reloading together with `ammo-canister` and naked ammo sources in `depot` and `ruins`. Contestants start with empty reserves. With reloading enabled, bots use the existing reload action and seek compatible loose ammo and observed ammo canisters when they carry a firearm with reserve room. Canisters are eligible with full ordinary slots.
+In the default content, map weapons and container spills hold one full magazine when their starting rounds fill it. A pistol with 48 starting rounds holds 12, and no reserve pickup is created beside it. `content-14` (#1487, #1463) enables reloading together with `ammo-canister` and naked ammo sources in `depot` and `ruins`. Contestants start with empty reserves. With reloading enabled, bots use the existing reload action and seek compatible loose ammo and observed ammo canisters when they carry a firearm with reserve room. Canisters are eligible with full ordinary slots.
 
 Ammo pickups are collected by walking over them, even with six full slots. They
 add what fits under the reserve cap; the remainder stays on the ground under the
-same identity, and a full reserve leaves the pickup untouched. A same-type,
+same identity, and a full reserve leaves the pickup untouched. In the default
+content, a same-type,
 same-quality weapon pickup feeds its loaded rounds to the reserve the same way;
 it never merges into the carried magazine. E does not take ammo into a slot.
+
+Opt-in `content-manual-weapon-pickup-1` (#1607, batched for `content-19` in #1625)
+requires E or Hand for firearms, including matching kinds and tiers. The firearm
+goes into the first empty ordinary slot. With those slots full, it replaces the
+selected item and drops that item using the existing swap and owner lockout rules.
+Bots nominate firearms through the same pickup rules. Other items keep their
+existing pickup behavior.
+
+Map and container guns in this set start with an empty magazine. Picking one up
+transfers its spawn ammo to the matching family reserve. The bundle uses the same
+number of rounds that the default content would have put in that gun's magazine.
+Any rounds above the reserve cap become a loose ammo pickup at the gun's former
+position. Player-dropped guns retain their loaded rounds and carry no spawn bundle.
 
 Reloading is a one-shot command. It starts when the selected weapon is not full,
 its family reserve is not empty and the player is not stunned; pressing again

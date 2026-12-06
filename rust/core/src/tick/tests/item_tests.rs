@@ -566,6 +566,129 @@ fn a_successful_swap_reuses_capacity_and_locks_out_only_the_dropper() {
 }
 
 #[test]
+fn manual_firearm_pickup_fills_an_empty_slot_and_leaves_bundle_overflow_as_loose_ammo() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    equip(&mut scenario, A, 0, 10, pistol(5));
+    scenario
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .inventory
+        .reserves[0] = 67;
+    let gun = ItemId(40);
+    add_loot(&mut scenario, gun, 20.0, loot(pistol(12)));
+    let mut game = scenario.start(30, 10);
+    let mut rules = Combat::default();
+    enable_reloading(&mut rules.items);
+    rules.items.manual_weapon_pickup = true;
+
+    game.step(&rules).unwrap();
+    assert!(game.state().items.contains_key(&gun));
+    assert_eq!(game.state().actors[&A].inventory.reserves[0], 67);
+    submit(
+        &mut game,
+        A,
+        2,
+        1,
+        Input {
+            interact: true,
+            ..Input::default()
+        },
+    );
+    let tick = game.step(&rules).unwrap();
+
+    let inventory = &game.state().actors[&A].inventory;
+    assert_eq!(inventory.item(0).unwrap().equipment.kind, pistol(5));
+    assert_eq!(inventory.item(1).unwrap().id, gun);
+    assert_eq!(inventory.item(1).unwrap().equipment.kind, pistol(0));
+    assert_eq!(inventory.reserves[0], 72);
+    assert!(has(
+        &tick,
+        Fact::Pickup {
+            actor: A,
+            item: gun,
+            count: 1
+        }
+    ));
+    assert!(!game.state().items.contains_key(&gun));
+    let [overflow] = game.state().items.values().collect::<Vec<_>>()[..] else {
+        panic!("expected one loose ammo pickup");
+    };
+    assert_eq!(
+        overflow.loot,
+        Loot::Ammo {
+            family: AmmoFamily::Pistol,
+            count: 7
+        }
+    );
+}
+
+#[test]
+fn manual_firearm_swap_preserves_the_dropped_magazine_and_ignores_owner_locked_drops() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    equip(&mut scenario, A, 0, 10, pistol(5));
+    equip(&mut scenario, A, 1, 11, pistol(8));
+    equip(&mut scenario, A, 2, 12, cell(1));
+    equip(&mut scenario, A, 3, 13, cell(1));
+    let gun = ItemId(40);
+    add_loot(&mut scenario, gun, 20.0, loot(pistol(9)));
+    let item = scenario.state.items.get_mut(&gun).unwrap();
+    item.dropped_by = Some(C);
+    item.pickup_ready_at = 21;
+    let mut game = scenario.start(30, 30);
+    let mut rules = Combat::default();
+    enable_reloading(&mut rules.items);
+    rules.items.dedicated_tool_slot = true;
+    rules.items.manual_weapon_pickup = true;
+
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            interact: true,
+            ..Input::default()
+        },
+    );
+    game.step(&rules).unwrap();
+    let inventory = &game.state().actors[&A].inventory;
+    assert_eq!(inventory.selected_item().unwrap().id, gun);
+    assert_eq!(inventory.selected_item().unwrap().equipment.kind, pistol(9));
+    assert_eq!(inventory.item(1).unwrap().equipment.kind, pistol(8));
+    assert_eq!(inventory.reserves, [0; 3]);
+
+    let outgoing = ItemId(10);
+    let drop = &game.state().items[&outgoing];
+    assert_eq!(drop.loot, loot(pistol(5)));
+    assert_eq!(drop.dropped_by, Some(A));
+    assert_eq!(drop.pickup_ready_at, 21);
+    submit(
+        &mut game,
+        A,
+        2,
+        2,
+        Input {
+            interact: true,
+            ..Input::default()
+        },
+    );
+    game.step(&rules).unwrap();
+    assert_eq!(
+        game.state().actors[&A]
+            .inventory
+            .selected_item()
+            .unwrap()
+            .id,
+        gun
+    );
+    assert!(game.state().items.contains_key(&outgoing));
+}
+
+#[test]
 fn reload_completes_before_fire_and_matching_drops_win_over_new_reloads() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);

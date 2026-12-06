@@ -401,6 +401,35 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
     }
 }
 
+fn wants_manual_firearm(ctx: &Context<'_>, inventory: &Inventory, item: &GroundItem) -> bool {
+    let Loot::Equipment(equipment) = item.loot else {
+        return false;
+    };
+    let EquipmentKind::Firearm { kind, rounds } = equipment.kind else {
+        return false;
+    };
+    let Some(tuning) = &ctx.rules.items.reloading else {
+        return false;
+    };
+    let Some(magazine) = ctx
+        .rules
+        .items
+        .catalogue
+        .weapon_at_tier(kind, equipment.quality)
+        .magazine
+        .as_ref()
+    else {
+        return false;
+    };
+    if item.dropped_by.is_some() && rounds > 0 {
+        return true;
+    }
+    inventory.reloadable_rounds(magazine, 0) > 0
+        || (item.dropped_by.is_none()
+            && rounds > 0
+            && inventory.reserve_room(magazine.family, tuning) > 0)
+}
+
 fn nearby_loot(pos: Point, at: Point) -> bool {
     at[0] >= pos[0] - 60.0 && distance(pos, at) < 210.0
 }
@@ -418,12 +447,19 @@ pub(super) fn visible_upgrade(
     if equipment.quality <= 1 || !matches!(equipment.kind, EquipmentKind::Firearm { .. }) {
         return None;
     }
-    let upgrade = upgrades::select_upgrade(
-        &ctx.view.state.actors[&actor].inventory,
-        equipment,
-        &ctx.rules.items,
-    )?;
     let item = ctx.view.state.items.get(&id)?;
+    let inventory = &ctx.view.state.actors[&actor].inventory;
+    let mut upgrade_equipment = equipment;
+    if ctx.rules.items.manual_weapon_pickup {
+        if !wants_manual_firearm(ctx, inventory, item) {
+            return None;
+        }
+        // Upgrade selection only needs to know whether the ground weapon is usable.
+        if let EquipmentKind::Firearm { ref mut rounds, .. } = upgrade_equipment.kind {
+            *rounds = 1;
+        }
+    }
+    let upgrade = upgrades::select_upgrade(inventory, upgrade_equipment, &ctx.rules.items)?;
     let at = item.position(ctx.bodies.position(BodyId::Item(id)))?;
     if !nearby_loot(pos, at)
         || at[0] <= ctx.wall() + 100.0
@@ -434,6 +470,31 @@ pub(super) fn visible_upgrade(
         return None;
     }
     Some((at, equipment.quality, upgrade))
+}
+
+pub(super) fn visible_manual_firearm(
+    ctx: &Context<'_>,
+    actor: ActorId,
+    pos: Point,
+    id: ItemId,
+) -> Option<Point> {
+    if !ctx.rules.items.manual_weapon_pickup {
+        return None;
+    }
+    let item = ctx.view.state.items.get(&id)?;
+    let seen = ctx.memory.get(&actor).map(|memory| memory.items.get(&id));
+    let inventory = &ctx.view.state.actors[&actor].inventory;
+    let at = item.position(ctx.bodies.position(BodyId::Item(id)))?;
+    (inventory.slots[..ctx.rules.items.ordinary_slot_count()]
+        .iter()
+        .any(Option::is_none)
+        && wants_manual_firearm(ctx, inventory, item)
+        && nearby_loot(pos, at)
+        && at[0] > ctx.wall() + 100.0
+        && seen.is_none_or(|seen| seen.is_some_and(|seen| item.loot == seen.item.loot))
+        && !(item.dropped_by == Some(actor) && ctx.view.tick < item.pickup_ready_at)
+        && ctx.visible_point(pos, at))
+    .then_some(at)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -542,12 +603,19 @@ pub(super) fn choose(
             }
             let (at, tier) =
                 visible_upgrade(ctx, id, pos, item_id).map_or((at, 0), |(at, tier, _)| (at, tier));
-            (tier > 0 || wants_loot(ctx, equip, item.loot)).then_some((
-                LootTarget::Item(item_id),
-                at,
-                tier,
-                false,
-            ))
+            let wanted = if item_rules.manual_weapon_pickup
+                && matches!(
+                    item.loot,
+                    Loot::Equipment(Equipment {
+                        kind: EquipmentKind::Firearm { .. },
+                        ..
+                    })
+                ) {
+                free_slots > 0 && wants_manual_firearm(ctx, &equip.inventory, &item)
+            } else {
+                wants_loot(ctx, equip, item.loot)
+            };
+            (tier > 0 || wanted).then_some((LootTarget::Item(item_id), at, tier, false))
         });
         let cases = memory
             .into_iter()

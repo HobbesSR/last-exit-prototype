@@ -191,6 +191,7 @@ SHIPPED['content-tools-5'] = { ...SHIPPED['content-tools-4']!, id: 'content-tool
 SHIPPED['content-18'] = { ...SHIPPED['content-tools-5']!, id: 'content-18' };
 // Opt-in auto-reload when firing an empty weapon (#1615, batched for #1625).
 SHIPPED['content-auto-reload-1'] = { ...SHIPPED['content-18']!, id: 'content-auto-reload-1', autoReload: true };
+SHIPPED['content-manual-weapon-pickup-1'] = { ...SHIPPED['content-18']!, id: 'content-manual-weapon-pickup-1', manualWeaponPickup: true };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {
