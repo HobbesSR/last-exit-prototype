@@ -1,4 +1,4 @@
-import type { AmmoFamily, MatchContent, WeaponSpec, WeaponType } from '../types.ts';
+import type { AmmoFamily, MatchContent, ToolKind, WeaponSpec, WeaponType } from '../types.ts';
 
 type Magazine = NonNullable<NonNullable<MatchContent['reloading']>['weapons'][WeaponType]>;
 type ItemMetadata = { tier: number; labels: readonly string[] };
@@ -24,7 +24,7 @@ export interface ThrowableTuning {
 export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
   | { kind: 'battery'; id: string; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
   | { kind: 'consumable'; id: 'medkit'; amount: number; stackCapacity: number; cooldown: number }
-  | { kind: 'tool'; id: string; throwable?: ThrowableTuning }
+  | { kind: 'tool'; id: ToolKind; throwable?: ThrowableTuning }
   /** A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed. */
   | { kind: 'cure'; id: 'bandage' }
   | { kind: 'ammo'; id: string; family: AmmoFamily; count: number }
