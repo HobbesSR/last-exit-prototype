@@ -305,14 +305,14 @@ function createWitnessScene() {
     exit,
   });
 
-  // All 6 item kinds (`med`, `access`, `weapon`, `ammo`, `cell`, `shield`) + 1 hidden item behind `occluder-wall`:
+  // Item kinds (`med`, `access`, `weapon`, `ammo`, `cell`, `bandage`) + 1 hidden item behind `occluder-wall`:
   const items = [
     { id: 'item-med', kind: 'med', x: 260, y: 525 },
     { id: 'item-access', kind: 'access', x: 310, y: 525 },
     { id: 'item-weapon', kind: 'weapon', x: 360, y: 525 },
     { id: 'item-ammo', kind: 'ammo', x: 410, y: 525 },
     { id: 'item-cell', kind: 'cell', x: 460, y: 525, charge: 1 },
-    { id: 'item-shield', kind: 'shield', x: 510, y: 525 },
+    { id: 'item-bandage', kind: 'bandage', x: 510, y: 525 },
     { id: 'item-hidden', kind: 'med', x: 1090, y: 175 },
   ];
 

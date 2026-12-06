@@ -4,6 +4,7 @@
 | --- | --- |
 | [31.1](31.1-test-catalogue.md) | What each test file and set checks: map generation and builder checks, shared helpers, integration checks per set, physics stage witnesses, coverage |
 | [31.2](31.2-benchmarks-and-timing-tools.md) | The benchmark lock and the benchmark, profiling and comparison tools |
+| [31.3](31.3-content-batches-and-recaptures.md) | Changes that move a baseline: the frozen fixture and its recapture batches, match-content sets (`content-N`), landing ahead of a cut, and the map chain's content batches |
 
 ## Gates
 
@@ -579,157 +580,10 @@ Physics stage witnesses (P7 ballistics, P8 dynamic navigation, P9 integration an
 
 ## The frozen fixture
 
-The frozen characterization fixture is `behavior-physics-1.v8.gz` (#920 stage 1). It freezes what
-the default content's physics matches do as of the recapture on two stored chain arenas, read by
-`characterization-physics.test.js` (a scripted trace, fast tier) and
-`slow/characterization-physics-bots.test.js` (two whole bot matches). Its complete lineage, capture
-commit, digests and reconstruction instructions belong to [the fixture README](../tests/fixtures/README.md).
-It replaced `behavior-seat-1.json.gz`, which froze the legacy mover, when #920 retired that engine.
-
-The traces run against **arenas stored in the fixture itself** (`createGame(seed, map)` takes
-the stored one) rather than against whatever generation currently emits. So a change to the chain's
-library, placement or strategies never moves this fixture: those move the chain's own seed sweep,
-`map/tools/fixtures/chain-baseline.json`, and `REGION_TYPES_VERSION`
-([53](53-map-artifacts-and-tools.md)). Only simulation, default-content (at recapture) and projection
-changes (bot behaviour, state added to a player, or a field added to a live projection) and a physics
-rules version move the traces.
-The arenas themselves are regenerated after a significant map batch, as a physics recapture
-([Content changes, step 5](#content-changes-one-bump-per-batch)).
-Map diversity stays covered by `slow/live-map.test.js`, which routes bots to completion over generated
-chain maps. The fixture records its content and rules version, and the fast test checks both first;
-see [14](14-match-rules.md) for the content and [26](26-recording-contract.md) for the version decisions.
-A bot-behaviour recapture carries continuity evidence: `node tools/compare-physics-fixture.mjs <old> <new>` (the
-scripted trace unchanged) and `node tools/fixture-bot-escapes.mjs` (who escaped, through which exits, and how each
-stored match ended). Two matches are a thin sample for a bot change that could thin escapes, so the same tool's
-`--seeds=1-16` runs it on generated maps, before and after the change (about 25 s a seed).
-
-**Batching baseline-moving work.** The sweep is a drift diagnostic for any change that
-touches the chain (about ten minutes, 42.37; a builder change iterates on the replay
-first). A deliberate content change recaptures it once, last, and content changes land in
-batches with one version bump each: see [Content changes](#content-changes-one-bump-per-batch)
-below. A change that is meant to be behaviour-preserving never recaptures.
-
-Never regenerate a fixture to make a refactor pass: a behaviour-preserving change
-must reproduce it exactly. Regenerating is correct only for a deliberate content,
-rules, recorded-state or wire-contract change that has been decided, and it restarts the evidence — the current
-fixture proves nothing about code predating it. Separate intentional gameplay
-changes, and the new expectations and version decision they require, from
-behaviour-preserving extraction. `tests/fixtures/README.md` records provenance, how
-to regenerate and how to audit.
-
-**Checks follow the architecture (Corey, 2026-11-25, #1344).** The tick rebuild (#1279) now makes changes large
-enough that keeping an old check exact can cost more than it shows. Suppose the new implementation meets the game's
-requirements, but reproducing an old check exactly would be prohibitive, as when a frame's JSON key order followed the
-mirror's write history. Then the check is replaced by one that holds its qualitative properties in terms of the new
-design, at a reasonable cost in computation and time. The fixture is recaptured in the same PR, with
-`node tools/capture-physics-fixture.mjs --checkpoint=<name>`. The PR shows continuity for what must still hold exactly,
-such as the core's completed ticks, and says what the replacement check holds. This covers representation that the
-design makes incidental, not a behaviour change nobody decided, which still never recaptures.
-
-**Recaptures batch too.** A recapture restarts the evidence, so decided changes that would move this
-fixture wait and land together, as content changes do (below). They collect in one open issue
-titled "Physics recapture batch". It lists each change, its issue and whether it is decided. The
-first agent with such a change opens it if none is open, and later ones add to it. Corey says when
-to cut the batch. One PR then lands the changes, makes any version decisions they need (26) and
-recaptures once, last. A change that cannot wait goes in alone, with its own recapture, and its PR
-says why.
+Moved to [31.3](31.3-content-batches-and-recaptures.md#the-frozen-fixture): the fixture, its recapture
+batches, match-content sets and landing ahead of a cut.
 
 ## Content changes: one bump per batch
 
-Corey's rule (2026-11-01, #760), replacing the earlier integration-branch practice (#295). A
-**content change** is one meant to change what the map chain generates by default, for any seed,
-parameter or branch, whether or not the chain sweep (`map/tools/fixtures/chain-baseline.json`, 53)
-covers the case it changes. It needs a `REGION_TYPES_VERSION` bump. The test is whether regenerating a saved recipe,
-with all its recorded inputs held fixed, gives other output. Changing which params a room asks for
-(`liveChainParams` in `map/live.ts`) or the live placement policy is not a content change: every
-saved recipe still regenerates the same, and the room refuses one that isn't its own by name. That
-bumps `LIVE_MAP_VERSION` (53, "Live placement") and recaptures what holds live maps, not the sweep
-(#1538's three exits, `chain-live-5`). Each bump
-and recapture makes saved maps and pinned ids stale, so content changes collect into batches that
-bump once. Content work happens on `main`, not on a standing branch.
-
-**1. An experiment lands switched off.** New content goes behind a brief parameter (or a
-strategy option) whose default leaves the output exactly as it is.
-- The PR says "content experiment, off by default" and names the switch, as #649 did with park's
-  `hedgeFronts`.
-- `sweep --check` must show no drift. There is no version bump and no recapture.
-- Measure it with the switch on (an audit tool and a 42.x record), and document the parameter
-  as experimental in the type's 54.x entry.
-- Add it to the open batch issue (step 4).
-
-**2. One adoption PR per batch.** When Corey decides which experiments to adopt, one PR:
-- turns each chosen switch on by default and deletes the path it replaces;
-- updates the pins and tests that move with the new output;
-- bumps `REGION_TYPES_VERSION` once, recaptures the sweep last (53, "Proving a change") and
-  updates 53's version row and baseline provenance;
-- when Corey counts the batch as significant, refreshes the stored maps and reviews the witness
-  briefs (step 5);
-- records the result in the experiments' 42.x documents;
-- **corridor re-check rule (#865):** when region content becomes more obstructive (an adoption batch that adds detours or dead ends), re-run `tools/navigation/corridor-report.mjs` and compare against the [historical corridor baseline](archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md#gladiators-plan-over-the-portal-graph-682) (median 1.002–1.015, worst 1.081). If the worst ratio grows materially, the upgrade path is lazily learned crossing lengths.
-An experiment Corey doesn't adopt stays switched off, or is removed in its own PR, which needs
-no bump.
-
-**3. A change that can't be switched off joins a batch.** Some changes move output by their
-nature: shared machinery, a builder's guarantee or a bug fix whose output change is
-unavoidable (#759 moved rubble and plant off frozen routes this way). Don't merge one on its own.
-- Prefer to fold it into the next adoption PR, as #765 did with #759.
-- If it needs its own review first, stack it: open it as a review PR on a short-lived branch,
-  and base the adoption PR on that branch. Bring newer `main` into a stacked branch by merging
-  it in, not by rebasing, since the remote refuses force pushes. Only the adoption PR bumps and
-  recaptures, and the review PR is never merged on its own. To land the stack:
-  1. When the adoption PR is complete, retarget it to `main` (the agent in Forgejo, or Corey).
-     It then holds the whole stack: the review PR's commits, the bump and the recapture.
-  2. Its checks run against `main`; fix any failure there.
-  3. Corey merges the adoption PR, and closes the review PR, whose commits are now on `main`.
-  No commit that moves output without its bump reaches `main` on its own.
-- A bug fix that can't wait goes in alone with its own bump; say why in the PR.
-
-**4. A batch is one issue.** It lists each experiment or unavoidable change, its switch, its
-measurement document and its status (measured, awaiting decision, adopted). The first agent
-with something for a batch opens it if none is open; later ones add to it. Agents propose what
-to adopt; Corey decides and says when to cut the batch.
-
-**5. Stored maps refresh after a significant map batch.** Corey's rule (2026-12-01): "once we've
-finished a batch of significant map changes then any generated maps for any system should be
-refreshed." Corey says whether a batch counts as significant; region redesigns (#1482) and
-containers placed by default (#1468) are the expected cases. Tests keep stored maps so that
-generation moving on doesn't move them between batches. After such a batch, they are regenerated
-from the new output, so they don't drift from what live maps look like. The batch's adoption PR
-regenerates the stored maps whose refresh moves no physics evidence:
-- the pregenerated room arena, `tests/fixtures/room-arena-9.v8.gz` (`tools/room-arena.mjs`);
-- the larger sizes' briefs, `tests/fixtures/large-briefs.json.gz` (`tools/large-briefs.mjs`),
-  when the batch moved macro;
-- the chain sweep, which the adoption PR recaptures anyway (step 2).
-
-The frozen fixture's arenas also refresh, but a new arena moves every trace, so the refresh is a
-physics recapture. It goes into the open "Physics recapture batch" issue
-([The frozen fixture](#the-frozen-fixture)) and lands at its next cut. The scripted scene was
-checked by hand on seed 4217's arena, so that recapture checks each label again on the new arena.
-Briefs that pin a particular case are witnesses, not stand-ins for a live map: the compound and hall
-briefs, `park-pocket-briefs`, `micro-depot-routing` and `route-start-cases`. Regenerating one could
-lose the case it holds, so each is reviewed instead. Corey (2026-12-01): "we should consider the intent of the test, whether it is
-still relevant, whether there is a better way to test it now, and how difficult it is to create a
-new version with the new output, and take the best path that considers the answers to all those
-things." The outcomes are:
-- **Keep it** when its intent still holds and its input still reaches the case. A deliberate break
-  of the code it guards should fail it.
-- **Rebuild its input** from the new output, or as a synthetic brief, when the intent holds but
-  the old input no longer reaches the case.
-- **Test it another way** when a general check now covers the intent better.
-- **Retire it, with its fixture and README entry,** when the intent no longer applies, for example
-  when it held a past measurement or a defect that can no longer occur.
-
-The batch's adoption PR states the outcome and reason for each witness the batch moved.
-
-**Checking which kind of change you have:** classify a change by what it is meant to do to the
-default output, not by the sweep alone. The sweep covers a fixed corpus of seeds and parameters
-(53), and the per-type replay only the briefs it caches, so a change to a seed, parameter or rare
-branch outside them can pass both and still change how saved maps regenerate.
-- A change meant to preserve behaviour, or an experiment switched off, needs a clean
-  `sweep --check` before its PR. That is evidence for the covered corpus, not proof for every map;
-  where a change could reach an uncovered case, add a focused test for that case too. A replay
-  is the inner loop and does not stand in for it
-  ([The replay or the full sweep](#the-replay-or-the-full-sweep)).
-- A change that alters default output anywhere is a content change, even if the sweep shows no
-  drift: it joins a batch (step 3).
-- Drift in a change meant to preserve behaviour is a stop-and-escalate (53).
+Moved to [31.3](31.3-content-batches-and-recaptures.md#content-changes-one-bump-per-batch): the map
+chain's content batches, adoption PRs and stored-map refreshes.

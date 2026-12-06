@@ -65,7 +65,7 @@ fn full_actor() -> Actor {
             carried(
                 3,
                 EquipmentKind::Stack {
-                    kind: Utility::Shield,
+                    kind: Utility::Medkit,
                     count: 2,
                 },
             ),
@@ -533,7 +533,7 @@ fn every_fact() -> Vec<Fact> {
         },
         Fact::UtilityUsed {
             actor: A,
-            utility: Utility::Shield,
+            utility: Utility::Medkit,
         },
         Fact::MeleeSwung { actor: B },
         Fact::WardenPulsed { actor: B },
@@ -1155,10 +1155,10 @@ fn sample_setup() -> Setup {
             tuning: ItemTuning::Cure,
         },
     ));
-    let shield = catalogue.get_mut("shield").unwrap();
-    shield.tier = 3;
-    shield.labels = vec!["d\u{e9}fense".into(), "consumable".into()];
-    shield.tuning = ItemTuning::Consumable(ConsumableDefinition {
+    let medkit = catalogue.get_mut("medkit").unwrap();
+    medkit.tier = 3;
+    medkit.labels = vec!["d\u{e9}fense".into(), "consumable".into()];
+    medkit.tuning = ItemTuning::Consumable(ConsumableDefinition {
         amount: 25.0,
         stack_capacity: 4,
         cooldown: 17,
@@ -1265,14 +1265,14 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         AmmoFamily::Shotgun
     );
     assert_eq!(items.battery_capacity(), 4);
-    assert_eq!(items.consumable(Utility::Shield).amount, 25.0);
-    let shield = items.get("shield").unwrap();
-    assert_eq!(shield.tier, 3);
-    assert_eq!(shield.labels, ["d\u{e9}fense", "consumable"]);
+    assert_eq!(items.consumable(Utility::Medkit).amount, 25.0);
+    let medkit = items.get("medkit").unwrap();
+    assert_eq!(medkit.tier, 3);
+    assert_eq!(medkit.labels, ["d\u{e9}fense", "consumable"]);
     assert_eq!(
         items.iter().map(|(id, _)| id).collect::<Vec<_>>(),
         [
-            "pistol", "rifle", "shotgun", "cell", "medkit", "shield", "bandage"
+            "pistol", "rifle", "shotgun", "cell", "medkit", "bandage"
         ]
     );
     assert!(matches!(

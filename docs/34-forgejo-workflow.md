@@ -80,7 +80,7 @@ from fresh `forgejo/main`.
    `main` or another agent's branch.
 4. Run the gates in [31](31-verification.md) for what you touched, then
    `git push -u forgejo HEAD`. A change that moves generated maps follows 31's
-   [content-change rule](31-verification.md#content-changes-one-bump-per-batch):
+   [content-change rule](31.3-content-batches-and-recaptures.md#content-changes-one-bump-per-batch):
    it lands switched off, or joins the open batch, rather than bumping the
    content version on its own.
 5. Open the PR with `create_pull_request`, linking the issue ("Fixes #N").

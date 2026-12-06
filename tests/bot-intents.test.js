@@ -17,7 +17,7 @@ test('a bot walking to a cell with a full inventory commits the slot to discard'
   const held = (n, item) => ({ ...item, instanceId: `held-${n}`, lineageId: `held-${n}` });
   bot.inventory = [
     held(0, { kind: 'weapon', weaponType: 'pistol', ammo: 4 }),
-    held(1, { kind: 'shield', count: 2 }),
+    held(1, { kind: 'med', count: 2 }),
     held(2, { kind: 'weapon', weaponType: 'rifle', ammo: 1 }),
     held(3, { kind: 'weapon', weaponType: 'shotgun', ammo: 1 }),
     null,

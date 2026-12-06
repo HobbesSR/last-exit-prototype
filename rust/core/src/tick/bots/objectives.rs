@@ -224,10 +224,6 @@ impl EquipmentIntent {
                         && kit_applies
                         && !(kit_channel && threatened)
                 }
-                EquipmentKind::Stack {
-                    kind: Utility::Shield,
-                    ..
-                } => actor.vitals.shield.current < 45.0,
                 _ => false,
             })
         });
@@ -260,7 +256,6 @@ impl EquipmentIntent {
         {
             let applies = match kind {
                 Utility::Medkit => kit_applies,
-                Utility::Shield => actor.vitals.shield.short(),
             };
             if applies {
                 view.input.utility_slot = Some(utility as u8);

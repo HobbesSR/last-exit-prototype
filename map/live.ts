@@ -13,6 +13,7 @@ import type { ItemDefinition } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import type { LootTableName } from '../shared/simulation/loot-tables.ts';
 import { MAX_ARENA_SEED, isArenaSeed } from '../shared/simulation/rules.ts';
+import { distance } from '../shared/vector.ts';
 import { firstDifference } from './micro/difference.ts';
 import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
@@ -181,7 +182,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     if (!rolled) continue;
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'
-      : rolled.kind === 'consumable' ? (rolled.id === 'medkit' ? 'med' : 'shield')
+      : rolled.kind === 'consumable' ? 'med'
       : rolled.kind === 'ammo' ? 'ammo'
       : rolled.kind === 'cure' ? rolled.id // a cure's id names its ground kind, so a new cure must add one
       : undefined;
@@ -212,14 +213,14 @@ function placeStarterTools(
 ): void {
   if (!tools.length) return;
   const { map } = context;
-  const reserved = [...spawns, ...containers, ...map.chargers, ...map.stations];
+  const reserved = [...spawns, ...(map.hunterSpawns ?? []), ...(map.exits ?? []), ...containers, ...map.chargers, ...map.stations];
   let next = 0;
   // Search outward from the whole start area, keeping ground drops clear of actors and fixtures.
   for (const radius of [72, 108, 144, 180, 216, 252]) {
     for (const spawn of spawns) {
       for (const [dx, dy] of STARTER_DIRECTIONS) {
         const point = { x: spawn.x + dx * radius, y: spawn.y + dy * radius };
-        if (reserved.some(site => Math.hypot(site.x - point.x, site.y - point.y) < 55)) continue;
+        if (reserved.some(site => distance(site, point) < 55)) continue;
         if (!sweptClear(map, spawn, point, 12)) continue;
         const { id, tier, throwable } = tools[next]!;
         const placed = context.place(point.x, point.y, 'tool', {
@@ -229,4 +230,5 @@ function placeStarterTools(
       }
     }
   }
+  throw new Error(`Live map cannot place starting tools: ${tools.slice(next).map(tool => tool.id).join(', ')}.`);
 }

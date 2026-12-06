@@ -153,8 +153,8 @@ const CONTENT_WEAPONS_1 = SHIPPED['content-weapons-1'] = {
   },
 };
 
-// Stage 5's tiers by default, and the playtest's item tiers (#1531, 17.8 "Playtest feedback").
-SHIPPED['content-15'] = { ...CONTENT_WEAPONS_1, id: 'content-15', itemTiers: { medkit: 1, shield: 3, cell: 3 } };
+// Stage 5's tiers by default, and the playtest's item tiers (#1531, 17.8 "Playtest feedback"; shield removed in #1602).
+SHIPPED['content-15'] = { ...CONTENT_WEAPONS_1, id: 'content-15', itemTiers: { medkit: 1, cell: 3 } };
 
 // Channels replace charging, and each exit holds `exitSlots` (17.8 LR11, LR12, #1538); the base carries both for every set.
 SHIPPED['content-16'] = { ...SHIPPED['content-15'], id: 'content-16' };

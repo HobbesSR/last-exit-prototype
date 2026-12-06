@@ -3,11 +3,11 @@ import { SHIPPED_ITEMS } from '/shared/simulation/item-catalogue.ts';
 
 // Every view of a pickup, on the ground, in a slot or as a reserve chip, uses the same centered 64 × 64 source,
 // keyed by catalogue definition ID (29.4.1). Positions, counts and charge never change its pixels.
-const ART_IDS = ['pistol', 'rifle', 'shotgun', 'smg', 'cell', 'medkit', 'bandage', 'shield', 'ammo-pistol', 'ammo-automatic', 'ammo-shotgun'];
+const ART_IDS = ['pistol', 'rifle', 'shotgun', 'smg', 'cell', 'medkit', 'bandage', 'ammo-pistol', 'ammo-automatic', 'ammo-shotgun'];
 export const PICKUP_ART = new Map(ART_IDS.map(id => [id, { texture: `pickup-${id}`, url: `/assets/pickup-${id}.svg` }]));
 
 // Ground and slot records carry equipment tags; these resolve them to catalogue IDs.
-const KIND_IDS = { med: 'medkit', shield: 'shield', cell: 'cell', bandage: 'bandage' };
+const KIND_IDS = { med: 'medkit', cell: 'cell', bandage: 'bandage' };
 
 /** The art for an ammo family's reserve, or undefined for an unknown family. */
 export function ammoArt(family) {

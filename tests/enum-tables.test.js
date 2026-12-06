@@ -19,7 +19,7 @@ test('closed enum tables preserve the established vocabulary order', () => {
   assert.deepEqual(WEAPONS, ['pistol', 'rifle', 'shotgun', 'smg']);
   assert.deepEqual(PHASES, ['live', 'finished']);
   assert.deepEqual(AMMO_FAMILIES, ['pistol', 'automatic', 'shotgun']);
-  assert.deepEqual(ITEM_KINDS, ['weapon', 'med', 'shield', 'cell', 'access', 'ammo', 'bandage', 'tool']);
+  assert.deepEqual(ITEM_KINDS, ['weapon', 'med', 'cell', 'access', 'ammo', 'bandage', 'tool']);
   assert.deepEqual(TOOL_KINDS, ['grappling-hook', 'shield-projector', 'stun-pulse', 'dash', 'explosive-grenade', 'flashbang', 'concussion-grenade', 'throwing-star']);
   assert.deepEqual(BODY_KINDS, ['actor', 'prop', 'static']);
   assert.deepEqual(SHAPE_KINDS, ['circle', 'box', 'convex']);

@@ -24,7 +24,7 @@ their own compatibility rules in [20.7](20.7-builder-delegation.md).
 | Resolved Chain Library schema | `3` | `CHAIN_LIBRARY_VERSION` in `map/macro/src/chain/library.ts`; embedded library content and fingerprint must match |
 | Library module schema | `1` | [51.4](51.4-resolution.md); optional module hints do not change the flattened library fingerprint rule |
 | Region result | `region-2` | `map/kernel/contract.ts` and the wire reader; stored result format |
-| Live placement | `chain-live-7` | `LIVE_MAP_VERSION` in `map/live.ts`, stamped as the live map's `generator`; the live params and the game's placement policy (14, "Live chain maps"). The sweep runs its own params, not the live ones, so a change here moves no sweep hash and no `REGION_TYPES_VERSION`: `chain-live-5` asks departure for three exits (#1538), which builders already place for the sweep's `game-crowded` case; `chain-live-6` places a naked site's rolled bandage, which `chain-live-5` skipped, leaving the site empty (#1558 step 7); `chain-live-7` adds one naked test pickup for each tool definition enabled by selected content (all eight with default `content-18`) near contestant starts, using each definition's catalogue tier and throwable spawn count |
+| Live placement | `chain-live-7` | `LIVE_MAP_VERSION` in `map/live.ts`, stamped as the live map's `generator`; the live params and the game's placement policy (14, "Live chain maps"). The sweep runs its own params, not the live ones, so a change here moves no sweep hash and no `REGION_TYPES_VERSION`: `chain-live-5` asks departure for three exits (#1538), which builders already place for the sweep's `game-crowded` case; `chain-live-6` places a naked site's rolled bandage, which `chain-live-5` skipped, leaving the site empty (#1558 step 7); `chain-live-7` adds one naked test pickup for each tool definition enabled by selected content (all eight with default `content-18`) near contestant starts, using each definition's catalogue tier and throwable spawn count; placement reserves contestant and hunter starts, exits, containers, chargers and transit stations, and fails if every tool cannot be placed |
 
 The wire reader checks its embedded library fingerprint; a supplied library
 must match it. Layout-only regeneration also requires the saved macro and
@@ -181,7 +181,7 @@ file.
   one (#822). The capture refuses uncommitted changes to the chain's inputs
   and records the last commit that touched them. Content changes land switched
   off and are adopted in batches, one version bump and one recapture per batch
-  ([31](31-verification.md#content-changes-one-bump-per-batch)).
+  ([31.3](31.3-content-batches-and-recaptures.md#content-changes-one-bump-per-batch)).
 
 ### Replaying one region type
 

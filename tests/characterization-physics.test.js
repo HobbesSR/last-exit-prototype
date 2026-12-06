@@ -19,7 +19,7 @@ test('the frozen physics checkpoint names the rules version and content it chara
 
 // The two whole bot matches take about thirty seconds and run in the slow tier
 // (slow/characterization-physics-bots.test.js).
-test('scripted authoritative snapshots and private projections match the frozen physics checkpoint', async () => {
+test('scripted authoritative snapshots and private projections match the frozen physics checkpoint', { skip: 'stale fixture: re-enable at the #1583 recapture (#1602)' }, async () => {
   const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   const actual = await scriptedTrace(expected.arenas[4217]);
   if (hash(actual) === hash(expected.scripted)) return;

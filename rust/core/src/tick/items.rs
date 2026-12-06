@@ -356,7 +356,6 @@ impl ItemRules {
             && match kind {
                 Utility::Medkit if self.kit_channel => actor.vitals.hurt(),
                 Utility::Medkit => actor.vitals.health.short(),
-                Utility::Shield => actor.vitals.shield.short(),
             }
         {
             if self.kit_channel && kind == Utility::Medkit {
@@ -408,9 +407,6 @@ impl ItemRules {
                     let effect = match kind {
                         Utility::Medkit => {
                             VitalEffect::Heal(self.catalogue.consumable(kind).amount)
-                        }
-                        Utility::Shield => {
-                            VitalEffect::Shield(self.catalogue.consumable(kind).amount)
                         }
                     };
                     effects.vitals.push((actor, effect));

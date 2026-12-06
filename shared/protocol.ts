@@ -18,8 +18,8 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  * - Pregenerated map chain binary artifact (`CHAIN_WIRE_VERSION`): `map/macro/src/chain/saving.ts` (docs/53)
  */
 
-/** Wire protocol version for server<->client WebSocket and HTTP messages. Version 28 adds stackable throwable tools, projectiles and effects. */
-export const WIRE_VERSION = 28;
+/** Wire protocol version for server<->client WebSocket and HTTP messages. Version 29 removes the ordinary shield consumable (#1602). */
+export const WIRE_VERSION = 29;
 
 export const MAX_MESSAGE_BYTES = 2048;
 export const MAX_BUFFERED_BYTES = 512 * 1024;
