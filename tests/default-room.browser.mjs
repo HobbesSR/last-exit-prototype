@@ -32,6 +32,23 @@ try {
   await page.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   await page.waitForFunction(() => window.arenaDebug().me.inventory[0]?.kind === 'weapon');
   const slot = index => page.locator(`#equipment-slots button[data-slot="${index}"]`);
+  const assertSelectedMarker = async expected => {
+    await page.waitForFunction(index => {
+      const buttons = [...document.querySelectorAll('#equipment-slots button')].filter(button => !button.hidden);
+      const selected = buttons.filter(button => button.classList.contains('selected')).map(button => Number(button.dataset.slot));
+      const pressed = buttons.filter(button => button.getAttribute('aria-pressed') === 'true').map(button => Number(button.dataset.slot));
+      const focusVisible = buttons.filter(button => button.matches(':focus-visible')).map(button => Number(button.dataset.slot));
+      return window.arenaDebug().me.selectedSlot === index
+        && selected.length === 1 && selected[0] === index
+        && pressed.length === 1 && pressed[0] === index
+        && focusVisible.length === 0;
+    }, expected, { timeout: 5000 });
+  };
+  await assertSelectedMarker(0);
+  await slot(1).click();
+  await assertSelectedMarker(1);
+  await page.keyboard.press('Digit1');
+  await assertSelectedMarker(0);
   const tierColour = index => slot(index).evaluate(button => button.style.getPropertyValue('--weapon-tier-colour'));
   assert.equal(await tierColour(0), '#6239DC', 'the starter weapon shows tier 1 in its inventory slot');
   assert.equal(await slot(0).locator('.slot-tier-pips i').count(), 1, 'the starter weapon shows one tier pip');
