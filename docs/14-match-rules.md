@@ -470,10 +470,10 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   [17.5](17.5-playtests.md#open-playtest-questions) to confirm with Corey at #1625 adoption.
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`, or
   `bloodTuning.death.lifetime` for death bursts), a stand-in like the other bleed numbers. Nothing else removes a decal:
-  there is no cap. The count is bounded by the bleed rate (at most one drop per bleeding contestant per bleed interval)
-  plus `bloodTuning.death.count` (8) drops per elimination when `deathBlood` is enabled over a lifetime, and expiry is a
-  pure rule of a decal's own ticks, so every reader drops it at the same tick and a client can forget one it no longer
-  receives (15).
+  there is no cap. Over a decal's lifetime, the count is bounded by the bleed rate (at most one drop per bleeding
+  contestant per bleed interval) plus `bloodTuning.death.count` (8) drops per elimination when `deathBlood` is enabled,
+  and expiry is a pure rule of a decal's own ticks, so every reader drops it at the same tick and a client can forget one
+  it no longer receives (15).
 - **Burn** (#1558 step 5, [17.8](17.8-loot-rework.md#burn-answers-corey-2026-12-04)). A fire source deals a share of
   its damage as burn: today the flame trap and the closing hazard wall. Damage is tagged with its kind where it is made,
   so a later fire weapon tags its own. Burn takes the shield first and then health, like direct damage, and what reaches
