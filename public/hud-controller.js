@@ -112,6 +112,7 @@ export function createHUDController(actions) {
   for (let index = 0; index < SLOT_COUNT; index++) {
     const button = document.createElement('button'); button.type = 'button'; button.dataset.slot = index;
     listen(button, 'click', e => {
+      if (e.detail !== 0) button.blur();
       if (suppressedClicks.delete(button) && e.detail !== 0) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       actions.selectSlot(index);
     });
@@ -132,6 +133,7 @@ export function createHUDController(actions) {
       if (!drag || e.pointerId !== drag.pointerId) return;
       const active = drag; cancelDrag();
       if (!active.moved) return;
+      button.blur();
       suppressedClicks.add(button); e.preventDefault();
       if (!dragEnabled || document.querySelector('dialog:modal') || actions.canDrag?.() === false) return;
       const destination = slotAtPoint(e.clientX, e.clientY);
@@ -291,7 +293,8 @@ export function createHUDController(actions) {
           else button.style.removeProperty('--weapon-tier-colour');
           button.dataset.item = itemKey;
         }
-        button.classList.toggle('selected', me.selectedSlot === index);
+        const selectedSlot = me.selectedSlot ?? 0;
+        button.classList.toggle('selected', selectedSlot === index);
         button.classList.toggle('move-source', moveFrom === index);
         button.dataset.occupied = String(!!item);
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
@@ -304,7 +307,7 @@ export function createHUDController(actions) {
         const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : item?.kind === 'tool' && display.count ? ' · ' + display.count + ' left' : '');
         if (button.title !== title) button.title = title;
         
-        const ariaPressed = String(me.selectedSlot === index);
+        const ariaPressed = String(selectedSlot === index);
         if (button.getAttribute('aria-pressed') !== ariaPressed) button.setAttribute('aria-pressed', ariaPressed);
       }
       setHidden($('objective'), gladiator || !isPlay);

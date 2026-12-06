@@ -21,7 +21,8 @@ body.inventory-dragging,#equipment-slots button.dragging{user-select:none}
 #equipment-slots button.tool-slot :is(svg,.slot-art){width:22px;height:22px;margin-bottom:4px}
 #equipment-slots button.tool-slot .slot-number{color:#d8ccff;font-weight:800}
 #arrange-item{position:absolute;bottom:178px;left:calc(50% + 4px);min-height:28px;font-size:10px}
-#equipment-slots button.selected{border-color:#ffe98a;color:#ffe98a;background:#3b4245}
+#equipment-slots button.selected{border-color:#ffe98a;color:#ffe98a;background:#3b4245;box-shadow:0 0 0 1px #ffe98a,inset 0 3px var(--weapon-tier-colour, transparent)}
+#equipment-slots button:focus-visible{outline:1px dashed #d8e6e3;outline-offset:2px}
 #drop-item{position:absolute;bottom:178px;right:calc(50% + 4px);min-height:28px;font-size:10px}
 @media(max-width:700px){#drop-item,#arrange-item{bottom:347px}#arrange-item{max-width:48%;padding:4px}}
 #ammo-panel{position:absolute;bottom:212px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
