@@ -7,7 +7,7 @@
 #objective{position:absolute;top:88px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 12px;border:1px solid #ffe98a55;border-radius:5px;background:#172a2bed;color:#ffe98a;font-size:11px;text-align:center;pointer-events:none}
 #equipment-slots{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);display:flex;gap:5px;max-width:calc(100% - 24px)}
 #equipment-slots button{position:relative;min-width:64px;height:52px;padding:6px;border:1px solid #718f98;background:#1c3039eb;border-radius:5px;font-size:10px;touch-action:manipulation}
-#equipment-slots :is(svg,.slot-art){width:27px;height:27px;display:block;margin:0 auto 8px}
+#equipment-slots :is(svg,.slot-art){position:relative;z-index:1;width:27px;height:27px;display:block;margin:0 auto 8px}
 #equipment-slots button{box-shadow:inset 0 3px var(--weapon-tier-colour, transparent)}
 .slot-tier-pips{position:absolute;left:4px;bottom:3px;display:flex;gap:2px}.slot-tier-pips i{width:3px;height:4px;background:#fff;border-radius:1px}
 .cell-pips{position:absolute;left:4px;bottom:3px;display:flex;gap:2px}.cell-pips i{width:5px;height:5px;border:1px solid #ffe98a;border-radius:50%}.cell-pips i.filled{background:#ffe98a}
@@ -22,12 +22,20 @@ body.inventory-dragging,#equipment-slots button.dragging{user-select:none}
 #equipment-slots button.tool-slot .slot-number{color:#d8ccff;font-weight:800}
 #arrange-item{position:absolute;bottom:178px;left:calc(50% + 4px);min-height:28px;font-size:10px}
 #equipment-slots button.selected{border-color:#ffe98a;color:#ffe98a;background:#3b4245;box-shadow:0 0 0 1px #ffe98a,inset 0 3px var(--weapon-tier-colour, transparent)}
+#equipment-slots button.reloading{border-color:#ffe98a}
+#equipment-slots button.reloading::before{content:'';position:absolute;left:0;top:3px;bottom:2px;width:var(--reload-progress,0%);background:#ffe98a24;pointer-events:none;transition:width .06s linear}
+#equipment-slots button.reloading::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--reload-progress,0%);background:#ffe98a;pointer-events:none;transition:width .06s linear}
+#equipment-slots button.reload-complete{animation:slot-reload-complete .24s ease-out}
+@keyframes slot-reload-complete{0%{box-shadow:0 0 0 2px #c5f16f,inset 0 0 12px #c5f16f55,inset 0 3px var(--weapon-tier-colour,transparent)}100%{box-shadow:0 0 0 1px #ffe98a,inset 0 3px var(--weapon-tier-colour,transparent)}}
 #equipment-slots button:focus-visible{outline:1px dashed #d8e6e3;outline-offset:2px}
 #drop-item{position:absolute;bottom:178px;right:calc(50% + 4px);min-height:28px;font-size:10px}
 @media(max-width:700px){#drop-item,#arrange-item{bottom:347px}#arrange-item{max-width:48%;padding:4px}}
 #ammo-panel{position:absolute;bottom:212px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
 #ammo-panel[hidden]{display:none}
 #ammo-panel button{min-height:28px;font-size:10px}
+#reload-item{position:relative;overflow:hidden}
+#reload-item.reloading{border-color:#ffe98a;color:#ffe98a}
+#reload-item.reloading::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--reload-progress,0%);background:#ffe98a;pointer-events:none;transition:width .06s linear}
 .reserve-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid #3c5a5e;background:#1d2a2d;color:#d8e6e3;border-radius:6px;padding:4px 8px}
 .reserve-icon{width:18px;height:18px;display:block}
 .reserve-chip:disabled{opacity:.45}

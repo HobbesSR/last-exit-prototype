@@ -267,6 +267,7 @@ const ArenaScene = makeArenaScene({
   palette: () => palette,
   map: () => arenaMap, state: () => presentationFrame(), playerId: () => room.playerId(),
   kits: () => displayPresentation()?.kits,
+  presentation: () => displayPresentation(),
   self: () => !replayController.active() && prediction.predicted() ? prediction.predicted() : me() || null,
   localPhysics: () => !directed() && !!state?.physicsProfile,
   predictionCut: () => prediction.stats()?.cuts,

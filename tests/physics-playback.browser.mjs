@@ -111,6 +111,30 @@ try {
   });
   assert.deepEqual(local.first, { x: 600, sprite: 600 }, 'local eye and sprite use prediction rather than the delayed render body');
   assert.deepEqual([local.afterWall, local.sprite, local.renderBody], [660, 660, 670], 'wall-crossing correction snaps the shared eye without changing the retained body');
+  const reloadBar = await page.evaluate(() => {
+    const { state, player, api } = window.fixture, scene = window.scene;
+    api.presentation = () => ({ contentId: 'content-18' });
+    player.role = 'contestant';
+    player.inventory = [{ kind: 'weapon', weaponType: 'pistol', ammo: 3 }];
+    player.reload = { slot: 0, until: state.tick + 20 };
+    state.players[1].cloak = 0;
+    state.players[1].reload = { slot: 0, until: state.tick + 20 };
+    state.tick += 10;
+    const ownBar = scene.actors.get('self').bar, otherBar = scene.actors.get('cloaked').bar;
+    const ownRects = [], otherRects = [];
+    const origOwn = ownBar.fillRect.bind(ownBar), origOther = otherBar.fillRect.bind(otherBar);
+    ownBar.fillRect = (...args) => { ownRects.push(args); return origOwn(...args); };
+    otherBar.fillRect = (...args) => { otherRects.push(args); return origOther(...args); };
+    scene.update(performance.now(), 16);
+    player.reload = null;
+    const afterCancel = [];
+    ownBar.fillRect = (...args) => { afterCancel.push(args); return origOwn(...args); };
+    scene.update(performance.now(), 16);
+    return { ownRects, otherRects, afterCancel };
+  });
+  assert.ok(reloadBar.ownRects.some(r => r[0] === -17 && r[1] === 36 && r[2] === 17 && r[3] === 2), 'own actor draws reload progress bar at 50%');
+  assert.ok(!reloadBar.otherRects.some(r => r[1] === 35 || r[1] === 36), 'other actors never draw reload bars');
+  assert.ok(!reloadBar.afterCancel.some(r => r[1] === 35 || r[1] === 36), 'cancelled reload removes actor reload bar');
   assert.deepEqual(errors, []);
   await page.close();
 } finally {

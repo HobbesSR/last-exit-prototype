@@ -9,7 +9,7 @@ import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { slotPresentation } from '/equipment-ui.js';
 import * as profiler from '/shared/profiler.ts';
-import { $, HZ, kitName, kitSkill, tickRate, time, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
+import { $, HZ, kitName, kitSkill, reloadProgress, tickRate, time, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
 
 // A frame's own tick value when it has one: present values beat the descriptor, zero included.
 const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -85,7 +85,16 @@ function vitalTransition(prev, next, tick) {
 export function createHUDController(actions) {
   const listeners = new AbortController(), buttons = [];
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
-  let drag, dragEnabled = false, lastVital = null;
+  let drag, dragEnabled = false, lastVital = null, lastReload = null;
+  const clearReloadVisuals = () => {
+    const reloadBtn = $('reload-item');
+    reloadBtn?.classList.remove('reloading');
+    reloadBtn?.style.removeProperty('--reload-progress');
+    for (const button of buttons) {
+      button.classList.remove('reloading', 'reload-complete');
+      button.style.removeProperty('--reload-progress');
+    }
+  };
   const suppressedClicks = new WeakSet();
   const cancelDrag = () => {
     if (!drag) return;
@@ -223,8 +232,8 @@ export function createHUDController(actions) {
     const waiting = state.phase === 'waiting';
     $('arena').classList.toggle('waiting', waiting);
     // A channel belongs to a live match's own player: a waiting frame or a view without one never shows its bar.
-    if (waiting) { cancelDrag(); setHidden($('channel-bar'), true); return; }
-    if (!me) { cancelDrag(); setHidden($('channel-bar'), true); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
+    if (waiting) { cancelDrag(); clearReloadVisuals(); lastReload = null; setHidden($('channel-bar'), true); return; }
+    if (!me) { cancelDrag(); clearReloadVisuals(); lastReload = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); setHidden($('channel-bar'), true); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
     const duration = ticksOf(state.duration) ?? presentation?.durationTicks ?? null;
     setText($('clock'), duration === null ? UNAVAILABLE : time(duration - state.tick, hz));
     setText($('slots'), state.slots);
@@ -250,9 +259,15 @@ export function createHUDController(actions) {
       setHidden($('arrange-item'), $('drop-item').hidden);
       setText($('arrange-item'), moveFrom === null ? 'Move / merge · M' : 'Choose destination · M cancels');
       // Only L2 matches carry reserves; non-L2 content and schema 10–12 recordings show no reload controls.
+      const reloadState = !gladiator && isPlay ? reloadProgress(me, state.tick, presentation, lastReload) : null;
+      const reloadPct = reloadState ? `${(reloadState.progress * 100).toFixed(1)}%` : null;
       setHidden($('ammo-panel'), gladiator || !isPlay || !me.reserves);
       if (me.reserves) {
-        setText($('reload-item'), me.reload ? 'Reloading…' : 'Reload · R');
+        const reloadBtn = $('reload-item');
+        setText(reloadBtn, reloadState ? 'Reloading…' : 'Reload · R');
+        reloadBtn.classList.toggle('reloading', !!reloadState);
+        if (reloadPct) reloadBtn.style.setProperty('--reload-progress', reloadPct);
+        else reloadBtn.style.removeProperty('--reload-progress');
         for (const [family, chip] of reserveChips) {
           const count = reserveForFamily(me.reserves, family);
           setText(chip.lastElementChild, String(count));
@@ -296,6 +311,12 @@ export function createHUDController(actions) {
         const selectedSlot = me.selectedSlot ?? 0;
         button.classList.toggle('selected', selectedSlot === index);
         button.classList.toggle('move-source', moveFrom === index);
+        const reloadingThis = reloadState?.slot === index;
+        button.classList.toggle('reloading', reloadingThis);
+        if (reloadingThis) {
+          button.classList.remove('reload-complete');
+          button.style.setProperty('--reload-progress', reloadPct);
+        } else button.style.removeProperty('--reload-progress');
         button.dataset.occupied = String(!!item);
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
         
@@ -310,6 +331,23 @@ export function createHUDController(actions) {
         const ariaPressed = String(selectedSlot === index);
         if (button.getAttribute('aria-pressed') !== ariaPressed) button.setAttribute('aria-pressed', ariaPressed);
       }
+      if (!reloadState && lastReload && lastReload.playerId === me.id && Math.abs(state.tick - lastReload.tick) <= VITAL_RESET_TICKS) {
+        const reloadedItem = me.inventory?.[lastReload.slot];
+        const completed = isPlay && !gladiator && me.status === 'active'
+          && (me.selectedSlot ?? 0) === lastReload.slot
+          && reloadedItem?.kind === 'weapon' && (reloadedItem.ammo ?? 0) > lastReload.ammo;
+        const slotButton = completed ? buttons[lastReload.slot] : null;
+        if (slotButton) {
+          slotButton.classList.remove('reload-complete');
+          void slotButton.offsetWidth;
+          slotButton.classList.add('reload-complete');
+          clearTimeout(slotButton._reloadFlashTimer);
+          const finishFlash = () => { clearTimeout(slotButton._reloadFlashTimer); slotButton.classList.remove('reload-complete'); };
+          slotButton.addEventListener('animationend', finishFlash, { once: true });
+          slotButton._reloadFlashTimer = setTimeout(finishFlash, 260);
+        }
+      }
+      lastReload = reloadState ? { playerId: me.id, ...reloadState, tick: state.tick } : null;
       setHidden($('objective'), gladiator || !isPlay);
       // Batteries count in whole charges (17.8); a channel in progress is the player's own and shows its share done.
       const channel = me.channel, span = channel ? channel.until - channel.started : 0;
@@ -341,8 +379,7 @@ export function createHUDController(actions) {
       if (bleedBar.style.transitionDuration !== bleedDuration) bleedBar.style.transitionDuration = bleedDuration;
       if (shieldBar.style.transitionDuration !== shieldDuration) shieldBar.style.transitionDuration = shieldDuration;
       if (healthBar.style.width !== segments.health.width) healthBar.style.width = segments.health.width;
-      const hpBg = me.hp < me.maxHp * 0.3 ? '#ff8185' : '#c5f16f';
-      if (healthBar.style.background !== hpBg) healthBar.style.background = hpBg;
+      healthTrack.classList.toggle('low-hp', me.hp > 0 && me.hp < me.maxHp * 0.3);
       placeSegment(bleedBar, segments.bleed);
       placeSegment($('burnt-bar'), segments.burnt);
       placeSegment(shieldBar, segments.shield);
@@ -567,6 +604,6 @@ export function createHUDController(actions) {
     },
     setSneak: value => $('sneak').classList.toggle('active', value),
     cancelDrag,
-    destroy() { cancelDrag(); lastVital = null; $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
+    destroy() { cancelDrag(); clearReloadVisuals(); lastVital = null; lastReload = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
   };
 }
