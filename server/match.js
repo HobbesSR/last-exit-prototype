@@ -194,7 +194,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     ...seats,
     recordingSchema: TICK_RECORDING_SCHEMA,
     botPlannerVersion: BOT_PLANNER_VERSION,
-    recordingSetup: () => structuredClone({ items: setupItems, portalGraph: navigation.portalGraph }),
+    recordingSetup: () => structuredClone({ items: setupItems, portalGraph: navigation.portalGraph, content: game.content }),
     // Scenario and benchmark tools may arrange initial state before start.
     get diagnosticState() { return game; },
     join(id, role, kit, name) {

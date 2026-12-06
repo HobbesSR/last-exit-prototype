@@ -1,5 +1,4 @@
 import type { MapSize, MatchContent, Tick } from '../types.ts';
-import { bleedTuning } from '../runtime-tuning.ts';
 import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } from './item-catalogue.ts';
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
@@ -169,7 +168,9 @@ SHIPPED['content-bleed-1'] = {
   kitChannel: true,
   // A decal lasts a minute (1,200 ticks) once landed: long enough to follow a trail, short enough to tell old from new.
   // Each step drains a fifth of what is pending, never less than 2 (#1570): stand-ins, like the rest.
-  bleed: { intervalTicks: 10, share: 0.2, floor: 2, weapons: { pistol: 6, rifle: 3, shotgun: 2, smg: 2 }, melee: 10, bloodTicks: 1200 },
+  // A drop flies 4 ticks and lands 20 to 44 units away, within a quarter-turn arc centred opposite the bleeder's aim (#1558 step 4).
+  bleed: { intervalTicks: 10, share: 0.2, floor: 2, weapons: { pistol: 6, rifle: 3, shotgun: 2, smg: 2 }, melee: 10, bloodTicks: 1200,
+    flight: { flightTicks: 4, nearDistance: 20, farDistance: 44, arcRadians: Math.PI / 2 } },
   // Burn (#1558 step 5): the flame is all fire and the closing wall half, placeholders like the bleed numbers.
   burn: { flame: 1, wall: 0.5 },
 };
@@ -193,14 +194,15 @@ SHIPPED['content-18'] = { ...SHIPPED['content-tools-5']!, id: 'content-18' };
 // Opt-in auto-reload when firing an empty weapon (#1615, batched for #1625).
 SHIPPED['content-auto-reload-1'] = { ...SHIPPED['content-18']!, id: 'content-auto-reload-1', autoReload: true };
 SHIPPED['content-manual-weapon-pickup-1'] = { ...SHIPPED['content-18']!, id: 'content-manual-weapon-pickup-1', manualWeaponPickup: true };
-// Opt-in bleed drain tuning from runtime-tuning.ts (#1620, #1566, batched for #1625).
+// Opt-in bleed drain: 15% of what is pending, at least 2 (#1620, batched for #1625).
 SHIPPED['content-bleed-2'] = {
   ...SHIPPED['content-18']!,
   id: 'content-bleed-2',
-  bleed: { ...SHIPPED['content-18']!.bleed!, ...bleedTuning },
+  bleed: { ...SHIPPED['content-18']!.bleed!, share: 0.15, floor: 2 },
 };
-// Opt-in death blood fountain (#1621, batched for #1625).
-SHIPPED['content-death-blood-1'] = { ...SHIPPED['content-18']!, id: 'content-death-blood-1', deathBlood: true };
+// Opt-in death blood fountain (#1621, batched for #1625): 8 drops flying 6 ticks to land 16 to 56 units away, lasting a minute.
+SHIPPED['content-death-blood-1'] = { ...SHIPPED['content-18']!, id: 'content-death-blood-1',
+  deathBlood: { lifetime: 1200, count: 8, flightTicks: 6, nearDistance: 16, farDistance: 56, minFullness: 0.4, maxFullness: 1.0 } };
 SHIPPED['content-blood-search-1'] = { ...SHIPPED['content-death-blood-1']!, id: 'content-blood-search-1', bloodSearch: true };
 // Opt-in match and wall schedule by map size (#1613, batched for #1625).
 SHIPPED['content-match-timing-1'] = {
@@ -215,6 +217,15 @@ export function contentById(id: string): MatchContent {
   const source = Object.hasOwn(SHIPPED, id) ? SHIPPED[id] : undefined;
   if (!source) throw new RangeError(`Unknown content id: ${id}`);
   return deepFreeze(structuredClone(source));
+}
+
+/**
+ * A match's own copy of content a recording carried (26, #1566): the effective values the match ran under, which
+ * replay uses rather than whatever this build ships under the same ID.
+ */
+export function recordedContent(content: MatchContent): MatchContent {
+  if (!content || typeof content !== 'object' || typeof content.id !== 'string') throw new RangeError('Invalid recorded content');
+  return deepFreeze(structuredClone(content));
 }
 
 /** A match's own copy of the shipped default content. */

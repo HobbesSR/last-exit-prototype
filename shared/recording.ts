@@ -39,8 +39,11 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * stackable throwable tools, throwable projectile tags, detonation facts and explosion/flash/concussion effects.
  * Schema 43 (#1602) removes the ordinary shield consumable from the item/utility tables.
  * Schema 44 (#1614) adds cumulative `reloadsCompleted` to inventory state and player records.
+ * Schema 45 (#1566) adds the match's effective content to the replay setup (`setup.content`).
  */
-export const SCHEMA = 44;
+export const SCHEMA = 45;
+/** The first schema whose replay setup carries the match's effective content values (26, #1566). */
+export const CONTENT_SETUP_SCHEMA = 45;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**
