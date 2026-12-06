@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
+`content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1, shield 3 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
 sections below. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -271,15 +271,21 @@ Each cell occupies one of the six ordinary equipment slots and never stacks; car
 
 Default content has four ordinary slots and an empty dedicated tool slot, inheriting `content-13`'s layout from #1462. Older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates ordinary items. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit/shield stacks combine up to three and other items swap. Medkits restore 40 HP and shields restore 30 (75 maximum). Each cell takes one ordinary slot and never stacks.
 
-### Experimental grappling hook (#1582)
+The default `content-18` (#1590) adopts every stage 8 tool from `content-tools-5` with its values unchanged: the
+grappling hook, shield projector, stun pulse, dash and four throwables below, and bot use of the stun pulse, dash and
+throwables ([17.8](17.8-loot-rework.md#adoption-1590-2026-12-05)). Corey playtests them as the default; their tiers,
+placement and tuning are stand-ins. `content-17` and older sets have no tools, and `content-tools-1` to `content-tools-5`
+stay readable for replays.
+
+### Grappling hook (#1582)
 
 `content-tools-1` adds the grappling hook as a tier-4 tool to starred-case rolls in live maps. It starts on the ground when the case opens. Pickup fills the dedicated Q slot and preserves the current selection. With the Q slot occupied, drop the held tool before picking up another. The tool can be dragged from the Q slot into the arena to drop it.
 
-Q fires in the aimed direction. Flight can attach to static geometry or a closed gate, then reels the contestant toward that point with a bounded rope force. Q again cancels flight or the pull. The rope releases near the anchor, when the anchor is lost or blocked, on timeout, or on relocation or loss of the holder or item. A solver break from excessive tension or separation consumes the hook. There is a five-second cooldown from launch, including misses. The range (360 units), standoff (28 units), maximum force (8,000), tension threshold (12,000), and other tuning are playtest stand-ins. The first slice supports human activation. Start the Node room host with `LAST_EXIT_CONTENT=content-tools-1` to opt in.
+Q fires in the aimed direction. Flight can attach to static geometry or a closed gate, then reels the contestant toward that point with a bounded rope force. Q again cancels flight or the pull. The rope releases near the anchor, when the anchor is lost or blocked, on timeout, or on relocation or loss of the holder or item. A solver break from excessive tension or separation consumes the hook. There is a five-second cooldown from launch, including misses. The range (360 units), standoff (28 units), maximum force (8,000), tension threshold (12,000), and other tuning are playtest stand-ins. The first slice supports human activation.
 
-### Experimental shield projector (#1585)
+### Shield projector (#1585)
 
-Start the Node room host with `LAST_EXIT_CONTENT=content-tools-2`. Starred cases can roll a tier-3
+`content-tools-2` adds it: starred cases can roll a tier-3
 shield projector alongside the grappling hook. Equip it in the dedicated tool slot and carry a charged
 battery. The projector activates after one second and protects up to half of current maximum health.
 The tool is passive. Its charge and phase appear beside the wearer's health, and the wearer's arena ring
@@ -290,9 +296,9 @@ filled and empty pips on batteries with capacities of one, two or three. The ord
 still works and absorbs damage that gets through the projector. See [17.8](17.8-loot-rework.md#experimental-shielding-decision-corey-2026-12-05-1585)
 for the spend order and provisional tuning.
 
-### Experimental stun pulse (#1586)
+### Stun pulse (#1586)
 
-Start the Node room host with `LAST_EXIT_CONTENT=content-tools-3`. Starred cases can roll
+`content-tools-3` adds it: starred cases can roll
 the tier-3 Stun pulse into the Q slot. Tap Q while active and unstunned to spend one carried
 battery charge and emit a ring centered on the contestant after movement. It reaches other
 active contestants and gladiators whose lag-compensated body centers are within 30 world
@@ -303,9 +309,9 @@ The ring marks the full radius and the owner's feed confirms the charge spent. T
 loses a filled pip even on a miss. An empty charge cannot power the pulse or an exit. See
 [17.8](17.8-loot-rework.md#experimental-stun-pulse-1586) for battery selection and claim timing.
 
-### Experimental contestant dash (#1587)
+### Contestant dash (#1587)
 
-Start the Node room host with `LAST_EXIT_CONTENT=content-tools-4`. Starred cases can roll
+`content-tools-4` adds it: starred cases can roll
 the tier-2 Dash tool into the Q slot. Tap Q while active and unstunned to dash immediately
 in the current aim direction at 600 units/s for 4 ticks (0.2 s, 120 units unobstructed),
 with unlimited uses on a 120-tick (6.0 s) cooldown. Dash drives the contestant's physics motor
@@ -313,9 +319,9 @@ through normal Rapier substepping and collision authority against map geometry, 
 props and other actors; getting stunned interrupts an active dash. Duration, speed, cooldown,
 tier and container placement are playtest stand-ins ([17.8](17.8-loot-rework.md#experimental-contestant-dash-1587)).
 
-### Experimental contestant throwables (#1588)
+### Contestant throwables (#1588)
 
-Start the Node room host with `LAST_EXIT_CONTENT=content-tools-5`. Starred cases can roll
+`content-tools-5` adds them: starred cases can roll
 four stackable throwable tools (carrying both `tool` and `throwable` loot labels) into the
 Q slot: Concussion grenade (tier 1, stack 3, spawns 2), Throwing star (tier 2, stack 5, spawns 3),
 Flashbang (tier 3, stack 3, spawns 2), and Explosive grenade (tier 4, stack 3, spawns 2).
@@ -505,6 +511,8 @@ Bots (#1558 step 6, [18](18-bot-intelligence.md) B-06 to B-08; `rust/core/src/ti
 `content-15` also replaces three non-weapon definitions' tiers (`MatchContent.itemTiers`): medkit 1, shield 3 and
 battery 3 (Corey's playtest, [17.8](17.8-loot-rework.md#playtest-feedback-corey-2026-12-03)). A tier-3 item never comes from
 the `starter` table, so shields and batteries come from `general` draws, which favour higher tiers farther right.
+The default `content-18` keeps those except the battery: from `content-tools-2` (#1585) the one-charge cell is tier 1, and
+the two- and three-charge cells (`cell-2`, `cell-3`) are tiers 2 and 3.
 
 The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits
 the map's bounding rectangle into five virtual columns and rows. Points on or past an edge clamp

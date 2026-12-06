@@ -83,6 +83,9 @@ test('a live chain map: loot carries its definition\'s tier, and only a tiered w
   // A rolled bandage lies on the map (chain-live-6, #1558), and content without the bandage refuses it.
   assert.ok(plain.items.some(i => i.kind === 'bandage'));
   assert.throws(() => createGameRecord(9, structuredClone(map), contentById('content-16')), /Invalid map item .* payload for content-16/);
+  // The default has tools (content-18, #1590), so the room's starred cases roll them too: each carries the Tool label.
+  const starred = map.containers.filter(c => c.kind === 'starred-case');
+  assert.ok(starred.length > 0 && starred.every(c => c.labels.includes('tool')), 'every starred case can roll a tool');
 });
 
 test('weapon quality is explicit: the default content assigns none and consumes the same RNG and item ids', () => {

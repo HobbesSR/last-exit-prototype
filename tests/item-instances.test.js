@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
 import { createGameRecord, createGame, disposePhysics, PHYSICS_VERSION, setInput, stateOf, step as stepRaw, snapshot as snapshotRaw } from '../shared/simulation.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { allocateItemId, commitItemAllocation, forkItemAllocation, itemIdForLabel, itemLabel, registerItemLabel, validateItemPayload } from '../shared/item-instances.ts';
 import { SCHEMA, minimumReaderForMatch, recordingFit } from '../shared/recording.ts';
 import { createReplayWriter } from '../server/replay-writer.js';
@@ -62,7 +62,7 @@ test('content-13 keeps the dedicated tool slot empty through setup and input', a
 test('oversized ground throwables load cleanly and split into a full Q stack (#1588)', async t => {
   const groundGrenades = { id: 'grenades-4', kind: 'tool', tool: 'explosive-grenade', count: 4, x: 120, y: 200 };
   const map = { ...arena(), items: [groundGrenades] };
-  const s = await createGame(17, map, { ...structuredClone(contentById('content-tools-5')),
+  const s = await createGame(17, map, { ...structuredClone(contentById(CONTENT_ID)),
     roster: { contestants: ['A'], gladiators: [] }, discovery: false });
   t.after(() => disposePhysics(s));
   const p = s.players[0];

@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { contentById } from '../shared/simulation/content.ts';
+import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import { arena } from './helpers/arena.js';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { readArchive } from './helpers/recordings.js';
 
-const content = { ...structuredClone(contentById('content-tools-2')),
+const content = { ...structuredClone(contentById(CONTENT_ID)),
   roster: { contestants: ['Runner', 'Other'], gladiators: [] } };
 const makeMap = () => {
   const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }],
@@ -81,7 +81,7 @@ try {
   await page.getByRole('button', { name: 'End match & save replay' }).click();
   await page.waitForFunction(async id => (await fetch(`/api/replays/${id}`)).ok, id);
   const replay = readArchive(await readFile(path.join(replayDir, `${id}.json.gz`)));
-  assert.equal(replay.contentId, 'content-tools-2');
+  assert.equal(replay.contentId, CONTENT_ID);
   const cracked = replay.frames.find(({ state }) => state.events?.some(event => event.kind === 'shield_cracked'));
   assert.ok(cracked, 'archive retains the crack');
   assert.ok(cracked.state.players.some(player => player.projector?.state === 'charging'
