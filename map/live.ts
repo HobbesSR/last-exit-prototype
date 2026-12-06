@@ -4,10 +4,12 @@ import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
-import { canOccupy } from '../shared/movement.ts';
+import type { BaseGenerationContext } from '../shared/map/context.ts';
+import { canOccupy, sweptClear } from '../shared/movement.ts';
 import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
+import type { ItemDefinition } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import type { LootTableName } from '../shared/simulation/loot-tables.ts';
 import { MAX_ARENA_SEED, isArenaSeed } from '../shared/simulation/rules.ts';
@@ -19,8 +21,8 @@ import { CONTAINER_FOOTPRINTS } from './kernel/contract.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
-/** Names live placement policy without changing the chain library or strategies. `chain-live-6` places a rolled bandage (#1558). */
-const LIVE_MAP_VERSION = 'chain-live-6';
+/** Names live placement policy without changing the chain library or strategies. */
+const LIVE_MAP_VERSION = 'chain-live-7';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
@@ -197,5 +199,34 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     checkContainerIds(containers);
     map.containers = containers;
   }
+  placeStarterTools(context, spawns, containers, catalogue.filter(item => item.kind === 'tool'));
   return map as GameMap;
+}
+
+/** Put playtest tools within an unobstructed walk of a contestant spawn. */
+function placeStarterTools(
+  context: BaseGenerationContext,
+  spawns: readonly Vec2[],
+  containers: readonly Container[],
+  tools: readonly Extract<ItemDefinition, { kind: 'tool' }>[],
+): void {
+  if (!tools.length) return;
+  const { map } = context;
+  const reserved = [...spawns, ...containers, ...map.chargers, ...map.stations];
+  let next = 0;
+  // Search outward from the whole start area, keeping ground drops clear of actors and fixtures.
+  for (const radius of [72, 108, 144, 180, 216, 252]) {
+    for (const spawn of spawns) {
+      for (const [dx, dy] of STARTER_DIRECTIONS) {
+        const point = { x: spawn.x + dx * radius, y: spawn.y + dy * radius };
+        if (reserved.some(site => Math.hypot(site.x - point.x, site.y - point.y) < 55)) continue;
+        if (!sweptClear(map, spawn, point, 12)) continue;
+        const { id, tier, throwable } = tools[next]!;
+        const placed = context.place(point.x, point.y, 'tool', {
+          tool: id, tier, ...(throwable ? { count: throwable.spawnCount } : {}),
+        });
+        if (placed && ++next === tools.length) return;
+      }
+    }
+  }
 }

@@ -40,6 +40,7 @@ test('the adapter is deterministic, content-sized, and is the default match map'
   const earlier = generateLiveMap(1, twoHunters);
   assert.equal(earlier.hunterSpawns.length, twoHunters.roster.gladiators.length);
   assert.equal(earlier.spawns.length, twoHunters.roster.contestants.length);
+  assert.ok(earlier.items.every(item => item.kind !== 'tool'), 'content without tools gets no starter tools');
 });
 
 test('the adapter rejects missing and extra required core sites', () => {
