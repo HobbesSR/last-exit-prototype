@@ -578,7 +578,7 @@ fn manual_firearm_pickup_fills_an_empty_slot_and_leaves_bundle_overflow_as_loose
         .inventory
         .reserves[0] = 67;
     let gun = ItemId(40);
-    add_loot(&mut scenario, gun, 20.0, loot(pistol(12)));
+    add_loot(&mut scenario, gun, 20.0, loot(pistol(9)));
     let mut game = scenario.start(30, 10);
     let mut rules = Combat::default();
     enable_reloading(&mut rules.items);
@@ -602,7 +602,7 @@ fn manual_firearm_pickup_fills_an_empty_slot_and_leaves_bundle_overflow_as_loose
     let inventory = &game.state().actors[&A].inventory;
     assert_eq!(inventory.item(0).unwrap().equipment.kind, pistol(5));
     assert_eq!(inventory.item(1).unwrap().id, gun);
-    assert_eq!(inventory.item(1).unwrap().equipment.kind, pistol(0));
+    assert_eq!(inventory.item(1).unwrap().equipment.kind, pistol(12));
     assert_eq!(inventory.reserves[0], 72);
     assert!(has(
         &tick,
@@ -620,7 +620,7 @@ fn manual_firearm_pickup_fills_an_empty_slot_and_leaves_bundle_overflow_as_loose
         overflow.loot,
         Loot::Ammo {
             family: AmmoFamily::Pistol,
-            count: 7
+            count: 4
         }
     );
 }

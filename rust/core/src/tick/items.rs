@@ -786,7 +786,7 @@ impl ItemRules {
                     count: *rounds - transferred,
                 });
             }
-            *rounds = 0;
+            *rounds = magazine.capacity;
         }
         let Some(transfer) = draft.take(claim.item, item.lineage.unwrap_or(claim.item), loot, self)
         else {

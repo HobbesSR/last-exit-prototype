@@ -242,7 +242,7 @@ test('reloadsCompleted tracks 1-round fire-held completions, ignores same-slot s
   assert.equal(playerView(s, frame, p.id).players.find(r => r.id === q.id)?.reloadsCompleted, undefined);
 });
 
-test('content-manual-weapon-pickup-1 equips an empty firearm and keeps loose ammo automatic (#1607)', async t => {
+test('content-manual-weapon-pickup-1 equips a loaded firearm and adds bundled ammo to reserve (#1607)', async t => {
   const map = arena();
   map.items.push({ id: 'gun', kind: 'weapon', weaponType: 'pistol', x: 140, y: 200 },
     { id: 'rounds', kind: 'ammo', family: 'pistol', count: 2, x: 134, y: 200 });
@@ -256,10 +256,11 @@ test('content-manual-weapon-pickup-1 equips an empty firearm and keeps loose amm
   assert.equal(now(s, p).inventory[0], null);
   assert.equal(now(s, p).reserves.pistol, 2);
   tick(s, p, { interact: true });
-  assert.equal(now(s, p).inventory[0].ammo, 0);
+  assert.equal(now(s, p).inventory[0].ammo, 12);
   assert.equal(now(s, p).reserves.pistol, 14);
-  tick(s, p, { reload: true });
-  assert.ok(now(s, p).reload);
+  tick(s, p, { attack: true });
+  assert.equal(now(s, p).inventory[0].ammo, 11);
+  assert.equal(now(s, p).reserves.pistol, 14);
 });
 
 test('content-auto-reload-1 starts a reload when firing an empty weapon and keeps content-18 off (#1615)', async t => {

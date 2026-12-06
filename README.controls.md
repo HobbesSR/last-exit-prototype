@@ -28,7 +28,7 @@ Reloading and shared pistol, automatic, and shotgun ammo reserves are enabled in
 
 Drag an occupied slot at least eight pixels to another slot to move, swap, or merge it. Medkits stack, while weapons and power cells take one slot each. Select a medkit, then use the fire input to start healing. Releasing a dragged slot over the arena canvas drops that item beside your character with a one-second self-pickup delay. In the default content, pressing `E` near ground loot with full ordinary slots swaps the ground item into your selected slot.
 
-In opt-in `content-manual-weapon-pickup-1`, press `E` or **Hand** to pick up a firearm. It goes into the first empty ordinary slot or replaces the selected item when those slots are full. Fresh map and container guns start empty and their ammo goes into the shared reserve, leaving any excess on the ground. Reload a fresh gun before firing. Player-dropped guns keep their loaded rounds. Walk over loose ammo to pick it up.
+In opt-in `content-manual-weapon-pickup-1`, press `E` or **Hand** to pick up a firearm. It goes into the first empty ordinary slot or replaces the selected item when those slots are full. Fresh map and container guns come with a full magazine. Picking one up also adds its bonus ammo to the shared reserve, leaving any excess on the ground. Player-dropped guns keep their loaded rounds. Walk over loose ammo to pick it up.
 
 ## Spectating and In-Match Dev View
 

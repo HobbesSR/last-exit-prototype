@@ -627,8 +627,8 @@ selected item and drops that item using the existing swap and owner lockout rule
 Bots nominate firearms through the same pickup rules. Other items keep their
 existing pickup behavior.
 
-Map and container guns in this set start with an empty magazine. Picking one up
-transfers its spawn ammo to the matching family reserve. The bundle uses the same
+Picking up a fresh map or container gun equips it with a full magazine and
+transfers its bonus ammo to the matching family reserve. The bundle uses the same
 number of rounds that the default content would have put in that gun's magazine.
 Any rounds above the reserve cap become a loose ammo pickup at the gun's former
 position. Player-dropped guns retain their loaded rounds and carry no spawn bundle.

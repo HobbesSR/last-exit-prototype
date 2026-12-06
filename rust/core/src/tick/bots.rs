@@ -1948,7 +1948,8 @@ mod tests {
             .0[0]
         };
         assert_eq!(input(12, None, 72).target, Some(Target::Item(ItemId(20))));
-        assert_eq!(input(12, None, 0).target, None);
+        assert_eq!(input(0, None, 0).target, Some(Target::Item(ItemId(20))));
+        assert_eq!(input(0, Some(contestant(1)), 0).target, None);
         assert_eq!(
             input(12, Some(contestant(1)), 0).target,
             Some(Target::Item(ItemId(20)))

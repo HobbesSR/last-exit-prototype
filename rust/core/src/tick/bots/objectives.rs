@@ -405,29 +405,10 @@ fn wants_manual_firearm(ctx: &Context<'_>, inventory: &Inventory, item: &GroundI
     let Loot::Equipment(equipment) = item.loot else {
         return false;
     };
-    let EquipmentKind::Firearm { kind, rounds } = equipment.kind else {
+    let EquipmentKind::Firearm { rounds, .. } = equipment.kind else {
         return false;
     };
-    let Some(tuning) = &ctx.rules.items.reloading else {
-        return false;
-    };
-    let Some(magazine) = ctx
-        .rules
-        .items
-        .catalogue
-        .weapon_at_tier(kind, equipment.quality)
-        .magazine
-        .as_ref()
-    else {
-        return false;
-    };
-    if item.dropped_by.is_some() && rounds > 0 {
-        return true;
-    }
-    inventory.reloadable_rounds(magazine, 0) > 0
-        || (item.dropped_by.is_none()
-            && rounds > 0
-            && inventory.reserve_room(magazine.family, tuning) > 0)
+    item.dropped_by.is_none() || rounds > 0 || reloadable(ctx, inventory, equipment)
 }
 
 fn nearby_loot(pos: Point, at: Point) -> bool {
