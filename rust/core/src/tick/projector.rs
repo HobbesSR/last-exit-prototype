@@ -1,5 +1,5 @@
 //! The passive contestant shield and its carried battery power.
-use super::inventory::TOOL_SLOT;
+use super::inventory::{EXTRACTION_RESERVE, TOOL_SLOT};
 use super::{Actor, ActorKind, EquipmentKind, ItemCatalogue, ItemId, Presence, Tick, ToolKind};
 
 const CHARGE_TIME: Tick = 20;
@@ -28,15 +28,8 @@ impl Projector {
 }
 
 fn has_power(actor: &Actor) -> bool {
-    if actor.bot {
-        return super::bots::tools::has_spare_charge(&actor.inventory);
-    }
-    actor
-        .inventory
-        .slots
-        .iter()
-        .flatten()
-        .any(|item| matches!(item.equipment.kind, EquipmentKind::Cell { charge: 1.., .. }))
+    let reserve = if actor.bot { EXTRACTION_RESERVE } else { 0 };
+    actor.inventory.has_charge_above(reserve)
 }
 
 /// Reconcile equipment and power after claims, and before applying damage on the next tick.

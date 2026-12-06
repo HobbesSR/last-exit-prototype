@@ -4,6 +4,7 @@
 //! the tool's own targeting, cooldown, stack and charge rules. A tool with no decision here is never pressed.
 
 use super::*;
+use crate::tick::inventory::EXTRACTION_RESERVE;
 
 /// What the planner decided this tick that tool choices read.
 pub(super) struct Situation {
@@ -17,8 +18,6 @@ pub(super) struct Situation {
     pub kit_start: bool,
 }
 
-/// Carried charge a bot keeps for extraction before spending on battery-powered tools.
-const EXTRACTION_RESERVE: u32 = 1;
 /// How far inside the pulse radius an enemy must stand when the bot decides, since both move before it resolves.
 const PULSE_MARGIN: f64 = 4.0;
 /// The farthest a bot throws a star, the same reach it fires a gun at.
@@ -50,7 +49,7 @@ pub(super) fn any_supported_tool(items: &ItemRules, inventory: &Inventory) -> bo
 
 fn can_use_tool(inventory: &Inventory, kind: ToolKind) -> bool {
     SUPPORTED_TOOLS.contains(&kind)
-        && (kind != ToolKind::ShieldProjector || has_spare_charge(inventory))
+        && (kind != ToolKind::ShieldProjector || inventory.has_charge_above(EXTRACTION_RESERVE))
 }
 
 /// A bot takes a tool it can use into an empty tool slot and tops up a matching throwable stack (18, B-10).
@@ -156,27 +155,13 @@ fn stun_pulse(ctx: &Context<'_>, actor: &Actor, situation: &Situation, input: &m
     let Some((enemy, _, d)) = situation.nearest else {
         return;
     };
-    if !has_spare_charge(&actor.inventory)
+    if !actor.inventory.has_charge_above(EXTRACTION_RESERVE)
         || d > items::STUN_PULSE_RADIUS - PULSE_MARGIN
         || active_status(&ctx.view.state.actors[&enemy], Status::Stun, ctx.view.tick)
     {
         return;
     }
     input.skill = true;
-}
-
-/// Whether the bot's batteries can spend a charge and keep one for extraction.
-pub(in crate::tick) fn has_spare_charge(inventory: &Inventory) -> bool {
-    let charge: u64 = inventory
-        .slots
-        .iter()
-        .flatten()
-        .map(|item| match item.equipment.kind {
-            EquipmentKind::Cell { charge, .. } => u64::from(charge),
-            _ => 0,
-        })
-        .sum();
-    charge > u64::from(EXTRACTION_RESERVE)
 }
 
 /// Throw at the nearest visible enemy when the throw can reach it without harming the bot or another contestant.
