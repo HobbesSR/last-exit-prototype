@@ -405,7 +405,7 @@ The acceptance tests exist already:
 - `tests/math.test.js` pins a digest of the math module's output bits. The crate must produce the same digest
   before anything is built on it.
 - `behavior-physics-1.v8.gz` pins every tick's snapshot, the private engine state included, and the projections of
-  its bot matches ([31](31-verification.md#the-frozen-fixture)).
+  its bot matches ([31.3](31.3-content-batches-and-recaptures.md#the-frozen-fixture)).
 - Generation's target is the chain's seed sweep (`map/tools/fixtures/chain-baseline.json`), which stays in Node.
 
 Corey's rule for this effort (17.4 #18):

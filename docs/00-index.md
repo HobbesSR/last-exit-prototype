@@ -96,7 +96,8 @@ have landing links there. See [33](33-maintenance.md) for allocation and migrati
 
 | File | Holds |
 | --- | --- |
-| [31-verification.md](31-verification.md) | Verification policy: gates and tiers, test cost, test sets, choosing checks by changed area, test arenas, CI, the frozen fixture, content batching; guide to 31.1 (test catalogue by set) and 31.2 (benchmarks and timing tools) |
+| [31-verification.md](31-verification.md) | Verification policy: gates and tiers, test cost, test sets, choosing checks by changed area, test arenas, CI; guide to 31.1 (test catalogue by set), 31.2 (benchmarks and timing tools) and 31.3 (content batches and recaptures) |
+| [31.3-content-batches-and-recaptures.md](31.3-content-batches-and-recaptures.md) | Changes that move a baseline: the frozen fixture and its recapture batches, match-content sets (`content-N`), landing ahead of a cut with stale-fixture skips (#1602), and the map chain's content batches with one version bump each |
 | [32-delegation.md](32-delegation.md) | Cost-aware delegation, the worker brief, manual model switches |
 | [33-maintenance.md](33-maintenance.md) | How to keep these documents true, and where a new fact belongs, including the archive |
 | [33.1-foundation-pass.md](33.1-foundation-pass.md) | The Foundation Pass: a periodic project-wide quality and maintainability review under a freeze; its conditions, six concern tracks and how a pass ends |
