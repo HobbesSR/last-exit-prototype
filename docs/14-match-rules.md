@@ -2,7 +2,7 @@
 
 Every number here is a tuning default, not a design constant. The shipped default is
 `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
-sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`, opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625) lowers `bleed.share` to 0.15 with a fixed `bleed.floor` of 2 over `content-18`, opt-in `content-match-timing-1` (#1613, proposed for `content-19` in #1625) selects match and hazard timing by map size over `content-18`, opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625) adds `deathBlood: true` over `content-18`, and opt-in `content-blood-search-1` (#1633) extends `content-death-blood-1` with persistent gladiator investigation of fresh blood. Every physics match carries that one rules version (#921) and requires
+sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`, opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625) lowers `bleed.share` to 0.15 with a fixed `bleed.floor` of 2 over `content-18`, opt-in `content-match-timing-1` (#1613, proposed for `content-19` in #1625) selects match and hazard timing by map size over `content-18`, opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625) adds `deathBlood: true` over `content-18`, and opt-in `content-blood-search-1` (#1633, batched for `content-19` in #1625) extends `content-death-blood-1` with persistent gladiator investigation of fresh blood. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
 `last-exit-0.7` and contents 1 to 5 (recordings below schema 10 were retired by [#953](26-recording-contract.md#versioning-and-compatibility)).
@@ -512,13 +512,16 @@ Bots (#1558 step 6, [18](18-bot-intelligence.md) B-06 to B-08; `rust/core/src/ti
   decal. A decal is investigated when the gladiator comes within 48 units, stalls for 200 ticks or finds no route; from
   then on only blood that landed later, or another decal that landed on the same tick, is a lead. Contestant bots keep
   no blood memory (Corey, 2026-12-04).
-  Under opt-in `content-blood-search-1` (#1633), gladiators discover both bleed and death decals by their existing
-  sight test while each decal is at most half aged. They check on the staggered discovery interval and scan again as
-  soon as they reach a decal, remembering each known fresh decal until it reaches half age. They follow the freshest
-  outstanding decal first, and check whether any known decal is within 48 world units. A stalled attempt or one with
-  no route is set aside without marking the decal reached. When the last known fresh decal is reached, the gladiator
-  searches clear local waypoints within 240 units of that decal for up to 10 seconds, or until those waypoints run out.
-  The search ends on a visible enemy, heard gunfire or a fresh blood lead. Waypoint selection uses a fixed order.
+  Under opt-in `content-blood-search-1` (#1633), gladiators discover both bleed and
+  death decals by their existing sight test while each decal is at most half aged. They check on the staggered
+  discovery interval and scan again as soon as they reach a decal, remembering each known fresh decal until it reaches
+  half age. They follow the freshest outstanding decal first and check whether any known decal is within 48 world
+  units. It sets aside a decal if there is no standing point within reach, no route, or a 200-tick stall.
+  When no pending fresh decals remain, a local search starts only if this investigation
+  reached at least one decal. It centres on the most recently reached decal, using the freshest reached decal to break
+  ties for decals reached on the same tick, and searches clear local waypoints within 240 units for up to 10 seconds,
+  or until those waypoints run out. The search yields to a visible enemy, heard gunfire or a fresh blood lead. Waypoint
+  selection uses a fixed order and skips a waypoint after 40 ticks without closing the distance by 16 units.
 - **Burn** (B-08). An opportunistic contestant whose maximum health burn has cut below 75% of its base (maximum plus
   burnt, an agent placeholder) plays as a cautious one: it starts no fights with rivals and avoids heard gunfire. It
   still fights back when attacked. Bots don't avoid fire (B-13).

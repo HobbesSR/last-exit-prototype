@@ -121,6 +121,7 @@ impl Trail {
 
 const SEARCH_RADIUS: f64 = 240.0;
 const SEARCH_TICKS: Tick = 200;
+const WAYPOINT_STALL: Tick = 40;
 const SEARCH_DIRECTIONS: [Point; 4] = [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]];
 
 #[derive(PartialEq, Eq)]
@@ -141,26 +142,53 @@ struct Search {
     centre: Point,
     until: Tick,
     direction: usize,
-    waypoint: Option<Point>,
+    waypoint: Option<Waypoint>,
+}
+
+struct Waypoint {
+    at: Point,
+    closest: f64,
+    progressed: Tick,
 }
 
 impl Search {
     fn next_waypoint(&mut self, ctx: &Context<'_>, id: ActorId, pos: Point) -> Option<Point> {
-        if ctx.view.tick >= self.until || distance(pos, self.centre) > SEARCH_RADIUS {
+        let tick = ctx.view.tick;
+        if tick >= self.until || distance(pos, self.centre) > SEARCH_RADIUS {
             return None;
         }
-        let safe = |at: Point| at[0] > ctx.wall() + clearance(id) && distance(pos, at) > ARRIVE;
-        if self.waypoint.is_some_and(safe) {
-            return self.waypoint;
+        let safe = |at: Point| at[0] > ctx.wall() + clearance(id);
+        if let Some(waypoint) = &mut self.waypoint {
+            let remaining = distance(pos, waypoint.at);
+            if waypoint.closest - remaining >= 16.0 {
+                waypoint.closest = remaining;
+                waypoint.progressed = tick;
+            }
+            if safe(waypoint.at)
+                && remaining > ARRIVE
+                && tick - waypoint.progressed < WAYPOINT_STALL
+            {
+                return Some(waypoint.at);
+            }
         }
+        self.waypoint = None;
         while let Some(&[x, y]) = SEARCH_DIRECTIONS.get(self.direction) {
             self.direction += 1;
-            self.waypoint = [SEARCH_RADIUS, SEARCH_RADIUS / 2.0, SEARCH_RADIUS / 4.0]
+            let next = [SEARCH_RADIUS, SEARCH_RADIUS / 2.0, SEARCH_RADIUS / 4.0]
                 .into_iter()
                 .map(|reach| [self.centre[0] + x * reach, self.centre[1] + y * reach])
-                .find(|&at| safe(at) && ctx.swept_clear(Some(id), pos, at, clearance(id)));
-            if self.waypoint.is_some() {
-                return self.waypoint;
+                .find(|&at| {
+                    safe(at)
+                        && distance(pos, at) > ARRIVE
+                        && ctx.swept_clear(Some(id), pos, at, clearance(id))
+                });
+            if let Some(at) = next {
+                self.waypoint = Some(Waypoint {
+                    at,
+                    closest: distance(pos, at),
+                    progressed: tick,
+                });
+                return Some(at);
             }
         }
         None
@@ -171,6 +199,8 @@ impl Search {
 pub(super) struct Investigation {
     seen: BTreeMap<BloodId, SeenDecal>,
     target: Option<Target>,
+    // A fresh arrival earns one search once the rest of this investigation is resolved.
+    last_reached: Option<Point>,
     search: Option<Search>,
 }
 
@@ -214,8 +244,12 @@ impl Investigation {
         }
         if interrupted {
             self.target = None;
+            self.last_reached = None;
             self.search = None;
             return (None, None);
+        }
+        if let Some((_, at)) = checked {
+            self.last_reached = Some(at);
         }
 
         if let Some(target) = &mut self.target {
@@ -263,12 +297,9 @@ impl Investigation {
             return (Some(at), None);
         }
 
-        if let Some((_, centre)) = checked
-            && self
-                .seen
-                .values()
-                .all(|decal| decal.check == Check::Reached)
-        {
+        // Reaching a decal can precede resolving the last pending one by many ticks.
+        // Failed or expired leads do not earn a search of their own.
+        if let Some(centre) = self.last_reached.take() {
             self.search = Some(Search {
                 centre,
                 until: tick.saturating_add(SEARCH_TICKS),
@@ -505,18 +536,19 @@ mod tests {
         let investigation = replan(&mut game, 703, west);
         let search = investigation.search.as_ref().unwrap();
         assert_eq!(search.centre, west);
-        assert!(distance(search.waypoint.unwrap(), west) <= SEARCH_RADIUS);
+        let waypoint = search.waypoint.as_ref().unwrap().at;
+        assert!(distance(waypoint, west) <= SEARCH_RADIUS);
         assert_eq!(search.until, 703 + SEARCH_TICKS);
-        let waypoint = search.waypoint.unwrap();
         let investigation = replan(&mut game, 704, waypoint);
-        assert_ne!(
-            investigation.search.as_ref().unwrap().waypoint,
-            Some(waypoint)
-        );
+        assert_ne!(search_waypoint(investigation), Some(waypoint));
 
         let investigation = replan(&mut game, 703 + SEARCH_TICKS + 1, waypoint);
         assert!(investigation.search.is_none());
         assert!(investigation.target.is_none());
+    }
+
+    fn search_waypoint(investigation: &Investigation) -> Option<Point> {
+        Some(investigation.search.as_ref()?.waypoint.as_ref()?.at)
     }
 
     #[test]
@@ -556,20 +588,66 @@ mod tests {
     }
 
     #[test]
-    fn giving_up_on_a_decal_does_not_count_as_reaching_it() {
+    fn a_pending_decal_can_fail_after_another_was_reached_and_still_allow_a_search() {
         let west = [400.0, 200.0];
         let east = [900.0, 200.0];
         let g = hunter(0);
         let mut game = start_search(&[decal(west, 600, 1000), decal(east, 650, 1000)], None);
+        let investigation = replan(&mut game, 701, east);
+        assert!(investigation.search.is_none());
         game.bots
             .actors
             .get_mut(&g)
             .unwrap()
             .investigation
             .give_up();
-        let investigation = replan(&mut game, 701, west);
-        assert!(investigation.search.is_none());
+        let investigation = replan(&mut game, 702, east);
+        assert!(investigation.seen[&BloodId(0)].check == Check::Unreachable);
         assert!(investigation.target.is_none());
-        assert!(replan(&mut game, 702, east).search.is_some());
+        assert_eq!(investigation.search.as_ref().unwrap().centre, east);
+    }
+
+    #[test]
+    fn a_visible_decal_with_no_standing_spot_does_not_block_a_search() {
+        let g = hunter(0);
+        let (reachable, between_props) = ([820.0, 200.0], [950.0, 200.0]);
+        let (_, mut game) = plan(
+            &Combat::default(),
+            &[(g, false, false)],
+            false,
+            700,
+            |scenario| {
+                place(scenario, g, AT, record(true));
+                // The gap is visible and admits blood, but a gladiator cannot stand within 48 units.
+                scenario.static_box(1, [880.0, 125.0, 140.0, 64.0], true);
+                scenario.static_box(2, [880.0, 211.0, 140.0, 64.0], true);
+                scenario.state.blood = BTreeMap::from([
+                    (BloodId(0), decal(reachable, 600, 1000)),
+                    (BloodId(1), decal(between_props, 650, 1000)),
+                ]);
+            },
+            |game| game.bots.settings.blood_search = true,
+        );
+        let investigation = &game.bots.actors[&g].investigation;
+        assert!(investigation.seen[&BloodId(1)].check == Check::Unreachable);
+        assert!(investigation.search.is_none());
+        let investigation = replan(&mut game, 701, reachable);
+        assert!(investigation.seen[&BloodId(1)].check == Check::Unreachable);
+        assert_eq!(investigation.search.as_ref().unwrap().centre, reachable);
+    }
+
+    #[test]
+    fn a_stalled_local_waypoint_is_skipped_after_the_progress_window() {
+        let mut game = start_search(&[decal(AT, 650, 1000)], None);
+        let investigation = &game.bots.actors[&hunter(0)].investigation;
+        let waypoint = search_waypoint(investigation).unwrap();
+        assert_eq!(
+            search_waypoint(replan(&mut game, 700 + WAYPOINT_STALL - 1, AT)),
+            Some(waypoint)
+        );
+        assert_ne!(
+            search_waypoint(replan(&mut game, 700 + WAYPOINT_STALL, AT)).unwrap(),
+            waypoint
+        );
     }
 }
