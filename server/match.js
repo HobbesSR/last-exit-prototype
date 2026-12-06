@@ -128,14 +128,14 @@ export async function createMatch(seed, size, map, content = defaultContent(), {
     const beforeGround = profiling() ? performance.now() : undefined;
     await prepareGroundItems(publishItems(game), () => preparationPause());
     if (beforeGround !== undefined) observe('prepare.ground', performance.now() - beforeGround);
-    return matchOf(game, payloads, wire, navigation, setupItems, size, timeLimit !== undefined);
+    return matchOf(game, payloads, wire, navigation, setupItems);
   } catch (error) {
     try { if (game) disposePhysics(game); } finally { navigation.release(); }
     throw error;
   }
 }
 
-function matchOf(game, payloads, wire, navigation, setupItems, size, explicitDuration) {
+function matchOf(game, payloads, wire, navigation, setupItems) {
   // Outward IDs for live payload items; recordings keep internal IDs (26).
   const outward = items => { const mapped = wireItemRecords(items, wire); if (mapped !== items) shareItemPublication(items, mapped); return mapped; };
   let live, spent = [], botWords = new Float64Array(), discontinuities = [], disposedFrame;
@@ -190,9 +190,7 @@ function matchOf(game, payloads, wire, navigation, setupItems, size, explicitDur
     get phase() { return game.phase; },
     get seed() { return game.seed; },
     get contentId() { return game.content.id; },
-    presentation: explicitDuration
-      ? Object.freeze({ ...describeContent(game.content, size), durationTicks: game.timeLimit })
-      : describeContent(game.content, size),
+    presentation: Object.freeze({ ...describeContent(game.content), durationTicks: game.timeLimit }),
     ...seats,
     recordingSchema: TICK_RECORDING_SCHEMA,
     botPlannerVersion: BOT_PLANNER_VERSION,

@@ -314,7 +314,7 @@ test('matchDuration resolves per-size overrides by stated size and falls back to
   }
 
   // A match created at a stated size carries that size's timeLimit, snapshot duration, and presentation.durationTicks.
-  const map = generatedMap();
+  const { map } = openField(1200);
   const match = await createMatch(4217, { zoneWidth: 24, zoneHeight: 12 }, map, custom);
   t.after(() => match.dispose());
   assert.equal(match.diagnosticState.timeLimit, 540 * 20);
