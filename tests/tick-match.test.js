@@ -91,13 +91,18 @@ test('match duration and wall close follow the content and declared map size', a
     [timing, '36x18', 12 * 60, 30],
     [timing, { zoneWidth: 6, zoneHeight: 4 }, 10 * 60, 30],
     [defaultContent(), '12x6', 10 * 60, 0],
+    // These custom limits leave either five seconds or no time after grace.
+    [timing, '12x6', 6 * 60, 2.5, 65],
+    [timing, '12x6', 6 * 60, 0, 40],
   ];
-  for (const [content, size, seconds, leadSeconds] of cases) {
-    const s = await createGame(11, structuredClone(map), content, undefined, size);
+  for (const [content, size, seconds, leadSeconds, customLimit] of cases) {
+    const limitTicks = customLimit === undefined ? undefined : customLimit * 20;
+    const s = await createGame(11, structuredClone(map), content, undefined, size, limitTicks);
     try {
       const { setup } = matchSetup(s);
-      assert.equal(setup.timeLimit, seconds * 20);
-      assert.equal(setup.hazardWall.closeTick, (seconds - leadSeconds) * 20);
+      const expectedLimit = (customLimit ?? seconds) * 20;
+      assert.equal(setup.timeLimit, expectedLimit);
+      assert.equal(setup.hazardWall.closeTick, expectedLimit - leadSeconds * 20);
       assert.equal(describeContent(content, size).durationTicks, seconds * 20);
     } finally { disposePhysics(s); }
   }

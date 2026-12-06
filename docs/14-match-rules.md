@@ -135,7 +135,7 @@ sweep targets of other gladiators that currently have no target. Gladiators that
 contestant, a gunfire lead, or an active charger investigation) neither repel nor are repelled by teammates. Distances,
 speeds and weights are placeholders.
 
-The power-cell objective supplements limited escape capacity; three extraction slots remain a baseline tuning default. Contestant equipment changes do not remove gladiator kits or kill-based progression. The ten-minute deadline leaves time for exploration and combat, not ten minutes of uninterrupted running. Existing early match-end conditions remain.
+The power-cell objective supplements limited escape capacity; three extraction slots remain a baseline tuning default. Contestant equipment changes do not remove gladiator kits or kill-based progression. The [match clock](#tick-pacing-and-match-completion) gives contestants time to explore and fight on their way to an exit.
 
 ## Physical world profile (#445)
 
@@ -707,6 +707,8 @@ The match finishes when every exit is spent, no active contestants remain, or th
 | Other sizes | 10:00 | 9:30 |
 
 The wall starts moving after one minute and stops when fully closed. It continues dealing damage until the match ends. Bots use the current wall position for routing and keep their opportunistic fighting windows at 30 seconds and two minutes of elapsed match time.
+
+A shorter custom match gives the wall at least half of the ticks after the opening grace to advance. If the hard limit falls within the grace period, the match ends while the wall is still at its starting position.
 
 ## Live chain maps
 
