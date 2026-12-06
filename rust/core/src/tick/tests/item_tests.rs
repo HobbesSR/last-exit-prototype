@@ -1624,3 +1624,247 @@ fn claims_gate_flip_is_visible_to_same_tick_drop_clear_and_excludes_containers()
         "gate opened in claims must allow drop beyond it (ignoring containers): {opened_with_container:?}"
     );
 }
+
+fn has_reload_started(step: &CompletedTick) -> bool {
+    step.changes
+        .events
+        .iter()
+        .any(|event| matches!(event.fact, Fact::ReloadStarted { .. }))
+}
+
+#[test]
+fn auto_reload_is_off_by_default() {
+    let mut off = Scenario::default();
+    add_actor(&mut off, A, 0.0);
+    equip(&mut off, A, 0, 10, pistol(0));
+    off.state.actors.get_mut(&A).unwrap().inventory.reserves = [4, 0, 0];
+    let mut game = off.start(31, 30);
+    let mut rules = Combat::default();
+    enable_reloading(&mut rules.items);
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            attack: true,
+            ..Input::default()
+        },
+    );
+    let step = game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&A].inventory.reload, None);
+    assert!(!has_reload_started(&step));
+}
+
+#[test]
+fn auto_reload_waits_for_cooldown_then_resumes_held_fire() {
+    let mut on = Scenario::default();
+    add_actor(&mut on, A, 0.0);
+    equip(&mut on, A, 0, 10, pistol(1));
+    on.state.actors.get_mut(&A).unwrap().inventory.reserves = [4, 0, 0];
+    let mut game = on.start(31, 40);
+    let mut rules = Combat::default();
+    enable_reloading(&mut rules.items);
+    rules.items.auto_reload = true;
+    // Tick 1 fires the last round (pistol cooldown = 8, so weapon_ready_at = 9).
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            attack: true,
+            ..Input::default()
+        },
+    );
+    let first = game.step(&rules).unwrap();
+    assert!(has(
+        &first,
+        Fact::ShotFired {
+            actor: A,
+            weapon: WeaponKind::Pistol
+        }
+    ));
+    assert_eq!(game.state().actors[&A].inventory.reload, None);
+    // Ticks while on weapon cooldown do not start auto-reload early.
+    for tick in 2..9 {
+        submit(
+            &mut game,
+            A,
+            tick,
+            tick.into(),
+            Input {
+                attack: true,
+                ..Input::default()
+            },
+        );
+        let out = game.step(&rules).unwrap();
+        assert_eq!(game.state().actors[&A].inventory.reload, None);
+        assert!(!has_reload_started(&out));
+    }
+    // Once weapon_ready_at (tick 9) is reached with fire held, auto-reload starts (reload_ticks = 20 -> ready_at = 29).
+    submit(
+        &mut game,
+        A,
+        9,
+        9,
+        Input {
+            attack: true,
+            ..Input::default()
+        },
+    );
+    let started = game.step(&rules).unwrap();
+    assert!(has(
+        &started,
+        Fact::ReloadStarted {
+            actor: A,
+            ready_at: 29
+        }
+    ));
+    for tick in 10..29 {
+        submit(
+            &mut game,
+            A,
+            tick,
+            tick.into(),
+            Input {
+                attack: true,
+                ..Input::default()
+            },
+        );
+        let mid = game.step(&rules).unwrap();
+        assert!(!has(
+            &mid,
+            Fact::ShotFired {
+                actor: A,
+                weapon: WeaponKind::Pistol
+            }
+        ));
+    }
+    // Holding fire completes reload at tick 29 and fires the first reloaded round.
+    submit(
+        &mut game,
+        A,
+        29,
+        29,
+        Input {
+            attack: true,
+            ..Input::default()
+        },
+    );
+    let done = game.step(&rules).unwrap();
+    assert!(has(
+        &done,
+        Fact::Reloaded {
+            actor: A,
+            weapon: WeaponKind::Pistol,
+            rounds: 4
+        }
+    ));
+    assert!(has(
+        &done,
+        Fact::ShotFired {
+            actor: A,
+            weapon: WeaponKind::Pistol
+        }
+    ));
+    assert_eq!(
+        game.state().actors[&A]
+            .inventory
+            .selected_weapon()
+            .unwrap()
+            .1,
+        3
+    );
+}
+
+#[test]
+fn auto_reload_without_reserve_is_silent() {
+    let mut dry = Scenario::default();
+    add_actor(&mut dry, A, 0.0);
+    equip(&mut dry, A, 0, 10, pistol(0));
+    let mut game = dry.start(31, 10);
+    let mut rules = Combat::default();
+    enable_reloading(&mut rules.items);
+    rules.items.auto_reload = true;
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            attack: true,
+            ..Input::default()
+        },
+    );
+    let out = game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&A].inventory.reload, None);
+    assert!(!has_reload_started(&out));
+    assert!(!has(
+        &out,
+        Fact::Rejected {
+            actor: A,
+            reason: Rejection::Reload
+        }
+    ));
+}
+
+#[test]
+fn auto_reload_yields_to_same_tick_reserve_drop_and_stun() {
+    let mut precedence = Scenario::default();
+    add_actor(&mut precedence, A, 0.0);
+    equip(&mut precedence, A, 0, 10, pistol(0));
+    precedence
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .inventory
+        .reserves = [4, 0, 0];
+    let mut game = precedence.start(31, 10);
+    let mut rules = Combat::default();
+    enable_reloading(&mut rules.items);
+    rules.items.auto_reload = true;
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            attack: true,
+            drop_ammo: Some((AmmoFamily::Pistol, 4)),
+            ..Input::default()
+        },
+    );
+    let out = game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&A].inventory.reload, None);
+    assert_eq!(game.state().actors[&A].inventory.reserves, [0, 0, 0]);
+    assert!(!has_reload_started(&out));
+
+    let mut stunned = Scenario::default();
+    add_actor(&mut stunned, A, 0.0);
+    equip(&mut stunned, A, 0, 10, pistol(0));
+    let actor_a = stunned.state.actors.get_mut(&A).unwrap();
+    actor_a.inventory.reserves = [4, 0, 0];
+    actor_a.statuses.insert(
+        Status::Stun,
+        Window {
+            active_from: 1,
+            expires_at: 5,
+        },
+    );
+    let mut game = stunned.start(31, 10);
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            attack: true,
+            ..Input::default()
+        },
+    );
+    let out = game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&A].inventory.reload, None);
+    assert!(!has_reload_started(&out));
+}

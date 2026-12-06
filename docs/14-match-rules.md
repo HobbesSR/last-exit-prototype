@@ -2,7 +2,7 @@
 
 Every number here is a tuning default, not a design constant. The shipped default is
 `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
-sections below. Every physics match carries that one rules version (#921) and requires
+sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
 `last-exit-0.7` and contents 1 to 5 (recordings below schema 10 were retired by [#953](26-recording-contract.md#versioning-and-compatibility)).
@@ -625,7 +625,7 @@ while reloading does nothing. Movement continues; attacking is blocked. A change
 of selected slot or weapon (switch, move, drop, swap), a stun or elimination
 cancels it with nothing transferred. On completion it moves exactly
 `min(magazine - loaded, reserve)` once and keeps every unused loaded round.
-There is no automatic reload for players. The client shows the player's own reload progress on the reloading HUD slot, the Reload button, and a compact bar below the player's own actor in the arena, clearing immediately when cancelled and flashing the slot on completion ([29.4](29.4-drawing.md#hud-vitals-and-reload-feedback)); other players' reloads remain private ([15](15-information-rules.md)). Within one tick the order is: slot,
+There is no automatic reload for players in `content-18`; opt-in `content-auto-reload-1` (`autoReload: true`, batched for `content-19` in #1625) starts a reload when firing with an empty magazine and compatible reserve ammo (gated by weapon cooldown, stun and same-tick reserve drops), and holding fire resumes shooting once the reload completes (#1615). The client shows the player's own reload progress on the reloading HUD slot, the Reload button, and a compact bar below the player's own actor in the arena, clearing immediately when cancelled and flashing the slot on completion ([29.4](29.4-drawing.md#hud-vitals-and-reload-feedback)); other players' reloads remain private ([15](15-information-rules.md)). Within one tick the order is: slot,
 move, drop, ammo drop, reload, attack, interact, so R+M in one input moves first
 and then reloads the still-selected weapon.
 

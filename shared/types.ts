@@ -252,6 +252,8 @@ export interface MatchContent {
   exitSlots: number;
   /** A health kit channels for `channelTicks` and heals and ends bleeding on completion instead of healing at once (#1558). Absent or false: instant. */
   kitChannel?: boolean | undefined;
+  /** Firing while the selected firearm's magazine is empty starts a reload when compatible reserve ammo is held (#1615). Absent or false: fire does nothing. */
+  autoReload?: boolean | undefined;
   /**
    * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool, which a contestant's unmodified maximum health
    * caps. Every `intervalTicks` the pool drains `share` of what is pending into health, never less than `floor` and never
