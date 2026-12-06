@@ -631,10 +631,45 @@ fixture wait and land together, as content changes do (below). They collect in o
 titled "Physics recapture batch". It lists each change, its issue and whether it is decided. The
 first agent with such a change opens it if none is open, and later ones add to it. Corey says when
 to cut the batch. One PR then lands the changes, makes any version decisions they need (26) and
-recaptures once, last. A change that cannot wait goes in alone, with its own recapture, and its PR
-says why.
+recaptures once, last. A change that cannot wait goes in alone, and its PR says why. It either
+brings its own recapture, or it lands before the cut with the stale tests skipped (below).
+
+**Match content sets batch the same way.** Gameplay balance lives in the shipped match-content sets
+(`content-N` in `shared/simulation/content.ts`, [14](14-match-rules.md), [22.7](22.7-content-and-presentation.md)).
+The map chain's rules in [Content changes](#content-changes-one-bump-per-batch) do not apply to them, but
+the process has the same shape:
+1. An experiment ships as its own opt-in set, such as `content-bleed-1` or `content-tools-1` to
+   `content-tools-5`. The default stays the same.
+2. When Corey adopts one, a single PR makes the next `content-N` the default. That PR records the
+   adoption in the 17.x decision and in 14, and recaptures the room arena ([Test arenas](#test-arenas)).
+   It also adds a row to the physics recapture batch issue to move the fixture's content (#1558, #1590).
+3. The frozen fixture stays pinned to its content, `CONTENT` in `tests/characterization-physics-scenarios.js`.
+   At the cut, the pin moves to the default content of that time.
+
+Older sets stay selectable only while their code exists. Backward compatibility is optional before
+pre-alpha ([26](26-recording-contract.md#versioning-and-compatibility)). A decided removal deletes the old
+path from every set, rather than keeping it for replays (Corey, 2026-12-05, #1602).
+
+**Landing ahead of the cut (Corey, 2026-12-05, #1602).** Some decided changes leave the frozen fixture
+unable to load or replay before the batch is cut. Removing an item kind that the fixture's arenas still
+hold is one example. Such a change need not wait for the cut. It must never regenerate or edit the fixture.
+Instead:
+- Skip only tests seen failing because the fixture is stale. A test that fails for any other reason is
+  fixed in the change. Skip the narrowest case or scenario, not the whole file.
+- Give every skip the reason `stale fixture: re-enable at the #<batch> recapture (#<issue>)`, so that
+  one grep finds them all.
+- The PR names each skipped test and adds them to the batch issue.
+- The cut's adoption PR turns every one back on and shows that it passes against the new fixture.
+  After that PR, `git grep "stale fixture: re-enable"` finds nothing.
+
+While the tests are skipped, the fixture no longer guards what they checked. That includes
+behaviour-preserving refactors made in the meantime. Keep that window short, and prefer cutting the
+batch soon after.
 
 ## Content changes: one bump per batch
+
+This section covers the map chain's content. Match-content sets (`content-N`) follow
+[The frozen fixture](#the-frozen-fixture).
 
 Corey's rule (2026-11-01, #760), replacing the earlier integration-branch practice (#295). A
 **content change** is one meant to change what the map chain generates by default, for any seed,
