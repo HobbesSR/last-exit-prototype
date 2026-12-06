@@ -1,4 +1,5 @@
-import { canonicalAmmoFamily } from '/shared/equipment.ts';
+import { PICKUP_REACH } from '/shared/simulation/rules.ts';
+import { canonicalAmmoFamily, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
 import { count } from '/shared/profiler.ts';
@@ -115,6 +116,21 @@ export const CONTAINER_REACH = 60;
  */
 export function openableCase(cases, me) {
   return cases.find(b => b.owner?.kind === 'container' && !b.owner.opened && Math.hypot(b.x - me.x, b.y - me.y) < CONTAINER_REACH);
+}
+
+/** The visible nearby firearm hint. The simulation resolves reach and pickup lockout. */
+export function firearmHint(items, itemBodies, me, view, enabled) {
+  if (!enabled || me?.role !== 'contestant' || me.status !== 'active' || !me.inventory) return null;
+  const ordinary = me.inventory.length === TOOL_LAYOUT_SLOT_COUNT ? me.inventory.slice(0, ORDINARY_SLOT_COUNT) : me.inventory;
+  const full = ordinary.every(Boolean);
+  if (full && (!ordinary[me.selectedSlot] || ordinary[me.selectedSlot].kind === 'tool')) return null;
+  const nearby = items.some(item => {
+    if (item.kind !== 'weapon') return false;
+    const position = itemBodies.get(item.id) ?? item;
+    return view.nearView(position.x, position.y, 30) && view.lit(position.x, position.y)
+      && Math.hypot(position.x - me.x, position.y - me.y) < PICKUP_REACH;
+  });
+  return nearby ? (full ? 'SWAP' : 'TAKE') : null;
 }
 
 export function drawTethers(g, tethers, bodies, { fogged, lit, nearView }) {

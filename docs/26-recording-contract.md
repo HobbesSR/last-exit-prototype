@@ -43,6 +43,11 @@ compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
+The `content-manual-weapon-pickup-1` experiment (#1607) adds `manualWeaponPickup`
+to setup tuning and raises the core adapter to 89. The archive schema stays 44
+and the live wire stays 30. Ground firearm rows already encode the rounds and
+drop owner used to distinguish spawn ammo from retained magazines.
+
 ## Schema 44: cumulative reload completion counter (#1614)
 
 Core inventory rows append `reloads_completed` (`INVENTORY_WORDS` 52, `ACTOR_STRIDE` 112), incremented whenever

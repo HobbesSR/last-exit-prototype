@@ -169,6 +169,7 @@ function tuningOf(s: Game): Tuning {
     items: {
       dedicatedToolSlot: c.dedicatedToolSlot ?? false,
       autoReload: c.autoReload ?? false,
+      manualWeaponPickup: c.manualWeaponPickup ?? false,
       reserveCapacity: c.reloading ? [c.reloading.reserves.pistol, c.reloading.reserves.automatic, c.reloading.reserves.shotgun] : null,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },

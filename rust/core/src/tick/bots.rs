@@ -650,7 +650,12 @@ fn intent(
             }
         }
         if let Some(objectives::LootTarget::Item(item_id)) = loot
-            && let Some((at, _, upgrade)) = objectives::visible_upgrade(ctx, id, pos, item_id)
+            && let Some((at, upgrade)) = objectives::visible_upgrade(ctx, id, pos, item_id)
+                .map(|(at, _, upgrade)| (at, upgrade))
+                .or_else(|| {
+                    objectives::visible_manual_firearm(ctx, id, pos, item_id)
+                        .map(|at| (at, upgrades::Upgrade::FreeSlot))
+                })
             && distance(pos, at) < items::REACH
             && reach_clear_with_gates(
                 ctx.view.sight,
@@ -1891,6 +1896,64 @@ mod tests {
             assert_eq!(input.utility_slot, None);
             assert_ne!(input.slot, Some(1), "kit channel {kit_channel}");
         }
+    }
+
+    #[test]
+    fn manual_weapon_pickup_nominates_usable_normal_firearms() {
+        let bot = contestant(0);
+        let mut rules = Combat::default();
+        rules.items.manual_weapon_pickup = true;
+        rules.items.reloading = Some(ReloadTuning {
+            reserve_capacity: [72, 120, 30],
+        });
+        rules
+            .items
+            .catalogue
+            .weapon_mut(WeaponKind::Pistol)
+            .magazine = Some(MagazineTuning {
+            family: AmmoFamily::Pistol,
+            capacity: 12,
+            reload_ticks: 10,
+        });
+        let mut input = |rounds, dropped_by, capacity| {
+            rules.items.reloading.as_mut().unwrap().reserve_capacity[AmmoFamily::Pistol as usize] =
+                capacity;
+            plan(
+                &rules,
+                &[(bot, false, true)],
+                false,
+                700,
+                |scenario| {
+                    place(scenario, bot, [400.0, 200.0], record(true));
+                    scenario.state.items.insert(
+                        ItemId(20),
+                        GroundItem {
+                            building: None,
+                            loot: Loot::Equipment(Equipment {
+                                kind: EquipmentKind::Firearm {
+                                    kind: WeaponKind::Pistol,
+                                    rounds,
+                                },
+                                quality: 1,
+                            }),
+                            lineage: None,
+                            unplaced_at: Some([420.0, 200.0]),
+                            dropped_by,
+                            pickup_ready_at: 0,
+                        },
+                    );
+                },
+                |_| {},
+            )
+            .0[0]
+        };
+        assert_eq!(input(12, None, 72).target, Some(Target::Item(ItemId(20))));
+        assert_eq!(input(0, None, 0).target, Some(Target::Item(ItemId(20))));
+        assert_eq!(input(0, Some(contestant(1)), 0).target, None);
+        assert_eq!(
+            input(12, Some(contestant(1)), 0).target,
+            Some(Target::Item(ItemId(20)))
+        );
     }
 
     #[test]

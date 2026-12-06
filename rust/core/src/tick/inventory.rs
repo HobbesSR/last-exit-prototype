@@ -464,7 +464,8 @@ impl Inventory {
             self.insert(TOOL_SLOT, id, lineage, equipment);
             return Some(Transfer::whole(1));
         }
-        if let EquipmentKind::Firearm { kind, rounds } = equipment.kind
+        if !rules.manual_weapon_pickup
+            && let EquipmentKind::Firearm { kind, rounds } = equipment.kind
             && let Some(existing) = self.slots.iter_mut().flatten().find(|item| {
                 item.equipment.quality == equipment.quality
                     && matches!(item.equipment.kind, EquipmentKind::Firearm { kind: held, .. } if held == kind)
@@ -573,7 +574,7 @@ impl Inventory {
         }
     }
 
-    fn take_reserve(
+    pub(super) fn take_reserve(
         &mut self,
         family: AmmoFamily,
         count: u32,

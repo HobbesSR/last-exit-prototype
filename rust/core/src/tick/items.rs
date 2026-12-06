@@ -24,6 +24,8 @@ pub struct ItemRules {
     /// Firing while the selected firearm's magazine is empty starts a reload when compatible reserve ammo is held
     /// (#1615).
     pub auto_reload: bool,
+    /// Firearms require an interaction. Fresh firearm ammo goes into family reserves (#1607).
+    pub manual_weapon_pickup: bool,
     /// A medkit channels for `channel_ticks` and heals and ends bleeding on completion, instead of healing at once
     /// (#1558).
     pub kit_channel: bool,
@@ -89,6 +91,17 @@ fn reject(facts: &mut Vec<Fact>, actor: ActorId, reason: Rejection) {
 }
 
 impl ItemRules {
+    fn manual_firearm(&self, loot: Loot) -> bool {
+        self.manual_weapon_pickup
+            && matches!(
+                loot,
+                Loot::Equipment(Equipment {
+                    kind: EquipmentKind::Firearm { .. },
+                    ..
+                })
+            )
+    }
+
     pub(super) fn ordinary_slot_count(&self) -> usize {
         if self.dedicated_tool_slot {
             4
@@ -459,6 +472,7 @@ impl ItemRules {
             let current_view = view.current();
             let eligible = |item: &GroundItem, position: Point| {
                 (item.dropped_by != Some(actor) || view.start.tick >= item.pickup_ready_at)
+                    && !self.manual_firearm(item.loot)
                     && !(record.bot
                         && record.inventory.has_cell()
                         && matches!(
@@ -561,7 +575,7 @@ impl ItemRules {
         let full = record.inventory.slots[..self.ordinary_slot_count()]
             .iter()
             .all(Option::is_some);
-        if nominated.is_none() && (!full || record.bot) {
+        if nominated.is_none() && (record.bot || !full && !self.manual_weapon_pickup) {
             return Vec::new();
         }
         let items = &view.start.state.items;
@@ -580,6 +594,10 @@ impl ItemRules {
                             })
                         ))
                 {
+                    return None;
+                }
+                let manual_weapon = self.manual_firearm(item.loot);
+                if nominated.is_none() && !full && !manual_weapon {
                     return None;
                 }
                 let current = item.position(view.solved.position(BodyId::Item(id)))?;
@@ -601,21 +619,15 @@ impl ItemRules {
                 } else {
                     None
                 };
-                // Unnominated interaction only offers the full-inventory swap tier.
-                if (nominated.is_none() && swap.is_none())
-                    || (nominated.is_some() && !fits && swap.is_none())
-                {
+                let take = fits && (nominated.is_some() || manual_weapon);
+                if !take && swap.is_none() {
                     return None;
                 }
                 Some(ItemClaim {
                     item: id,
                     distance: distance(origin, current),
                     explicit: true,
-                    swap: if nominated.is_some() && fits {
-                        None
-                    } else {
-                        swap
-                    },
+                    swap: if take { None } else { swap },
                 })
             })
             .collect()
@@ -751,12 +763,31 @@ impl ItemRules {
             }
             draft.remove(selected as usize);
         }
-        let Some(transfer) = draft.take(
-            claim.item,
-            item.lineage.unwrap_or(claim.item),
-            item.loot,
-            self,
-        ) else {
+        let mut loot = item.loot;
+        let mut overflow = None;
+        // On fresh ground guns, the rounds field carries the one-time bundle. A player drop
+        // carries its actual magazine, identified by the same owner field used for lockout.
+        if self.manual_firearm(loot)
+            && item.dropped_by.is_none()
+            && let Loot::Equipment(Equipment {
+                kind: EquipmentKind::Firearm { kind, rounds },
+                quality,
+            }) = &mut loot
+            && let Some(tuning) = &self.reloading
+            && let Some(magazine) = &self.catalogue.weapon_at_tier(*kind, *quality).magazine
+        {
+            let family = magazine.family;
+            let transferred = draft.take_reserve(family, *rounds, tuning).unwrap_or(0);
+            if transferred < *rounds {
+                overflow = Some(Loot::Ammo {
+                    family,
+                    count: *rounds - transferred,
+                });
+            }
+            *rounds = magazine.capacity;
+        }
+        let Some(transfer) = draft.take(claim.item, item.lineage.unwrap_or(claim.item), loot, self)
+        else {
             return false;
         };
         if let Some(outgoing) = outgoing {
@@ -784,6 +815,27 @@ impl ItemRules {
         } else {
             state.items.remove(&claim.item);
             commit.lifecycle.push(Lifecycle::RemoveItem(claim.item));
+        }
+        if let Some(loot) = overflow {
+            let at = item
+                .position(view.solved.position(BodyId::Item(claim.item)))
+                .expect("claimed firearm position");
+            reserved.insert(
+                SpawnKey {
+                    source: Entity::Item(claim.item),
+                    ordinal: 0,
+                },
+                Spawn::Item {
+                    id: None,
+                    item: GroundItem {
+                        loot,
+                        lineage: None,
+                        unplaced_at: Some(at),
+                        ..item
+                    },
+                    body: None,
+                },
+            );
         }
         for slot in transfer.split_slots {
             let ordinal = u64::from(actor.seat) * SLOT_COUNT as u64 + slot as u64;
