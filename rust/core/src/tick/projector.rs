@@ -28,6 +28,9 @@ impl Projector {
 }
 
 fn has_power(actor: &Actor) -> bool {
+    if actor.bot {
+        return super::bots::tools::has_spare_charge(&actor.inventory);
+    }
     actor
         .inventory
         .slots

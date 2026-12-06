@@ -92,6 +92,42 @@ fn projector_recharges_only_after_a_quiet_period_and_is_inactive_on_equip_and_cr
 }
 
 #[test]
+fn a_bot_projector_stops_at_the_extraction_reserve_and_rearms_when_recharged() {
+    let mut state = State::default();
+    let mut owner = equipped();
+    owner.bot = true;
+    let battery = |charge| {
+        carried(
+            1,
+            EquipmentKind::Cell {
+                charge,
+                capacity: 2,
+            },
+        )
+    };
+    owner.inventory.slots[0] = battery(2);
+    state.actors.insert(A, owner);
+    settle(&mut state, 1, 0.0);
+    assert_eq!(
+        settle(&mut state, 21, 50.0),
+        [Fact::ShieldCracked {
+            actor: A,
+            cell: ItemId(1)
+        }]
+    );
+    assert_eq!(state.actors[&A].projector.unwrap().phase, Phase::Unpowered);
+    assert!(settle(&mut state, 41, 10.0).is_empty());
+    assert_eq!(state.actors[&A].vitals.health.current, 80.0);
+    assert_eq!(state.actors[&A].inventory.slots[0], battery(1));
+
+    state.actors.get_mut(&A).unwrap().inventory.slots[0] = battery(2);
+    settle(&mut state, 42, 0.0);
+    assert_eq!(state.actors[&A].projector.unwrap().phase, Phase::Charging);
+    settle(&mut state, 62, 0.0);
+    assert_eq!(state.actors[&A].projector.unwrap().phase, Phase::Active);
+}
+
+#[test]
 fn a_crack_spends_by_charge_then_capacity_then_inventory_slot() {
     let mut state = State::default();
     let mut owner = equipped();

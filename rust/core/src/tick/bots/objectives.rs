@@ -607,8 +607,8 @@ pub(super) fn choose(
                     ContainerKind::AmmoCanister => carried_ammo_room(ctx, &equip.inventory, None),
                     ContainerKind::StarredCase => {
                         free_slots > 0
-                            || (super::tools::any_supported_tool(item_rules)
-                                && equip.inventory.slots[inventory::TOOL_SLOT].is_none())
+                            || (equip.inventory.slots[inventory::TOOL_SLOT].is_none()
+                                && super::tools::any_supported_tool(item_rules, &equip.inventory))
                     }
                     ContainerKind::GunCase => free_slots > 0,
                 }) && case.at[0] > ctx.wall() + 100.0

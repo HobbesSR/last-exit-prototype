@@ -17,7 +17,7 @@ pub(super) struct Situation {
     pub kit_start: bool,
 }
 
-/// Carried charge a bot keeps for extraction rather than spend on a stun pulse. An agent's placeholder.
+/// Carried charge a bot keeps for extraction before spending on battery-powered tools.
 const EXTRACTION_RESERVE: u32 = 1;
 /// How far inside the pulse radius an enemy must stand when the bot decides, since both move before it resolves.
 const PULSE_MARGIN: f64 = 4.0;
@@ -30,8 +30,9 @@ const WALK_SPEED: f64 = 180.0;
 /// Simulation ticks per second.
 const TICK_RATE: f64 = 20.0;
 
-const SUPPORTED_TOOLS: [ToolKind; 6] = [
+const SUPPORTED_TOOLS: [ToolKind; 7] = [
     ToolKind::Dash,
+    ToolKind::ShieldProjector,
     ToolKind::StunPulse,
     ToolKind::ExplosiveGrenade,
     ToolKind::Flashbang,
@@ -39,16 +40,20 @@ const SUPPORTED_TOOLS: [ToolKind; 6] = [
     ToolKind::ThrowingStar,
 ];
 
-/// Whether the match rules include at least one tool the bot knows how to use (18, B-10).
-pub(super) fn any_supported_tool(items: &ItemRules) -> bool {
+/// Whether a starred case could yield a tool the bot can use with its current inventory (18, B-10).
+pub(super) fn any_supported_tool(items: &ItemRules, inventory: &Inventory) -> bool {
     items.dedicated_tool_slot
-        && SUPPORTED_TOOLS
-            .iter()
-            .any(|kind| items.catalogue.get(kind.definition_id()).is_some())
+        && SUPPORTED_TOOLS.iter().any(|&kind| {
+            items.catalogue.get(kind.definition_id()).is_some() && can_use_tool(inventory, kind)
+        })
 }
 
-/// A bot takes a tool it has a use decision for into an empty tool slot, and tops up a matching throwable stack
-/// (18, B-10). It leaves the grappling hook and the shield projector, and never swaps one tool for another.
+fn can_use_tool(inventory: &Inventory, kind: ToolKind) -> bool {
+    SUPPORTED_TOOLS.contains(&kind)
+        && (kind != ToolKind::ShieldProjector || has_spare_charge(inventory))
+}
+
+/// A bot takes a tool it can use into an empty tool slot and tops up a matching throwable stack (18, B-10).
 pub(in crate::tick) fn wants_tool(
     items: &ItemRules,
     inventory: &Inventory,
@@ -56,7 +61,7 @@ pub(in crate::tick) fn wants_tool(
     count: u32,
     quality: u8,
 ) -> bool {
-    if !items.dedicated_tool_slot || !SUPPORTED_TOOLS.contains(&kind) {
+    if !items.dedicated_tool_slot || !can_use_tool(inventory, kind) {
         return false;
     }
     let throwable = items.catalogue.throwable(kind);
@@ -151,7 +156,7 @@ fn stun_pulse(ctx: &Context<'_>, actor: &Actor, situation: &Situation, input: &m
     let Some((enemy, _, d)) = situation.nearest else {
         return;
     };
-    if carried_charge(actor) <= EXTRACTION_RESERVE
+    if !has_spare_charge(&actor.inventory)
         || d > items::STUN_PULSE_RADIUS - PULSE_MARGIN
         || active_status(&ctx.view.state.actors[&enemy], Status::Stun, ctx.view.tick)
     {
@@ -160,18 +165,18 @@ fn stun_pulse(ctx: &Context<'_>, actor: &Actor, situation: &Situation, input: &m
     input.skill = true;
 }
 
-/// Every charge the bot carries, across its cells.
-fn carried_charge(actor: &Actor) -> u32 {
-    actor
-        .inventory
+/// Whether the bot's batteries can spend a charge and keep one for extraction.
+pub(in crate::tick) fn has_spare_charge(inventory: &Inventory) -> bool {
+    let charge: u64 = inventory
         .slots
         .iter()
         .flatten()
         .map(|item| match item.equipment.kind {
-            EquipmentKind::Cell { charge, .. } => charge,
+            EquipmentKind::Cell { charge, .. } => u64::from(charge),
             _ => 0,
         })
-        .sum()
+        .sum();
+    charge > u64::from(EXTRACTION_RESERVE)
 }
 
 /// Throw at the nearest visible enemy when the throw can reach it without harming the bot or another contestant.
@@ -487,7 +492,7 @@ mod tests {
     #[test]
     fn a_bot_takes_a_tool_it_can_use_into_an_empty_tool_slot() {
         // The exit lies west and the tool east, near enough to detour for.
-        let heads_east = |ground: EquipmentKind, held: Option<EquipmentKind>| {
+        let heads_east = |ground: EquipmentKind, held: Option<EquipmentKind>, charge: u32| {
             plan(
                 &rules(),
                 &[(contestant(0), false, true)],
@@ -499,6 +504,15 @@ mod tests {
                         slots: 1,
                     });
                     let mut actor = record(true);
+                    if charge > 0 {
+                        actor.inventory.slots[0] = carried(
+                            101,
+                            EquipmentKind::Cell {
+                                charge,
+                                capacity: charge,
+                            },
+                        );
+                    }
                     actor.inventory.slots[inventory::TOOL_SLOT] =
                         held.and_then(|kind| carried(100, kind));
                     place(scenario, contestant(0), [400.0, 200.0], actor);
@@ -524,17 +538,28 @@ mod tests {
                 > 0.0
         };
         let dash = tool(ToolKind::Dash, 0);
+        let projector = tool(ToolKind::ShieldProjector, 0);
         let stars = |count| tool(ToolKind::ThrowingStar, count);
-        assert!(heads_east(dash, None), "a dash for an empty slot");
+        assert!(heads_east(dash, None, 0), "a dash for an empty slot");
         assert!(
-            heads_east(stars(2), Some(stars(3))),
+            heads_east(stars(2), Some(stars(3)), 0),
             "stars to top up a stack"
         );
-        assert!(!heads_east(stars(2), Some(stars(5))), "a full stack");
-        assert!(!heads_east(dash, Some(stars(1))), "never a swap");
+        assert!(!heads_east(stars(2), Some(stars(5)), 0), "a full stack");
+        assert!(!heads_east(dash, Some(stars(1)), 0), "never a swap");
         assert!(
-            !heads_east(tool(ToolKind::GrapplingHook, 0), None),
+            !heads_east(tool(ToolKind::GrapplingHook, 0), None, 2),
             "no grapple without an anchor choice"
+        );
+        assert!(!heads_east(projector, None, 0), "no battery");
+        assert!(
+            !heads_east(projector, None, 1),
+            "only the extraction reserve"
+        );
+        assert!(heads_east(projector, None, 2), "spare charge");
+        assert!(
+            !heads_east(projector, Some(dash), 2),
+            "does not replace a carried tool"
         );
     }
 
@@ -555,7 +580,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bot_with_full_ordinary_slots_seeks_a_starred_case_and_skips_unsupported_ground_tools() {
+    fn a_bot_with_full_ordinary_slots_can_still_seek_and_take_a_tool() {
         let mut scenario = Scenario::default();
         scenario.bounds([0.0, 0.0], [1400.0, 400.0]);
         let empty_grid = [0, 0, 0, 0, 0];
@@ -579,7 +604,7 @@ mod tests {
             *entry = carried(
                 10 + slot as u32,
                 EquipmentKind::Cell {
-                    charge: 1,
+                    charge: u32::from(slot == 0),
                     capacity: 1,
                 },
             );
@@ -615,7 +640,7 @@ mod tests {
                 tip_radius: 0.0,
             },
         );
-        // Unsupported tools in reach on the ground are left alone by automatic pickup.
+        // The bot starts with only its extraction reserve. Both tools are in reach.
         for (id, kind) in [
             (20, ToolKind::GrapplingHook),
             (21, ToolKind::ShieldProjector),
@@ -667,7 +692,29 @@ mod tests {
         game.step(&rules).unwrap();
         assert!(
             game.state().actors[&contestant(0)].inventory.slots[inventory::TOOL_SLOT].is_none(),
-            "automatic pickup leaves unsupported grapple and shield projector on the ground"
+            "automatic pickup leaves the grapple and saves the extraction charge"
+        );
+        let actor = game.state.actors.get_mut(&contestant(0)).unwrap();
+        actor.inventory.slots[1] = carried(
+            11,
+            EquipmentKind::Cell {
+                charge: 1,
+                capacity: 1,
+            },
+        );
+        for command in collect(&mut game, &rules, 2, &[]) {
+            assert!(game.submit(command.tick, Inbound::Command(command)));
+        }
+        game.step(&rules).unwrap();
+        let actor = &game.state().actors[&contestant(0)];
+        assert_eq!(
+            actor.inventory.slots[inventory::TOOL_SLOT].unwrap().id,
+            ItemId(21),
+            "automatic pickup equips the projector from two separately charged cells"
+        );
+        assert_eq!(
+            actor.projector.unwrap().phase,
+            crate::tick::projector::Phase::Charging
         );
     }
 
