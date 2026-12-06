@@ -20,6 +20,7 @@ use super::{
     GateId, GroundItem, Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick, Trap,
     TrapId,
 };
+use crate::blood_tuning::FLIGHT_TICKS;
 
 /// A body that moved without the solver, so a viewer must not interpolate across it.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -332,7 +333,7 @@ pub(super) fn changes(
             .blood
             .iter()
             .rev()
-            .take_while(|(_, drop)| drop.thrown.saturating_add(super::blood::FLIGHT_TICKS) >= tick)
+            .take_while(|(_, drop)| drop.thrown.saturating_add(FLIGHT_TICKS) >= tick)
             .filter(|(_, drop)| drop.thrown == tick || drop.landed == tick)
             .map(|(&id, drop)| (id, *drop))
             .collect(),

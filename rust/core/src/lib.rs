@@ -20,6 +20,10 @@ pub mod sight;
 pub mod swept;
 pub mod tick;
 
+mod blood_tuning {
+    include!(concat!(env!("OUT_DIR"), "/blood_tuning.rs"));
+}
+
 use std::alloc::{Layout, alloc, dealloc};
 use std::slice;
 

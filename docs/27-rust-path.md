@@ -378,6 +378,11 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
 - **The module is built, never committed** (Corey, 2026-11-18, PR #1178). Each host builds its own.
   - **How.** `tools/build-core.mjs`'s `buildCore` runs Cargo and returns the module's path in `rust/target`.
     Cargo makes it a no-op when nothing changed. `npm run core:build` runs it by hand.
+  - **Tuning defaults (#1566).** `shared/runtime-tuning.ts` defines frozen defaults and the browser imports it directly.
+    The core build script runs `rust/core/build-tuning.mjs` to generate Rust constants for blood flight duration,
+    landing distance and arc in Cargo's `OUT_DIR`. Keep the project's Node on `PATH` when building the core for
+    either native or WASM targets. `MatchContent` supplies per-match values such as bleed rate and decal lifetime
+    through setup.
   - **Who calls it.** The test runner's global setup (`tests/helpers/test-lock-setup.mjs`), so every test file
     finds the module; `serveWithBrowser`, for the browser scripts; and `npm run dev`/`dev:lan` before the server
     starts. Anything else that runs a game, such as a physics tool, needs `npm run core:build` once; `initCore`

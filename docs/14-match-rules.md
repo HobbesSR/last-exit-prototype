@@ -461,8 +461,8 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   content without bleed throws nothing and its RNG and ID order are unchanged. A drop names nobody. Its decal's radius
   follows how full the pool was before the step, as a share of the unmodified maximum: 4 units for a trickle to 14 for
   a full pool, the radius growing with the square root of the fullness (#1570; Corey, "Possibly the size of blood splats dependent on that as
-  well"). Flight time, distance and the radius range (4 to 14) are hard-coded stand-ins for now (Corey: they may become loaded tuning, with a runtime store of values,
-  #1566).
+  well"). The flight time, distance and arc come from the fixed tuning defaults in `shared/runtime-tuning.ts`
+  (#1566, [27](27-rust-path.md#the-workspace)). The radius range is defined by the core's blood stage.
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`), a stand-in like
   the other bleed numbers. Nothing else removes a decal: there is no cap. The count is bounded by the bleed rate, at
   most one drop per bleeding contestant per bleed interval over a lifetime, and expiry is a pure rule of a decal's

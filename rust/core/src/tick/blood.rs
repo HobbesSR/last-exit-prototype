@@ -23,21 +23,15 @@
 //!   Every reader of the change list applies the same rule ([`expire`]), so removals are not listed.
 
 use std::collections::BTreeMap;
-use std::f64::consts::{FRAC_PI_2, PI};
+use std::f64::consts::PI;
 
 use super::order::blood_sample;
 use super::{ActorId, Blood, BloodId, Point, Tick};
+use crate::blood_tuning::{ARC, FAR, FLIGHT_TICKS, NEAR};
 use crate::math::{cos, sin};
 
-/// How long a drop is in flight. A presentation-scale constant, not tuning that 17.8 left open.
-pub const FLIGHT_TICKS: Tick = 4;
-/// The landing distance's range from the bleeder's centre, in world units: past a contestant's body.
-pub const NEAR: f64 = 20.0;
-pub const FAR: f64 = 44.0;
-/// The arc's full width, centred behind the aim (LR9: "behind the player in a 90 degree arc").
-pub const ARC: f64 = FRAC_PI_2;
-/// The range of how far a drawn decal reaches from its centre, in world units: presentation-scale constants, like
-/// [`FLIGHT_TICKS`]. The client sizes its splat by each drop's `radius`.
+/// The range of how far a drawn decal reaches from its centre, in world units.
+/// The client sizes its splat by each drop's `radius`.
 pub const MIN_RADIUS: f64 = 4.0;
 pub const MAX_RADIUS: f64 = 14.0;
 
