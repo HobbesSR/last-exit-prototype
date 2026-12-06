@@ -163,9 +163,10 @@ export function classifyEpisode(records) {
   let prevGoalState = null;
   let prevTarget = null;
   let prevRouteGen = null;
-  let prevRouteHeading = null;
+  let prevRouteGoal = null;
   let prevLegKey = null;
   let prevSteerAngle = null;
+  let prevMoveAngle = null;
 
   const angleDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   const clusterIndex = (clusters, pt) => {
@@ -189,31 +190,43 @@ export function classifyEpisode(records) {
       targetFlips++;
       if (seenTargetStates.has(goalState)) targetRevisits++;
       seenLegsSameTarget.clear();
-      prevRouteHeading = null;
+      prevRouteGoal = null;
       prevLegKey = null;
     }
     seenTargetStates.add(goalState);
 
-    // Measure actual route/leg direction changes while target is steady.
+    // Measure actual route/leg direction changes from the same position while target is steady.
     const routeGoal = t.route.length > 0 ? t.route[0] : t.leg;
-    const rdx = routeGoal.x - t.pos.x;
-    const rdy = routeGoal.y - t.pos.y;
-    const routeHeading = Math.hypot(rdx, rdy) > 1e-3 ? Math.atan2(rdy, rdx) : null;
     const legKey = `${Math.round(t.leg.x / 30)},${Math.round(t.leg.y / 30)}`;
-    if (!targetChanged && prevRouteGen !== null) {
-      const replanned = t.routeGen !== prevRouteGen;
-      const legChanged = prevLegKey !== null && legKey !== prevLegKey;
-      if (replanned) routeReplansSameTarget++;
-      if ((replanned || legChanged) && routeHeading !== null && prevRouteHeading !== null) {
-        if (angleDiff(routeHeading, prevRouteHeading) > Math.PI / 3) {
-          routeDirectionFlips++;
+    const mvAngle = Math.hypot(t.movement.x, t.movement.y) > 1e-3 ? Math.atan2(t.movement.y, t.movement.x) : null;
+    if (t.routeCleared) {
+      prevRouteGoal = null;
+      prevLegKey = null;
+      prevRouteGen = null;
+    } else {
+      if (!targetChanged && prevRouteGen !== null && !t.flee) {
+        const replanned = t.routeGen !== prevRouteGen;
+        const legChanged = prevLegKey !== null && legKey !== prevLegKey;
+        if (replanned) routeReplansSameTarget++;
+        if ((replanned || legChanged) && prevRouteGoal && dist(prevRouteGoal, routeGoal) > 10) {
+          const dPrev = dist(t.pos, prevRouteGoal);
+          const dCur = dist(t.pos, routeGoal);
+          if (dPrev > 1e-3 && dCur > 1e-3) {
+            const prevFromCur = Math.atan2(prevRouteGoal.y - t.pos.y, prevRouteGoal.x - t.pos.x);
+            const curFromCur = Math.atan2(routeGoal.y - t.pos.y, routeGoal.x - t.pos.x);
+            const moveReversed = mvAngle !== null && prevMoveAngle !== null && angleDiff(mvAngle, prevMoveAngle) > Math.PI / 3;
+            if (angleDiff(prevFromCur, curFromCur) > Math.PI / 3 && moveReversed) {
+              routeDirectionFlips++;
+            }
+          }
         }
+        if (legChanged && seenLegsSameTarget.has(legKey)) legRevisits++;
       }
-      if (legChanged && seenLegsSameTarget.has(legKey)) legRevisits++;
+      seenLegsSameTarget.add(legKey);
+      prevRouteGoal = routeGoal;
+      prevLegKey = legKey;
     }
-    seenLegsSameTarget.add(legKey);
-    if (routeHeading !== null) prevRouteHeading = routeHeading;
-    prevLegKey = legKey;
+    if (mvAngle !== null) prevMoveAngle = mvAngle;
 
     if (t.flee) fleeTicks++;
     if (t.blockedRetreat) blockedRetreatTicks++;
@@ -233,7 +246,9 @@ export function classifyEpisode(records) {
 
     prevGoalState = goalState;
     prevTarget = t.target;
-    prevRouteGen = t.routeGen;
+    if (!t.routeCleared) {
+      prevRouteGen = t.routeGen;
+    }
   }
 
   let primary = 'collision-or-stuck';
@@ -376,6 +391,7 @@ function formatTraceLine(r) {
   const flags = [
     t.flee ? 'flee' : null,
     t.blockedRetreat ? 'blockedRetreat' : null,
+    t.routeCleared ? 'routeCleared' : null,
     t.interacting ? 'E' : null,
   ].filter(Boolean).join(',');
   const routePts = t.route.slice(0, 4).map(fmtPt).join(' -> ');
