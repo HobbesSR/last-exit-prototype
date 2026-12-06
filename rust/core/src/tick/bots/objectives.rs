@@ -488,7 +488,7 @@ pub(super) fn choose(
     enemy: Option<f64>,
     pursuit: &mut Pursuit,
     equip: &mut EquipmentIntent,
-) -> (Point, bool, Option<LootTarget>) {
+) -> (Point, bool, Option<LootTarget>, super::GoalKind) {
     let tick = ctx.view.tick;
     let memory = ctx.memory.get(&id);
     let actor = &ctx.view.state.actors[&id];
@@ -523,14 +523,21 @@ pub(super) fn choose(
         None => ctx.view.state.exits[index].slots == 0,
     };
     let exit = ctx.known_exit_from(pos, known, spent);
-    let mut goal = (exit, false, None);
+    let mut goal = (exit, false, None, super::GoalKind::Exit);
     let charged = equip.cell.is_some_and(|charge| charge >= 1);
     let objective = if equip.cell.is_none() {
         items
             .iter()
             .filter(|&&(id, at, item)| is_cell(item.loot) && allowed(id, at, &item))
             .min_by(|a, b| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
-            .map(|&(id, at, _)| (at, false, Some(LootTarget::Item(id))))
+            .map(|&(id, at, _)| {
+                (
+                    at,
+                    false,
+                    Some(LootTarget::Item(id)),
+                    super::GoalKind::Battery,
+                )
+            })
     } else if !charged {
         ctx.view
             .state
@@ -542,7 +549,7 @@ pub(super) fn choose(
                     && known(s.position)
             })
             .min_by(|a, b| distance(pos, a.position).total_cmp(&distance(pos, b.position)))
-            .map(|s| (s.position, false, None))
+            .map(|s| (s.position, false, None, super::GoalKind::Charger))
     } else {
         None
     };
@@ -626,7 +633,13 @@ pub(super) fn choose(
                     .cmp(&(a.2, a.3))
                     .then_with(|| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
             })
-            .map(|(target, at, _, _)| (at, false, Some(target)))
+            .map(|(target, at, _, _)| {
+                let kind = match target {
+                    LootTarget::Item(_) => super::GoalKind::LootItem,
+                    LootTarget::Container(_) => super::GoalKind::LootContainer,
+                };
+                (at, false, Some(target), kind)
+            })
     } else {
         None
     };
@@ -637,6 +650,7 @@ pub(super) fn choose(
     {
         if let Some(lead) = lead {
             goal.0 = lead;
+            goal.3 = super::GoalKind::Lead;
         } else {
             let avoid = if ctx.settings.hearing && !opportunistic {
                 ctx.cues.heard(id, tick)
@@ -644,9 +658,10 @@ pub(super) fn choose(
                 Vec::new()
             };
             if let Some(at) = pursuit.explore(ctx, memory, pos, &avoid) {
-                goal = (at, true, None);
+                goal = (at, true, None, super::GoalKind::Explore);
             } else if !known(exit) {
                 goal.0 = pos;
+                goal.3 = super::GoalKind::Stay;
             }
         }
     }

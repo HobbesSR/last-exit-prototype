@@ -15,7 +15,7 @@ import { authoredProps, templatesOf } from './body-templates.ts';
 import { checkContainerIds, containerBody } from './containers.ts';
 import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
-import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
+import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
 import type { Actor, ActorEntry, ContainerEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
@@ -397,6 +397,7 @@ interface MatchExports {
   match_memory(game: number, actor: number): number;
   match_bot_route(game: number, actor: number): number;
   match_bot_routes(game: number): number;
+  match_bot_traces(game: number): number;
   match_heard(game: number, actor: number): number;
   match_acknowledged(game: number, actor: number): number;
   match_admit(game: number): number;
@@ -519,6 +520,8 @@ export class TickMatch {
   }
   /** Routes for the private snapshot. An empty plan is distinct from an actor with no plan. */
   botRoutes() { return this.#read(this.#core.match_bot_routes(this.#live()), decodeBotRoutes); }
+  /** Per-tick bot decision traces (goal, target, steering, and remaining route) for diagnostics. */
+  botTraces() { return this.#read(this.#core.match_bot_traces(this.#live()), decodeBotTraces); }
   /**
    * What each viewer may receive at the last completed tick, decided by the core in one call (docs/27.2 "The core's
    * projection"). `held` is how many of its discovered cells the caller already holds; `stranded`, whether the room ended the

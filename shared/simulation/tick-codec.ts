@@ -1307,6 +1307,77 @@ export function decodeBotRoutes(words: ArrayLike<number>) {
   return routes;
 }
 
+const BOT_GOAL_KINDS = [
+  'none', 'channel', 'nearest', 'lead', 'trail', 'sweep', 'transit',
+  'exit', 'battery', 'charger', 'loot_item', 'loot_container', 'explore', 'stay',
+] as const;
+const ROUTE_STATUS_NAMES = [
+  'none', 'complete', 'speculative', 'no_known_route', 'invalid_endpoint', 'budget_exhausted',
+] as const;
+
+export interface BotTrace {
+  actor: number;
+  tick: number;
+  pos: { x: number; y: number };
+  goalKind: typeof BOT_GOAL_KINDS[number];
+  goalId: number;
+  target: { x: number; y: number };
+  leg: { x: number; y: number };
+  waypoint: { x: number; y: number };
+  steered: { x: number; y: number };
+  routeGen: number;
+  routeStatus: typeof ROUTE_STATUS_NAMES[number];
+  blockedRetreat: boolean;
+  flee: boolean;
+  interacting: boolean;
+  hasPlan: boolean;
+  movement: { x: number; y: number };
+  route: { x: number; y: number }[];
+}
+
+export function decodeBotTraces(words: ArrayLike<number>): BotTrace[] {
+  const r = new Reader(words);
+  const traces = Array.from({ length: r.count(19) }, () => {
+    const actor = r.actor();
+    const tick = r.u32();
+    const pos = { x: r.finite(), y: r.finite() };
+    const goalCode = r.u32();
+    const goalKind = BOT_GOAL_KINDS[goalCode] ?? 'none';
+    const goalId = r.finite();
+    const target = { x: r.finite(), y: r.finite() };
+    const leg = { x: r.finite(), y: r.finite() };
+    const waypoint = { x: r.finite(), y: r.finite() };
+    const steered = { x: r.finite(), y: r.finite() };
+    const routeGen = r.u32();
+    const statusCode = r.u32();
+    const routeStatus = ROUTE_STATUS_NAMES[statusCode] ?? 'none';
+    const flags = r.u32();
+    const movement = { x: r.finite(), y: r.finite() };
+    const route = Array.from({ length: r.count(2) }, () => ({ x: r.finite(), y: r.finite() }));
+    return {
+      actor,
+      tick,
+      pos,
+      goalKind,
+      goalId,
+      target,
+      leg,
+      waypoint,
+      steered,
+      routeGen,
+      routeStatus,
+      blockedRetreat: Boolean(flags & 1),
+      flee: Boolean(flags & 2),
+      interacting: Boolean(flags & 4),
+      hasPlan: Boolean(flags & 8),
+      movement,
+      route,
+    };
+  });
+  if (!r.empty) r.fail('trailing words');
+  return traces;
+}
+
 function getCells(r: Reader): number[] {
   const count = r.count(1), cells: number[] = [];
   for (let i = 0; i < count; i++) cells.push(r.u32());

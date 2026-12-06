@@ -3576,6 +3576,33 @@ impl LiveMatch {
         }
     }
 
+    pub fn bot_traces(&mut self) {
+        self.output.clear();
+        self.output.push(0.0);
+        for (actor, trace, points) in self.game.bots.traces() {
+            self.output[0] += 1.0;
+            self.output.actor(actor);
+            self.output.push(trace.tick as f64);
+            self.output.extend(trace.pos);
+            self.output.push(trace.goal_kind as u8 as f64);
+            self.output.push(trace.goal_id);
+            self.output.extend(trace.target);
+            self.output.extend(trace.leg);
+            self.output.extend(trace.waypoint);
+            self.output.extend(trace.steered);
+            self.output.push(trace.route_gen as f64);
+            self.output.push(trace.route_status as f64);
+            let flags = (trace.blocked_retreat as u8)
+                | ((trace.flee as u8) << 1)
+                | ((trace.interacting as u8) << 2)
+                | ((trace.has_plan as u8) << 3);
+            self.output.push(flags as f64);
+            self.output.extend(trace.movement);
+            self.output.size(points.len());
+            self.output.extend(points.iter().flatten().copied());
+        }
+    }
+
     pub fn snapshot(&mut self) {
         self.output.clear();
         let snapshot = self.game.snapshot();

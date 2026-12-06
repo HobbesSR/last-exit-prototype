@@ -919,6 +919,19 @@ pub unsafe extern "C" fn match_bot_routes(game: *mut tick::codec::LiveMatch) -> 
     }
 }
 
+/// Per-tick bot decision traces (goal, target, leg, steering, and remaining route).
+///
+/// # Safety
+/// `game` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn match_bot_traces(game: *mut tick::codec::LiveMatch) -> *const f64 {
+    // SAFETY: the caller's contract.
+    unsafe {
+        (*game).bot_traces();
+        (*game).output().as_ptr()
+    }
+}
+
 /// The listener's encoded cues (a count word, then rows): the word 0 for none.
 ///
 /// # Safety
