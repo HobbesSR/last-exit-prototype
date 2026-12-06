@@ -26,7 +26,6 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
- * `content-19` (#1602) removes the ordinary `shield` consumable so only the `shield-projector` tool provides shields.
  * `content-18` (#1590) adopts stage 8's `content-tools-5`: the Q-slot grappling hook, shield projector with 1-, 2- and 3-charge
  * cells, stun pulse, dash and four throwables, and bots that use the stun pulse and throwables (F-21, B-10). Corey adopted the
  * whole set to playtest it as the default; its tiers and tuning are stand-ins (17.8).
@@ -44,7 +43,7 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-19';
+export const CONTENT_ID = 'content-18';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -154,8 +153,8 @@ const CONTENT_WEAPONS_1 = SHIPPED['content-weapons-1'] = {
   },
 };
 
-// Stage 5's tiers by default, and the playtest's item tiers (#1531, 17.8 "Playtest feedback").
-SHIPPED['content-15'] = { ...CONTENT_WEAPONS_1, id: 'content-15', itemTiers: { medkit: 1, shield: 3, cell: 3 } };
+// Stage 5's tiers by default, and the playtest's item tiers (#1531, 17.8 "Playtest feedback"; shield removed in #1602).
+SHIPPED['content-15'] = { ...CONTENT_WEAPONS_1, id: 'content-15', itemTiers: { medkit: 1, cell: 3 } };
 
 // Channels replace charging, and each exit holds `exitSlots` (17.8 LR11, LR12, #1538); the base carries both for every set.
 SHIPPED['content-16'] = { ...SHIPPED['content-15'], id: 'content-16' };
@@ -190,15 +189,6 @@ SHIPPED['content-tools-5'] = { ...SHIPPED['content-tools-4']!, id: 'content-tool
 
 // Stage 8 by default (#1590): every tool experiment, with the same stand-ins. The content-tools sets stay for replays.
 SHIPPED['content-18'] = { ...SHIPPED['content-tools-5']!, id: 'content-18' };
-
-// Remove the ordinary shield consumable (#1602) so only the shield-projector tool provides shields.
-const { shield: _removedShieldTier, ...content19ItemTiers } = SHIPPED['content-18']!.itemTiers!;
-SHIPPED['content-19'] = {
-  ...SHIPPED['content-18']!,
-  id: 'content-19',
-  itemIds: SHIPPED['content-18']!.itemIds!.filter(id => id !== 'shield'),
-  itemTiers: content19ItemTiers,
-};
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

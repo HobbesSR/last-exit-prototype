@@ -24,7 +24,7 @@
 //! - A **point** is `x, y`.
 //! - **Fieldless enums** are the index in their declaration order: presence (Pending, Active,
 //!   Eliminated, Escaped, Transit, Stranded), kit (Warden, Specter, Striker, Hook), weapon (Pistol,
-//!   Rifle, Shotgun, Smg), ammo family (Pistol, Automatic, Shotgun), utility (Medkit, Shield), station kind
+//!   Rifle, Shotgun, Smg), ammo family (Pistol, Automatic, Shotgun), utility (Medkit), station kind
 //!   (Charging, Transit), command source (Player, Bot), contact kind (Started, Stopped), hook
 //!   release (Cancelled, Expired, Obstructed, FriendlyContact, Range, Standoff, Separation,
 //!   EndpointGone, Relocated).
@@ -462,7 +462,7 @@ const FAMILIES: [AmmoFamily; 3] = [
     AmmoFamily::Automatic,
     AmmoFamily::Shotgun,
 ];
-const UTILITIES: [Utility; 2] = [Utility::Medkit, Utility::Shield];
+const UTILITIES: [Utility; 1] = [Utility::Medkit];
 const TOOLS: [ToolKind; 8] = [
     ToolKind::GrapplingHook,
     ToolKind::ShieldProjector,

@@ -111,11 +111,11 @@ export type WeaponType = 'pistol' | 'rifle' | 'shotgun' | 'smg';
 /** The SMG is absent from archived and default content sets. */
 export type WeaponTable<T> = Record<Exclude<WeaponType, 'smg'>, T> & { smg?: T };
 /** `bandage` lies on the ground only: a bleeding contestant consumes it where it lies (#1558). */
-export type ItemKind = 'weapon' | 'med' | 'shield' | 'cell' | 'access' | 'ammo' | 'bandage' | 'tool';
+export type ItemKind = 'weapon' | 'med' | 'cell' | 'access' | 'ammo' | 'bandage' | 'tool';
 export type ToolKind = 'grappling-hook' | 'shield-projector' | 'stun-pulse' | 'dash' | 'explosive-grenade' | 'flashbang' | 'concussion-grenade' | 'throwing-star';
 /** L2 reserve rounds (14 "Reloading"); a weapon draws from exactly one family. */
 export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
-export type StackKind = 'med' | 'shield';
+export type StackKind = 'med';
 export type TrapKind = 'mine' | 'turret' | 'flame' | 'spider';
 /** `window`, `pipe` and `hedge` block bodies but not sight or shots (`seeThrough`, 29). */
 export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'tree' | 'hedge';

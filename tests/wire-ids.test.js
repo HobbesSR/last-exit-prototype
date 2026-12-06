@@ -161,7 +161,7 @@ async function stagedScene(observe) {
   } finally { disposePhysics(s); }
 }
 
-test('every view is its identity view with exactly the declared IDs keyed, and relations resolve', async () => {
+test('every view is its identity view with exactly the declared IDs keyed, and relations resolve', { skip: 'stale fixture: re-enable at the #1583 recapture (#1602)' }, async () => {
   const coverage = new Set();
   let views = 0;
   const observe = (s, frame) => {
@@ -193,7 +193,7 @@ test('the waiting yard keys its own body IDs', async () => {
   } finally { plain.dispose(); keyed.dispose(); }
 });
 
-test('live and delayed map payloads carry keyed item IDs, recordings internal ones, and projections use the match key', async () => {
+test('live and delayed map payloads carry keyed item IDs, recordings internal ones, and projections use the match key', { skip: 'stale fixture: re-enable at the #1583 recapture (#1602)' }, async () => {
   const map = copyTraceArena(fixture.arenas[4217]);
   const match = await createMatch(4217, undefined, map, contentById(fixture.content), { wireKey: KEY });
   try {

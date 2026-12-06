@@ -263,8 +263,8 @@ test('opt-in catalogue offers each weapon family at every tier with its loot lab
 
 test('content replaces a non-weapon definition\'s tier, and refuses one for a weapon or an unselected item', () => {
   const tiers = Object.fromEntries(itemCatalogue(contentById('content-15')).filter(i => i.kind !== 'weapon').map(i => [i.id, i.tier]));
-  assert.deepEqual([tiers.medkit, tiers.shield, tiers.cell], [1, 3, 3], 'the playtest tiers (#1531)');
-  assert.equal(SHIPPED_ITEMS.shield.tier, 1, 'the authored definition keeps its own tier');
+  assert.deepEqual([tiers.medkit, tiers.cell], [1, 3], 'the playtest tiers (#1531; shield removed in #1602)');
+  assert.equal(SHIPPED_ITEMS.shield, undefined, 'the shield consumable is removed (#1602)');
   const withTiers = itemTiers => ({ ...structuredClone(contentById('content-14')), itemTiers });
   assert.throws(() => itemCatalogue(withTiers({ pistol: 2 })), /takes its tier from its definition/);
   assert.throws(() => itemCatalogue(withTiers({ 'ammo-nope': 2 })), /unselected item/);

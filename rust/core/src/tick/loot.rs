@@ -104,7 +104,7 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
             1,
         )),
         ItemTuning::Consumable(_) => {
-            let kind = [Utility::Medkit, Utility::Shield]
+            let kind = [Utility::Medkit]
                 .into_iter()
                 .find(|kind| kind.definition_id() == id)?;
             Some(equipment(EquipmentKind::Stack { kind, count: 1 }, 1))

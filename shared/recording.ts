@@ -37,8 +37,9 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * adds projector state and battery capacities. Schema 40 (#1586) adds the stun pulse tool, ring and charge-spend event.
  * Schema 41 (#1587) adds the contestant dash tool, dash state in actor rows and dash effect. Schema 42 (#1588) adds
  * stackable throwable tools, throwable projectile tags, detonation facts and explosion/flash/concussion effects.
+ * Schema 43 (#1602) removes the ordinary shield consumable from the item/utility tables.
  */
-export const SCHEMA = 42;
+export const SCHEMA = 43;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**

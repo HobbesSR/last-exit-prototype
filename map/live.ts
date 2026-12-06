@@ -179,7 +179,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     if (!rolled) continue;
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'
-      : rolled.kind === 'consumable' ? (rolled.id === 'medkit' ? 'med' : 'shield')
+      : rolled.kind === 'consumable' ? 'med'
       : rolled.kind === 'ammo' ? 'ammo'
       : rolled.kind === 'cure' ? rolled.id // a cure's id names its ground kind, so a new cure must add one
       : undefined;

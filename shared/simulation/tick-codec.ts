@@ -21,7 +21,7 @@ export type Status = 'boost' | 'cloak' | 'reveal' | 'stun';
 export interface Window { activeFrom: Tick; expiresAt: Tick }
 export interface Deadlines { skillReadyAt: Tick; weaponReadyAt: Tick; transitReadyAt: Tick }
 export type WeaponKind = WeaponType;
-export type Utility = 'medkit' | 'shield';
+export type Utility = 'medkit';
 
 export type EquipmentKind =
   | { kind: 'firearm'; weapon: WeaponKind; rounds: number }
@@ -473,7 +473,7 @@ const SAFE_INTEGER = 2 ** 53;
 const PRESENCE: readonly Presence[] = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
 const KITS: readonly Kit[] = ['warden', 'specter', 'striker', 'hook'];
 const FAMILIES: readonly AmmoFamily[] = ['pistol', 'automatic', 'shotgun'];
-const UTILITIES: readonly Utility[] = ['medkit', 'shield'];
+const UTILITIES: readonly Utility[] = ['medkit'];
 const STATION_KINDS: readonly ('charging' | 'transit')[] = ['charging', 'transit'];
 const SOURCES: readonly CommandSource[] = ['player', 'bot'];
 const CONTACTS: readonly ('started' | 'stopped')[] = ['started', 'stopped'];

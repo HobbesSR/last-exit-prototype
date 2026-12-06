@@ -38,25 +38,16 @@ test('content-18 is the adopted content-tools-5 under its own id (#1590)', () =>
   assert.deepEqual(adopted, tools);
 });
 
-test('content-19 removes the ordinary shield consumable from content-18 while keeping content-18 for replays (#1602)', () => {
-  const eighteen = contentById('content-18'), nineteen = contentById('content-19');
-  assert.ok(eighteen.itemIds.includes('shield'));
-  assert.equal(eighteen.itemTiers.shield, 3);
-  assert.ok(!nineteen.itemIds.includes('shield'));
-  assert.equal(nineteen.itemTiers.shield, undefined);
-  assert.ok(nineteen.itemIds.includes('shield-projector'));
-  const mapWithShield = () => {
-    const map = structuredClone(generatedMap());
-    map.items.push({ id: 'extra-shield', kind: 'shield', x: 300, y: 300, count: 1 });
-    return map;
-  };
-  assert.doesNotThrow(() => createGameRecord(4217, mapWithShield(), eighteen));
-  assert.throws(() => createGameRecord(4217, mapWithShield(), nineteen), /Invalid map item/);
+test('defaultContent excludes the removed ordinary shield consumable (#1602)', () => {
+  const current = defaultContent();
+  assert.ok(!current.itemIds.includes('shield'));
+  assert.equal(current.itemTiers.shield, undefined);
+  assert.ok(current.itemIds.includes('shield-projector'));
 });
 
 test('shipped content ids return independent deeply frozen copies, and retired ids none', () => {
   const six = contentById('content-6'), sixAgain = contentById('content-6'), current = contentById(CONTENT_ID);
-  assert.equal(defaultContent().id, 'content-19');
+  assert.equal(defaultContent().id, 'content-18');
   // content-6 is the first physics set (#523, #921): narrow character bodies, physical items and props, the hook kit
   // and temporary body detours, stated as fields. Ground capacity covers every live zone size (the lab's 4096 refuses
   // a 36x18 map's 8,608 items) and the drop reserve lets a real map's items fill the body slots.
