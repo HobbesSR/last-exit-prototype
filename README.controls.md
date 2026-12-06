@@ -22,13 +22,13 @@ Up: [README.md](README.md). See the numbered docs for [match rules and tuning de
 | Toggle Profiler Overlay | `P` (or append `?profile=1`) | Append `?profile=1` |
 | Flag lag in the replay | `B` or top-bar flag button | Top-bar flag button |
 
-Reloading and shared pistol, automatic, and shotgun ammo reserves are enabled in the default content. Reserve ammo appears in the equipment HUD. See [14](docs/14-match-rules.md) for the reload rules.
+Reloading and shared pistol, automatic, and shotgun ammo reserves are enabled in the default content. In `content-19`, firing an empty weapon starts a reload when compatible reserve ammo is available, and held fire resumes when reloading completes. Reserve ammo appears in the equipment HUD. See [14](docs/14-match-rules.md) for the reload rules.
 
 ### Inventory Gestures
 
-Drag an occupied slot at least eight pixels to another slot to move, swap, or merge it. Medkits stack, while weapons and power cells take one slot each. Select a medkit, then use the fire input to start healing. Releasing a dragged slot over the arena canvas drops that item beside your character with a one-second self-pickup delay. In the default content, pressing `E` near ground loot with full ordinary slots swaps the ground item into your selected slot.
+Drag an occupied slot at least eight pixels to another slot to move, swap, or merge it. Medkits stack, while weapons and power cells take one slot each. Select a medkit, then use the fire input to start healing. Releasing a dragged slot over the arena canvas drops that item beside your character with a one-second self-pickup delay. For non-firearm ground loot, pressing `E` with full ordinary slots swaps the item into your selected slot. In default `content-19`, firearms require `E` or **Hand**. A firearm goes into the first empty ordinary slot, or replaces the selected item when those slots are full.
 
-In opt-in `content-manual-weapon-pickup-1`, press `E` or **Hand** to pick up a firearm. It goes into the first empty ordinary slot or replaces the selected item when those slots are full. Fresh map and container guns come with a full magazine. Picking one up also adds its bonus ammo to the shared reserve, leaving any excess on the ground. Player-dropped guns keep their loaded rounds. Walk over loose ammo to pick it up.
+Fresh map and container guns come with a full magazine. Picking one up also adds its bonus ammo to the shared reserve, leaving any excess on the ground. Player-dropped guns keep their loaded rounds. Walk over loose ammo to pick it up.
 
 ## Spectating and In-Match Dev View
 

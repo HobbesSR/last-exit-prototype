@@ -91,7 +91,7 @@ test('a catch-up past the cap leaves a server-stall marker on the recording, and
 });
 
 test('a stall marker counts the ticks actually simulated when the match ends mid catch-up', async () => {
-  const h = roomHarness({ reuseMaps: true, content: () => ({ ...defaultContent(), durationTicks: 3 }) });
+  const h = roomHarness({ reuseMaps: true, content: () => ({ ...defaultContent(), durationTicks: 3, durationTicksBySize: undefined }) });
   try {
     const { room, writer } = await h.live();
     h.wake(50);

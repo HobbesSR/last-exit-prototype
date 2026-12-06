@@ -84,13 +84,13 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
 
 test('match duration and wall close follow the content and declared map size', async () => {
   const { map } = arena({ cols: 6, rows: 4, seed: 11 });
-  const timing = contentById('content-match-timing-1');
+  const timing = defaultContent();
   const cases = [
     [timing, '12x6', 6 * 60, 30],
     [timing, '24x12', 9 * 60, 30],
     [timing, '36x18', 12 * 60, 30],
     [timing, { zoneWidth: 6, zoneHeight: 4 }, 10 * 60, 30],
-    [defaultContent(), '12x6', 10 * 60, 0],
+    [contentById('content-18'), '12x6', 10 * 60, 0],
     // These custom limits leave either five seconds or no time after grace.
     [timing, '12x6', 6 * 60, 2.5, 65],
     [timing, '12x6', 6 * 60, 0, 40],

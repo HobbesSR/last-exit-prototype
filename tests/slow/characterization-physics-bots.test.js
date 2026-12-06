@@ -16,5 +16,4 @@ const prepareMap = process.env.RUNTIME_MAP_PARITY === '1' ? async map => {
 // Whole physics bot matches on the arenas stored in the fixture (#920). The version check and the
 // scripted trace, which are cheap, are in ../characterization-physics.test.js.
 for (const seed of seeds) test(`every physics bot-match tick and projection matches the physics-1 checkpoint: seed ${seed}`,
-  { skip: 'stale fixture: re-enable at the #1583 recapture (#1602)' },
   async () => assert.deepEqual(await botTrace(seed, expected.arenas[seed], undefined, prepareMap), expected.bots[seed]));

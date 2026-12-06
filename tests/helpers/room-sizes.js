@@ -38,7 +38,9 @@ export async function playsToItsEnd(size, serviceOptions = {}) {
     const created = h.service.makeRoom(9, false, size), room = h.service.rooms.get(created.id), owner = h.joined(created, { ownerKey: created.ownerKey });
     await created.ready;
     owner.send({ type: 'start' });
-    h.joined(room, { mode: 'spectator', ownerKey: room.ownerKey });
+    // Keep the match watched without retaining a full match of spectator packets in the harness.
+    const spectator = h.service.connect({ deliver() {}, close() {} });
+    h.directory.receive(spectator, { type: 'join', room: room.id, mode: 'spectator', ownerKey: room.ownerKey });
     h.service.disconnect(owner.session);
     assert.ok(room.game.players.every(player => player.bot), 'every seat is played by a bot');
     // Each wake is one tick, and the match ends at its declared duration however play goes.

@@ -47,9 +47,19 @@ test('defaultContent excludes the removed ordinary shield consumable (#1602)', (
   assert.ok(current.itemIds.includes('shield-projector'));
 });
 
+test('content-19 adopts the playtest rules together as the default (#1625)', () => {
+  const content = defaultContent();
+  assert.equal(content.id, 'content-19');
+  assert.equal(content.hazardCloseLeadTicks, 30 * 20);
+  assert.deepEqual(content.bleed, contentById('content-bleed-2').bleed);
+  assert.deepEqual(content.deathBlood, contentById('content-death-blood-1').deathBlood);
+  assert.equal(content.manualWeaponPickup, true);
+  assert.equal(content.autoReload, true);
+  assert.equal(content.bloodSearch, true);
+});
+
 test('shipped content ids return independent deeply frozen copies, and retired ids none', () => {
   const six = contentById('content-6'), sixAgain = contentById('content-6'), current = contentById(CONTENT_ID);
-  assert.equal(defaultContent().id, 'content-18');
   // content-6 is the first physics set (#523, #921): narrow character bodies, physical items and props, the hook kit
   // and temporary body detours, stated as fields. Ground capacity covers every live zone size (the lab's 4096 refuses
   // a 36x18 map's 8,608 items) and the drop reserve lets a real map's items fill the body slots.
@@ -308,9 +318,11 @@ test('matchDuration resolves per-size overrides by stated size and falls back to
   assert.equal(matchDuration(custom, { zoneWidth: 24, zoneHeight: 12 }), 540 * 20);
   assert.equal(matchDuration(custom, { zoneWidth: 36, zoneHeight: 18 }), 720 * 20);
   assert.equal(matchDuration(custom, { zoneWidth: 20, zoneHeight: 10 }), custom.durationTicks);
-  // Behaviour-preserving on shipped content: every live size keeps 10 minutes.
-  for (const size of [{ zoneWidth: 12, zoneHeight: 6 }, { zoneWidth: 24, zoneHeight: 12 }, { zoneWidth: 36, zoneHeight: 18 }]) {
-    assert.equal(matchDuration(defaultContent(), size), 600 * 20);
+  const previous = contentById('content-18');
+  const current = defaultContent();
+  for (const [size, minutes] of Object.entries({ '12x6': 6, '24x12': 9, '36x18': 12 })) {
+    assert.equal(matchDuration(previous, size), 600 * 20);
+    assert.equal(matchDuration(current, size), minutes * 60 * 20);
   }
 
   // A match created at a stated size carries that size's timeLimit, snapshot duration, and presentation.durationTicks.

@@ -23,6 +23,7 @@ function contentB() {
   c.roster.contestants = ['Ada', 'Bo', 'Cy'];
   c.roster.gladiators = [{ name: 'ONE', kit: 'warden' }, { name: 'TWO', kit: 'specter' }];
   c.durationTicks = 3000;
+  delete c.durationTicksBySize;
   return c;
 }
 function contentA() {
@@ -31,6 +32,7 @@ function contentA() {
   c.weapons.pistol.name = 'Blaster'; c.weapons.pistol.ammo = 11; c.weapons.rifle.name = 'Longarm'; c.weapons.rifle.ammo = 33;
   c.kits.warden.name = 'Sentinel'; c.kits.warden.skill = 'Quake'; c.kits.specter.name = 'Wraith'; c.kits.specter.skill = 'Echo';
   c.durationTicks = 9000;
+  delete c.durationTicksBySize;
   return c;
 }
 // A recording of content A whose frames state their own duration, which must beat A's descriptor.
