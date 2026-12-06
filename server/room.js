@@ -148,7 +148,7 @@ export function createRoom({
     // The host mints a room's identity (room-service.js, #1187); a room never invents its own.
     if (typeof id !== 'string' || !id || typeof ownerKey !== 'string' || !ownerKey) throw new Error('a room is created with its id and owner key');
     if (state) throw new Error('Room already created');
-    const lobby = createLobby(content);
+    const lobby = createLobby(content, size);
     state = {
       id,
       ownerKey,

@@ -338,7 +338,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       speed: f.speed ?? 1, traction: f.traction ?? 1, braking: f.braking ?? 1, drag: f.drag ?? null }));
 
   return {
-    setup: { seed: s.seed, timeLimit: s.content.durationTicks, state, bodies, motorSurfaces,
+    setup: { seed: s.seed, timeLimit: s.timeLimit, state, bodies, motorSurfaces,
       hazardAreas: s.map.hazards.map(h => [h.x, h.y, h.w, h.h]),
       hazardWall: { mapWidth: s.map.width, graceTicks: s.content.hazardGraceTicks },
       // Actors and spots lie inside the map's box (the old collision test's first condition).

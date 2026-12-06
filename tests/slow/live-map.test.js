@@ -38,7 +38,7 @@ test('combat-neutralized bots fill every extraction slot on representative live 
         else player.shield = 1000000;
       }
       // The match ends at its declared duration however play goes, so a stalled one fails here.
-      const limit = game.content.durationTicks;
+      const limit = game.timeLimit;
       for (let i = 0; i <= limit && game.phase === 'live'; i++) step(game);
       assert.notEqual(game.phase, 'live', `seed ${seed}: the match ended within its ${limit}-tick duration`);
       // What the match did, as of its last tick; the game itself is the arrangement it started from.

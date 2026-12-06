@@ -1,4 +1,4 @@
-import type { MatchContent } from '../types.ts';
+import type { MapSize, MatchContent, Tick } from '../types.ts';
 import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } from './item-catalogue.ts';
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
@@ -202,4 +202,19 @@ export function contentById(id: string): MatchContent {
 /** A match's own copy of the shipped default content. */
 export function defaultContent(): MatchContent {
   return contentById(CONTENT_ID);
+}
+
+export type MapSizeInput = MapSize | { zoneWidth: number; zoneHeight: number };
+
+/** Resolve the authored live map size key (`12x6`, `24x12`, `36x18`) from a size label or zone counts. */
+export function mapSizeKey(size?: MapSizeInput): MapSize | undefined {
+  if (!size) return undefined;
+  const key = typeof size === 'string' ? size : `${size.zoneWidth}x${size.zoneHeight}`;
+  return key === '12x6' || key === '24x12' || key === '36x18' ? key : undefined;
+}
+
+/** Match duration in ticks for a given map size, falling back to `content.durationTicks` (#1626). */
+export function matchDuration(content: Pick<MatchContent, 'durationTicks' | 'durationTicksBySize'>, size?: MapSizeInput): Tick {
+  const key = mapSizeKey(size);
+  return (key ? content.durationTicksBySize?.[key] : undefined) ?? content.durationTicks;
 }

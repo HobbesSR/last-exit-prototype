@@ -1,4 +1,5 @@
 import { createGameRecord } from './state.ts';
+import type { MapSizeInput } from './content.ts';
 import { prepareMovementGeometry } from '../movement.ts';
 import { prepareSightIndex } from '../sight.ts';
 import { initCoreSight } from '../sight-core.ts';
@@ -23,13 +24,13 @@ export const ordered = (s: Game) => [...s.players].sort((a, b) => compare(a.id, 
  * edits (27.2 "Test API").
  * `yieldControl` is for private preparation of a caller-owned map; the caller must
  * not publish or mutate that map while construction is pending. It never runs in a tick. */
-export async function createGame(seed: number, map: GameMap, content?: MatchContent, yieldControl?: () => Promise<void>): Promise<Game> {
+export async function createGame(seed: number, map: GameMap, content?: MatchContent, yieldControl?: () => Promise<void>, size?: MapSizeInput, timeLimit?: number): Promise<Game> {
   // Preparation is private until the factory resolves. Only the server supplies
   // event-loop yields; shared/browser callers retain the ordinary construction path.
   if (yieldControl) { await prepareMovementGeometry(map, yieldControl); await prepareSightIndex(map, yieldControl); }
   const sight = await initCoreSight();
   const itemAllocator = await initItemAllocation();
-  const s = createGameRecord(seed, map, content, sight, itemAllocator);
+  const s = createGameRecord(seed, map, content, sight, itemAllocator, size, timeLimit);
   attachSight(s, sight);
   if (yieldControl) await yieldControl();
   // The core's collision upload, sight index and gate set, which the match's opening placement and its ticks query:

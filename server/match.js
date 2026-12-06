@@ -104,16 +104,16 @@ const nowhere = () => ({ spawns: [], stations: [], items: [], exit: { x: 0, y: 0
  * The seats of a room whose map is still being generated (#258): the same roster the match will have,
  * from the same content, with no simulation behind it. The room hands its commands to the match's `seat`.
  */
-export function createLobby(content = defaultContent()) {
+export function createLobby(content = defaultContent(), size) {
   // Described once, from the content the match will be pinned to, for every welcome and the recording (22.7).
-  return { content, presentation: describeContent(content), ...seatsOf(createGameRecord(0, nowhere(), content)) };
+  return { content, presentation: describeContent(content, size), ...seatsOf(createGameRecord(0, nowhere(), content)) };
 }
 
 // The application's only mutable access to simulation. Returned frames/commands are detached.
 // `map` is the same seed and size already generated elsewhere (the room service's worker, #253).
 // `wireKey` keys the match's outward IDs (#1164, 24.4): drawn by the server's composition root, never
 // recorded, logged or sent. Without one the outward IDs are the internal ones.
-export async function createMatch(seed, size, map, content = defaultContent(), { wireKey = null, archivedGraph } = {}) {
+export async function createMatch(seed, size, map, content = defaultContent(), { wireKey = null, archivedGraph, timeLimit } = {}) {
   const wire = wireIds(wireKey);
   map ??= generateLiveMap(seed, content, size);
   // Match setup replaces authored loot labels and splits weapon magazines before publication.
@@ -121,7 +121,7 @@ export async function createMatch(seed, size, map, content = defaultContent(), {
   const navigation = await prepareRuntimeNavigation(map, archivedGraph);
   let game;
   try {
-    game = await createGame(seed, map, content, () => preparationPause());
+    game = await createGame(seed, map, content, () => preparationPause(), size, timeLimit);
     const payloads = await prepareMapPayload(game.map, () => preparationPause());
     // Publish the initial list during private preparation, ahead of its first
     // outward frame, so building its cells leaves no loose-record migration.
@@ -190,7 +190,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     get phase() { return game.phase; },
     get seed() { return game.seed; },
     get contentId() { return game.content.id; },
-    presentation: describeContent(game.content),
+    presentation: Object.freeze({ ...describeContent(game.content), durationTicks: game.timeLimit }),
     ...seats,
     recordingSchema: TICK_RECORDING_SCHEMA,
     botPlannerVersion: BOT_PLANNER_VERSION,

@@ -42,7 +42,7 @@ export async function playsToItsEnd(size, serviceOptions = {}) {
     h.service.disconnect(owner.session);
     assert.ok(room.game.players.every(player => player.bot), 'every seat is played by a bot');
     // Each wake is one tick, and the match ends at its declared duration however play goes.
-    const limit = room.content.durationTicks;
+    const limit = room.game.timeLimit;
     for (let i = 0; i <= limit && !room.finished; i++) h.wake(TICK_MS);
     assert.equal(room.finished, true, `the match ended within its ${limit}-tick duration`);
     assert.equal(outOfOrder, null, 'every tick was recorded once, in order');

@@ -398,3 +398,16 @@ test('a graphless replay restores the opening seats and measurements and reports
   const badFrame = { ...start, state: { ...start.state, hazardX: start.state.hazardX + 1 } };
   await assert.rejects(reconstructReplayStart({ ...archive, frames: [badFrame] }), /opening frame differs at hazardX/);
 });
+
+test('reconstructReplayStart keeps an archive with a non-default duration (#1626)', async t => {
+  const { archive } = await openingArchive(t);
+  const sizedArchive = {
+    ...archive,
+    frames: [{ ...archive.frames[0], state: { ...archive.frames[0].state, duration: 7200 } }, ...archive.frames.slice(1)],
+  };
+  const rebuilt = await reconstructReplayStart(sizedArchive);
+  t.after(() => rebuilt.dispose());
+  assert.equal(rebuilt.diagnosticState.timeLimit, 7200);
+  assert.equal(rebuilt.snapshot().duration, 7200);
+  assert.equal(rebuilt.presentation.durationTicks, 7200);
+});

@@ -310,7 +310,7 @@ export class TickFrames {
     const drawn = (slot: number) => this.#records.has(`actor:${this.ctx.ids.actorAtSlot[slot]}`);
     const players = records.players.map((p, i) => ({ ...(drawn(i) ? omitBodyPose(p) : p), playerIdx: i as PlayerIdx }));
     const stage = this.#stage;
-    const frame = { version: s.version, duration: s.content.durationTicks, tick: this.#tick,
+    const frame = { version: s.version, duration: s.timeLimit, tick: this.#tick,
       phase: this.#phase, hazardX: this.#hazardX, slots: this.#slots, exitSlots: this.#exitSlots, serial: stage.serial, players, items, gates: this.#publishedGates(),
       traps: records.traps, projectiles: records.projectiles, effects: stage.effects.map(e => ({ ...e })) as Effect[],
       events: structuredClone(stage.events) as GameEvent[], ...(this.#blood.length ? { blood: this.#blood } : {}),

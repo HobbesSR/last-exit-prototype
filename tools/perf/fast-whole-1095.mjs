@@ -59,7 +59,7 @@ async function measure(size) {
     h.joined(room, { mode: 'spectator', ownerKey: room.ownerKey });
     h.service.disconnect(owner.session);
     const windows = new Map(), previous = new Map(), slow = new Map();
-    const limit = Math.min(room.content.durationTicks, tickLimit);
+    const limit = Math.min(room.game.timeLimit, tickLimit);
     for (; ticks < limit && !room.finished; ticks++) {
       h.wake(TICK_MS);
       const frame = room.match.snapshot();
