@@ -73,7 +73,8 @@ use std::slice;
 /// 90: blood flight duration, landing range and arc in setup tuning (#1566).
 /// 91: the hazard wall carries its own close tick in match setup (#1627).
 /// 92: `CombatRules.death_blood` in setup tuning (#1621).
-pub const ADAPTER_VERSION: u32 = 92;
+/// 93: `Settings.blood_search` in bot setup (#1633).
+pub const ADAPTER_VERSION: u32 = 93;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

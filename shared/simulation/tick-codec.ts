@@ -419,7 +419,7 @@ export interface MatchSetup {
   /** The world box actors and spots must lie in: `min x, min y, max x, max y`. */
   bounds: [number, number, number, number] | null;
   entryX?: number;
-  bots?: { hearing: boolean; hunting: number; portals: boolean; selectableTransit: boolean;
+  bots?: { hearing: boolean; hunting: number; portals: boolean; selectableTransit: boolean; bloodSearch?: boolean;
     roster: readonly (BotLabel & { actor: number; inventory: boolean })[] };
   tuning: Tuning;
   /**
@@ -835,6 +835,7 @@ export function encodeSetup(setup: MatchSetup): Float64Array {
   w.u32(bots?.hunting ?? 0);
   w.flag(bots?.portals ?? false);
   w.flag(bots?.selectableTransit ?? false);
+  w.flag(bots?.bloodSearch ?? false);
   w.u32(bots?.roster.length ?? 0);
   for (const row of bots?.roster ?? []) {
     w.raw(row.actor); w.flag(row.opportunistic); w.flag(row.inventory); w.u32(row.rank);
@@ -1309,7 +1310,7 @@ export function decodeBotRoutes(words: ArrayLike<number>) {
 
 const BOT_GOAL_KINDS = [
   'none', 'channel', 'nearest', 'lead', 'trail', 'sweep', 'transit',
-  'exit', 'battery', 'charger', 'loot_item', 'loot_container', 'explore', 'stay',
+  'exit', 'battery', 'charger', 'loot_item', 'loot_container', 'explore', 'stay', 'search',
 ] as const;
 const ROUTE_STATUS_NAMES = [
   'none', 'complete', 'speculative', 'no_known_route', 'invalid_endpoint', 'budget_exhausted',

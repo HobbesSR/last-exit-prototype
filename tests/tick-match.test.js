@@ -516,28 +516,31 @@ test('content-bleed-2 lowers bleed share to 0.15 with fixed floor 2 while keepin
   } finally { match?.dispose(); disposePhysics(s); }
 });
 
-test('content-death-blood-1 throws a radial burst of blood on elimination while content-18 throws none (#1621)', async () => {
+test('both opt-in content sets throw a radial elimination burst (#1621, #1633)', async () => {
   const base = contentById('content-18');
-  const next = contentById('content-death-blood-1');
   assert.equal(Boolean(base.deathBlood), false);
-  assert.equal(next.deathBlood, true);
-  const { map } = arena({ cols: 6, rows: 4, seed: 11, spawns: [{ x: 500, y: 300 }], hunterSpawns: [{ x: 530, y: 300 }] });
-  const s = await createGame(11, map, { ...structuredClone(next), roster: { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'warden' }] } });
-  let match;
-  try {
-    const [c0, g] = s.players;
-    Object.assign(c0, { x: 500, y: 300, hp: 1, bot: false });
-    Object.assign(g, { x: 530, y: 300, bot: false });
-    const { setup, ids } = matchSetup(s);
-    assert.ok(setup.tuning.rules.deathBlood);
-    assert.equal(setup.tuning.rules.deathBlood.count, 8);
-    match = new TickMatch(s, setup, ids);
-    const striker = ids.actorOfPlayer.get(g.id);
-    const command = { type: 'command', command: { actor: striker, source: 'player', tick: 1, seq: 1, input: { ...emptyInput(), attack: true, aim: Math.PI } } };
-    assert.deepEqual(match.submit(1, [command]), [true]);
-    const tick = match.step();
-    const state = match.snapshot().state;
-    assert.equal(state.blood?.length, 8);
-    assert.ok(tick.changes.events.some(e => e.fact.kind === 'eliminated'));
-  } finally { match?.dispose(); disposePhysics(s); }
+  assert.equal(Boolean(base.bloodSearch), false);
+  for (const [id, bloodSearch] of [['content-death-blood-1', false], ['content-blood-search-1', true]]) {
+    const content = contentById(id);
+    const { map } = arena({ cols: 6, rows: 4, seed: 11, spawns: [{ x: 500, y: 300 }], hunterSpawns: [{ x: 530, y: 300 }] });
+    const s = await createGame(11, map, { ...structuredClone(content), roster: { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'warden' }] } });
+    let match;
+    try {
+      const [c0, g] = s.players;
+      Object.assign(c0, { x: 500, y: 300, hp: 1, bot: false });
+      Object.assign(g, { x: 530, y: 300, bot: false });
+      const { setup, ids } = matchSetup(s);
+      assert.ok(setup.tuning.rules.deathBlood, id);
+      assert.equal(setup.tuning.rules.deathBlood.count, 8, id);
+      assert.equal(setup.bots.bloodSearch, bloodSearch, id);
+      match = new TickMatch(s, setup, ids);
+      const striker = ids.actorOfPlayer.get(g.id);
+      const command = { type: 'command', command: { actor: striker, source: 'player', tick: 1, seq: 1, input: { ...emptyInput(), attack: true, aim: Math.PI } } };
+      assert.deepEqual(match.submit(1, [command]), [true], id);
+      const tick = match.step();
+      const state = match.snapshot().state;
+      assert.equal(state.blood?.length, 8, id);
+      assert.ok(tick.changes.events.some(e => e.fact.kind === 'eliminated'), id);
+    } finally { match?.dispose(); disposePhysics(s); }
+  }
 });

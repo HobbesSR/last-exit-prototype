@@ -355,6 +355,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       bots: { hearing: s.content.hearingResponse === 'temperament',
         hunting: s.content.hunting === 'front' ? 2 : s.content.hunting === 'sweep' ? 1 : 0,
         portals: s.content.hunterPlanning === 'portals', selectableTransit: s.content.transit === 'selectable',
+        bloodSearch: s.content.bloodSearch ?? false,
         roster: s.players.map(p => ({ actor: actorOfPlayer.get(p.id)!,
           ...botLabel(playerOfActor.values(), p.id), inventory: p.inventory !== undefined })) },
       tuning: tuningOf(s), known: knownOf(s, actorOfPlayer, gateIndex) },

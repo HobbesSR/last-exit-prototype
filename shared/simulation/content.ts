@@ -201,6 +201,7 @@ SHIPPED['content-bleed-2'] = {
 };
 // Opt-in death blood fountain (#1621, batched for #1625).
 SHIPPED['content-death-blood-1'] = { ...SHIPPED['content-18']!, id: 'content-death-blood-1', deathBlood: true };
+SHIPPED['content-blood-search-1'] = { ...SHIPPED['content-death-blood-1']!, id: 'content-blood-search-1', bloodSearch: true };
 // Opt-in match and wall schedule by map size (#1613, batched for #1625).
 SHIPPED['content-match-timing-1'] = {
   ...SHIPPED['content-18']!,
