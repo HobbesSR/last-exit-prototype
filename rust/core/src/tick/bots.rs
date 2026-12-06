@@ -53,6 +53,7 @@ pub(super) struct Planner {
     lexical: Vec<ActorId>,
     actors: BTreeMap<ActorId, Bot>,
     hunting: hunting::Front,
+    trace_tick: Tick,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -92,6 +93,7 @@ pub struct BotTrace {
     pub flee: bool,
     pub interacting: bool,
     pub has_plan: bool,
+    pub route_cleared: bool,
     pub movement: Point,
 }
 
@@ -135,6 +137,7 @@ impl Planner {
         self.actors.iter().filter_map(|(&id, bot)| {
             bot.trace
                 .as_ref()
+                .filter(|trace| trace.tick == self.trace_tick)
                 .map(|trace| (id, trace, &bot.route.route[..]))
         })
     }
@@ -142,6 +145,9 @@ impl Planner {
     pub fn clear_route(&mut self, id: ActorId) {
         if let Some(bot) = self.actors.get_mut(&id) {
             bot.route.clear_route();
+            if let Some(trace) = &mut bot.trace {
+                trace.route_cleared = true;
+            }
         }
     }
 
@@ -425,6 +431,7 @@ pub(super) fn collect(
     inbound: &[Inbound],
 ) -> Vec<Command> {
     let mut planner = std::mem::take(&mut game.bots);
+    planner.trace_tick = game.tick;
     let mut controllers = BTreeMap::new();
     let mut submitted = BTreeSet::new();
     for row in inbound {
@@ -626,6 +633,7 @@ fn intent(
             flee: false,
             interacting: false,
             has_plan: bot.route.has_plan(),
+            route_cleared: false,
             movement: [0.0, 0.0],
         });
         return input;
@@ -1001,6 +1009,7 @@ fn intent(
             flee: fled,
             interacting: true,
             has_plan: bot.route.has_plan(),
+            route_cleared: false,
             movement: input.movement,
         });
         return input;
@@ -1098,6 +1107,7 @@ fn intent(
         flee: fled,
         interacting: input.interact,
         has_plan: bot.route.has_plan(),
+        route_cleared: false,
         movement: input.movement,
     });
     input

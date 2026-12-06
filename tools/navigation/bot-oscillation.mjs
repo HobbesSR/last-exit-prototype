@@ -9,14 +9,14 @@
 //   node tools/navigation/bot-oscillation.mjs --replay=FILE [--out=FILE] [--log=FILE]
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { generateLiveMap, liveZoneSize } from '../../map/live.ts';
 import { contentById, defaultContent } from '../../shared/simulation/content.ts';
 import { prebuiltTiles } from '../../shared/simulation/bot-routes.ts';
 import { adoptPackedTiles } from '../../shared/free-space.ts';
 import { createMatch } from '../../server/match.js';
-import { reconstructReplayStart, renamedReplayCommands } from '../../server/replay-start.js';
-import { AMMO_NAMES_SCHEMA } from '../../shared/recording.ts';
+import { verifyBotCommands } from '../../server/replay-verify.js';
 import { readRecording } from '../../shared/recording-format.ts';
 import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 
@@ -145,34 +145,76 @@ function detectWindowOscillation(samples, stats) {
   return { pathLength, net, span, reversals };
 }
 
-function classifyEpisode(records) {
+export function classifyEpisode(records) {
   let targetFlips = 0;
+  let targetRevisits = 0;
   let routeReplansSameTarget = 0;
+  let routeDirectionFlips = 0;
+  let legRevisits = 0;
   let steeringFlips = 0;
   let fleeTicks = 0;
   let blockedRetreatTicks = 0;
   let nearClosedGateTicks = 0;
   const distinctGoals = new Set();
   const targetClusters = [];
+  const seenTargetStates = new Set();
+  const seenLegsSameTarget = new Set();
 
-  let prevGoalKey = null;
+  let prevGoalState = null;
   let prevTarget = null;
   let prevRouteGen = null;
+  let prevRouteHeading = null;
+  let prevLegKey = null;
   let prevSteerAngle = null;
+
+  const angleDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const clusterIndex = (clusters, pt) => {
+    let idx = clusters.findIndex(c => dist(c, pt) < 30);
+    if (idx < 0) {
+      idx = clusters.length;
+      clusters.push({ x: pt.x, y: pt.y });
+    }
+    return idx;
+  };
 
   for (const r of records) {
     const t = r.trace;
     if (!t) continue;
     const goalKey = `${t.goalKind}:${t.goalId}`;
     distinctGoals.add(goalKey);
-    if (!targetClusters.some(c => dist(c, t.target) < 30)) {
-      targetClusters.push({ ...t.target });
+    const tCluster = clusterIndex(targetClusters, t.target);
+    const goalState = `${goalKey}@${tCluster}`;
+    const targetChanged = prevGoalState !== null && (goalKey !== prevGoalState.split('@')[0] || dist(prevTarget, t.target) > 30);
+    if (targetChanged) {
+      targetFlips++;
+      if (seenTargetStates.has(goalState)) targetRevisits++;
+      seenLegsSameTarget.clear();
+      prevRouteHeading = null;
+      prevLegKey = null;
     }
-    const targetChanged = prevGoalKey !== null && (goalKey !== prevGoalKey || dist(prevTarget, t.target) > 30);
-    if (targetChanged) targetFlips++;
-    if (prevRouteGen !== null && !targetChanged && t.routeGen !== prevRouteGen) {
-      routeReplansSameTarget++;
+    seenTargetStates.add(goalState);
+
+    // Measure actual route/leg direction changes while target is steady.
+    const routeGoal = t.route.length > 0 ? t.route[0] : t.leg;
+    const rdx = routeGoal.x - t.pos.x;
+    const rdy = routeGoal.y - t.pos.y;
+    const routeHeading = Math.hypot(rdx, rdy) > 1e-3 ? Math.atan2(rdy, rdx) : null;
+    const legKey = `${Math.round(t.leg.x / 30)},${Math.round(t.leg.y / 30)}`;
+    if (!targetChanged && prevRouteGen !== null) {
+      const replanned = t.routeGen !== prevRouteGen;
+      const legChanged = prevLegKey !== null && legKey !== prevLegKey;
+      if (replanned) routeReplansSameTarget++;
+      if ((replanned || legChanged) && routeHeading !== null && prevRouteHeading !== null) {
+        if (angleDiff(routeHeading, prevRouteHeading) > Math.PI / 3) {
+          routeDirectionFlips++;
+        }
+      }
+      if (legChanged && seenLegsSameTarget.has(legKey)) legRevisits++;
     }
+    seenLegsSameTarget.add(legKey);
+    if (routeHeading !== null) prevRouteHeading = routeHeading;
+    prevLegKey = legKey;
+
     if (t.flee) fleeTicks++;
     if (t.blockedRetreat) blockedRetreatTicks++;
     if (r.nearClosedGates.length > 0) nearClosedGateTicks++;
@@ -181,30 +223,32 @@ function classifyEpisode(records) {
     const sdy = t.steered.y - t.pos.y;
     if (Math.hypot(sdx, sdy) > 1e-3) {
       const angle = Math.atan2(sdy, sdx);
-      if (prevSteerAngle !== null) {
-        const diff = Math.abs(Math.atan2(Math.sin(angle - prevSteerAngle), Math.cos(angle - prevSteerAngle)));
-        if (diff > Math.PI * 0.65 && !targetChanged && t.routeGen === prevRouteGen) {
+      if (prevSteerAngle !== null && !targetChanged && t.routeGen === prevRouteGen) {
+        if (angleDiff(angle, prevSteerAngle) > Math.PI * 0.65) {
           steeringFlips++;
         }
       }
       prevSteerAngle = angle;
     }
 
-    prevGoalKey = goalKey;
+    prevGoalState = goalState;
     prevTarget = t.target;
     prevRouteGen = t.routeGen;
   }
 
   let primary = 'collision-or-stuck';
-  if (targetFlips >= 2) primary = 'target-flipping';
-  else if (routeReplansSameTarget >= 2) primary = 'route-flipping';
+  if (targetRevisits >= 1 && targetFlips >= 2) primary = 'target-flipping';
+  else if (routeDirectionFlips >= 2 || (legRevisits >= 1 && routeDirectionFlips >= 1)) primary = 'route-flipping';
   else if (fleeTicks > records.length * 0.2 || blockedRetreatTicks > 0 || steeringFlips >= 2) primary = 'steering-or-flee';
   else if (nearClosedGateTicks > records.length * 0.2) primary = 'door-or-gate';
 
   return {
     primary,
     targetFlips,
+    targetRevisits,
     routeReplansSameTarget,
+    routeDirectionFlips,
+    legRevisits,
     steeringFlips,
     fleeTicks,
     blockedRetreatTicks,
@@ -283,6 +327,11 @@ class MatchTracker {
             records: [...state.window],
           };
         } else {
+          for (const w of state.window) {
+            if (w.tick > state.activeEpisode.endTick && w.tick < sample.tick) {
+              state.activeEpisode.records.push(w);
+            }
+          }
           state.activeEpisode.endTick = frame.tick;
           state.activeEpisode.maxReversals = Math.max(state.activeEpisode.maxReversals, osc.reversals);
           state.activeEpisode.maxSpan = Math.max(state.activeEpisode.maxSpan, osc.span);
@@ -350,24 +399,13 @@ function formatEpisode(ep, index) {
 
 async function analyzeReplay(filePath) {
   const archive = loadReplayArchive(filePath);
-  const match = await reconstructReplayStart(archive);
   const gatePositions = (archive.map?.gates ?? []).map((g, i) => ({ id: g.id ?? i, x: g.x, y: g.y }));
   const tracker = new MatchTracker(`replay:${path.basename(filePath)}`, gatePositions);
-  try {
-    const { frames } = archive;
-    let ticks = 0;
-    for (let i = 1; i < frames.length && ticks < MAX_TICKS; i++) {
-      const frame = frames[i];
-      if (frame?.botCommandDigest === undefined && frame?.state?.tick === ticks && i === frames.length - 1) break;
-      const commands = archive.schema < AMMO_NAMES_SCHEMA ? renamedReplayCommands(frame.commands) : frame.commands;
-      if (!match.replay(commands)) break;
-      tracker.recordTick(match.frame(), match.botTraces());
-      ticks++;
-    }
-    return { matches: 1, ticks, episodes: tracker.finish() };
-  } finally {
-    match.dispose();
-  }
+  const { ticks } = await verifyBotCommands(archive, {
+    maxTicks: MAX_TICKS,
+    onTick: match => tracker.recordTick(match.frame(), match.botTraces()),
+  });
+  return { matches: 1, ticks, episodes: tracker.finish() };
 }
 
 async function analyzeSweep(sizesSpec, contentId) {
@@ -418,42 +456,44 @@ function summarize(episodes) {
   return { total: episodes.length, byRole, byClass };
 }
 
-const lock = await acquireMachineLock('bench', { mode: 'shared' });
-try {
-  const result = REPLAY_PATH
-    ? await analyzeReplay(REPLAY_PATH)
-    : await analyzeSweep(SIZES_SPEC, CONTENT_ID);
-  const summary = summarize(result.episodes);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const lock = await acquireMachineLock('bench', { mode: 'shared' });
+  try {
+    const result = REPLAY_PATH
+      ? await analyzeReplay(REPLAY_PATH)
+      : await analyzeSweep(SIZES_SPEC, CONTENT_ID);
+    const summary = summarize(result.episodes);
 
-  console.log(`Bot oscillation diagnostic: ${result.matches} match(es), ${result.ticks} total ticks`);
-  console.log(`Found ${summary.total} oscillation episode(s): contestants=${summary.byRole.contestant}, hunters=${summary.byRole.gladiator}`);
-  console.log(`By class: ${JSON.stringify(summary.byClass)}`);
+    console.log(`Bot oscillation diagnostic: ${result.matches} match(es), ${result.ticks} total ticks`);
+    console.log(`Found ${summary.total} oscillation episode(s): contestants=${summary.byRole.contestant}, hunters=${summary.byRole.gladiator}`);
+    console.log(`By class: ${JSON.stringify(summary.byClass)}`);
 
-  if (LOG_FILE) {
-    mkdirSync(path.dirname(LOG_FILE), { recursive: true });
-    const logText = [
-      `Bot oscillation diagnostic: ${result.matches} match(es), ${result.ticks} total ticks`,
-      `Summary: ${JSON.stringify(summary)}`,
-      '',
-      ...result.episodes.map((ep, i) => formatEpisode(ep, i)),
-    ].join('\n\n') + '\n';
-    writeFileSync(LOG_FILE, logText);
-    console.log(`Wrote full trace log to ${LOG_FILE}`);
-  }
+    if (LOG_FILE) {
+      mkdirSync(path.dirname(LOG_FILE), { recursive: true });
+      const logText = [
+        `Bot oscillation diagnostic: ${result.matches} match(es), ${result.ticks} total ticks`,
+        `Summary: ${JSON.stringify(summary)}`,
+        '',
+        ...result.episodes.map((ep, i) => formatEpisode(ep, i)),
+      ].join('\n\n') + '\n';
+      writeFileSync(LOG_FILE, logText);
+      console.log(`Wrote full trace log to ${LOG_FILE}`);
+    }
 
-  if (OUT_FILE) {
-    mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-    writeFileSync(OUT_FILE, JSON.stringify({ ...result, summary }, null, 2) + '\n');
-    console.log(`Wrote JSON report to ${OUT_FILE}`);
-  }
+    if (OUT_FILE) {
+      mkdirSync(path.dirname(OUT_FILE), { recursive: true });
+      writeFileSync(OUT_FILE, JSON.stringify({ ...result, summary }, null, 2) + '\n');
+      console.log(`Wrote JSON report to ${OUT_FILE}`);
+    }
 
-  const toShow = result.episodes.slice(0, MAX_STDOUT_CASES);
-  for (let i = 0; i < toShow.length; i++) {
-    console.log('\n' + formatEpisode(toShow[i], i));
+    const toShow = result.episodes.slice(0, MAX_STDOUT_CASES);
+    for (let i = 0; i < toShow.length; i++) {
+      console.log('\n' + formatEpisode(toShow[i], i));
+    }
+    if (result.episodes.length > toShow.length) {
+      console.log(`\n... ${result.episodes.length - toShow.length} more episode(s) omitted from stdout (use --log=FILE or --max-cases=N)`);
+    }
+  } finally {
+    lock.release();
   }
-  if (result.episodes.length > toShow.length) {
-    console.log(`\n... ${result.episodes.length - toShow.length} more episode(s) omitted from stdout (use --log=FILE or --max-cases=N)`);
-  }
-} finally {
-  lock.release();
 }

@@ -16,13 +16,13 @@ const recorded = value => JSON.parse(JSON.stringify(value));
  * commands depend on complete history. `labels: false` replays seat relabels without their bot label ranks: a witness
  * only, which a recording whose bots decided by a label must fail (`tools/bot-label-witness.mjs`).
  */
-export async function verifyBotCommands(archive, { labels = true } = {}) {
+export async function verifyBotCommands(archive, { labels = true, maxTicks = Infinity, onTick } = {}) {
   if (archive?.recording?.complete === false) throw new RangeError('Replay history has missing frames');
   const match = await reconstructReplayStart(archive);
   try {
     const { frames } = archive;
     let tick = 0, ticks = 0;
-    for (let i = 1; i < frames.length; i++) {
+    for (let i = 1; i < frames.length && ticks < maxTicks; i++) {
       const frame = frames[i], at = frame?.state?.tick;
       // A finish or abandonment adds a last frame at the last tick without advancing; it has no digest.
       if (frame?.botCommandDigest === undefined && at === tick && i === frames.length - 1) break;
@@ -38,6 +38,7 @@ export async function verifyBotCommands(archive, { labels = true } = {}) {
         throw new RangeError(`Reconstructed replay bot commands differ at tick ${at}`);
       }
       tick = at; ticks++;
+      onTick?.(match, frame);
     }
     return { ticks };
   } finally {

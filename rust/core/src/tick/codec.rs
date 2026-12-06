@@ -3598,7 +3598,8 @@ impl LiveMatch {
             let flags = (trace.blocked_retreat as u8)
                 | ((trace.flee as u8) << 1)
                 | ((trace.interacting as u8) << 2)
-                | ((trace.has_plan as u8) << 3);
+                | ((trace.has_plan as u8) << 3)
+                | ((trace.route_cleared as u8) << 4);
             self.output.push(flags as f64);
             self.output.extend(trace.movement);
             self.output.size(points.len());

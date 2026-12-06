@@ -1332,6 +1332,7 @@ export interface BotTrace {
   flee: boolean;
   interacting: boolean;
   hasPlan: boolean;
+  routeCleared: boolean;
   movement: { x: number; y: number };
   route: { x: number; y: number }[];
 }
@@ -1371,6 +1372,7 @@ export function decodeBotTraces(words: ArrayLike<number>): BotTrace[] {
       flee: Boolean(flags & 2),
       interacting: Boolean(flags & 4),
       hasPlan: Boolean(flags & 8),
+      routeCleared: Boolean(flags & 16),
       movement,
       route,
     };
