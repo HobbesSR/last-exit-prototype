@@ -1272,9 +1272,7 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     assert_eq!(medkit.labels, ["d\u{e9}fense", "consumable"]);
     assert_eq!(
         items.iter().map(|(id, _)| id).collect::<Vec<_>>(),
-        [
-            "pistol", "rifle", "shotgun", "cell", "medkit", "bandage"
-        ]
+        ["pistol", "rifle", "shotgun", "cell", "medkit", "bandage"]
     );
     assert!(matches!(
         items.get("bandage").unwrap().tuning,
