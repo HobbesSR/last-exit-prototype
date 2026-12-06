@@ -5,7 +5,7 @@ import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '../equipment.ts';
 import { CONTESTANT_HP, DEFAULT_KIT, GLADIATOR_HP, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
 import { queueInput, queueSanitizedInput, resetInput } from './input.ts';
 import type { SanitizedInput } from './input.ts';
-import { defaultContent, matchDuration, type MapExtent } from './content.ts';
+import { defaultContent, matchDuration, type MapSizeInput } from './content.ts';
 import { clearRoute } from './geometry.ts';
 import { createDiscovery, attachDiscovery, discover } from '../discovery.ts';
 import { initializeItemInstances } from '../item-instances.ts';
@@ -24,7 +24,7 @@ import type { CoreSight } from '../sight-core.ts';
  * nothing discovered until a game steps (#1210).
  * `itemAllocator` binds core allocation before item normalization; bare records use synchronous setup.
  */
-export function createGameRecord(seed: number, map: GameMap, content = defaultContent(), sight?: CoreSight, itemAllocator?: ItemAllocator, size?: MapExtent): Game {
+export function createGameRecord(seed: number, map: GameMap, content = defaultContent(), sight?: CoreSight, itemAllocator?: ItemAllocator, size?: MapSizeInput, timeLimit?: number): Game {
   assertEnumKeys(content.weapons, WEAPONS, 'weapon');
   assertEnumKeys(content.kits, KITS, 'kit');
   const { items, traps } = map as unknown as GameMap<ItemId>, fieldOrder = Object.keys(map);
@@ -32,7 +32,7 @@ export function createGameRecord(seed: number, map: GameMap, content = defaultCo
   delete (map as Partial<GameMap>).items; delete (map as Partial<GameMap>).traps;
   const arena = map as unknown as MatchMap;
   mapFieldOrders.set(arena, fieldOrder);
-  const s: Game = { version: VERSION, content, timeLimit: matchDuration(content, size), seed, rng: seed || 1, tick: 0, phase: 'live', map: arena, items, traps, gates: arena.gates, players: [], projectiles: [], effects: [], events: [], slots: content.exitSlots * (arena.exits?.length ?? 1), hazardX: -80, serial: 0 };
+  const s: Game = { version: VERSION, content, timeLimit: timeLimit ?? matchDuration(content, size), seed, rng: seed || 1, tick: 0, phase: 'live', map: arena, items, traps, gates: arena.gates, players: [], projectiles: [], effects: [], events: [], slots: content.exitSlots * (arena.exits?.length ?? 1), hazardX: -80, serial: 0 };
   if (itemAllocator) s.itemAllocator = itemAllocator;
   // Identifier and iteration order are part of the recorded contract, so both are derived from the
   // roster's own order rather than from anything that could reorder independently of it.

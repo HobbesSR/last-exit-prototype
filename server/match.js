@@ -113,7 +113,7 @@ export function createLobby(content = defaultContent(), size) {
 // `map` is the same seed and size already generated elsewhere (the room service's worker, #253).
 // `wireKey` keys the match's outward IDs (#1164, 24.4): drawn by the server's composition root, never
 // recorded, logged or sent. Without one the outward IDs are the internal ones.
-export async function createMatch(seed, size, map, content = defaultContent(), { wireKey = null, archivedGraph } = {}) {
+export async function createMatch(seed, size, map, content = defaultContent(), { wireKey = null, archivedGraph, timeLimit } = {}) {
   const wire = wireIds(wireKey);
   map ??= generateLiveMap(seed, content, size);
   // Match setup replaces authored loot labels and splits weapon magazines before publication.
@@ -121,21 +121,21 @@ export async function createMatch(seed, size, map, content = defaultContent(), {
   const navigation = await prepareRuntimeNavigation(map, archivedGraph);
   let game;
   try {
-    game = await createGame(seed, map, content, () => preparationPause(), size);
+    game = await createGame(seed, map, content, () => preparationPause(), size, timeLimit);
     const payloads = await prepareMapPayload(game.map, () => preparationPause());
     // Publish the initial list during private preparation, ahead of its first
     // outward frame, so building its cells leaves no loose-record migration.
     const beforeGround = profiling() ? performance.now() : undefined;
     await prepareGroundItems(publishItems(game), () => preparationPause());
     if (beforeGround !== undefined) observe('prepare.ground', performance.now() - beforeGround);
-    return matchOf(game, payloads, wire, navigation, setupItems, size);
+    return matchOf(game, payloads, wire, navigation, setupItems, size, timeLimit !== undefined);
   } catch (error) {
     try { if (game) disposePhysics(game); } finally { navigation.release(); }
     throw error;
   }
 }
 
-function matchOf(game, payloads, wire, navigation, setupItems, size) {
+function matchOf(game, payloads, wire, navigation, setupItems, size, explicitDuration) {
   // Outward IDs for live payload items; recordings keep internal IDs (26).
   const outward = items => { const mapped = wireItemRecords(items, wire); if (mapped !== items) shareItemPublication(items, mapped); return mapped; };
   let live, spent = [], botWords = new Float64Array(), discontinuities = [], disposedFrame;
@@ -190,7 +190,9 @@ function matchOf(game, payloads, wire, navigation, setupItems, size) {
     get phase() { return game.phase; },
     get seed() { return game.seed; },
     get contentId() { return game.content.id; },
-    presentation: describeContent(game.content, size),
+    presentation: explicitDuration
+      ? Object.freeze({ ...describeContent(game.content, size), durationTicks: game.timeLimit })
+      : describeContent(game.content, size),
     ...seats,
     recordingSchema: TICK_RECORDING_SCHEMA,
     botPlannerVersion: BOT_PLANNER_VERSION,

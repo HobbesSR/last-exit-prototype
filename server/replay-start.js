@@ -84,7 +84,8 @@ export async function reconstructReplayStart(archive) {
     players: first.state.players.map(renamedPlayer),
   } : first.state;
   const expected = archive.schema < EXIT_SLOTS_SCHEMA ? exitSlotsOpening(renamed, map, content) : renamed;
-  const match = await createMatch(archive.seed, undefined, map, content, { archivedGraph: archive.setup.portalGraph });
+  const duration = Number.isSafeInteger(first.state.duration) && first.state.duration > 0 ? first.state.duration : undefined;
+  const match = await createMatch(archive.seed, undefined, map, content, { archivedGraph: archive.setup.portalGraph, timeLimit: duration });
   try {
     match.seat(commands.slice(0, -1));
     match.start({ measurements });

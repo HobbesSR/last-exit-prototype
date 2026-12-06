@@ -1,4 +1,4 @@
-import { contentById, matchDuration, type MapExtent } from './simulation/content.ts';
+import { contentById, matchDuration, type MapSizeInput } from './simulation/content.ts';
 import { assertEnumKeys, KITS, WEAPONS } from './enum-tables.ts';
 import type { ContentPresentation, MatchContent, RecordingPresentation } from './types.ts';
 
@@ -26,7 +26,7 @@ const copyGeometry = (geometry: NonNullable<ContentPresentation['actorGeometry']
 });
 
 /** Describe content for display in the declared vocabulary order. */
-export function describeContent(content: MatchContent, size?: MapExtent): ContentPresentation {
+export function describeContent(content: MatchContent, size?: MapSizeInput): ContentPresentation {
   assertEnumKeys(content.weapons, WEAPONS, 'weapon');
   assertEnumKeys(content.kits, KITS, 'kit');
   return freeze({
