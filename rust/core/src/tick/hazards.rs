@@ -18,24 +18,19 @@ pub(super) const TARGET_CONTEST: u64 = 0x7472_6170_0000_0000;
 pub(super) struct Wall {
     pub map_width: f64,
     pub grace_ticks: Tick,
+    pub close_tick: Tick,
 }
 
 pub(super) struct HazardMap {
     areas: Vec<[f64; 4]>,
     grid: Grid,
     wall: Option<Wall>,
-    duration: Tick,
 }
 
 impl HazardMap {
-    pub(super) fn new(areas: Vec<[f64; 4]>, wall: Option<Wall>, duration: Tick) -> Self {
+    pub(super) fn new(areas: Vec<[f64; 4]>, wall: Option<Wall>) -> Self {
         let grid = Grid::for_bounds(areas.iter().copied());
-        Self {
-            areas,
-            grid,
-            wall,
-            duration,
-        }
+        Self { areas, grid, wall }
     }
 
     pub(super) fn wall_at(&self, tick: Tick) -> Option<f64> {
@@ -43,11 +38,12 @@ impl HazardMap {
         if tick <= wall.grace_ticks {
             return Some(-80.0);
         }
-        let elapsed = f64::from(tick - wall.grace_ticks);
-        let running = f64::from(self.duration - wall.grace_ticks);
-        Some(js_round(
-            -80.0 + elapsed / running * (wall.map_width + 100.0),
-        ))
+        let progress = if tick >= wall.close_tick {
+            1.0
+        } else {
+            f64::from(tick - wall.grace_ticks) / f64::from(wall.close_tick - wall.grace_ticks)
+        };
+        Some(js_round(-80.0 + progress * (wall.map_width + 100.0)))
     }
 
     fn touches_area(&self, [x, y]: Point) -> bool {

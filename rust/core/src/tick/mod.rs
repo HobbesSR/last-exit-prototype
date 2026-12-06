@@ -408,10 +408,16 @@ impl Scenario {
         self
     }
 
-    pub fn hazard_wall(&mut self, map_width: f64, grace_ticks: Tick) -> &mut Self {
+    pub fn hazard_wall(
+        &mut self,
+        map_width: f64,
+        grace_ticks: Tick,
+        close_tick: Tick,
+    ) -> &mut Self {
         self.hazard_wall = Some(hazards::Wall {
             map_width,
             grace_ticks,
+            close_tick,
         });
         self
     }
@@ -476,7 +482,7 @@ impl Scenario {
                 Arc::new(GateSet::new(&[], &[0], &[], empty_grid)),
             )
         });
-        let hazard_map = hazards::HazardMap::new(self.hazard_areas, self.hazard_wall, time_limit);
+        let hazard_map = hazards::HazardMap::new(self.hazard_areas, self.hazard_wall);
         let memory = self
             .state
             .actors

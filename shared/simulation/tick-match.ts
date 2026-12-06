@@ -342,7 +342,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   return {
     setup: { seed: s.seed, timeLimit: s.timeLimit, state, bodies, motorSurfaces,
       hazardAreas: s.map.hazards.map(h => [h.x, h.y, h.w, h.h]),
-      hazardWall: { mapWidth: s.map.width, graceTicks: s.content.hazardGraceTicks },
+      hazardWall: { mapWidth: s.map.width, graceTicks: s.content.hazardGraceTicks, closeTick: s.timeLimit },
       // Actors and spots lie inside the map's box (the old collision test's first condition).
       bounds: [0, 0, s.map.width, s.map.height],
       entryX: s.map.entry?.x ?? 0,
