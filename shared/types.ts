@@ -262,6 +262,8 @@ export interface MatchContent {
   manualWeaponPickup?: boolean | undefined;
   /** An eliminated actor throws a radial burst of blood splatters around its body (#1621). Absent or false: none. */
   deathBlood?: boolean | undefined;
+  /** Gladiators remember and investigate seen blood, then search locally (#1633). */
+  bloodSearch?: boolean | undefined;
   /**
    * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool, which a contestant's unmodified maximum health
    * caps. Every `intervalTicks` the pool drains `share` of what is pending into health, never less than `floor` and never

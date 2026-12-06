@@ -934,7 +934,14 @@ fn death_blood_throws_a_radial_burst_when_enabled() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
     add_actor(&mut scenario, B, 32.0);
-    scenario.state.actors.get_mut(&A).unwrap().vitals.health.current = 1.0;
+    scenario
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .vitals
+        .health
+        .current = 1.0;
     scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
     keep_open(&mut scenario);
     let mut game = scenario.start(5, 40);
@@ -962,8 +969,8 @@ fn death_blood_throws_a_radial_burst_when_enabled() {
         assert!(drop.radius >= min_r && drop.radius <= max_r);
         let dx = drop.at[0] - drop.from[0];
         let dy = drop.at[1] - drop.from[1];
-        let dist = dx.hypot(dy);
-        assert!(dist >= 16.0 - 1e-6 && dist <= 56.0 + 1e-6, "{dist}");
+        let dist = crate::math::hypot(dx, dy);
+        assert!((16.0 - 1e-6..=56.0 + 1e-6).contains(&dist), "{dist}");
         let q = match (dx >= 0.0, dy >= 0.0) {
             (true, true) => 0,
             (false, true) => 1,
@@ -981,7 +988,14 @@ fn without_death_blood_elimination_throws_no_burst() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
     add_actor(&mut scenario, B, 32.0);
-    scenario.state.actors.get_mut(&A).unwrap().vitals.health.current = 1.0;
+    scenario
+        .state
+        .actors
+        .get_mut(&A)
+        .unwrap()
+        .vitals
+        .health
+        .current = 1.0;
     scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
     keep_open(&mut scenario);
     let mut game = scenario.start(5, 40);

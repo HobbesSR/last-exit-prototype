@@ -34,6 +34,7 @@ pub struct Settings {
     pub hunting: Hunting,
     pub portals: bool,
     pub selectable_transit: bool,
+    pub blood_search: bool,
     // Roster order, temperament, equipment availability, and lexical label rank.
     pub roster: Vec<(ActorId, bool, bool, usize)>,
 }
@@ -63,6 +64,7 @@ struct Bot {
     case_goal: Option<(ContainerId, Point)>,
     lead: Option<Lead>,
     trail: trails::Trail,
+    investigation: trails::Investigation,
     sweeping: hunting::Sweep,
 }
 
@@ -569,15 +571,23 @@ fn intent(
         None
     };
     // Heard gunfire and sight outrank a blood trail (B-07, Corey 2026-12-04).
-    let trail = if !contestant && nearest.is_none() && lead.is_none() {
+    let following_blood = !contestant && ctx.settings.blood_search;
+    let (blood, search) = if following_blood {
+        bot.investigation
+            .follow(ctx, id, index, pos, nearest.is_some() || lead.is_some())
+    } else {
+        (None, None)
+    };
+    let trail = if !following_blood && !contestant && nearest.is_none() && lead.is_none() {
         bot.trail.follow(ctx, id, index, pos)
     } else {
-        None
+        blood
     };
     let hunt = !contestant && ctx.settings.hunting != Hunting::None;
     let mut sweep = None;
     if hunt {
-        bot.sweeping.targeted = nearest.is_some() || lead.is_some() || trail.is_some();
+        bot.sweeping.targeted =
+            nearest.is_some() || lead.is_some() || trail.is_some() || search.is_some();
         front.update(ctx);
         if !bot.sweeping.targeted {
             sweep = hunting::target(ctx, front, id, pos, &mut bot.sweeping, peers, |at| {
@@ -592,6 +602,7 @@ fn intent(
             .map(|(_, at, _)| at)
             .or(lead)
             .or(trail)
+            .or(search)
             .or(sweep)
             .or_else(|| {
                 ctx.view
@@ -604,6 +615,7 @@ fn intent(
             .unwrap_or(target);
         if hunt
             && nearest.is_none()
+            && search.is_none()
             && let Some((from, to)) = hunting::transit(ctx, actor, pos, target)
         {
             target = from;
@@ -708,7 +720,10 @@ fn intent(
     }
     let mut input = equipment.input;
     let memory = ctx.memory.get(&id);
-    if let Some(nav) = ctx.navigation.filter(|_| nomination.is_none()) {
+    if let Some(nav) = ctx
+        .navigation
+        .filter(|_| nomination.is_none() && search.is_none())
+    {
         let leg = if !contestant && ctx.settings.portals {
             bot.route.leg_goal(nav, pos, target)
         } else {
@@ -751,7 +766,11 @@ fn intent(
                     lead.done = true;
                 }
                 if lead.is_none() && trail.is_some() {
-                    bot.trail.give_up();
+                    if following_blood {
+                        bot.investigation.give_up();
+                    } else {
+                        bot.trail.give_up();
+                    }
                 } else if lead.is_none() && sweep.is_some() {
                     bot.sweeping.give_up(tick);
                 }
@@ -772,8 +791,8 @@ fn intent(
         }
     }
     let direct = distance(pos, target) < 55.0 && ctx.line(pos, target);
-    let waypoint = if direct
-        && (case_goal.is_none() || ctx.swept_clear(Some(id), pos, target, clearance(id)))
+    let waypoint = if search.is_some()
+        || direct && (case_goal.is_none() || ctx.swept_clear(Some(id), pos, target, clearance(id)))
     {
         target
     } else {

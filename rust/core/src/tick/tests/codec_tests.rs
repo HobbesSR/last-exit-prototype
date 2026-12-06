@@ -1251,11 +1251,13 @@ fn sample_setup() -> Setup {
 
 #[test]
 fn setup_round_trips_and_keeps_motor_surface_order() {
-    let setup = sample_setup();
+    let mut setup = sample_setup();
+    setup.bots.blood_search = true;
     let words = setup.encode();
     let back = Setup::decode(&words).expect("a setup decodes");
     // Combat has no equality, so the re-encoding must be bit identical.
     assert_eq!(bits(&back.encode()), bits(&words));
+    assert!(back.bots.blood_search);
     assert_eq!(back.seed, 0x0000_0001_8000_0002);
     assert_eq!(back.state, setup.state);
     assert_eq!(back.bodies.len(), 4);
@@ -1360,8 +1362,14 @@ fn setup_rejects_invalid_death_blood() {
     let mut setup = sample_setup();
     let nominal = setup.combat.rules.death_blood.unwrap();
     for death in [
-        DeathBloodRules { count: 0, ..nominal },
-        DeathBloodRules { count: 65, ..nominal },
+        DeathBloodRules {
+            count: 0,
+            ..nominal
+        },
+        DeathBloodRules {
+            count: 65,
+            ..nominal
+        },
         DeathBloodRules {
             flight_ticks: 0,
             ..nominal
