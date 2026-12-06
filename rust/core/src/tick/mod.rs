@@ -670,11 +670,6 @@ impl Match {
             arrivals,
             departures,
         } = self.observe(&inbound);
-        for &(body, _) in &teleported {
-            if let BodyId::Actor(actor) = body {
-                self.bots.clear_route(actor);
-            }
-        }
         inbound.extend(generated.into_iter().map(Inbound::Command));
         let commands = self.commands(tick, &inbound);
         let mut writes = Intake::default();
@@ -792,6 +787,13 @@ impl Match {
         }
         discontinuities.sort_unstable();
         discontinuities.dedup();
+        for &marker in &discontinuities {
+            if let Discontinuity::Placed(BodyId::Actor(actor))
+            | Discontinuity::Warped(BodyId::Actor(actor)) = marker
+            {
+                self.bots.clear_route(actor);
+            }
+        }
         self.cues.publish(&changes.events);
         let discovery = self.discover(tick, &inbound);
         self.remember(&discovery);

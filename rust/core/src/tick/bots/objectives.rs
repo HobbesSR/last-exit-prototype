@@ -411,8 +411,9 @@ fn wants_manual_firearm(ctx: &Context<'_>, inventory: &Inventory, item: &GroundI
     item.dropped_by.is_none() || rounds > 0 || reloadable(ctx, inventory, equipment)
 }
 
-fn nearby_loot(pos: Point, at: Point) -> bool {
-    at[0] >= pos[0] - 60.0 && distance(pos, at) < 210.0
+fn nearby_loot(pos: Point, at: Point, retained: bool) -> bool {
+    let margin = if retained { 30.0 } else { 0.0 };
+    at[0] >= pos[0] - 60.0 - margin && distance(pos, at) < 210.0 + margin
 }
 
 pub(super) fn visible_upgrade(
@@ -442,8 +443,7 @@ pub(super) fn visible_upgrade(
     }
     let upgrade = upgrades::select_upgrade(inventory, upgrade_equipment, &ctx.rules.items)?;
     let at = item.position(ctx.bodies.position(BodyId::Item(id)))?;
-    if !nearby_loot(pos, at)
-        || at[0] <= ctx.wall() + 100.0
+    if at[0] <= ctx.wall() + 100.0
         || item.loot != seen.item.loot
         || (item.dropped_by == Some(actor) && ctx.view.tick < item.pickup_ready_at)
         || !ctx.visible_point(pos, at)
@@ -470,7 +470,7 @@ pub(super) fn visible_manual_firearm(
         .iter()
         .any(Option::is_none)
         && wants_manual_firearm(ctx, inventory, item)
-        && nearby_loot(pos, at)
+        && nearby_loot(pos, at, false)
         && at[0] > ctx.wall() + 100.0
         && seen.is_none_or(|seen| seen.is_some_and(|seen| item.loot == seen.item.loot))
         && !(item.dropped_by == Some(actor) && ctx.view.tick < item.pickup_ready_at)
@@ -579,6 +579,11 @@ pub(super) fn choose(
     if let Some(slot) = battery_drop_slot {
         equip.input.drop = Some(DropSlot::Slot(slot as u8));
     }
+    let previous_loot = match pursuit.goal {
+        Some(Goal::Loot(target)) => Some(target),
+        _ => None,
+    };
+    let in_loot_range = |target, at| nearby_loot(pos, at, previous_loot == Some(target));
     let loot = if item_rules.dedicated_tool_slot && pursuing_battery && free_slots <= 1 {
         None
     } else if actor.channel.is_none() && enemy.is_none_or(|d| d > 250.0) {
@@ -586,11 +591,13 @@ pub(super) fn choose(
             equip.inventory.slots[slot] = None;
         }
         let loose = items.iter().filter_map(|&(item_id, at, item)| {
-            if !nearby_loot(pos, at) || !allowed(item_id, at, &item) {
+            let target = LootTarget::Item(item_id);
+            if !in_loot_range(target, at) || !allowed(item_id, at, &item) {
                 return None;
             }
-            let (at, tier) =
-                visible_upgrade(ctx, id, pos, item_id).map_or((at, 0), |(at, tier, _)| (at, tier));
+            let (at, tier) = visible_upgrade(ctx, id, pos, item_id)
+                .filter(|&(at, _, _)| in_loot_range(target, at))
+                .map_or((at, 0), |(at, tier, _)| (at, tier));
             let wanted = if item_rules.manual_weapon_pickup
                 && matches!(
                     item.loot,
@@ -603,7 +610,7 @@ pub(super) fn choose(
             } else {
                 wants_loot(ctx, equip, item.loot)
             };
-            (tier > 0 || wanted).then_some((LootTarget::Item(item_id), at, tier, false))
+            (tier > 0 || wanted).then_some((target, at, tier, false))
         });
         let cases = memory
             .into_iter()
@@ -619,7 +626,7 @@ pub(super) fn choose(
                     }
                     ContainerKind::GunCase => free_slots > 0,
                 }) && case.at[0] > ctx.wall() + 100.0
-                    && nearby_loot(pos, case.at)
+                    && in_loot_range(target, case.at)
                     && pursuit
                         .ignored
                         .get(&target)
@@ -631,6 +638,7 @@ pub(super) fn choose(
             .min_by(|a, b| {
                 (b.2, b.3)
                     .cmp(&(a.2, a.3))
+                    .then_with(|| (Some(b.0) == previous_loot).cmp(&(Some(a.0) == previous_loot)))
                     .then_with(|| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
             })
             .map(|(target, at, _, _)| {
@@ -646,6 +654,7 @@ pub(super) fn choose(
     if let Some(objective) = objective {
         goal = objective;
     } else if let Some(memory) = memory
+        && loot.is_none()
         && !(charged && known(exit))
     {
         if let Some(lead) = lead {

@@ -32,6 +32,23 @@ Weights and costs are agent estimates unless the entry says otherwise. A mechani
 issue adds or updates its entries when the mechanic is designed. The issue still
 decides independently whether to build any of them.
 
+## Keeping movement goals stable (#1618)
+
+- A gladiator that loses sight of its target pursues the last visible position for up to 60
+  ticks. It gives up within 24 units of that point or when the flat planner finds no route.
+  A placement or warp clears the last visible position. A visible opponent takes priority
+  immediately, and attacks still use current sight.
+  Portal legs keep their forward progress across region seams ([22.6.3](22.6.3-bot-adoption.md)).
+- A contestant keeps its nearby loot target while it is eligible and no higher-ranked loot
+  appears. It initially seeks loot less than 210 units away and at most 60 units behind it.
+  The selected target gets 30 more units on both limits. The existing stall timeout continues
+  to apply while it pursues that loot.
+- A contestant flees from the nearest visible gladiator within 170 units. With no visible
+  gladiator inside that radius, it can still steer around the one it was fleeing from if it
+  remains visible within 260 units and the next 90 units of its intended heading would take
+  it back inside the danger radius. The detour checks for walls and gates and accounts for
+  the advancing hazard.
+
 ## Loot rework (#1431)
 
 From [17.8](17.8-loot-rework.md) and F-03, F-06 and F-21 to F-25 in [13](13-accepted-features.md).

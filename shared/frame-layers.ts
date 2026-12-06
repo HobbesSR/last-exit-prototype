@@ -37,9 +37,9 @@ type Entry = { id?: Id; gateIdx?: number; generation?: number; shape?: unknown }
 const keyOf = (layer: Layer, entry: Entry): Id => (layer === 'gates' ? entry.gateIdx ?? entry.id : entry.id) as Id;
 export type LayerWire = Entry[] | { k: number; all?: Entry[]; set?: Entry[]; drop?: Id[] };
 
-// A keyframe is cut once the change set reaches this share of the layer (or a floor, for small layers):
-// past it, re-sending the whole layer once costs less than carrying the changes every tick.
-const REKEY_SHARE = 1 / 32, REKEY_FLOOR = 16;
+// Moving bodies can stay above the ordinary budget every tick. Their deltas omit
+// the shape for the same generation, so allow more of them on each keyframe.
+const REKEY_SHARE = 1 / 32, BODY_REKEY_SHARE = 1 / 16, REKEY_FLOOR = 16;
 let versions = 0;
 export function nextVersion(): number { return ++versions; }
 
@@ -85,7 +85,8 @@ export function createLayerEncoder() {
 // an order the decoder would not rebuild (it keeps the keyframe's order and appends new entries).
 function changesSince(layer: Layer, table: Table, list: Entry[]) {
   const set: Entry[] = [], drop: Id[] = [], present = new Set<Id>();
-  const budget = Math.max(REKEY_FLOOR, table.ids.length * REKEY_SHARE);
+  const share = layer === 'bodies' ? BODY_REKEY_SHARE : REKEY_SHARE;
+  const budget = Math.max(REKEY_FLOOR, table.ids.length * share);
   for (const entry of list) {
     const id = keyOf(layer, entry), baseline = table.byId.get(id);
     present.add(id);

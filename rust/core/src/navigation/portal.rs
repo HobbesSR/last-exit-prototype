@@ -140,6 +140,7 @@ pub(crate) struct Corridor {
     goal_region: usize,
     regions: Vec<usize>,
     crossings: Vec<Point>,
+    reached: usize,
     direct: bool,
 }
 
@@ -154,21 +155,19 @@ impl Corridor {
             *cache = None;
             return target;
         };
-        let (Some(from_region), Some(to_region)) =
-            (region_at(graph, from), region_at(graph, target))
-        else {
+        let Some(to_region) = region_at(graph, target) else {
             *cache = None;
             return target;
         };
-        if from_region == to_region {
+        let from_region = region_at(graph, from);
+        if cache
+            .as_ref()
+            .is_none_or(|corridor| corridor.goal_region != to_region)
+        {
             *cache = None;
-            return target;
-        }
-        let replan = cache.as_ref().is_none_or(|corridor| {
-            corridor.goal_region != to_region
-                || (!corridor.direct && !corridor.regions.contains(&from_region))
-        });
-        if replan {
+            let Some(from_region) = from_region.filter(|&region| region != to_region) else {
+                return target;
+            };
             let route = route(graph, from, target, from_region, to_region);
             let mut regions = vec![from_region];
             let mut crossings = Vec::new();
@@ -184,24 +183,66 @@ impl Corridor {
                 goal_region: to_region,
                 regions,
                 crossings,
+                reached: 0,
                 direct,
             });
         }
-        let corridor = cache.as_ref().unwrap();
-        if corridor.direct {
+        cache.as_mut().unwrap().advance(from_region, from, target)
+    }
+
+    fn advance(&mut self, from_region: Option<usize>, from: Point, target: Point) -> Point {
+        if self.direct {
             return target;
         }
-        let at = corridor
+        // A tile leg can cut through another region or back across a seam.
+        // Keep the corridor and only advance its cursor.
+        if let Some(at) = self
             .regions
             .iter()
-            .rposition(|&region| region == from_region)
-            .unwrap();
-        corridor.crossings.get(at + 1).copied().unwrap_or(target)
+            .rposition(|&region| Some(region) == from_region)
+        {
+            self.reached = self.reached.max(at);
+        }
+        // The leg's crossing can sit on the seam, with its endpoint owned by
+        // the same region even after the tile route reaches it.
+        if self
+            .crossings
+            .get(self.reached + 1)
+            .is_some_and(|&point| distance(from, point) < 11.0)
+        {
+            self.reached += 1;
+        }
+        self.crossings
+            .get(self.reached + 1)
+            .copied()
+            .unwrap_or(target)
     }
 
     pub(crate) fn abandon(cache: &mut Option<Self>) {
         if let Some(corridor) = cache {
             corridor.direct = true;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn corridor_keeps_progress_across_seams_and_tile_detours() {
+        let mut corridor = Corridor {
+            goal_region: 3,
+            regions: vec![0, 1, 2, 3],
+            crossings: vec![[100.0, 0.0], [200.0, 0.0], [300.0, 0.0]],
+            ..Corridor::default()
+        };
+        let goal = [350.0, 0.0];
+        assert_eq!(corridor.advance(Some(0), [60.0, 0.0], goal), [200.0, 0.0]);
+        assert_eq!(corridor.advance(Some(1), [101.0, 0.0], goal), [300.0, 0.0]);
+        assert_eq!(corridor.advance(Some(0), [99.0, 0.0], goal), [300.0, 0.0]);
+        assert_eq!(corridor.advance(Some(4), [220.0, 0.0], goal), [300.0, 0.0]);
+        assert_eq!(corridor.advance(Some(1), [298.0, 0.0], goal), goal);
+        assert_eq!(corridor.advance(Some(2), [302.0, 0.0], goal), goal);
     }
 }

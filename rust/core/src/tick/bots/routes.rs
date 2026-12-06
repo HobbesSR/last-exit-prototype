@@ -145,6 +145,7 @@ impl RouteState {
     pub fn retarget(&mut self) {
         self.clear_route();
         self.search = None;
+        self.corridor = None;
         self.avoid = None;
         self.avoid_pending = false;
     }

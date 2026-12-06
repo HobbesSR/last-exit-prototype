@@ -102,9 +102,11 @@ struct Bot {
     route: routes::RouteState,
     detour: dynamic::Detour,
     pursuit: objectives::Pursuit,
+    flee_from: Option<ActorId>,
     case_approach: containers::Approach,
     case_goal: Option<(ContainerId, Point)>,
     lead: Option<Lead>,
+    last_seen: Option<LastSeen>,
     trail: trails::Trail,
     investigation: trails::Investigation,
     sweeping: hunting::Sweep,
@@ -118,6 +120,30 @@ struct Lead {
     closest: f64,
     progressed: Tick,
     done: bool,
+}
+
+struct LastSeen {
+    actor: ActorId,
+    at: Point,
+    tick: Tick,
+}
+
+impl LastSeen {
+    fn chase(
+        memory: &mut Option<Self>,
+        visible: Option<(ActorId, Point, f64)>,
+        pos: Point,
+        tick: Tick,
+    ) -> Option<(ActorId, Point)> {
+        if let Some((actor, at, _)) = visible {
+            *memory = Some(Self { actor, at, tick });
+        } else if memory.as_ref().is_some_and(|seen| {
+            tick.saturating_sub(seen.tick) >= 60 || distance(pos, seen.at) < 24.0
+        }) {
+            *memory = None;
+        }
+        memory.as_ref().map(|seen| (seen.actor, seen.at))
+    }
 }
 
 impl Planner {
@@ -144,7 +170,8 @@ impl Planner {
 
     pub fn clear_route(&mut self, id: ActorId) {
         if let Some(bot) = self.actors.get_mut(&id) {
-            bot.route.clear_route();
+            bot.route.retarget();
+            bot.last_seen = None;
             if let Some(trace) = &mut bot.trace {
                 trace.route_cleared = true;
             }
@@ -644,15 +671,20 @@ fn intent(
     } else {
         None
     };
+    let chase = if contestant {
+        None
+    } else {
+        LastSeen::chase(&mut bot.last_seen, nearest, pos, tick)
+    };
     // Heard gunfire and sight outrank a blood trail (B-07, Corey 2026-12-04).
     let following_blood = !contestant && ctx.settings.blood_search;
     let (blood, search) = if following_blood {
         bot.investigation
-            .follow(ctx, id, index, pos, nearest.is_some() || lead.is_some())
+            .follow(ctx, id, index, pos, chase.is_some() || lead.is_some())
     } else {
         (None, None)
     };
-    let trail = if !following_blood && !contestant && nearest.is_none() && lead.is_none() {
+    let trail = if !following_blood && !contestant && chase.is_none() && lead.is_none() {
         bot.trail.follow(ctx, id, index, pos)
     } else {
         blood
@@ -661,7 +693,7 @@ fn intent(
     let mut sweep = None;
     if hunt {
         bot.sweeping.targeted =
-            nearest.is_some() || lead.is_some() || trail.is_some() || search.is_some();
+            chase.is_some() || lead.is_some() || trail.is_some() || search.is_some();
         front.update(ctx);
         if !bot.sweeping.targeted {
             sweep = hunting::target(ctx, front, id, pos, &mut bot.sweeping, peers, |at| {
@@ -674,7 +706,7 @@ fn intent(
     let mut goal_id = -1.0;
     let mut transit = None;
     if !contestant {
-        if let Some((other, at, _)) = nearest {
+        if let Some((other, at)) = chase {
             target = at;
             goal_kind = GoalKind::Nearest;
             goal_id = actor_word(other) as f64;
@@ -702,7 +734,7 @@ fn intent(
             goal_kind = GoalKind::Transit;
         }
         if hunt
-            && nearest.is_none()
+            && chase.is_none()
             && search.is_none()
             && let Some((from, to)) = hunting::transit(ctx, actor, pos, target)
         {
@@ -860,11 +892,13 @@ fn intent(
         ) {
             if leg != target {
                 bot.route.abandon_leg();
+            } else if !contestant && nearest.is_none() && chase.is_some() {
+                bot.last_seen = None;
             }
             if exploring {
                 bot.pursuit.abandon();
             }
-            if nearest.is_none() {
+            if nearest.is_none() && chase.is_none() {
                 if (lead.is_some() && !contestant || lead == Some(target))
                     && let Some(lead) = &mut bot.lead
                 {
@@ -912,24 +946,48 @@ fn intent(
     };
     let [mut dx, mut dy] = [waypoint[0] - pos[0], waypoint[1] - pos[1]];
     let mut fled = false;
-    if contestant
-        && let Some(hunter) = ctx.settings.roster.iter().find_map(|&(other, ..)| {
-            let at = ctx.point(other)?;
-            (other.kind == ActorKind::Gladiator
-                && ctx.view.state.actors[&other].presence == Presence::Active
-                && distance(pos, at) < 170.0
-                && ctx.visible(id, other))
-            .then_some(at)
+    const FLEE_RADIUS: f64 = 170.0;
+    const FLEE_LOOKAHEAD: f64 = 90.0;
+    let hunter = contestant
+        .then(|| {
+            ctx.settings
+                .roster
+                .iter()
+                .filter_map(|&(other, ..)| {
+                    if other.kind != ActorKind::Gladiator
+                        || ctx.view.state.actors[&other].presence != Presence::Active
+                    {
+                        return None;
+                    }
+                    let at = ctx.point(other)?;
+                    let d = distance(pos, at);
+                    let radius = if bot.flee_from == Some(other) {
+                        FLEE_RADIUS + FLEE_LOOKAHEAD
+                    } else {
+                        FLEE_RADIUS
+                    };
+                    (d < radius && ctx.visible(id, other)).then_some((other, at, d))
+                })
+                .min_by(|a, b| a.2.total_cmp(&b.2))
         })
-    {
+        .flatten();
+    bot.flee_from = hunter.map(|(other, ..)| other);
+    if let Some((_, hunter, distance_to_hunter)) = hunter.filter(|&(_, at, _)| {
+        let reach = (FLEE_LOOKAHEAD / hypot(dx, dy).max(1.0)).min(1.0);
+        let ahead = [pos[0] + dx * reach, pos[1] + dy * reach];
+        distance(at, closest(at, pos, ahead)) < FLEE_RADIUS
+    }) {
         let away = atan2(pos[1] - hunter[1], pos[0] - hunter[0]);
         let length = hypot(dx, dy).max(1.0);
+        let too_close = distance_to_hunter < FLEE_RADIUS;
         let mut best = f64::NEG_INFINITY;
         let mut motion = None;
         for offset in [0.0, -0.5, 0.5, -1.0, 1.0, -1.5, 1.5] {
             let (x, y) = (cos(away + offset), sin(away + offset));
-            let at = [pos[0] + x * 90.0, pos[1] + y * 90.0];
-            let score = distance(at, hunter) + (x * dx + y * dy) / length * 15.0
+            let at = [pos[0] + x * FLEE_LOOKAHEAD, pos[1] + y * FLEE_LOOKAHEAD];
+            // Outside the danger radius, skirt it in the direction of the route.
+            let separation = if too_close { distance(at, hunter) } else { 0.0 };
+            let score = separation + (x * dx + y * dy) / length * 15.0
                 - if at[0] < ctx.wall() + 100.0 {
                     1000.0
                 } else {
@@ -1173,6 +1231,32 @@ fn attack_range(ctx: &Context<'_>, actor: &Actor, slot: u8) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chase_uses_last_visible_position_until_reached_or_expired() {
+        let runner = ActorId {
+            kind: ActorKind::Contestant,
+            seat: 0,
+        };
+        let mut memory = None;
+        let at = [100.0, 0.0];
+        let chase = Some((runner, at));
+        assert_eq!(
+            LastSeen::chase(&mut memory, Some((runner, at, 100.0)), [0.0, 0.0], 1),
+            chase
+        );
+        assert_eq!(LastSeen::chase(&mut memory, None, [0.0, 0.0], 60), chase);
+        assert_eq!(LastSeen::chase(&mut memory, None, [0.0, 0.0], 61), None);
+        LastSeen::chase(&mut memory, Some((runner, at, 100.0)), [0.0, 0.0], 62);
+        assert_eq!(LastSeen::chase(&mut memory, None, [80.0, 0.0], 63), None);
+
+        let hunter = hunter(0);
+        let mut planner = Planner::default();
+        let bot = planner.actors.entry(hunter).or_default();
+        LastSeen::chase(&mut bot.last_seen, Some((runner, at, 100.0)), [0.0; 2], 64);
+        planner.clear_route(hunter);
+        assert!(planner.actors[&hunter].last_seen.is_none());
+    }
 
     #[test]
     fn crossing_relabels_use_the_rank_after_each_binding() {
@@ -1580,6 +1664,37 @@ mod tests {
         assert_eq!(b1.route.pending_expansions(), Some(2_000));
         assert!(b2.route.is_stale());
         assert_eq!(b2.route.pending_expansions(), Some(50));
+    }
+
+    #[test]
+    fn a_nearer_hunter_takes_priority_over_the_remembered_flee_target() {
+        let runner = contestant(0);
+        let remembered = hunter(0);
+        let nearer = hunter(1);
+        let (inputs, game) = plan(
+            &Combat::default(),
+            &[
+                (runner, false, false),
+                (remembered, false, false),
+                (nearer, false, false),
+            ],
+            false,
+            1,
+            |scenario| {
+                scenario.state.exits.push(Extraction {
+                    position: [1200.0, 200.0],
+                    slots: 1,
+                });
+                place(scenario, runner, [400.0, 200.0], record(true));
+                place(scenario, remembered, [180.0, 200.0], record(false));
+                place(scenario, nearer, [460.0, 200.0], record(false));
+            },
+            |game| game.bots.actors.entry(runner).or_default().flee_from = Some(remembered),
+        );
+        let bot = &game.bots.actors[&runner];
+        assert_eq!(bot.flee_from, Some(nearer));
+        assert!(bot.trace.unwrap().flee);
+        assert!(inputs[0].movement[0] < 0.0);
     }
 
     #[test]
