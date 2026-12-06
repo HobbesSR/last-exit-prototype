@@ -1,8 +1,8 @@
 # 14. Match rules and implemented defaults
 
 Every number here is a tuning default, not a design constant. The shipped default is
-`content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
-sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`, opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625) lowers `bleed.share` to 0.15 with a fixed `bleed.floor` of 2 over `content-18`, opt-in `content-match-timing-1` (#1613, proposed for `content-19` in #1625) selects match and hazard timing by map size over `content-18`, opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625) adds `deathBlood` (the burst's values) over `content-18`, and opt-in `content-blood-search-1` (#1633, batched for `content-19` in #1625) extends `content-death-blood-1` with persistent gladiator investigation of fresh blood. Every physics match carries that one rules version (#921) and requires
+`content-19` (#1625), adopting the 2026-12-05 playtest changes over `content-18`: match and hazard timing by map size, bleed draining 15% with a fixed 2 HP floor, manual firearm pickup, automatic reload on firing an empty weapon, death blood for both roles, and gladiator investigation of fresh blood. `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) remain selectable under `last-exit-0.12-physics` rules: the physics engine, described in the
+sections below. These choices adopt the existing opt-in sets `content-auto-reload-1` (#1615), `content-bleed-2` (#1620), `content-match-timing-1` (#1613), `content-manual-weapon-pickup-1` (#1607), `content-death-blood-1` (#1621) and `content-blood-search-1` (#1633) over `content-18`. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
 `last-exit-0.7` and contents 1 to 5 (recordings below schema 10 were retired by [#953](26-recording-contract.md#versioning-and-compatibility)).
@@ -271,7 +271,7 @@ Each cell occupies one of the six ordinary equipment slots and never stacks; car
 
 Default content has four ordinary slots and an empty dedicated tool slot, inheriting `content-13`'s layout from #1462. Older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates ordinary items. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit stacks combine up to three and other items swap. Medkits restore 40 HP. Each cell takes one ordinary slot and never stacks.
 
-The default `content-18` (#1590) adopts every stage 8 tool from `content-tools-5` with its values unchanged: the
+`content-18` (#1590) adopted every stage 8 tool from `content-tools-5` with its values unchanged, and `content-19` retains them: the
 grappling hook, shield projector, stun pulse, dash and four throwables below, and bot use of the stun pulse, dash and
 throwables ([17.8](17.8-loot-rework.md#adoption-1590-2026-12-05)). Corey playtests them as the default; their tiers,
 placement and tuning are stand-ins. `content-17` and older sets have no tools, and `content-tools-1` to `content-tools-5`
@@ -447,7 +447,7 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   so does the kit leaving the inventory. Starting it while channelling at a charger or an exit replaces that channel,
   as any new channel does. On completion it spends one kit, heals 40 and ends the bleed; if the
   contestant is no longer hurt or bleeding, it ends without spending. Shields stay instant.
-- **Placeholders.** Bleed steps every 10 ticks, draining a fifth (0.2) of what is pending in `content-18`, or 15% (0.15) under opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625), at least a fixed 2 HP (`bleed.share`, `bleed.floor`). The unmodified maximum is a contestant's starting 100 (`CONTESTANT_HP`). Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
+- **Placeholders.** Bleed steps every 10 ticks, draining 15% (0.15) of what is pending in default `content-19`, at least a fixed 2 HP (`bleed.share`, `bleed.floor`). `content-18` retains its fifth-share value (0.2). The unmodified maximum is a contestant's starting 100 (`CONTESTANT_HP`). Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
   and melee 10. These are generous stand-ins (17.8 "Still open").
 
 - **Blood** (#1558 step 4). Each bleed step that drains a contestant's pool throws one drop. It flies for 4 ticks
@@ -468,12 +468,10 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   a full pool, the radius growing with the square root of the fullness (#1570; Corey, "Possibly the size of blood splats dependent on that as
   well"). The flight time, distance and arc are content parameters (`bleed.flight`: 4 ticks, 20 to 44 units, within a
   quarter-turn arc centred opposite the bleeder's aim, 45° either side; #1566, [27.2](27.2-tick-architecture.md#live-adapter-3d1)). The radius range of 4 to 14 is a stand-in defined by
-  the core's blood stage. Under opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625), an
+  the core's blood stage. In default `content-19`, an
   eliminated actor throws a radial burst of `deathBlood.count` (8) drops around its body before its body is
   removed, using the content's `deathBlood` (6-tick flight, 16 to 56 units, 0.4 to 1.0 fullness, 1,200-tick lifetime) and its
-  own hash domain (`death_blood_sample` in `rust/core/src/tick/order.rs`), drawing no match RNG. Whether gladiators
-  also throw death blood or contestants only is an open implementer assumption recorded in
-  [17.5](17.5-playtests.md#open-playtest-questions) to confirm with Corey at #1625 adoption.
+  own hash domain (`death_blood_sample` in `rust/core/src/tick/order.rs`), drawing no match RNG. Both contestants and gladiators throw the burst (#1621, #1625).
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`, or
   `deathBlood.lifetime` for death bursts), a stand-in like the other bleed numbers. Nothing else removes a decal:
   there is no cap. Over a decal's lifetime, the count is bounded by the bleed rate (at most one drop per bleeding
@@ -518,13 +516,13 @@ Bots (#1558 step 6, [18](18-bot-intelligence.md) B-06 to B-08; `rust/core/src/ti
   decal. A decal is investigated when the gladiator comes within 48 units, stalls for 200 ticks or finds no route; from
   then on only blood that landed later, or another decal that landed on the same tick, is a lead. Contestant bots keep
   no blood memory (Corey, 2026-12-04).
-  Under opt-in `content-blood-search-1` (#1633), gladiators discover both bleed and
+  In default `content-19`, gladiators discover both bleed and
   death decals by their existing sight test while each decal is at most half aged. They check on the staggered
   discovery interval and scan again as soon as they reach a decal, remembering each known fresh decal until it reaches
   half age. They follow the freshest outstanding decal first and check whether any known decal is within 48 world
   units. It sets aside a decal if there is no standing point within reach, no route, or a 200-tick stall.
   When no pending fresh decals remain, a local search starts only if this investigation
-  reached at least one decal. It centres on the most recently reached decal, using the freshest reached decal to break
+  reached at least one decal, including when other leads were set aside as unreachable. It centres on the most recently reached decal, using the freshest reached decal to break
   ties for decals reached on the same tick, and searches clear local waypoints within 240 units for up to 10 seconds,
   or until those waypoints run out. The search yields to a visible enemy, heard gunfire or a fresh blood lead. Waypoint
   selection uses a fixed order and skips a waypoint after 40 ticks without closing the distance by 16 units.
@@ -536,7 +534,7 @@ Bots (#1558 step 6, [18](18-bot-intelligence.md) B-06 to B-08; `rust/core/src/ti
 battery 3 (Corey's playtest, [17.8](17.8-loot-rework.md#playtest-feedback-corey-2026-12-03); #1602 removed the ordinary
 shield consumable). A tier-3 item never comes from
 the `starter` table, so batteries come from `general` draws, which favour higher tiers farther right.
-The default `content-18` keeps those except the battery: from `content-tools-2` (#1585) the one-charge cell is tier 1, and
+Default `content-19` keeps those except the battery: from `content-tools-2` (#1585) the one-charge cell is tier 1, and
 the two- and three-charge cells (`cell-2`, `cell-3`) are tiers 2 and 3.
 
 The 5×5 spatial selector (`shared/loot-tiers.ts`) stays for the loot rework (#1431, LR6). It splits
@@ -644,8 +642,8 @@ content, a same-type,
 same-quality weapon pickup feeds its loaded rounds to the reserve the same way;
 it never merges into the carried magazine. E does not take ammo into a slot.
 
-Opt-in `content-manual-weapon-pickup-1` (#1607, batched for `content-19` in #1625)
-requires E or Hand for firearms, including matching kinds and tiers. The firearm
+Default `content-19` adopts `content-manual-weapon-pickup-1` (#1607, #1625),
+which requires E or Hand for firearms, including matching kinds and tiers. The firearm
 goes into the first empty ordinary slot. With those slots full, it replaces the
 selected item and drops that item using the existing swap and owner lockout rules.
 Bots nominate firearms through the same pickup rules. Other items keep their
@@ -663,7 +661,7 @@ while reloading does nothing. Movement continues; attacking is blocked. A change
 of selected slot or weapon (switch, move, drop, swap), a stun or elimination
 cancels it with nothing transferred. On completion it moves exactly
 `min(magazine - loaded, reserve)` once and keeps every unused loaded round.
-There is no automatic reload for players in `content-18`; opt-in `content-auto-reload-1` (`autoReload: true`, batched for `content-19` in #1625) starts a reload when firing with an empty magazine and compatible reserve ammo (gated by weapon cooldown, stun and same-tick reserve drops), and holding fire resumes shooting once the reload completes (#1615). The client shows the player's own reload progress on the reloading HUD slot, the Reload button, and a compact bar below the player's own actor in the arena, clearing immediately when cancelled and flashing the slot on completion ([29.4](29.4-drawing.md#hud-vitals-and-reload-feedback)); other players' reloads remain private ([15](15-information-rules.md)). Within one tick the order is: slot,
+Default `content-19` adopts `content-auto-reload-1` (#1615, #1625). Firing with an empty magazine and compatible reserve ammo starts a reload (gated by weapon cooldown, stun and same-tick reserve drops), and holding fire resumes shooting once the reload completes. The client shows the player's own reload progress on the reloading HUD slot, the Reload button, and a compact bar below the player's own actor in the arena, clearing immediately when cancelled and flashing the slot on completion ([29.4](29.4-drawing.md#hud-vitals-and-reload-feedback)); other players' reloads remain private ([15](15-information-rules.md)). Within one tick the order is: slot,
 move, drop, ammo drop, reload, attack, interact, so R+M in one input moves first
 and then reloads the still-selected weapon.
 
@@ -721,7 +719,7 @@ compatibility contract.
 
 The match finishes when every exit is spent, no active contestants remain, or the time limit expires. A started room with no connected players or spectators receives a 30-second reconnect grace, then ends and archives cleanly; abandoned playtests must not continue running bots and recording for the entire match. Active contestants left at time expiry become stranded. The exact numbers are tuning defaults and must stay named in code and docs when changed.
 
-**Match and hazard timing.** The wall has its own close tick (#1627). Under `content-18` it closes at the ten-minute match limit for every size. Opt-in `content-match-timing-1` (#1613) gives the wall a 30-second lead over the match limit.
+**Match and hazard timing.** The wall has its own close tick (#1627). In default `content-19`, match limits follow map size and the wall closes 30 seconds before the limit.
 
 | Map size | Match limit | Wall fully closed at |
 | --- | --- | --- |
@@ -758,7 +756,7 @@ Every loot value here is a placeholder, so that there is loot to play with: none
 
 `chain-live-7` temporarily adds naked test pickups to default live matches for
 playtesting. It places one pickup per enabled tool on clear ground near contestant
-starts. The default `content-18` enables all eight. Pickups use each definition's
+starts. The default `content-19` enables all eight. Pickups use each definition's
 catalogue tier and throwable spawn count.
 Placement reserves contestant and hunter starts, exits, containers, chargers and
 transit stations, and fails explicitly if it cannot place every enabled tool.

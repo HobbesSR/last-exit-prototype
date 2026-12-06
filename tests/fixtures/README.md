@@ -3,7 +3,7 @@
 ## Physics behavior baseline (#920)
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the default
-content's physics matches do as of the recapture — currently `content-17` under
+content's physics matches do as of the recapture — currently `content-19` under
 `last-exit-0.12-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
@@ -13,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 3,746 ticks and seed 4217 runs 4,519.
+  Seed 9 runs 3,529 ticks and seed 4217 runs 3,609.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -26,7 +26,28 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1568-local-avoidance` captures #1568 (#1517) with bot planner version 4 (26):
+Current checkpoint `1625-content-19` adopts the December 5 playtest rules and closes the physics
+recapture batch (#1583). Both 12 × 6 arenas were regenerated with `chain-live-7` and `content-19`,
+which supplies the current loot catalogue and the starter tool pickups. Both traces use the 7,200-tick
+live size limit. The recapture includes shield consumable removal (#1602), contestant bot projector
+pickup and charge reserve (#1603), and the route and objective changes from #1618 (bot planner
+version 6, [26](../../docs/26-recording-contract.md#schema-23-bot-command-checkability-1321)).
+The unmodified playability and live-map tests passed before capture. All 20 scripted labels were
+checked on the refreshed seed 4217 arena. Both deaths produce eight blood drops each, and the
+script's one exit is spent at tick 665.
+`node tools/fixture-bot-escapes.mjs` reports that both stored matches spent all three exits.
+Seed 9 spent exits 2, 0 and 1 at ticks 3,208, 3,368 and 3,529, with 3 eliminated and 2 stranded.
+Seed 4217 spent exits 0, 2 and 1 at ticks 3,008, 3,366 and 3,609, with 2 eliminated and 3 stranded.
+With `--seeds=1-16` on freshly generated 12 × 6 maps, the `content-18` baseline had 32 escapes
+and three matches without an escape. The same seeds with `content-19` had 34 escapes and one
+match without an escape. Both runs used the merged core and the live limits for their content.
+The captured arenas' serialized SHA-256 is `f7f2e19cbe86252b888deef923cbdc7e337cd1044db041572d46321162e70c9b`
+(`089410da40f2886527920749f6a0bcf9b10fb3f351c01ac048be7dc3debd3979` after loading and reserializing).
+Scripted JSON SHA-256 `45e4d324ee32a927bd5d484a9f0435ad201744858420377a134c7f6c9f199334`.
+Gzip SHA-256 `7cc219158514c05ce4e81e65ee23b10f308b6882d9952328adc90ecb03d53750`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1625-content-19 --refresh-arenas`.
+
+Previous checkpoint `1568-local-avoidance` captures #1568 (#1517) with bot planner version 4 (26):
 local dynamic detours (`rust/core/src/tick/bots/dynamic.rs`) add committed open-space lateral passing
 and single-file choke yield/pullout retreat, while counting all new clearance checks against the
 `192`/`1,536` edge budgets. The arenas are carried forward unchanged (`tools/compare-physics-fixture.mjs`:
@@ -292,7 +313,7 @@ as `v8.serialize({ map, graph })` gzipped (the graph holds typed arrays). Room a
 play on it through `generatedMap(9)` (`tests/helpers/room-harness.js`) instead of building a map
 (31, "Test arenas"). It is not a behaviour baseline: `tests/slow/room-arena.test.js` fails when it
 is no longer seed 9's map, and the change that moved the map recaptures it with
-`node tools/room-arena.mjs` (`--check` compares without writing). Last recaptured for the starter tool playtest pickups (`types-70`, `chain-live-7`, `content-18`: the current default catalogue after #1602 removes the ordinary `shield` consumable; places one pickup for each enabled tool near contestant starts, including throwable spawn counts; the portal graph is unchanged); previously recaptured for #1602's shield removal (`types-70`, `chain-live-6`, `content-18`: removes the ordinary `shield` consumable from the default catalogue so placed loot no longer rolls it; the portal graph is unchanged); previously for #1590's adoption (`types-70`, `chain-live-6`, `content-18`: the default catalogue now has tools, so every starred case gains the `tool` label and placed loot rolls from the larger catalogue, including the 2- and 3-charge cells; the portal graph is unchanged); previously for #1558 step 7's adoption (`types-70`, `chain-live-6`, `content-17`: naked loot now rolls the bandage, a `consumable` and `health` item, and `chain-live-6` places it where `chain-live-5` left the site empty); previously for #1538's three exits (`types-70`, `chain-live-5`, `content-16`: departure places three single-slot exits); previously for #1531's builders' PR (`types-70`, `chain-live-4`, `content-15`: half the loot density, naked ammo in more builders and larger container footprints); previously for #1531's content PR (`types-69`, `content-15`: naked loot rolls from stage 5's tiered weapons and the new shield and battery tiers); previously for the #1463 batch (`types-69`, `chain-live-4`, `content-14`: #1487's `shotgun` rename, authored catalogue draw order, `ammo-canister` and naked ammo sites in `depot` and `ruins`, and reloading + #1462's dedicated tool slot); previously for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
+`node tools/room-arena.mjs` (`--check` compares without writing). Regenerating for `content-19` (#1625) produced the same bytes. Last changed for the starter tool playtest pickups (`types-70`, `chain-live-7`, `content-18`: the current default catalogue after #1602 removes the ordinary `shield` consumable; places one pickup for each enabled tool near contestant starts, including throwable spawn counts; the portal graph is unchanged); previously recaptured for #1602's shield removal (`types-70`, `chain-live-6`, `content-18`: removes the ordinary `shield` consumable from the default catalogue so placed loot no longer rolls it; the portal graph is unchanged); previously for #1590's adoption (`types-70`, `chain-live-6`, `content-18`: the default catalogue now has tools, so every starred case gains the `tool` label and placed loot rolls from the larger catalogue, including the 2- and 3-charge cells; the portal graph is unchanged); previously for #1558 step 7's adoption (`types-70`, `chain-live-6`, `content-17`: naked loot now rolls the bandage, a `consumable` and `health` item, and `chain-live-6` places it where `chain-live-5` left the site empty); previously for #1538's three exits (`types-70`, `chain-live-5`, `content-16`: departure places three single-slot exits); previously for #1531's builders' PR (`types-70`, `chain-live-4`, `content-15`: half the loot density, naked ammo in more builders and larger container footprints); previously for #1531's content PR (`types-69`, `content-15`: naked loot rolls from stage 5's tiered weapons and the new shield and battery tiers); previously for the #1463 batch (`types-69`, `chain-live-4`, `content-14`: #1487's `shotgun` rename, authored catalogue draw order, `ammo-canister` and naked ammo sites in `depot` and `ruins`, and reloading + #1462's dedicated tool slot); previously for #1468 slice 3 (`types-68`, `chain-live-3`: explicit loot containers and naked spawn points at 4× density replace per-cell loot and `LIVE_LOOT`; a significant map batch under 31, Content changes step 5); previously for #1126 (interim loot tuning in `map/live.ts`, `chain-live-2`: fewer generated loot sites plus loot under roofs, rarer cells, no keys and no starter cell); previously for #948/#949 (`c7fce14`, removing dead `GameMap.{modules,nodes,routes,streets}` fields); previously captured for #1021 (exact unit vectors for live starter-loot placement in `map/live.ts`, which moved seed 9's starter cell `item-3602` from `x: 35.99999999999999` to `36` with the shipped content), and earlier for the sparse-sides and lighting batch (#895, `types-67`) with the legacy content (#920 moved the tool to the shipped content, which gave the same map and graph, so the file was not recaptured then).
 
 ## Focused compound siting input (#340)
 

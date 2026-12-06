@@ -26,6 +26,8 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
+ * `content-19` (#1625) adopts the playtest batch: size-based match and hazard timing, slower bleed,
+ * manual firearm pickup, auto-reload on empty fire, and death blood with gladiator investigation.
  * `content-18` (#1590) adopts stage 8's `content-tools-5`: the Q-slot grappling hook, shield projector with 1-, 2- and 3-charge
  * cells, stun pulse, dash and four throwables, and bots that use the stun pulse and throwables (F-21, B-10). Corey adopted the
  * whole set to playtest it as the default; its tiers and tuning are stand-ins (17.8).
@@ -43,7 +45,7 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-18';
+export const CONTENT_ID = 'content-19';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -210,6 +212,16 @@ SHIPPED['content-match-timing-1'] = {
   id: 'content-match-timing-1',
   durationTicksBySize: { '12x6': 6 * 60 * 20, '24x12': 9 * 60 * 20, '36x18': 12 * 60 * 20 },
   hazardCloseLeadTicks: 30 * 20,
+};
+
+SHIPPED['content-19'] = {
+  ...SHIPPED['content-match-timing-1']!,
+  id: 'content-19',
+  bleed: SHIPPED['content-bleed-2']!.bleed,
+  manualWeaponPickup: true,
+  autoReload: true,
+  deathBlood: SHIPPED['content-blood-search-1']!.deathBlood,
+  bloodSearch: true,
 };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */

@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createGame, currentViews, disposePhysics, joinGame, setInput, snapshot, stateOf } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
-import { canonicalItemNames } from '../shared/equipment.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { attachPortalGraph, portalGraphOf } from '../shared/navigation/portal-graph.ts';
@@ -16,7 +15,7 @@ import { atan2, cos, hypot, sin } from '../shared/math.ts';
 import { identifyItems } from './helpers/item-identity.js';
 
 /** The content the characterization runs: follows the shipped default at each recapture and is pinned between recaptures. */
-export const CONTENT = 'content-17';
+export const CONTENT = 'content-19';
 export const content = () => contentById(CONTENT);
 export const seeds = [9, 4217];
 /** The bot traces' viewers: the first contestant, the first gladiator and the directed view. */
@@ -36,8 +35,6 @@ export const traceArenas = () => Object.fromEntries(seeds.map(seed => [seed, are
 /** A fresh copy of a stored arena's map, carrying its own copy of the portal graph. */
 export function copyTraceArena(arena) {
   const map = structuredClone(arena.map);
-  // The stored arena predates schema 28 and still carries shield items (stale fixture: re-enable at the #1583 recapture (#1602)).
-  map.items = map.items.filter(item => item.kind !== 'shield').map(canonicalItemNames);
   if (arena.graph) attachPortalGraph(map, structuredClone(arena.graph));
   return map;
 }
@@ -47,7 +44,7 @@ export async function botTrace(seed, arena, observe = () => {}, prepareMap = map
   const { map, release, navigation } = await prepareMap(copyTraceArena(arena)), chunks = [];
   let s;
   try {
-    s = await createGame(seed, map, content());
+    s = await createGame(seed, map, content(), undefined, DEFAULT_LIVE_ZONE_SIZE);
     let digest = createHash('sha256');
     const { match } = startGame(s, navigation);
     digest.update(JSON.stringify(match.snapshot()));
@@ -113,7 +110,7 @@ export async function scriptedTrace(arena, observe = () => {}, prepareMap = map 
   let s;
   const frames = [];
   try {
-    s = await createGame(4217, map, content());
+    s = await createGame(4217, map, content(), undefined, DEFAULT_LIVE_ZONE_SIZE);
     const p = joinGame(s, 'human', 'contestant', 'warden', 'Characterization');
     const hunter = joinGame(s, 'hunter', 'gladiator', 'hook', 'Hook');
     for (const other of s.players) { other.bot = false; other.input = {}; }

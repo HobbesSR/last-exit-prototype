@@ -15,7 +15,7 @@ function differing() {
   delete content.kits.striker;
   content.roster.contestants = ['Ada', 'Bo', 'Cy'];
   content.roster.gladiators = [{ name: 'ONE', kit: 'warden' }, { name: 'TWO', kit: 'specter' }];
-  content.durationTicks = 3000;
+  content.durationTicksBySize = { '12x6': 3000 };
   return content;
 }
 
@@ -24,8 +24,9 @@ test('a room describes the content it pins, on every welcome and ready and once 
   let deliver;
   const created = h.service.makeRoom(9, false, DEFAULT_LIVE_ZONE_SIZE, new Promise(resolve => { deliver = resolve; })), room = h.service.rooms.get(created.id);
   try {
-    const expected = describeContent(room.content);
+    const expected = describeContent(room.content, DEFAULT_LIVE_ZONE_SIZE);
     assert.equal(expected.contentId, 'test-content-b');
+    assert.equal(expected.durationTicks, 3000);
     assert.deepEqual(expected.capacity, { contestant: 3, gladiator: 2 });
     assert.deepEqual(expected.kits.map(k => k.id), ['warden', 'specter', 'hook']);
     assert.deepEqual(room.presentation, expected);
@@ -85,7 +86,7 @@ test('rooms created by the default service describe the shipped content', async 
     await room.ready;
     owner.send({ type: 'start' });
     const writer = h.writers.get(room.id);
-    const expected = describeContent(defaultContent());
+    const expected = describeContent(defaultContent(), DEFAULT_LIVE_ZONE_SIZE);
     assert.deepEqual(room.presentation, expected);
     assert.deepEqual(writer.header.presentation, expected);
     const welcome = owner.messages.find(m => m.type === 'welcome');

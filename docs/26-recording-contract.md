@@ -26,7 +26,7 @@ commands; older readers ignore the fields and draw an ammo pickup as an unknown 
 stays at 10.
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
-core tick and use the same archive contract below. Default content is `content-18` (#1590, adopting `content-tools-5`'s stage 8 tools; #1602 removed the ordinary `shield` consumable, bumping the adapter to 86, the wire to 29 and the schema to 43; #1614 adds `reloadsCompleted` to inventory state and player records, bumping the adapter to 87, the wire to 30 and the schema to 44; #1566 records the match's effective content in the replay setup, bumping the schema to 45; #1615 adds opt-in `content-auto-reload-1` with `autoReload` in setup tuning, bumping the adapter to 88 without changing stored frames or live wire) over `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
+core tick and use the same archive contract below. Default content is `content-19` (#1625, adopting the existing content experiments for size-based match/hazard timing, 15% bleed with a 2 HP floor, manual firearm pickup, automatic reload, death blood and gladiator blood investigation) over `content-18` (#1590, adopting `content-tools-5`'s stage 8 tools; #1602 removed the ordinary `shield` consumable, bumping the adapter to 86, the wire to 29 and the schema to 43; #1614 adds `reloadsCompleted` to inventory state and player records, bumping the adapter to 87, the wire to 30 and the schema to 44; #1566 records the match's effective content in the replay setup, bumping the schema to 45; #1615 adds opt-in `content-auto-reload-1` with `autoReload` in setup tuning, bumping the adapter to 88 without changing stored frames or live wire) over `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
 `last-exit-0.12-physics` ([below](#physics-rules-version-921)); the legacy mover's rules were `last-exit-0.7`.
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
@@ -47,6 +47,10 @@ The `content-manual-weapon-pickup-1` experiment (#1607) adds `manualWeaponPickup
 to setup tuning and raises the core adapter to 89. The archive schema stays 44
 and the live wire stays 30. Ground firearm rows already encode the rounds and
 drop owner used to distinguish spawn ammo from retained magazines.
+
+The `content-19` adoption selects existing content parameters. It adds no further
+serialized state shape, adapter, live-wire or archive-schema change. The content
+values remain part of schema 45's effective `setup.content` record.
 
 ## Schema 45: effective content in the replay setup (#1566)
 
@@ -287,6 +291,7 @@ An archive from another version still plays from its stored frames, but its bot 
 - 3 (#1538): gladiators goalkeep over every free exit, and contestant bots channel only with no threat in sight (18 B-03, B-04).
 - 4 (#1568, #1517): local dynamic detours add committed open-space lateral passing and single-file choke yield/pullout retreat (`rust/core/src/tick/bots/dynamic.rs`).
 - 5 (#1603): contestant bots seek shield projectors when they have an empty tool slot and charge to spare above their extraction reserve (18 B-10).
+- 6 (#1618, #1653): contestant bots use the stabilized portal corridors, last-visible pursuit, and contestant loot and flee policy. The content-19 adoption adds no planner decision or version change.
 
 ## Schema 22: the inbound queue as commands (#1283)
 
