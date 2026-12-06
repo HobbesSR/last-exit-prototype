@@ -204,26 +204,17 @@ export function defaultContent(): MatchContent {
   return contentById(CONTENT_ID);
 }
 
-const MAP_SIZE_BY_DIMENSIONS: ReadonlyArray<{ width: number; height: number; size: MapSize }> = [
-  { width: 17280, height: 8640, size: '12x6' },
-  { width: 34560, height: 17280, size: '24x12' },
-  { width: 51840, height: 25920, size: '36x18' },
-];
+export type MapExtent = MapSize | { zoneWidth: number; zoneHeight: number };
 
-export type MapExtent = { width: number; height: number } | { zoneWidth: number; zoneHeight: number };
-
-/** Resolve the authored live map size key (`12x6`, `24x12`, `36x18`) from world dimensions or zone counts. */
-export function mapSizeKey(extent?: MapExtent): MapSize | undefined {
-  if (!extent) return undefined;
-  if ('zoneWidth' in extent) {
-    const key = `${extent.zoneWidth}x${extent.zoneHeight}`;
-    return key === '12x6' || key === '24x12' || key === '36x18' ? key : undefined;
-  }
-  return MAP_SIZE_BY_DIMENSIONS.find(entry => entry.width === extent.width && entry.height === extent.height)?.size;
+/** Resolve the authored live map size key (`12x6`, `24x12`, `36x18`) from a size label or zone counts. */
+export function mapSizeKey(size?: MapExtent): MapSize | undefined {
+  if (!size) return undefined;
+  const key = typeof size === 'string' ? size : `${size.zoneWidth}x${size.zoneHeight}`;
+  return key === '12x6' || key === '24x12' || key === '36x18' ? key : undefined;
 }
 
-/** Match duration in ticks for a given map or zone size, falling back to `content.durationTicks` (#1626). */
-export function matchDuration(content: Pick<MatchContent, 'durationTicks' | 'durationTicksBySize'>, extent?: MapExtent): Tick {
-  const key = mapSizeKey(extent);
+/** Match duration in ticks for a given map size, falling back to `content.durationTicks` (#1626). */
+export function matchDuration(content: Pick<MatchContent, 'durationTicks' | 'durationTicksBySize'>, size?: MapExtent): Tick {
+  const key = mapSizeKey(size);
   return (key ? content.durationTicksBySize?.[key] : undefined) ?? content.durationTicks;
 }

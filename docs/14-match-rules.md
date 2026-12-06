@@ -12,7 +12,7 @@ Accepted-but-unimplemented changes live in [13](13-accepted-features.md).
 
 ## Capacities and the objective
 
-Contestants must charge a battery before escaping through an exit. Each exit has one slot (`exitSlots`, #1538), and the match ends once every exit is spent. A live map has three exits, all in the departure region (#1538). A spent exit is drawn as used, and the HUD counts a battery in whole charges and shows the player's own channel as it fills ([29.4](29.4-drawing.md#exits-and-channels)). The match time limit is owned by the content set (`durationTicks` default, with optional per-size overrides in `durationTicksBySize` resolved by `matchDuration` for `12x6`, `24x12`, `36x18`, #1626); every shipped size currently keeps ten minutes until #1613; early finish conditions below still apply.
+Contestants must charge a battery before escaping through an exit. Each exit has one slot (`exitSlots`, #1538), and the match ends once every exit is spent. A live map has three exits, all in the departure region (#1538). A spent exit is drawn as used, and the HUD counts a battery in whole charges and shows the player's own channel as it fills ([29.4](29.4-drawing.md#exits-and-channels)). The content set gives each map size its match duration; every size is ten minutes until #1613 ([22.7](22.7-content-and-presentation.md#presentation-descriptor)). Early finish conditions below still apply.
 
 The default match contains eight contestant slots, three gladiator slots, one slot per exit, a seeded generated map, and bot occupants for unclaimed player slots. A connection is a viewer until it explicitly claims a contestant or gladiator slot. Spectators consume no slot, start no recording, and have no input authority.
 

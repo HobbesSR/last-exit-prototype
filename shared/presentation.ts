@@ -26,7 +26,7 @@ const copyGeometry = (geometry: NonNullable<ContentPresentation['actorGeometry']
 });
 
 /** Describe content for display in the declared vocabulary order. */
-export function describeContent(content: MatchContent, extent?: MapExtent): ContentPresentation {
+export function describeContent(content: MatchContent, size?: MapExtent): ContentPresentation {
   assertEnumKeys(content.weapons, WEAPONS, 'weapon');
   assertEnumKeys(content.kits, KITS, 'kit');
   return freeze({
@@ -38,7 +38,7 @@ export function describeContent(content: MatchContent, extent?: MapExtent): Cont
     // The kits on offer, not only those the roster starts with, which may seat fewer kits than it offers.
     kits: KITS.filter(id => Object.hasOwn(content.kits, id)).map(id => ({ id, name: content.kits[id].name, skill: content.kits[id].skill, color: content.kits[id].color })),
     capacity: { contestant: content.roster.contestants.length, gladiator: content.roster.gladiators.length },
-    durationTicks: matchDuration(content, extent),
+    durationTicks: matchDuration(content, size),
     actorGeometry: copyGeometry(content.actorPhysics.geometry),
   });
 }

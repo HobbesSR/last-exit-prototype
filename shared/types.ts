@@ -981,6 +981,8 @@ export interface Game {
   version: string;
   /** The tunable content this match was created with, fixed for its lifetime. */
   content: MatchContent;
+  /** Resolved match duration in ticks for this match's map size (#1626). */
+  timeLimit: Tick;
   seed: number;
   /** Seeded PRNG state, carried in snapshots so a replay resumes the same stream. */
   rng: number;

@@ -7,6 +7,7 @@ import { changeSeat } from '../shared/simulation/state.ts';
 import { actorBaseTint, CONTESTANT_IDENTITY_COLORS } from '../public/appearance.js';
 import { defaultContent, contentById, CONTENT_ID, matchDuration } from '../shared/simulation/content.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
+import { createMatch } from '../server/match.js';
 import { WEAPONS } from '../shared/equipment.ts';
 import { KITS, DURATION, GLADIATOR_RESPAWN_TICKS, HAZARD_GRACE_TICKS } from '../shared/simulation/rules.ts';
 import { openField } from './helpers/arena.js';
@@ -292,7 +293,7 @@ test('a match keeps its content across a full tick', async t => {
   assert.equal(s.content, before, 'the same pinned object, not re-read per tick');
 });
 
-test('matchDuration resolves per-size overrides by map dimensions or zone size and falls back to durationTicks (#1626)', async t => {
+test('matchDuration resolves per-size overrides by stated size and falls back to durationTicks (#1626)', async t => {
   const custom = structuredClone(defaultContent());
   custom.id = 'sized-duration';
   custom.durationTicksBySize = { '12x6': 360 * 20, '24x12': 540 * 20, '36x18': 720 * 20 };
@@ -300,23 +301,24 @@ test('matchDuration resolves per-size overrides by map dimensions or zone size a
   Object.freeze(custom);
 
   assert.equal(matchDuration(custom), custom.durationTicks);
-  assert.equal(matchDuration(custom, { width: 17280, height: 8640 }), 360 * 20);
-  assert.equal(matchDuration(custom, { width: 34560, height: 17280 }), 540 * 20);
-  assert.equal(matchDuration(custom, { width: 51840, height: 25920 }), 720 * 20);
-  assert.equal(matchDuration(custom, { width: 1200, height: 1200 }), custom.durationTicks);
+  assert.equal(matchDuration(custom, '12x6'), 360 * 20);
+  assert.equal(matchDuration(custom, '24x12'), 540 * 20);
+  assert.equal(matchDuration(custom, '36x18'), 720 * 20);
   assert.equal(matchDuration(custom, { zoneWidth: 12, zoneHeight: 6 }), 360 * 20);
   assert.equal(matchDuration(custom, { zoneWidth: 24, zoneHeight: 12 }), 540 * 20);
   assert.equal(matchDuration(custom, { zoneWidth: 36, zoneHeight: 18 }), 720 * 20);
+  assert.equal(matchDuration(custom, { zoneWidth: 20, zoneHeight: 10 }), custom.durationTicks);
   // Behaviour-preserving on shipped content: every live size keeps 10 minutes.
-  for (const extent of [{ width: 17280, height: 8640 }, { width: 34560, height: 17280 }, { width: 51840, height: 25920 }]) {
-    assert.equal(matchDuration(defaultContent(), extent), 600 * 20);
+  for (const size of [{ zoneWidth: 12, zoneHeight: 6 }, { zoneWidth: 24, zoneHeight: 12 }, { zoneWidth: 36, zoneHeight: 18 }]) {
+    assert.equal(matchDuration(defaultContent(), size), 600 * 20);
   }
 
-  // A match on a 24x12-sized map receives its size-specific timeLimit and reports it in snapshot.duration.
-  const { map } = openField(34560, { rows: 90 });
-  const { s } = await stagePhysics(map, { content: custom, actors: [{ role: 'contestant', bot: false, x: 300, y: 576 }, { role: 'contestant', bot: false, x: 900, y: 576 }] });
-  t.after(() => disposePhysics(s));
-  const { setup } = matchSetup(s);
-  assert.equal(setup.timeLimit, 540 * 20);
-  assert.equal(snapshot(s).duration, 540 * 20);
+  // A match created at a stated size carries that size's timeLimit, snapshot duration, and presentation.durationTicks.
+  const map = generatedMap();
+  const match = await createMatch(4217, { zoneWidth: 24, zoneHeight: 12 }, map, custom);
+  t.after(() => match.dispose());
+  assert.equal(match.diagnosticState.timeLimit, 540 * 20);
+  assert.equal(matchSetup(match.diagnosticState).setup.timeLimit, 540 * 20);
+  assert.equal(match.snapshot().duration, 540 * 20);
+  assert.equal(match.presentation.durationTicks, 540 * 20);
 });

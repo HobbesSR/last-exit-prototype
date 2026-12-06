@@ -9,7 +9,6 @@ import { seeThrough } from '../sight.ts';
 import { MAX_SHIELD } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { CONTESTANT_HP, HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
-import { matchDuration } from './content.ts';
 import { sightOf } from './sight-runtime.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
 import { checkContainerIds, containerBody } from './containers.ts';
@@ -339,7 +338,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       speed: f.speed ?? 1, traction: f.traction ?? 1, braking: f.braking ?? 1, drag: f.drag ?? null }));
 
   return {
-    setup: { seed: s.seed, timeLimit: matchDuration(s.content, s.map), state, bodies, motorSurfaces,
+    setup: { seed: s.seed, timeLimit: s.timeLimit, state, bodies, motorSurfaces,
       hazardAreas: s.map.hazards.map(h => [h.x, h.y, h.w, h.h]),
       hazardWall: { mapWidth: s.map.width, graceTicks: s.content.hazardGraceTicks },
       // Actors and spots lie inside the map's box (the old collision test's first condition).

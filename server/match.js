@@ -104,7 +104,7 @@ const nowhere = () => ({ spawns: [], stations: [], items: [], exit: { x: 0, y: 0
  * The seats of a room whose map is still being generated (#258): the same roster the match will have,
  * from the same content, with no simulation behind it. The room hands its commands to the match's `seat`.
  */
-export function createLobby(content = defaultContent(), size = undefined) {
+export function createLobby(content = defaultContent(), size) {
   // Described once, from the content the match will be pinned to, for every welcome and the recording (22.7).
   return { content, presentation: describeContent(content, size), ...seatsOf(createGameRecord(0, nowhere(), content)) };
 }
@@ -121,21 +121,21 @@ export async function createMatch(seed, size, map, content = defaultContent(), {
   const navigation = await prepareRuntimeNavigation(map, archivedGraph);
   let game;
   try {
-    game = await createGame(seed, map, content, () => preparationPause());
+    game = await createGame(seed, map, content, () => preparationPause(), size);
     const payloads = await prepareMapPayload(game.map, () => preparationPause());
     // Publish the initial list during private preparation, ahead of its first
     // outward frame, so building its cells leaves no loose-record migration.
     const beforeGround = profiling() ? performance.now() : undefined;
     await prepareGroundItems(publishItems(game), () => preparationPause());
     if (beforeGround !== undefined) observe('prepare.ground', performance.now() - beforeGround);
-    return matchOf(game, payloads, wire, navigation, setupItems);
+    return matchOf(game, payloads, wire, navigation, setupItems, size);
   } catch (error) {
     try { if (game) disposePhysics(game); } finally { navigation.release(); }
     throw error;
   }
 }
 
-function matchOf(game, payloads, wire, navigation, setupItems) {
+function matchOf(game, payloads, wire, navigation, setupItems, size) {
   // Outward IDs for live payload items; recordings keep internal IDs (26).
   const outward = items => { const mapped = wireItemRecords(items, wire); if (mapped !== items) shareItemPublication(items, mapped); return mapped; };
   let live, spent = [], botWords = new Float64Array(), discontinuities = [], disposedFrame;
@@ -190,7 +190,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     get phase() { return game.phase; },
     get seed() { return game.seed; },
     get contentId() { return game.content.id; },
-    presentation: describeContent(game.content, game.map),
+    presentation: describeContent(game.content, size),
     ...seats,
     recordingSchema: TICK_RECORDING_SCHEMA,
     botPlannerVersion: BOT_PLANNER_VERSION,

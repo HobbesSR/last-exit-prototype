@@ -257,7 +257,7 @@ export function createRoom({
     // Nothing is recorded before the start, so every command so far is a seat the lobby gave out.
     match.seat(state.inputs);
     // `game` stays the tests' and benchmarks' escape hatch; nothing here reads it.
-    Object.assign(state, { match, seats: match, game: match.diagnosticState, presentation: match.presentation });
+    Object.assign(state, { match, seats: match, game: match.diagnosticState });
     broadcastLobby(state);
     if (state.startRequested) startMatch();
   }
