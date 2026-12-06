@@ -291,7 +291,10 @@ An archive from another version still plays from its stored frames, but its bot 
 - 3 (#1538): gladiators goalkeep over every free exit, and contestant bots channel only with no threat in sight (18 B-03, B-04).
 - 4 (#1568, #1517): local dynamic detours add committed open-space lateral passing and single-file choke yield/pullout retreat (`rust/core/src/tick/bots/dynamic.rs`).
 - 5 (#1603): contestant bots seek shield projectors when they have an empty tool slot and charge to spare above their extraction reserve (18 B-10).
-- 6 (#1618, #1653): contestant bots use the stabilized portal corridors, last-visible pursuit, and contestant loot and flee policy. The content-19 adoption adds no planner decision or version change.
+- 6 (#1618, #1653): bots use stabilized portal corridors. Gladiators pursue a target's last visible
+  position. Contestants follow the updated loot and flee policy. #1653 merged under planner v5,
+  so recordings made between that merge and this bump label its planner digests v5.
+  Schema 45 already records the content-19 settings.
 
 ## Schema 22: the inbound queue as commands (#1283)
 
