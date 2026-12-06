@@ -255,6 +255,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     },
     teleport(id, x, y) { return started().boundary.teleport(id, [x, y]); },
     advance() { return step() ?? live.frames.frame(); },
+    botTraces: () => (live ? live.match.botTraces().map(t => ({ ...t, slot: live.match.ids.slotOfActor.get(t.actor) })) : []),
     /**
      * Resimulate one recorded committed tick (#1284, docs/26 "Schema 25"): the frame's room roster commands as the live
      * room applied them between ticks, then its spent `command` and `observation` rows in recorded order. The core

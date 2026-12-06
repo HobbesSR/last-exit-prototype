@@ -74,7 +74,8 @@ use std::slice;
 /// 91: the hazard wall carries its own close tick in match setup (#1627).
 /// 92: `CombatRules.death_blood` in setup tuning (#1621).
 /// 93: `Settings.blood_search` in bot setup (#1633).
-pub const ADAPTER_VERSION: u32 = 93;
+/// 94: `match_bot_traces` diagnostic export (#1628).
+pub const ADAPTER_VERSION: u32 = 94;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -916,6 +917,19 @@ pub unsafe extern "C" fn match_bot_routes(game: *mut tick::codec::LiveMatch) -> 
     // SAFETY: the caller's contract.
     unsafe {
         (*game).bot_routes();
+        (*game).output().as_ptr()
+    }
+}
+
+/// Per-tick bot decision traces (goal, target, leg, steering, and remaining route).
+///
+/// # Safety
+/// `game` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn match_bot_traces(game: *mut tick::codec::LiveMatch) -> *const f64 {
+    // SAFETY: the caller's contract.
+    unsafe {
+        (*game).bot_traces();
         (*game).output().as_ptr()
     }
 }

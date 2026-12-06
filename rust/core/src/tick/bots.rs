@@ -53,6 +53,48 @@ pub(super) struct Planner {
     lexical: Vec<ActorId>,
     actors: BTreeMap<ActorId, Bot>,
     hunting: hunting::Front,
+    trace_tick: Tick,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum GoalKind {
+    #[default]
+    None = 0,
+    Channel = 1,
+    Nearest = 2,
+    Lead = 3,
+    Trail = 4,
+    Sweep = 5,
+    Transit = 6,
+    Exit = 7,
+    Battery = 8,
+    Charger = 9,
+    LootItem = 10,
+    LootContainer = 11,
+    Explore = 12,
+    Stay = 13,
+    Search = 14,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct BotTrace {
+    pub tick: Tick,
+    pub pos: Point,
+    pub goal_kind: GoalKind,
+    pub goal_id: f64,
+    pub target: Point,
+    pub leg: Point,
+    pub waypoint: Point,
+    pub steered: Point,
+    pub route_gen: u64,
+    pub route_status: u8,
+    pub blocked_retreat: bool,
+    pub flee: bool,
+    pub interacting: bool,
+    pub has_plan: bool,
+    pub route_cleared: bool,
+    pub movement: Point,
 }
 
 #[derive(Default)]
@@ -66,6 +108,7 @@ struct Bot {
     trail: trails::Trail,
     investigation: trails::Investigation,
     sweeping: hunting::Sweep,
+    trace: Option<BotTrace>,
 }
 
 struct Lead {
@@ -90,9 +133,21 @@ impl Planner {
             .filter_map(|(&id, bot)| bot.route.has_plan().then_some((id, &bot.route.route[..])))
     }
 
+    pub fn traces(&self) -> impl Iterator<Item = (ActorId, &BotTrace, &[Point])> {
+        self.actors.iter().filter_map(|(&id, bot)| {
+            bot.trace
+                .as_ref()
+                .filter(|trace| trace.tick == self.trace_tick)
+                .map(|trace| (id, trace, &bot.route.route[..]))
+        })
+    }
+
     pub fn clear_route(&mut self, id: ActorId) {
         if let Some(bot) = self.actors.get_mut(&id) {
             bot.route.clear_route();
+            if let Some(trace) = &mut bot.trace {
+                trace.route_cleared = true;
+            }
         }
     }
 
@@ -376,6 +431,7 @@ pub(super) fn collect(
     inbound: &[Inbound],
 ) -> Vec<Command> {
     let mut planner = std::mem::take(&mut game.bots);
+    planner.trace_tick = game.tick;
     let mut controllers = BTreeMap::new();
     let mut submitted = BTreeSet::new();
     for row in inbound {
@@ -562,6 +618,24 @@ fn intent(
                 && distance(pos, at) < attack_range(ctx, actor, actor.inventory.selected)
                 && ctx.line(pos, at);
         }
+        bot.trace = Some(BotTrace {
+            tick,
+            pos,
+            goal_kind: GoalKind::Channel,
+            goal_id: -1.0,
+            target: pos,
+            leg: pos,
+            waypoint: pos,
+            steered: pos,
+            route_gen: bot.route.generation,
+            route_status: 0,
+            blocked_retreat: false,
+            flee: false,
+            interacting: false,
+            has_plan: bot.route.has_plan(),
+            route_cleared: false,
+            movement: [0.0, 0.0],
+        });
         return input;
     }
 
@@ -596,29 +670,44 @@ fn intent(
         }
     }
     let mut target = ctx.exit_from(pos);
+    let mut goal_kind = GoalKind::Exit;
+    let mut goal_id = -1.0;
     let mut transit = None;
     if !contestant {
-        target = nearest
-            .map(|(_, at, _)| at)
-            .or(lead)
-            .or(trail)
-            .or(search)
-            .or(sweep)
-            .or_else(|| {
-                ctx.view
-                    .state
-                    .stations
-                    .values()
-                    .find(|s| s.kind == StationKind::Transit && s.position[0] > ctx.wall() + 1200.0)
-                    .map(|s| s.position)
-            })
-            .unwrap_or(target);
+        if let Some((other, at, _)) = nearest {
+            target = at;
+            goal_kind = GoalKind::Nearest;
+            goal_id = actor_word(other) as f64;
+        } else if let Some(at) = lead {
+            target = at;
+            goal_kind = GoalKind::Lead;
+        } else if let Some(at) = trail {
+            target = at;
+            goal_kind = GoalKind::Trail;
+        } else if let Some(at) = search {
+            target = at;
+            goal_kind = GoalKind::Search;
+        } else if let Some(at) = sweep {
+            target = at;
+            goal_kind = GoalKind::Sweep;
+        } else if let Some(at) = ctx
+            .view
+            .state
+            .stations
+            .values()
+            .find(|s| s.kind == StationKind::Transit && s.position[0] > ctx.wall() + 1200.0)
+            .map(|s| s.position)
+        {
+            target = at;
+            goal_kind = GoalKind::Transit;
+        }
         if hunt
             && nearest.is_none()
             && search.is_none()
             && let Some((from, to)) = hunting::transit(ctx, actor, pos, target)
         {
             target = from;
+            goal_kind = GoalKind::Transit;
             if ctx.settings.selectable_transit
                 && actor.deadlines.transit_ready_at <= tick
                 && distance(pos, from) < 70.0
@@ -645,7 +734,12 @@ fn intent(
             &mut bot.pursuit,
             &mut equipment,
         );
-        (target, exploring, loot) = choice;
+        (target, exploring, loot, goal_kind) = choice;
+        goal_id = match loot {
+            Some(objectives::LootTarget::Item(item_id)) => item_id.0 as f64,
+            Some(objectives::LootTarget::Container(case_id)) => case_id.0 as f64,
+            None => -1.0,
+        };
         if let Some(objectives::LootTarget::Container(case_id)) = loot {
             let case = ctx.memory[&id].containers[&case_id];
             if containers::can_open(ctx, pos, case_id) {
@@ -720,6 +814,8 @@ fn intent(
     }
     let mut input = equipment.input;
     let memory = ctx.memory.get(&id);
+    let mut leg_goal = target;
+    let mut route_status_code = 0u8;
     if let Some(nav) = ctx
         .navigation
         .filter(|_| nomination.is_none() && search.is_none())
@@ -729,6 +825,7 @@ fn intent(
         } else {
             target
         };
+        leg_goal = leg;
         let keys = actor.inventory.keys as usize;
         let no_doors = BTreeMap::new();
         let knowledge = match memory {
@@ -749,6 +846,14 @@ fn intent(
             index,
             route_allowance,
         );
+        route_status_code = match status {
+            None => 0,
+            Some(RouteStatus::Complete) => 1,
+            Some(RouteStatus::Speculative) => 2,
+            Some(RouteStatus::NoKnownRoute) => 3,
+            Some(RouteStatus::InvalidEndpoint) => 4,
+            Some(RouteStatus::BudgetExhausted) => 5,
+        };
         if matches!(
             status,
             Some(RouteStatus::NoKnownRoute | RouteStatus::InvalidEndpoint)
@@ -806,6 +911,7 @@ fn intent(
         bot.route.route.first().copied().unwrap_or(target)
     };
     let [mut dx, mut dy] = [waypoint[0] - pos[0], waypoint[1] - pos[1]];
+    let mut fled = false;
     if contestant
         && let Some(hunter) = ctx.settings.roster.iter().find_map(|&(other, ..)| {
             let at = ctx.point(other)?;
@@ -846,6 +952,7 @@ fn intent(
         }
         if let Some([x, y]) = motion {
             (dx, dy) = (x, y);
+            fled = true;
         }
     }
     let outcome = bot.detour.waypoint(
@@ -887,6 +994,24 @@ fn intent(
     };
     if !threatened && channel_in_reach(charger_reach, 55.0) {
         input.interact = true;
+        bot.trace = Some(BotTrace {
+            tick,
+            pos,
+            goal_kind,
+            goal_id,
+            target,
+            leg: leg_goal,
+            waypoint,
+            steered: next,
+            route_gen: bot.route.generation,
+            route_status: route_status_code,
+            blocked_retreat: outcome.blocked_retreat.is_some(),
+            flee: fled,
+            interacting: true,
+            has_plan: bot.route.has_plan(),
+            route_cleared: false,
+            movement: input.movement,
+        });
         return input;
     }
     if contestant {
@@ -967,6 +1092,24 @@ fn intent(
     } else {
         contestant || pos[0] < ctx.wall() + 200.0 || closed_gate.is_some()
     };
+    bot.trace = Some(BotTrace {
+        tick,
+        pos,
+        goal_kind,
+        goal_id,
+        target,
+        leg: leg_goal,
+        waypoint,
+        steered: next,
+        route_gen: bot.route.generation,
+        route_status: route_status_code,
+        blocked_retreat: outcome.blocked_retreat.is_some(),
+        flee: fled,
+        interacting: input.interact,
+        has_plan: bot.route.has_plan(),
+        route_cleared: false,
+        movement: input.movement,
+    });
     input
 }
 
