@@ -173,3 +173,16 @@ test('body shape reconstruction reads the immutable baseline rather than the pre
   const unknown = decoder.decode({ bodies: { k: 1, set: [{ id: 1, generation: 2, x: 3 }] } });
   assert.equal(Object.hasOwn(unknown.bodies[0], 'shape'), false, 'a missing new-generation shape cannot be borrowed');
 });
+
+test('moving bodies stay on a keyframe within the body delta budget (#1618)', () => {
+  const encoder = createLayerEncoder();
+  const bodies = Array.from({ length: 512 }, (_, id) => ({
+    id, generation: 1, shape: { kind: 'circle', radius: 2 }, x: 0,
+  }));
+  const first = encoder.encode({ bodies }).bodies;
+  const move = count => bodies.map((body, index) => index < count ? { ...body, x: 1 } : body);
+  const moving = encoder.encode({ bodies: move(17) }).bodies;
+  assert.equal(moving.k, first.k);
+  assert.equal(moving.changes.set.length, 17);
+  assert.notEqual(encoder.encode({ bodies: move(33) }).bodies.k, first.k);
+});
