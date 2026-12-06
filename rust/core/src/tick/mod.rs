@@ -43,6 +43,7 @@ pub use apply::{
     ActorArrival, Commit, Effects, Elimination, Event, EventPoint, Fact, HookRelease, Lifecycle,
     Rejection, Spawn, SpawnKey, StatusEffect, VitalEffect,
 };
+pub use blood::BloodRules;
 pub use catalogue::{
     ConsumableDefinition, ItemCatalogue, ItemDefinition, ItemTuning, ThrowableTuning,
     WeaponDefinition, WeaponTuning,
@@ -227,8 +228,8 @@ pub trait Mechanics {
         None
     }
 
-    /// How long a landed blood decal lasts, for content that has bleed (`blood.rs`).
-    fn blood_lifetime(&self) -> Option<Tick> {
+    /// How blood flies and how long a decal lasts, for content that has bleed.
+    fn blood_rules(&self) -> Option<BloodRules> {
         None
     }
 
@@ -1120,7 +1121,7 @@ impl Match {
         );
         // Each bleed tick throws a drop from where the bleeder stands, before an elimination removes its body.
         blood::expire(&mut self.state.blood, tick);
-        if let Some(lifetime) = mechanics.blood_lifetime() {
+        if let Some(rules) = mechanics.blood_rules() {
             let stood: Vec<_> = bled
                 .into_iter()
                 .filter_map(|(actor, fullness)| {
@@ -1137,7 +1138,7 @@ impl Match {
             let drops: Vec<_> = stood
                 .into_iter()
                 .map(|bleeder| {
-                    blood::throw(self.seed, tick, bleeder, lifetime, |from, to, radius| {
+                    blood::throw(self.seed, tick, bleeder, rules, |from, to, radius| {
                         bodies.contact(false, false, from, to, radius)
                     })
                 })

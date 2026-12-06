@@ -1127,7 +1127,13 @@ fn sample_setup() -> Setup {
             },
             weapons: [6.0, 3.0, 2.0, 2.5],
             melee: 10.0,
-            blood_lifetime: 90,
+            blood: BloodRules {
+                lifetime: 90,
+                flight_ticks: 9,
+                near_distance: 14.5,
+                far_distance: 60.0,
+                arc_radians: 1.0,
+            },
         }),
         ..CombatRules::default()
     };
@@ -1295,6 +1301,7 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     );
     assert_eq!(bleed.weapons, [6.0, 3.0, 2.0, 2.5]);
     assert_eq!(bleed.melee, 10.0);
+    assert_eq!(bleed.blood, setup.combat.rules.bleed.unwrap().blood);
     assert_eq!(
         back.combat.hazards.burn,
         BurnShares {
@@ -1303,6 +1310,40 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         }
     );
     assert_eq!(back.wall, Some((960.0, 5)));
+}
+
+#[test]
+fn setup_rejects_invalid_blood_flight() {
+    let mut setup = sample_setup();
+    let nominal = setup.combat.rules.bleed.unwrap().blood;
+    for blood in [
+        BloodRules {
+            flight_ticks: 0,
+            ..nominal
+        },
+        BloodRules {
+            near_distance: -1.0,
+            ..nominal
+        },
+        BloodRules {
+            far_distance: nominal.near_distance - 1.0,
+            ..nominal
+        },
+        BloodRules {
+            arc_radians: 0.0,
+            ..nominal
+        },
+        BloodRules {
+            arc_radians: std::f64::consts::TAU + 1.0,
+            ..nominal
+        },
+    ] {
+        setup.combat.rules.bleed.as_mut().unwrap().blood = blood;
+        let Err(error) = Setup::decode(&setup.encode()) else {
+            panic!("accepted invalid blood flight: {blood:?}");
+        };
+        assert_eq!(error.what, "invalid blood flight");
+    }
 }
 
 #[test]

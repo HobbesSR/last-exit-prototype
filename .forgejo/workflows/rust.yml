@@ -1,13 +1,13 @@
 # The Rust workspace's checks (#1174). docs/31 lists them and their cost. Separate from ci.yml
-# so a change outside rust/ never waits for them; ci.yml's verify stays the Node gate.
+# ci.yml's verify stays the Node gate. Changes to the tuning source also exercise Rust.
 name: rust
 
 on:
   push:
     branches: [main]
-    paths: ['rust/**', '.forgejo/workflows/rust.yml']
+    paths: ['rust/**', 'shared/runtime-tuning.ts', '.forgejo/workflows/rust.yml']
   pull_request:
-    paths: ['rust/**', '.forgejo/workflows/rust.yml']
+    paths: ['rust/**', 'shared/runtime-tuning.ts', '.forgejo/workflows/rust.yml']
   workflow_dispatch:
 
 jobs:

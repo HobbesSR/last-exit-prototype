@@ -358,7 +358,7 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     const { setup, ids } = matchSetup(s);
     const b = content.bleed;
     assert.deepEqual(setup.tuning.rules.bleed, { interval: b.intervalTicks, share: b.share, floor: b.floor, bound: CONTESTANT_HP, melee: b.melee,
-      bloodLifetime: b.bloodTicks,
+      bloodLifetime: b.bloodTicks, flight: { flightTicks: 4, nearDistance: 20, farDistance: 44, arcRadians: Math.PI / 2 },
       weapons: ['pistol', 'rifle', 'shotgun', 'smg'].map(w => b.weapons[w] ?? 0) });
     assert.equal(setup.tuning.interactions.kitChannel, true);
     assert.ok(setup.tuning.catalogue.some(item => item.kind === 'cure' && item.id === 'bandage'));

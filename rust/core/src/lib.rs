@@ -20,10 +20,6 @@ pub mod sight;
 pub mod swept;
 pub mod tick;
 
-mod blood_tuning {
-    include!(concat!(env!("OUT_DIR"), "/blood_tuning.rs"));
-}
-
 use std::alloc::{Layout, alloc, dealloc};
 use std::slice;
 
@@ -74,7 +70,8 @@ use std::slice;
 /// 87: cumulative `Inventory.reloads_completed` for HUD reload completion feedback (#1614).
 /// 88: `ItemRules.auto_reload` in setup tuning (#1615).
 /// 89: `ItemRules.manual_weapon_pickup` in setup tuning (#1607).
-pub const ADAPTER_VERSION: u32 = 89;
+/// 90: blood flight duration, landing range and arc in setup tuning (#1566).
+pub const ADAPTER_VERSION: u32 = 90;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

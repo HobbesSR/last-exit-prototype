@@ -20,7 +20,6 @@ use super::{
     GateId, GroundItem, Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick, Trap,
     TrapId,
 };
-use crate::blood_tuning::FLIGHT_TICKS;
 
 /// A body that moved without the solver, so a viewer must not interpolate across it.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -328,12 +327,12 @@ pub(super) fn changes(
             Vec::new()
         },
         hazard_x: state.hazard_x.filter(|_| state.hazard_x != before.hazard_x),
-        // Drops take IDs in the order thrown and land a fixed flight later, so the tick's are among the table's last.
+        // Drops take IDs in throw order and the match fixes their flight time, so landing ticks also follow ID order.
         blood: state
             .blood
             .iter()
             .rev()
-            .take_while(|(_, drop)| drop.thrown.saturating_add(FLIGHT_TICKS) >= tick)
+            .take_while(|(_, drop)| drop.landed >= tick)
             .filter(|(_, drop)| drop.thrown == tick || drop.landed == tick)
             .map(|(&id, drop)| (id, *drop))
             .collect(),

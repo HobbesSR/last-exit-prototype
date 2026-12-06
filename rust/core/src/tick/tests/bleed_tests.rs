@@ -18,7 +18,13 @@ fn rules() -> Combat {
         bleeding: BLEEDING,
         weapons: [4.0, 3.0, 2.0, 1.0],
         melee: 7.0,
-        blood_lifetime: 50,
+        blood: BloodRules {
+            lifetime: 50,
+            flight_ticks: 4,
+            near_distance: 20.0,
+            far_distance: 44.0,
+            arc_radians: std::f64::consts::FRAC_PI_2,
+        },
     });
     rules
 }
@@ -705,7 +711,9 @@ fn without_the_kit_channel_a_medkit_stays_instant() {
 #[test]
 fn each_bleed_step_throws_a_drop_behind_the_aim_that_lands_and_leaves_at_its_lifetime() {
     let mut rules = rules();
-    rules.rules.bleed.as_mut().unwrap().blood_lifetime = 6;
+    let blood = &mut rules.rules.bleed.as_mut().unwrap().blood;
+    blood.lifetime = 6;
+    blood.flight_ticks = 5;
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
     let actor = scenario.state.actors.get_mut(&A).unwrap();
@@ -731,7 +739,7 @@ fn each_bleed_step_throws_a_drop_behind_the_aim_that_lands_and_leaves_at_its_lif
     let (dx, dy) = (drop.at[0] - from[0], drop.at[1] - from[1]);
     assert!(dx < 0.0 && dy.abs() <= -dx + 1e-9, "{dx}, {dy}");
     assert_eq!(drop.thrown, 2);
-    assert!(drop.landed > drop.thrown);
+    assert_eq!(drop.landed, drop.thrown + 5);
     assert_eq!(drop.until, drop.landed + 6);
     // Its size follows how full the pool was before the step (#1570).
     assert_eq!(
