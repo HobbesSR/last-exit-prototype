@@ -1230,7 +1230,7 @@ fn sample_setup() -> Setup {
             (BodyId::Item(ItemId(9)), loot),
         ],
         hazard_areas: vec![[1.0, 2.0, 3.0, 4.0]],
-        wall: Some((960.0, 5)),
+        wall: Some((960.0, 5, 20)),
         entry_x: 123.5,
         bots: Default::default(),
         known: Vec::new(),
@@ -1309,7 +1309,7 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
             wall: 0.25
         }
     );
-    assert_eq!(back.wall, Some((960.0, 5)));
+    assert_eq!(back.wall, Some((960.0, 5, 20)));
 }
 
 #[test]

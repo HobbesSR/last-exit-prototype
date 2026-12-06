@@ -40,7 +40,7 @@ fn charged_cell(id: ItemId) -> CarriedItem {
 #[test]
 fn wall_advances_on_the_match_clock_and_uses_strict_solved_exposure() {
     let mut scenario = Scenario::default();
-    scenario.hazard_wall(220.0, 2);
+    scenario.hazard_wall(220.0, 2, 10);
     add_actor(&mut scenario, A, 39.0);
     scenario.state.actors.insert(C, actor(Presence::Active));
     let mut boundary = body(40.0);
@@ -77,6 +77,26 @@ fn wall_advances_on_the_match_clock_and_uses_strict_solved_exposure() {
         }
     ));
     assert_eq!(game.state().actors[&A].vitals.health.current, 81.0);
+}
+
+#[test]
+fn wall_stays_closed_and_keeps_damaging_until_the_match_deadline() {
+    let mut scenario = Scenario::default();
+    scenario.hazard_wall(220.0, 2, 6);
+    add_actor(&mut scenario, A, 220.0);
+    let rules = Combat::default();
+    let mut game = scenario.start(1, 10);
+
+    for expected_wall in [-80.0, -80.0, 0.0, 80.0, 160.0, 240.0, 240.0, 240.0, 240.0] {
+        let tick = game.step(&rules).unwrap();
+        assert_eq!(game.state().hazard_x, Some(expected_wall));
+        assert!(!has(&tick, Fact::Finished));
+    }
+    let last = game.step(&rules).unwrap();
+    assert_eq!(game.state().hazard_x, Some(240.0));
+    assert_eq!(game.state().actors[&A].vitals.health.current, 81.0);
+    assert!(has(&last, Fact::Finished));
+    assert!(game.step(&rules).is_none());
 }
 
 #[test]
