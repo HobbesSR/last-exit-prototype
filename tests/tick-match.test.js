@@ -463,3 +463,28 @@ test('content-16 without bleed also accumulates hitDamaged unconditionally (#157
     assert.equal(ownPlayerFields(record).hitDamaged, record.hitDamaged);
   } finally { match?.dispose(); disposePhysics(s); }
 });
+
+test('content-bleed-2 lowers bleed share to 0.15 with fixed floor 2 while keeping content-18 at 0.2 (#1620)', async () => {
+  const base = contentById('content-18');
+  const next = contentById('content-bleed-2');
+  assert.equal(base.bleed.share, 0.2);
+  assert.equal(base.bleed.floor, 2);
+  assert.equal(next.bleed.share, 0.15);
+  assert.equal(next.bleed.floor, 2);
+  const { map } = arena({ cols: 6, rows: 4, seed: 11, spawns: [{ x: 150, y: 300 }], hunterSpawns: [{ x: 1000, y: 300 }] });
+  const s = await createGame(11, map, { ...structuredClone(next), roster: { contestants: ['C0'], gladiators: [] } });
+  let match;
+  try {
+    const [c0] = s.players;
+    const { setup, ids } = matchSetup(s);
+    assert.equal(setup.tuning.rules.bleed.share, 0.15);
+    assert.equal(setup.tuning.rules.bleed.floor, 2);
+    const victim = ids.actorOfPlayer.get(c0.id);
+    setup.state.actors.find(a => a.word === victim).actor.bleed = { pending: 20, nextAt: 1, credit: victim };
+    match = new TickMatch(s, setup, ids);
+    match.step();
+    const after = match.snapshot().state.actors[0].actor;
+    assert.equal(after.bleedDrained, 3, '20 pending * 0.15 = 3 drained on the first step');
+    assert.equal(after.bleed.pending, 17);
+  } finally { match?.dispose(); disposePhysics(s); }
+});

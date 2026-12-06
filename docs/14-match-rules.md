@@ -2,7 +2,7 @@
 
 Every number here is a tuning default, not a design constant. The shipped default is
 `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
-sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`. Every physics match carries that one rules version (#921) and requires
+sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`, and opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625) lowers `bleed.share` to 0.15 with a fixed `bleed.floor` of 2 over `content-18`. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
 `last-exit-0.7` and contents 1 to 5 (recordings below schema 10 were retired by [#953](26-recording-contract.md#versioning-and-compatibility)).
@@ -441,8 +441,7 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   so does the kit leaving the inventory. Starting it while channelling at a charger or an exit replaces that channel,
   as any new channel does. On completion it spends one kit, heals 40 and ends the bleed; if the
   contestant is no longer hurt or bleeding, it ends without spending. Shields stay instant.
-- **Placeholders.** Bleed steps every 10 ticks, draining a fifth (0.2) of what is pending, at least 2
-  (`bleed.share`, `bleed.floor`). The unmodified maximum is a contestant's starting 100 (`CONTESTANT_HP`). Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
+- **Placeholders.** Bleed steps every 10 ticks, draining a fifth (0.2) of what is pending in `content-18`, or 15% (0.15) from `bleedTuning` in `shared/runtime-tuning.ts` under opt-in `content-bleed-2` (#1620, #1566, batched for `content-19` in #1625), at least a fixed 2 HP (`bleed.share`, `bleed.floor`). The unmodified maximum is a contestant's starting 100 (`CONTESTANT_HP`). Bleed parts are pistol 6, rifle 3, shotgun 2 a pellet, SMG 2
   and melee 10. These are generous stand-ins (17.8 "Still open").
 
 - **Blood** (#1558 step 4). Each bleed step that drains a contestant's pool throws one drop. It flies for 4 ticks

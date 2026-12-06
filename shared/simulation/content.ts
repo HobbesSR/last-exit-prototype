@@ -1,4 +1,5 @@
 import type { MapSize, MatchContent, Tick } from '../types.ts';
+import { bleedTuning } from '../runtime-tuning.ts';
 import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } from './item-catalogue.ts';
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
@@ -192,6 +193,12 @@ SHIPPED['content-18'] = { ...SHIPPED['content-tools-5']!, id: 'content-18' };
 // Opt-in auto-reload when firing an empty weapon (#1615, batched for #1625).
 SHIPPED['content-auto-reload-1'] = { ...SHIPPED['content-18']!, id: 'content-auto-reload-1', autoReload: true };
 SHIPPED['content-manual-weapon-pickup-1'] = { ...SHIPPED['content-18']!, id: 'content-manual-weapon-pickup-1', manualWeaponPickup: true };
+// Opt-in bleed drain tuning from runtime-tuning.ts (#1620, #1566, batched for #1625).
+SHIPPED['content-bleed-2'] = {
+  ...SHIPPED['content-18']!,
+  id: 'content-bleed-2',
+  bleed: { ...SHIPPED['content-18']!.bleed!, ...bleedTuning },
+};
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {
