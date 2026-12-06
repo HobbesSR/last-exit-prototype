@@ -171,6 +171,7 @@ impl Planner {
     pub fn clear_route(&mut self, id: ActorId) {
         if let Some(bot) = self.actors.get_mut(&id) {
             bot.route.retarget();
+            bot.last_seen = None;
             if let Some(trace) = &mut bot.trace {
                 trace.route_cleared = true;
             }
@@ -949,31 +950,36 @@ fn intent(
     const FLEE_LOOKAHEAD: f64 = 90.0;
     let hunter = contestant
         .then(|| {
-            ctx.settings.roster.iter().find_map(|&(other, ..)| {
-                if other.kind != ActorKind::Gladiator
-                    || ctx.view.state.actors[&other].presence != Presence::Active
-                {
-                    return None;
-                }
-                let at = ctx.point(other)?;
-                let radius = if bot.flee_from == Some(other) {
-                    FLEE_RADIUS + FLEE_LOOKAHEAD
-                } else {
-                    FLEE_RADIUS
-                };
-                (distance(pos, at) < radius && ctx.visible(id, other)).then_some((other, at))
-            })
+            ctx.settings
+                .roster
+                .iter()
+                .filter_map(|&(other, ..)| {
+                    if other.kind != ActorKind::Gladiator
+                        || ctx.view.state.actors[&other].presence != Presence::Active
+                    {
+                        return None;
+                    }
+                    let at = ctx.point(other)?;
+                    let d = distance(pos, at);
+                    let radius = if bot.flee_from == Some(other) {
+                        FLEE_RADIUS + FLEE_LOOKAHEAD
+                    } else {
+                        FLEE_RADIUS
+                    };
+                    (d < radius && ctx.visible(id, other)).then_some((other, at, d))
+                })
+                .min_by(|a, b| a.2.total_cmp(&b.2))
         })
         .flatten();
-    bot.flee_from = hunter.map(|(other, _)| other);
-    if let Some((_, hunter)) = hunter.filter(|&(_, at)| {
+    bot.flee_from = hunter.map(|(other, ..)| other);
+    if let Some((_, hunter, distance_to_hunter)) = hunter.filter(|&(_, at, _)| {
         let reach = (FLEE_LOOKAHEAD / hypot(dx, dy).max(1.0)).min(1.0);
         let ahead = [pos[0] + dx * reach, pos[1] + dy * reach];
         distance(at, closest(at, pos, ahead)) < FLEE_RADIUS
     }) {
         let away = atan2(pos[1] - hunter[1], pos[0] - hunter[0]);
         let length = hypot(dx, dy).max(1.0);
-        let too_close = distance(pos, hunter) < FLEE_RADIUS;
+        let too_close = distance_to_hunter < FLEE_RADIUS;
         let mut best = f64::NEG_INFINITY;
         let mut motion = None;
         for offset in [0.0, -0.5, 0.5, -1.0, 1.0, -1.5, 1.5] {
@@ -1243,6 +1249,13 @@ mod tests {
         assert_eq!(LastSeen::chase(&mut memory, None, [0.0, 0.0], 61), None);
         LastSeen::chase(&mut memory, Some((runner, at, 100.0)), [0.0, 0.0], 62);
         assert_eq!(LastSeen::chase(&mut memory, None, [80.0, 0.0], 63), None);
+
+        let hunter = hunter(0);
+        let mut planner = Planner::default();
+        let bot = planner.actors.entry(hunter).or_default();
+        LastSeen::chase(&mut bot.last_seen, Some((runner, at, 100.0)), [0.0; 2], 64);
+        planner.clear_route(hunter);
+        assert!(planner.actors[&hunter].last_seen.is_none());
     }
 
     #[test]
@@ -1651,6 +1664,37 @@ mod tests {
         assert_eq!(b1.route.pending_expansions(), Some(2_000));
         assert!(b2.route.is_stale());
         assert_eq!(b2.route.pending_expansions(), Some(50));
+    }
+
+    #[test]
+    fn a_nearer_hunter_takes_priority_over_the_remembered_flee_target() {
+        let runner = contestant(0);
+        let remembered = hunter(0);
+        let nearer = hunter(1);
+        let (inputs, game) = plan(
+            &Combat::default(),
+            &[
+                (runner, false, false),
+                (remembered, false, false),
+                (nearer, false, false),
+            ],
+            false,
+            1,
+            |scenario| {
+                scenario.state.exits.push(Extraction {
+                    position: [1200.0, 200.0],
+                    slots: 1,
+                });
+                place(scenario, runner, [400.0, 200.0], record(true));
+                place(scenario, remembered, [180.0, 200.0], record(false));
+                place(scenario, nearer, [460.0, 200.0], record(false));
+            },
+            |game| game.bots.actors.entry(runner).or_default().flee_from = Some(remembered),
+        );
+        let bot = &game.bots.actors[&runner];
+        assert_eq!(bot.flee_from, Some(nearer));
+        assert!(bot.trace.unwrap().flee);
+        assert!(inputs[0].movement[0] < 0.0);
     }
 
     #[test]
