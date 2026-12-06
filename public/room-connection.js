@@ -163,7 +163,16 @@ export function createRoomConnection({
       // the welcome itself, before the encoding is known: it is kept, and waits for the envelope like any other.
       const split = data.type === SERVER_MESSAGE.FAST || data.type === SERVER_MESSAGE.SLOW;
       if (split && (!deliveredAs(event.data, 'binary') || (stateEncoding !== null && stateEncoding !== 'binary'))) { unreadable(); return; }
+      if (data.type === SERVER_MESSAGE.PING) {
+        // The host can ping a takeover socket while its join is pending in a room worker. Echo on
+        // that socket immediately, and keep the displayed measurement tied to the active socket.
+        socket.send(JSON.stringify({ type: CLIENT_MESSAGE.PONG, token: data.token }));
+        if (!pending) roundTripMs = data.rtt ?? null;
+        return;
+      }
       if (pending && data.type === SERVER_MESSAGE.ERROR) return refuseTakeover(data.message);
+      // Welcome, slow layers and seats use the same ordered stream (24.5). Of the frame messages,
+      // only a fast datagram can overtake welcome, and its baseline belongs to this pending socket.
       if (pending && data.type !== SERVER_MESSAGE.WELCOME && data.type !== SERVER_MESSAGE.FAST) return;
       if (pending && data.type === SERVER_MESSAGE.WELCOME && data.id !== botId) { unreadable(); return; }
       const bytes = typeof event.data === 'string' ? event.data.length : event.data.byteLength;
@@ -211,7 +220,7 @@ export function createRoomConnection({
         // The newest frame again, when it was waiting for these layers.
         drawFast(fast.slow(data.items, data.gates, data.slowVersion));
       } else if (data.type === SERVER_MESSAGE.FAST) {
-        notePacket(bytes);
+        if (!pending) notePacket(bytes);
         const frame = fast.fast(data);
         socket.acknowledge(fast.newest());
         // On datagrams a frame may outrun the `seats` its roster came in: it is kept as a baseline, and drawn when
@@ -220,11 +229,6 @@ export function createRoomConnection({
       } else if (data.type === SERVER_MESSAGE.SEATS) {
         frames.seats(data.roster, data.revision);
         drawFast(fast.current());
-      } else if (data.type === SERVER_MESSAGE.PING) {
-        // Echoed immediately and unmodified. The server times its own round trip; this end
-        // states nothing about latency, it only returns a token it could not have held earlier.
-        socket.send(JSON.stringify({ type: CLIENT_MESSAGE.PONG, token: data.token }));
-        roundTripMs = data.rtt ?? null;
       } else if (data.type === SERVER_MESSAGE.LOBBY) {
         onLobby(data);
       } else if (data.type === SERVER_MESSAGE.CHOOSE) {
