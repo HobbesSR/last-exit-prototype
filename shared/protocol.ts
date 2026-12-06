@@ -90,7 +90,7 @@ export const SERVER_MESSAGE = Object.freeze({
 export type ServerMessageType = typeof SERVER_MESSAGE[keyof typeof SERVER_MESSAGE];
 export const SERVER_MESSAGE_TYPES: readonly ServerMessageType[] = Object.freeze(Object.values(SERVER_MESSAGE));
 
-export const JOIN_MODES = Object.freeze(['player', 'spectator', 'dev'] as const);
+export const JOIN_MODES = Object.freeze(['player', 'spectator', 'dev', 'takeover'] as const);
 export type JoinMode = typeof JOIN_MODES[number];
 
 export const JOIN_ROLES = Object.freeze(['contestant', 'gladiator', 'any'] as const);
@@ -129,6 +129,7 @@ export interface JoinMessage {
   name: string;
   ownerKey: string | null;
   resumeKey: string | null;
+  botId?: string;
   stateEncoding: StateEncoding;
 }
 
@@ -1060,7 +1061,10 @@ export function validateClientMessage(raw: unknown): ClientMessageValidation {
         return { ok: false, type, reason: 'A room id is required to join.' };
       }
       if (data.mode !== undefined && !(JOIN_MODES as readonly unknown[]).includes(data.mode)) {
-        return { ok: false, type, reason: 'Join mode must be player, spectator, or dev.' };
+        return { ok: false, type, reason: 'Join mode must be player, spectator, dev, or takeover.' };
+      }
+      if (data.mode === 'takeover' && !nonEmptyString(data.botId)) {
+        return { ok: false, type, reason: 'Select a bot to take over.' };
       }
       if (data.role !== undefined && !(JOIN_ROLES as readonly unknown[]).includes(data.role)) {
         return { ok: false, type, reason: 'Join role must be contestant, gladiator, or any.' };
@@ -1088,6 +1092,7 @@ export function validateClientMessage(raw: unknown): ClientMessageValidation {
           name: cleanPlayerName(data.name),
           ownerKey: typeof data.ownerKey === 'string' ? data.ownerKey : null,
           resumeKey: typeof data.resumeKey === 'string' ? data.resumeKey : null,
+          ...(data.mode === 'takeover' && typeof data.botId === 'string' ? { botId: data.botId } : {}),
           stateEncoding: negotiated.stateEncoding,
         },
       };

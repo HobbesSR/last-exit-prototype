@@ -204,9 +204,10 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
       live.boundary.seat(id, 'join', p.role === 'gladiator' ? p.kit : undefined, true);
       return identity(p);
     },
-    resume(id) {
-      if (!live) return seats.resume(id);
+    resume(id, botOnly = false) {
+      if (!live) return botOnly ? null : seats.resume(id);
       const p = connectionPlayer(game, id);
+      if (botOnly && (!p || !openSlots(game, statuses, p.role).includes(playerSlot(game, id)))) return null;
       // The join clears the core route when the next tick processes it.
       if (!p || !live.boundary.seat(id, 'join')) return null;
       return identity(p);

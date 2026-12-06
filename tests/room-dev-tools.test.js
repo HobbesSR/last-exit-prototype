@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { roomHarness, roomPolicyMap } from './helpers/room-harness.js';
+import { hydrateFrame } from '../shared/relational-frame.ts';
 import { stateOf } from '../shared/simulation/tick.ts';
 
 function lobby(devTools) {
@@ -31,6 +32,7 @@ test('the dev view follows the server policy and sees the current directed frame
     assert.equal(owner.messages.find(m => m.type === 'welcome').devTools, true);
     const dev = h.joined(room, { mode: 'dev' }), welcome = dev.messages[0];
     assert.equal(welcome.dev, true); assert.equal(welcome.id, null); assert.equal(Object.hasOwn(welcome.state, 'self'), false, 'directed');
+    assert.deepEqual(dev.messages.find(m => m.type === 'lobby').players.map(p => p.id), [owner.session.playerId]);
     assert.equal(dev.session.playerId, null); assert.equal(room.match.roster().length, 1, 'the dev view holds no slot');
     const spectator = h.joined(room, { mode: 'spectator', ownerKey: room.ownerKey });
     for (let i = 0; i < 70; i++) h.wake(50);
@@ -42,6 +44,34 @@ test('the dev view follows the server policy and sees the current directed frame
     assert.ok(!writer.frames.at(-1).commands.length, 'a dev view sends no commands');
     h.service.disconnect(dev.session); h.service.disconnect(spectator.session);
     assert.equal(room.spectators, 0);
+  } finally { await h.service.close(); }
+});
+
+test('a dev takeover claims only the requested active bot and preserves its live state', async () => {
+  const h = roomHarness({ devTools: 'owner', fixtureMap: roomPolicyMap }), { room, owner, writer } = await h.live();
+  try {
+    h.wake(100);
+    owner.send({ type: 'dev', action: 'pause' });
+    const bot = hydrateFrame(room.match.frame()).players.findLast(p => p.bot && p.status === 'active');
+    const claim = { mode: 'takeover', botId: bot.id };
+    assert.match(h.joined(room, claim).messages[0].message, /require access/);
+    const authorized = { ...claim, ownerKey: room.ownerKey, resumeKey: owner.messages[0].resumeKey };
+    assert.match(h.joined(room, { ...authorized, botId: owner.session.playerId }).messages[0].message, /no longer available/);
+
+    const player = h.joined(room, authorized);
+    const welcome = player.messages[0];
+    assert.equal(welcome.id, bot.id);
+    assert.equal(welcome.paused, true);
+    const claimed = welcome.state.players.find(p => p.id === bot.id);
+    for (const field of ['x', 'y', 'hp', 'inventory']) assert.deepEqual(claimed[field], bot[field], field);
+    assert.match(h.joined(room, authorized).messages[0].message, /no longer available/);
+    assert.ok(room.match.roster().some(p => p.id === owner.session.playerId));
+    assert.equal(room.match.roster().length, 2);
+    owner.send({ type: 'dev', action: 'resume' });
+    h.wake(50);
+    const commands = writer.frames.at(-1).commands;
+    assert.ok(commands.some(c => c.type === 'resume' && c.id === bot.id));
+    assert.deepEqual(commands.find(c => c.kind === 'join'), { type: 'observation', kind: 'join', id: bot.id });
   } finally { await h.service.close(); }
 });
 
