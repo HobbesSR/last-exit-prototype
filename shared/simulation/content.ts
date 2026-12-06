@@ -201,6 +201,13 @@ SHIPPED['content-bleed-2'] = {
 };
 // Opt-in death blood fountain (#1621, batched for #1625).
 SHIPPED['content-death-blood-1'] = { ...SHIPPED['content-18']!, id: 'content-death-blood-1', deathBlood: true };
+// Opt-in match and wall schedule by map size (#1613, batched for #1625).
+SHIPPED['content-match-timing-1'] = {
+  ...SHIPPED['content-18']!,
+  id: 'content-match-timing-1',
+  durationTicksBySize: { '12x6': 6 * 60 * 20, '24x12': 9 * 60 * 20, '36x18': 12 * 60 * 20 },
+  hazardCloseLeadTicks: 30 * 20,
+};
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

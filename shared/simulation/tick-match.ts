@@ -340,10 +340,15 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
     .map(f => ({ idRank: rank.get(f)!, priority: f.priority, origin: [f.x, f.y], size: [f.w, f.h],
       speed: f.speed ?? 1, traction: f.traction ?? 1, braking: f.braking ?? 1, drag: f.drag ?? null }));
 
+  const graceTicks = s.content.hazardGraceTicks;
+  const ticksAfterGrace = Math.max(0, s.timeLimit - graceTicks);
+  const closeLeadTicks = Math.min(s.content.hazardCloseLeadTicks ?? 0, Math.floor(ticksAfterGrace / 2));
   return {
     setup: { seed: s.seed, timeLimit: s.timeLimit, state, bodies, motorSurfaces,
       hazardAreas: s.map.hazards.map(h => [h.x, h.y, h.w, h.h]),
-      hazardWall: { mapWidth: s.map.width, graceTicks: s.content.hazardGraceTicks },
+      hazardWall: {
+        mapWidth: s.map.width, graceTicks, closeTick: s.timeLimit - closeLeadTicks,
+      },
       // Actors and spots lie inside the map's box (the old collision test's first condition).
       bounds: [0, 0, s.map.width, s.map.height],
       entryX: s.map.entry?.x ?? 0,

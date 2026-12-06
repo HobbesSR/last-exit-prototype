@@ -66,7 +66,7 @@
 //! - **motor surfaces**, a section of [`SURFACE_ROW`] 11 words: key, priority, origin, size, speed,
 //!   traction, braking, drag option (2);
 //! - **hazard areas**, a section of boxes `x, y, w, h`;
-//! - the **wall** option: present, `map_width`, `grace_ticks` (3);
+//! - the **wall** option: present, `map_width`, `grace_ticks`, `close_tick` (4);
 //! - the **bounds** option: present, `min x, min y, max x, max y` (5), then entry x (1);
 //! - the **tuning**: motor, hook, boost duration and cooldown, item catalogue, melee and
 //!   respawn rules, optional hearing grid and cue lifetime, optional reserve capacities, drop
@@ -2279,7 +2279,7 @@ pub struct Setup {
     pub state: State,
     pub bodies: Vec<(BodyId, BodySpec)>,
     pub hazard_areas: Vec<[f64; 4]>,
-    pub wall: Option<(f64, Tick)>,
+    pub wall: Option<(f64, Tick, Tick)>,
     pub bounds: Option<[f64; 4]>,
     pub entry_x: f64,
     pub bots: super::bots::Settings,
@@ -2991,9 +2991,10 @@ impl Setup {
         for area in &self.hazard_areas {
             w.extend(area);
         }
-        put_option(&mut w, 2, self.wall, |w, (width, grace)| {
+        put_option(&mut w, 3, self.wall, |w, (width, grace, close_tick)| {
             w.push(width);
             w.int(grace);
+            w.int(close_tick);
         });
         put_option(&mut w, 4, self.bounds, |w, bounds| w.extend(bounds));
         w.push(self.entry_x);
@@ -3079,7 +3080,7 @@ impl Setup {
         let hazard_areas = (0..count)
             .map(|_| Ok([r.finite()?, r.finite()?, r.finite()?, r.finite()?]))
             .collect::<Result<Vec<_>>>()?;
-        let wall = r.option(2, |r| Ok((r.finite()?, r.u32()?)))?;
+        let wall = r.option(3, |r| Ok((r.finite()?, r.u32()?, r.u32()?)))?;
         let bounds = r.option(4, |r| {
             Ok([r.finite()?, r.finite()?, r.finite()?, r.finite()?])
         })?;
@@ -3218,8 +3219,8 @@ impl Setup {
         for area in self.hazard_areas {
             scenario.hazard_area(area);
         }
-        if let Some((width, grace)) = self.wall {
-            scenario.hazard_wall(width, grace);
+        if let Some((width, grace, close_tick)) = self.wall {
+            scenario.hazard_wall(width, grace, close_tick);
         }
         if let Some([x0, y0, x1, y1]) = self.bounds {
             scenario.bounds([x0, y0], [x1, y1]);

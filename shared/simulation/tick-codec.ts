@@ -414,8 +414,8 @@ export interface MatchSetup {
   /** In `Movement`'s order: priority descending, then ID order. */
   motorSurfaces: MotorSurface[];
   hazardAreas: [number, number, number, number][];
-  /** The wall's map width and grace; its duration is `timeLimit`. */
-  hazardWall: { mapWidth: number; graceTicks: Tick } | null;
+  /** The wall's map width, opening grace and fully closed tick. */
+  hazardWall: { mapWidth: number; graceTicks: Tick; closeTick: Tick } | null;
   /** The world box actors and spots must lie in: `min x, min y, max x, max y`. */
   bounds: [number, number, number, number] | null;
   entryX?: number;
@@ -826,7 +826,7 @@ export function encodeSetup(setup: MatchSetup): Float64Array {
   }
   w.u32(setup.hazardAreas.length);
   for (const area of setup.hazardAreas) w.raw(...area);
-  w.option(2, setup.hazardWall, wall => { w.raw(wall.mapWidth); w.u32(wall.graceTicks); });
+  w.option(3, setup.hazardWall, wall => { w.raw(wall.mapWidth); w.u32(wall.graceTicks); w.u32(wall.closeTick); });
   w.option(4, setup.bounds, b => w.raw(...b));
   w.raw(setup.entryX ?? 0);
   putTuning(w, setup.tuning);

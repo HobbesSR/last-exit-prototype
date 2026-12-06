@@ -2,7 +2,7 @@
 
 Every number here is a tuning default, not a design constant. The shipped default is
 `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
-sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`, opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625) lowers `bleed.share` to 0.15 with a fixed `bleed.floor` of 2 over `content-18`, and opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625) adds `deathBlood: true` over `content-18`. Every physics match carries that one rules version (#921) and requires
+sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`, opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625) lowers `bleed.share` to 0.15 with a fixed `bleed.floor` of 2 over `content-18`, opt-in `content-match-timing-1` (#1613, proposed for `content-19` in #1625) selects match and hazard timing by map size over `content-18`, and opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625) adds `deathBlood: true` over `content-18`. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
 `last-exit-0.7` and contents 1 to 5 (recordings below schema 10 were retired by [#953](26-recording-contract.md#versioning-and-compatibility)).
@@ -12,7 +12,7 @@ Accepted-but-unimplemented changes live in [13](13-accepted-features.md).
 
 ## Capacities and the objective
 
-Contestants must charge a battery before escaping through an exit. Each exit has one slot (`exitSlots`, #1538), and the match ends once every exit is spent. A live map has three exits, all in the departure region (#1538). A spent exit is drawn as used, and the HUD counts a battery in whole charges and shows the player's own channel as it fills ([29.4](29.4-drawing.md#exits-and-channels)). The content set gives each map size its match duration; every size is ten minutes until #1613 ([22.7](22.7-content-and-presentation.md#presentation-descriptor)). Early finish conditions below still apply.
+Contestants must charge a battery before escaping through an exit. Each exit has one slot (`exitSlots`, #1538), and the match ends once every exit is spent. A live map has three exits, all in the departure region (#1538). A spent exit is drawn as used, and the HUD counts a battery in whole charges and shows the player's own channel as it fills ([29.4](29.4-drawing.md#exits-and-channels)). The content set gives each map size its [match duration](#tick-pacing-and-match-completion), and the HUD displays it ([22.7](22.7-content-and-presentation.md#presentation-descriptor)).
 
 The default match contains eight contestant slots, three gladiator slots, one slot per exit, a seeded generated map, and bot occupants for unclaimed player slots. A connection is a viewer until it explicitly claims a contestant or gladiator slot. Spectators consume no slot, start no recording, and have no input authority.
 
@@ -135,7 +135,7 @@ sweep targets of other gladiators that currently have no target. Gladiators that
 contestant, a gunfire lead, or an active charger investigation) neither repel nor are repelled by teammates. Distances,
 speeds and weights are placeholders.
 
-The power-cell objective supplements limited escape capacity; three extraction slots remain a baseline tuning default. Contestant equipment changes do not remove gladiator kits or kill-based progression. The ten-minute deadline leaves time for exploration and combat, not ten minutes of uninterrupted running. Existing early match-end conditions remain.
+The power-cell objective supplements limited escape capacity; three extraction slots remain a baseline tuning default. Contestant equipment changes do not remove gladiator kits or kill-based progression. The [match clock](#tick-pacing-and-match-completion) gives contestants time to explore and fight on their way to an exit.
 
 ## Physical world profile (#445)
 
@@ -703,6 +703,19 @@ and permanent failures notify viewers without ending the match.
 compatibility contract.
 
 The match finishes when every exit is spent, no active contestants remain, or the time limit expires. A started room with no connected players or spectators receives a 30-second reconnect grace, then ends and archives cleanly; abandoned playtests must not continue running bots and recording for the entire match. Active contestants left at time expiry become stranded. The exact numbers are tuning defaults and must stay named in code and docs when changed.
+
+**Match and hazard timing.** The wall has its own close tick (#1627). Under `content-18` it closes at the ten-minute match limit for every size. Opt-in `content-match-timing-1` (#1613) gives the wall a 30-second lead over the match limit.
+
+| Map size | Match limit | Wall fully closed at |
+| --- | --- | --- |
+| 12x6 | 6:00 | 5:30 |
+| 24x12 | 9:00 | 8:30 |
+| 36x18 | 12:00 | 11:30 |
+| Other sizes | 10:00 | 9:30 |
+
+The wall starts moving after one minute and stops when fully closed. It continues dealing damage until the match ends. Bots use the current wall position for routing and keep their opportunistic fighting windows at 30 seconds and two minutes of elapsed match time.
+
+A shorter custom match gives the wall at least half of the ticks after the opening grace to advance. If the hard limit falls within the grace period, the match ends while the wall is still at its starting position.
 
 ## Live chain maps
 
