@@ -204,7 +204,7 @@ Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1476-opening-
 
 Previous checkpoint `1344-core-frames` builds frames from the core's output
 ([27.2](../../docs/27.2-tick-architecture.md#frames-3d3), recording schema 26), under Corey's 2026-11-25 decision that
-checks follow the architecture ([31](../../docs/31-verification.md#the-frozen-fixture)). The simulation is unchanged:
+checks follow the architecture ([31.3](../../docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)). The simulation is unchanged:
 each bot match runs the same ticks, and `tools/frame-continuity.mjs` showed the core's opening snapshot, every completed
 tick and every hundredth whole snapshot byte-identical to `1283-3d.4d`. It also showed every frame and view equal once
 keys are sorted and the dropped boundary fields are removed
@@ -267,11 +267,11 @@ Tests only read this fixture. Do not regenerate it to accommodate refactor chang
 behaviour-preserving change reproduces it exactly. A recapture belongs to a decided rules, content,
 recorded-state or wire change, is named for its new checkpoint, and costs the continuity of the
 evidence, so it is a decision rather than a step. Such changes wait in the open "Physics recapture
-batch" issue and land together with one recapture ([31](../../docs/31-verification.md#the-frozen-fixture)). A physics rules version change is one: the fast
+batch" issue and land together with one recapture ([31.3](../../docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)). A physics rules version change is one: the fast
 test fails on the stored `version` first. Because the fixture carries its own arenas, a change to
 generation alone never moves the traces. The arenas themselves are regenerated with `traceArenas()`
 only after a significant map batch, and that is a recapture too
-([31, Content changes step 5](../../docs/31-verification.md#content-changes-one-bump-per-batch)). To recapture, run `node tools/capture-physics-fixture.mjs --checkpoint=<name>`, which builds the object
+([31.3, Content changes step 5](../../docs/31.3-content-batches-and-recaptures.md#content-changes-one-bump-per-batch)). To recapture, run `node tools/capture-physics-fixture.mjs --checkpoint=<name>`, which builds the object
 above from the scenario module: `traceArenas()` (or the previous fixture's `arenas`, carried
 forward unless the arenas themselves are meant to change), one `await botTrace(seed, arenas[seed])`
 per exported seed, and `JSON.parse(JSON.stringify(await scriptedTrace(arenas[4217])))`, with

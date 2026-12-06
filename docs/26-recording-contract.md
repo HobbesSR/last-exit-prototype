@@ -448,7 +448,9 @@ time of our prototype."
   playback may refuse older schemas instead of translating them.
 - **Saved test infrastructure:** the frozen fixture, the chain sweep baseline, stored maps and test arenas. These need
   more care. When a decided change moves one, regenerate or migrate it in that change, under 31's rules. Do not keep
-  old code paths alive just to read it.
+  old code paths alive just to read it. The frozen fixture is the exception. Its recaptures batch, and a decided change
+  may land before the cut with only the tests the stale fixture breaks skipped until then
+  ([31.3](31.3-content-batches-and-recaptures.md#the-frozen-fixture), Corey 2026-12-05, #1602).
 - The schema and version bumps below still mark each change, so a build can tell what it cannot read.
 
 `shared/recording.ts` owns whether a build can play a recording, and both the writer and the reader
