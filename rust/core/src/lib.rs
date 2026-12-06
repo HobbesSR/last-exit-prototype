@@ -71,7 +71,8 @@ use std::slice;
 /// 88: `ItemRules.auto_reload` in setup tuning (#1615).
 /// 89: `ItemRules.manual_weapon_pickup` in setup tuning (#1607).
 /// 90: blood flight duration, landing range and arc in setup tuning (#1566).
-pub const ADAPTER_VERSION: u32 = 90;
+/// 91: `CombatRules.death_blood` in setup tuning (#1621).
+pub const ADAPTER_VERSION: u32 = 91;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

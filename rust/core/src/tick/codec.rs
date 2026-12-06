@@ -2742,6 +2742,17 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
             bleed.blood.arc_radians,
         ]);
     });
+    put_option(w, 7, combat.rules.death_blood, |w, death| {
+        w.int(death.lifetime);
+        w.int(death.count);
+        w.int(death.flight_ticks);
+        w.extend([
+            death.near_distance,
+            death.far_distance,
+            death.min_fullness,
+            death.max_fullness,
+        ]);
+    });
     let hz = &combat.hazards;
     w.extend([
         hz.mine.trigger,
@@ -2874,6 +2885,28 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
             melee,
             blood,
         })
+    })?;
+    rules.death_blood = r.option(7, |r| {
+        let death = DeathBloodRules {
+            lifetime: r.u32()?,
+            count: r.u32()?,
+            flight_ticks: r.u32()?,
+            near_distance: r.finite()?,
+            far_distance: r.finite()?,
+            min_fullness: r.finite()?,
+            max_fullness: r.finite()?,
+        };
+        if death.count == 0
+            || death.flight_ticks == 0
+            || death.near_distance < 0.0
+            || death.far_distance < death.near_distance
+            || death.min_fullness < 0.0
+            || death.max_fullness > 1.0
+            || death.max_fullness < death.min_fullness
+        {
+            return r.fail("invalid death blood");
+        }
+        Ok(death)
     })?;
     let items = ItemRules {
         kit_channel,

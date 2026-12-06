@@ -43,7 +43,7 @@ pub use apply::{
     ActorArrival, Commit, Effects, Elimination, Event, EventPoint, Fact, HookRelease, Lifecycle,
     Rejection, Spawn, SpawnKey, StatusEffect, VitalEffect,
 };
-pub use blood::BloodRules;
+pub use blood::{BloodRules, DeathBloodRules};
 pub use catalogue::{
     ConsumableDefinition, ItemCatalogue, ItemDefinition, ItemTuning, ThrowableTuning,
     WeaponDefinition, WeaponTuning,
@@ -230,6 +230,11 @@ pub trait Mechanics {
 
     /// How blood flies and how long a decal lasts, for content that has bleed.
     fn blood_rules(&self) -> Option<BloodRules> {
+        None
+    }
+
+    /// How death blood bursts around an eliminated actor, when enabled (#1621).
+    fn death_blood_rules(&self) -> Option<DeathBloodRules> {
         None
     }
 
@@ -1144,6 +1149,23 @@ impl Match {
                 })
                 .collect();
             blood::add(&mut self.state.blood, &mut self.state.blood_thrown, drops);
+        }
+        // Death blood bursts from where each eliminated actor stood, before sync removes its body (#1621).
+        if let Some(rules) = mechanics.death_blood_rules() {
+            let stood: Vec<_> = deaths
+                .iter()
+                .filter_map(|death| {
+                    Some((death.actor, self.bodies.position(BodyId::Actor(death.actor))?))
+                })
+                .collect();
+            let bodies = &self.bodies;
+            for (actor, at) in stood {
+                let drops =
+                    blood::throw_burst(self.seed, tick, actor, at, rules, |from, to, radius| {
+                        bodies.contact(false, false, from, to, radius)
+                    });
+                blood::add(&mut self.state.blood, &mut self.state.blood_thrown, drops);
+            }
         }
         let mut commit = Commit {
             lifecycle: effects.lifecycle,

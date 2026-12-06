@@ -199,6 +199,8 @@ SHIPPED['content-bleed-2'] = {
   id: 'content-bleed-2',
   bleed: { ...SHIPPED['content-18']!.bleed!, ...bleedTuning },
 };
+// Opt-in death blood fountain (#1621, batched for #1625).
+SHIPPED['content-death-blood-1'] = { ...SHIPPED['content-18']!, id: 'content-death-blood-1', deathBlood: true };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

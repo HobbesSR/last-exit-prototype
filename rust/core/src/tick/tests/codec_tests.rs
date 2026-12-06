@@ -1135,6 +1135,15 @@ fn sample_setup() -> Setup {
                 arc_radians: 1.0,
             },
         }),
+        death_blood: Some(DeathBloodRules {
+            lifetime: 90,
+            count: 8,
+            flight_ticks: 6,
+            near_distance: 16.0,
+            far_distance: 56.0,
+            min_fullness: 0.4,
+            max_fullness: 1.0,
+        }),
         ..CombatRules::default()
     };
     let mut catalogue = ItemCatalogue::default();
@@ -1343,6 +1352,46 @@ fn setup_rejects_invalid_blood_flight() {
             panic!("accepted invalid blood flight: {blood:?}");
         };
         assert_eq!(error.what, "invalid blood flight");
+    }
+}
+
+#[test]
+fn setup_rejects_invalid_death_blood() {
+    let mut setup = sample_setup();
+    let nominal = setup.combat.rules.death_blood.unwrap();
+    for death in [
+        DeathBloodRules { count: 0, ..nominal },
+        DeathBloodRules {
+            flight_ticks: 0,
+            ..nominal
+        },
+        DeathBloodRules {
+            near_distance: -1.0,
+            ..nominal
+        },
+        DeathBloodRules {
+            far_distance: nominal.near_distance - 1.0,
+            ..nominal
+        },
+        DeathBloodRules {
+            min_fullness: -0.1,
+            ..nominal
+        },
+        DeathBloodRules {
+            max_fullness: 1.1,
+            ..nominal
+        },
+        DeathBloodRules {
+            min_fullness: 0.8,
+            max_fullness: 0.4,
+            ..nominal
+        },
+    ] {
+        setup.combat.rules.death_blood = Some(death);
+        let Err(error) = Setup::decode(&setup.encode()) else {
+            panic!("accepted invalid death blood: {death:?}");
+        };
+        assert_eq!(error.what, "invalid death blood");
     }
 }
 

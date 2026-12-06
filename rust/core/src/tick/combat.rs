@@ -33,6 +33,7 @@ pub struct CombatRules {
     /// Absent for content without heard gunfire.
     pub hearing: Option<Hearing>,
     pub bleed: Option<BleedRules>,
+    pub death_blood: Option<DeathBloodRules>,
 }
 
 impl Default for CombatRules {
@@ -44,6 +45,7 @@ impl Default for CombatRules {
             respawn_ticks: 400,
             hearing: None,
             bleed: None,
+            death_blood: None,
         }
     }
 }
@@ -510,6 +512,10 @@ impl Mechanics for Combat {
 
     fn blood_rules(&self) -> Option<BloodRules> {
         self.rules.bleed.map(|bleed| bleed.blood)
+    }
+
+    fn death_blood_rules(&self) -> Option<DeathBloodRules> {
+        self.rules.death_blood
     }
 
     fn eliminations(

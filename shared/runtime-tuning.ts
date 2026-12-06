@@ -6,6 +6,14 @@ export const bloodTuning = Object.freeze({
     farDistance: 44,
     arcRadians: Math.PI / 2,
   }),
+  death: Object.freeze({
+    count: 8,
+    flightTicks: 6,
+    nearDistance: 16,
+    farDistance: 56,
+    minFullness: 0.4,
+    maxFullness: 1.0,
+  }),
   ageSteps: 8,
 });
 

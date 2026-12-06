@@ -918,3 +918,85 @@ fn a_drop_with_no_room_for_its_decal_even_at_its_origin_is_lost() {
     // The pool still bleeds, so later steps throw drops of their own, each with a new ID.
     assert!(game.state().blood.keys().all(|id| id.0 > 0));
 }
+
+#[test]
+fn death_blood_throws_a_radial_burst_when_enabled() {
+    let mut rules = rules();
+    rules.rules.death_blood = Some(DeathBloodRules {
+        lifetime: 50,
+        count: 8,
+        flight_ticks: 6,
+        near_distance: 16.0,
+        far_distance: 56.0,
+        min_fullness: 0.4,
+        max_fullness: 1.0,
+    });
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    add_actor(&mut scenario, B, 32.0);
+    scenario.state.actors.get_mut(&A).unwrap().vitals.health.current = 1.0;
+    scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
+    keep_open(&mut scenario);
+    let mut game = scenario.start(5, 40);
+    submit(
+        &mut game,
+        B,
+        1,
+        1,
+        Input {
+            attack: true,
+            aim: Some(std::f64::consts::PI),
+            ..Input::default()
+        },
+    );
+    let tick = game.step(&rules).unwrap();
+    assert!(has(&tick, Fact::Eliminated { actor: A }));
+    assert_eq!(game.state().blood.len(), 8);
+    let min_r = blood::radius(0.4);
+    let max_r = blood::radius(1.0);
+    let mut quadrants = [false; 4];
+    for drop in game.state().blood.values() {
+        assert_eq!(drop.thrown, 1);
+        assert_eq!(drop.landed, 7);
+        assert_eq!(drop.until, 57);
+        assert!(drop.radius >= min_r && drop.radius <= max_r);
+        let dx = drop.at[0] - drop.from[0];
+        let dy = drop.at[1] - drop.from[1];
+        let dist = dx.hypot(dy);
+        assert!(dist >= 16.0 - 1e-6 && dist <= 56.0 + 1e-6, "{dist}");
+        let q = match (dx >= 0.0, dy >= 0.0) {
+            (true, true) => 0,
+            (false, true) => 1,
+            (false, false) => 2,
+            (true, false) => 3,
+        };
+        quadrants[q] = true;
+    }
+    assert!(quadrants.iter().all(|&seen| seen), "{quadrants:?}");
+}
+
+#[test]
+fn without_death_blood_elimination_throws_no_burst() {
+    let rules = rules();
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    add_actor(&mut scenario, B, 32.0);
+    scenario.state.actors.get_mut(&A).unwrap().vitals.health.current = 1.0;
+    scenario.state.actors.get_mut(&B).unwrap().kit = Some(Kit::Warden);
+    keep_open(&mut scenario);
+    let mut game = scenario.start(5, 40);
+    submit(
+        &mut game,
+        B,
+        1,
+        1,
+        Input {
+            attack: true,
+            aim: Some(std::f64::consts::PI),
+            ..Input::default()
+        },
+    );
+    let tick = game.step(&rules).unwrap();
+    assert!(has(&tick, Fact::Eliminated { actor: A }));
+    assert!(game.state().blood.is_empty());
+}

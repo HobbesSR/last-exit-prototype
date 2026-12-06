@@ -2,7 +2,7 @@
 
 Every number here is a tuning default, not a design constant. The shipped default is
 `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) under `last-exit-0.12-physics` rules: the physics engine, described in the
-sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`, and opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625) lowers `bleed.share` to 0.15 with a fixed `bleed.floor` of 2 over `content-18`. Every physics match carries that one rules version (#921) and requires
+sections below. Opt-in `content-auto-reload-1` (#1615, batched for `content-19` in #1625) adds `autoReload: true` over `content-18`, opt-in `content-bleed-2` (#1620, batched for `content-19` in #1625) lowers `bleed.share` to 0.15 with a fixed `bleed.floor` of 2 over `content-18`, and opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625) adds `deathBlood: true` over `content-18`. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
 `last-exit-0.7` and contents 1 to 5 (recordings below schema 10 were retired by [#953](26-recording-contract.md#versioning-and-compatibility)).
@@ -462,7 +462,7 @@ The default `content-17` (#1558 step 7) adopts bleed, the bandage, the channelle
   a full pool, the radius growing with the square root of the fullness (#1570; Corey, "Possibly the size of blood splats dependent on that as
   well"). The flight time, distance and arc come from the fixed tuning defaults in `shared/runtime-tuning.ts`
   (#1566, [27.2](27.2-tick-architecture.md#live-adapter-3d1)). The radius range of 4 to 14 is a stand-in defined by
-  the core's blood stage.
+  the core's blood stage. Under opt-in `content-death-blood-1` (#1621, batched for `content-19` in #1625), any eliminated actor (contestant or gladiator) also throws a radial burst of `bloodTuning.death.count` (8) drops around its body before its body is removed, using its own hash domain (`death_blood_sample` in `rust/core/src/tick/order.rs`) and drawing no match RNG.
 - **Placeholders and removal.** A decal lasts 1,200 ticks (60 s) once landed (`bleed.bloodTicks`), a stand-in like
   the other bleed numbers. Nothing else removes a decal: there is no cap. The count is bounded by the bleed rate, at
   most one drop per bleeding contestant per bleed interval over a lifetime, and expiry is a pure rule of a decal's

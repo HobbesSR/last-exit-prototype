@@ -25,7 +25,7 @@
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
-use super::order::blood_sample;
+use super::order::{blood_sample, death_blood_sample};
 use super::{ActorId, Blood, BloodId, Point, Tick};
 use crate::math::{cos, sin};
 
@@ -59,6 +59,18 @@ pub struct BloodRules {
     pub arc_radians: f64,
 }
 
+/// Fixed for the match when death blood fountains are enabled (#1621): `count` drops burst around an eliminated actor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeathBloodRules {
+    pub lifetime: Tick,
+    pub count: u32,
+    pub flight_ticks: Tick,
+    pub near_distance: f64,
+    pub far_distance: f64,
+    pub min_fullness: f64,
+    pub max_fullness: f64,
+}
+
 /// One drop thrown at `tick` by `bleeder`. `contact` is the fraction along the cast where a disk of the drop's
 /// radius first touches static geometry, or infinity when clear.
 pub fn throw(
@@ -87,6 +99,43 @@ pub fn throw(
         landed,
         until: landed.saturating_add(rules.lifetime),
     }
+}
+
+/// A burst of `rules.count` drops thrown in all directions when `actor` is eliminated at `at` (#1621).
+pub fn throw_burst(
+    seed: u64,
+    tick: Tick,
+    actor: ActorId,
+    at: Point,
+    rules: DeathBloodRules,
+    contact: impl Fn(Point, Point, f64) -> f64,
+) -> Vec<Blood> {
+    let sector = std::f64::consts::TAU / f64::from(rules.count);
+    let landed = tick.saturating_add(rules.flight_ticks);
+    let until = landed.saturating_add(rules.lifetime);
+    (0..rules.count)
+        .map(|index| {
+            let [angle, reach, size_sample] = death_blood_sample(seed, tick, actor, index);
+            let heading = (f64::from(index) + angle) * sector;
+            let full = rules.near_distance + reach * (rules.far_distance - rules.near_distance);
+            let target = [at[0] + cos(heading) * full, at[1] + sin(heading) * full];
+            let fullness =
+                rules.min_fullness + size_sample * (rules.max_fullness - rules.min_fullness);
+            let size = radius(fullness);
+            let distance = full * contact(at, target, size).clamp(0.0, 1.0);
+            Blood {
+                radius: size,
+                from: at,
+                at: [
+                    at[0] + cos(heading) * distance,
+                    at[1] + sin(heading) * distance,
+                ],
+                thrown: tick,
+                landed,
+                until,
+            }
+        })
+        .collect()
 }
 
 /// Add drops in the order given, each with the match's next ID; `thrown` counts every drop the match has thrown.
