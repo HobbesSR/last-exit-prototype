@@ -74,7 +74,7 @@
 //!   ID (length-prefixed UTF-8 bytes), tier, a section of UTF-8 labels, kind and kind-specific
 //!   tuning. Weapon tuning includes bloom, spread (count and offsets), capacity, hearing range and
 //!   an optional magazine. Batteries carry their capacity in whole charges and consumables carry effect amount.
-//! - the **bot settings**: hearing, hunting, portals, selectable transit, then the roster, a section
+//! - the **bot settings**: hearing, hunting, portals, selectable transit, blood search, then the roster, a section
 //!   of `actor, opportunistic, inventory, rank`;
 //! - the **arranged knowledge**, a section per contestant: actor, a section of surveyed cells, a
 //!   section of remembered doors `gate, open, locked`;
@@ -3003,6 +3003,7 @@ impl Setup {
         w.int(self.bots.hunting as u32);
         w.flag(self.bots.portals);
         w.flag(self.bots.selectable_transit);
+        w.flag(self.bots.blood_search);
         w.size(self.bots.roster.len());
         for &(id, opportunistic, inventory, rank) in &self.bots.roster {
             w.int(actor_word(id));
@@ -3132,6 +3133,7 @@ impl Setup {
         };
         let portals = r.bool()?;
         let selectable_transit = r.bool()?;
+        let blood_search = r.bool()?;
         let count = r.count(4)?;
         let mut roster = Vec::with_capacity(count);
         let mut seats = BTreeSet::new();
@@ -3152,6 +3154,7 @@ impl Setup {
             hunting,
             portals,
             selectable_transit,
+            blood_search,
             roster,
         };
         let count = r.count(3)?;

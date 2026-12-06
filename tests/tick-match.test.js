@@ -516,10 +516,14 @@ test('content-bleed-2 lowers bleed share to 0.15 with fixed floor 2 while keepin
   } finally { match?.dispose(); disposePhysics(s); }
 });
 
-test('content-death-blood-1 throws a radial burst of blood on elimination while content-18 throws none (#1621)', async () => {
+test('opt-in blood search inherits the radial elimination burst from the death-blood set (#1621, #1633)', async () => {
   const base = contentById('content-18');
-  const next = contentById('content-death-blood-1');
+  const deathBlood = contentById('content-death-blood-1');
+  const next = contentById('content-blood-search-1');
   assert.equal(Boolean(base.deathBlood), false);
+  assert.equal(Boolean(base.bloodSearch), false);
+  assert.equal(deathBlood.deathBlood, true);
+  assert.equal(Boolean(deathBlood.bloodSearch), false);
   assert.equal(next.deathBlood, true);
   const { map } = arena({ cols: 6, rows: 4, seed: 11, spawns: [{ x: 500, y: 300 }], hunterSpawns: [{ x: 530, y: 300 }] });
   const s = await createGame(11, map, { ...structuredClone(next), roster: { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'warden' }] } });
@@ -531,6 +535,7 @@ test('content-death-blood-1 throws a radial burst of blood on elimination while 
     const { setup, ids } = matchSetup(s);
     assert.ok(setup.tuning.rules.deathBlood);
     assert.equal(setup.tuning.rules.deathBlood.count, 8);
+    assert.equal(setup.bots.bloodSearch, true);
     match = new TickMatch(s, setup, ids);
     const striker = ids.actorOfPlayer.get(g.id);
     const command = { type: 'command', command: { actor: striker, source: 'player', tick: 1, seq: 1, input: { ...emptyInput(), attack: true, aim: Math.PI } } };

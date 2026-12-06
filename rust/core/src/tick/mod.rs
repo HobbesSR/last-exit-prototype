@@ -1161,7 +1161,10 @@ impl Match {
             let stood: Vec<_> = deaths
                 .iter()
                 .filter_map(|death| {
-                    Some((death.actor, self.bodies.position(BodyId::Actor(death.actor))?))
+                    Some((
+                        death.actor,
+                        self.bodies.position(BodyId::Actor(death.actor))?,
+                    ))
                 })
                 .collect();
             let bodies = &self.bodies;
