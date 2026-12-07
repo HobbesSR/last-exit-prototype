@@ -74,6 +74,7 @@ let fitZoom = 1;
  * Its links to the micro tools carry its brief.
  */
 let drill: Drill | null = null;
+let sketch: { id: string; pending: boolean; error: string; paths: Record<Part, Path2D>; count: Record<Part, number>; elements: Array<{ label: string; x: number; y: number }> } | null = null;
 /** What each drill-down and route layer last drew, for the browser test. */
 let drawnTraces: Record<string, object> = {};
 /** Why a room with the map's seed wouldn't play the map, from the worker (53 "Play in the game"). */
@@ -92,6 +93,7 @@ const WORKER_URL = new URL("./worker.ts", import.meta.url);
 let mapWorker: Worker | null = null;
 let diagnoseWorker: Worker | null = null;
 let drillWorker: Worker | null = null;
+let sketchWorker: Worker | null = null;
 let routesWorker: Worker | null = null;
 
 /** One request on a worker of its own, so a newer request or a cancel can terminate it. */
@@ -277,6 +279,12 @@ function show(next: ToolMap): void {
   drillWorker?.terminate();
   drillWorker = null;
   drill = null;
+  sketchWorker?.terminate();
+  sketchWorker = null;
+  sketch = null;
+  input("checkpointSketch").checked = false;
+  input("checkpointSketch").disabled = true;
+  $("sketchStatus").textContent = "";
   routesWorker?.terminate();
   routesWorker = null;
   routes = null;
@@ -334,6 +342,38 @@ function startDrill(): void {
   });
   renderInspector();
 }
+
+/** Preview a separate rebuild without changing the stored drill or map. */
+function startSketch(): void {
+  const region = views && selected ? probe(views, selected).region : undefined;
+  const brief = region && briefOf.get(region.id)?.brief;
+  input("checkpointSketch").disabled = brief?.type !== "checkpoint";
+  if (brief?.type !== "checkpoint") input("checkpointSketch").checked = false;
+  if (brief?.id === sketch?.id && input("checkpointSketch").checked) return;
+  sketchWorker?.terminate();
+  sketchWorker = null;
+  sketch = null;
+  $("sketchStatus").textContent = "";
+  if (!brief || brief.type !== "checkpoint" || !input("checkpointSketch").checked) return;
+  const pending = { id: brief.id, pending: true, error: "", paths: partPaths(), count: noParts(), elements: [] as Array<{ label: string; x: number; y: number }> };
+  sketch = pending;
+  $("sketchStatus").textContent = "Sketch preview: rebuilding…";
+  sketchWorker = ask(null, { kind: "sketch", brief }, (reply) => {
+    if (sketch !== pending) return;
+    sketchWorker = null;
+    pending.pending = false;
+    if (reply.kind === "error") pending.error = reply.message;
+    else if (reply.kind === "sketch") {
+      pending.elements = reply.elements.map(({ label, x, y }) => ({ label, x, y }));
+      for (const element of reply.elements)
+        addElementParts(element, brief.cellSize, pending.paths, (part) => pending.count[part]++);
+    }
+    $("sketchStatus").textContent = pending.error ? `Sketch preview failed: ${pending.error}` :
+      `Sketch preview: ${pending.elements.length} elements. ${PARTS.map((part) => `${part} ${pending.count[part]}`).join(", ")}. Magenta outlines show experimental geometry.`;
+    draw();
+  });
+}
+input("checkpointSketch").onchange = () => { startSketch(); draw(); };
 
 const noParts = (): Record<Part, number> => Object.fromEntries(PARTS.map((part) => [part, 0])) as Record<Part, number>;
 
@@ -503,6 +543,11 @@ function draw(): void {
           if (cells) g.drawImage(cells.canvas, 0, 0);
           layer.paint?.(g, v, px);
         });
+  if (sketch && !sketch.pending && !sketch.error) {
+    ctx.strokeStyle = "#ff50dc";
+    ctx.lineWidth = 2 * px;
+    for (const part of PARTS) ctx.stroke(sketch.paths[part]);
+  }
   if (selected) {
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 2 * px;
@@ -856,6 +901,7 @@ canvas.onpointerup = (event) => {
   selected = cellAt(event);
   updateNotablePoints();
   startDrill();
+  startSketch();
   renderInspector();
   draw();
 };
@@ -911,6 +957,7 @@ window.mapLab = Object.freeze({
       buildings: drill.traces.map((trace) => trace.label), lots: drill.lots.map((lot) => ({ id: lot.id, type: lot.type })),
       drawn: { ...drawnTraces }, fragment: drill.fragment,
     },
+    sketch: sketch && { id: sketch.id, pending: sketch.pending, error: sketch.error, elements: sketch.elements, count: sketch.count },
     routes: routes && {
       from: routes.from, to: routes.to, pending: routes.pending, error: routes.error, method: routes.measure?.method ?? null,
       contestant: routes.measure && { length: routes.measure.contestant.length, points: routes.measure.contestant.points.length },
@@ -932,6 +979,7 @@ window.mapLab = Object.freeze({
     selected = { x, y };
     updateNotablePoints();
     startDrill();
+    startSketch();
     renderInspector();
     draw();
   },

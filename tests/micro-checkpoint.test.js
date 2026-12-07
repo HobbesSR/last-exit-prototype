@@ -4,7 +4,8 @@ import { buildRegion } from '../map/micro/region-types.ts';
 import { createRegionMask, elementShapes } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { portalMargin } from '../map/micro/hints.ts';
-import { bounds } from '../shared/shape.ts';
+import { regionNotablePoints, sketchBandShapes, validateFillConstraints, shapesOverlap } from '../map/micro/sdk.ts';
+import { bounds, rect } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
 
 const SIZE = 40;
@@ -26,6 +27,36 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const blockers = result => result.elements.flatMap(element => elementShapes(element));
 const barriers = result => result.elements.filter(e => e.label.startsWith('checkpoint-barrier'));
 const posts = result => result.elements.filter(e => e.label.startsWith('checkpoint-post'));
+
+test('the checkpoint sketch sites its post by the crossed neck and protects the chicane corridor', () => {
+  const cells = cellsOf(36, 19, (x, y) => x < 8 || x >= 14 || (y >= 8 && y < 11));
+  const input = brief('offsetNeck', 2, cells, [
+    { id: 'west', axis: 'v', x: 0, y: 8, length: 3 },
+    { id: 'east', axis: 'v', x: 36, y: 8, length: 3 },
+  ]);
+  const experiment = { ...input, parameters: { checkpointSketch: true } };
+  const baseline = buildRegion(input), result = buildRegion(experiment);
+  const necks = regionNotablePoints(input).filter(mark => mark.kind === 'neck');
+  assert.deepEqual(necks.map(({ point }) => point), [{ x: 10.5 * SIZE, y: 9.5 * SIZE }]);
+  const [post] = posts(result);
+  assert.equal(posts(result).length, 1);
+  // The same brief and band with a midpoint target put the post at (14, 14).
+  assert.deepEqual([post.x, post.y], [SIZE, 14 * SIZE]);
+  assert.equal(result.manifest.sketchNeckTarget, 1);
+  assert.ok(barriers(result).length > 0);
+  assert.deepEqual(barriers(result), barriers(baseline));
+  const protectedShapes = sketchBandShapes({ kind: 'band', purpose: 'siting', width: 4 * SIZE,
+    points: [{ x: 0, y: 9.5 * SIZE }, { x: 36 * SIZE, y: 9.5 * SIZE }] });
+  assert.ok(result.manifest.infillCrates > 0);
+  for (const element of result.elements.filter(element => !element.label.startsWith('checkpoint-barrier'))) {
+    const footprint = rect(element.x, element.y, element.template.w, element.template.h);
+    assert.ok(protectedShapes.every(shape => !shapesOverlap(shape, footprint)), element.label);
+  }
+  assert.deepEqual(validateFillConstraints(experiment, result.elements.flatMap(e => elementShapes(e, true))), []);
+  assert.deepEqual(validatePortalReach({ ...experiment, blockers: blockers(result) }).errors, []);
+  assert.deepEqual(buildRegion({ ...experiment, cells: [...cells].reverse() }).elements, result.elements);
+  assert.deepEqual(buildRegion({ ...input, parameters: { checkpointSketch: false } }).elements, baseline.elements);
+});
 
 test('a large checkpoint reuses route evidence and still passes the independent portal check', () => {
   const w = 156, h = 18, cells = cellsOf(w, h), portals = [], hints = [];

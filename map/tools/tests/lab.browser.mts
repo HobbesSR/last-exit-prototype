@@ -2247,6 +2247,46 @@ try {
   assert.ok(blockDrill.drill.drawn.graph.nodes > 0);
   assert.match(blockDrill.inspector, /5 lots/);
   await drillPage.screenshot({ path: `${OUT}/drill-block.png` });
+  // A separate checkpoint rebuild previews experimental geometry without changing the map or drill.
+  const checkpointMap = generate("sweep-12");
+  await drillPage.locator("#load").setInputFiles({ name: "checkpoint.json", mimeType: "application/json",
+    buffer: Buffer.from(chainMapToJson(checkpointMap)) });
+  await drillShown("sweep-12");
+  const checkpointBrief = mapViews(checkpointMap).briefs.find(brief => brief.id === "checkpoint@24,90")!;
+  const checkpointDrill = await drillInto(checkpointBrief);
+  assert.equal(checkpointBrief.type, "checkpoint");
+  assert.equal(checkpointDrill.drill.difference, null);
+  assert.equal(checkpointDrill.sketch, null);
+  const rebuildingStatus = await drillPage.evaluate(() => {
+    (document.getElementById("checkpointSketch") as HTMLInputElement).click();
+    return document.getElementById("sketchStatus")!.textContent;
+  });
+  assert.equal(rebuildingStatus, "Sketch preview: rebuilding…");
+  await drillPage.waitForFunction(() => {
+    const preview = (window as any).mapLab.snapshot().sketch;
+    return preview && !preview.pending;
+  });
+  const preview = await drillSnapshot();
+  const expectedSketch = buildRegion({ ...checkpointBrief, parameters: { ...checkpointBrief.parameters, checkpointSketch: true } });
+  assert.equal(preview.sketch.error, "");
+  assert.deepEqual(preview.sketch.elements, expectedSketch.elements.map(({ label, x, y }) => ({ label, x, y })));
+  const storedCheckpoint = checkpointMap.results.find(result => result.brief.id === checkpointBrief.id)!;
+  assert.notDeepEqual(preview.sketch.elements, storedCheckpoint.elements.map(({ label, x, y }) => ({ label, x, y })),
+    "the authored checkpoint preview moves experimental geometry");
+  assert.deepEqual(preview.drill, checkpointDrill.drill);
+  assert.match(await drillPage.locator("#sketchStatus").innerText(), /Magenta outlines/);
+  await drillPage.locator("#checkpointSketch").uncheck();
+  assert.equal((await drillSnapshot()).sketch, null);
+  await drillPage.locator("#checkpointSketch").check();
+  const otherBrief = mapViews(checkpointMap).briefs.find(brief => brief.type !== "checkpoint")!;
+  await drillInto(otherBrief);
+  assert.equal((await drillSnapshot()).sketch, null);
+  assert.equal(await drillPage.locator("#checkpointSketch").isDisabled(), true);
+  assert.equal(await drillPage.locator("#checkpointSketch").isChecked(), false);
+  await drillInto(checkpointBrief);
+  assert.equal(await drillPage.locator("#checkpointSketch").isDisabled(), false);
+  assert.equal(await drillPage.locator("#checkpointSketch").isChecked(), false);
+  assert.equal((await drillSnapshot()).sketch, null);
   await drillPage.close();
 
   // Routes (53 "Routes"): the game's route search for both bodies, measured in the worker on

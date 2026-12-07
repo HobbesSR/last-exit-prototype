@@ -17,6 +17,7 @@ import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/typ
 import type { BuiltRegion, Portal, RegionBrief, RegionElement } from '../types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
+import { createSketch, regionNotablePoints, sketchBandShapes } from '../sdk.ts';
 
 /**
  * Authored minimal appearance descriptors for checkpoint guard posts and chicane barriers (11.1 §5.5, 54).
@@ -137,6 +138,35 @@ type Point = { x: number; y: number };
 const centre = (portal: Portal): Point => portal.axis === 'h'
   ? { x: portal.x + portal.length / 2, y: portal.y } : { x: portal.x, y: portal.y + portal.length / 2 };
 
+/** Only consider neck cross-sections the chicane axis actually crosses. */
+function crossesSpan(a: Point, b: Point, [start, end]: [Point, Point]): boolean {
+  const vertical = start.x === end.x;
+  const along = vertical ? 'x' : 'y', across = vertical ? 'y' : 'x';
+  const length = b[along] - a[along];
+  if (length === 0) return false;
+  const t = (start[along] - a[along]) / length;
+  if (t < 0 || t > 1) return false;
+  const at = a[across] + t * (b[across] - a[across]);
+  return at >= Math.min(start[across], end[across]) && at <= Math.max(start[across], end[across]);
+}
+
+function sketchCheckpoint(brief: RegionBrief, [start, end]: [Point, Point]) {
+  const size = brief.cellSize;
+  const a = { x: start.x * size, y: start.y * size }, b = { x: end.x * size, y: end.y * size };
+  const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  let neckTarget: Point | undefined, closest = Infinity;
+  for (const landmark of regionNotablePoints(brief)) {
+    if (landmark.kind !== 'neck' || !crossesSpan(a, b, landmark.span)) continue;
+    const distance = Math.hypot(landmark.point.x - middle.x, landmark.point.y - middle.y);
+    if (distance < closest) { neckTarget = landmark.point; closest = distance; }
+  }
+  const sketch = createSketch([
+    { kind: 'band', points: [a, b], width: 2 * AISLE * size, purpose: 'siting' },
+    { kind: 'point', point: neckTarget ?? middle },
+  ]);
+  return { sketch, neckTarget };
+}
+
 /**
  * The `checkpoint` region type (54): a military choke. Chicane barriers stand across the line
  * between the region's two farthest portals, alternating sides, and a small roofed post stands
@@ -251,6 +281,10 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     const span = Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y);
     if (span > farthest) { farthest = span; line = [a.at, b.at]; }
   }
+  const plan = line && brief.parameters?.checkpointSketch === true ? sketchCheckpoint(brief, line) : undefined;
+  const corridor = plan?.sketch.primitives.find(primitive => primitive.kind === 'band');
+  const postTarget = plan?.sketch.primitives.find(primitive => primitive.kind === 'point');
+  const corridorShapes = corridor && sketchBandShapes(corridor);
   if (line) {
     const [a, b] = line, alongX = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
     // u runs along the line's longer axis and v across it, so one loop serves both.
@@ -283,17 +317,26 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
   // The post, at the nearest place off the line that keeps its aisle, and keeps the promise.
   const lineAlongX = line ? Math.abs(line[1].x - line[0].x) >= Math.abs(line[1].y - line[0].y) : mask.bounds.w >= mask.bounds.h;
   const owned = mask.cells, bounds = mask.bounds;
-  const anchor: Point = barriers.length ? { x: barriers.reduce((s, c) => s + c.x + c.w / 2, 0) / barriers.length, y: barriers.reduce((s, c) => s + c.y + c.h / 2, 0) / barriers.length }
+  const anchor: Point = postTarget ? { x: postTarget.point.x / size, y: postTarget.point.y / size }
+    : barriers.length ? { x: barriers.reduce((s, c) => s + c.x + c.w / 2, 0) / barriers.length, y: barriers.reduce((s, c) => s + c.y + c.h / 2, 0) / barriers.length }
     : line ? { x: (line[0].x + line[1].x) / 2, y: (line[0].y + line[1].y) / 2 }
     : brief.portals.length === 1 ? inward(brief.portals[0]!, createRegionMask(brief)) : { x: (bounds.x + bounds.w / 2) / size, y: (bounds.y + bounds.h / 2) / size };
   const longSide = LONG[Math.floor(draw(brief.seed, 0, 0, CHANNEL.long) * LONG.length)]!, shortSide = SHORT[Math.floor(draw(brief.seed, 0, 0, CHANNEL.short) * SHORT.length)]!;
   const [pw, ph] = lineAlongX ? [longSide, shortSide] : [shortSide, longSide];
-  const onLine = (box: Box) => !!line && Array.from({ length: Math.ceil(farthest * 2) + 1 }, (_, i) => i / Math.max(1, Math.ceil(farthest * 2)))
-    .some(t => { const p = { x: line![0].x + (line![1].x - line![0].x) * t, y: line![0].y + (line![1].y - line![0].y) * t };
-      return p.x > box.x - AISLE && p.x < box.x + box.w + AISLE && p.y > box.y - AISLE && p.y < box.y + box.h + AISLE; });
+  const footprint = ({ x, y, w, h }: Box) => rect(x * size, y * size, w * size, h * size);
+  const onLine = (box: Box) => {
+    if (corridorShapes) {
+      const shape = footprint(box);
+      return corridorShapes.some(part => shapesOverlap(part, shape));
+    }
+    const { x, y, w, h } = box;
+    return !!line && Array.from({ length: Math.ceil(farthest * 2) + 1 }, (_, i) => i / Math.max(1, Math.ceil(farthest * 2)))
+      .some(t => { const p = { x: line![0].x + (line![1].x - line![0].x) * t, y: line![0].y + (line![1].y - line![0].y) * t };
+        return p.x > x - AISLE && p.x < x + w + AISLE && p.y > y - AISLE && p.y < y + h + AISLE; });
+  };
   // Only the barriers are committed yet, so the post keeps its aisle from them.
-  const fits = ({ x, y, w, h }: Box) => {
-    const shape = rect(x * size, y * size, w * size, h * size);
+  const fits = (box: Box) => {
+    const shape = footprint(box);
     return canvas.fits(shape) && canvas.spaced(shape, AISLE * size);
   };
   const hinted = new Set(boxesAgainstHints(brief, pw, ph).map(({ x, y }) => `${x},${y}`));
@@ -347,7 +390,8 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 8) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ]);
-  return builtRegion(brief, placed, loot, [], { barriers: barriers.length, posts, designed, infillCrates });
+  return builtRegion(brief, placed, loot, [], { barriers: barriers.length, posts, designed, infillCrates,
+    ...(plan && { sketchNeckTarget: Number(!!plan.neckTarget) }) });
 }
 
 /** A point `POST_SETBACK` cells inside a portal's centre, for a region with one portal. */
