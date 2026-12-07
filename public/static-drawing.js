@@ -1,5 +1,4 @@
-import { playableAreaRects } from '/shared/playable-area.ts';
-import { insideMap } from '/shared/playable-area.ts';
+import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
 import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
@@ -19,8 +18,11 @@ const obstacleFill = (o, ink) => o.kind === 'fence' ? ink.fence : o.kind === 'bu
 export function recordStatic(cache, map, { ink, palette, lighting, wear }, priorGroups, label) {
   const buildingsById = new Map((map.buildings || []).map(b => [b.id, b])), artOpts = { palette, lighting, wear, buildingsById }; let g;
   const roofs = new Map();
-  for (const { x, y, w, h } of playableAreaRects(map.playableArea))
-    cache.record(x, y, x + w, y + h).fillStyle(ink.ground).fillRect(x, y, w, h);
+  for (const { x, y, w, h } of playableAreaRects(map.playableArea)) {
+    const cw = Math.min(map.width, x + w) - x, ch = Math.min(map.height, y + h) - y;
+    if (cw > 0 && ch > 0) cache.record(x, y, x + cw, y + ch).fillStyle(ink.ground).fillRect(x, y, cw, ch);
+  }
+  drawVoidStructure(cache, map, ink);
   for (let i = 0; i < 430; i++) {
     const x = (i * 479 + map.seed * 7) % map.width, y = (i * 193 + map.seed * 13) % map.height;
     if (!insideMap(map, x, y, 5)) continue;
@@ -121,6 +123,57 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear }, prior
     label(map.entry?.x || 340, (map.entry?.y || map.height / 2) - 70, 'CONTESTANT ENTRY', '#b4d6cf', 12);
   }
   return { roofs, roofMembers, coveredBuildingIds, buildingsById };
+}
+
+const VOID_SHADOW = 10;
+const VOID_RIM = 10;
+const VOID_HATCH_STEP = 48;
+
+/**
+ * Draw every off-playable region (both outer void boxes and interior holes) as a tall dark
+ * structure with subtle diagonal ribs and a coping/shadow wall rim along its playable perimeter (#1606).
+ */
+function drawVoidStructure(cache, map, ink) {
+  for (const v of voidBoxes(map)) {
+    const g = cache.record(v.x, v.y, v.x + v.w, v.y + v.h);
+    g.fillStyle(ink.voidFill); g.fillRect(v.x, v.y, v.w, v.h);
+    // Clipped diagonal structural ribs so void reads as solid mass rather than empty background.
+    g.lineStyle(2, ink.voidLine, 0.55);
+    const start = Math.floor((v.x + v.y) / VOID_HATCH_STEP) * VOID_HATCH_STEP;
+    const end = v.x + v.w + v.y + v.h;
+    for (let s = start; s <= end; s += VOID_HATCH_STEP) {
+      const x0 = Math.max(v.x, s - (v.y + v.h)), x1 = Math.min(v.x + v.w, s - v.y);
+      if (x1 > x0) g.lineBetween(x0, s - x0, x1, s - x1);
+    }
+  }
+  for (const e of voidEdges(map)) {
+    const pad = Math.max(VOID_SHADOW, VOID_RIM) + 2;
+    const left = Math.min(e.x1, e.x2) - pad, top = Math.min(e.y1, e.y2) - pad;
+    const right = Math.max(e.x1, e.x2) + pad, bottom = Math.max(e.y1, e.y2) + pad;
+    const g = cache.record(left, top, right, bottom);
+    if (e.ny !== 0) {
+      const x = Math.min(e.x1, e.x2), w = Math.abs(e.x2 - e.x1);
+      // Drop shadow onto playable ground (`-ny` side).
+      const sy = e.ny > 0 ? e.y1 - VOID_SHADOW : e.y1;
+      g.fillStyle(ink.shadow, 0.36); g.fillRect(x, sy, w, VOID_SHADOW);
+      // Parapet / coping band on the void side (`+ny` side).
+      const ry = e.ny > 0 ? e.y1 : e.y1 - VOID_RIM;
+      g.fillStyle(ink.voidRim); g.fillRect(x, ry, w, VOID_RIM);
+      // Crisp structural edge and coping highlight.
+      g.lineStyle(2, ink.outline); g.lineBetween(x, e.y1, x + w, e.y1);
+      const hy = e.y1 + e.ny * 3;
+      g.lineStyle(2, ink.voidEdge, 0.85); g.lineBetween(x, hy, x + w, hy);
+    } else {
+      const y = Math.min(e.y1, e.y2), h = Math.abs(e.y2 - e.y1);
+      const sx = e.nx > 0 ? e.x1 - VOID_SHADOW : e.x1;
+      g.fillStyle(ink.shadow, 0.36); g.fillRect(sx, y, VOID_SHADOW, h);
+      const rx = e.nx > 0 ? e.x1 : e.x1 - VOID_RIM;
+      g.fillStyle(ink.voidRim); g.fillRect(rx, y, VOID_RIM, h);
+      g.lineStyle(2, ink.outline); g.lineBetween(e.x1, y, e.x1, y + h);
+      const hx = e.x1 + e.nx * 3;
+      g.lineStyle(2, ink.voidEdge, 0.85); g.lineBetween(hx, y, hx, y + h);
+    }
+  }
 }
 
 /** A declared roof (`map.roofs`): its cells, the overhang along exposed edges, rims, marks and ridges. */

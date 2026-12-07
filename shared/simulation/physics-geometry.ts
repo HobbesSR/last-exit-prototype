@@ -1,5 +1,5 @@
 import { gateShape } from '../gate-index.ts';
-import { playableAreaOf } from '../playable-area.ts';
+import { voidBoxes } from '../playable-area.ts';
 import { convex, shapeOf } from '../shape.ts';
 import type { Shape } from '../shape.ts';
 import type { CollisionMap, Gate, Vec2 } from '../types.ts';
@@ -11,8 +11,6 @@ import type { BodyDefinition } from '../physics/types.ts';
  */
 export const MAX_PHYSICS_EXTENT = 2 ** 18;
 const MAX_BODIES = 100000;
-// The mask build walks rows and each row's runs, never columns, so rows are what it bounds.
-const MAX_MASK_ROWS = 2 ** 16;
 const MAX_VERTICES = 64;
 const WALL = 40;
 
@@ -89,46 +87,6 @@ export function buildPhysicsGeometry(map: CollisionMap): BodyDefinition[] {
   add(box('boundary:top', 0, -WALL, width, WALL));
   add(box('boundary:bottom', 0, height, width, WALL));
 
-  const area = playableAreaOf(map);
-  const size = area.cellSize;
-  if (!positive(size)) throw new RangeError('Invalid physics mask cell size');
-  const cols = Math.ceil(width / size), rows = Math.ceil(height / size);
-  if (rows > MAX_MASK_ROWS) throw new RangeError('Physics mask grid capacity exceeded');
-  // Merge equal void intervals in adjacent rows. This bounds a long straight void
-  // edge to one collider and never builds a collider for every empty cell.
-  type Gap = { left: number; right: number; first: number; last: number };
-  let active = new Map<string, Gap>();
-  const emit = (gap: Gap): void => {
-    const x = gap.left * size, y = gap.first * size;
-    add(box(`void:${gap.first}:${gap.left}:${gap.right}`, x, y,
-      Math.min(width, gap.right * size) - x, Math.min(height, (gap.last + 1) * size) - y));
-  };
-  let cursor = 0;
-  for (let row = 0; row < rows; row++) {
-    const entry = area.rows[cursor];
-    const runs = entry?.y === row ? entry.runs : [];
-    if (entry && entry.y < row) throw new RangeError('Physics mask rows must be ordered and unique');
-    if (entry?.y === row) cursor++;
-    const gaps: Array<[number, number]> = [];
-    let col = 0;
-    for (const [left, right] of runs) {
-      if (!Number.isInteger(left) || !Number.isInteger(right) || left < col || right <= left || right > cols) {
-        throw new RangeError('Invalid physics mask run');
-      }
-      if (left > col) gaps.push([col, left]);
-      col = right;
-    }
-    if (col < cols) gaps.push([col, cols]);
-    const next = new Map<string, Gap>();
-    for (const [left, right] of gaps) {
-      const key = `${left}:${right}`;
-      const prior = active.get(key);
-      next.set(key, prior ? { ...prior, last: row } : { left, right, first: row, last: row });
-    }
-    for (const [key, gap] of active) if (!next.has(key)) emit(gap);
-    active = next;
-  }
-  if (cursor !== area.rows.length) throw new RangeError('Physics mask row exceeds map');
-  for (const gap of active.values()) emit(gap);
+  for (const v of voidBoxes(map)) add(box(`void:${v.key}`, v.x, v.y, v.w, v.h));
   return result;
 }

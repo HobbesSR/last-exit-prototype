@@ -1,5 +1,5 @@
 import { formatEvent } from '/shared/events.ts';
-import { playableAreaRects } from '/shared/playable-area.ts';
+import { playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
 import { nearbyGate } from '/shared/gate-query.ts';
 import { INITIAL_ESCAPE_SLOTS } from '/shared/simulation/rules.ts';
 import { seesActor } from '/shared/view.ts';
@@ -479,6 +479,7 @@ export function createHUDController(actions) {
     const style = getComputedStyle(document.body);
     return mColors = {
       wall: style.getPropertyValue('--minimap-wall').trim() || '#304e42',
+      void: style.getPropertyValue('--minimap-void').trim() || '#0d1719',
       hazard: style.getPropertyValue('--minimap-hazard').trim() || '#f46c7a88',
       border: style.getPropertyValue('--minimap-border').trim() || '#668674',
       dash: style.getPropertyValue('--minimap-dash').trim() || '#729481',
@@ -538,11 +539,23 @@ export function createHUDController(actions) {
     }
 
     c.beginPath();
-    for (const { x, y, w, h } of playableAreaRects(arenaMap.playableArea))
-      c.rect(x * sx, y * sy, w * sx, h * sy);
+    for (const { x, y, w, h } of voidBoxes(arenaMap)) c.rect(x * sx, y * sy, w * sx, h * sy);
+    c.fillStyle = cols.void; c.fill();
+
+    const playable = [...playableAreaRects(arenaMap.playableArea)];
+    c.beginPath();
+    for (const { x, y, w, h } of playable) c.rect(x * sx, y * sy, w * sx, h * sy);
     c.fillStyle = cols.wall; c.fill();
+    // Stroke the playable-to-void perimeter so the arena edge and interior holes read as walls (#1606).
+    c.beginPath();
+    for (const e of voidEdges(arenaMap)) { c.moveTo(e.x1 * sx, e.y1 * sy); c.lineTo(e.x2 * sx, e.y2 * sy); }
+    c.strokeStyle = cols.border; c.lineWidth = 1.25; c.stroke(); c.lineWidth = 1;
     if (isContestant) c.restore();
-    c.save(); c.clip();
+    // Clip hazard overlay to playable ground so it stays off void.
+    c.save();
+    c.beginPath();
+    for (const { x, y, w, h } of playable) c.rect(x * sx, y * sy, w * sx, h * sy);
+    c.clip();
     c.fillStyle = cols.hazard; c.fillRect(0, 0, Math.max(0, state.hazardX * sx), 124);
     c.restore();
 

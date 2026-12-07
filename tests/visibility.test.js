@@ -6,6 +6,7 @@ import { canOccupy } from '../shared/movement.ts';
 import { lineClear, reachClear, VISION } from '../shared/sight.ts';
 import { FOG_LIT, initCoreSight } from '../shared/sight-core.ts';
 import { outline, shapeOf } from '../shared/shape.ts';
+import { voidEdges } from '../shared/playable-area.ts';
 // Exact agreement needs the same trig as shared/; Math.* differs from it in the last bit on ARM (#566).
 import { atan2, cos, sin } from '../shared/math.ts';
 import assert from 'node:assert/strict';
@@ -30,8 +31,11 @@ function hitRay(o, dx, dy, e) {
   const t = (ax * sy - ay * sx) / cross, u = (ax * dy - ay * dx) / cross;
   return t >= 0 && u >= 0 && u <= 1 ? t : Infinity;
 }
+const voidSegments = map => map.playableArea
+  ? voidEdges(map).map(e => ({ a: { x: e.x1, y: e.y1 }, b: { x: e.x2, y: e.y2 } }))
+  : [];
 function reference(map, origin, radius = VISION) {
-  const all = [...map.obstacles.filter(o => !seeThrough(o)).flatMap(edgesOf), ...map.gates.filter(g => !g.open).flatMap(g => edgesOf(gateShape(g)))];
+  const all = [...map.obstacles.filter(o => !seeThrough(o)).flatMap(edgesOf), ...voidSegments(map), ...map.gates.filter(g => !g.open).flatMap(g => edgesOf(gateShape(g)))];
   const segments = all.filter(({ a, b }) => Math.min(a.x, b.x) < origin.x + radius && Math.max(a.x, b.x) > origin.x - radius && Math.min(a.y, b.y) < origin.y + radius && Math.max(a.y, b.y) > origin.y - radius);
   const angles = Array.from({ length: 100 }, (_, i) => i * Math.PI / 50 - Math.PI);
   for (const edge of segments) for (const p of [edge.a, edge.b]) { const ang = atan2(p.y - origin.y, p.x - origin.x); angles.push(ang - 0.00001, ang, ang + 0.00001); }
@@ -123,7 +127,7 @@ test('bucketed sight and reach checks match testing every edge', () => {
   let compared = 0, blocked = 0;
   const map = generatedMap(9);
   for (const seed of [4217, 11, 777]) { // Seeds of the segment sampler, not of maps.
-    const solid = map.obstacles.filter(o => !seeThrough(o)).flatMap(edgesOf);
+    const solid = [...map.obstacles.filter(o => !seeThrough(o)).flatMap(edgesOf), ...voidSegments(map)];
     const clear = map.obstacles.filter(seeThrough).flatMap(edgesOf);
     let state = seed;
     const random = () => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648;

@@ -424,7 +424,7 @@ test('nearby items and gates within discovery radius are indexed and remembered 
 });
 
 test('discovery memory items match whole-list filter and preserve ground order (#669)', () => {
-  const eye = { x: 1000, y: 1000 };
+  const eye = { x: 1500, y: 1500 };
   const items = [];
   for (let k = 0; k < 36; k++) {
     const angle = (k * Math.PI) / 18;

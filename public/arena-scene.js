@@ -1,5 +1,6 @@
 import { bodyRelations } from '../shared/relational-frame.ts';
 import { sweptClear } from '/shared/movement.ts';
+import { playableAreaRects } from '/shared/playable-area.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { bloodLanded } from '/shared/blood.ts';
 import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, observeExits, observeBlood, previewGateViews, rememberGates, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
@@ -44,7 +45,7 @@ export function makeArenaScene(api) {
     }
     create() {
       this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME; this.lighting = true; this.wear = true;
-      this.colors = themeColors(this.paletteId); this.cameras.main.setBackgroundColor(css(this.colors.background));
+      this.colors = themeColors(this.paletteId); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       this.world = this.add.container(0, 0);
       // Terrain, structures and fixtures are drawn everywhere and dimmed where they are out of sight,
       // so the arena stays legible instead of being cut away. Only actors, loot, shots and effects are
@@ -136,7 +137,7 @@ export function makeArenaScene(api) {
     }
     setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear } = {}) {
       this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
-      this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.background));
+      this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
     }
     /**
@@ -248,6 +249,16 @@ export function makeArenaScene(api) {
       else { this.eye.x = Phaser.Math.Linear(this.eye.x, focus.x, ease); this.eye.y = Phaser.Math.Linear(this.eye.y, focus.y, ease); }
       return this.eye;
     }
+    /** Cover only playable ground with the out-of-sight shade wash so void never takes fog (#1606). */
+    fillShade(map) {
+      this.shade.fillStyle(this.colors.shade, 0.46);
+      if (!map.playableArea) { this.shade.fillRect(0, 0, map.width, map.height); return; }
+      for (const { x, y, w, h } of playableAreaRects(map.playableArea)) {
+        const cw = Math.min(map.width, x + w) - x;
+        const ch = Math.min(map.height, y + h) - y;
+        if (cw > 0 && ch > 0) this.shade.fillRect(x, y, cw, ch);
+      }
+    }
     /** Resolve the eye's roof, fog polygon and all draw candidates before any layer reads sight. */
     updateSight(state, map, eye, fogged, cameraCases, points) {
       this.shade.clear();
@@ -257,10 +268,7 @@ export function makeArenaScene(api) {
         // An empty viewport retains known gates and unknown closed silhouettes.
         this.rememberedGates = fogged ? observeGates(map, { x: 0, y: 0 },
           { x: 0, y: 0, width: -1, height: -1 }, this.gateMemory, state.tick) : [];
-        if (fogged) {
-          this.shade.fillStyle(this.colors.shade, 0.46);
-          this.shade.fillRect(-500, -500, map.width + 1000, map.height + 1000);
-        }
+        if (fogged) this.fillShade(map);
         return null;
       }
       start('render.vision');
@@ -276,8 +284,7 @@ export function makeArenaScene(api) {
       rememberGates(this.rememberedGates, this.gateMemory);
       this.view.setSight({ eye, bounds: roof ? innerBounds : outerBounds, points: polygon }, points, flags);
       this.vision.fillStyle(0xffffff); this.vision.fillPoints(polygon, true);
-      this.shade.fillStyle(this.colors.shade, 0.46);
-      this.shade.fillRect(-500, -500, map.width + 1000, map.height + 1000);
+      this.fillShade(map);
       stop('render.vision');
       return roof;
     }
