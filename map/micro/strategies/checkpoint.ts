@@ -1,3 +1,4 @@
+import { hypot } from '../../../shared/math.ts';
 import type { BuildingObserver } from '../building/trace.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import { CHECKPOINT_BARRIER } from '../placeables/checkpoint-barrier.ts';
@@ -158,7 +159,7 @@ function sketchCheckpoint(brief: RegionBrief, [start, end]: [Point, Point]) {
   let neckTarget: Point | undefined, closest = Infinity;
   for (const landmark of regionNotablePoints(brief)) {
     if (landmark.kind !== 'neck' || !crossesSpan(a, b, landmark.span)) continue;
-    const distance = Math.hypot(landmark.point.x - middle.x, landmark.point.y - middle.y);
+    const distance = hypot(landmark.point.x - middle.x, landmark.point.y - middle.y);
     if (distance < closest) { neckTarget = landmark.point; closest = distance; }
   }
   const sketch = createSketch([
@@ -248,7 +249,7 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     while (connected.size < stands.length) {
       let pair: [number, number] | undefined, distance = Infinity;
       for (const a of connected) for (let b = 0; b < stands.length; b++) if (!connected.has(b)) {
-        const p = stands[a]!.points[0]!, q = stands[b]!.points[0]!, d = Math.hypot(p.x - q.x, p.y - q.y);
+        const p = stands[a]!.points[0]!, q = stands[b]!.points[0]!, d = hypot(p.x - q.x, p.y - q.y);
         if (d < distance) { distance = d; pair = [a, b]; }
       }
       const [a, b] = pair!, p = stands[a]!.points[0]!, q = stands[b]!.points[0]!;
@@ -283,7 +284,7 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
   const ends = brief.portals.map(portal => ({ id: portal.id, at: centre(portal) })).sort((a, b) => a.id < b.id ? -1 : 1);
   let line: [Point, Point] | undefined, farthest = -1;
   for (const [i, a] of ends.entries()) for (const b of ends.slice(i + 1)) {
-    const span = Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y);
+    const span = hypot(a.at.x - b.at.x, a.at.y - b.at.y);
     if (span > farthest) { farthest = span; line = [a.at, b.at]; }
   }
   const plan = line && brief.parameters?.checkpointSketch === true ? sketchCheckpoint(brief, line) : undefined;
@@ -349,7 +350,7 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
   for (const { x, y } of owned) {
     const box = { x, y, w: pw, h: ph };
     if (!fits(box) || onLine(box)) continue;
-    sites.push({ box, hinted: hinted.has(`${x},${y}`), near: Math.hypot(x + pw / 2 - anchor.x, y + ph / 2 - anchor.y), tie: draw(brief.seed, x, y, CHANNEL.tie) });
+    sites.push({ box, hinted: hinted.has(`${x},${y}`), near: hypot(x + pw / 2 - anchor.x, y + ph / 2 - anchor.y), tie: draw(brief.seed, x, y, CHANNEL.tie) });
   }
   sites.sort((a, b) => Number(b.hinted) - Number(a.hinted) || a.near - b.near || a.tie - b.tie || a.box.y - b.box.y || a.box.x - b.box.x);
   let posts = 0, designed = 0;

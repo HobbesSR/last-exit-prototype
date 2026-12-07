@@ -5,7 +5,7 @@ import { allocateCandidates } from './allocation.ts';
 import { cellKey, connectedComponents, findNeckCuts, growRegion } from './analysis.ts';
 import type { Cell } from '../types.ts';
 import type { AllocationPolicy, CandidatePiece, GeneratorContract, RegionContextInput } from './types.ts';
-import { WorkBudget } from './work-budget.ts';
+import { ceilLog2, WorkBudget } from './work-budget.ts';
 
 /** Demonstration policy. These preferences are intentionally outside the SDK machinery. */
 export const EXAMPLE_GENERATORS: GeneratorContract[] = [
@@ -72,7 +72,7 @@ export function planExample(input: RegionContextInput, options: { beamWidth?: nu
     }
   }
   // Equivalent claims from multiple proposal families need only one search slot.
-  for (const candidate of candidates) budget.spend(candidate.cells.length * (1 + Math.ceil(Math.log2(Math.max(1, candidate.cells.length)))));
+  for (const candidate of candidates) budget.spend(candidate.cells.length * (1 + ceilLog2(Math.max(1, candidate.cells.length))));
   const seen = new Set<string>(), unique = candidates.filter(c => { const key = `${c.role}|${c.cells.map(cellKey).sort().join(';')}`; if (seen.has(key)) return false; seen.add(key); return true; });
   const policy: AllocationPolicy = { beamWidth: options.beamWidth ?? 8, maxPieces: 6, maxCandidates: 64, unusedCellPenalty: .15,
     residualComponentPenalty: options.residualComponentPenalty ?? 10, smallResidualPenalty: 2, smallResidualArea: 8,

@@ -1,7 +1,7 @@
 import { cellKey, compareCells } from '../../kernel/cell.ts';
 import { allocateCandidates } from '../decomposition/allocation.ts';
 import { createRegionContext, REGION_CELL_SIZE_LIMIT } from '../decomposition/context.ts';
-import { WorkBudget, WorkBudgetExceededError } from '../decomposition/work-budget.ts';
+import { ceilLog2, WorkBudget, WorkBudgetExceededError } from '../decomposition/work-budget.ts';
 import type { CandidatePiece, DecompositionPlan } from '../decomposition/types.ts';
 import { buildCompound } from './compound.ts';
 import { buildCover } from './cover.ts';
@@ -224,12 +224,12 @@ export function planBlock(brief: RegionBrief, options: BlockPlanningOptions = {}
       };
       // Stable row order and largest size first; cap admitted candidates, not
       // coordinates, so narrow leading tendrils do not consume the whole budget.
-      budget.spend(mask.cells.length * (1 + Math.ceil(Math.log2(Math.max(1, mask.cells.length)))));
+      budget.spend(mask.cells.length * (1 + ceilLog2(Math.max(1, mask.cells.length))));
       scan: for (const cell of [...mask.cells].sort(compareCells)) for (const side of [12, 9, 6]) {
         const box = { x: cell.x, y: cell.y, w: side, h: side };
         // Charge the box construction and geometric checks before attempting them.
         // The bound includes the expanded attachment box and all frontage scans.
-        budget.spend(side * side + (side + 4) ** 2 + side * 32 + 1);
+        budget.spend(side * side + (side + 4) * (side + 4) + side * 32 + 1);
         attempted++;
         const cells = cellsOf(box);
         if (cells.some(c => !mask.has(c.x, c.y) || margin.has(cellKey(c)))

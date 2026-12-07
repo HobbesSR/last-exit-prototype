@@ -1,3 +1,4 @@
+import { cos, sin } from '../../shared/math.ts';
 import { CLIP_SCALE, construct } from '../../shared/shape-construction.ts';
 import { outline, polygon, rect, type Shape } from '../../shared/shape.ts';
 import type { Vec2 } from '../../shared/types.ts';
@@ -93,8 +94,8 @@ export function areaContains(area: readonly Shape[], shapes: readonly Shape[]): 
   for (const s of shapes) {
     let p: Vec2[];
     if (s.kind === 'circle') {
-      const n = 32, r = s.r / Math.cos(Math.PI / n) * (1 + 1e-12);
-      p = Array.from({length:n}, (_, i) => ({x:s.x + r * Math.cos((2*i+1)*Math.PI/n), y:s.y + r * Math.sin((2*i+1)*Math.PI/n)}));
+      const n = 32, r = s.r / cos(Math.PI / n) * (1 + 1e-12);
+      p = Array.from({length:n}, (_, i) => ({x:s.x + r * cos((2*i+1)*Math.PI/n), y:s.y + r * sin((2*i+1)*Math.PI/n)}));
     } else p = outline(s);
     if (signed(p) < 0) p.reverse();
     let remaining = [p];

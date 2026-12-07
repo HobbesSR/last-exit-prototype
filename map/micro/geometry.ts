@@ -1,3 +1,4 @@
+import { hypot } from '../../shared/math.ts';
 import { compareCells } from '../kernel/cell.ts';
 import { bounds, circle, convex, polygon, rect, transform } from '../../shared/shape.ts';
 import { overlaps, prepare, sharesArea, type Prepared } from '../../shared/shape-queries.ts';
@@ -77,7 +78,7 @@ export function createRegionMask(spec: Pick<RegionBrief, 'cells' | 'cellSize'>):
 
 /** Exact swept disc as two circles and a convex strip, using the game's shape algebra. */
 export function capsule(a: Vec2, b: Vec2, radius: number): Shape[] {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const length = hypot(b.x - a.x, b.y - a.y);
   if (length < EPS) return [circle(a.x, a.y, radius)];
   const nx = -(b.y - a.y) / length * radius, ny = (b.x - a.x) / length * radius;
   return [circle(a.x, a.y, radius), circle(b.x, b.y, radius), polygon(0, 0, [
@@ -124,9 +125,9 @@ export function routeStarts(step: number, box: Box, width: number, height: numbe
   const y0 = Math.max(0, Math.floor(row) - 4), y1 = Math.min(height - 1, Math.ceil(row) + 4);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * width + x;
-    if (Math.hypot(point(i).x - a.x, point(i).y - a.y) <= step * 3) nearby.push(i);
+    if (hypot(point(i).x - a.x, point(i).y - a.y) <= step * 3) nearby.push(i);
   }
-  nearby.sort((i, j) => Math.hypot(point(i).x - a.x, point(i).y - a.y) - Math.hypot(point(j).x - a.x, point(j).y - a.y));
+  nearby.sort((i, j) => hypot(point(i).x - a.x, point(i).y - a.y) - hypot(point(j).x - a.x, point(j).y - a.y));
   return nearby;
 }
 
@@ -175,7 +176,7 @@ export function createRegionRouteSearch(mask: RegionMask, blockers: readonly Sha
     }
     for (let head = 0; head < queue.length; head++) {
       const i = queue[head], p = point(i);
-      if (Math.hypot(p.x - b.x, p.y - b.y) <= step * 3 && clear(p, b)) {
+      if (hypot(p.x - b.x, p.y - b.y) <= step * 3 && clear(p, b)) {
         const path = [b]; let cursor = i;
         while (cursor !== -1) { path.push(point(cursor)); cursor = previous.get(cursor)!; }
         path.push(a); path.reverse();

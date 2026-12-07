@@ -3,12 +3,12 @@ import { cellKey, compareCells } from '../../kernel/cell.ts';
 import type { Cell } from '../types.ts';
 import type { BoundaryEdge, CellRect, NeckCut, RegionAnalysis } from './types.ts';
 
-import { WorkBudget } from './work-budget.ts';
+import { ceilLog2, WorkBudget } from './work-budget.ts';
 export { WorkBudget, WorkBudgetExceededError, createWorkBudget, DEFAULT_WORK_LIMIT } from './work-budget.ts';
 
 // Charge a deterministic size-based allowance before native sorting/copying.
 function sorted<T>(values: T[], compare: (a: T, b: T) => number, budget: WorkBudget): T[] {
-  budget.spend(values.length * (1 + Math.ceil(Math.log2(Math.max(1, values.length)))));
+  budget.spend(values.length * (1 + ceilLog2(Math.max(1, values.length))));
   return values.sort(compare);
 }
 const DIRS = [[0, -1], [-1, 0], [1, 0], [0, 1]] as const;
@@ -25,7 +25,7 @@ const copy = (cell: Cell): Cell => ({ x: cell.x, y: cell.y });
 /** Validate and return row-major copies, so callers' input objects and ordering are never retained. */
 export function canonicalCells(cells: readonly Cell[], budget = new WorkBudget()): Cell[] {
   // Reserve validation/copy and sorting before allocating any input-sized copies.
-  budget.spend(cells.length * (3 + Math.ceil(Math.log2(Math.max(1, cells.length)))));
+  budget.spend(cells.length * (3 + ceilLog2(Math.max(1, cells.length))));
   const seen = new Set<string>();
   for (const cell of cells) {
     // Position does not affect analysis cost; retain only the representation

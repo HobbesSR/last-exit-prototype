@@ -1,6 +1,6 @@
 import { canonicalCells, cellKey, connectedComponents } from './analysis.ts';
 import { buildInterfaces } from './interfaces.ts';
-import { WorkBudget, WorkBudgetExceededError } from './work-budget.ts';
+import { ceilLog2, WorkBudget, WorkBudgetExceededError } from './work-budget.ts';
 import type { Cell } from '../types.ts';
 import type { AllocationPolicy, AssignedPiece, CandidatePiece, DecompositionPlan, GeneratorContract, NeckCut, RegionContext, ResidualRegion } from './types.ts';
 
@@ -35,7 +35,7 @@ export class DecompositionState {
     const cells = canonicalCells(piece.cells, budget);
     budget?.spend(this.#pieces.length);
     if (!piece.id || piece.id.startsWith('@') || this.#pieces.some(p => p.id === piece.id) || !this.canClaim(cells, budget) || connectedComponents(cells, budget).length !== 1) throw new Error('Claim must be a unique, connected, available subset.');
-    budget?.spend(this.#bits.length + cells.length * 2 + this.#pieces.length * Math.ceil(Math.log2(this.#pieces.length + 2)) + Object.keys(piece.scores).length);
+    budget?.spend(this.#bits.length + cells.length * 2 + this.#pieces.length * ceilLog2(this.#pieces.length + 2) + Object.keys(piece.scores).length);
     const bits = this.#bits.slice();
     for (const c of cells) { const i = this.#core.index.get(cellKey(c))!; bits[i >>> 5] = bits[i >>> 5]! | (1 << (i & 31)); }
     const pieces = [...this.#pieces, structuredClone({ ...piece, cells })].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -57,7 +57,7 @@ export function measureState(state: DecompositionState, portalWidth = 2, smallAr
   const residuals = state.residuals(budget), pieces = state.getPieces(budget), unclaimed = residuals.filter(r => r.role === 'residual');
   const size = [...pieces, ...residuals].reduce((n, p) => n + p.cells.length, 0);
   // Charge ownership scans, neighbor probes and worst-case edge/run sorting before the kernel work.
-  budget?.spend((size + pieces.length + residuals.length) * (12 + 4 * Math.ceil(Math.log2(size + 1))));
+  budget?.spend((size + pieces.length + residuals.length) * (12 + 4 * ceilLog2(size + 1)));
   const interfaces = buildInterfaces([...pieces, ...residuals], portalWidth);
   return { residuals, interfaces, unusedCells: unclaimed.reduce((sum, r) => sum + r.cells.length, 0),
     residualComponents: unclaimed.length, smallResidualCells: unclaimed.filter(r => r.cells.length < smallArea).reduce((sum, r) => sum + r.cells.length, 0),
@@ -123,7 +123,7 @@ export function allocateCandidates(context: RegionContext, candidates: Candidate
   const compare = (a: Branch, b: Branch) => a.evaluation.missing - b.evaluation.missing || b.evaluation.score - a.evaluation.score || a.key.localeCompare(b.key);
   let beam = [first], best = first, expanded = 0, budgetExhausted = false, workExhausted = false, considered = 0;
   try {
-    budget.spend(candidates.length * (1 + Math.ceil(Math.log2(candidates.length + 1))) + generators.length);
+    budget.spend(candidates.length * (1 + ceilLog2(candidates.length + 1)) + generators.length);
     for (const raw of ordered.slice(0, policy.maxCandidates)) {
       considered++;
       let candidate: CandidatePiece;
@@ -151,7 +151,7 @@ export function allocateCandidates(context: RegionContext, candidates: Candidate
         budget.spend();
         if (!branch.state.canClaim(choice.cells, budget)) continue;
         const branchPieces = branch.state.getPieces(budget);
-        budget.spend((branchPieces.length + 1) * Math.ceil(Math.log2(branchPieces.length + 2)));
+        budget.spend((branchPieces.length + 1) * ceilLog2(branchPieces.length + 2));
         const key = [...branchPieces.map(p => JSON.stringify([p.id, p.generator])), JSON.stringify([choice.id, choice.generator])].sort().join('|');
         if (seen.has(key)) continue;
         seen.add(key);

@@ -8,7 +8,7 @@ import { buildInterfaces } from './interfaces.ts';
 import { validateDecompositionPlan } from './validate.ts';
 import type { AllocationPolicy, CandidatePiece, DecompositionPlan, RegionContext, RegionContextInput } from './types.ts';
 import type { Cell } from '../types.ts';
-import { WorkBudget, WorkBudgetExceededError } from './work-budget.ts';
+import { ceilLog2, WorkBudget, WorkBudgetExceededError } from './work-budget.ts';
 
 export type ExplorationObjective = 'balanced' | 'rooms' | 'preserve';
 export type ExplorationSource = 'root' | 'piece' | 'residual' | 'reserved' | 'forbidden';
@@ -185,7 +185,7 @@ export function exploreDecomposition(input: RegionContextInput, options: Explora
   const evaluated = (root: ExplorationNode) => {
     const key = signature(root);
     let value = evaluations.get(key);
-    if (!value) { budget.spend(root.cells.length * (16 + 8 * Math.ceil(Math.log2(Math.max(1, root.cells.length))))); value = evaluate(root, config.objective, rootHoles); evaluations.set(key, value); }
+    if (!value) { budget.spend(root.cells.length * (16 + 8 * ceilLog2(Math.max(1, root.cells.length)))); value = evaluate(root, config.objective, rootHoles); evaluations.set(key, value); }
     return value;
   };
   let frontier: SearchTree[] = [{ root: initial, serial: 0, expandedLeaves: new Set() }], serial = 1, expanded = 0;
@@ -199,7 +199,7 @@ export function exploreDecomposition(input: RegionContextInput, options: Explora
       const next: SearchTree[] = [];
       let changed = false;
       for (const tree of frontier) {
-        budget.spend(tree.root.cells.length * (1 + Math.ceil(Math.log2(Math.max(1, tree.root.cells.length)))));
+        budget.spend(tree.root.cells.length * (1 + ceilLog2(Math.max(1, tree.root.cells.length))));
         next.push(tree); // retaining the stop choice makes truncation explicit and inspectable.
         for (const target of leaves(tree.root)) {
           if (expanded >= config.maxExpansions) break;

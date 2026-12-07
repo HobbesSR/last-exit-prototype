@@ -1,3 +1,4 @@
+import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, BuildingAppearance, ObstacleAppearance, ObstacleKind, Vec2 } from '../../../shared/types.ts';
@@ -93,7 +94,7 @@ export function buildCheckpointCrossing(brief: RegionBrief, appearance: Building
     const axis = cut?.axis ?? 'x', other = across(axis);
     for (const side of [4, 3]) {
       const sites = fill.cells.map(({ x, y }) => ({ x, y, w: side, h: side }))
-        .map(box => ({ box, distance: Math.hypot(box.x + side / 2 - anchor.x, box.y + side / 2 - anchor.y) }))
+        .map(box => ({ box, distance: hypot(box.x + side / 2 - anchor.x, box.y + side / 2 - anchor.y) }))
         .filter(({ box, distance }) => (!cut || distance <= 9) && clear(box, reserved))
         .sort((a, b) => a.distance - b.distance);
       for (const { box } of sites) {

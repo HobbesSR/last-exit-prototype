@@ -56,6 +56,15 @@ in the chain (Corey, 2026-09-27):
   so changing one region's seed changes only that region.
 - Nothing draws from a stream another step shares.
 - Each step is a function of the objects before it, and doesn't change them.
+- Generation computes non-exact math (`sin`, `cos`, `hypot` and the like) only through
+  `shared/math.ts`, which gives the same bits on every engine and CPU (#1034). That removes
+  one source of drift between engines, not all of them. Integer work allowances use exact
+  integer forms (`ceilLog2` in `map/micro/decomposition/work-budget.ts`), and `**` is allowed
+  only as a literal power of two. One exception remains, macro fill weighting's `Math.pow`
+  (#1668), so a seed's map is promised only for the same engines
+  ([28.1](28.1-deployment-topology.md)). The Map Lab's browser saves are checked equal to the
+  CLI's only in the configuration its browser test runs: Chrome against Node, on one machine
+  (53.1). `tests/math.test.js` holds the rule.
 
 The chain's stages are pinned by `map/macro/tests/chain-harness.ts` (51 step
 3): purity, determinism, and that a view is recomputable from saved objects. A

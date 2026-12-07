@@ -1,3 +1,4 @@
+import { hypot } from '../../../shared/math.ts';
 import { OUTSIDE } from './design.ts';
 import type { BuildingConnection } from './design.ts';
 import type { BuildingTrace } from './trace.ts';
@@ -126,7 +127,7 @@ export function drawDesignGraph(g: Pen, traces: readonly BuildingTrace[], px: nu
       if (outside) {
         // The outside sits a cell beyond the opening, or beyond the footprint on the preferred side when there is none.
         const dir = opening ? { x: mid.x - from.x, y: mid.y - from.y } : { N: { x: 0, y: -1 }, S: { x: 0, y: 1 }, W: { x: -1, y: 0 }, E: { x: 1, y: 0 } }[connection.side ?? 'N'];
-        const n = Math.hypot(dir.x, dir.y) || 1, reach = opening ? trace.cellSize : trace.cellSize * 3;
+        const n = hypot(dir.x, dir.y) || 1, reach = opening ? trace.cellSize : trace.cellSize * 3;
         to = { x: mid.x + dir.x / n * reach, y: mid.y + dir.y / n * reach };
       } else to = at(connection.a === inner ? connection.b : connection.a);
       line(g, from, mid, colour, 2 * px, dash); line(g, mid, to, colour, 2 * px, dash);
