@@ -678,7 +678,7 @@ Mine radius is 65 with a 120-unit blast and 45 damage; actual movement above 0.5
 
 ## Contestant PvP, bots, spawns and gladiator respawn
 
-Contestants can damage each other with projectiles. Bots retaliate immediately; roughly one third have an opportunistic temperament and may initiate fights after 30 seconds within 180 units, expanding to 320 units after two minutes. They avoid shooting directly through a third contestant and seek collision-clear space away from hunters within 170 units while returning fire. Starts are spread by the arrival strategy across its region, with a pistol within 100 units of every start, a spawn guarantee rather than a loot draw. No start gets a cell, so a cell takes searching. The former street map's four-block, 400-unit separation is not a promise of the chain map. These distances/times are provisional balance values.
+Contestants can damage each other with projectiles. Bots retaliate immediately; roughly one third have an opportunistic temperament and may initiate fights after 30 seconds within 180 units, expanding to 320 units after two minutes. They avoid shooting directly through a third contestant and seek collision-clear space away from hunters within 170 units while returning fire. Starts are spread by the arrival strategy across its region. No start gets a weapon or a cell, so both take searching (#1677). The former street map's four-block, 400-unit separation is not a promise of the chain map. These distances/times are provisional balance values.
 
 Contestant bots search rather than know (15, #230). With no known cell, or no known charger for an uncharged cell, or no discovered exit with a free slot for a charged one (it heads for the nearest it has discovered, 15), a bot heads for the frontier of what it has seen: the unseen discovery cell next to a seen one that is nearest, with each unit of lead toward the exit worth half a unit of distance, and at least 300 units ahead of the wall. It keeps that target until the cell is discovered, and gives a frontier cell up for good when it cannot be routed to, when the bot has stood inside it for a sample (10 ticks) and still not seen it, or when it is not approached by 16 units within 6 seconds. Coming near is not arriving: a roofed cell stays concealed until the bot is under the roof. An item it stops approaching the same way, such as one seen through a window, is set aside for 30 seconds. Live maps carry three chargers, one per band along the map (52, 55). A bot starts a channel at a charger or an exit only with no threat in sight: a gladiator, or a contestant that attacked it. A rival that is merely close is not a threat, since contestants share chargers. With a threat in sight, its E names a non-channel target (a nominated item or case, or a closed gate) or is not pressed, so walking into reach never starts a channel. Once clear it presses E again (#1538, B-04). It holds still through a channel it has started; with a threat in sight it finishes the channel and fires at the threat, since firing and aiming do not interrupt one (Corey, 2026-12-03, [17.8](17.8-loot-rework.md#stage-61-answers-corey-2026-12-03)). These are provisional tuning values. Gladiators killed during a live match wait 20 seconds, then return at a valid transit station ahead of the wall and at least 1,000 units from active contestants; if none is safe, redeployment waits. Earned upgrades are retained.
 
@@ -734,7 +734,7 @@ A shorter custom match gives the wall at least half of the ticks after the openi
 
 ## Live chain maps
 
-Live matches use `chain-live-7` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-8` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
@@ -754,7 +754,10 @@ the live profile does not claim that the hunter is blocked by every
 
 Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, [17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls; a rolled bandage lies as a bandage (`chain-live-6`, #1558). Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
 
-`chain-live-7` temporarily adds naked test pickups to default live matches for
+Contestants start unarmed: `chain-live-8` retired the starter pistol that earlier
+versions placed beside every start ([17.8](17.8-loot-rework.md#starter-pistols-retired-starter-tools-move-to-builders-corey-2026-12-07-1659), #1677).
+
+Since `chain-live-7`, default live matches also get naked test pickups for
 playtesting. It places one pickup per enabled tool on clear ground near contestant
 starts. The default `content-19` enables all eight. Pickups use each definition's
 catalogue tier and throwable spawn count.

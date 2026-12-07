@@ -65,7 +65,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-7');
+  assert.equal(map.generator, 'chain-live-8');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
@@ -77,8 +77,8 @@ test('a chain live map supplies usable authored sites and retained loot metadata
   assert.ok(map.chargers.length > 0);
   for (const [sites, radius] of [[map.spawns, 12], [map.hunterSpawns, 23], [map.exits, 23], [map.chargers, 24], [map.stations, 25]])
     for (const site of sites) assert.ok(canOccupy(map, site.x, site.y, radius), `site at ${site.x},${site.y}`);
-  for (const spawn of map.spawns)
-    assert.ok(map.items.some(item => item.kind === 'weapon' && item.weaponType === 'pistol' && distance(item, spawn) <= 100), 'starter pistol');
+  // Contestants start unarmed (#1677): every item but the starter tools lies on a region's loot site.
+  assert.ok(map.items.every(item => item.kind === 'tool' || item.nodeId), 'only starter tools are placed outside a region loot site');
   const starterTools = map.items.filter(item => item.kind === 'tool');
   assert.deepEqual(starterTools.map(({ tool, tier, count }) => ({ tool, tier, count })),
     itemCatalogue(content).filter(item => item.kind === 'tool')

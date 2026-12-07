@@ -62,7 +62,7 @@ test('the adapter reports tools it cannot place near a contestant spawn', () => 
   const spawn = spawnRegion.coreElements.find(site => site.kind === 'spawn');
   spawnRegion.coreElements = spawnRegion.coreElements.filter(site => site.kind !== 'spawn' || site === spawn);
   spawnRegion.loot = [];
-  // Leave room for the starter pistol, but enclose the contestant before the first tool radius.
+  // Enclose the contestant before the first tool radius.
   spawnRegion.elements.push({
     label: 'enclosed-test-start', x: spawn.x, y: spawn.y,
     template: {

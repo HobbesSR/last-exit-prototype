@@ -23,7 +23,7 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-7';
+const LIVE_MAP_VERSION = 'chain-live-8';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
@@ -144,19 +144,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   if (map.stations.length !== TRANSIT_STATION_COUNT) throw new Error(`Live map needs ${TRANSIT_STATION_COUNT} authored transit sites.`);
   map.stations.sort((a, b) => a.x - b.x || a.y - b.y);
 
-  // The starter pistol on nearby collision-clear ground: a spawn guarantee, not a loot draw.
-  for (const spawn of spawns) {
-    let placed = false;
-    for (const radius of [40, 60, 80, 100, 0]) {
-      for (const [dx, dy] of STARTER_DIRECTIONS) {
-        const x = spawn.x + dx * radius, y = spawn.y + dy * radius;
-        if (!context.place(x, y, 'weapon', { weaponType: 'pistol', tier: 1 })) continue;
-        placed = true; break;
-      }
-      if (placed) break;
-    }
-    if (!placed) throw new Error('Live map cannot place a starting weapon.');
-  }
+  // Contestants start unarmed: chain-live-8 retired the starter pistols (17.8, #1677).
   // Every loot site names its table (#1468): a container is rolled when opened, a naked spawn point here.
   // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
   const lootSites = built.regions.flatMap(r => r.loot);
