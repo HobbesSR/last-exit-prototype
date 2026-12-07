@@ -1,5 +1,5 @@
 /** Convert a map from the generation chain (51) for live play. Gameplay placement policy belongs here, never in the server. */
-import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate } from './chain.ts';
+import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue } from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
@@ -84,8 +84,12 @@ export function liveRecipeMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'c
   const size = liveZoneSize(params);
   if (!size) return [...reasons, `${params.zoneWidth} x ${params.zoneHeight} zones isn't a size a room can use: ${LIVE_ZONE_SIZES.map(zoneSizeName).join(', ')}`];
   const live = liveChainParams(content, size);
-  for (const key of Object.keys(live) as (keyof ChainParams)[])
-    if (params[key] !== live[key]) reasons.push(`${key} is ${params[key]}; a room uses ${live[key]}`);
+  // Both sides' keys, compared as values: an opt-in param the room doesn't ask for, such as
+  // `starterToolCount`, must be absent or off in the map too (#1678).
+  for (const key of new Set([...Object.keys(live), ...Object.keys(params)]) as Set<keyof ChainParams>) {
+    const stated = paramValue(params, key), used = paramValue(live, key);
+    if (stated !== used) reasons.push(`${key} is ${stated ?? 'absent'}; a room uses ${used ?? 'none'}`);
+  }
   if (firstDifference(map.library, bundledLibrary(live))) reasons.push(`the library isn't the bundled one`);
   if (map.cellSize !== DEFAULT_CELL_SIZE) reasons.push(`the cell size is ${map.cellSize}; a room uses ${DEFAULT_CELL_SIZE}`);
   if (map.build !== GAME_ENGINES.version) reasons.push(`the regions were built by ${map.build}; a room builds with ${GAME_ENGINES.version}`);

@@ -11,6 +11,16 @@ const INTEGRAL: readonly NumericParam[] = ['zoneWidth', 'zoneHeight', 'exitCount
 /** Shorter names the CLI has always taken. */
 const ALIASES: Record<string, NumericParam> = { exits: 'exitCount', contestants: 'contestantCount', hunters: 'hunterCount', starterTools: 'starterToolCount' };
 
+/**
+ * The value each optional param means when absent: its off value. An opt-in param is absent from
+ * every recipe made before it, so a reader that compares recipes compares {@link paramValue}s,
+ * and absent and off are the same recipe (#1678).
+ */
+const OFF: Partial<Record<keyof ChainParams, ChainParams[keyof ChainParams]>> = { starterToolCount: 0 };
+/** A param as stated, or its off value when it is optional and absent. */
+export const paramValue = (params: Partial<ChainParams>, key: keyof ChainParams): ChainParams[keyof ChainParams] =>
+  params[key] ?? OFF[key];
+
 /** Defaults with caller overrides, rejecting values placement cannot take. */
 export function chainParams(input: object = {}): ChainParams {
   assertParamsObject(input);

@@ -18,3 +18,10 @@ test('a room can be generated at each authored size, and only those', () => {
   const playground = { ...liveChain(), layout: { ...liveChain().layout, params: { ...liveChainParams(), mode: 'playground', zoneWidth: 20, zoneHeight: 9 } } };
   assert.match(liveRecipeMismatch(playground).join(), /20 x 9 zones isn't a size a room can use/);
 });
+
+test('a recipe with an opt-in param the room does not use is not a room recipe, and off equals absent (#1678)', () => {
+  const withParams = params => ({ ...liveChain(), layout: { ...liveChain().layout, params } });
+  assert.deepEqual(liveRecipeMismatch(liveChain()), []);
+  assert.deepEqual(liveRecipeMismatch(withParams({ ...liveChainParams(), starterToolCount: 0 })), [], 'off is the same recipe as absent');
+  assert.deepEqual(liveRecipeMismatch(withParams({ ...liveChainParams(), starterToolCount: 8 })), ['starterToolCount is 8; a room uses 0']);
+});
