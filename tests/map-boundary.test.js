@@ -80,6 +80,8 @@ test('void boxes and void edges describe outer walls, concave corners and interi
     { x: 150, y: 150, w: 100, h: 100 },
   ]);
   const edges = voidEdges(map);
+  assert.equal(voidBoxes({ ...map }), boxes, 'voidBoxes caches per playableArea across spread copies');
+  assert.equal(voidEdges({ ...map }), edges, 'voidEdges caches per playableArea across spread copies');
   // Every edge has an outward normal pointing from playable ground into void.
   for (const e of edges) {
     assert.ok(Math.abs(e.nx) + Math.abs(e.ny) === 1, `unit axis normal: ${JSON.stringify(e)}`);
@@ -87,6 +89,10 @@ test('void boxes and void edges describe outer walls, concave corners and interi
     assert.equal(insideMap(map, mx - e.nx * 2, my - e.ny * 2), true, `playable side of ${JSON.stringify(e)}`);
     assert.equal(insideMap(map, mx + e.nx * 2, my + e.ny * 2), false, `void side of ${JSON.stringify(e)}`);
   }
+  // Touching runs in one row merge rather than emitting phantom interior vertical walls.
+  const touching = { width: 250, height: 50, obstacles: [], gates: [],
+    playableArea: { cellSize: 50, rows: [{ y: 0, runs: [[0, 3], [3, 5]] }] } };
+  assert.equal(voidEdges(touching).filter(e => e.nx !== 0).length, 2, 'only outer west and east vertical edges');
 });
 
 test('interior mask holes and outer arena edges block sight in both TS and Rust core (#1606)', () => {

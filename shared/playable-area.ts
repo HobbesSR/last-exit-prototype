@@ -114,13 +114,32 @@ function maskGrid(map: Pick<CollisionMap, 'width' | 'height' | 'playableArea'>):
   return { area, width, height, size, cols, rows };
 }
 
+// Cached per PlayableArea object (which survives spread copies of a map, #727), keyed beside map bounds
+// because boxes and edges clamp to [0, width] x [0, height].
+const voidGeometryCache = new WeakMap<PlayableArea, {
+  width: World; height: World; boxes?: readonly VoidBox[]; edges?: readonly VoidEdge[];
+}>();
+
+function cachedVoidEntry(area: PlayableArea, width: World, height: World): {
+  width: World; height: World; boxes?: readonly VoidBox[]; edges?: readonly VoidEdge[];
+} {
+  let entry = voidGeometryCache.get(area);
+  if (!entry || entry.width !== width || entry.height !== height) {
+    entry = { width, height };
+    voidGeometryCache.set(area, entry);
+  }
+  return entry;
+}
+
 /**
  * Merged rectangles covering every non-playable cell inside `[0, map.width] x [0, map.height]`.
  * Equal void intervals in adjacent rows merge into one box so physics, drawing and minimap share
  * one compact description of both the outside and interior holes (#1606).
  */
-export function voidBoxes(map: Pick<CollisionMap, 'width' | 'height' | 'playableArea'>): VoidBox[] {
+export function voidBoxes(map: Pick<CollisionMap, 'width' | 'height' | 'playableArea'>): readonly VoidBox[] {
   const { area, width, height, size, cols, rows } = maskGrid(map);
+  const entry = cachedVoidEntry(area, width, height);
+  if (entry.boxes) return entry.boxes;
   type Gap = { left: number; right: number; first: number; last: number };
   const result: VoidBox[] = [];
   let active = new Map<string, Gap>();
@@ -135,10 +154,10 @@ export function voidBoxes(map: Pick<CollisionMap, 'width' | 'height' | 'playable
   };
   let cursor = 0;
   for (let row = 0; row < rows; row++) {
-    const entry = area.rows[cursor];
-    const runs = entry?.y === row ? entry.runs : [];
-    if (entry && entry.y < row) throw new RangeError('Physics mask rows must be ordered and unique');
-    if (entry?.y === row) cursor++;
+    const rowEntry = area.rows[cursor];
+    const runs = rowEntry?.y === row ? rowEntry.runs : [];
+    if (rowEntry && rowEntry.y < row) throw new RangeError('Physics mask rows must be ordered and unique');
+    if (rowEntry?.y === row) cursor++;
     const gaps: Array<[number, number]> = [];
     let col = 0;
     for (const [left, right] of runs) {
@@ -160,7 +179,7 @@ export function voidBoxes(map: Pick<CollisionMap, 'width' | 'height' | 'playable
   }
   if (cursor !== area.rows.length) throw new RangeError('Physics mask row exceeds map');
   for (const gap of active.values()) emit(gap);
-  return result;
+  return entry.boxes = result;
 }
 
 function subtractRuns(runs: readonly [number, number][], mask: readonly [number, number][]): [number, number][] {
@@ -186,17 +205,23 @@ function subtractRuns(runs: readonly [number, number][], mask: readonly [number,
  * interior holes). Each segment carries the outward unit normal `(nx, ny)` pointing into void.
  * Sight (`shared/sight.ts`), static drawing and the minimap all read this one owner (#1606).
  */
-export function voidEdges(map: Pick<CollisionMap, 'width' | 'height' | 'playableArea'>): VoidEdge[] {
+export function voidEdges(map: Pick<CollisionMap, 'width' | 'height' | 'playableArea'>): readonly VoidEdge[] {
   const { area, width, height, size, cols, rows } = maskGrid(map);
+  const cached = cachedVoidEntry(area, width, height);
+  if (cached.edges) return cached.edges;
   const byRow = new Map<number, [number, number][]>();
   for (const entry of area.rows) {
     if (entry.y < 0 || entry.y >= rows) continue;
-    const clamped: [number, number][] = [];
+    const merged: [number, number][] = [];
     for (const [left, right] of entry.runs) {
       const a = Math.max(0, left), b = Math.min(cols, right);
-      if (b > a) clamped.push([a, b]);
+      if (b <= a) continue;
+      // Merge touching runs (e.g. [0, 3], [3, 5]) so no phantom vertical wall is emitted inside playable ground.
+      const last = merged.at(-1);
+      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+      else merged.push([a, b]);
     }
-    if (clamped.length) byRow.set(entry.y, clamped);
+    if (merged.length) byRow.set(entry.y, merged);
   }
   const edges: VoidEdge[] = [];
   type VSpan = { col: number; nx: -1 | 1; first: number; last: number };
@@ -236,5 +261,5 @@ export function voidEdges(map: Pick<CollisionMap, 'width' | 'height' | 'playable
     active = nextActive;
   }
   for (const span of active.values()) flushVertical(span);
-  return edges;
+  return cached.edges = edges;
 }

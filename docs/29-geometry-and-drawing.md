@@ -124,7 +124,10 @@ Everything off the playable area — the outer arena perimeter and any interior 
 2026-12-06, #1606). `shared/sight.ts` indexes `voidEdges(map)` from `shared/playable-area.ts`
 into the same `SightIndex` beside obstacle edges, so TypeScript (`lineClear`, `reachClear`) and the
 Rust core (`visibility_polygon`, `fog_query_run`, `discovery_sample`, `line_clear`, `reach_clear`)
-enforce the same void sight boundary without special-casing the outer edge.
+enforce the same void sight boundary without special-casing the outer edge. Every match map carries
+a `playableArea` (`playableAreaOf`); `SightMap` leaves `playableArea` optional only so local
+obstacle-only helpers (such as region-local loot reachability in `tests/helpers/loot-shape.js` and
+unit fixtures without an arena mask) can still query `lineClear` against bare obstacle lists.
 
 `lineClear` and `reachClear` answer whether any edge blocks a segment, so they read only the edges near it.
 Sight edges sit in the same 200-unit grid, each under every bucket its bounds touch. Gates are kept in it by

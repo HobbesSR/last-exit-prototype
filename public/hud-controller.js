@@ -542,9 +542,9 @@ export function createHUDController(actions) {
     for (const { x, y, w, h } of voidBoxes(arenaMap)) c.rect(x * sx, y * sy, w * sx, h * sy);
     c.fillStyle = cols.void; c.fill();
 
+    const playable = [...playableAreaRects(arenaMap.playableArea)];
     c.beginPath();
-    for (const { x, y, w, h } of playableAreaRects(arenaMap.playableArea))
-      c.rect(x * sx, y * sy, w * sx, h * sy);
+    for (const { x, y, w, h } of playable) c.rect(x * sx, y * sy, w * sx, h * sy);
     c.fillStyle = cols.wall; c.fill();
     // Stroke the playable-to-void perimeter so the arena edge and interior holes read as walls (#1606).
     c.beginPath();
@@ -554,8 +554,7 @@ export function createHUDController(actions) {
     // Clip hazard overlay to playable ground so it stays off void.
     c.save();
     c.beginPath();
-    for (const { x, y, w, h } of playableAreaRects(arenaMap.playableArea))
-      c.rect(x * sx, y * sy, w * sx, h * sy);
+    for (const { x, y, w, h } of playable) c.rect(x * sx, y * sy, w * sx, h * sy);
     c.clip();
     c.fillStyle = cols.hazard; c.fillRect(0, 0, Math.max(0, state.hazardX * sx), 124);
     c.restore();
