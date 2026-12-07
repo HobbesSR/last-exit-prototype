@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CHAIN_LIBRARY_VERSION, resolveLibrary, validateLibrary } from "../src/chain/library.ts";
 import type { ChainLibrary } from "../src/chain/library.ts";
+import { CHAIN_LIBRARIES } from "../src/chain/bundled-library.ts";
+import { checkpointEndsLibrary } from "../src/chain/checkpoint-ends.ts";
+import { setPieceSeamProblems } from "../src/chain/placement.ts";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./fixtures/chain-library.json", import.meta.url), "utf8")) as ChainLibrary;
 const TYPES = new Set(["open-field", "hut", "arrival"]);
@@ -19,6 +22,35 @@ test("fixture is valid and the chain has its own version", () => {
   // Version 1 named core elements "features"; it is refused by name, not read.
   refusal({ ...copy(), version: 1 } as unknown as ChainLibrary, /unsupported version 1/);
   refusal({ ...copy(), version: 2 } as unknown as ChainLibrary, /unsupported version 2/);
+});
+
+test("the checkpoint ends experiment hints both long sides and preserves the original library", () => {
+  assert.equal(checkpointEndsLibrary(FIXTURE), FIXTURE);
+  for (const library of CHAIN_LIBRARIES) {
+    const experiment = checkpointEndsLibrary(library);
+    const lane = experiment.setPieces.find(piece => piece.id === "checkpoint-lane")!;
+    const originalLane = library.setPieces.find(piece => piece.id === lane.id)!;
+    const byTile = new Map(experiment.tiles.map(tile => [tile.id, tile]));
+    const bySet = new Map(experiment.tileSets.map(set => [set.id, set]));
+    assert.equal(checkpointEndsLibrary(experiment), experiment);
+    assert.deepEqual(setPieceSeamProblems(experiment), []);
+    assert.equal(originalLane.tiles[0]!.tileSetId, "checkpoint-ground-inward-es-tiles");
+    assert.deepEqual(experiment.tiles.filter(tile => tile.fillable !== false), library.tiles.filter(tile => tile.fillable !== false));
+    for (const slot of lane.tiles) {
+      const before = originalLane.tiles.find(tile => tile.dx === slot.dx && tile.dy === slot.dy)!;
+      const original = bySet.get(before.tileSetId)!.members.map(id => byTile.get(id)!);
+      for (const [i, id] of bySet.get(slot.tileSetId)!.members.entries()) {
+        const tile = byTile.get(id)!;
+        assert.deepEqual(tile.orientations, [0]);
+        const expected = { ...original[i]!.segments };
+        if (slot.dy === 0 || slot.dy === 2) for (let x = 0; x < 6; x++) {
+          const key = `h:${slot.dy === 0 ? 0 : 6},${x}`;
+          expected[key] = { ...expected[key], passability: "not-passable-hint" };
+        }
+        assert.deepEqual(tile.segments, expected);
+      }
+    }
+  }
 });
 
 test("recursive diamond includes load each content revision once in stable order", () => {

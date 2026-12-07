@@ -6,6 +6,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { CHAIN_LIBRARY, chainParams, checkMap, generate, generateMacro } from "../core.ts";
+import { checkpointEndsLibrary } from "../../macro/src/chain/checkpoint-ends.ts";
 import { libraryFingerprint } from "../../macro/src/coding.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
 import { planBlock } from "../../micro/strategies/block.ts";
@@ -68,6 +69,7 @@ try {
   // A game map from the chain's library, on load.
   await page.goto(base, { waitUntil: "domcontentloaded" });
   const first = await shown("last-exit-001");
+  assert.equal(await page.locator("#checkpointEnds").isChecked(), false, "checkpoint lane ends are opt-in");
   const reference = generate("last-exit-001");
   const referenceCheck = checkMap(reference);
   assert.equal(first.params.mode, "game");
@@ -2161,8 +2163,21 @@ try {
   assert.deepEqual(await page.evaluate(() => (window as any).chainLab.snapshot().library), CHAIN_LIBRARY);
   await page.locator("#worldTab").click();
   await page.locator("#librarySource").selectOption("draft");
+  await page.locator("#checkpointEnds").check();
   const drafted = await generateIn("from-draft");
-  assert.equal(drafted.regions, generate("from-draft").results.length);
+  const endsLibrary = checkpointEndsLibrary(CHAIN_LIBRARY);
+  const endsMap = generate("from-draft", undefined, endsLibrary);
+  assert.equal(drafted.regions, endsMap.results.length);
+  assert.notDeepEqual(endsLibrary, CHAIN_LIBRARY, "the experiment transforms the draft library");
+  const endsSave = await save("#saveJson", "checkpoint-ends.json");
+  assert.equal(await readFile(endsSave, "utf8"), chainMapToJson(endsMap), "the save retains the experimental library");
+  await page.locator("#solveTab").click();
+  await page.locator("#solveRecord").click();
+  await page.waitForFunction(() => !(document.getElementById("solveRecord") as HTMLButtonElement).disabled, null, { timeout: 60000 });
+  assert.match(await page.locator("#solveRecipe").innerText(), /checkpoint-ends/);
+  assert.ok((await snapshot()).placement.events > 0, "Placement records with the experimental recipe");
+  await page.locator("#worldTab").click();
+  await page.locator("#checkpointEnds").uncheck();
   // A draft the game can't build is refused before generating.
   await page.locator("#chainTab").click();
   await page.locator("#chainSection").selectOption("classes");
@@ -2303,6 +2318,19 @@ try {
   assert.equal(await drillPage.locator("#checkpointSketch").isDisabled(), false);
   assert.equal(await drillPage.locator("#checkpointSketch").isChecked(), false);
   assert.equal((await drillSnapshot()).sketch, null);
+  await drillPage.locator("#load").setInputFiles(endsSave);
+  await drillShown("from-draft");
+  const endsBrief = mapViews(endsMap).briefs.find(brief => brief.type === "checkpoint")!;
+  assert.ok(endsBrief.portals.length > 1 && endsBrief.portals.every(portal => portal.axis === "v"));
+  await drillInto(endsBrief);
+  await drillPage.locator("#checkpointCrossing").check();
+  await drillPage.waitForFunction(() => {
+    const crossing = (window as any).mapLab.snapshot().sketch;
+    return crossing?.mode === "crossing" && !crossing.pending;
+  });
+  const endsCrossing = (await drillSnapshot()).sketch;
+  assert.equal(endsCrossing.error, "");
+  assert.equal(endsCrossing.elements.filter(({ label }: { label: string }) => label.startsWith("checkpoint-crossing-line-")).length, 2);
   await drillPage.close();
 
   // Routes (53 "Routes"): the game's route search for both bodies, measured in the worker on

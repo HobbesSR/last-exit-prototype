@@ -7,7 +7,7 @@
  * maps `--save` keeps. Results: 42.37.
  *
  *   node map/tools/library-comparison.mts [--library FILE] [--widths 12,24,36] [--seeds 1,2,3]
- *     [--skeleton ALGO[/SHARE[/shortcut]]] [--macro] [--save DIR] [--out FILE [--replace]]
+ *     [--skeleton ALGO[/SHARE[/shortcut]]] [--checkpoint-ends] [--macro] [--save DIR] [--out FILE [--replace]]
  *
  * #851's sparse sides are the bundled content since #895 (`common-primitives@7`, 42.44); the
  * experiment's other schemes are in 42.40 and git history before that adoption.
@@ -26,6 +26,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { CHAIN_LIBRARIES, generate, generateMacro } from './core.ts';
+import { checkedLibrary } from '../chain.ts';
+import { checkpointEndsLibrary } from '../macro/src/chain/checkpoint-ends.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import { readLibraryFile } from './library-files.mts';
 import { chainMapToJson } from '../macro/src/chain/saving.ts';
@@ -41,6 +43,7 @@ const arg = (name: string, fallback: string) => {
 const widths = arg('--widths', '12,24,36').split(',').map(Number);
 const seeds = arg('--seeds', '1').split(',').map(Number);
 const macroOnly = process.argv.includes('--macro');
+const checkpointEnds = process.argv.includes('--checkpoint-ends');
 const libraryFile = arg('--library', ''), save = arg('--save', ''), out = arg('--out', '');
 if (out && existsSync(out) && !process.argv.includes('--replace')) throw new Error(`${out} exists; pass --replace`);
 const skeletonArg = arg('--skeleton', '');
@@ -59,9 +62,10 @@ if (skeletonArg) {
     throw new Error(`--skeleton extraOpenShare must be a number between 0 and 1; got ${shareStr}`);
   skeletonConfig = { algorithm: algo, extraOpenShare, shortcutPriority: flag === 'shortcut' };
 }
-const library = libraryFile ? readLibraryFile(libraryFile) as { zoneWidth: number; name?: string } : undefined;
+const library = libraryFile ? checkedLibrary(readLibraryFile(libraryFile)) : undefined;
 const libraryFor = (width: number) => {
-  const base = library ?? CHAIN_LIBRARIES.find(bundled => bundled.zoneWidth === width)!;
+  const authored = library ?? CHAIN_LIBRARIES.find(bundled => bundled.zoneWidth === width)!;
+  const base = authored && checkpointEnds ? checkpointEndsLibrary(authored) : authored;
   if (!base || !skeletonConfig) return base;
   const baseName = ('name' in base && typeof (base as { name: unknown }).name === 'string') ? (base as { name: string }).name : 'custom';
   return {
@@ -109,8 +113,10 @@ for (const width of widths) for (const n of seeds) {
     bodies });
   console.error(`${seed}: generated in ${seconds.toFixed(1)} s, measured`);
 }
-const resultsDoc = skeletonConfig ? 'docs/42.42-connectivity-skeleton-experiment.md' : 'docs/42.44-sparse-lighting-adoption.md';
-const libLabel = (libraryFile || 'bundled') + (skeletonConfig ? ' skeleton ' + skeletonConfig.algorithm + '/' + skeletonConfig.extraOpenShare + (skeletonConfig.shortcutPriority ? '/shortcut' : '') : '');
+const resultsDoc = checkpointEnds ? 'docs/42.91-checkpoint-sketch.md'
+  : skeletonConfig ? 'docs/42.42-connectivity-skeleton-experiment.md' : 'docs/42.44-sparse-lighting-adoption.md';
+const libLabel = (libraryFile || 'bundled') + (checkpointEnds ? ' checkpoint ends' : '')
+  + (skeletonConfig ? ' skeleton ' + skeletonConfig.algorithm + '/' + skeletonConfig.extraOpenShare + (skeletonConfig.shortcutPriority ? '/shortcut' : '') : '');
 const report = { version: 'library-comparison-1', definitions: 'docs/51.10-measurement.md', results: resultsDoc,
   revision: git('rev-parse', 'HEAD'), library: libLabel, stages: macroOnly ? 'macro' : 'built', node: process.version, maps };
 if (out) writeFileSync(out, JSON.stringify(report, null, 1) + '\n'); else console.log(JSON.stringify(report, null, 1));

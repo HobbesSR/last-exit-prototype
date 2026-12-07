@@ -29,6 +29,7 @@ import { renderPlaceables } from "./placeables.ts";
 import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
 import type { SkeletonAlgorithm } from "../../macro/src/chain/skeleton.ts";
+import { checkpointEndsLibrary } from "../../macro/src/chain/checkpoint-ends.ts";
 
 import { colour, createLayers, css } from "./layers.ts";
 import type { BuiltParts, Drill, Layer, Probe, Rgb, Rgba, Views } from "./layers.ts";
@@ -151,11 +152,15 @@ function chosenLibrary(): unknown {
     ...library,
     ...(skeleton !== "off" ? { connectivitySkeleton: { algorithm: skeleton as SkeletonAlgorithm, extraOpenShare: Number(select("skeletonExtraOpen").value) || 0, shortcutPriority: true } } : {}),
   });
-  if (select("librarySource").value === "bundled") return withToggles(bundledLibrary(recipeParams()));
+  const applyToggles = (library: ChainLibrary) => {
+    const selected = withToggles(library);
+    return input("checkpointEnds").checked ? checkpointEndsLibrary(selected) : selected;
+  };
+  if (select("librarySource").value === "bundled") return applyToggles(bundledLibrary(recipeParams()));
   const draft = chainDraft();
   const checked = validateLibrary(draft);
   if (!checked.valid) throw new Error(`the Chain Library tab's draft isn't valid for the game: ${checked.errors.join("; ")}`);
-  return withToggles(draft as ChainLibrary);
+  return applyToggles(draft as ChainLibrary);
 }
 
 let solveWorker: Worker | null = null;
@@ -216,6 +221,7 @@ function useRoomRecipe(): void {
   fillParams(liveChainParams());
   select("librarySource").value = "bundled";
   select("skeleton").value = "off";
+  input("checkpointEnds").checked = false;
   select("skeletonExtraOpen").disabled = true;
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
