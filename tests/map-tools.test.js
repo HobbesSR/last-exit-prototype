@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
+import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
+import { CONTAINER_COLOURS, NAKED_LOOT, rgb } from '../map/tools/drawing.ts';
 import { createArenaServer } from '../server/index.js';
 import { listen } from './helpers/listen.js';
 
@@ -42,6 +44,27 @@ test('a batch reports its sample size, and diagnoses on request', () => {
   assert.throws(() => batch('tools-fail', 1, { ...SMALL, mode: 'game' }), /no bundled library is authored for 2 x 1 tile zones/);
 });
 
+test('a picture draws every builder loot and container site, focuses on a region, and is the same bytes each time', () => {
+  const { results } = generate('mcp', SMALL), sites = results.flatMap(result => result.loot);
+  const whole = picture(results), colour = hex => whole.shapes.filter(shape => shape.fill.join() === rgb(hex).join()).length;
+  // One fill per container; one dot per naked point and one on each starred case.
+  for (const kind of Object.keys(CONTAINER_COLOURS)) assert.equal(colour(CONTAINER_COLOURS[kind]), sites.filter(site => site.kind === kind).length, kind);
+  assert.equal(colour(NAKED_LOOT), sites.filter(site => site.kind === undefined || site.kind === 'starred-case').length);
+  assert.ok(sites.some(site => site.kind === undefined) && sites.some(site => site.kind !== undefined), 'the map exercises both kinds of site');
+  assert.equal(Object.values(whole.summary.loot).reduce((a, b) => a + b, 0), sites.length);
+  const png = picturePng(whole);
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.deepEqual(png, picturePng(picture(generate('mcp', SMALL).results)));
+  assert.match(pictureSvg(whole), /^<svg [^>]*width="\d+" height="\d+"/);
+  // A focused picture summarizes that region alone, in a frame around it.
+  const focus = results.find(result => result.loot.length), focused = picture(results, { region: focus.brief.id });
+  assert.equal(focused.summary.region, focus.brief.id);
+  assert.equal(Object.values(focused.summary.loot).reduce((a, b) => a + b, 0), focus.loot.length);
+  assert.equal(focused.summary.elements, focus.elements.length);
+  assert.ok(focused.width * focused.height < whole.width * whole.height * (focused.scale / whole.scale) ** 2);
+  assert.throws(() => picture(results, { region: 'nowhere' }), /no region nowhere/);
+});
+
 function run(file, args = [], input) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [file, ...args], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, FORCE_COLOR: '0' } });
@@ -60,8 +83,13 @@ test('the CLI generates, saves, reloads and validates a chain map', async () => 
     const json = path.join(dir, 'map.json'), bson = path.join(dir, 'layout.bson'), library = path.join(dir, 'library.json');
     const flags = ['--mode', 'playground', '--zone-width', '2', '--zone-height', '1'];
     assert.match((await run('map/tools/cli.mts', ['help'])).out, /generate --seed SEED/);
-    assert.equal((await run('map/tools/cli.mts', ['generate', '--seed', 'cli', ...flags, '--out', json])).code, 0);
+    const png = path.join(dir, 'map.png'), svg = path.join(dir, 'map.svg');
+    assert.equal((await run('map/tools/cli.mts', ['generate', '--seed', 'cli', ...flags, '--out', json, '--png', png, '--svg', svg])).code, 0);
     assert.equal(JSON.parse(readFileSync(json, 'utf8')).wire, 8);
+    // Pictures go beside the map, and are the generated map's (#1673).
+    const drawn = picture(generate('cli', SMALL).results);
+    assert.deepEqual(new Uint8Array(readFileSync(png)), picturePng(drawn));
+    assert.equal(readFileSync(svg, 'utf8'), pictureSvg(drawn));
     assert.equal((await run('map/tools/cli.mts', ['generate', '--seed', 'cli', ...flags, '--layout-only', 'true', '--out', bson])).code, 0);
     for (const file of [json, bson]) {
       const checked = await run('map/tools/cli.mts', ['validate', file]);
@@ -86,6 +114,7 @@ test('the CLI generates, saves, reloads and validates a chain map', async () => 
 
 test('the MCP generates a map, validates it, and bounds what it runs', async () => {
   const call = (id, name, args) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+  const region = generate('mcp', SMALL).results[0].brief.id;
   const requests = [
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
     { jsonrpc: '2.0', method: 'notifications/initialized', params: {} },
@@ -95,6 +124,9 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
     call(5, 'map_batch', { count: 6, diagnose: true }),
     call(6, 'map_generate', {}),
     call(8, 'library_get', { params: { zoneWidth: 24, zoneHeight: 12 } }),
+    call(9, 'map_generate', { seed: 'mcp', params: SMALL, picture: true, region: 'nowhere' }),
+    call(10, 'map_generate', { seed: 'mcp', params: SMALL, region: 'nowhere' }),
+    call(11, 'map_generate', { seed: 'mcp', params: SMALL, picture: true, region }),
     { jsonrpc: '2.0', id: 7, method: 'nope' },
   ];
   // The server answers each line in turn and exits when its input ends, so no wait is guessed.
@@ -111,6 +143,17 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
   assert.match(body(5).error, /a diagnosed batch takes at most 5 maps/);
   assert.match(body(6).error, /seed must be a string or number/);
   assert.equal(body(8).name, 'diamond-24x12');
+  assert.match(body(9).error, /no region nowhere in this map/);
+  assert.match(body(10).error, /region and includeMap go with picture: true/);
+  // A picture comes back as image content beside its facts, without the map unless asked (#1673).
+  const [facts, image] = replies.get(11).result.content;
+  assert.equal(image.type, 'image');
+  assert.equal(image.mimeType, 'image/png');
+  assert.deepEqual(Buffer.from(image.data, 'base64'), Buffer.from(picturePng(picture(generate('mcp', SMALL).results, { region }))));
+  const pictured = JSON.parse(facts.text);
+  assert.equal(pictured.picture.summary.region, region);
+  assert.equal(pictured.map, undefined);
+  assert.deepEqual(pictured.defects, []);
   assert.equal(replies.get(7).error.code, -32601);
   assert.equal(replies.get(null).error.code, -32700);
 

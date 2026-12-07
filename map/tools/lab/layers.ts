@@ -13,11 +13,13 @@ import type { RouteMeasure } from "../routes.ts";
 import { openChainEntry } from "./chain-author.ts";
 import { download } from "./download.ts";
 import { PARTS, PART_FILL } from "./parts.ts";
+import { CONTAINER_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
 import type { Part } from "./parts.ts";
 type Context = CanvasRenderingContext2D;
 export type Views = MapViews<RegionElement>;
 
-export type Rgb = [number, number, number];
+export type { Rgb } from "../drawing.ts";
+export { colour, css } from "../drawing.ts";
 export type Rgba = [number, number, number, number];
 
 /** The cell a layer reads for the inspector, with its region and that region's result. */
@@ -105,24 +107,6 @@ export interface LayerContext {
   readonly gameUrl: string;
 }
 
-/** A steady colour for a name. */
-export function colour(name: string, saturation = 42, lightness = 40): Rgb {
-  let hash = 2166136261;
-  for (let i = 0; i < name.length; i++) hash = Math.imul(hash ^ name.charCodeAt(i), 16777619);
-  return hsl(((hash >>> 0) % 360) / 360, saturation / 100, lightness / 100);
-}
-
-function hsl(h: number, s: number, l: number): Rgb {
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
-  const channel = (t: number) => {
-    t = (t + 1) % 1;
-    const v = t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
-    return Math.round(v * 255);
-  };
-  return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3)];
-}
-
-export const css = ([r, g, b]: Rgb) => `rgb(${r} ${g} ${b})`;
 
 /** The outline of a set of cells, where a cell meets one not in the set. */
 function cellOutline(cells: Array<{ x: number; y: number }>, size = 1): Path2D {
@@ -233,9 +217,6 @@ export function createLayers(state: LayerContext): Layer[] {
     };
   }
 
-  const SITE_COLOURS: Record<string, string> = {
-    spawn: "#7fd0ff", "hunter-spawn": "#ff7a6b", exit: "#c8f185", charger: "#ffd166", warp: "#c39bff",
-  };
 
   /** The slot holding a cell, with its set piece instance. */
   const slotOf = (x: number, y: number) => state.slotAt.get(`${Math.floor(x / CHAIN_TILE_SIZE)},${Math.floor(y / CHAIN_TILE_SIZE)}`);
@@ -338,16 +319,16 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "portals", pass: "marks", label: "Boundaries and portals", stage: "regions", on: true, opacity: 1,
-      legend: () => [["boundary", "#0b1015"], ["portal", "#e9f7c4"]],
+      legend: () => [["boundary", INK], ["portal", PORTAL_LINE]],
       paint: (g, v, px) => {
         const boundaries = new Path2D(), portals = new Path2D();
         for (const boundary of v.regions.boundaries) runLine(boundaries, boundary.run);
         for (const portal of v.regions.portals) runLine(portals, portal);
         g.lineCap = "butt";
-        g.strokeStyle = "#0b1015";
+        g.strokeStyle = INK;
         g.lineWidth = 1.5 * px;
         g.stroke(boundaries);
-        g.strokeStyle = "#e9f7c4";
+        g.strokeStyle = PORTAL_LINE;
         g.lineWidth = Math.max(0.25, 3 * px);
         g.stroke(portals);
       },
@@ -544,7 +525,7 @@ export function createLayers(state: LayerContext): Layer[] {
     { ...partLayer("roofs", "Roofs", "roof"), on: false, opacity: 0.6 },
     {
       id: "loot", pass: "marks", label: "Loot", stage: "built", on: false, opacity: 1,
-      legend: () => [["loot / naked point", "#f2ca55"], ["gun case", "#58c4dd"], ["starred case", "#ff7eb6"]],
+      legend: () => [["loot / naked point", NAKED_LOOT], ["gun case", CONTAINER_COLOURS["gun-case"]], ["starred case", CONTAINER_COLOURS["starred-case"]], ["ammo canister", CONTAINER_COLOURS["ammo-canister"]]],
       paint: (g, v, px) => {
         const { cellSize } = v.built;
         for (const region of v.built.regions)
@@ -553,18 +534,18 @@ export function createLayers(state: LayerContext): Layer[] {
             if (loot.kind !== undefined) {
               const body = CONTAINER_FOOTPRINTS[loot.kind];
               const hx = Math.max(0.28, body.hx / cellSize), hy = Math.max(0.16, body.hy / cellSize);
-              g.fillStyle = loot.kind === "starred-case" ? "#ff7eb6" : loot.kind === "ammo-canister" ? "#d7ae70" : "#58c4dd";
+              g.fillStyle = CONTAINER_COLOURS[loot.kind];
               g.fillRect(cx - hx, cy - hy, 2 * hx, 2 * hy);
-              g.strokeStyle = "#0b1015";
+              g.strokeStyle = INK;
               g.lineWidth = px;
               g.strokeRect(cx - hx, cy - hy, 2 * hx, 2 * hy);
               if (loot.kind === "starred-case") {
                 dot(g, cx, cy, Math.max(0.12, 1.8 * px));
-                g.fillStyle = "#f2ca55";
+                g.fillStyle = NAKED_LOOT;
                 g.fill();
               }
             } else {
-              g.fillStyle = "#f2ca55";
+              g.fillStyle = NAKED_LOOT;
               dot(g, cx, cy, Math.max(0.15, 2 * px));
               g.fill();
             }
@@ -594,7 +575,7 @@ export function createLayers(state: LayerContext): Layer[] {
             dot(g, site.x / cellSize, site.y / cellSize, Math.max(0.6, 5 * px));
             g.fillStyle = SITE_COLOURS[site.kind] ?? "#fff";
             g.fill();
-            g.strokeStyle = "#0b1015";
+            g.strokeStyle = INK;
             g.lineWidth = px;
             g.stroke();
           }

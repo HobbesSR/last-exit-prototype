@@ -4,11 +4,13 @@ import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { elementShapes } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
+import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { options } from './options.mjs';
 
-const args = options(process.argv.slice(2), ['type', 'seed', 'shape', 'width', 'height', 'brief', 'validate', 'out', 'batch'], argument => `Unknown option ${argument}. Use --type=depot --seed=42 --shape=rectangle --width=24 --height=18 --out=region.json, --brief=brief.json, --batch=20, or --validate=region.json.`);
+const args = options(process.argv.slice(2), ['type', 'seed', 'shape', 'width', 'height', 'brief', 'validate', 'out', 'batch', 'png', 'svg'], argument => `Unknown option ${argument}. Use --type=depot --seed=42 --shape=rectangle --width=24 --height=18 --out=region.json, --png=region.png, --svg=region.svg, --brief=brief.json, --batch=20, or --validate=region.json.`);
 /** The region's own portal promise, checked from its emitted geometry (elective, 51 principle 9). */
 const portalErrors = region => validatePortalReach({ ...region.brief, blockers: region.elements.flatMap(e => elementShapes(e)) }).errors;
+if ((args.has('png') || args.has('svg')) && (args.has('batch') || args.has('validate'))) throw new Error('--png and --svg draw one built region, not a batch or a validation.');
 let output;
 if (args.has('validate')) {
   const errors = portalErrors(JSON.parse(await readFile(args.get('validate'), 'utf8')));
@@ -31,7 +33,15 @@ if (args.has('validate')) {
       if (!runs.at(-1).valid) process.exitCode = 1;
     }
     output = { type: brief.type, count, valid: runs.every(r => r.valid), runs };
-  } else output = buildRegion(brief);
+  } else {
+    output = buildRegion(brief);
+    // A picture of the built region (22.8 rule 5), drawn as the Map Lab draws it; the result itself is unchanged.
+    if (args.has('png') || args.has('svg')) {
+      const drawn = picture([output]);
+      if (args.has('png')) await writeFile(args.get('png'), picturePng(drawn));
+      if (args.has('svg')) await writeFile(args.get('svg'), pictureSvg(drawn));
+    }
+  }
 }
 const json = JSON.stringify(output, null, 2) + '\n';
 if (args.has('out')) await writeFile(args.get('out'), json); else process.stdout.write(json);

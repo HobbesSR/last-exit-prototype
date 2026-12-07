@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
+import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { rect } from '../shared/shape.ts';
 
 const cli = (...args) => spawnSync(process.execPath, ['tools/micro-region.mjs', ...args], { encoding: 'utf8', maxBuffer: 4e6 });
@@ -13,9 +14,14 @@ test('CLI exports the same region result, checks its portals, and reports bounde
   const dir = mkdtempSync(path.join(tmpdir(), 'last-exit-micro-'));
   try {
     const file = path.join(dir, 'region.json');
-    const made = cli('--type=depot', '--seed=81', `--out=${file}`);
+    const png = path.join(dir, 'region.png'), svg = path.join(dir, 'region.svg');
+    const made = cli('--type=depot', '--seed=81', `--out=${file}`, `--png=${png}`, `--svg=${svg}`);
     assert.equal(made.status, 0, made.stderr);
-    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), buildRegion(regionExample({ type: 'depot', seed: 81 })));
+    const built = buildRegion(regionExample({ type: 'depot', seed: 81 }));
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), built);
+    // The pictures are the region's (22.8 rule 5, #1673), byte for byte.
+    assert.deepEqual(new Uint8Array(readFileSync(png)), picturePng(picture([built])));
+    assert.equal(readFileSync(svg, 'utf8'), pictureSvg(picture([built])));
     assert.equal(JSON.parse(cli(`--validate=${file}`).stdout).valid, true);
     // A wall across the whole region cuts the west portal off from the east one.
     const cut = JSON.parse(readFileSync(file, 'utf8'));
