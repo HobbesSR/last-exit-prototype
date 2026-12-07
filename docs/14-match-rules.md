@@ -734,7 +734,7 @@ A shorter custom match gives the wall at least half of the ticks after the openi
 
 ## Live chain maps
 
-Live matches use `chain-live-8` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-9` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
@@ -757,12 +757,15 @@ Every loot value here is a placeholder, so that there is loot to play with: none
 Contestants start unarmed: `chain-live-8` retired the starter pistol that earlier
 versions placed beside every start ([17.8](17.8-loot-rework.md#starter-pistols-retired-starter-tools-move-to-builders-corey-2026-12-07-1659), #1677).
 
-Since `chain-live-7`, default live matches also get naked test pickups for
-playtesting. It places one pickup per enabled tool on clear ground near contestant
-starts. The default `content-19` enables all eight. Pickups use each definition's
-catalogue tier and throwable spawn count.
-Placement reserves contestant and hunter starts, exits, containers, chargers and
-transit stations, and fails explicitly if it cannot place every enabled tool.
+Default live matches also get naked test pickups for playtesting (since `chain-live-7`):
+one pickup per enabled tool near the first contestant start, the live map's `entry`. The
+default `content-19` enables all eight. Since `chain-live-9` the region builder that owns
+that start sites them ([20.3](20.3-builders-decomposition.md#starter-tools), #1679):
+`liveChainParams` asks for as many `starter-tool` sites as the content has tools, and
+`map/live.ts` puts the catalogue's tools on them in catalogue order, after loot, each with
+its catalogue tier and throwable spawn count and its site's region. It fails explicitly
+when the site count differs from the tool count. `map/live.ts` places no loot, container
+or item of its own (#1659).
 
 ## Hook profile (#446)
 
