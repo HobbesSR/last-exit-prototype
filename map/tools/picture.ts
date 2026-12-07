@@ -29,7 +29,7 @@ export interface Picture {
   shapes: PictureShape[];
   /** What each colour means, in drawing order. */
   legend: Array<{ label: string; colour: string }>;
-  /** What the picture shows (with `region`, what that region holds), so a reader without the image still learns it. */
+  /** What the picture shows (with `region`, what that region alone holds: `regions` is then 1), so a reader without the image still learns it. */
   summary: { regions: number; region?: string; elements: number; coreElements: Record<string, number>; loot: Record<string, number> };
 }
 
@@ -60,9 +60,12 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
 
   const shapes: PictureShape[] = [], legend: Picture["legend"] = [];
   const X = (x: number) => (x - view.x0) * scale, Y = (y: number) => (y - view.y0) * scale;
-  /** Adds a shape in cell units, skipping one wholly outside the view. */
+  /** Adds a shape in cell units, skipping rings whose bounds miss the view; SVG and PNG clip the rest. */
   const add = (fill: Rgb, rings: Array<Array<{ x: number; y: number }>>, alpha = 1): boolean => {
-    const kept = rings.filter((ring) => ring.some((p) => p.x >= view.x0 - 1 && p.x <= view.x1 + 1 && p.y >= view.y0 - 1 && p.y <= view.y1 + 1));
+    const kept = rings.filter((ring) => {
+      const box = bounds(ring, 0);
+      return box.x0 < view.x1 && box.x1 > view.x0 && box.y0 < view.y1 && box.y1 > view.y0;
+    });
     if (kept.length) shapes.push({ fill, alpha, rings: kept.map((ring) => ring.flatMap((p) => [X(p.x), Y(p.y)])) });
     return kept.length > 0;
   };
@@ -74,11 +77,24 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   const counted = (result: BuiltRegion) => !focus || result === focus;
   const px = 1 / scale;
 
-  // Regions: each tinted as the Lab's Regions layer tints it, by id.
+  // Area fills first, as the Lab's areas pass: regions tinted by id, as its Regions layer tints them.
   let tinted = false;
   for (const result of results) tinted = add(colour(result.brief.id), rowRuns(result.brief.cells).map(([x, y, w]) => rect(x, y, w, 1))) || tinted;
   key(tinted, "region (tinted by id)", hex(colour((focus ?? results[0]!).brief.id)));
-  // Boundaries where a region meets another or nothing, then portals: the Lab's Boundaries and portals layer.
+  // Parts in the World tab's order. Roofs are off there by default, as here, so interiors show.
+  const parts = Object.fromEntries(PARTS.map((part) => [part, [] as Array<Array<{ x: number; y: number }>>])) as Record<Part, Array<Array<{ x: number; y: number }>>>;
+  let elements = 0;
+  for (const result of results) for (const element of result.elements) {
+    if (counted(result)) elements++;
+    elementPartOutlines(element, cellSize, (part, rings) => parts[part].push(...rings));
+  }
+  for (const part of PARTS) {
+    if (part === "roofs" || !parts[part].length) continue;
+    key(add(rgb(PART_FILL[part]), parts[part]), part, PART_FILL[part]);
+  }
+
+  // Marks over the area fills, in the Lab's order: boundaries where a region meets another or nothing,
+  // then portals (the Boundaries and portals layer), so a part never hides a portal.
   const owner = new Map<string, string>();
   for (const result of results) for (const c of result.brief.cells) owner.set(`${c.x},${c.y}`, result.brief.id);
   const edges: Array<Array<{ x: number; y: number }>> = [], line = 1.5 * px;
@@ -94,18 +110,6 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   for (const result of results) for (const p of result.brief.portals)
     portals.push(p.axis === "h" ? rect(p.x, p.y - portalWidth / 2, p.length, portalWidth) : rect(p.x - portalWidth / 2, p.y, portalWidth, p.length));
   key(add(rgb(PORTAL_LINE), portals), "portal", PORTAL_LINE);
-
-  // Parts in the World tab's order. Roofs are off there by default, as here, so interiors show.
-  const parts = Object.fromEntries(PARTS.map((part) => [part, [] as Array<Array<{ x: number; y: number }>>])) as Record<Part, Array<Array<{ x: number; y: number }>>>;
-  let elements = 0;
-  for (const result of results) for (const element of result.elements) {
-    if (counted(result)) elements++;
-    elementPartOutlines(element, cellSize, (part, rings) => parts[part].push(...rings));
-  }
-  for (const part of PARTS) {
-    if (part === "roofs" || !parts[part].length) continue;
-    key(add(rgb(PART_FILL[part]), parts[part]), part, PART_FILL[part]);
-  }
 
   // Loot sites as the Lab's Loot layer draws them: container footprints outlined, naked points as dots.
   const loot: Record<string, number> = {};
@@ -137,14 +141,15 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   }
   return {
     width, height, scale, origin: { x: view.x0, y: view.y0 }, shapes, legend,
-    summary: { regions: results.length, ...(focus ? { region: focus.brief.id } : {}), elements, coreElements, loot },
+    summary: { regions: focus ? 1 : results.length, ...(focus ? { region: focus.brief.id } : {}), elements, coreElements, loot },
   };
 }
 
-function bounds(cells: ReadonlyArray<{ x: number; y: number }>) {
+/** The bounds of cells (each spanning `size`), or of points with `size` 0. */
+function bounds(cells: ReadonlyArray<{ x: number; y: number }>, size = 1) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const c of cells) {
-    x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x + 1); y1 = Math.max(y1, c.y + 1);
+    x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x + size); y1 = Math.max(y1, c.y + size);
   }
   return { x0, y0, x1, y1 };
 }

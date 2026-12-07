@@ -38,14 +38,18 @@ Without --library, a map uses the bundled library authored for its zone size: ${
 
 const PARAMS = ['mode', 'zoneWidth', 'zoneHeight', 'exits', 'contestants', 'hunters'];
 
+/** Flags as `--name value` or `--name=value`. */
 function options(args: string[]): Record<string, string> {
   const result: Record<string, string> = {};
-  for (let i = 0; i < args.length; i += 2) {
-    const arg = args[i]!, value = args[i + 1];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
     if (!arg.startsWith('--')) throw new Error(`unexpected argument: ${arg}`);
+    const equals = arg.indexOf('=');
+    const name = equals < 0 ? arg.slice(2) : arg.slice(2, equals);
+    const value = equals < 0 ? args[++i] : arg.slice(equals + 1);
     // Flags are kebab-case on the command line and camelCase in params.
-    const key = arg.slice(2).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
-    if (!value || value.startsWith('--')) throw new Error(`missing value for --${arg.slice(2)}`);
+    const key = name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+    if (!value || (equals < 0 && value.startsWith('--'))) throw new Error(`missing value for --${name}`);
     result[key] = value;
   }
   return result;

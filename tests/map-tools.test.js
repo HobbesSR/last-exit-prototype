@@ -8,7 +8,7 @@ import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
-import { CONTAINER_COLOURS, NAKED_LOOT, rgb } from '../map/tools/drawing.ts';
+import { CONTAINER_COLOURS, NAKED_LOOT, colour, rgb } from '../map/tools/drawing.ts';
 import { createArenaServer } from '../server/index.js';
 import { listen } from './helpers/listen.js';
 
@@ -63,6 +63,19 @@ test('a picture draws every builder loot and container site, focuses on a region
   assert.equal(focused.summary.elements, focus.elements.length);
   assert.ok(focused.width * focused.height < whole.width * whole.height * (focused.scale / whole.scale) ** 2);
   assert.throws(() => picture(results, { region: 'nowhere' }), /no region nowhere/);
+  assert.equal(focused.summary.regions, 1);
+});
+
+test('a focused picture keeps a neighbour that crosses the frame with every corner outside it', () => {
+  const region = (id, cells) => ({ version: 'region-2', brief: { id, seed: 1, type: 'open', cellSize: 24, cells, zones: [], portals: [] }, elements: [], coreElements: [], loot: [], manifest: {} });
+  const cells = (x0, y0, x1, y1) => Array.from({ length: (x1 - x0) * (y1 - y0) }, (_, i) => ({ x: x0 + i % (x1 - x0), y: y0 + Math.floor(i / (x1 - x0)) }));
+  // The neighbour is one row from x=0 to x=20; the frame around the 3 x 3 focus spans x=5 to x=16.
+  const focused = picture([region('focus', cells(9, 1, 12, 4)), region('row', cells(0, 0, 21, 1))], { region: 'focus' });
+  assert.equal(focused.origin.x, 5);
+  const fills = focused.shapes.map(shape => shape.fill.join());
+  assert.ok(fills.includes(colour('row').join()), 'the neighbour is tinted');
+  assert.equal(focused.shapes.filter(shape => shape.alpha < 1).length, 1, 'and dimmed');
+  assert.equal(focused.summary.regions, 1);
 });
 
 function run(file, args = [], input) {
@@ -84,7 +97,9 @@ test('the CLI generates, saves, reloads and validates a chain map', async () => 
     const flags = ['--mode', 'playground', '--zone-width', '2', '--zone-height', '1'];
     assert.match((await run('map/tools/cli.mts', ['help'])).out, /generate --seed SEED/);
     const png = path.join(dir, 'map.png'), svg = path.join(dir, 'map.svg');
-    assert.equal((await run('map/tools/cli.mts', ['generate', '--seed', 'cli', ...flags, '--out', json, '--png', png, '--svg', svg])).code, 0);
+    // Flags take `--name value` or `--name=value`.
+    const pictured = await run('map/tools/cli.mts', ['generate', '--seed', 'cli', ...flags, '--out', json, `--png=${png}`, `--svg=${svg}`]);
+    assert.equal(pictured.code, 0, pictured.err);
     assert.equal(JSON.parse(readFileSync(json, 'utf8')).wire, 8);
     // Pictures go beside the map, and are the generated map's (#1673).
     const drawn = picture(generate('cli', SMALL).results);
