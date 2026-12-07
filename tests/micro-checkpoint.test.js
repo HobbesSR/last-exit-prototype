@@ -30,18 +30,19 @@ const posts = result => result.elements.filter(e => e.label.startsWith('checkpoi
 
 test('the checkpoint sketch sites its post by the crossed neck and protects the chicane corridor', () => {
   const cells = cellsOf(36, 19, (x, y) => x < 8 || x >= 14 || (y >= 8 && y < 11));
-  const input = brief('offsetNeck', 4, cells, [
+  const input = brief('offsetNeck', 2, cells, [
     { id: 'west', axis: 'v', x: 0, y: 8, length: 3 },
     { id: 'east', axis: 'v', x: 36, y: 8, length: 3 },
   ]);
   const experiment = { ...input, parameters: { checkpointSketch: true } };
   const baseline = buildRegion(input), result = buildRegion(experiment);
-  const neck = regionNotablePoints(input).find(mark => mark.kind === 'neck');
-  assert.ok(neck);
-  const distance = element => Math.hypot(element.x + element.template.w / 2 - neck.point.x,
-    element.y + element.template.h / 2 - neck.point.y);
+  const necks = regionNotablePoints(input).filter(mark => mark.kind === 'neck');
+  assert.deepEqual(necks.map(({ point }) => point), [{ x: 10.5 * SIZE, y: 9.5 * SIZE }]);
+  const [post] = posts(result);
   assert.equal(posts(result).length, 1);
-  assert.ok(distance(posts(result)[0]) < distance(posts(baseline)[0]));
+  // The same brief and band with a midpoint target put the post at (14, 14).
+  assert.deepEqual([post.x, post.y], [SIZE, 14 * SIZE]);
+  assert.equal(result.manifest.sketchNeckTarget, 1);
   assert.ok(barriers(result).length > 0);
   assert.deepEqual(barriers(result), barriers(baseline));
   const protectedShapes = sketchBandShapes({ kind: 'band', purpose: 'siting', width: 4 * SIZE,

@@ -18,6 +18,8 @@ for (const seed of seeds) {
     };
     return {
       region: brief.id,
+      anchor: experiment.manifest.sketchNeckTarget === undefined ? null
+        : experiment.manifest.sketchNeckTarget ? 'neck' : 'midpoint',
       changed: !isDeepStrictEqual(experiment.elements, baseline.elements),
       barriers: [count(baseline, 'barriers'), count(experiment, 'barriers')],
       post: [post(baseline), post(experiment)],

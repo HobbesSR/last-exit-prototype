@@ -2257,7 +2257,11 @@ try {
   assert.equal(checkpointBrief.type, "checkpoint");
   assert.equal(checkpointDrill.drill.difference, null);
   assert.equal(checkpointDrill.sketch, null);
-  await drillPage.locator("#checkpointSketch").check();
+  const rebuildingStatus = await drillPage.evaluate(() => {
+    (document.getElementById("checkpointSketch") as HTMLInputElement).click();
+    return document.getElementById("sketchStatus")!.textContent;
+  });
+  assert.equal(rebuildingStatus, "Sketch preview: rebuilding…");
   await drillPage.waitForFunction(() => {
     const preview = (window as any).mapLab.snapshot().sketch;
     return preview && !preview.pending;
@@ -2274,9 +2278,15 @@ try {
   await drillPage.locator("#checkpointSketch").uncheck();
   assert.equal((await drillSnapshot()).sketch, null);
   await drillPage.locator("#checkpointSketch").check();
-  await drillPage.evaluate(() => (window as any).mapLab.select(0, 0));
+  const otherBrief = mapViews(checkpointMap).briefs.find(brief => brief.type !== "checkpoint")!;
+  await drillInto(otherBrief);
   assert.equal((await drillSnapshot()).sketch, null);
   assert.equal(await drillPage.locator("#checkpointSketch").isDisabled(), true);
+  assert.equal(await drillPage.locator("#checkpointSketch").isChecked(), false);
+  await drillInto(checkpointBrief);
+  assert.equal(await drillPage.locator("#checkpointSketch").isDisabled(), false);
+  assert.equal(await drillPage.locator("#checkpointSketch").isChecked(), false);
+  assert.equal((await drillSnapshot()).sketch, null);
   await drillPage.close();
 
   // Routes (53 "Routes"): the game's route search for both bodies, measured in the worker on

@@ -348,6 +348,7 @@ function startSketch(): void {
   const region = views && selected ? probe(views, selected).region : undefined;
   const brief = region && briefOf.get(region.id)?.brief;
   input("checkpointSketch").disabled = brief?.type !== "checkpoint";
+  if (brief?.type !== "checkpoint") input("checkpointSketch").checked = false;
   if (brief?.id === sketch?.id && input("checkpointSketch").checked) return;
   sketchWorker?.terminate();
   sketchWorker = null;
@@ -356,7 +357,7 @@ function startSketch(): void {
   if (!brief || brief.type !== "checkpoint" || !input("checkpointSketch").checked) return;
   const pending = { id: brief.id, pending: true, error: "", paths: partPaths(), count: noParts(), elements: [] as Array<{ label: string; x: number; y: number }> };
   sketch = pending;
-  $("sketchStatus").textContent = "Sketch preview: rebuilding?";
+  $("sketchStatus").textContent = "Sketch preview: rebuilding…";
   sketchWorker = ask(null, { kind: "sketch", brief }, (reply) => {
     if (sketch !== pending) return;
     sketchWorker = null;

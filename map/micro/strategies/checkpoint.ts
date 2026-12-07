@@ -154,16 +154,17 @@ function sketchCheckpoint(brief: RegionBrief, [start, end]: [Point, Point]) {
   const size = brief.cellSize;
   const a = { x: start.x * size, y: start.y * size }, b = { x: end.x * size, y: end.y * size };
   const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  let anchor = middle, closest = Infinity;
+  let neckTarget: Point | undefined, closest = Infinity;
   for (const landmark of regionNotablePoints(brief)) {
     if (landmark.kind !== 'neck' || !crossesSpan(a, b, landmark.span)) continue;
     const distance = Math.hypot(landmark.point.x - middle.x, landmark.point.y - middle.y);
-    if (distance < closest) { anchor = landmark.point; closest = distance; }
+    if (distance < closest) { neckTarget = landmark.point; closest = distance; }
   }
-  return createSketch([
+  const sketch = createSketch([
     { kind: 'band', points: [a, b], width: 2 * AISLE * size, purpose: 'siting' },
-    { kind: 'point', point: anchor },
+    { kind: 'point', point: neckTarget ?? middle },
   ]);
+  return { sketch, neckTarget };
 }
 
 /**
@@ -280,14 +281,10 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     const span = Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y);
     if (span > farthest) { farthest = span; line = [a.at, b.at]; }
   }
-  const sketch = line && brief.parameters?.checkpointSketch === true ? sketchCheckpoint(brief, line) : undefined;
-  const corridor = sketch?.primitives.find(primitive => primitive.kind === 'band');
-  const postTarget = sketch?.primitives.find(primitive => primitive.kind === 'point');
+  const plan = line && brief.parameters?.checkpointSketch === true ? sketchCheckpoint(brief, line) : undefined;
+  const corridor = plan?.sketch.primitives.find(primitive => primitive.kind === 'band');
+  const postTarget = plan?.sketch.primitives.find(primitive => primitive.kind === 'point');
   const corridorShapes = corridor && sketchBandShapes(corridor);
-  if (corridor) {
-    const [start, end] = corridor.points;
-    line = [{ x: start!.x / size, y: start!.y / size }, { x: end!.x / size, y: end!.y / size }];
-  }
   if (line) {
     const [a, b] = line, alongX = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
     // u runs along the line's longer axis and v across it, so one loop serves both.
@@ -393,7 +390,8 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 8) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ]);
-  return builtRegion(brief, placed, loot, [], { barriers: barriers.length, posts, designed, infillCrates });
+  return builtRegion(brief, placed, loot, [], { barriers: barriers.length, posts, designed, infillCrates,
+    ...(plan && { sketchNeckTarget: Number(!!plan.neckTarget) }) });
 }
 
 /** A point `POST_SETBACK` cells inside a portal's centre, for a region with one portal. */
