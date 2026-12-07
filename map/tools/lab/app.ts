@@ -28,8 +28,8 @@ import type { Part } from "./parts.ts";
 import { renderPlaceables } from "./placeables.ts";
 import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
-import type { SkeletonAlgorithm } from "../../macro/src/chain/skeleton.ts";
-import { checkpointEndsLibrary } from "../../macro/src/chain/checkpoint-ends.ts";
+import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment } from "../lab-state.ts";
+import type { MapExperiments, MapLabState, RegionPreview } from "../lab-state.ts";
 
 import { colour, createLayers, css } from "./layers.ts";
 import type { BuiltParts, Drill, Layer, Probe, Rgb, Rgba, Views } from "./layers.ts";
@@ -144,23 +144,37 @@ function recipeParams(): ChainParams {
   return chainParams(raw);
 }
 
-/** The library World and Placement both use: the chosen source, then any active lab toggles (#883). */
-function chosenLibrary(): unknown {
+/** The experiment toggles as the World tab's controls set them (#883, #1664). */
+function chosenExperiments(): MapExperiments {
   const skeleton = select("skeleton").value;
-  // "Off" is stated, so it also clears any toggle a Chain Library draft authored (review 721).
-  const withToggles = ({ connectivitySkeleton: _, ...library }: ChainLibrary): ChainLibrary => ({
-    ...library,
-    ...(skeleton !== "off" ? { connectivitySkeleton: { algorithm: skeleton as SkeletonAlgorithm, extraOpenShare: Number(select("skeletonExtraOpen").value) || 0, shortcutPriority: true } } : {}),
+  return mapExperiments({
+    skeleton,
+    ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
+    checkpointEnds: input("checkpointEnds").checked,
   });
-  const applyToggles = (library: ChainLibrary) => {
-    const selected = withToggles(library);
-    return input("checkpointEnds").checked ? checkpointEndsLibrary(selected) : selected;
-  };
-  if (select("librarySource").value === "bundled") return applyToggles(bundledLibrary(recipeParams()));
+}
+
+/** Set the World tab's experiment controls to `experiments`, each off when omitted. */
+function fillExperiments(experiments: MapExperiments): void {
+  select("skeleton").value = experiments.skeleton ?? "off";
+  select("skeletonExtraOpen").disabled = experiments.skeleton === undefined;
+  // The menu's values are written as authored ("0.30"), so match by number.
+  const share = [...select("skeletonExtraOpen").options].find((option) => Number(option.value) === (experiments.skeletonExtraOpen ?? 0.15));
+  if (share) select("skeletonExtraOpen").value = share.value;
+  input("checkpointEnds").checked = experiments.checkpointEnds === true;
+}
+
+/**
+ * The library World and Placement both use: the chosen source, then the experiment toggles, applied
+ * as the CLI and MCP apply them (`experimentLibrary`). A skeleton "off" also clears one a Chain
+ * Library draft authored (review 721).
+ */
+function chosenLibrary(): unknown {
+  if (select("librarySource").value === "bundled") return experimentLibrary(bundledLibrary(recipeParams()), chosenExperiments());
   const draft = chainDraft();
   const checked = validateLibrary(draft);
   if (!checked.valid) throw new Error(`the Chain Library tab's draft isn't valid for the game: ${checked.errors.join("; ")}`);
-  return applyToggles(draft as ChainLibrary);
+  return experimentLibrary(draft as ChainLibrary, chosenExperiments());
 }
 
 let solveWorker: Worker | null = null;
@@ -245,29 +259,47 @@ function setStatus(text: string, bad = false): void {
   $("status").style.color = bad ? "#f2b787" : "";
 }
 
-function generateMap(): void {
-  let request: LabRequest;
+/**
+ * Generate from the recipe. `opened` is the state a link opened, whose fields this lab doesn't
+ * know are kept in the map's own state (22.8 rule 2).
+ */
+function generateMap(opened: Partial<MapLabState> = {}): void {
+  let request: LabRequest, state: Shared;
   try {
     request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary() };
+    const { region: _region, preview: _preview, ...kept } = opened;
+    state = select("librarySource").value === "bundled"
+      ? { state: mapLabState({ ...kept, tool: "map", version: MAP_LAB_STATE_VERSION, seed: request.seed, params: request.params, experiments: chosenExperiments() }) }
+      : { why: "the map was generated from the Chain Library tab's draft, which a link doesn't carry" };
   } catch (failure) {
     return fail(failure);
   }
   busy = true;
   setStatus(`Generating ${request.seed}…`);
-  mapWorker = ask(mapWorker, request, received);
+  mapWorker = ask(mapWorker, request, (reply) => received(reply, state));
 }
 
-function received(reply: LabReply): void {
+/**
+ * The state that rebuilds the shown map, fixed when it was asked for, so editing the recipe
+ * afterwards doesn't change what Copy link describes; or why no link can rebuild it.
+ */
+type Shared = { state: MapLabState } | { why: string };
+let shared: Shared = { why: "there is no map yet" };
+
+function received(reply: LabReply, state: Shared): void {
   busy = false;
   if (reply.kind === "error") return fail(new Error(reply.message));
   if (reply.kind !== "map") return;
   lastMs = reply.ms;
   live = reply.live;
+  shared = state;
   show(reply.map);
 }
 
 function fail(failure: unknown): void {
   busy = false;
+  // A link's region belongs to the map it asked for, not to whatever is generated next.
+  pendingFocus = null;
   error = failure instanceof Error ? failure.message : String(failure);
   setStatus(error, true);
 }
@@ -318,6 +350,71 @@ function show(next: ToolMap): void {
   renderInspector();
   renderPlay();
   setStatus(`${map.layout.seed}: ${views.regions.regions.length} regions, ${check.valid ? "no defects" : `${check.defects.length} defects`}, generated in ${(lastMs / 1000).toFixed(2)} s`);
+  const focus = pendingFocus;
+  pendingFocus = null;
+  if (focus) focusRegion(focus.region, focus.preview);
+}
+
+/** A region and preview a link asked for, applied when its map is shown. */
+let pendingFocus: { region: string; preview?: RegionPreview } | null = null;
+
+/**
+ * Select a region as a click inside it does, frame it with the ground around it as the CLI and MCP
+ * pictures frame it, and switch on a preview for it (22.8 rule 3).
+ */
+function focusRegion(id: string, preview?: RegionPreview): void {
+  const at = briefOf.get(id);
+  if (!views || !at) return setStatus(`the link's region ${id} isn't in this map`, true);
+  selected = { ...at.anchor };
+  const xs = at.brief.cells.map((c) => c.x), ys = at.brief.cells.map((c) => c.y);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs) + 1, y1 = Math.max(...ys) + 1;
+  const margin = Math.max(4, Math.ceil(Math.max(x1 - x0, y1 - y0) / 2));
+  const box = canvas.getBoundingClientRect(), w = x1 - x0 + 2 * margin, h = y1 - y0 + 2 * margin;
+  const zoom = Math.max(0.1, Math.min(80, Math.min(box.width / w, box.height / h)));
+  camera = { zoom, x: box.width / 2 - ((x0 + x1) / 2) * zoom, y: box.height / 2 - ((y0 + y1) / 2) * zoom };
+  fitted = false;
+  input("checkpointSketch").checked = preview === "sketch";
+  input("checkpointCrossing").checked = preview === "crossing";
+  updateNotablePoints();
+  startDrill();
+  startSketch();
+  if (preview && !input(preview === "sketch" ? "checkpointSketch" : "checkpointCrossing").checked)
+    setStatus(`the link's ${preview} preview is for checkpoints; region ${id} is a ${at.brief.type}`, true);
+  renderInspector();
+  draw();
+}
+
+/**
+ * The state that reopens this view (22.8 rule 2): the shown map's own, with the selected region
+ * and its preview added.
+ */
+function labState(): MapLabState {
+  if ("why" in shared) throw new Error(shared.why);
+  const region = views && selected ? probe(views, selected).region : undefined;
+  const preview: RegionPreview | undefined = input("checkpointCrossing").checked ? "crossing" : input("checkpointSketch").checked ? "sketch" : undefined;
+  const { region: _region, preview: _preview, ...state } = shared.state;
+  return mapLabState({ ...state, ...(region ? { region: region.id, ...(preview ? { preview } : {}) } : {}) });
+}
+
+/**
+ * Open the view a `#state=` link describes, or the default recipe without one. A link this lab
+ * can't read opens nothing, so its refusal stays in view beside the address that caused it.
+ */
+async function openFromLink(): Promise<void> {
+  let state: MapLabState | null;
+  try {
+    state = await mapLabStateFromFragment(location.hash);
+  } catch (failure) {
+    fillParams(DEFAULT_CHAIN_PARAMS);
+    return fail(new Error(`the link's state can't be opened: ${failure instanceof Error ? failure.message : String(failure)}`));
+  }
+  fillParams(state?.params ?? DEFAULT_CHAIN_PARAMS);
+  if (!state) return generateMap();
+  input("seed").value = state.seed;
+  select("librarySource").value = "bundled";
+  fillExperiments(state.experiments);
+  pendingFocus = state.region === undefined ? null : { region: state.region, ...(state.preview ? { preview: state.preview } : {}) };
+  generateMap(state);
 }
 
 /** Rebuild the selected region in a worker, unless it's the one already drilled. */
@@ -824,12 +921,26 @@ input("load").onchange = async () => {
   if (!file) return;
   busy = true;
   setStatus(`Reading ${file.name}…`);
-  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()) }, received);
+  // A saved map carries its own library and cell size, which a link doesn't; the map itself is what to share.
+  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()) },
+    (reply) => received(reply, { why: "a loaded map carries its own library, which a link doesn't; share the saved map instead" }));
 };
 
 // ── Controls ────────────────────────────────────────────────────────────────
 
-$("generate").onclick = generateMap;
+$("generate").onclick = () => generateMap();
+$("copyLink").onclick = async () => {
+  try {
+    const state = labState();
+    const link = `${location.origin}${location.pathname}${await mapLabFragment(state)}`;
+    // The address bar takes the link too, so it is there to copy where the clipboard is refused.
+    history.replaceState(null, "", link);
+    await navigator.clipboard.writeText(link);
+    $("linkNote").textContent = `Copied a link to seed ${state.seed}${state.region ? `, region ${state.region}` : ""}.`;
+  } catch (failure) {
+    $("linkNote").textContent = `No link: ${failure instanceof Error ? failure.message : String(failure)}.`;
+  }
+};
 /** The extra-open share (#883) applies only with a skeleton. */
 select("skeleton").onchange = () => { select("skeletonExtraOpen").disabled = select("skeleton").value === "off"; };
 select("zoneSize").onchange = () => {
@@ -986,6 +1097,8 @@ window.mapLab = Object.freeze({
       return { width, height, sites, playableArea: builtPlayableArea(views.built, origin) };
     })(),
     play: { href: ($("playInGame") as HTMLAnchorElement).hidden ? null : ($("playInGame") as HTMLAnchorElement).href, note: $("playNote").textContent },
+    /** The state Copy link would carry, or why there is none. */
+    state: (() => { try { return labState(); } catch (failure) { return { error: failure instanceof Error ? failure.message : String(failure) }; } })(),
     links: [...$("inspectorLinks").children].map((link) => ({ label: link.textContent, href: (link as HTMLAnchorElement).href || null })),
   }),
   /** Select a cell, as a click on it does. */
@@ -1002,8 +1115,7 @@ window.mapLab = Object.freeze({
 renderInspector();
 renderPlay();
 
-fillParams(DEFAULT_CHAIN_PARAMS);
-generateMap();
+void openFromLink();
 
 // ── Resizer ─────────────────────────────────────────────────────────────────
 
