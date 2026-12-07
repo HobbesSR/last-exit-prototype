@@ -1,5 +1,25 @@
 import type { Box, Cell, CollisionMap, PlayableArea, World } from './types.ts';
 
+// The mask build walks rows and each row's runs, never columns, so rows are what it bounds.
+const MAX_MASK_ROWS = 2 ** 16;
+
+/** A merged non-playable rectangle inside `[0, width] x [0, height]`, with the grid span it came from. */
+export interface VoidBox extends Box {
+  /** Stable key `first:left:right` in cell coordinates, used for static body IDs (`void:...`). */
+  key: string;
+}
+
+/** An axis-aligned boundary segment separating playable ground from void or the outer map edge. */
+export interface VoidEdge {
+  x1: World;
+  y1: World;
+  x2: World;
+  y2: World;
+  /** Outward unit normal pointing from playable ground into void (-1, 0, or 1). */
+  nx: -1 | 0 | 1;
+  ny: -1 | 0 | 1;
+}
+
 /** Cover a world rectangle with whole playable cells, including its partial edge cells. */
 export function openPlayableArea(width: World, height: World, cellSize: World): PlayableArea {
   const cols = Math.ceil(width / cellSize);
@@ -82,4 +102,139 @@ export function insideMap(map: Pick<CollisionMap, 'width' | 'height' | 'playable
     if (ex * ex + ey * ey < radius * radius) return false;
   }
   return true;
+}
+
+function maskGrid(map: Pick<CollisionMap, 'width' | 'height' | 'playableArea'>): {
+  area: PlayableArea; width: World; height: World; size: World; cols: number; rows: number;
+} {
+  const area = playableAreaOf(map), { width, height } = map, size = area.cellSize;
+  if (!Number.isFinite(size) || size <= 0) throw new RangeError('Invalid physics mask cell size');
+  const cols = Math.ceil(width / size), rows = Math.ceil(height / size);
+  if (rows > MAX_MASK_ROWS) throw new RangeError('Physics mask grid capacity exceeded');
+  return { area, width, height, size, cols, rows };
+}
+
+/**
+ * Merged rectangles covering every non-playable cell inside `[0, map.width] x [0, map.height]`.
+ * Equal void intervals in adjacent rows merge into one box so physics, drawing and minimap share
+ * one compact description of both the outside and interior holes (#1606).
+ */
+export function voidBoxes(map: Pick<CollisionMap, 'width' | 'height' | 'playableArea'>): VoidBox[] {
+  const { area, width, height, size, cols, rows } = maskGrid(map);
+  type Gap = { left: number; right: number; first: number; last: number };
+  const result: VoidBox[] = [];
+  let active = new Map<string, Gap>();
+  const emit = (gap: Gap): void => {
+    const x = gap.left * size, y = gap.first * size;
+    result.push({
+      key: `${gap.first}:${gap.left}:${gap.right}`,
+      x, y,
+      w: Math.min(width, gap.right * size) - x,
+      h: Math.min(height, (gap.last + 1) * size) - y,
+    });
+  };
+  let cursor = 0;
+  for (let row = 0; row < rows; row++) {
+    const entry = area.rows[cursor];
+    const runs = entry?.y === row ? entry.runs : [];
+    if (entry && entry.y < row) throw new RangeError('Physics mask rows must be ordered and unique');
+    if (entry?.y === row) cursor++;
+    const gaps: Array<[number, number]> = [];
+    let col = 0;
+    for (const [left, right] of runs) {
+      if (!Number.isInteger(left) || !Number.isInteger(right) || left < col || right <= left || right > cols) {
+        throw new RangeError('Invalid physics mask run');
+      }
+      if (left > col) gaps.push([col, left]);
+      col = right;
+    }
+    if (col < cols) gaps.push([col, cols]);
+    const next = new Map<string, Gap>();
+    for (const [left, right] of gaps) {
+      const key = `${left}:${right}`;
+      const prior = active.get(key);
+      next.set(key, prior ? { ...prior, last: row } : { left, right, first: row, last: row });
+    }
+    for (const [key, gap] of active) if (!next.has(key)) emit(gap);
+    active = next;
+  }
+  if (cursor !== area.rows.length) throw new RangeError('Physics mask row exceeds map');
+  for (const gap of active.values()) emit(gap);
+  return result;
+}
+
+function subtractRuns(runs: readonly [number, number][], mask: readonly [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  let j = 0;
+  for (const [start, end] of runs) {
+    let cur = start;
+    while (j < mask.length && mask[j]![1] <= cur) j++;
+    let k = j;
+    while (k < mask.length && mask[k]![0] < end) {
+      if (mask[k]![0] > cur) out.push([cur, mask[k]![0]]);
+      cur = Math.max(cur, mask[k]![1]);
+      if (cur >= end) break;
+      k++;
+    }
+    if (cur < end) out.push([cur, end]);
+  }
+  return out;
+}
+
+/**
+ * Merged boundary segments separating playable ground from void (both the outer arena edge and
+ * interior holes). Each segment carries the outward unit normal `(nx, ny)` pointing into void.
+ * Sight (`shared/sight.ts`), static drawing and the minimap all read this one owner (#1606).
+ */
+export function voidEdges(map: Pick<CollisionMap, 'width' | 'height' | 'playableArea'>): VoidEdge[] {
+  const { area, width, height, size, cols, rows } = maskGrid(map);
+  const byRow = new Map<number, [number, number][]>();
+  for (const entry of area.rows) {
+    if (entry.y < 0 || entry.y >= rows) continue;
+    const clamped: [number, number][] = [];
+    for (const [left, right] of entry.runs) {
+      const a = Math.max(0, left), b = Math.min(cols, right);
+      if (b > a) clamped.push([a, b]);
+    }
+    if (clamped.length) byRow.set(entry.y, clamped);
+  }
+  const edges: VoidEdge[] = [];
+  type VSpan = { col: number; nx: -1 | 1; first: number; last: number };
+  let active = new Map<string, VSpan>();
+  const flushVertical = (span: VSpan): void => {
+    const x = Math.min(width, span.col * size);
+    edges.push({
+      x1: x, y1: span.first * size,
+      x2: x, y2: Math.min(height, (span.last + 1) * size),
+      nx: span.nx, ny: 0,
+    });
+  };
+  const empty: [number, number][] = [];
+  for (let row = 0; row < rows; row++) {
+    const runs = byRow.get(row) ?? empty;
+    const prev = byRow.get(row - 1) ?? empty;
+    const nextRuns = byRow.get(row + 1) ?? empty;
+    if (runs.length) {
+      const topY = row * size;
+      for (const [a, b] of subtractRuns(runs, prev)) {
+        edges.push({ x1: a * size, y1: topY, x2: Math.min(width, b * size), y2: topY, nx: 0, ny: -1 });
+      }
+      const botY = Math.min(height, (row + 1) * size);
+      for (const [a, b] of subtractRuns(runs, nextRuns)) {
+        edges.push({ x1: a * size, y1: botY, x2: Math.min(width, b * size), y2: botY, nx: 0, ny: 1 });
+      }
+    }
+    const nextActive = new Map<string, VSpan>();
+    for (const [left, right] of runs) {
+      for (const [col, nx] of [[left, -1], [right, 1]] as const) {
+        const key = `${nx}:${col}`;
+        const prior = active.get(key);
+        nextActive.set(key, prior ? { ...prior, last: row } : { col, nx, first: row, last: row });
+      }
+    }
+    for (const [key, span] of active) if (!nextActive.has(key)) flushVertical(span);
+    active = nextActive;
+  }
+  for (const span of active.values()) flushVertical(span);
+  return edges;
 }

@@ -17,16 +17,17 @@ import { emptyDigest, gateDigest, syntheticDigest } from './helpers/sight-cases.
 const wasm = await loadCore(readFileSync(buildCore()));
 const core = coreSight(wasm);
 
+// Digests updated for #1606: the arena's outer perimeter and interior void holes block sight like walls.
 test('the core polygons are pinned on synthetic maps, at corners, on edges and across the seam', () => {
-  assert.deepEqual(syntheticDigest(core), { digest: '74451adb', polygons: 720 });
+  assert.deepEqual(syntheticDigest(core), { digest: '74fc969b', polygons: 720 });
 });
 
 test('the open-gate mask follows the map each call, and a grown or copied gate list is uploaded again', () => {
-  assert.deepEqual(gateDigest(core), { digest: '383d86b7', polygons: 4 });
+  assert.deepEqual(gateDigest(core), { digest: '7aceac52', polygons: 4 });
 });
 
 test('an empty map and an empty gate list cross as empty buffers', () => {
-  assert.deepEqual(emptyDigest(core), { digest: '7bea0b8e', polygons: 2 });
+  assert.deepEqual(emptyDigest(core), { digest: '75ec7bd9', polygons: 2 });
 });
 
 test('one fog batch uses the current eye roof to choose radius and remembered gates', () => {

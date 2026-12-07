@@ -44,6 +44,7 @@ const PROTOTYPE = {
   circleShadow: 0x294d39, rock: 0x5c6e68, rockMid: 0x899b91, rockTop: 0xb0bdb0, trunk: 0x4b392c, trunkTop: 0x766047,
   canopy: [0x244b39, 0x3f7747, 0x78a962],
   roofEave: 0x323a4b, roof: 0x4b586b, roofRim: 0x8091a8, roofRidge: 0x748298, roofVent: 0x273240,
+  voidFill: 0x0f1a1b, voidLine: 0x1a2c2d, voidRim: 0x3b4d4f, voidEdge: 0x627c7d,
   shade: 0x123330,
 };
 
@@ -65,6 +66,9 @@ function night({ background = U.structuralVoid, ground, floor, wall, outline = U
     trunk: mix(U.weatheredBrick, background, 0.4), trunkTop: U.weatheredBrick,
     canopy: [mix(vegetation, background, 0.5), vegetation, mix(vegetation, U.dustyStucco, 0.35)],
     roofEave: mix(roof, background, 0.45), roof, roofRim, roofRidge: mix(roof, roofRim, 0.3), roofVent: background,
+    // Off-playable void reads as a tall dark structure with a crisp coping rim, distinct from both lit and shaded ground (#1606).
+    voidFill: mix(background, 0x080c10, 0.55), voidLine: mix(background, U.slateShadow, 0.18),
+    voidRim: mix(U.slateShadow, wall, 0.25), voidEdge: mix(wall, U.coolConcrete, 0.45),
     // Out-of-sight dimming is a dark wash tinted by the scene's light; a saturated wash at full value
     // flattened obstacles into the ground beneath it, which the palette test now refuses.
     shade: mix(shadeTint, 0x0e1620, 0.6),

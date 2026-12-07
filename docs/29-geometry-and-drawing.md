@@ -86,8 +86,11 @@ and was retired in #975 when the waiting yard moved onto Rapier). Since #1184 it
   imports nothing from collision. `visibilityPolygon` is the Rust core's (`rust/core/src/sight.rs`,
   through `shared/sight-core.ts`), uploaded from that index; the TypeScript cast retired in #1175 (27).
 - **Where the gates are** is `shared/gate-index.ts` (`gateShape`, `gatesNear`), which both read.
-- **Reading the playable area** (`insideMap`, `playableAreaOf`, the per-cell test) is
-  `shared/playable-area.ts`, beside its encoding.
+- **Reading the playable area** (`insideMap`, `playableAreaOf`, the per-cell test, and the merged
+  void geometry `voidBoxes` and `voidEdges`, #1606) is `shared/playable-area.ts`, beside its encoding.
+  Physics (`buildPhysicsGeometry`), sight (`shared/sight.ts`, uploaded to the Rust core), static
+  drawing and the minimap all read that one owner, so outer arena edges and interior mask holes
+  (#1612) share one geometry.
 - **Each index is built from the obstacle list** through `shared/obstacle-cache.ts`, on demand or
   prepared ahead in bounded batches (`prepareMovementGeometry`, `prepareSightIndex`).
 - **Actor tuning stays here:** `bodyRadius`, `movementSpeed` and `TILE`. They are the radius and
@@ -116,6 +119,12 @@ Sight is separate from collision and uses edges, not bodies. `edgesOf(shape)` tu
 closed segments; a circle becomes a `CIRCLE_SEGMENTS`-sided outline (16), which is fixed and shared
 because changing it changes which rays graze a tree. Windows are excluded from sight edges but not
 from collision, so a shot and a look pass a window while a body and a dropped item do not.
+Everything off the playable area — the outer arena perimeter and any interior mask hole (such as
+#1612's filled regions) — is a tall structure whose perimeter blocks sight like a wall (Corey,
+2026-12-06, #1606). `shared/sight.ts` indexes `voidEdges(map)` from `shared/playable-area.ts`
+into the same `SightIndex` beside obstacle edges, so TypeScript (`lineClear`, `reachClear`) and the
+Rust core (`visibility_polygon`, `fog_query_run`, `discovery_sample`, `line_clear`, `reach_clear`)
+enforce the same void sight boundary without special-casing the outer edge.
 
 `lineClear` and `reachClear` answer whether any edge blocks a segment, so they read only the edges near it.
 Sight edges sit in the same 200-unit grid, each under every bucket its bounds touch. Gates are kept in it by

@@ -1,11 +1,12 @@
 import { count } from './profiler.ts';
 import { shapeOf, bounds, edgesOf } from './shape.ts';
 import type { Edge } from './shape.ts';
-import type { Box, CollisionMap, Gate, GateId, Obstacle, Vec2, World } from './types.ts';
+import type { Box, CollisionMap, Gate, GateId, Obstacle, PlayableArea, Vec2, World } from './types.ts';
 import { hypot } from './math.ts';
 import { BUCKET, bucketBox, cellsAlong, flatGrid } from './buckets.ts';
 import { gateIndex, gateShape } from './gate-index.ts';
-import { obstacleCache, PREPARATION_CHUNK, type ObstacleCache } from './obstacle-cache.ts';
+import { PREPARATION_CHUNK } from './obstacle-cache.ts';
+import { voidEdges } from './playable-area.ts';
 
 // Sight casting (#1184): rays against the map's edges, for lines of sight, reach and visibility polygons.
 // It owns its own index of what blocks sight, built from the obstacle list; collision (`movement.ts`) keeps
@@ -32,9 +33,15 @@ export interface SightCaster {
   visibilityPolygon(map: CollisionMap, origin: Vec2, radius?: World): VisibilityPoint[];
 }
 
+/** The map fields sight indexing reads: obstacles, plus the playable area's void walls when present. */
+export type SightMap = Pick<CollisionMap, 'obstacles'> & Partial<Pick<CollisionMap, 'width' | 'height' | 'playableArea'>>;
+
 interface SightIndex {
   count: number;
-  /** Every edge of every obstacle that blocks sight, in obstacle order. */
+  width: World | undefined;
+  height: World | undefined;
+  area: PlayableArea | undefined;
+  /** Every edge of every obstacle and void perimeter that blocks sight, obstacles first. */
   segments: Edge[];
   /** Indices into `segments`, bucketed by `BUCKET`-sized cell, each under every cell its bounds touch. */
   sight: Map<string, number[]>;
@@ -47,7 +54,8 @@ const edgeBox = (edge: Edge): Box => {
   const x = Math.min(edge.a.x, edge.b.x), y = Math.min(edge.a.y, edge.b.y);
   return { x, y, w: Math.max(edge.a.x, edge.b.x) - x, h: Math.max(edge.a.y, edge.b.y) - y };
 };
-function* buildSightIndex(obstacles: readonly Obstacle[]): Generator<void, SightIndex> {
+function* buildSightIndex(map: SightMap): Generator<void, SightIndex> {
+  const obstacles = map.obstacles;
   const segments: Edge[] = [], sight = new Map<string, number[]>(), windows: Edge[][] = [], through = new Map<string, number[]>();
   let work = 0;
   for (const o of obstacles) {
@@ -60,12 +68,54 @@ function* buildSightIndex(obstacles: readonly Obstacle[]): Generator<void, Sight
     }
     if (++work % PREPARATION_CHUNK === 0) yield;
   }
+  // Everything off the playable area (the outer arena edge and interior holes) is a tall structure
+  // whose perimeter blocks sight like a wall (#1606).
+  if (map.playableArea && Number.isFinite(map.width) && Number.isFinite(map.height) && map.width! > 0 && map.height! > 0) {
+    for (const e of voidEdges({ width: map.width!, height: map.height!, playableArea: map.playableArea })) {
+      const edge: Edge = { a: { x: e.x1, y: e.y1 }, b: { x: e.x2, y: e.y2 } };
+      const i = segments.length;
+      segments.push(edge);
+      bucketBox(sight, edgeBox(edge), i);
+      if (++work % PREPARATION_CHUNK === 0) yield;
+    }
+  }
   if (work % PREPARATION_CHUNK !== 0) yield;
-  return { count: obstacles.length, segments, sight, windows, through };
+  return { count: obstacles.length, width: map.width, height: map.height, area: map.playableArea, segments, sight, windows, through };
 }
-const sightIndex: ObstacleCache<SightIndex> = obstacleCache(buildSightIndex);
+const sightCache = new WeakMap<readonly Obstacle[], SightIndex>();
+const sameSightSource = (cached: SightIndex | undefined, map: SightMap): cached is SightIndex =>
+  !!cached && cached.count === map.obstacles.length && cached.width === map.width
+  && cached.height === map.height && cached.area === map.playableArea;
+const sightIndex = {
+  get(map: SightMap): SightIndex {
+    const cached = sightCache.get(map.obstacles);
+    if (sameSightSource(cached, map)) return cached;
+    const run = buildSightIndex(map);
+    let next = run.next();
+    while (!next.done) next = run.next();
+    sightCache.set(map.obstacles, next.value);
+    return next.value;
+  },
+  async prepare(map: SightMap, yieldControl: () => Promise<void>): Promise<void> {
+    for (;;) {
+      const obstacles = map.obstacles, width = map.width, height = map.height, area = map.playableArea;
+      if (sameSightSource(sightCache.get(obstacles), map)) return;
+      const run = buildSightIndex(map), count = obstacles.length;
+      let next = run.next();
+      while (!next.done) {
+        await yieldControl();
+        if (map.obstacles !== obstacles || obstacles.length !== count
+          || map.width !== width || map.height !== height || map.playableArea !== area) break;
+        next = run.next();
+      }
+      if (!next.done) continue;
+      sightCache.set(obstacles, next.value);
+      return;
+    }
+  },
+};
 /** Prepare the sight index ahead of the first query, yielding between bounded batches (see `ObstacleCache`). */
-export const prepareSightIndex = (map: Pick<CollisionMap, 'obstacles'>, yieldControl: () => Promise<void>): Promise<void> => sightIndex.prepare(map, yieldControl);
+export const prepareSightIndex = (map: SightMap, yieldControl: () => Promise<void>): Promise<void> => sightIndex.prepare(map, yieldControl);
 
 // Each gate's sight edges, built on first use, since a map copy that differs only in its gates (such as a
 // contestant's remembered doors) copies the gate list. Indexed like `map.gates`, and rebuilt when the list grows.
@@ -88,7 +138,7 @@ function flatLists(lists: Edge[][]): { edges: Float64Array; offsets: Uint32Array
  * The sight index as flat arrays for the Rust core (#1175): `[ax, ay, bx, by]` per edge, and its cells; and
  * the see-through obstacles' edges, with offsets per obstacle, and their cells (#1233, `reachClear`).
  */
-export function sightTables(map: Pick<CollisionMap, 'obstacles'>): {
+export function sightTables(map: SightMap): {
   segments: Float64Array; grid: Int32Array; through: { edges: Float64Array; offsets: Uint32Array; grid: Int32Array };
 } {
   const { segments, sight, windows, through } = sightIndex.get(map);
