@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
-import { createRegionMask, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
+import { createRegionMask, elementShapes, shapesOverlap, travelClear } from '../map/micro/geometry.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { circle } from '../shared/shape.ts';
@@ -85,4 +85,26 @@ test('arrival keeps the whole-portal promise over seeds and shaped masks', () =>
     assert.deepEqual(check.errors, [], `${name} seed ${seed}`);
     assert.equal(result.coreElements.length, 8, `${name} seed ${seed} spawn count`);
   }
+});
+
+test('arrival sites the starter tools it is asked for near its first spawn, before loot (#1659)', () => {
+  const cells = cellsOf(30, 24), portals = [{ id: 'west', axis: 'v', x: 0, y: 8, length: 4 }, { id: 'east', axis: 'v', x: 30, y: 8, length: 4 }];
+  const plain = buildRegion(brief('field', 7, cells, portals));
+  const result = buildRegion(brief('field', 7, cells, portals, { parameters: { starterTools: 8 } }));
+  const { lootRadius } = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' });
+  const mask = createRegionMask(result.brief), blockers = blockersOf(result);
+  assert.deepEqual(result.elements, plain.elements, 'the tools move no geometry');
+  assert.deepEqual(result.coreElements.filter(site => site.kind === 'spawn'), plain.coreElements, 'nor any spawn');
+  const tools = result.coreElements.filter(site => site.kind === 'starter-tool'), [first] = plain.coreElements;
+  assert.equal(tools.length, 8);
+  for (const tool of tools) {
+    const body = circle(tool.x, tool.y, 24);
+    assert.ok(mask.contains(body) && blockers.every(shape => !shapesOverlap(body, shape)), `tool ${tool.x},${tool.y} lies on clear owned ground`);
+    assert.ok(travelClear(mask, blockers, first, tool, 12), `tool ${tool.x},${tool.y} is an unobstructed walk from the first spawn`);
+    assert.ok(distance(tool, first) <= 252, 'the arc around the first spawn has room for all eight');
+    assert.ok(result.coreElements.every(site => site === tool || distance(site, tool) >= 55), 'tools keep their distance from every site');
+    assert.ok(result.loot.every(loot => !shapesOverlap(body, circle(loot.x, loot.y, lootRadius))), 'loot keeps clear of the tools');
+  }
+  assert.throws(() => buildRegion(brief('field', 7, cellsOf(4, 4), [], { coreElements: { spawn: 1 }, parameters: { starterTools: 8 } })),
+    /can site only \d of 8 starter tools/, 'a tool that cannot be placed fails the build');
 });

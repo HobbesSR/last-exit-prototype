@@ -51,6 +51,8 @@ const FORCED = {
   cover: { density: 1 },
   compound: { gates: 4 },
   hall: { roofed: true },
+  // The chain asks the region holding the first spawn for every starter tool the content has (#1659).
+  arrival: { starterTools: 8 },
 };
 
 /** The core elements a type sites, requested as the chain's class rule would (51 "Core elements"). */
@@ -94,7 +96,10 @@ export function checkBrief(brief, { reach = true, reorder = true } = {}) {
   if (errors.length) found.push(`breaks the portal promise: ${errors.join(' ')}`);
   if (result.manifest.cells !== brief.cells.length) found.push(`manifest counts ${result.manifest.cells} cells of ${brief.cells.length}`);
   const asked = Object.values(brief.coreElements ?? {}).reduce((sum, count) => sum + count, 0);
-  if (result.coreElements.length !== asked) found.push(`sites ${result.coreElements.length} of ${asked} core elements`);
+  const sited = result.coreElements.filter(site => site.kind !== 'starter-tool').length;
+  if (sited !== asked) found.push(`sites ${sited} of ${asked} core elements`);
+  const tools = brief.parameters?.starterTools ?? 0, toolSites = result.coreElements.length - sited;
+  if (toolSites !== tools) found.push(`sites ${toolSites} of ${tools} starter tools`);
   // The second build must equal the first. If it doesn't, a third on the original brief says why.
   if (reorder && !found.length) {
     try {

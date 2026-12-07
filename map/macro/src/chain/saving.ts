@@ -113,6 +113,8 @@ function validateLayoutParams(params: unknown): void {
     throw new Error(`layout.params.zoneHeight must be a positive integer, not ${String(p.zoneHeight)}`);
   const countError = countParamsProblem(p as ChainParams);
   if (countError) throw new Error(`layout.params.${countError}`);
+  if (p.starterToolCount !== undefined && !(Number.isSafeInteger(p.starterToolCount) && p.starterToolCount >= 0))
+    throw new Error(`layout.params.starterToolCount must be a whole number, not ${String(p.starterToolCount)}`);
 }
 
 function unpackLayout(wire: WireLayout, name: (id: number) => string): Layout {

@@ -48,7 +48,7 @@ export interface RegionBrief {
   id: string;
   seed: number;
   type: RegionTypeId;
-  /** The class rule's parameters, passed as stated. */
+  /** The class rule's parameters, passed as stated, plus the chain's `starterTools` on the first spawn holder (#1659). */
   parameters?: Record<string, number | string | boolean>;
   /** Optional decomposer/builder advice, delivered through the interface (20.7). */
   guidance?: Record<string, number | string | boolean>;
@@ -86,7 +86,17 @@ export interface RegionBrief {
 
 /** A point in world units, in the frame where cell (x, y) spans [x, x + 1) × [y, y + 1) times `cellSize`. */
 export interface Site { x: number; y: number }
-export interface CoreElementSite extends Site { kind: CoreElementKind }
+/**
+ * What a guarantee site can be: a core element a class rule asks for, or a starter tool. The chain asks
+ * for starter tools by the `starterTools` brief parameter rather than by class rule (#1659, 20.3).
+ */
+export type SiteKind = CoreElementKind | 'starter-tool';
+export interface CoreElementSite extends Site { kind: SiteKind }
+/**
+ * The brief parameter that asks a region for this many `starter-tool` sites near its first spawn. The chain
+ * gives it to the first region whose brief asks for spawns, when `ChainParams.starterToolCount` is positive.
+ */
+export const STARTER_TOOLS_PARAMETER = 'starterTools';
 export type LootContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
 /**
  * The ground each container kind's site reserves, as half extents in world units around the site, axis-aligned

@@ -28,7 +28,7 @@ const OBSTACLE_PART: Record<ObstacleKind, Part> = {
 export const INK = "#0b1015";
 export const PORTAL_LINE = "#e9f7c4";
 export const SITE_COLOURS: Record<string, string> = {
-  spawn: "#7fd0ff", "hunter-spawn": "#ff7a6b", exit: "#c8f185", charger: "#ffd166", warp: "#c39bff",
+  spawn: "#7fd0ff", "hunter-spawn": "#ff7a6b", exit: "#c8f185", charger: "#ffd166", warp: "#c39bff", "starter-tool": "#5ee0b5",
 };
 /** A naked loot point, and each container kind. */
 export const NAKED_LOOT = "#f2ca55";

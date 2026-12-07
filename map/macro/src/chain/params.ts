@@ -7,9 +7,9 @@ function assertParamsObject(value: unknown): asserts value is Record<string, unk
 }
 
 type NumericParam = Exclude<keyof ChainParams, 'mode'>;
-const INTEGRAL: readonly NumericParam[] = ['zoneWidth', 'zoneHeight', 'exitCount', 'contestantCount', 'hunterCount'];
+const INTEGRAL: readonly NumericParam[] = ['zoneWidth', 'zoneHeight', 'exitCount', 'contestantCount', 'hunterCount', 'starterToolCount'];
 /** Shorter names the CLI has always taken. */
-const ALIASES: Record<string, NumericParam> = { exits: 'exitCount', contestants: 'contestantCount', hunters: 'hunterCount' };
+const ALIASES: Record<string, NumericParam> = { exits: 'exitCount', contestants: 'contestantCount', hunters: 'hunterCount', starterTools: 'starterToolCount' };
 
 /** Defaults with caller overrides, rejecting values placement cannot take. */
 export function chainParams(input: object = {}): ChainParams {

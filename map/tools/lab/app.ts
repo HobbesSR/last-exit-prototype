@@ -45,7 +45,7 @@ type Context = CanvasRenderingContext2D;
 const scratch = document.createElement("canvas");
 const scratchCtx = scratch.getContext("2d")!;
 
-const NUMERIC = ["zoneWidth", "zoneHeight", "exitCount", "contestantCount", "hunterCount"] as const;
+const NUMERIC = ["zoneWidth", "zoneHeight", "exitCount", "contestantCount", "hunterCount", "starterToolCount"] as const;
 
 // ── State ───────────────────────────────────────────────────────────────────
 
@@ -133,7 +133,7 @@ function showSize(): void {
 
 function fillParams(params: ChainParams): void {
   select("mode").value = params.mode ?? "game";
-  for (const name of NUMERIC) input(name).value = String(params[name]);
+  for (const name of NUMERIC) input(name).value = String(params[name] ?? "");
   showSize();
 }
 

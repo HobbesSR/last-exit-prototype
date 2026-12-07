@@ -19,6 +19,8 @@ export { spreadPoints } from './placement.ts';
 export type { SpreadPointOptions, SpreadPointResult } from './placement.ts';
 export { areaLootCount, createLootField, findStructureCentres, findAlcoveSpots, findHallwayEndSpots, placeExplicitLoot, LOOT_DENSITY } from './loot.ts';
 export type { LootCandidate, LootField, LootFieldOptions, LootPlacementRequest, LootSpotKind } from './loot.ts';
+export { siteStarterTools, starterToolCount } from './starter-tools.ts';
+export type { StarterToolOptions } from './starter-tools.ts';
 
 // Portals.
 export { portalApproaches, portalStands, validatePortalReach } from './portals.ts';

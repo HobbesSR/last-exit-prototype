@@ -274,3 +274,18 @@ test("exitCount resolves with no ceiling, and must be a whole number", () => {
     assert.throws(() => placement("bad", { ...GAME, hunterCount: bad }, LIBRARY), /hunterCount must be a whole number/);
   }
 });
+
+test("starter tools go to the first brief holding a spawn, and change no other brief (#1659)", () => {
+  const layout = layouts.get(SEEDS[0]!)!;
+  const plain = brief(layout, LIBRARY, CELL_SIZE);
+  assert.ok(plain.every((b) => b.parameters?.starterTools === undefined), "none are asked for by default");
+  const tooled = brief({ ...layout, params: { ...layout.params, starterToolCount: 8 } }, LIBRARY, CELL_SIZE);
+  const holder = plain.findIndex((b) => (b.coreElements?.spawn ?? 0) > 0);
+  assert.ok(holder >= 0, "the fixture holds a spawn");
+  tooled.forEach((b, i) => {
+    if (i !== holder) return assert.deepEqual(b, plain[i]);
+    const { starterTools, ...rest } = b.parameters ?? {};
+    assert.equal(starterTools, 8);
+    assert.deepEqual({ ...b, parameters: rest }, { ...plain[i], parameters: plain[i]!.parameters ?? {} });
+  });
+});

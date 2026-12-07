@@ -8,6 +8,7 @@ import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
 import { placeExplicitLoot } from '../loot.ts';
+import { siteStarterTools, starterToolCount } from '../starter-tools.ts';
 
 /**
  * Authored minimal appearance descriptors for `arrival` civic transit plazas (11.1 §5.2, §5.5, 54).
@@ -153,9 +154,11 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
     pieceAppearance: () => ARRIVAL_COVER_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),
   });
+  // Starter tools around the first spawn when the chain asks for them (#1659), before loot (20.9).
+  const sited = [...coreElements, ...siteStarterTools(brief, firstSpawn, starterToolCount(brief), { elements, coreElements })];
   const loot = placeExplicitLoot(brief, elements, [
     { id: 'starter', table: 'starter', labels: ['weapon', 'consumable'], spots: ['alcove', 'cover'], count: Math.min(2, Math.max(1, Math.floor(points.length / 4))) },
-  ], { coreElements });
+  ], { coreElements: sited });
 
-  return builtRegion(brief, elements, loot, coreElements);
+  return builtRegion(brief, elements, loot, sited);
 }
