@@ -1,8 +1,7 @@
 import { roofTables, type RoofMap } from './view.ts';
 import { count } from './profiler.ts';
 import { initCore, type CoreExports } from './core.ts';
-import { gateTables, sightSource, sightTables, VISION, type SightCaster, type VisibilityPoint } from './sight.ts';
-import { sameSource } from './obstacle-cache.ts';
+import { gateTables, sightKey, sightTables, VISION, type SightCaster, type SightKey, type VisibilityPoint } from './sight.ts';
 import { collisionTables } from './movement.ts';
 import type { CollisionMap, GameMap, Gate, GateId, ItemId, Obstacle, PlayableArea, Vec2, World } from './types.ts';
 
@@ -112,7 +111,7 @@ export const initCoreSight = (): Promise<CoreSight> => processSight ??= initCore
 
 /** Bind a loaded core to sight. Instantiate once per core. */
 export function coreSight(core: CoreExports): CoreSight {
-  const indexes = new WeakMap<readonly Obstacle[], { count: number; source: readonly unknown[]; handle: Handle }>();
+  const indexes = new WeakMap<readonly Obstacle[], { count: number; key: SightKey; handle: Handle }>();
   // `owned` once a game holds its doors' state in the set (`ownGates`); the masks are then never written from the records.
   const gateSets = new WeakMap<Gate[], { count: number; handle: Handle; open: number; locked: number; owned: boolean }>();
   // Keyed on the playable area, which every match map has and a spread copy of the map keeps; the
@@ -142,13 +141,13 @@ export function coreSight(core: CoreExports): CoreSight {
   }
 
   function indexFor(map: CollisionMap): Handle {
-    const cached = indexes.get(map.obstacles), source = sightSource(map);
-    if (cached && cached.count === map.obstacles.length && sameSource(cached.source, source)) return cached.handle;
+    const cached = indexes.get(map.obstacles);
+    if (cached && cached.count === map.obstacles.length && sightKey.same(cached.key, map)) return cached.handle;
     supersede(cached, handle => core.sight_index_free(handle));
     const { segments, grid, through } = sightTables(map);
     const handle = withBuffers([segments, grid, through.edges, through.offsets, through.grid], ([s, g, te, to, tg]) =>
       core.sight_index_new(s, segments.length / 4, g, grid.length, te, through.edges.length / 4, to, through.offsets.length - 1, tg, through.grid.length) >>> 0);
-    const entry = { count: map.obstacles.length, source, handle };
+    const entry = { count: map.obstacles.length, key: sightKey.read(map), handle };
     indexes.set(map.obstacles, entry);
     release.register(map.obstacles, () => core.sight_index_free(handle), entry);
     return handle;

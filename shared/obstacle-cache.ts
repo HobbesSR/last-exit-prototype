@@ -10,9 +10,12 @@ import type { CollisionMap, Obstacle } from './types.ts';
 /** Builders count work rather than reading a clock: this path also runs in the portable simulation. */
 export const PREPARATION_CHUNK = 128;
 
-/** Compare two cached source-key tuples by element identity. */
-export function sameSource(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
+/** Extra map fields that invalidate a cached index beside the obstacle list's identity and length. */
+export interface CacheKey<M, K> {
+  /** Snapshot the key once on a cache miss or start of `prepare`. */
+  read(map: M): K;
+  /** Field-wise check on the hot `get` path and across `prepare` yields, without allocating. */
+  same(key: K, map: M): boolean;
 }
 
 export interface ObstacleCache<T, M extends Pick<CollisionMap, 'obstacles'> = Pick<CollisionMap, 'obstacles'>> {
@@ -20,47 +23,47 @@ export interface ObstacleCache<T, M extends Pick<CollisionMap, 'obstacles'> = Pi
   get(map: M): T;
   /** Prepare the same index `get` builds, yielding between bounded batches. Only a complete build is
    * published; a query or another preparation may safely finish its own meanwhile. A rejected callback
-   * leaves no partial cache. Obstacle-list replacement/growth or a changed `source` during a yield
+   * leaves no partial cache. Obstacle-list replacement/growth or a changed `key` during a yield
    * restarts preparation with the current map, preserving the synchronous cache's key. */
   prepare(map: M, yieldControl: () => Promise<void>): Promise<void>;
 }
 
 /**
  * `build` yields after each bounded batch of work and returns the index with the list length it covers.
- * When `options.source` is given, its values are checked beside `count` so a map sharing an obstacle list
- * with different bounds or playable area rebuilds its index and restarts an in-flight `prepare`.
+ * When `options.key` is given, `key.same` is checked beside `count` on every `get` and `prepare` yield
+ * without allocating, and `key.read` snapshots the key only when building.
  */
-export function obstacleCache<T extends { count: number }, M extends Pick<CollisionMap, 'obstacles'> = Pick<CollisionMap, 'obstacles'>>(
+export function obstacleCache<T extends { count: number }, M extends Pick<CollisionMap, 'obstacles'> = Pick<CollisionMap, 'obstacles'>, K = undefined>(
   build: (obstacles: readonly Obstacle[], map: M) => Generator<void, T>,
-  options?: { source?: (map: M) => readonly unknown[] },
+  options?: { key?: CacheKey<M, K> },
 ): ObstacleCache<T, M> {
-  const cache = new WeakMap<readonly Obstacle[], { value: T; source: readonly unknown[] }>();
-  const readSource = options?.source;
-  const currentSource = (map: M): readonly unknown[] => readSource ? readSource(map) : [];
+  const cache = new WeakMap<readonly Obstacle[], { value: T; key: K }>();
+  const key = options?.key;
   return {
     get(map) {
-      const source = currentSource(map);
       const cached = cache.get(map.obstacles);
-      if (cached && cached.value.count === map.obstacles.length && sameSource(cached.source, source)) return cached.value;
+      if (cached && cached.value.count === map.obstacles.length && (!key || key.same(cached.key, map))) return cached.value;
+      const snapshot = (key ? key.read(map) : undefined) as K;
       const run = build(map.obstacles, map);
       let next = run.next();
       while (!next.done) next = run.next();
-      cache.set(map.obstacles, { value: next.value, source });
+      cache.set(map.obstacles, { value: next.value, key: snapshot });
       return next.value;
     },
     async prepare(map, yieldControl) {
       for (;;) {
-        const obstacles = map.obstacles, source = currentSource(map), cached = cache.get(obstacles);
-        if (cached && cached.value.count === obstacles.length && sameSource(cached.source, source)) return;
+        const obstacles = map.obstacles, cached = cache.get(obstacles);
+        if (cached && cached.value.count === obstacles.length && (!key || key.same(cached.key, map))) return;
+        const snapshot = (key ? key.read(map) : undefined) as K;
         const run = build(obstacles, map), count = obstacles.length;
         let next = run.next();
         while (!next.done) {
           await yieldControl();
-          if (map.obstacles !== obstacles || obstacles.length !== count || !sameSource(currentSource(map), source)) break;
+          if (map.obstacles !== obstacles || obstacles.length !== count || (key && !key.same(snapshot, map))) break;
           next = run.next();
         }
         if (!next.done) continue;
-        cache.set(obstacles, { value: next.value, source });
+        cache.set(obstacles, { value: next.value, key: snapshot });
         return;
       }
     },

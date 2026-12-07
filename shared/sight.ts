@@ -1,11 +1,11 @@
 import { count } from './profiler.ts';
 import { shapeOf, bounds, edgesOf } from './shape.ts';
 import type { Edge } from './shape.ts';
-import type { Box, CollisionMap, Gate, GateId, Obstacle, Vec2, World } from './types.ts';
+import type { Box, CollisionMap, Gate, GateId, Obstacle, PlayableArea, Vec2, World } from './types.ts';
 import { hypot } from './math.ts';
 import { BUCKET, bucketBox, cellsAlong, flatGrid } from './buckets.ts';
 import { gateIndex, gateShape } from './gate-index.ts';
-import { obstacleCache, PREPARATION_CHUNK, type ObstacleCache } from './obstacle-cache.ts';
+import { obstacleCache, PREPARATION_CHUNK, type CacheKey, type ObstacleCache } from './obstacle-cache.ts';
 import { voidEdges } from './playable-area.ts';
 
 // Sight casting (#1184): rays against the map's edges, for lines of sight, reach and visibility polygons.
@@ -36,8 +36,12 @@ export interface SightCaster {
 /** The map fields sight indexing reads: obstacles, plus the playable area's void walls when present. */
 export type SightMap = Pick<CollisionMap, 'obstacles'> & Partial<Pick<CollisionMap, 'width' | 'height' | 'playableArea'>>;
 
-/** The extra map fields that invalidate a cached sight index beside the obstacle list's identity and length. */
-export const sightSource = (map: SightMap): readonly unknown[] => [map.width, map.height, map.playableArea];
+/** Cached map bounds and playable area checked beside the obstacle list without per-query allocation. */
+export interface SightKey { width: World | undefined; height: World | undefined; area: PlayableArea | undefined }
+export const sightKey: CacheKey<SightMap, SightKey> = {
+  read: map => ({ width: map.width, height: map.height, area: map.playableArea }),
+  same: (key, map) => key.width === map.width && key.height === map.height && key.area === map.playableArea,
+};
 
 interface SightIndex {
   count: number;
@@ -81,7 +85,7 @@ function* buildSightIndex(obstacles: readonly Obstacle[], map: SightMap): Genera
   if (work % PREPARATION_CHUNK !== 0) yield;
   return { count: obstacles.length, segments, sight, windows, through };
 }
-const sightIndex: ObstacleCache<SightIndex, SightMap> = obstacleCache(buildSightIndex, { source: sightSource });
+const sightIndex: ObstacleCache<SightIndex, SightMap> = obstacleCache(buildSightIndex, { key: sightKey });
 /** Prepare the sight index ahead of the first query, yielding between bounded batches (see `ObstacleCache`). */
 export const prepareSightIndex = (map: SightMap, yieldControl: () => Promise<void>): Promise<void> => sightIndex.prepare(map, yieldControl);
 
