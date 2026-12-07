@@ -13,6 +13,8 @@ import type { ChainParams, PlacedSlot, SetPieceInstance } from "../../macro/src/
 import type { RegionBrief } from "../../kernel/contract.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
 import { briefFragment } from "../../micro/brief-link.ts";
+import { regionNotablePoints } from "../../micro/sdk.ts";
+import type { RegionNotablePoint } from "../../micro/sdk.ts";
 import type { RouteMeasure, RouteMethod } from "../routes.ts";
 import { liveChainParams, liveSeed } from "../../live.ts";
 import { builtMapFrame, builtPlayableArea } from "../../micro/adapter.ts";
@@ -53,6 +55,7 @@ let lastMs = 0;
 let error = "";
 let busy = false;
 let selected: { x: number; y: number } | null = null;
+let notablePoints: RegionNotablePoint[] = [];
 /** Per cell: the index of its region in `views.regions.regions`, or -1 outside the mask. */
 let regionAt = new Int32Array(0);
 let parts: BuiltParts | null = null;
@@ -270,6 +273,7 @@ function show(next: ToolMap): void {
   diagnosis = null;
   error = "";
   selected = null;
+  notablePoints = [];
   drillWorker?.terminate();
   drillWorker = null;
   drill = null;
@@ -365,6 +369,7 @@ const LAYERS = createLayers({
   get check() { return check; },
   get diagnosis() { return diagnosis; },
   get drill() { return drill; },
+  get notablePoints() { return notablePoints; },
   get routes() { return routes; },
   get parts() { return parts; },
   get slotAt() { return slotAt; },
@@ -403,6 +408,14 @@ function painted(layer: Layer): Layer["painted"] {
   return (layer.painted ??= paintCells(layer, views));
 }
 
+/** Compute the selected region's owned-cell geometry only when selection or visibility changes. */
+function updateNotablePoints(): void {
+  const region = views && selected ? probe(views, selected).region : undefined;
+  const brief = region && briefOf.get(region.id)?.brief;
+  notablePoints = LAYERS.find((layer) => layer.id === "notablePoints")?.on && brief
+    ? regionNotablePoints(brief) : [];
+}
+
 /** The layer list, built once from the registry. */
 function renderLayers(): void {
   $("layers").replaceChildren(...LAYERS.map((layer) => {
@@ -411,6 +424,7 @@ function renderLayers(): void {
     const box = Object.assign(element("input"), { type: "checkbox", id: `layer-${layer.id}`, checked: layer.on });
     box.onchange = () => {
       layer.on = box.checked;
+      if (layer.id === "notablePoints") updateNotablePoints();
       renderLegends();
       draw();
     };
@@ -840,6 +854,7 @@ canvas.onpointerup = (event) => {
   drag = null;
   if (!click || !views) return;
   selected = cellAt(event);
+  updateNotablePoints();
   startDrill();
   renderInspector();
   draw();
@@ -889,6 +904,8 @@ window.mapLab = Object.freeze({
     layers: LAYERS.map(({ id, pass, stage, on, opacity }) => ({ id, pass, stage, on, opacity })),
     zoom: $("zoomLevel").textContent,
     selected,
+    notablePoints: [...notablePoints],
+    drawnNotablePoints: drawnTraces.notablePoints ?? null,
     drill: drill && {
       id: drill.id, type: drill.type, pending: drill.pending, error: drill.error, difference: drill.difference,
       buildings: drill.traces.map((trace) => trace.label), lots: drill.lots.map((lot) => ({ id: lot.id, type: lot.type })),
@@ -913,6 +930,7 @@ window.mapLab = Object.freeze({
   /** Select a cell, as a click on it does. */
   select: (x: number, y: number) => {
     selected = { x, y };
+    updateNotablePoints();
     startDrill();
     renderInspector();
     draw();

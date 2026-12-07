@@ -9,6 +9,8 @@
 // Masks, shapes and routes.
 export { createRegionMask, createFillMask, createAccessMask, capsule, elementShapes, createRegionRouteSearch, findRegionRoute, findRegionRoutes, shapesOverlap, shapesShareArea, travelClear, validShape } from './geometry.ts';
 export { createRouteClearance } from './route-clearance.ts';
+export { regionNotablePoints } from './notable-points.ts';
+export type { RegionNotablePoint } from './notable-points.ts';
 export { microMetrics } from './metrics.ts';
 export type { Cell, Hint, HintStated, RegionMask, RegionRandom, BuiltRegion, Portal, RegionBrief } from './types.ts';
 
@@ -36,6 +38,8 @@ export { createAddressedArea } from './addressed.ts';
 export type { AddressedArea } from './addressed.ts';
 export { createBuilderCanvas } from './canvas.ts';
 export type { CanvasAssembly } from './canvas.ts';
+export { createSketch, sketchBandClear, sketchBandShapes } from './sketch.ts';
+export type { Sketch, SketchBand, SketchPrimitive } from './sketch.ts';
 
 // Cords and prospective parcels.
 export { createProspectiveParcels } from './prospective-parcels.ts';

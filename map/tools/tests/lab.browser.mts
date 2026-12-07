@@ -7,6 +7,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { CHAIN_LIBRARY, chainParams, checkMap, generate, generateMacro } from "../core.ts";
 import { libraryFingerprint } from "../../macro/src/coding.ts";
+import { regionNotablePoints } from "../../micro/sdk.ts";
 import { planBlock } from "../../micro/strategies/block.ts";
 import { buildRegion } from "../../micro/region-types.ts";
 import { chainMapToBson, chainMapToJson } from "../../macro/src/chain/saving.ts";
@@ -176,12 +177,12 @@ try {
   // The layers are in chain order, with today's defaults on.
   const FIELDS = ["declared", "resolved", "regions", "proof", "zones", "bonus", "regionType"];
   assert.deepEqual(first.layers.map((layer: any) => layer.id),
-    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "loot", "sites", "routes", "defects", "defectSites"]);
+    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "notablePoints", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "loot", "sites", "routes", "defects", "defectSites"]);
   assert.deepEqual(first.layers.filter((layer: any) => layer.on).map((layer: any) => layer.id),
     ["regions", "portals", "lots", "allocation", "openings", "walls", "ruins", "cover", "windows", "pipes", "doors", "sites", "routes", "defects", "defectSites"]);
   const ALL = first.layers.map((layer: any) => layer.id) as string[];
   assert.deepEqual(first.layers.filter((layer: any) => layer.pass === "marks").map((layer: any) => layer.id),
-    ["layout", "portals", "internalGuaranteed", "briefs", "lots", "spans", "openings", "graph", "loot", "sites", "routes", "defectSites"], "each layer draws in one pass, the rest with the areas");
+    ["layout", "portals", "internalGuaranteed", "briefs", "notablePoints", "lots", "spans", "openings", "graph", "loot", "sites", "routes", "defectSites"], "each layer draws in one pass, the rest with the areas");
   const layer = (id: string) => page.locator(`#layer-${id}`);
   const opacity = (id: string, percent: number) => page.locator(`#layer-${id}-opacity`).fill(String(percent));
   // Every cell field alone, as the old exclusive field select showed it.
@@ -192,6 +193,23 @@ try {
 
   // The macro layers (#201), each alone, with legends read from the same views.
   const referenceViews = mapViews(reference, GAME_ENGINES.compose);
+  // The overlay follows selection and uses the original owned cells in map coordinates.
+  await layer("notablePoints").check();
+  for (const brief of referenceViews.briefs.slice(0, 2)) {
+    const cell = brief.cells[0]!;
+    await page.evaluate(({ x, y }: { x: number; y: number }) => (window as any).mapLab.select(x, y), cell);
+    const lab = await snapshot();
+    const expected = regionNotablePoints(brief);
+    assert.ok(expected.length > 0);
+    assert.deepEqual(lab.notablePoints, expected);
+    assert.deepEqual(lab.drawnNotablePoints.points, expected.map(({ point, kind }) => ({
+      kind, x: point.x / brief.cellSize, y: point.y / brief.cellSize,
+    })));
+  }
+  await layer("notablePoints").uncheck();
+  assert.deepEqual((await snapshot()).notablePoints, []);
+  assert.equal((await snapshot()).drawnNotablePoints, null);
+  await page.evaluate(() => (window as any).mapLab.select(-100, -100));
   const legend = (id: string) => page.locator(`#legend-${id} span`).allInnerTexts();
   const sorted = (names: Iterable<string>) => [...new Set(names)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const MACRO: Record<string, string[]> = {
