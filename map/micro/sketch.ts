@@ -23,14 +23,30 @@ export interface Sketch {
   readonly primitives: readonly SketchPrimitive[];
 }
 
-function copyPoint(point: SketchPoint): SketchPoint {
+function validatePoint(point: SketchPoint): void {
   if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) throw new TypeError('sketch points must have finite coordinates');
+}
+
+function copyPoint(point: SketchPoint): SketchPoint {
+  validatePoint(point);
   return Object.freeze({ x: point.x, y: point.y });
 }
 
-function copyPoints(points: readonly SketchPoint[], minimum: number): readonly SketchPoint[] {
+function validatePointCount(points: readonly SketchPoint[], minimum: number): void {
   if (!Array.isArray(points) || points.length < minimum) throw new RangeError(`sketch requires at least ${minimum} points`);
+}
+
+function copyPoints(points: readonly SketchPoint[], minimum: number): readonly SketchPoint[] {
+  validatePointCount(points, minimum);
   return Object.freeze(points.map(copyPoint));
+}
+
+function validateBand(band: SketchBand): void {
+  if (band.kind !== 'band') throw new TypeError('expected a sketch band');
+  if (!Number.isFinite(band.width) || band.width / 2 <= 0) throw new RangeError('sketch band radius must be positive and finite');
+  if (band.purpose !== 'siting' && band.purpose !== 'keep-clear') throw new TypeError('invalid sketch band purpose');
+  validatePointCount(band.points, 2);
+  for (const point of band.points) validatePoint(point);
 }
 
 /**
@@ -46,9 +62,11 @@ export function createSketch(primitives: readonly SketchPrimitive[]): Sketch {
       case 'quadratic': return Object.freeze({ kind: 'quadratic', start: copyPoint(primitive.start), control: copyPoint(primitive.control), end: copyPoint(primitive.end) });
       case 'polygon': return Object.freeze({ kind: 'polygon', points: copyPoints(primitive.points, 3) });
       case 'band':
-        if (!Number.isFinite(primitive.width) || primitive.width <= 0) throw new RangeError('sketch band width must be positive and finite');
-        if (primitive.purpose !== 'siting' && primitive.purpose !== 'keep-clear') throw new TypeError('invalid sketch band purpose');
-        return Object.freeze({ kind: 'band', points: copyPoints(primitive.points, 2), width: primitive.width, purpose: primitive.purpose });
+        validateBand(primitive);
+        return Object.freeze({
+          kind: 'band', points: Object.freeze(primitive.points.map(({ x, y }) => Object.freeze({ x, y }))),
+          width: primitive.width, purpose: primitive.purpose,
+        });
       default: throw new TypeError('invalid sketch primitive');
     }
   });
@@ -57,10 +75,12 @@ export function createSketch(primitives: readonly SketchPrimitive[]): Sketch {
 
 /** Capsule pieces for an explicit canvas access reservation. Does not reserve them itself. */
 export function sketchBandShapes(band: SketchBand): Shape[] {
+  validateBand(band);
   return band.points.slice(1).flatMap((point, index) => capsule(band.points[index]!, point, band.width / 2));
 }
 
 /** Opt-in exact swept clearance against the supplied access mask and current blockers. */
 export function sketchBandClear(band: SketchBand, mask: RegionMask, blockers: readonly Shape[]): boolean {
+  validateBand(band);
   return band.points.slice(1).every((point, index) => travelClear(mask, blockers, band.points[index]!, point, band.width / 2));
 }

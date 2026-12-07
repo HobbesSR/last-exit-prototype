@@ -35,6 +35,9 @@ test('sweeps the full band width along every segment, with explicit reservation 
   assert.ok(sketchBandShapes(band).some(shape => shapesOverlap(shape, rect(83, 40, 4, 4))));
   const [outside] = createSketch([{ kind: 'band', points: [p(20, 20), p(118, 20)], width: 10, purpose: 'siting' }]).primitives;
   assert.equal(sketchBandClear(outside, mask, []), false);
+  const handBuilt = { ...band, points: [p(20, 20)] };
+  assert.throws(() => sketchBandClear(handBuilt, mask, []), RangeError);
+  assert.throws(() => sketchBandShapes(handBuilt), RangeError);
 });
 
 test('rejects malformed primitive coordinates, counts, widths and purposes', () => {
