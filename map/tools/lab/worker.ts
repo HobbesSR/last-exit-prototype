@@ -23,6 +23,7 @@ export type LabRequest =
   | { kind: "read"; saved: Uint8Array }
   | { kind: "diagnose"; map: ToolMap }
   | { kind: "drill"; brief: RegionBrief; stored: unknown }
+  | { kind: "sketch"; brief: RegionBrief }
   | { kind: "routes"; built: BuiltMap<RegionElement>; from: Vec2; to: Vec2; method: RouteMethod };
 
 export type LabReply =
@@ -30,6 +31,7 @@ export type LabReply =
   | { kind: "map"; map: ToolMap; ms: number; live: string[] }
   | { kind: "diagnosis"; brokenPromises: NonNullable<ReturnType<typeof checkMap>["brokenPromises"]>; ms: number }
   | { kind: "drill"; id: string; traces: BuildingTrace[]; lots: RegionBrief[]; difference: string | null; ms: number }
+  | { kind: "sketch"; elements: RegionElement[]; ms: number }
   | { kind: "routes"; measure: RouteMeasure; ms: number }
   | { kind: "error"; message: string };
 
@@ -63,6 +65,8 @@ function answer(request: LabRequest): LabReply {
       return { kind: "diagnosis", brokenPromises: checkMap(request.map, { diagnose: true }).brokenPromises!, ms: ms() };
     case "drill":
       return { ...drill(request.brief, request.stored), ms: ms() };
+    case "sketch":
+      return { kind: "sketch", elements: buildRegion({ ...request.brief, parameters: { ...request.brief.parameters, checkpointSketch: true } }).elements, ms: ms() };
     case "routes":
       return { kind: "routes", measure: measureRoutes(request.built, request.from, request.to, request.method), ms: ms() };
   }
