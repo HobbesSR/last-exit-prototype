@@ -11,7 +11,8 @@ import { options } from './options.mjs';
 
 const args = options(process.argv.slice(2), ['type', 'seed', 'shape', 'width', 'height', 'brief', 'state', 'parameters', 'validate', 'out', 'batch', 'png', 'svg'], argument => `Unknown option ${argument}. Use --type=depot --seed=42 --shape=rectangle --width=24 --height=18 --out=region.json, --png=region.png, --svg=region.svg, --brief=brief.json, --state=map-lab-state.json (a Map Lab state with a region), --parameters='{"checkpointSketch":true}', --batch=20, or --validate=region.json.`);
 if ((args.has('png') || args.has('svg')) && args.has('validate')) throw new Error('--png and --svg draw a built region, not a validation.');
-if (args.has('svg') && args.has('batch')) throw new Error('--svg draws one built region; a batch draws --png, one a seed.');
+if (args.has('svg') && (args.has('batch') || args.has('state') || args.has('parameters')))
+  throw new Error('--svg draws one built example or brief; with --batch, --state or --parameters, draw --png, one a seed.');
 let output;
 if (args.has('validate')) {
   const errors = portalErrors(JSON.parse(await readFile(args.get('validate'), 'utf8')));

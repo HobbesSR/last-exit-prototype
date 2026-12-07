@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { CHAIN_LIBRARY, chainParams, checkMap, generate, generateMacro } from "../core.ts";
 import { checkpointEndsLibrary } from "../../macro/src/chain/checkpoint-ends.ts";
-import { experimentLibrary, mapLabLink, mapLabStateFromFragment, stateOf } from "../lab-state.ts";
+import { experimentLibrary, mapLabFragment, mapLabLink, mapLabStateFromFragment, stateOf } from "../lab-state.ts";
 import { libraryFingerprint } from "../../macro/src/coding.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
 import { planBlock } from "../../micro/strategies/block.ts";
@@ -327,7 +327,8 @@ try {
   assert.match(await page.locator("#diagnosticBody").innerText(), /broke their promise|No broken promises/);
 
   // Reading back: the Layout alone is rebuilt by the game's strategies, and BSON reads as JSON does.
-  const comparable = ({ diagnosis, diagnosing, inspector, zoom, layers, ...rest }: any) => rest;
+  // A loaded map has no link (its save is what to share), so its state differs from the generated map's on purpose.
+  const comparable = ({ diagnosis, diagnosing, inspector, zoom, layers, state, ...rest }: any) => rest;
   for (const path of [layout, bson, json]) {
     await page.locator("#load").setInputFiles(path);
     const loaded = await shown("last-exit-001");
@@ -2339,7 +2340,8 @@ try {
   const linked = stateOf("sweep-12", {}, { skeleton: "prim", checkpointEnds: true }, {});
   const linkedMap = generate("sweep-12", undefined, experimentLibrary(CHAIN_LIBRARY, linked.experiments));
   const linkedBrief = linkedMap.results.find((result) => result.brief.type === "checkpoint")!.brief;
-  const focused = { ...linked, region: linkedBrief.id, preview: "crossing" as const };
+  // A field a newer lab wrote is kept through the browser round trip (22.8 rule 2).
+  const focused = { ...linked, region: linkedBrief.id, preview: "crossing" as const, later: { kept: true } };
   const statePage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   collectBrowserErrors(statePage, errors);
   await statePage.goto(await mapLabLink(focused, gameUrl), { waitUntil: "domcontentloaded" });
@@ -2357,12 +2359,35 @@ try {
   assert.equal(stateView.sketch.mode, "crossing");
   assert.notEqual(stateView.zoom, "100%", "the link frames its region rather than the whole map");
   assert.deepEqual(stateView.state, focused, "the lab's own state is the link's");
-  await statePage.locator("#worldActions details:has(#copyLink) summary").click();
-  await statePage.locator("#copyLink").click();
-  await statePage.waitForFunction(() => /link/.test(document.getElementById("linkNote")!.textContent ?? "") && !/opens this seed/.test(document.getElementById("linkNote")!.textContent ?? ""));
-  assert.deepEqual(await mapLabStateFromFragment(new URL(statePage.url()).hash), focused, "Copy link carries the same state");
+  // A recipe edited but not generated is not the shown map, so Copy link still describes the map (review 1443).
+  await statePage.locator("#seed").fill("edited-not-generated");
+  await statePage.locator("#checkpointEnds").uncheck();
+  const copyLink = async () => {
+    const before = await statePage.locator("#linkNote").textContent();
+    await openActionMenu(statePage, "copyLink");
+    await statePage.locator("#copyLink").click();
+    await statePage.waitForFunction((was: string) => document.getElementById("linkNote")!.textContent !== was, before);
+    return statePage.locator("#linkNote").textContent();
+  };
+  assert.match(await copyLink() ?? "", /Copied a link to seed sweep-12/);
+  assert.deepEqual(await mapLabStateFromFragment(new URL(statePage.url()).hash), focused, "Copy link carries the shown map's state");
   await statePage.screenshot({ path: `${OUT}/state-link.png` });
+  // A loaded save carries its own library, so it has no link.
+  await statePage.locator("#load").setInputFiles(endsSave);
+  await statePage.waitForFunction(() => (window as any).mapLab.snapshot().seed === "from-draft" && !(window as any).mapLab.snapshot().busy, null, { timeout: 60000 });
+  assert.match(await copyLink() ?? "", /No link: a loaded map carries its own library/);
   await statePage.close();
+  // A link this lab can't open builds nothing, and its refusal stays in view.
+  const refusedPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await refusedPage.goto(`${base}${await mapLabFragment({ ...focused, version: 2 } as never)}`, { waitUntil: "domcontentloaded" });
+  await refusedPage.waitForFunction(() => (window as any).mapLab?.snapshot().error);
+  const refused = await refusedPage.evaluate(() => (window as any).mapLab.snapshot());
+  // Generation would start in the same task as the refusal, so an idle lab with no map is one that never began.
+  assert.equal(refused.busy, false, "no map is generated in place of the refused link's");
+  assert.equal(refused.seed, null);
+  assert.match(refused.error, /can't be opened: this Map Lab reads state version 1, not 2/);
+  assert.match(await refusedPage.locator("#status").innerText(), /state version 1, not 2/);
+  await refusedPage.close();
 
   // Routes (53 "Routes"): the game's route search for both bodies, measured in the worker on
   // request. A spawn to the exit on the default seed draws both, with the lengths the tools'

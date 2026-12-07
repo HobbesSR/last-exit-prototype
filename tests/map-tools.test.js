@@ -112,6 +112,11 @@ test('region_build builds a type over consecutive seeds, a brief, or a map regio
   assert.deepEqual(fromMap.state, stateOf('mcp', SMALL, {}, { region: stored.brief.id }));
   assert.equal(fromMap.stateNote, undefined);
   assert.match(regionBuild({ map: { seed: 'mcp', params: SMALL }, region: stored.brief.id, count: 2 }).stateNote, /seeds after the first/);
+  // A checkpoint preview's parameter on another type is no preview the lab can open (review 1443).
+  const sketched = regionBuild({ map: { seed: 'mcp', params: SMALL }, region: stored.brief.id, parameters: { checkpointSketch: true } });
+  assert.notEqual(stored.brief.type, 'checkpoint');
+  assert.equal(sketched.state.preview, undefined);
+  assert.match(sketched.stateNote, /parameters other than one Map Lab preview/);
   assert.throws(() => regionBuild({ type: 'cover', brief: stored.brief }), /exactly one of type/);
   assert.throws(() => regionBuild({ map: { seed: 'mcp', params: SMALL }, region: 'nowhere' }), /no region nowhere/);
   assert.throws(() => regionBuild({ type: 'cover', count: 101 }), /count must be a whole number from 1 to 100/);

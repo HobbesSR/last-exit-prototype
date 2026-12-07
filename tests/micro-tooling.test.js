@@ -40,6 +40,8 @@ test('CLI exports the same region result, checks its portals, and reports bounde
     assert.equal(drawnBatch.status, 0, drawnBatch.stderr);
     assert.deepEqual(new Uint8Array(readFileSync(path.join(dir, 'region-82.png'))), picturePng(picture([buildRegion(regionExample({ type: 'depot', seed: 82 }))])));
     assert.equal(cli('--batch=101').status, 1);
+    // The builder loop draws PNGs; an SVG it would not write is refused rather than skipped (review 1443).
+    assert.match(cli('--type=cover', '--parameters={}', `--svg=${svg}`).stderr, /--svg draws one built example or brief/);
     assert.equal(cli('--unrecognized=true').status, 1);
     assert.equal(cli('--type=missing').status, 1);
   } finally { rmSync(dir, { recursive: true, force: true }); }

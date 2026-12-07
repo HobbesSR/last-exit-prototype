@@ -115,7 +115,10 @@ export function regionBuild(request: RegionBuildRequest): RegionBuildResult {
     brief = stored.brief;
     context = map.results;
     // The link opens the stored map, so it shows the first build only when that is the map's own.
-    const preview = REGION_PREVIEWS.find((name) => Object.keys(parameters).length === 1 && parameters[PREVIEW_PARAMETERS[name]] === true);
+    // The Map Lab offers its previews on checkpoints alone, so only there do they stand for the parameters.
+    const preview = brief.type === 'checkpoint'
+      ? REGION_PREVIEWS.find((name) => Object.keys(parameters).length === 1 && parameters[PREVIEW_PARAMETERS[name]] === true)
+      : undefined;
     const unshown = [
       ...(Object.keys(parameters).length && !preview ? ['parameters other than one Map Lab preview'] : []),
       ...(r.seed !== undefined && Number(r.seed) !== brief.seed ? ['seeds other than the brief\'s own'] : []),

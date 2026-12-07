@@ -28,7 +28,7 @@ import type { Part } from "./parts.ts";
 import { renderPlaceables } from "./placeables.ts";
 import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
-import { experimentLibrary, mapExperiments, mapLabFragment, mapLabStateFromFragment, stateOf } from "../lab-state.ts";
+import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment } from "../lab-state.ts";
 import type { MapExperiments, MapLabState, RegionPreview } from "../lab-state.ts";
 
 import { colour, createLayers, css } from "./layers.ts";
@@ -259,24 +259,40 @@ function setStatus(text: string, bad = false): void {
   $("status").style.color = bad ? "#f2b787" : "";
 }
 
-function generateMap(): void {
-  let request: LabRequest;
+/**
+ * Generate from the recipe. `opened` is the state a link opened, whose fields this lab doesn't
+ * know are kept in the map's own state (22.8 rule 2).
+ */
+function generateMap(opened: Partial<MapLabState> = {}): void {
+  let request: LabRequest, state: Shared;
   try {
     request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary() };
+    const { region: _region, preview: _preview, ...kept } = opened;
+    state = select("librarySource").value === "bundled"
+      ? { state: mapLabState({ ...kept, tool: "map", version: MAP_LAB_STATE_VERSION, seed: request.seed, params: request.params, experiments: chosenExperiments() }) }
+      : { why: "the map was generated from the Chain Library tab's draft, which a link doesn't carry" };
   } catch (failure) {
     return fail(failure);
   }
   busy = true;
   setStatus(`Generating ${request.seed}…`);
-  mapWorker = ask(mapWorker, request, received);
+  mapWorker = ask(mapWorker, request, (reply) => received(reply, state));
 }
 
-function received(reply: LabReply): void {
+/**
+ * The state that rebuilds the shown map, fixed when it was asked for, so editing the recipe
+ * afterwards doesn't change what Copy link describes; or why no link can rebuild it.
+ */
+type Shared = { state: MapLabState } | { why: string };
+let shared: Shared = { why: "there is no map yet" };
+
+function received(reply: LabReply, state: Shared): void {
   busy = false;
   if (reply.kind === "error") return fail(new Error(reply.message));
   if (reply.kind !== "map") return;
   lastMs = reply.ms;
   live = reply.live;
+  shared = state;
   show(reply.map);
 }
 
@@ -368,30 +384,37 @@ function focusRegion(id: string, preview?: RegionPreview): void {
   draw();
 }
 
-/** The state that reopens this view: the recipe, toggles, and the selected region and its preview (22.8 rule 2). */
+/**
+ * The state that reopens this view (22.8 rule 2): the shown map's own, with the selected region
+ * and its preview added.
+ */
 function labState(): MapLabState {
-  if (select("librarySource").value !== "bundled") throw new Error("a link carries the bundled library only, not the Chain Library tab's draft");
+  if ("why" in shared) throw new Error(shared.why);
   const region = views && selected ? probe(views, selected).region : undefined;
   const preview: RegionPreview | undefined = input("checkpointCrossing").checked ? "crossing" : input("checkpointSketch").checked ? "sketch" : undefined;
-  return stateOf(input("seed").value, recipeParams(), chosenExperiments(), region ? { region: region.id, ...(preview ? { preview } : {}) } : {});
+  const { region: _region, preview: _preview, ...state } = shared.state;
+  return mapLabState({ ...state, ...(region ? { region: region.id, ...(preview ? { preview } : {}) } : {}) });
 }
 
-/** Open the view a `#state=` link describes, or the default recipe without one. */
+/**
+ * Open the view a `#state=` link describes, or the default recipe without one. A link this lab
+ * can't read opens nothing, so its refusal stays in view beside the address that caused it.
+ */
 async function openFromLink(): Promise<void> {
-  let state: MapLabState | null = null;
+  let state: MapLabState | null;
   try {
     state = await mapLabStateFromFragment(location.hash);
   } catch (failure) {
-    fail(new Error(`the link's state can't be read: ${failure instanceof Error ? failure.message : String(failure)}`));
+    fillParams(DEFAULT_CHAIN_PARAMS);
+    return fail(new Error(`the link's state can't be opened: ${failure instanceof Error ? failure.message : String(failure)}`));
   }
   fillParams(state?.params ?? DEFAULT_CHAIN_PARAMS);
-  if (state) {
-    input("seed").value = state.seed;
-    select("librarySource").value = "bundled";
-    fillExperiments(state.experiments);
-    pendingFocus = state.region === undefined ? null : { region: state.region, ...(state.preview ? { preview: state.preview } : {}) };
-  }
-  generateMap();
+  if (!state) return generateMap();
+  input("seed").value = state.seed;
+  select("librarySource").value = "bundled";
+  fillExperiments(state.experiments);
+  pendingFocus = state.region === undefined ? null : { region: state.region, ...(state.preview ? { preview: state.preview } : {}) };
+  generateMap(state);
 }
 
 /** Rebuild the selected region in a worker, unless it's the one already drilled. */
@@ -898,12 +921,14 @@ input("load").onchange = async () => {
   if (!file) return;
   busy = true;
   setStatus(`Reading ${file.name}…`);
-  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()) }, received);
+  // A saved map carries its own library and cell size, which a link doesn't; the map itself is what to share.
+  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()) },
+    (reply) => received(reply, { why: "a loaded map carries its own library, which a link doesn't; share the saved map instead" }));
 };
 
 // ── Controls ────────────────────────────────────────────────────────────────
 
-$("generate").onclick = generateMap;
+$("generate").onclick = () => generateMap();
 $("copyLink").onclick = async () => {
   try {
     const state = labState();
