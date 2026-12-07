@@ -193,3 +193,95 @@ test('the post reports its design to an observer', () => {
   buildRegion(brief('yard', 1, ...MASKS.yard), undefined, building => seen.push(building.label));
   assert.deepEqual(seen, ['checkpoint-post-1']);
 });
+
+const crossingLines = result => result.elements.filter(element => element.label.startsWith('checkpoint-crossing-line-'));
+
+function checkCrossing(input) {
+  const result = buildRegion({ ...input, parameters: { checkpointCrossing: true } });
+  assert.equal(result.manifest.crossingGate, 1);
+  const lines = crossingLines(result);
+  assert.deepEqual(lines.map(line => line.label), ['checkpoint-crossing-line-1', 'checkpoint-crossing-line-2']);
+  assert.equal(posts(result).length, 1);
+  assert.ok(posts(result)[0].template.roofs?.length, 'the gate post is roofed');
+  assert.deepEqual(validateFillConstraints(input, result.elements.flatMap(element => elementShapes(element, true))), []);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
+
+  // Close precisely the gap between the two flank rectangles. If a portal route
+  // survives, the line can be bypassed or has another opening.
+  const shapes = lines.map(line => elementShapes(line));
+  assert.ok(shapes.every(parts => parts.length === 1 && parts[0].kind === 'rect'));
+  const boxes = shapes.map(parts => bounds(parts[0])).sort((a, b) => a.y - b.y);
+  assert.equal(boxes[0].x, boxes[1].x);
+  assert.equal(boxes[0].w, boxes[1].w);
+  const gapStart = boxes[0].y + boxes[0].h;
+  const gapEnd = boxes[1].y;
+  assert.ok(gapEnd > gapStart, 'flanks leave one open gate');
+  const gate = rect(boxes[0].x, gapStart, boxes[0].w, gapEnd - gapStart);
+  const sealed = validatePortalReach({ ...input, blockers: [...blockers(result), gate] });
+  assert.ok(sealed.errors.some(error => error.includes('unreachable')), 'closing the gate disconnects the portals');
+  return { result, boxes };
+}
+
+test('crossing mode makes a continuous gated line across a rectangular region', () => {
+  const cells = cellsOf(26, 16);
+  const input = brief('crossing-yard', 2, cells, [
+    { id: 'west', axis: 'v', x: 0, y: 6, length: 3 },
+    { id: 'east', axis: 'v', x: 26, y: 6, length: 3 },
+  ]);
+  const { result } = checkCrossing(input);
+  const reversed = buildRegion({ ...input, cells: [...cells].reverse(), parameters: { checkpointCrossing: true } });
+  assert.deepEqual(reversed.elements, result.elements);
+  assert.deepEqual(reversed.manifest, result.manifest);
+  assert.deepEqual(buildRegion({ ...input, parameters: { checkpointCrossing: false } }).elements, buildRegion(input).elements);
+});
+
+test('crossing mode puts the gate line through an offset neck', () => {
+  const cells = cellsOf(36, 19, (x, y) => x < 8 || x >= 14 || (y >= 8 && y < 11));
+  const input = brief('crossing-neck', 2, cells, [
+    { id: 'west', axis: 'v', x: 0, y: 8, length: 3 },
+    { id: 'east', axis: 'v', x: 36, y: 8, length: 3 },
+  ]);
+  const { result, boxes } = checkCrossing(input);
+  assert.equal(result.manifest.crossingNeck, 1);
+  assert.ok(boxes[0].x >= 8 * SIZE && boxes[0].x + boxes[0].w <= 14 * SIZE,
+    'the crossing line lies inside the neck');
+});
+
+test('crossing mode falls back to a post alone when there is one portal', () => {
+  const input = brief('crossing-one', 2, ...MASKS.one);
+  const result = buildRegion({ ...input, parameters: { checkpointCrossing: true } });
+  assert.equal(result.manifest.crossingGate, 0);
+  assert.equal(posts(result).length, 1);
+  assert.equal(crossingLines(result).length, 0);
+  assert.equal(barriers(result).length, 0);
+  assert.deepEqual(validateFillConstraints(input, result.elements.flatMap(element => elementShapes(element, true))), []);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
+});
+
+test('crossing mode falls back when a two-portal passage is too narrow for a line and gate', () => {
+  const cells = cellsOf(20, 2);
+  const input = brief('crossing-too-narrow', 2, cells, [
+    { id: 'west', axis: 'v', x: 0, y: 0, length: 2 },
+    { id: 'east', axis: 'v', x: 20, y: 0, length: 2 },
+  ]);
+  const result = buildRegion({ ...input, parameters: { checkpointCrossing: true } });
+  assert.equal(result.manifest.crossingGate, 0);
+  assert.equal(crossingLines(result).length, 0);
+  assert.equal(barriers(result).length, 0);
+  assert.deepEqual(validateFillConstraints(input, result.elements.flatMap(element => elementShapes(element, true))), []);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
+});
+
+test('crossing mode keeps the post and does not cut through portals covering all sides', () => {
+  const cells = cellsOf(20, 12);
+  const input = brief('crossing-perimeter', 2, cells, [
+    { id: 'west', axis: 'v', x: 0, y: 0, length: 12 },
+    { id: 'east', axis: 'v', x: 20, y: 0, length: 12 },
+    { id: 'north', axis: 'h', x: 0, y: 0, length: 20 },
+    { id: 'south', axis: 'h', x: 0, y: 12, length: 20 },
+  ]);
+  const result = buildRegion({ ...input, parameters: { checkpointCrossing: true } });
+  assert.equal(result.manifest.crossingGate, 0);
+  assert.deepEqual(result.elements.map(element => element.label), ['checkpoint-post-1']);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
+});

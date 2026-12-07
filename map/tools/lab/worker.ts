@@ -23,7 +23,7 @@ export type LabRequest =
   | { kind: "read"; saved: Uint8Array }
   | { kind: "diagnose"; map: ToolMap }
   | { kind: "drill"; brief: RegionBrief; stored: unknown }
-  | { kind: "sketch"; brief: RegionBrief }
+  | { kind: "sketch"; brief: RegionBrief; mode: "sketch" | "crossing" }
   | { kind: "routes"; built: BuiltMap<RegionElement>; from: Vec2; to: Vec2; method: RouteMethod };
 
 export type LabReply =
@@ -66,7 +66,7 @@ function answer(request: LabRequest): LabReply {
     case "drill":
       return { ...drill(request.brief, request.stored), ms: ms() };
     case "sketch":
-      return { kind: "sketch", elements: buildRegion({ ...request.brief, parameters: { ...request.brief.parameters, checkpointSketch: true } }).elements, ms: ms() };
+      return { kind: "sketch", elements: buildRegion({ ...request.brief, parameters: { ...request.brief.parameters, checkpointSketch: request.mode === "sketch", checkpointCrossing: request.mode === "crossing" } }).elements, ms: ms() };
     case "routes":
       return { kind: "routes", measure: measureRoutes(request.built, request.from, request.to, request.method), ms: ms() };
   }
