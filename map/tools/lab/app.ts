@@ -11,6 +11,7 @@ import { DEFAULT_CHAIN_PARAMS } from "../../macro/src/chain/placement.ts";
 import { chainMapToBson, chainMapToJson } from "../../macro/src/chain/saving.ts";
 import type { ChainParams, PlacedSlot, SetPieceInstance } from "../../macro/src/chain/types.ts";
 import type { RegionBrief } from "../../kernel/contract.ts";
+import type { RegionElement } from "../../micro/types.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
 import { briefFragment } from "../../micro/brief-link.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
@@ -74,7 +75,7 @@ let fitZoom = 1;
  * Its links to the micro tools carry its brief.
  */
 let drill: Drill | null = null;
-let sketch: { id: string; pending: boolean; error: string; paths: Record<Part, Path2D>; count: Record<Part, number>; elements: Array<{ label: string; x: number; y: number }> } | null = null;
+let sketch: { id: string; mode: "sketch" | "crossing"; replacement: BuiltParts | null; pending: boolean; error: string; paths: Record<Part, Path2D>; count: Record<Part, number>; elements: Array<{ label: string; x: number; y: number }> } | null = null;
 /** What each drill-down and route layer last drew, for the browser test. */
 let drawnTraces: Record<string, object> = {};
 /** Why a room with the map's seed wouldn't play the map, from the worker (53 "Play in the game"). */
@@ -284,6 +285,8 @@ function show(next: ToolMap): void {
   sketch = null;
   input("checkpointSketch").checked = false;
   input("checkpointSketch").disabled = true;
+  input("checkpointCrossing").checked = false;
+  input("checkpointCrossing").disabled = true;
   $("sketchStatus").textContent = "";
   routesWorker?.terminate();
   routesWorker = null;
@@ -347,18 +350,21 @@ function startDrill(): void {
 function startSketch(): void {
   const region = views && selected ? probe(views, selected).region : undefined;
   const brief = region && briefOf.get(region.id)?.brief;
-  input("checkpointSketch").disabled = brief?.type !== "checkpoint";
-  if (brief?.type !== "checkpoint") input("checkpointSketch").checked = false;
-  if (brief?.id === sketch?.id && input("checkpointSketch").checked) return;
+  const sketchInput = input("checkpointSketch"), crossingInput = input("checkpointCrossing");
+  sketchInput.disabled = crossingInput.disabled = brief?.type !== "checkpoint";
+  if (brief?.type !== "checkpoint") sketchInput.checked = crossingInput.checked = false;
+  const mode: "sketch" | "crossing" | null = crossingInput.checked ? "crossing" : sketchInput.checked ? "sketch" : null;
+  if (sketch && brief?.id === sketch.id && sketch.mode === mode) return;
   sketchWorker?.terminate();
   sketchWorker = null;
   sketch = null;
   $("sketchStatus").textContent = "";
-  if (!brief || brief.type !== "checkpoint" || !input("checkpointSketch").checked) return;
-  const pending = { id: brief.id, pending: true, error: "", paths: partPaths(), count: noParts(), elements: [] as Array<{ label: string; x: number; y: number }> };
+  if (!brief || !mode || !views) return;
+  const pending = { id: brief.id, mode, replacement: null as BuiltParts | null, pending: true, error: "", paths: partPaths(), count: noParts(), elements: [] as Array<{ label: string; x: number; y: number }> };
   sketch = pending;
-  $("sketchStatus").textContent = "Sketch preview: rebuilding…";
-  sketchWorker = ask(null, { kind: "sketch", brief }, (reply) => {
+  const title = mode === "sketch" ? "Sketch" : "Crossing";
+  $("sketchStatus").textContent = `${title} preview: rebuilding…`;
+  sketchWorker = ask(null, { kind: "sketch", brief, mode }, (reply) => {
     if (sketch !== pending) return;
     sketchWorker = null;
     pending.pending = false;
@@ -367,24 +373,26 @@ function startSketch(): void {
       pending.elements = reply.elements.map(({ label, x, y }) => ({ label, x, y }));
       for (const element of reply.elements)
         addElementParts(element, brief.cellSize, pending.paths, (part) => pending.count[part]++);
+      if (mode === "crossing" && views) pending.replacement = buildParts(views, { id: brief.id, elements: reply.elements });
     }
-    $("sketchStatus").textContent = pending.error ? `Sketch preview failed: ${pending.error}` :
-      `Sketch preview: ${pending.elements.length} elements. ${PARTS.map((part) => `${part} ${pending.count[part]}`).join(", ")}. Magenta outlines show experimental geometry.`;
+    $("sketchStatus").textContent = pending.error ? `${title} preview failed: ${pending.error}` :
+      `${title} preview: ${pending.elements.length} elements. ${PARTS.map((part) => `${part} ${pending.count[part]}`).join(", ")}. ${mode === "sketch" ? "Magenta outlines show experimental geometry." : "Built parts show the crossing in place of the selected checkpoint."}`;
     draw();
   });
 }
-input("checkpointSketch").onchange = () => { startSketch(); draw(); };
+input("checkpointSketch").onchange = () => { if (input("checkpointSketch").checked) input("checkpointCrossing").checked = false; startSketch(); draw(); };
+input("checkpointCrossing").onchange = () => { if (input("checkpointCrossing").checked) input("checkpointSketch").checked = false; startSketch(); draw(); };
 
 const noParts = (): Record<Part, number> => Object.fromEntries(PARTS.map((part) => [part, 0])) as Record<Part, number>;
 
 /** The built map's parts, each drawn by a layer of its own. */
-function buildParts(v: Views): BuiltParts {
+function buildParts(v: Views, replacement?: { id: string; elements: RegionElement[] }): BuiltParts {
   const paths = partPaths(), count = noParts(), regions: BuiltParts["regions"] = new Map();
   const { cellSize } = v.built;
   for (const region of v.built.regions) {
     const own = { count: noParts(), labels: [] as string[] };
     regions.set(region.brief.id, own);
-    for (const element of region.elements) {
+    for (const element of replacement?.id === region.brief.id ? replacement.elements : region.elements) {
       own.labels.push(element.label);
       addElementParts(element, cellSize, paths, (part) => {
         count[part]++;
@@ -411,7 +419,7 @@ const LAYERS = createLayers({
   get drill() { return drill; },
   get notablePoints() { return notablePoints; },
   get routes() { return routes; },
-  get parts() { return parts; },
+  get parts() { return sketch?.replacement ?? parts; },
   get slotAt() { return slotAt; },
   get briefOf() { return briefOf; },
   get regionAt() { return regionAt; },
@@ -534,7 +542,7 @@ function draw(): void {
     ctx.globalAlpha = 1;
     ctx.setTransform(...transform);
   };
-  const shown = LAYERS.filter((layer) => layer.on && layer.opacity > 0);
+  const shown = LAYERS.filter((layer) => layer.on && layer.opacity > 0 && !(sketch?.replacement && layer.stage === "results"));
   for (const pass of ["areas", "marks"])
     for (const layer of shown)
       if (layer.pass === pass)
@@ -543,7 +551,7 @@ function draw(): void {
           if (cells) g.drawImage(cells.canvas, 0, 0);
           layer.paint?.(g, v, px);
         });
-  if (sketch && !sketch.pending && !sketch.error) {
+  if (sketch?.mode === "sketch" && !sketch.pending && !sketch.error) {
     ctx.strokeStyle = "#ff50dc";
     ctx.lineWidth = 2 * px;
     for (const part of PARTS) ctx.stroke(sketch.paths[part]);
@@ -933,7 +941,7 @@ window.mapLab = Object.freeze({
     components: views?.proof.components.length ?? 0,
     briefs: views?.briefs.length ?? 0,
     builtRegions: views?.built.regions.length ?? 0,
-    parts: parts ? { ...parts.count } : null,
+    parts: sketch?.replacement?.count ?? parts?.count ?? null,
     loot: views ? (() => {
       const all = views.built.regions.flatMap((r) => r.loot);
       const gunCases = all.filter((l) => l.kind === "gun-case").length;
@@ -957,7 +965,7 @@ window.mapLab = Object.freeze({
       buildings: drill.traces.map((trace) => trace.label), lots: drill.lots.map((lot) => ({ id: lot.id, type: lot.type })),
       drawn: { ...drawnTraces }, fragment: drill.fragment,
     },
-    sketch: sketch && { id: sketch.id, pending: sketch.pending, error: sketch.error, elements: sketch.elements, count: sketch.count },
+    sketch: sketch && { id: sketch.id, mode: sketch.mode, pending: sketch.pending, error: sketch.error, elements: sketch.elements, count: sketch.count },
     routes: routes && {
       from: routes.from, to: routes.to, pending: routes.pending, error: routes.error, method: routes.measure?.method ?? null,
       contestant: routes.measure && { length: routes.measure.contestant.length, points: routes.measure.contestant.points.length },
