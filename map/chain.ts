@@ -10,7 +10,7 @@ import { isCellSize } from './kernel/scale.ts';
 import { CHAIN_LIBRARY, bundledLibrary } from './macro/src/chain/bundled-library.ts';
 import { chainParams } from './macro/src/chain/params.ts';
 export { CHAIN_LIBRARIES, CHAIN_LIBRARY, bundledLibrary } from './macro/src/chain/bundled-library.ts';
-export { chainParams } from './macro/src/chain/params.ts';
+export { chainParams, paramValue, withoutOffParams } from './macro/src/chain/params.ts';
 
 export type GameChainMap = ChainMap<RegionElement>;
 

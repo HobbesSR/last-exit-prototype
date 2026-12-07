@@ -41,6 +41,11 @@ export interface ChainParams {
   contestantCount: number;
   /** Resolves a core element count of `hunterCount`: one hunter spawn per hunter (52). */
   hunterCount: number;
+  /**
+   * Starter tools for the region holding the first contestant spawn, given to its brief as the
+   * `starterTools` parameter (#1659). Absent or 0 asks for none, which leaves every map as it was.
+   */
+  starterToolCount?: number;
 }
 
 export type Orientation = 0 | 90 | 180 | 270;

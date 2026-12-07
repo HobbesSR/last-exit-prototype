@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateLiveMap, liveChainParams, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
+import { generateLiveMap, liveChainParams, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { generateMacro } from '../map/chain.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 
@@ -17,4 +17,20 @@ test('a room can be generated at each authored size, and only those', () => {
   assert.throws(() => generateLiveMap(1, defaultContent(), { zoneWidth: 24, zoneHeight: 6 }), /no bundled library/);
   const playground = { ...liveChain(), layout: { ...liveChain().layout, params: { ...liveChainParams(), mode: 'playground', zoneWidth: 20, zoneHeight: 9 } } };
   assert.match(liveRecipeMismatch(playground).join(), /20 x 9 zones isn't a size a room can use/);
+});
+
+test('a recipe with an opt-in param the room does not use is not a room recipe, and off equals absent (#1678)', () => {
+  const withParams = params => ({ ...liveChain(), layout: { ...liveChain().layout, params } });
+  const absent = liveChain(), off = withParams({ ...liveChainParams(), starterToolCount: 0 }), on = withParams({ ...liveChainParams(), starterToolCount: 8 });
+  // A saved map is compared with what its seed generates; the room's recipe leaves the param out. Passing that
+  // map as `fresh` keeps this to the comparison, without building regions.
+  for (const check of [map => liveRecipeMismatch(map), map => liveMismatch(map, undefined, absent)]) {
+    assert.deepEqual(check(absent), []);
+    assert.deepEqual(check(off), [], 'off is the same recipe as absent, whole');
+    assert.deepEqual(check(on), ['starterToolCount is 8; a room uses 0']);
+  }
+  // Only the off value is dropped: the rest of the layout is still compared as stored.
+  const moved = withParams({ ...liveChainParams(), starterToolCount: 0 });
+  moved.layout = { ...moved.layout, slots: [{ ...moved.layout.slots[0], orientation: (moved.layout.slots[0].orientation + 90) % 360 }, ...moved.layout.slots.slice(1)] };
+  assert.match(liveMismatch(moved, undefined, absent).join(), /^the map isn't the one its seed generates \(layout\.slots\[0\]\.orientation: /);
 });

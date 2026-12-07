@@ -9,8 +9,8 @@
  * The report diagnoses; it never rejects or repairs a map (51 principle 9). A defect names
  * an author or a builder to look at.
  */
-import { CORE_ELEMENT_KINDS } from "../../../kernel/contract.ts";
-import type { CoreElementKind, CoreElementSite, RegionResult } from "../../../kernel/contract.ts";
+import { CORE_ELEMENT_KINDS, STARTER_TOOLS_PARAMETER } from "../../../kernel/contract.ts";
+import type { CoreElementKind, CoreElementSite, RegionResult, SiteKind } from "../../../kernel/contract.ts";
 import { CHAIN_TILE_SIZE, resolveCount } from "./library.ts";
 import { unprovenComponents } from "./proof.ts";
 import type { Defect, InstanceCoreElementCount, MacroStages, SetPieceInstance } from "./types.ts";
@@ -35,19 +35,21 @@ export const measurement: MacroStages["measurement"] = (built, reachability, lay
     defects.push({ kind: "unproven-region", regions: left, message });
 
   // ── Each builder against its own brief ──
-  const sited: { site: CoreElementSite; region: RegionResult }[] = [];
+  const sited: { site: CoreElementSite & { kind: CoreElementKind }; region: RegionResult }[] = [];
   for (const region of regions) {
     const { brief } = region, own = new Set(brief.cells.map(({ x, y }) => cellKey(x, y)));
-    const asked = brief.coreElements ?? {}, found = new Map<CoreElementKind, number>();
+    const asked = brief.coreElements ?? {}, found = new Map<SiteKind, number>();
     for (const site of region.coreElements) {
-      sited.push({ site, region });
+      // A starter tool is the brief's parameter, not a set piece class's promise (#1659).
+      if (site.kind !== "starter-tool") sited.push({ site: site as CoreElementSite & { kind: CoreElementKind }, region });
       found.set(site.kind, (found.get(site.kind) ?? 0) + 1);
       if (!own.has(cellKey(Math.floor(site.x / cellSize), Math.floor(site.y / cellSize))))
         defects.push({ kind: "broken-promise", regions: [brief.id], site,
           message: `region ${brief.id} sited a ${site.kind} at ${site.x},${site.y}, outside its own cells` });
     }
-    for (const kind of CORE_ELEMENT_KINDS) {
-      const want = asked[kind] ?? 0, got = found.get(kind) ?? 0;
+    const tools = brief.parameters?.[STARTER_TOOLS_PARAMETER];
+    for (const kind of [...CORE_ELEMENT_KINDS, "starter-tool"] as const) {
+      const want = kind === "starter-tool" ? (typeof tools === "number" ? tools : 0) : asked[kind] ?? 0, got = found.get(kind) ?? 0;
       if (want !== got) defects.push({ kind: "broken-promise", regions: [brief.id],
         message: `region ${brief.id} sited ${got} ${kind} where its brief asked for ${want}` });
     }

@@ -10,6 +10,7 @@
  * else about the region across is passed.
  */
 import type { Cell } from "../../../kernel/cell.ts";
+import { STARTER_TOOLS_PARAMETER } from "../../../kernel/contract.ts";
 import type { CoreElementKind, Hint, HintStated, Portal, RegionBrief, ZoneContext } from "../../../kernel/contract.ts";
 import type { Run } from "../../../kernel/run.ts";
 import { applyClearConstraints, clearFootprint } from "../../../kernel/margins.ts";
@@ -118,7 +119,7 @@ export const briefs: MacroStages["briefs"] = (layout, resolved, layoutRegions, z
   const footprint = clearFootprint(guaranteed, playable);
   const footprintByKey = new Map(footprint.map((cell) => [`${cell.x},${cell.y}`, cell]));
 
-  return layoutRegions.regions.map((region, self): RegionBrief => {
+  const made = layoutRegions.regions.map((region, self): RegionBrief => {
     const rule = library.cellClasses[region.class];
     if (!rule) throw new Error(`region ${region.id} has class ${region.class}, which the library doesn't register`);
     const cells = region.cells.map((index): Cell => ({ x: index % width, y: Math.floor(index / width) }));
@@ -172,4 +173,13 @@ export const briefs: MacroStages["briefs"] = (layout, resolved, layoutRegions, z
       [kind, resolveCount(count, layout.params)])) as Partial<Record<CoreElementKind, number>>;
     return brief;
   });
+  // The starter tools go to the region holding the first contestant spawn: the live map's entry, the
+  // human's spawn (#1659). A count of 0 or none leaves every brief as it was.
+  const tools = layout.params.starterToolCount ?? 0;
+  if (tools > 0) {
+    const holder = made.find((brief) => (brief.coreElements?.spawn ?? 0) > 0);
+    if (!holder) throw new Error(`params ask for ${tools} starter tools, but no region holds a contestant spawn`);
+    holder.parameters = { ...holder.parameters, [STARTER_TOOLS_PARAMETER]: tools };
+  }
+  return made;
 };
