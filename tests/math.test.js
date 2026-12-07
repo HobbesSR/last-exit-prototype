@@ -27,20 +27,40 @@ function inputs(count) {
   return out;
 }
 
-test('shared/ computes non-exact math only through shared/math.ts (#566)', () => {
+/**
+ * The simulation (shared/) and map generation compute non-exact math only through shared/math.ts
+ * (#566, #1034). Map generation is held too, so one seed gives the same map bytes on every
+ * engine and CPU (53, 28.1). The Map Lab's views and the tools in map/tools/ are not generation.
+ */
+const EXACT_MATH_ROOTS = ['shared', 'map/kernel', 'map/micro', 'map/macro/src', ...['chain.ts', 'engines.ts', 'live.ts', 'navigation.ts'].map(f => `map/${f}`)];
+/** Known exceptions, each with the issue that removes it. */
+const NATIVE_MATH_EXCEPTIONS = [
+  // Fill weighting's Math.pow(random(), 1 / weight) has no exact port yet (#1668).
+  { file: 'map/macro/src/wfc.ts', call: 'Math.pow(random(), 1 / (opt.weight || 1))' },
+];
+
+test('shared/ and map generation compute non-exact math only through shared/math.ts (#566, #1034)', () => {
   // Engines and CPUs disagree in the last bit for these; server and clients must not.
   const banned = /\bMath\.(sin|cos|tan|asin|acos|atan2?|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b/;
-  const offenders = [];
-  for (const file of readdirSync('shared', { recursive: true })) {
-    if (!file.endsWith('.ts') || file === 'math.ts') continue;
+  const files = EXACT_MATH_ROOTS.flatMap(root => root.endsWith('.ts') ? [root]
+    : readdirSync(root, { recursive: true }).map(file => path.join(root, file).replaceAll('\\', '/')));
+  const offenders = [], used = new Set();
+  for (const file of files) {
+    if (!file.endsWith('.ts') || file === 'shared/math.ts') continue;
     // Comments are blanked but keep their newlines, so reported lines stay true.
-    const code = readFileSync(path.join('shared', file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, c => c.replace(/[^\n]/g, ''));
+    const code = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, c => c.replace(/[^\n]/g, ''));
     code.split('\n').forEach((line, i) => {
       // `**` is Math.pow; only a literal like 2 ** 20 is exact everywhere.
-      if (banned.test(line) || /\*\*/.test(line.replace(/\b\d+ \*\* \d+\b/g, ''))) offenders.push(`${file}:${i + 1}`);
+      const native = l => banned.test(l) || /\*\*/.test(l.replace(/\b\d+ \*\* \d+\b/g, ''));
+      if (!native(line)) return;
+      const exception = NATIVE_MATH_EXCEPTIONS.find(e => e.file === file && line.includes(e.call));
+      if (exception && !native(line.replace(exception.call, ''))) used.add(exception);
+      else offenders.push(`${file}:${i + 1}`);
     });
   }
   assert.deepEqual(offenders, []);
+  // An exception that no longer matches has been fixed: drop it.
+  assert.deepEqual(NATIVE_MATH_EXCEPTIONS.filter(e => !used.has(e)).map(e => e.file), []);
 });
 
 /** A digest over arguments of every scale. rust/core/src/math.rs's tests compute the same one. */

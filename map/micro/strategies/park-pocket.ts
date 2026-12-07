@@ -1,3 +1,4 @@
+import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { compareCells } from '../../kernel/cell.ts';
@@ -28,7 +29,7 @@ export function siteParkPocket(brief: RegionBrief, canvas: SitingCanvas, appeara
     if (elements.flatMap(e => elementShapes(e)).some(shape => !canvas.fits(shape))) continue;
     const target = { x: (x + 3) * size, y: (y + 7) * size };
     const stands = portalStands(brief).flatMap(p => p.points);
-    const root = stands.toSorted((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))[0];
+    const root = stands.toSorted((a, b) => hypot(a.x - target.x, a.y - target.y) - hypot(b.x - target.x, b.y - target.y))[0];
     // No external access witness in a portal-free brief: leave its existing grammar alone.
     if (!root) break;
     routes++;

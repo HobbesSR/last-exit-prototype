@@ -3,7 +3,7 @@ import { DecompositionState, generatorFitness, scoreState, validateAllocationPol
 import { buildInterfaces } from './interfaces.ts';
 import { canonicalCells, cellKey, connectedComponents } from './analysis.ts';
 import type { DecompositionPlan, GeneratorContract } from './types.ts';
-import { WorkBudget, WorkBudgetExceededError } from './work-budget.ts';
+import { ceilLog2, WorkBudget, WorkBudgetExceededError } from './work-budget.ts';
 
 /** Independently check ownership and claims. Does not assert optimality or physical access. */
 export function validateDecompositionPlan(plan: DecompositionPlan, generators?: GeneratorContract[], budget = new WorkBudget()): string[] {
@@ -29,7 +29,7 @@ export function validateDecompositionPlan(plan: DecompositionPlan, generators?: 
     }
     if ((context.input.required || []).some(c => !state.has(c))) errors.push('Required cells remain unassigned.');
     if (JSON.stringify(state.residuals(budget)) !== JSON.stringify(plan.residuals)) errors.push('Residual ownership is incomplete, overlapping or altered.');
-    budget.spend(context.input.cells.length * (1 + Math.ceil(Math.log2(Math.max(1, context.input.cells.length)))) * 8);
+    budget.spend(context.input.cells.length * (1 + ceilLog2(Math.max(1, context.input.cells.length))) * 8);
     if (JSON.stringify(buildInterfaces([...state.getPieces(budget), ...state.residuals(budget)], plan.policy.portalWidth)) !== JSON.stringify(plan.interfaces)) errors.push('Interfaces disagree with assigned boundaries.');
     if (!Number.isFinite(plan.score) || Object.values(plan.scoreComponents).some(n => !Number.isFinite(n)) || Math.abs(Object.values(plan.scoreComponents).reduce((s, n) => s + n, 0) - plan.score) > 1e-7) errors.push('Invalid score accounting.');
     const score = scoreState(state, plan.policy, budget);

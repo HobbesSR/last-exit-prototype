@@ -1,3 +1,4 @@
+import { hypot } from '../../shared/math.ts';
 import { CONTAINER_FOOTPRINTS, type CoreElementSite, type LootContainerKind, type LootSite } from '../kernel/contract.ts';
 import { bounds, circle, rect, transform } from '../../shared/shape.ts';
 import type { Shape } from '../../shared/shape.ts';
@@ -333,7 +334,7 @@ export function createLootField(
         addPoint((m.x + 0.5) * size, (m.y + 1) * size, m);
     }
     const roomPoints = [...pointMap.values()].map(({ x, y, meta }) => {
-      const dCentre = Math.hypot(x - cx, y - cy);
+      const dCentre = hypot(x - cx, y - cy);
       return {
         x, y,
         kind: 'structure-centre' as const,
@@ -449,7 +450,7 @@ export function createLootField(
       for (const candidate of spots(kind, request.container)) {
         if (added.length >= wanted) break;
         if (candidate.portalDistance < minDist || candidate.enclosure < minEnc) continue;
-        if (placed.some(p => Math.hypot(p.x - candidate.x, p.y - candidate.y) < sep)) continue;
+        if (placed.some(p => hypot(p.x - candidate.x, p.y - candidate.y) < sep)) continue;
         const serial = (tagCounts.get(request.id) ?? 0) + 1;
         tagCounts.set(request.id, serial);
         const site: LootSite = {

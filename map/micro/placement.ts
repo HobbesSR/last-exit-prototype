@@ -91,7 +91,7 @@ export function spreadPoints(mask: RegionMask, options: SpreadPointOptions): Spr
   // the same farthest-point score, so it cannot weaken spacing or reachability.
   const tieBreakers = options.seed === undefined ? undefined : candidates.map(point => hash(`${options.seed}:${point.x}:${point.y}`));
   const points: Vec2[] = [];
-  const spacingSquared = (options.minimumSpacing ?? radius * 2) ** 2;
+  const spacing = options.minimumSpacing ?? radius * 2, spacingSquared = spacing * spacing;
 
   while (points.length < count) {
     let chosen = -1, score = -Infinity;

@@ -4,6 +4,10 @@
  */
 export const DEFAULT_WORK_LIMIT = 20_000_000;
 
+/** ceil(log2(n)) for an integer 1 ≤ n ≤ 2^32, in integer operations: exact on every engine,
+ * where Math.log2 may round differently (#1034). The sort allowances above are charged with it. */
+export const ceilLog2 = (n: number): number => 32 - Math.clz32(n - 1);
+
 export class WorkBudgetExceededError extends Error {
   readonly code = 'DECOMPOSITION_WORK_BUDGET_EXCEEDED';
   readonly limit: number;

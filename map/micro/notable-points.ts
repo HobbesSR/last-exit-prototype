@@ -64,7 +64,7 @@ function holeCentre(cells: readonly Cell[], size: number): Vec2 {
   }
   let closest = origin, best = Infinity;
   for (const cell of cells) {
-    const distance = (cell.x - origin.x - x) ** 2 + (cell.y - origin.y - y) ** 2;
+    const dx = cell.x - origin.x - x, dy = cell.y - origin.y - y, distance = dx * dx + dy * dy;
     if (distance < best) { closest = cell; best = distance; }
   }
   return { x: (closest.x + 0.5) * size, y: (closest.y + 0.5) * size };
