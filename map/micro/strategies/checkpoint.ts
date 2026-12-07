@@ -18,6 +18,7 @@ import type { BuiltRegion, Portal, RegionBrief, RegionElement } from '../types.t
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { createSketch, regionNotablePoints, sketchBandShapes } from '../sdk.ts';
+import { buildCheckpointCrossing } from './checkpoint-crossing.ts';
 
 /**
  * Authored minimal appearance descriptors for checkpoint guard posts and chicane barriers (11.1 §5.5, 54).
@@ -202,6 +203,10 @@ function sketchCheckpoint(brief: RegionBrief, [start, end]: [Point, Point]) {
  * for the report. `observe`, when given, sees the post's design as `depot` reports its warehouses.
  */
 export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
+  if (brief.parameters?.checkpointCrossing === true) {
+    const { elements, manifest } = buildCheckpointCrossing(brief, CHECKPOINT_POST_INTACT, observe);
+    return builtRegion(brief, elements, elements.length ? checkpointLoot(brief, elements) : [], [], manifest);
+  }
   const mask = createFillMask(brief), accessMask = createAccessMask(brief), size = brief.cellSize;
   if (!mask.cells.length) return unfilledRegion(brief);
   const stands = portalStands(brief), radius = hunterClearance(size);
@@ -385,13 +390,16 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
   });
 
   const placed = [...canvas.elements];
-  const loot = placeExplicitLoot(brief, placed, [
+  return builtRegion(brief, placed, checkpointLoot(brief, placed), [], { barriers: barriers.length, posts, designed, infillCrates,
+    ...(plan && { sketchNeckTarget: Number(!!plan.neckTarget) }) });
+}
+
+function checkpointLoot(brief: RegionBrief, placed: RegionElement[]) {
+  return placeExplicitLoot(brief, placed, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 550, 1, 3) },
     { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 8) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ]);
-  return builtRegion(brief, placed, loot, [], { barriers: barriers.length, posts, designed, infillCrates,
-    ...(plan && { sketchNeckTarget: Number(!!plan.neckTarget) }) });
 }
 
 /** A point `POST_SETBACK` cells inside a portal's centre, for a region with one portal. */
