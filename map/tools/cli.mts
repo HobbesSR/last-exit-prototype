@@ -17,6 +17,8 @@ import type { Reach } from './sweep-briefs.mts';
 import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 import { measureNavigationStructure } from './navigation-structure.ts';
 import { picture, pictureFacts, picturePng, pictureSvg } from './picture.ts';
+import { experimentLibrary, mapExperiments, stateOf } from './lab-state.ts';
+import { labLink } from './dev-origin.mts';
 
 const PARAM_FLAGS = '[--mode game|playground] [--zone-width N --zone-height N] [--exits N --contestants N --hunters N]';
 const HELP = `last-exit-map: maps from the generation chain (51), built by the game's region types
@@ -24,6 +26,8 @@ const HELP = `last-exit-map: maps from the generation chain (51), built by the g
 Commands:
   generate --seed SEED ${PARAM_FLAGS} [--cell-size N] [--library FILE] [--layout-only true] [--out FILE] [--format json|bson]
            [--png FILE] [--svg FILE] [--region ID]   (a picture of the built map, or of one region and its surroundings)
+           [--skeleton kruskal|wilson|prim [--skeleton-extra-open 0|0.15|0.3]] [--checkpoint-ends true]   (the Map Lab's experiment toggles)
+           A link that opens the map in the Map Lab goes to stderr, or with a picture and no --out, into its facts.
   validate FILE [--library FILE] [--diagnose true]   (a saved map, read with the library it was made from; or a library)
   navigation FILE [--out FILE]   (measure navigation structure in a saved map)
   batch [--count N] [--seed PREFIX] ${PARAM_FLAGS} [--library FILE] [--diagnose true] [--out FILE]
@@ -99,15 +103,28 @@ try {
     if (o.seed === undefined) throw new Error('generate requires --seed');
     const cellSize = o.cellSize === undefined ? undefined : Number(o.cellSize);
     if (o.region !== undefined && o.png === undefined && o.svg === undefined) throw new Error('--region chooses what --png or --svg draws');
-    const map = generate(o.seed, params(o), readLibrary(o.library), cellSize);
+    const toggled = o.skeleton !== undefined || o.skeletonExtraOpen !== undefined || o.checkpointEnds !== undefined;
+    if (toggled && o.library !== undefined) throw new Error('the experiment toggles apply to the bundled library; drop --library or the toggles');
+    const experiments = mapExperiments({
+      ...(o.skeleton !== undefined ? { skeleton: o.skeleton } : {}),
+      ...(o.skeletonExtraOpen !== undefined ? { skeletonExtraOpen: Number(o.skeletonExtraOpen) } : {}),
+      ...(o.checkpointEnds !== undefined ? { checkpointEnds: flag(o.checkpointEnds) } : {}),
+    });
+    const library = toggled ? experimentLibrary(bundledLibrary(chainParams(params(o))), experiments) : readLibrary(o.library);
+    const map = generate(o.seed, params(o), library, cellSize);
+    // The Map Lab builds from a bundled library at the chain's cell size, so only such a map has a link (22.8 rule 3).
+    const link = o.library === undefined && cellSize === undefined
+      ? await labLink(stateOf(o.seed, params(o), experiments, o.region === undefined ? {} : { region: o.region })) : undefined;
     const pictured = o.png !== undefined || o.svg !== undefined;
     if (pictured) {
       const drawn = picture(map.results, o.region === undefined ? {} : { region: o.region });
       if (o.png !== undefined) fs.writeFileSync(o.png, picturePng(drawn));
       if (o.svg !== undefined) fs.writeFileSync(o.svg, pictureSvg(drawn));
       // Without --out, the picture's legend and summary go to stdout in place of the map.
-      if (o.out === undefined) output(pictureFacts(drawn));
+      if (o.out === undefined) output({ ...pictureFacts(drawn), ...(link ? { link } : {}) });
     }
+    if (link && (!pictured || o.out !== undefined)) process.stderr.write(`Map Lab: ${link}
+`);
     if (!pictured || o.out !== undefined) writeMap(map, o.out, o.format, !flag(o.layoutOnly));
   } else if (command === 'validate') {
     const [file, ...flags] = rest;

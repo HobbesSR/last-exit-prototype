@@ -9,6 +9,10 @@ import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, NAKED_LOOT, colour, rgb } from '../map/tools/drawing.ts';
+import { experimentLibrary, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { regionBuild } from '../map/tools/region-build.ts';
+import { buildRegion } from '../map/micro/region-types.ts';
+import { regionExample } from '../map/micro/region-examples.ts';
 import { createArenaServer } from '../server/index.js';
 import { listen } from './helpers/listen.js';
 
@@ -78,6 +82,42 @@ test('a focused picture keeps a neighbour that crosses the frame with every corn
   assert.equal(focused.summary.regions, 1);
 });
 
+test('a Map Lab state round-trips through its link, keeps what it does not know, and refuses what it cannot open', async () => {
+  const state = { ...stateOf('lab', SMALL, { skeleton: 'wilson', checkpointEnds: true }, { region: 'park@0,0', preview: 'sketch' }), later: { kept: true } };
+  assert.deepEqual(state.experiments, { skeleton: 'wilson', skeletonExtraOpen: 0.15, checkpointEnds: true }, "a skeleton takes the lab's default share");
+  assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(state)), state);
+  assert.equal(await mapLabStateFromFragment('#brief=abc'), null);
+  assert.throws(() => mapLabState({ ...state, version: 2 }), /reads state version 1, not 2/);
+  assert.throws(() => mapLabState({ ...state, tool: 'art' }), /has tool "map"/);
+  assert.throws(() => stateOf('lab', {}, { lanes: true }), /unknown experiment lanes/);
+  assert.throws(() => stateOf('lab', {}, { skeletonExtraOpen: 0.3 }), /goes with a skeleton/);
+  assert.throws(() => stateOf('lab', {}, {}, { preview: 'sketch' }), /preview goes with a region/);
+  // The toggles are the World tab's: a stated "off" clears a library's own skeleton.
+  const toggled = experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, { skeleton: 'prim', skeletonExtraOpen: 0.3 });
+  assert.deepEqual(toggled.connectivitySkeleton, { algorithm: 'prim', extraOpenShare: 0.3, shortcutPriority: true });
+  assert.equal(experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, {}).connectivitySkeleton, undefined);
+});
+
+test('region_build builds a type over consecutive seeds, a brief, or a map region with its state', () => {
+  const runs = regionBuild({ type: 'cover', shape: 'l', count: 2 });
+  assert.deepEqual(runs.runs.map(run => run.seed), [4217, 4218]);
+  const built = buildRegion(regionExample({ type: 'cover', shape: 'l', seed: 4218 }));
+  assert.deepEqual(runs.runs[1].manifest, built.manifest);
+  assert.equal(Object.values(runs.runs[1].loot).reduce((a, b) => a + b, 0), built.loot.length);
+  assert.equal(runs.valid, true);
+  // A map's region at its own seed is the stored build, and its state opens it.
+  const map = generate('mcp', SMALL), stored = map.results.find(result => result.loot.length);
+  const fromMap = regionBuild({ map: { seed: 'mcp', params: SMALL }, region: stored.brief.id });
+  assert.deepEqual(fromMap.runs[0].manifest, stored.manifest);
+  assert.deepEqual(fromMap.state, stateOf('mcp', SMALL, {}, { region: stored.brief.id }));
+  assert.equal(fromMap.stateNote, undefined);
+  assert.match(regionBuild({ map: { seed: 'mcp', params: SMALL }, region: stored.brief.id, count: 2 }).stateNote, /seeds after the first/);
+  assert.throws(() => regionBuild({ type: 'cover', brief: stored.brief }), /exactly one of type/);
+  assert.throws(() => regionBuild({ map: { seed: 'mcp', params: SMALL }, region: 'nowhere' }), /no region nowhere/);
+  assert.throws(() => regionBuild({ type: 'cover', count: 101 }), /count must be a whole number from 1 to 100/);
+  assert.throws(() => regionBuild({ type: 'cover', parameters: { tier: [1] } }), /parameters.tier must be a string, number or boolean/);
+});
+
 function run(file, args = [], input) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [file, ...args], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, FORCE_COLOR: '0' } });
@@ -142,6 +182,10 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
     call(9, 'map_generate', { seed: 'mcp', params: SMALL, picture: true, region: 'nowhere' }),
     call(10, 'map_generate', { seed: 'mcp', params: SMALL, region: 'nowhere' }),
     call(11, 'map_generate', { seed: 'mcp', params: SMALL, picture: true, region }),
+    call(12, 'region_build', { type: 'cover', count: 2, picture: true }),
+    call(13, 'region_build', { map: { seed: 'mcp', params: SMALL }, region }),
+    call(14, 'region_build', { type: 'cover', count: 9, picture: true }),
+    call(15, 'map_generate', { seed: 'mcp', params: SMALL, library: CHAIN_LIBRARY }),
     { jsonrpc: '2.0', id: 7, method: 'nope' },
   ];
   // The server answers each line in turn and exits when its input ends, so no wait is guessed.
@@ -149,10 +193,14 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
   const replies = new Map(first.out.trim().split('\n').map(line => JSON.parse(line)).map(m => [m.id, m]));
   const body = id => JSON.parse(replies.get(id).result.content[0].text);
   assert.ok(replies.get(1).result.capabilities.tools);
-  assert.deepEqual(replies.get(2).result.tools.map(tool => tool.name), ['map_generate', 'map_validate', 'library_validate', 'map_batch', 'library_get']);
+  assert.deepEqual(replies.get(2).result.tools.map(tool => tool.name), ['map_generate', 'region_build', 'map_validate', 'library_validate', 'map_batch', 'library_get']);
   const generated = body(3);
   assert.equal(generated.map.wire, 8);
   assert.deepEqual(generated.defects, []);
+  // Results carry the link that opens the same view in the Map Lab (22.8 rule 3, #1674).
+  const opens = async (link) => mapLabStateFromFragment(new URL(link).hash);
+  assert.deepEqual(await opens(generated.link), stateOf('mcp', SMALL));
+  assert.match(body(15).linkNote, /carries no library of its own/);
   assert.equal(body(4).valid, true);
   assert.equal(replies.get(5).result.isError, true);
   assert.match(body(5).error, /a diagnosed batch takes at most 5 maps/);
@@ -169,6 +217,13 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
   assert.equal(pictured.picture.summary.region, region);
   assert.equal(pictured.map, undefined);
   assert.deepEqual(pictured.defects, []);
+  assert.deepEqual(await opens(pictured.link), stateOf('mcp', SMALL, {}, { region }));
+  // region_build: one picture a seed, as the core draws it; a map region's link opens it.
+  const [built, ...images] = replies.get(12).result.content;
+  assert.deepEqual(JSON.parse(built.text).runs.map(r => r.seed), [4217, 4218]);
+  assert.deepEqual(Buffer.from(images[1].data, 'base64'), Buffer.from(picturePng(picture([buildRegion(regionExample({ type: 'cover', seed: 4218 }))]))));
+  assert.deepEqual(await opens(body(13).link), stateOf('mcp', SMALL, {}, { region }));
+  assert.match(body(14).error, /a pictured region_build takes at most 8 seeds/);
   assert.equal(replies.get(7).error.code, -32601);
   assert.equal(replies.get(null).error.code, -32700);
 

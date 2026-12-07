@@ -2,7 +2,7 @@
   "mcpServers": {
     "map-tools": {
       "command": "node",
-      "args": ["map/tools/mcp.mts"]
+      "args": ["--env-file-if-exists=.env.local", "map/tools/mcp.mts"]
     }
   }
 }

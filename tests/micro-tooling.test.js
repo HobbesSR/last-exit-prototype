@@ -35,6 +35,10 @@ test('CLI exports the same region result, checks its portals, and reports bounde
     const batch = cli(`--brief=${brief}`, '--batch=3');
     assert.equal(batch.status, 0, batch.stderr);
     assert.deepEqual(JSON.parse(batch.stdout).runs.map(r => r.seed), [81, 82, 83]);
+    // A pictured batch draws one PNG a seed, named for it (#1674).
+    const drawnBatch = cli('--type=depot', '--seed=81', '--batch=2', `--png=${png}`);
+    assert.equal(drawnBatch.status, 0, drawnBatch.stderr);
+    assert.deepEqual(new Uint8Array(readFileSync(path.join(dir, 'region-82.png'))), picturePng(picture([buildRegion(regionExample({ type: 'depot', seed: 82 }))])));
     assert.equal(cli('--batch=101').status, 1);
     assert.equal(cli('--unrecognized=true').status, 1);
     assert.equal(cli('--type=missing').status, 1);

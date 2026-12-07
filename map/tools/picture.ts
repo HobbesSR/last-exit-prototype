@@ -73,8 +73,6 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   const circle = (x: number, y: number, r: number) => CIRCLE.map(([cx, cy]) => ({ x: x + cx * r, y: y + cy * r }));
   /** A legend entry, once, for a shape that was drawn. */
   const key = (drawn: boolean, label: string, fill: string) => { if (drawn && !legend.some((entry) => entry.label === label)) legend.push({ label, colour: fill }); };
-  /** Counts in the summary come from the focused region alone, when there is one. */
-  const counted = (result: BuiltRegion) => !focus || result === focus;
   const px = 1 / scale;
 
   // Area fills first, as the Lab's areas pass: regions tinted by id, as its Regions layer tints them.
@@ -83,9 +81,7 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   key(tinted, "region (tinted by id)", hex(colour((focus ?? results[0]!).brief.id)));
   // Parts in the World tab's order. Roofs are off there by default, as here, so interiors show.
   const parts = Object.fromEntries(PARTS.map((part) => [part, [] as Array<Array<{ x: number; y: number }>>])) as Record<Part, Array<Array<{ x: number; y: number }>>>;
-  let elements = 0;
   for (const result of results) for (const element of result.elements) {
-    if (counted(result)) elements++;
     elementPartOutlines(element, cellSize, (part, rings) => parts[part].push(...rings));
   }
   for (const part of PARTS) {
@@ -112,10 +108,8 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   key(add(rgb(PORTAL_LINE), portals), "portal", PORTAL_LINE);
 
   // Loot sites as the Lab's Loot layer draws them: container footprints outlined, naked points as dots.
-  const loot: Record<string, number> = {};
   for (const result of results) for (const site of result.loot) {
-    const cx = site.x / cellSize, cy = site.y / cellSize, kind = site.kind ?? "naked";
-    if (counted(result)) loot[kind] = (loot[kind] ?? 0) + 1;
+    const cx = site.x / cellSize, cy = site.y / cellSize;
     if (site.kind !== undefined) {
       const body = CONTAINER_FOOTPRINTS[site.kind];
       const hx = Math.max(0.28, body.hx / cellSize), hy = Math.max(0.16, body.hy / cellSize);
@@ -127,9 +121,7 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
     }
   }
   // Core element sites on top, as dots outlined in ink.
-  const coreElements: Record<string, number> = {};
   for (const result of results) for (const site of result.coreElements) {
-    if (counted(result)) coreElements[site.kind] = (coreElements[site.kind] ?? 0) + 1;
     const cx = site.x / cellSize, cy = site.y / cellSize, r = Math.max(0.6, 5 * px), fill = SITE_COLOURS[site.kind] ?? "#ffffff";
     add(rgb(INK), [circle(cx, cy, r + px)]);
     key(add(rgb(fill), [circle(cx, cy, r)]), site.kind, fill);
@@ -141,8 +133,20 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   }
   return {
     width, height, scale, origin: { x: view.x0, y: view.y0 }, shapes, legend,
-    summary: { regions: focus ? 1 : results.length, ...(focus ? { region: focus.brief.id } : {}), elements, coreElements, loot },
+    summary: { regions: focus ? 1 : results.length, ...(focus ? { region: focus.brief.id } : {}), ...siteCounts(focus ? [focus] : results) },
   };
+}
+
+/** What region results hold, counted: elements, core element sites by kind, and loot sites by container kind ("naked" for none). */
+export function siteCounts(results: readonly BuiltRegion[]): { elements: number; coreElements: Record<string, number>; loot: Record<string, number> } {
+  let elements = 0;
+  const coreElements: Record<string, number> = {}, loot: Record<string, number> = {};
+  for (const result of results) {
+    elements += result.elements.length;
+    for (const site of result.coreElements) coreElements[site.kind] = (coreElements[site.kind] ?? 0) + 1;
+    for (const site of result.loot) loot[site.kind ?? "naked"] = (loot[site.kind ?? "naked"] ?? 0) + 1;
+  }
+  return { elements, coreElements, loot };
 }
 
 /** The bounds of cells (each spanning `size`), or of points with `size` 0. */

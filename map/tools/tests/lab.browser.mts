@@ -7,6 +7,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { CHAIN_LIBRARY, chainParams, checkMap, generate, generateMacro } from "../core.ts";
 import { checkpointEndsLibrary } from "../../macro/src/chain/checkpoint-ends.ts";
+import { experimentLibrary, mapLabLink, mapLabStateFromFragment, stateOf } from "../lab-state.ts";
 import { libraryFingerprint } from "../../macro/src/coding.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
 import { planBlock } from "../../micro/strategies/block.ts";
@@ -2332,6 +2333,36 @@ try {
   assert.equal(endsCrossing.error, "");
   assert.equal(endsCrossing.elements.filter(({ label }: { label: string }) => label.startsWith("checkpoint-crossing-line-")).length, 2);
   await drillPage.close();
+
+  // A state link (22.8 rule 3, #1674) opens its seed with its toggles, selects and frames its region,
+  // and switches on its preview; Copy link gives the same state back. The CLI and MCP make the link.
+  const linked = stateOf("sweep-12", {}, { skeleton: "prim", checkpointEnds: true }, {});
+  const linkedMap = generate("sweep-12", undefined, experimentLibrary(CHAIN_LIBRARY, linked.experiments));
+  const linkedBrief = linkedMap.results.find((result) => result.brief.type === "checkpoint")!.brief;
+  const focused = { ...linked, region: linkedBrief.id, preview: "crossing" as const };
+  const statePage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  collectBrowserErrors(statePage, errors);
+  await statePage.goto(await mapLabLink(focused, gameUrl), { waitUntil: "domcontentloaded" });
+  await statePage.waitForFunction(() => {
+    const lab = (window as any).mapLab?.snapshot();
+    return lab && !lab.busy && lab.seed === "sweep-12" && lab.sketch && !lab.sketch.pending && lab.drill && !lab.drill.pending;
+  }, null, { timeout: 60000 });
+  const stateView = await statePage.evaluate(() => (window as any).mapLab.snapshot());
+  assert.equal(stateView.error, "");
+  assert.equal(stateView.regions, linkedMap.results.length, "the link's toggles build the same map as the core");
+  assert.equal(await statePage.locator("#skeleton").inputValue(), "prim");
+  assert.equal(await statePage.locator("#checkpointEnds").isChecked(), true);
+  assert.equal(stateView.drill.id, linkedBrief.id, "the link's region is selected");
+  assert.equal(stateView.drill.difference, null);
+  assert.equal(stateView.sketch.mode, "crossing");
+  assert.notEqual(stateView.zoom, "100%", "the link frames its region rather than the whole map");
+  assert.deepEqual(stateView.state, focused, "the lab's own state is the link's");
+  await statePage.locator("#worldActions details:has(#copyLink) summary").click();
+  await statePage.locator("#copyLink").click();
+  await statePage.waitForFunction(() => /link/.test(document.getElementById("linkNote")!.textContent ?? "") && !/opens this seed/.test(document.getElementById("linkNote")!.textContent ?? ""));
+  assert.deepEqual(await mapLabStateFromFragment(new URL(statePage.url()).hash), focused, "Copy link carries the same state");
+  await statePage.screenshot({ path: `${OUT}/state-link.png` });
+  await statePage.close();
 
   // Routes (53 "Routes"): the game's route search for both bodies, measured in the worker on
   // request. A spawn to the exit on the default seed draws both, with the lengths the tools'
