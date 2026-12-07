@@ -16,12 +16,14 @@ import { REACH_MODES, captureBriefs, replayBriefs, replayFailed, typesToReplay }
 import type { Reach } from './sweep-briefs.mts';
 import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 import { measureNavigationStructure } from './navigation-structure.ts';
+import { picture, pictureFacts, picturePng, pictureSvg } from './picture.ts';
 
 const PARAM_FLAGS = '[--mode game|playground] [--zone-width N --zone-height N] [--exits N --contestants N --hunters N]';
 const HELP = `last-exit-map: maps from the generation chain (51), built by the game's region types
 
 Commands:
   generate --seed SEED ${PARAM_FLAGS} [--cell-size N] [--library FILE] [--layout-only true] [--out FILE] [--format json|bson]
+           [--png FILE] [--svg FILE] [--region ID]   (a picture of the built map, or of one region and its surroundings)
   validate FILE [--library FILE] [--diagnose true]   (a saved map, read with the library it was made from; or a library)
   navigation FILE [--out FILE]   (measure navigation structure in a saved map)
   batch [--count N] [--seed PREFIX] ${PARAM_FLAGS} [--library FILE] [--diagnose true] [--out FILE]
@@ -36,14 +38,18 @@ Without --library, a map uses the bundled library authored for its zone size: ${
 
 const PARAMS = ['mode', 'zoneWidth', 'zoneHeight', 'exits', 'contestants', 'hunters'];
 
+/** Flags as `--name value` or `--name=value`. */
 function options(args: string[]): Record<string, string> {
   const result: Record<string, string> = {};
-  for (let i = 0; i < args.length; i += 2) {
-    const arg = args[i]!, value = args[i + 1];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
     if (!arg.startsWith('--')) throw new Error(`unexpected argument: ${arg}`);
+    const equals = arg.indexOf('=');
+    const name = equals < 0 ? arg.slice(2) : arg.slice(2, equals);
+    const value = equals < 0 ? args[++i] : arg.slice(equals + 1);
     // Flags are kebab-case on the command line and camelCase in params.
-    const key = arg.slice(2).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
-    if (!value || value.startsWith('--')) throw new Error(`missing value for --${arg.slice(2)}`);
+    const key = name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+    if (!value || (equals < 0 && value.startsWith('--'))) throw new Error(`missing value for --${name}`);
     result[key] = value;
   }
   return result;
@@ -92,8 +98,17 @@ try {
     const o = options(rest);
     if (o.seed === undefined) throw new Error('generate requires --seed');
     const cellSize = o.cellSize === undefined ? undefined : Number(o.cellSize);
+    if (o.region !== undefined && o.png === undefined && o.svg === undefined) throw new Error('--region chooses what --png or --svg draws');
     const map = generate(o.seed, params(o), readLibrary(o.library), cellSize);
-    writeMap(map, o.out, o.format, !flag(o.layoutOnly));
+    const pictured = o.png !== undefined || o.svg !== undefined;
+    if (pictured) {
+      const drawn = picture(map.results, o.region === undefined ? {} : { region: o.region });
+      if (o.png !== undefined) fs.writeFileSync(o.png, picturePng(drawn));
+      if (o.svg !== undefined) fs.writeFileSync(o.svg, pictureSvg(drawn));
+      // Without --out, the picture's legend and summary go to stdout in place of the map.
+      if (o.out === undefined) output(pictureFacts(drawn));
+    }
+    if (!pictured || o.out !== undefined) writeMap(map, o.out, o.format, !flag(o.layoutOnly));
   } else if (command === 'validate') {
     const [file, ...flags] = rest;
     if (!file || file.startsWith('--')) throw new Error('validate requires exactly one file');
