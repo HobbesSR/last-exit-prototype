@@ -122,7 +122,7 @@ counts.
 | [`rubble`](54.1-ground-and-friction.md#rubble) | friction | contestant-only squeezes beside a longer hunter route | — |
 | [`ruins`](54.1-ground-and-friction.md#ruins) | friction | broken walls and part-buildings: maze-like friction and partial sight | — |
 | [`hall`](54.1-ground-and-friction.md#hall) | friction | a pillared lattice that breaks sight without blocking a walk | — |
-| [`checkpoint`](54.2-structures.md#checkpoint) | friction | a military choke: chicane barriers across a passage, a guard post | — |
+| [`checkpoint`](54.2-structures.md#checkpoint) | friction | a controlled crossing: a barrier line closed side to side, one gate, a guard post at it | — |
 | [`park`](54.2-structures.md#park) | friction | overgrown ground: tree clumps and hedge runs with door-wide gaps, soft cover, open sight | — |
 | [`hut`](54.2-structures.md#hut) | structure | one building in its yard: walls, door, windows, roof | — |
 | [`depot`](54.2-structures.md#depot) | structure | warehouses and container aisles: long sightlines, hard corners | — |
