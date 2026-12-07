@@ -20,6 +20,12 @@ const OFF: Partial<Record<keyof ChainParams, ChainParams[keyof ChainParams]>> = 
 /** A param as stated, or its off value when it is optional and absent. */
 export const paramValue = (params: Partial<ChainParams>, key: keyof ChainParams): ChainParams[keyof ChainParams] =>
   params[key] ?? OFF[key];
+/** The params without any optional param stated at its off value, so two recipes that mean the same compare equal whole. */
+export function withoutOffParams<P extends Partial<ChainParams>>(params: P): P {
+  const kept = { ...params };
+  for (const key of Object.keys(OFF) as (keyof ChainParams)[]) if (kept[key] === OFF[key]) delete kept[key];
+  return kept;
+}
 
 /** Defaults with caller overrides, rejecting values placement cannot take. */
 export function chainParams(input: object = {}): ChainParams {
