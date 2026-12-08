@@ -371,7 +371,7 @@ export function createHUDController(actions) {
         && activeToolKind !== null
         && lastToolCooldown.tool === activeToolKind
         && Math.abs(state.tick - lastToolCooldown.tick) <= VITAL_RESET_TICKS;
-      if (isPlay && !gladiator && sameCooldownSpan && lastToolCooldown.cooling && !toolCooling && activeToolKind !== 'shield-projector' && activeToolKind !== 'stun-pulse' && me.status === 'active') {
+      if (isPlay && !gladiator && sameCooldownSpan && lastToolCooldown.cooling && !toolCooling && me.status === 'active') {
         const slotButton = buttons[TOOL_SLOT];
         if (slotButton) {
           slotButton.classList.remove('cooldown-complete');

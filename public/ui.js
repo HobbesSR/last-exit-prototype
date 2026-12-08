@@ -94,17 +94,19 @@ export function reloadProgress(player, tick, presentation = SHIPPED_PRESENTATION
 export function toolCooldownProgress(player, tick, presentation = SHIPPED_PRESENTATION, tracker = null) {
   const tool = player?.inventory?.length === TOOL_LAYOUT_SLOT_COUNT ? player.inventory[TOOL_SLOT] : null;
   if (tool?.kind !== 'tool' || !tool.tool) return null;
-  if (tool.tool === 'shield-projector' || tool.tool === 'stun-pulse') return null;
   const remaining = Number.isFinite(player.cooldown) && player.cooldown > 0 ? player.cooldown : 0;
   let configuredTicks = null;
+  let knownContent = false;
   if (presentation?.contentId) {
     try {
       const content = contentById(presentation.contentId);
+      knownContent = true;
       const ticks = content.itemIds?.includes(tool.tool) ? toolCooldown(tool.tool) : undefined;
       if (Number.isFinite(ticks) && ticks > 0) configuredTicks = ticks;
     } catch { /* Unknown content IDs fall back to the observed span below. */ }
   }
-  if (configuredTicks === null && remaining <= 0) return null;
+  if (knownContent && configuredTicks === null) return null;
+  if (configuredTicks === null && (remaining <= 0 || tool.tool === 'shield-projector' || tool.tool === 'stun-pulse')) return null;
   const span = configuredTicks !== null
     ? configuredTicks
     : tracker && tracker.playerId === player.id && tracker.tool === tool.tool

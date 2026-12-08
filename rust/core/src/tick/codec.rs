@@ -2472,8 +2472,12 @@ fn put_catalogue(w: &mut Vec<f64>, catalogue: &ItemCatalogue) {
                 w.int(tuning.stack_capacity);
                 w.int(tuning.cooldown);
             }
-            ItemTuning::Tool(throwable) => {
+            ItemTuning::Tool {
+                cooldown,
+                throwable,
+            } => {
                 w.int(3u32);
+                put_option(w, 1, cooldown.as_ref(), |w, c| w.int(*c));
                 put_option(w, 11, throwable.as_ref(), |w, t| {
                     w.int(t.stack_capacity);
                     w.int(t.spawn_count);
@@ -2565,40 +2569,43 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
                 })
             }
 
-            3 => ItemTuning::Tool(r.option(11, |r| {
-                let stack_capacity = r.u32()?;
-                let spawn_count = r.u32()?;
-                let cooldown = r.u32()?;
-                let speed = r.finite()?;
-                let life = r.u32()?;
-                let blast_radius = r.finite()?;
-                let damage = r.finite()?;
-                let impulse = r.finite()?;
-                let actor_impulse_limit = r.finite()?;
-                let stun_ticks = r.u32()?;
-                let silent = r.bool()?;
-                if stack_capacity == 0
-                    || spawn_count == 0
-                    || spawn_count > stack_capacity
-                    || speed <= 0.0
-                    || life == 0
-                {
-                    return r.fail("invalid throwable tuning");
-                }
-                Ok(ThrowableTuning {
-                    stack_capacity,
-                    spawn_count,
-                    cooldown,
-                    speed,
-                    life,
-                    blast_radius,
-                    damage,
-                    impulse,
-                    actor_impulse_limit,
-                    stun_ticks,
-                    silent,
-                })
-            })?),
+            3 => ItemTuning::Tool {
+                cooldown: r.option(1, Reader::u32)?,
+                throwable: r.option(11, |r| {
+                    let stack_capacity = r.u32()?;
+                    let spawn_count = r.u32()?;
+                    let cooldown = r.u32()?;
+                    let speed = r.finite()?;
+                    let life = r.u32()?;
+                    let blast_radius = r.finite()?;
+                    let damage = r.finite()?;
+                    let impulse = r.finite()?;
+                    let actor_impulse_limit = r.finite()?;
+                    let stun_ticks = r.u32()?;
+                    let silent = r.bool()?;
+                    if stack_capacity == 0
+                        || spawn_count == 0
+                        || spawn_count > stack_capacity
+                        || speed <= 0.0
+                        || life == 0
+                    {
+                        return r.fail("invalid throwable tuning");
+                    }
+                    Ok(ThrowableTuning {
+                        stack_capacity,
+                        spawn_count,
+                        cooldown,
+                        speed,
+                        life,
+                        blast_radius,
+                        damage,
+                        impulse,
+                        actor_impulse_limit,
+                        stun_ticks,
+                        silent,
+                    })
+                })?,
+            },
             4 => ItemTuning::Ammo {
                 family: r.pick(&FAMILIES)?,
                 count: r.u32()?,

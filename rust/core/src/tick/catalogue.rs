@@ -52,7 +52,10 @@ pub enum ItemTuning {
         capacity: u32,
     },
     Consumable(ConsumableDefinition),
-    Tool(Option<ThrowableTuning>),
+    Tool {
+        cooldown: Option<Tick>,
+        throwable: Option<ThrowableTuning>,
+    },
     /// A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed.
     Cure,
     Ammo {
@@ -172,7 +175,7 @@ impl ItemCatalogue {
             ) => true,
             (
                 Some(ItemDefinition {
-                    tuning: ItemTuning::Tool(throwable),
+                    tuning: ItemTuning::Tool { throwable, .. },
                     ..
                 }),
                 3,
@@ -227,10 +230,22 @@ impl ItemCatalogue {
     }
 
     pub fn throwable(&self, kind: ToolKind) -> Option<&ThrowableTuning> {
-        let ItemTuning::Tool(throwable) = &self.get(kind.definition_id())?.tuning else {
+        let ItemTuning::Tool { throwable, .. } = &self.get(kind.definition_id())?.tuning else {
             return None;
         };
         throwable.as_ref()
+    }
+
+    /// Authored cooldown in ticks for a tool (`throwable.cooldown` or tool `cooldown`), when present.
+    pub fn tool_cooldown(&self, kind: ToolKind) -> Option<Tick> {
+        let ItemTuning::Tool {
+            cooldown,
+            throwable,
+        } = &self.get(kind.definition_id())?.tuning
+        else {
+            return None;
+        };
+        throwable.as_ref().map(|t| t.cooldown).or(*cooldown)
     }
 
     pub fn battery_capacity(&self) -> u32 {

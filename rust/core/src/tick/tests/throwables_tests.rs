@@ -75,7 +75,10 @@ fn combat() -> Combat {
             ItemDefinition {
                 tier,
                 labels: vec!["tool".into(), "throwable".into()],
-                tuning: ItemTuning::Tool(Some(throwable_tuning(kind))),
+                tuning: ItemTuning::Tool {
+                    cooldown: None,
+                    throwable: Some(throwable_tuning(kind)),
+                },
             },
         );
     }
@@ -84,7 +87,10 @@ fn combat() -> Combat {
         ItemDefinition {
             tier: 2,
             labels: vec!["tool".into()],
-            tuning: ItemTuning::Tool(None),
+            tuning: ItemTuning::Tool {
+                cooldown: Some(120),
+                throwable: None,
+            },
         },
     );
     combat

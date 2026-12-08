@@ -190,3 +190,34 @@ fn dash_collides_with_map_geometry_and_other_actors_and_replays_identically() {
         "dashing into another actor pushes it via normal collision authority: {before_y} -> {after_y}"
     );
 }
+
+#[test]
+fn dash_reads_cooldown_from_catalogue() {
+    let mut game = scenario().start(1, 100);
+    let mut rules = combat();
+    rules.items.catalogue.insert(
+        "dash".into(),
+        ItemDefinition {
+            tier: 2,
+            labels: vec!["tool".into()],
+            tuning: ItemTuning::Tool {
+                cooldown: Some(45),
+                throwable: None,
+            },
+        },
+    );
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            skill: true,
+            aim: Some(0.0),
+            ..Input::default()
+        },
+    );
+    let first = game.step(&rules).unwrap();
+    assert!(has_dashed(&first, A));
+    assert_eq!(game.state().actors[&A].deadlines.skill_ready_at, 1 + 45);
+}

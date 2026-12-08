@@ -283,20 +283,23 @@ mod tests {
             stun_ticks: 0,
             silent: true,
         };
-        for (kind, throwable) in [
-            (ToolKind::ExplosiveGrenade, Some(explosive)),
-            (ToolKind::ThrowingStar, Some(star)),
-            (ToolKind::Dash, None),
-            (ToolKind::StunPulse, None),
-            (ToolKind::GrapplingHook, None),
-            (ToolKind::ShieldProjector, None),
+        for (kind, cooldown, throwable) in [
+            (ToolKind::ExplosiveGrenade, None, Some(explosive)),
+            (ToolKind::ThrowingStar, None, Some(star)),
+            (ToolKind::Dash, Some(120), None),
+            (ToolKind::StunPulse, None, None),
+            (ToolKind::GrapplingHook, Some(100), None),
+            (ToolKind::ShieldProjector, None, None),
         ] {
             rules.items.catalogue.insert(
                 kind.definition_id().into(),
                 ItemDefinition {
                     tier: 1,
                     labels: vec!["tool".into()],
-                    tuning: ItemTuning::Tool(throwable),
+                    tuning: ItemTuning::Tool {
+                        cooldown,
+                        throwable,
+                    },
                 },
             );
         }

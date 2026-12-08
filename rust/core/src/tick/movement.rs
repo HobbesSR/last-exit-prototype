@@ -100,6 +100,16 @@ impl Movement {
         commands: &[Command],
         writes: &mut Intake,
     ) -> Vec<MovementIntent> {
+        self.prepare_with_catalogue(view, commands, None, writes)
+    }
+
+    pub fn prepare_with_catalogue(
+        &self,
+        view: &IntakeView<'_>,
+        commands: &[Command],
+        catalogue: Option<&ItemCatalogue>,
+        writes: &mut Intake,
+    ) -> Vec<MovementIntent> {
         let tick = view.start.tick;
         let state = view.start.state;
         let inputs: BTreeMap<_, _> = commands
@@ -225,9 +235,12 @@ impl Movement {
                                 },
                                 aim,
                             };
+                            let cooldown = catalogue
+                                .and_then(|c| c.tool_cooldown(ToolKind::Dash))
+                                .unwrap_or(DASH_COOLDOWN);
                             writes
                                 .skill_ready_at
-                                .insert(id, tick.saturating_add(DASH_COOLDOWN));
+                                .insert(id, tick.saturating_add(cooldown));
                             writes.dashes.insert(id, Some(dash));
                             active_dash = Some(dash);
                             intents.push(MovementIntent::Dash(id));
@@ -321,10 +334,16 @@ impl Movement {
         }
         for (index, launch) in launches.into_iter().enumerate() {
             if index < available {
-                writes.skill_ready_at.insert(
-                    launch.owner,
-                    tick.saturating_add(self.hook_tuning(launch).cooldown),
-                );
+                let cooldown = if launch.tool().is_some() {
+                    catalogue
+                        .and_then(|c| c.tool_cooldown(ToolKind::GrapplingHook))
+                        .unwrap_or(self.hook_tuning(launch).cooldown)
+                } else {
+                    self.hook_tuning(launch).cooldown
+                };
+                writes
+                    .skill_ready_at
+                    .insert(launch.owner, tick.saturating_add(cooldown));
                 intents.push(MovementIntent::Launch(launch));
             } else {
                 writes.facts.push(Fact::Rejected {

@@ -80,7 +80,7 @@ impl Combat {
     ) -> Vec<CombatIntent> {
         let mut intents: Vec<_> = self
             .movement
-            .prepare(view, commands, writes)
+            .prepare_with_catalogue(view, commands, Some(&self.items.catalogue), writes)
             .into_iter()
             .map(CombatIntent::Movement)
             .collect();
