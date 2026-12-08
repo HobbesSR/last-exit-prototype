@@ -102,7 +102,7 @@ export function createAuthorController(host) {
     passable: 'Drag along an interior grid line to mark it passable. Click a run to select it.',
     hint: 'Drag along the outer boundary to draw a hint. Click a hint to select it.',
     loot: 'Choose a loot footprint, then click to place it.',
-    select: 'Drag objects, vertices, or a selection box. Shift-click to toggle.',
+    select: 'Click an object or run to select it. Shift-click toggles objects. Drag empty space for a selection box.',
     placeable: 'Click to place \u00b7 R rotates \u00b7 A selects',
     polygon: 'Click to add vertices \u00b7 Enter or click first point to close \u00b7 Esc cancels',
     hand: 'Drag to pan \u00b7 Scroll to zoom \u00b7 A selects',
@@ -288,14 +288,18 @@ export function createAuthorController(host) {
   }
 
   function syncBoundaryControls() {
-    $('author-boundary-controls').hidden = !reference || !boundaryTools.has(tool);
+    const selectedRun = boundary.selectedRunLabel();
+    const drawingBoundary = boundaryTools.has(tool);
+    $('author-boundary-controls').hidden = !reference || !(drawingBoundary || selectedRun);
+    $('author-empty-inspector').hidden = drawingBoundary || !!selectedRun || !!selectedIds.length;
     $('author-outline-actions').hidden = tool !== 'outline';
     $('author-finish-outline').disabled = boundary.outlineSize() < 3;
     $('author-cancel-outline').disabled = !boundary.outlineSize();
-    $('author-delete-run').hidden = !['portal', 'hint', 'passable'].includes(tool);
-    $('author-delete-run').disabled = !boundary.hasSelectedRun();
+    $('author-delete-run').hidden = !(selectedRun || ['portal', 'hint', 'passable'].includes(tool));
+    $('author-delete-run').disabled = !selectedRun;
     const help = $('author-boundary-help');
-    if (boundaryTools.has(tool) && help.textContent !== toolHints[tool]) help.textContent = toolHints[tool];
+    const text = selectedRun ? `Selected ${selectedRun}. Press Delete to remove it.` : toolHints[tool];
+    if (!$('author-boundary-controls').hidden && help.textContent !== text) help.textContent = text;
   }
 
   function syncToolUI() {
@@ -335,7 +339,7 @@ export function createAuthorController(host) {
   function syncInspector(selectionOnly = false) {
     const sel = findSelected();
     $('author-selected-controls').hidden = !selectedIds.length;
-    $('author-empty-inspector').hidden = !!selectedIds.length || boundaryTools.has(tool);
+    syncBoundaryControls();
     $('author-selected-title').textContent = sel?.title ?? `${selectedIds.length} objects selected`;
     $('author-delete-selected').textContent = sel ? 'Delete item' : 'Delete selected objects';
     $('author-item-note').closest('label').hidden = !sel || (!!sel.position && sel.kind !== 'generated');
@@ -426,10 +430,16 @@ export function createAuthorController(host) {
   }
 
   function setSelection(ids) {
-    if (ids.length === selectedIds.length && ids.every(id => selectedIds.includes(id))) return;
+    const clearedRun = boundary.clearSelection();
+    if (!clearedRun && ids.length === selectedIds.length && ids.every(id => selectedIds.includes(id))) return;
     selectedIds = ids;
     syncInspector(true);
     host.draw();
+  }
+
+  function selectBoundaryRun(run) {
+    setSelection([]);
+    boundary.selectRun(run);
   }
 
   function compileAndRender(statusText = 'Region updated.', precompiled, prebuiltState) {
@@ -776,9 +786,15 @@ export function createAuthorController(host) {
         return;
       }
       const vertex = selectedVertex(point), hit = vertex < 0 ? hitObject(point, world) : findSelected();
+      const runs = tool === 'select' ? boundary.runsAt(point) : [];
       if (!selectedIds.includes(hit?.id)) select(hit?.id ?? null);
       const edge = vertex < 0 && hit?.kind === 'polygon' ? hitEdge(hit.item.points, point) : null;
-      showMenu(event, hit ? objectActions(vertex, edge) : [['Fit region', host.fitView]]);
+      const runActions = runs.map(run => [
+        `Select ${run.label}${runs.some(other => other !== run && other.field === run.field) ? ` ${run.name}` : ''}`,
+        () => selectBoundaryRun(run),
+      ]);
+      showMenu(event, [...(hit ? objectActions(vertex, edge) : []), ...runActions,
+        ...(!hit ? [['Fit region', host.fitView]] : [])]);
     },
     onPointerDown(event, point, world) {
       if (!reference || tool === 'hand') return false;
@@ -842,6 +858,7 @@ export function createAuthorController(host) {
         dragAction = {
           marquee: true, startWorld: world, endWorld: world, shift: event.shiftKey,
           pointerId: event.pointerId, startScreen: point,
+          run: event.shiftKey ? undefined : boundary.runsAt(point)[0],
         };
       }
       canvas.setPointerCapture(event.pointerId);
@@ -883,13 +900,18 @@ export function createAuthorController(host) {
         return;
       }
       if (dragAction?.pointerId !== event.pointerId) return;
-      const { before, items, marquee, startWorld, endWorld, shift, startScreen } = dragAction;
+      const { before, items, marquee, startWorld, endWorld, shift, startScreen, run } = dragAction;
       dragAction = null;
       if (marquee) {
         if (!cancelled) {
           const endScreen = host.project(endWorld);
+          const dragged = Math.hypot(endScreen.x - startScreen.x, endScreen.y - startScreen.y) >= 4;
+          if (!dragged && run) {
+            selectBoundaryRun(run);
+            return;
+          }
           const ids = new Set(shift ? selectedIds : []);
-          if (Math.hypot(endScreen.x - startScreen.x, endScreen.y - startScreen.y) >= 4) {
+          if (dragged) {
             const left = Math.min(startWorld.x, endWorld.x), top = Math.min(startWorld.y, endWorld.y);
             const right = Math.max(startWorld.x, endWorld.x), bottom = Math.max(startWorld.y, endWorld.y);
             for (const entry of entries()) {
@@ -897,7 +919,7 @@ export function createAuthorController(host) {
                 box.x <= right && box.x + box.w >= left && box.y <= bottom && box.y + box.h >= top)) ids.add(entry.id);
             }
           }
-          setSelection([...ids]);
+          if (dragged || !shift) setSelection([...ids]);
         }
         host.draw();
         return;

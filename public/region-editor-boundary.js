@@ -6,6 +6,11 @@ import { MIN_PORTAL_LENGTH } from '/map/kernel/scale.ts';
 const key = ({ x, y }) => `${x},${y}`;
 const cellAt = (world, size) => ({ x: Math.floor(world.x / size), y: Math.floor(world.y / size) });
 const segmentKey = (run, i) => run.axis === 'h' ? `h:${run.x + i},${run.y}` : `v:${run.x},${run.y + i}`;
+const runTypes = [
+  { field: 'portals', label: 'portal', color: '#48e5bb' },
+  { field: 'hints', label: 'hint', color: '#f2ad52' },
+  { field: 'internalGuaranteed', label: 'passable run', color: '#60b9ff' },
+];
 
 function side(owned, axis, x, y) {
   const before = owned.has(axis === 'h' ? `${x},${y - 1}` : `${x - 1},${y}`);
@@ -66,6 +71,23 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
   let tool = null, drag = null, outline = [], hover = null, selected = null;
   const redraw = () => draw();
   const draggedRun = (start, end) => Math.hypot(start.clientX - end.clientX, start.clientY - end.clientY) >= 4;
+  const endpoints = (run, size) => [
+    project({ x: run.x * size, y: run.y * size }),
+    project({ x: (run.x + (run.axis === 'h' ? run.length : 0)) * size,
+      y: (run.y + (run.axis === 'v' ? run.length : 0)) * size }),
+  ];
+  const selectRun = ({ field, index, label }) => {
+    const run = getBrief()?.[field]?.[index];
+    if (!run) return;
+    selected = { field, index, run: JSON.stringify(run) };
+    setStatus(`Selected ${label}. Press Delete to remove it.`);
+    redraw();
+  };
+  const clearSelection = () => {
+    const changed = selected !== null;
+    selected = null;
+    return changed;
+  };
   const commit = (next, message) => {
     try {
       checkedRegionCells(next.cells);
@@ -156,7 +178,20 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
     reset() { drag = null; outline = []; selected = null; hover = null; },
     isDrafting() { return outline.length > 0 || drag !== null; },
     outlineSize: () => outline.length,
-    hasSelectedRun: () => selected !== null,
+    selectedRunLabel: () => runTypes.find(({ field }) => field === selected?.field)?.label,
+    selectRun,
+    clearSelection,
+    runsAt(point) {
+      const brief = getBrief();
+      if (!brief) return [];
+      return runTypes.flatMap(({ field, label }) => (brief[field] ?? []).flatMap((run, index) => {
+        const [a, b] = endpoints(run, brief.cellSize);
+        const x = Math.max(a.x, Math.min(b.x, point.x));
+        const y = Math.max(a.y, Math.min(b.y, point.y));
+        const distance = Math.hypot(point.x - x, point.y - y);
+        return distance <= 7 ? [{ field, index, label, distance, name: run.id ?? `(${run.x}, ${run.y})` }] : [];
+      })).sort((a, b) => a.distance - b.distance);
+    },
     finishOutline,
     cancelOutline,
     deleteSelected,
@@ -241,7 +276,6 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       }
     },
     keyDown(event) {
-      if (!tool) return false;
       if (event.code === 'Escape' && (outline.length || selected)) { outline = []; selected = null; drag = null; redraw(); return true; }
       if (tool === 'outline' && event.code === 'Enter' && event.target === canvas) { finishOutline(); return true; }
       if (tool === 'outline' && outline.length && (event.code === 'Backspace' || event.code === 'Delete')) { outline.pop(); redraw(); return true; }
@@ -252,13 +286,17 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       const brief = getBrief(); if (!brief) return;
       const size = brief.cellSize;
       const line = (run, color, width) => {
-        const a = project({ x: run.x * size, y: run.y * size });
-        const b = project({ x: (run.x + (run.axis === 'h' ? run.length : 0)) * size, y: (run.y + (run.axis === 'v' ? run.length : 0)) * size });
+        const [a, b] = endpoints(run, size);
         ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       };
       ctx.save();
-      for (const [field, color] of [['portals', '#48e5bb'], ['hints', '#f2ad52'], ['internalGuaranteed', '#60b9ff']])
-        (brief[field] ?? []).forEach((run, index) => line(run, selected?.field === field && selected.index === index ? '#ffffff' : color, selected?.field === field && selected.index === index ? 6 : 4));
+      for (const { field, color } of runTypes) {
+        (brief[field] ?? []).forEach((run, index) => {
+          if (selected?.field !== field || selected.index !== index) line(run, color, 4);
+        });
+      }
+      const selectedRun = selected && brief[selected.field]?.[selected.index];
+      if (selectedRun) line(selectedRun, '#ffffff', 6);
       const cellBox = c => {
         const a = project({ x: c.x * size, y: c.y * size }), b = project({ x: (c.x + 1) * size, y: (c.y + 1) * size });
         return [a.x, a.y, b.x - a.x, b.y - a.y];

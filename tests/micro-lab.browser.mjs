@@ -424,6 +424,37 @@ try {
   await page.keyboard.press('Delete');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
 
+  // Select can pick the restored boundary run and delete it without changing tools.
+  await page.keyboard.press('Control+z');
+  await page.locator('[data-author-tool=select]').click();
+  await page.mouse.click(portalScreenX, portalScreenY);
+  assert.equal(await page.getByRole('button', { name: 'Delete run' }).isVisible(), true);
+  assert.equal(await page.locator('[data-author-tool=select]').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Delete');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
+  assert.equal(await page.locator('[data-author-tool=select]').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals,
+    [...boundaryBrief.portals, addedPortal]);
+  assert.equal(await page.locator('[data-author-tool=select]').getAttribute('aria-pressed'), 'true');
+  // An overlapping object wins the left click while the menu offers both targets.
+  await page.locator('[data-author-tool=loot]').click();
+  await clickWorld((portalX + 0.5) * 40, topY * 40, ['Alt']);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.length, lootBefore + 1);
+  await page.locator('[data-author-tool=select]').click();
+  await page.mouse.click(portalScreenX, portalScreenY);
+  assert.equal(await page.locator('#author-sel-loot-kind').isVisible(), true);
+  await page.mouse.click(portalScreenX, portalScreenY, { button: 'right' });
+  assert.equal(await page.getByRole('menuitem', { name: 'Delete object' }).isVisible(), true);
+  await page.getByRole('menuitem', { name: 'Select portal' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Delete run' }).isVisible(), true);
+  assert.equal(await page.locator('#author-sel-loot-kind').isVisible(), false);
+  await page.keyboard.press('Delete');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
+  await page.mouse.click(portalScreenX, portalScreenY);
+  await page.keyboard.press('Delete');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.length, lootBefore);
+
   // Trace an outline with a one-cell addition, then undo the rasterized edit.
   const minX = Math.min(...boundaryBrief.cells.map(cell => cell.x));
   const maxX = Math.max(...boundaryBrief.cells.map(cell => cell.x)) + 1;
