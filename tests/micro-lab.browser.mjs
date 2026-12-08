@@ -352,6 +352,52 @@ try {
   assert.deepEqual(resumedBriefCell.authored.reference, briefCellRef, 'brief.bodyProfile=cell draft survives Exit/Author toggle');
   assert.equal(resumedBriefCell.walkerRadius, authoredSnap.walkerRadius, 'brief.bodyProfile=cell walking radius survives toggle');
 
+  // Committed checkpoint authored references survive import, export/reimport, portal check, and walking as both contestant and gladiator.
+  for (const [name, fixturePath] of [
+    ['neck', 'tests/fixtures/authored-checkpoint-neck.json'],
+    ['hole', 'tests/fixtures/authored-checkpoint-hole.json'],
+  ]) {
+    const refData = JSON.parse(await readFile(fixturePath, 'utf8'));
+    await page.locator('#import').setInputFiles({
+      name: `authored-checkpoint-${name}.json`,
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(refData)),
+    });
+    await page.waitForFunction(id => window.microLabDebug().authored?.reference.brief.id === id, refData.brief.id);
+    const snap = await page.evaluate(() => window.microLabDebug());
+    assert.deepEqual(snap.promise, [], `${name} reference keeps portal promise in /dev/micro`);
+    assert.deepEqual(snap.authored.warnings, [], `${name} reference compiles without warnings`);
+    assert.deepEqual(snap.authored.reference, refData, `${name} reference imports losslessly`);
+
+    const dl = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download JSON' }).click();
+    const dlFile = await dl;
+    const exported = JSON.parse(await readFile(await dlFile.path(), 'utf8'));
+    assert.deepEqual(exported, refData, `${name} reference exports losslessly`);
+
+    await page.getByRole('button', { name: 'Exit author' }).click();
+    await page.waitForFunction(() => window.microLabDebug().mode === 'generate');
+    await page.locator('#import').setInputFiles({
+      name: `reimport-${name}.json`,
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(exported)),
+    });
+    await page.waitForFunction(id => window.microLabDebug().authored?.reference.brief.id === id, refData.brief.id);
+    assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, refData, `${name} reference survives reimport losslessly`);
+
+    for (const role of ['contestant', 'gladiator']) {
+      await page.getByLabel('Walk as').selectOption(role);
+      await page.waitForFunction(r => window.microLabDebug().avatar?.role === r, role);
+      const startAvatar = (await page.evaluate(() => window.microLabDebug())).avatar;
+      assert.ok(startAvatar, `${name} reference spawns ${role} walker`);
+      await page.locator('#preview').focus();
+      await page.keyboard.down('KeyD');
+      await page.waitForFunction(x => window.microLabDebug().avatar.x !== x, startAvatar.x);
+      await page.keyboard.up('KeyD');
+    }
+    await page.screenshot({ path: `test-results/micro-lab-authored-${name}.png` });
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact lab has no horizontal overflow');
   assert.equal(errors.length, 0, errors.join('\n'));
