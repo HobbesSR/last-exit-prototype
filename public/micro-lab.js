@@ -154,7 +154,7 @@ function draw() {
     }
   }
   for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? '#6abf87' : '#d66955'; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
-  for (const loot of result.loot) { const p = project(loot); ctx.fillStyle = '#f2ca55'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff1ae'; ctx.lineWidth = 1; ctx.stroke(); }
+  if (!editing) for (const loot of result.loot) { const p = project(loot); ctx.fillStyle = '#f2ca55'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff1ae'; ctx.lineWidth = 1; ctx.stroke(); }
   for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
   for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), '#e9f7c4', 4);
   if ($('spans')?.checked) drawn.spans = inWorld(drawSpans);
@@ -189,7 +189,7 @@ canvas.addEventListener('pointerdown', event => {
   if (!result || (event.button !== 0 && event.button !== 1)) return;
   const point = canvasPoint(event);
   if (event.button === 1) event.preventDefault();
-  if (event.button === 0 && !spaceHeld && event.shiftKey && avatar) {
+  if (event.button === 0 && !spaceHeld && event.shiftKey && !editing && avatar) {
     const x = (point.x - offset.x) / scale + origin.x, y = (point.y - offset.y) / scale + origin.y;
     if (canOccupy(collision, x, y, walkerRadius())) { avatar.x = x; avatar.y = y; $('status').textContent = 'Walker placed on clear ground.'; draw(); }
     else $('status').textContent = 'The walker does not fit there.';
@@ -208,7 +208,7 @@ canvas.addEventListener('pointermove', event => {
 });
 function finishPointer(event) {
   if (drag?.pointerId === event.pointerId) { drag = null; canvas.classList.remove('is-panning'); }
-  author?.onPointerUp(event, event.type !== 'pointerup');
+  author?.onPointerUp(event, event.type !== 'pointerup', result && worldPoint(canvasPoint(event)));
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, finishPointer);
 canvas.addEventListener('pointerleave', () => author?.onPointerLeave());
@@ -224,7 +224,7 @@ function toggleGate() {
   const status = toggleNearbyGate(collision, avatar, walkerRadius());
   if (status) { $('status').textContent = status; draw(); }
 }
-walkWithKeys(keys, () => avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
+if (!editing) walkWithKeys(keys, () => avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
 addEventListener('keydown', event => {
   if (editing && (event.ctrlKey || event.metaKey) && event.code === 'KeyS' && author?.isActive()) {
     event.preventDefault(); saveDocument(); return;
@@ -238,7 +238,7 @@ addEventListener('keydown', event => {
     }
     if (author.onKeyDown(event)) { event.preventDefault(); return; }
   }
-  if (document.activeElement !== canvas) return;
+  if (editing || document.activeElement !== canvas) return;
   if (MOVEMENT_KEYS.includes(event.code)) { keys.add(event.code); event.preventDefault(); }
   if (event.code === 'KeyE' && !event.repeat) toggleGate();
 });
@@ -263,12 +263,11 @@ const author = editing ? createAuthorController({
   project,
   setStatus: text => { $('status').textContent = text; },
   draw,
+  prepareCompiled: ({ result, traces }) => buildRegionState(result, traces),
   fitView() { fitView(); draw(); },
   applyCompiled(compiled, statusText, prebuiltState = null) {
     applyBuiltState(compiled.result, compiled.traces, prebuiltState);
-    if (avatar && !canOccupy(collision, avatar.x, avatar.y, walkerRadius())) resetAvatar();
     $('download').disabled = false;
-    $('reset').disabled = false;
     $('status').textContent = compiled.warnings.length ? `${statusText} ${compiled.warnings.length} warning(s) in Region checks.` : statusText;
     diagnostics();
     draw();
@@ -288,8 +287,8 @@ $('edit-region')?.addEventListener('click', () => {
   sendToEditor({ result, bodyProfile: specOf(result).bodyProfile ?? 'live' });
 });
 $('generate')?.addEventListener('click', generate);
-$('reset').addEventListener('click', () => { if (result) { resetAvatar(); draw(); } });
-$('role').addEventListener('change', () => { if (result) { resetAvatar(); draw(); } });
+$('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); } });
+$('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); } });
 for (const id of ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings']) $(id)?.addEventListener('change', draw);
 for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id)?.addEventListener('change', generate);
 
@@ -328,8 +327,6 @@ function openEditorDocument(data, bodyProfile) {
   avatar = null;
   fitView();
   author.enter(reference, compiled, state);
-  resetAvatar();
-  draw();
 }
 $('import').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;

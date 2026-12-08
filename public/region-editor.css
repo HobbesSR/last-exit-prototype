@@ -100,6 +100,7 @@ body.region-editor-page {
 
 .editor-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-height: 44px;
@@ -129,7 +130,7 @@ body.region-editor-page {
   color: #eff8f1;
 }
 
-.tool-group .tool-button[aria-pressed="true"] {
+.tool-group [data-author-tool][aria-pressed="true"] {
   background: #b8ec76;
   color: #17241e;
 }
@@ -151,7 +152,7 @@ body.region-editor-page {
   font-size: .7rem;
 }
 
-.snap-control select, .walk-status select {
+.snap-control select {
   border: 1px solid #3b5350;
   border-radius: 5px;
   background: #101b1c;
@@ -437,7 +438,7 @@ body.region-editor-page {
   background: #b8ec76;
 }
 
-.status-options .check, .walk-status {
+.status-options .check {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -446,10 +447,6 @@ body.region-editor-page {
 
 .status-options input {
   accent-color: #b8ec76;
-}
-
-.walk-status select {
-  padding: 3px 5px;
 }
 
 .editor-statusbar button {
@@ -646,8 +643,7 @@ body.region-editor-page {
 
 .region-editor .author-items button {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
 }
 
@@ -655,3 +651,49 @@ body.region-editor-page {
   color: #9db1a9;
   white-space: nowrap;
 }
+
+.region-editor #preview.tool-draw {
+  cursor: crosshair;
+}
+
+.region-editor .boundary-tools button {
+  font-size: .76rem;
+  padding-inline: 6px;
+}
+
+.region-editor .author-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 5px;
+}
+
+.region-editor .author-palette button {
+  display: grid;
+  justify-items: center;
+  padding: 4px;
+  min-width: 0;
+  font-size: .71rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.region-editor .author-palette button[aria-pressed="true"] {
+  background: #354438;
+  border-color: #b8ec76;
+}
+
+
+.region-editor .author-items button canvas {
+  width: 32px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.region-editor .author-items button span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.region-editor .legend-portal { color: #48e5bb; }
+.region-editor .legend-hint { color: #f2ad52; }
+.region-editor .legend-passable { color: #60b9ff; }
