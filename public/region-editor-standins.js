@@ -1,4 +1,4 @@
-import { appearanceNameIssues, isAppearanceName } from '/shared/appearance-names.ts';
+import { appearanceNameIssues, isAppearanceName } from '../shared/appearance-names.ts';
 
 /*
  * Stand-in drawing for appearance outlines (#1705). It reads only the compiled outline records
@@ -22,7 +22,55 @@ function measure(points, closed) {
     legs.push({ a, b, length, start: total });
     total += length;
   }
-  return { legs, total };
+  return { legs, total, closed };
+}
+
+/**
+ * A closed outline measured twice round, so a stretch that crosses the seam (from near the end
+ * back past the first point) slices as one polyline.
+ */
+function twiceRound(measured) {
+  if (!measured.closed) return measured;
+  const { legs, total } = measured;
+  return { legs: [...legs, ...legs.map(leg => ({ ...leg, start: leg.start + total }))], total: total * 2, closed: true };
+}
+
+/**
+ * The stretches of an outline that stand, as [from, to] distances: everything outside its gaps.
+ * On a closed outline a stretch may run past `total` and wrap through the seam. `null` means the
+ * whole closed loop stands.
+ */
+export function solidStretches(total, gaps, closed) {
+  const open = gaps.map(gap => [gap.at, gap.at + gap.span]).sort((a, b) => a[0] - b[0]);
+  if (!open.length) return closed ? null : [[0, total]];
+  const stretches = [];
+  if (closed) {
+    open.forEach(([, end], i) => {
+      const next = i + 1 < open.length ? open[i + 1][0] : open[0][0] + total;
+      if (next > end) stretches.push([end, next]);
+    });
+    return stretches;
+  }
+  let cursor = 0;
+  for (const [from, to] of open) {
+    if (from > cursor) stretches.push([cursor, from]);
+    cursor = Math.max(cursor, to);
+  }
+  if (cursor < total) stretches.push([cursor, total]);
+  return stretches;
+}
+
+/** The parts of [from, to] that fall on standing stretches, in the stretches' (possibly wrapped) distances. */
+function onStretches(stretches, total, closed, from, to) {
+  if (stretches === null) return [[from, to]];
+  const parts = [];
+  for (const [a, b] of stretches) {
+    for (const shift of closed ? [0, total] : [0]) {
+      const lo = Math.max(a, from + shift), hi = Math.min(b, to + shift);
+      if (hi > lo) parts.push([lo, hi]);
+    }
+  }
+  return parts;
 }
 
 function pointAt({ legs, total }, distance) {
@@ -79,14 +127,15 @@ export function outlineNameIssues(outline) {
  * debug view. `selected` holds element labels to highlight.
  */
 export function drawStandIns(ctx, project, elements, { selected = new Set() } = {}) {
-  const drawn = { outlines: 0, arrows: 0, joints: 0, gaps: 0, pieces: 0, flagged: 0, anchors: [] };
+  const drawn = { outlines: 0, walls: 0, arrows: 0, joints: 0, gaps: 0, pieces: 0, flagged: 0, anchors: [] };
   ctx.save();
   ctx.setLineDash([]);
   for (const { label: owner, outline } of outlineRecords(elements)) {
     const { points, closed } = outline;
     if (points.length < 2) continue;
     drawn.outlines++;
-    const measured = measure(points, closed);
+    const measured = measure(points, closed), around = twiceRound(measured);
+    const stretches = solidStretches(measured.total, outline.gaps ?? [], closed);
     const flagged = outlineNameIssues(outline).length > 0;
     const colour = flagged ? COLOURS.warn : selected.has(owner) ? COLOURS.selected : COLOURS.path;
     if (flagged) drawn.flagged++;
@@ -94,9 +143,19 @@ export function drawStandIns(ctx, project, elements, { selected = new Set() } = 
     ctx.strokeStyle = colour;
     ctx.lineWidth = selected.has(owner) ? 2.5 : 1.5;
     ctx.setLineDash(flagged ? [6, 4] : []);
-    trace(ctx, project, points);
-    if (closed) ctx.closePath();
-    ctx.stroke();
+    // The wall stands only outside its gaps: an opening is never crossed by the wall line.
+    if (stretches === null) {
+      trace(ctx, project, points);
+      ctx.closePath();
+      ctx.stroke();
+      drawn.walls++;
+    } else {
+      for (const [from, to] of stretches) {
+        trace(ctx, project, slice(around, from, to));
+        ctx.stroke();
+        drawn.walls++;
+      }
+    }
     ctx.setLineDash([]);
 
     // One arrow per leg, at its middle, pointing the way the path runs.
@@ -148,7 +207,8 @@ export function drawStandIns(ctx, project, elements, { selected = new Set() } = 
       drawn.gaps++;
     }
 
-    // A named piece is a labelled diamond; its span, if any, is a highlighted stretch.
+    // A named piece is a labelled diamond; its span, if any, is highlighted where the wall stands,
+    // so a piece naming an opening (a gate, a breach) leaves the opening's dashes and caps clear.
     for (const piece of outline.pieces ?? []) {
       const known = isAppearanceName('piece', piece.name);
       const pieceColour = known ? COLOURS.piece : COLOURS.warn;
@@ -157,8 +217,10 @@ export function drawStandIns(ctx, project, elements, { selected = new Set() } = 
         ctx.strokeStyle = pieceColour;
         ctx.lineWidth = 5;
         ctx.globalAlpha = 0.45;
-        trace(ctx, project, slice(measured, piece.at, piece.at + piece.span));
-        ctx.stroke();
+        for (const [from, to] of onStretches(stretches, measured.total, closed, piece.at, piece.at + piece.span)) {
+          trace(ctx, project, slice(around, from, to));
+          ctx.stroke();
+        }
         ctx.globalAlpha = 1;
       }
       const anchor = pointAt(measured, piece.at + (piece.span ?? 0) / 2), p = project(anchor);

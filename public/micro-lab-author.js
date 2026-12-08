@@ -5,7 +5,7 @@ import {
   compileAuthoredReference,
   rotatePlaceableParams,
 } from '/map/micro/authored-reference.ts';
-import { authoredRunErrors, pieceErrors, runLength } from '/map/micro/authored-run.ts';
+import { authoredRunErrors, outlineLength, pieceErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
 import { lootFootprint, rotateRegionElement } from './region-editor-objects.js';
@@ -80,6 +80,35 @@ function numberField(text, value, { min = 0, step = 'any', optional = false } = 
   return label;
 }
 
+/** Show a model value in a field, marking a name outside the shared list. */
+function setFieldValue(input, value) {
+  input.value = value === undefined || value === null ? '' : String(value);
+  const kind = input.dataset.nameKind;
+  if (!kind) return;
+  const unknown = value !== undefined && value !== '' && !isAppearanceName(kind, value);
+  input.classList.toggle('unknown-name', unknown);
+  if (unknown) input.title = `Unknown ${kind} name; the renderer draws it plain.`;
+  else input.removeAttribute('title');
+}
+
+/**
+ * Rows keyed by `key` (the selected item and its list lengths). The rows are rebuilt only when the key
+ * changes; otherwise each field takes its value from `values` (by its label) in place. Committing a
+ * field on blur therefore leaves the button or field the pointer is on mounted, so its click or focus
+ * still lands (review 1471).
+ */
+function keyedRows(container, key, values, build) {
+  if (container.dataset.rowsKey === key) {
+    for (const input of container.querySelectorAll('input[aria-label]')) {
+      const label = input.getAttribute('aria-label');
+      if (label in values) setFieldValue(input, values[label]);
+    }
+    return;
+  }
+  container.dataset.rowsKey = key;
+  container.replaceChildren(...build());
+}
+
 /**
  * A labelled name field: a text input over a datalist, so a name is picked from the shared list or
  * typed freely. A name outside the list is marked, since the renderer will draw it plain.
@@ -89,12 +118,9 @@ function nameField(text, kind, value, onCommit, shown = text) {
   input.type = 'text';
   input.setAttribute('list', `author-names-${kind}`);
   input.setAttribute('aria-label', text);
-  input.value = value ?? '';
+  input.dataset.nameKind = kind;
   input.autocomplete = 'off';
-  if (value !== undefined && value !== '' && !isAppearanceName(kind, value)) {
-    input.classList.add('unknown-name');
-    input.title = `Unknown ${kind} name; the renderer draws it plain.`;
-  }
+  setFieldValue(input, value);
   input.addEventListener('change', () => onCommit(input.value.trim()));
   label.append(shown.replace(/^(Gap|Piece) \d+ /, ''), input);
   return label;
@@ -525,7 +551,8 @@ export function createAuthorController(host) {
       const entry = entries().find(candidate => candidate.id === id);
       if (!entry) throw new Error('That item is gone.');
       change(entry.item);
-      const errors = entry.kind === 'run' ? authoredRunErrors(entry.item, id, AUTHORED_OBSTACLE_KINDS) : pieceErrors(entry.item.pieces, id);
+      const errors = entry.kind === 'run' ? authoredRunErrors(entry.item, id, AUTHORED_OBSTACLE_KINDS)
+        : pieceErrors(entry.item.pieces, id, outlineLength(entry.item.points, true));
       if (errors.length) throw new Error(errors.join(' '));
     }, message);
   }
@@ -542,8 +569,9 @@ export function createAuthorController(host) {
   const rowsHeading = text => Object.assign(document.createElement('h4'), { textContent: text });
 
   function renderGaps(sel) {
-    const { id, item } = sel;
-    $('author-sel-gaps').replaceChildren(
+    const { id, item } = sel, gaps = item.gaps ?? [];
+    const values = Object.fromEntries(gaps.flatMap((gap, i) => [[`Gap ${i + 1} at`, gap.at], [`Gap ${i + 1} span`, gap.span], [`Gap ${i + 1} piece`, gap.piece]]));
+    keyedRows($('author-sel-gaps'), `${id}|${gaps.length}`, values, () => [
       rowsHeading('Gaps (cells along the run)'),
       ...(item.gaps ?? []).map((gap, i) => {
         const row = document.createElement('div');
@@ -563,21 +591,24 @@ export function createAuthorController(host) {
         );
         return row;
       }),
-      rowButton('Add gap', 'Add gap', () => {
-        const length = runLength(item.points), taken = item.gaps ?? [];
+      rowButton('Add gap', 'Add gap', () => editItem(id, run => {
+        // Read the live run: an undo since these rows were built may have replaced it.
+        const length = runLength(run.points), taken = run.gaps ?? [];
         let at = 0;
         while (at < length && taken.some(gap => at >= gap.at && at < gap.at + gap.span)) at++;
-        if (at >= length) { host.setStatus('The run has no free cell for another gap.'); return; }
-        editItem(id, run => { (run.gaps ??= []).push({ at, span: 1 }); }, 'Added gap.');
-      }),
-    );
+        if (at >= length) throw new Error('The run has no free cell for another gap.');
+        (run.gaps ??= []).push({ at, span: 1 });
+      }, 'Added gap.')),
+    ]);
   }
 
   /** Pieces and appearance names for a selected run or polygon. */
   function renderDressing(sel) {
     const { id, item, kind } = sel;
     const unit = kind === 'run' ? 'cells along the run' : 'world units along the outline';
-    $('author-sel-pieces').replaceChildren(
+    const pieces = item.pieces ?? [];
+    const values = Object.fromEntries(pieces.flatMap((piece, i) => [[`Piece ${i + 1} name`, piece.name], [`Piece ${i + 1} at`, piece.at], [`Piece ${i + 1} span`, piece.span]]));
+    keyedRows($('author-sel-pieces'), `${kind}|${id}|${pieces.length}`, values, () => [
       rowsHeading(`Pieces (${unit})`),
       ...(item.pieces ?? []).map((piece, i) => {
         const row = document.createElement('div'), n = i + 1;
@@ -597,21 +628,24 @@ export function createAuthorController(host) {
         return row;
       }),
       rowButton('Add piece', 'Add piece', () => editItem(id, target => { (target.pieces ??= []).push({ name: 'post', at: 0 }); }, 'Added piece.')),
-    );
+    ]);
     const appearance = item.appearance ?? {};
     const setName = key => value => editItem(id, target => {
       if (value) (target.appearance ??= {})[key] = value;
       else if (target.appearance) delete target.appearance[key];
       if (target.appearance && !Object.keys(target.appearance).length) delete target.appearance;
     });
-    const row = document.createElement('div');
-    row.className = 'author-row appearance-row';
-    row.append(
-      nameField('Material', 'colour', appearance.material, setName('material')),
-      nameField('Wear', 'wear', appearance.wear, setName('wear')),
-      nameField('Theme', 'theme', appearance.theme, setName('theme')),
-    );
-    $('author-sel-appearance').replaceChildren(rowsHeading('Appearance names'), row);
+    const names = { Material: appearance.material, Wear: appearance.wear, Theme: appearance.theme };
+    keyedRows($('author-sel-appearance'), `${kind}|${id}`, names, () => {
+      const row = document.createElement('div');
+      row.className = 'author-row appearance-row';
+      row.append(
+        nameField('Material', 'colour', appearance.material, setName('material')),
+        nameField('Wear', 'wear', appearance.wear, setName('wear')),
+        nameField('Theme', 'theme', appearance.theme, setName('theme')),
+      );
+      return [rowsHeading('Appearance names'), row];
+    });
   }
 
   function select(id, toggle = false) {

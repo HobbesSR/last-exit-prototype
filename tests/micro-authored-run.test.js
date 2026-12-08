@@ -198,3 +198,13 @@ test('review 1469: an oversized run is refused by its length before any per-cell
   assert.ok(errors.some(e => e.includes('the limit is 512')), errors.join(' '));
   assert.ok(performance.now() - started < 1000, 'refused without walking a trillion edges');
 });
+
+test('polygon pieces are bounded by the closed perimeter, last-to-first edge included (review 1471)', () => {
+  // The shed is 120 × 80: 400 round, of which the closing west edge is the last 80.
+  const onClosingEdge = depotDoc();
+  onClosingEdge.polygons[0].pieces = [{ name: 'doorway', at: 360, span: 40 }];
+  assert.deepEqual(authoredReferenceErrors(onClosingEdge), []);
+  const past = depotDoc();
+  past.polygons[0].pieces = [{ name: 'doorway', at: 380, span: 40 }];
+  assert.ok(authoredReferenceErrors(past).some(e => /^Polygon\[\d+\] piece 0 /.test(e)), 'a piece past the seam is refused');
+});

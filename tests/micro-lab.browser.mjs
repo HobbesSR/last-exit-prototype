@@ -611,7 +611,7 @@ try {
     assert.deepEqual(snap.authored.reference, refData, `${name} reference imports losslessly`);
     if (name === 'depot-lot') {
       // The fence run and the shed polygon each show their outline, gaps and named pieces; nothing is flagged.
-      assert.deepEqual({ ...snap.drawn.standIns, anchors: undefined }, { outlines: 2, arrows: 8, joints: 9, gaps: 2, pieces: 5, flagged: 0, anchors: undefined });
+      assert.deepEqual({ ...snap.drawn.standIns, anchors: undefined }, { outlines: 2, walls: 4, arrows: 8, joints: 9, gaps: 2, pieces: 5, flagged: 0, anchors: undefined });
       assert.deepEqual(snap.drawn.standIns.anchors.map(a => a.name).sort(), ['broken', 'broken', 'doorway', 'gate', 'post']);
     }
 
@@ -736,10 +736,18 @@ try {
     await page.getByLabel(label, { exact: true }).dispatchEvent('change');
   };
   await page.getByRole('button', { name: 'Add gap', exact: true }).click();
-  await runEdit('Gap 1 at', '3');
-  await runEdit('Gap 1 span', '2');
-  await runEdit('Gap 1 piece', 'gate');
+  // Real focus moves: typing in one field and then clicking the next commits the first on blur, and
+  // the click must still land on a control that is mounted (review 1471).
+  await page.getByLabel('Gap 1 at', { exact: true }).fill('3');
+  await page.getByLabel('Gap 1 span', { exact: true }).click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('2');
+  await page.getByLabel('Gap 1 piece', { exact: true }).click();
+  await page.keyboard.type('gate');
   await page.getByRole('button', { name: 'Add gap', exact: true }).click();
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.runs[0].gaps,
+    [{ at: 3, span: 2, piece: 'gate' }, { at: 0, span: 1 }], 'each blur commits its field and the Add gap click still lands');
+  assert.equal(await page.getByLabel('Gap 1 piece', { exact: true }).inputValue(), 'gate');
   await runEdit('Gap 2 at', '4');
   assert.match(await page.locator('#status').textContent(), /overlaps another gap/, 'overlapping gaps are refused');
   await runEdit('Gap 2 at', '5');
@@ -764,7 +772,7 @@ try {
   assert.equal(runElement.template.parts.length, 2, 'one collider per colinear solid stretch between gaps');
   const outline = runElement.template.appearance.outlines[0];
   assert.deepEqual(outline.pieces.map(piece => piece.name), ['mystery', 'gate', 'broken']);
-  assert.deepEqual(runState.drawn.standIns, { outlines: 1, arrows: 2, joints: 3, gaps: 2, pieces: 3, flagged: 2,
+  assert.deepEqual(runState.drawn.standIns, { outlines: 1, walls: 2, arrows: 2, joints: 3, gaps: 2, pieces: 3, flagged: 2,
     anchors: [{ owner: 'run-1', name: 'mystery', known: false }, { owner: 'run-1', name: 'gate', known: true }, { owner: 'run-1', name: 'broken', known: true }] },
   'stand-ins mark each leg, joint, gap and piece, and flag the unknown names');
   await page.locator('[data-author-tool=select]').click();
