@@ -467,8 +467,8 @@ Run it in any content change that moves macro.
 
 - `authored-checkpoint-neck.json` — two-portal `neck` brief (`hunter-west`, `hunter-east`) with
   a see-through `window` fence crossing the central throat, a single 3-cell controlled gate, a
-  `4 × 4` `house` guard post watching down the throat, approach `cover-piece` obstacles, and an
-  angled `ruin-wall` gate baffle.
+  `4 × 4` `house` guard post watching down the throat, approach `cover-piece` obstacles, and two
+  staggered `ruin-wall` gate baffles screening straight horizontal fire across the gate.
 - `authored-checkpoint-hole.json` — three-portal `hole` brief (`hunter-west`, `hunter-east`,
   `contestant-north`) anchoring a `wall-run` seal above the interior hole, a `window` fence with
   one 3-cell gate below it, a `4 × 4` `house` guard post overlooking the east gate lane, approach

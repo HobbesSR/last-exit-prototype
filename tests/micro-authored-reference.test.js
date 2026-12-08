@@ -305,16 +305,18 @@ test('committed checkpoint authored references are valid, lossless, sealed again
     {
       file: new URL('./fixtures/authored-checkpoint-neck.json', import.meta.url),
       gatePlug: rect(470, 300, 20, 120),
-      postInterior: { x: 19 * 40, y: 7 * 40 },
+      postInterior: { x: 20 * 40, y: 7 * 40 },
+      sealedGroups: [['hunter-west'], ['hunter-east']],
     },
     {
       file: new URL('./fixtures/authored-checkpoint-hole.json', import.meta.url),
       gatePlug: rect(540, 400, 20, 120),
       postInterior: { x: 18 * 40, y: 14 * 40 },
+      sealedGroups: [['hunter-west', 'contestant-north'], ['hunter-east']],
     },
   ];
 
-  for (const { file, gatePlug, postInterior } of cases) {
+  for (const { file, gatePlug, postInterior, sealedGroups } of cases) {
     const raw = readFileSync(file, 'utf8');
     const doc = JSON.parse(raw);
     assert.equal(isAuthoredReference(doc), true);
@@ -330,11 +332,13 @@ test('committed checkpoint authored references are valid, lossless, sealed again
     const reach = validatePortalReach({ ...compiled.result.brief, blockers }, { search: 'thorough' });
     assert.equal(reach.valid, true, reach.errors.join(' '));
 
-    const sealed = validatePortalReach({ ...compiled.result.brief, blockers: [...blockers, gatePlug] }, { search: 'thorough' });
+    const sealedBlockers = [...blockers, gatePlug];
+    const sealed = validatePortalReach({ ...compiled.result.brief, blockers: sealedBlockers }, { search: 'thorough' });
     assert.equal(sealed.valid, false, 'sealing the single controlled gate disconnects opposite portals');
 
     const mask = createAccessMask(compiled.result.brief);
     const stands = portalStands(compiled.result.brief);
+    const standById = new Map(stands.map(s => [s.portal.id, s.points[0]]));
     const metrics = microMetrics({ cellSize: compiled.result.brief.cellSize, bodyProfile: doc.bodyProfile ?? 'cell' });
     const collision = builtMapCollision({ cellSize: compiled.result.brief.cellSize, regions: [compiled.result], pairs: [] });
 
@@ -344,6 +348,29 @@ test('committed checkpoint authored references are valid, lossless, sealed again
         assert.ok(findRegionRoute(mask, blockers, origin, stand.points[0], radius), `${role} reaches ${stand.portal.id}`);
       }
       assert.equal(canOccupy(collision, postInterior.x, postInterior.y, radius), true, `${role} fits inside guard post`);
+
+      for (let i = 0; i < sealedGroups.length; i++) {
+        const group = sealedGroups[i];
+        const anchor = standById.get(group[0]);
+        for (const peerId of group.slice(1)) {
+          assert.ok(findRegionRoute(mask, sealedBlockers, anchor, standById.get(peerId), radius), `${role} keeps same-side route ${group[0]} -> ${peerId} when gate is sealed`);
+        }
+        for (let j = i + 1; j < sealedGroups.length; j++) {
+          for (const otherId of sealedGroups[j]) {
+            assert.equal(findRegionRoute(mask, sealedBlockers, anchor, standById.get(otherId), radius), null, `${role} cannot bypass sealed gate from ${group[0]} to ${otherId}`);
+          }
+        }
+      }
     }
+  }
+
+  // Verify neck's staggered baffles block straight horizontal fire across the entire gate opening (y=300..420).
+  const neckDoc = JSON.parse(readFileSync(cases[0].file, 'utf8'));
+  const neckBaffles = neckDoc.polygons.filter(p => p.kind === 'ruin-wall').map(p => ({
+    minY: Math.min(...p.points.map(pt => pt.y)),
+    maxY: Math.max(...p.points.map(pt => pt.y)),
+  }));
+  for (let y = 300; y <= 420; y += 5) {
+    assert.ok(neckBaffles.some(b => y >= b.minY && y <= b.maxY), `horizontal sightline y=${y} hits a throat baffle`);
   }
 });

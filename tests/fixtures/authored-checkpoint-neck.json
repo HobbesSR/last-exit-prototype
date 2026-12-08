@@ -2721,7 +2721,7 @@
     ]
   },
   "bodyProfile": "cell",
-  "notes": "Checkpoint on a 24x18 neck (2 portals: west and east). Intent (54.2, #1670): seal the 6-cell central throat from wall to wall with a see-through security fence (window obstacles that block movement while preserving sightlines) and leave one 3-cell controlled gate at the middle. Site the roofed 4x4 guard post just behind the neck exit with its window aimed straight west down the throat toward the gate and its door on the outer east flank. On the west approach, place two cover pieces so a contestant can break sight once before committing, and screen the gate mouth with an angled blast baffle so fire cannot shoot straight through the opening.",
+  "notes": "Checkpoint on a 24x18 neck (2 portals: west and east). Intent (54.2, #1670): seal the 6-cell central throat from wall to wall with a see-through security fence (window obstacles that block movement while preserving sightlines) and leave one 3-cell controlled gate at the middle. Site the roofed 4x4 guard post just behind the neck exit with its window aimed straight west down the throat toward the gate and its door on the outer east flank. On the west approach, place two cover pieces so a contestant can break sight once before committing, and stagger two overlapping angled baffles on opposite sides of the gate so straight horizontal sightlines and fire cannot shoot through the opening while keeping >= 2.1 cells of hunter clearance.",
   "placeables": [
     {
       "id": "guard-post",
@@ -2734,7 +2734,7 @@
         "seed": 0
       },
       "cell": {
-        "x": 17,
+        "x": 18,
         "y": 5
       },
       "note": "Roofed 4x4 guard post tucked behind the east shoulder of the neck; west window watches straight down the throat and through the gate while the east door opens onto the outer yard."
@@ -2848,27 +2848,50 @@
       "note": "South wing of the throat crossing line (y=10.5..12), leaving a single 3-cell controlled gate (y=7.5..10.5) in the middle of the neck."
     },
     {
-      "id": "gate-baffle",
+      "id": "gate-baffle-west",
       "kind": "ruin-wall",
       "points": [
         {
-          "x": 332,
-          "y": 334
+          "x": 352,
+          "y": 240
         },
         {
-          "x": 368,
-          "y": 326
+          "x": 386,
+          "y": 240
         },
         {
-          "x": 374,
-          "y": 386
+          "x": 378,
+          "y": 368
         },
         {
-          "x": 338,
-          "y": 394
+          "x": 344,
+          "y": 368
         }
       ],
-      "note": "Angled blast baffle screening the west mouth of the gate (2.15+ cells clear on every side); breaks straight horizontal sightlines through the gate without closing hunter clearance."
+      "note": "West staggered baffle anchored to the north throat wall (y=240..368); screens the upper gate and overlaps gate-baffle-east over y=356..368 while leaving 2.8 cells open south and 2.1 cells clear to the fence."
+    },
+    {
+      "id": "gate-baffle-east",
+      "kind": "ruin-wall",
+      "points": [
+        {
+          "x": 582,
+          "y": 356
+        },
+        {
+          "x": 616,
+          "y": 356
+        },
+        {
+          "x": 608,
+          "y": 480
+        },
+        {
+          "x": 574,
+          "y": 480
+        }
+      ],
+      "note": "East staggered baffle anchored to the south throat wall (y=356..480); screens the lower gate below the guard post sightline while leaving 2.9 cells open north and 2.1 cells clear to the fence."
     }
   ]
 }
