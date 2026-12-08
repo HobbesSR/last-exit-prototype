@@ -10,20 +10,22 @@ function renderDevNav() {
     { href: '/dev/map', text: 'Macro Map', match: 'dev/map' },
     { href: '/dev/physics', text: 'Physics', match: 'dev/physics' },
     { href: '/dev/micro', text: 'Micro Maps', match: 'dev/micro' },
+    { href: '/dev/micro/editor', text: 'Region Editor', match: 'dev/micro/editor' },
     // Licences of the vendor code these tools load (#551).
     { href: '/third-party-notices.txt', text: 'Notices', match: 'notices' }
   ];
 
   let linksHtml = '';
   let currentPageName = 'Tools';
-  const isMicro = location.pathname.startsWith('/dev/micro');
+  const isEditor = location.pathname.replace(/\/$/, '') === '/dev/micro/editor';
+  const isMicro = location.pathname.startsWith('/dev/micro') && !isEditor;
 
   for (const link of links) {
     let active = false;
     if (link.match === 'dev-portal') {
       active = location.pathname === '/dev' || location.pathname === '/dev/';
     } else {
-      active = location.pathname.startsWith(link.href);
+      active = link.href === '/dev/micro' ? isMicro : location.pathname.startsWith(link.href);
     }
     
     if (active) {

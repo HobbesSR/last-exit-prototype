@@ -218,12 +218,29 @@ try {
   await page.getByLabel('Builder', { exact: true }).selectOption('region:ruins');
   await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'ruins' && window.microLabDebug().imported === null);
 
-  // Author mode: place a placeable, draw a concave L-polygon, walk, export, exit, and reimport losslessly.
+  // Send the exact generated layout to the separate editor and manipulate an imported object.
   await page.getByLabel('Region shape', { exact: true }).selectOption('rect');
   await page.getByLabel('Builder', { exact: true }).selectOption('region:checkpoint');
   await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'checkpoint');
-  await page.getByRole('button', { name: 'Author mode' }).click();
-  await page.waitForFunction(() => window.microLabDebug().mode === 'author');
+  const generated = (await page.evaluate(() => window.microLabDebug())).result;
+  await page.getByRole('button', { name: 'Edit in Region Editor' }).click();
+  await page.waitForURL('**/dev/micro/editor');
+  await page.waitForFunction(() => window.microLabDebug?.().authored);
+  const handedOff = await page.evaluate(() => window.microLabDebug());
+  assert.deepEqual(handedOff.result.elements, generated.elements);
+  assert.deepEqual(handedOff.result.loot, generated.loot);
+  assert.deepEqual(handedOff.result.coreElements, generated.coreElements);
+  const importedElement = handedOff.authored.reference.elements[0];
+  await page.locator('#author-items button').getByText(importedElement.element.label, { exact: true }).last().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  assert.equal((await page.evaluate(() => window.microLabDebug())).result.elements.length, generated.elements.length + 1);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).result.elements, generated.elements);
+  await page.locator('#author-sel-generated-x').fill(String(importedElement.element.x + 20));
+  await page.locator('#author-sel-generated-x').press('Tab');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).result.elements[0].x, importedElement.element.x + 20);
+  await page.locator('#author-clear').click();
+  await page.waitForFunction(() => window.microLabDebug().result.elements.length === 0);
   await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
 
   const clickWorld = async (wx, wy) => {
@@ -237,7 +254,7 @@ try {
     });
   };
 
-  await page.getByLabel('Author tool').selectOption('placeable');
+  await page.locator('[data-author-tool=placeable]').click();
   await page.getByLabel('Placeable kind').selectOption('cover-piece');
   await page.locator('#author-placeable-params select[name="piece"]').selectOption('barrier');
   await clickWorld(6 * 40 + 20, 6 * 40 + 20);
@@ -259,7 +276,7 @@ try {
   await page.waitForFunction(() => document.getElementById('status').textContent.includes('multiple of 2'));
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables[1].params.length, 4, 'invalid edit does not mutate reference');
 
-  await page.getByLabel('Author tool').selectOption('polygon');
+  await page.locator('[data-author-tool=polygon]').click();
   await page.getByLabel('Polygon obstacle kind').selectOption('ruin-wall');
   for (const [cx, cy] of [[10, 4], [13, 4], [13, 5], [11, 5], [11, 8], [10, 8]]) {
     await clickWorld(cx * 40, cy * 40);
@@ -282,24 +299,40 @@ try {
   await page.waitForFunction(x => window.microLabDebug().avatar.x !== x, authoredBeforeX);
   await page.keyboard.up('KeyD');
 
-  // Exiting and re-entering Author mode preserves the draft and any unfinished polygon sketch.
-  await clickWorld(14 * 40, 4 * 40);
-  await clickWorld(15 * 40, 4 * 40);
-  await page.waitForFunction(() => window.microLabDebug().authored?.draftCount === 2);
-  await page.getByRole('button', { name: 'Exit author' }).click();
-  await page.waitForFunction(() => window.microLabDebug().mode === 'generate');
-  await page.getByRole('button', { name: 'Author mode' }).click();
-  await page.waitForFunction(() => window.microLabDebug().mode === 'author');
-  const resumedSnap = await page.evaluate(() => window.microLabDebug());
-  assert.equal(resumedSnap.authored.reference.placeables.length, 2, 'draft placeables survive Exit/Author toggle');
-  assert.equal(resumedSnap.authored.reference.polygons.length, 1, 'draft polygons survive Exit/Author toggle');
-  assert.equal(resumedSnap.authored.draftCount, 2, 'unfinished polygon sketch survives Exit/Author toggle');
-  assert.equal(resumedSnap.authored.reference.notes, 'Break sight across center with angled L cover.');
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.waitForFunction(() => window.microLabDebug().authored?.draftCount === 0);
+  // Translate a polygon by dragging its body. One undo restores all vertices.
+  await page.locator('[data-author-tool=select]').click();
+  const moveFrom = { x: 10.5 * 40, y: 6 * 40 };
+  const moveTo = { x: 12.5 * 40, y: 6 * 40 };
+  const { view } = await page.evaluate(() => window.microLabDebug());
+  const canvasBox = await page.locator('#preview').boundingBox();
+  const position = ({ x, y }) => [
+    canvasBox.x + (view.offset.x + x * view.scale) * canvasBox.width / view.width,
+    canvasBox.y + (view.offset.y + y * view.scale) * canvasBox.height / view.height,
+  ];
+  await page.mouse.move(...position(moveFrom));
+  await page.mouse.down();
+  await page.mouse.move(...position(moveTo), { steps: 4 });
+  await page.mouse.up();
+  const translated = await page.evaluate(() => window.microLabDebug().authored.reference.polygons[0].points);
+  assert.deepEqual(translated, authoredSnap.authored.reference.polygons[0].points.map(p => ({ x: p.x + 80, y: p.y })));
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.reference.polygons[0].points),
+    authoredSnap.authored.reference.polygons[0].points);
+  await page.keyboard.press('Control+Shift+z');
+  assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.reference.polygons[0].points), translated);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+
+  // Context menus differentiate an edge from a vertex.
+  await page.mouse.click(...position({ x: 11.5 * 40, y: 4 * 40 }), { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Insert vertex' }).click();
+  await page.waitForFunction(() => window.microLabDebug().authored.reference.polygons[0].points.length === 7);
+  await page.mouse.click(...position({ x: 11.5 * 40, y: 4 * 40 }), { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete vertex' }).click();
+  assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.reference.polygons[0].points),
+    authoredSnap.authored.reference.polygons[0].points);
 
   const authoredDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download JSON' }).click();
+  await page.getByRole('button', { name: 'Save JSON' }).click();
   const authoredFile = await authoredDownload;
   assert.match(authoredFile.suggestedFilename(), /^authored-checkpoint-\d+\.json$/);
   const exportedRef = JSON.parse(await readFile(await authoredFile.path(), 'utf8'));
@@ -318,8 +351,6 @@ try {
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Import rejected:'));
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, exportedRef, 'rejected authored import preserves active reference');
 
-  await page.getByRole('button', { name: 'Exit author' }).click();
-  await page.waitForFunction(() => window.microLabDebug().mode === 'generate');
 
   await page.locator('#import').setInputFiles({
     name: 'authored-roundtrip.json',
@@ -344,14 +375,6 @@ try {
   });
   await page.waitForFunction(() => window.microLabDebug().authored?.reference.bodyProfile === undefined);
   assert.equal((await page.evaluate(() => window.microLabDebug())).walkerRadius, authoredSnap.walkerRadius, 'brief.bodyProfile=cell preserves cell walking radius');
-  await page.getByRole('button', { name: 'Exit author' }).click();
-  await page.waitForFunction(() => window.microLabDebug().mode === 'generate');
-  await page.getByRole('button', { name: 'Author mode' }).click();
-  await page.waitForFunction(() => window.microLabDebug().mode === 'author');
-  const resumedBriefCell = await page.evaluate(() => window.microLabDebug());
-  assert.deepEqual(resumedBriefCell.authored.reference, briefCellRef, 'brief.bodyProfile=cell draft survives Exit/Author toggle');
-  assert.equal(resumedBriefCell.walkerRadius, authoredSnap.walkerRadius, 'brief.bodyProfile=cell walking radius survives toggle');
-
   // Committed checkpoint authored references survive import, export/reimport, portal check, and walking as both contestant and gladiator.
   for (const [name, fixturePath] of [
     ['neck', 'tests/fixtures/authored-checkpoint-neck.json'],
@@ -365,18 +388,16 @@ try {
     });
     await page.waitForFunction(id => window.microLabDebug().authored?.reference.brief.id === id, refData.brief.id);
     const snap = await page.evaluate(() => window.microLabDebug());
-    assert.deepEqual(snap.promise, [], `${name} reference keeps portal promise in /dev/micro`);
+    assert.deepEqual(snap.promise, [], `${name} reference keeps portal promise in the Region Editor`);
     assert.deepEqual(snap.authored.warnings, [], `${name} reference compiles without warnings`);
     assert.deepEqual(snap.authored.reference, refData, `${name} reference imports losslessly`);
 
     const dl = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Download JSON' }).click();
+    await page.getByRole('button', { name: 'Save JSON' }).click();
     const dlFile = await dl;
     const exported = JSON.parse(await readFile(await dlFile.path(), 'utf8'));
     assert.deepEqual(exported, refData, `${name} reference exports losslessly`);
 
-    await page.getByRole('button', { name: 'Exit author' }).click();
-    await page.waitForFunction(() => window.microLabDebug().mode === 'generate');
     await page.locator('#import').setInputFiles({
       name: `reimport-${name}.json`,
       mimeType: 'application/json',
@@ -399,7 +420,7 @@ try {
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact lab has no horizontal overflow');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact Region Editor has no horizontal overflow');
   assert.equal(errors.length, 0, errors.join('\n'));
 } finally {
   await close();

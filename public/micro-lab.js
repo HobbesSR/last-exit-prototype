@@ -1,5 +1,5 @@
 import { createAuthorController } from './micro-lab-author.js';
-import { authoredReferenceErrors, compileAuthoredReference, isAuthoredReference } from '/map/micro/authored-reference.ts';
+import { authoredReferenceErrors, compileAuthoredReference, createAuthoredReference, importBuiltRegion, isAuthoredReference } from '/map/micro/authored-reference.ts';
 import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
 import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
 import { regionExample, REGION_SHAPES } from '/map/micro/region-examples.ts';
@@ -14,16 +14,18 @@ import { createRegionMask, elementShapes, portalStands, spreadPoints, validatePo
 import { outline, transform } from '/shared/shape.ts';
 
 const $ = id => document.getElementById(id);
+const editing = document.body.hasAttribute('data-region-editor');
+const editorPath = '/dev/micro/editor', transferKey = 'last-exit-editor-transfer';
 const canvas = $('preview'), ctx = canvas.getContext('2d');
 let surface = { width: canvas.width, height: canvas.height };
 const title = name => name.charAt(0).toUpperCase() + name.slice(1);
 const gameTypes = Object.keys(REGION_TYPES);
-$('builder').replaceChildren(...[...gameTypes].sort().map(name => {
+$('builder')?.replaceChildren(...[...gameTypes].sort().map(name => {
   // The first registered name is the strategy's primary label; later shared entries are aliases.
   const primary = gameTypes.find(type => REGION_TYPES[type] === REGION_TYPES[name]);
   return new Option(primary === name ? title(name) : `${title(name)} (${primary} strategy)`, `region:${name}`, false, name === 'depot');
 }));
-for (const shape of REGION_SHAPES) if (!['rectangle', 'l', 'hole'].includes(shape.id)) $('region-shape').add(new Option(shape.name, shape.id));
+for (const shape of REGION_SHAPES) if (!['rectangle', 'l', 'hole'].includes(shape.id)) $('region-shape')?.add(new Option(shape.name, shape.id));
 canvas.tabIndex = 0;
 canvas.addEventListener('pointerdown', () => canvas.focus());
 let result = null, collision = null, avatar = null, keys = new Set(), scale = 1, offset = { x: 0, y: 0 }, origin = { x: 0, y: 0 };
@@ -35,10 +37,9 @@ let zoom = 1, pan = { x: 0, y: 0 }, drag = null;
  * map built it and walked at the game's own scale, until a control makes a new example.
  */
 let imported = null;
-let importedProfile = null;
 const regionType = () => $('builder').value.slice('region:'.length);
 /** The lab walks its own examples at cell proportions, and an imported brief at its own. */
-const specOf = r => ({ ...r.brief, bodyProfile: author.isActive() ? author.getBodyProfile() : (imported ? (importedProfile ?? r.brief.bodyProfile) : 'cell') });
+const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getBodyProfile() : (imported ? r.brief.bodyProfile : 'cell') });
 
 /** The lab's example region as a brief: its cells, its ports as portals, and one zone. */
 function briefFromControls() {
@@ -78,33 +79,31 @@ function buildBrief(brief) {
   applyBuiltState(built, found);
 }
 /** Show a brief from elsewhere. A bad one leaves the current region as it was. */
-function showImported(brief, note, profileOverride = null) {
-  const before = { result, traces, promise, portalRoutes, origin, collision, imported, importedProfile };
+function showImported(brief, note) {
+  const before = { result, traces, promise, portalRoutes, origin, collision, imported };
   try {
     imported = brief;
-    importedProfile = profileOverride;
     buildBrief(brief);
   } catch (error) {
-    ({ result, traces, promise, portalRoutes, origin, collision, imported, importedProfile } = before);
+    ({ result, traces, promise, portalRoutes, origin, collision, imported } = before);
     $('status').textContent = `Import rejected: ${error.message}`; return false;
   }
-  author.exit();
   avatar = null; keys.clear(); resetAvatar(); fitView();
   $('download').disabled = false; $('reset').disabled = false;
   $('status').textContent = `${note} Region ${brief.id}, type ${brief.type}, seed ${brief.seed}. Controls generate a new example.`;
+  $('edit-region').disabled = false;
   diagnostics(); draw();
   return true;
 }
 function generate() {
-  author.exit();
   imported = null;
-  importedProfile = null;
   try {
     buildBrief(briefFromControls());
     keys.clear(); resetAvatar(); fitView(); $('download').disabled = false; $('reset').disabled = false;
     $('status').textContent = `Generated ${regionType()} region from seed ${result.brief.seed}.`;
+    $('edit-region').disabled = false;
     diagnostics(); draw();
-  } catch (error) { result = collision = avatar = null; traces = []; promise = null; portalRoutes = []; $('buildings').replaceChildren(); $('download').disabled = true; $('reset').disabled = true; $('status').textContent = `Could not generate this region: ${error.message}`; $('diagnostics').replaceChildren(); $('ports').replaceChildren(); draw(); }
+  } catch (error) { result = collision = avatar = null; traces = []; promise = null; portalRoutes = []; $('buildings').replaceChildren(); $('download').disabled = true; $('edit-region').disabled = true; $('reset').disabled = true; $('status').textContent = `Could not generate this region: ${error.message}`; $('diagnostics').replaceChildren(); $('ports').replaceChildren(); draw(); }
 }
 function diagnostics() {
   const spec = specOf(result), metrics = microMetrics(spec), unit = spec.cellSize;
@@ -118,7 +117,7 @@ function diagnostics() {
   $('ports').replaceChildren(...result.brief.portals.map(p => item(`${p.id}: portal ${p.axis === 'h' ? 'across' : 'down'} from (${p.x}, ${p.y}), ${p.length} cells`)));
   // The portal promise is the one requirement; unmet connections are guidance (17.2.8 M29).
   $('buildings').replaceChildren(...(promise?.length ? promise.map(error => item(`Portal promise broken: ${error}`, 'error')) : []),
-    ...author.getWarnings().map(text => item(`Warning: ${text}`, 'warning')),
+    ...(author?.getWarnings() ?? []).map(text => item(`Warning: ${text}`, 'warning')),
     ...traces.flatMap(trace => [item(traceSummary(trace)), ...guidanceNotMet(trace).map(text => item(text, 'warning'))]));
 }
 function project(point) { return { x: offset.x + point.x * scale, y: offset.y + point.y * scale }; }
@@ -131,12 +130,12 @@ function draw() {
   if (!result) return;
   const spec = specOf(result), cellSize = spec.cellSize;
   drawn = {};
-  const bounds = builtBounds(spec), pad = 44; scale = zoom * Math.min((width - pad * 2) / bounds.w, (height - pad * 2) / bounds.h); offset = { x: (width - bounds.w * scale) / 2 - bounds.x * scale + pan.x, y: (height - bounds.h * scale) / 2 - bounds.y * scale + pan.y };
+  const bounds = builtBounds(spec), pad = Math.min(44, width / 8, height / 8); scale = zoom * Math.min((width - pad * 2) / bounds.w, (height - pad * 2) / bounds.h); offset = { x: (width - bounds.w * scale) / 2 - bounds.x * scale + pan.x, y: (height - bounds.h * scale) / 2 - bounds.y * scale + pan.y };
   ctx.fillStyle = '#263c37'; for (const cell of spec.cells) { const p = project({ x: cell.x * cellSize, y: cell.y * cellSize }); ctx.fillRect(p.x + .5, p.y + .5, cellSize * scale - 1, cellSize * scale - 1); }
-  if ($('allocation').checked) drawn.allocation = inWorld(drawAllocation);
-  if ($('routes').checked) for (const route of portalRoutes) { ctx.strokeStyle = route.role === 'hunter' ? '#e9ad59' : '#72d8d2'; ctx.lineWidth = Math.max(2, route.radius * scale / 4); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); }
+  if ($('allocation')?.checked) drawn.allocation = inWorld(drawAllocation);
+  if ($('routes')?.checked) for (const route of portalRoutes) { ctx.strokeStyle = route.role === 'hunter' ? '#e9ad59' : '#72d8d2'; ctx.lineWidth = Math.max(2, route.radius * scale / 4); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); }
   for (const element of result.elements) for (const part of element.template.parts) if (part.part === 'obstacle') { const points = outline(transform(part.shape, element.x, element.y)); path(points); ctx.fillStyle = part.kind === 'tree' ? '#567d4e' : '#84918c'; ctx.fill(); ctx.strokeStyle = '#c4d3bd'; ctx.lineWidth = 1; ctx.stroke(); }
-  if ($('roofs').checked) {
+  if ($('roofs')?.checked) {
     drawn.roofCells = 0;
     ctx.fillStyle = '#3d2c3bb8';
     for (const element of result.elements) {
@@ -158,10 +157,10 @@ function draw() {
   for (const loot of result.loot) { const p = project(loot); ctx.fillStyle = '#f2ca55'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff1ae'; ctx.lineWidth = 1; ctx.stroke(); }
   for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
   for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), '#e9f7c4', 4);
-  if ($('spans').checked) drawn.spans = inWorld(drawSpans);
-  if ($('openings').checked) drawn.openings = inWorld(drawOpenings);
-  if ($('design-graph').checked) drawn.graph = inWorld(drawDesignGraph);
-  author.drawOverlay(ctx);
+  if ($('spans')?.checked) drawn.spans = inWorld(drawSpans);
+  if ($('openings')?.checked) drawn.openings = inWorld(drawOpenings);
+  if ($('design-graph')?.checked) drawn.graph = inWorld(drawDesignGraph);
+  author?.drawOverlay(ctx);
   if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? '#ed7770' : '#8ee1e0'; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
 }
 function builtBounds(spec) {
@@ -184,26 +183,40 @@ $('zoom-in').addEventListener('click', () => zoomView(1.5));
 $('zoom-out').addEventListener('click', () => zoomView(1 / 1.5));
 $('fit-view').addEventListener('click', () => { fitView(); draw(); });
 canvas.addEventListener('wheel', event => { event.preventDefault(); zoomView(Math.exp(-event.deltaY * .002), canvasPoint(event)); }, { passive: false });
+let spaceHeld = false;
 canvas.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !result) return;
+  if (!result || (event.button !== 0 && event.button !== 1)) return;
   const point = canvasPoint(event);
-  if (event.shiftKey && avatar) {
+  if (event.button === 1) event.preventDefault();
+  if (event.button === 0 && !spaceHeld && event.shiftKey && avatar) {
     const x = (point.x - offset.x) / scale + origin.x, y = (point.y - offset.y) / scale + origin.y;
     if (canOccupy(collision, x, y, walkerRadius())) { avatar.x = x; avatar.y = y; $('status').textContent = 'Walker placed on clear ground.'; draw(); }
     else $('status').textContent = 'The walker does not fit there.';
     return;
   }
-  if (author.isActive() && author.onPointerDown(event, point, worldPoint(point))) return;
-  drag = { point, pan: { ...pan } }; canvas.setPointerCapture(event.pointerId);
+  if (event.button === 0 && !spaceHeld && author?.onPointerDown(event, point, worldPoint(point))) return;
+  drag = { point, pan: { ...pan }, pointerId: event.pointerId };
+  canvas.classList.add('is-panning');
+  canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', event => {
   const point = canvasPoint(event);
-  if (drag) { pan = { x: drag.pan.x + point.x - drag.point.x, y: drag.pan.y + point.y - drag.point.y }; draw(); return; }
-  if (result && author.isActive()) author.onPointerMove(event, worldPoint(point));
+  if (drag?.pointerId === event.pointerId) { pan = { x: drag.pan.x + point.x - drag.point.x, y: drag.pan.y + point.y - drag.point.y }; draw(); return; }
+  if (result) author?.onPointerMove(event, worldPoint(point));
 });
-canvas.addEventListener('pointerup', () => { drag = null; author.onPointerUp(); });
-canvas.addEventListener('lostpointercapture', () => { drag = null; author.onPointerUp(); });
-canvas.addEventListener('dblclick', event => { if (result && author.isActive() && author.onDoubleClick()) event.preventDefault(); });
+function finishPointer(event) {
+  if (drag?.pointerId === event.pointerId) { drag = null; canvas.classList.remove('is-panning'); }
+  author?.onPointerUp(event, event.type !== 'pointerup');
+}
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, finishPointer);
+canvas.addEventListener('pointerleave', () => author?.onPointerLeave());
+canvas.addEventListener('dblclick', event => { if (author?.onDoubleClick()) event.preventDefault(); });
+canvas.addEventListener('contextmenu', event => {
+  if (!author?.isActive()) return;
+  event.preventDefault();
+  const point = canvasPoint(event);
+  author.openMenu(event, point, worldPoint(point));
+});
 function toggleGate() {
   if (!avatar || !collision) return;
   const status = toggleNearbyGate(collision, avatar, walkerRadius());
@@ -211,90 +224,108 @@ function toggleGate() {
 }
 walkWithKeys(keys, () => avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
 addEventListener('keydown', event => {
+  if (editing && (event.ctrlKey || event.metaKey) && event.code === 'KeyS' && author?.isActive()) {
+    event.preventDefault(); saveDocument(); return;
+  }
+  if (editing && !event.target.closest?.('input, select, textarea, [contenteditable]') && author?.onKeyDown(event)) {
+    event.preventDefault(); return;
+  }
   if (document.activeElement !== canvas) return;
-  if (author.isActive() && author.onKeyDown(event)) { event.preventDefault(); return; }
+  if (editing && event.code === 'Space') { spaceHeld = true; event.preventDefault(); return; }
   if (MOVEMENT_KEYS.includes(event.code)) { keys.add(event.code); event.preventDefault(); }
   if (event.code === 'KeyE' && !event.repeat) toggleGate();
 });
-addEventListener('keyup', event => keys.delete(event.code));
-canvas.addEventListener('blur', () => keys.clear());
+addEventListener('keyup', event => {
+  keys.delete(event.code);
+  if (event.code === 'Space') spaceHeld = false;
+});
+canvas.addEventListener('blur', () => { keys.clear(); spaceHeld = false; });
 addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
 document.addEventListener('focusin', () => keys.clear());
-const author = createAuthorController({
+const author = editing ? createAuthorController({
   $,
-  getResult: () => result,
-  getCellSize: () => specOf(result).cellSize,
+  getCellSize: () => result.brief.cellSize,
   project,
   setStatus: text => { $('status').textContent = text; },
   draw,
-  onModeChanged(active) {
-    $('generate-panel').hidden = active;
-    $('author-panel').hidden = !active;
-    $('author-mode').setAttribute('aria-pressed', String(active));
-    $('author-mode').textContent = active ? 'Exit author' : 'Author mode';
-    $('panel-title').textContent = active ? 'Author' : 'Parameters';
-    $('panel-subtitle').textContent = active ? 'Editable reference' : (imported ? 'Imported brief' : 'Example region');
-  },
-  applyCompiled(compiled, _reference, statusText, prebuiltState = null) {
+  fitView() { fitView(); draw(); },
+  applyCompiled(compiled, statusText, prebuiltState = null) {
     applyBuiltState(compiled.result, compiled.traces, prebuiltState);
-    if (!avatar || !canOccupy(collision, avatar.x, avatar.y, walkerRadius())) resetAvatar();
-    $('download').disabled = false;
+    if (avatar && !canOccupy(collision, avatar.x, avatar.y, walkerRadius())) avatar = null;
+      $('download').disabled = false;
     $('reset').disabled = false;
-    $('status').textContent = statusText;
+    $('status').textContent = compiled.warnings.length ? `${statusText} ${compiled.warnings.length} warning(s) in Region checks.` : statusText;
     diagnostics();
     draw();
   },
-});
-$('author-mode').addEventListener('click', () => {
-  if (author.isActive()) {
-    author.exit();
-    if (imported) showImported(imported, 'Returned to imported brief.', importedProfile);
-    else generate();
-    return;
+}) : null;
+
+function sendToEditor(document) {
+  try {
+    sessionStorage.setItem(transferKey, JSON.stringify(document));
+    location.assign(editorPath);
+  } catch (error) {
+    $('status').textContent = `Could not open the editor: ${error.message}. Use Download JSON and open the file in the editor.`;
   }
-  if (result) {
-    const profile = imported ? (importedProfile ?? result.brief.bodyProfile ?? 'live') : 'cell';
-    author.enter(result.brief, null, profile);
-  }
+}
+
+$('edit-region')?.addEventListener('click', () => {
+  sendToEditor({ result, bodyProfile: specOf(result).bodyProfile ?? 'live' });
 });
-$('generate').addEventListener('click', generate); $('reset').addEventListener('click', () => { resetAvatar(); draw(); }); $('role').addEventListener('change', () => { if (avatar) { resetAvatar(); draw(); } }); $('roofs').addEventListener('change', draw); $('routes').addEventListener('change', draw);
-for (const id of ['design-graph', 'allocation', 'spans', 'openings']) $(id).addEventListener('change', draw);
-for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id).addEventListener('change', generate);
-$('download').addEventListener('click', () => {
-  const payload = author.getDownloadPayload();
-  if (payload) downloadJson(payload.filename, payload.data, 2);
-  else downloadJson(`region-${result.brief.type}-${result.brief.seed}.json`, result, 2);
+$('generate')?.addEventListener('click', generate);
+$('reset').addEventListener('click', () => { if (result) { resetAvatar(); draw(); } });
+$('role').addEventListener('change', () => { if (result) { resetAvatar(); draw(); } });
+for (const id of ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings']) $(id)?.addEventListener('change', draw);
+for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id)?.addEventListener('change', generate);
+
+function saveDocument() {
+  const payload = author?.getDownloadPayload();
+  if (payload) {
+    downloadJson(payload.filename, payload.data, 2);
+    author.markSaved();
+    $('status').textContent = `Downloaded ${payload.filename}.`;
+  } else if (result) downloadJson(`region-${result.brief.type}-${result.brief.seed}.json`, result, 2);
+}
+$('download').addEventListener('click', saveDocument);
+if (editing) addEventListener('beforeunload', event => {
+  if (!author.isDirty()) return;
+  event.preventDefault();
+  event.returnValue = true;
 });
-window.microLabDebug = () => structuredClone({ mode: author.isActive() ? 'author' : 'generate', authored: author.debugState(), result, imported: imported?.id ?? null, buildings: traces, promise, portalRoutes, drawn, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
+window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, portalRoutes, drawn, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
+
+function openEditorDocument(data, bodyProfile) {
+  let reference;
+  if (isAuthoredReference(data)) reference = data;
+  else if (data?.version === 'region-2') reference = importBuiltRegion(data, bodyProfile);
+  else if (data && !data.version && typeof data.type === 'string' && Array.isArray(data.zones)) reference = createAuthoredReference(data);
+  else throw new Error('Choose an authored region, generated region, or region brief JSON.');
+  const errors = authoredReferenceErrors(reference);
+  if (errors.length) throw new Error(errors.join(' '));
+  const compiled = compileAuthoredReference(reference);
+  const state = buildRegionState(compiled.result, compiled.traces);
+  if (author.isDirty() && !confirm('Replace the current region and discard unsaved changes?')) return;
+  keys.clear();
+  avatar = null;
+  fitView();
+  author.enter(reference, compiled, state);
+  resetAvatar();
+  draw();
+}
 $('import').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    if (isAuthoredReference(data)) {
-      const errors = authoredReferenceErrors(data);
-      if (errors.length) throw new Error(errors.join(' '));
-      const compiled = compileAuthoredReference(data);
-      const profile = data.bodyProfile ?? data.brief.bodyProfile ?? 'live';
-      const staged = buildRegionState(compiled.result, compiled.traces);
-      imported = structuredClone(data.brief);
-      importedProfile = profile;
-      keys.clear();
-      avatar = null;
-      fitView();
-      author.enter(data.brief, data, profile, compiled, staged);
-      event.target.value = '';
-      return;
-    }
-    // A brief, or a region result, which is rebuilt from its brief and compared (20.5).
-    if (data.version === 'region-2' || (!data.version && typeof data.type === 'string' && Array.isArray(data.zones))) {
+    if (editing) openEditorDocument(data);
+    else if (isAuthoredReference(data)) sendToEditor({ document: data });
+    // The Lab inspects a region result by rebuilding it from its brief (20.5).
+    else if (data?.version === 'region-2' || (data && !data.version && typeof data.type === 'string' && Array.isArray(data.zones))) {
       const difference = showImported(data.version ? data.brief : data, `Loaded ${file.name}.`) && data.version ? firstDifference(result, data) : null;
       if (difference) $('status').textContent += ` Rebuilt from its brief, it differs from the file at ${difference}.`;
-      event.target.value = ''; return;
-    }
-    throw new Error('The file is neither a brief, a region result, nor an authored reference.');
+    } else throw new Error('Choose an authored region, generated region, or region brief JSON.');
   } catch (error) { $('status').textContent = `Import rejected: ${error.message}`; }
-  event.target.value = '';
+  finally { event.target.value = ''; }
 });
 /** A link's brief, from the Map Lab's drill-down (20.5). */
 async function openLinked() {
@@ -302,7 +333,7 @@ async function openLinked() {
   try { brief = await briefFromFragment(location.hash); } catch (error) { $('status').textContent = `Import rejected: the link's brief can't be read (${error.message}).`; return false; }
   return !!brief && showImported(brief, 'Opened from a link.');
 }
-addEventListener('hashchange', openLinked);
+if (!editing) addEventListener('hashchange', openLinked);
 // Draw in CSS pixels while retaining a full-resolution backing store. This keeps
 // labels, strokes, zoom and pointer projection consistent across display scales.
 function resizePreview() {
@@ -322,4 +353,13 @@ function watchDisplayScale() {
   }, { once: true });
 }
 watchDisplayScale();
-if (!await openLinked()) generate();
+if (editing) {
+  try {
+    const raw = sessionStorage.getItem(transferKey);
+    if (raw) {
+      sessionStorage.removeItem(transferKey);
+      const transfer = JSON.parse(raw);
+      openEditorDocument(transfer.document ?? transfer.result, transfer.bodyProfile);
+    }
+  } catch (error) { $('status').textContent = `Import rejected: ${error.message}`; }
+} else if (!await openLinked()) generate();

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b1c">
+    <title>Last Exit | Region Editor</title>
+    <link rel="stylesheet" href="/micro-lab.css">
+    <link rel="stylesheet" href="/region-editor.css">
+    <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script>
+    <script src="/vendor/sat/SAT.js"></script>
+    <script type="module" src="/micro-lab.js"></script>
+    <link rel="stylesheet" href="/dev/dev-nav.css">
+    <script type="module" src="/dev/dev-nav.js"></script>
+  </head>
+  <body class="region-builder-page region-editor-page" data-region-editor>
+    <main class="lab region-builder region-editor">
+      <header class="builder-heading editor-heading">
+        <div><span class="eyebrow">REGION AUTHORING</span><h1>Region Editor</h1>
+        </div>
+        <a href="/dev/micro">Back to Generator Lab</a>
+      </header>
+      <div class="editor-command-bar">
+        <div class="editor-document"><span class="document-mark">R</span>
+          <div><strong id="author-document-title">Untitled region</strong><small id="author-brief-summary">Empty document</small>
+          </div>
+        </div>
+        <div class="editor-commands">
+          <label class="import-control">Import JSON<input id="import" type="file" accept=".json,application/json"></label>
+          <button id="download" type="button" title="Save region JSON (Ctrl+S)" disabled>Save JSON</button>
+        </div>
+      </div>
+      <section class="editor-workspace" aria-label="Region Editor workspace">
+        <section class="preview-panel editor-preview" aria-label="Region canvas and view controls">
+          <div class="editor-toolbar" role="toolbar" aria-label="Region editing tools">
+            <div class="tool-group">
+              <button type="button" class="tool-button" data-author-tool="select" aria-label="Select and move" title="Select and move (V)">↖</button>
+              <button type="button" class="tool-button" data-author-tool="placeable" aria-label="Placeable" title="Placeable (P)">◇</button>
+              <button type="button" class="tool-button" data-author-tool="polygon" aria-label="Freeform polygon" title="Freeform polygon (G)">⬠</button>
+              <button type="button" class="tool-button" data-author-tool="hand" aria-label="Pan canvas" title="Pan canvas (H)">✥</button>
+            </div>
+            <span class="toolbar-divider"></span>
+            <div class="tool-group">
+              <button id="author-undo" type="button" aria-label="Undo" title="Undo">↶</button>
+              <button id="author-redo" type="button" aria-label="Redo" title="Redo">↷</button>
+            </div>
+            <span class="toolbar-spacer"></span>
+            <label class="snap-control">Snap<select id="author-poly-snap" aria-label="Canvas snap"><option value="cell">Cell</option><option value="half">Half-cell</option><option value="quarter">Quarter-cell</option><option value="free">Free (Alt)</option></select></label>
+            <div class="view-controls" aria-label="Zoom controls">
+              <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+              <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+              <button id="fit-view" type="button">Fit</button><output id="zoom-level">100%</output>
+            </div>
+          </div>
+          <div class="editor-canvas-stage">
+            <div class="canvas-wrap">
+              <div class="preview-surface">
+                <canvas id="preview" width="960" height="620" aria-label="Region editing canvas">
+                </canvas>
+                <div id="author-empty-canvas"><span class="empty-glyph">＋</span><strong>Open a region</strong><span>Open a region or brief JSON file, or send a generated layout from the Generator Lab.</span>
+                  <button class="empty-import" type="button" onclick="document.getElementById('import').click()">Import region</button>
+                </div>
+                <div id="author-context-menu" role="menu" aria-label="Canvas actions" hidden>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="editor-canvas-footer"><span id="author-hint">Select a tool to begin editing.</span><span>Scroll to zoom <i></i> Space + drag to pan</span>
+          </div>
+          <div class="preview-caption"><p id="legend"><span class="legend-loot">●</span> Loot <span class="legend-route">━</span> Clearance route <span class="legend-walker">●</span> Walker <span class="legend-door">■</span> Door</p><p id="walk-note">WASD to walk &middot; Shift-click to move walker</p>
+          </div>
+        </section>
+        <aside class="editor-inspector" aria-label="Object inspector">
+          <div class="inspector-tabs"><strong>Inspector</strong><span id="author-object-count">0 objects</span>
+          </div>
+          <div id="author-panel" class="inspector-content" hidden>
+            <div class="object-list"><h3>Objects</h3>
+              <ul id="author-items" class="author-items">
+              </ul>
+            </div>
+            <div id="author-placeable-controls" class="parameter-group" hidden><h3>Placeable</h3>
+              <label>Kind<select id="author-placeable-id" aria-label="Placeable kind"></select></label>
+              <div id="author-placeable-params" class="author-params">
+              </div>
+              <button id="author-rotate-tool" type="button">Rotate (R)</button>
+            </div>
+            <div id="author-poly-controls" class="parameter-group" hidden><h3>Freeform polygon</h3>
+              <label>Obstacle kind<select id="author-poly-kind" aria-label="Polygon obstacle kind"></select></label>
+              <div class="author-button-row">
+                <button id="author-poly-finish" type="button">Finish polygon</button>
+                <button id="author-poly-cancel" type="button">Cancel</button>
+              </div>
+            </div>
+            <div id="author-empty-inspector" class="empty-inspector"><span class="empty-glyph">⌖</span><strong>No selection</strong><span>Choose an object on the canvas or in the list to inspect its properties.</span>
+            </div>
+            <div id="author-selected-controls" class="parameter-group" hidden><h3 id="author-selected-title">Selected item</h3>
+              <div id="author-selected-placeable" class="author-params" hidden>
+                <div class="dimension-fields">
+                  <label>Cell X<input id="author-sel-cell-x" type="number" step="1"></label>
+                  <label>Cell Y<input id="author-sel-cell-y" type="number" step="1"></label>
+                </div>
+                <div id="author-selected-params" class="author-params">
+                </div>
+                <button id="author-rotate-selected" type="button">Rotate (R)</button>
+              </div>
+              <div id="author-selected-generated" hidden>
+                <div class="dimension-fields generated-position">
+                  <label>World X<input id="author-sel-generated-x" type="number" step="any"></label>
+                  <label>World Y<input id="author-sel-generated-y" type="number" step="any"></label>
+                </div>
+              </div>
+              <div id="author-selected-polygon" class="author-params" hidden>
+                <label>Obstacle kind<select id="author-sel-poly-kind" aria-label="Selected polygon kind"></select></label><p id="author-sel-poly-points" class="author-meta"></p>
+              </div>
+              <label>Item note<textarea id="author-item-note" rows="2" placeholder="Intent note for this item..."></textarea></label>
+              <button id="author-delete-selected" type="button" class="danger">Delete item</button>
+            </div>
+            <div class="parameter-group"><h3>Region</h3>
+              <label>Region notes<textarea id="author-notes" rows="3" placeholder="Intended player experience and layout intent..."></textarea></label>
+              <button id="author-clear" type="button" class="danger">Clear all objects</button>
+            </div>
+          </div>
+          <div class="inspector-blank"><span class="empty-glyph">⌖</span><strong>Nothing to inspect</strong><span>Import a region file to see its objects and notes.</span>
+          </div>
+        </aside>
+      </section>
+      <div class="editor-statusbar"><span><i class="status-dot"></i><span id="status" role="status">Open a region to begin.</span></span>
+        <div class="status-options">
+          <label class="check"><input id="routes" type="checkbox" checked> Routes</label>
+          <label class="check"><input id="roofs" type="checkbox"> Roofs</label>
+          <label class="walk-status">Walk as<select id="role"><option value="contestant">Contestant</option><option value="gladiator">Hunter</option></select></label>
+          <button id="reset" type="button" disabled>Reset walker</button>
+        </div>
+      </div>
+      <details class="editor-diagnostics"><summary>Region checks</summary><p id="scale-note"></p>
+        <dl id="diagnostics">
+        </dl>
+        <ul id="ports">
+        </ul>
+        <ul id="buildings">
+        </ul>
+      </details>
+    </main>
+  </body>
+</html>
