@@ -632,6 +632,12 @@ try {
   await mobile.locator('#equipment-slots button').nth(0).tap();
   await mobile.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   const mobileCanvas = await mobile.locator('#game canvas').boundingBox();
+  // #1594: with a firearm selected the ammo panel shows; no HUD control may cover the canvas centre, where the
+  // player's own avatar is drawn.
+  await mobile.waitForFunction(() => !document.querySelector('#ammo-panel').hidden);
+  const centreHit = await mobile.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[id]')?.id ?? null,
+    { x: mobileCanvas.x + mobileCanvas.width / 2, y: mobileCanvas.y + mobileCanvas.height / 2 });
+  assert.equal(centreHit, 'game', 'mobile HUD leaves the canvas centre clear while the ammo panel shows');
   const dragSourceTouch = await touchSlotCenter(2);
   const worldTouch = { x: mobileCanvas.x + mobileCanvas.width / 2, y: mobileCanvas.y + 220, id: 3 };
   const worldDropHit = await mobile.evaluate(({ x, y }) => {
