@@ -94,6 +94,12 @@ export function authoredRunErrors(run: Record<string, unknown>, label: string, k
     const dx = points[i].x - points[i - 1].x, dy = points[i].y - points[i - 1].y;
     if ((dx === 0) === (dy === 0)) errors.push(`${label} leg ${i} must be horizontal or vertical and non-empty.`);
   }
+  // The limit comes before any per-cell work, so an oversized import is refused at once (review 1469).
+  const length = runLength(points);
+  if (length > LIMITS.run) {
+    errors.push(`${label} is ${length} cells long; the limit is ${LIMITS.run}.`);
+    return errors;
+  }
   // A path that covers one grid edge twice would lay solid wall over its own gaps (review 1468).
   if (!errors.length) {
     const edges = new Set<string>();
@@ -109,8 +115,6 @@ export function authoredRunErrors(run: Record<string, unknown>, label: string, k
       }
     }
   }
-  const length = runLength(points);
-  if (length > LIMITS.run) errors.push(`${label} is ${length} cells long; the limit is ${LIMITS.run}.`);
   if (run.gaps !== undefined) {
     if (!Array.isArray(run.gaps)) errors.push(`${label} gaps must be an array when present.`);
     else {
