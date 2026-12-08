@@ -158,3 +158,14 @@ test('review 1468: appearance cannot overwrite the outline, paths may not overla
   assert.deepEqual(parts[0].shape, { kind: 'rect', x: 2 * cs, y: 2 * cs - 0.125 * cs, w: 4 * cs, h: 0.25 * cs });
   assert.deepEqual(compileAuthoredReference(straight).result.elements.find(e => e.label === 'lot-fence').template.appearance.outlines[0].points.length, 3, 'the drawing keeps the authored vertices');
 });
+
+test('review 1469: an oversized run is refused by its length before any per-cell scan', () => {
+  const huge = depotDoc();
+  huge.runs[0].points = [{ x: 0, y: 0 }, { x: 2 ** 40, y: 0 }];
+  huge.runs[0].gaps = [];
+  huge.runs[0].pieces = [];
+  const started = performance.now();
+  const errors = authoredReferenceErrors(huge);
+  assert.ok(errors.some(e => e.includes('the limit is 512')), errors.join(' '));
+  assert.ok(performance.now() - started < 1000, 'refused without walking a trillion edges');
+});
