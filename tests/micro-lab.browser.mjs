@@ -654,6 +654,8 @@ try {
   await page.locator('#new-region-cancel').click();
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, beforeNewRegion, 'cancel leaves the current region intact');
   await page.locator('#new-region').click();
+  const regionTypes = await page.locator('#new-region-type option').evaluateAll(options => options.map(option => option.value));
+  assert.deepEqual(regionTypes, [...regionTypes].sort(), 'New Region lists types alphabetically');
   await page.locator('#new-region-type').selectOption('ruins');
   await page.locator('#new-region-shape').selectOption('rectangle');
   await page.locator('#new-region-width').fill('12');
@@ -697,6 +699,21 @@ try {
   await page.locator('#import').setInputFiles({ name: 'blank-region.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(blankExport)) });
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened ruins region.');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, blank, 'blank region reopens losslessly');
+
+  const charger = { kind: 'charger', x: 120, y: 120 };
+  const withCharger = { ...blank, coreElements: [charger] };
+  await page.locator('#import').setInputFiles({ name: 'with-charger.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(withCharger)) });
+  const chargerRow = page.locator('#author-items').getByRole('button', { name: 'charger', exact: true });
+  await chargerRow.click();
+  await page.keyboard.press('Control+d');
+  const editorAfterDuplicate = (await page.evaluate(() => window.microLabDebug())).authored;
+  assert.deepEqual(editorAfterDuplicate.reference.coreElements, [charger, { ...charger, x: 140, y: 140 }]);
+  assert.deepEqual(editorAfterDuplicate.selectedIds, [-2], 'Duplicate selects the new core site');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, withCharger);
+  await chargerRow.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.coreElements.length, 2);
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact Region Editor has no horizontal overflow');

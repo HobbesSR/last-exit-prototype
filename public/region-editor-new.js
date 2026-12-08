@@ -16,7 +16,7 @@ export function bindNewRegionDialog(createDocument) {
   let layout;
   let selected = [];
 
-  for (const id of Object.keys(REGION_TYPES)) type.add(new Option(id[0].toUpperCase() + id.slice(1), id));
+  for (const id of Object.keys(REGION_TYPES).sort()) type.add(new Option(id[0].toUpperCase() + id.slice(1), id));
   type.value = 'cover';
   for (const entry of REGION_SHAPES) shape.add(new Option(entry.name, entry.id));
 

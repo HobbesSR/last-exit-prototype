@@ -553,23 +553,26 @@ export function createAuthorController(host) {
     return true;
   }
 
+  function appendCopy({ id, kind, item }, cellOffset, worldOffset) {
+    const lists = { generated: 'elements', loot: 'loot', core: 'coreElements', placeable: 'placeables', polygon: 'polygons' };
+    const list = reference[lists[kind]] ??= [];
+    const copy = structuredClone(item);
+    if (typeof id === 'string') copy.id = nextId(kind);
+    else if (kind === 'loot') delete copy.id;
+    list.push(copy);
+    const position = { generated: copy.element, loot: copy, core: copy }[kind];
+    const delta = kind === 'placeable' ? cellOffset : worldOffset;
+    translate({ kind, item: copy, position }, item, delta, delta);
+    return kind === 'loot' ? list.length : kind === 'core' ? -list.length : copy.id;
+  }
+
   function pasteObjects() {
     if (!clipboard) return false;
     const nextOffset = pasteCount + 1;
-    const lists = { generated: 'elements', loot: 'loot', core: 'coreElements', placeable: 'placeables', polygon: 'polygons' };
     const pasted = edit(() => {
       const ids = new Map();
-      for (const { id, kind, item } of clipboard.items) {
-        const copy = structuredClone(item);
-        const list = reference[lists[kind]] ??= [];
-        if (typeof id === 'string') copy.id = nextId(kind);
-        else if (kind === 'loot') delete copy.id;
-        list.push(copy);
-        const newId = kind === 'loot' ? list.length : kind === 'core' ? -list.length : copy.id;
-        const position = kind === 'generated' ? copy.element : copy;
-        const delta = kind === 'placeable' ? nextOffset : nextOffset * reference.brief.cellSize;
-        translate({ kind, item: copy, position: kind === 'placeable' ? undefined : position }, item, delta, delta);
-        ids.set(id, newId);
+      for (const entry of clipboard.items) {
+        ids.set(entry.id, appendCopy(entry, nextOffset, nextOffset * reference.brief.cellSize));
       }
       setGroups([...(reference.groups ?? []), ...clipboard.groups.map(group => group.map(id => ids.get(id)))]);
       selectedIds = [...ids.values()];
@@ -595,17 +598,10 @@ export function createAuthorController(host) {
 
   function duplicateSelected() {
     const sel = findSelected();
-    if (!sel || sel.kind === 'core') return false;
-    const copy = structuredClone(sel.item);
-    const delta = sel.kind === 'placeable' ? 1 : host.getCellSize() / 2;
-    edit(() => {
-      if (typeof sel.id === 'string') copy.id = nextId(sel.kind);
-      if (sel.kind === 'loot') delete copy.id;
-      sel.list.push(copy);
-      selectedIds = [sel.kind === 'loot' ? sel.list.length : copy.id];
-      translate(findSelected(), sel.item, delta, delta);
+    if (!sel) return false;
+    return edit(() => {
+      selectedIds = [appendCopy(sel, 1, host.getCellSize() / 2)];
     }, `Duplicated ${sel.title}.`);
-    return true;
   }
 
   function rotateTool() {
@@ -714,7 +710,7 @@ export function createAuthorController(host) {
       ...(clipboard ? [['Paste', pasteObjects]] : []),
     ];
     if (!sel) return [...selectionActions, ['Delete selected objects', deleteSelected]];
-    const actions = sel.kind === 'core' ? [] : [['Duplicate', duplicateSelected]];
+    const actions = [['Duplicate', duplicateSelected]];
     if (rotationFor(sel)) {
       actions.unshift(['Rotate', rotateSelected]);
     }
