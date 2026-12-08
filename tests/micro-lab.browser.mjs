@@ -217,6 +217,79 @@ try {
   assert.match(await page.locator('#status').textContent(), /differs from the file at result\.loot/);
   await page.getByLabel('Builder', { exact: true }).selectOption('region:ruins');
   await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'ruins' && window.microLabDebug().imported === null);
+
+  // Author mode: place a placeable, draw a concave L-polygon, walk, export, exit, and reimport losslessly.
+  await page.getByLabel('Region shape', { exact: true }).selectOption('rect');
+  await page.getByLabel('Builder', { exact: true }).selectOption('region:checkpoint');
+  await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'checkpoint');
+  await page.getByRole('button', { name: 'Author mode' }).click();
+  await page.waitForFunction(() => window.microLabDebug().mode === 'author');
+  await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
+
+  const clickWorld = async (wx, wy) => {
+    const { view } = await page.evaluate(() => window.microLabDebug());
+    const box = await page.locator('#preview').boundingBox();
+    await page.locator('#preview').click({
+      position: {
+        x: (view.offset.x + wx * view.scale) * box.width / view.width,
+        y: (view.offset.y + wy * view.scale) * box.height / view.height,
+      },
+    });
+  };
+
+  await page.getByLabel('Author tool').selectOption('placeable');
+  await page.getByLabel('Placeable kind').selectOption('cover-piece');
+  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  await page.waitForFunction(() => window.microLabDebug().authored?.reference.placeables.length === 1);
+  await page.locator('#author-item-note').fill('West flank cover.');
+  await page.locator('#author-rotate-selected').click();
+  await page.waitForFunction(() => window.microLabDebug().authored?.reference.placeables[0]?.params.turned === true);
+
+  await page.getByLabel('Author tool').selectOption('polygon');
+  await page.getByLabel('Polygon obstacle kind').selectOption('ruin-wall');
+  for (const [cx, cy] of [[10, 4], [13, 4], [13, 5], [11, 5], [11, 8], [10, 8]]) {
+    await clickWorld(cx * 40, cy * 40);
+  }
+  await page.getByRole('button', { name: 'Finish polygon' }).click();
+  await page.waitForFunction(() => window.microLabDebug().authored?.reference.polygons.length === 1);
+
+  const authoredSnap = await page.evaluate(() => window.microLabDebug());
+  assert.equal(authoredSnap.authored.reference.version, 'authored-region-1');
+  assert.equal(authoredSnap.authored.reference.polygons[0].points.length, 6, 'raw concave polygon vertices stay un-decomposed');
+  const compiledPoly = authoredSnap.result.elements.find(e => e.label === authoredSnap.authored.reference.polygons[0].id);
+  assert.ok(compiledPoly && compiledPoly.template.parts.length >= 2, 'concave polygon compiles to >= 2 convex parts');
+  assert.ok(authoredSnap.avatar, 'authored region has walker on clear ground');
+
+  const authoredBeforeX = authoredSnap.avatar.x;
+  await page.locator('#preview').focus();
+  await page.keyboard.down('KeyD');
+  await page.waitForFunction(x => window.microLabDebug().avatar.x !== x, authoredBeforeX);
+  await page.keyboard.up('KeyD');
+
+  const authoredDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download JSON' }).click();
+  const authoredFile = await authoredDownload;
+  assert.match(authoredFile.suggestedFilename(), /^authored-checkpoint-\d+\.json$/);
+  const exportedRef = JSON.parse(await readFile(await authoredFile.path(), 'utf8'));
+  assert.equal(exportedRef.version, 'authored-region-1');
+  assert.equal(exportedRef.notes, 'Break sight across center with angled L cover.');
+  assert.equal(exportedRef.placeables.length, 1);
+  assert.equal(exportedRef.placeables[0].note, 'West flank cover.');
+  assert.equal(exportedRef.polygons[0].points.length, 6);
+
+  await page.getByRole('button', { name: 'Exit author' }).click();
+  await page.waitForFunction(() => window.microLabDebug().mode === 'generate');
+
+  await page.locator('#import').setInputFiles({
+    name: 'authored-roundtrip.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(exportedRef)),
+  });
+  await page.waitForFunction(() => window.microLabDebug().mode === 'author');
+  const reimported = await page.evaluate(() => window.microLabDebug());
+  assert.deepEqual(reimported.authored.reference, exportedRef, 'authored-region-1 survives export and reimport losslessly');
+  assert.ok(reimported.avatar, 'reimported authored region is walkable');
+
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact lab has no horizontal overflow');
   assert.equal(errors.length, 0, errors.join('\n'));

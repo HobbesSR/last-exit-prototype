@@ -21,27 +21,75 @@
 
     <div class="builder-actions" aria-label="Region actions">
       <button id="generate" type="button">Generate region</button>
+      <button id="author-mode" type="button" aria-pressed="false">Author mode</button>
       <button id="download" type="button" disabled>Download JSON</button>
       <label class="import-control">Load region JSON<input id="import" type="file" accept=".json,application/json"></label>
     </div>
 
     <section class="workspace builder-workspace" aria-label="Region Builder workspace">
       <section class="controls parameter-panel" aria-label="Generation parameters">
-        <div class="panel-heading"><h2>Parameters</h2><p>Example region</p></div>
-        <div class="parameter-group">
-          <h3>Region</h3>
-          <label>Region type<select id="builder" aria-label="Builder"></select></label>
-          <label>Region shape<select id="region-shape" aria-label="Region shape"><option value="rect">Rectangle</option><option value="l">L shape</option><option value="hole">Courtyard hole</option></select></label>
-          <div class="dimension-fields">
-            <label>Width (cells)<input id="region-width" type="number" min="8" max="48" step="1" value="24"></label>
-            <label>Height (cells)<input id="region-height" type="number" min="8" max="48" step="1" value="18"></label>
+        <div class="panel-heading"><h2 id="panel-title">Parameters</h2><p id="panel-subtitle">Example region</p></div>
+        <div id="generate-panel">
+          <div class="parameter-group">
+            <h3>Region</h3>
+            <label>Region type<select id="builder" aria-label="Builder"></select></label>
+            <label>Region shape<select id="region-shape" aria-label="Region shape"><option value="rect">Rectangle</option><option value="l">L shape</option><option value="hole">Courtyard hole</option></select></label>
+            <div class="dimension-fields">
+              <label>Width (cells)<input id="region-width" type="number" min="8" max="48" step="1" value="24"></label>
+              <label>Height (cells)<input id="region-height" type="number" min="8" max="48" step="1" value="18"></label>
+            </div>
+            <label>Seed<input id="seed" type="number" value="4217" step="1" aria-label="Seed"></label>
           </div>
-          <label>Seed<input id="seed" type="number" value="4217" step="1" aria-label="Seed"></label>
+          <div class="parameter-group">
+            <h3>Contents and ports</h3>
+            <label id="loot-tier-control">Loot tier<input id="loot-tier" type="number" min="1" max="5" value="2"></label>
+            <label class="check"><input id="north-port" type="checkbox"> Contestant north port</label>
+          </div>
         </div>
-        <div class="parameter-group">
-          <h3>Contents and ports</h3>
-          <label id="loot-tier-control">Loot tier<input id="loot-tier" type="number" min="1" max="5" value="2"></label>
-          <label class="check"><input id="north-port" type="checkbox"> Contestant north port</label>
+        <div id="author-panel" hidden>
+          <div class="parameter-group">
+            <h3>Authoring</h3>
+            <p id="author-brief-summary" class="author-meta"></p>
+            <label>Tool<select id="author-tool" aria-label="Author tool"><option value="select">Select / Move</option><option value="placeable">Placeable</option><option value="polygon">Polygon</option></select></label>
+            <label>Region notes<textarea id="author-notes" rows="3" placeholder="Intended player experience and layout intent..."></textarea></label>
+            <button id="author-clear" type="button">Clear items</button>
+          </div>
+          <div id="author-placeable-controls" class="parameter-group" hidden>
+            <h3>Placeable</h3>
+            <label>Kind<select id="author-placeable-id" aria-label="Placeable kind"></select></label>
+            <div id="author-placeable-params" class="author-params"></div>
+            <button id="author-rotate-tool" type="button">Rotate (R)</button>
+          </div>
+          <div id="author-poly-controls" class="parameter-group" hidden>
+            <h3>Freeform polygon</h3>
+            <label>Obstacle kind<select id="author-poly-kind" aria-label="Polygon obstacle kind"></select></label>
+            <label>Snap<select id="author-poly-snap" aria-label="Polygon snap"><option value="cell">Cell</option><option value="half">Half-cell</option><option value="quarter">Quarter-cell</option><option value="free">Free (Alt)</option></select></label>
+            <div class="author-button-row">
+              <button id="author-poly-finish" type="button">Finish polygon</button>
+              <button id="author-poly-cancel" type="button">Cancel</button>
+            </div>
+          </div>
+          <div id="author-selected-controls" class="parameter-group" hidden>
+            <h3 id="author-selected-title">Selected item</h3>
+            <div id="author-selected-placeable" class="author-params" hidden>
+              <div class="dimension-fields">
+                <label>Cell X<input id="author-sel-cell-x" type="number" step="1"></label>
+                <label>Cell Y<input id="author-sel-cell-y" type="number" step="1"></label>
+              </div>
+              <div id="author-selected-params" class="author-params"></div>
+              <button id="author-rotate-selected" type="button">Rotate (R)</button>
+            </div>
+            <div id="author-selected-polygon" class="author-params" hidden>
+              <label>Obstacle kind<select id="author-sel-poly-kind" aria-label="Selected polygon kind"></select></label>
+              <p id="author-sel-poly-points" class="author-meta"></p>
+            </div>
+            <label>Item note<textarea id="author-item-note" rows="2" placeholder="Intent note for this item..."></textarea></label>
+            <button id="author-delete-selected" type="button" class="danger">Delete item</button>
+          </div>
+          <div class="parameter-group">
+            <h3>Placed items</h3>
+            <ul id="author-items" class="author-items"></ul>
+          </div>
         </div>
       </section>
 
