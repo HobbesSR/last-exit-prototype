@@ -382,11 +382,15 @@ try {
   await clickWorld(8 * 40, 8 * 40);
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.at(-1).kind, 'gun-case');
   await page.locator('#author-sel-loot-kind').selectOption('');
+  await page.locator('[data-author-tool=select]').click();
+  const otherLoot = (await page.evaluate(() => window.microLabDebug())).authored.reference.loot.slice(0, -1);
   await page.locator('#author-sel-loot-table').fill('custom-loot');
-  await page.locator('#author-sel-loot-table').press('Tab');
-  const editedLoot = (await page.evaluate(() => window.microLabDebug())).authored.reference.loot.at(-1);
+  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  const lootAfterEdit = (await page.evaluate(() => window.microLabDebug())).authored.reference.loot;
+  const editedLoot = lootAfterEdit.at(-1);
   assert.equal(editedLoot.kind, undefined);
   assert.equal(editedLoot.table, 'custom-loot');
+  assert.deepEqual(lootAfterEdit.slice(0, -1), otherLoot);
   await page.locator('#preview').focus();
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
@@ -430,7 +434,8 @@ try {
   await page.mouse.click(portalScreenX, portalScreenY);
   assert.equal(await page.getByRole('button', { name: 'Delete run' }).isVisible(), true);
   assert.equal(await page.locator('[data-author-tool=select]').getAttribute('aria-pressed'), 'true');
-  await page.keyboard.press('Delete');
+  await page.mouse.click(portalScreenX, portalScreenY, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete run' }).click();
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
   assert.equal(await page.locator('[data-author-tool=select]').getAttribute('aria-pressed'), 'true');
   await page.keyboard.press('Control+z');

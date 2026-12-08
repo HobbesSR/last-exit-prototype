@@ -716,16 +716,24 @@ export function createAuthorController(host) {
   $('author-finish-outline').addEventListener('click', boundary.finishOutline);
   $('author-cancel-outline').addEventListener('click', boundary.cancelOutline);
   $('author-delete-run').addEventListener('click', boundary.deleteSelected);
+  function onSelectedFieldChange(field, change) {
+    let focusedItem;
+    field.addEventListener('focus', () => { focusedItem = findSelected(); });
+    field.addEventListener('change', () => {
+      if (!focusedItem || !entries().some(entry => entry.item === focusedItem.item)) {
+        syncInspector();
+        return;
+      }
+      change(focusedItem);
+    });
+  }
   for (const axis of ['x', 'y']) {
     for (const target of ['cell', 'generated']) {
       const field = $(`author-sel-${target}-${axis}`);
-      let focusedItem = null;
-      field.addEventListener('focus', () => { focusedItem = findSelected(); });
-      field.addEventListener('change', () => {
-        const position = target === 'cell' ? focusedItem?.item.cell : focusedItem?.position;
+      onSelectedFieldChange(field, sel => {
+        const position = target === 'cell' ? sel.item.cell : sel.position;
         const value = field.valueAsNumber;
-        if (!position || !entries().some(entry => entry.item === focusedItem.item)
-          || !(target === 'cell' ? Number.isSafeInteger(value) : Number.isFinite(value))) {
+        if (!position || !(target === 'cell' ? Number.isSafeInteger(value) : Number.isFinite(value))) {
           syncInspector();
           return;
         }
@@ -746,11 +754,11 @@ export function createAuthorController(host) {
       else delete sel.item.kind;
     });
   });
-  $('author-sel-loot-table').addEventListener('change', event => {
-    const sel = findSelected();
+  const lootTable = $('author-sel-loot-table');
+  onSelectedFieldChange(lootTable, sel => {
     if (sel?.kind !== 'loot') return;
-    const table = event.target.value;
-    if (!table.trim()) event.target.value = sel.item.table;
+    const table = lootTable.value;
+    if (!table.trim()) syncInspector();
     else if (sel.item.table !== table) edit(() => { sel.item.table = table; });
   });
   $('author-delete-selected').addEventListener('click', deleteSelected);
@@ -787,9 +795,10 @@ export function createAuthorController(host) {
       }
       const vertex = selectedVertex(point), hit = vertex < 0 ? hitObject(point, world) : findSelected();
       const runs = tool === 'select' ? boundary.runsAt(point) : [];
-      if (!selectedIds.includes(hit?.id)) select(hit?.id ?? null);
+      const keepRun = !hit && runs.some(boundary.isSelectedRun);
+      if (!keepRun && !selectedIds.includes(hit?.id)) select(hit?.id ?? null);
       const edge = vertex < 0 && hit?.kind === 'polygon' ? hitEdge(hit.item.points, point) : null;
-      const runActions = runs.map(run => [
+      const runActions = runs.map(run => keepRun && boundary.isSelectedRun(run) ? ['Delete run', boundary.deleteSelected] : [
         `Select ${run.label}${runs.some(other => other !== run && other.field === run.field) ? ` ${run.name}` : ''}`,
         () => selectBoundaryRun(run),
       ]);

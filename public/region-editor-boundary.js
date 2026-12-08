@@ -179,6 +179,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
     isDrafting() { return outline.length > 0 || drag !== null; },
     outlineSize: () => outline.length,
     selectedRunLabel: () => runTypes.find(({ field }) => field === selected?.field)?.label,
+    isSelectedRun: ({ field, index }) => selected?.field === field && selected.index === index,
     selectRun,
     clearSelection,
     runsAt(point) {
