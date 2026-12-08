@@ -9,6 +9,7 @@ import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/contai
 import { CONTAINER_FOOTPRINTS } from '../map/kernel/contract.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
+import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { chainBrief, chainFixtures } from './helpers/chain-briefs.js';
 import { checkBrief } from './helpers/builder-contract.js';
 import { cellsOf } from './helpers/cells.js';
@@ -116,7 +117,8 @@ test('liveMapFromBuilt emits containers and resolves naked points, including amm
     parameters: extra, coreElements,
   }));
   const regions = [
-    make('arr', 'arrival', 0, 0, 10, 10, { spawn: 2 }),
+    // A room asks arrival for one starter tool site per catalogue tool (#1679).
+    make('arr', 'arrival', 0, 0, 10, 10, { spawn: 2 }, { starterTools: itemCatalogue(defaultContent()).filter(item => item.kind === 'tool').length }),
     make('dep', 'departure', 10, 0, 12, 10, { exit: 3, 'hunter-spawn': 1 }),
     make('chg', 'charging', 22, 0, 8, 10, { charger: 1 }),
     make('hut', 'hut', 30, 0, 12, 10, undefined),

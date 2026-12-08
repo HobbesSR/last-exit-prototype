@@ -103,8 +103,8 @@ test('JSON map transfer keeps the mask and both roles can move from authored sta
   }
 });
 
-// The owning-region invariant (#1659): live.ts places nothing of its own, so every item names the region
-// whose site it lies on, and lies in that region's cells.
+// The owning-region invariant (#1659): live.ts places nothing of its own, so every item and container lies on a
+// site its owning region emitted, in that region's cells. An item names its region; a container keeps its site's id.
 test('each live site and item keeps its own source region and place', () => {
   const map = live(), built = liveBuilt();
   const { origin } = builtMapFrame(built), regions = new Map(built.regions.map(region => [region.brief.id, region]));
@@ -126,6 +126,13 @@ test('each live site and item keeps its own source region and place', () => {
     assert.ok(source, `${item.id} at ${item.x},${item.y} is a ${item.kind === 'tool' ? 'starter tool' : 'loot'} site of ${item.nodeId}`);
   }
   assert.ok(map.items.some(item => item.kind !== 'tool'), 'region loot is retained');
+  assert.ok(map.containers.length > 0, 'region containers are retained');
+  for (const container of map.containers) {
+    const owners = built.regions.filter(region => region.loot.some(spot => spot.kind === container.kind && world(spot) === `${container.x},${container.y}`
+      && (spot.id === undefined || spot.id === container.id)));
+    assert.equal(owners.length, 1, `${container.id} at ${container.x},${container.y} is one region's ${container.kind} site`);
+    assert.ok(inCells(owners[0], container), `${container.id} lies in ${owners[0].brief.id}'s cells`);
+  }
   assert.equal(map.items.filter(item => item.kind === 'tool').length,
     built.regions.flatMap(region => region.coreElements).filter(site => site.kind === 'starter-tool').length, 'every starter tool site holds a tool');
 });
