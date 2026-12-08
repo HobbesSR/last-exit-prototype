@@ -7,8 +7,10 @@ import {
   compileAuthoredReference,
   createAuthoredReference,
   isAuthoredReference,
+  importBuiltRegion,
   rotatePlaceableParams,
 } from '../map/micro/authored-reference.ts';
+import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { buildPlaceable, PLACEABLES } from '../map/micro/placeables/index.ts';
 import { createAccessMask, elementShapes, findRegionRoute, portalStands, validatePortalReach } from '../map/micro/sdk.ts';
@@ -17,6 +19,27 @@ import { builtMapCollision } from '../map/micro/adapter.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { bounds, outline, polygon, rect, transform } from '../shared/shape.ts';
 import { construct } from '../shared/shape-construction.ts';
+
+test('generated regions import as independent editable elements and compile losslessly', () => {
+  const result = buildRegion(regionExample({ type: 'checkpoint', shape: 'neck', width: 20, height: 14, seed: 42 }));
+  const doc = importBuiltRegion(result, 'cell');
+  assert.equal(doc.bodyProfile, 'cell');
+  assert.deepEqual(authoredReferenceErrors(doc), []);
+  const restored = JSON.parse(JSON.stringify(doc));
+  const compiled = compileAuthoredReference(restored).result;
+  assert.deepEqual(compiled.elements, result.elements);
+  assert.deepEqual(compiled.loot, result.loot);
+  assert.deepEqual(compiled.coreElements, result.coreElements);
+  assert.deepEqual(compiled.brief, result.brief);
+  assert.equal(new Set(doc.elements.map(item => item.id)).size, result.elements.length);
+  if (doc.elements.length) {
+    doc.elements[0].element.x += 10;
+    assert.notEqual(doc.elements[0].element.x, result.elements[0].x);
+    assert.equal(compileAuthoredReference(doc).result.elements[0].x, result.elements[0].x + 10);
+    doc.elements[0].id = '';
+    assert.ok(authoredReferenceErrors(doc).some(error => error.includes('id must be')));
+  }
+});
 
 test('createAuthoredReference preserves brief, bodyProfile, notes, placeables, and raw polygon vertices across JSON round-trip', () => {
   const brief = regionExample({ type: 'checkpoint', shape: 'neck', width: 20, height: 14, seed: 42 });

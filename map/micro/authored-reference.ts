@@ -45,6 +45,13 @@ export interface AuthoredPolygon {
   note?: string;
 }
 
+/** An imported element retains its complete template and independent editor identity. */
+export interface AuthoredElement {
+  id: string;
+  element: RegionElement;
+  note?: string;
+}
+
 /** Editable region reference document that compiles to `region-2` without discarding authoring structure. */
 export interface AuthoredRegionReference {
   version: typeof AUTHORED_REFERENCE_VERSION;
@@ -53,6 +60,7 @@ export interface AuthoredRegionReference {
   notes: string;
   placeables: AuthoredPlaceable[];
   polygons: AuthoredPolygon[];
+  elements?: AuthoredElement[];
   loot?: LootSite[];
   coreElements?: CoreElementSite[];
 }
@@ -73,6 +81,19 @@ export function createAuthoredReference(brief: RegionBrief, notes = '', bodyProf
     notes,
     placeables: [],
     polygons: [],
+  };
+}
+
+/** Import a built region without rebuilding or flattening its generated templates. */
+export function importBuiltRegion(result: BuiltRegion, bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
+  return {
+    ...createAuthoredReference(result.brief, '', bodyProfile),
+    elements: result.elements.map((element, index) => ({
+      id: `element-${index + 1}`,
+      element: structuredClone(element),
+    })),
+    loot: structuredClone(result.loot),
+    coreElements: structuredClone(result.coreElements),
   };
 }
 
@@ -163,6 +184,48 @@ export function authoredReferenceErrors(doc: unknown): string[] {
     });
   }
 
+  if (record.elements !== undefined) {
+    if (!Array.isArray(record.elements)) {
+      errors.push('Authored reference elements must be an array when present.');
+    } else {
+      record.elements.forEach((entry, index) => {
+        const label = `Element[${index}]`;
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+          errors.push(`${label} must be an object.`);
+          return;
+        }
+        const item = entry as Record<string, unknown>;
+        registerId(item.id, label);
+        if (item.note !== undefined && typeof item.note !== 'string') errors.push(`${label} note must be a string.`);
+        const element = item.element as RegionElement | undefined;
+        if (!element || typeof element !== 'object' || typeof element.label !== 'string'
+          || !isFinitePoint(element) || !element.template || typeof element.template !== 'object'
+          || !Number.isFinite(element.template.w) || !Number.isFinite(element.template.h)
+          || !Array.isArray(element.template.parts)) {
+          errors.push(`${label} must contain an element with a label, finite position, and template.`);
+          return;
+        }
+        for (const part of element.template.parts) {
+          if (!part || typeof part !== 'object') {
+            errors.push(`${label} has an invalid part.`);
+          } else if (part.part === 'obstacle') {
+            const shape = part.shape;
+            if (!shape || typeof shape !== 'object' || (shape.kind === 'polygon' && (!Array.isArray(shape.points) || !shape.points.every(isFinitePoint)))
+              || !validShape(shape) || !AUTHORED_OBSTACLE_KINDS.includes(part.kind)) {
+              errors.push(`${label} has an invalid obstacle.`);
+            }
+          } else if (part.part === 'gate' || part.part === 'reserve') {
+            if (!isFinitePoint(part) || !Number.isFinite(part.w) || !Number.isFinite(part.h)) errors.push(`${label} has an invalid ${part.part}.`);
+          } else if (part.part === 'spot') {
+            if (!isFinitePoint(part)) errors.push(`${label} has an invalid spot.`);
+          } else {
+            errors.push(`${label} has an invalid part kind.`);
+          }
+        }
+      });
+    }
+  }
+
   if (record.loot !== undefined) {
     if (!Array.isArray(record.loot)) {
       errors.push('Authored reference loot must be an array when present.');
@@ -211,7 +274,7 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
   if (bErrors.length) throw new Error(`Invalid brief: ${bErrors.join(' ')}`);
 
   const cellSize = doc.brief.cellSize;
-  const elements: RegionElement[] = [];
+  const elements: RegionElement[] = structuredClone((doc.elements ?? []).map(item => item.element));
   const warnings: string[] = [];
   const traces: BuildingTrace[] = [];
 
