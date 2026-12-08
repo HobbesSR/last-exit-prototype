@@ -458,3 +458,22 @@ a builder change never recaptures them. The sweep's `macro-*` entries pin seeds 
 there is the usual sign; it is not a witness for seeds 3 to 5. `node tools/large-briefs.mjs
 --check` is: it reselects from all ten and exits 1 when the stored briefs differ (about 90 s).
 Run it in any content change that moves macro.
+
+## Authored checkpoint references (#1683)
+
+`authored-checkpoint-neck.json` and `authored-checkpoint-hole.json` are two contrasting editable
+`authored-region-1` references for the `checkpoint` region type (`24 × 18`, `cellSize: 40`,
+`bodyProfile: "cell"`), authored for the example-driven builder prototype (#1670, #1683):
+
+- `authored-checkpoint-neck.json` — two-portal `neck` brief (`hunter-west`, `hunter-east`) with
+  a see-through `window` fence crossing the central throat, a single 3-cell controlled gate, a
+  `4 × 4` `house` guard post watching down the throat, approach `cover-piece` obstacles, and two
+  staggered `ruin-wall` gate baffles screening straight horizontal fire across the gate.
+- `authored-checkpoint-hole.json` — three-portal `hole` brief (`hunter-west`, `hunter-east`,
+  `contestant-north`) anchoring a `wall-run` seal above the interior hole, a `window` fence with
+  one 3-cell gate below it, a `4 × 4` `house` guard post overlooking the east gate lane, approach
+  `cover-piece` obstacles, and an angled `ruin-wall` gate deflector.
+
+`tests/micro-authored-reference.test.js` and `tests/micro-lab.browser.mjs` verify schema validity,
+`validatePortalReach`, sealed-gate no-bypass checks, contestant and hunter walkability, and lossless
+export/reimport in `/dev/micro`.

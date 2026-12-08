@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   AUTHORED_REFERENCE_VERSION,
   authoredReferenceErrors,
@@ -10,10 +11,11 @@ import {
 } from '../map/micro/authored-reference.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { buildPlaceable, PLACEABLES } from '../map/micro/placeables/index.ts';
-import { elementShapes, validatePortalReach } from '../map/micro/sdk.ts';
+import { createAccessMask, elementShapes, findRegionRoute, portalStands, validatePortalReach } from '../map/micro/sdk.ts';
+import { microMetrics } from '../map/micro/metrics.ts';
 import { builtMapCollision } from '../map/micro/adapter.ts';
 import { canOccupy } from '../shared/movement.ts';
-import { bounds, outline, polygon, transform } from '../shared/shape.ts';
+import { bounds, outline, polygon, rect, transform } from '../shared/shape.ts';
 import { construct } from '../shared/shape-construction.ts';
 
 test('createAuthoredReference preserves brief, bodyProfile, notes, placeables, and raw polygon vertices across JSON round-trip', () => {
@@ -296,4 +298,79 @@ test('rotatePlaceableParams rotates built obstacle geometry 90 degrees clockwise
   assert.equal(rotatePlaceableParams(PLACEABLES['cover-piece'], { piece: 'crate', turned: false, length: 0.5, offset: 0.5 }), null);
   assert.equal(rotatePlaceableParams(PLACEABLES['checkpoint-barrier'], { w: 2, h: 2 }), null);
   assert.equal(rotatePlaceableParams(PLACEABLES['hall-pillar'], {}), null);
+});
+
+test('committed checkpoint authored references are valid, lossless, sealed against bypass, and walkable as contestant and hunter', () => {
+  const cases = [
+    {
+      file: new URL('./fixtures/authored-checkpoint-neck.json', import.meta.url),
+      gatePlug: rect(470, 300, 20, 120),
+      postInterior: { x: 20 * 40, y: 7 * 40 },
+      sealedGroups: [['hunter-west'], ['hunter-east']],
+    },
+    {
+      file: new URL('./fixtures/authored-checkpoint-hole.json', import.meta.url),
+      gatePlug: rect(540, 400, 20, 120),
+      postInterior: { x: 18 * 40, y: 14 * 40 },
+      sealedGroups: [['hunter-west', 'contestant-north'], ['hunter-east']],
+    },
+  ];
+
+  for (const { file, gatePlug, postInterior, sealedGroups } of cases) {
+    const raw = readFileSync(file, 'utf8');
+    const doc = JSON.parse(raw);
+    assert.equal(isAuthoredReference(doc), true);
+    assert.deepEqual(authoredReferenceErrors(doc), []);
+    assert.ok(doc.notes.trim().length > 0, 'region-level intent note is present');
+    assert.ok(doc.placeables.length >= 2 && doc.placeables.every(p => p.note && p.note.trim().length > 0), 'placeables carry intent notes');
+    assert.ok(doc.polygons.length >= 2 && doc.polygons.every(p => p.note && p.note.trim().length > 0), 'polygons carry intent notes');
+    assert.deepEqual(JSON.parse(JSON.stringify(doc)), doc);
+
+    const compiled = compileAuthoredReference(doc);
+    assert.deepEqual(compiled.warnings, []);
+    const blockers = compiled.result.elements.flatMap(e => elementShapes(e));
+    const reach = validatePortalReach({ ...compiled.result.brief, blockers }, { search: 'thorough' });
+    assert.equal(reach.valid, true, reach.errors.join(' '));
+
+    const sealedBlockers = [...blockers, gatePlug];
+    const sealed = validatePortalReach({ ...compiled.result.brief, blockers: sealedBlockers }, { search: 'thorough' });
+    assert.equal(sealed.valid, false, 'sealing the single controlled gate disconnects opposite portals');
+
+    const mask = createAccessMask(compiled.result.brief);
+    const stands = portalStands(compiled.result.brief);
+    const standById = new Map(stands.map(s => [s.portal.id, s.points[0]]));
+    const metrics = microMetrics({ cellSize: compiled.result.brief.cellSize, bodyProfile: doc.bodyProfile ?? 'cell' });
+    const collision = builtMapCollision({ cellSize: compiled.result.brief.cellSize, regions: [compiled.result], pairs: [] });
+
+    for (const [role, radius] of [['contestant', metrics.clearance.contestant], ['hunter', metrics.clearance.hunter]]) {
+      const origin = stands[0].points[0];
+      for (const stand of stands.slice(1)) {
+        assert.ok(findRegionRoute(mask, blockers, origin, stand.points[0], radius), `${role} reaches ${stand.portal.id}`);
+      }
+      assert.equal(canOccupy(collision, postInterior.x, postInterior.y, radius), true, `${role} fits inside guard post`);
+
+      for (let i = 0; i < sealedGroups.length; i++) {
+        const group = sealedGroups[i];
+        const anchor = standById.get(group[0]);
+        for (const peerId of group.slice(1)) {
+          assert.ok(findRegionRoute(mask, sealedBlockers, anchor, standById.get(peerId), radius), `${role} keeps same-side route ${group[0]} -> ${peerId} when gate is sealed`);
+        }
+        for (let j = i + 1; j < sealedGroups.length; j++) {
+          for (const otherId of sealedGroups[j]) {
+            assert.equal(findRegionRoute(mask, sealedBlockers, anchor, standById.get(otherId), radius), null, `${role} cannot bypass sealed gate from ${group[0]} to ${otherId}`);
+          }
+        }
+      }
+    }
+  }
+
+  // Verify neck's staggered baffles block straight horizontal fire across the entire gate opening (y=300..420).
+  const neckDoc = JSON.parse(readFileSync(cases[0].file, 'utf8'));
+  const neckBaffles = neckDoc.polygons.filter(p => p.kind === 'ruin-wall').map(p => ({
+    minY: Math.min(...p.points.map(pt => pt.y)),
+    maxY: Math.max(...p.points.map(pt => pt.y)),
+  }));
+  for (let y = 300; y <= 420; y += 5) {
+    assert.ok(neckBaffles.some(b => y >= b.minY && y <= b.maxY), `horizontal sightline y=${y} hits a throat baffle`);
+  }
 });
