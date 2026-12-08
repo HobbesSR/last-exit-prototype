@@ -117,8 +117,9 @@ export function createAuthorController(host) {
     getBrief: () => reference?.brief,
     updateBrief: (brief, status) => edit(() => { reference.brief = brief; }, status),
     project: host.project,
-    draw: host.draw,
+    draw: () => { syncBoundaryControls(); host.draw(); },
     setStatus: host.setStatus,
+    canvas,
   });
   let toolPlaceableId = defaultPlaceable;
   let toolParams = structuredClone(PLACEABLES[defaultPlaceable].examples[0]);
@@ -170,6 +171,7 @@ export function createAuthorController(host) {
     to.push(snapshot());
     ({ reference, selectedIds } = from.pop());
     boundary.reset();
+    syncBoundaryControls();
     $('author-notes').value = reference.notes;
     compileAndRender(message);
     syncHistory();
@@ -285,7 +287,19 @@ export function createAuthorController(host) {
         () => { lootKind = kind; })));
   }
 
+  function syncBoundaryControls() {
+    $('author-boundary-controls').hidden = !reference || !boundaryTools.has(tool);
+    $('author-outline-actions').hidden = tool !== 'outline';
+    $('author-finish-outline').disabled = boundary.outlineSize() < 3;
+    $('author-cancel-outline').disabled = !boundary.outlineSize();
+    $('author-delete-run').hidden = !['portal', 'hint', 'passable'].includes(tool);
+    $('author-delete-run').disabled = !boundary.hasSelectedRun();
+    const help = $('author-boundary-help');
+    if (boundaryTools.has(tool) && help.textContent !== toolHints[tool]) help.textContent = toolHints[tool];
+  }
+
   function syncToolUI() {
+    syncBoundaryControls();
     for (const button of toolButtons) {
       button.disabled = !reference;
       button.setAttribute('aria-pressed', String(button.dataset.authorTool === tool));
@@ -318,7 +332,7 @@ export function createAuthorController(host) {
     }
   }
 
-  function syncInspector() {
+  function syncInspector(selectionOnly = false) {
     const sel = findSelected();
     $('author-selected-controls').hidden = !selectedIds.length;
     $('author-empty-inspector').hidden = !!selectedIds.length || boundaryTools.has(tool);
@@ -327,6 +341,7 @@ export function createAuthorController(host) {
     $('author-item-note').closest('label').hidden = !sel || (!!sel.position && sel.kind !== 'generated');
     $('author-selected-placeable').hidden = sel?.kind !== 'placeable';
     $('author-selected-polygon').hidden = sel?.kind !== 'polygon';
+    $('author-selected-loot').hidden = sel?.kind !== 'loot';
     $('author-selected-generated').hidden = !sel?.position;
     $('author-rotate-selected').disabled = !rotationFor(sel);
     if (sel) {
@@ -350,12 +365,25 @@ export function createAuthorController(host) {
       } else {
         $('author-sel-generated-x').value = String(sel.position.x);
         $('author-sel-generated-y').value = String(sel.position.y);
+        if (sel.kind === 'loot') {
+          $('author-sel-loot-kind').value = sel.item.kind ?? '';
+          $('author-sel-loot-table').value = sel.item.table;
+        }
       }
     }
 
     const list = $('author-items');
     const objects = entries().reverse();
     $('author-object-count').textContent = `${objects.length} ${objects.length === 1 ? 'object' : 'objects'}`;
+    if (selectionOnly) {
+      for (const [index, entry] of objects.entries()) {
+        const button = list.children[index]?.querySelector('button');
+        if (selectedIds.includes(entry.id)) button?.setAttribute('aria-current', 'true');
+        else button?.removeAttribute('aria-current');
+      }
+      if (sel) list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', container: 'nearest' });
+      return;
+    }
     if (!objects.length) {
       const empty = document.createElement('li');
       empty.className = 'author-meta';
@@ -400,7 +428,7 @@ export function createAuthorController(host) {
   function setSelection(ids) {
     if (ids.length === selectedIds.length && ids.every(id => selectedIds.includes(id))) return;
     selectedIds = ids;
-    syncInspector();
+    syncInspector(true);
     host.draw();
   }
 
@@ -440,7 +468,7 @@ export function createAuthorController(host) {
     tool = nextTool;
     if (boundaryTools.has(tool)) selectedIds = [];
     boundary.setTool(boundaryTools.has(tool) ? tool : null);
-    syncInspector();
+    syncInspector(true);
     hoverWorld = null;
     syncToolUI();
     host.draw();
@@ -675,6 +703,9 @@ export function createAuthorController(host) {
   $('author-poly-snap').addEventListener('change', host.draw);
   $('author-poly-finish').addEventListener('click', commitPolygon);
   $('author-poly-cancel').addEventListener('click', cancelPolygon);
+  $('author-finish-outline').addEventListener('click', boundary.finishOutline);
+  $('author-cancel-outline').addEventListener('click', boundary.cancelOutline);
+  $('author-delete-run').addEventListener('click', boundary.deleteSelected);
   for (const axis of ['x', 'y']) {
     for (const target of ['cell', 'generated']) {
       const field = $(`author-sel-${target}-${axis}`);
@@ -696,6 +727,21 @@ export function createAuthorController(host) {
   $('author-sel-poly-kind').addEventListener('change', event => {
     const sel = findSelected();
     if (sel?.kind === 'polygon') edit(() => { sel.item.kind = event.target.value; });
+  });
+  $('author-sel-loot-kind').addEventListener('change', event => {
+    const sel = findSelected();
+    if (sel?.kind !== 'loot') return;
+    edit(() => {
+      if (event.target.value) sel.item.kind = event.target.value;
+      else delete sel.item.kind;
+    });
+  });
+  $('author-sel-loot-table').addEventListener('change', event => {
+    const sel = findSelected();
+    if (sel?.kind !== 'loot') return;
+    const table = event.target.value;
+    if (!table.trim()) event.target.value = sel.item.table;
+    else if (sel.item.table !== table) edit(() => { sel.item.table = table; });
   });
   $('author-delete-selected').addEventListener('click', deleteSelected);
   syncToolUI();

@@ -99,6 +99,14 @@
                 <button id="author-poly-cancel" type="button">Cancel</button>
               </div>
             </div>
+            <div id="author-boundary-controls" class="parameter-group" hidden><h3>Region geometry</h3>
+              <p id="author-boundary-help" class="author-meta"></p>
+              <div id="author-outline-actions" class="author-button-row" hidden>
+                <button id="author-finish-outline" type="button">Finish outline</button>
+                <button id="author-cancel-outline" type="button">Cancel outline</button>
+              </div>
+              <button id="author-delete-run" type="button" class="danger" hidden>Delete run</button>
+            </div>
             <div id="author-empty-inspector" class="empty-inspector"><span class="empty-glyph">⌖</span><strong>No selection</strong><span>Choose an object on the canvas or in the list to inspect its properties.</span>
             </div>
             <div id="author-selected-controls" class="parameter-group" hidden><h3 id="author-selected-title">Selected item</h3>
@@ -115,6 +123,10 @@
                   <label>World X<input id="author-sel-generated-x" type="number" step="any"></label>
                   <label>World Y<input id="author-sel-generated-y" type="number" step="any"></label>
                 </div>
+              </div>
+              <div id="author-selected-loot" class="author-params" hidden>
+                <label>Loot type<select id="author-sel-loot-kind"><option value="">Loose loot</option><option value="gun-case">Gun case</option><option value="starred-case">Starred case</option><option value="ammo-canister">Ammo canister</option></select></label>
+                <label>Loot table<input id="author-sel-loot-table" type="text"></label>
               </div>
               <div id="author-selected-polygon" class="author-params" hidden>
                 <label>Obstacle kind<select id="author-sel-poly-kind" aria-label="Selected polygon kind"></select></label><p id="author-sel-poly-points" class="author-meta"></p>

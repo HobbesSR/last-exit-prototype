@@ -92,6 +92,19 @@ export function rotateRegionElement(element, quarterTurns = 1, cellSize = 40) {
       if (roof.cells) next.cells = roof.cells.map(gridCell);
       if (roof.thresholds) next.thresholds = roof.thresholds.map(gridCell);
       if (roof.bounds) next.bounds = box(roof.bounds.x, roof.bounds.y, roof.bounds.w, roof.bounds.h);
+      if (roof.appearance) {
+        const bounds = roof.bounds ?? { x: 0, y: 0, w, h };
+        const rotatedBounds = box(bounds.x, bounds.y, bounds.w, bounds.h);
+        const localPoint = (x, y) => {
+          const result = point(bounds.x + x, bounds.y + y);
+          return { x: result.x - rotatedBounds.x, y: result.y - rotatedBounds.y };
+        };
+        const localBox = (x, y, bw, bh) => {
+          const result = box(bounds.x + x, bounds.y + y, bw, bh);
+          return { ...result, x: result.x - rotatedBounds.x, y: result.y - rotatedBounds.y };
+        };
+        next.appearance = rotateAppearance({ building: roof.appearance }, localBox, localPoint, turns).building;
+      }
       if (roof.origin || rotatedOrigin.x || rotatedOrigin.y) next.origin = rotatedOrigin;
       return next;
     });

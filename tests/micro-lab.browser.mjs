@@ -5,6 +5,7 @@ import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js'
 import { briefFragment } from '../map/micro/brief-link.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
+import { applyClearConstraints, withClearMargins } from '../map/kernel/margins.ts';
 
 await mkdir('test-results', { recursive: true });
 const { base, browser, close } = await serveDevWithBrowser();
@@ -380,6 +381,15 @@ try {
   const lootBefore = (await page.evaluate(() => window.microLabDebug())).authored.reference.loot.length;
   await clickWorld(8 * 40, 8 * 40);
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.at(-1).kind, 'gun-case');
+  await page.locator('#author-sel-loot-kind').selectOption('');
+  await page.locator('#author-sel-loot-table').fill('custom-loot');
+  await page.locator('#author-sel-loot-table').press('Tab');
+  const editedLoot = (await page.evaluate(() => window.microLabDebug())).authored.reference.loot.at(-1);
+  assert.equal(editedLoot.kind, undefined);
+  assert.equal(editedLoot.table, 'custom-loot');
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.length, lootBefore);
 
@@ -405,6 +415,12 @@ try {
   await page.mouse.up();
   const addedPortal = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals.at(-1);
   assert.deepEqual(addedPortal, { axis: 'h', x: portalX, y: topY, length: 3, id: 'portal-1' });
+  const [portalScreenX, portalScreenY] = position({ x: (portalX + 0.5) * 40, y: topY * 40 });
+  await page.mouse.move(portalScreenX, portalScreenY);
+  await page.mouse.down();
+  await page.mouse.move(portalScreenX + 1, portalScreenY);
+  await page.mouse.up();
+  assert.match(await page.locator('#status').textContent(), /Selected run/);
   await page.keyboard.press('Delete');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
 
@@ -423,7 +439,9 @@ try {
   await page.mouse.down();
   for (const [x, y] of corners.slice(1)) await page.mouse.move(...position({ x: x * 40, y: y * 40 }));
   await page.mouse.up();
-  await page.keyboard.press('Enter');
+  await page.locator('[data-author-tool=outline]').press('Enter');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length, boundaryBrief.cells.length);
+  await page.getByRole('button', { name: 'Finish outline' }).click();
   const cellKeys = cells => cells.map(({ x, y }) => `${x},${y}`).sort();
   assert.deepEqual(cellKeys((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells),
     cellKeys([...boundaryBrief.cells, { x: extensionX, y: maxY }]));
@@ -502,6 +520,33 @@ try {
 
     await page.screenshot({ path: `test-results/micro-lab-authored-${name}.png` });
   }
+
+  // Explicit imported margins must release removed portal clearance and keep independent clearance.
+  const marginRef = structuredClone(exportedRef);
+  const { cells, portals, internalGuaranteed } = marginRef.brief;
+  const local = withClearMargins({ cells, portals, internalGuaranteed });
+  const inherited = local.fillCells.find(cell => cell.x === 8 && cell.y === 8);
+  assert.ok(inherited, 'fixture has an independent interior clear cell');
+  marginRef.brief.id = 'explicit-editor-margins';
+  Object.assign(marginRef.brief, applyClearConstraints(cells, local.clearCells, [inherited]));
+  await page.locator('#import').setInputFiles({
+    name: 'explicit-margins.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(marginRef)),
+  });
+  await page.waitForFunction(() => window.microLabDebug().authored.reference.brief.id === 'explicit-editor-margins');
+  await page.locator('[data-author-tool=portal]').click();
+  const [removed, ...remaining] = portals;
+  const horizontal = removed.axis === 'h';
+  await clickWorld((removed.x + (horizontal ? 0.5 : 0)) * 40, (removed.y + (horizontal ? 0 : 0.5)) * 40);
+  await page.getByRole('button', { name: 'Delete run' }).click();
+  const resultMargins = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief;
+  const remainingLocal = withClearMargins({ cells, portals: remaining, internalGuaranteed });
+  const expectedMargins = applyClearConstraints(cells, remainingLocal.clearCells, [inherited]);
+  assert.ok(expectedMargins.fillCells.length > marginRef.brief.fillCells.length);
+  assert.deepEqual(resultMargins.portals, remaining);
+  assert.deepEqual(resultMargins.fillCells, expectedMargins.fillCells);
+  assert.deepEqual(resultMargins.clearCells, expectedMargins.clearCells);
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact Region Editor has no horizontal overflow');

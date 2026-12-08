@@ -1,6 +1,6 @@
-﻿import { briefShapeErrors } from '/map/micro/brief-validation.ts';
+import { briefShapeErrors } from '/map/micro/brief-validation.ts';
 import { LIMITS, checkedMargins, checkedRegionCells } from '/map/micro/limits.ts';
-import { applyClearConstraints, clearFootprint } from '/map/kernel/margins.ts';
+import { applyClearConstraints, withClearMargins } from '/map/kernel/margins.ts';
 import { MIN_PORTAL_LENGTH } from '/map/kernel/scale.ts';
 
 const key = ({ x, y }) => `${x},${y}`;
@@ -41,16 +41,19 @@ function runBetween(brief, start, world, internal) {
     y: start.axis === 'v' ? Math.min(origin, last) : start.y, length: Math.abs(last - origin) + 1 };
 }
 
+function localMargins({ cells, portals, internalGuaranteed }) {
+  return withClearMargins({ cells, portals, internalGuaranteed }).clearCells;
+}
+
 function rebuildConstraints(brief, previous) {
   if (previous.fillCells === undefined && previous.clearCells === undefined) return;
+  // Imported briefs carry the union of local margins and inherited clearance.
+  // Keep inherited cells outside the old local footprint, then derive the new footprint.
+  const oldLocal = new Set(localMargins(previous).map(key));
   const oldFill = previous.fillCells && new Set(previous.fillCells.map(key));
-  const inherited = [...(previous.clearCells ?? []), ...(oldFill ? previous.cells.filter(c => !oldFill.has(key(c))) : [])];
-  const playable = [...brief.cells];
-  for (const portal of brief.portals) for (let i = 0; i < portal.length; i++) {
-    if (portal.axis === 'h') playable.push({ x: portal.x + i, y: portal.y - 1 }, { x: portal.x + i, y: portal.y });
-    else playable.push({ x: portal.x - 1, y: portal.y + i }, { x: portal.x, y: portal.y + i });
-  }
-  Object.assign(brief, applyClearConstraints(brief.cells, clearFootprint([...brief.portals, ...(brief.internalGuaranteed ?? [])], playable), inherited));
+  const inherited = [...(previous.clearCells ?? []), ...(oldFill ? previous.cells.filter(c => !oldFill.has(key(c))) : [])]
+    .filter(c => !oldLocal.has(key(c)));
+  Object.assign(brief, applyClearConstraints(brief.cells, localMargins(brief), inherited));
 }
 
 function validInternal(brief) {
@@ -59,9 +62,10 @@ function validInternal(brief) {
     side(owned, run.axis, run.x + (run.axis === 'h' ? i : 0), run.y + (run.axis === 'v' ? i : 0)) === 2).every(Boolean));
 }
 
-export function createBoundaryEditor({ getBrief, updateBrief, draw, project, setStatus }) {
+export function createBoundaryEditor({ getBrief, updateBrief, draw, project, setStatus, canvas }) {
   let tool = null, drag = null, outline = [], hover = null, selected = null;
   const redraw = () => draw();
+  const draggedRun = (start, end) => Math.hypot(start.clientX - end.clientX, start.clientY - end.clientY) >= 4;
   const commit = (next, message) => {
     try {
       checkedRegionCells(next.cells);
@@ -132,6 +136,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
     const last = outline.at(-1);
     if (!last || point.x !== last.x || point.y !== last.y) outline.push(point);
   };
+  const cancelOutline = () => { outline = []; redraw(); };
   const deleteSelected = () => {
     if (!selected) return false;
     const original = getBrief(), next = structuredClone(original);
@@ -150,6 +155,11 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
     setTool(value) { tool = value; drag = null; outline = []; selected = null; hover = null; },
     reset() { drag = null; outline = []; selected = null; hover = null; },
     isDrafting() { return outline.length > 0 || drag !== null; },
+    outlineSize: () => outline.length,
+    hasSelectedRun: () => selected !== null,
+    finishOutline,
+    cancelOutline,
+    deleteSelected,
     undoDraft() {
       if (!outline.length) return false;
       outline.pop();
@@ -162,7 +172,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       if (!brief || !tool) return [];
       if (tool === 'outline' && outline.length) return [
         ['Finish outline', finishOutline],
-        ['Cancel outline', () => { outline = []; redraw(); }],
+        ['Cancel outline', cancelOutline],
       ];
       if (!['portal', 'hint', 'passable'].includes(tool)) return [];
       const field = tool === 'portal' ? 'portals' : tool === 'hint' ? 'hints' : 'internalGuaranteed';
@@ -189,7 +199,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       if (!start) { setStatus('Start on a valid segment.'); return true; }
       const hit = (brief[field] ?? []).findIndex(run => Array.from({ length: run.length }, (_, i) => segmentKey(run, i)).includes(segmentKey(start, 0)));
       selected = hit < 0 ? null : { field, index: hit, run: JSON.stringify(brief[field][hit]) };
-      drag = { pointerId: event.pointerId, start, world, field, moved: false };
+      drag = { pointerId: event.pointerId, start, world, field, screenStart: { clientX: event.clientX, clientY: event.clientY }, moved: false };
       redraw(); return true;
     },
     pointerMove(event, world) {
@@ -197,7 +207,11 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       if (drag?.pointerId === event.pointerId) {
         if (drag.cells) paint(world);
         else if (drag.outline) { appendOutlinePoint(world); redraw(); }
-        else { drag.world = world; drag.moved = true; redraw(); }
+        else {
+          drag.world = world;
+          drag.moved = draggedRun(drag.screenStart, event);
+          redraw();
+        }
       } else if (outline.length || tool) redraw();
     },
     pointerUp(event, world, cancelled) {
@@ -206,7 +220,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       if (cancelled) { if (current.outline) outline.length = current.before; redraw(); return; }
       if (current.outline) { appendOutlinePoint(world); redraw(); return; }
       if (current.cells) { changeCells([...current.cells.values()]); return; }
-      if (!current.moved && selected) { setStatus('Selected run. Press Delete to remove it, or drag to draw a new run.'); redraw(); return; }
+      if (selected && !draggedRun(current.screenStart, event)) { setStatus('Selected run. Press Delete to remove it, or drag to draw a new run.'); redraw(); return; }
       const original = getBrief(), next = structuredClone(original), run = runBetween(next, current.start, world, current.field === 'internalGuaranteed');
       if (current.field === 'portals' && run.length < MIN_PORTAL_LENGTH) { setStatus(`A portal needs at least ${MIN_PORTAL_LENGTH} segments.`); redraw(); return; }
       const occupied = new Set((next[current.field] ?? []).flatMap(existing => Array.from({ length: existing.length }, (_, i) => segmentKey(existing, i))));
@@ -229,7 +243,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
     keyDown(event) {
       if (!tool) return false;
       if (event.code === 'Escape' && (outline.length || selected)) { outline = []; selected = null; drag = null; redraw(); return true; }
-      if (tool === 'outline' && event.code === 'Enter') { finishOutline(); return true; }
+      if (tool === 'outline' && event.code === 'Enter' && event.target === canvas) { finishOutline(); return true; }
       if (tool === 'outline' && outline.length && (event.code === 'Backspace' || event.code === 'Delete')) { outline.pop(); redraw(); return true; }
       if (selected && (event.code === 'Delete' || event.code === 'Backspace')) return deleteSelected();
       return false;
@@ -255,7 +269,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
         for (const c of drag.cells.values()) if (!owned.has(key(c))) ctx.fillRect(...cellBox(c));
         ctx.fillStyle = '#ef847999';
         for (const c of brief.cells) if (!drag.cells.has(key(c))) ctx.fillRect(...cellBox(c));
-      } else if (drag?.start) line(runBetween(brief, drag.start, drag.world, drag.field === 'internalGuaranteed'), '#ffffff', 5);
+      } else if (drag?.start && (!selected || drag.moved)) line(runBetween(brief, drag.start, drag.world, drag.field === 'internalGuaranteed'), '#ffffff', 5);
       else if (tool === 'footprint' && hover) {
         ctx.strokeStyle = '#ffffff88';
         ctx.lineWidth = 1;

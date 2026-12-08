@@ -35,3 +35,38 @@ test('rotation maps roof cells and thresholds as occupied cell boxes on non-squa
   assert.deepEqual(rotated.template.roofs[0].cells, [{ x: 5, y: 0 }, { x: 1, y: 8 }]);
   assert.deepEqual(rotated.template.roofs[0].thresholds, [{ x: 4, y: 2 }]);
 });
+
+test('rotation transforms roof appearance offsets relative to roof bounds', () => {
+  const appearance = {
+    roofPaint: 42,
+    roofSign: { dx: 4, dy: 6, w: 20, h: 10, color: 'red' },
+    neglect: {
+      fadedPanel: { dx: 3, dy: 5, w: 12, h: 8 },
+      roofDrainStain: { dx: 15, dy: 9, w: 6, h: 4 },
+    },
+    metadata: { value: 'preserved' },
+  };
+  const element = {
+    x: 0, y: 0,
+    template: { w: 100, h: 60, parts: [], roofs: [{
+      cellSize: 10, bounds: { x: 10, y: 20, w: 60, h: 30 }, appearance,
+    }] },
+  };
+
+  const rotated = rotateRegionElement(element);
+  const roof = rotated.template.roofs[0];
+  assert.deepEqual(roof.bounds, { x: 10, y: 10, w: 30, h: 60 });
+  assert.deepEqual(roof.appearance, {
+    roofPaint: 42,
+    roofSign: { dx: 14, dy: 4, w: 10, h: 20, color: 'red' },
+    neglect: {
+      fadedPanel: { dx: 17, dy: 3, w: 8, h: 12 },
+      roofDrainStain: { dx: 21, dy: 15, w: 4, h: 6 },
+    },
+    metadata: { value: 'preserved' },
+  });
+  let restored = rotated;
+  for (let i = 0; i < 3; i++) restored = rotateRegionElement(restored);
+  assert.deepEqual(restored.template.roofs[0].appearance, appearance);
+  assert.deepEqual(element.template.roofs[0].appearance, appearance);
+});
