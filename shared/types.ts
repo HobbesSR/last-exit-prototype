@@ -8,6 +8,8 @@
 //     arithmetically on nearly every line; branding them would demand a cast per expression and
 //     buy less than the named parameter and field types already give.
 
+import type { ColourName, PieceName, ThemeName, WearName } from './appearance-names.ts';
+
 declare const brand: unique symbol;
 type Brand<T, B extends string> = T & { readonly [brand]: B };
 
@@ -474,7 +476,7 @@ export interface Decal extends Box {
 export interface SurfaceAppearance {
   id?: string | undefined;
   bounds: Box;
-  material?: string | number | undefined;
+  material?: ColourName | undefined;
   weathered?: boolean | undefined;
   curb?: boolean | undefined;
   alpha?: number | undefined;
@@ -483,9 +485,9 @@ export interface SurfaceAppearance {
 }
 
 export interface BuildingRoofSignAppearance {
-  color?: string | number | undefined;
-  backing?: string | number | undefined;
-  stripe?: string | number | undefined;
+  color?: ColourName | undefined;
+  backing?: ColourName | undefined;
+  stripe?: ColourName | undefined;
   dx?: number | undefined;
   dy?: number | undefined;
   w?: number | undefined;
@@ -508,21 +510,24 @@ export interface BuildingNeglectAppearance {
 }
 
 export interface BuildingAppearance {
-  floorMaterial?: string | number | undefined;
-  wallMaterial?: string | number | undefined;
-  roofPaint?: string | number | undefined;
-  roofRim?: string | number | undefined;
-  interiorTrim?: string | number | undefined;
+  floorMaterial?: ColourName | undefined;
+  wallMaterial?: ColourName | undefined;
+  roofPaint?: ColourName | undefined;
+  roofRim?: ColourName | undefined;
+  interiorTrim?: ColourName | undefined;
   roofSign?: BuildingRoofSignAppearance | undefined;
   neglect?: BuildingNeglectAppearance | undefined;
 }
 
 export interface ObstacleAppearance {
-  material?: string | number | undefined;
+  material?: ColourName | undefined;
+  /** Older spelling of `wear: 'weathered'`, still read. New data names the wear. */
   weathered?: boolean | undefined;
+  wear?: WearName | undefined;
+  theme?: ThemeName | undefined;
   focalRim?: {
     side: 'N' | 'E' | 'S' | 'W';
-    color?: string | number | undefined;
+    color?: ColourName | undefined;
   } | undefined;
 }
 
@@ -531,22 +536,22 @@ export type CommercialMarkAppearance =
       id?: string | undefined;
       kind: 'parking-stripes';
       bounds: Box;
-      color?: string | number | undefined;
+      color?: ColourName | undefined;
       count?: number | undefined;
     }
   | {
       id?: string | undefined;
       kind: 'awning';
       bounds: Box;
-      color?: string | number | undefined;
-      stripeColor?: string | number | undefined;
+      color?: ColourName | undefined;
+      stripeColor?: ColourName | undefined;
       weatheredPatch?: boolean | undefined;
     }
   | {
       id?: string | undefined;
       kind: 'sign-panel';
       bounds: Box;
-      color?: string | number | undefined;
+      color?: ColourName | undefined;
     };
 
 export type WearMarkAppearance =
@@ -559,26 +564,26 @@ export type WearMarkAppearance =
       id?: string | undefined;
       kind: 'faded-panel';
       bounds: Box;
-      color?: string | number | undefined;
+      color?: ColourName | undefined;
     }
   | {
       id?: string | undefined;
       kind: 'patch-repair';
       bounds: Box;
-      color?: string | number | undefined;
-      seamColor?: string | number | undefined;
+      color?: ColourName | undefined;
+      seamColor?: ColourName | undefined;
     }
   | {
       id?: string | undefined;
       kind: 'pavement-crack';
       bounds: Box;
-      color?: string | number | undefined;
+      color?: ColourName | undefined;
     }
   | {
       id?: string | undefined;
       kind: 'vegetation-patch';
       bounds: Box;
-      color?: string | number | undefined;
+      color?: ColourName | undefined;
     };
 
 export type ScarMarkAppearance =
@@ -591,13 +596,13 @@ export type ScarMarkAppearance =
       id?: string | undefined;
       kind: 'impact-crater';
       bounds: Box;
-      color?: string | number | undefined;
-      coreColor?: string | number | undefined;
-      ejectionColor?: string | number | undefined;
+      color?: ColourName | undefined;
+      coreColor?: ColourName | undefined;
+      ejectionColor?: ColourName | undefined;
     };
 
 export interface LightingFocalEdgeAppearance {
-  color?: string | number | undefined;
+  color?: ColourName | undefined;
   x?: number | undefined;
   y?: number | undefined;
   w?: number | undefined;
@@ -616,7 +621,7 @@ export interface LightingFocalEdgeAppearance {
 export interface LightingFieldAppearance {
   id: string;
   bounds: Box;
-  tint?: string | number | undefined;
+  tint?: ColourName | undefined;
   intensity?: number | undefined;
   falloff?: number | undefined;
   focalEdge?: LightingFocalEdgeAppearance | undefined;
@@ -626,8 +631,46 @@ export interface LightingAppearance {
   fields?: LightingFieldAppearance[] | undefined;
 }
 
+/**
+ * A meaning-level piece along an outline (#1695 E3, #1697): `gate` or `broken` at a distance `at`
+ * from the outline's first point, covering `span` when it has length. It dresses geometry the
+ * builder decided and never changes collision; a skin without the piece draws the plain geometry.
+ * The name is read leniently: an unknown one is reported (`appearanceNameIssues`) and drawn plain.
+ */
+export interface PieceRef {
+  name: PieceName;
+  at: World;
+  span?: World | undefined;
+}
+
+/** A deliberate break in a run's collision: open ground, where the run's drawing caps its ends. */
+export interface OutlineGap {
+  at: World;
+  span: World;
+}
+
+/**
+ * The drawing record for a run (an open path) or a polygon (a closed one), placed beside the
+ * obstacles it describes. The obstacles stay the truth for collision, sight and navigation; this
+ * says what the outline means so a drawer can dress it: its material, wear and theme, where its
+ * gaps fall, and which named pieces sit along it. Distances run along `points` from the first.
+ */
+export interface OutlineAppearance {
+  id?: string | undefined;
+  closed: boolean;
+  points: Vec2[];
+  /** Grid piece length along the path, when the outline is a grid run (one cell). */
+  pieceLength?: World | undefined;
+  material?: ColourName | undefined;
+  wear?: WearName | undefined;
+  theme?: ThemeName | undefined;
+  gaps?: OutlineGap[] | undefined;
+  pieces?: PieceRef[] | undefined;
+}
+
 export interface ElementAppearance {
   building?: BuildingAppearance | undefined;
+  outlines?: OutlineAppearance[] | undefined;
   surfaces?: SurfaceAppearance[] | undefined;
   commercial?: CommercialMarkAppearance[] | undefined;
   wear?: WearMarkAppearance[] | undefined;
@@ -636,6 +679,7 @@ export interface ElementAppearance {
 }
 
 export interface MapAppearance {
+  outlines?: OutlineAppearance[] | undefined;
   surfaces?: SurfaceAppearance[] | undefined;
   commercial?: CommercialMarkAppearance[] | undefined;
   wear?: WearMarkAppearance[] | undefined;

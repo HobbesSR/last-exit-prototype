@@ -49,7 +49,7 @@ const CHANNEL = { offset: 1, gateSide: 2, gateAt: 3, loot: 5 };
  * - `COMPOUND_RESIDENTIAL_WEATHERED`: Dusty stucco walls, warm masonry, weathered coral roof, drain stains.
  * - `COMPOUND_RESIDENTIAL_DAMAGED`: Cool concrete walls, cracked slate paving, dirty cream roof, competition scorch mark and floor stains.
  */
-export const COMPOUND_RESIDENTIAL_INTACT: BuildingAppearance = Object.freeze({
+export const COMPOUND_RESIDENTIAL_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'weatheredBrick',
   roofPaint: 'fadedViolet',
@@ -57,7 +57,7 @@ export const COMPOUND_RESIDENTIAL_INTACT: BuildingAppearance = Object.freeze({
   interiorTrim: 'storefrontTeal',
 });
 
-export const COMPOUND_RESIDENTIAL_WEATHERED: BuildingAppearance = Object.freeze({
+export const COMPOUND_RESIDENTIAL_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'warmMasonry',
   wallMaterial: 'dustyStucco',
   roofPaint: 'weatheredCoral',
@@ -69,7 +69,7 @@ export const COMPOUND_RESIDENTIAL_WEATHERED: BuildingAppearance = Object.freeze(
   },
 });
 
-export const COMPOUND_RESIDENTIAL_DAMAGED: BuildingAppearance = Object.freeze({
+export const COMPOUND_RESIDENTIAL_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',

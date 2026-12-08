@@ -70,3 +70,25 @@ test('rotation transforms roof appearance offsets relative to roof bounds', () =
   assert.deepEqual(restored.template.roofs[0].appearance, appearance);
   assert.deepEqual(element.template.roofs[0].appearance, appearance);
 });
+
+test('rotation turns outline paths with their colliders and keeps along-path distances (review 1468)', () => {
+  const pieces = [{ name: 'gate', at: 40, span: 20 }];
+  const element = {
+    label: 'fence', x: 0, y: 0,
+    template: {
+      w: 100, h: 60,
+      parts: [{ part: 'obstacle', kind: 'ruin-wall', shape: { kind: 'rect', x: 0, y: 25, w: 100, h: 10 } }],
+      appearance: { outlines: [{ id: 'fence', closed: false, points: [{ x: 0, y: 30 }, { x: 100, y: 30 }], gaps: [{ at: 40, span: 20 }], pieces }] },
+    },
+  };
+  const rotated = rotateRegionElement(element);
+  const wall = rotated.template.parts[0].shape;
+  const [outline] = rotated.template.appearance.outlines;
+  assert.equal(wall.w, 10, 'the collider is now vertical');
+  for (const p of outline.points) {
+    assert.equal(p.x, wall.x + wall.w / 2, 'the path runs down the collider centre');
+    assert.ok(p.y >= wall.y && p.y <= wall.y + wall.h);
+  }
+  assert.deepEqual(outline.pieces, pieces);
+  assert.deepEqual(outline.gaps, [{ at: 40, span: 20 }]);
+});

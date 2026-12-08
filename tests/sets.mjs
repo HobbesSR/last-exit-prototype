@@ -41,9 +41,9 @@ export const SETS = {
   },
   client: {
     about: 'what the browser draws and how it presents and buffers frames',
-    fast: ['appearance', 'event-light', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder', 'blood'],
+    fast: ['appearance', 'appearance-names', 'event-light', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder', 'blood'],
     browser: ['art-witness', 'overhead', 'dev-view', 'containers', 'blood'],
-    sources: ['public/**', 'shared/relational-frame.ts', 'shared/blood.ts'],
+    sources: ['public/**', 'shared/relational-frame.ts', 'shared/blood.ts', 'shared/appearance-names.ts'],
   },
   simulation: {
     about: 'game rules, items, bots, navigation, sight and projections, and the legacy generator',

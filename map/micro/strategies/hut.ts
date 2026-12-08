@@ -49,7 +49,7 @@ type House = Placed<HouseDetails>;
  * - `RETAIL_STOREFRONT_WEATHERED`: Weathered coral roof, dusty stucco, faded teal signage, drainage stain, warm masonry floor.
  * - `RETAIL_STOREFRONT_DAMAGED`: Dirty cream roof, old red signage, cool concrete, cracked slate paving, drainage stain, floor stain, and competition scorch mark.
  */
-export const RETAIL_STOREFRONT_INTACT: BuildingAppearance = Object.freeze({
+export const RETAIL_STOREFRONT_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'warmMasonry',
   roofPaint: 'storefrontTeal',
@@ -66,7 +66,7 @@ export const RETAIL_STOREFRONT_INTACT: BuildingAppearance = Object.freeze({
   },
 });
 
-export const RETAIL_STOREFRONT_WEATHERED: BuildingAppearance = Object.freeze({
+export const RETAIL_STOREFRONT_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'warmMasonry',
   wallMaterial: 'dustyStucco',
   roofPaint: 'weatheredCoral',
@@ -87,7 +87,7 @@ export const RETAIL_STOREFRONT_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const RETAIL_STOREFRONT_DAMAGED: BuildingAppearance = Object.freeze({
+export const RETAIL_STOREFRONT_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',

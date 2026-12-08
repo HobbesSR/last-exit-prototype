@@ -39,6 +39,18 @@ without error, requiring no wire version bump (`CHAIN_WIRE_VERSION` stays 8).
 Tile rasterisation cache identity is governed separately by client-only
 `APPEARANCE_RECIPE_VERSION` ([29.4](29.4-drawing.md), [52](52-map-primitives-and-library.md)).
 
+**The authoring contract (#1697, 2026-12-08) changes no version.**
+- **Additive fields.** It adds named pieces and outline records (`ElementAppearance.outlines` and
+  `map.appearance.outlines`), `wear` and `theme` names on obstacles, and optional `runs`, `pieces`
+  and `appearance` in `authored-region-1`. The chain wire saves region elements whole, so the new
+  template appearance round-trips without `CHAIN_WIRE_VERSION` moving. Older game clients ignore
+  `map.appearance.outlines`, so `WIRE_VERSION` stays as it is.
+- **Recordings.** Recordings store the map as sent and need no schema change ([26](26-recording-contract.md)).
+- **Builder output.** No builder emits the new fields, so the sweep, `REGION_TYPES_VERSION` and the
+  frozen fixture do not move.
+- **Colour fields.** These narrow from `string | number` to names in TypeScript. No generated data
+  held a number, and the client still draws a legacy number it reads (29.4 "Appearance names").
+
 The retired #705 comparison (#927) used an unregistered experimental type and
 a build identity naming both its current builders and preserved historical input
 results. Its retained complete saves can still be inspected by the structural

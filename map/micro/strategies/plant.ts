@@ -46,7 +46,7 @@ const SHEDS: ReadonlyArray<readonly [number, number]> = [[2, 1], [1, 2], [2, 2]]
 /**
  * Authored minimal appearance descriptors for plant industrial sheds and machinery (11.1 §5.5, 41.2 Step 5).
  */
-export const PLANT_SHED_APPEARANCE: BuildingAppearance = Object.freeze({
+export const PLANT_SHED_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'metal',
   roofPaint: 'slateShadow',

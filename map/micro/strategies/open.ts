@@ -8,7 +8,7 @@ import { builtRegion } from '../result.ts';
  * Provides reusable three-tier surface and wear descriptors for open civic plazas and cleared parcels
  * while keeping `buildOpen`'s region contract (`elements: []`) intact.
  */
-export const OPEN_PARCEL_INTACT: BuildingAppearance = Object.freeze({
+export const OPEN_PARCEL_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'coolConcrete',
   roofPaint: 'slateShadow',
@@ -16,7 +16,7 @@ export const OPEN_PARCEL_INTACT: BuildingAppearance = Object.freeze({
   interiorTrim: 'storefrontTeal',
 });
 
-export const OPEN_PARCEL_WEATHERED: BuildingAppearance = Object.freeze({
+export const OPEN_PARCEL_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'coolConcrete',
   wallMaterial: 'dustyStucco',
   roofPaint: 'slateShadow',
@@ -27,7 +27,7 @@ export const OPEN_PARCEL_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const OPEN_PARCEL_DAMAGED: BuildingAppearance = Object.freeze({
+export const OPEN_PARCEL_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'asphalt',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',

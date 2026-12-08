@@ -23,7 +23,7 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
  * - `HALL_BUILDING_WEATHERED`: Warm masonry floor, dusty stucco pillars, weathered coral roof, drainage stains.
  * - `HALL_BUILDING_DAMAGED`: Cracked slate paving, cool concrete pillars, dirty cream roof, floor stains and competition scorch mark.
  */
-export const HALL_BUILDING_INTACT: BuildingAppearance = Object.freeze({
+export const HALL_BUILDING_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'coolConcrete',
   roofPaint: 'storefrontTeal',
@@ -31,7 +31,7 @@ export const HALL_BUILDING_INTACT: BuildingAppearance = Object.freeze({
   interiorTrim: 'storefrontTeal',
 });
 
-export const HALL_BUILDING_WEATHERED: BuildingAppearance = Object.freeze({
+export const HALL_BUILDING_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'warmMasonry',
   wallMaterial: 'dustyStucco',
   roofPaint: 'weatheredCoral',
@@ -43,7 +43,7 @@ export const HALL_BUILDING_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const HALL_BUILDING_DAMAGED: BuildingAppearance = Object.freeze({
+export const HALL_BUILDING_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',
@@ -63,7 +63,7 @@ export const HALL_BUILDING_PRESETS: readonly [BuildingAppearance, BuildingAppear
   HALL_BUILDING_DAMAGED,
 ]);
 
-export const HALL_PILLAR_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const HALL_PILLAR_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'coolConcrete',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'storefrontTeal' },

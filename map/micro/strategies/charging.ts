@@ -14,7 +14,7 @@ import { areaLootCount, placeExplicitLoot } from '../loot.ts';
  * Contrasts imposed high-voltage broadcast/competition equipment (`electricTurquoise`, `sodiumAmber`,
  * `oxidizedMetal`, `hotOrange`, scorch marks) with civic transit infrastructure.
  */
-export const CHARGING_RIG_INTACT: BuildingAppearance = Object.freeze({
+export const CHARGING_RIG_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'oxidizedMetal',
   roofPaint: 'slateShadow',
@@ -31,7 +31,7 @@ export const CHARGING_RIG_INTACT: BuildingAppearance = Object.freeze({
   },
 });
 
-export const CHARGING_RIG_WEATHERED: BuildingAppearance = Object.freeze({
+export const CHARGING_RIG_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'oxidizedMetal',
   roofPaint: 'slateShadow',
@@ -43,7 +43,7 @@ export const CHARGING_RIG_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const CHARGING_RIG_DAMAGED: BuildingAppearance = Object.freeze({
+export const CHARGING_RIG_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'asphalt',
   wallMaterial: 'oxidizedMetal',
   roofPaint: 'structuralVoid',
@@ -63,13 +63,13 @@ export const CHARGING_RIG_PRESETS: readonly [BuildingAppearance, BuildingAppeara
   CHARGING_RIG_DAMAGED,
 ]);
 
-export const CHARGING_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const CHARGING_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oxidizedMetal',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'electricTurquoise' },
 });
 
-export const CHARGING_COVER_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const CHARGING_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oxidizedMetal',
   weathered: true,
   focalRim: { side: 'S' as const, color: 'sodiumAmber' },

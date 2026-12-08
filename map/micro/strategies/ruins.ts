@@ -23,29 +23,29 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
  * Ruin wall obstacles use high-value `dirtyCream` and `dustyStucco` masonry so Tier 2 ruin blockers
  * stay clearly separated (`>= 1.50` contrast) from dark asphalt, street, and floor surfaces across all palettes.
  */
-export const RUIN_WALL_INTACT: ObstacleAppearance = Object.freeze({
+export const RUIN_WALL_INTACT: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dirtyCream',
   focalRim: { side: 'N' as const, color: 'weatheredCoral' },
 });
 
-export const RUIN_WALL_WEATHERED: ObstacleAppearance = Object.freeze({
+export const RUIN_WALL_WEATHERED: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dustyStucco',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'sodiumAmber' },
 });
 
-export const RUIN_WALL_DAMAGED: ObstacleAppearance = Object.freeze({
+export const RUIN_WALL_DAMAGED: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dirtyCream',
   weathered: true,
   focalRim: { side: 'S' as const, color: 'oldSignRed' },
 });
 
-export const FALLEN_SLAB_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const FALLEN_SLAB_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dustyStucco',
   weathered: true,
 });
 
-export const RUINS_BUILDING_INTACT: BuildingAppearance = Object.freeze({
+export const RUINS_BUILDING_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'warmMasonry',
   wallMaterial: 'dirtyCream',
   roofPaint: 'dustyStucco',
@@ -53,7 +53,7 @@ export const RUINS_BUILDING_INTACT: BuildingAppearance = Object.freeze({
   interiorTrim: 'weatheredCoral',
 });
 
-export const RUINS_BUILDING_WEATHERED: BuildingAppearance = Object.freeze({
+export const RUINS_BUILDING_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'warmMasonry',
   wallMaterial: 'dustyStucco',
   roofPaint: 'dirtyCream',
@@ -65,7 +65,7 @@ export const RUINS_BUILDING_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const RUINS_BUILDING_DAMAGED: BuildingAppearance = Object.freeze({
+export const RUINS_BUILDING_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'dirtyCream',
   roofPaint: 'coolConcrete',

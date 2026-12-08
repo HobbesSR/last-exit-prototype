@@ -15,7 +15,7 @@ import { areaLootCount, placeExplicitLoot } from '../loot.ts';
  * Contrasts civic station masonry/signage (`oldAdvertBlue`, `slatePaving`, `storefrontTeal`) with
  * imposed hunter warp coils (`cobaltBlue`, `showtimeMagenta`).
  */
-export const TRANSIT_STATION_INTACT: BuildingAppearance = Object.freeze({
+export const TRANSIT_STATION_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'warmMasonry',
   roofPaint: 'oldAdvertBlue',
@@ -32,7 +32,7 @@ export const TRANSIT_STATION_INTACT: BuildingAppearance = Object.freeze({
   },
 });
 
-export const TRANSIT_STATION_WEATHERED: BuildingAppearance = Object.freeze({
+export const TRANSIT_STATION_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'dustyStucco',
   roofPaint: 'oldAdvertBlue',
@@ -44,7 +44,7 @@ export const TRANSIT_STATION_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const TRANSIT_STATION_DAMAGED: BuildingAppearance = Object.freeze({
+export const TRANSIT_STATION_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'coolConcrete',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',
@@ -64,13 +64,13 @@ export const TRANSIT_STATION_PRESETS: readonly [BuildingAppearance, BuildingAppe
   TRANSIT_STATION_DAMAGED,
 ]);
 
-export const TRANSIT_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const TRANSIT_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oldAdvertBlue',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'storefrontTeal' },
 });
 
-export const TRANSIT_WARP_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const TRANSIT_WARP_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oxidizedMetal',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'showtimeMagenta' },

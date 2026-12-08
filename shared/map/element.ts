@@ -85,11 +85,13 @@ export function placeElement(context: BaseGenerationContext, template: ElementTe
   }
   if (template.appearance) {
     const app = template.appearance;
-    if (app.surfaces?.length || app.commercial?.length || app.wear?.length || app.scars?.length || app.lighting?.fields?.length) {
+    if (app.outlines?.length || app.surfaces?.length || app.commercial?.length || app.wear?.length || app.scars?.length || app.lighting?.fields?.length) {
       const target = (map.appearance ??= {});
       // Each mark keeps its fields, with its bounds moved from the template to the placement.
       const placed = <T extends { bounds: Box }>(marks: readonly T[]): T[] =>
         marks.map(m => ({ ...m, bounds: { x: m.bounds.x + x, y: m.bounds.y + y, w: m.bounds.w, h: m.bounds.h } }));
+      // Outlines keep their along-path gaps and pieces; only their points move.
+      if (app.outlines?.length) (target.outlines ??= []).push(...app.outlines.map(o => ({ ...o, points: o.points.map(p => ({ x: p.x + x, y: p.y + y })) })));
       if (app.surfaces?.length) (target.surfaces ??= []).push(...placed(app.surfaces));
       if (app.commercial?.length) (target.commercial ??= []).push(...placed(app.commercial));
       if (app.wear?.length) (target.wear ??= []).push(...placed(app.wear));

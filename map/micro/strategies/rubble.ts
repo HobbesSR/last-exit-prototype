@@ -18,18 +18,18 @@ import { areaLootCount, placeExplicitLoot } from '../loot.ts';
  * Uses high-value masonry swatches (`dirtyCream`, `dustyStucco`) so Tier 2 debris blocks
  * maintain `>= 1.50` contrast over dark asphalt, street, and floor surfaces across all palettes.
  */
-export const RUBBLE_DEBRIS_INTACT: ObstacleAppearance = Object.freeze({
+export const RUBBLE_DEBRIS_INTACT: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dirtyCream',
   weathered: true,
 });
 
-export const RUBBLE_DEBRIS_WEATHERED: ObstacleAppearance = Object.freeze({
+export const RUBBLE_DEBRIS_WEATHERED: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dustyStucco',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'sodiumAmber' },
 });
 
-export const RUBBLE_DEBRIS_DAMAGED: ObstacleAppearance = Object.freeze({
+export const RUBBLE_DEBRIS_DAMAGED: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dirtyCream',
   weathered: true,
   focalRim: { side: 'S' as const, color: 'weatheredCoral' },

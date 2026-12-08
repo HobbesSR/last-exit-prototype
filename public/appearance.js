@@ -58,7 +58,11 @@ export const TINT_SWATCH = Object.freeze({
   broadcastPink: G.broadcastPink,
 });
 
-/** Resolve a named swatch or raw 24-bit integer color, falling back to `fallback`. */
+/**
+ * Resolve a material or tint name (`shared/appearance-names.ts`) to a colour, falling back to `fallback`.
+ * A raw 24-bit integer is the legacy read path: map data names its colours (#1697), but an older
+ * saved map or recording may still hold a number, so it is drawn rather than dropped.
+ */
 export function resolveSwatch(nameOrHex, fallback) {
   if (typeof nameOrHex === 'number' && Number.isInteger(nameOrHex) && nameOrHex >= 0 && nameOrHex <= 0xffffff) {
     return nameOrHex;
@@ -537,7 +541,7 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
     baseFill = resolveSwatch(buildingDesc.wallMaterial, baseFill);
   }
 
-  if (art.wear && (desc?.weathered || buildingDesc?.neglect)) {
+  if (art.wear && (desc?.wear === 'weathered' || desc?.weathered || buildingDesc?.neglect)) {
     baseFill = mix(baseFill, U.slateShadow, isTier2TerrainObstacle ? 0.08 : 0.14);
   }
 
