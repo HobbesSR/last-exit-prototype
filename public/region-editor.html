@@ -38,6 +38,7 @@
               <button type="button" class="tool-button" data-author-tool="select" aria-label="Select and move" title="Select and move (A)">↖</button>
               <button type="button" class="tool-button" data-author-tool="placeable" aria-label="Placeable" title="Placeable (S)">◇</button>
               <button type="button" class="tool-button" data-author-tool="polygon" aria-label="Freeform polygon" title="Freeform polygon (D)">⬠</button>
+              <button type="button" class="tool-button" data-author-tool="run" aria-label="Wall or fence run" title="Wall or fence run (F)">&#9644;</button>
               <button type="button" class="tool-button" data-author-tool="loot" aria-label="Loot" title="Loot (L)">&#9673;</button>
               <button type="button" class="tool-button" data-author-tool="hand" aria-label="Pan canvas" title="Pan canvas (H)">✥</button>
             </div>
@@ -101,6 +102,14 @@
                 <button id="author-poly-cancel" type="button">Cancel</button>
               </div>
             </div>
+            <div id="author-run-controls" class="parameter-group" hidden><h3>Wall or fence run</h3>
+              <label>Obstacle kind<select id="author-run-kind" aria-label="Run obstacle kind"></select></label>
+              <label>Thickness (cells)<input id="author-run-thickness" type="number" min="0.05" max="1" step="0.05" value="0.25" aria-label="Run thickness"></label>
+              <div class="author-button-row">
+                <button id="author-run-finish" type="button">Finish run</button>
+                <button id="author-run-cancel" type="button">Cancel</button>
+              </div>
+            </div>
             <div id="author-boundary-controls" class="parameter-group" hidden><h3>Region geometry</h3>
               <p id="author-boundary-help" class="author-meta"></p>
               <div id="author-outline-actions" class="author-button-row" hidden>
@@ -132,6 +141,16 @@
               </div>
               <div id="author-selected-polygon" class="author-params" hidden>
                 <label>Obstacle kind<select id="author-sel-poly-kind" aria-label="Selected polygon kind"></select></label><p id="author-sel-poly-points" class="author-meta"></p>
+              </div>
+              <div id="author-selected-run" class="author-params" hidden>
+                <label>Obstacle kind<select id="author-sel-run-kind" aria-label="Selected run kind"></select></label>
+                <label>Thickness (cells)<input id="author-sel-run-thickness" type="number" min="0.05" max="1" step="0.05" aria-label="Selected run thickness"></label>
+                <p id="author-sel-run-info" class="author-meta"></p>
+                <div id="author-sel-gaps" class="author-rows"></div>
+              </div>
+              <div id="author-selected-dressing" class="author-params" hidden>
+                <div id="author-sel-pieces" class="author-rows"></div>
+                <div id="author-sel-appearance" class="author-rows"></div>
               </div>
               <label>Item note<textarea id="author-item-note" rows="2" placeholder="Intent note for this item..."></textarea></label>
               <button id="author-rotate-selected" type="button" title="Rotate clockwise (R)">Rotate (R)</button>

@@ -734,3 +734,33 @@ body.region-editor-page {
 #new-region-dialog .new-region-error { color: #ffaaa0; min-height: 1.2em; }
 .new-region-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 @media (max-width: 600px) { .new-region-layout { grid-template-columns: 1fr; } }
+
+.inspector-content .author-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.inspector-content .author-rows h4 {
+  margin: 4px 0 0;
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #a8c0b6;
+}
+
+.inspector-content .author-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 4px;
+  align-items: end;
+}
+
+.inspector-content .author-row.appearance-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.inspector-content input.unknown-name {
+  border-color: #ff4fd8;
+  border-style: dashed;
+  color: #ffb3f0;
+}
