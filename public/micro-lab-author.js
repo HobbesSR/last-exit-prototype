@@ -5,7 +5,11 @@ import {
   compileAuthoredReference,
   rotatePlaceableParams,
 } from '/map/micro/authored-reference.ts';
-import { outline, rect, transform } from '/shared/shape.ts';
+import { createBoundaryEditor } from './region-editor-boundary.js';
+import { lootFootprint, rotateRegionElement } from './region-editor-objects.js';
+import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
+import { bounds, outline, rect, transform } from '/shared/shape.ts';
+import { contains } from '/shared/shape-queries.ts';
 
 function pointInPolygon(point, vertices) {
   let inside = false;
@@ -27,6 +31,12 @@ function snapWorld(world, cellSize, mode, altKey) {
 }
 
 function drawWorldShape(ctx, shape, project) {
+  if (shape.kind === 'circle') {
+    const center = project(shape), edge = project({ x: shape.x + shape.r, y: shape.y });
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, edge.x - center.x, 0, Math.PI * 2);
+    return;
+  }
   const pts = outline(shape);
   if (!pts.length) return;
   ctx.beginPath();
@@ -84,16 +94,33 @@ export function createAuthorController(host) {
 
   const canvas = $('preview'), menu = $('author-context-menu');
   const toolButtons = [...document.querySelectorAll('[data-author-tool]')];
+  const boundaryTools = new Set(['footprint', 'outline', 'portal', 'passable', 'hint']);
   const toolHints = {
-    select: 'Drag objects or vertices \u00b7 Right-click for object actions',
-    placeable: 'Click to place \u00b7 R rotates \u00b7 V selects',
+    footprint: 'Drag to paint cells. Hold Shift to erase.',
+    outline: 'Click corners or drag to trace the region. Press Enter to finish.',
+    portal: 'Drag along the outer boundary to draw a portal. Click a portal to select it.',
+    passable: 'Drag along an interior grid line to mark it passable. Click a run to select it.',
+    hint: 'Drag along the outer boundary to draw a hint. Click a hint to select it.',
+    loot: 'Choose a loot footprint, then click to place it.',
+    select: 'Click an object or run to select it. Shift-click toggles objects. Drag empty space for a selection box.',
+    placeable: 'Click to place \u00b7 R rotates \u00b7 A selects',
     polygon: 'Click to add vertices \u00b7 Enter or click first point to close \u00b7 Esc cancels',
-    hand: 'Drag to pan \u00b7 Scroll to zoom \u00b7 V selects',
+    hand: 'Drag to pan \u00b7 Scroll to zoom \u00b7 A selects',
   };
   let reference = null, savedReference = null;
   let warnings = [];
   let tool = 'select';
-  let selectedId = null;
+  let selectedIds = [];
+  let lootKind = '';
+  let boundaryPointer = null;
+  const boundary = createBoundaryEditor({
+    getBrief: () => reference?.brief,
+    updateBrief: (brief, status) => edit(() => { reference.brief = brief; }, status),
+    project: host.project,
+    draw: () => { syncBoundaryControls(); host.draw(); },
+    setStatus: host.setStatus,
+    canvas,
+  });
   let toolPlaceableId = defaultPlaceable;
   let toolParams = structuredClone(PLACEABLES[defaultPlaceable].examples[0]);
   let draftPolygon = [];
@@ -101,7 +128,6 @@ export function createAuthorController(host) {
   let dragAction = null;
   const undo = [], redo = [];
 
-  $('author-placeable-id').replaceChildren(...placeableIds.map(id => new Option(id, id, false, id === defaultPlaceable)));
   const kindOptions = () => AUTHORED_OBSTACLE_KINDS.map(kind => new Option(kind, kind));
   $('author-poly-kind').replaceChildren(...kindOptions());
   $('author-sel-poly-kind').replaceChildren(...kindOptions());
@@ -117,7 +143,8 @@ export function createAuthorController(host) {
     ];
   }
 
-  const findSelected = () => entries().find(entry => entry.id === selectedId);
+  const selectedEntries = () => entries().filter(entry => selectedIds.includes(entry.id));
+  const findSelected = () => selectedIds.length === 1 ? selectedEntries()[0] : undefined;
 
   function nextId(prefix) {
     const used = new Set(entries().map(entry => entry.id));
@@ -126,7 +153,7 @@ export function createAuthorController(host) {
     return `${prefix}-${n}`;
   }
 
-  const snapshot = () => ({ reference: structuredClone(reference), selectedId });
+  const snapshot = () => ({ reference: structuredClone(reference), selectedIds: [...selectedIds] });
   function syncHistory() {
     $('author-undo').disabled = !undo.length;
     $('author-redo').disabled = !redo.length;
@@ -140,9 +167,11 @@ export function createAuthorController(host) {
   }
 
   function restoreHistory(from, to, message) {
-    if (!from.length || dragAction) return false;
+    if (!from.length || dragAction || boundaryPointer !== null) return false;
     to.push(snapshot());
-    ({ reference, selectedId } = from.pop());
+    ({ reference, selectedIds } = from.pop());
+    boundary.reset();
+    syncBoundaryControls();
     $('author-notes').value = reference.notes;
     compileAndRender(message);
     syncHistory();
@@ -150,11 +179,23 @@ export function createAuthorController(host) {
   }
 
   function edit(mutate, message) {
-    if (dragAction) return;
+    if (dragAction) return false;
     const before = snapshot();
-    mutate();
+    let compiled, state;
+    try {
+      mutate();
+      compiled = compileAuthoredReference(reference);
+      state = host.prepareCompiled(compiled);
+    } catch (error) {
+      ({ reference, selectedIds } = before);
+      syncInspector();
+      host.setStatus(`Edit refused. ${error.message}`);
+      host.draw();
+      return false;
+    }
     remember(before);
-    compileAndRender(message);
+    compileAndRender(message, compiled, state);
+    return true;
   }
 
   function placeableBox(item, cellSize) {
@@ -173,7 +214,96 @@ export function createAuthorController(host) {
     return { x: item.cell.x * cellSize, y: item.cell.y * cellSize, w: cellSize, h: cellSize, placed: null };
   }
 
+  function selectionShapes(entry) {
+    if (entry.kind === 'polygon') return [{ kind: 'polygon', x: 0, y: 0, points: entry.item.points }];
+    if (entry.kind === 'loot') return [lootFootprint(entry.item)];
+    if (entry.kind === 'generated') return generatedShapes(entry.item.element);
+    if (entry.kind === 'placeable') {
+      const { x, y, w, h, placed } = placeableBox(entry.item, reference.brief.cellSize);
+      const shapes = placed?.elements.flatMap(element => generatedShapes({
+        ...element, x: x + element.x, y: y + element.y,
+      }));
+      return shapes?.length ? shapes : [rect(x, y, w, h)];
+    }
+    const size = reference.brief.cellSize;
+    return [rect(entry.position.x - size / 4, entry.position.y - size / 4, size / 2, size / 2)];
+  }
+
+  function thumbnail(shapes, color, fixedScale = Infinity) {
+    const icon = document.createElement('canvas');
+    icon.width = 64;
+    icon.height = 40;
+    icon.setAttribute('aria-hidden', 'true');
+    const ctx = icon.getContext('2d');
+    const boxes = shapes.map(bounds);
+    const x = Math.min(...boxes.map(box => box.x));
+    const y = Math.min(...boxes.map(box => box.y));
+    const w = Math.max(...boxes.map(box => box.x + box.w)) - x;
+    const h = Math.max(...boxes.map(box => box.y + box.h)) - y;
+    const scale = Math.min(52 / Math.max(w, 1), 30 / Math.max(h, 1), fixedScale);
+    const project = p => ({ x: 32 + (p.x - x - w / 2) * scale, y: 20 + (p.y - y - h / 2) * scale });
+    ctx.fillStyle = color + '55';
+    ctx.strokeStyle = color;
+    for (const shape of shapes) {
+      drawWorldShape(ctx, shape, project);
+      ctx.fill();
+      ctx.stroke();
+    }
+    return icon;
+  }
+
+  function paletteItem(id, label, icon, choose) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.kind = id;
+    button.append(icon, label);
+    button.addEventListener('click', () => { choose(); syncToolUI(); host.draw(); });
+    return button;
+  }
+
+  const lootNames = { 'gun-case': 'Gun case', 'starred-case': 'Starred case', 'ammo-canister': 'Ammo canister' };
+  const lootColor = kind => ({
+    'gun-case': '#f0b668', 'starred-case': '#e4a5ed', 'ammo-canister': '#86d5ba',
+  })[kind] ?? '#f2ca55';
+  function lootSite(world, altKey) {
+    const cellSize = host.getCellSize(), snap = $('author-poly-snap').value;
+    const position = snap === 'cell' && !altKey
+      ? { x: (Math.floor(world.x / cellSize) + 0.5) * cellSize, y: (Math.floor(world.y / cellSize) + 0.5) * cellSize }
+      : snapWorld(world, cellSize, snap, altKey);
+    return { ...position, table: $('author-loot-table').value, ...(lootKind && { kind: lootKind }) };
+  }
+
+  function buildPalettes() {
+    $('author-placeable-id').replaceChildren(...placeableIds.map(id => {
+      const params = PLACEABLES[id].examples[0];
+      const shapes = selectionShapes({ kind: 'placeable', item: { placeableId: id, params, cell: { x: 0, y: 0 } } });
+      return paletteItem(id, id.replaceAll('-', ' '), thumbnail(shapes, '#b8ec76'), () => {
+        toolPlaceableId = id;
+        toolParams = structuredClone(params);
+      });
+    }));
+    $('author-loot-palette').replaceChildren(...['', ...Object.keys(CONTAINER_FOOTPRINTS)].map(kind =>
+      paletteItem(kind, lootNames[kind] ?? 'Loose loot', thumbnail([lootFootprint({ x: 0, y: 0, kind })], lootColor(kind), 0.65),
+        () => { lootKind = kind; })));
+  }
+
+  function syncBoundaryControls() {
+    const selectedRun = boundary.selectedRunLabel();
+    const drawingBoundary = boundaryTools.has(tool);
+    $('author-boundary-controls').hidden = !reference || !(drawingBoundary || selectedRun);
+    $('author-empty-inspector').hidden = drawingBoundary || !!selectedRun || !!selectedIds.length;
+    $('author-outline-actions').hidden = tool !== 'outline';
+    $('author-finish-outline').disabled = boundary.outlineSize() < 3;
+    $('author-cancel-outline').disabled = !boundary.outlineSize();
+    $('author-delete-run').hidden = !(selectedRun || ['portal', 'hint', 'passable'].includes(tool));
+    $('author-delete-run').disabled = !selectedRun;
+    const help = $('author-boundary-help');
+    const text = selectedRun ? `Selected ${selectedRun}. Press Delete to remove it.` : toolHints[tool];
+    if (!$('author-boundary-controls').hidden && help.textContent !== text) help.textContent = text;
+  }
+
   function syncToolUI() {
+    syncBoundaryControls();
     for (const button of toolButtons) {
       button.disabled = !reference;
       button.setAttribute('aria-pressed', String(button.dataset.authorTool === tool));
@@ -181,12 +311,16 @@ export function createAuthorController(host) {
     $('author-hint').textContent = reference ? toolHints[tool] : '';
     $('author-placeable-controls').hidden = tool !== 'placeable';
     $('author-poly-controls').hidden = tool !== 'polygon';
+    $('author-loot-controls').hidden = tool !== 'loot';
+    canvas.classList.toggle('tool-draw', !!reference && (boundaryTools.has(tool) || tool === 'loot'));
+    for (const [id, active] of [['author-placeable-id', toolPlaceableId], ['author-loot-palette', lootKind]]) {
+      for (const button of $(id).children) button.setAttribute('aria-pressed', String(button.dataset.kind === active));
+    }
     canvas.classList.toggle('tool-select', !!reference && tool === 'select');
     canvas.classList.toggle('tool-placeable', !!reference && tool === 'placeable');
     canvas.classList.toggle('tool-polygon', !!reference && tool === 'polygon');
     canvas.classList.toggle('tool-hand', !!reference && tool === 'hand');
     if (tool === 'placeable') {
-      $('author-placeable-id').value = toolPlaceableId;
       renderParamFields($('author-placeable-params'), PLACEABLES[toolPlaceableId], toolParams, next => {
         const errors = placeableErrors(PLACEABLES[toolPlaceableId], next);
         if (errors.length) {
@@ -202,17 +336,20 @@ export function createAuthorController(host) {
     }
   }
 
-  function syncInspector() {
+  function syncInspector(selectionOnly = false) {
     const sel = findSelected();
-    $('author-selected-controls').hidden = !sel;
-    $('author-empty-inspector').hidden = !!sel;
+    $('author-selected-controls').hidden = !selectedIds.length;
+    syncBoundaryControls();
+    $('author-selected-title').textContent = sel?.title ?? `${selectedIds.length} objects selected`;
+    $('author-delete-selected').textContent = sel ? 'Delete item' : 'Delete selected objects';
+    $('author-item-note').closest('label').hidden = !sel || (!!sel.position && sel.kind !== 'generated');
+    $('author-selected-placeable').hidden = sel?.kind !== 'placeable';
+    $('author-selected-polygon').hidden = sel?.kind !== 'polygon';
+    $('author-selected-loot').hidden = sel?.kind !== 'loot';
+    $('author-selected-generated').hidden = !sel?.position;
+    $('author-rotate-selected').disabled = !rotationFor(sel);
     if (sel) {
-      $('author-selected-title').textContent = sel.title;
-      $('author-item-note').closest('label').hidden = !!sel.position && sel.kind !== 'generated';
       $('author-item-note').value = sel.item.note ?? '';
-      $('author-selected-placeable').hidden = sel.kind !== 'placeable';
-      $('author-selected-polygon').hidden = sel.kind !== 'polygon';
-      $('author-selected-generated').hidden = !sel.position;
       if (sel.kind === 'placeable') {
         $('author-sel-cell-x').value = String(sel.item.cell.x);
         $('author-sel-cell-y').value = String(sel.item.cell.y);
@@ -226,19 +363,31 @@ export function createAuthorController(host) {
           }
           edit(() => { sel.item.params = next; });
         });
-        $('author-rotate-selected').disabled = !rotatePlaceableParams(desc, sel.item.params);
       } else if (sel.kind === 'polygon') {
         $('author-sel-poly-kind').value = sel.item.kind;
         $('author-sel-poly-points').textContent = `${sel.item.points.length} vertices`;
       } else {
         $('author-sel-generated-x').value = String(sel.position.x);
         $('author-sel-generated-y').value = String(sel.position.y);
+        if (sel.kind === 'loot') {
+          $('author-sel-loot-kind').value = sel.item.kind ?? '';
+          $('author-sel-loot-table').value = sel.item.table;
+        }
       }
     }
 
     const list = $('author-items');
     const objects = entries().reverse();
     $('author-object-count').textContent = `${objects.length} ${objects.length === 1 ? 'object' : 'objects'}`;
+    if (selectionOnly) {
+      for (const [index, entry] of objects.entries()) {
+        const button = list.children[index]?.querySelector('button');
+        if (selectedIds.includes(entry.id)) button?.setAttribute('aria-current', 'true');
+        else button?.removeAttribute('aria-current');
+      }
+      if (sel) list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', container: 'nearest' });
+      return;
+    }
     if (!objects.length) {
       const empty = document.createElement('li');
       empty.className = 'author-meta';
@@ -249,20 +398,21 @@ export function createAuthorController(host) {
     list.replaceChildren(...objects.map(entry => {
       const li = document.createElement('li'), btn = document.createElement('button');
       btn.type = 'button';
-      if (entry.id === selectedId) btn.setAttribute('aria-current', 'true');
+      if (selectedIds.includes(entry.id)) btn.setAttribute('aria-current', 'true');
       const title = document.createElement('span');
       title.textContent = entry.title;
-      btn.append(title);
+      btn.append(thumbnail(selectionShapes(entry), entry.kind === 'loot' ? lootColor(entry.item.kind) : '#8cd4a5'), title);
       if (typeof entry.id === 'string') {
         const id = document.createElement('small');
         id.textContent = entry.id;
         btn.append(id);
       }
       if (entry.item.note) btn.title = entry.item.note;
-      btn.addEventListener('click', () => { setTool('select'); select(entry.id); canvas.focus(); });
+      btn.addEventListener('click', event => { setTool('select'); select(entry.id, event.shiftKey); canvas.focus(); });
       btn.addEventListener('contextmenu', event => {
         event.preventDefault();
-        select(entry.id);
+        setTool('select');
+        if (!selectedIds.includes(entry.id)) select(entry.id);
         showMenu(event, objectActions());
       });
       li.append(btn);
@@ -271,17 +421,32 @@ export function createAuthorController(host) {
     if (sel) list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', container: 'nearest' });
   }
 
-  function select(id) {
-    if (selectedId !== id) {
-      selectedId = id;
-      syncInspector();
-      host.draw();
-    }
+  function select(id, toggle = false) {
+    if (toggle && id === null) return;
+    const next = id === null ? [] : toggle
+      ? (selectedIds.includes(id) ? selectedIds.filter(selected => selected !== id) : [...selectedIds, id])
+      : [id];
+    setSelection(next);
+  }
+
+  function setSelection(ids) {
+    const clearedRun = boundary.clearSelection();
+    if (!clearedRun && ids.length === selectedIds.length && ids.every(id => selectedIds.includes(id))) return;
+    selectedIds = ids;
+    syncInspector(true);
+    host.draw();
+  }
+
+  function selectBoundaryRun(run) {
+    setSelection([]);
+    boundary.selectRun(run);
   }
 
   function compileAndRender(statusText = 'Region updated.', precompiled, prebuiltState) {
     const compiled = precompiled ?? compileAuthoredReference(reference);
     warnings = compiled.warnings;
+    const { type, seed, cells } = reference.brief;
+    $('author-brief-summary').textContent = `${type} \u00b7 seed ${seed} \u00b7 ${cells.length} cells`;
     syncInspector();
     host.applyCompiled(compiled, statusText, prebuiltState);
   }
@@ -289,14 +454,16 @@ export function createAuthorController(host) {
   function enter(document, compiled, state) {
     reference = structuredClone(document);
     savedReference = JSON.stringify(reference);
-    selectedId = null;
+    selectedIds = [];
     draftPolygon = [];
     hoverWorld = null;
     dragAction = null;
     undo.length = redo.length = 0;
     tool = 'select';
     $('author-document-title').textContent = `${reference.brief.type[0].toUpperCase()}${reference.brief.type.slice(1)} region`;
-    $('author-brief-summary').textContent = `${reference.brief.type} \u00b7 seed ${reference.brief.seed} \u00b7 ${reference.brief.cells.length} cells`;
+    boundaryPointer = null;
+    boundary.setTool(null);
+    buildPalettes();
     $('author-notes').value = reference.notes;
     $('author-panel').hidden = false;
     $('author-empty-canvas').hidden = true;
@@ -306,9 +473,12 @@ export function createAuthorController(host) {
   }
 
   function setTool(nextTool) {
-    if (!reference || tool === nextTool || dragAction) return;
+    if (!reference || tool === nextTool || dragAction || boundaryPointer !== null) return;
     if (tool === 'polygon') draftPolygon = [];
     tool = nextTool;
+    if (boundaryTools.has(tool)) selectedIds = [];
+    boundary.setTool(boundaryTools.has(tool) ? tool : null);
+    syncInspector(true);
     hoverWorld = null;
     syncToolUI();
     host.draw();
@@ -324,18 +494,18 @@ export function createAuthorController(host) {
     edit(() => {
       reference.polygons.push({ id, kind: $('author-poly-kind').value, points: draftPolygon });
       draftPolygon = [];
-      selectedId = id;
+      selectedIds = [id];
     }, 'Added polygon.');
     return true;
   }
 
   function deleteSelected() {
-    const sel = findSelected();
-    if (!sel) return false;
+    const selected = selectedEntries();
+    if (!selected.length) return false;
     edit(() => {
-      sel.list.splice(sel.list.indexOf(sel.item), 1);
-      selectedId = null;
-    }, `Removed ${sel.title}.`);
+      for (const sel of selected) sel.list.splice(sel.list.indexOf(sel.item), 1);
+      selectedIds = [];
+    }, selected.length === 1 ? `Removed ${selected[0].title}.` : `Removed ${selected.length} objects.`);
     return true;
   }
 
@@ -359,7 +529,7 @@ export function createAuthorController(host) {
       if (typeof sel.id === 'string') copy.id = nextId(sel.kind);
       if (sel.kind === 'loot') delete copy.id;
       sel.list.push(copy);
-      selectedId = sel.kind === 'loot' ? sel.list.length : copy.id;
+      selectedIds = [sel.kind === 'loot' ? sel.list.length : copy.id];
       translate(findSelected(), sel.item, delta, delta);
     }, `Duplicated ${sel.title}.`);
     return true;
@@ -375,13 +545,27 @@ export function createAuthorController(host) {
     return true;
   }
 
+  function rotationFor(sel) {
+    if (sel?.kind === 'placeable') {
+      const params = rotatePlaceableParams(PLACEABLES[sel.item.placeableId], sel.item.params);
+      if (params) return () => { sel.item.params = params; };
+    }
+    if (sel?.kind === 'generated') {
+      const rotated = rotateRegionElement(sel.item.element, 1, reference.brief.cellSize);
+      if (rotated) return () => { sel.item.element = rotated; };
+    }
+    if (sel?.kind === 'polygon') {
+      const { x, y, w, h } = bounds(selectionShapes(sel)[0]);
+      const cx = x + w / 2, cy = y + h / 2;
+      return () => { sel.item.points = sel.item.points.map(p => ({ x: cx - (p.y - cy), y: cy + (p.x - cx) })); };
+    }
+    return null;
+  }
+
   function rotateSelected() {
-    if (!reference) return false;
-    const sel = findSelected();
-    if (sel?.kind !== 'placeable') return false;
-    const next = rotatePlaceableParams(PLACEABLES[sel.item.placeableId], sel.item.params);
-    if (!next) return false;
-    edit(() => { sel.item.params = next; }, `Rotated ${sel.title}.`);
+    const sel = findSelected(), rotate = rotationFor(sel);
+    if (!rotate) return false;
+    edit(rotate, `Rotated ${sel.title}.`);
     return true;
   }
 
@@ -425,6 +609,7 @@ export function createAuthorController(host) {
         return pointInPolygon(world, sel.item.points) || hitEdge(sel.item.points, point);
       }
       if (sel.kind === 'placeable') return inside(placeableBox(sel.item, host.getCellSize()));
+      if (sel.kind === 'loot') return contains(lootFootprint(sel.item), world.x, world.y) || near(sel.position);
       if (sel.kind !== 'generated') return near(sel.position);
       return generatedShapes(sel.item.element).some(shape => pointInPolygon(world, outline(shape)));
     });
@@ -448,8 +633,9 @@ export function createAuthorController(host) {
 
   function objectActions(vertex = -1, edge = null) {
     const sel = findSelected();
+    if (!sel) return [['Delete selected objects', deleteSelected]];
     const actions = sel.kind === 'core' ? [] : [['Duplicate', duplicateSelected]];
-    if (sel.kind === 'placeable' && rotatePlaceableParams(PLACEABLES[sel.item.placeableId], sel.item.params)) {
+    if (rotationFor(sel)) {
       actions.unshift(['Rotate', rotateSelected]);
     }
     if (vertex >= 0 && sel.item.points.length > 3) {
@@ -520,29 +706,34 @@ export function createAuthorController(host) {
         if (list) list.length = 0;
       }
       draftPolygon = [];
-      selectedId = null;
+      selectedIds = [];
     }, 'Cleared region objects.');
-  });
-  $('author-placeable-id').addEventListener('change', event => {
-    toolPlaceableId = event.target.value;
-    toolParams = structuredClone(PLACEABLES[toolPlaceableId].examples[0]);
-    syncToolUI();
-    host.draw();
   });
   $('author-rotate-tool').addEventListener('click', rotateTool);
   $('author-poly-snap').addEventListener('change', host.draw);
   $('author-poly-finish').addEventListener('click', commitPolygon);
   $('author-poly-cancel').addEventListener('click', cancelPolygon);
+  $('author-finish-outline').addEventListener('click', boundary.finishOutline);
+  $('author-cancel-outline').addEventListener('click', boundary.cancelOutline);
+  $('author-delete-run').addEventListener('click', boundary.deleteSelected);
+  function onSelectedFieldChange(field, change) {
+    let focusedItem;
+    field.addEventListener('focus', () => { focusedItem = findSelected(); });
+    field.addEventListener('change', () => {
+      if (!focusedItem || !entries().some(entry => entry.item === focusedItem.item)) {
+        syncInspector();
+        return;
+      }
+      change(focusedItem);
+    });
+  }
   for (const axis of ['x', 'y']) {
     for (const target of ['cell', 'generated']) {
       const field = $(`author-sel-${target}-${axis}`);
-      let focusedItem = null;
-      field.addEventListener('focus', () => { focusedItem = findSelected(); });
-      field.addEventListener('change', () => {
-        const position = target === 'cell' ? focusedItem?.item.cell : focusedItem?.position;
+      onSelectedFieldChange(field, sel => {
+        const position = target === 'cell' ? sel.item.cell : sel.position;
         const value = field.valueAsNumber;
-        if (!position || !entries().some(entry => entry.item === focusedItem.item)
-          || !(target === 'cell' ? Number.isSafeInteger(value) : Number.isFinite(value))) {
+        if (!position || !(target === 'cell' ? Number.isSafeInteger(value) : Number.isFinite(value))) {
           syncInspector();
           return;
         }
@@ -555,6 +746,21 @@ export function createAuthorController(host) {
     const sel = findSelected();
     if (sel?.kind === 'polygon') edit(() => { sel.item.kind = event.target.value; });
   });
+  $('author-sel-loot-kind').addEventListener('change', event => {
+    const sel = findSelected();
+    if (sel?.kind !== 'loot') return;
+    edit(() => {
+      if (event.target.value) sel.item.kind = event.target.value;
+      else delete sel.item.kind;
+    });
+  });
+  const lootTable = $('author-sel-loot-table');
+  onSelectedFieldChange(lootTable, sel => {
+    if (sel?.kind !== 'loot') return;
+    const table = lootTable.value;
+    if (!table.trim()) syncInspector();
+    else if (sel.item.table !== table) edit(() => { sel.item.table = table; });
+  });
   $('author-delete-selected').addEventListener('click', deleteSelected);
   syncToolUI();
 
@@ -563,15 +769,22 @@ export function createAuthorController(host) {
     enter,
     getBodyProfile: () => reference?.bodyProfile ?? reference?.brief.bodyProfile ?? 'live',
     getWarnings: () => warnings,
-    isDirty: () => !!reference && (JSON.stringify(reference) !== savedReference || draftPolygon.length > 0),
+    isDirty: () => !!reference && (JSON.stringify(reference) !== savedReference || draftPolygon.length > 0 || boundary.isDrafting()),
     markSaved() { savedReference = JSON.stringify(reference); },
-    debugState: () => reference ? { reference, tool, selectedId, warnings, draftCount: draftPolygon.length } : null,
+    debugState: () => reference ? { reference, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length } : null,
     getDownloadPayload: () => reference ? {
       filename: `authored-${reference.brief.type}-${reference.brief.seed}.json`,
       data: reference,
     } : null,
     openMenu(event, point, world) {
-      if (dragAction) return;
+      if (dragAction || boundaryPointer !== null) return;
+      if (boundaryTools.has(tool)) {
+        showMenu(event, [
+          ...boundary.contextActions(world),
+          ['Fit region', host.fitView],
+        ]);
+        return;
+      }
       if (tool === 'polygon' && draftPolygon.length) {
         showMenu(event, [
           ...(draftPolygon.length >= 3 ? [['Finish polygon', commitPolygon]] : []),
@@ -581,21 +794,44 @@ export function createAuthorController(host) {
         return;
       }
       const vertex = selectedVertex(point), hit = vertex < 0 ? hitObject(point, world) : findSelected();
-      select(hit?.id ?? null);
+      const runs = tool === 'select' ? boundary.runsAt(point) : [];
+      const keepRun = !hit && runs.some(boundary.isSelectedRun);
+      if (!keepRun && !selectedIds.includes(hit?.id)) select(hit?.id ?? null);
       const edge = vertex < 0 && hit?.kind === 'polygon' ? hitEdge(hit.item.points, point) : null;
-      showMenu(event, hit ? objectActions(vertex, edge) : [['Fit region', host.fitView]]);
+      const runActions = runs.map(run => keepRun && boundary.isSelectedRun(run) ? ['Delete run', boundary.deleteSelected] : [
+        `Select ${run.label}${runs.some(other => other !== run && other.field === run.field) ? ` ${run.name}` : ''}`,
+        () => selectBoundaryRun(run),
+      ]);
+      showMenu(event, [...(hit ? objectActions(vertex, edge) : []), ...runActions,
+        ...(!hit ? [['Fit region', host.fitView]] : [])]);
     },
     onPointerDown(event, point, world) {
       if (!reference || tool === 'hand') return false;
-      if (dragAction) return true;
+      if (dragAction || boundaryPointer !== null) return true;
+      if (boundaryTools.has(tool)) {
+        if (boundary.pointerDown(event, world)) {
+          boundaryPointer = event.pointerId;
+          canvas.setPointerCapture(event.pointerId);
+        }
+        return true;
+      }
       const cellSize = host.getCellSize();
       if (tool === 'placeable') {
         const id = nextId('placeable');
         const cell = { x: Math.floor(world.x / cellSize), y: Math.floor(world.y / cellSize) };
         edit(() => {
           reference.placeables.push({ id, placeableId: toolPlaceableId, params: structuredClone(toolParams), cell });
-          selectedId = id;
+          selectedIds = [id];
         }, `Placed ${toolPlaceableId}.`);
+        return true;
+      }
+      if (tool === 'loot') {
+        const site = lootSite(world, event.altKey);
+        edit(() => {
+          reference.loot ??= [];
+          reference.loot.push(site);
+          selectedIds = [reference.loot.length];
+        }, 'Placed loot.');
         return true;
       }
       if (tool === 'polygon') {
@@ -615,48 +851,100 @@ export function createAuthorController(host) {
         return true;
       }
 
-      const vertex = selectedVertex(point), sel = vertex >= 0 ? findSelected() : hitObject(point, world);
-      select(sel?.id ?? null);
-      if (sel) {
-        dragAction = { sel, vertex, startWorld: world, original: structuredClone(sel.item), pointerId: event.pointerId, before: snapshot() };
-        canvas.setPointerCapture(event.pointerId);
+      const vertex = event.shiftKey ? -1 : selectedVertex(point);
+      const sel = vertex >= 0 ? findSelected() : hitObject(point, world);
+      if (sel && event.shiftKey) {
+        select(sel.id, true);
+        return true;
       }
+      if (sel) {
+        if (!selectedIds.includes(sel.id)) select(sel.id);
+        dragAction = {
+          vertex, startWorld: world, pointerId: event.pointerId, before: snapshot(),
+          items: selectedEntries().map(entry => ({ entry, original: structuredClone(entry.item) })),
+        };
+      } else {
+        dragAction = {
+          marquee: true, startWorld: world, endWorld: world, shift: event.shiftKey,
+          pointerId: event.pointerId, startScreen: point,
+          run: event.shiftKey ? undefined : boundary.runsAt(point)[0],
+        };
+      }
+      canvas.setPointerCapture(event.pointerId);
       return true;
     },
     onPointerMove(event, world) {
       if (!reference) return;
+      if (boundaryTools.has(tool)) {
+        boundary.pointerMove(event, world);
+        return;
+      }
       hoverWorld = world;
       hoverAlt = event.altKey;
       const cellSize = host.getCellSize(), snap = $('author-poly-snap').value;
       if (dragAction?.pointerId === event.pointerId) {
-        const { sel, vertex, startWorld, original } = dragAction;
-        if (vertex >= 0) {
+        const { marquee, items, vertex, startWorld } = dragAction;
+        if (marquee) {
+          dragAction.endWorld = world;
+        } else if (vertex >= 0) {
+          const { entry, original } = items[0];
           const point = original.points[vertex];
-          sel.item.points[vertex] = snapWorld({ x: point.x + world.x - startWorld.x, y: point.y + world.y - startWorld.y }, cellSize, snap, event.altKey);
+          entry.item.points[vertex] = snapWorld({ x: point.x + world.x - startWorld.x, y: point.y + world.y - startWorld.y }, cellSize, snap, event.altKey);
         } else {
+          const grid = items.some(({ entry }) => entry.kind === 'placeable');
           const delta = snapWorld({ x: world.x - startWorld.x, y: world.y - startWorld.y },
-            cellSize, sel.kind === 'placeable' ? 'cell' : snap, sel.kind !== 'placeable' && event.altKey);
-          const unit = sel.kind === 'placeable' ? cellSize : 1;
-          translate(sel, original, delta.x / unit, delta.y / unit);
+            cellSize, grid ? 'cell' : snap, !grid && event.altKey);
+          for (const { entry, original } of items) {
+            const unit = entry.kind === 'placeable' ? cellSize : 1;
+            translate(entry, original, delta.x / unit, delta.y / unit);
+          }
         }
         host.draw();
-      } else if (tool === 'placeable' || draftPolygon.length) host.draw();
+      } else if (tool === 'placeable' || tool === 'loot' || draftPolygon.length) host.draw();
     },
-    onPointerUp(event, cancelled) {
+    onPointerUp(event, cancelled, world) {
+      if (boundaryPointer === event.pointerId) {
+        boundaryPointer = null;
+        boundary.pointerUp(event, world, cancelled);
+        return;
+      }
       if (dragAction?.pointerId !== event.pointerId) return;
-      const { before, sel, original } = dragAction;
+      const { before, items, marquee, startWorld, endWorld, shift, startScreen, run } = dragAction;
       dragAction = null;
-      if (JSON.stringify(original) === JSON.stringify(sel.item)) return;
+      if (marquee) {
+        if (!cancelled) {
+          const endScreen = host.project(endWorld);
+          const dragged = Math.hypot(endScreen.x - startScreen.x, endScreen.y - startScreen.y) >= 4;
+          if (!dragged && run) {
+            selectBoundaryRun(run);
+            return;
+          }
+          const ids = new Set(shift ? selectedIds : []);
+          if (dragged) {
+            const left = Math.min(startWorld.x, endWorld.x), top = Math.min(startWorld.y, endWorld.y);
+            const right = Math.max(startWorld.x, endWorld.x), bottom = Math.max(startWorld.y, endWorld.y);
+            for (const entry of entries()) {
+              if (selectionShapes(entry).map(bounds).some(box =>
+                box.x <= right && box.x + box.w >= left && box.y <= bottom && box.y + box.h >= top)) ids.add(entry.id);
+            }
+          }
+          if (dragged || !shift) setSelection([...ids]);
+        }
+        host.draw();
+        return;
+      }
+      if (!items.some(({ entry, original }) => JSON.stringify(original) !== JSON.stringify(entry.item))) return;
       if (cancelled) {
         reference = before.reference;
         host.draw();
         return;
       }
       remember(before);
-      compileAndRender(`Moved ${sel.title}.`);
+      compileAndRender(items.length === 1 ? `Moved ${items[0].entry.title}.` : `Moved ${items.length} objects.`);
     },
     onPointerLeave() {
       hoverWorld = null;
+      boundary.pointerLeave();
       if (reference) host.draw();
     },
     onDoubleClick() {
@@ -665,18 +953,19 @@ export function createAuthorController(host) {
     onKeyDown(event) {
       if (!reference) return false;
       if (!menu.hidden && event.code === 'Escape') { closeMenu(true); return true; }
-      if (!menu.hidden || dragAction) return false;
+      if (!menu.hidden || dragAction || boundaryPointer !== null) return false;
       if (event.ctrlKey || event.metaKey) {
         if (event.code === 'KeyZ') {
           if (event.shiftKey) restoreHistory(redo, undo, 'Redid edit.');
           else if (draftPolygon.length) { draftPolygon.pop(); host.draw(); }
-          else restoreHistory(undo, redo, 'Undid edit.');
+          else if (!boundary.undoDraft()) restoreHistory(undo, redo, 'Undid edit.');
           return true;
         }
         if (event.code === 'KeyY') { restoreHistory(redo, undo, 'Redid edit.'); return true; }
         if (event.code === 'KeyD' && findSelected()) return duplicateSelected();
         return false;
       }
+      if (boundary.keyDown(event)) return true;
       if (event.code === 'Escape') {
         if (draftPolygon.length) cancelPolygon();
         else if (tool !== 'select') setTool('select');
@@ -691,9 +980,12 @@ export function createAuthorController(host) {
           return true;
         }
       }
-      if ((event.code === 'Delete' || event.code === 'Backspace') && findSelected()) return deleteSelected();
+      if ((event.code === 'Delete' || event.code === 'Backspace') && selectedIds.length) return deleteSelected();
       if (event.code === 'KeyR' && !event.repeat) return tool === 'placeable' ? rotateTool() : rotateSelected();
-      const nextTool = { KeyV: 'select', KeyP: 'placeable', KeyG: 'polygon', KeyH: 'hand' }[event.code];
+      const nextTool = {
+        KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon',
+        KeyW: 'footprint', KeyB: 'outline', KeyO: 'portal', KeyT: 'passable', KeyI: 'hint', KeyL: 'loot', KeyH: 'hand',
+      }[event.code];
       if (nextTool && !event.altKey) { setTool(nextTool); return true; }
       return false;
     },
@@ -701,9 +993,30 @@ export function createAuthorController(host) {
       if (!reference) return;
       const cellSize = host.getCellSize();
 
+      boundary.render(ctx);
+      const movingLoot = new Set(dragAction?.items?.filter(({ entry }) => entry.kind === 'loot').map(({ entry }) => entry.id));
+      for (const [i, site] of (reference.loot ?? []).entries()) {
+        drawLoot(site, selectedIds.includes(i + 1), movingLoot.has(i + 1) ? 0.85 : 1);
+      }
+      if (tool === 'loot' && hoverWorld) {
+        drawLoot(lootSite(hoverWorld, hoverAlt), false, 0.5);
+      }
+
+      function drawLoot(site, selected, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawWorldShape(ctx, lootFootprint(site), host.project);
+        ctx.fillStyle = lootColor(site.kind) + '55';
+        ctx.strokeStyle = selected ? '#fff3bb' : lootColor(site.kind);
+        ctx.lineWidth = selected ? 2.5 : 1.5;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Raw authored polygon outlines so users see their un-decomposed shape.
       for (const poly of reference.polygons) {
-        const isSel = poly.id === selectedId;
+        const isSel = selectedIds.includes(poly.id);
         ctx.save();
         ctx.beginPath();
         poly.points.forEach((p, i) => {
@@ -716,7 +1029,7 @@ export function createAuthorController(host) {
         if (!isSel) ctx.setLineDash([5, 4]);
         ctx.stroke();
         ctx.restore();
-        if (isSel) {
+        if (isSel && selectedIds.length === 1) {
           for (const pt of poly.points) {
             const p = host.project(pt);
             ctx.fillStyle = '#f2ca55';
@@ -751,7 +1064,7 @@ export function createAuthorController(host) {
         }
       }
 
-      if (sel?.position) {
+      if (sel?.position && sel.kind !== 'loot') {
         ctx.save();
         ctx.strokeStyle = '#f2ca55';
         ctx.lineWidth = 2;
@@ -766,6 +1079,30 @@ export function createAuthorController(host) {
           const p = host.project(sel.position);
           ctx.strokeRect(p.x - 9, p.y - 9, 18, 18);
         }
+        ctx.restore();
+      }
+
+      if (selectedIds.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = '#f2ca55';
+        ctx.lineWidth = 2;
+        for (const entry of selectedEntries()) {
+          if (entry.kind === 'polygon' || entry.kind === 'loot') continue;
+          for (const shape of selectionShapes(entry)) {
+            drawWorldShape(ctx, shape, host.project);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      if (dragAction?.marquee) {
+        const a = host.project(dragAction.startWorld), b = host.project(dragAction.endWorld);
+        ctx.save();
+        ctx.fillStyle = '#72d8d22b';
+        ctx.strokeStyle = '#72d8d2';
+        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
         ctx.restore();
       }
 

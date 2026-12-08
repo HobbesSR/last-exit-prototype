@@ -1,0 +1,330 @@
+import { briefShapeErrors } from '/map/micro/brief-validation.ts';
+import { LIMITS, checkedMargins, checkedRegionCells } from '/map/micro/limits.ts';
+import { applyClearConstraints, withClearMargins } from '/map/kernel/margins.ts';
+import { MIN_PORTAL_LENGTH } from '/map/kernel/scale.ts';
+
+const key = ({ x, y }) => `${x},${y}`;
+const cellAt = (world, size) => ({ x: Math.floor(world.x / size), y: Math.floor(world.y / size) });
+const segmentKey = (run, i) => run.axis === 'h' ? `h:${run.x + i},${run.y}` : `v:${run.x},${run.y + i}`;
+const runTypes = [
+  { field: 'portals', label: 'portal', color: '#48e5bb' },
+  { field: 'hints', label: 'hint', color: '#f2ad52' },
+  { field: 'internalGuaranteed', label: 'passable run', color: '#60b9ff' },
+];
+
+function side(owned, axis, x, y) {
+  const before = owned.has(axis === 'h' ? `${x},${y - 1}` : `${x - 1},${y}`);
+  const after = owned.has(`${x},${y}`);
+  return before && after ? 2 : before ? -1 : after ? 1 : 0;
+}
+
+function nearestSegment(brief, world, internal) {
+  const owned = new Set(brief.cells.map(key)), size = brief.cellSize;
+  const x = world.x / size, y = world.y / size;
+  const candidates = [
+    { axis: 'h', x: Math.floor(x), y: Math.round(y), distance: Math.abs(y - Math.round(y)) },
+    { axis: 'v', x: Math.round(x), y: Math.floor(y), distance: Math.abs(x - Math.round(x)) },
+  ];
+  return candidates.filter(c => c.distance <= 0.42
+    && (internal ? side(owned, c.axis, c.x, c.y) === 2 : Math.abs(side(owned, c.axis, c.x, c.y)) === 1))
+    .sort((a, b) => a.distance - b.distance)[0] ?? null;
+}
+
+function runBetween(brief, start, world, internal) {
+  const owned = new Set(brief.cells.map(key)), size = brief.cellSize;
+  const origin = start.axis === 'h' ? start.x : start.y;
+  const end = Math.floor((start.axis === 'h' ? world.x : world.y) / size);
+  const direction = end < origin ? -1 : 1, expected = side(owned, start.axis, start.x, start.y);
+  let last = origin;
+  for (let n = origin + direction; direction > 0 ? n <= end : n >= end; n += direction) {
+    if (Math.abs(n - origin) >= LIMITS.run) break;
+    const x = start.axis === 'h' ? n : start.x, y = start.axis === 'v' ? n : start.y;
+    if (side(owned, start.axis, x, y) !== expected || (internal && expected !== 2)) break;
+    last = n;
+  }
+  return { axis: start.axis, x: start.axis === 'h' ? Math.min(origin, last) : start.x,
+    y: start.axis === 'v' ? Math.min(origin, last) : start.y, length: Math.abs(last - origin) + 1 };
+}
+
+function localMargins({ cells, portals, internalGuaranteed }) {
+  return withClearMargins({ cells, portals, internalGuaranteed }).clearCells;
+}
+
+function rebuildConstraints(brief, previous) {
+  if (previous.fillCells === undefined && previous.clearCells === undefined) return;
+  // Imported briefs carry the union of local margins and inherited clearance.
+  // Keep inherited cells outside the old local footprint, then derive the new footprint.
+  const oldLocal = new Set(localMargins(previous).map(key));
+  const oldFill = previous.fillCells && new Set(previous.fillCells.map(key));
+  const inherited = [...(previous.clearCells ?? []), ...(oldFill ? previous.cells.filter(c => !oldFill.has(key(c))) : [])]
+    .filter(c => !oldLocal.has(key(c)));
+  Object.assign(brief, applyClearConstraints(brief.cells, localMargins(brief), inherited));
+}
+
+function validInternal(brief) {
+  const owned = new Set(brief.cells.map(key));
+  return (brief.internalGuaranteed ?? []).every(run => Array.from({ length: run.length }, (_, i) =>
+    side(owned, run.axis, run.x + (run.axis === 'h' ? i : 0), run.y + (run.axis === 'v' ? i : 0)) === 2).every(Boolean));
+}
+
+export function createBoundaryEditor({ getBrief, updateBrief, draw, project, setStatus, canvas }) {
+  let tool = null, drag = null, outline = [], hover = null, selected = null;
+  const redraw = () => draw();
+  const draggedRun = (start, end) => Math.hypot(start.clientX - end.clientX, start.clientY - end.clientY) >= 4;
+  const endpoints = (run, size) => [
+    project({ x: run.x * size, y: run.y * size }),
+    project({ x: (run.x + (run.axis === 'h' ? run.length : 0)) * size,
+      y: (run.y + (run.axis === 'v' ? run.length : 0)) * size }),
+  ];
+  const selectRun = ({ field, index, label }) => {
+    const run = getBrief()?.[field]?.[index];
+    if (!run) return;
+    selected = { field, index, run: JSON.stringify(run) };
+    setStatus(`Selected ${label}. Press Delete to remove it.`);
+    redraw();
+  };
+  const clearSelection = () => {
+    const changed = selected !== null;
+    selected = null;
+    return changed;
+  };
+  const commit = (next, message) => {
+    try {
+      checkedRegionCells(next.cells);
+      checkedMargins(next);
+      const errors = briefShapeErrors(next);
+      if (!validInternal(next)) errors.push('An internal passable run would leave the footprint.');
+      if (errors.length) throw new Error(errors[0]);
+      if (updateBrief(next, message) === false) { redraw(); return false; }
+      redraw();
+      return true;
+    } catch (error) {
+      setStatus(`Edit refused. ${error.message}`);
+      redraw();
+      return false;
+    }
+  };
+  const changeCells = cells => {
+    const original = getBrief(), next = structuredClone(original), owned = new Set(cells.map(key));
+    if (owned.size === original.cells.length && original.cells.every(cell => owned.has(key(cell)))) {
+      redraw();
+      return true;
+    }
+    next.cells = cells;
+    next.zones = next.zones.map(zone => ({ ...zone, cells: zone.cells.filter(c => owned.has(key(c))) }));
+    const old = new Set(original.cells.map(key));
+    const added = cells.filter(c => !old.has(key(c)));
+    if (added.length && !next.zones.length) {
+      setStatus('Edit refused. The brief needs a zone for new cells.');
+      return false;
+    }
+    if (added.length) next.zones[0].cells.push(...added);
+    rebuildConstraints(next, original);
+    return commit(next, `Updated footprint to ${cells.length} cells.`);
+  };
+  const paint = world => {
+    const cell = cellAt(world, getBrief().cellSize), previous = drag.last ?? cell;
+    const steps = Math.max(Math.abs(cell.x - previous.x), Math.abs(cell.y - previous.y));
+    for (let i = 0; i <= steps; i++) {
+      const point = steps ? { x: Math.round(previous.x + (cell.x - previous.x) * i / steps), y: Math.round(previous.y + (cell.y - previous.y) * i / steps) } : cell;
+      if (drag.erase) drag.cells.delete(key(point)); else drag.cells.set(key(point), point);
+    }
+    drag.last = cell;
+    redraw();
+  };
+  const finishOutline = () => {
+    if (outline.length < 3) { setStatus('Add at least three outline points.'); return; }
+    const xs = outline.map(p => p.x), ys = outline.map(p => p.y);
+    const minX = Math.floor(Math.min(...xs)), maxX = Math.ceil(Math.max(...xs));
+    const minY = Math.floor(Math.min(...ys)), maxY = Math.ceil(Math.max(...ys));
+    if (maxX - minX > LIMITS.regionSpan || maxY - minY > LIMITS.regionSpan
+      || (maxX - minX) * (maxY - minY) > LIMITS.regionCells) {
+      setStatus('Outline exceeds the region size limit.'); return;
+    }
+    const cells = [];
+    for (let y = minY; y < maxY; y++) for (let x = minX; x < maxX; x++) {
+      let inside = false;
+      for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+        const a = outline[i], b = outline[j];
+        if ((a.y > y + 0.5) !== (b.y > y + 0.5) && x + 0.5 < (b.x - a.x) * (y + 0.5 - a.y) / (b.y - a.y) + a.x) inside = !inside;
+      }
+      if (inside) cells.push({ x, y });
+    }
+    if (changeCells(cells)) { outline = []; redraw(); }
+  };
+  const appendOutlinePoint = world => {
+    const size = getBrief().cellSize;
+    const point = { x: Math.round(world.x / size), y: Math.round(world.y / size) };
+    const last = outline.at(-1);
+    if (!last || point.x !== last.x || point.y !== last.y) outline.push(point);
+  };
+  const cancelOutline = () => { outline = []; redraw(); };
+  const deleteSelected = () => {
+    if (!selected) return false;
+    const original = getBrief(), next = structuredClone(original);
+    if (JSON.stringify(next[selected.field]?.[selected.index]) !== selected.run) {
+      selected = null;
+      setStatus('The selected run has changed. Select it again before deleting.');
+      redraw();
+      return true;
+    }
+    next[selected.field].splice(selected.index, 1);
+    rebuildConstraints(next, original);
+    if (commit(next, 'Removed selected run.')) { selected = null; redraw(); }
+    return true;
+  };
+  return {
+    setTool(value) { tool = value; drag = null; outline = []; selected = null; hover = null; },
+    reset() { drag = null; outline = []; selected = null; hover = null; },
+    isDrafting() { return outline.length > 0 || drag !== null; },
+    outlineSize: () => outline.length,
+    selectedRunLabel: () => runTypes.find(({ field }) => field === selected?.field)?.label,
+    isSelectedRun: ({ field, index }) => selected?.field === field && selected.index === index,
+    selectRun,
+    clearSelection,
+    runsAt(point) {
+      const brief = getBrief();
+      if (!brief) return [];
+      return runTypes.flatMap(({ field, label }) => (brief[field] ?? []).flatMap((run, index) => {
+        const [a, b] = endpoints(run, brief.cellSize);
+        const x = Math.max(a.x, Math.min(b.x, point.x));
+        const y = Math.max(a.y, Math.min(b.y, point.y));
+        const distance = Math.hypot(point.x - x, point.y - y);
+        return distance <= 7 ? [{ field, index, label, distance, name: run.id ?? `(${run.x}, ${run.y})` }] : [];
+      })).sort((a, b) => a.distance - b.distance);
+    },
+    finishOutline,
+    cancelOutline,
+    deleteSelected,
+    undoDraft() {
+      if (!outline.length) return false;
+      outline.pop();
+      redraw();
+      return true;
+    },
+    pointerLeave() { hover = null; },
+    contextActions(world) {
+      const brief = getBrief();
+      if (!brief || !tool) return [];
+      if (tool === 'outline' && outline.length) return [
+        ['Finish outline', finishOutline],
+        ['Cancel outline', cancelOutline],
+      ];
+      if (!['portal', 'hint', 'passable'].includes(tool)) return [];
+      const field = tool === 'portal' ? 'portals' : tool === 'hint' ? 'hints' : 'internalGuaranteed';
+      const segment = nearestSegment(brief, world, tool === 'passable');
+      const index = segment ? (brief[field] ?? []).findIndex(run => Array.from({ length: run.length }, (_, i) => segmentKey(run, i)).includes(segmentKey(segment, 0))) : -1;
+      selected = index < 0 ? null : { field, index, run: JSON.stringify(brief[field][index]) };
+      redraw();
+      return selected ? [['Delete run', deleteSelected]] : [];
+    },
+    pointerDown(event, world) {
+      const brief = getBrief();
+      if (!brief || !tool) return false;
+      if (tool === 'footprint') {
+        drag = { pointerId: event.pointerId, cells: new Map(brief.cells.map(c => [key(c), c])), erase: event.shiftKey };
+        paint(world); return true;
+      }
+      if (tool === 'outline') {
+        drag = { pointerId: event.pointerId, outline: true, before: outline.length };
+        appendOutlinePoint(world);
+        redraw(); return true;
+      }
+      const field = tool === 'portal' ? 'portals' : tool === 'hint' ? 'hints' : 'internalGuaranteed';
+      const start = nearestSegment(brief, world, tool === 'passable');
+      if (!start) { setStatus('Start on a valid segment.'); return true; }
+      const hit = (brief[field] ?? []).findIndex(run => Array.from({ length: run.length }, (_, i) => segmentKey(run, i)).includes(segmentKey(start, 0)));
+      selected = hit < 0 ? null : { field, index: hit, run: JSON.stringify(brief[field][hit]) };
+      drag = { pointerId: event.pointerId, start, world, field, screenStart: { clientX: event.clientX, clientY: event.clientY }, moved: false };
+      redraw(); return true;
+    },
+    pointerMove(event, world) {
+      hover = world;
+      if (drag?.pointerId === event.pointerId) {
+        if (drag.cells) paint(world);
+        else if (drag.outline) { appendOutlinePoint(world); redraw(); }
+        else {
+          drag.world = world;
+          drag.moved = draggedRun(drag.screenStart, event);
+          redraw();
+        }
+      } else if (outline.length || tool) redraw();
+    },
+    pointerUp(event, world, cancelled) {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const current = drag; drag = null;
+      if (cancelled) { if (current.outline) outline.length = current.before; redraw(); return; }
+      if (current.outline) { appendOutlinePoint(world); redraw(); return; }
+      if (current.cells) { changeCells([...current.cells.values()]); return; }
+      if (selected && !draggedRun(current.screenStart, event)) { setStatus('Selected run. Press Delete to remove it, or drag to draw a new run.'); redraw(); return; }
+      const original = getBrief(), next = structuredClone(original), run = runBetween(next, current.start, world, current.field === 'internalGuaranteed');
+      if (current.field === 'portals' && run.length < MIN_PORTAL_LENGTH) { setStatus(`A portal needs at least ${MIN_PORTAL_LENGTH} segments.`); redraw(); return; }
+      const occupied = new Set((next[current.field] ?? []).flatMap(existing => Array.from({ length: existing.length }, (_, i) => segmentKey(existing, i))));
+      if (Array.from({ length: run.length }, (_, i) => segmentKey(run, i)).some(segment => occupied.has(segment))) {
+        setStatus('The run overlaps an existing run of the same kind. Select and delete it first.'); redraw(); return;
+      }
+      if (current.field === 'portals') {
+        const ids = new Set(next.portals.map(p => p.id)); let n = 1;
+        while (ids.has(`portal-${n}`)) n++;
+        run.id = `portal-${n}`;
+      }
+      next[current.field] ??= [];
+      next[current.field].push(run);
+      rebuildConstraints(next, original);
+      if (commit(next, `Added ${current.field === 'internalGuaranteed' ? 'internal passable run' : tool}.`)) {
+        selected = { field: current.field, index: next[current.field].length - 1, run: JSON.stringify(run) };
+        redraw();
+      }
+    },
+    keyDown(event) {
+      if (event.code === 'Escape' && (outline.length || selected)) { outline = []; selected = null; drag = null; redraw(); return true; }
+      if (tool === 'outline' && event.code === 'Enter' && event.target === canvas) { finishOutline(); return true; }
+      if (tool === 'outline' && outline.length && (event.code === 'Backspace' || event.code === 'Delete')) { outline.pop(); redraw(); return true; }
+      if (selected && (event.code === 'Delete' || event.code === 'Backspace')) return deleteSelected();
+      return false;
+    },
+    render(ctx) {
+      const brief = getBrief(); if (!brief) return;
+      const size = brief.cellSize;
+      const line = (run, color, width) => {
+        const [a, b] = endpoints(run, size);
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      };
+      ctx.save();
+      for (const { field, color } of runTypes) {
+        (brief[field] ?? []).forEach((run, index) => {
+          if (selected?.field !== field || selected.index !== index) line(run, color, 4);
+        });
+      }
+      const selectedRun = selected && brief[selected.field]?.[selected.index];
+      if (selectedRun) line(selectedRun, '#ffffff', 6);
+      const cellBox = c => {
+        const a = project({ x: c.x * size, y: c.y * size }), b = project({ x: (c.x + 1) * size, y: (c.y + 1) * size });
+        return [a.x, a.y, b.x - a.x, b.y - a.y];
+      };
+      if (drag?.cells) {
+        const owned = new Set(brief.cells.map(key));
+        ctx.fillStyle = '#65df9c77';
+        for (const c of drag.cells.values()) if (!owned.has(key(c))) ctx.fillRect(...cellBox(c));
+        ctx.fillStyle = '#ef847999';
+        for (const c of brief.cells) if (!drag.cells.has(key(c))) ctx.fillRect(...cellBox(c));
+      } else if (drag?.start && (!selected || drag.moved)) line(runBetween(brief, drag.start, drag.world, drag.field === 'internalGuaranteed'), '#ffffff', 5);
+      else if (tool === 'footprint' && hover) {
+        ctx.strokeStyle = '#ffffff88';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(...cellBox(cellAt(hover, size)));
+      }
+      if (!drag && hover && ['portal', 'hint', 'passable'].includes(tool)) {
+        const segment = nearestSegment(brief, hover, tool === 'passable');
+        if (segment) line({ ...segment, length: 1 }, '#ffffff88', 3);
+      }
+      if (outline.length) {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath();
+        outline.forEach((p, i) => { const q = project({ x: p.x * size, y: p.y * size }); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
+        if (hover) { const q = project(hover); ctx.lineTo(q.x, q.y); }
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+}

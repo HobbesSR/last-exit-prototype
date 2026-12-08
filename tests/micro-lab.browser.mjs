@@ -5,6 +5,7 @@ import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js'
 import { briefFragment } from '../map/micro/brief-link.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
+import { applyClearConstraints, withClearMargins } from '../map/kernel/margins.ts';
 
 await mkdir('test-results', { recursive: true });
 const { base, browser, close } = await serveDevWithBrowser();
@@ -283,7 +284,7 @@ try {
   };
 
   await page.locator('[data-author-tool=placeable]').click();
-  await page.getByLabel('Placeable kind').selectOption('cover-piece');
+  await page.locator('#author-placeable-id [data-kind=cover-piece]').click();
   await page.locator('#author-placeable-params select[name="piece"]').selectOption('barrier');
   await clickWorld(6 * 40 + 20, 6 * 40 + 20);
   await page.waitForFunction(() => window.microLabDebug().authored?.reference.placeables.length === 1);
@@ -296,7 +297,7 @@ try {
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables[0].params.turned, true, 'tool Rotate leaves selected item unchanged');
 
   // Invalid placeable edit is rejected before mutating the reference.
-  await page.getByLabel('Placeable kind').selectOption('container-row');
+  await page.locator('#author-placeable-id [data-kind=container-row]').click();
   await clickWorld(3 * 40 + 20, 3 * 40 + 20);
   await page.waitForFunction(() => window.microLabDebug().authored?.reference.placeables.length === 2);
   await page.locator('#author-selected-params input[name="length"]').fill('3');
@@ -306,9 +307,6 @@ try {
 
   await page.locator('[data-author-tool=polygon]').click();
   await page.getByLabel('Polygon obstacle kind').selectOption('ruin-wall');
-  await clickWorld(10.5 * 40, 6 * 40, ['Shift']);
-  assert.match(await page.locator('#status').textContent(), /Walker placed on clear ground/);
-  const coveredWalker = await page.evaluate(() => window.microLabDebug().avatar);
   for (const [cx, cy] of [[10, 4], [13, 4], [13, 5], [11, 5], [11, 8], [10, 8]]) {
     await clickWorld(cx * 40, cy * 40);
   }
@@ -322,14 +320,11 @@ try {
   assert.equal(authoredSnap.authored.reference.polygons[0].points.length, 6, 'raw concave polygon vertices stay un-decomposed');
   const compiledPoly = authoredSnap.result.elements.find(e => e.label === authoredSnap.authored.reference.polygons[0].id);
   assert.ok(compiledPoly && compiledPoly.template.parts.length >= 2, 'concave polygon compiles to >= 2 convex parts');
-  assert.ok(authoredSnap.avatar, 'authored region has walker on clear ground');
-  assert.notDeepEqual(authoredSnap.avatar, coveredWalker, 'an edit overlapping the walker relocates it');
-
-  const authoredBeforeX = authoredSnap.avatar.x;
+  assert.equal(authoredSnap.avatar, null, 'Region Editor has no walker');
   await page.locator('#preview').focus();
-  await page.keyboard.down('KeyD');
-  await page.waitForFunction(x => window.microLabDebug().avatar.x !== x, authoredBeforeX);
-  await page.keyboard.up('KeyD');
+  await page.keyboard.press('KeyW');
+  assert.equal(await page.locator('[data-author-tool=footprint]').getAttribute('aria-pressed'), 'true', 'W selects the cells tool');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).avatar, null);
 
   // Translate a polygon by dragging its body. One undo restores all vertices.
   await page.locator('[data-author-tool=select]').click();
@@ -354,6 +349,15 @@ try {
   assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.reference.polygons[0].points), translated);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
 
+  // Rotation preserves the polygon's center and can be undone.
+  await page.keyboard.press('KeyR');
+  const vertices = authoredSnap.authored.reference.polygons[0].points;
+  const xs = vertices.map(p => p.x), ys = vertices.map(p => p.y);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.reference.polygons[0].points),
+    vertices.map(p => ({ x: cx - (p.y - cy), y: cy + (p.x - cx) })));
+  await page.keyboard.press('Control+z');
+
   // Context menus differentiate an edge from a vertex.
   await page.mouse.click(...position({ x: 11.5 * 40, y: 4 * 40 }), { button: 'right' });
   await page.getByRole('menuitem', { name: 'Insert vertex' }).click();
@@ -362,6 +366,122 @@ try {
   await page.getByRole('menuitem', { name: 'Delete vertex' }).click();
   assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.reference.polygons[0].points),
     authoredSnap.authored.reference.polygons[0].points);
+
+  // Shift selects multiple objects, and one undo restores a group deletion.
+  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  await clickWorld(3 * 40 + 20, 3 * 40 + 20, ['Shift']);
+  await page.keyboard.press('Delete');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 0);
+  await page.keyboard.press('Control+z');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 2);
+
+  // Place a palette loot item and undo it before checking the reference round trip.
+  await page.locator('[data-author-tool=loot]').click();
+  await page.locator('#author-loot-palette [data-kind=gun-case]').click();
+  const lootBefore = (await page.evaluate(() => window.microLabDebug())).authored.reference.loot.length;
+  await clickWorld(8 * 40, 8 * 40);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.at(-1).kind, 'gun-case');
+  await page.locator('#author-sel-loot-kind').selectOption('');
+  await page.locator('[data-author-tool=select]').click();
+  const otherLoot = (await page.evaluate(() => window.microLabDebug())).authored.reference.loot.slice(0, -1);
+  await page.locator('#author-sel-loot-table').fill('custom-loot');
+  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  const lootAfterEdit = (await page.evaluate(() => window.microLabDebug())).authored.reference.loot;
+  const editedLoot = lootAfterEdit.at(-1);
+  assert.equal(editedLoot.kind, undefined);
+  assert.equal(editedLoot.table, 'custom-loot');
+  assert.deepEqual(lootAfterEdit.slice(0, -1), otherLoot);
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.length, lootBefore);
+
+  // Paint a cell out of the footprint and restore it through history.
+  await page.locator('[data-author-tool=footprint]').click();
+  const cellsBefore = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length;
+  await clickWorld(8 * 40 + 20, 8 * 40 + 20, ['Shift']);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length, cellsBefore - 1);
+  await page.keyboard.press('Control+z');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length, cellsBefore);
+
+  // Draw a new portal on an unused outer edge, then remove the selected run.
+  const boundaryBrief = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief;
+  const topY = Math.min(...boundaryBrief.cells.map(cell => cell.y));
+  const topXs = boundaryBrief.cells.filter(cell => cell.y === topY).map(cell => cell.x).sort((a, b) => a - b);
+  const portalX = topXs.find(x => [x, x + 1, x + 2].every(segment => topXs.includes(segment) &&
+    !boundaryBrief.portals.some(portal => portal.axis === 'h' && portal.y === topY && segment >= portal.x && segment < portal.x + portal.length)));
+  assert.notEqual(portalX, undefined, 'top boundary has room for a portal');
+  await page.locator('[data-author-tool=portal]').click();
+  await page.mouse.move(...position({ x: (portalX + 0.5) * 40, y: topY * 40 }));
+  await page.mouse.down();
+  await page.mouse.move(...position({ x: (portalX + 2.5) * 40, y: topY * 40 }), { steps: 4 });
+  await page.mouse.up();
+  const addedPortal = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals.at(-1);
+  assert.deepEqual(addedPortal, { axis: 'h', x: portalX, y: topY, length: 3, id: 'portal-1' });
+  const [portalScreenX, portalScreenY] = position({ x: (portalX + 0.5) * 40, y: topY * 40 });
+  await page.mouse.move(portalScreenX, portalScreenY);
+  await page.mouse.down();
+  await page.mouse.move(portalScreenX + 1, portalScreenY);
+  await page.mouse.up();
+  assert.match(await page.locator('#status').textContent(), /Selected run/);
+  await page.keyboard.press('Delete');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
+
+  // Select can pick the restored boundary run and delete it without changing tools.
+  await page.keyboard.press('Control+z');
+  await page.locator('[data-author-tool=select]').click();
+  await page.mouse.click(portalScreenX, portalScreenY);
+  assert.equal(await page.getByRole('button', { name: 'Delete run' }).isVisible(), true);
+  assert.equal(await page.locator('[data-author-tool=select]').getAttribute('aria-pressed'), 'true');
+  await page.mouse.click(portalScreenX, portalScreenY, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete run' }).click();
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
+  assert.equal(await page.locator('[data-author-tool=select]').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals,
+    [...boundaryBrief.portals, addedPortal]);
+  assert.equal(await page.locator('[data-author-tool=select]').getAttribute('aria-pressed'), 'true');
+  // An overlapping object wins the left click while the menu offers both targets.
+  await page.locator('[data-author-tool=loot]').click();
+  await clickWorld((portalX + 0.5) * 40, topY * 40, ['Alt']);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.length, lootBefore + 1);
+  await page.locator('[data-author-tool=select]').click();
+  await page.mouse.click(portalScreenX, portalScreenY);
+  assert.equal(await page.locator('#author-sel-loot-kind').isVisible(), true);
+  await page.mouse.click(portalScreenX, portalScreenY, { button: 'right' });
+  assert.equal(await page.getByRole('menuitem', { name: 'Delete object' }).isVisible(), true);
+  await page.getByRole('menuitem', { name: 'Select portal' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Delete run' }).isVisible(), true);
+  assert.equal(await page.locator('#author-sel-loot-kind').isVisible(), false);
+  await page.keyboard.press('Delete');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
+  await page.mouse.click(portalScreenX, portalScreenY);
+  await page.keyboard.press('Delete');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.loot.length, lootBefore);
+
+  // Trace an outline with a one-cell addition, then undo the rasterized edit.
+  const minX = Math.min(...boundaryBrief.cells.map(cell => cell.x));
+  const maxX = Math.max(...boundaryBrief.cells.map(cell => cell.x)) + 1;
+  const maxY = Math.max(...boundaryBrief.cells.map(cell => cell.y)) + 1;
+  const extensionX = topXs.find(x => x > minX && x < maxX - 1 &&
+    ![...boundaryBrief.portals, ...(boundaryBrief.hints ?? [])].some(run =>
+      run.axis === 'h' && run.y === maxY && x >= run.x && x < run.x + run.length));
+  assert.notEqual(extensionX, undefined);
+  const corners = [[minX, topY], [maxX, topY], [maxX, maxY], [extensionX + 1, maxY],
+    [extensionX + 1, maxY + 1], [extensionX, maxY + 1], [extensionX, maxY], [minX, maxY]];
+  await page.locator('[data-author-tool=outline]').click();
+  await page.mouse.move(...position({ x: corners[0][0] * 40, y: corners[0][1] * 40 }));
+  await page.mouse.down();
+  for (const [x, y] of corners.slice(1)) await page.mouse.move(...position({ x: x * 40, y: y * 40 }));
+  await page.mouse.up();
+  await page.locator('[data-author-tool=outline]').press('Enter');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length, boundaryBrief.cells.length);
+  await page.getByRole('button', { name: 'Finish outline' }).click();
+  const cellKeys = cells => cells.map(({ x, y }) => `${x},${y}`).sort();
+  assert.deepEqual(cellKeys((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells),
+    cellKeys([...boundaryBrief.cells, { x: extensionX, y: maxY }]));
+  await page.keyboard.press('Control+z');
 
   const authoredDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save JSON' }).click();
@@ -383,7 +503,6 @@ try {
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Import rejected:'));
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, exportedRef, 'rejected authored import preserves active reference');
 
-
   await page.locator('#import').setInputFiles({
     name: 'authored-roundtrip.json',
     mimeType: 'application/json',
@@ -392,9 +511,7 @@ try {
   await page.waitForFunction(() => window.microLabDebug().mode === 'author');
   const reimported = await page.evaluate(() => window.microLabDebug());
   assert.deepEqual(reimported.authored.reference, exportedRef, 'authored-region-1 survives export and reimport losslessly');
-  assert.equal(reimported.walkerRadius, authoredSnap.walkerRadius, 'walking radius matches before export and after reimport');
   assert.equal(await page.locator('#scale-note').textContent(), authoredScaleNote, 'scale readout matches after reimport');
-  assert.ok(reimported.avatar, 'reimported authored region is walkable');
 
   // A reference with brief.bodyProfile: 'cell' and omitted top-level bodyProfile keeps cell scale and draft across toggle.
   const briefCellRef = structuredClone(exportedRef);
@@ -406,8 +523,7 @@ try {
     buffer: Buffer.from(JSON.stringify(briefCellRef)),
   });
   await page.waitForFunction(() => window.microLabDebug().authored?.reference.bodyProfile === undefined);
-  assert.equal((await page.evaluate(() => window.microLabDebug())).walkerRadius, authoredSnap.walkerRadius, 'brief.bodyProfile=cell preserves cell walking radius');
-  // Committed checkpoint authored references survive import, export/reimport, portal check, and walking as both contestant and gladiator.
+  // Committed checkpoint authored references survive import, export/reimport, and portal check.
   for (const [name, fixturePath] of [
     ['neck', 'tests/fixtures/authored-checkpoint-neck.json'],
     ['hole', 'tests/fixtures/authored-checkpoint-hole.json'],
@@ -438,18 +554,35 @@ try {
     await page.waitForFunction(id => window.microLabDebug().authored?.reference.brief.id === id, refData.brief.id);
     assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, refData, `${name} reference survives reimport losslessly`);
 
-    for (const role of ['contestant', 'gladiator']) {
-      await page.getByLabel('Walk as').selectOption(role);
-      await page.waitForFunction(r => window.microLabDebug().avatar?.role === r, role);
-      const startAvatar = (await page.evaluate(() => window.microLabDebug())).avatar;
-      assert.ok(startAvatar, `${name} reference spawns ${role} walker`);
-      await page.locator('#preview').focus();
-      await page.keyboard.down('KeyD');
-      await page.waitForFunction(x => window.microLabDebug().avatar.x !== x, startAvatar.x);
-      await page.keyboard.up('KeyD');
-    }
     await page.screenshot({ path: `test-results/micro-lab-authored-${name}.png` });
   }
+
+  // Explicit imported margins must release removed portal clearance and keep independent clearance.
+  const marginRef = structuredClone(exportedRef);
+  const { cells, portals, internalGuaranteed } = marginRef.brief;
+  const local = withClearMargins({ cells, portals, internalGuaranteed });
+  const inherited = local.fillCells.find(cell => cell.x === 8 && cell.y === 8);
+  assert.ok(inherited, 'fixture has an independent interior clear cell');
+  marginRef.brief.id = 'explicit-editor-margins';
+  Object.assign(marginRef.brief, applyClearConstraints(cells, local.clearCells, [inherited]));
+  await page.locator('#import').setInputFiles({
+    name: 'explicit-margins.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(marginRef)),
+  });
+  await page.waitForFunction(() => window.microLabDebug().authored.reference.brief.id === 'explicit-editor-margins');
+  await page.locator('[data-author-tool=portal]').click();
+  const [removed, ...remaining] = portals;
+  const horizontal = removed.axis === 'h';
+  await clickWorld((removed.x + (horizontal ? 0.5 : 0)) * 40, (removed.y + (horizontal ? 0 : 0.5)) * 40);
+  await page.getByRole('button', { name: 'Delete run' }).click();
+  const resultMargins = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief;
+  const remainingLocal = withClearMargins({ cells, portals: remaining, internalGuaranteed });
+  const expectedMargins = applyClearConstraints(cells, remainingLocal.clearCells, [inherited]);
+  assert.ok(expectedMargins.fillCells.length > marginRef.brief.fillCells.length);
+  assert.deepEqual(resultMargins.portals, remaining);
+  assert.deepEqual(resultMargins.fillCells, expectedMargins.fillCells);
+  assert.deepEqual(resultMargins.clearCells, expectedMargins.clearCells);
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact Region Editor has no horizontal overflow');

@@ -1,0 +1,183 @@
+import { circle, rect } from '../shared/shape.ts';
+import { CONTAINER_FOOTPRINTS } from '../map/kernel/contract.ts';
+
+// shared/simulation/body-templates.ts accepts loot radii through 16 world units.
+// A naked site reserves that largest supported body footprint in the editor.
+export const MAX_NAKED_LOOT_RADIUS = 16;
+
+/** Return the geometry reserved by a loot site for editor drawing and hit testing. */
+export function lootFootprint(site) {
+  const footprint = site.kind && CONTAINER_FOOTPRINTS[site.kind];
+  return footprint
+    ? rect(site.x - footprint.hx, site.y - footprint.hy, footprint.hx * 2, footprint.hy * 2)
+    : circle(site.x, site.y, MAX_NAKED_LOOT_RADIUS);
+}
+
+/** Rotate a RegionElement clockwise around its footprint center.
+ * Geometry records are copied and updated. Unchanged opaque metadata may retain its reference.
+ * Returns null when the record contains geometry fields this helper cannot safely rotate.
+ */
+export function rotateRegionElement(element, quarterTurns = 1, cellSize = 40) {
+  if (!element?.template || !Array.isArray(element.template.parts) || !Number.isFinite(element.template.w)
+    || !Number.isFinite(element.template.h)) return null;
+  const turns = ((Math.trunc(quarterTurns) % 4) + 4) % 4;
+  if (!Number.isFinite(quarterTurns)) return null;
+  if (!turns) return { ...element, template: { ...element.template, parts: element.template.parts.map(part => ({ ...part })) } };
+
+  const source = element.template;
+  const w = source.w, h = source.h;
+  const point = (x, y) => {
+    if (turns === 1) return { x: h - y, y: x };
+    if (turns === 2) return { x: w - x, y: h - y };
+    return { x: y, y: w - x };
+  };
+  const vector = (x, y) => turns === 1 ? { x: -y, y: x }
+    : turns === 2 ? { x: -x, y: -y } : { x: y, y: -x };
+  const box = (x, y, bw, bh) => {
+    const corners = [point(x, y), point(x + bw, y), point(x, y + bh), point(x + bw, y + bh)];
+    const left = Math.min(...corners.map(p => p.x)), top = Math.min(...corners.map(p => p.y));
+    const right = Math.max(...corners.map(p => p.x)), bottom = Math.max(...corners.map(p => p.y));
+    return { x: left, y: top, w: right - left, h: bottom - top };
+  };
+  const rotateShape = shape => {
+    if (shape.kind === 'circle') return { ...shape, ...point(shape.x, shape.y) };
+    if (shape.kind === 'rect') return { ...shape, ...box(shape.x, shape.y, shape.w, shape.h) };
+    if (shape.kind === 'polygon' && Array.isArray(shape.points)) {
+      const anchor = point(shape.x, shape.y);
+      return { ...shape, ...anchor, points: shape.points.map(p => vector(p.x, p.y)) };
+    }
+    return null;
+  };
+  const parts = source.parts.map(part => {
+    if (part.part === 'obstacle') {
+      const shape = rotateShape(part.shape);
+      return shape ? { ...part, shape } : null;
+    }
+    if (part.part === 'gate') return { ...part, ...point(part.x, part.y), w: turns % 2 ? part.h : part.w, h: turns % 2 ? part.w : part.h };
+    if (part.part === 'reserve') return { ...part, ...box(part.x, part.y, part.w, part.h) };
+    if (part.part === 'spot') return { ...part, ...point(part.x, part.y) };
+    return null;
+  });
+  if (parts.some(part => !part)) return null;
+  if (source.decals?.some(decal => !['N', 'E', 'S', 'W'].includes(decal.side))) return null;
+  if (parts.some(part => part.part === 'obstacle' && part.appearance?.focalRim
+    && !['N', 'E', 'S', 'W'].includes(part.appearance.focalRim.side))) return null;
+
+  const newW = turns % 2 ? h : w, newH = turns % 2 ? w : h;
+  const rotated = { ...element, x: element.x + (w - newW) / 2, y: element.y + (h - newH) / 2,
+    template: { ...source, w: newW, h: newH, parts } };
+  if (source.appearance) rotated.template.appearance = rotateAppearance(source.appearance, box, point, turns);
+  rotated.template.parts = rotated.template.parts.map(part => part.part === 'obstacle' && part.appearance?.focalRim
+    ? { ...part, appearance: { ...part.appearance, focalRim: { ...part.appearance.focalRim, side: rotateSide(part.appearance.focalRim.side, turns) } } }
+    : part);
+  if (source.decals) rotated.template.decals = source.decals.map(decal => ({
+    ...decal, ...box(decal.x, decal.y, decal.w, decal.h),
+    side: rotateSide(decal.side, turns),
+  }));
+  if (source.roofs) {
+    const roofs = source.roofs.map(roof => {
+      const next = structuredClone(roof);
+      const size = roof.cellSize ?? cellSize;
+      const origin = roof.origin ?? { x: 0, y: 0 };
+      // Roof cells are occupied grid boxes. The new origin is the rotated grid's outer
+      // top-left corner, which keeps every cell index nonnegative after a quarter turn.
+      if (w % size || h % size) return null;
+      const rotatedOrigin = turns === 1 ? point(origin.x, origin.y + h)
+        : turns === 2 ? point(origin.x + w, origin.y + h)
+          : turns === 3 ? point(origin.x + w, origin.y) : point(origin.x, origin.y);
+      const gridCell = cell => {
+        const cellBox = box(origin.x + cell.x * size, origin.y + cell.y * size, size, size);
+        return { x: (cellBox.x - rotatedOrigin.x) / size, y: (cellBox.y - rotatedOrigin.y) / size };
+      };
+      if (roof.cells) next.cells = roof.cells.map(gridCell);
+      if (roof.thresholds) next.thresholds = roof.thresholds.map(gridCell);
+      if (roof.bounds) next.bounds = box(roof.bounds.x, roof.bounds.y, roof.bounds.w, roof.bounds.h);
+      if (roof.appearance) {
+        const bounds = roof.bounds ?? { x: 0, y: 0, w, h };
+        const rotatedBounds = box(bounds.x, bounds.y, bounds.w, bounds.h);
+        const localPoint = (x, y) => {
+          const result = point(bounds.x + x, bounds.y + y);
+          return { x: result.x - rotatedBounds.x, y: result.y - rotatedBounds.y };
+        };
+        const localBox = (x, y, bw, bh) => {
+          const result = box(bounds.x + x, bounds.y + y, bw, bh);
+          return { ...result, x: result.x - rotatedBounds.x, y: result.y - rotatedBounds.y };
+        };
+        next.appearance = rotateAppearance({ building: roof.appearance }, localBox, localPoint, turns).building;
+      }
+      if (roof.origin || rotatedOrigin.x || rotatedOrigin.y) next.origin = rotatedOrigin;
+      return next;
+    });
+    if (roofs.some(roof => !roof)) return null;
+    rotated.template.roofs = roofs;
+  }
+  return rotated;
+}
+
+function rotateSide(side, turns) {
+  const sides = ['N', 'E', 'S', 'W'];
+  return sides[(sides.indexOf(side) + turns) % 4];
+}
+
+function rotateAppearance(appearance, box, point, turns) {
+  const next = structuredClone(appearance);
+  for (const key of ['surfaces', 'commercial', 'wear', 'scars', 'fields']) {
+    if (next[key]) next[key] = next[key].map(mark => mark.bounds
+      ? { ...mark, bounds: box(mark.bounds.x, mark.bounds.y, mark.bounds.w, mark.bounds.h) }
+      : mark);
+  }
+  if (next.lighting?.fields) next.lighting.fields = next.lighting.fields.map(field => ({
+    ...field, bounds: box(field.bounds.x, field.bounds.y, field.bounds.w, field.bounds.h),
+    ...(field.focalEdge ? { focalEdge: {
+      ...field.focalEdge,
+      ...(Number.isFinite(field.focalEdge.x) && Number.isFinite(field.focalEdge.y)
+        ? rotateOptionalBox(field.focalEdge, box) : {}),
+      ...(field.focalEdge.rimLine ? { rimLine: rotateLine(field.focalEdge.rimLine, point) } : {}),
+    } } : {}),
+  }));
+  if (next.building?.roofSign) {
+    const sign = next.building.roofSign;
+    if ([sign.dx, sign.dy, sign.w, sign.h].every(Number.isFinite)) {
+      const bounds = box(sign.dx, sign.dy, sign.w, sign.h);
+      next.building.roofSign = { ...sign, dx: bounds.x, dy: bounds.y, w: bounds.w, h: bounds.h };
+    }
+  }
+  const neglect = next.building?.neglect;
+  if (neglect) {
+    if (neglect.fadedPanel && [neglect.fadedPanel.dx, neglect.fadedPanel.dy, neglect.fadedPanel.w, neglect.fadedPanel.h].every(Number.isFinite)) {
+      const panel = neglect.fadedPanel, bounds = box(panel.dx, panel.dy, panel.w, panel.h);
+      neglect.fadedPanel = { ...panel, dx: bounds.x, dy: bounds.y, w: bounds.w, h: bounds.h };
+    }
+    for (const key of ['roofDrainStain', 'scorchMark', 'impactCrater', 'vegetationEdge']) {
+      const mark = neglect[key];
+      if (mark && [mark.dx, mark.dy, mark.w, mark.h].every(Number.isFinite)) {
+        const center = point(mark.dx, mark.dy);
+        neglect[key] = { ...mark, dx: center.x, dy: center.y, w: turns % 2 ? mark.h : mark.w, h: turns % 2 ? mark.w : mark.h };
+      }
+    }
+    const stain = neglect.floorStain;
+    if (stain) {
+      const center = Number.isFinite(stain.dx) && Number.isFinite(stain.dy)
+        ? point(stain.dx, stain.dy)
+        : Number.isFinite(stain.x) && Number.isFinite(stain.y) ? point(stain.x, stain.y) : null;
+      if (center) {
+        if (Number.isFinite(stain.dx) && Number.isFinite(stain.dy)) {
+          stain.dx = center.x; stain.dy = center.y;
+        } else { stain.x = center.x; stain.y = center.y; }
+        if (Number.isFinite(stain.w) && Number.isFinite(stain.h) && turns % 2) [stain.w, stain.h] = [stain.h, stain.w];
+      }
+    }
+  }
+  return next;
+}
+
+function rotateOptionalBox(value, box) {
+  if (!Number.isFinite(value.w) || !Number.isFinite(value.h)) return { ...value };
+  const { x, y, w, h } = box(value.x, value.y, value.w, value.h);
+  return { ...value, x, y, w, h };
+}
+
+function rotateLine(line, point) {
+  const a = point(line.x1, line.y1), b = point(line.x2, line.y2);
+  return { ...line, x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+}

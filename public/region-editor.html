@@ -34,12 +34,20 @@
         <section class="preview-panel editor-preview" aria-label="Region canvas and view controls">
           <div class="editor-toolbar" role="toolbar" aria-label="Region editing tools">
             <div class="tool-group">
-              <button type="button" class="tool-button" data-author-tool="select" aria-label="Select and move" title="Select and move (V)">↖</button>
-              <button type="button" class="tool-button" data-author-tool="placeable" aria-label="Placeable" title="Placeable (P)">◇</button>
-              <button type="button" class="tool-button" data-author-tool="polygon" aria-label="Freeform polygon" title="Freeform polygon (G)">⬠</button>
+              <button type="button" class="tool-button" data-author-tool="select" aria-label="Select and move" title="Select and move (A)">↖</button>
+              <button type="button" class="tool-button" data-author-tool="placeable" aria-label="Placeable" title="Placeable (S)">◇</button>
+              <button type="button" class="tool-button" data-author-tool="polygon" aria-label="Freeform polygon" title="Freeform polygon (D)">⬠</button>
+              <button type="button" class="tool-button" data-author-tool="loot" aria-label="Loot" title="Loot (L)">&#9673;</button>
               <button type="button" class="tool-button" data-author-tool="hand" aria-label="Pan canvas" title="Pan canvas (H)">✥</button>
             </div>
             <span class="toolbar-divider"></span>
+            <div class="tool-group boundary-tools" role="group" aria-label="Region geometry tools">
+              <button type="button" data-author-tool="footprint" title="Paint region cells (W)">Cells</button>
+              <button type="button" data-author-tool="outline" title="Draw region outline (B)">Outline</button>
+              <button type="button" data-author-tool="portal" title="Draw or select portals (O)">Portal</button>
+              <button type="button" data-author-tool="passable" title="Draw or select internal passable edges (T)">Passable</button>
+              <button type="button" data-author-tool="hint" title="Draw or select hints (I)">Hint</button>
+            </div>
             <div class="tool-group">
               <button id="author-undo" type="button" aria-label="Undo" title="Undo">↶</button>
               <button id="author-redo" type="button" aria-label="Redo" title="Redo">↷</button>
@@ -67,22 +75,22 @@
           </div>
           <div class="editor-canvas-footer"><span id="author-hint">Select a tool to begin editing.</span><span>Scroll to zoom <i></i> Space + drag to pan</span>
           </div>
-          <div class="preview-caption"><p id="legend"><span class="legend-loot">●</span> Loot <span class="legend-route">━</span> Clearance route <span class="legend-walker">●</span> Walker <span class="legend-door">■</span> Door</p><p id="walk-note">WASD to walk &middot; Shift-click to move walker</p>
+          <div class="preview-caption"><p id="legend"><span class="legend-loot">●</span> Loot <span class="legend-portal">&#9473;</span> Portal <span class="legend-passable">&#9473;</span> Passable <span class="legend-hint">&#9473;</span> Hint <span class="legend-route">━</span> Clearance route <span class="legend-door">■</span> Door</p>
           </div>
         </section>
         <aside class="editor-inspector" aria-label="Object inspector">
           <div class="inspector-tabs"><strong>Inspector</strong><span id="author-object-count">0 objects</span>
           </div>
           <div id="author-panel" class="inspector-content" hidden>
-            <div class="object-list"><h3>Objects</h3>
-              <ul id="author-items" class="author-items">
-              </ul>
-            </div>
             <div id="author-placeable-controls" class="parameter-group" hidden><h3>Placeable</h3>
-              <label>Kind<select id="author-placeable-id" aria-label="Placeable kind"></select></label>
+              <div id="author-placeable-id" class="author-palette" role="group" aria-label="Placeable kind"></div>
               <div id="author-placeable-params" class="author-params">
               </div>
               <button id="author-rotate-tool" type="button">Rotate (R)</button>
+            </div>
+            <div id="author-loot-controls" class="parameter-group" hidden><h3>Loot</h3>
+              <div id="author-loot-palette" class="author-palette" role="group" aria-label="Loot type"></div>
+              <label>Loot table<select id="author-loot-table"><option value="general">General</option><option value="starter">Starter</option></select></label>
             </div>
             <div id="author-poly-controls" class="parameter-group" hidden><h3>Freeform polygon</h3>
               <label>Obstacle kind<select id="author-poly-kind" aria-label="Polygon obstacle kind"></select></label>
@@ -90,6 +98,14 @@
                 <button id="author-poly-finish" type="button">Finish polygon</button>
                 <button id="author-poly-cancel" type="button">Cancel</button>
               </div>
+            </div>
+            <div id="author-boundary-controls" class="parameter-group" hidden><h3>Region geometry</h3>
+              <p id="author-boundary-help" class="author-meta"></p>
+              <div id="author-outline-actions" class="author-button-row" hidden>
+                <button id="author-finish-outline" type="button">Finish outline</button>
+                <button id="author-cancel-outline" type="button">Cancel outline</button>
+              </div>
+              <button id="author-delete-run" type="button" class="danger" hidden>Delete run</button>
             </div>
             <div id="author-empty-inspector" class="empty-inspector"><span class="empty-glyph">⌖</span><strong>No selection</strong><span>Choose an object on the canvas or in the list to inspect its properties.</span>
             </div>
@@ -101,7 +117,6 @@
                 </div>
                 <div id="author-selected-params" class="author-params">
                 </div>
-                <button id="author-rotate-selected" type="button">Rotate (R)</button>
               </div>
               <div id="author-selected-generated" hidden>
                 <div class="dimension-fields generated-position">
@@ -109,11 +124,20 @@
                   <label>World Y<input id="author-sel-generated-y" type="number" step="any"></label>
                 </div>
               </div>
+              <div id="author-selected-loot" class="author-params" hidden>
+                <label>Loot type<select id="author-sel-loot-kind"><option value="">Loose loot</option><option value="gun-case">Gun case</option><option value="starred-case">Starred case</option><option value="ammo-canister">Ammo canister</option></select></label>
+                <label>Loot table<input id="author-sel-loot-table" type="text"></label>
+              </div>
               <div id="author-selected-polygon" class="author-params" hidden>
                 <label>Obstacle kind<select id="author-sel-poly-kind" aria-label="Selected polygon kind"></select></label><p id="author-sel-poly-points" class="author-meta"></p>
               </div>
               <label>Item note<textarea id="author-item-note" rows="2" placeholder="Intent note for this item..."></textarea></label>
+              <button id="author-rotate-selected" type="button" title="Rotate clockwise (R)">Rotate (R)</button>
               <button id="author-delete-selected" type="button" class="danger">Delete item</button>
+            </div>
+            <div class="object-list"><h3>Objects</h3>
+              <ul id="author-items" class="author-items">
+              </ul>
             </div>
             <div class="parameter-group"><h3>Region</h3>
               <label>Region notes<textarea id="author-notes" rows="3" placeholder="Intended player experience and layout intent..."></textarea></label>
@@ -128,8 +152,6 @@
         <div class="status-options">
           <label class="check"><input id="routes" type="checkbox" checked> Routes</label>
           <label class="check"><input id="roofs" type="checkbox"> Roofs</label>
-          <label class="walk-status">Walk as<select id="role"><option value="contestant">Contestant</option><option value="gladiator">Hunter</option></select></label>
-          <button id="reset" type="button" disabled>Reset walker</button>
         </div>
       </div>
       <details class="editor-diagnostics"><summary>Region checks</summary><p id="scale-note"></p>
