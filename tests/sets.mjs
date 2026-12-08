@@ -90,7 +90,7 @@ export const SETS = {
     fast: ['micro-*', 'element', 'region-examples', 'appearance-descriptor'],
     slow: ['micro-*'],
     browser: ['micro-lab', 'region-explorer', 'decomposition-lab', 'generation-demo'],
-    sources: ['map/micro/**', 'map/kernel/**', 'public/micro-lab*', 'public/decomposition-*', 'public/generation-demo*'],
+    sources: ['map/micro/**', 'map/kernel/**', 'public/micro-lab*', 'public/region-editor*', 'public/decomposition-*', 'public/generation-demo*'],
   },
 };
 

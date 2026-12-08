@@ -31,6 +31,8 @@ test('a selector narrows a set by name, and an unknown set is refused', () => {
 
 test('changed paths map to the sets they should prompt', () => {
   assert.deepEqual(selectionForChanges(['map/micro/strategies/depot.ts']), { sets: ['micro'], flags: [] });
+  assert.deepEqual(selectionForChanges(['public/region-editor.html']), { sets: ['client', 'micro'], flags: [] });
+  assert.deepEqual(selectionForChanges(['public/region-editor.css']), { sets: ['client', 'micro'], flags: [] });
   // The engine also prompts simulation, which owns the frozen physics characterization (#920).
   assert.deepEqual(selectionForChanges(['shared/physics/body-spec.ts']), { sets: ['simulation', 'physics'], flags: [] });
   assert.deepEqual(selectionForChanges(['shared/relational-frame.ts']), { sets: ['client', 'simulation', 'physics', 'rooms'], flags: [] });

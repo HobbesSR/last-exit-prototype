@@ -535,10 +535,14 @@ export function createAuthorController(host) {
   $('author-poly-cancel').addEventListener('click', cancelPolygon);
   for (const axis of ['x', 'y']) {
     for (const target of ['cell', 'generated']) {
-      $(`author-sel-${target}-${axis}`).addEventListener('change', event => {
-        const sel = findSelected(), position = target === 'cell' ? sel?.item.cell : sel?.position;
-        const value = event.target.valueAsNumber;
-        if (!position || !(target === 'cell' ? Number.isSafeInteger(value) : Number.isFinite(value))) {
+      const field = $(`author-sel-${target}-${axis}`);
+      let focusedItem = null;
+      field.addEventListener('focus', () => { focusedItem = findSelected(); });
+      field.addEventListener('change', () => {
+        const position = target === 'cell' ? focusedItem?.item.cell : focusedItem?.position;
+        const value = field.valueAsNumber;
+        if (!position || !entries().some(entry => entry.item === focusedItem.item)
+          || !(target === 'cell' ? Number.isSafeInteger(value) : Number.isFinite(value))) {
           syncInspector();
           return;
         }

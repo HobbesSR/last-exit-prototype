@@ -476,4 +476,4 @@ Run it in any content change that moves macro.
 
 `tests/micro-authored-reference.test.js` and `tests/micro-lab.browser.mjs` verify schema validity,
 `validatePortalReach`, sealed-gate no-bypass checks, contestant and hunter walkability, and lossless
-export/reimport in `/dev/micro`.
+export/reimport in the Region Editor at `/dev/micro/editor`.

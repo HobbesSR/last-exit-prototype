@@ -184,6 +184,7 @@ $('zoom-out').addEventListener('click', () => zoomView(1 / 1.5));
 $('fit-view').addEventListener('click', () => { fitView(); draw(); });
 canvas.addEventListener('wheel', event => { event.preventDefault(); zoomView(Math.exp(-event.deltaY * .002), canvasPoint(event)); }, { passive: false });
 let spaceHeld = false;
+let usedSpaceToPan = false;
 canvas.addEventListener('pointerdown', event => {
   if (!result || (event.button !== 0 && event.button !== 1)) return;
   const point = canvasPoint(event);
@@ -195,6 +196,7 @@ canvas.addEventListener('pointerdown', event => {
     return;
   }
   if (event.button === 0 && !spaceHeld && author?.onPointerDown(event, point, worldPoint(point))) return;
+  if (spaceHeld) usedSpaceToPan = true;
   drag = { point, pan: { ...pan }, pointerId: event.pointerId };
   canvas.classList.add('is-panning');
   canvas.setPointerCapture(event.pointerId);
@@ -227,21 +229,33 @@ addEventListener('keydown', event => {
   if (editing && (event.ctrlKey || event.metaKey) && event.code === 'KeyS' && author?.isActive()) {
     event.preventDefault(); saveDocument(); return;
   }
-  if (editing && !event.target.closest?.('input, select, textarea, [contenteditable]') && author?.onKeyDown(event)) {
-    event.preventDefault(); return;
+  if (author?.isActive() && !event.target.closest?.('input, select, textarea, [contenteditable]')) {
+    if (event.code === 'Space' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      spaceHeld = true;
+      // A control keeps its ordinary Space activation unless a canvas pan takes over.
+      if (event.target === canvas || usedSpaceToPan) event.preventDefault();
+      return;
+    }
+    if (author.onKeyDown(event)) { event.preventDefault(); return; }
   }
   if (document.activeElement !== canvas) return;
-  if (editing && event.code === 'Space') { spaceHeld = true; event.preventDefault(); return; }
   if (MOVEMENT_KEYS.includes(event.code)) { keys.add(event.code); event.preventDefault(); }
   if (event.code === 'KeyE' && !event.repeat) toggleGate();
 });
 addEventListener('keyup', event => {
   keys.delete(event.code);
-  if (event.code === 'Space') spaceHeld = false;
+  if (event.code === 'Space') {
+    if (usedSpaceToPan) event.preventDefault();
+    spaceHeld = usedSpaceToPan = false;
+  }
 });
-canvas.addEventListener('blur', () => { keys.clear(); spaceHeld = false; });
-addEventListener('blur', () => keys.clear());
-document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
+function clearHeldKeys() {
+  keys.clear();
+  spaceHeld = usedSpaceToPan = false;
+}
+canvas.addEventListener('blur', clearHeldKeys);
+addEventListener('blur', clearHeldKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldKeys(); });
 document.addEventListener('focusin', () => keys.clear());
 const author = editing ? createAuthorController({
   $,
@@ -252,8 +266,8 @@ const author = editing ? createAuthorController({
   fitView() { fitView(); draw(); },
   applyCompiled(compiled, statusText, prebuiltState = null) {
     applyBuiltState(compiled.result, compiled.traces, prebuiltState);
-    if (avatar && !canOccupy(collision, avatar.x, avatar.y, walkerRadius())) avatar = null;
-      $('download').disabled = false;
+    if (avatar && !canOccupy(collision, avatar.x, avatar.y, walkerRadius())) resetAvatar();
+    $('download').disabled = false;
     $('reset').disabled = false;
     $('status').textContent = compiled.warnings.length ? `${statusText} ${compiled.warnings.length} warning(s) in Region checks.` : statusText;
     diagnostics();
@@ -295,16 +309,20 @@ if (editing) addEventListener('beforeunload', event => {
 });
 window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, portalRoutes, drawn, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
 
+function prepareAuthoredReference(reference) {
+  const errors = authoredReferenceErrors(reference);
+  if (errors.length) throw new Error(errors.join(' '));
+  const compiled = compileAuthoredReference(reference);
+  return { compiled, state: buildRegionState(compiled.result, compiled.traces) };
+}
+
 function openEditorDocument(data, bodyProfile) {
   let reference;
   if (isAuthoredReference(data)) reference = data;
   else if (data?.version === 'region-2') reference = importBuiltRegion(data, bodyProfile);
   else if (data && !data.version && typeof data.type === 'string' && Array.isArray(data.zones)) reference = createAuthoredReference(data);
   else throw new Error('Choose an authored region, generated region, or region brief JSON.');
-  const errors = authoredReferenceErrors(reference);
-  if (errors.length) throw new Error(errors.join(' '));
-  const compiled = compileAuthoredReference(reference);
-  const state = buildRegionState(compiled.result, compiled.traces);
+  const { compiled, state } = prepareAuthoredReference(reference);
   if (author.isDirty() && !confirm('Replace the current region and discard unsaved changes?')) return;
   keys.clear();
   avatar = null;
@@ -318,7 +336,10 @@ $('import').addEventListener('change', async event => {
   try {
     const data = JSON.parse(await file.text());
     if (editing) openEditorDocument(data);
-    else if (isAuthoredReference(data)) sendToEditor({ document: data });
+    else if (isAuthoredReference(data)) {
+      prepareAuthoredReference(data);
+      sendToEditor({ document: data });
+    }
     // The Lab inspects a region result by rebuilding it from its brief (20.5).
     else if (data?.version === 'region-2' || (data && !data.version && typeof data.type === 'string' && Array.isArray(data.zones))) {
       const difference = showImported(data.version ? data.brief : data, `Loaded ${file.name}.`) && data.version ? firstDifference(result, data) : null;

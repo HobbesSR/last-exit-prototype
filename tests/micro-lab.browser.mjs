@@ -47,6 +47,16 @@ try {
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Import rejected:'));
   assert.deepEqual(await page.evaluate(() => window.microLabDebug().result), varied.result, 'bad import preserves the previous region');
 
+  await page.locator('#status').evaluate(status => { status.textContent = ''; });
+  await page.locator('#import').setInputFiles({
+    name: 'invalid-authored.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ version: 'authored-region-1', coreElements: [null] })),
+  });
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Import rejected:'));
+  assert.equal(new URL(page.url()).pathname, '/dev/micro', 'malformed authored import stays in the lab');
+  assert.deepEqual(await page.evaluate(() => window.microLabDebug().result), varied.result, 'malformed authored import preserves the generated region');
+
   // A region type that builds from a design: its building views match the build in memory (56 L4).
   const views = ['Show design graph', 'Show allocation', 'Show spans', 'Show openings'];
   await page.getByLabel('Region shape').selectOption('rect');
@@ -230,23 +240,41 @@ try {
   assert.deepEqual(handedOff.result.elements, generated.elements);
   assert.deepEqual(handedOff.result.loot, generated.loot);
   assert.deepEqual(handedOff.result.coreElements, generated.coreElements);
+  const panAfterControl = async (name) => {
+    await page.getByRole('button', { name, exact: true }).click();
+    const beforePan = await page.evaluate(() => window.microLabDebug());
+    const box = await page.locator('#preview').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.keyboard.down('Space');
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 35, box.y + box.height / 2 + 20, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up('Space');
+    const afterPan = await page.evaluate(() => window.microLabDebug());
+    assert.notDeepEqual(afterPan.view.pan, beforePan.view.pan, `Space-drag pans after ${name}`);
+    assert.deepEqual(afterPan.authored.reference, beforePan.authored.reference, `Space-drag after ${name} leaves the document unchanged`);
+  };
+  await panAfterControl('Fit');
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
   const importedElement = handedOff.authored.reference.elements[0];
   await page.locator('#author-items button').getByText(importedElement.element.label, { exact: true }).last().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
   assert.equal((await page.evaluate(() => window.microLabDebug())).result.elements.length, generated.elements.length + 1);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await panAfterControl('Undo');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).result.elements, generated.elements);
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await page.locator('#author-sel-generated-x').fill(String(importedElement.element.x + 20));
-  await page.locator('#author-sel-generated-x').press('Tab');
+  await page.locator('#preview').click({ position: { x: 4, y: 4 } });
   assert.equal((await page.evaluate(() => window.microLabDebug())).result.elements[0].x, importedElement.element.x + 20);
   await page.locator('#author-clear').click();
   await page.waitForFunction(() => window.microLabDebug().result.elements.length === 0);
   await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
 
-  const clickWorld = async (wx, wy) => {
+  const clickWorld = async (wx, wy, modifiers = []) => {
     const { view } = await page.evaluate(() => window.microLabDebug());
     const box = await page.locator('#preview').boundingBox();
     await page.locator('#preview').click({
+      modifiers,
       position: {
         x: (view.offset.x + wx * view.scale) * box.width / view.width,
         y: (view.offset.y + wy * view.scale) * box.height / view.height,
@@ -278,6 +306,9 @@ try {
 
   await page.locator('[data-author-tool=polygon]').click();
   await page.getByLabel('Polygon obstacle kind').selectOption('ruin-wall');
+  await clickWorld(10.5 * 40, 6 * 40, ['Shift']);
+  assert.match(await page.locator('#status').textContent(), /Walker placed on clear ground/);
+  const coveredWalker = await page.evaluate(() => window.microLabDebug().avatar);
   for (const [cx, cy] of [[10, 4], [13, 4], [13, 5], [11, 5], [11, 8], [10, 8]]) {
     await clickWorld(cx * 40, cy * 40);
   }
@@ -292,6 +323,7 @@ try {
   const compiledPoly = authoredSnap.result.elements.find(e => e.label === authoredSnap.authored.reference.polygons[0].id);
   assert.ok(compiledPoly && compiledPoly.template.parts.length >= 2, 'concave polygon compiles to >= 2 convex parts');
   assert.ok(authoredSnap.avatar, 'authored region has walker on clear ground');
+  assert.notDeepEqual(authoredSnap.avatar, coveredWalker, 'an edit overlapping the walker relocates it');
 
   const authoredBeforeX = authoredSnap.avatar.x;
   await page.locator('#preview').focus();
