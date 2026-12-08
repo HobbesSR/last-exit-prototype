@@ -14,9 +14,9 @@ import { elementShapes, validatePortalReach } from '../map/micro/sdk.ts';
 import { builtMapCollision } from '../map/micro/adapter.ts';
 import { canOccupy } from '../shared/movement.ts';
 
-test('createAuthoredReference preserves brief, notes, placeables, and raw polygon vertices across JSON round-trip', () => {
+test('createAuthoredReference preserves brief, bodyProfile, notes, placeables, and raw polygon vertices across JSON round-trip', () => {
   const brief = regionExample({ type: 'checkpoint', shape: 'neck', width: 20, height: 14, seed: 42 });
-  const doc = createAuthoredReference(brief, 'Hold the neck with angled cover.');
+  const doc = createAuthoredReference(brief, 'Hold the neck with angled cover.', 'cell');
   doc.placeables.push({
     id: 'cover-1',
     placeableId: 'cover-piece',
@@ -42,6 +42,7 @@ test('createAuthoredReference preserves brief, notes, placeables, and raw polygo
   const roundTripped = JSON.parse(JSON.stringify(doc));
   assert.equal(isAuthoredReference(roundTripped), true);
   assert.equal(roundTripped.version, AUTHORED_REFERENCE_VERSION);
+  assert.equal(roundTripped.bodyProfile, 'cell');
   assert.deepEqual(authoredReferenceErrors(roundTripped), []);
   assert.deepEqual(roundTripped, doc);
   assert.deepEqual(roundTripped.polygons[0].points, rawPoints);
@@ -76,6 +77,16 @@ test('authoredReferenceErrors rejects malformed documents and invalid item paylo
     placeables: [{ id: 'dup', placeableId: 'hall-pillar', params: {}, cell: { x: 2, y: 2 } }],
     polygons: [{ id: 'dup', kind: 'crate', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }] }],
   }).some(e => e.includes('Duplicate authored item id dup')));
+  assert.ok(authoredReferenceErrors({ ...valid, bodyProfile: 'wide' }).some(e => e.includes('bodyProfile')));
+  assert.ok(authoredReferenceErrors({ ...valid, loot: [null] }).some(e => e.includes('Loot[0]')));
+  assert.ok(authoredReferenceErrors({ ...valid, loot: [{ x: 100, y: 100, table: 'general', kind: 'bad-case' }] }).some(e => e.includes('container kind')));
+  assert.ok(authoredReferenceErrors({ ...valid, coreElements: [null] }).some(e => e.includes('CoreElement[0]')));
+  assert.ok(authoredReferenceErrors({ ...valid, coreElements: [{ x: 100, y: 100, kind: 'bad-site' }] }).some(e => e.includes('CoreElement[0]')));
+  assert.deepEqual(authoredReferenceErrors({
+    ...valid,
+    loot: [{ x: 100, y: 100, table: 'general', kind: 'gun-case' }],
+    coreElements: [{ x: 120, y: 120, kind: 'spawn' }],
+  }), []);
 });
 
 test('compileAuthoredReference compiles placeables, building traces, convex polygons, and concave L polygons', () => {
@@ -204,10 +215,18 @@ test('compileAuthoredReference warns on refused placeable and degenerate polygon
   assert.equal(compiled.result.elements.length, 0);
 });
 
-test('rotatePlaceableParams rotates Side enums, turned booleans, and unequal w/h extents', () => {
+test('rotatePlaceableParams delegates to descriptor rotation across footprints, axes, and invariant cases', () => {
   assert.deepEqual(
-    rotatePlaceableParams(PLACEABLES.house, { w: 4, h: 4, door: 'N', spaces: 1, seed: 0 }),
-    { w: 4, h: 4, door: 'E', spaces: 1, seed: 0 },
+    rotatePlaceableParams(PLACEABLES.house, { w: 6, h: 4, door: 'N', spaces: 2, seed: 5 }),
+    { w: 4, h: 6, door: 'E', spaces: 2, seed: 5 },
+  );
+  assert.deepEqual(
+    rotatePlaceableParams(PLACEABLES['container-row'], { length: 4, alongX: true }),
+    { length: 4, alongX: false },
+  );
+  assert.deepEqual(
+    rotatePlaceableParams(PLACEABLES.warehouse, { w: 8, h: 6, alongX: true, seed: 1 }),
+    { w: 6, h: 8, alongX: false, seed: 1 },
   );
   assert.deepEqual(
     rotatePlaceableParams(PLACEABLES['cover-piece'], { piece: 'barrier', turned: false, length: 0.5, offset: 0.5 }),
@@ -217,5 +236,18 @@ test('rotatePlaceableParams rotates Side enums, turned booleans, and unequal w/h
     rotatePlaceableParams(PLACEABLES['checkpoint-barrier'], { w: 0.5, h: 3 }),
     { w: 3, h: 0.5 },
   );
+  assert.deepEqual(
+    rotatePlaceableParams(PLACEABLES['compound-ring'], { w: 18, h: 16, gates: 5, seed: 9 }),
+    { w: 16, h: 18, gates: 10, seed: 9 },
+  );
+  let wall = { length: 4, turned: false, side: 'start', thickness: 0.25, inset: 0, kind: 'building' };
+  const wallStart = { ...wall };
+  for (let i = 0; i < 4; i++) wall = rotatePlaceableParams(PLACEABLES['wall-run'], wall);
+  assert.deepEqual(wall, wallStart, '4 wall-run rotations return to start');
+  let stall = { length: 4, alongX: true, flipped: false, roofed: true };
+  const stallStart = { ...stall };
+  for (let i = 0; i < 4; i++) stall = rotatePlaceableParams(PLACEABLES['market-stall'], stall);
+  assert.deepEqual(stall, stallStart, '4 market-stall rotations return to start');
+  assert.equal(rotatePlaceableParams(PLACEABLES['checkpoint-barrier'], { w: 2, h: 2 }), null);
   assert.equal(rotatePlaceableParams(PLACEABLES['hall-pillar'], {}), null);
 });

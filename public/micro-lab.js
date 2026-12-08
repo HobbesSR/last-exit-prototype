@@ -1,5 +1,5 @@
 import { createAuthorController } from './micro-lab-author.js';
-import { authoredReferenceErrors, isAuthoredReference } from '/map/micro/authored-reference.ts';
+import { authoredReferenceErrors, compileAuthoredReference, isAuthoredReference } from '/map/micro/authored-reference.ts';
 import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
 import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
 import { regionExample, REGION_SHAPES } from '/map/micro/region-examples.ts';
@@ -35,9 +35,10 @@ let zoom = 1, pan = { x: 0, y: 0 }, drag = null;
  * map built it and walked at the game's own scale, until a control makes a new example.
  */
 let imported = null;
+let importedProfile = null;
 const regionType = () => $('builder').value.slice('region:'.length);
 /** The lab walks its own examples at cell proportions, and an imported brief at its own. */
-const specOf = r => ({ ...r.brief, bodyProfile: imported ? r.brief.bodyProfile : 'cell' });
+const specOf = r => ({ ...r.brief, bodyProfile: author.isActive() ? author.getBodyProfile() : (imported ? (importedProfile ?? r.brief.bodyProfile) : 'cell') });
 
 /** The lab's example region as a brief: its cells, its ports as portals, and one zone. */
 function briefFromControls() {
@@ -54,24 +55,38 @@ function resetAvatar() {
   if (!point) { avatar = null; return; }
   avatar = { role: $('role').value, x: origin.x + point.x, y: origin.y + point.y };
 }
-/** Build a brief through the game's region types, keeping its building traces and checking its portal promise. */
-function applyBuiltState(built, found) {
+/** Build collision and portal-reach state for a built region without mutating global lab state. */
+function buildRegionState(built, found, bodyProfile) {
   // A lone region: its portals lead off the map, so it pairs with nothing and isn't composed.
   const map = { cellSize: built.brief.cellSize, regions: [built], pairs: [] };
-  const check = validatePortalReach({ ...built.brief, blockers: built.elements.flatMap(e => elementShapes(e)) });
-  result = built; traces = found; promise = check.errors; portalRoutes = check.routes; origin = builtMapFrame(map).origin; collision = builtMapCollision(map);
+  const reachSpec = { ...built.brief, ...(bodyProfile ? { bodyProfile } : {}), blockers: built.elements.flatMap(e => elementShapes(e)) };
+  const check = validatePortalReach(reachSpec);
+  return {
+    result: built,
+    traces: found,
+    promise: check.errors,
+    portalRoutes: check.routes,
+    origin: builtMapFrame(map).origin,
+    collision: builtMapCollision(map),
+  };
+}
+function applyBuiltState(built, found, bodyProfile, prebuiltState = null) {
+  const state = prebuiltState ?? buildRegionState(built, found, bodyProfile);
+  ({ result, traces, promise, portalRoutes, origin, collision } = state);
 }
 function buildBrief(brief) {
   const found = [], built = buildRegion(brief, undefined, trace => found.push(trace));
-  applyBuiltState(built, found);
+  applyBuiltState(built, found, imported ? (importedProfile ?? brief.bodyProfile) : 'cell');
 }
 /** Show a brief from elsewhere. A bad one leaves the current region as it was. */
-function showImported(brief, note) {
-  const before = { result, traces, promise, portalRoutes, origin, collision, imported };
+function showImported(brief, note, profileOverride = null) {
+  const before = { result, traces, promise, portalRoutes, origin, collision, imported, importedProfile };
   try {
-    imported = brief; buildBrief(brief);
+    imported = brief;
+    importedProfile = profileOverride;
+    buildBrief(brief);
   } catch (error) {
-    ({ result, traces, promise, portalRoutes, origin, collision, imported } = before);
+    ({ result, traces, promise, portalRoutes, origin, collision, imported, importedProfile } = before);
     $('status').textContent = `Import rejected: ${error.message}`; return false;
   }
   author.exit();
@@ -84,6 +99,7 @@ function showImported(brief, note) {
 function generate() {
   author.exit();
   imported = null;
+  importedProfile = null;
   try {
     buildBrief(briefFromControls());
     keys.clear(); resetAvatar(); fitView(); $('download').disabled = false; $('reset').disabled = false;
@@ -221,8 +237,9 @@ const author = createAuthorController({
     $('panel-title').textContent = active ? 'Author' : 'Parameters';
     $('panel-subtitle').textContent = active ? 'Editable reference' : (imported ? 'Imported brief' : 'Example region');
   },
-  applyCompiled(compiled, _reference, statusText) {
-    applyBuiltState(compiled.result, compiled.traces);
+  applyCompiled(compiled, reference, statusText, prebuiltState = null) {
+    const profile = reference.bodyProfile ?? reference.brief.bodyProfile ?? 'live';
+    applyBuiltState(compiled.result, compiled.traces, profile, prebuiltState);
     if (!avatar || !canOccupy(collision, avatar.x, avatar.y, walkerRadius())) resetAvatar();
     $('download').disabled = false;
     $('reset').disabled = false;
@@ -234,11 +251,14 @@ const author = createAuthorController({
 $('author-mode').addEventListener('click', () => {
   if (author.isActive()) {
     author.exit();
-    if (imported) showImported(imported, 'Returned to imported brief.');
+    if (imported) showImported(imported, 'Returned to imported brief.', importedProfile);
     else generate();
     return;
   }
-  if (result) author.enter(result.brief);
+  if (result) {
+    const profile = imported ? (importedProfile ?? result.brief.bodyProfile ?? 'live') : 'cell';
+    author.enter(result.brief, null, profile);
+  }
 });
 $('generate').addEventListener('click', generate); $('reset').addEventListener('click', () => { resetAvatar(); draw(); }); $('role').addEventListener('change', () => { if (avatar) { resetAvatar(); draw(); } }); $('roofs').addEventListener('change', draw); $('routes').addEventListener('change', draw);
 for (const id of ['design-graph', 'allocation', 'spans', 'openings']) $(id).addEventListener('change', draw);
@@ -248,7 +268,7 @@ $('download').addEventListener('click', () => {
   if (payload) downloadJson(payload.filename, payload.data, 2);
   else downloadJson(`region-${result.brief.type}-${result.brief.seed}.json`, result, 2);
 });
-window.microLabDebug = () => structuredClone({ mode: author.isActive() ? 'author' : 'generate', authored: author.debugState(), result, imported: imported?.id ?? null, buildings: traces, promise, portalRoutes, drawn, view: { zoom, pan, scale, offset, origin, ...surface }, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
+window.microLabDebug = () => structuredClone({ mode: author.isActive() ? 'author' : 'generate', authored: author.debugState(), result, imported: imported?.id ?? null, buildings: traces, promise, portalRoutes, drawn, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
 $('import').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
   try {
@@ -256,12 +276,15 @@ $('import').addEventListener('change', async event => {
     if (isAuthoredReference(data)) {
       const errors = authoredReferenceErrors(data);
       if (errors.length) throw new Error(errors.join(' '));
+      const compiled = compileAuthoredReference(data);
+      const profile = data.bodyProfile ?? data.brief.bodyProfile ?? 'live';
+      const staged = buildRegionState(compiled.result, compiled.traces, profile);
       imported = structuredClone(data.brief);
+      importedProfile = profile;
       keys.clear();
       avatar = null;
-      author.enter(data.brief, data);
       fitView();
-      draw();
+      author.enter(data.brief, data, profile, compiled, staged);
       event.target.value = '';
       return;
     }

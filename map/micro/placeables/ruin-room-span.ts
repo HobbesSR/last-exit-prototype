@@ -11,12 +11,14 @@ export interface RuinRoomSpanParams {
   appearance?: ObstacleAppearance | undefined;
 }
 const WALL = 0.25;
+const SIDES = ['north', 'east', 'south', 'west'] as const;
 
 export const RUIN_ROOM_SPAN = Object.freeze<Placeable<RuinRoomSpanParams>>({
   id: 'ruin-room-span', version: 'ruin-room-span-1',
   summary: 'One surviving wall cell of a roofless room.',
   params: [{ name: 'side', summary: 'Room side carrying the wall.', kind: 'enum', values: ['north', 'east', 'south', 'west'] }],
   examples: [{ side: 'north' }, { side: 'east' }, { side: 'south' }, { side: 'west' }],
+  rotate: p => ({ ...p, side: SIDES[(SIDES.indexOf(p.side) + 1) % SIDES.length]! }),
   build({ side, appearance }, cellSize) {
     const t = WALL * cellSize;
     const shape = side === 'north' ? rect(0, 0, cellSize, t)

@@ -57,6 +57,7 @@ export const COMPOUND_RING = Object.freeze<Placeable<CompoundRingParams, Compoun
     { w: 18, h: 16, gates: 5, seed: 9 },
     { w: 24, h: 24, gates: 15, seed: 4217 },
   ],
+  rotate: p => ({ ...p, w: p.h, h: p.w, gates: ((p.gates << 1) & 15) | (p.gates >> 3) }),
   build({ w: W, h: H, gates, seed, appearance }: CompoundRingParams, size: number) {
     // The ring in the box's own cells. A side's middle runs between the corner rooms.
     const strip = (side: Side, t: number, length: number): Box => {

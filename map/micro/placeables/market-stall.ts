@@ -27,6 +27,7 @@ export const MARKET_STALL = Object.freeze<Placeable<MarketStallParams>>({
     { length: 4, alongX: true, flipped: false, roofed: true },
     { length: 2, alongX: false, flipped: true, roofed: false },
   ],
+  rotate: p => ({ ...p, alongX: !p.alongX, flipped: p.alongX ? !p.flipped : p.flipped }),
   build({ length, alongX, flipped, roofed, appearance }: MarketStallParams, cellSize: number) {
     const box = oriented(cellSize, alongX), w = alongX ? length : 2, h = alongX ? 2 : length;
     const cells = Array.from({ length: w * h }, (_, i) => ({ x: i % w, y: Math.floor(i / w) }));

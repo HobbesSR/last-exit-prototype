@@ -5,7 +5,8 @@ import { builtRegion } from './result.ts';
 import { validShape } from './geometry.ts';
 import { bounds } from '../../shared/shape.ts';
 import { convexPieces } from '../../shared/shape-construction.ts';
-import type { ParamSpec, Placeable } from './placeables/placeable.ts';
+import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS } from '../kernel/contract.ts';
+import type { Placeable } from './placeables/placeable.ts';
 import type { BuildingAllocation, BuildingDesign } from './building/design.ts';
 import type { BuildingRealization } from './building/realize.ts';
 import type { BuildingTrace } from './building/trace.ts';
@@ -46,6 +47,7 @@ export interface AuthoredPolygon {
 export interface AuthoredRegionReference {
   version: typeof AUTHORED_REFERENCE_VERSION;
   brief: RegionBrief;
+  bodyProfile?: 'live' | 'cell';
   notes: string;
   placeables: AuthoredPlaceable[];
   polygons: AuthoredPolygon[];
@@ -60,13 +62,12 @@ export interface CompiledAuthoredReference {
   traces: BuildingTrace[];
 }
 
-const SIDE_ORDER = ['N', 'E', 'S', 'W'] as const;
-
 /** Create an empty editable reference seeded from a region brief. */
-export function createAuthoredReference(brief: RegionBrief, notes = ''): AuthoredRegionReference {
+export function createAuthoredReference(brief: RegionBrief, notes = '', bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
   return {
     version: AUTHORED_REFERENCE_VERSION,
     brief: structuredClone(brief),
+    ...(bodyProfile ? { bodyProfile } : {}),
     notes,
     placeables: [],
     polygons: [],
@@ -99,6 +100,9 @@ export function authoredReferenceErrors(doc: unknown): string[] {
     errors.push(`Expected version ${AUTHORED_REFERENCE_VERSION}.`);
   }
   errors.push(...briefErrors(record.brief as RegionBrief));
+  if (record.bodyProfile !== undefined && record.bodyProfile !== 'live' && record.bodyProfile !== 'cell') {
+    errors.push('Authored reference bodyProfile must be "live" or "cell".');
+  }
   if (typeof record.notes !== 'string') errors.push('Authored reference notes must be a string.');
 
   const ids = new Set<string>();
@@ -157,11 +161,40 @@ export function authoredReferenceErrors(doc: unknown): string[] {
     });
   }
 
-  if (record.loot !== undefined && !Array.isArray(record.loot)) {
-    errors.push('Authored reference loot must be an array when present.');
+  if (record.loot !== undefined) {
+    if (!Array.isArray(record.loot)) {
+      errors.push('Authored reference loot must be an array when present.');
+    } else {
+      record.loot.forEach((entry, index) => {
+        const label = `Loot[${index}]`;
+        const site = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : null;
+        if (!site || !isFinitePoint(site) || typeof site.table !== 'string' || !site.table) {
+          errors.push(`${label} must have finite x, y and a non-empty table.`);
+          return;
+        }
+        if (site.id !== undefined && typeof site.id !== 'string') errors.push(`${label} id must be a string.`);
+        if (site.labels !== undefined && (!Array.isArray(site.labels) || !site.labels.every(l => typeof l === 'string'))) {
+          errors.push(`${label} labels must be a string array.`);
+        }
+        if (site.kind !== undefined && (typeof site.kind !== 'string' || !Object.hasOwn(CONTAINER_FOOTPRINTS, site.kind))) {
+          errors.push(`${label} has invalid container kind ${String(site.kind)}.`);
+        }
+      });
+    }
   }
-  if (record.coreElements !== undefined && !Array.isArray(record.coreElements)) {
-    errors.push('Authored reference coreElements must be an array when present.');
+  if (record.coreElements !== undefined) {
+    if (!Array.isArray(record.coreElements)) {
+      errors.push('Authored reference coreElements must be an array when present.');
+    } else {
+      record.coreElements.forEach((entry, index) => {
+        const label = `CoreElement[${index}]`;
+        const site = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : null;
+        if (!site || !isFinitePoint(site) || typeof site.kind !== 'string'
+          || !CORE_ELEMENT_KINDS.includes(site.kind as never)) {
+          errors.push(`${label} must have finite x, y and a valid core element kind.`);
+        }
+      });
+    }
   }
 
   return errors;
@@ -235,47 +268,22 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
   return { result, warnings, traces };
 }
 
-function numericSpec(placeable: Placeable<any, unknown>, name: string): Extract<ParamSpec, { kind: 'int' | 'number' }> | undefined {
-  for (const spec of placeable.params) {
-    if (spec.name === name && (spec.kind === 'int' || spec.kind === 'number')) return spec;
+function sameParams(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    if (a[key] !== b[key]) return false;
   }
-  return undefined;
+  return true;
 }
 
 /**
- * Rotate a placeable's parameter object by a quarter turn when its specs support
- * cardinal `Side` enums, a `turned` flag, or unequal `w`/`h` extents. Returns `null` if unchanged.
+ * Rotate a placeable's parameter object by a quarter turn via its descriptor's `rotate`
+ * hook. Returns `null` if the placeable cannot rotate, is invariant, or fails validation.
  */
 export function rotatePlaceableParams(placeable: Placeable<any, unknown>, params: Record<string, unknown>): Record<string, unknown> | null {
-  for (const spec of placeable.params) {
-    if (spec.kind === 'enum' && spec.values.length > 1 && spec.values.every(v => (SIDE_ORDER as readonly string[]).includes(v))) {
-      const current = params[spec.name];
-      const idx = SIDE_ORDER.indexOf(current as typeof SIDE_ORDER[number]);
-      if (idx >= 0) {
-        for (let step = 1; step <= SIDE_ORDER.length; step++) {
-          const next = SIDE_ORDER[(idx + step) % SIDE_ORDER.length]!;
-          if (spec.values.includes(next)) {
-            return next === current ? null : { ...params, [spec.name]: next };
-          }
-        }
-      }
-    }
-  }
-
-  const turnedSpec = placeable.params.find(spec => spec.name === 'turned' && spec.kind === 'boolean');
-  if (turnedSpec && typeof params.turned === 'boolean') {
-    return { ...params, turned: !params.turned };
-  }
-
-  const wSpec = numericSpec(placeable, 'w');
-  const hSpec = numericSpec(placeable, 'h');
-  if (wSpec && hSpec && typeof params.w === 'number' && typeof params.h === 'number' && params.w !== params.h) {
-    const nextW = params.h;
-    const nextH = params.w;
-    const wValid = nextW >= wSpec.min && nextW <= wSpec.max && (wSpec.kind !== 'int' || Number.isInteger(nextW));
-    const hValid = nextH >= hSpec.min && nextH <= hSpec.max && (hSpec.kind !== 'int' || Number.isInteger(nextH));
-    if (wValid && hValid) return { ...params, w: nextW, h: nextH };
-  }
-
-  return null;
+  if (!placeable.rotate) return null;
+  const next = placeable.rotate(params) as Record<string, unknown>;
+  if (!next || typeof next !== 'object' || sameParams(params, next)) return null;
+  if (placeableErrors(placeable, next).length) return null;
+  return next;
 }

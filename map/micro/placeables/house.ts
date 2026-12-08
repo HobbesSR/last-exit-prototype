@@ -141,6 +141,7 @@ export const HOUSE = Object.freeze<Placeable<HouseParams, HouseDetails>>({
     { w: 6, h: 4, door: 'N', spaces: 2, seed: 5 },
     { w: 8, h: 6, door: 'W', spaces: 3, seed: 11 },
   ],
+  rotate: p => ({ ...p, w: p.h, h: p.w, door: SIDES[(SIDES.indexOf(p.door) + 1) % SIDES.length]! }),
   build({ w, h, door, spaces, seed, appearance }: HouseParams, cellSize: number) {
     const details = spaces === 1 ? house(cellSize, door, w, h, appearance) : larger(spaces, w, h, door, cellSize, seed, appearance);
     if (!details) return { refused: `no ${spaces}-space house fits ${w} × ${h} with its door on ${door}` };

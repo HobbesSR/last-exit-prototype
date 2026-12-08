@@ -1,5 +1,5 @@
 import { PLACEABLES, buildPlaceable } from '/map/micro/placeables/index.ts';
-import { demandShapes } from '/map/micro/placeables/placeable.ts';
+import { demandShapes, placeableErrors } from '/map/micro/placeables/placeable.ts';
 import {
   AUTHORED_OBSTACLE_KINDS,
   compileAuthoredReference,
@@ -69,12 +69,8 @@ function renderParamFields(container, placeable, params, onChange) {
       input.step = spec.kind === 'int' ? '1' : 'any';
       input.value = String(params[spec.name] ?? '');
       input.addEventListener('change', () => {
-        const value = Number(input.value);
-        if (!Number.isFinite(value) || value < spec.min || value > spec.max || (spec.kind === 'int' && !Number.isInteger(value))) {
-          input.value = String(params[spec.name] ?? '');
-          return;
-        }
-        onChange({ ...params, [spec.name]: value });
+        const nextValue = input.value.trim() === '' ? undefined : Number(input.value);
+        onChange({ ...params, [spec.name]: nextValue });
       });
       label.append(input);
     }
@@ -149,7 +145,14 @@ export function createAuthorController(host) {
     if (tool === 'placeable') {
       $('author-placeable-id').value = toolPlaceableId;
       renderParamFields($('author-placeable-params'), PLACEABLES[toolPlaceableId], toolParams, next => {
+        const errors = placeableErrors(PLACEABLES[toolPlaceableId], next);
+        if (errors.length) {
+          host.setStatus(errors.join(' '));
+          syncToolUI();
+          return;
+        }
         toolParams = next;
+        syncToolUI();
         host.draw();
       });
       $('author-rotate-tool').disabled = !rotatePlaceableParams(PLACEABLES[toolPlaceableId], toolParams);
@@ -171,9 +174,14 @@ export function createAuthorController(host) {
         $('author-sel-cell-y').value = String(sel.item.cell.y);
         const desc = PLACEABLES[sel.item.placeableId];
         renderParamFields($('author-selected-params'), desc, sel.item.params, next => {
+          const errors = placeableErrors(desc, next);
+          if (errors.length) {
+            host.setStatus(errors.join(' '));
+            syncInspector();
+            return;
+          }
           sel.item.params = next;
           compileAndRender();
-          syncInspector();
         });
         $('author-rotate-selected').disabled = !rotatePlaceableParams(desc, sel.item.params);
       } else {
@@ -221,29 +229,41 @@ export function createAuthorController(host) {
     }));
   }
 
-  function compileAndRender(statusText) {
+  function compileAndRender(statusText, precompiled = null, prebuiltState = null) {
     if (!reference) return false;
-    const compiled = compileAuthoredReference(reference);
+    const compiled = precompiled ?? compileAuthoredReference(reference);
     warnings = compiled.warnings;
-    host.applyCompiled(compiled, reference, statusText ?? `Authoring ${reference.brief.type} (${reference.placeables.length} placeables, ${reference.polygons.length} polygons).`);
+    host.applyCompiled(compiled, reference, statusText ?? `Authoring ${reference.brief.type} (${reference.placeables.length} placeables, ${reference.polygons.length} polygons).`, prebuiltState);
     syncInspector();
     return true;
   }
 
-  function enter(brief, existing = null) {
-    reference = existing ? structuredClone(existing) : createAuthoredReference(brief);
+  function sameDraftTarget(brief, bodyProfile) {
+    if (!reference) return false;
+    return (reference.bodyProfile ?? 'live') === (bodyProfile ?? 'live')
+      && JSON.stringify(reference.brief) === JSON.stringify(brief);
+  }
+
+  function enter(brief, existing = null, bodyProfile = undefined, precompiled = null, prebuiltState = null) {
+    const resumed = !existing && sameDraftTarget(brief, bodyProfile);
+    if (existing) reference = structuredClone(existing);
+    else if (!resumed) reference = createAuthoredReference(brief, '', bodyProfile);
     active = true;
     draftPolygon = [];
     hoverWorld = null;
     dragAction = null;
-    selectedId = reference.placeables[0]?.id ?? reference.polygons[0]?.id ?? null;
+    if (!selectedId || (!reference.placeables.some(p => p.id === selectedId) && !reference.polygons.some(p => p.id === selectedId))) {
+      selectedId = reference.placeables[0]?.id ?? reference.polygons[0]?.id ?? null;
+    }
     $('author-brief-summary').textContent = `Brief ${reference.brief.id}: ${reference.brief.type}, ${reference.brief.cells.length} cells, seed ${reference.brief.seed}.`;
     $('author-notes').value = reference.notes;
     host.onModeChanged(true);
     syncToolUI();
     compileAndRender(existing
       ? `Loaded authored reference ${reference.brief.id} (${reference.placeables.length} placeables, ${reference.polygons.length} polygons).`
-      : `Author mode on ${reference.brief.type} brief (seed ${reference.brief.seed}).`);
+      : resumed
+        ? `Resumed authored draft for ${reference.brief.type} (${reference.placeables.length} placeables, ${reference.polygons.length} polygons).`
+        : `Author mode on ${reference.brief.type} brief (seed ${reference.brief.seed}).`, precompiled, prebuiltState);
   }
 
   function exit() {
@@ -292,25 +312,25 @@ export function createAuthorController(host) {
     return true;
   }
 
-  function rotateSelectedOrTool() {
+  function rotateTool() {
+    if (!active) return false;
+    const next = rotatePlaceableParams(PLACEABLES[toolPlaceableId], toolParams);
+    if (!next) return false;
+    toolParams = next;
+    syncToolUI();
+    host.draw();
+    return true;
+  }
+
+  function rotateSelected() {
     if (!active) return false;
     const sel = findSelected();
-    if (sel?.kind === 'placeable') {
-      const next = rotatePlaceableParams(PLACEABLES[sel.item.placeableId], sel.item.params);
-      if (!next) return false;
-      sel.item.params = next;
-      compileAndRender(`Rotated ${sel.item.id}.`);
-      return true;
-    }
-    if (tool === 'placeable') {
-      const next = rotatePlaceableParams(PLACEABLES[toolPlaceableId], toolParams);
-      if (!next) return false;
-      toolParams = next;
-      syncToolUI();
-      host.draw();
-      return true;
-    }
-    return false;
+    if (sel?.kind !== 'placeable') return false;
+    const next = rotatePlaceableParams(PLACEABLES[sel.item.placeableId], sel.item.params);
+    if (!next) return false;
+    sel.item.params = next;
+    compileAndRender(`Rotated ${sel.item.id}.`);
+    return true;
   }
 
   $('author-tool').addEventListener('change', event => setTool(event.target.value));
@@ -331,7 +351,7 @@ export function createAuthorController(host) {
     syncToolUI();
     host.draw();
   });
-  $('author-rotate-tool').addEventListener('click', rotateSelectedOrTool);
+  $('author-rotate-tool').addEventListener('click', rotateTool);
   $('author-poly-finish').addEventListener('click', commitPolygon);
   $('author-poly-cancel').addEventListener('click', () => {
     draftPolygon = [];
@@ -354,7 +374,7 @@ export function createAuthorController(host) {
       compileAndRender();
     } else syncInspector();
   });
-  $('author-rotate-selected').addEventListener('click', rotateSelectedOrTool);
+  $('author-rotate-selected').addEventListener('click', rotateSelected);
   $('author-sel-poly-kind').addEventListener('change', event => {
     const sel = findSelected();
     if (sel?.kind === 'polygon') {
@@ -378,6 +398,7 @@ export function createAuthorController(host) {
     isActive: () => active,
     enter,
     exit,
+    getBodyProfile: () => reference?.bodyProfile ?? reference?.brief?.bodyProfile ?? 'live',
     getWarnings: () => warnings,
     debugState: () => active ? {
       reference: structuredClone(reference),
@@ -394,6 +415,11 @@ export function createAuthorController(host) {
       if (!active || !reference) return false;
       const cellSize = host.getCellSize();
       if (tool === 'placeable') {
+        const errors = placeableErrors(PLACEABLES[toolPlaceableId], toolParams);
+        if (errors.length) {
+          host.setStatus(errors.join(' '));
+          return true;
+        }
         const id = nextId('placeable');
         const cell = { x: Math.floor(world.x / cellSize), y: Math.floor(world.y / cellSize) };
         reference.placeables.push({
@@ -515,7 +541,7 @@ export function createAuthorController(host) {
         return true;
       }
       if (event.code === 'KeyR' && !event.repeat) {
-        return rotateSelectedOrTool();
+        return tool === 'placeable' ? rotateTool() : rotateSelected();
       }
       return false;
     },
