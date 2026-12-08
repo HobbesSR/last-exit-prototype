@@ -56,6 +56,7 @@ try {
   assert.match(await page.locator('#projector-status').textContent(), /^ACTIVE /);
   assert.equal(await page.locator('#skill-cd').textContent(), 'PASSIVE');
   assert.equal(await page.locator('#equipment-slots .tool-slot .slot-number').count(), 0);
+  assert.equal(await page.locator('#equipment-slots .tool-slot').evaluate(el => !el.classList.contains('cooling') && !el.classList.contains('cooldown-ready')), true);
   await page.setViewportSize({ width: 375, height: 800 });
   assert.equal(await page.locator('#projector-hud').isVisible(), true);
   assert.equal(await page.locator('#projector-status').evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right), true);

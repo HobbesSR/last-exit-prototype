@@ -63,6 +63,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.getAttribute('aria-label')?.includes('Explosive grenade'));
   assert.equal(await tool.locator('.slot-number').textContent(), 'Q');
   assert.equal(await tool.locator('.slot-count').textContent(), '2');
+  assert.equal(await tool.evaluate(el => el.classList.contains('cooldown-ready') && !el.classList.contains('cooling')), true);
   assert.equal(await page.locator('#skill-cd').textContent(), 'READY');
 
   // Walk left to pick up the extra loose grenade and stack 2 + 1 = 3.
@@ -84,6 +85,7 @@ try {
   await page.keyboard.press('q');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot .slot-count')?.textContent === '2');
   assert.equal(await page.locator('#skill').isDisabled(), true);
+  assert.equal(await tool.evaluate(el => el.classList.contains('cooling') && !el.classList.contains('cooldown-ready') && /^\d+\.\ds$/.test(el.querySelector('.tool-cooldown')?.textContent ?? '')), true);
 
   // Cooldown rejection: pressing Q during cooldown does not consume unit 2.
   const tickAfterFirstThrow = await page.evaluate(() => window.arenaDebug().tick);
@@ -119,6 +121,7 @@ try {
   await page.waitForFunction(() => document.getElementById('skill-cd')?.textContent === 'READY', null, { timeout: 5000 });
   await page.keyboard.press('q');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.dataset.occupied === 'false');
+  assert.equal(await tool.evaluate(el => !el.classList.contains('cooling') && !el.classList.contains('cooldown-ready')), true);
 
   await page.getByRole('button', { name: 'Replays', exact: true }).click();
   await page.getByRole('button', { name: 'End match & save replay' }).click();

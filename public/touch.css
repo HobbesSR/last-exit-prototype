@@ -11,15 +11,27 @@
 #equipment-slots button{box-shadow:inset 0 3px var(--weapon-tier-colour, transparent)}
 .slot-tier-pips{position:absolute;left:4px;bottom:3px;display:flex;gap:2px}.slot-tier-pips i{width:3px;height:4px;background:#fff;border-radius:1px}
 .cell-pips{position:absolute;left:4px;bottom:3px;display:flex;gap:2px}.cell-pips i{width:5px;height:5px;border:1px solid #ffe98a;border-radius:50%}.cell-pips i.filled{background:#ffe98a}
-.slot-number{position:absolute;left:4px;top:3px;font-size:9px;color:#a8b9bd}.slot-count{position:absolute;right:4px;bottom:2px;font-size:10px}
+.slot-number{position:absolute;left:4px;top:3px;z-index:2;font-size:9px;color:#a8b9bd}.slot-count{position:absolute;right:4px;bottom:2px;z-index:2;font-size:10px}
 #equipment-slots button.move-source{border:2px dashed #8de0ee}
 #equipment-slots button{touch-action:none}
 #equipment-slots button.dragging{border-color:#c5f16f;color:#c5f16f;opacity:.78}
 body.inventory-dragging,#equipment-slots button.dragging{user-select:none}
 #equipment-slots button.empty-ammo{color:#ff8b97}
-#equipment-slots button.tool-slot{flex:0 0 46px;align-self:flex-end;min-width:46px;height:42px;margin-inline-start:16px;border:1px solid #b39aff;background:#2a2440eb}
+#equipment-slots button.tool-slot{flex:0 0 46px;align-self:flex-end;min-width:46px;height:42px;margin-inline-start:16px;border:1px solid #b39aff;background:#2a2440eb;overflow:hidden}
 #equipment-slots button.tool-slot :is(svg,.slot-art){width:22px;height:22px;margin-bottom:4px}
 #equipment-slots button.tool-slot .slot-number{color:#d8ccff;font-weight:800}
+#equipment-slots button.tool-slot .tool-cooldown{display:none;pointer-events:none}
+#equipment-slots button.tool-slot.cooldown-ready::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:#c5f16f;pointer-events:none}
+#equipment-slots button.tool-slot.cooldown-ready .tool-cooldown{display:block;position:absolute;right:4px;top:4px;z-index:2;width:6px;height:6px;border-radius:50%;background:#c5f16f;box-shadow:0 0 6px #c5f16f99}
+#equipment-slots button.tool-slot.cooling{border-color:#6b5b95}
+#equipment-slots button.tool-slot.cooling.hook-active{border-color:#77dddd}
+#equipment-slots button.tool-slot.cooling :is(svg,.slot-art){opacity:.32;filter:saturate(.45)}
+#equipment-slots button.tool-slot.cooling.hook-active :is(svg,.slot-art){opacity:.8;filter:none}
+#equipment-slots button.tool-slot.cooling::before{content:'';position:absolute;left:0;top:0;bottom:2px;width:var(--cooldown-progress,0%);background:#b39aff33;pointer-events:none;transition:width .06s linear}
+#equipment-slots button.tool-slot.cooling::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--cooldown-progress,0%);background:#d8ccff;pointer-events:none;transition:width .06s linear}
+#equipment-slots button.tool-slot.cooling .tool-cooldown{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;z-index:2;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;color:#f4efff;text-shadow:0 1px 3px #0a1216,0 0 6px #0a1216}
+#equipment-slots button.tool-slot.cooldown-complete{animation:slot-cooldown-complete .24s ease-out}
+@keyframes slot-cooldown-complete{0%{box-shadow:0 0 0 2px #c5f16f,inset 0 0 12px #c5f16f66}100%{box-shadow:0 0 0 0 #c5f16f00,inset 0 0 0 #c5f16f00}}
 #arrange-item{position:absolute;bottom:178px;left:calc(50% + 4px);min-height:28px;font-size:10px}
 #equipment-slots button.selected{border-color:#ffe98a;color:#ffe98a;background:#3b4245;box-shadow:0 0 0 1px #ffe98a,inset 0 3px var(--weapon-tier-colour, transparent)}
 #equipment-slots button.reloading{border-color:#ffe98a}

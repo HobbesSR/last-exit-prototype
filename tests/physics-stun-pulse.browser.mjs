@@ -49,6 +49,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.getAttribute('aria-label')?.includes('Stun pulse'));
   assert.match(await tool.getAttribute('aria-label'), /Stun pulse/);
   assert.equal(await tool.locator('.slot-number').textContent(), 'Q');
+  assert.equal(await tool.evaluate(el => !el.classList.contains('cooling') && !el.classList.contains('cooldown-ready')), true);
   assert.equal(await page.locator('#skill-cd').textContent(), '1 CHARGE');
   await page.keyboard.press('q');
   await page.waitForFunction(() => document.querySelectorAll('.cell-pips i.filled').length === 0);
