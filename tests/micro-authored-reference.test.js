@@ -9,10 +9,12 @@ import {
   rotatePlaceableParams,
 } from '../map/micro/authored-reference.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
-import { PLACEABLES } from '../map/micro/placeables/index.ts';
+import { buildPlaceable, PLACEABLES } from '../map/micro/placeables/index.ts';
 import { elementShapes, validatePortalReach } from '../map/micro/sdk.ts';
 import { builtMapCollision } from '../map/micro/adapter.ts';
 import { canOccupy } from '../shared/movement.ts';
+import { bounds, outline, polygon, transform } from '../shared/shape.ts';
+import { construct } from '../shared/shape-construction.ts';
 
 test('createAuthoredReference preserves brief, bodyProfile, notes, placeables, and raw polygon vertices across JSON round-trip', () => {
   const brief = regionExample({ type: 'checkpoint', shape: 'neck', width: 20, height: 14, seed: 42 });
@@ -85,7 +87,7 @@ test('authoredReferenceErrors rejects malformed documents and invalid item paylo
   assert.deepEqual(authoredReferenceErrors({
     ...valid,
     loot: [{ x: 100, y: 100, table: 'general', kind: 'gun-case' }],
-    coreElements: [{ x: 120, y: 120, kind: 'spawn' }],
+    coreElements: [{ x: 120, y: 120, kind: 'spawn' }, { x: 160, y: 120, kind: 'starter-tool' }],
   }), []);
 });
 
@@ -215,39 +217,83 @@ test('compileAuthoredReference warns on refused placeable and degenerate polygon
   assert.equal(compiled.result.elements.length, 0);
 });
 
-test('rotatePlaceableParams delegates to descriptor rotation across footprints, axes, and invariant cases', () => {
-  assert.deepEqual(
-    rotatePlaceableParams(PLACEABLES.house, { w: 6, h: 4, door: 'N', spaces: 2, seed: 5 }),
-    { w: 4, h: 6, door: 'E', spaces: 2, seed: 5 },
-  );
-  assert.deepEqual(
-    rotatePlaceableParams(PLACEABLES['container-row'], { length: 4, alongX: true }),
-    { length: 4, alongX: false },
-  );
-  assert.deepEqual(
-    rotatePlaceableParams(PLACEABLES.warehouse, { w: 8, h: 6, alongX: true, seed: 1 }),
-    { w: 6, h: 8, alongX: false, seed: 1 },
-  );
-  assert.deepEqual(
-    rotatePlaceableParams(PLACEABLES['cover-piece'], { piece: 'barrier', turned: false, length: 0.5, offset: 0.5 }),
-    { piece: 'barrier', turned: true, length: 0.5, offset: 0.5 },
-  );
-  assert.deepEqual(
-    rotatePlaceableParams(PLACEABLES['checkpoint-barrier'], { w: 0.5, h: 3 }),
-    { w: 3, h: 0.5 },
-  );
-  assert.deepEqual(
-    rotatePlaceableParams(PLACEABLES['compound-ring'], { w: 18, h: 16, gates: 5, seed: 9 }),
-    { w: 16, h: 18, gates: 10, seed: 9 },
-  );
-  let wall = { length: 4, turned: false, side: 'start', thickness: 0.25, inset: 0, kind: 'building' };
+function expectRotatedGeometry(placeable, params, tolerance = 1e-3) {
+  const SIZE = 40;
+  const before = buildPlaceable(placeable.id, params, SIZE);
+  assert.ok(!('refused' in before), `${placeable.id} base build succeeds`);
+  const next = rotatePlaceableParams(placeable, params);
+  assert.ok(next, `${placeable.id} produces rotated params`);
+  const after = buildPlaceable(placeable.id, next, SIZE);
+  assert.ok(!('refused' in after), `${placeable.id} rotated build succeeds`);
+
+  const H = before.demand.body.h * SIZE;
+  assert.equal(after.demand.body.w, before.demand.body.h, `${placeable.id} rotated body.w matches prior body.h`);
+  assert.equal(after.demand.body.h, before.demand.body.w, `${placeable.id} rotated body.h matches prior body.w`);
+
+  const rotatePoint = p => ({ x: H - p.y, y: p.x });
+  const obstacleShapes = built => built.elements.flatMap(el =>
+    el.template.parts.filter(part => part.part === 'obstacle').map(part => transform(part.shape, el.x, el.y)));
+
+  const expected = obstacleShapes(before).map(shape => polygon(0, 0, outline(shape).map(rotatePoint)));
+  const actual = obstacleShapes(after);
+
+  if (tolerance <= 1e-3) {
+    assert.deepEqual(construct(expected).subtract(actual).pieces(), [], `${placeable.id} rotated geometry has no missing area`);
+    assert.deepEqual(construct(actual).subtract(expected).pieces(), [], `${placeable.id} rotated geometry has no extra area`);
+  } else {
+    assert.equal(actual.length, expected.length);
+    for (let i = 0; i < expected.length; i++) {
+      const eb = bounds(expected[i]), ab = bounds(actual[i]);
+      assert.ok(Math.abs(eb.x - ab.x) <= tolerance && Math.abs(eb.y - ab.y) <= tolerance
+        && Math.abs(eb.w - ab.w) <= tolerance && Math.abs(eb.h - ab.h) <= tolerance,
+        `${placeable.id} rotated bounds match within ${tolerance}`);
+    }
+  }
+  return { before, next, after };
+}
+
+test('rotatePlaceableParams rotates built obstacle geometry 90 degrees clockwise and skips seeded/symmetric cases', () => {
+  const pipe = expectRotatedGeometry(PLACEABLES['plant-pipe-run'], { length: 7, gap: 1, aisle: 2, across: false });
+  assert.deepEqual(pipe.next, { length: 7, gap: 4, aisle: 2, across: true });
+
+  const barrier = expectRotatedGeometry(PLACEABLES['cover-piece'], { piece: 'barrier', turned: true, length: 0.2, offset: 0 }, 1);
+  assert.deepEqual(barrier.next, { piece: 'barrier', turned: false, length: 0.2, offset: 1 });
+
+  const container = expectRotatedGeometry(PLACEABLES['cover-piece'], { piece: 'container', turned: false, length: 1, offset: 0.5 }, 1);
+  assert.deepEqual(container.next, { piece: 'container', turned: true, length: 1, offset: 0.5 });
+
+  const house = expectRotatedGeometry(PLACEABLES.house, { w: 6, h: 4, door: 'N', spaces: 1, seed: 0 });
+  assert.deepEqual(house.next, { w: 4, h: 6, door: 'E', spaces: 1, seed: 0 });
+  const gateBefore = house.before.elements[0].template.parts.find(p => p.part === 'gate');
+  const gateAfter = house.after.elements[0].template.parts.find(p => p.part === 'gate');
+  assert.ok(gateBefore && gateAfter);
+  assert.equal(gateAfter.w, gateBefore.h);
+  assert.equal(gateAfter.h, gateBefore.w);
+  assert.ok(Math.abs((4 * 40 - gateBefore.y) - gateAfter.x) < 1e-6 && Math.abs(gateBefore.x - gateAfter.y) < 1e-6, 'house gate rotates 90 deg CW');
+
+  expectRotatedGeometry(PLACEABLES['container-row'], { length: 4, alongX: true });
+  expectRotatedGeometry(PLACEABLES['wall-run'], { length: 4, turned: false, side: 'start', thickness: 0.25, inset: 0.1, kind: 'building' });
+  expectRotatedGeometry(PLACEABLES['market-stall'], { length: 4, alongX: true, flipped: false, roofed: true });
+  expectRotatedGeometry(PLACEABLES['ruin-room-span'], { side: 'north' });
+  expectRotatedGeometry(PLACEABLES['checkpoint-barrier'], { w: 0.5, h: 3 });
+  expectRotatedGeometry(PLACEABLES['plant-machine'], { w: 2, h: 3, chamfered: true });
+  expectRotatedGeometry(PLACEABLES['park-hedge-block'], { w: 5, h: 1 });
+  expectRotatedGeometry(PLACEABLES['fallen-slab'], { turn: 0.2, length: 0.8 }, 0.05);
+
+  let wall = { length: 4, turned: false, side: 'start', thickness: 0.25, inset: 0.1, kind: 'building' };
   const wallStart = { ...wall };
   for (let i = 0; i < 4; i++) wall = rotatePlaceableParams(PLACEABLES['wall-run'], wall);
   assert.deepEqual(wall, wallStart, '4 wall-run rotations return to start');
+
   let stall = { length: 4, alongX: true, flipped: false, roofed: true };
   const stallStart = { ...stall };
   for (let i = 0; i < 4; i++) stall = rotatePlaceableParams(PLACEABLES['market-stall'], stall);
   assert.deepEqual(stall, stallStart, '4 market-stall rotations return to start');
+
+  assert.equal(rotatePlaceableParams(PLACEABLES.warehouse, { w: 8, h: 6, alongX: true, seed: 1 }), null);
+  assert.equal(rotatePlaceableParams(PLACEABLES['compound-ring'], { w: 18, h: 16, gates: 5, seed: 9 }), null);
+  assert.equal(rotatePlaceableParams(PLACEABLES.house, { w: 6, h: 4, door: 'N', spaces: 2, seed: 5 }), null);
+  assert.equal(rotatePlaceableParams(PLACEABLES['cover-piece'], { piece: 'crate', turned: false, length: 0.5, offset: 0.5 }), null);
   assert.equal(rotatePlaceableParams(PLACEABLES['checkpoint-barrier'], { w: 2, h: 2 }), null);
   assert.equal(rotatePlaceableParams(PLACEABLES['hall-pillar'], {}), null);
 });

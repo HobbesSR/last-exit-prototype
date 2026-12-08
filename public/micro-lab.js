@@ -56,11 +56,10 @@ function resetAvatar() {
   avatar = { role: $('role').value, x: origin.x + point.x, y: origin.y + point.y };
 }
 /** Build collision and portal-reach state for a built region without mutating global lab state. */
-function buildRegionState(built, found, bodyProfile) {
+function buildRegionState(built, found) {
   // A lone region: its portals lead off the map, so it pairs with nothing and isn't composed.
   const map = { cellSize: built.brief.cellSize, regions: [built], pairs: [] };
-  const reachSpec = { ...built.brief, ...(bodyProfile ? { bodyProfile } : {}), blockers: built.elements.flatMap(e => elementShapes(e)) };
-  const check = validatePortalReach(reachSpec);
+  const check = validatePortalReach({ ...built.brief, blockers: built.elements.flatMap(e => elementShapes(e)) });
   return {
     result: built,
     traces: found,
@@ -70,13 +69,13 @@ function buildRegionState(built, found, bodyProfile) {
     collision: builtMapCollision(map),
   };
 }
-function applyBuiltState(built, found, bodyProfile, prebuiltState = null) {
-  const state = prebuiltState ?? buildRegionState(built, found, bodyProfile);
+function applyBuiltState(built, found, prebuiltState = null) {
+  const state = prebuiltState ?? buildRegionState(built, found);
   ({ result, traces, promise, portalRoutes, origin, collision } = state);
 }
 function buildBrief(brief) {
   const found = [], built = buildRegion(brief, undefined, trace => found.push(trace));
-  applyBuiltState(built, found, imported ? (importedProfile ?? brief.bodyProfile) : 'cell');
+  applyBuiltState(built, found);
 }
 /** Show a brief from elsewhere. A bad one leaves the current region as it was. */
 function showImported(brief, note, profileOverride = null) {
@@ -237,9 +236,8 @@ const author = createAuthorController({
     $('panel-title').textContent = active ? 'Author' : 'Parameters';
     $('panel-subtitle').textContent = active ? 'Editable reference' : (imported ? 'Imported brief' : 'Example region');
   },
-  applyCompiled(compiled, reference, statusText, prebuiltState = null) {
-    const profile = reference.bodyProfile ?? reference.brief.bodyProfile ?? 'live';
-    applyBuiltState(compiled.result, compiled.traces, profile, prebuiltState);
+  applyCompiled(compiled, _reference, statusText, prebuiltState = null) {
+    applyBuiltState(compiled.result, compiled.traces, prebuiltState);
     if (!avatar || !canOccupy(collision, avatar.x, avatar.y, walkerRadius())) resetAvatar();
     $('download').disabled = false;
     $('reset').disabled = false;
@@ -278,7 +276,7 @@ $('import').addEventListener('change', async event => {
       if (errors.length) throw new Error(errors.join(' '));
       const compiled = compileAuthoredReference(data);
       const profile = data.bodyProfile ?? data.brief.bodyProfile ?? 'live';
-      const staged = buildRegionState(compiled.result, compiled.traces, profile);
+      const staged = buildRegionState(compiled.result, compiled.traces);
       imported = structuredClone(data.brief);
       importedProfile = profile;
       keys.clear();

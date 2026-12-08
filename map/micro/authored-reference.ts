@@ -5,7 +5,7 @@ import { builtRegion } from './result.ts';
 import { validShape } from './geometry.ts';
 import { bounds } from '../../shared/shape.ts';
 import { convexPieces } from '../../shared/shape-construction.ts';
-import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS } from '../kernel/contract.ts';
+import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS, type SiteKind } from '../kernel/contract.ts';
 import type { Placeable } from './placeables/placeable.ts';
 import type { BuildingAllocation, BuildingDesign } from './building/design.ts';
 import type { BuildingRealization } from './building/realize.ts';
@@ -14,6 +14,8 @@ import type { BuiltRegion, Cell, CoreElementSite, LootSite, RegionBrief, RegionE
 import type { ObstacleKind, Vec2 } from '../../shared/types.ts';
 
 export const AUTHORED_REFERENCE_VERSION = 'authored-region-1' as const;
+
+export const AUTHORED_SITE_KINDS: readonly SiteKind[] = Object.freeze([...CORE_ELEMENT_KINDS, 'starter-tool']);
 
 export const AUTHORED_OBSTACLE_KINDS: readonly ObstacleKind[] = Object.freeze([
   'ruin-wall',
@@ -190,8 +192,8 @@ export function authoredReferenceErrors(doc: unknown): string[] {
         const label = `CoreElement[${index}]`;
         const site = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : null;
         if (!site || !isFinitePoint(site) || typeof site.kind !== 'string'
-          || !CORE_ELEMENT_KINDS.includes(site.kind as never)) {
-          errors.push(`${label} must have finite x, y and a valid core element kind.`);
+          || !AUTHORED_SITE_KINDS.includes(site.kind as SiteKind)) {
+          errors.push(`${label} must have finite x, y and a valid site kind.`);
         }
       });
     }

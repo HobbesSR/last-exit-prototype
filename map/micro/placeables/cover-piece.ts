@@ -51,7 +51,7 @@ export const COVER_PIECE = Object.freeze<Placeable<CoverPieceParams>>({
     { piece: 'barrier', turned: true, length: 0.2, offset: 0.9 },
     { piece: 'container', turned: false, length: 1, offset: 0.5 },
   ],
-  rotate: p => ({ ...p, turned: !p.turned }),
+  rotate: p => p.piece === 'crate' ? p : ({ ...p, turned: !p.turned, offset: p.turned ? Math.round((1 - p.offset) * 1e6) / 1e6 : p.offset }),
   build({ piece, turned, length, offset, appearance, elementAppearance }: CoverPieceParams, cellSize: number) {
     const { kind, w: across, h: down } = COVER_PIECES[piece], w = turned ? down : across, h = turned ? across : down;
     const shape = drawn(piece, w * cellSize, h * cellSize, length, offset);

@@ -238,9 +238,13 @@ export function createAuthorController(host) {
     return true;
   }
 
+  function effectiveBodyProfile(ref) {
+    return ref?.bodyProfile ?? ref?.brief?.bodyProfile ?? 'live';
+  }
+
   function sameDraftTarget(brief, bodyProfile) {
     if (!reference) return false;
-    return (reference.bodyProfile ?? 'live') === (bodyProfile ?? 'live')
+    return effectiveBodyProfile(reference) === (bodyProfile ?? brief?.bodyProfile ?? 'live')
       && JSON.stringify(reference.brief) === JSON.stringify(brief);
   }
 
@@ -249,7 +253,7 @@ export function createAuthorController(host) {
     if (existing) reference = structuredClone(existing);
     else if (!resumed) reference = createAuthoredReference(brief, '', bodyProfile);
     active = true;
-    draftPolygon = [];
+    if (!resumed) draftPolygon = [];
     hoverWorld = null;
     dragAction = null;
     if (!selectedId || (!reference.placeables.some(p => p.id === selectedId) && !reference.polygons.some(p => p.id === selectedId))) {
@@ -269,7 +273,6 @@ export function createAuthorController(host) {
   function exit() {
     if (!active) return;
     active = false;
-    draftPolygon = [];
     hoverWorld = null;
     dragAction = null;
     warnings = [];
@@ -398,7 +401,7 @@ export function createAuthorController(host) {
     isActive: () => active,
     enter,
     exit,
-    getBodyProfile: () => reference?.bodyProfile ?? reference?.brief?.bodyProfile ?? 'live',
+    getBodyProfile: () => effectiveBodyProfile(reference),
     getWarnings: () => warnings,
     debugState: () => active ? {
       reference: structuredClone(reference),

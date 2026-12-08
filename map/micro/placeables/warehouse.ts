@@ -163,7 +163,6 @@ export const WAREHOUSE = Object.freeze<Placeable<WarehouseParams, WarehouseDetai
     { w: 10, h: 8, alongX: true, seed: 7 },
     { w: 5, h: 5, alongX: false, seed: 0 },
   ],
-  rotate: p => ({ ...p, w: p.h, h: p.w, alongX: !p.alongX }),
   build({ w, h, alongX, seed, appearance, shelfAppearance }: WarehouseParams, cellSize: number) {
     const { template, ...details } = warehouse(cellSize, w, h, alongX, seed, appearance, shelfAppearance);
     return { elements: [{ x: 0, y: 0, template }], demand: { body: { w, h }, clear: doorsteps(details.realization, w, h) }, details };

@@ -239,6 +239,7 @@ try {
 
   await page.getByLabel('Author tool').selectOption('placeable');
   await page.getByLabel('Placeable kind').selectOption('cover-piece');
+  await page.locator('#author-placeable-params select[name="piece"]').selectOption('barrier');
   await clickWorld(6 * 40 + 20, 6 * 40 + 20);
   await page.waitForFunction(() => window.microLabDebug().authored?.reference.placeables.length === 1);
   await page.locator('#author-item-note').fill('West flank cover.');
@@ -281,7 +282,10 @@ try {
   await page.waitForFunction(x => window.microLabDebug().avatar.x !== x, authoredBeforeX);
   await page.keyboard.up('KeyD');
 
-  // Exiting and re-entering Author mode preserves the draft.
+  // Exiting and re-entering Author mode preserves the draft and any unfinished polygon sketch.
+  await clickWorld(14 * 40, 4 * 40);
+  await clickWorld(15 * 40, 4 * 40);
+  await page.waitForFunction(() => window.microLabDebug().authored?.draftCount === 2);
   await page.getByRole('button', { name: 'Exit author' }).click();
   await page.waitForFunction(() => window.microLabDebug().mode === 'generate');
   await page.getByRole('button', { name: 'Author mode' }).click();
@@ -289,7 +293,10 @@ try {
   const resumedSnap = await page.evaluate(() => window.microLabDebug());
   assert.equal(resumedSnap.authored.reference.placeables.length, 2, 'draft placeables survive Exit/Author toggle');
   assert.equal(resumedSnap.authored.reference.polygons.length, 1, 'draft polygons survive Exit/Author toggle');
+  assert.equal(resumedSnap.authored.draftCount, 2, 'unfinished polygon sketch survives Exit/Author toggle');
   assert.equal(resumedSnap.authored.reference.notes, 'Break sight across center with angled L cover.');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForFunction(() => window.microLabDebug().authored?.draftCount === 0);
 
   const authoredDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download JSON' }).click();
@@ -325,6 +332,25 @@ try {
   assert.equal(reimported.walkerRadius, authoredSnap.walkerRadius, 'walking radius matches before export and after reimport');
   assert.equal(await page.locator('#scale-note').textContent(), authoredScaleNote, 'scale readout matches after reimport');
   assert.ok(reimported.avatar, 'reimported authored region is walkable');
+
+  // A reference with brief.bodyProfile: 'cell' and omitted top-level bodyProfile keeps cell scale and draft across toggle.
+  const briefCellRef = structuredClone(exportedRef);
+  delete briefCellRef.bodyProfile;
+  briefCellRef.brief.bodyProfile = 'cell';
+  await page.locator('#import').setInputFiles({
+    name: 'brief-cell-profile.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(briefCellRef)),
+  });
+  await page.waitForFunction(() => window.microLabDebug().authored?.reference.bodyProfile === undefined);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).walkerRadius, authoredSnap.walkerRadius, 'brief.bodyProfile=cell preserves cell walking radius');
+  await page.getByRole('button', { name: 'Exit author' }).click();
+  await page.waitForFunction(() => window.microLabDebug().mode === 'generate');
+  await page.getByRole('button', { name: 'Author mode' }).click();
+  await page.waitForFunction(() => window.microLabDebug().mode === 'author');
+  const resumedBriefCell = await page.evaluate(() => window.microLabDebug());
+  assert.deepEqual(resumedBriefCell.authored.reference, briefCellRef, 'brief.bodyProfile=cell draft survives Exit/Author toggle');
+  assert.equal(resumedBriefCell.walkerRadius, authoredSnap.walkerRadius, 'brief.bodyProfile=cell walking radius survives toggle');
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact lab has no horizontal overflow');
