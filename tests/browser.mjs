@@ -632,6 +632,24 @@ try {
   await mobile.locator('#equipment-slots button').nth(0).tap();
   await mobile.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   const mobileCanvas = await mobile.locator('#game canvas').boundingBox();
+  // #1594: with a firearm selected the ammo panel shows. It must not cover the canvas centre, where the player's own
+  // avatar is drawn, on a tall phone (between the sticks) or a short one (above the slots).
+  await mobile.waitForFunction(() => !document.querySelector('#ammo-panel').hidden);
+  const centreHit = async size => {
+    await mobile.setViewportSize(size);
+    await mobile.waitForFunction(() => {
+      const canvas = document.querySelector('#game canvas'), game = document.querySelector('#game');
+      return Math.abs(canvas.getBoundingClientRect().height - game.getBoundingClientRect().height) < 1;
+    });
+    return mobile.evaluate(() => {
+      const canvas = document.querySelector('#game canvas'), box = canvas.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return hit === canvas ? 'canvas' : hit?.id || hit?.className || hit?.tagName || null;
+    });
+  };
+  for (const size of [{ width: 390, height: 500 }, { width: 390, height: 844 }]) {
+    assert.equal(await centreHit(size), 'canvas', `ammo panel leaves the canvas centre clear at ${size.width}x${size.height}`);
+  }
   const dragSourceTouch = await touchSlotCenter(2);
   const worldTouch = { x: mobileCanvas.x + mobileCanvas.width / 2, y: mobileCanvas.y + 220, id: 3 };
   const worldDropHit = await mobile.evaluate(({ x, y }) => {
