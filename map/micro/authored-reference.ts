@@ -2,6 +2,8 @@ import { briefErrors } from './region-types.ts';
 import { PLACEABLES, buildPlaceable } from './placeables/index.ts';
 import { placeableErrors, placedElements } from './placeables/placeable.ts';
 import { builtRegion } from './result.ts';
+import { authoredRunErrors, compileRun, obstacleAppearance, pieceErrors, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
+import { appearanceNameIssues } from '../../shared/appearance-names.ts';
 import { validShape } from './geometry.ts';
 import { bounds } from '../../shared/shape.ts';
 import { convexPieces } from '../../shared/shape-construction.ts';
@@ -11,7 +13,9 @@ import type { BuildingAllocation, BuildingDesign } from './building/design.ts';
 import type { BuildingRealization } from './building/realize.ts';
 import type { BuildingTrace } from './building/trace.ts';
 import type { BuiltRegion, Cell, CoreElementSite, LootSite, RegionBrief, RegionElement } from './types.ts';
-import type { ObstacleKind, Vec2 } from '../../shared/types.ts';
+import type { ObstacleKind, PieceRef, Vec2 } from '../../shared/types.ts';
+
+export type { AuthoredAppearanceChoice, AuthoredRun, AuthoredRunGap } from './authored-run.ts';
 
 export const AUTHORED_REFERENCE_VERSION = 'authored-region-1' as const;
 
@@ -42,6 +46,9 @@ export interface AuthoredPolygon {
   id: string;
   points: Vec2[];
   kind: ObstacleKind;
+  /** Named pieces in world units along the outline from `points[0]`, kept whole through convex decomposition. */
+  pieces?: PieceRef[];
+  appearance?: AuthoredAppearanceChoice;
   note?: string;
 }
 
@@ -60,6 +67,8 @@ export interface AuthoredRegionReference {
   notes: string;
   placeables: AuthoredPlaceable[];
   polygons: AuthoredPolygon[];
+  /** Wall and fence runs on the grid (`authored-run.ts`). Optional: older documents have none. */
+  runs?: AuthoredRun[];
   elements?: AuthoredElement[];
   loot?: LootSite[];
   coreElements?: CoreElementSite[];
@@ -182,7 +191,27 @@ export function authoredReferenceErrors(doc: unknown): string[] {
       if (poly.note !== undefined && typeof poly.note !== 'string') {
         errors.push(`${label} note must be a string.`);
       }
+      errors.push(...pieceErrors(poly.pieces, label));
+      if (poly.appearance !== undefined && (!poly.appearance || typeof poly.appearance !== 'object' || Array.isArray(poly.appearance))) {
+        errors.push(`${label} appearance must be an object when present.`);
+      }
     });
+  }
+
+  if (record.runs !== undefined) {
+    if (!Array.isArray(record.runs)) {
+      errors.push('Authored reference runs must be an array when present.');
+    } else {
+      record.runs.forEach((entry, index) => {
+        const label = `Run[${index}]`;
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+          errors.push(`${label} must be an object.`);
+          return;
+        }
+        registerId((entry as Record<string, unknown>).id, label);
+        errors.push(...authoredRunErrors(entry as Record<string, unknown>, label, AUTHORED_OBSTACLE_KINDS));
+      });
+    }
   }
 
   if (record.elements !== undefined) {
@@ -340,6 +369,7 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
       maxX = Math.max(maxX, box.x + box.w);
       maxY = Math.max(maxY, box.y + box.h);
     }
+    const appearance = obstacleAppearance(poly.appearance);
     elements.push({
       label: poly.id,
       x: 0,
@@ -347,8 +377,23 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
       template: {
         w: maxX,
         h: maxY,
-        parts: pieces.map(shape => ({ part: 'obstacle' as const, shape, kind: poly.kind })),
+        parts: pieces.map(shape => ({ part: 'obstacle' as const, shape, kind: poly.kind, ...(appearance ? { appearance } : {}) })),
+        // The outline keeps the authored polygon whole, so its pieces survive convex decomposition.
+        ...(poly.appearance || poly.pieces?.length
+          ? { appearance: { outlines: [{ id: poly.id, closed: true, points: structuredClone(poly.points), ...poly.appearance,
+            ...(poly.pieces?.length ? { pieces: structuredClone(poly.pieces) } : {}) }] } }
+          : {}),
       },
+    });
+  }
+
+  for (const run of doc.runs ?? []) elements.push(compileRun(run, cellSize));
+
+  // Unknown names warn rather than refuse: the renderer draws them plain, and Author mode marks them.
+  for (const element of elements) {
+    warnings.push(...appearanceNameIssues(element.template.appearance, `${element.label}.appearance`));
+    element.template.parts.forEach((part, i) => {
+      if (part.part === 'obstacle') warnings.push(...appearanceNameIssues(part.appearance, `${element.label}.parts[${i}].appearance`));
     });
   }
 
@@ -357,7 +402,7 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
     elements,
     structuredClone(doc.loot ?? []),
     structuredClone(doc.coreElements ?? []),
-    { authoredPlaceables: doc.placeables.length, authoredPolygons: doc.polygons.length },
+    { authoredPlaceables: doc.placeables.length, authoredPolygons: doc.polygons.length, ...(doc.runs?.length ? { authoredRuns: doc.runs.length } : {}) },
   );
   return { result, warnings, traces };
 }

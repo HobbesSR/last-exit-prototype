@@ -25,18 +25,18 @@ import { siteParkPocket } from './park-pocket.ts';
  * Hedge obstacles use high-value `fadedMint` foliage and optional directional rims so Tier 2
  * movement blockers stay separated from dark asphalt/earth (`>= 1.50` contrast across all palettes).
  */
-export const PARK_HEDGE_INTACT: ObstacleAppearance = Object.freeze({
+export const PARK_HEDGE_INTACT: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'fadedMint',
   focalRim: { side: 'N' as const, color: 'storefrontTeal' },
 });
 
-export const PARK_HEDGE_WEATHERED: ObstacleAppearance = Object.freeze({
+export const PARK_HEDGE_WEATHERED: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'fadedMint',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'awningsYellow' },
 });
 
-export const PARK_HEDGE_DAMAGED: ObstacleAppearance = Object.freeze({
+export const PARK_HEDGE_DAMAGED: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'fadedMint',
   weathered: true,
   focalRim: { side: 'S' as const, color: 'weatheredCoral' },
@@ -48,12 +48,12 @@ export const PARK_HEDGE_PRESETS: readonly [ObstacleAppearance, ObstacleAppearanc
   PARK_HEDGE_DAMAGED,
 ]);
 
-export const PARK_TREE_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const PARK_TREE_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'weatheredBrick',
   weathered: true,
 });
 
-export const PARK_PAVILION_INTACT: BuildingAppearance = Object.freeze({
+export const PARK_PAVILION_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'warmMasonry',
   roofPaint: 'fadedMint',
@@ -61,7 +61,7 @@ export const PARK_PAVILION_INTACT: BuildingAppearance = Object.freeze({
   interiorTrim: 'fadedMint',
 });
 
-export const PARK_PAVILION_WEATHERED: BuildingAppearance = Object.freeze({
+export const PARK_PAVILION_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'dustyStucco',
   roofPaint: 'storefrontTeal',
@@ -72,7 +72,7 @@ export const PARK_PAVILION_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const PARK_PAVILION_DAMAGED: BuildingAppearance = Object.freeze({
+export const PARK_PAVILION_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'coolConcrete',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',

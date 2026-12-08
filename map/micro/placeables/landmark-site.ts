@@ -25,7 +25,7 @@ const BODY = 2;
 export const LANDMARK_KINDS = ['gas-station', 'collapsed-parking', 'ruined-restaurant'] as const;
 export type LandmarkKind = (typeof LANDMARK_KINDS)[number];
 
-export const GAS_STATION_APPEARANCE: BuildingAppearance = Object.freeze({
+export const GAS_STATION_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'coolConcrete',
   roofPaint: 'motelTurquoise',
@@ -39,7 +39,7 @@ export const GAS_STATION_APPEARANCE: BuildingAppearance = Object.freeze({
   },
 });
 
-export const COLLAPSED_PARKING_APPEARANCE: BuildingAppearance = Object.freeze({
+export const COLLAPSED_PARKING_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'coolConcrete',
   roofPaint: 'coolConcrete',
@@ -53,7 +53,7 @@ export const COLLAPSED_PARKING_APPEARANCE: BuildingAppearance = Object.freeze({
   },
 });
 
-export const RUINED_RESTAURANT_APPEARANCE: BuildingAppearance = Object.freeze({
+export const RUINED_RESTAURANT_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'warmMasonry',
   wallMaterial: 'dustyStucco',
   roofPaint: 'oldSignRed',

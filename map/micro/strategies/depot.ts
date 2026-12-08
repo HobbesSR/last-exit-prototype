@@ -28,7 +28,7 @@ import { hunterBlockFits, floodHunterYard } from '../yard.ts';
  * - commercial roof signage (`weatheredCoral` on `structuralVoid` with `dirtyCream` stripe)
  * - long-term neglect (`fadedPanel`, `roofDrainStain`, `floorStain`)
  */
-export const DEPOT_WAREHOUSE_APPEARANCE: BuildingAppearance = Object.freeze({
+export const DEPOT_WAREHOUSE_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'metal',
   roofPaint: 'storefrontTeal',

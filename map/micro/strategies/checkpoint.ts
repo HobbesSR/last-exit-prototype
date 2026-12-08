@@ -28,7 +28,7 @@ import { buildCheckpointCrossing } from './checkpoint-crossing.ts';
  * - `CHECKPOINT_POST_WEATHERED`: Slate shadow roof, weathered coral rim, drainage stains and faded notice panel.
  * - `CHECKPOINT_POST_DAMAGED`: Dirty cream roof, hazard red rim, floor stain and competition scorch mark.
  */
-export const CHECKPOINT_POST_INTACT: BuildingAppearance = Object.freeze({
+export const CHECKPOINT_POST_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'oxidizedMetal',
   roofPaint: 'oldAdvertBlue',
@@ -45,7 +45,7 @@ export const CHECKPOINT_POST_INTACT: BuildingAppearance = Object.freeze({
   },
 });
 
-export const CHECKPOINT_POST_WEATHERED: BuildingAppearance = Object.freeze({
+export const CHECKPOINT_POST_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'concrete',
   wallMaterial: 'oxidizedMetal',
   roofPaint: 'slateShadow',
@@ -66,7 +66,7 @@ export const CHECKPOINT_POST_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const CHECKPOINT_POST_DAMAGED: BuildingAppearance = Object.freeze({
+export const CHECKPOINT_POST_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',
@@ -97,7 +97,7 @@ export const CHECKPOINT_POST_PRESETS: readonly [BuildingAppearance, BuildingAppe
 
 export const CHECKPOINT_POST_APPEARANCE: BuildingAppearance = CHECKPOINT_POST_WEATHERED;
 
-export const CHECKPOINT_BARRIER_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const CHECKPOINT_BARRIER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dirtyCream',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'sodiumAmber' },

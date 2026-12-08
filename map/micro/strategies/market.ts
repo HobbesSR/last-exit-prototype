@@ -22,7 +22,7 @@ const CHANNEL = { cross: 1, loot: 2 };
  * - `MARKET_STALL_WEATHERED`: Weathered coral fabric awning, storefront-teal rim, dusty stucco counter, drainage stains.
  * - `MARKET_STALL_DAMAGED`: Dirty cream torn awning, old sign red rim, cool concrete counter, drainage stain and scorch marks.
  */
-export const MARKET_STALL_INTACT: BuildingAppearance = Object.freeze({
+export const MARKET_STALL_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'oxidizedMetal',
   roofPaint: 'awningsYellow',
@@ -30,7 +30,7 @@ export const MARKET_STALL_INTACT: BuildingAppearance = Object.freeze({
   interiorTrim: 'awningsYellow',
 });
 
-export const MARKET_STALL_WEATHERED: BuildingAppearance = Object.freeze({
+export const MARKET_STALL_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'dustyStucco',
   roofPaint: 'weatheredCoral',
@@ -41,7 +41,7 @@ export const MARKET_STALL_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const MARKET_STALL_DAMAGED: BuildingAppearance = Object.freeze({
+export const MARKET_STALL_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',

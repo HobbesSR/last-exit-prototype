@@ -20,18 +20,18 @@ import { builtRegion } from '../result.ts';
  * Authored minimal appearance descriptors for tactical cover pockets (`cover`, 11.1 §5.5, 54).
  * Crates, low masonry barriers, and steel containers carry distinct material and wear identities.
  */
-export const COVER_CRATE_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const COVER_CRATE_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'awningsYellow',
   weathered: true,
 });
 
-export const COVER_BARRIER_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const COVER_BARRIER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dirtyCream',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'weatheredCoral' },
 });
 
-export const COVER_CONTAINER_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const COVER_CONTAINER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'storefrontTeal',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'sodiumAmber' },

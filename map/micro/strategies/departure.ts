@@ -15,7 +15,7 @@ import { areaLootCount, placeExplicitLoot } from '../loot.ts';
  * Contrasts civic evacuation thresholds (`sodiumAmber`, `coolConcrete`, `dirtyCream`) with imposed
  * hunter insertion rigs (`showtimeMagenta`, `hazardRed`, scorch marks).
  */
-export const DEPARTURE_EXIT_INTACT: BuildingAppearance = Object.freeze({
+export const DEPARTURE_EXIT_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'coolConcrete',
   wallMaterial: 'oxidizedMetal',
   roofPaint: 'oldAdvertBlue',
@@ -32,7 +32,7 @@ export const DEPARTURE_EXIT_INTACT: BuildingAppearance = Object.freeze({
   },
 });
 
-export const DEPARTURE_EXIT_WEATHERED: BuildingAppearance = Object.freeze({
+export const DEPARTURE_EXIT_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'coolConcrete',
   wallMaterial: 'oxidizedMetal',
   roofPaint: 'slateShadow',
@@ -44,7 +44,7 @@ export const DEPARTURE_EXIT_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const DEPARTURE_EXIT_DAMAGED: BuildingAppearance = Object.freeze({
+export const DEPARTURE_EXIT_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'asphalt',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',
@@ -64,13 +64,13 @@ export const DEPARTURE_EXIT_PRESETS: readonly [BuildingAppearance, BuildingAppea
   DEPARTURE_EXIT_DAMAGED,
 ]);
 
-export const DEPARTURE_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const DEPARTURE_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'coolConcrete',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'sodiumAmber' },
 });
 
-export const DEPARTURE_HUNTER_RIG_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const DEPARTURE_HUNTER_RIG_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oxidizedMetal',
   weathered: true,
   focalRim: { side: 'S' as const, color: 'showtimeMagenta' },

@@ -15,7 +15,7 @@ import { siteStarterTools, starterToolCount } from '../starter-tools.ts';
  * Contrasts civic commuter infrastructure (`storefrontTeal`, `oldAdvertBlue`, `slatePaving`, `dirtyCream`)
  * against imposed competition equipment.
  */
-export const ARRIVAL_PLAZA_INTACT: BuildingAppearance = Object.freeze({
+export const ARRIVAL_PLAZA_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'coolConcrete',
   roofPaint: 'storefrontTeal',
@@ -32,7 +32,7 @@ export const ARRIVAL_PLAZA_INTACT: BuildingAppearance = Object.freeze({
   },
 });
 
-export const ARRIVAL_PLAZA_WEATHERED: BuildingAppearance = Object.freeze({
+export const ARRIVAL_PLAZA_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'slatePaving',
   wallMaterial: 'dustyStucco',
   roofPaint: 'oldAdvertBlue',
@@ -53,7 +53,7 @@ export const ARRIVAL_PLAZA_WEATHERED: BuildingAppearance = Object.freeze({
   },
 });
 
-export const ARRIVAL_PLAZA_DAMAGED: BuildingAppearance = Object.freeze({
+export const ARRIVAL_PLAZA_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
   floorMaterial: 'coolConcrete',
   wallMaterial: 'coolConcrete',
   roofPaint: 'dirtyCream',
@@ -82,7 +82,7 @@ export const ARRIVAL_PLAZA_PRESETS: readonly [BuildingAppearance, BuildingAppear
   ARRIVAL_PLAZA_DAMAGED,
 ]);
 
-export const ARRIVAL_COVER_APPEARANCE: ObstacleAppearance = Object.freeze({
+export const ARRIVAL_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'storefrontTeal',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'dirtyCream' },

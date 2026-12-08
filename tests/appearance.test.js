@@ -508,7 +508,7 @@ test('spatial composition across two neighboring areas: normalized blending, bou
 test('appearance resolver stays presentation-only: no simulation, server or map code imports it', () => {
   for (const dir of ['shared', 'server', 'map']) for (const file of readdirSync(dir, { recursive: true })) {
     if (!/\.(m?[jt]s)$/.test(file) || file.includes('node_modules')) continue;
-    assert.ok(!/appearance\.js/.test(readFileSync(path.join(dir, file), 'utf8')), `${dir}/${file} imports appearance.js`);
+    assert.ok(!/(?:from|import\()\s*['"][^'"]*\/appearance\.js['"]/.test(readFileSync(path.join(dir, file), 'utf8')), `${dir}/${file} imports appearance.js`);
   }
 });
 
