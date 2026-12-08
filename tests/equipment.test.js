@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { disposePhysics, setInput, stateOf, step, snapshot, } from '../shared/simulation.ts';
 import { WEAPONS, TOOL_SLOT } from '../shared/equipment.ts';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
-import { toolCooldown } from '../shared/simulation/item-catalogue.ts';
+import { itemCatalogue, SHIPPED_ITEMS, toolCooldown } from '../shared/simulation/item-catalogue.ts';
 import { openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
 
@@ -105,4 +105,18 @@ test('toolCooldown matches the simulation cooldown applied on tool activation (#
       assert.equal(now(s, p).cooldown, toolCooldown(tool), `${tool} simulation cooldown matches item-catalogue`);
     } finally { disposePhysics(s); }
   }
+});
+
+test('itemCatalogue requires dash/grapple cooldowns and rejects mixing tool cooldown with throwable tuning (#1646)', t => {
+  const savedDash = SHIPPED_ITEMS.dash;
+  const savedGrenade = SHIPPED_ITEMS['explosive-grenade'];
+  t.after(() => {
+    SHIPPED_ITEMS.dash = savedDash;
+    SHIPPED_ITEMS['explosive-grenade'] = savedGrenade;
+  });
+  SHIPPED_ITEMS.dash = { kind: 'tool', id: 'dash', tier: 2, labels: ['tool'] };
+  assert.throws(() => itemCatalogue(defaultContent()), /requires a tool cooldown/);
+  SHIPPED_ITEMS.dash = savedDash;
+  SHIPPED_ITEMS['explosive-grenade'] = { ...savedGrenade, cooldown: 15 };
+  assert.throws(() => itemCatalogue(defaultContent()), /cannot set both tool cooldown and throwable tuning/);
 });

@@ -15,6 +15,7 @@ use super::*;
 
 const HOOK_CAPACITY_CONTEST: u64 = 0x686f_6f6b_0000_0001;
 pub const DASH_DURATION: Tick = 4;
+/// Standalone/test default for `Movement::prepare`; matches read Dash's cooldown from `ItemCatalogue`.
 pub const DASH_COOLDOWN: Tick = 120;
 pub const DASH_SPEED: f64 = 600.0;
 const DASH_ACCEL: f64 = 48_000.0;
@@ -235,9 +236,13 @@ impl Movement {
                                 },
                                 aim,
                             };
-                            let cooldown = catalogue
-                                .and_then(|c| c.tool_cooldown(ToolKind::Dash))
-                                .unwrap_or(DASH_COOLDOWN);
+                            let cooldown = match catalogue {
+                                Some(catalogue) => catalogue
+                                    .tool_cooldown(ToolKind::Dash)
+                                    .expect("validated dash tool cooldown"),
+                                // Standalone `Movement::prepare` without a catalogue uses the standalone/test default.
+                                None => DASH_COOLDOWN,
+                            };
                             writes
                                 .skill_ready_at
                                 .insert(id, tick.saturating_add(cooldown));
@@ -335,9 +340,13 @@ impl Movement {
         for (index, launch) in launches.into_iter().enumerate() {
             if index < available {
                 let cooldown = if launch.tool().is_some() {
-                    catalogue
-                        .and_then(|c| c.tool_cooldown(ToolKind::GrapplingHook))
-                        .unwrap_or(self.hook_tuning(launch).cooldown)
+                    match catalogue {
+                        Some(catalogue) => catalogue
+                            .tool_cooldown(ToolKind::GrapplingHook)
+                            .expect("validated grappling-hook tool cooldown"),
+                        // Standalone `Movement::prepare` without a catalogue uses the standalone/test default.
+                        None => self.hook_tuning(launch).cooldown,
+                    }
                 } else {
                     self.hook_tuning(launch).cooldown
                 };

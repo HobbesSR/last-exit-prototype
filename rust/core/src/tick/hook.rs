@@ -21,6 +21,7 @@ pub(super) const GRAPPLE: HookTuning = HookTuning {
     damping: 20.0,
     pull_speed: 270.0,
     duration: 50,
+    // Standalone/test fallback for `Movement::prepare`; matches read GrapplingHook's cooldown from `ItemCatalogue`.
     cooldown: 100,
     standoff: 28.0,
     target_distance: 22.0,

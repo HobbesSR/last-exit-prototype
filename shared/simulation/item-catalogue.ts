@@ -164,6 +164,12 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
       if (item.cooldown !== undefined && (!Number.isInteger(item.cooldown) || item.cooldown < 0)) {
         throw new RangeError(`Item ${id} has invalid tool cooldown`);
       }
+      if (item.cooldown !== undefined && item.throwable) {
+        throw new RangeError(`Item ${id} cannot set both tool cooldown and throwable tuning`);
+      }
+      if ((id === 'dash' || id === 'grappling-hook') && item.cooldown === undefined) {
+        throw new RangeError(`Item ${id} requires a tool cooldown`);
+      }
       if (item.throwable) {
         const { stackCapacity, spawnCount, speed, life } = item.throwable;
         if (stackCapacity < 1 || spawnCount < 1 || spawnCount > stackCapacity || speed <= 0 || life < 1) {

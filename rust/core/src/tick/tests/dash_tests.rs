@@ -23,6 +23,17 @@ fn scenario() -> Scenario {
 fn combat() -> Combat {
     let mut combat = Combat::default();
     combat.items.dedicated_tool_slot = true;
+    combat.items.catalogue.insert(
+        "dash".into(),
+        ItemDefinition {
+            tier: 2,
+            labels: vec!["tool".into()],
+            tuning: ItemTuning::Tool {
+                cooldown: Some(DASH_COOLDOWN),
+                throwable: None,
+            },
+        },
+    );
     combat
 }
 
@@ -195,17 +206,10 @@ fn dash_collides_with_map_geometry_and_other_actors_and_replays_identically() {
 fn dash_reads_cooldown_from_catalogue() {
     let mut game = scenario().start(1, 100);
     let mut rules = combat();
-    rules.items.catalogue.insert(
-        "dash".into(),
-        ItemDefinition {
-            tier: 2,
-            labels: vec!["tool".into()],
-            tuning: ItemTuning::Tool {
-                cooldown: Some(45),
-                throwable: None,
-            },
-        },
-    );
+    rules.items.catalogue.get_mut("dash").unwrap().tuning = ItemTuning::Tool {
+        cooldown: Some(45),
+        throwable: None,
+    };
     submit(
         &mut game,
         A,

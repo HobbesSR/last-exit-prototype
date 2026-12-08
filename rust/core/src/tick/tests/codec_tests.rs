@@ -1805,6 +1805,43 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
         Some(75)
     );
 
+    for missing in ["dash", "grappling-hook"] {
+        let mut bad_tool = sample_setup();
+        bad_tool.combat.items.catalogue.insert(
+            missing.into(),
+            ItemDefinition {
+                tier: 2,
+                labels: vec!["tool".into()],
+                tuning: ItemTuning::Tool {
+                    cooldown: None,
+                    throwable: None,
+                },
+            },
+        );
+        assert_eq!(
+            Setup::decode(&bad_tool.encode()).err().map(|e| e.what),
+            Some("tool cooldown is required"),
+            "{missing} without cooldown is refused"
+        );
+    }
+
+    let mut mixed_tool = sample_setup();
+    mixed_tool.combat.items.catalogue.insert(
+        "explosive-grenade".into(),
+        ItemDefinition {
+            tier: 4,
+            labels: vec!["tool".into(), "throwable".into()],
+            tuning: ItemTuning::Tool {
+                cooldown: Some(15),
+                throwable: Some(tuning(2)),
+            },
+        },
+    );
+    assert_eq!(
+        Setup::decode(&mixed_tool.encode()).err().map(|e| e.what),
+        Some("tool cannot set both cooldown and throwable tuning")
+    );
+
     // Opening validation still refuses carried Q-slot stacks exceeding stack_capacity.
     let mut carried_oversized = sample_setup();
     carried_oversized

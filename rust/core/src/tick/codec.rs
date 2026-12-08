@@ -2569,9 +2569,9 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
                 })
             }
 
-            3 => ItemTuning::Tool {
-                cooldown: r.option(1, Reader::u32)?,
-                throwable: r.option(11, |r| {
+            3 => {
+                let cooldown = r.option(1, Reader::u32)?;
+                let throwable = r.option(11, |r| {
                     let stack_capacity = r.u32()?;
                     let spawn_count = r.u32()?;
                     let cooldown = r.u32()?;
@@ -2604,8 +2604,20 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
                         stun_ticks,
                         silent,
                     })
-                })?,
-            },
+                })?;
+                if cooldown.is_some() && throwable.is_some() {
+                    return r.fail("tool cannot set both cooldown and throwable tuning");
+                }
+                if (id == "dash" || id == "grappling-hook")
+                    && (cooldown.is_none() || throwable.is_some())
+                {
+                    return r.fail("tool cooldown is required");
+                }
+                ItemTuning::Tool {
+                    cooldown,
+                    throwable,
+                }
+            }
             4 => ItemTuning::Ammo {
                 family: r.pick(&FAMILIES)?,
                 count: r.u32()?,
