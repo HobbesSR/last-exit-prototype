@@ -71,7 +71,8 @@ test('a live chain map: loot carries its definition\'s tier, and only a tiered w
   // Explicit loot (#1468 slice 3): the zone weights which tier is rolled (LR6), and the item keeps the tier of the
   // definition drawn (LR5), not its zone's column.
   const definitions = itemCatalogue(defaultContent()), defines = item => def =>
-    item.kind === 'weapon' ? def.kind === 'weapon' && def.weaponType === item.weaponType
+    item.kind === 'tool' ? def.kind === 'tool' && def.id === item.tool
+      : item.kind === 'weapon' ? def.kind === 'weapon' && def.weaponType === item.weaponType
       : item.kind === 'ammo' ? def.kind === 'ammo' && def.family === item.family
       : item.kind === 'cell' ? def.kind === 'battery'
       : item.kind === 'bandage' ? def.kind === 'cure'

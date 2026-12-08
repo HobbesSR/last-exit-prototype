@@ -6,7 +6,7 @@ import { mapViews } from '../../map/macro/src/chain/map.ts';
 import { chainMapToBson, chainMapToJson, decodeChainMap, readChainMap } from '../../map/macro/src/chain/saving.ts';
 import { builtMapFrame } from '../../map/micro/adapter.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
-import { canOccupy, moveBody, sweptClear } from '../../shared/movement.ts';
+import { canOccupy, moveBody } from '../../shared/movement.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
 import { itemCatalogue } from '../../shared/simulation/item-catalogue.ts';
 import { DEPOT_WAREHOUSE_APPEARANCE } from '../../map/micro/strategies/depot.ts';
@@ -65,7 +65,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-8');
+  assert.equal(map.generator, 'chain-live-9');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
@@ -77,17 +77,13 @@ test('a chain live map supplies usable authored sites and retained loot metadata
   assert.ok(map.chargers.length > 0);
   for (const [sites, radius] of [[map.spawns, 12], [map.hunterSpawns, 23], [map.exits, 23], [map.chargers, 24], [map.stations, 25]])
     for (const site of sites) assert.ok(canOccupy(map, site.x, site.y, radius), `site at ${site.x},${site.y}`);
-  // Contestants start unarmed (#1677): every item but the starter tools lies on a region's loot site.
-  assert.ok(map.items.every(item => item.kind === 'tool' || item.nodeId), 'only starter tools are placed outside a region loot site');
+  // The builders site the starter tools (#1679): the catalogue's tools, in catalogue order. Where they lie is
+  // arrival's contract (tests/micro-arrival.test.js); that each is a region's site is the next case's claim.
   const starterTools = map.items.filter(item => item.kind === 'tool');
   assert.deepEqual(starterTools.map(({ tool, tier, count }) => ({ tool, tier, count })),
     itemCatalogue(content).filter(item => item.kind === 'tool')
       .map(({ id, tier, throwable }) => ({ tool: id, tier, count: throwable?.spawnCount })));
-  for (const tool of starterTools) {
-    assert.ok(canOccupy(map, tool.x, tool.y, 24), `${tool.tool} lies on clear ground`);
-    assert.ok(map.spawns.some(spawn => distance(tool, spawn) <= 253 && sweptClear(map, spawn, tool, 12)),
-      `${tool.tool} is within an unobstructed walk of a contestant spawn`);
-  }
+  for (const tool of starterTools) assert.ok(canOccupy(map, tool.x, tool.y, 24), `${tool.tool} lies on clear ground`);
   assert.ok(map.items.every(item => item.kind !== 'weapon' || Object.hasOwn(content.weapons, item.weaponType)), 'every weapon is a model the content selects');
   const owned = [...map.chargers, ...map.stations, ...map.items.filter(item => item.nodeId)];
   assert.ok(new Set(owned.map(site => site.nodeId)).size > 1, 'sites retain distinct region ownership');
@@ -107,21 +103,38 @@ test('JSON map transfer keeps the mask and both roles can move from authored sta
   }
 });
 
+// The owning-region invariant (#1659): live.ts places nothing of its own, so every item and container lies on a
+// site its owning region emitted, in that region's cells. An item names its region; a container keeps its site's id.
 test('each live site and item keeps its own source region and place', () => {
   const map = live(), built = liveBuilt();
   const { origin } = builtMapFrame(built), regions = new Map(built.regions.map(region => [region.brief.id, region]));
   const world = site => `${site.x + origin.x},${site.y + origin.y}`;
+  const cellSize = built.cellSize;
+  const inCells = (region, item) => region.brief.cells.some(cell => cell.x === Math.floor((item.x - origin.x) / cellSize) && cell.y === Math.floor((item.y - origin.y) / cellSize));
   for (const [sites, kind] of [[map.chargers, 'charger'], [map.stations, 'warp']]) {
     assert.equal(sites.length, built.regions.flatMap(region => region.coreElements).filter(site => site.kind === kind).length, `every ${kind} is retained`);
     for (const site of sites) assert.ok(regions.get(site.nodeId)?.coreElements.some(source => source.kind === kind && world(source) === `${site.x},${site.y}`),
       `${kind} at ${site.x},${site.y} is a ${kind} of ${site.nodeId}`);
   }
-  const loot = map.items.filter(item => item.nodeId);
-  assert.ok(loot.length > 0, 'region loot is retained');
-  for (const item of loot) {
-    const source = regions.get(item.nodeId)?.loot.find(spot => world(spot) === `${item.x},${item.y}`);
-    assert.ok(source, `${item.id} at ${item.x},${item.y} is a loot site of ${item.nodeId}`);
+  for (const item of map.items) {
+    const region = regions.get(item.nodeId);
+    assert.ok(region, `${item.id} names its region`);
+    assert.ok(inCells(region, item), `${item.id} at ${item.x},${item.y} lies in ${item.nodeId}'s cells`);
+    const source = item.kind === 'tool'
+      ? region.coreElements.find(site => site.kind === 'starter-tool' && world(site) === `${item.x},${item.y}`)
+      : region.loot.find(spot => world(spot) === `${item.x},${item.y}`);
+    assert.ok(source, `${item.id} at ${item.x},${item.y} is a ${item.kind === 'tool' ? 'starter tool' : 'loot'} site of ${item.nodeId}`);
   }
+  assert.ok(map.items.some(item => item.kind !== 'tool'), 'region loot is retained');
+  assert.ok(map.containers.length > 0, 'region containers are retained');
+  for (const container of map.containers) {
+    const owners = built.regions.filter(region => region.loot.some(spot => spot.kind === container.kind && world(spot) === `${container.x},${container.y}`
+      && (spot.id === undefined || spot.id === container.id)));
+    assert.equal(owners.length, 1, `${container.id} at ${container.x},${container.y} is one region's ${container.kind} site`);
+    assert.ok(inCells(owners[0], container), `${container.id} lies in ${owners[0].brief.id}'s cells`);
+  }
+  assert.equal(map.items.filter(item => item.kind === 'tool').length,
+    built.regions.flatMap(region => region.coreElements).filter(site => site.kind === 'starter-tool').length, 'every starter tool site holds a tool');
 });
 
 test('chain map export/load round-trips via JSON and BSON and legacy maps load cleanly', () => {

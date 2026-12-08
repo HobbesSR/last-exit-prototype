@@ -4,16 +4,13 @@ import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
-import type { BaseGenerationContext } from '../shared/map/context.ts';
-import { canOccupy, sweptClear } from '../shared/movement.ts';
+import { canOccupy } from '../shared/movement.ts';
 import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
-import type { ItemDefinition } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import type { LootTableName } from '../shared/simulation/loot-tables.ts';
 import { MAX_ARENA_SEED, isArenaSeed } from '../shared/simulation/rules.ts';
-import { distance } from '../shared/vector.ts';
 import { firstDifference } from './micro/difference.ts';
 import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
@@ -23,20 +20,10 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-8';
+const LIVE_MAP_VERSION = 'chain-live-9';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
-const STARTER_DIRECTIONS: readonly (readonly [number, number])[] = [
-  [1, 0],
-  [Math.SQRT1_2, Math.SQRT1_2],
-  [0, 1],
-  [-Math.SQRT1_2, Math.SQRT1_2],
-  [-1, 0],
-  [-Math.SQRT1_2, -Math.SQRT1_2],
-  [0, -1],
-  [Math.SQRT1_2, -Math.SQRT1_2],
-];
 
 /** A map's size in tile zones. */
 export interface ZoneSize { zoneWidth: number; zoneHeight: number }
@@ -51,9 +38,14 @@ export const liveZoneSize = (size: Partial<ZoneSize>): ZoneSize | undefined =>
 /** How a size is written in a request and shown to a player, such as `24x12`. */
 export const zoneSizeName = ({ zoneWidth, zoneHeight }: ZoneSize): string => `${zoneWidth}x${zoneHeight}`;
 
-/** The chain params a room generates with: three exits, each a single slot (F-03). */
+/** The chain params a room generates with: three exits, each a single slot (F-03), and the content's starter tools. */
 export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE): ChainParams {
-  return chainParams({ mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: LIVE_EXIT_COUNT, contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length });
+  return chainParams({
+    mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: LIVE_EXIT_COUNT,
+    contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length,
+    // The builders site one starter tool per catalogue tool around the first spawn (#1679, 20.3).
+    starterToolCount: itemCatalogue(content).filter(item => item.kind === 'tool').length,
+  });
 }
 
 export function generateLiveMap(
@@ -195,35 +187,15 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     checkContainerIds(containers);
     map.containers = containers;
   }
-  placeStarterTools(context, spawns, containers, catalogue.filter(item => item.kind === 'tool'));
-  return map as GameMap;
-}
-
-/** Put playtest tools within an unobstructed walk of a contestant spawn. */
-function placeStarterTools(
-  context: BaseGenerationContext,
-  spawns: readonly Vec2[],
-  containers: readonly Container[],
-  tools: readonly Extract<ItemDefinition, { kind: 'tool' }>[],
-): void {
-  if (!tools.length) return;
-  const { map } = context;
-  const reserved = [...spawns, ...(map.hunterSpawns ?? []), ...(map.exits ?? []), ...containers, ...map.chargers, ...map.stations];
-  let next = 0;
-  // Search outward from the whole start area, keeping ground drops clear of actors and fixtures.
-  for (const radius of [72, 108, 144, 180, 216, 252]) {
-    for (const spawn of spawns) {
-      for (const [dx, dy] of STARTER_DIRECTIONS) {
-        const point = { x: spawn.x + dx * radius, y: spawn.y + dy * radius };
-        if (reserved.some(site => distance(site, point) < 55)) continue;
-        if (!sweptClear(map, spawn, point, 12)) continue;
-        const { id, tier, throwable } = tools[next]!;
-        const placed = context.place(point.x, point.y, 'tool', {
-          tool: id, tier, ...(throwable ? { count: throwable.spawnCount } : {}),
-        });
-        if (placed && ++next === tools.length) return;
-      }
-    }
+  // The builders sited the starter tools (#1659); place the catalogue's tools on them in catalogue
+  // order, after loot so item ids keep their order. Separation 0, as for rolled loot: the builder
+  // spaced the tools, and loot may sit nearer a core element site than the default 55 (#1679).
+  const tools = catalogue.filter(item => item.kind === 'tool'), toolSites = sites.filter(site => site.kind === 'starter-tool');
+  if (toolSites.length !== tools.length) throw new Error(`Live map needs ${tools.length} starter tool sites; got ${toolSites.length}.`);
+  for (const [i, { id, tier, throwable }] of tools.entries()) {
+    const { x, y, nodeId } = toolSites[i]!;
+    if (!context.place(x, y, 'tool', { tool: id, tier, ...(throwable ? { count: throwable.spawnCount } : {}), nodeId }, 0))
+      throw new Error(`Live starter tool ${id} is refused at ${x},${y}.`);
   }
-  throw new Error(`Live map cannot place starting tools: ${tools.slice(next).map(tool => tool.id).join(', ')}.`);
+  return map as GameMap;
 }

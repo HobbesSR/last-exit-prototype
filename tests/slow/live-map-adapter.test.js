@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveMapFromBuilt } from '../../map/live.ts';
 import { generate } from '../../map/chain.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
-import { rect } from '../../shared/shape.ts';
 import { contentById, defaultContent } from '../../shared/simulation/content.ts';
 import { createMatch } from '../../server/match.js';
 import { loadMapWeapons } from '../../shared/simulation/ammo.ts';
@@ -56,22 +55,12 @@ test('the adapter rejects missing and extra required core sites', () => {
   assert.throws(() => liveMapFromBuilt(1, extra), /3 exits; got 8, 3, 4/);
 });
 
-test('the adapter reports tools it cannot place near a contestant spawn', () => {
-  const built = structuredClone(liveBuilt());
-  const spawnRegion = built.regions.find(region => region.coreElements.some(site => site.kind === 'spawn'));
-  const spawn = spawnRegion.coreElements.find(site => site.kind === 'spawn');
-  spawnRegion.coreElements = spawnRegion.coreElements.filter(site => site.kind !== 'spawn' || site === spawn);
-  spawnRegion.loot = [];
-  // Enclose the contestant before the first tool radius.
-  spawnRegion.elements.push({
-    label: 'enclosed-test-start', x: spawn.x, y: spawn.y,
-    template: {
-      w: 140, h: 140,
-      parts: [rect(-72, -72, 4, 144), rect(68, -72, 4, 144), rect(-68, -72, 136, 4), rect(-68, 68, 136, 4)]
-        .map(shape => ({ part: 'obstacle', kind: 'wall', shape })),
-    },
-  });
-  const content = defaultContent();
-  const solo = { ...content, roster: { ...content.roster, contestants: content.roster.contestants.slice(0, 1) } };
-  assert.throws(() => liveMapFromBuilt(1, built, solo), /cannot place starting tools: .*grappling-hook/);
+// The builders site the starter tools (#1679); a builder that can't is arrival's failure, held by its
+// contract and tests/micro-arrival.test.js. The adapter holds only that the sites match the content.
+test('the adapter rejects starter tool sites that do not match the content', () => {
+  const missing = structuredClone(liveBuilt());
+  const toolRegion = missing.regions.find(region => region.coreElements.some(site => site.kind === 'starter-tool'));
+  const tools = toolRegion.coreElements.filter(site => site.kind === 'starter-tool').length;
+  toolRegion.coreElements.splice(toolRegion.coreElements.findIndex(site => site.kind === 'starter-tool'), 1);
+  assert.throws(() => liveMapFromBuilt(1, missing), new RegExp(`needs ${tools} starter tool sites; got ${tools - 1}`));
 });
