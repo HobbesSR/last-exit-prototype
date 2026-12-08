@@ -75,7 +75,8 @@ use std::slice;
 /// 92: `CombatRules.death_blood` in setup tuning (#1621).
 /// 93: `Settings.blood_search` in bot setup (#1633).
 /// 94: `match_bot_traces` diagnostic export (#1628).
-pub const ADAPTER_VERSION: u32 = 94;
+/// 95: `ItemTuning::Tool` carries authored tool `cooldown` ticks through the setup catalogue (#1646).
+pub const ADAPTER_VERSION: u32 = 95;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

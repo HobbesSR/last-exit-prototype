@@ -1,5 +1,7 @@
 import { DEFAULT_KIT, HZ, INTERPOLATION_DELAY_TICKS } from '/shared/simulation/rules.ts';
 import { contentById, defaultContent } from '/shared/simulation/content.ts';
+import { toolCooldown } from '/shared/simulation/item-catalogue.ts';
+import { TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { describeContent } from '/shared/presentation.ts';
 
 // Presentation vocabulary shared by the client modules. Names and abilities come from the displayed
@@ -82,4 +84,36 @@ export function reloadProgress(player, tick, presentation = SHIPPED_PRESENTATION
   }
   const progress = Math.max(0, Math.min(1, (tick - started) / span));
   return { slot: reload.slot, until: reload.until, started, span, progress, ammo: weapon?.ammo ?? 0 };
+}
+
+/**
+ * Progress of a player's active tool cooldown (#1646), in `[0, 1]`, or null when the equipped
+ * tool has no cooldown. Reads authored cooldown ticks for known match content when available,
+ * falling back to the largest cooldown observed for this span in `tracker`.
+ */
+export function toolCooldownProgress(player, tick, presentation = SHIPPED_PRESENTATION, tracker = null) {
+  const tool = player?.inventory?.length === TOOL_LAYOUT_SLOT_COUNT ? player.inventory[TOOL_SLOT] : null;
+  if (tool?.kind !== 'tool' || !tool.tool) return null;
+  const remaining = Number.isFinite(player.cooldown) && player.cooldown > 0 ? player.cooldown : 0;
+  let configuredTicks = null;
+  let knownContent = false;
+  if (presentation?.contentId) {
+    try {
+      const content = contentById(presentation.contentId);
+      knownContent = true;
+      const ticks = content.itemIds?.includes(tool.tool) ? toolCooldown(tool.tool) : undefined;
+      if (Number.isFinite(ticks) && ticks > 0) configuredTicks = ticks;
+    } catch { /* Unknown content IDs fall back to the observed span below. */ }
+  }
+  if (knownContent && configuredTicks === null) return null;
+  if (configuredTicks === null && (remaining <= 0 || tool.tool === 'shield-projector' || tool.tool === 'stun-pulse')) return null;
+  const span = configuredTicks !== null
+    ? configuredTicks
+    : tracker && tracker.playerId === player.id && tracker.tool === tool.tool
+      && tracker.cooling && Number.isFinite(tick) && tick >= tracker.tick
+      && remaining <= tracker.remaining
+      ? Math.max(tracker.span, remaining)
+      : Math.max(1, remaining);
+  const progress = remaining <= 0 ? 1 : Math.max(0, Math.min(1, (span - remaining) / span));
+  return { tool: tool.tool, remaining, span, cooling: remaining > 0, progress };
 }

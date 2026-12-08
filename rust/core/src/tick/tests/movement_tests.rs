@@ -624,3 +624,49 @@ fn hook_sweep_sees_post_solve_prop_motion_in_the_same_tick() {
         );
     }
 }
+
+#[test]
+fn grapple_reads_cooldown_from_catalogue() {
+    let mut scenario = Scenario::default();
+    let mut owner = actor(Presence::Active);
+    owner.inventory.slots[inventory::TOOL_SLOT] = Some(CarriedItem {
+        id: ItemId(40),
+        lineage: ItemId(40),
+        equipment: Equipment {
+            kind: EquipmentKind::Tool {
+                kind: ToolKind::GrapplingHook,
+                count: 0,
+            },
+            quality: 1,
+        },
+    });
+    scenario.state.actors.insert(A, owner);
+    scenario.body(BodyId::Actor(A), body(0.0));
+    let mut game = scenario.start(4217, 100);
+    let mut rules = Combat::default();
+    rules.items.dedicated_tool_slot = true;
+    rules.items.catalogue.insert(
+        "grappling-hook".into(),
+        ItemDefinition {
+            tier: 4,
+            labels: vec!["tool".into()],
+            tuning: ItemTuning::Tool {
+                cooldown: Some(55),
+                throwable: None,
+            },
+        },
+    );
+    submit(
+        &mut game,
+        A,
+        1,
+        1,
+        Input {
+            skill: true,
+            aim: Some(0.0),
+            ..Input::default()
+        },
+    );
+    game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&A].deadlines.skill_ready_at, 1 + 55);
+}

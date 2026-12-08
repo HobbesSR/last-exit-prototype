@@ -9,7 +9,7 @@ import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { slotPresentation } from '/equipment-ui.js';
 import * as profiler from '/shared/profiler.ts';
-import { $, HZ, kitName, kitSkill, reloadProgress, tickRate, time, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
+import { $, HZ, kitName, kitSkill, reloadProgress, tickRate, time, toolCooldownProgress, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
 
 // A frame's own tick value when it has one: present values beat the descriptor, zero included.
 const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -85,7 +85,7 @@ function vitalTransition(prev, next, tick) {
 export function createHUDController(actions) {
   const listeners = new AbortController(), buttons = [];
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
-  let drag, dragEnabled = false, lastVital = null, lastReload = null;
+  let drag, dragEnabled = false, lastVital = null, lastReload = null, lastToolCooldown = null;
   const clearReloadVisuals = () => {
     const reloadBtn = $('reload-item');
     reloadBtn?.classList.remove('reloading');
@@ -93,6 +93,14 @@ export function createHUDController(actions) {
     for (const button of buttons) {
       button.classList.remove('reloading', 'reload-complete');
       button.style.removeProperty('--reload-progress');
+    }
+  };
+  const clearCooldownVisuals = () => {
+    for (const button of buttons) {
+      button.classList.remove('cooling', 'cooldown-ready', 'cooldown-complete', 'hook-active');
+      button.style.removeProperty('--cooldown-progress');
+      const cd = button.querySelector('.tool-cooldown');
+      if (cd) setText(cd, '');
     }
   };
   const suppressedClicks = new WeakSet();
@@ -232,8 +240,8 @@ export function createHUDController(actions) {
     const waiting = state.phase === 'waiting';
     $('arena').classList.toggle('waiting', waiting);
     // A channel belongs to a live match's own player: a waiting frame or a view without one never shows its bar.
-    if (waiting) { cancelDrag(); clearReloadVisuals(); lastReload = null; setHidden($('channel-bar'), true); return; }
-    if (!me) { cancelDrag(); clearReloadVisuals(); lastReload = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); setHidden($('channel-bar'), true); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
+    if (waiting) { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastReload = null; lastToolCooldown = null; setHidden($('channel-bar'), true); return; }
+    if (!me) { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); setHidden($('channel-bar'), true); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
     const duration = ticksOf(state.duration) ?? presentation?.durationTicks ?? null;
     setText($('clock'), duration === null ? UNAVAILABLE : time(duration - state.tick, hz));
     setText($('slots'), state.slots);
@@ -288,6 +296,10 @@ export function createHUDController(actions) {
       const passiveTool = toolHud?.passive ?? false;
       const passiveProjector = hasTool && tool.tool === 'shield-projector';
       const slotCount = me.inventory?.length ?? SLOT_COUNT;
+      const toolCooldownState = !gladiator && isPlay ? toolCooldownProgress(me, state.tick, presentation, lastToolCooldown) : null;
+      const toolCooling = !!toolCooldownState?.cooling;
+      const toolReady = !!toolCooldownState && !toolCooldownState.cooling;
+      const cooldownPct = toolCooling ? `${(toolCooldownState.progress * 100).toFixed(1)}%` : null;
       let toolName = 'Tool';
       for (const button of $('equipment-slots').children) {
         const index = Number(button.dataset.slot), item = me.inventory?.[index];
@@ -303,7 +315,8 @@ export function createHUDController(actions) {
           const cellPips = display.capacity ? '<span class="cell-pips" aria-hidden="true">' + Array.from({ length: display.capacity }, (_, i) => `<i class="${i < item.charge ? 'filled' : ''}"></i>`).join('') + '</span>' : '';
           const key = toolSlot ? (passiveTool ? '' : 'Q') : index + 1;
           const keyLabel = key ? `<span class="slot-number">${key}</span>` : '';
-          button.innerHTML = keyLabel + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>';
+          const cooldownLabel = toolSlot && hasTool ? '<span class="tool-cooldown" aria-hidden="true"></span>' : '';
+          button.innerHTML = keyLabel + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>' + cooldownLabel;
           if (display.tier) button.style.setProperty('--weapon-tier-colour', display.tier.colour);
           else button.style.removeProperty('--weapon-tier-colour');
           button.dataset.item = itemKey;
@@ -317,20 +330,67 @@ export function createHUDController(actions) {
           button.classList.remove('reload-complete');
           button.style.setProperty('--reload-progress', reloadPct);
         } else button.style.removeProperty('--reload-progress');
+        const cooldownEl = toolSlot ? button.querySelector('.tool-cooldown') : null;
+        if (toolSlot && toolCooldownState) {
+          button.classList.toggle('cooling', toolCooling);
+          button.classList.toggle('cooldown-ready', toolReady);
+          button.classList.toggle('hook-active', toolCooling && !!state.hookActive);
+          if (toolCooling) {
+            button.classList.remove('cooldown-complete');
+            button.style.setProperty('--cooldown-progress', cooldownPct);
+            if (cooldownEl) setText(cooldownEl, `${(toolCooldownState.remaining / rate).toFixed(1)}s`);
+          } else {
+            button.style.removeProperty('--cooldown-progress');
+            if (cooldownEl) setText(cooldownEl, '');
+          }
+        } else {
+          button.classList.remove('cooling', 'cooldown-ready', 'hook-active');
+          if (!toolSlot || !hasTool) button.classList.remove('cooldown-complete');
+          button.style.removeProperty('--cooldown-progress');
+          if (cooldownEl) setText(cooldownEl, '');
+        }
         button.dataset.occupied = String(!!item);
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
         
         const slotLabel = toolSlot ? passiveTool ? 'Passive tool slot' : 'Tool slot (Q)' : 'Slot ' + (index + 1);
         const tierLabel = display.tier ? ' · Tier ' + display.tier.tier : '';
-        const ariaLabel = slotLabel + ': ' + display.name + (display.capacity ? ` ${item.charge} of ${display.capacity} charges` : display.count ? ' ' + display.count : '') + tierLabel;
+        const cooldownText = toolSlot && toolCooldownState
+          ? (toolCooling ? ` · Cooldown ${(toolCooldownState.remaining / rate).toFixed(1)}s` : ' · Ready')
+          : '';
+        const ariaLabel = slotLabel + ': ' + display.name + (display.capacity ? ` ${item.charge} of ${display.capacity} charges` : display.count ? ' ' + display.count : '') + tierLabel + cooldownText;
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
         
-        const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : item?.kind === 'tool' && display.count ? ' · ' + display.count + ' left' : '');
+        const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : item?.kind === 'tool' && display.count ? ' · ' + display.count + ' left' : '') + cooldownText;
         if (button.title !== title) button.title = title;
         
         const ariaPressed = String(selectedSlot === index);
         if (button.getAttribute('aria-pressed') !== ariaPressed) button.setAttribute('aria-pressed', ariaPressed);
       }
+      const activeToolKind = slotCount === TOOL_LAYOUT_SLOT_COUNT && hasTool ? tool.tool : null;
+      const sameCooldownSpan = lastToolCooldown?.playerId === me.id
+        && activeToolKind !== null
+        && lastToolCooldown.tool === activeToolKind
+        && Math.abs(state.tick - lastToolCooldown.tick) <= VITAL_RESET_TICKS;
+      if (isPlay && !gladiator && sameCooldownSpan && lastToolCooldown.cooling && !toolCooling && me.status === 'active') {
+        const slotButton = buttons[TOOL_SLOT];
+        if (slotButton) {
+          slotButton.classList.remove('cooldown-complete');
+          void slotButton.offsetWidth;
+          slotButton.classList.add('cooldown-complete');
+          clearTimeout(slotButton._cooldownFlashTimer);
+          const finishFlash = () => { clearTimeout(slotButton._cooldownFlashTimer); slotButton.classList.remove('cooldown-complete'); };
+          slotButton.addEventListener('animationend', finishFlash, { once: true });
+          slotButton._cooldownFlashTimer = setTimeout(finishFlash, 260);
+        }
+      }
+      lastToolCooldown = {
+        playerId: me.id,
+        tool: activeToolKind,
+        cooling: toolCooling,
+        remaining: toolCooldownState?.remaining ?? 0,
+        span: toolCooldownState?.span ?? 0,
+        tick: state.tick,
+      };
       const sameReloadSpan = lastReload?.playerId === me.id && Math.abs(state.tick - lastReload.tick) <= VITAL_RESET_TICKS;
       const prevReloadsCompleted = sameReloadSpan ? lastReload.reloadsCompleted : (me.reloadsCompleted ?? 0);
       const nextReloadsCompleted = me.reloadsCompleted ?? 0;
@@ -625,6 +685,6 @@ export function createHUDController(actions) {
     },
     setSneak: value => $('sneak').classList.toggle('active', value),
     cancelDrag,
-    destroy() { cancelDrag(); clearReloadVisuals(); lastVital = null; lastReload = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
+    destroy() { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastVital = null; lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
   };
 }

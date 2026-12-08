@@ -3,8 +3,9 @@ import { identifyItems } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, setInput, stateOf, step, snapshot, } from '../shared/simulation.ts';
-import { WEAPONS } from '../shared/equipment.ts';
+import { WEAPONS, TOOL_SLOT } from '../shared/equipment.ts';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { itemCatalogue, SHIPPED_ITEMS, toolCooldown } from '../shared/simulation/item-catalogue.ts';
 import { openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
 
@@ -81,3 +82,41 @@ test('slot selection is validated and held; firing uses the selected weapon and 
   const view = playerView(s, snapshot(s), s.players[1].id);
   assert.equal(Object.hasOwn(view.players.find(other => other.id === p.id), 'inventory'), false);
 }));
+
+test('toolCooldown matches the simulation cooldown applied on tool activation (#1646)', async () => {
+  assert.equal(toolCooldown('shield-projector'), undefined);
+  assert.equal(toolCooldown('stun-pulse'), undefined);
+  for (const [tool, extra] of [
+    ['dash', {}],
+    ['grappling-hook', {}],
+    ['explosive-grenade', { count: 2 }],
+    ['throwing-star', { count: 2 }],
+  ]) {
+    const { map } = openField(3000);
+    const { s, players: [p] } = await stagePhysics(map, {
+      content: defaultContent(),
+      actors: [{ role: 'contestant', bot: false, x: 600, y: 576 }, { role: 'gladiator', bot: false, x: 2400, y: 1000 }],
+    });
+    try {
+      p.input = {};
+      carried(s, p, TOOL_SLOT, { kind: 'tool', tool, ...extra });
+      setInput(s, p.id, { seq: 1, skill: true, aim: 0 });
+      step(s);
+      assert.equal(now(s, p).cooldown, toolCooldown(tool), `${tool} simulation cooldown matches item-catalogue`);
+    } finally { disposePhysics(s); }
+  }
+});
+
+test('itemCatalogue requires dash/grapple cooldowns and rejects mixing tool cooldown with throwable tuning (#1646)', t => {
+  const savedDash = SHIPPED_ITEMS.dash;
+  const savedGrenade = SHIPPED_ITEMS['explosive-grenade'];
+  t.after(() => {
+    SHIPPED_ITEMS.dash = savedDash;
+    SHIPPED_ITEMS['explosive-grenade'] = savedGrenade;
+  });
+  SHIPPED_ITEMS.dash = { kind: 'tool', id: 'dash', tier: 2, labels: ['tool'] };
+  assert.throws(() => itemCatalogue(defaultContent()), /requires a tool cooldown/);
+  SHIPPED_ITEMS.dash = savedDash;
+  SHIPPED_ITEMS['explosive-grenade'] = { ...savedGrenade, cooldown: 15 };
+  assert.throws(() => itemCatalogue(defaultContent()), /cannot set both tool cooldown and throwable tuning/);
+});

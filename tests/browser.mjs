@@ -7,6 +7,7 @@ import path from 'node:path';
 import { checkClientControllers } from './client-controllers.mjs';
 import { checkContentPresentation } from './content-presentation.mjs';
 import { checkReloadControls } from './reload-controls.mjs';
+import { checkToolCooldownControls } from './tool-cooldown-controls.mjs';
 import { createMapGenerator } from '../server/map-generator.js';
 import { stateOf } from '../shared/simulation/tick.ts';
 import { readArchive } from './helpers/recordings.js';
@@ -92,6 +93,7 @@ async function ready(page, url = base, beforeStart = null) {
 try {
   await checkClientControllers(browser, base);
   await checkReloadControls(browser, base);
+  await checkToolCooldownControls(browser, base);
   await checkContentPresentation(browser);
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(`${base}/?seed=4217`);

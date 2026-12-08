@@ -15,6 +15,7 @@ use super::*;
 
 const HOOK_CAPACITY_CONTEST: u64 = 0x686f_6f6b_0000_0001;
 pub const DASH_DURATION: Tick = 4;
+/// Standalone/test default for `Movement::prepare`; matches read Dash's cooldown from `ItemCatalogue`.
 pub const DASH_COOLDOWN: Tick = 120;
 pub const DASH_SPEED: f64 = 600.0;
 const DASH_ACCEL: f64 = 48_000.0;
@@ -98,6 +99,16 @@ impl Movement {
         &self,
         view: &IntakeView<'_>,
         commands: &[Command],
+        writes: &mut Intake,
+    ) -> Vec<MovementIntent> {
+        self.prepare_with_catalogue(view, commands, None, writes)
+    }
+
+    pub fn prepare_with_catalogue(
+        &self,
+        view: &IntakeView<'_>,
+        commands: &[Command],
+        catalogue: Option<&ItemCatalogue>,
         writes: &mut Intake,
     ) -> Vec<MovementIntent> {
         let tick = view.start.tick;
@@ -225,9 +236,16 @@ impl Movement {
                                 },
                                 aim,
                             };
+                            let cooldown = match catalogue {
+                                Some(catalogue) => catalogue
+                                    .tool_cooldown(ToolKind::Dash)
+                                    .expect("validated dash tool cooldown"),
+                                // Standalone `Movement::prepare` without a catalogue uses the standalone/test default.
+                                None => DASH_COOLDOWN,
+                            };
                             writes
                                 .skill_ready_at
-                                .insert(id, tick.saturating_add(DASH_COOLDOWN));
+                                .insert(id, tick.saturating_add(cooldown));
                             writes.dashes.insert(id, Some(dash));
                             active_dash = Some(dash);
                             intents.push(MovementIntent::Dash(id));
@@ -321,10 +339,20 @@ impl Movement {
         }
         for (index, launch) in launches.into_iter().enumerate() {
             if index < available {
-                writes.skill_ready_at.insert(
-                    launch.owner,
-                    tick.saturating_add(self.hook_tuning(launch).cooldown),
-                );
+                let cooldown = if launch.tool().is_some() {
+                    match catalogue {
+                        Some(catalogue) => catalogue
+                            .tool_cooldown(ToolKind::GrapplingHook)
+                            .expect("validated grappling-hook tool cooldown"),
+                        // Standalone `Movement::prepare` without a catalogue uses the standalone/test default.
+                        None => self.hook_tuning(launch).cooldown,
+                    }
+                } else {
+                    self.hook_tuning(launch).cooldown
+                };
+                writes
+                    .skill_ready_at
+                    .insert(launch.owner, tick.saturating_add(cooldown));
                 intents.push(MovementIntent::Launch(launch));
             } else {
                 writes.facts.push(Fact::Rejected {

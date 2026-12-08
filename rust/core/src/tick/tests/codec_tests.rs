@@ -1750,7 +1750,10 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
     let grenade_def = |spawn_count| ItemDefinition {
         tier: 4,
         labels: vec!["tool".into(), "throwable".into()],
-        tuning: ItemTuning::Tool(Some(tuning(spawn_count))),
+        tuning: ItemTuning::Tool {
+            cooldown: None,
+            throwable: Some(tuning(spawn_count)),
+        },
     };
 
     // Catalogue decode refuses spawn_count > stack_capacity.
@@ -1783,6 +1786,61 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
         ),
     );
     assert!(Setup::decode(&ground_oversized.encode()).is_ok());
+
+    let mut dash_cooldown_setup = sample_setup();
+    dash_cooldown_setup.combat.items.catalogue.insert(
+        "dash".into(),
+        ItemDefinition {
+            tier: 2,
+            labels: vec!["tool".into()],
+            tuning: ItemTuning::Tool {
+                cooldown: Some(75),
+                throwable: None,
+            },
+        },
+    );
+    let decoded = Setup::decode(&dash_cooldown_setup.encode()).unwrap();
+    assert_eq!(
+        decoded.combat.items.catalogue.tool_cooldown(ToolKind::Dash),
+        Some(75)
+    );
+
+    for missing in ["dash", "grappling-hook"] {
+        let mut bad_tool = sample_setup();
+        bad_tool.combat.items.catalogue.insert(
+            missing.into(),
+            ItemDefinition {
+                tier: 2,
+                labels: vec!["tool".into()],
+                tuning: ItemTuning::Tool {
+                    cooldown: None,
+                    throwable: None,
+                },
+            },
+        );
+        assert_eq!(
+            Setup::decode(&bad_tool.encode()).err().map(|e| e.what),
+            Some("tool cooldown is required"),
+            "{missing} without cooldown is refused"
+        );
+    }
+
+    let mut mixed_tool = sample_setup();
+    mixed_tool.combat.items.catalogue.insert(
+        "explosive-grenade".into(),
+        ItemDefinition {
+            tier: 4,
+            labels: vec!["tool".into(), "throwable".into()],
+            tuning: ItemTuning::Tool {
+                cooldown: Some(15),
+                throwable: Some(tuning(2)),
+            },
+        },
+    );
+    assert_eq!(
+        Setup::decode(&mixed_tool.encode()).err().map(|e| e.what),
+        Some("tool cannot set both cooldown and throwable tuning")
+    );
 
     // Opening validation still refuses carried Q-slot stacks exceeding stack_capacity.
     let mut carried_oversized = sample_setup();

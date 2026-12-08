@@ -706,6 +706,7 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
         break;
       case 'tool':
         w.u32(3);
+        w.option(1, item.cooldown ?? null, c => w.u32(c));
         w.option(11, item.throwable ?? null, t => {
           w.u32(t.stackCapacity); w.u32(t.spawnCount); w.u32(t.cooldown);
           w.raw(t.speed); w.u32(t.life);

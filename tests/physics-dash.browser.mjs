@@ -52,12 +52,20 @@ try {
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.getAttribute('aria-label')?.includes('Dash'));
   assert.match(await tool.getAttribute('aria-label'), /Dash/);
   assert.equal(await tool.locator('.slot-number').textContent(), 'Q');
+  assert.equal(await tool.evaluate(el => el.classList.contains('cooldown-ready') && !el.classList.contains('cooling')), true);
   assert.equal(await page.locator('#skill-cd').textContent(), 'READY');
 
   const before = await page.evaluate(() => ({ x: window.arenaDebug().me.x, y: window.arenaDebug().me.y, tick: window.arenaDebug().tick }));
   await page.mouse.move(960, 400);
   await page.keyboard.press('q');
   await page.waitForFunction(() => document.getElementById('skill')?.disabled === true);
+  await page.waitForFunction(() => {
+    const slot = document.querySelector('#equipment-slots .tool-slot');
+    return slot?.classList.contains('cooling')
+      && !slot.classList.contains('cooldown-ready')
+      && /^\d+\.\ds$/.test(slot.querySelector('.tool-cooldown')?.textContent ?? '')
+      && slot.style.getPropertyValue('--cooldown-progress').endsWith('%');
+  });
   await page.waitForFunction(x => window.arenaDebug().me.x > x + 60, before.x);
   const liveAfterFirst = await page.evaluate(() => ({
     tick: window.arenaDebug().tick,
@@ -67,6 +75,7 @@ try {
 
   // Wait for cooldown to finish, then dash again into the wall at wallX.
   await page.waitForFunction(() => document.getElementById('skill-cd')?.textContent === 'READY', null, { timeout: 10000 });
+  assert.equal(await tool.evaluate(el => el.classList.contains('cooldown-ready') && !el.classList.contains('cooling') && el.querySelector('.tool-cooldown')?.textContent === ''), true);
   const beforeSecond = await page.evaluate(() => ({
     tick: window.arenaDebug().tick,
     x: window.arenaDebug().me.x,

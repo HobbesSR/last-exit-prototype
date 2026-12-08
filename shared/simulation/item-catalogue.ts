@@ -1,4 +1,4 @@
-import type { AmmoFamily, MatchContent, ToolKind, WeaponSpec, WeaponType } from '../types.ts';
+import type { AmmoFamily, MatchContent, Tick, ToolKind, WeaponSpec, WeaponType } from '../types.ts';
 
 type Magazine = NonNullable<NonNullable<MatchContent['reloading']>['weapons'][WeaponType]>;
 type ItemMetadata = { tier: number; labels: readonly string[] };
@@ -24,7 +24,7 @@ export interface ThrowableTuning {
 export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
   | { kind: 'battery'; id: string; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
   | { kind: 'consumable'; id: 'medkit'; amount: number; stackCapacity: number; cooldown: number }
-  | { kind: 'tool'; id: ToolKind; throwable?: ThrowableTuning }
+  | { kind: 'tool'; id: ToolKind; cooldown?: Tick; throwable?: ThrowableTuning }
   /** A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed. */
   | { kind: 'cure'; id: 'bandage' }
   | { kind: 'ammo'; id: string; family: AmmoFamily; count: number }
@@ -48,10 +48,10 @@ const BASE_ITEMS = {
   'cell-3': { kind: 'battery', id: 'cell-3', tier: 3, labels: ['battery'], capacity: 3 },
   'shield-projector': { kind: 'tool', id: 'shield-projector', tier: 3, labels: ['tool'] },
   'stun-pulse': { kind: 'tool', id: 'stun-pulse', tier: 3, labels: ['tool'] },
-  dash: { kind: 'tool', id: 'dash', tier: 2, labels: ['tool'] },
+  dash: { kind: 'tool', id: 'dash', tier: 2, labels: ['tool'], cooldown: 120 },
   medkit: { kind: 'consumable', id: 'medkit', tier: 1, labels: ['consumable', 'health'], amount: 40, stackCapacity: 3, cooldown: 20 },
   bandage: { kind: 'cure', id: 'bandage', tier: 1, labels: ['consumable', 'health'] },
-  'grappling-hook': { kind: 'tool', id: 'grappling-hook', tier: 4, labels: ['tool'] },
+  'grappling-hook': { kind: 'tool', id: 'grappling-hook', tier: 4, labels: ['tool'], cooldown: 100 },
   'concussion-grenade': { kind: 'tool', id: 'concussion-grenade', tier: 1, labels: ['tool', 'throwable'],
     throwable: { stackCapacity: 3, spawnCount: 2, cooldown: 30, speed: 24, life: 18, blastRadius: 130, damage: 0, impulse: 500, actorImpulseLimit: 600, stunTicks: 0, silent: false } },
   'throwing-star': { kind: 'tool', id: 'throwing-star', tier: 2, labels: ['tool', 'throwable'],
@@ -101,6 +101,12 @@ const authoredItems: Readonly<Record<string, ItemDefinition>> = SHIPPED_ITEMS;
 export function throwableTuning(id: string): ThrowableTuning | undefined {
   const def = authoredItems[id];
   return def?.kind === 'tool' ? def.throwable : undefined;
+}
+
+/** Authored cooldown in ticks for an active tool, or undefined when the tool has no cooldown. */
+export function toolCooldown(id: string): Tick | undefined {
+  const def = authoredItems[id];
+  return def?.kind === 'tool' ? def.throwable?.cooldown ?? def.cooldown : undefined;
 }
 
 function resolveWeapon(content: MatchContent, item: WeaponDefinition): WeaponDefinition {
@@ -154,10 +160,21 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
       weaponTiers.add(key);
       return resolveWeapon(content, item);
     }
-    if (item.kind === 'tool' && item.throwable) {
-      const { stackCapacity, spawnCount, speed, life } = item.throwable;
-      if (stackCapacity < 1 || spawnCount < 1 || spawnCount > stackCapacity || speed <= 0 || life < 1) {
-        throw new RangeError(`Item ${id} has invalid throwable tuning`);
+    if (item.kind === 'tool') {
+      if (item.cooldown !== undefined && (!Number.isInteger(item.cooldown) || item.cooldown < 0)) {
+        throw new RangeError(`Item ${id} has invalid tool cooldown`);
+      }
+      if (item.cooldown !== undefined && item.throwable) {
+        throw new RangeError(`Item ${id} cannot set both tool cooldown and throwable tuning`);
+      }
+      if ((id === 'dash' || id === 'grappling-hook') && item.cooldown === undefined) {
+        throw new RangeError(`Item ${id} requires a tool cooldown`);
+      }
+      if (item.throwable) {
+        const { stackCapacity, spawnCount, speed, life } = item.throwable;
+        if (stackCapacity < 1 || spawnCount < 1 || spawnCount > stackCapacity || speed <= 0 || life < 1) {
+          throw new RangeError(`Item ${id} has invalid throwable tuning`);
+        }
       }
     }
     return item;
