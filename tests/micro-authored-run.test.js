@@ -125,3 +125,36 @@ test('run geometry errors refuse the document; unknown names only warn', () => {
   assert.ok(warnings.some(w => w.includes('unknown colour name "chartreuse"')));
   assert.ok(warnings.some(w => w.includes('unknown theme name "carnival"')));
 });
+
+test('review 1468: appearance cannot overwrite the outline, paths may not overlap, straight vertices are not corners', () => {
+  const hostile = depotDoc();
+  hostile.runs[0].appearance = { material: 'oxidizedMetal', points: null, id: 'other', closed: true };
+  hostile.polygons[0].appearance = { material: 'dustyStucco', points: null, closed: false };
+  assert.deepEqual(authoredReferenceErrors(hostile), []);
+  const { result } = compileAuthoredReference(hostile);
+  const [fence] = result.elements.find(e => e.label === 'lot-fence').template.appearance.outlines;
+  assert.equal(fence.id, 'lot-fence');
+  assert.equal(fence.closed, false);
+  assert.equal(fence.points.length, 3);
+  const [shed] = result.elements.find(e => e.label === 'shed').template.appearance.outlines;
+  assert.equal(shed.closed, true);
+  assert.equal(shed.points.length, 4);
+  // Collision setup places the outlines without throwing.
+  builtMapCollision({ cellSize: hostile.brief.cellSize, regions: [result], pairs: [] });
+
+  const back = depotDoc();
+  back.runs[0].points = [{ x: 2, y: 2 }, { x: 6, y: 2 }, { x: 2, y: 2 }];
+  back.runs[0].gaps = [{ at: 1, span: 2 }];
+  back.runs[0].pieces = [];
+  assert.ok(authoredReferenceErrors(back).some(e => e.includes('may not overlap itself')));
+
+  const straight = depotDoc();
+  straight.runs[0].points = [{ x: 2, y: 2 }, { x: 4, y: 2 }, { x: 6, y: 2 }];
+  straight.runs[0].gaps = [];
+  straight.runs[0].pieces = [];
+  const cs = straight.brief.cellSize;
+  const parts = compileAuthoredReference(straight).result.elements.find(e => e.label === 'lot-fence').template.parts;
+  assert.equal(parts.length, 1, 'one collider for the straight solid stretch');
+  assert.deepEqual(parts[0].shape, { kind: 'rect', x: 2 * cs, y: 2 * cs - 0.125 * cs, w: 4 * cs, h: 0.25 * cs });
+  assert.deepEqual(compileAuthoredReference(straight).result.elements.find(e => e.label === 'lot-fence').template.appearance.outlines[0].points.length, 3, 'the drawing keeps the authored vertices');
+});

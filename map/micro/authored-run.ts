@@ -54,6 +54,25 @@ export interface AuthoredRun {
 const isWholeCell = (cell: unknown): cell is Cell => Boolean(cell && typeof cell === 'object' && !Array.isArray(cell)
   && Number.isSafeInteger((cell as Cell).x) && Number.isSafeInteger((cell as Cell).y));
 
+/** One straight stretch of a run: consecutive legs in the same direction coalesced (review 1468). */
+interface Leg { start: Cell; sx: number; sy: number; from: number; length: number }
+
+/** The path's straight stretches. Redundant vertices inside a straight line are not corners. */
+function straightLegs(points: readonly Cell[]): Leg[] {
+  const legs: Leg[] = [];
+  let from = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!, b = points[i]!;
+    const sx = Math.sign(b.x - a.x), sy = Math.sign(b.y - a.y);
+    const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    const last = legs.at(-1);
+    if (last && last.sx === sx && last.sy === sy) last.length += length;
+    else legs.push({ start: a, sx, sy, from, length });
+    from += length;
+  }
+  return legs;
+}
+
 /** Total length in cells of an axis-aligned grid path. */
 export function runLength(points: readonly Cell[]): number {
   let length = 0;
@@ -74,6 +93,21 @@ export function authoredRunErrors(run: Record<string, unknown>, label: string, k
   for (let i = 1; i < points.length; i++) {
     const dx = points[i].x - points[i - 1].x, dy = points[i].y - points[i - 1].y;
     if ((dx === 0) === (dy === 0)) errors.push(`${label} leg ${i} must be horizontal or vertical and non-empty.`);
+  }
+  // A path that covers one grid edge twice would lay solid wall over its own gaps (review 1468).
+  if (!errors.length) {
+    const edges = new Set<string>();
+    for (const leg of straightLegs(points)) {
+      for (let i = 0; i < leg.length; i++) {
+        const x = leg.start.x + leg.sx * i, y = leg.start.y + leg.sy * i;
+        const key = leg.sx ? `h:${Math.min(x, x + leg.sx)},${y}` : `v:${x},${Math.min(y, y + leg.sy)}`;
+        if (edges.has(key)) {
+          errors.push(`${label} covers the grid edge at ${key.slice(2)} twice; a run may not overlap itself.`);
+          break;
+        }
+        edges.add(key);
+      }
+    }
   }
   const length = runLength(points);
   if (length > LIMITS.run) errors.push(`${label} is ${length} cells long; the limit is ${LIMITS.run}.`);
@@ -116,13 +150,21 @@ export function pieceErrors(pieces: unknown, label: string, length = Infinity): 
   return errors;
 }
 
+/**
+ * Only the names an author chooses: `material`, `wear` and `theme`. Any other key in a saved
+ * document is dropped, so it can never overwrite an outline's points, id or closed state (review 1468).
+ */
+export function appearanceChoice(choice: AuthoredAppearanceChoice | undefined): AuthoredAppearanceChoice {
+  const out: AuthoredAppearanceChoice = {};
+  if (choice?.material !== undefined) out.material = choice.material;
+  if (choice?.wear !== undefined) out.wear = choice.wear;
+  if (choice?.theme !== undefined) out.theme = choice.theme;
+  return out;
+}
+
 /** Obstacle appearance for an authored choice: the same names, carried onto each collider. */
 export function obstacleAppearance(choice: AuthoredAppearanceChoice | undefined): ObstacleAppearance | undefined {
-  if (!choice) return undefined;
-  const out: ObstacleAppearance = {};
-  if (choice.material !== undefined) out.material = choice.material;
-  if (choice.wear !== undefined) out.wear = choice.wear;
-  if (choice.theme !== undefined) out.theme = choice.theme;
+  const out = appearanceChoice(choice);
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -137,14 +179,11 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
   const appearance = obstacleAppearance(run.appearance);
   const parts: ElementPart[] = [];
   let maxX = 0, maxY = 0;
-  let start = 0;
-  for (let leg = 1; leg < run.points.length; leg++) {
-    const a = run.points[leg - 1]!, b = run.points[leg]!;
-    const sx = Math.sign(b.x - a.x), sy = Math.sign(b.y - a.y);
-    const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+  const legs = straightLegs(run.points);
+  for (const [index, { start: a, sx, sy, from: start, length }] of legs.entries()) {
     // A corner joint is filled when the cells on both sides of it are solid.
-    const joinBefore = leg > 1 && solid(start - 1) && solid(start);
-    const joinAfter = leg < run.points.length - 1 && solid(start + length - 1) && solid(start + length);
+    const joinBefore = index > 0 && solid(start - 1) && solid(start);
+    const joinAfter = index < legs.length - 1 && solid(start + length - 1) && solid(start + length);
     let i = 0;
     while (i < length) {
       if (!solid(start + i)) { i++; continue; }
@@ -162,7 +201,6 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
       maxY = Math.max(maxY, (y0 + h) * cellSize);
       i = j;
     }
-    start += length;
   }
   const world = (cells: number) => cells * cellSize;
   const pieces: PieceRef[] = [
@@ -174,7 +212,7 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
     closed: false,
     points: run.points.map((p): Vec2 => ({ x: p.x * cellSize, y: p.y * cellSize })),
     pieceLength: cellSize,
-    ...run.appearance,
+    ...appearanceChoice(run.appearance),
     ...(gaps.length ? { gaps: gaps.map(g => ({ at: world(g.at), span: world(g.span) })) } : {}),
     ...(pieces.length ? { pieces } : {}),
   };

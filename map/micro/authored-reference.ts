@@ -2,7 +2,7 @@ import { briefErrors } from './region-types.ts';
 import { PLACEABLES, buildPlaceable } from './placeables/index.ts';
 import { placeableErrors, placedElements } from './placeables/placeable.ts';
 import { builtRegion } from './result.ts';
-import { authoredRunErrors, compileRun, obstacleAppearance, pieceErrors, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
+import { appearanceChoice, authoredRunErrors, compileRun, obstacleAppearance, pieceErrors, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
 import { appearanceNameIssues } from '../../shared/appearance-names.ts';
 import { validShape } from './geometry.ts';
 import { bounds } from '../../shared/shape.ts';
@@ -380,7 +380,7 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
         parts: pieces.map(shape => ({ part: 'obstacle' as const, shape, kind: poly.kind, ...(appearance ? { appearance } : {}) })),
         // The outline keeps the authored polygon whole, so its pieces survive convex decomposition.
         ...(poly.appearance || poly.pieces?.length
-          ? { appearance: { outlines: [{ id: poly.id, closed: true, points: structuredClone(poly.points), ...poly.appearance,
+          ? { appearance: { outlines: [{ id: poly.id, closed: true, points: structuredClone(poly.points), ...appearanceChoice(poly.appearance),
             ...(poly.pieces?.length ? { pieces: structuredClone(poly.pieces) } : {}) }] } }
           : {}),
       },

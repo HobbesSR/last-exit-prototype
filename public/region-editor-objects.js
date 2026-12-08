@@ -135,6 +135,10 @@ function rotateAppearance(appearance, box, point, turns) {
       ...(field.focalEdge.rimLine ? { rimLine: rotateLine(field.focalEdge.rimLine, point) } : {}),
     } } : {}),
   }));
+  // Outline paths turn with their colliders; along-path gaps and pieces keep their distances.
+  if (next.outlines) next.outlines = next.outlines.map(outline => ({
+    ...outline, points: outline.points.map(p => point(p.x, p.y)),
+  }));
   if (next.building?.roofSign) {
     const sign = next.building.roofSign;
     if ([sign.dx, sign.dy, sign.w, sign.h].every(Number.isFinite)) {
