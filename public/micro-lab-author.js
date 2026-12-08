@@ -111,6 +111,8 @@ export function createAuthorController(host) {
   let warnings = [];
   let tool = 'select';
   let selectedIds = [];
+  let clipboard = null;
+  let pasteCount = 0;
   let lootKind = '';
   let boundaryPointer = null;
   const boundary = createBoundaryEditor({
@@ -145,6 +147,14 @@ export function createAuthorController(host) {
 
   const selectedEntries = () => entries().filter(entry => selectedIds.includes(entry.id));
   const findSelected = () => selectedIds.length === 1 ? selectedEntries()[0] : undefined;
+  const groupFor = id => reference?.groups?.find(group => group.includes(id));
+  const selectedGroups = () => (reference?.groups ?? []).filter(group => group.some(id => selectedIds.includes(id)));
+  const canGroup = () => selectedIds.length > 1 && groupFor(selectedIds[0])?.length !== selectedIds.length;
+
+  function setGroups(groups) {
+    if (groups.length) reference.groups = groups;
+    else delete reference.groups;
+  }
 
   function nextId(prefix) {
     const used = new Set(entries().map(entry => entry.id));
@@ -338,9 +348,14 @@ export function createAuthorController(host) {
 
   function syncInspector(selectionOnly = false) {
     const sel = findSelected();
+    const groups = selectedGroups();
+    const singleGroup = groups.length === 1 && groups[0].length === selectedIds.length;
     $('author-selected-controls').hidden = !selectedIds.length;
     syncBoundaryControls();
-    $('author-selected-title').textContent = sel?.title ?? `${selectedIds.length} objects selected`;
+    $('author-selected-title').textContent = sel?.title ?? (singleGroup
+      ? `Group · ${selectedIds.length} objects` : `${selectedIds.length} objects selected`);
+    $('author-group-selected').hidden = !canGroup();
+    $('author-ungroup-selected').hidden = !groups.length;
     $('author-delete-selected').textContent = sel ? 'Delete item' : 'Delete selected objects';
     $('author-item-note').closest('label').hidden = !sel || (!!sel.position && sel.kind !== 'generated');
     $('author-selected-placeable').hidden = sel?.kind !== 'placeable';
@@ -423,13 +438,14 @@ export function createAuthorController(host) {
 
   function select(id, toggle = false) {
     if (toggle && id === null) return;
-    const next = id === null ? [] : toggle
-      ? (selectedIds.includes(id) ? selectedIds.filter(selected => selected !== id) : [...selectedIds, id])
-      : [id];
+    const members = id === null ? [] : groupFor(id) ?? [id];
+    const next = !toggle ? members
+      : selectedIds.includes(id) ? selectedIds.filter(selected => !members.includes(selected)) : [...selectedIds, ...members];
     setSelection(next);
   }
 
   function setSelection(ids) {
+    ids = [...new Set(ids.flatMap(id => groupFor(id) ?? [id]))];
     const clearedRun = boundary.clearSelection();
     if (!clearedRun && ids.length === selectedIds.length && ids.every(id => selectedIds.includes(id))) return;
     selectedIds = ids;
@@ -451,9 +467,9 @@ export function createAuthorController(host) {
     host.applyCompiled(compiled, statusText, prebuiltState);
   }
 
-  function enter(document, compiled, state) {
+  function enter(document, compiled, state, isNew = false) {
     reference = structuredClone(document);
-    savedReference = JSON.stringify(reference);
+    savedReference = isNew ? null : JSON.stringify(reference);
     selectedIds = [];
     draftPolygon = [];
     hoverWorld = null;
@@ -502,11 +518,68 @@ export function createAuthorController(host) {
   function deleteSelected() {
     const selected = selectedEntries();
     if (!selected.length) return false;
-    edit(() => {
+    return edit(() => {
+      const members = new Map(entries().map(({ id, item }) => [id, item]));
       for (const sel of selected) sel.list.splice(sel.list.indexOf(sel.item), 1);
+      const remaining = new Map(entries().map(({ id, item }) => [item, id]));
+      setGroups((reference.groups ?? [])
+        .map(group => group.map(id => remaining.get(members.get(id))).filter(id => id !== undefined))
+        .filter(group => group.length >= 2));
       selectedIds = [];
     }, selected.length === 1 ? `Removed ${selected[0].title}.` : `Removed ${selected.length} objects.`);
+  }
+
+  function groupSelected() {
+    if (!canGroup()) return false;
+    const existing = selectedGroups();
+    return edit(() => setGroups([...(reference.groups ?? []).filter(group => !existing.includes(group)), [...selectedIds]]),
+      `Grouped ${selectedIds.length} objects.`);
+  }
+
+  function ungroupSelected() {
+    const groups = selectedGroups();
+    if (!groups.length) return false;
+    return edit(() => setGroups(reference.groups.filter(group => !groups.includes(group))), 'Ungrouped selected objects.');
+  }
+
+  function copySelected(cut = false) {
+    const items = selectedEntries().map(({ id, kind, item }) => ({ id, kind, item: structuredClone(item) }));
+    if (!items.length) return false;
+    const groups = structuredClone(selectedGroups());
+    if (cut && !deleteSelected()) return false;
+    clipboard = { items, groups };
+    pasteCount = 0;
+    if (!cut) host.setStatus(items.length === 1 ? 'Copied one object.' : `Copied ${items.length} objects.`);
     return true;
+  }
+
+  function pasteObjects() {
+    if (!clipboard) return false;
+    const nextOffset = pasteCount + 1;
+    const lists = { generated: 'elements', loot: 'loot', core: 'coreElements', placeable: 'placeables', polygon: 'polygons' };
+    const pasted = edit(() => {
+      const ids = new Map();
+      for (const { id, kind, item } of clipboard.items) {
+        const copy = structuredClone(item);
+        const list = reference[lists[kind]] ??= [];
+        if (typeof id === 'string') copy.id = nextId(kind);
+        else if (kind === 'loot') delete copy.id;
+        list.push(copy);
+        const newId = kind === 'loot' ? list.length : kind === 'core' ? -list.length : copy.id;
+        const position = kind === 'generated' ? copy.element : copy;
+        const delta = kind === 'placeable' ? nextOffset : nextOffset * reference.brief.cellSize;
+        translate({ kind, item: copy, position: kind === 'placeable' ? undefined : position }, item, delta, delta);
+        ids.set(id, newId);
+      }
+      setGroups([...(reference.groups ?? []), ...clipboard.groups.map(group => group.map(id => ids.get(id)))]);
+      selectedIds = [...ids.values()];
+    }, clipboard.items.length === 1 ? 'Pasted one object.' : `Pasted ${clipboard.items.length} objects.`);
+    if (pasted) {
+      pasteCount = nextOffset;
+      if (tool !== 'select') setTool('select');
+      else if (boundary.clearSelection()) { syncBoundaryControls(); host.draw(); }
+    }
+    return pasted;
   }
 
   function translate(sel, original, dx, dy) {
@@ -633,7 +706,14 @@ export function createAuthorController(host) {
 
   function objectActions(vertex = -1, edge = null) {
     const sel = findSelected();
-    if (!sel) return [['Delete selected objects', deleteSelected]];
+    const selectionActions = [
+      ...(canGroup() ? [['Group', groupSelected]] : []),
+      ...(selectedGroups().length ? [['Ungroup', ungroupSelected]] : []),
+      ['Cut', () => copySelected(true)],
+      ['Copy', () => copySelected()],
+      ...(clipboard ? [['Paste', pasteObjects]] : []),
+    ];
+    if (!sel) return [...selectionActions, ['Delete selected objects', deleteSelected]];
     const actions = sel.kind === 'core' ? [] : [['Duplicate', duplicateSelected]];
     if (rotationFor(sel)) {
       actions.unshift(['Rotate', rotateSelected]);
@@ -644,7 +724,7 @@ export function createAuthorController(host) {
     if (edge && edge.t > .02 && edge.t < .98) {
       actions.unshift(['Insert vertex', () => edit(() => sel.item.points.splice(edge.index + 1, 0, edge.point), 'Inserted vertex.')]);
     }
-    actions.push(['Delete object', deleteSelected]);
+    actions.push(...selectionActions, ['Delete object', deleteSelected]);
     return actions;
   }
 
@@ -705,6 +785,7 @@ export function createAuthorController(host) {
       for (const list of [reference.elements, reference.loot, reference.coreElements, reference.placeables, reference.polygons]) {
         if (list) list.length = 0;
       }
+      setGroups([]);
       draftPolygon = [];
       selectedIds = [];
     }, 'Cleared region objects.');
@@ -762,6 +843,8 @@ export function createAuthorController(host) {
     else if (sel.item.table !== table) edit(() => { sel.item.table = table; });
   });
   $('author-delete-selected').addEventListener('click', deleteSelected);
+  $('author-group-selected').addEventListener('click', groupSelected);
+  $('author-ungroup-selected').addEventListener('click', ungroupSelected);
   syncToolUI();
 
   return {
@@ -803,6 +886,7 @@ export function createAuthorController(host) {
         () => selectBoundaryRun(run),
       ]);
       showMenu(event, [...(hit ? objectActions(vertex, edge) : []), ...runActions,
+        ...(!hit && clipboard && tool === 'select' ? [['Paste', pasteObjects]] : []),
         ...(!hit ? [['Fit region', host.fitView]] : [])]);
     },
     onPointerDown(event, point, world) {
@@ -955,6 +1039,7 @@ export function createAuthorController(host) {
       if (!menu.hidden && event.code === 'Escape') { closeMenu(true); return true; }
       if (!menu.hidden || dragAction || boundaryPointer !== null) return false;
       if (event.ctrlKey || event.metaKey) {
+        if (event.altKey) return false;
         if (event.code === 'KeyZ') {
           if (event.shiftKey) restoreHistory(redo, undo, 'Redid edit.');
           else if (draftPolygon.length) { draftPolygon.pop(); host.draw(); }
@@ -963,9 +1048,14 @@ export function createAuthorController(host) {
         }
         if (event.code === 'KeyY') { restoreHistory(redo, undo, 'Redid edit.'); return true; }
         if (event.code === 'KeyD' && findSelected()) return duplicateSelected();
+        if (event.code === 'KeyX' && !event.shiftKey) return copySelected(true);
+        if (event.code === 'KeyC' && !event.shiftKey) return copySelected();
+        if (event.code === 'KeyV' && !event.shiftKey) return pasteObjects();
+        if (event.code === 'KeyG') return event.shiftKey ? ungroupSelected() : groupSelected();
         return false;
       }
-      if (boundary.keyDown(event)) return true;
+      const deleteKey = event.key === 'Delete' || ['Delete', 'NumpadDelete', 'Backspace'].includes(event.code);
+      if (boundary.keyDown(event, deleteKey)) return true;
       if (event.code === 'Escape') {
         if (draftPolygon.length) cancelPolygon();
         else if (tool !== 'select') setTool('select');
@@ -974,13 +1064,13 @@ export function createAuthorController(host) {
       }
       if (draftPolygon.length) {
         if (event.code === 'Enter' && event.target === canvas) return commitPolygon();
-        if (event.code === 'Backspace' || event.code === 'Delete') {
+        if (deleteKey) {
           draftPolygon.pop();
           host.draw();
           return true;
         }
       }
-      if ((event.code === 'Delete' || event.code === 'Backspace') && selectedIds.length) return deleteSelected();
+      if (deleteKey && selectedIds.length) return deleteSelected();
       if (event.code === 'KeyR' && !event.repeat) return tool === 'placeable' ? rotateTool() : rotateSelected();
       const nextTool = {
         KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon',

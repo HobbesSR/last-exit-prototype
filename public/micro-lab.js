@@ -1,4 +1,5 @@
 import { createAuthorController } from './micro-lab-author.js';
+import { bindNewRegionDialog } from './region-editor-new.js';
 import { authoredReferenceErrors, compileAuthoredReference, createAuthoredReference, importBuiltRegion, isAuthoredReference } from '/map/micro/authored-reference.ts';
 import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
 import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
@@ -226,6 +227,7 @@ function toggleGate() {
 }
 if (!editing) walkWithKeys(keys, () => avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
 addEventListener('keydown', event => {
+  if (editing && document.querySelector('dialog[open]')) return;
   if (editing && (event.ctrlKey || event.metaKey) && event.code === 'KeyS' && author?.isActive()) {
     event.preventDefault(); saveDocument(); return;
   }
@@ -315,19 +317,21 @@ function prepareAuthoredReference(reference) {
   return { compiled, state: buildRegionState(compiled.result, compiled.traces) };
 }
 
-function openEditorDocument(data, bodyProfile) {
+function openEditorDocument(data, bodyProfile, isNew = false) {
   let reference;
   if (isAuthoredReference(data)) reference = data;
   else if (data?.version === 'region-2') reference = importBuiltRegion(data, bodyProfile);
   else if (data && !data.version && typeof data.type === 'string' && Array.isArray(data.zones)) reference = createAuthoredReference(data);
   else throw new Error('Choose an authored region, generated region, or region brief JSON.');
   const { compiled, state } = prepareAuthoredReference(reference);
-  if (author.isDirty() && !confirm('Replace the current region and discard unsaved changes?')) return;
+  if (author.isDirty() && !confirm('Replace the current region and discard unsaved changes?')) return false;
   keys.clear();
   avatar = null;
   fitView();
-  author.enter(reference, compiled, state);
+  author.enter(reference, compiled, state, isNew);
+  return true;
 }
+if (editing) bindNewRegionDialog(brief => openEditorDocument(brief, undefined, true));
 $('import').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
   try {

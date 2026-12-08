@@ -63,6 +63,7 @@ export interface AuthoredRegionReference {
   elements?: AuthoredElement[];
   loot?: LootSite[];
   coreElements?: CoreElementSite[];
+  groups?: (string | number)[][];
 }
 
 /** Compiled output of an authored region reference. */
@@ -257,6 +258,34 @@ export function authoredReferenceErrors(doc: unknown): string[] {
         if (!site || !isFinitePoint(site) || typeof site.kind !== 'string'
           || !AUTHORED_SITE_KINDS.includes(site.kind as SiteKind)) {
           errors.push(`${label} must have finite x, y and a valid site kind.`);
+        }
+      });
+    }
+  }
+
+  if (record.groups !== undefined) {
+    if (!Array.isArray(record.groups)) {
+      errors.push('Authored reference groups must be an array when present.');
+    } else {
+      const members = new Set<string | number>();
+      record.groups.forEach((group, index) => {
+        if (!Array.isArray(group) || group.length < 2) {
+          errors.push(`Group[${index}] must contain at least two item IDs.`);
+          return;
+        }
+        for (const member of group) {
+          const exists = typeof member === 'string' ? ids.has(member)
+            : typeof member === 'number' && Number.isSafeInteger(member) && member !== 0
+              && (member > 0
+                ? Array.isArray(record.loot) && member <= record.loot.length
+                : Array.isArray(record.coreElements) && -member <= record.coreElements.length);
+          if (!exists) {
+            errors.push(`Group[${index}] references an invalid item ID.`);
+          } else if (members.has(member)) {
+            errors.push(`Group[${index}] repeats item ID ${String(member)}.`);
+          } else {
+            members.add(member);
+          }
         }
       });
     }

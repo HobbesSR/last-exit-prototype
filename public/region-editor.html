@@ -26,6 +26,7 @@
           </div>
         </div>
         <div class="editor-commands">
+          <button id="new-region" type="button">New Region</button>
           <label class="import-control">Import JSON<input id="import" type="file" accept=".json,application/json"></label>
           <button id="download" type="button" title="Save region JSON (Ctrl+S)" disabled>Save JSON</button>
         </div>
@@ -63,9 +64,10 @@
           <div class="editor-canvas-stage">
             <div class="canvas-wrap">
               <div class="preview-surface">
-                <canvas id="preview" width="960" height="620" aria-label="Region editing canvas">
+                <canvas id="preview" width="960" height="620" tabindex="-1" aria-label="Region editing canvas">
                 </canvas>
-                <div id="author-empty-canvas"><span class="empty-glyph">＋</span><strong>Open a region</strong><span>Open a region or brief JSON file, or send a generated layout from the Generator Lab.</span>
+                <div id="author-empty-canvas"><span class="empty-glyph">＋</span><strong>Start a region</strong><span>Create a region, open a region or brief JSON file, or send a generated layout from the Generator Lab.</span>
+                  <button id="new-region-empty" type="button">New Region</button>
                   <button class="empty-import" type="button" onclick="document.getElementById('import').click()">Import region</button>
                 </div>
                 <div id="author-context-menu" role="menu" aria-label="Canvas actions" hidden>
@@ -133,6 +135,8 @@
               </div>
               <label>Item note<textarea id="author-item-note" rows="2" placeholder="Intent note for this item..."></textarea></label>
               <button id="author-rotate-selected" type="button" title="Rotate clockwise (R)">Rotate (R)</button>
+              <button id="author-group-selected" type="button" title="Group selected objects (Ctrl+G)" hidden>Group</button>
+              <button id="author-ungroup-selected" type="button" title="Ungroup selected objects (Ctrl+Shift+G)" hidden>Ungroup</button>
               <button id="author-delete-selected" type="button" class="danger">Delete item</button>
             </div>
             <div class="object-list"><h3>Objects</h3>
@@ -163,5 +167,26 @@
         </ul>
       </details>
     </main>
+    <dialog id="new-region-dialog" aria-labelledby="new-region-title">
+      <form id="new-region-form">
+        <h2 id="new-region-title">New Region</h2>
+        <p>Choose a footprint and portal locations to start editing.</p>
+        <div class="new-region-layout">
+          <div class="new-region-fields">
+            <label>Region type<select id="new-region-type"></select></label>
+            <label>Shape<select id="new-region-shape"></select></label>
+            <div class="dimension-fields">
+              <label>Width<input id="new-region-width" type="number" min="8" max="48" step="1" value="24" required></label>
+              <label>Height<input id="new-region-height" type="number" min="8" max="48" step="1" value="18" required></label>
+            </div>
+            <label>Portal count<input id="new-region-portal-count" type="number" min="0" step="1" value="2" required></label>
+            <div id="new-region-portals" class="new-region-portals"></div>
+          </div>
+          <div class="new-region-preview-wrap"><svg id="new-region-preview" role="img" aria-label="Region footprint and selected portal locations"></svg><span>Highlighted edges are portals</span></div>
+        </div>
+        <p id="new-region-error" class="new-region-error" role="alert"></p>
+        <div class="new-region-actions"><button id="new-region-cancel" type="button">Cancel</button><button id="new-region-create" type="submit">Create</button></div>
+      </form>
+    </dialog>
   </body>
 </html>
