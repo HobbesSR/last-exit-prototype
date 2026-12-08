@@ -186,6 +186,8 @@ test('the depot fenced lot (#1697 proof region): openings are the only way into 
     assert.ok(findRegionRoute(mask, [...blockers, sealGate], stand, loot, radius), `${role} enters through the breach`);
     assert.equal(findRegionRoute(mask, [...blockers, sealGate, sealBreach], stand, loot, radius), null, `${role} has no other way in`);
   }
+});
+
 test('review 1469: an oversized run is refused by its length before any per-cell scan', () => {
   const huge = depotDoc();
   huge.runs[0].points = [{ x: 0, y: 0 }, { x: 2 ** 40, y: 0 }];
