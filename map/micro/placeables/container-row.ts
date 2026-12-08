@@ -27,6 +27,7 @@ export const CONTAINER_ROW = Object.freeze<Placeable<ContainerRowParams>>({
   ],
   check: ({ length }: ContainerRowParams) => length % CONTAINER ? [`container-row length must be a multiple of ${CONTAINER}.`] : [],
   examples: [{ length: 4, alongX: true }, { length: 6, alongX: false }],
+  rotate: p => ({ ...p, alongX: !p.alongX }),
   build({ length, alongX }: ContainerRowParams, cellSize: number) {
     const box = oriented(cellSize, alongX), parts: ElementTemplate['parts'] = [];
     for (let u = 0; u < length; u += CONTAINER)

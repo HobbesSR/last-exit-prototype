@@ -43,6 +43,7 @@ export const WALL_RUN = Object.freeze<Placeable<WallRunParams>>({
     { length: 4, turned: false, side: 'start', thickness: 0.25, inset: 0, kind: 'building' },
     { length: 1, turned: true, side: 'end', thickness: 0.25, inset: 0.1, kind: 'ruin-wall' },
   ],
+  rotate: p => ({ ...p, turned: !p.turned, side: p.turned ? p.side : (p.side === 'start' ? 'end' : 'start') }),
   build({ length, turned, side, thickness, inset, kind, appearance }: WallRunParams, cellSize: number) {
     const across = side === 'start' ? inset : 1 - inset - thickness;
     const shape = oriented(cellSize, !turned)(0, across, length, thickness);

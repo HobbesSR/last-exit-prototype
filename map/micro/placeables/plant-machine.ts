@@ -17,6 +17,7 @@ export const PLANT_MACHINE = Object.freeze<Placeable<PlantMachineParams>>({
     { name: 'chamfered', summary: 'Cut its corners.', kind: 'boolean' },
   ],
   examples: [{ w: 2, h: 3, chamfered: false }, { w: 4, h: 4, chamfered: true }],
+  rotate: p => ({ ...p, w: p.h, h: p.w }),
   build({ w, h, chamfered, appearance }: PlantMachineParams, cellSize: number) {
     const x0 = INSET * cellSize, y0 = INSET * cellSize, x1 = (w - INSET) * cellSize, y1 = (h - INSET) * cellSize;
     const c = CHAMFER * cellSize;

@@ -18,6 +18,7 @@ export const PLANT_PIPE_RUN = Object.freeze<Placeable<PlantPipeRunParams>>({
   ],
   check: ({ length, gap, aisle }) => gap + aisle > length ? ['plant-pipe-run gap exceeds its length.'] : [],
   examples: [{ length: 5, gap: 2, aisle: 2, across: true }, { length: 7, gap: 3, aisle: 2, across: false }],
+  rotate: p => ({ ...p, across: !p.across, gap: p.across ? p.gap : p.length - p.gap - p.aisle }),
   build({ length, gap, aisle, across }, cellSize) {
     const stubs: [number, number][] = [[-SEAT, gap], [gap + aisle, length + SEAT]];
     const parts = stubs.filter(([s, e]) => e - s > SEAT).map(([s, e]) => ({ part: 'obstacle' as const, kind: 'pipe' as const,

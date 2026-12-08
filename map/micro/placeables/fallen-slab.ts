@@ -22,6 +22,7 @@ export const FALLEN_SLAB = Object.freeze<Placeable<FallenSlabParams>>({
     { name: 'length', summary: 'Slab length variation.', kind: 'number', min: 0, max: 1 },
   ],
   examples: [{ turn: 0, length: 0 }, { turn: 0.37, length: 0.8 }],
+  rotate: p => ({ ...p, turn: Math.round(((p.turn + 0.5) % 1) * 1000) / 1000 }),
   build({ turn, length, appearance }, cellSize) {
     const angle = turn * Math.PI, long = cellSize * (.55 + length * .25), wide = cellSize * WALL * 1.2;
     const c = cos(angle), s = sin(angle);

@@ -27,6 +27,8 @@ export interface Placeable<P, D = undefined> {
   check?(params: P): string[];
   /** Parameters for previews and the version test. */
   examples: readonly P[];
+  /** Optional 90-degree clockwise parameter rotation for authoring tools. */
+  rotate?(params: P): P;
   build(params: P, cellSize: number): Placed<D> | Refusal;
 }
 

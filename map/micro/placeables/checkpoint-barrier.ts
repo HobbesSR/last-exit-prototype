@@ -20,6 +20,7 @@ export const CHECKPOINT_BARRIER = Object.freeze<Placeable<CheckpointBarrierParam
     { name: 'h', summary: 'Height in cells.', kind: 'number', min: 0.05, max: 1000 },
   ],
   examples: [{ w: 0.5, h: 3 }, { w: 4, h: 0.5 }],
+  rotate: p => ({ ...p, w: p.h, h: p.w }),
   build({ w, h, appearance }, cellSize) {
     const width = w * cellSize, height = h * cellSize;
     return { elements: [{ x: 0, y: 0, template: { w: width, h: height,

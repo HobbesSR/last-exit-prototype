@@ -20,6 +20,7 @@ export const PARK_HEDGE_BLOCK = Object.freeze<Placeable<ParkHedgeBlockParams>>({
     { name: 'h', summary: 'Height in cells.', kind: 'int', min: 1, max: 512 },
   ],
   examples: [{ w: 1, h: 8 }, { w: 5, h: 1 }],
+  rotate: p => ({ ...p, w: p.h, h: p.w }),
   build({ w, h, appearance }, cellSize) {
     const parts = [{ part: 'obstacle' as const, kind: 'hedge' as const, shape: rect(0, 0, w * cellSize, h * cellSize),
       ...(appearance ? { appearance } : {}) }];
