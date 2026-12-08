@@ -375,6 +375,56 @@ try {
   await page.keyboard.press('Control+z');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 2);
 
+  // Grouped objects copy together, preserve their grouping, and paste one cell away.
+  await page.keyboard.press('Escape');
+  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  await clickWorld(3 * 40 + 20, 3 * 40 + 20, ['Shift']);
+  const originalPlaceables = (await page.evaluate(() => window.microLabDebug())).authored.reference.placeables;
+  const originalIds = originalPlaceables.map(item => item.id);
+  await page.keyboard.press('Control+g');
+  let editorState = (await page.evaluate(() => window.microLabDebug())).authored;
+  assert.deepEqual(new Set(editorState.reference.groups[0]), new Set(originalIds), 'group stores both object IDs');
+  await page.keyboard.press('Escape');
+  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  assert.deepEqual(new Set((await page.evaluate(() => window.microLabDebug())).authored.selectedIds), new Set(originalIds), 'selecting a group member selects the group');
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  editorState = (await page.evaluate(() => window.microLabDebug())).authored;
+  const pasted = editorState.reference.placeables.slice(2);
+  assert.equal(pasted.length, 2);
+  assert.deepEqual(pasted.map(item => item.cell), originalPlaceables.map(item => ({ x: item.cell.x + 1, y: item.cell.y + 1 })));
+  assert.deepEqual(new Set(editorState.selectedIds), new Set(pasted.map(item => item.id)), 'paste selects the copies');
+  assert.ok(editorState.reference.groups.some(group => group.length === 2 && pasted.every(item => group.includes(item.id))), 'paste retains grouping');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables, originalPlaceables, 'undo removes the paste');
+  await page.keyboard.press('Control+x');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 0, 'cut removes the group');
+  await page.keyboard.press('Control+v');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 2, 'paste restores copies after cut');
+  await page.keyboard.press('Control+z');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 0, 'paste has its own undo');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables, originalPlaceables, 'cut has its own undo');
+  await page.keyboard.press('Control+Shift+g');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.groups?.length ?? 0, 0, 'ungroup removes the group');
+
+  // Numpad Delete removes the selection, while the decimal character does not.
+  await page.keyboard.press('Escape');
+  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  await page.locator('#preview').dispatchEvent('keydown', { key: '.', code: 'NumpadDecimal', bubbles: true });
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 2);
+  for (const code of ['NumpadDecimal', 'NumpadDelete']) {
+    await page.locator('#preview').dispatchEvent('keydown', { key: 'Delete', code, bubbles: true });
+    assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 1, `${code} deletes the selection`);
+    await page.keyboard.press('Control+z');
+  }
+  const interceptedShortcuts = await page.locator('#author-notes').evaluate(input => ['c', 'x', 'v', 'g'].filter(key => {
+    const event = new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, ctrlKey: true, bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    return event.defaultPrevented;
+  }));
+  assert.deepEqual(interceptedShortcuts, [], 'editor shortcuts leave text input alone');
+
   // Place a palette loot item and undo it before checking the reference round trip.
   await page.locator('[data-author-tool=loot]').click();
   await page.locator('#author-loot-palette [data-kind=gun-case]').click();
@@ -454,7 +504,7 @@ try {
   await page.getByRole('menuitem', { name: 'Select portal' }).click();
   assert.equal(await page.getByRole('button', { name: 'Delete run' }).isVisible(), true);
   assert.equal(await page.locator('#author-sel-loot-kind').isVisible(), false);
-  await page.keyboard.press('Delete');
+  await page.locator('#preview').dispatchEvent('keydown', { key: 'Delete', code: 'NumpadDecimal', bubbles: true });
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals, boundaryBrief.portals);
   await page.mouse.click(portalScreenX, portalScreenY);
   await page.keyboard.press('Delete');
@@ -512,6 +562,20 @@ try {
   const reimported = await page.evaluate(() => window.microLabDebug());
   assert.deepEqual(reimported.authored.reference, exportedRef, 'authored-region-1 survives export and reimport losslessly');
   assert.equal(await page.locator('#scale-note').textContent(), authoredScaleNote, 'scale readout matches after reimport');
+
+  const groupedRef = { ...exportedRef, groups: [exportedRef.placeables.map(item => item.id)] };
+  await page.locator('#import').setInputFiles({
+    name: 'grouped-authored.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(groupedRef)),
+  });
+  await page.waitForFunction(() => window.microLabDebug().authored?.reference.groups?.length === 1);
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, groupedRef, 'group membership survives import');
+  const groupedDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  assert.deepEqual(JSON.parse(await readFile(await (await groupedDownload).path(), 'utf8')), groupedRef, 'group membership survives export');
+  await page.locator('#import').setInputFiles({
+    name: 'authored-roundtrip.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exportedRef)),
+  });
+  await page.waitForFunction(() => !window.microLabDebug().authored?.reference.groups);
 
   // A reference with brief.bodyProfile: 'cell' and omitted top-level bodyProfile keeps cell scale and draft across toggle.
   const briefCellRef = structuredClone(exportedRef);
@@ -583,6 +647,73 @@ try {
   assert.deepEqual(resultMargins.portals, remaining);
   assert.deepEqual(resultMargins.fillCells, expectedMargins.fillCells);
   assert.deepEqual(resultMargins.clearCells, expectedMargins.clearCells);
+
+  // Create a blank region with a new footprint and chosen boundary portals.
+  const beforeNewRegion = (await page.evaluate(() => window.microLabDebug())).authored.reference;
+  await page.locator('#new-region').click();
+  await page.locator('#new-region-cancel').click();
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, beforeNewRegion, 'cancel leaves the current region intact');
+  await page.locator('#new-region').click();
+  const regionTypes = await page.locator('#new-region-type option').evaluateAll(options => options.map(option => option.value));
+  assert.deepEqual(regionTypes, [...regionTypes].sort(), 'New Region lists types alphabetically');
+  await page.locator('#new-region-type').selectOption('ruins');
+  await page.locator('#new-region-shape').selectOption('rectangle');
+  await page.locator('#new-region-width').fill('12');
+  await page.locator('#new-region-height').fill('10');
+  await page.locator('#new-region-portal-count').fill('2');
+  await page.locator('#new-region-portal-count').dispatchEvent('change');
+  const portalSelects = page.locator('#new-region-portals select');
+  assert.equal(await portalSelects.count(), 2);
+  for (let i = 0; i < 2; i++) {
+    const options = await portalSelects.nth(i).locator('option').evaluateAll(nodes => nodes.filter(node => !node.disabled).map(node => node.value));
+    await portalSelects.nth(i).selectOption(options[i]);
+  }
+  const selectedPortalIds = await Promise.all([portalSelects.nth(0).inputValue(), portalSelects.nth(1).inputValue()]);
+  page.once('dialog', dialog => dialog.dismiss());
+  await page.locator('#new-region-create').click();
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, beforeNewRegion, 'declining replacement preserves the current region');
+  assert.equal(await page.locator('#new-region-dialog').isVisible(), true);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#new-region-create').click();
+  await page.waitForFunction(() => window.microLabDebug().authored?.reference.brief.type === 'ruins' && window.microLabDebug().authored.reference.brief.cells.length === 120);
+  const blank = (await page.evaluate(() => window.microLabDebug())).authored.reference;
+  assert.equal(blank.version, 'authored-region-1');
+  assert.equal(blank.brief.type, 'ruins');
+  assert.deepEqual(new Set(blank.brief.cells.map(cell => `${cell.x},${cell.y}`)),
+    new Set(Array.from({ length: 120 }, (_, i) => `${i % 12},${Math.floor(i / 12)}`)));
+  assert.equal(blank.brief.portals.length, 2);
+  assert.deepEqual(blank.brief.portals.map(portal => portal.id), selectedPortalIds, 'created portals match the selected runs');
+  for (const portal of blank.brief.portals) {
+    assert.ok(portal.length > 0 && (portal.axis === 'h'
+      ? (portal.y === 0 || portal.y === 10) && portal.x >= 0 && portal.x + portal.length <= 12
+      : (portal.x === 0 || portal.x === 12) && portal.y >= 0 && portal.y + portal.length <= 10), 'portal occupies an exterior boundary run');
+  }
+  for (const collection of ['elements', 'loot', 'coreElements', 'placeables', 'polygons']) {
+    assert.deepEqual(blank[collection] ?? [], [], `new region has no ${collection}`);
+  }
+  const blankDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  const blankExport = JSON.parse(await readFile(await (await blankDownload).path(), 'utf8'));
+  assert.deepEqual(blankExport, blank, 'blank region saves its authored reference');
+  await page.locator('#status').evaluate(status => { status.textContent = ''; });
+  await page.locator('#import').setInputFiles({ name: 'blank-region.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(blankExport)) });
+  await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened ruins region.');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, blank, 'blank region reopens losslessly');
+
+  const charger = { kind: 'charger', x: 120, y: 120 };
+  const withCharger = { ...blank, coreElements: [charger] };
+  await page.locator('#import').setInputFiles({ name: 'with-charger.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(withCharger)) });
+  const chargerRow = page.locator('#author-items').getByRole('button', { name: 'charger', exact: true });
+  await chargerRow.click();
+  await page.keyboard.press('Control+d');
+  const editorAfterDuplicate = (await page.evaluate(() => window.microLabDebug())).authored;
+  assert.deepEqual(editorAfterDuplicate.reference.coreElements, [charger, { ...charger, x: 140, y: 140 }]);
+  assert.deepEqual(editorAfterDuplicate.selectedIds, [-2], 'Duplicate selects the new core site');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, withCharger);
+  await chargerRow.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.coreElements.length, 2);
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact Region Editor has no horizontal overflow');

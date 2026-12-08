@@ -276,11 +276,11 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
         redraw();
       }
     },
-    keyDown(event) {
+    keyDown(event, deleteKey) {
       if (event.code === 'Escape' && (outline.length || selected)) { outline = []; selected = null; drag = null; redraw(); return true; }
       if (tool === 'outline' && event.code === 'Enter' && event.target === canvas) { finishOutline(); return true; }
-      if (tool === 'outline' && outline.length && (event.code === 'Backspace' || event.code === 'Delete')) { outline.pop(); redraw(); return true; }
-      if (selected && (event.code === 'Delete' || event.code === 'Backspace')) return deleteSelected();
+      if (tool === 'outline' && outline.length && deleteKey) { outline.pop(); redraw(); return true; }
+      if (selected && deleteKey) return deleteSelected();
       return false;
     },
     render(ctx) {

@@ -116,6 +116,24 @@ test('authoredReferenceErrors rejects malformed documents and invalid item paylo
   }), []);
 });
 
+test('authored groups validate editor identities and do not affect compilation', () => {
+  const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
+  const doc = createAuthoredReference(brief);
+  doc.polygons = [{ id: 'poly', kind: 'crate', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }] }];
+  doc.loot = [{ x: 100, y: 100, table: 'general' }];
+  doc.coreElements = [{ x: 120, y: 120, kind: 'spawn' }];
+  const ungrouped = compileAuthoredReference(doc);
+  doc.groups = [['poly', 1, -1]];
+  assert.deepEqual(authoredReferenceErrors(doc), []);
+  assert.deepEqual(compileAuthoredReference(doc), ungrouped);
+  assert.deepEqual(authoredReferenceErrors({ ...doc, groups: [] }), []);
+  for (const groups of [null, {}, [[]], [['poly']], [['poly', 'missing']], [['poly', 0]],
+    [['poly', 2]], [['poly', -2]], [['poly', 1.5]], [['poly', ['poly']]],
+    [['poly', 'poly']], [['poly', 1], [1, -1]]]) {
+    assert.ok(authoredReferenceErrors({ ...doc, groups }).length > 0, JSON.stringify(groups));
+  }
+});
+
 test('compileAuthoredReference compiles placeables, building traces, convex polygons, and concave L polygons', () => {
   const brief = regionExample({ type: 'checkpoint', shape: 'rectangle', width: 20, height: 14, seed: 10 });
   const doc = createAuthoredReference(brief, 'Compound test');
