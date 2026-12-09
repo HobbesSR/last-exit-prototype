@@ -6,6 +6,8 @@ import { mix, groundShadowAlpha } from './palette.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_PASSES } from './tile-cache.js';
 import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
+import { ART_BINDINGS } from './art-catalog.js';
+import { recordPoint } from './point-drawer.js';
 
 // The map's static drawing: terrain, structures, fixtures, canopies and roofs, drawn once per map or
 // restyle into recorders that a tile cache bakes (tile-cache.js). Nothing here runs per frame.
@@ -13,11 +15,12 @@ import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
 const obstacleFill = (o, ink) => o.kind === 'fence' ? ink.fence : o.kind === 'building' ? ink.wall : ink.crates[o.color || 0];
 
 /**
- * Record the map's static drawings into `cache` in `ink` and the art options, and its labels through
+ * Record the map's static drawings into `cache` in `ink` and the art options, with `art` the compiled catalog
+ * (`compileCatalog`), and its labels through
  * `label(x, y, text, color, size)`. `priorGroups` carries roof and canopy fades over a restyle; a new
  * map starts them afresh. Returns the roof groups the frame fades and what it reads to fade them.
  */
-export function recordStatic(cache, map, { ink, palette, lighting, wear }, priorGroups, label) {
+export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, priorGroups, label) {
   const buildingsById = new Map((map.buildings || []).map(b => [b.id, b])), artOpts = { palette, lighting, wear, buildingsById }; let g;
   const roofs = new Map();
   for (const { x, y, w, h } of playableAreaRects(map.playableArea)) {
@@ -106,12 +109,10 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear }, prior
     for (let y = -12; y <= 12; y += 12) g.lineBetween(st.x - 12, st.y + y, st.x + 12, st.y + y);
     label(st.x, st.y + 48, 'TRANSIT', '#24483e', 10);
   }
+  // The charger's pad is a Point picture on the ground (#1698 pilot; 29.4.1 "SVG art").
   for (const st of map.chargers || []) {
-    g = cache.record(st.x - 37, st.y - 32, st.x + 37, st.y + 32);
-    g.fillStyle(0x273947); g.fillRoundedRect(st.x - 35, st.y - 30, 70, 60, 8);
-    g.lineStyle(3, 0xffe98a); g.strokeRoundedRect(st.x - 30, st.y - 25, 60, 50, 6);
-    g.fillStyle(0xffe98a); g.fillTriangle(st.x + 4, st.y - 19, st.x - 11, st.y + 2, st.x + 6, st.y + 2);
-    g.fillTriangle(st.x - 4, st.y + 19, st.x + 11, st.y - 2, st.x - 6, st.y - 2);
+    const binding = ART_BINDINGS.charger;
+    recordPoint(cache, art.get(binding.asset), binding, st, { ink });
     label(st.x, st.y + 45, 'CHARGE CELL · E', '#ffe98a', 11);
   }
   // The waiting area before a match (#236) has no exit and no entry to mark.

@@ -936,3 +936,54 @@ export function recordAppearanceOps(g, ops) {
     }
   }
 }
+
+// ---- Art roles (#1695 A5, A6; 29.4.1 "SVG art") ----------------------------------------------------------
+// An SVG names each colour it paints with a role (`data-role`, `data-stroke-role`); this is the one place a role
+// becomes a colour. A role is a meaning, never a swatch, so a palette switch or a retheme is a data change here.
+
+/** Loot container colours by variant (#1468). */
+const CASE_COLOURS = Object.freeze({
+  'gun-case': { body: 0x4a5a52, edge: 0xb9c7b8, lid: 0x5d6f66, latch: 0xd8c27a, inner: 0x1f2a26 },
+  'ammo-canister': { body: 0x64512f, edge: 0xe2c58a, lid: 0x82643d, latch: 0xeac46d, inner: 0x2d2417 },
+  'starred-case': { body: 0x5a3f66, edge: 0xf2d27a, lid: 0x74508a, latch: 0xffe08a, inner: 0x24182c },
+});
+
+/** Roles with a fixed meaning. Gameplay colours are not themed yet (29.4 "Palettes"); #1527 decides the charger's. */
+const FIXED_ROLES = Object.freeze({
+  'charger.body': () => 0x273947,
+  'charger.bolt': () => 0xffe98a,
+  'case.body': c => caseColours(c).body,
+  'case.edge': c => caseColours(c).edge,
+  'case.lid': c => caseColours(c).lid,
+  'case.latch': c => caseColours(c).latch,
+  'case.inner': c => caseColours(c).inner,
+  // A surface's own material, named by its record (`material`), and the tones derived from it.
+  material: c => materialOf(c),
+  'material.edge': c => mix(materialOf(c), c.ink?.outline ?? U.structuralVoid, 0.6),
+  'material.light': c => mix(materialOf(c), 0xffffff, 0.35),
+  'material.dark': c => mix(materialOf(c), U.structuralVoid, 0.55),
+  // What lies behind a see-through part: the theme's outline ink, so it reads as solid mass.
+  backing: c => mix(c.ink?.outline ?? U.structuralVoid, materialOf(c), 0.2),
+});
+const caseColours = c => CASE_COLOURS[c.variant] ?? CASE_COLOURS['gun-case'];
+const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal);
+
+/** The role names a resolver knows, besides `theme.<ink role>`. */
+export const ART_ROLE_NAMES = Object.freeze(Object.keys(FIXED_ROLES));
+
+/** Whether `role` is one `resolveArtRole` resolves: a fixed role, or `theme.<key>` for a theme ink role. */
+export function artRoleKnown(role, ink = themeColors(DEFAULT_THEME)) {
+  if (Object.hasOwn(FIXED_ROLES, role)) return true;
+  return role.startsWith('theme.') && typeof ink[role.slice(6)] === 'number';
+}
+
+/**
+ * Resolve an art role to a colour. `context` carries what a role may depend on: `ink` (the theme's colours),
+ * `material` (a material name from the record), `materialFallback` and `variant` (a container's). An unknown role
+ * draws the theme's outline ink, the neutral fallback, so a broken file still shows its shape.
+ */
+export function resolveArtRole(role, context = {}) {
+  if (Object.hasOwn(FIXED_ROLES, role)) return FIXED_ROLES[role](context);
+  if (role?.startsWith('theme.')) { const v = context.ink?.[role.slice(6)]; if (typeof v === 'number') return v; }
+  return context.ink?.outline ?? U.structuralVoid;
+}

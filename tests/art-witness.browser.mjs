@@ -725,7 +725,7 @@ try {
             lightCalls.push([points.reduce((sum, p) => sum + p.x, 0) / points.length, points.reduce((sum, p) => sum + p.y, 0) / points.length]);
             return lightFill(points, ...rest);
           };
-          for (const [key, calls] of [['dynamic', itemCalls], ['foreground', trapCalls]]) {
+          for (const [key, calls] of [['dynamic', itemCalls], ['pickups', itemCalls], ['foreground', trapCalls]]) {
             const layer = s[key];
             orig[key] = {};
             for (const method of ['fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'fillCircle', 'strokeCircle', 'fillEllipse']) {
@@ -934,10 +934,12 @@ try {
           camera: { x: 620, y: 450, zoom },
           roofSteps: 5,
         });
-        const restoreDyn = wrap(s.dynamic, dynamicCalls);
+        // Loot tiles draw into `pickups`, above the cases (#1698); both layers count as the frame's dynamic drawing.
+        const restoreDyn = wrap(s.dynamic, dynamicCalls), restorePickups = wrap(s.pickups, dynamicCalls);
         const restoreFix = wrap(s.fixtures, fixtureCalls);
         f.step(16, 600);
         restoreDyn();
+        restorePickups();
         restoreFix();
         return {
           zoom: s.cameras.main.zoom,
@@ -999,6 +1001,31 @@ try {
     assert.ok(close(...seam.shadow), `the shadow band matches across the seam: ${JSON.stringify(seam.shadow)}`);
     for (const side of [0, 1]) assert.ok(lum(seam.open[side]) - lum(seam.shadow[side]) >= 4, `the band darkens the ground on side ${side}: ${JSON.stringify(seam)}`);
     console.log('Seam shadow', JSON.stringify(seam));
+  }
+
+  // 3c. Loot over a loot case (#1698 review 1479): a pickup lying on a case, closed or open, draws above it at every
+  //     level of detail. Its tile is opaque, so the pixel at its centre is the same with the case under it as without.
+  {
+    const item = witnessData.state.items[0];
+    const overlap = await page.evaluate(async ({ item, zooms }) => {
+      const f = window.witness, prior = f.state.bodies, out = [];
+      for (const zoom of zooms) for (const opened of [false, true]) {
+        const look = async bodies => {
+          f.state.bodies = bodies;
+          await f.settle({ palette: 'signature', directed: true, fog: false, camera: { x: item.x, y: item.y, zoom } });
+          return f.pixelAtWorld(item.x, item.y).rgb;
+        };
+        const bare = await look(prior);
+        const covered = await look([...prior, { id: 'case-under-loot', kind: 'prop', x: item.x + 4, y: item.y + 2, angle: 0.2, generation: 1,
+          shape: { kind: 'box', hx: 22, hy: 13 }, owner: { kind: 'container', variant: 'gun-case', opened } }]);
+        out.push({ zoom, opened, bare, covered });
+      }
+      f.state.bodies = prior;
+      return out;
+    }, { item: { x: item.x, y: item.y }, zooms: [0.16, 0.42, 0.65, PLAY_ZOOM] });
+    for (const { zoom, opened, bare, covered } of overlap) {
+      assert.ok(bare.every((v, i) => Math.abs(v - covered[i]) <= 2), `zoom ${zoom}, case ${opened ? 'open' : 'closed'}: loot draws over the case (${bare} vs ${covered})`);
+    }
   }
 
   // 4. Short deterministic motion pass (41.2: "Include a short motion pass: static screenshots cannot establish moving-actor recognition"):

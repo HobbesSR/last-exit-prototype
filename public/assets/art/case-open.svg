@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -16 60 46" width="60" height="46">
+  <!-- An opened loot case (#1468; #1698 pilot): an empty tray, its lid dropped beside it beyond the footprint. -->
+  <rect id="footprint" x="-26" y="-12" width="52" height="24" fill="none"/>
+  <polygon id="tray" data-role="case.body" points="-21.2,-12 21.2,-12 26,-7.2 26,7.2 21.2,12 -21.2,12 -26,7.2 -26,-7.2" fill="#4a5a52"/>
+  <polygon id="inner" data-role="case.inner" points="-19.6,-9 19.6,-9 23,-5.4 23,5.4 19.6,9 -19.6,9 -23,5.4 -23,-5.4" fill="#1f2a26"/>
+  <polygon id="rim" data-stroke-role="case.edge" points="-21.2,-12 21.2,-12 26,-7.2 26,7.2 21.2,12 -21.2,12 -26,7.2 -26,-7.2" fill="none" stroke="#b9c7b8" stroke-width="1.5"/>
+  <polygon id="lid" data-role="case.lid" data-stroke-role="case.edge" points="-23,14.4 23,14.4 26,17.4 26,23.4 23,26.4 -23,26.4 -26,23.4 -26,17.4" fill="#5d6f66" fill-opacity="0.9" stroke="#b9c7b8" stroke-width="1.5"/>
+</svg>

@@ -4,9 +4,10 @@ import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { contentById } from '../shared/simulation/content.ts';
 import { arena } from './helpers/arena.js';
 
-// The loot container drawing (#1468): both kinds, closed and opened and turned, drawn through the client's own
-// `drawContainers` onto a canvas standing in for Phaser's Graphics. It draws without error, the closed and opened
-// looks differ, and a container is not drawn when it is off camera. The picture is left in test-results/containers.png.
+// The loot container drawing (#1468; #1698 Point pilot): both kinds, closed and opened and turned, drawn through the
+// client's own `drawContainers` and `PointImages` with a stand-in scene that keeps each rasterised texture. It draws
+// without error, the closed and opened looks differ, a case casts its picture as its shadow, a texture is reused, and
+// a container is not drawn when it is off camera. The picture is left in test-results/containers.png.
 await mkdir('test-results', { recursive: true });
 // A live room on a small map with one gun case beside the player's spawn: the HUD's hint follows the arena's draws.
 const caseMap = () => {
@@ -23,32 +24,45 @@ try {
   await page.waitForFunction(() => typeof window.arenaDebug === 'function');
   const result = await page.evaluate(async () => {
     const { drawContainers } = await import('/frame-drawing.js');
-    const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 360;
-    canvas.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:#1c2a26';
-    document.body.append(canvas);
-    const ctx = canvas.getContext('2d'), hex = (c, a = 1) => `rgba(${c >> 16 & 255},${c >> 8 & 255},${c & 255},${a})`;
-    let fill = '#fff', line = { width: 1, color: '#fff' }, calls = 0;
-    const path = points => { ctx.beginPath(); points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
-    const g = {
-      fillStyle(c, a) { fill = hex(c, a); }, lineStyle(width, c, a) { line = { width, color: hex(c, a) }; },
-      fillPoints(points) { calls++; path(points); ctx.fillStyle = fill; ctx.fill(); },
-      strokePoints(points) { calls++; path(points); ctx.lineWidth = line.width; ctx.strokeStyle = line.color; ctx.stroke(); },
-      lineBetween(x1, y1, x2, y2) { calls++; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = line.width; ctx.strokeStyle = line.color; ctx.stroke(); },
-    };
+    const { PointImages } = await import('/point-drawer.js');
+    const { ART_ASSETS, compileCatalog } = await import('/art-catalog.js');
+    const texts = Object.fromEntries(await Promise.all(Object.entries(ART_ASSETS).map(async ([id, a]) => [id, await (await fetch(a.svg)).text()])));
+    const catalog = compileCatalog(id => texts[id]);
+    // A stand-in scene: textures are the canvases the drawer rasterised; images record their pose.
+    const canvases = new Map();
+    const image = () => ({ texture: { key: '' }, visible: false, setTexture(k) { this.texture = { key: k }; return this; }, setOrigin(x, y) { this.origin = [x, y]; return this; },
+      setScale(s) { this.scale = s; return this; }, setPosition(x, y) { this.x = x; this.y = y; return this; }, setRotation(r) { this.rotation = r; return this; },
+      setVisible(v) { this.visible = v; return this; }, setTint(c) { this.tint = c; return this; }, setAlpha(a) { this.alpha = a; return this; }, destroy() {} });
+    const scene = { textures: { exists: k => canvases.has(k), addCanvas: (k, c) => canvases.set(k, c), remove: k => canvases.delete(k) }, add: { image: (x, y, k) => image().setTexture(k) } };
+    const layer = () => ({ add() {}, setVisible() {} });
+    const images = new PointImages(scene, layer(), layer(), catalog);
     const body = (id, variant, opened, x, y, angle) => [id, { id, kind: 'prop', shape: variant === 'gun-case' ? { kind: 'box', hx: 18, hy: 8 } : { kind: 'box', hx: 26, hy: 12 },
       x, y, angle, owner: { kind: 'container', containerId: id, variant, opened } }];
     const view = { nearView: (x, y, margin) => x > -margin && x < 640 + margin && y > -margin && y < 360 + margin, lowLod: false };
-    ctx.setTransform(3, 0, 0, 3, 0, 0);
-    const draw = bodies => drawContainers(g, new Map(bodies), view);
+    const shadow = { color: 0x05080b, alpha: 0.22 };
+    const draw = bodies => { drawContainers(images, new Map(bodies), view, shadow, {}); return images.images.filter(i => i.visible); };
     const closedGun = body(1, 'gun-case', false, 40, 40, 0.3), openGun = body(2, 'gun-case', true, 100, 40, 0.3);
     const closedStar = body(3, 'starred-case', false, 40, 90, -0.4), openStar = body(4, 'starred-case', true, 100, 90, -0.4);
-    draw([closedGun, openGun, closedStar, openStar]);
-    const pixels = (x, y) => Array.from(ctx.getImageData(x * 3 - 40, y * 3 - 40, 80, 80).data).join(',');
-    const looks = { closedGun: pixels(40, 40), openGun: pixels(100, 40), closedStar: pixels(40, 90), openStar: pixels(100, 90) };
-    const drawn = calls;
-    // Off camera, nothing is drawn; a lowered level of detail and a plain body still draw.
-    draw([body(5, 'gun-case', false, 5000, 5000, 0)]); const offscreen = calls - drawn;
-    drawContainers(g, new Map([{ ...closedStar[1], x: 160, y: 90, id: 6 }].map(b => [b.id, b])), { ...view, lowLod: true });
+    const placed = draw([closedGun, openGun, closedStar, openStar]);
+    const keys = placed.map(i => i.texture.key);
+    const looks = Object.fromEntries(['closedGun', 'openGun', 'closedStar', 'openStar'].map((name, i) => {
+      const c = canvases.get(keys[i]); return [name, `${c.width}x${c.height}:` + Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).join(',')];
+    }));
+    const casts = images.shadows.filter(i => i.visible).map(i => ({ tint: i.tint, alpha: i.alpha, scale: +(i.scale / placed[0].scale).toFixed(3) }));
+    const drawn = placed.length;
+    // Off camera, nothing is drawn; the same case drawn again reuses its texture.
+    const offscreen = draw([body(5, 'gun-case', false, 5000, 5000, 0)]).length;
+    const before = canvases.size; draw([closedGun]); const reused = canvases.size === before;
+    // The picture: each texture placed at its body's pose on a visible canvas.
+    const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 360;
+    canvas.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:#1c2a26';
+    document.body.append(canvas);
+    const ctx = canvas.getContext('2d'); ctx.setTransform(3, 0, 0, 3, 0, 0);
+    for (const [, b] of [closedGun, openGun, closedStar, openStar]) {
+      const t = images.texture(catalog.get((b.owner.opened ? 'case-open' : b.owner.variant === 'starred-case' ? 'case-starred-closed' : 'case-closed')), b.shape.hx * 2, b.shape.hy * 2, { variant: b.owner.variant });
+      const c = canvases.get(t.key);
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle); ctx.scale(t.scale, t.scale); ctx.drawImage(c, -t.originX * c.width, -t.originY * c.height); ctx.restore();
+    }
     // The HUD's open hint reads only the cases the view shows (#1468, review 1230). A sight boundary stops at a wall at
     // x = 150: the case at 130 is seen, the one at 175 is hidden though both are in reach of a contestant at 145.
     const { visibleBodies, openableCase, firearmHint } = await import('/frame-drawing.js');
@@ -72,11 +86,13 @@ try {
       firearmHint([{ ...gun, x: 45 }], new Map(), player, { ...itemView, lit: () => true }, true),
       weapon([{ ...gun, x: 41 }]), weapon([gun], { ...player, role: 'gladiator' }),
       weapon([gun], { ...full, selectedSlot: 4 }), weapon([{ ...gun, kind: 'ammo' }])];
-    return { looks, drawn, offscreen, hud, weapons };
+    return { looks, drawn, offscreen, reused, casts, hud, weapons };
   });
   assert.deepEqual(result.weapons, ['TAKE', 'SWAP', null, null, null, null, null, null], 'firearm hints respect content, range, visibility, role and inventory');
-  assert.ok(result.drawn > 20, 'all four draw');
+  assert.equal(result.drawn, 4, 'all four draw');
   assert.equal(result.offscreen, 0, 'an off-camera container is skipped');
+  assert.ok(result.reused, 'drawing a case again reuses its texture');
+  assert.deepEqual(result.casts, Array(4).fill({ tint: 0x05080b, alpha: 0.22, scale: 1.1 }), 'each case casts its own picture, tinted flat and scaled 1.10 about its centre');
   const kinds = Object.values(result.looks);
   assert.equal(new Set(kinds).size, 4, 'closed and opened, gun and starred, all look different');
   assert.deepEqual(result.hud, { behindWall: null, seenBeside: 7, wallGone: 8, openedIgnored: null },

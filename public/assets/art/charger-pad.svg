@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-37 -32 74 64" width="74" height="64">
+  <!-- The charger's ground pad (#1698 pilot; #1527 decides its colours). One unit is one world unit. -->
+  <rect id="footprint" x="-35" y="-30" width="70" height="60" fill="none"/>
+  <rect id="pad" data-role="charger.body" x="-35" y="-30" width="70" height="60" rx="8" fill="#273947"/>
+  <rect id="ring" data-stroke-role="charger.bolt" x="-30" y="-25" width="60" height="50" rx="6" fill="none" stroke="#ffe98a" stroke-width="3"/>
+  <g id="bolt" data-role="charger.bolt" fill="#ffe98a">
+    <polygon points="4,-19 -11,2 6,2"/>
+    <polygon points="-4,19 11,-2 -6,-2"/>
+  </g>
+</svg>
