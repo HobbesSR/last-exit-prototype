@@ -47,6 +47,11 @@ harness gives no exit notification, they wait on the running command or session 
 wait the tool allows, since every check adds to the context cost.
 `--test-reporter` cannot simply be appended (`npm test -- --test-reporter=...`): node ignores it
 after the file globs.
+When `BRIEF_STALL_MS` or `BRIEF_FILE_TIMEOUT_MS` is positive (`BRIEF_STALL_MS` defaults to `120000`
+in CI and `0` locally), `tests/brief.mjs` preloads `tests/brief-inflight.mjs` in child test
+processes so an in-flight watchdog reports stalled files to stderr and, when
+`BRIEF_FILE_TIMEOUT_MS` is set, sends `SIGTERM` (then `SIGKILL`) to a hung file process so the
+reporter can print it and continue the suite.
 
 <a id="recorded-test-times"></a>
 
@@ -514,6 +519,9 @@ Rust workspace:
   the whole job, including those processes and overlapping tests. Verify logs cgroup readings before and after the fast
   suite. Before starting the suite, it asks Linux to release cached pages of large Rust build
   artifacts and npm package downloads to reduce the chance of direct reclaim during timing-sensitive tests.
+  `verify` sets `BRIEF_STALL_MS=90000` and `BRIEF_FILE_TIMEOUT_MS=300000` around an outer `24m`
+  `timeout` for `npm test` so any hung test process logs its file path, terminates with a crash
+  summary, and leaves time for memory diagnostics before the 30-minute job deadline.
   A rise in the `memory.events` `max` counter means a charge was about to exceed the hard limit
   and triggered reclaim. Verify logs the memory breakdown and running test files when it observes
   a rise. The container's `memory.peak` shows how close the total charge, including reclaimable file

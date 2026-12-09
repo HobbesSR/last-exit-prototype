@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { briefNodeOptions, npmArgs, reporterUrl } from './brief.mjs';
+import { briefNodeOptions, inflightUrl, npmArgs, parseMs, reporterUrl, startInflightWatchdog } from './brief.mjs';
 import { drifted, slowerLine } from './brief-reporter.mjs';
 
 const FILES = {
@@ -124,4 +124,125 @@ test('the brief wrapper replaces a reporter already set in NODE_OPTIONS', () => 
   const result = runNodeTest(['good.test.mjs'], { nodeOptions: options, reporterFlag: false });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^ok {3}good {2}3 ok {2}[\d.]+s$/m);
+});
+
+test('briefNodeOptions preserves unrelated imports and replaces any prior brief-inflight preload', () => {
+  const inherited = '--max-old-space-size=384 --import=./tests/helpers/test-file-rss.mjs --import="file:///old/brief-inflight.mjs"';
+  const withoutInflight = briefNodeOptions(inherited);
+  assert.equal(withoutInflight, `--max-old-space-size=384 --import=./tests/helpers/test-file-rss.mjs --test-reporter="${reporterUrl}"`);
+  const withInflight = briefNodeOptions(inherited, { inflight: true });
+  assert.equal(
+    withInflight,
+    `--max-old-space-size=384 --import=./tests/helpers/test-file-rss.mjs --test-reporter="${reporterUrl}" --import="${inflightUrl}"`,
+  );
+});
+
+test('parseMs validates non-negative integer millisecond values', () => {
+  assert.equal(parseMs(undefined, 120_000), 120_000);
+  assert.equal(parseMs('', 90_000), 90_000);
+  assert.equal(parseMs(' 3000 ', 0), 3000);
+  assert.equal(parseMs('0', 90_000), 0);
+  for (const bad of ['-1', '1.5', '10s', 'abc']) {
+    assert.throws(() => parseMs(bad, 0), /non-negative integer milliseconds/);
+  }
+});
+
+test('startInflightWatchdog removes dead stamps, logs stalls once per interval, and kills timed-out PIDs', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'brief-watchdog-unit-'));
+  try {
+    writeFileSync(path.join(dir, '111.json'), JSON.stringify({ pid: 111, file: 'tests/dead.test.js', startedAt: 0 }));
+    writeFileSync(path.join(dir, '222.json'), JSON.stringify({ pid: 222, file: 'tests/hung.test.js', startedAt: 1_000 }));
+    writeFileSync(path.join(dir, 'bad.json'), '{not json');
+
+    let clock = 10_000;
+    const alivePids = new Set([222]);
+    const signals = [];
+    const logs = [];
+    const watchdog = startInflightWatchdog(dir, {
+      stallMs: 5_000,
+      fileTimeoutMs: 12_000,
+      pollMs: 60_000,
+      now: () => clock,
+      alive: pid => alivePids.has(pid),
+      kill: (pid, signal) => { signals.push([pid, signal]); },
+      log: message => { logs.push(message); },
+    });
+    try {
+      watchdog.scan();
+      assert.equal(existsSync(path.join(dir, '111.json')), false, 'stale stamp for dead pid is removed');
+      assert.deepEqual(logs, ['stalled: tests/hung.test.js (9.0s, pid 222)\n']);
+      assert.deepEqual(signals, []);
+
+      clock = 12_000;
+      watchdog.scan();
+      assert.equal(logs.length, 1, 'does not repeat stall log before next stallMs interval');
+
+      clock = 15_000;
+      watchdog.scan();
+      assert.deepEqual(logs, [
+        'stalled: tests/hung.test.js (9.0s, pid 222)\n',
+        'stalled: tests/hung.test.js (14.0s, pid 222)\n',
+        'timeout: killing tests/hung.test.js after 14.0s (limit 12.0s, pid 222)\n',
+      ]);
+      assert.deepEqual(signals, [[222, 'SIGTERM']]);
+
+      clock = 25_000;
+      watchdog.scan();
+      assert.deepEqual(signals, [[222, 'SIGTERM']], 'only sends one SIGTERM per hung file');
+    } finally {
+      watchdog.stop();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('brief-inflight stamps child test processes so the watchdog logs and kills hung files', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'brief-watchdog-e2e-'));
+  const inflightDir = path.join(dir, 'inflight');
+  const logs = [];
+  const watchdog = startInflightWatchdog(inflightDir, {
+    stallMs: 40,
+    fileTimeoutMs: 120,
+    pollMs: 20,
+    killGraceMs: 50,
+    log: message => { logs.push(message); },
+  });
+  try {
+    writeFileSync(path.join(dir, 'good.test.mjs'), FILES['good.test.mjs']);
+    writeFileSync(
+      path.join(dir, 'hang.test.mjs'),
+      "import test from 'node:test';\ntest('never resolves', () => new Promise(() => {}));\n",
+    );
+    const { NODE_TEST_CONTEXT: _context, BRIEF_TIMES_DIR: _times, ...env } = process.env;
+    const nodeOptions = briefNodeOptions('', { inflight: true });
+    let stdout = '';
+    let stderr = '';
+    const exit = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['--test', 'good.test.mjs', 'hang.test.mjs'], {
+        cwd: dir,
+        env: {
+          ...env,
+          NODE_OPTIONS: nodeOptions,
+          BRIEF_INFLIGHT_DIR: inflightDir,
+          BRIEF_SCRIPT: 'probe',
+          FORCE_COLOR: '0',
+          NO_COLOR: '1',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      child.stdout.on('data', chunk => { stdout += chunk; });
+      child.stderr.on('data', chunk => { stderr += chunk; });
+      child.on('error', reject);
+      child.on('exit', (status, signal) => resolve({ status, signal }));
+    });
+    assert.notEqual(exit.status, 0, stderr);
+    assert.match(logs.join(''), /^stalled: hang\.test\.mjs \(/m);
+    assert.match(logs.join(''), /^timeout: killing hang\.test\.mjs after /m);
+    assert.match(stdout, /^ok {3}good {2}3 ok {2}[\d.]+s$/m);
+    assert.match(stdout, /^FAIL hang\b/m);
+  } finally {
+    watchdog.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

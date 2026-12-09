@@ -45,6 +45,10 @@ jobs:
           # Four test files and their room workers share the container. Size each V8 heap
           # for that concurrency instead of letting each process size it for the whole container.
           NODE_OPTIONS: --max-old-space-size=384 --max-semi-space-size=8
+          # Name any file stuck past 90 s, and kill a hung test file at 5 min so the suite
+          # reports it and finishes instead of stalling to the job's 30 min deadline (#1454, #1634).
+          BRIEF_STALL_MS: '90000'
+          BRIEF_FILE_TIMEOUT_MS: '300000'
         run: |
           report_unit_memory() {
             if [ -r /sys/fs/cgroup/memory.events ] && [ -r /sys/fs/cgroup/memory.peak ]; then
@@ -83,7 +87,15 @@ jobs:
           if [ -r /sys/fs/cgroup/memory.stat ]; then
             awk '$1 == "file" { print "File cache after releasing setup pages (bytes): " $2 }' /sys/fs/cgroup/memory.stat
           fi
-          npm run brief -- test
+          # 24 minutes inside verify's 30, so a hang still lets the trap and memory step report.
+          set +e
+          timeout --kill-after=30s 24m npm run brief -- test
+          status=$?
+          set -e
+          if [ "$status" = 124 ] || [ "$status" = 137 ]; then
+            printf '\nFast test step hit 24m wall-clock timeout\n' >&2
+          fi
+          exit "$status"
       - run: npm run test:mapgen
       - name: Report verify container memory
         if: always()

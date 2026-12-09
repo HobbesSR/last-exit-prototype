@@ -4,7 +4,15 @@ import { ACK_ALONE_MS, createArenaSocketOpener, chooseTransport, createDatagramA
 
 // The browser socket's choice, fallback and framing, with a fake WebSocket and WebTransport: no browser.
 
-const next = (target, type) => new Promise(resolve => target.addEventListener(type, resolve, { once: true }));
+const next = (target, type, timeoutMs = 5000) => new Promise((resolve, reject) => {
+  const onEvent = event => { clearTimeout(timer); resolve(event); };
+  const timer = setTimeout(() => {
+    target.removeEventListener(type, onEvent);
+    reject(new Error(`Timed out waiting ${timeoutMs}ms for ${type} (readyState=${target.readyState}, transport=${target.transport})`));
+  }, timeoutMs);
+  timer.unref?.();
+  target.addEventListener(type, onEvent, { once: true });
+});
 
 class FakeWebSocket extends EventTarget {
   static made = [];
