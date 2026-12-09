@@ -11,9 +11,10 @@ const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
 const { polygonSkinWith, resolveParams } = await import('../public/art-params.js');
-const { readRunSkin, claimRunColliders, recordRun, runLegs, missingRunPieces, obstacleRun } = await import('../public/run-drawer.js');
+const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
+const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
 const { TileCache } = await import('../public/tile-cache.js');
-const { ART_BINDINGS } = await import('../public/art-catalog.js');
+const { ART_BINDINGS, runBinding } = await import('../public/art-catalog.js');
 const { compileAuthoredReference } = await import('../map/micro/authored-reference.ts');
 const { stampBuiltMap } = await import('../map/micro/adapter.ts');
 const { createGenerationContext } = await import('../shared/map/context.ts');
@@ -263,6 +264,19 @@ test('a competing box on a short stretch never displaces the wall, whichever is 
     const { claimed, thickness } = claimRunColliders(outline, obstacles);
     assert.equal(claimed.size, 0, `order ${obstacles.map(o => o.id)}`); assert.equal(thickness, null);
   }
+});
+
+test('Run family and theme select independently, and unclaimed ruin walls stay Polygon inputs', () => {
+  const wall = { kind: 'ruin-wall', x: 0, y: -5, w: 60, h: 10 };
+  const rubble = { kind: 'ruin-wall', x: 80, y: 20, w: 30, h: 30 };
+  assert.equal(obstacleRun(wall), null);
+  assert.equal(obstacleRun(rubble), null);
+  const outline = { runKind: 'ruin', points: [{ x: 0, y: 0 }, { x: 60, y: 0 }] };
+  assert.deepEqual([...claimRunColliders(outline, [wall, rubble]).claimed], [wall]);
+  assert.equal(claimRunColliders({ ...outline, runKind: 'trim' }, [wall]).claimed.size, 0);
+  assert.equal(runBinding(undefined, 'depot').asset, 'fence-depot');
+  assert.equal(runBinding('hedge', 'depot').asset, 'run-hedge');
+  assert.equal(runBinding('ruin', 'depot').asset, 'run-ruin');
 });
 
 test('Run rails meet at a non-right-angle corner and claim an aligned rotated collider', () => {

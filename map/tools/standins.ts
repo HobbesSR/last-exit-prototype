@@ -3,11 +3,7 @@ import type { RegionElement } from "../micro/types.ts";
 import type { OutlineAppearance, OutlineGap } from "../../shared/types.ts";
 import { appearanceNameIssues, isAppearanceName } from "../../shared/appearance-names.ts";
 import { fieldsOf, transform } from "../../shared/shape.ts";
-// Public files are served at the URL root; Node's tests load them from the repository.
-const runDrawerPath = typeof window === "undefined" ? "../../public/run-drawer.js" : "/run-drawer.js";
-const { claimRunColliders, obstacleRun } = await import(runDrawerPath);
-const catalogPath = typeof window === "undefined" ? "../../public/art-catalog.js" : "/art-catalog.js";
-const { runBinding } = await import(catalogPath);
+import { claimRunColliders, obstacleRun } from "../../shared/run-geometry.ts";
 
 /*
  * Stand-in drawing for appearance outlines (#1705), shared by the micro lab's Author and walk views
@@ -151,6 +147,7 @@ export function outlineRecords(elements: readonly RegionElement[]): Array<{ labe
 /** Whether an outline's own appearance names (not its pieces') hold an unknown or legacy name. */
 export function outlineNameIssues(outline: OutlineAppearance): string[] {
   const own: Record<string, unknown> = {};
+  if (outline.runKind !== undefined) own.runKind = outline.runKind;
   for (const key of ["material", "wear", "theme", "color"]) {
     const value = (outline as unknown as Record<string, unknown>)[key];
     if (value !== undefined) own[key] = value;
@@ -163,12 +160,12 @@ export function standInShadowAnchors(elements: readonly RegionElement[]): Point[
   const obstacles = elements.flatMap(element => element.template.parts.flatMap(part => {
     if (part.part !== "obstacle") return [];
     const shape = transform(part.shape, element.x, element.y);
-    return [{ ...fieldsOf(shape), kind: part.kind, appearance: part.appearance,
+    return [{ ...fieldsOf(shape), kind: part.kind,
       buildingId: element.template.encloses ? element.label : undefined }];
   }));
-  const claimed = new Set<unknown>();
+  const claimed = new Set<(typeof obstacles)[number]>();
   for (const { outline } of outlineRecords(elements)) {
-    if (!outline.closed && runBinding(outline.theme).shadow) {
+    if (!outline.closed) {
       for (const obstacle of claimRunColliders(outline, obstacles).claimed) claimed.add(obstacle);
     }
   }

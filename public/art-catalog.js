@@ -35,7 +35,7 @@ export const ART_ASSETS = Object.freeze({
   'run-pipe': { svg: '/assets/art/run-pipe.svg', roles: ['surface', 'surface.accent'], lod: { outer: 'surface.accent', inner: 'surface' } },
   'run-hedge': { svg: '/assets/art/run-hedge.svg', roles: ['surface', 'surface.accent'], lod: { outer: 'surface.accent', inner: 'surface' } },
   'run-ruin': { svg: '/assets/art/run-ruin.svg', roles: ['surface', 'surface.accent'], lod: { outer: 'surface.accent', inner: 'surface' } },
-  'run-trim': { svg: '/assets/art/run-trim.svg', roles: ['surface.outline'], lod: { outer: 'surface.outline', inner: 'surface.outline' } },
+  'run-trim': { svg: '/assets/art/run-trim.svg', roles: ['material'], lod: { outer: 'material', inner: 'material' } },
   'gate-door-closed': { svg: '/assets/art/gate-door-closed.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.fill' } },
   'gate-door-open': { svg: '/assets/art/gate-door-open.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.detail', hollow: true } },
   'gate-exit-closed': { svg: '/assets/art/gate-exit-closed.svg', roles: ['gate.exit.body', 'gate.exit.edge'], lod: { outer: 'gate.exit.edge', inner: 'gate.exit.body' } },
@@ -78,7 +78,7 @@ export const ART_BINDINGS = Object.freeze({
   'paving.curb': { asset: 'ground-curb', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null },
   'hazard': { asset: 'ground-hazard', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null, params: { 'pattern.repeat': 22, 'pattern.inset': 11 } },
   'void': { asset: 'ground-void', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null, params: { 'pattern.repeat': 48 } },
-  // Runs by theme (29.4 "Appearance names"); a theme without a skin draws `plain`.
+  // Run skins, selected first by drawing family, then by theme.
   'run.plain': { asset: 'fence-plain', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 }, params: { spacing: 80 } },
   // Tall chain-link: a post every three 40-unit segments (Corey, 2026-12-08).
   'run.depot': { asset: 'fence-depot', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 }, params: { spacing: 120 } },
@@ -88,15 +88,24 @@ export const ART_BINDINGS = Object.freeze({
   'run.trim': { asset: 'run-trim', drawer: 'run', plane: 'ground', fit: 'path', shadow: null },
 });
 
-/** The run binding for an outline's theme, falling back to `plain`. */
-export const runBinding = theme => ART_BINDINGS[`run.${theme}`] ?? ART_BINDINGS['run.plain'];
+const RUN_SKINS = Object.freeze({
+  fence: { skins: { plain: 'run.plain', depot: 'run.depot' } },
+  pipe: { skins: { plain: 'run.pipe' }, accent: 'pipeEdge' },
+  hedge: { skins: { plain: 'run.hedge' }, accent: 'hedgeEdge' },
+  ruin: { skins: { plain: 'run.ruin' }, accent: 'ruinEdge' },
+  trim: { skins: { plain: 'run.trim' } },
+});
 
-const OBSTACLE_RUN_THEMES = Object.freeze({ fence: 'plain', pipe: 'pipe', hedge: 'hedge', 'ruin-wall': 'ruin' });
+const runFamily = kind => Object.hasOwn(RUN_SKINS, kind) ? RUN_SKINS[kind] : RUN_SKINS.fence;
 
-/** Skin for legacy run-shaped colliders whose map record has no appearance path. */
-export const obstacleRunBinding = kind => Object.hasOwn(OBSTACLE_RUN_THEMES, kind)
-  ? runBinding(OBSTACLE_RUN_THEMES[kind]) : null;
+/** Fall back to the plain skin of the run's own family. */
+export function runBinding(kind, theme) {
+  const { skins } = runFamily(kind);
+  return ART_BINDINGS[Object.hasOwn(skins, theme) ? skins[theme] : skins.plain];
+}
 
+
+export const runAccent = kind => runFamily(kind).accent ?? 'wallLine';
 
 /** The binding for a loot container's look: its variant's own, else the shared one for its state. */
 export function containerBinding(variant, opened) {

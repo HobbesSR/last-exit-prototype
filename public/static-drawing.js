@@ -6,11 +6,12 @@ import { mix, groundShadowAlpha } from './palette.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_PASSES } from './tile-cache.js';
 import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
-import { ART_BINDINGS, runBinding } from './art-catalog.js';
+import { ART_BINDINGS, runAccent, runBinding } from './art-catalog.js';
 import { recordPoint } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { polygonExposure } from './polygon-exposure.js';
-import { readRunSkin, claimRunColliders, missingRunPieces, obstacleRun, recordRun } from './run-drawer.js';
+import { claimRunColliders, obstacleRun } from '../shared/run-geometry.ts';
+import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
 
@@ -45,7 +46,7 @@ function recordPolygon(record, points, skin, color, exposed, options) {
 
 const reportedPieces = new WeakMap();
 
-function recordRunArt(record, art, { outline, binding, thickness }, ink, resolved) {
+function recordRunArt(record, art, { outline, binding, thickness, kind = outline.runKind }, ink, resolved, materialFallback) {
   const entry = art.get(binding.asset), skin = skinOf(entry, readRunSkin);
   let reported = reportedPieces.get(skin);
   if (!reported) reportedPieces.set(skin, reported = new Set());
@@ -53,8 +54,8 @@ function recordRunArt(record, art, { outline, binding, thickness }, ink, resolve
     reported.add(name);
     console.warn(`${skin.file}: missing Run piece "${name}"; drawing the default stretch or gap.`);
   }
-  const surface = resolved && { fill: resolved.fill, outline: resolved.outline, accent: resolved.runAccent };
-  const role = name => resolveArtRole(name, { ink, material: outline.material, materialFallback: resolved?.fill, surface });
+  const surface = resolved && { fill: resolved.fill, outline: resolved.outline, accent: resolved[runAccent(kind)] };
+  const role = name => resolveArtRole(name, { ink, material: outline.material, materialFallback, surface });
   recordRun({ record }, outline, skin, role, thickness, resolveParams(entry, binding));
 }
 
@@ -124,8 +125,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   // Authored runs replace their own collider art. Colliders still cast separately about their own centres.
   const runs = [], shadows = new Map(), runDrawn = new Set(), colliderRuns = new Map();
   for (const outline of map.appearance?.outlines ?? []) if (!outline.closed) {
-    const binding = runBinding(outline.theme);
-    const { claimed, thickness } = binding.shadow ? claimRunColliders(outline, map.obstacles) : { claimed: [], thickness: null };
+    const binding = runBinding(outline.runKind, outline.theme);
+    const { claimed, thickness } = claimRunColliders(outline, map.obstacles);
     for (const o of claimed) {
       runDrawn.add(o);
       shadows.set(o, { scale: binding.shadow.scale, footprint: true });
@@ -138,8 +139,9 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     if (runDrawn.has(o)) continue;
     const run = obstacleRun(o);
     if (run) {
-      colliderRuns.set(o, run);
-      shadows.set(o, { scale: run.binding.shadow.scale, footprint: true });
+      const binding = runBinding(run.kind, o.appearance?.theme);
+      colliderRuns.set(o, { ...run, binding });
+      shadows.set(o, { scale: binding.shadow.scale, footprint: true });
       continue;
     }
     const binding = obstaclePolygonBinding(o);
@@ -162,7 +164,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const run = colliderRuns.get(o);
     if (run) {
       const resolved = resolveObstacleAppearance(o, map.appearance, artOpts);
-      recordRunArt(objects, art, run, ink, resolved);
+      recordRunArt(objects, art, run, ink, resolved, resolved.fill);
       if (resolved.focalRim && !o.points?.length) {
         drawFocalRim(objects(o.x - 2, o.y - 2, o.x + o.w + 2, o.y + o.h + 2), o, resolved.focalRim);
       }

@@ -90,6 +90,10 @@ function scene() {
   };
   props(170, 'dark');
   props(335, 'bright');
+  if (runReview) {
+    obstacles.push({ id: 'ruin-seam-return', kind: 'ruin-wall', x: 526, y: 347, w: 12, h: 52 });
+    obstacles.push({ id: 'ruin-rubble-square', kind: 'ruin-wall', x: 444, y: 369, w: 30, h: 30 });
+  }
   if (polygonReview) obstacles.push({ id: 'polygon-bright', kind: 'building', x: 610, y: 360, points: [{ x: -35, y: 10 }, { x: 25, y: -20 }, { x: 35, y: 2 }, { x: -25, y: 32 }] });
   // A crate beside where the loot case sits, so the static and dynamic shadows overlap.
   obstacles.push({ id: 'crate-overlap', kind: 'crate', color: 1, x: 680, y: 313, w: 44, h: 44 });
@@ -154,10 +158,10 @@ function scene() {
   }
   if (runReview) {
     // Four matching paths show the standalone families at the same scale. Trim is ground decoration.
-    for (const [index, theme, kind] of [[0, 'pipe', 'pipe'], [1, 'hedge', 'hedge'], [2, 'ruin', 'ruin-wall'], [3, 'trim', null]]) {
+    for (const [index, runKind, kind] of [[0, 'pipe', 'pipe'], [1, 'hedge', 'hedge'], [2, 'ruin', 'ruin-wall'], [3, 'trim', null]]) {
       const y = 1660 + index * 70;
-      outlines.push({ id: `family-${theme}`, closed: false, points: [{ x: 300, y }, { x: 700, y }], theme });
-      if (kind) obstacles.push({ id: `family-${theme}`, kind, x: 300, y: y - 10, w: 400, h: 20 });
+      outlines.push({ id: `family-${runKind}`, closed: false, points: [{ x: 300, y }, { x: 700, y }], runKind, ...(runKind === 'trim' ? { material: 'dirtySidewalk' } : {}) });
+      if (kind) obstacles.push({ id: `family-${runKind}`, kind, x: 300, y: y - 10, w: 400, h: 20 });
     }
   }
   const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, chargers, gates, sensors,
@@ -186,6 +190,7 @@ const RUN_VIEWS = [
   { id: 'run-depot-broken', camera: { x: 300, y: 1200, zoom: PLAY * 2 } },
   { id: 'run-plain-broken', camera: { x: 780, y: 1200, zoom: PLAY * 2 } },
   { id: 'run-families', camera: { x: 500, y: 1765, zoom: PLAY * 2 } },
+  { id: 'run-unclaimed-ruin', camera: { x: 500, y: 380, zoom: PLAY * 2 } },
 ];
 const VIEWS = runReview ? RUN_VIEWS : polygonReview ? [
   { id: 'materials-play', camera: { x: 460, y: 270, zoom: PLAY } },

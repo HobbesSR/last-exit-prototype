@@ -9,7 +9,7 @@
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <!-- A continuous narrow trim, scaled across the collider. -->
+  <!-- A continuous narrow ground trim with a material chosen by the outline. -->
   <rect
      id="gauge"
      x="-4"
@@ -21,7 +21,7 @@
   <g
      id="run">
     <rect
-       data-role="surface.outline"
+       data-role="material"
        x="0"
        y="-1"
        width="40"
