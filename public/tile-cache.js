@@ -18,6 +18,13 @@ const MIN_RESOLUTION = 1 / 16, MAX_RESOLUTION = 2;
 const SEAM = 1 / MIN_RESOLUTION;
 // Each Graphics method a recorder accepts, recorded for replay into the tiles it touches.
 const STATIC_DRAWS = ['fillStyle', 'lineStyle', 'fillPoints', 'strokePoints', 'fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'lineBetween', 'fillCircle', 'fillEllipse', 'fillTriangle', 'beginPath', 'arc', 'strokePath'];
+// The base plane is drawn in three layers: ground, then the ground-sitting shadows, then the objects standing
+// on it (29.4 "Drawing planes"). Within a layer drawings replay in the order they were recorded.
+const GROUND = 0, OBJECT = 1;
+// The shadow layer's passes, in order: building footprints, then every floor erased from them (a building's
+// shadow lies under its floor, #1695 B3), then the shadows of free-standing objects, which may fall on a floor.
+export const SHADOW_PASSES = Object.freeze({ footprint: 0, floor: 1, object: 2 });
+const SHADOW_TEXTURE = 'tile-cache-shadow';
 
 /**
  * A cache of baked static drawings. The base plane's tiles go beneath everything in `world`; each
@@ -30,12 +37,15 @@ export class TileCache {
     this.scene = scene; this.world = world; this.layers = layers;
     this.scratch = scene.make.graphics({ x: 0, y: 0, add: false });
     this.groups = new Map();
+    // Shadows are drawn opaque and composited once per tile at this alpha, so overlapping shadows don't stack (B2).
+    this.shadowAlpha = 0.08;
     this.reset();
   }
   /** Destroy every texture and forget every drawing and group. */
   reset() {
     for (const cache of [this.tiles, this.overheadTiles]) for (const tile of cache?.values() || []) tile.texture?.destroy();
-    this.drawings = []; this.drawingsByCell = new Map(); this.tiles = new Map();
+    this.drawings = []; this.drawingsByCell = new Map(); this.tiles = new Map(); this.layerOf = [];
+    this.shadows = []; this.shadowsByCell = new Map(); this.shadowPass = [];
     this.overheadDrawings = []; this.overheadByCell = new Map(); this.overheadTiles = new Map(); this.groups.clear();
   }
   /**
@@ -47,6 +57,24 @@ export class TileCache {
   record(left, top, right, bottom, group = null) {
     const drawings = group === null ? this.drawings : this.overheadDrawings;
     const byCell = group === null ? this.drawingsByCell : this.overheadByCell;
+    if (group === null) this.layerOf[drawings.length] = OBJECT;
+    return this.index(drawings, byCell, left, top, right, bottom, group);
+  }
+  /** A recorder for a drawing on the ground layer: beneath every shadow and object (29.4 "Drawing planes"). */
+  recordGround(left, top, right, bottom) {
+    this.layerOf[this.drawings.length] = GROUND;
+    return this.index(this.drawings, this.drawingsByCell, left, top, right, bottom, null);
+  }
+  /**
+   * A recorder for a ground-sitting shadow in one of `SHADOW_PASSES`. Draw it opaque, in its final colour:
+   * the tile applies `shadowAlpha` once. A `floor` drawing erases the footprints beneath it.
+   */
+  recordShadow(left, top, right, bottom, pass) {
+    this.shadowPass[this.shadows.length] = pass;
+    return this.index(this.shadows, this.shadowsByCell, left, top, right, bottom, null);
+  }
+  /** Index a new drawing by the cells its box touches and return its recorder. */
+  index(drawings, byCell, left, top, right, bottom, group) {
     const id = drawings.length, calls = [];
     drawings.push(calls);
     for (let cy = Math.floor((top - SEAM) / CELL); cy <= Math.floor((bottom + SEAM) / CELL); cy++) for (let cx = Math.floor((left - SEAM) / CELL); cx <= Math.floor((right + SEAM) / CELL); cx++) {
@@ -88,7 +116,10 @@ export class TileCache {
     for (let cy = tile.ty * cells; cy < (tile.ty + 1) * cells; cy++) for (let cx = tile.tx * cells; cx < (tile.tx + 1) * cells; cx++)
       for (const id of (overhead ? byCell.get(`${cx},${cy}`)?.get(tile.group) : byCell.get(`${cx},${cy}`)) || []) ids.add(id);
     tile.resolution = resolution;
-    if (!ids.size) { tile.empty = true; return; }
+    const shadowIds = new Set();
+    if (!overhead) for (let cy = tile.ty * cells; cy < (tile.ty + 1) * cells; cy++) for (let cx = tile.tx * cells; cx < (tile.tx + 1) * cells; cx++)
+      for (const id of this.shadowsByCell.get(`${cx},${cy}`) || []) shadowIds.add(id);
+    if (!ids.size && !shadowIds.size) { tile.empty = true; return; }
     // The tile plus one texel of its neighbours on every side; see SEAM.
     // An overhead group gets only the texels in its footprint, not a full tile's worth of transparent space.
     const box = overhead ? this.groups.get(tile.group).bounds : null;
@@ -113,11 +144,38 @@ export class TileCache {
       }
       else this.world.addAt(tile.texture, 0);
     }
-    const g = this.scratch.clear().setScale(resolution);
-    for (const id of [...ids].sort((a, b) => a - b)) { const calls = drawings[id]; for (let i = 0; i < calls.length; i += 2) g[calls[i]](...calls[i + 1]); }
-    tile.texture.clear().setScale(texel).draw(g, 1 - pixelLeft, 1 - pixelTop);
+    const g = this.scratch.clear().setScale(resolution), ox = 1 - pixelLeft, oy = 1 - pixelTop;
+    const replay = (list, chosen) => { for (const id of chosen) { const calls = list[id]; for (let i = 0; i < calls.length; i += 2) g[calls[i]](...calls[i + 1]); } };
+    const sorted = [...ids].sort((a, b) => a - b);
+    tile.texture.clear().setScale(texel);
+    if (overhead) replay(drawings, sorted);
+    else {
+      replay(drawings, sorted.filter(id => this.layerOf[id] === GROUND));
+      if (shadowIds.size) {
+        tile.texture.draw(g, ox, oy); g.clear();
+        const shade = this.shadowTexture(width, height), shadowSorted = [...shadowIds].sort((a, b) => a - b);
+        for (const pass of [SHADOW_PASSES.footprint, SHADOW_PASSES.floor, SHADOW_PASSES.object]) {
+          replay(this.shadows, shadowSorted.filter(id => this.shadowPass[id] === pass));
+          if (pass === SHADOW_PASSES.floor) shade.erase(g, ox, oy); else shade.draw(g, ox, oy);
+          g.clear();
+        }
+        tile.texture.draw(SHADOW_TEXTURE, 0, 0, this.shadowAlpha);
+      }
+      replay(drawings, sorted.filter(id => this.layerOf[id] !== GROUND));
+    }
+    tile.texture.draw(g, ox, oy);
     g.clear();
     count('work.tileRasterise');
+  }
+  /** The scratch texture a tile's shadows are drawn into, cleared and sized to the tile. */
+  shadowTexture(width, height) {
+    const textures = this.scene.textures;
+    let shade = textures.get(SHADOW_TEXTURE);
+    if (!textures.exists(SHADOW_TEXTURE) || shade.width !== width || shade.height !== height) {
+      if (textures.exists(SHADOW_TEXTURE)) textures.remove(SHADOW_TEXTURE);
+      shade = textures.addDynamicTexture(SHADOW_TEXTURE, width, height);
+    }
+    return shade.clear();
   }
   /**
    * Show the tiles the camera can see, rasterise what they lack within a frame budget, and release

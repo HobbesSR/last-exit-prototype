@@ -20,3 +20,29 @@ for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim reco
   assert.ok(rim > calls.lastIndexOf('fillCircle'), 'the rim is drawn after the trunk');
   assert.deepEqual(calls.slice(rim), ['beginPath', 'arc', 'strokePath']);
 });
+
+// Ground-sitting shadows (#1695 slice 1): who casts, from what, and in which pass. Centred, with no offset.
+test('static shadows: buildings cast from their roof extent, free-standing objects from themselves', async () => {
+  const { recordStatic } = await import('../public/static-drawing.js');
+  const { SHADOW_PASSES } = await import('../public/tile-cache.js');
+  const { arena } = await import('./helpers/arena.js');
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const { map } = arena({ cols: 4, rows: 3, buildings: [{ id: 'b', x: 100, y: 100, w: 200, h: 100 }], obstacles: [
+    { id: 'wall', kind: 'building', buildingId: 'b', x: 100, y: 100, w: 200, h: 18 },
+    { id: 'pane', kind: 'window', x: 400, y: 100, w: 40, h: 10 },
+    { id: 'crate', kind: 'crate', color: 0, x: 500, y: 300, w: 40, h: 40 },
+  ] });
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false }, new Map(), () => {});
+  const passes = cache.shadowPass.slice();
+  assert.deepEqual(passes, [SHADOW_PASSES.footprint, SHADOW_PASSES.floor, SHADOW_PASSES.object], 'the wall piece and the window cast nothing');
+  const fill = calls => calls.find((_, i) => i > 0 && ['fillPoints', 'fillRoundedRect'].includes(calls[i - 1]));
+  // The roof overhangs 12 on every side; that extent scales by 1.05 about the building's centre (200, 150).
+  const footprint = fill(cache.shadows[0])[0];
+  assert.deepEqual(footprint[0], { x: 200 - 224 * 1.05 / 2, y: 150 - 124 * 1.05 / 2 });
+  // The crate's outlined box (2 proud) scales by 1.10 about the crate's own centre (520, 320).
+  const [x, y, w, h] = fill(cache.shadows[2]);
+  assert.deepEqual([x + w / 2, y + h / 2], [520, 320], 'centred: no drop offset');
+  assert.ok(Math.abs(w - 44 * 1.1) < 1e-9 && Math.abs(h - 44 * 1.1) < 1e-9);
+  assert.notEqual(cache.layerOf[0], cache.layerOf.at(-1), 'the ground fill and the last obstacle lie in different layers');
+  assert.equal(cache.shadowAlpha, 0.22);
+});

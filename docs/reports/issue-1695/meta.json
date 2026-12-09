@@ -1,0 +1,72 @@
+{
+  "ref": "forgejo/main",
+  "refCommit": "6e2556a9",
+  "headCommit": "6e2556a9",
+  "dirtyWorkingTree": true,
+  "servedFromRef": [
+    "/arena-scene.js",
+    "/frame-drawing.js",
+    "/palette.js",
+    "/static-drawing.js",
+    "/tile-cache.js"
+  ],
+  "viewport": {
+    "width": 1200,
+    "height": 800
+  },
+  "deviceScaleFactor": 1,
+  "playZoom": 1.12,
+  "views": [
+    {
+      "id": "props",
+      "camera": {
+        "x": 380,
+        "y": 280,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "fence",
+      "camera": {
+        "x": 380,
+        "y": 560,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "compound-covered",
+      "camera": {
+        "x": 1040,
+        "y": 700,
+        "zoom": 1.12
+      },
+      "fog": true
+    },
+    {
+      "id": "compound-revealed",
+      "camera": {
+        "x": 1040,
+        "y": 700,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "distant",
+      "camera": {
+        "x": 768,
+        "y": 576,
+        "zoom": 0.62
+      }
+    }
+  ],
+  "palettes": [
+    "signature",
+    "prototype"
+  ],
+  "lighting": true,
+  "wear": true,
+  "alphas": [
+    0.12,
+    0.32
+  ]
+}

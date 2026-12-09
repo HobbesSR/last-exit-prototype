@@ -2,8 +2,10 @@ import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/play
 import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
-import { mix } from './palette.js';
+import { mix, groundShadowAlpha } from './palette.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
+import { SHADOW_PASSES } from './tile-cache.js';
+import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
 
 // The map's static drawing: terrain, structures, fixtures, canopies and roofs, drawn once per map or
 // restyle into recorders that a tile cache bakes (tile-cache.js). Nothing here runs per frame.
@@ -20,17 +22,17 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear }, prior
   const roofs = new Map();
   for (const { x, y, w, h } of playableAreaRects(map.playableArea)) {
     const cw = Math.min(map.width, x + w) - x, ch = Math.min(map.height, y + h) - y;
-    if (cw > 0 && ch > 0) cache.record(x, y, x + cw, y + ch).fillStyle(ink.ground).fillRect(x, y, cw, ch);
+    if (cw > 0 && ch > 0) cache.recordGround(x, y, x + cw, y + ch).fillStyle(ink.ground).fillRect(x, y, cw, ch);
   }
   drawVoidStructure(cache, map, ink);
   for (let i = 0; i < 430; i++) {
     const x = (i * 479 + map.seed * 7) % map.width, y = (i * 193 + map.seed * 13) % map.height;
     if (!insideMap(map, x, y, 5)) continue;
-    g = cache.record(x - 8, y - 8, x + 4, y + 6);
+    g = cache.recordGround(x - 8, y - 8, x + 4, y + 6);
     g.lineStyle(2, ink.tuft, 0.55); g.lineBetween(x - 3, y + 3, x - 5, y - 3); g.lineBetween(x, y + 3, x + 2, y - 5);
   }
   for (const h of map.hazards) {
-    g = cache.record(h.x - 4, h.y - 4, h.x + h.w + 4, h.y + h.h + 4);
+    g = cache.recordGround(h.x - 4, h.y - 4, h.x + h.w + 4, h.y + h.h + 4);
     g.fillStyle(0x56605a); g.fillRoundedRect(h.x, h.y, h.w, h.h, 10);
     g.lineStyle(3, 0xe9b758); g.strokeRoundedRect(h.x + 4, h.y + 4, h.w - 8, h.h - 8, 7);
     for (let x = h.x + 13; x < h.x + h.w - 12; x += 22) { g.lineStyle(7, 0xe6b357, 0.65); g.lineBetween(x, h.y + 13, x - 4, h.y + h.h - 13); }
@@ -39,21 +41,23 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear }, prior
   // recorded after the walls painted over every interior wall and left only the doors showing.
   for (const building of map.buildings || []) {
     const resolved = resolveBuildingAppearance(building, map.appearance, artOpts);
-    const floor = cache.record(building.x, building.y, building.x + building.w, building.y + building.h);
+    const floor = cache.recordGround(building.x, building.y, building.x + building.w, building.y + building.h);
     floor.fillStyle(resolved.floorFill); floor.fillRect(building.x + 18, building.y + 18, building.w - 36, building.h - 36);
     if (resolved.floorMarks.length) recordAppearanceOps(floor, resolved.floorMarks);
   }
   // Static ground-plane material, commercial markings, neglect, competition scars and static washes (29.4).
   for (const item of resolveGroundAppearance(map.appearance, artOpts)) {
     const b = item.bounds;
-    recordAppearanceOps(cache.record(b.x, b.y, b.x + b.w, b.y + b.h), item.ops);
+    recordAppearanceOps(cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h), item.ops);
   }
   // Door and window markings lie on the ground too, reaching past the roof's overhang (56.2).
-  for (const d of map.decals || []) drawDecal(cache.record(d.x - 2, d.y - 2, d.x + d.w + 2, d.y + d.h + 2), d);
+  for (const d of map.decals || []) drawDecal(cache.recordGround(d.x - 2, d.y - 2, d.x + d.w + 2, d.y + d.h + 2), d);
+  const roofMembers = roofGroups(map);
+  recordGroundShadows(cache, map, ink, groundShadowAlpha(palette), buildingsById, roofMembers);
   for (const o of map.obstacles) {
-    // Wide enough for the drop shadow (+5, +8), the outline stroke and a circle's highlight.
+    // Wide enough for the outline stroke, which reaches 2 units past the body plus half its width.
     const box = bounds(shapeOf(o));
-    drawObstacle(cache.record(box.x - 6, box.y - 6, box.x + box.w + 12, box.y + box.h + 14), o, ink, map.appearance, artOpts);
+    drawObstacle(cache.record(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
   const crownPad = map.obstacles.reduce((pad, o) => o.kind === 'tree' && o.r ? Math.max(pad, o.r * 1.9 + 8) : pad, 8);
   cache.group('canopy', 'canopy', { x: -crownPad, y: -crownPad, w: map.width + crownPad * 2, h: map.height + crownPad * 2 }, priorGroups.get('canopy'));
@@ -64,7 +68,6 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear }, prior
     crown.fillStyle(ink.canopy[1], 0.42); crown.fillCircle(o.x - 3, o.y - 3, radius * 0.86);
     crown.fillStyle(ink.canopy[2], 0.25); crown.fillEllipse(o.x - radius * 0.35, o.y - radius * 0.4, radius * 0.9, radius * 0.65);
   }
-  const roofMembers = roofGroups(map);
   // Buildings a declared roof covers; the frame's fade step skips them as well.
   const coveredBuildingIds = new Set(map.roofs?.map(r => r.buildingId).filter(Boolean));
   // Each declared roof's appearance, and whether it is its building's primary roof (the one carrying marks).
@@ -135,7 +138,7 @@ const VOID_HATCH_STEP = 48;
  */
 function drawVoidStructure(cache, map, ink) {
   for (const v of voidBoxes(map)) {
-    const g = cache.record(v.x, v.y, v.x + v.w, v.y + v.h);
+    const g = cache.recordGround(v.x, v.y, v.x + v.w, v.y + v.h);
     g.fillStyle(ink.voidFill); g.fillRect(v.x, v.y, v.w, v.h);
     // Clipped diagonal structural ribs so void reads as solid mass rather than empty background.
     g.lineStyle(2, ink.voidLine, 0.55);
@@ -150,7 +153,7 @@ function drawVoidStructure(cache, map, ink) {
     const pad = Math.max(VOID_SHADOW, VOID_RIM) + 2;
     const left = Math.min(e.x1, e.x2) - pad, top = Math.min(e.y1, e.y2) - pad;
     const right = Math.max(e.x1, e.x2) + pad, bottom = Math.max(e.y1, e.y2) + pad;
-    const g = cache.record(left, top, right, bottom);
+    const g = cache.recordGround(left, top, right, bottom);
     if (e.ny !== 0) {
       const x = Math.min(e.x1, e.x2), w = Math.abs(e.x2 - e.x1);
       // Drop shadow onto playable ground (`-ny` side).
@@ -173,6 +176,37 @@ function drawVoidStructure(cache, map, ink) {
       const hx = e.x1 + e.nx * 3;
       g.lineStyle(2, ink.voidEdge, 0.85); g.lineBetween(hx, y, hx, y + h);
     }
+  }
+}
+
+/**
+ * Every ground-sitting shadow (#1695 A2–A4, B3; 29.4 "Drawing planes"): each building's footprint, with every
+ * floor erased from it so no building shadows a floor, then each free-standing obstacle's silhouette. The
+ * tile cache draws them opaque and applies the palette's shadow alpha once per tile, so overlaps don't stack.
+ * Each shadow's record box is its own scaled bound, so a tile it reaches draws it (A7).
+ */
+function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers) {
+  cache.shadowAlpha = alpha;
+  const shadowBox = (b, pass) => cache.recordShadow(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, pass);
+  // What each building shows from outside: its declared roofs' extents, or its walls plus the plain roof's overhang.
+  const declared = new Map();
+  for (const roof of map.roofs || []) if (roof.buildingId) {
+    const o = roof.overhang ?? ROOF_OVERHANG, b = roof.bounds, prior = declared.get(roof.buildingId);
+    const box = { left: b.x - o, top: b.y - o, right: b.x + b.w + o, bottom: b.y + b.h + o };
+    declared.set(roof.buildingId, prior ? { left: Math.min(prior.left, box.left), top: Math.min(prior.top, box.top),
+      right: Math.max(prior.right, box.right), bottom: Math.max(prior.bottom, box.bottom) } : box);
+  }
+  for (const building of map.buildings || []) {
+    const roof = declared.get(building.id), o = roof ? null : roofOverhang(building, roofMembers.get(building.id) || [building]);
+    const extent = roof ? { x: roof.left, y: roof.top, w: roof.right - roof.left, h: roof.bottom - roof.top }
+      : { x: building.x - o.w, y: building.y - o.n, w: building.w + o.w + o.e, h: building.h + o.n + o.s };
+    const shadow = buildingShadow(building, extent);
+    fillShadow(shadowBox(shadow.bounds, SHADOW_PASSES.footprint), shadow, ink.groundShadow);
+    shadowBox(building, SHADOW_PASSES.floor).fillStyle(0xffffff).fillRect(building.x, building.y, building.w, building.h);
+  }
+  for (const o of map.obstacles) {
+    const shadow = obstacleShadow(o, buildingsById);
+    if (shadow) fillShadow(shadowBox(shadow.bounds, SHADOW_PASSES.object), shadow, ink.groundShadow);
   }
 }
 
@@ -267,7 +301,6 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   // shape needs no matching renderer branch and cannot be drawn as something other than its body.
   if (o.points?.length) {
     const points = outline(shapeOf(o));
-    g.fillStyle(ink.shadow, 0.3); g.fillPoints(points.map(p => ({ x: p.x + 5, y: p.y + 8 })), true);
     g.fillStyle(resolved ? resolved.fill : obstacleFill(o, ink)); g.fillPoints(points, true);
     g.lineStyle(3, resolved ? resolved.outline : ink.outline); g.strokePoints(points, true);
     g.lineStyle(2, 0xffffff, 0.22); g.strokePoints(points, true);
@@ -308,7 +341,6 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   };
   if (o.kind === 'pipe') {
     const pipeFill = resolved ? resolved.fill : ink.pipe;
-    g.fillStyle(ink.shadow, 0.3); g.fillRect(o.x + 3, o.y + 4, o.w, o.h);
     g.fillStyle(pipeFill); g.fillRect(o.x, o.y, o.w, o.h);
     g.lineStyle(2, ink.pipeEdge, 0.6); o.w > o.h ? g.lineBetween(o.x, o.y + 2, o.x + o.w, o.y + 2) : g.lineBetween(o.x + 2, o.y, o.x + 2, o.y + o.h);
     drawFocalRim();
@@ -317,7 +349,6 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   if (o.kind === 'hedge') {
     const hedgeFill = resolved ? resolved.fill : ink.hedge;
     const hedgeEdge = resolved ? (resolved.hedgeEdge ?? ink.hedgeEdge) : ink.hedgeEdge;
-    g.fillStyle(ink.shadow, 0.3); g.fillRect(o.x + 3, o.y + 4, o.w, o.h);
     g.fillStyle(hedgeFill); g.fillRect(o.x, o.y, o.w, o.h);
     g.lineStyle(2, hedgeEdge, 0.7); g.strokeRect(o.x, o.y, o.w, o.h);
     drawFocalRim();
@@ -326,14 +357,12 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   if (o.kind === 'ruin-wall') {
     const ruinFill = resolved ? resolved.fill : ink.ruin;
     const ruinEdge = resolved ? (resolved.ruinEdge ?? ink.ruinEdge) : ink.ruinEdge;
-    g.fillStyle(ink.ruinShadow); g.fillRect(o.x + 5, o.y + 6, o.w, o.h);
     g.fillStyle(ruinFill); g.fillRect(o.x, o.y, o.w, o.h);
     g.lineStyle(2, ruinEdge); g.lineBetween(o.x + 2, o.y + 2, o.x + o.w - 2, o.y + 2);
     drawFocalRim();
     return;
   }
   if (o.r) {
-    g.fillStyle(ink.circleShadow, 0.25); g.fillCircle(o.x + 6, o.y + 8, o.r + 2);
     if (o.kind === 'tree') {
       const trunkFill = resolved ? resolved.fill : ink.trunk;
       const trunkTop = resolved ? (resolved.trunkTop ?? mix(trunkFill, 0xffffff, 0.25)) : ink.trunkTop;
@@ -348,7 +377,6 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
     }
     return;
   }
-  g.fillStyle(ink.shadow, 0.3); g.fillRoundedRect(o.x + 5, o.y + 8, o.w, o.h, 6);
   const fill = resolved ? resolved.fill : obstacleFill(o, ink);
   const outlineColor = resolved ? resolved.outline : ink.outline;
   g.fillStyle(outlineColor); g.fillRoundedRect(o.x - 2, o.y - 2, o.w + 4, o.h + 4, 6);

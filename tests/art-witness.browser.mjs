@@ -91,10 +91,8 @@ function createWitnessScene() {
           : col.key === 'ruin' ? { x: col.x, y: row.y - 10 }
           : col.key === 'rock' ? { x: col.x - 8, y: row.y - 9 }
           : { x: col.x - 4, y: row.y - 4 },
-        shadow: col.key === 'ruin' ? { x: col.x + 28, y: row.y + 15 }
-          : col.key === 'pipeV' ? { x: col.x + 11, y: row.y + 27 }
-          : col.key === 'rock' || col.key === 'tree' ? { x: col.x + 19, y: row.y + 18 }
-          : { x: col.x + 27, y: row.y + 12 },
+        // Centred ground shadows (#1695) reach ~5% of the half-width past each side: sample 1 unit past the east edge.
+        shadow: { x: col.x + ({ window: 24, pipeV: 10, rock: 22, tree: 22 }[col.key] ?? 26) + 1, y: row.y },
       };
     }
   }

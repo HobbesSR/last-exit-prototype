@@ -1,0 +1,164 @@
+// Paired captures for ground-sitting shadows (#1695 slice 1; 29.4 "Reviewing an art change").
+// Renders one controlled scene through the real arena renderer twice: with the client files of a reference
+// git ref (default forgejo/main) and with the working tree, and writes the pairs plus a contact sheet.
+//
+//   node tools/shadow-capture.mjs [--ref forgejo/main] [--out test-results/shadow-capture] [--alphas 0.22]
+//
+// The scene holds what the slice must show: isolated props on dark ground and on a bright sidewalk, a long
+// fence, an angled wall piece, a compound with doorways round a courtyard, a loot case beside a crate (a
+// static/dynamic overlap) and a ruin wall across the x = 512 tile seam. Each pair is taken at play and distant
+// zoom, with roofs covered and revealed. `--alphas` repeats the candidate at other shadow alphas.
+import { execFileSync } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { serveWithBrowser } from '../tests/helpers/browser.js';
+import { arena } from '../tests/helpers/arena.js';
+import { playerZoom } from '../shared/view.ts';
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
+const ref = option('ref', 'forgejo/main');
+const outDir = path.resolve(option('out', 'test-results/shadow-capture'));
+const alphas = option('alphas', '').split(',').filter(Boolean).map(Number);
+const palettes = option('palettes', 'signature,prototype').split(',');
+await mkdir(outDir, { recursive: true });
+
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
+const refCommit = git('rev-parse', '--short', ref), headCommit = git('rev-parse', '--short', 'HEAD');
+const dirty = git('status', '--porcelain', '--', 'public', 'shared').length > 0;
+// The client files that differ between the ref and the working tree; the "before" run serves the ref's copy.
+const changed = git('diff', '--name-only', ref, '--', 'public').split('\n').filter(f => f.endsWith('.js'));
+const refFile = file => { try { return execFileSync('git', ['show', `${ref}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return null; } };
+const before = new Map(changed.map(f => [`/${f.slice('public/'.length)}`, refFile(f)]).filter(([, body]) => body !== null));
+
+const VIEWPORT = { width: 1200, height: 800 };
+const PLAY = playerZoom(VIEWPORT.width, VIEWPORT.height);
+
+function scene() {
+  const obstacles = [], buildings = [];
+  // Isolated props: one row on dark ground, one on the bright sidewalk band.
+  const props = (y, tag) => {
+    obstacles.push({ id: `crate-${tag}`, kind: 'crate', color: 0, x: 100, y: y - 22, w: 44, h: 44 });
+    obstacles.push({ id: `rock-${tag}`, kind: 'rock', x: 230, y, r: 22 });
+    obstacles.push({ id: `tree-${tag}`, kind: 'tree', x: 330, y, r: 22 });
+    obstacles.push({ id: `hedge-${tag}`, kind: 'hedge', x: 400, y: y - 14, w: 52, h: 28 });
+    // Across the x = 512 tile seam.
+    obstacles.push({ id: `ruin-${tag}`, kind: 'ruin-wall', x: 486, y: y - 12, w: 52, h: 24 });
+    obstacles.push({ id: `pipe-${tag}`, kind: 'pipe', x: 580, y: y - 10, w: 52, h: 20 });
+  };
+  props(170, 'dark');
+  props(335, 'bright');
+  // A crate beside where the loot case sits, so the static and dynamic shadows overlap.
+  obstacles.push({ id: 'crate-overlap', kind: 'crate', color: 1, x: 680, y: 313, w: 44, h: 44 });
+  // A long fence and an angled wall piece.
+  for (let i = 0; i < 10; i++) obstacles.push({ id: `fence-${i}`, kind: 'fence', x: 60 + i * 40, y: 520, w: 40, h: 14 });
+  for (let i = 0; i < 4; i++) obstacles.push({ id: `fence-v${i}`, kind: 'fence', x: 46, y: 520 + i * 40, w: 14, h: 40 });
+  obstacles.push({ id: 'wall-angled', kind: 'building', x: 560, y: 580, points: [{ x: -60, y: 20 }, { x: 50, y: -40 }, { x: 65, y: -14 }, { x: -45, y: 46 }] });
+  // A compound: a north wing and two side wings round a courtyard open to the south, with doorways.
+  const wing = (id, x, y, w, h, doors) => {
+    buildings.push({ id, x, y, w, h });
+    const t = 18;
+    const side = (sx, sy, sw, sh, along, gap) => {
+      if (!gap) { obstacles.push({ id: `${id}-${sx}-${sy}`, kind: 'building', buildingId: id, x: sx, y: sy, w: sw, h: sh }); return; }
+      const [a, b] = gap;
+      if (along === 'x') {
+        obstacles.push({ id: `${id}-${sx}-${sy}-a`, kind: 'building', buildingId: id, x: sx, y: sy, w: a - sx, h: sh });
+        obstacles.push({ id: `${id}-${sx}-${sy}-b`, kind: 'building', buildingId: id, x: b, y: sy, w: sx + sw - b, h: sh });
+      } else {
+        obstacles.push({ id: `${id}-${sx}-${sy}-a`, kind: 'building', buildingId: id, x: sx, y: sy, w: sw, h: a - sy });
+        obstacles.push({ id: `${id}-${sx}-${sy}-b`, kind: 'building', buildingId: id, x: sx, y: b, w: sw, h: sy + sh - b });
+      }
+    };
+    side(x, y, w, t, 'x', doors.n); side(x, y + h - t, w, t, 'x', doors.s);
+    side(x, y, t, h, 'y', doors.w); side(x + w - t, y, t, h, 'y', doors.e);
+  };
+  wing('north', 760, 470, 560, 150, { s: [1010, 1070] });
+  wing('west', 760, 620, 160, 260, { e: [720, 780] });
+  wing('east', 1160, 620, 160, 260, { w: [720, 780] });
+  const { map } = arena({ cols: 8, rows: 6, obstacles, buildings,
+    appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }] } });
+  const players = [{ id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 }];
+  const bodies = [
+    { id: 'body-self', kind: 'actor', actorId: 'self', x: 1040, y: 1000, angle: 0, generation: 1, shape: { kind: 'circle', radius: 12 } },
+    { id: 'case', kind: 'prop', x: 752, y: 330, angle: 0.3, generation: 1, shape: { kind: 'box', hx: 22, hy: 13 }, owner: { kind: 'container', variant: 'gun-case', opened: false } },
+  ];
+  return { map, state: { tick: 1, players, gates: [], items: [], traps: [], projectiles: [], effects: [], bodies, tethers: [], hookFlights: [] } };
+}
+
+const VIEWS = [
+  { id: 'props', camera: { x: 380, y: 280, zoom: PLAY } },
+  { id: 'fence', camera: { x: 380, y: 560, zoom: PLAY } },
+  { id: 'compound-covered', camera: { x: 1040, y: 700, zoom: PLAY }, fog: true },
+  { id: 'compound-revealed', camera: { x: 1040, y: 700, zoom: PLAY } },
+  { id: 'distant', camera: { x: 768, y: 576, zoom: 0.62 } },
+];
+
+const { browser, base, close } = await serveWithBrowser({ profileSummary: false });
+const shots = [], pageErrors = [];
+try {
+  const data = scene();
+  for (const run of [{ label: 'before', files: before }, { label: 'after', files: null }, ...alphas.map(a => ({ label: `after-a${a}`, files: null, alpha: a }))]) {
+    const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+    page.on('pageerror', e => pageErrors.push(`${run.label}: ${e.message}`));
+    if (run.files) await page.route(url => run.files.has(new URL(url).pathname), route =>
+      route.fulfill({ contentType: 'text/javascript', body: run.files.get(new URL(route.request().url()).pathname) }));
+    await page.route('**/shadow-capture-fixture', route => route.fulfill({ contentType: 'text/html',
+      body: '<!doctype html><html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body></html>' }));
+    await page.goto(`${base}/shadow-capture-fixture`);
+    await page.evaluate(async ({ data, viewport, alpha }) => {
+      const { makeArenaScene } = await import('/arena-scene.js');
+      if (alpha !== undefined) { const { THEMES } = await import('/palette.js'); for (const theme of Object.values(THEMES)) theme.groundShadowAlpha = alpha; }
+      const { initCoreSight } = await import('/shared/sight-core.ts');
+      const f = window.capture = { ...data, palette: 'signature', fog: false, camera: { x: 0, y: 0, zoom: 1 }, scene: null };
+      const self = () => f.state.players[0];
+      f.game = new Phaser.Game({ type: Phaser.WEBGL, ...viewport, audio: { noAudio: true }, render: { preserveDrawingBuffer: true },
+        scene: makeArenaScene({ sight: await initCoreSight(), map: () => f.map, state: () => f.state, self, playerId: () => 'self',
+          palette: () => f.palette, directed: () => true, follow: self, replay: () => false, onFrame() {}, onReady(s) { f.scene = s; },
+          onFire() {}, frameAlpha: () => 0, aim: () => -1.57,
+          director: { frame: () => f.camera, step() {}, fog: () => f.fog, followId: () => 'self', viewer: () => f.fog ? self() : null,
+            setFollow() {}, pan() {}, zoomAt() {} } }) });
+    }, { data, viewport: VIEWPORT, alpha: run.alpha });
+    await page.waitForFunction(() => window.capture?.scene?.ready);
+    for (const palette of palettes) for (const view of VIEWS) {
+      await page.evaluate(async ({ palette, view }) => {
+        const f = window.capture, s = f.scene;
+        if (f.palette !== palette) { f.palette = palette; s.setArtOptions({ palette, lighting: true, wear: true }); }
+        f.camera = view.camera; f.fog = !!view.fog;
+        s.cutTo?.();
+        for (let i = 0; i < 30; i++) s.update(600, 50);
+        for (let guard = 0; guard < 60; guard++) {
+          s.update(600, 16);
+          if ([...s.tileCache.tiles.values()].every(t => t.empty || t.resolution > 0)) break;
+        }
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }, { palette, view });
+      const file = `${view.id}-${palette}-${run.label}.png`;
+      await page.screenshot({ path: path.join(outDir, file) });
+      shots.push({ view: view.id, palette, run: run.label, file });
+    }
+    await page.close();
+  }
+  // One contact sheet per palette: a row per view, a column per run, each capture at half size.
+  const runs = [...new Set(shots.map(s => s.run))];
+  const sheet = await browser.newPage({ viewport: { width: runs.length * 600 + 140, height: 400 }, deviceScaleFactor: 1 });
+  for (const palette of palettes) {
+    const cells = await Promise.all(VIEWS.map(async view => `<tr><th>${view.id}</th>${(await Promise.all(runs.map(async run =>
+      `<td><img width="600" src="data:image/png;base64,${(await readFile(path.join(outDir, `${view.id}-${palette}-${run}.png`))).toString('base64')}"><div>${run}</div></td>`))).join('')}</tr>`));
+    await sheet.setContent(`<body style="margin:0;font:13px sans-serif;background:#fff"><p style="margin:4px">${palette}: before ${ref} (${refCommit}), after ${headCommit}${dirty ? ' + working tree' : ''}</p><table>${cells.join('')}</table></body>`);
+    await sheet.screenshot({ path: path.join(outDir, `sheet-${palette}.png`), fullPage: true });
+  }
+} finally {
+  await close();
+}
+
+const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty, servedFromRef: [...before.keys()], viewport: VIEWPORT, deviceScaleFactor: 1,
+  playZoom: PLAY, views: VIEWS, palettes, lighting: true, wear: true, alphas };
+await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));
+const runs = [...new Set(shots.map(s => s.run))];
+const rows = palettes.flatMap(palette => VIEWS.map(view => `<tr><th>${view.id}<br>${palette}</th>${runs.map(run =>
+  `<td><img src="${view.id}-${palette}-${run}.png" width="600"><br>${run}</td>`).join('')}</tr>`)).join('\n');
+await writeFile(path.join(outDir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Shadow captures</title>
+<p>Before: ${ref} (${refCommit}). After: ${headCommit}${dirty ? ' + working tree' : ''}. Viewport ${VIEWPORT.width}×${VIEWPORT.height} @1x, lighting and wear on.</p>
+<table>${rows}</table>`);
+console.log(`${shots.length} captures in ${outDir}`);
+if (pageErrors.length) { console.error(pageErrors.join(' | ')); process.exitCode = 1; }
