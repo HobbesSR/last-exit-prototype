@@ -147,3 +147,37 @@ test('a run with no colliders draws at the skin\'s nominal thickness, and a skin
   assert.ok(Math.max(...ys) <= 5.5 + 1e-9 && Math.min(...ys) >= -5.5 - 1e-9, 'within the nominal 10 plus the posts');
   assert.ok(fills.every(p => !(Math.min(...p.map(q => q.x)) > 85 && Math.max(...p.map(q => q.x)) < 115)), 'the gap is plain');
 });
+
+test('a run claims only colliders tied to its solid stretches: a box in an opening or partway along is never claimed', () => {
+  const outline = { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], gaps: [{ at: 40, span: 20 }] };
+  const walls = [{ id: 'w1', x: 0, y: -5, w: 40, h: 10 }, { id: 'w2', x: 60, y: -5, w: 40, h: 10 }];
+  const inGap = { id: 'crate-gap', x: 45, y: -5, w: 10, h: 10 }, alongSolid = { id: 'crate-solid', x: 10, y: -3, w: 6, h: 6 };
+  const both = claimRunColliders(outline, [inGap, alongSolid, ...walls]);
+  assert.deepEqual([...both.claimed].map(o => o.id).sort(), ['w1', 'w2']);
+  assert.equal(both.thickness, 10, 'the walls set the thickness, not the crates listed first');
+  const loose = claimRunColliders(outline, [inGap, alongSolid]);
+  assert.equal(loose.claimed.size, 0); assert.equal(loose.thickness, null);
+  // A stretch built from two boxes end to end is claimed whole.
+  const halves = claimRunColliders(outline, [{ id: 'a', x: 0, y: -5, w: 20, h: 10 }, { id: 'b', x: 20, y: -5, w: 20, h: 10 }, walls[1]]);
+  assert.deepEqual([...halves.claimed].map(o => o.id).sort(), ['a', 'b', 'w2']);
+});
+
+test('a gap across a corner: the gate bends at the joint, each leg drawing only its slice, and no post stands in the opening', () => {
+  const outline = { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], gaps: [{ at: 80, span: 40 }], pieces: [{ name: 'gate', at: 80, span: 40 }] };
+  const points = calls => calls.filter((_, i) => i % 2 === 1 && ['fillPoints', 'strokePoints'].includes(calls[i - 1])).flatMap(([p]) => p);
+  for (const theme of ['depot', 'plain']) {
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordRun(cache, outline, readRunSkin(asset(`fence-${theme}`)), () => 0xffffff, 10);
+    assert.equal(cache.drawings.length, 6, 'three layers of two legs');
+    if (theme === 'depot') {
+      const first = points(cache.drawings[2]), second = points(cache.drawings[3]);
+      assert.ok(first.length && second.length, 'each leg draws its part of the gate');
+      assert.ok(first.every(p => p.x <= 100 + 1e-6), `leg 1's slice ends at the corner: max x ${Math.max(...first.map(p => p.x))}`);
+      assert.ok(second.every(p => p.y >= -1e-6), `leg 2's slice starts at the corner: min y ${Math.min(...second.map(p => p.y))}`);
+    }
+    // Posts stand at the gap's edges (80 along the first leg, 20 down the second), never at the corner inside it.
+    const posts = [4, 5].flatMap(i => cache.drawings[i].filter((_, j, a) => j % 2 === 1 && a[j - 1] === 'fillPoints').map(([p]) => ({ x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length })));
+    assert.ok(!posts.some(c => Math.hypot(c.x - 100, c.y) < 10), `${theme}: no post at the corner inside the opening`);
+    for (const [x, y] of [[80, 0], [100, 20]]) assert.ok(posts.some(c => Math.hypot(c.x - x, c.y - y) < 2), `${theme}: a post at the gap edge (${x}, ${y})`);
+  }
+});

@@ -16,10 +16,13 @@ const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return
 const inkscape = option('inkscape', 'C:\\Program Files\\Inkscape\\bin\\inkscape.com');
 const outDir = path.resolve('tests/fixtures/art/inkscape');
 
-/** Each edit: the asset, a name, and the Inkscape actions that make it. The test holds what each should change. */
+/** Each edit: the asset, a name, and the Inkscape actions that make it. The test holds what each should change.
+ *  Every catalog asset has at least one edit; the test fails when one has none. */
 export const EDITS = [
   { asset: 'charger-pad', edit: 'resave', actions: [] },
   { asset: 'case-closed', edit: 'raise-handle', actions: ['select-by-id:handle', 'transform-translate:0,-1'] },
+  { asset: 'case-starred-closed', edit: 'grow-star', actions: ['select-by-id:star', 'transform-scale:1.2'] },
+  { asset: 'case-open', edit: 'lower-lid', actions: ['select-by-id:lid', 'transform-translate:0,1'] },
   { asset: 'polygon-plain', edit: 'move-outline-band', actions: ['select-by-id:outline', 'transform-translate:0,1'] },
   { asset: 'fence-plain', edit: 'post-spacing', actions: ['select-by-id:post', 'object-set-attribute:data-spacing,100'] },
   { asset: 'fence-depot', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },

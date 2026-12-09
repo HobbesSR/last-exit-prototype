@@ -12,9 +12,11 @@ import { part, shapesOf, boundsOf, drawShapes } from './svg-art.js';
 // - `#pattern`: shapes repeated along each solid stretch and clipped to it. `#pattern-tile` (read, never drawn)
 //   is one repeat: its x and width.
 // - `#rail-over`: as `#rail`, drawn over the pattern (a top rail over mesh).
-// - `#post`: a picture centred on x = 0, placed at the run's ends, its corners, each gap's edges and between them
-//   at most `data-spacing` apart. `#joint` replaces it at corners and `#cap` at ends and gap edges, when present.
-// - `#piece-<name>`: a picture for a named piece (`gate`, `broken`), its x extent fitted to the piece's span. A
+// - `#post`: a picture centred on x = 0, placed where a solid stretch ends, at corners solid on both sides, at point
+//   pieces named `post` and between them at most `data-spacing` apart; a corner inside an opening gets none. `#joint`
+//   replaces it at corners and `#cap` where a stretch ends, when present.
+// - `#piece-<name>`: a picture for a named piece (`gate`, `broken`), its x extent fitted to the piece's span; across
+//   a corner each leg draws its own slice of it. A
 //   piece over a gap dresses the opening; `broken` over a solid stretch also removes the pattern under it. A skin
 //   without the piece draws the plain gap or stretch, so the opening reads the same (E2).
 
@@ -60,27 +62,72 @@ export function runLegs(points) {
 }
 
 /**
- * The run's own colliders among `obstacles`: unrotated boxes lying on a leg, centred across it and within its
- * length (E1: drawers normalise their inputs). The run drawer draws them; they keep their collision, sight and
- * shadow. Returns `{ claimed, thickness }`, with the thickness the colliders' across size, or null when none lie on it.
+ * The run's own colliders among `obstacles` (E1: drawers normalise their inputs). A collider is the run's when it is
+ * an unrotated box centred across a leg whose along extent is tied to that leg's solid stretches: each of its two
+ * ends meets a stretch's end (reaching up to half its thickness past it, as a corner's collider does) or another such
+ * box's end. A box that merely sits on the line, in an opening or partway along a stretch, is never claimed, and
+ * never sets the thickness. The run drawer draws the claimed boxes; they keep their collision, sight and shadow.
+ * Returns `{ claimed, thickness }`, with the thickness the colliders' across size, or null when none are claimed.
  */
 export function claimRunColliders(outline, obstacles) {
+  const plan = runPlan(outline);
   const claimed = new Set();
   let thickness = null;
-  for (const leg of runLegs(outline.points)) {
+  if (!plan) return { claimed, thickness };
+  for (const [i, leg] of plan.legs.entries()) {
     const horizontal = Math.abs(leg.u.y) < 1e-9, vertical = Math.abs(leg.u.x) < 1e-9;
     if (!horizontal && !vertical) continue;
+    // Along the leg in the leg's own direction, so a leg drawn right to left or bottom to top reads the same.
+    const along = (v0, v1) => { const a = (v0 - (horizontal ? leg.a.x : leg.a.y)) * (horizontal ? leg.u.x : leg.u.y), b = (v1 - (horizontal ? leg.a.x : leg.a.y)) * (horizontal ? leg.u.x : leg.u.y); return [Math.min(a, b), Math.max(a, b)]; };
+    const candidates = [];
     for (const o of obstacles) {
       if (o.points?.length || o.r || o.buildingId || o.kind === 'window' || !(o.w > 0 && o.h > 0)) continue;
       const across = horizontal ? o.h : o.w, centre = horizontal ? o.y + o.h / 2 : o.x + o.w / 2, line = horizontal ? leg.a.y : leg.a.x;
       if (Math.abs(centre - line) > 0.5) continue;
-      const lo = Math.min(horizontal ? leg.a.x : leg.a.y, horizontal ? leg.b.x : leg.b.y) - across, hi = Math.max(horizontal ? leg.a.x : leg.a.y, horizontal ? leg.b.x : leg.b.y) + across;
-      const s0 = horizontal ? o.x : o.y, s1 = s0 + (horizontal ? o.w : o.h);
-      if (s0 < lo - 0.5 || s1 > hi + 0.5) continue;
-      claimed.add(o); thickness ??= across;
+      const [s0, s1] = along(horizontal ? o.x : o.y, horizontal ? o.x + o.w : o.y + o.h);
+      // Within one solid stretch, reaching past its ends by at most half the thickness.
+      const slice = plan.slices[i].find(([a, b]) => s0 >= a - across / 2 - 0.5 && s1 <= b + across / 2 + 0.5);
+      if (slice) candidates.push({ o, s0, s1, across, slice });
     }
+    // Chains of boxes end to end from a stretch's start to its end; usually one box covers the whole stretch.
+    const meets = (v, c, end) => Math.abs(v - c.slice[end]) <= c.across / 2 + 0.5;
+    const tied = new Set();
+    const walk = (c, chain) => {
+      if (meets(c.s1, c, 1)) { for (const d of [...chain, c]) tied.add(d); return; }
+      for (const d of candidates) if (d.slice === c.slice && !chain.includes(d) && d !== c && Math.abs(d.s0 - c.s1) <= 0.5) walk(d, [...chain, c]);
+    };
+    for (const c of candidates) if (meets(c.s0, c, 0)) walk(c, []);
+    for (const c of tied) { thickness ??= c.across; if (Math.abs(c.across - thickness) <= 0.5) claimed.add(c.o); }
   }
   return { claimed, thickness };
+}
+
+/**
+ * One subdivision of a run's path, read by every layer: its legs, its solid stretches (whole-path, a closed loop's
+ * stretch across its start unwrapped past `total`), each leg's solid slices in its own distance, and the stops where
+ * posts stand: caps where a solid stretch ends, joints at corners solid on both sides, and point pieces. A corner
+ * inside an opening is no stop, so the opening stays clear.
+ */
+export function runPlan(outline) {
+  const legs = runLegs(outline.points);
+  if (!legs.length) return null;
+  const total = legs.at(-1).from + legs.at(-1).length;
+  const gaps = outline.gaps ?? [];
+  const closedLoop = Math.hypot(outline.points[0].x - outline.points.at(-1).x, outline.points[0].y - outline.points.at(-1).y) < 1e-6;
+  const wrap = d => closedLoop ? ((d % total) + total) % total : d;
+  const solidAt = d => { const w = wrap(d); return w >= -1e-6 && w <= total + 1e-6 && !gaps.some(g => w >= g.at - 1e-6 && w < g.at + g.span - 1e-6); };
+  let stretches = subtract(0, total, gaps);
+  const fullLoop = closedLoop && !gaps.length;
+  if (closedLoop && stretches.length > 1 && stretches[0][0] < 1e-6 && stretches.at(-1)[1] > total - 1e-6) {
+    const [first] = stretches; stretches = stretches.slice(1); stretches[stretches.length - 1] = [stretches.at(-1)[0], total + first[1]];
+  }
+  const slices = legs.map(leg => subtract(leg.from, leg.from + leg.length, gaps).map(([a, b]) => [a - leg.from, b - leg.from]));
+  const stops = new Map();
+  const stop = (d, kind) => { const w = wrap(d), key = Math.round(w * 1000); if (!stops.has(key) || kind === 'joint') stops.set(key, { d: w, kind }); };
+  if (!fullLoop) for (const [a, b] of stretches) { stop(a, 'cap'); stop(b, 'cap'); }
+  for (const [i, leg] of legs.entries()) if ((i > 0 || closedLoop) && solidAt(leg.from - 1e-3) && solidAt(leg.from + 1e-3)) stop(leg.from, 'joint');
+  for (const p of outline.pieces ?? []) if (!p.span && p.name === 'post' && solidAt(p.at)) stop(p.at, 'post');
+  return { legs, total, gaps, closedLoop, fullLoop, solidAt, stretches: fullLoop ? [[0, total]] : stretches, slices, stops };
 }
 
 /** Intervals of [a, b) not covered by any of `cuts` (each `{ at, span }`). */
@@ -129,12 +176,10 @@ function clipX(points, closed, lo, hi) {
  * only the legs that reach it; the record box is the leg padded by the skin's reach across and its posts' along (A7).
  */
 export function recordRun(cache, outline, skin, color, thickness = null) {
-  const legs = runLegs(outline.points);
-  if (!legs.length) return;
-  const k = (thickness ?? skin.thickness) / skin.thickness, total = legs.at(-1).from + legs.at(-1).length;
-  const gaps = outline.gaps ?? [];
-  const solidAt = d => !gaps.some(g => d >= g.at - 1e-6 && d < g.at + g.span - 1e-6);
-  const closedLoop = Math.hypot(outline.points[0].x - outline.points.at(-1).x, outline.points[0].y - outline.points.at(-1).y) < 1e-6;
+  const plan = runPlan(outline);
+  if (!plan) return;
+  const { legs, total, solidAt, closedLoop, slices, stretches, stops } = plan;
+  const k = (thickness ?? skin.thickness) / skin.thickness;
   const pieces = outline.pieces ?? [];
   // A piece over a gap dresses the opening; a `broken` piece over a solid stretch also clears its pattern.
   const cleared = pieces.filter(p => p.name === 'broken' && p.span && solidAt(p.at + p.span / 2) && skin.pieces.has('broken'));
@@ -151,14 +196,19 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
   const rails = layer(), pieceLayer = layer(), postLayer = layer();
   const legAt = d => legs.findIndex(l => d >= l.from - 1e-6 && d <= l.from + l.length + 1e-6);
   const draw = (recorders, index, items, map) => drawShapes(recorders[index], items.map(i => ({ ...i, map })), { color });
+  // Shapes clipped to x in [lo, hi]; a filled shape stays closed, a line becomes its pieces.
+  const clipped = (items, lo, hi) => items.flatMap(({ shape }) => {
+    const closed = !!shape.fill;
+    const subpaths = shape.subpaths.flatMap(sp => clipX(sp.points, sp.closed && closed, lo, hi).map(points => ({ points, closed: sp.closed && closed })));
+    return subpaths.length ? [{ shape: { ...shape, subpaths } }] : [];
+  });
 
-  // Rails and pattern over each leg's solid stretches.
+  // Rails and pattern over each leg's solid slices.
   legs.forEach((leg, i) => {
-    const solid = subtract(leg.from, leg.from + leg.length, gaps).map(([a, b]) => [a - leg.from, b - leg.from]);
-    for (const [a, b] of solid) {
-      // A rail's band runs the stretch; at a corner where both sides are solid it reaches across the joint.
-      const joinStart = a < 1e-6 && (i > 0 || closedLoop) && solidAt(leg.from - 1e-3 < 0 ? total - 1e-3 : leg.from - 1e-3);
-      const joinEnd = b > leg.length - 1e-6 && (i < legs.length - 1 || closedLoop) && solidAt((leg.from + leg.length + 1e-3) % total);
+    for (const [a, b] of slices[i]) {
+      // A rail's band runs the slice; at a corner solid on both sides it reaches across the joint.
+      const joinStart = a < 1e-6 && (i > 0 || closedLoop) && solidAt(leg.from - 1e-3);
+      const joinEnd = b > leg.length - 1e-6 && (i < legs.length - 1 || closedLoop) && solidAt(leg.from + leg.length + 1e-3);
       const half = (thickness ?? skin.thickness) / 2;
       const r0 = a - (joinStart ? half : 0), r1 = b + (joinEnd ? half : 0);
       const railsOf = list => { for (const item of list) {
@@ -173,10 +223,9 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
       const cuts = cleared.map(p => ({ at: p.at - leg.from, span: p.span }));
       for (const [p0, p1] of skin.pattern ? subtract(a, b, cuts) : []) {
         const shapes = [];
-        for (let t = p0 - ((p0 % skin.pattern.w) + skin.pattern.w) % skin.pattern.w; t < p1; t += skin.pattern.w) for (const { shape } of skin.pattern.items) {
-          const moved = shape.subpaths.map(s => ({ closed: s.closed, points: s.points.map(q => ({ x: q.x - skin.pattern.x + t, y: q.y })) }));
-          const subpaths = moved.flatMap(s => clipX(s.points, s.closed && !!shape.fill, p0, p1).map(points => ({ points, closed: s.closed && !!shape.fill })));
-          if (subpaths.length) shapes.push({ shape: { ...shape, subpaths } });
+        for (let t = p0 - ((p0 % skin.pattern.w) + skin.pattern.w) % skin.pattern.w; t < p1; t += skin.pattern.w) {
+          const moved = skin.pattern.items.map(({ shape }) => ({ shape: { ...shape, subpaths: shape.subpaths.map(sp => ({ closed: sp.closed, points: sp.points.map(q => ({ x: q.x - skin.pattern.x + t, y: q.y })) })) } }));
+          shapes.push(...clipped(moved, p0, p1));
         }
         draw(rails, i, shapes, place(leg, 0));
       }
@@ -184,39 +233,36 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
     }
   });
 
-  // Named pieces, fitted to their spans, split where a span turns a corner.
+  // Named pieces, fitted to their spans. Where a span turns a corner each leg draws only its own slice of the
+  // picture, clipped in the picture's x, so the picture bends at the joint and stays inside each leg's record.
   for (const piece of pieces) {
     const art = skin.pieces.get(piece.name);
     if (!art || !piece.span) continue;
     for (const [i, leg] of legs.entries()) {
       const s0 = Math.max(piece.at, leg.from) - leg.from, s1 = Math.min(piece.at + piece.span, leg.from + leg.length) - leg.from;
       if (s1 - s0 < 1e-6) continue;
-      // The part of the picture this leg holds, in the picture's own x.
       const f0 = art.x0 + (s0 + leg.from - piece.at) / piece.span * (art.x1 - art.x0), f1 = art.x0 + (s1 + leg.from - piece.at) / piece.span * (art.x1 - art.x0);
-      draw(pieceLayer, i, art.items, stretchTo(leg, s0, s1, f0, f1));
+      const whole = s0 + leg.from <= piece.at + 1e-6 && s1 + leg.from >= piece.at + piece.span - 1e-6;
+      draw(pieceLayer, i, whole ? art.items : clipped(art.items, f0, f1), stretchTo(leg, s0, s1, f0, f1));
     }
   }
 
-  // Posts: ends, corners, gap edges, point pieces, then evenly between them at most `spacing` apart.
+  // Posts: the plan's stops, then evenly between consecutive stops along each solid stretch, at most `spacing` apart.
   if (!skin.post) return;
-  const stops = new Map();
-  const stop = (d, kind) => { const key = Math.round(d * 1000); if (!stops.has(key) || kind === 'joint') stops.set(key, { d, kind }); };
-  if (solidAt(0) || closedLoop) stop(0, closedLoop ? 'joint' : 'cap');
-  if (!closedLoop) stop(total, 'cap');
-  for (const leg of legs.slice(1)) stop(leg.from, 'joint');
-  for (const g of gaps) { stop(g.at, 'cap'); stop(g.at + g.span, 'cap'); }
-  for (const p of pieces) if (!p.span && p.name === 'post') stop(p.at, 'post');
-  // A closed loop's last stretch runs back to its start, so spacing counts to the full length.
-  const fixed = [...stops.values(), ...(closedLoop ? [{ d: total }] : [])].sort((a, b) => a.d - b.d);
-  for (let j = 0; j + 1 < fixed.length; j++) {
-    const a = fixed[j].d, b = fixed[j + 1].d;
-    if (!solidAt((a + b) / 2)) continue;
-    const n = Math.ceil((b - a) / skin.spacing - 1e-6);
-    for (let m = 1; m < n; m++) stop(a + (b - a) * m / n, 'post');
+  const all = new Map(stops);
+  const add = (d, kind) => { const w = closedLoop ? d % total : d, key = Math.round(w * 1000); if (!all.has(key)) all.set(key, { d: w, kind }); };
+  for (const [a, b] of stretches) {
+    // Stops on this stretch, in its own (unwrapped) distance; a full loop runs back to its start.
+    const on = [...stops.values()].map(({ d }) => (closedLoop && d < a - 1e-6 ? d + total : d)).filter(d => d >= a - 1e-6 && d <= b + 1e-6);
+    const marks = [...new Set([a, ...on, b].map(d => Math.round(d * 1000)))].map(d => d / 1000).sort((x, y) => x - y);
+    for (let j = 0; j + 1 < marks.length; j++) {
+      const m0 = marks[j], m1 = marks[j + 1], n = Math.ceil((m1 - m0) / skin.spacing - 1e-6);
+      for (let m = 1; m < n; m++) add(m0 + (m1 - m0) * m / n, 'post');
+    }
   }
-  for (const { d, kind } of [...stops.values()].sort((a, b) => a.d - b.d)) {
+  for (const { d, kind } of [...all.values()].sort((a, b) => a.d - b.d)) {
     const items = (kind === 'joint' ? skin.joint : kind === 'cap' ? skin.cap : null) ?? skin.post;
     const i = Math.max(0, legAt(Math.min(d, total - 1e-6)));
-    draw(postLayer, i, items, place(legs[i], d % (total + 1e-9) - legs[i].from));
+    draw(postLayer, i, items, place(legs[i], d - legs[i].from));
   }
 }

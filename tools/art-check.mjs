@@ -2,14 +2,17 @@
 //
 //   node tools/art-check.mjs <file.svg> [--against public/assets/art/<asset>.svg]
 //
-// It lists the compiler's errors and any painted shape without a role, then each schema it recognises: Point
+// It lists the compiler's errors, any painted shape without a role and any role the resolver does not know (a
+// misspelling, drawn in the fallback colour), then each schema it recognises: Point
 // (#footprint), Polygon (#fill and #edge) or Run (#gauge). With --against it prints the source's reading beside it.
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
-const { compileSvgArt, part, boundsOf, nodesOf, unroledShapes } = await import('../public/svg-art.js');
+const { compileSvgArt, part, boundsOf, nodesOf, unroledShapes, rolesOf } = await import('../public/svg-art.js');
+const { artRoleKnown } = await import('../public/appearance.js');
+const { themeColors, THEMES } = await import('../public/palette.js');
 const { readPolygonSkin } = await import('../public/polygon-drawer.js');
 const { readRunSkin } = await import('../public/run-drawer.js');
 
@@ -21,7 +24,9 @@ if (!file) { console.error('usage: node tools/art-check.mjs <file.svg> [--agains
 const round = v => typeof v === 'number' ? +v.toFixed(3) : v;
 function reading(path) {
   const { art, errors } = compileSvgArt(readFileSync(path, 'utf8'), path);
-  const out = { errors, unroled: art ? unroledShapes(art.root) : [] };
+  // A role the resolver does not know in some theme would draw in the fallback colour there: a misspelling.
+  const unknown = art ? [...rolesOf(art.root)].filter(role => Object.keys(THEMES).some(theme => !artRoleKnown(role, themeColors(theme)))) : [];
+  const out = { errors, unroled: art ? unroledShapes(art.root) : [], unknownRoles: unknown };
   if (!art) return out;
   out.ids = [...nodesOf(art.root)].filter(n => n.id).map(n => `${n.id}${Object.keys(n.data).length ? ' ' + JSON.stringify(n.data) : ''}`);
   if (part(art, 'footprint')) out.point = { footprint: Object.fromEntries(Object.entries(boundsOf(part(art, 'footprint'))).map(([k, v]) => [k, round(v)])) };
@@ -41,4 +46,4 @@ function reading(path) {
 
 const result = { file: reading(file), ...(against ? { against: reading(against) } : {}) };
 console.log(JSON.stringify(result, null, 2));
-process.exitCode = result.file.errors.length || result.file.unroled.length ? 1 : 0;
+process.exitCode = result.file.errors.length || result.file.unroled.length || result.file.unknownRoles.length ? 1 : 0;

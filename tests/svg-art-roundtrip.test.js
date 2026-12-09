@@ -12,6 +12,7 @@ const { compileSvgArt, compileSvg, part, boundsOf, nodesOf, unroledShapes } = aw
 const { readPolygonSkin } = await import('../public/polygon-drawer.js');
 const { readRunSkin } = await import('../public/run-drawer.js');
 const { fitPoint } = await import('../public/point-drawer.js');
+const { ART_ASSETS } = await import('../public/art-catalog.js');
 
 const dir = new URL('./fixtures/art/inkscape/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('manifest.json', dir), 'utf8'));
@@ -19,6 +20,12 @@ const source = asset => compileSvg(readFileSync(new URL(`../public/assets/art/${
 const exported = (asset, edit, kind) => compileSvgArt(readFileSync(new URL(`${asset}--${edit}--${kind}.svg`, dir), 'utf8'), `${asset}--${edit}--${kind}.svg`);
 const near = (a, b, e = 1e-3) => Math.abs(a - b) < e;
 const sameBox = (a, b, e = 1e-3) => near(a.x, b.x, e) && near(a.y, b.y, e) && near(a.w, b.w, e) && near(a.h, b.h, e);
+
+test('every catalog asset has an editor round trip, and every edit has an expectation', () => {
+  const edited = new Set(manifest.edits.map(e => e.asset));
+  assert.deepEqual(Object.keys(ART_ASSETS).filter(id => !edited.has(id)), [], 'assets with no edit in tools/inkscape-roundtrip.mjs');
+  assert.deepEqual(manifest.edits.map(e => `${e.asset}/${e.edit}`).filter(k => !EXPECT[k]), [], 'edits with no expectation');
+});
 
 /** What each edit should change; everything else must read as the source does. */
 const EXPECT = {
@@ -29,6 +36,15 @@ const EXPECT = {
   'case-closed/raise-handle': art => {
     assert.ok(near(boundsOf(part(art, 'handle')).y, -15), 'the handle moved up one unit');
     assert.equal(part(art, 'handle').data.fit, 'pin-n', 'its fit rule survives');
+  },
+  'case-starred-closed/grow-star': (art, src) => {
+    const a = boundsOf(part(art, 'star')), b = boundsOf(part(src, 'star'));
+    assert.ok(near(a.w, b.w * 1.2, 0.01) && near(a.h, b.h * 1.2, 0.01), `the star grew 1.2: ${a.w} vs ${b.w}`);
+    assert.equal(part(art, 'star').data.fit, 'pin', 'its fit rule survives');
+  },
+  'case-open/lower-lid': (art, src) => {
+    assert.ok(near(boundsOf(part(art, 'lid')).y, boundsOf(part(src, 'lid')).y + 1), 'the lid moved down one unit');
+    assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint'))), 'the footprint stays');
   },
   'polygon-plain/move-outline-band': art => {
     const band = readPolygonSkin(art).bands.find(b => b.id === 'outline');

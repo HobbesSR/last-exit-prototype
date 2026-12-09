@@ -23,6 +23,30 @@
       ]
     },
     {
+      "asset": "case-starred-closed",
+      "edit": "grow-star",
+      "actions": [
+        "select-by-id:star",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "case-starred-closed--grow-star--inkscape.svg",
+        "case-starred-closed--grow-star--plain.svg"
+      ]
+    },
+    {
+      "asset": "case-open",
+      "edit": "lower-lid",
+      "actions": [
+        "select-by-id:lid",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "case-open--lower-lid--inkscape.svg",
+        "case-open--lower-lid--plain.svg"
+      ]
+    },
+    {
       "asset": "polygon-plain",
       "edit": "move-outline-band",
       "actions": [
