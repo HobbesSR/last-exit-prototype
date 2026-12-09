@@ -44,9 +44,10 @@ const dirty = git('status', '--porcelain', '--', 'public', 'shared').length > 0;
 // (SVG) and data (JSON) count too: a ref's code reading the working tree's art is neither before nor after.
 const SERVED_TYPES = { '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const typeOf = file => SERVED_TYPES[file.slice(file.lastIndexOf('.'))];
-const changed = git('diff', '--name-only', refCommit, '--', 'public').split('\n').filter(f => typeOf(f));
-const refFile = file => { try { return execFileSync('git', ['show', `${refCommit}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return null; } };
-const before = new Map(changed.map(f => [`/${f.slice('public/'.length)}`, refFile(f)]).filter(([, body]) => body !== null));
+const changed = git('diff', '--name-status', '--no-renames', refCommit, '--', 'public').split('\n')
+  .map(line => line.split('\t')).filter(([, file]) => file && typeOf(file));
+const refFile = file => execFileSync('git', ['show', `${refCommit}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+const before = new Map(changed.map(([status, file]) => [`/${file.slice('public/'.length)}`, status === 'A' ? null : refFile(file)]));
 
 // Source patches for comparison runs, applied to the working tree's served file. A patch that no longer applies fails.
 const VARIANTS = {
@@ -171,8 +172,11 @@ try {
   for (const run of runs) {
     const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
     page.on('pageerror', e => pageErrors.push(`${run.label}: ${e.message}`));
-    if (run.files) await page.route(url => run.files.has(new URL(url).pathname), route =>
-      route.fulfill({ contentType: typeOf(new URL(route.request().url()).pathname), body: run.files.get(new URL(route.request().url()).pathname) }));
+    if (run.files) await page.route(url => run.files.has(new URL(url).pathname), route => {
+      const pathname = new URL(route.request().url()).pathname;
+      const body = run.files.get(pathname);
+      return body === null ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: typeOf(pathname), body });
+    });
     await page.route('**/shadow-capture-fixture', route => route.fulfill({ contentType: 'text/html',
       body: '<!doctype html><html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body></html>' }));
     await page.goto(`${base}/shadow-capture-fixture`);
@@ -246,7 +250,8 @@ try {
   await close();
 }
 
-const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty, servedFromRef: [...before.keys()], viewport: VIEWPORT, deviceScaleFactor: 1,
+const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty,
+  servedFromRef: [...before].filter(([, body]) => body !== null).map(([file]) => file), viewport: VIEWPORT, deviceScaleFactor: 1,
   playZoom: PLAY, polygonReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
   minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
 function runsForMeta() { return [...new Set(shots.map(s => s.run))].map(run => `minimap-${run}.png`); }
