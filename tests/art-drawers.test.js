@@ -181,3 +181,20 @@ test('a gap across a corner: the gate bends at the joint, each leg drawing only 
     for (const [x, y] of [[80, 0], [100, 20]]) assert.ok(posts.some(c => Math.hypot(c.x - x, c.y - y) < 2), `${theme}: a post at the gap edge (${x}, ${y})`);
   }
 });
+
+test('a competing box on a short stretch never displaces the wall, whichever is listed first; an exact rival claims neither', () => {
+  const outline = { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 20, y: 0 }] };
+  const wall = { id: 'wall', kind: 'ruin-wall', x: 0, y: -5, w: 20, h: 10 };
+  const crate = { id: 'crate', kind: 'crate', x: 2, y: -10, w: 16, h: 20 };
+  for (const obstacles of [[crate, wall], [wall, crate]]) {
+    const { claimed, thickness } = claimRunColliders(outline, obstacles);
+    assert.deepEqual([...claimed].map(o => o.id), ['wall'], `order ${obstacles.map(o => o.id)}`);
+    assert.equal(thickness, 10);
+  }
+  // A box covering exactly the same stretch is a rival: neither is claimed, so neither loses its drawing.
+  const twin = { id: 'twin', kind: 'crate', x: 0, y: -10, w: 20, h: 20 };
+  for (const obstacles of [[twin, wall], [wall, twin]]) {
+    const { claimed, thickness } = claimRunColliders(outline, obstacles);
+    assert.equal(claimed.size, 0, `order ${obstacles.map(o => o.id)}`); assert.equal(thickness, null);
+  }
+});

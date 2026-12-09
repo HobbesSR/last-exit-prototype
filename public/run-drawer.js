@@ -64,9 +64,11 @@ export function runLegs(points) {
 /**
  * The run's own colliders among `obstacles` (E1: drawers normalise their inputs). A collider is the run's when it is
  * an unrotated box centred across a leg whose along extent is tied to that leg's solid stretches: each of its two
- * ends meets a stretch's end (reaching up to half its thickness past it, as a corner's collider does) or another such
- * box's end. A box that merely sits on the line, in an opening or partway along a stretch, is never claimed, and
- * never sets the thickness. The run drawer draws the claimed boxes; they keep their collision, sight and shadow.
+ * ends meets a stretch's end exactly (or, at a corner solid on both sides, reaches up to half its thickness past it,
+ * as a corner's collider does), or another such box's end. A box that merely sits on the line, in an opening or
+ * partway along a stretch, is never claimed, and never sets the thickness. When two boxes tie to the same stretch,
+ * or the tied boxes disagree on thickness, nothing ambiguous is claimed: those obstacles keep their own drawing, and
+ * the answer never depends on obstacle order. The run drawer draws the claimed boxes; they keep their collision, sight and shadow.
  * Returns `{ claimed, thickness }`, with the thickness the colliders' across size, or null when none are claimed.
  */
 export function claimRunColliders(outline, obstacles) {
@@ -74,6 +76,7 @@ export function claimRunColliders(outline, obstacles) {
   const claimed = new Set();
   let thickness = null;
   if (!plan) return { claimed, thickness };
+  const found = [];
   for (const [i, leg] of plan.legs.entries()) {
     const horizontal = Math.abs(leg.u.y) < 1e-9, vertical = Math.abs(leg.u.x) < 1e-9;
     if (!horizontal && !vertical) continue;
@@ -89,15 +92,33 @@ export function claimRunColliders(outline, obstacles) {
       const slice = plan.slices[i].find(([a, b]) => s0 >= a - across / 2 - 0.5 && s1 <= b + across / 2 + 0.5);
       if (slice) candidates.push({ o, s0, s1, across, slice });
     }
+    // A box meets a stretch's end exactly, or reaches past it by up to half its thickness where the end is a corner
+    // solid on both sides (a corner's box covers the joint). It never stops short.
+    const corner = (slice, end) => end === 0
+      ? slice[0] < 1e-6 && (i > 0 || plan.closedLoop) && plan.solidAt(leg.from - 1e-3)
+      : slice[1] > leg.length - 1e-6 && (i < plan.legs.length - 1 || plan.closedLoop) && plan.solidAt(leg.from + leg.length + 1e-3);
+    const meets = (c, end) => {
+      const over = end === 0 ? c.slice[0] - c.s0 : c.s1 - c.slice[1];
+      return over >= -0.5 && over <= (corner(c.slice, end) ? c.across / 2 : 0) + 0.5;
+    };
     // Chains of boxes end to end from a stretch's start to its end; usually one box covers the whole stretch.
-    const meets = (v, c, end) => Math.abs(v - c.slice[end]) <= c.across / 2 + 0.5;
     const tied = new Set();
     const walk = (c, chain) => {
-      if (meets(c.s1, c, 1)) { for (const d of [...chain, c]) tied.add(d); return; }
+      if (meets(c, 1)) { for (const d of [...chain, c]) tied.add(d); return; }
       for (const d of candidates) if (d.slice === c.slice && !chain.includes(d) && d !== c && Math.abs(d.s0 - c.s1) <= 0.5) walk(d, [...chain, c]);
     };
-    for (const c of candidates) if (meets(c.s0, c, 0)) walk(c, []);
-    for (const c of tied) { thickness ??= c.across; if (Math.abs(c.across - thickness) <= 0.5) claimed.add(c.o); }
+    for (const c of candidates) if (meets(c, 0)) walk(c, []);
+    // Two tied boxes overlapping along one stretch is ambiguous: which is the fence? Claim neither, so both keep
+    // their own drawing. The answer never depends on the order obstacles are listed in.
+    for (const c of tied) {
+      const rival = [...tied].some(d => d !== c && d.slice === c.slice && Math.min(c.s1, d.s1) - Math.max(c.s0, d.s0) > 0.5);
+      if (!rival) found.push(c);
+    }
+  }
+  // The claimed boxes must agree on one thickness; if they do not, the run claims none and draws at its nominal.
+  if (found.length && found.every(c => Math.abs(c.across - found[0].across) <= 0.5)) {
+    thickness = found[0].across;
+    for (const c of found) claimed.add(c.o);
   }
   return { claimed, thickness };
 }
