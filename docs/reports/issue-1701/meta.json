@@ -1,0 +1,757 @@
+{
+  "ref": "forgejo/main",
+  "refCommit": "08fefc2a95ab1aa612f124fa44fc2fe796df5aea",
+  "headCommit": "7d0e7d05181ec9ddf72adbd6dc5c3cfc1f7779ca",
+  "dirtyWorkingTree": false,
+  "servedFromRef": [
+    "/appearance.js",
+    "/art-catalog.js",
+    "/assets/art/fence-plain.svg",
+    "/assets/art/params.json",
+    "/ground-shadow.js",
+    "/run-drawer.js",
+    "/static-drawing.js",
+    "/shared/appearance-names.ts"
+  ],
+  "viewport": {
+    "width": 1200,
+    "height": 800
+  },
+  "deviceScaleFactor": 1,
+  "playZoom": 1.12,
+  "polygonReview": false,
+  "runReview": true,
+  "views": [
+    {
+      "id": "run-depot",
+      "camera": {
+        "x": 300,
+        "y": 1360,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "run-plain",
+      "camera": {
+        "x": 780,
+        "y": 1360,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "run-depot-corner",
+      "camera": {
+        "x": 420,
+        "y": 1240,
+        "zoom": 2.24
+      }
+    },
+    {
+      "id": "run-plain-corner",
+      "camera": {
+        "x": 900,
+        "y": 1240,
+        "zoom": 2.24
+      }
+    },
+    {
+      "id": "run-depot-gate",
+      "camera": {
+        "x": 340,
+        "y": 1520,
+        "zoom": 2.24
+      }
+    },
+    {
+      "id": "run-plain-gate",
+      "camera": {
+        "x": 820,
+        "y": 1520,
+        "zoom": 2.24
+      }
+    },
+    {
+      "id": "run-depot-broken",
+      "camera": {
+        "x": 300,
+        "y": 1200,
+        "zoom": 2.24
+      }
+    },
+    {
+      "id": "run-plain-broken",
+      "camera": {
+        "x": 780,
+        "y": 1200,
+        "zoom": 2.24
+      }
+    },
+    {
+      "id": "run-families",
+      "camera": {
+        "x": 500,
+        "y": 1765,
+        "zoom": 2.24
+      }
+    }
+  ],
+  "palettes": [
+    "signature",
+    "prototype"
+  ],
+  "lighting": true,
+  "wear": true,
+  "alphas": [],
+  "variants": [],
+  "minimaps": [],
+  "roofs": {
+    "run-depot-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-corner-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-corner-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-gate-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-gate-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-broken-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-broken-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-families-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-corner-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-corner-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-gate-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-gate-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-broken-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-broken-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-families-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-corner-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-corner-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-gate-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-gate-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-broken-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-broken-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-families-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-corner-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-corner-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-gate-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-gate-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-depot-broken-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-plain-broken-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-families-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    }
+  }
+}
