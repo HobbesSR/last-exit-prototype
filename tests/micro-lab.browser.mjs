@@ -629,6 +629,40 @@ try {
     await page.waitForFunction(id => window.microLabDebug().authored?.reference.brief.id === id, refData.brief.id);
     assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, refData, `${name} reference survives reimport losslessly`);
 
+    if (name === 'depot-lot') {
+      // Shortening a dressed polygon must not strand its piece past the new perimeter: the vertex
+      // delete and the vertex drag are refused, and what saves still opens (review 1472).
+      const { view: lotView } = await page.evaluate(() => window.microLabDebug());
+      const lotBox = await page.locator('#preview').boundingBox();
+      const screen = ({ x, y }) => [
+        lotBox.x + (lotView.offset.x + x * lotView.scale) * lotBox.width / lotView.width,
+        lotBox.y + (lotView.offset.y + y * lotView.scale) * lotBox.height / lotView.height,
+      ];
+      const shed = () => page.evaluate(() => window.microLabDebug().authored.reference.polygons[0]);
+      await page.mouse.click(...screen({ x: 420, y: 280 }));
+      assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.selectedIds, ['storage-shed']);
+      await page.getByLabel('Piece 1 at', { exact: true }).fill('350');
+      await page.getByLabel('Piece 1 at', { exact: true }).press('Enter');
+      await page.waitForFunction(() => window.microLabDebug().authored.reference.polygons[0].pieces[0].at === 350);
+      const dressed = await shed();
+      await page.mouse.click(...screen({ x: 480, y: 320 }), { button: 'right' });
+      await page.getByRole('menuitem', { name: 'Delete vertex' }).click();
+      assert.match(await page.locator('#status').textContent(), /Edit refused\. Polygon\[0\] piece 0/);
+      assert.deepEqual(await shed(), dressed, 'deleting the vertex is refused and the shed keeps its outline');
+      await page.mouse.move(...screen({ x: 480, y: 320 }));
+      await page.mouse.down();
+      await page.mouse.move(...screen({ x: 440, y: 320 }), { steps: 4 });
+      await page.mouse.up();
+      assert.match(await page.locator('#status').textContent(), /Edit refused\. Polygon\[0\] piece 0/);
+      assert.deepEqual(await shed(), dressed, 'the shortening drag is refused too');
+      const savedLot = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Save JSON' }).click();
+      const savedDoc = JSON.parse(await readFile(await (await savedLot).path(), 'utf8'));
+      await page.locator('#import').setInputFiles({ name: 'dressed-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(savedDoc)) });
+      await page.waitForFunction(() => window.microLabDebug().authored?.reference.polygons[0]?.pieces[0].at === 350);
+      assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, savedDoc, 'what the editor saves, it opens');
+    }
+
     await page.screenshot({ path: `test-results/micro-lab-authored-${name}.png` });
   }
 

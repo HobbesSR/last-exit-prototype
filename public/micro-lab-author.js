@@ -2,10 +2,11 @@ import { PLACEABLES, buildPlaceable } from '/map/micro/placeables/index.ts';
 import { demandShapes, placeableErrors } from '/map/micro/placeables/placeable.ts';
 import {
   AUTHORED_OBSTACLE_KINDS,
+  authoredReferenceErrors,
   compileAuthoredReference,
   rotatePlaceableParams,
 } from '/map/micro/authored-reference.ts';
-import { authoredRunErrors, outlineLength, pieceErrors, runLength } from '/map/micro/authored-run.ts';
+import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
 import { lootFootprint, rotateRegionElement } from './region-editor-objects.js';
@@ -274,12 +275,23 @@ export function createAuthorController(host) {
     return true;
   }
 
+  /**
+   * Every committed edit must leave a document the importer accepts, so Save never writes JSON that
+   * Open refuses: a vertex edit that strands a polygon's piece past its new perimeter is refused like
+   * any other bad edit (review 1472).
+   */
+  function assertSaveable() {
+    const errors = authoredReferenceErrors(reference);
+    if (errors.length) throw new Error(errors.join(' '));
+  }
+
   function edit(mutate, message) {
     if (dragAction) return false;
     const before = snapshot();
     let compiled, state;
     try {
       mutate();
+      assertSaveable();
       compiled = compileAuthoredReference(reference);
       state = host.prepareCompiled(compiled);
     } catch (error) {
@@ -551,9 +563,6 @@ export function createAuthorController(host) {
       const entry = entries().find(candidate => candidate.id === id);
       if (!entry) throw new Error('That item is gone.');
       change(entry.item);
-      const errors = entry.kind === 'run' ? authoredRunErrors(entry.item, id, AUTHORED_OBSTACLE_KINDS)
-        : pieceErrors(entry.item.pieces, id, outlineLength(entry.item.points, true));
-      if (errors.length) throw new Error(errors.join(' '));
     }, message);
   }
 
@@ -1309,6 +1318,15 @@ export function createAuthorController(host) {
       if (!items.some(({ entry, original }) => JSON.stringify(original) !== JSON.stringify(entry.item))) return;
       if (cancelled) {
         reference = before.reference;
+        host.draw();
+        return;
+      }
+      try {
+        assertSaveable();
+      } catch (error) {
+        ({ reference, selectedIds } = before);
+        syncInspector();
+        host.setStatus(`Edit refused. ${error.message}`);
         host.draw();
         return;
       }
