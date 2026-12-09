@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 60 20" width="60" height="20">
+  <!-- A masonry body with the ruin edge along both sides. -->
+  <rect id="gauge" x="0" y="-5" width="40" height="10" fill="none"/>
+  <g id="run">
+    <rect data-role="surface" x="0" y="-5" width="40" height="10" fill="#77716a"/>
+    <line data-stroke-role="surface.accent" x1="0" y1="-4" x2="40" y2="-4" stroke="#4c4742" stroke-width="2"/>
+    <line data-stroke-role="surface.accent" x1="0" y1="4" x2="40" y2="4" stroke="#4c4742" stroke-width="2"/>
+  </g>
+  <g id="cap"><line data-stroke-role="surface.accent" x1="0" y1="-4" x2="0" y2="4" stroke="#4c4742" stroke-width="2"/></g>
+</svg>

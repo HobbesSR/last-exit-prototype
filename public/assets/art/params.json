@@ -131,6 +131,38 @@
         }
       }
     },
+    "run-pipe": {
+      "svg": "/assets/art/run-pipe.svg",
+      "params": {
+        "run": {
+          "thickness": 10
+        }
+      }
+    },
+    "run-hedge": {
+      "svg": "/assets/art/run-hedge.svg",
+      "params": {
+        "run": {
+          "thickness": 10
+        }
+      }
+    },
+    "run-ruin": {
+      "svg": "/assets/art/run-ruin.svg",
+      "params": {
+        "run": {
+          "thickness": 10
+        }
+      }
+    },
+    "run-trim": {
+      "svg": "/assets/art/run-trim.svg",
+      "params": {
+        "run": {
+          "thickness": 2
+        }
+      }
+    },
     "gate-door-closed": {
       "svg": "/assets/art/gate-door-closed.svg",
       "params": {
@@ -462,6 +494,38 @@
         "thickness": 10,
         "pattern-over.repeat": 14,
         "spacing": 120
+      }
+    },
+    "run.pipe": {
+      "asset": "run-pipe",
+      "drawer": "run",
+      "overrides": {},
+      "params": {
+        "thickness": 10
+      }
+    },
+    "run.hedge": {
+      "asset": "run-hedge",
+      "drawer": "run",
+      "overrides": {},
+      "params": {
+        "thickness": 10
+      }
+    },
+    "run.ruin": {
+      "asset": "run-ruin",
+      "drawer": "run",
+      "overrides": {},
+      "params": {
+        "thickness": 10
+      }
+    },
+    "run.trim": {
+      "asset": "run-trim",
+      "drawer": "run",
+      "overrides": {},
+      "params": {
+        "thickness": 2
       }
     }
   }

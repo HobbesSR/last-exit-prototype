@@ -2,8 +2,9 @@
 // Renders one controlled scene through the real arena renderer twice: with the client files of a reference
 // commit and with HEAD's, and writes the gameplay-scale pairs, one contact sheet per palette and `meta.json`.
 //
-//   node tools/shadow-capture.mjs --ref <commit> [--out test-results/shadow-capture] [--alphas 0.12,0.32] [--variants walls] [--polygon-review]
+//   node tools/shadow-capture.mjs --ref <commit> [--out test-results/shadow-capture] [--alphas 0.12,0.32] [--variants walls] [--polygon-review] [--run-review]
 // --polygon-review selects material, seam and fogged void views and also captures the minimap.
+// --run-review selects matched views of the same authored run in both skins.
 //
 // The scene holds what the slice must show: isolated props on dark ground and on a bright sidewalk, a long
 // fence, an angled wall piece, a compound with doorways round a courtyard, a building whose declared roof has a
@@ -16,6 +17,7 @@
 // The working tree's client files must be committed, so both sides of every pair name a commit.
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { stripTypeScriptTypes } from 'node:module';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serveWithBrowser } from '../tests/helpers/browser.js';
@@ -29,6 +31,8 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
 const ref = option('ref', 'forgejo/main');
 const polygonReview = args.includes('--polygon-review');
+const runReview = args.includes('--run-review');
+if (polygonReview && runReview) throw new Error('Choose either --polygon-review or --run-review.');
 const variants = option('variants', '').split(',').filter(Boolean);
 const outDir = path.resolve(option('out', 'test-results/shadow-capture'));
 const alphas = option('alphas', '').split(',').filter(Boolean).map(Number);
@@ -42,12 +46,19 @@ if (git('status', '--porcelain', '--', 'public', 'shared') && !args.includes('--
 const dirty = git('status', '--porcelain', '--', 'public', 'shared').length > 0;
 // The client files that differ between the ref and the working tree; the "before" run serves the ref's copy. Art
 // (SVG) and data (JSON) count too: a ref's code reading the working tree's art is neither before nor after.
-const SERVED_TYPES = { '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const SERVED_TYPES = { '.js': 'text/javascript', '.ts': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const typeOf = file => SERVED_TYPES[file.slice(file.lastIndexOf('.'))];
-const changed = git('diff', '--name-status', '--no-renames', refCommit, '--', 'public').split('\n')
+const changed = git('diff', '--name-status', '--no-renames', refCommit, '--', 'public', 'shared').split('\n')
   .map(line => line.split('\t')).filter(([, file]) => file && typeOf(file));
+for (const file of git('ls-files', '--others', '--exclude-standard', '--', 'public', 'shared').split('\n')) {
+  if (file && typeOf(file)) changed.push(['A', file]);
+}
 const refFile = file => execFileSync('git', ['show', `${refCommit}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
-const before = new Map(changed.map(([status, file]) => [`/${file.slice('public/'.length)}`, status === 'A' ? null : refFile(file)]));
+const before = new Map(changed.map(([status, file]) => {
+  const url = file.startsWith('public/') ? `/${file.slice('public/'.length)}` : `/${file}`;
+  const body = status === 'A' ? null : refFile(file);
+  return [url, body !== null && file.endsWith('.ts') ? stripTypeScriptTypes(body, { mode: 'strip' }) : body];
+}));
 
 // Source patches for comparison runs, applied to the working tree's served file. A patch that no longer applies fails.
 const VARIANTS = {
@@ -141,6 +152,14 @@ function scene() {
     for (const o of context.map.obstacles) obstacles.push({ ...o, id: `${tag}-${o.id}`, ...(o.appearance ? { appearance: { ...o.appearance, theme } } : {}) });
     for (const o of context.map.appearance.outlines) outlines.push({ ...o, id: `${tag}-${o.id}`, theme });
   }
+  if (runReview) {
+    // Four matching paths show the standalone families at the same scale. Trim is ground decoration.
+    for (const [index, theme, kind] of [[0, 'pipe', 'pipe'], [1, 'hedge', 'hedge'], [2, 'ruin', 'ruin-wall'], [3, 'trim', null]]) {
+      const y = 1660 + index * 70;
+      outlines.push({ id: `family-${theme}`, closed: false, points: [{ x: 300, y }, { x: 700, y }], theme });
+      if (kind) obstacles.push({ id: `family-${theme}`, kind, x: 300, y: y - 10, w: 400, h: 20 });
+    }
+  }
   const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, chargers, gates, sensors,
     appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }], outlines } });
   if (polygonReview) {
@@ -156,7 +175,19 @@ function scene() {
   return { map, state: { tick: 1, players, gates: map.gates.map(g => ({ ...g })), items: [], traps, projectiles: [], effects: [], bodies, tethers: [], hookFlights: [] } };
 }
 
-const VIEWS = polygonReview ? [
+// The matched lot cameras differ only by the stamp offset.
+const RUN_VIEWS = [
+  { id: 'run-depot', camera: { x: 300, y: 1360, zoom: PLAY } },
+  { id: 'run-plain', camera: { x: 780, y: 1360, zoom: PLAY } },
+  { id: 'run-depot-corner', camera: { x: 420, y: 1240, zoom: PLAY * 2 } },
+  { id: 'run-plain-corner', camera: { x: 900, y: 1240, zoom: PLAY * 2 } },
+  { id: 'run-depot-gate', camera: { x: 340, y: 1520, zoom: PLAY * 2 } },
+  { id: 'run-plain-gate', camera: { x: 820, y: 1520, zoom: PLAY * 2 } },
+  { id: 'run-depot-broken', camera: { x: 300, y: 1200, zoom: PLAY * 2 } },
+  { id: 'run-plain-broken', camera: { x: 780, y: 1200, zoom: PLAY * 2 } },
+  { id: 'run-families', camera: { x: 500, y: 1765, zoom: PLAY * 2 } },
+];
+const VIEWS = runReview ? RUN_VIEWS : polygonReview ? [
   { id: 'materials-play', camera: { x: 460, y: 270, zoom: PLAY } },
   { id: 'materials-distant', camera: { x: 460, y: 270, zoom: 0.62 } },
   { id: 'floors-play', camera: { x: 1040, y: 700, zoom: PLAY } },
@@ -269,7 +300,7 @@ try {
 
 const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty,
   servedFromRef: [...before].filter(([, body]) => body !== null).map(([file]) => file), viewport: VIEWPORT, deviceScaleFactor: 1,
-  playZoom: PLAY, polygonReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
+  playZoom: PLAY, polygonReview, runReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
   minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
 function runsForMeta() { return [...new Set(shots.map(s => s.run))].map(run => `minimap-${run}.png`); }
 await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));

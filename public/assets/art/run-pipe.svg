@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 60 20" width="60" height="20">
+  <!-- A pipe body and its long highlight, scaled across the collider. -->
+  <rect id="gauge" x="0" y="-5" width="40" height="10" fill="none"/>
+  <g id="run">
+    <rect data-role="surface" x="0" y="-5" width="40" height="10" fill="#706c64"/>
+    <line data-stroke-role="surface.accent" x1="0" y1="-4" x2="40" y2="-4" stroke="#a8a296" stroke-width="2" stroke-opacity="0.6"/>
+  </g>
+</svg>

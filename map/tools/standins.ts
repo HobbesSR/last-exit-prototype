@@ -2,13 +2,20 @@ import type { Pen } from "../micro/building/draw.ts";
 import type { RegionElement } from "../micro/types.ts";
 import type { OutlineAppearance, OutlineGap } from "../../shared/types.ts";
 import { appearanceNameIssues, isAppearanceName } from "../../shared/appearance-names.ts";
+import { fieldsOf, transform } from "../../shared/shape.ts";
+// Public files are served at the URL root; Node's tests load them from the repository.
+const runDrawerPath = typeof window === "undefined" ? "../../public/run-drawer.js" : "/run-drawer.js";
+const { claimRunColliders, obstacleRun } = await import(runDrawerPath);
+const catalogPath = typeof window === "undefined" ? "../../public/art-catalog.js" : "/art-catalog.js";
+const { runBinding } = await import(catalogPath);
 
 /*
  * Stand-in drawing for appearance outlines (#1705), shared by the micro lab's Author and walk views
- * and the Map Lab's stand-ins layer. It reads only the compiled outline records
- * (`element.template.appearance.outlines`) and draws one generic marking set, with no art per kind
+ * and the Map Lab's stand-ins layer. It reads compiled outline records and collider parts
+ * and draws one generic marking set, with no art per kind
  * or skin (#1695 E4, E5): the path, a direction arrow per leg, a dot at every joint, open caps at each
- * gap, and a labelled anchor for each named piece. Unknown names are drawn in a warning style so an
+ * gap, a labelled anchor for each named piece, and a circle at each run collider's shadow anchor.
+ * Unknown names are drawn in a warning style so an
  * author sees which anchor or outline the renderer will draw plain. Presentation only: collision comes
  * from the compiled obstacles, and the game renderer never imports this.
  *
@@ -36,7 +43,7 @@ type Point = { x: number; y: number };
 type Leg = { a: Point; b: Point; length: number; start: number };
 type Measured = { legs: Leg[]; total: number; closed: boolean };
 
-export const STAND_IN_COLOURS = { path: "#72d8d2", selected: "#f2ca55", gap: "#ff9d5c", piece: "#b8ec76", warn: "#ff4fd8" };
+export const STAND_IN_COLOURS = { path: "#72d8d2", selected: "#f2ca55", gap: "#ff9d5c", piece: "#b8ec76", warn: "#ff4fd8", shadow: "#f4bce2" };
 const BACKING = "#0b1515";
 
 /** Measure an outline's legs so a distance along the path maps to a point and a direction. */
@@ -151,16 +158,44 @@ export function outlineNameIssues(outline: OutlineAppearance): string[] {
   return appearanceNameIssues(own, outline.id ?? "outline");
 }
 
-/**
- * Draw the stand-ins for every outline in `elements` and return what was drawn, for tests and the
- * labs' debug views. `selected` holds element labels to highlight.
- */
+/** Prepare the collider-centred anchors used by the arena's ground shadows. */
+export function standInShadowAnchors(elements: readonly RegionElement[]): Point[] {
+  const obstacles = elements.flatMap(element => element.template.parts.flatMap(part => {
+    if (part.part !== "obstacle") return [];
+    const shape = transform(part.shape, element.x, element.y);
+    return [{ ...fieldsOf(shape), kind: part.kind, appearance: part.appearance,
+      buildingId: element.template.encloses ? element.label : undefined }];
+  }));
+  const claimed = new Set<unknown>();
+  for (const { outline } of outlineRecords(elements)) {
+    if (!outline.closed && runBinding(outline.theme).shadow) {
+      for (const obstacle of claimRunColliders(outline, obstacles).claimed) claimed.add(obstacle);
+    }
+  }
+  const shadowAnchors: Point[] = [];
+  for (const obstacle of obstacles) {
+    if (obstacle.buildingId || (!claimed.has(obstacle) && !obstacleRun(obstacle))) continue;
+    const x = obstacle.x + obstacle.w / 2, y = obstacle.y + obstacle.h / 2;
+    shadowAnchors.push({ x, y });
+  }
+  return shadowAnchors;
+}
+
+/** Draw the outline markings and return their counts for the labs' debug views. */
 export function drawStandIns(g: StandInPen, elements: readonly RegionElement[], px: number,
-  { selected = new Set<string>() }: { selected?: ReadonlySet<string> } = {}): StandInsDrawn {
+  { selected = new Set<string>(), shadowAnchors = standInShadowAnchors(elements) }: { selected?: ReadonlySet<string>; shadowAnchors?: readonly Point[] } = {}): StandInsDrawn {
   const drawn: StandInsDrawn = { outlines: 0, walls: 0, arrows: 0, joints: 0, gaps: 0, pieces: 0, flagged: 0, anchors: [] };
   const C = STAND_IN_COLOURS;
   g.save();
   g.setLineDash([]);
+  g.strokeStyle = C.shadow;
+  g.lineWidth = 1.5 * px;
+  g.beginPath();
+  for (const { x, y } of shadowAnchors) {
+    g.moveTo(x + 4 * px, y);
+    g.arc(x, y, 4 * px, 0, Math.PI * 2);
+  }
+  g.stroke();
   for (const { label: owner, outline } of outlineRecords(elements)) {
     const { points, closed } = outline;
     if (points.length < 2) continue;

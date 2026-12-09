@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-10 -10 60 20"
+   width="60"
+   height="20"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="run-trim.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <!-- A continuous narrow trim, scaled across the collider. -->
+  <rect
+     id="gauge"
+     x="-4"
+     y="-1.2"
+     width="48"
+     height="2.4000001"
+     fill="none"
+     style="stroke-width:1.2" />
+  <g
+     id="run">
+    <rect
+       data-role="surface.outline"
+       x="0"
+       y="-1"
+       width="40"
+       height="2"
+       fill="#77716a"
+       id="rect1" />
+  </g>
+</svg>

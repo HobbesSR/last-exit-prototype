@@ -13,7 +13,7 @@ import type { RouteMeasure } from "../routes.ts";
 import { openChainEntry } from "./chain-author.ts";
 import { download } from "./download.ts";
 import { PARTS, PART_FILL } from "./parts.ts";
-import { STAND_IN_COLOURS, drawStandIns, outlineNameIssues, outlineRecords } from "../standins.ts";
+import { STAND_IN_COLOURS, drawStandIns, outlineNameIssues, outlineRecords, standInShadowAnchors } from "../standins.ts";
 import { isAppearanceName } from "../../../shared/appearance-names.ts";
 import { CONTAINER_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
 import type { Part } from "./parts.ts";
@@ -182,6 +182,7 @@ function routePath(points: Array<{ x: number; y: number }>): Path2D {
 
 /** Build one registry reading current app state through the supplied getters. */
 export function createLayers(state: LayerContext): Layer[] {
+  const standInCache = new WeakMap<object, { elements: RegionElement[]; shadowAnchors: ReturnType<typeof standInShadowAnchors> }>();
   /** Regions any defect or broken promise names. */
   function defectRegions(): Set<string> {
     const named = new Set<string>();
@@ -527,16 +528,21 @@ export function createLayers(state: LayerContext): Layer[] {
     { ...partLayer("roofs", "Roofs", "roof"), on: false, opacity: 0.6 },
     {
       // The micro lab's stand-in drawing (#1705, #1695 E4): outline records as paths with direction,
-      // joints, gaps and named-piece anchors, unknown names flagged. Only authored content carries
-      // outline records, so on a generated map the layer draws nothing.
+      // joints, gaps, named-piece anchors and run shadow anchors, with unknown names flagged.
       id: "standins", pass: "marks", label: "Stand-ins: runs, openings and pieces", stage: "built", on: true, opacity: 1,
       legend: () => [["outline, direction and joints", STAND_IN_COLOURS.path], ["opening (gap)", STAND_IN_COLOURS.gap],
-        ["named piece", STAND_IN_COLOURS.piece], ["unknown name", STAND_IN_COLOURS.warn]],
+        ["named piece", STAND_IN_COLOURS.piece], ["shadow anchor", STAND_IN_COLOURS.shadow], ["unknown name", STAND_IN_COLOURS.warn]],
       paint: (g, v, px) => {
         const { cellSize } = v.built;
         g.save();
         g.scale(1 / cellSize, 1 / cellSize);
-        state.drawnTraces.standins = drawStandIns(g, v.built.regions.flatMap((region) => region.elements), px * cellSize);
+        let prepared = standInCache.get(v.built);
+        if (!prepared) {
+          const elements = v.built.regions.flatMap(region => region.elements);
+          prepared = { elements, shadowAnchors: standInShadowAnchors(elements) };
+          standInCache.set(v.built, prepared);
+        }
+        state.drawnTraces.standins = drawStandIns(g, prepared.elements, px * cellSize, { shadowAnchors: prepared.shadowAnchors });
         g.restore();
       },
       inspect: (_, { built }) => {

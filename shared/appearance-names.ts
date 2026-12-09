@@ -33,7 +33,7 @@ export const WEAR_NAMES = Object.freeze(['weathered'] as const);
  * Skin families a builder may ask for. A skin without the family draws `plain`, as door and window
  * decals already do (`Decal.theme`).
  */
-export const THEME_NAMES = Object.freeze(['plain', 'hut', 'depot', 'compound'] as const);
+export const THEME_NAMES = Object.freeze(['plain', 'hut', 'depot', 'compound', 'pipe', 'hedge', 'ruin', 'trim'] as const);
 
 /**
  * Meaning-level pieces along a run or polygon outline (#1695 E3). A piece dresses geometry the

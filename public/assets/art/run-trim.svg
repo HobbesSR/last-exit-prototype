@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 60 20" width="60" height="20">
+  <!-- A continuous narrow trim, scaled across the collider. -->
+  <rect id="gauge" x="0" y="-1" width="40" height="2" fill="none"/>
+  <g id="run"><rect data-role="surface.outline" x="0" y="-1" width="40" height="2" fill="#77716a"/></g>
+</svg>

@@ -45,6 +45,10 @@ export const EDITS = [
   { asset: 'trap-turret-base', edit: 'resave', actions: [] },
   { asset: 'trap-turret-barrel', edit: 'move-shine', actions: ['select-by-id:shine', 'transform-translate:1,0'] },
   { asset: 'sensor-node', edit: 'grow-core', actions: ['select-by-id:core', 'transform-scale:1.25'] },
+  { asset: 'run-pipe', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
+  { asset: 'run-hedge', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
+  { asset: 'run-ruin', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
+  { asset: 'run-trim', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
 ];
 
 const version = execFileSync(inkscape, ['--version'], { encoding: 'utf8' }).trim().split('\n')[0];
