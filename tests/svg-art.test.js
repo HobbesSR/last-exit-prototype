@@ -80,6 +80,9 @@ test('path data: exponents are numbers, and a draw after a close starts from the
   const reopened = compileSvgArt(svg('<path id="z" data-stroke-role="a" fill="none" stroke="#000" d="M0 0 L2 0 Z L5 0"/>'), 'z.svg');
   assert.deepEqual(reopened.errors, []);
   assert.deepEqual(part(reopened.art, 'z').shape.subpaths[1], { points: [{ x: 0, y: 0 }, { x: 5, y: 0 }], closed: false });
+  // A number straight after a close is malformed: it is named, never looped on.
+  const stray = compileSvgArt(svg('<path id="s" data-role="a" d="M0 0 L2 0 L2 2 Z 5 5"/>'), 's.svg');
+  assert.match(stray.errors.join(' '), /s\.svg #s: path data: a number follows a close \(Z\) with no command/);
 });
 
 test('a transform on the root svg applies to everything under it', () => {
