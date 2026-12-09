@@ -67,9 +67,12 @@ node tools/shadow-capture.mjs --ref 08fefc2a95ab1aa612f124fa44fc2fe796df5aea --v
   - **`pickupBadge = true`** is kept as the conservative default with a toggle (`setArtOptions({ pickupBadge })`) pending Corey's decision between `after` and `after-bare`; once decided, either badges stay with that reason recorded or the badge plate/switch is retired in 29.4.1.
 - **E6 `low` LOD (`pickups-low-lod-closeup` at zoom `0.18`, magnified `8×`):** weapons clearly show two-colour square-in-square markers (`outer: pickup.tier`, `inner: pickup.kind`), non-weapons show `outer: pickup.kind`, `inner: pickup.badge.fill`, and actors omit their shadows below `high` LOD.
 
-## Client benchmarks
+## Client benchmarks (pre-series `6e454c2d` vs final `df833c72`)
 
-- Entry (`12×6`, `12.04s`, 723 frames, 60.1 fps): `render.frame` mean `2.223 ms` (p95 `2.900 ms`), `render.draw` mean `0.795 ms` (p95 `1.200 ms`), `render.world` mean `1.298 ms` (p95 `1.900 ms`).
-- Spectator whole arena (`12×6`, `12.01s`, 720 frames, 59.9 fps): `render.frame` mean `1.893 ms` (p95 `2.500 ms`), `render.draw` mean `0.879 ms` (p95 `1.400 ms`), `render.world` mean `0.712 ms` (p95 `1.100 ms`).
-- Spectator whole arena (`24×12`, `12.02s`, 721 frames, 60.0 fps): `render.frame` mean `6.302 ms` (p95 `8.500 ms`), `render.draw` mean `2.296 ms` (p95 `3.600 ms`), `render.world` mean `2.773 ms` (p95 `4.400 ms`).
-  (`--size=36x18 --spectator` exceeded `bench-client.mjs`'s 90s startup wait during map generation, so distant-zoom comparison against `forgejo/main` was also measured directly across 486 simultaneous slice-3 entities — 400 pickups, 40 props, 20 cases, 12 traps, 6 sensors, 8 actors: at play zoom `1.12`, `render.frame` dropped from `1.787 ms` on `forgejo/main` to `1.520 ms` on `HEAD`; at medium `0.35`, `1.364 ms` vs `0.366 ms`; at low `0.18`, `0.694 ms` vs `0.427 ms`.)
+| Run | Pre-series `6e454c2d` | Final Slice 3b (`df833c72` / `0974aeca`) |
+| --- | --- | --- |
+| Entry (`12×6`) | `60.0 fps`, `render.frame` `2.179 ms` (`p95 2.700`), `render.draw` `1.810 ms` (`p95 2.600`), `render.world` `1.212 ms` (`p95 1.700`) | `60.1 fps`, `render.frame` `2.208 ms` (`p95 2.900`), `render.draw` `0.745 ms` (`p95 1.100`), `render.world` `1.258 ms` (`p95 1.900`) |
+| Spectator (`12×6`, whole arena) | `59.9 fps`, `render.frame` `1.626 ms` (`p95 2.100`), `render.draw` `0.689 ms` (`p95 1.100`), `render.world` `0.361 ms` (`p95 0.600`) | `60.0 fps`, `render.frame` `2.138 ms` (`p95 2.900`), `render.draw` `0.912 ms` (`p95 1.400`), `render.world` `0.791 ms` (`p95 1.200`) |
+| Spectator (`24×12`, whole arena) | `60.0 fps`, `render.frame` `4.803 ms` (`p95 6.400`), `render.draw` `1.551 ms` (`p95 2.400`), `render.world` `1.252 ms` (`p95 2.000`) | `60.0 fps`, `render.frame` `6.286 ms` (`p95 8.700`), `render.draw` `2.342 ms` (`p95 3.700`), `render.world` `2.793 ms` (`p95 4.400`) |
+
+(`--size=36x18 --spectator` exceeded `bench-client.mjs`'s 90s startup wait during map generation, so distant-zoom comparison against `forgejo/main` was also measured directly across 486 simultaneous slice-3 entities — 400 pickups, 40 props, 20 cases, 12 traps, 6 sensors, 8 actors: at play zoom `1.12`, `render.frame` dropped from `1.787 ms` on `forgejo/main` to `1.520 ms` on `HEAD`; at medium `0.35`, `1.364 ms` vs `0.366 ms`; at low `0.18`, `0.694 ms` vs `0.427 ms`.)
