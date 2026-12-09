@@ -260,6 +260,59 @@ test('startInflightWatchdog verifies process identity before SIGKILL and cancels
   }
 });
 
+test('startInflightWatchdog keeps reporting stalls but skips signaling when process identity is unavailable', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'brief-watchdog-unverified-'));
+  try {
+    writeFileSync(path.join(dir, '777.json'), JSON.stringify({ pid: 777, file: 'tests/unknown-id.test.js', startedAt: 1_000 }));
+    writeFileSync(path.join(dir, '888.json'), JSON.stringify({ pid: 888, file: 'tests/lost-lookup.test.js', startedAt: 1_000, procStart: 'orig-888' }));
+    let clock = 10_000;
+    const signals = [];
+    const logs = [];
+    const watchdog = startInflightWatchdog(dir, {
+      stallMs: 5_000,
+      fileTimeoutMs: 12_000,
+      pollMs: 60_000,
+      killGraceMs: 25,
+      now: () => clock,
+      alive: () => true,
+      processIdentity: () => null,
+      kill: (pid, signal) => { signals.push([pid, signal]); },
+      log: message => { logs.push(message); },
+    });
+    try {
+      watchdog.scan();
+      assert.deepEqual(logs, [
+        'stalled: tests/unknown-id.test.js (9.0s, pid 777)\n',
+        'stalled: tests/lost-lookup.test.js (9.0s, pid 888)\n',
+      ]);
+
+      clock = 15_000;
+      watchdog.scan();
+      assert.deepEqual(signals, [], 'must not send SIGTERM or SIGKILL when identity cannot be verified');
+      assert.deepEqual(logs, [
+        'stalled: tests/unknown-id.test.js (9.0s, pid 777)\n',
+        'stalled: tests/lost-lookup.test.js (9.0s, pid 888)\n',
+        'stalled: tests/unknown-id.test.js (14.0s, pid 777)\n',
+        'timeout: tests/unknown-id.test.js exceeded 14.0s (limit 12.0s, pid 777); skipping kill without verified process identity\n',
+        'stalled: tests/lost-lookup.test.js (14.0s, pid 888)\n',
+        'timeout: tests/lost-lookup.test.js exceeded 14.0s (limit 12.0s, pid 888); skipping kill without verified process identity\n',
+      ]);
+
+      clock = 21_000;
+      watchdog.scan();
+      assert.deepEqual(signals, []);
+      assert.deepEqual(logs.slice(6), [
+        'stalled: tests/unknown-id.test.js (20.0s, pid 777)\n',
+        'stalled: tests/lost-lookup.test.js (20.0s, pid 888)\n',
+      ], 'continues reporting stalls even after skipping unverified kill');
+    } finally {
+      watchdog.stop();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('brief-inflight stamps child test processes so the watchdog logs and kills hung files', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'brief-watchdog-e2e-'));
   const inflightDir = path.join(dir, 'inflight');
@@ -324,6 +377,12 @@ test('brief-inflight stamps child test processes so the watchdog logs and kills 
     assert.match(logs.join(''), /^timeout: killing hang\.test\.mjs after /m);
     assert.match(stdout, /^ok {3}good {2}3 ok {2}[\d.]+s$/m);
     assert.match(stdout, /^FAIL hang\b/m);
+    assert.doesNotMatch(stdout, /hang fixture fallback elapsed before watchdog kill/);
+    if (process.platform === 'win32') {
+      assert.match(stdout, /\btest failed\b[\s\S]*\bexit code 1\b/, 'watchdog signal terminates child process on Windows with exit code 1');
+    } else {
+      assert.match(stdout, /\bsignal SIG(?:TERM|KILL)\b/, 'watchdog signal terminates child process with SIGTERM/SIGKILL');
+    }
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
       try { child.kill('SIGKILL'); } catch {}

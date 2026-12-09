@@ -58,13 +58,25 @@ const defaultProcessIdentity = pid => {
   if (process.platform === 'darwin') {
     try { return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim() || null; } catch { return null; }
   }
+  if (process.platform === 'win32') {
+    try {
+      const out = execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', `try { (Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToFileTimeUtc() } catch {}`],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2_000 },
+      ).trim();
+      return /^\d+$/.test(out) ? out : null;
+    } catch {
+      return null;
+    }
+  }
   return null;
 };
 
 /**
  * Watch `dir` for in-flight child test stamps written by `tests/brief-inflight.mjs`.
  * Logs `stalled:` when a file exceeds `stallMs`, and sends SIGTERM (then SIGKILL after
- * `killGraceMs` if the same process is still running) when a file exceeds `fileTimeoutMs`.
+ * `killGraceMs` while the same process is verified running) when a file exceeds `fileTimeoutMs`.
  * Returns `{ scan, stop }`.
  */
 export function startInflightWatchdog(dir, {
@@ -102,23 +114,41 @@ export function startInflightWatchdog(dir, {
       try { record = JSON.parse(readFileSync(entryPath, 'utf8')); } catch { continue; }
       const { pid, file, startedAt, procStart } = record ?? {};
       if (!Number.isInteger(pid) || typeof file !== 'string' || !Number.isFinite(startedAt)) continue;
-      const key = `${pid}:${file}:${startedAt}`;
-      let state = tracked.get(key);
-      const expectedIdentity = state ? state.identity : (typeof procStart === 'string' && procStart ? procStart : processIdentity(pid));
-      const sameOwner = !expectedIdentity || processIdentity(pid) === expectedIdentity;
-      if (!alive(pid) || !sameOwner) {
-        clearEntry(key);
+      if (!alive(pid)) {
+        clearEntry(`${pid}:${file}:${startedAt}`);
         try { rmSync(entryPath, { force: true }); } catch {}
         continue;
       }
+      const key = `${pid}:${file}:${startedAt}`;
+      let state = tracked.get(key);
+      if (!state) {
+        const identity = fileTimeoutMs > 0
+          ? ((typeof procStart === 'string' && procStart) ? procStart : processIdentity(pid))
+          : null;
+        state = { entryPath, identity, lastReportedAt: 0, killedAt: null, killTimer: null, unverifiedLogged: false };
+        tracked.set(key, state);
+      }
       seenKeys.add(key);
-      if (!state) tracked.set(key, state = { entryPath, identity: expectedIdentity, lastReportedAt: 0, killedAt: null, killTimer: null });
       const elapsedMs = Math.max(0, currentTime - startedAt);
       if (stallMs > 0 && elapsedMs >= stallMs && (!state.lastReportedAt || currentTime - state.lastReportedAt >= stallMs)) {
         state.lastReportedAt = currentTime;
         log(`stalled: ${file} (${(elapsedMs / 1000).toFixed(1)}s, pid ${pid})\n`);
       }
       if (fileTimeoutMs > 0 && elapsedMs >= fileTimeoutMs && state.killedAt === null) {
+        const currentIdentity = processIdentity(pid);
+        if (state.identity && currentIdentity && currentIdentity !== state.identity) {
+          // PID now belongs to a different process; drop the stale stamp without signaling.
+          clearEntry(key);
+          try { rmSync(entryPath, { force: true }); } catch {}
+          continue;
+        }
+        if (!state.identity || !currentIdentity) {
+          if (!state.unverifiedLogged) {
+            state.unverifiedLogged = true;
+            log(`timeout: ${file} exceeded ${(elapsedMs / 1000).toFixed(1)}s (limit ${(fileTimeoutMs / 1000).toFixed(1)}s, pid ${pid}); skipping kill without verified process identity\n`);
+          }
+          continue;
+        }
         state.killedAt = currentTime;
         log(`timeout: killing ${file} after ${(elapsedMs / 1000).toFixed(1)}s (limit ${(fileTimeoutMs / 1000).toFixed(1)}s, pid ${pid})\n`);
         try { kill(pid, 'SIGTERM'); } catch {}
@@ -129,7 +159,8 @@ export function startInflightWatchdog(dir, {
             clearEntry(key);
             return;
           }
-          if (expectedIdentity && processIdentity(pid) !== expectedIdentity) {
+          const liveIdentity = processIdentity(pid);
+          if (!liveIdentity || liveIdentity !== state.identity) {
             clearEntry(key);
             return;
           }
