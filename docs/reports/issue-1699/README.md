@@ -67,12 +67,27 @@ node tools/shadow-capture.mjs --ref 08fefc2a95ab1aa612f124fa44fc2fe796df5aea --o
   - **Decision:** Corey decided to keep everything badged for now (with selective bare silhouettes remaining an option in the future); the temporary `pickupBadge` switch was retired and shadow family/shape rework split to [#1721](http://192.168.1.170:3000/corey/astra_test/issues/1721).
 - **E6 `low` LOD (`pickups-low-lod-closeup` at zoom `0.18`, magnified `8×`):** weapons clearly show two-colour square-in-square markers (`outer: pickup.tier`, `inner: pickup.kind`), non-weapons show `outer: pickup.kind`, `inner: pickup.badge.fill`, and actors omit their shadows below `high` LOD.
 
-## Client benchmarks (pre-series `6e454c2d` vs final `df833c72`)
+## Client benchmarks & frame-time breakdown
 
-| Run | Pre-series `6e454c2d` | Final Slice 3b (`df833c72` / `0974aeca`) |
-| --- | --- | --- |
-| Entry (`12×6`) | `60.0 fps`, `render.frame` `2.179 ms` (`p95 2.700`), `render.draw` `1.810 ms` (`p95 2.600`), `render.world` `1.212 ms` (`p95 1.700`) | `60.1 fps`, `render.frame` `2.208 ms` (`p95 2.900`), `render.draw` `0.745 ms` (`p95 1.100`), `render.world` `1.258 ms` (`p95 1.900`) |
-| Spectator (`12×6`, whole arena) | `59.9 fps`, `render.frame` `1.626 ms` (`p95 2.100`), `render.draw` `0.689 ms` (`p95 1.100`), `render.world` `0.361 ms` (`p95 0.600`) | `60.0 fps`, `render.frame` `2.138 ms` (`p95 2.900`), `render.draw` `0.912 ms` (`p95 1.400`), `render.world` `0.791 ms` (`p95 1.200`) |
-| Spectator (`24×12`, whole arena) | `60.0 fps`, `render.frame` `4.803 ms` (`p95 6.400`), `render.draw` `1.551 ms` (`p95 2.400`), `render.world` `1.252 ms` (`p95 2.000`) | `60.0 fps`, `render.frame` `6.286 ms` (`p95 8.700`), `render.draw` `2.342 ms` (`p95 3.700`), `render.world` `2.793 ms` (`p95 4.400`) |
+Measured back-to-back in Chromium (`node tests/bench-client.mjs`):
 
-(`--size=36x18 --spectator` exceeded `bench-client.mjs`'s 90s startup wait during map generation, so distant-zoom comparison against `forgejo/main` was also measured directly across 486 simultaneous slice-3 entities — 400 pickups, 40 props, 20 cases, 12 traps, 6 sensors, 8 actors: at play zoom `1.12`, `render.frame` dropped from `1.787 ms` on `forgejo/main` to `1.520 ms` on `HEAD`; at medium `0.35`, `1.364 ms` vs `0.366 ms`; at low `0.18`, `0.694 ms` vs `0.427 ms`.)
+| Run | `#1717+#1718` (`08fefc2a`) | `forgejo/main` (`5c43614f`, `+#1720`) | Pre-opt Slice 3b (`1b3b6532`) | Optimized Slice 3b (`HEAD`) |
+| --- | --- | --- | --- | --- |
+| Entry (`12×6`) | — | — | — | `60.0 fps`, `render.frame` `1.889 ms` (`p95 2.300`), `render.draw` `0.696 ms` (`p95 0.800`), `render.world` `1.110 ms` (`p95 1.300`), `calls.pointDraw = 7` |
+| Spectator (`12×6`, whole arena) | `render.frame` `1.530 ms`, `render.draw` `0.596 ms`, `render.world` `0.328 ms` | `render.frame` `1.477 ms`, `render.draw` `0.580 ms`, `render.world` `0.330 ms` | `render.frame` `1.809 ms`, `render.draw` `0.766 ms`, `render.world` `0.667 ms` | `60.0 fps`, `render.frame` `1.611 ms` (`p95 1.900`), `render.draw` `0.834 ms` (`p95 1.000`), `render.world` `0.413 ms` (`p95 0.500`), `calls.pointDraw = 615` |
+| Spectator (`24×12`, whole arena) | `render.frame` `4.459 ms`, `render.draw` `1.230 ms`, `render.world` `1.204 ms` | `render.frame` `4.282 ms`, `render.draw` `1.204 ms`, `render.world` `1.146 ms` | `render.frame` `5.672 ms`, `render.draw` `1.913 ms`, `render.world` `2.394 ms` | `60.0 fps`, `render.frame` `4.426 ms` (`p95 5.300`), `render.draw` `2.117 ms` (`p95 2.500`), `render.world` `1.405 ms` (`p95 1.700`), `calls.pointDraw = 2429` |
+
+Per-layer `render.world` breakdown on `24×12` spectator (`low` LOD across `2,429` `PointImages` draws):
+
+| Layer | Pre-opt (`1b3b6532`) | Optimized (`HEAD`) | Notes |
+| --- | --- | --- | --- |
+| `render.items` | `1.587 ms` | `0.769 ms` | ~1,800 ground pickups (`low` LOD markers; `under` composites badge+icon to 1 call at `med`/`high`) |
+| `render.cases` | `0.477 ms` | `0.279 ms` | Loot containers (`#1698`) |
+| `render.gates` | `0.298 ms` | `0.169 ms` | Doors and exit gates |
+| `render.props` | `0.073 ms` | `0.068 ms` | Dynamic physics props (`prop.circle`, `prop.box`) |
+| `render.actors` | `0.046 ms` | `0.048 ms` | Unchanged vs `forgejo/main` (`0.043–0.053 ms`) |
+| `render.shots` / `blood` / `sensors` / `exits` / `traps` | `≤ 0.006 ms` each | `≤ 0.005 ms` each | Negligible |
+
+- **Root cause:** `#1718` and `#1720` added `0 ms`. All Slice 3b growth came from `PointImages.draw` updating both `image` and shadow `cast` Phaser properties unconditionally (`2,429 × 2` sprites on `24×12`), allocating per-call role arrays and per-item objects in `drawItems`, checking `scene.textures.exists` on every cache hit, and leaving shadowless pools' `shadowLayer` visible.
+- **Optimization (`PointImages` & `drawItems`):** dirty-checked per-sprite and `shadowLayer` setters, avoided per-frame object/array allocations in `drawItems`, `drawContainers`, `drawGates`, and `rolesKey`, skipped `textures.exists` on cache hits, and added `under: ART_BINDINGS['pickup.badge']` compositing so `med`/`high` pickups use one sprite and one shadow silhouette. This recovers `-0.99 ms` on `render.world` and returns `24×12` spectator `render.frame` to `4.426 ms` (matching `08fefc2a` `4.459 ms`).
+- **Remaining `render.draw` delta:** `render.draw` (Phaser's WebGL submission, outside `render.frame`) remains `+0.91 ms` on whole-arena `24×12` spectator (`2.117 ms` vs `1.204 ms` on `forgejo/main`) because `~2,000+` `low` LOD pickups/gates submit individual `Phaser.Image` sprites across ~25 small textures rather than one `Graphics` rect batch. In live play (`Entry 12×6`), `calls.pointDraw = 7` and `render.draw = 0.696 ms`.

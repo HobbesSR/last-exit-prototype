@@ -195,31 +195,35 @@ const frameLod = ({ lowLod, medLod }) => lowLod ? 'low' : medLod ? 'med' : 'high
  * `shadow` is the palette's ground shadow: the picture tinted flat and scaled about the body's centre (#1695 A2, B2).
  */
 export function drawContainers(images, bodies, view, shadow, ink) {
-  const { nearView } = view, lod = frameLod(view);
+  const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
+  const context = { ink, variant: '' };
   images.begin();
   for (const body of bodies.values()) {
     const owner = body.owner;
     if (owner?.kind !== 'container' || body.shape.kind !== 'box') continue;
     const { hx, hy } = body.shape;
     if (!nearView(body.x, body.y, hx + hy)) continue;
-    images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, { ink, variant: owner.variant }, shadow, { lod });
+    context.variant = owner.variant;
+    images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, context, shadow, drawOpts);
   }
   images.end();
 }
 
 /** Doors and gates: what the view remembers when fogged, the truth otherwise (#1699). */
 export function drawGates(images, gates, view, shadow, ink) {
-  const { nearView } = view, lod = frameLod(view);
+  const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
+  const context = { ink, stale: false };
   images.begin();
   for (const gate of gates) {
     if (!nearView(gate.x, gate.y, 60)) continue;
     const binding = gateBinding(gate), box = gateShape(gate);
+    context.stale = gate.stale;
     if (gate.kind === 'door') {
       const vertical = box.h > box.w;
-      images.draw(binding, vertical ? box.h : box.w, vertical ? box.w : box.h, gate.x, gate.y, vertical ? Math.PI / 2 : 0, { ink, stale: gate.stale }, shadow, { lod });
+      images.draw(binding, vertical ? box.h : box.w, vertical ? box.w : box.h, gate.x, gate.y, vertical ? Math.PI / 2 : 0, context, shadow, drawOpts);
     } else {
       const pad = gate.open ? 4 : 0;
-      images.draw(binding, box.w + pad, box.h + pad, gate.x, gate.y, 0, { ink, stale: gate.stale }, shadow, { lod });
+      images.draw(binding, box.w + pad, box.h + pad, gate.x, gate.y, 0, context, shadow, drawOpts);
     }
   }
   images.end();
@@ -239,47 +243,44 @@ function drawTierPips(graphics, tier, x, y) {
 /** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and B6 backing badge. */
 export function drawItems(foreground, pickupImages, items, itemBodies, view, shadow, ink) {
   const { nearView, lit } = view, lod = frameLod(view);
+  const drawShadow = lod !== 'low' ? shadow : null;
+  const drawOpts = lod !== 'low' ? { lod, under: ART_BINDINGS['pickup.badge'] } : { lod };
+  const context = { ink, kind: '', tier: null };
+  const bindingOpts = { weaponType: undefined, ammoFamily: undefined };
   pickupImages.begin();
-  for (const rawItem of items) {
-    const itemBody = itemBodies.get(rawItem.id);
-    const item = itemBody ? { ...rawItem, x: itemBody.x, y: itemBody.y } : rawItem;
-    if (!nearView(item.x, item.y, 30)) continue;
-    if (!lit(item.x, item.y)) continue;
+  for (const item of items) {
+    const itemBody = itemBodies.get(item.id);
+    const ix = itemBody ? itemBody.x : item.x, iy = itemBody ? itemBody.y : item.y;
+    if (!nearView(ix, iy, 30)) continue;
+    if (!lit(ix, iy)) continue;
     const tier = weaponTier(item);
-    const context = { ink, kind: item.kind, tier };
-    const binding = pickupBinding(item, {
-      weaponType: item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '') : undefined,
-      ammoFamily: item.kind === 'ammo' ? canonicalAmmoFamily(item.family ?? '') : undefined,
-    });
-    if (lod !== 'low') {
-      pickupImages.draw(ART_BINDINGS['pickup.badge'], null, null, item.x, item.y, 0, context, shadow, { lod });
-      pickupImages.draw(binding, null, null, item.x, item.y, 0, context, null, { lod });
-    } else {
-      pickupImages.draw(binding, null, null, item.x, item.y, 0, context, null, { lod });
-    }
+    context.kind = item.kind; context.tier = tier;
+    bindingOpts.weaponType = item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '') : undefined;
+    bindingOpts.ammoFamily = item.kind === 'ammo' ? canonicalAmmoFamily(item.family ?? '') : undefined;
+    const binding = pickupBinding(item, bindingOpts);
+    pickupImages.draw(binding, null, null, ix, iy, 0, context, drawShadow, drawOpts);
     if (lod !== 'high') continue;
-    const y = item.y;
     const cellPips = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3;
     if (item.kind === 'cell' && !cellPips && item.charge > 0) {
       foreground.fillStyle(PICKUP_KIND_COLOURS.cell);
-      foreground.fillCircle(item.x + 8, y + 8, 2);
+      foreground.fillCircle(ix + 8, iy + 8, 2);
     }
     if (item.kind === 'tool' && Number.isInteger(item.count) && item.count > 1) {
       for (let i = 0; i < item.count; i++) {
-        const x = item.x + (i - (item.count - 1) / 2) * 5;
+        const x = ix + (i - (item.count - 1) / 2) * 5;
         foreground.fillStyle(PICKUP_KIND_COLOURS.tool);
-        foreground.fillCircle(x, y + 15, 1.8);
+        foreground.fillCircle(x, iy + 15, 1.8);
       }
     }
     if (cellPips) {
       for (let i = 0; i < item.capacity; i++) {
-        const x = item.x + (i - (item.capacity - 1) / 2) * 6;
+        const x = ix + (i - (item.capacity - 1) / 2) * 6;
         foreground.lineStyle(1, PICKUP_KIND_COLOURS.cell);
-        if (i < item.charge) { foreground.fillStyle(PICKUP_KIND_COLOURS.cell); foreground.fillCircle(x, y + 15, 2); }
-        else foreground.strokeCircle(x, y + 15, 2);
+        if (i < item.charge) { foreground.fillStyle(PICKUP_KIND_COLOURS.cell); foreground.fillCircle(x, iy + 15, 2); }
+        else foreground.strokeCircle(x, iy + 15, 2);
       }
     }
-    if (tier) drawTierPips(foreground, tier.tier, item.x, y + 15);
+    if (tier) drawTierPips(foreground, tier.tier, ix, iy + 15);
   }
   pickupImages.end();
 }

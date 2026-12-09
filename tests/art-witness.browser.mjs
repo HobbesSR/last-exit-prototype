@@ -935,27 +935,27 @@ try {
         });
         f.step(16, 600);
         const visibleKeys = pool => pool.images.filter(i => i.visible).map(i => i.texture.key);
-          const anyShadow = pool => pool.shadows.some(sh => sh.visible);
-          const anyActorShadow = [...s.actors.values()].some(a => a.shadow?.visible);
-          const worldOrder = {
-            actorShadow: s.world.getIndex(s.actorShadowLayer),
-            pickupShadow: s.world.getIndex(s.pickupImages.shadowLayer),
-            pickup: s.world.getIndex(s.pickupImages.layer),
-            trap: s.world.getIndex(s.trapImages.layer),
-            foreground: s.world.getIndex(s.foreground),
-          };
-          return {
-            zoom: s.cameras.main.zoom,
-            labelsVisible: s.labels.some(l => l.visible),
-            markerScale: s.marker,
-            gateKeys: visibleKeys(s.gateImages),
-            pickupKeys: visibleKeys(s.pickupImages),
-            pickupShadowsVisible: anyShadow(s.pickupImages),
-            propKeys: visibleKeys(s.propImages),
-            propShadowsVisible: anyShadow(s.propImages),
-            actorShadowsVisible: anyActorShadow,
-            worldOrder,
-          };
+        const anyShadow = pool => pool.shadows.some(sh => sh.visible);
+        const anyActorShadow = [...s.actors.values()].some(a => a.shadow?.visible);
+        const worldOrder = {
+          actorShadow: s.world.getIndex(s.actorShadowLayer),
+          pickupShadow: s.world.getIndex(s.pickupImages.shadowLayer),
+          pickup: s.world.getIndex(s.pickupImages.layer),
+          trap: s.world.getIndex(s.trapImages.layer),
+          foreground: s.world.getIndex(s.foreground),
+        };
+        return {
+          zoom: s.cameras.main.zoom,
+          labelsVisible: s.labels.some(l => l.visible),
+          markerScale: s.marker,
+          gateKeys: visibleKeys(s.gateImages),
+          pickupKeys: visibleKeys(s.pickupImages),
+          pickupShadowsVisible: anyShadow(s.pickupImages),
+          propKeys: visibleKeys(s.propImages),
+          propShadowsVisible: anyShadow(s.propImages),
+          actorShadowsVisible: anyActorShadow,
+          worldOrder,
+        };
       }, { themeId, zoom: lod.zoom });
 
       const file = `${lod.id}-${themeId}.png`;

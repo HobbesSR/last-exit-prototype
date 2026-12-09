@@ -2,6 +2,7 @@ import { part, boundsOf, shapesOf, drawShapes, nodesOf } from './svg-art.js';
 import { resolveArtRole } from './appearance.js';
 import { resolveParams } from './art-params.js';
 import { SHADOW_PASSES } from './tile-cache.js';
+import { count } from '/shared/profiler.ts';
 
 // The Point drawer (#1695 E1, B1; 29.4.1 "SVG art"): one picture at a point, fitted to a footprint. Statics compile
 // to vector ops recorded into the tile cache, so they stay crisp at every zoom; dynamic objects draw a texture the
@@ -75,8 +76,8 @@ function shadowItems(art, target) {
 }
 
 /** The items a dynamic point's silhouette texture draws, in the picture's own layout (so it shares its bounds). */
-const shadowLayout = (entry, t) => part(entry.art, 'silhouette')
-  ? fitPoint(entry.art, { x: -t.w / 2, y: -t.h / 2, w: t.w, h: t.h }, { only: 'silhouette' }).items : t.layout.items;
+const shadowLayout = (entry, w, h, layout) => part(entry.art, 'silhouette')
+  ? fitPoint(entry.art, { x: -w / 2, y: -h / 2, w, h }, { only: 'silhouette' }).items : layout.items;
 
 /** Scale a fitted layout's point maps about `c` by `s`: the centred shadow, p' = c + s·(p − c) (#1695 A2). */
 const scaleItems = (items, c, s) => items.map(item => ({ ...item, map: p => { const q = item.map(p); return { x: c.x + s * (q.x - c.x), y: c.y + s * (q.y - c.y) }; } }));
@@ -134,7 +135,17 @@ export const POINT_MED_TEXELS = 1;
  * the asset, the resolved roles, the LOD tier and the exact footprint size, quantised to 1/4 unit. Exact sizes are
  * the cache policy (#1698: the long door at two widths; footprints come from content, so a match holds a handful).
  */
-export function pointKey(entry, w, h, context, lod = 'high') {
+function rolesKey(entry, context) {
+  let out = '';
+  const roles = entry.roles;
+  for (let i = 0; i < roles.length; i++) {
+    const hex = resolveArtRole(roles[i], context).toString(16);
+    out = i ? `${out}.${hex}` : hex;
+  }
+  return out;
+}
+
+export function pointKey(entry, w, h, context, lod = 'high', back = null) {
   const qw = Math.round(w * 4) / 4, qh = Math.round(h * 4) / 4;
   if (lod === 'low') {
     const outer = resolveArtRole(entry.lod.outer, context).toString(16);
@@ -142,9 +153,11 @@ export function pointKey(entry, w, h, context, lod = 'high') {
     const inner = resolveArtRole(entry.lod.inner, context).toString(16);
     return { key: `lod:${entry.id}:${outer}.${inner}:${qw}x${qh}`, w: qw, h: qh, lod: 'low' };
   }
-  const colours = entry.roles.map(role => resolveArtRole(role, context).toString(16)).join('.');
+  const colours = rolesKey(entry, context);
+  const id = back ? `${back.id}+${entry.id}` : entry.id;
+  const fullColours = back ? `${rolesKey(back, context)}+${colours}` : colours;
   const suffix = lod === 'med' ? ':med' : '';
-  return { key: `point:${entry.id}:${colours}:${qw}x${qh}${suffix}`, w: qw, h: qh, lod };
+  return { key: `point:${id}:${fullColours}:${qw}x${qh}${suffix}`, w: qw, h: qh, lod };
 }
 
 const bindingSizes = new WeakMap();
@@ -160,9 +173,16 @@ export function pointBindingSize(entry, binding) {
 }
 
 /** The texture key with the fitted layout it is drawn from. */
-export function pointTexture(entry, w, h, context, lod = 'high') {
-  const k = pointKey(entry, w, h, context, lod);
-  return { ...k, layout: k.lod === 'low' ? null : fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }) };
+export function pointTexture(entry, w, h, context, lod = 'high', back = null) {
+  const k = pointKey(entry, w, h, context, lod, back);
+  if (k.lod === 'low') return { ...k, layout: null, backLayout: null };
+  const layout = fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h });
+  const backLayout = back ? fitPoint(back.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }) : null;
+  if (!backLayout) return { ...k, layout, backLayout: null };
+  const a = backLayout.bounds, b = layout.bounds;
+  const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+  const x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h);
+  return { ...k, layout: { ...layout, bounds: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } }, backLayout };
 }
 
 /**
@@ -174,16 +194,17 @@ export function pointTexture(entry, w, h, context, lod = 'high') {
 export class PointImages {
   constructor(scene, shadowLayer, layer, catalog) {
     this.scene = scene; this.shadowLayer = shadowLayer; this.layer = layer; this.catalog = catalog;
-    this.images = []; this.shadows = []; this.used = 0; this.keys = new Set();
+    this.images = []; this.shadows = []; this.states = []; this.used = 0; this.anyShadows = false;
+    this.keys = new Set(); this.layerVisible = null; this.shadowVisible = null;
     // Placement per texture key, so a hit skips the fit: an object that only moves or turns costs a key lookup.
     this.placements = new Map();
   }
-  begin() { this.used = 0; }
-  texture(entry, w, h, context, lod = 'high') {
-    const { key } = pointKey(entry, w, h, context, lod);
+  begin() { this.used = 0; this.anyShadows = false; }
+  texture(entry, w, h, context, lod = 'high', back = null) {
+    const { key } = pointKey(entry, w, h, context, lod, back);
     const known = this.placements.get(key);
-    if (known && this.scene.textures.exists(key)) return known;
-    const t = pointTexture(entry, w, h, context, lod);
+    if (known) return known;
+    const t = pointTexture(entry, w, h, context, lod, back);
     if (t.lod === 'low') {
       const cw = Math.max(2, Math.ceil(t.w)), ch = Math.max(2, Math.ceil(t.h));
       if (!this.scene.textures.exists(t.key)) {
@@ -221,12 +242,21 @@ export class PointImages {
       // back in there, which showed as a light fringe round every case shadow (#1698 captures).
       const b = t.layout.bounds;
       const passes = withShadow ? [[t.key, null], [`${t.key}:silhouette`, 0xffffff]] : [[t.key, null]];
+      const color = role => resolveArtRole(role, context);
       for (const [k, silhouette] of passes) {
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.ceil(b.w * texels) + 2); canvas.height = Math.max(1, Math.ceil(b.h * texels) + 2);
         const ctx = canvas.getContext('2d');
         ctx.setTransform(texels, 0, 0, texels, (1 - b.x * texels), (1 - b.y * texels));
-        drawShapes(canvasGraphics(ctx), silhouette === null ? t.layout.items : shadowLayout(entry, t), { color: role => resolveArtRole(role, context), silhouette });
+        const g = canvasGraphics(ctx);
+        if (silhouette === null) {
+          if (t.backLayout) drawShapes(g, t.backLayout.items, { color });
+          drawShapes(g, t.layout.items, { color });
+        } else if (t.backLayout) {
+          drawShapes(g, shadowLayout(back, t.w, t.h, t.backLayout), { color, silhouette });
+        } else {
+          drawShapes(g, shadowLayout(entry, t.w, t.h, t.layout), { color, silhouette });
+        }
         this.scene.textures.addCanvas(k, canvas);
         this.keys.add(k);
       }
@@ -238,30 +268,64 @@ export class PointImages {
     return placement;
   }
   /** Draw one point: `binding`, box size `w`×`h` (footprint when omitted), pose, role context and `shadow` (`{ color, alpha }`). */
-  draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high', tint = 0xffffff, alpha = 1 } = {}) {
+  draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high', tint = 0xffffff, alpha = 1, under = null } = {}) {
+    count('calls.pointDraw');
     const entry = this.catalog.get(binding.asset);
+    const back = under ? this.catalog.get(under.asset) : null;
     if (w == null || h == null) { const size = pointBindingSize(entry, binding); w ??= size.w; h ??= size.h; }
-    const t = this.texture(entry, w, h, context, lod);
+    const t = this.texture(entry, w, h, context, lod, back);
     const i = this.used++;
     // Every shadow lies beneath every object, so one shadow never darkens its neighbour.
     const make = layer => { const image = this.scene.add.image(0, 0, t.key); layer.add(image); return image; };
-    let image = this.images[i], cast = this.shadows[i];
-    if (!image) { cast = this.shadows[i] = make(this.shadowLayer); image = this.images[i] = make(this.layer); }
-    const scale = t.hasShadow && shadow && binding.shadow ? binding.shadow.scale : 0;
-    if (cast.texture.key !== (scale > 0 ? `${t.key}:silhouette` : t.key)) cast.setTexture(scale > 0 ? `${t.key}:silhouette` : t.key);
-    cast.setOrigin(t.originX, t.originY).setScale(scale * t.scale).setPosition(x, y).setRotation(angle).setVisible(scale > 0);
-    if (scale > 0) cast.setTint(shadow.color).setAlpha(shadow.alpha);
-    if (image.texture.key !== t.key) image.setTexture(t.key);
-    image.setOrigin(t.originX, t.originY).setScale(t.scale).setPosition(x, y).setRotation(angle).setTint(tint).setAlpha(alpha).setVisible(true);
+    let image = this.images[i], cast = this.shadows[i], s = this.states[i];
+    if (!image) {
+      cast = this.shadows[i] = make(this.shadowLayer);
+      image = this.images[i] = make(this.layer);
+      s = this.states[i] = {
+        key: t.key, ox: null, oy: null, scale: null, x: null, y: null, angle: null, tint: null, alpha: null, vis: null,
+        skey: null, sox: null, soy: null, sscale: null, sx: null, sy: null, sangle: null, scolor: null, salpha: null, svis: null,
+      };
+    }
+    const shadowSpec = binding.shadow ?? under?.shadow;
+    const scale = t.hasShadow && shadow && shadowSpec ? shadowSpec.scale : 0;
+    if (scale > 0) {
+      this.anyShadows = true;
+      const skey = `${t.key}:silhouette`, ss = scale * t.scale;
+      if (s.skey !== skey) { cast.setTexture(skey); s.skey = skey; }
+      if (s.sox !== t.originX || s.soy !== t.originY) { cast.setOrigin(t.originX, t.originY); s.sox = t.originX; s.soy = t.originY; }
+      if (s.sscale !== ss) { cast.setScale(ss); s.sscale = ss; }
+      if (s.sx !== x || s.sy !== y) { cast.setPosition(x, y); s.sx = x; s.sy = y; }
+      if (s.sangle !== angle) { cast.setRotation(angle); s.sangle = angle; }
+      if (s.scolor !== shadow.color) { cast.setTint(shadow.color); s.scolor = shadow.color; }
+      if (s.salpha !== shadow.alpha) { cast.setAlpha(shadow.alpha); s.salpha = shadow.alpha; }
+      if (!s.svis) { cast.setVisible(true); s.svis = true; }
+    } else if (s.svis !== false) {
+      cast.setVisible(false); s.svis = false;
+    }
+    if (s.key !== t.key) { image.setTexture(t.key); s.key = t.key; }
+    if (s.ox !== t.originX || s.oy !== t.originY) { image.setOrigin(t.originX, t.originY); s.ox = t.originX; s.oy = t.originY; }
+    if (s.scale !== t.scale) { image.setScale(t.scale); s.scale = t.scale; }
+    if (s.x !== x || s.y !== y) { image.setPosition(x, y); s.x = x; s.y = y; }
+    if (s.angle !== angle) { image.setRotation(angle); s.angle = angle; }
+    if (s.tint !== tint) { image.setTint(tint); s.tint = tint; }
+    if (s.alpha !== alpha) { image.setAlpha(alpha); s.alpha = alpha; }
+    if (!s.vis) { image.setVisible(true); s.vis = true; }
   }
   end() {
-    for (let i = this.used; i < this.images.length && (this.images[i].visible || this.shadows[i].visible); i++) { this.images[i].setVisible(false); this.shadows[i].setVisible(false); }
-    this.layer.setVisible(this.used > 0); this.shadowLayer.setVisible(this.used > 0);
+    for (let i = this.used; i < this.images.length && (this.states[i].vis || this.states[i].svis); i++) {
+      const s = this.states[i];
+      if (s.vis) { this.images[i].setVisible(false); s.vis = false; }
+      if (s.svis) { this.shadows[i].setVisible(false); s.svis = false; }
+    }
+    const wantLayer = this.used > 0, wantShadow = this.anyShadows;
+    if (this.layerVisible !== wantLayer) { this.layer.setVisible(wantLayer); this.layerVisible = wantLayer; }
+    if (this.shadowVisible !== wantShadow) { this.shadowLayer.setVisible(wantShadow); this.shadowVisible = wantShadow; }
   }
   /** Forget every image and texture: a new map, or a restyle that changes resolved roles. */
   reset() {
     for (const image of [...this.images, ...this.shadows]) image.destroy();
-    this.images.length = 0; this.shadows.length = 0; this.used = 0;
+    this.images.length = 0; this.shadows.length = 0; this.states.length = 0;
+    this.used = 0; this.anyShadows = false; this.layerVisible = null; this.shadowVisible = null;
     for (const key of this.keys) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.keys.clear(); this.placements.clear();
   }

@@ -514,19 +514,21 @@ export function makeArenaScene(api) {
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       const shadow = { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) };
-      drawProps(g, this.propImages, bodies, state.items || [], canonicalFields, artOpts, eventLights, view, shadow);
-      drawContainers(this.caseImages, bodies, view, shadow, this.colors);
-      drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors);
-      drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors);
-      drawSensors(fixed, this.sensorImages, map.sensors, view, shadow, this.colors);
-      drawExits(fixed, mapExits(map), this.spentExits, view);
-      drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors);
+      start('render.props'); drawProps(g, this.propImages, bodies, state.items || [], canonicalFields, artOpts, eventLights, view, shadow); stop('render.props');
+      start('render.cases'); drawContainers(this.caseImages, bodies, view, shadow, this.colors); stop('render.cases');
+      start('render.gates'); drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors); stop('render.gates');
+      start('render.items'); drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors); stop('render.items');
+      start('render.sensors'); drawSensors(fixed, this.sensorImages, map.sensors, view, shadow, this.colors); stop('render.sensors');
+      start('render.exits'); drawExits(fixed, mapExits(map), this.spentExits, view); stop('render.exits');
+      start('render.traps'); drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors); stop('render.traps');
+      start('render.shots');
       drawShots(foreground, this.shots, view);
       drawBloodInFlight(foreground, this.bloodFlights, view);
       drawEffects(foreground, state.effects, view);
       drawHazard(fixed, state.hazardX, map);
       // Read from the frame's own record: a predicted copy of the player may not carry the latest cues.
       drawHeardCues(foreground, api.directed() ? [] : state.players.find(player => player.id === api.playerId())?.heard ?? [], state.tick, view);
+      stop('render.shots');
       stop('render.world');
       start('render.actors'); this.drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts); stop('render.actors');
       stop('render.frame');
