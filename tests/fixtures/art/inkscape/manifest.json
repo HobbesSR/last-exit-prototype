@@ -531,6 +531,54 @@
         "pickup-unknown--grow-triangle--inkscape.svg",
         "pickup-unknown--grow-triangle--plain.svg"
       ]
+    },
+    {
+      "asset": "run-pipe",
+      "edit": "thicker-gauge",
+      "actions": [
+        "select-by-id:gauge",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "run-pipe--thicker-gauge--inkscape.svg",
+        "run-pipe--thicker-gauge--plain.svg"
+      ]
+    },
+    {
+      "asset": "run-hedge",
+      "edit": "thicker-gauge",
+      "actions": [
+        "select-by-id:gauge",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "run-hedge--thicker-gauge--inkscape.svg",
+        "run-hedge--thicker-gauge--plain.svg"
+      ]
+    },
+    {
+      "asset": "run-ruin",
+      "edit": "thicker-gauge",
+      "actions": [
+        "select-by-id:gauge",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "run-ruin--thicker-gauge--inkscape.svg",
+        "run-ruin--thicker-gauge--plain.svg"
+      ]
+    },
+    {
+      "asset": "run-trim",
+      "edit": "thicker-gauge",
+      "actions": [
+        "select-by-id:gauge",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "run-trim--thicker-gauge--inkscape.svg",
+        "run-trim--thicker-gauge--plain.svg"
+      ]
     }
   ]
 }

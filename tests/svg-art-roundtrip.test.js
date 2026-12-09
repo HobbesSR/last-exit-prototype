@@ -121,6 +121,9 @@ const EXPECT = {
   'pickup-grappling-hook/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
   'pickup-access/move-blade': (art, src) => assert.ok(near(boundsOf(part(art, 'blade')).x, boundsOf(part(src, 'blade')).x + 1)),
   'pickup-unknown/grow-triangle': (art, src) => assert.ok(near(boundsOf(part(art, 'triangle')).w, boundsOf(part(src, 'triangle')).w * 1.1, 0.02)),
+  ...Object.fromEntries(['run-pipe', 'run-hedge', 'run-ruin', 'run-trim'].map(id => [
+    id + '/thicker-gauge', (art, src) => assert.ok(near(readRunSkin(art).thickness, readRunSkin(src).thickness * 1.2, 0.01), 'the gauge scaled 1.2'),
+  ])),
 };
 
 for (const { asset, edit } of manifest.edits) for (const kind of ['inkscape', 'plain']) test(`${manifest.inkscape}: ${asset} after "${edit}", saved as ${kind} SVG`, () => {

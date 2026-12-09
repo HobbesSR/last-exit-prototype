@@ -8,7 +8,7 @@
 //     arithmetically on nearly every line; branding them would demand a cast per expression and
 //     buy less than the named parameter and field types already give.
 
-import type { ColourName, PieceName, ThemeName, WearName } from './appearance-names.ts';
+import type { ColourName, PieceName, RunKind, ThemeName, WearName } from './appearance-names.ts';
 
 declare const brand: unique symbol;
 type Brand<T, B extends string> = T & { readonly [brand]: B };
@@ -659,6 +659,8 @@ export interface OutlineAppearance {
   id?: string | undefined;
   closed: boolean;
   points: Vec2[];
+  /** Drawing family for open outlines. An omitted kind uses fence art. */
+  runKind?: RunKind | undefined;
   /** Grid piece length along the path, when the outline is a grid run (one cell). */
   pieceLength?: World | undefined;
   material?: ColourName | undefined;

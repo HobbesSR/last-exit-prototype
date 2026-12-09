@@ -70,6 +70,10 @@ export const EDITS = [
   { asset: 'pickup-grappling-hook', edit: 'resave', actions: [] },
   { asset: 'pickup-access', edit: 'move-blade', actions: ['select-by-id:blade', 'transform-translate:1,1'] },
   { asset: 'pickup-unknown', edit: 'grow-triangle', actions: ['select-by-id:triangle', 'transform-scale:1.1'] },
+  { asset: 'run-pipe', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
+  { asset: 'run-hedge', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
+  { asset: 'run-ruin', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
+  { asset: 'run-trim', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
 ];
 
 const version = execFileSync(inkscape, ['--version'], { encoding: 'utf8' }).trim().split('\n')[0];

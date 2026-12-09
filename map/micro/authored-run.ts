@@ -1,7 +1,7 @@
 import { hypot } from '../../shared/math.ts';
 import { rect } from '../../shared/shape.ts';
 import { LIMITS } from './limits.ts';
-import type { ColourName, PieceName, ThemeName, WearName } from '../../shared/appearance-names.ts';
+import { isAppearanceName, type ColourName, type PieceName, type RunKind, type ThemeName, type WearName } from '../../shared/appearance-names.ts';
 import type { ElementPart, ElementTemplate } from '../../shared/map/element.ts';
 import type { Cell, ObstacleAppearance, ObstacleKind, OutlineAppearance, PieceRef, Vec2 } from '../../shared/types.ts';
 import type { RegionElement } from './types.ts';
@@ -41,6 +41,8 @@ export interface AuthoredAppearanceChoice {
 export interface AuthoredRun {
   id: string;
   kind: ObstacleKind;
+  /** The drawing family. Collision-backed runs cannot use decorative ground trim. */
+  runKind?: Exclude<RunKind, 'trim'>;
   /** Grid vertices; consecutive points share a row or a column. */
   points: Cell[];
   /** Cells across the wall, centred on the path. */
@@ -99,6 +101,7 @@ export function outlineLength(points: readonly Vec2[], closed: boolean): number 
 export function authoredRunErrors(run: Record<string, unknown>, label: string, kinds: readonly ObstacleKind[]): string[] {
   const errors: string[] = [];
   if (typeof run.kind !== 'string' || !kinds.includes(run.kind as ObstacleKind)) errors.push(`${label} has invalid obstacle kind ${String(run.kind)}.`);
+  if (run.runKind !== undefined && (run.runKind === 'trim' || !isAppearanceName('runKind', run.runKind))) errors.push(`${label} has invalid collision-backed run kind ${String(run.runKind)}.`);
   if (!(typeof run.thickness === 'number' && run.thickness > 0 && run.thickness <= 1)) errors.push(`${label} thickness must be above 0 and at most 1 cell.`);
   const points = run.points;
   if (!Array.isArray(points) || points.length < 2 || !points.every(isWholeCell)) {
@@ -231,6 +234,7 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
     closed: false,
     points: run.points.map((p): Vec2 => ({ x: p.x * cellSize, y: p.y * cellSize })),
     pieceLength: cellSize,
+    ...(run.runKind !== undefined ? { runKind: run.runKind } : {}),
     ...appearanceChoice(run.appearance),
     ...(gaps.length ? { gaps: gaps.map(g => ({ at: world(g.at), span: world(g.span) })) } : {}),
     ...(pieces.length ? { pieces } : {}),

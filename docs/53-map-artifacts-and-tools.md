@@ -51,6 +51,19 @@ Tile rasterisation cache identity is governed separately by client-only
 - **Colour fields.** These narrow from `string | number` to names in TypeScript. No generated data
   held a number, and the client still draws a legacy number it reads (29.4 "Appearance names").
 
+**The Run drawer (#1701) keeps the existing versions.**
+- **Live wire.** `OutlineAppearance.runKind` in `map.appearance.outlines` is optional presentation metadata.
+  A client that ignores the field, or reads an outline without it, draws the fence skin for the outline's
+  theme. `WIRE_VERSION` stays 30.
+- **Authored runs and chain wire.** Runs in `authored-region-1` can also specify `runKind`. The validator
+  rejects `trim` for collision-backed runs. The chain wire saves region elements whole, so the field
+  round-trips with `CHAIN_WIRE_VERSION` still at 8.
+- **Recordings.** Recordings store the map as sent. The recording schema stays the same
+  ([26](26-recording-contract.md)).
+- **Generated output.** No production builder sets `runKind` on its own. The compiler passes it through
+  when an authored run specifies it. Existing builder output, `REGION_TYPES_VERSION`, the sweep and the
+  frozen physics fixture stay the same.
+
 The retired #705 comparison (#927) used an unregistered experimental type and
 a build identity naming both its current builders and preserved historical input
 results. Its retained complete saves can still be inspected by the structural

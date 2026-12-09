@@ -63,13 +63,13 @@ test('every override draws: run thickness, spacing and repeat; polygon band dept
   const fills = calls => calls.filter((_, i, a) => i % 2 === 1 && a[i - 1] === 'fillPoints').map(([p]) => p);
   const ys = fills(cache.drawings[0]).flatMap(p => p.map(q => q.y));
   assert.ok(Math.max(...ys) > 5.5 && Math.max(...ys) <= 8 + 1e-6, `drawn at 16, not 10: max y ${Math.max(...ys)}`);
-  assert.equal(fills(cache.drawings[2]).length, 5, 'posts every 50 or less over 200: the ends and three between');
+  assert.equal(fills(cache.drawings[1]).length, 5, 'posts every 50 or less over 200: the ends and three between');
   // Run: the coil repeats every 28 instead of 14, so half as many turns, each the same size.
   const depot = catalog.get('fence-depot'), coil = repeat => {
     const params = resolveParams(depot, { ...ART_BINDINGS['run.depot'], params: { spacing: 120, ...(repeat ? { 'pattern-over.repeat': repeat } : {}) } }, 'test');
     const c = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     recordRun(c, { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 280, y: 0 }] }, readRunSkin(depot.art), () => 0, 10, params);
-    return c.drawings[3].filter((m, i, a) => i % 2 === 0 && m === 'strokePoints').length;
+    return c.drawings[2].filter((m, i, a) => i % 2 === 0 && m === 'strokePoints').length;
   };
   assert.equal(coil(28) * 2, coil(null), `turns at 28: ${coil(28)}, at 14: ${coil(null)}`);
   // Polygon: the outline band moved inward to 0..3 draws there.

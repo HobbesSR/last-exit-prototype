@@ -20,18 +20,16 @@ const scaleAbout = (points, cx, cy, s) => points.map(p => ({ x: cx + s * (p.x - 
  * with rounded corners). The result is `{ kind: 'circle', x, y, r }`, `{ kind: 'rounded', x, y, w, h, radius }`
  * or `{ kind: 'points', points }`, with its world `bounds`.
  */
-export function obstacleShadow(o, buildingsById, s = GROUND_SHADOW_SCALE.object) {
+export function obstacleShadow(o, buildingsById, s = GROUND_SHADOW_SCALE.object, footprint = false) {
   if (o.kind === 'window' || (o.buildingId && buildingsById?.has(o.buildingId))) return null;
   if (!o.points?.length && o.r) {
     const r = o.r * s;
     return { kind: 'circle', x: o.x, y: o.y, r, bounds: { x: o.x - r, y: o.y - r, w: r * 2, h: r * 2 } };
   }
   let points;
-  if (o.points?.length || o.kind === 'building' || o.kind === 'ruin-wall') points = outline(shapeOf(o));
-  else if (o.kind === 'pipe' || o.kind === 'hedge') {
-    // Filled to the body, square cornered.
-    points = [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }];
-  } else {
+  if (footprint || o.points?.length || o.kind === 'building' || o.kind === 'ruin-wall' ||
+      o.kind === 'pipe' || o.kind === 'hedge') points = outline(shapeOf(o));
+  else {
     // The outlined box: 2 units beyond the body, corner radius 6 (`drawObstacle`).
     const w = (o.w + 4) * s, h = (o.h + 4) * s, x = o.x + o.w / 2 - w / 2, y = o.y + o.h / 2 - h / 2;
     return { kind: 'rounded', x, y, w, h, radius: 6 * s, bounds: { x, y, w, h } };
