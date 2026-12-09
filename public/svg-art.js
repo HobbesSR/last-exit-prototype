@@ -128,7 +128,8 @@ function flattenPath(d, report) {
   const tokens = String(d).match(/[MmLlHhVvCcSsQqTtAaZz]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) || [];
   const subpaths = [];
   let i = 0, cmd = '', cur = { x: 0, y: 0 }, start = { x: 0, y: 0 }, prevControl = null, prevCmd = '', sub = null;
-  const num = () => { if (i >= tokens.length || /[a-z]/i.test(tokens[i])) throw new Error('missing number'); return +tokens[i++]; };
+  const isCommand = t => /^[MmLlHhVvCcSsQqTtAaZz]$/.test(t);
+  const num = () => { if (i >= tokens.length || isCommand(tokens[i])) throw new Error('missing number'); return +tokens[i++]; };
   // Arc flags may be written without separators ("a1 1 0 011 1"); split a run of 0/1 digits.
   const flag = () => {
     const t = tokens[i];
@@ -138,10 +139,13 @@ function flattenPath(d, report) {
     throw new Error('bad arc flag');
   };
   const moveTo = p => { sub = { points: [p], closed: false }; subpaths.push(sub); start = p; };
-  const lineTo = p => { if (!sub) moveTo(cur); sub.points.push(p); };
+  // A draw after a close starts a new subpath at the closed one's start, where the pen was before this command.
+  let from = cur;
+  const lineTo = p => { if (!sub) moveTo(from); sub.points.push(p); };
   try {
     while (i < tokens.length) {
-      if (/[a-z]/i.test(tokens[i])) cmd = tokens[i++];
+      from = cur;
+      if (isCommand(tokens[i])) cmd = tokens[i++];
       else if (!cmd) throw new Error('path data must start with a command');
       const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
       const at = (x, y) => rel ? { x: cur.x + x, y: cur.y + y } : { x, y };
@@ -319,7 +323,7 @@ export function compileSvgArt(text, file = 'svg') {
     return node;
   }
   where = '<svg>';
-  const root = visit({ ...rootEl, attrs: { ...rootEl.attrs, transform: undefined } }, IDENTITY, {});
+  const root = visit(rootEl, IDENTITY, {});
   const art = root && { file, viewBox: { x: viewBox[0], y: viewBox[1], w: viewBox[2], h: viewBox[3] }, root };
   return { art, errors: errors.map(e => `${file} ${e}`) };
 }
