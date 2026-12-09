@@ -146,7 +146,7 @@ function flattenPath(d, report) {
     while (i < tokens.length) {
       from = cur;
       if (isCommand(tokens[i])) cmd = tokens[i++];
-      else if (!cmd) throw new Error('path data must start with a command');
+      else if (!cmd) throw new Error(subpaths.length ? 'a number follows a close (Z) with no command' : 'path data must start with a command');
       const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
       const at = (x, y) => rel ? { x: cur.x + x, y: cur.y + y } : { x, y };
       let control = null;
@@ -154,7 +154,8 @@ function flattenPath(d, report) {
       else if (C === 'L') { cur = at(num(), num()); lineTo(cur); }
       else if (C === 'H') { const x = num(); cur = { x: rel ? cur.x + x : x, y: cur.y }; lineTo(cur); }
       else if (C === 'V') { const y = num(); cur = { x: cur.x, y: rel ? cur.y + y : y }; lineTo(cur); }
-      else if (C === 'Z') { if (sub) { sub.closed = true; } cur = start; sub = null; }
+      // A close takes no numbers and never repeats implicitly: what follows it must be a command.
+      else if (C === 'Z') { if (sub) { sub.closed = true; } cur = start; sub = null; cmd = ''; }
       else if (C === 'C' || C === 'S') {
         const c1 = C === 'C' ? at(num(), num()) : (prevControl && /[CS]/.test(prevCmd) ? { x: 2 * cur.x - prevControl.x, y: 2 * cur.y - prevControl.y } : cur);
         const c2 = at(num(), num()), p = at(num(), num());
