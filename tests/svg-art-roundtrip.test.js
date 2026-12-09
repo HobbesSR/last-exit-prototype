@@ -20,6 +20,12 @@ const source = asset => compileSvg(readFileSync(new URL(`../public/assets/art/${
 const exported = (asset, edit, kind) => compileSvgArt(readFileSync(new URL(`${asset}--${edit}--${kind}.svg`, dir), 'utf8'), `${asset}--${edit}--${kind}.svg`);
 const near = (a, b, e = 1e-3) => Math.abs(a - b) < e;
 const sameBox = (a, b, e = 1e-3) => near(a.x, b.x, e) && near(a.y, b.y, e) && near(a.w, b.w, e) && near(a.h, b.h, e);
+const movedBand = (art, src, id) => {
+  const band = skin => readPolygonSkin(skin).bands.find(item => item.id === id);
+  const a = band(art), b = band(src);
+  if (a.kind === 'line') assert.ok(near(a.d, b.d + 1), `${id} moved one unit`);
+  else assert.ok(near(a.d0, b.d0 + 1) && near(a.d1, b.d1 + 1), `${id} moved one unit`);
+};
 
 test('every catalog asset has an editor round trip, and every edit has an expectation', () => {
   const edited = new Set(manifest.edits.map(e => e.asset));
@@ -50,6 +56,15 @@ const EXPECT = {
     const band = readPolygonSkin(art).bands.find(b => b.id === 'outline');
     assert.ok(near(band.d0, -0.5) && near(band.d1, 2.5), `the band moved one unit inward: ${band.d0}..${band.d1}`);
   },
+  'wall-building/move-wall-face': (art, src) => movedBand(art, src, 'wall-face'),
+  'wall-ruin/move-ruin-edge': (art, src) => movedBand(art, src, 'ruin-edge'),
+  'ground-surface/move-fill': (art, src) => {
+    assert.ok(near(boundsOf(part(art, 'fill')).y, boundsOf(part(src, 'fill')).y + 1), 'the swatch moved one unit');
+    assert.deepEqual(readPolygonSkin(art).fill, readPolygonSkin(src).fill, 'the polygon fill remains the same');
+  },
+  'ground-curb/move-curb': (art, src) => movedBand(art, src, 'curb'),
+  'ground-hazard/move-warning-edge': (art, src) => movedBand(art, src, 'warning-edge'),
+  'ground-void/move-coping': (art, src) => movedBand(art, src, 'coping'),
   'fence-plain/thicker-rail': (art, src) => {
     // The rail is a band read from its geometry: scaled about its centre, it is 1.2 times as deep.
     const band = s => { const ys = readRunSkin(s).rail.find(i => i.node.id === 'rail-north').shape.subpaths[0].points.map(p => p.y); return Math.max(...ys) - Math.min(...ys); };

@@ -25,11 +25,15 @@ export const DRAWER_PARAMS = Object.freeze({
   },
   polygon: {
     // Each edge band by depth inward from the edge (negative is outside), each edge line by depth and width.
-    extract: art => Object.fromEntries(readPolygonSkin(art).bands.flatMap((b, i) => {
-      const name = bandName(b, i);
-      return b.kind === 'band' ? [[`${name}.from`, b.d0], [`${name}.to`, b.d1]] : [[`${name}.depth`, b.d], [`${name}.width`, b.width]];
-    })),
-    own: Object.freeze([]),
+    extract: art => {
+      const { bands, accents, pattern } = readPolygonSkin(art);
+      const edges = [...bands, ...accents].flatMap((b, i) => {
+        const name = bandName(b, i);
+        return b.kind === 'band' ? [[`${name}.from`, b.d0], [`${name}.to`, b.d1]] : [[`${name}.depth`, b.d], [`${name}.width`, b.width]];
+      });
+      return { ...Object.fromEntries(edges), ...(pattern && { 'pattern.width': pattern.width, 'pattern.phase': pattern.phase }) };
+    },
+    own: Object.freeze(['pattern.repeat', 'pattern.inset']),
     fixed: () => ({}),
   },
   run: {
@@ -90,6 +94,11 @@ export function paramValueProblems(params) {
 export function resolveParams(entry, binding, id = bindingId(binding)) {
   const params = { ...extractParams(entry, binding.drawer), ...binding.params };
   const problems = [...paramNameProblems(entry, binding), ...paramValueProblems(params)];
+  if (binding.drawer === 'polygon') {
+    if ('pattern.width' in params && params['pattern.repeat'] === undefined) problems.push('params.pattern.repeat is required for #pattern');
+    if (!('pattern.width' in params) && ('pattern.repeat' in params || 'pattern.inset' in params)) problems.push('pattern parameters need #pattern');
+    if (params['pattern.inset'] < 0) problems.push('params.pattern.inset must be nonnegative');
+  }
   if (problems.length) throw new Error(`art binding ${id} (${binding.asset}): ${problems.join('; ')}`);
   return params;
 }
@@ -116,9 +125,12 @@ export function artParamsTable(catalog, bindings = ART_BINDINGS) {
 
 /** A polygon skin with a binding's band depths and line widths applied, by name. */
 export function polygonSkinWith(skin, params) {
-  return { ...skin, bands: skin.bands.map((b, i) => {
+  const apply = (b, i) => {
     const name = bandName(b, i);
     return b.kind === 'band' ? { ...b, d0: params[`${name}.from`] ?? b.d0, d1: params[`${name}.to`] ?? b.d1 }
       : { ...b, d: params[`${name}.depth`] ?? b.d, width: params[`${name}.width`] ?? b.width };
-  }) };
+  };
+  const pattern = skin.pattern && { ...skin.pattern, width: params['pattern.width'], phase: params['pattern.phase'],
+    repeat: params['pattern.repeat'], inset: params['pattern.inset'] ?? 0 };
+  return { ...skin, bands: skin.bands.map(apply), accents: skin.accents.map((b, i) => apply(b, skin.bands.length + i)), pattern };
 }

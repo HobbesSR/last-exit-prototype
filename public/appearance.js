@@ -547,7 +547,6 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
 
   const fill = applyLightSample(baseFill, light, 0.32);
   const outline = ink.outline;
-  const wallInset = mix(fill, outline, 0.22);
   const wallLine = mix(fill, outline, 0.55);
   const hedgeEdge = mix(fill, 0xffffff, 0.4);
   const ruinEdge = mix(fill, 0xffffff, 0.35);
@@ -566,7 +565,6 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
   return {
     fill,
     outline,
-    wallInset,
     wallLine,
     hedgeEdge,
     ruinEdge,
@@ -653,10 +651,9 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
       layer: 'paving',
       id: surf.id || 'surface',
       bounds: { x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 },
-      ops: [
-        ...fillOps,
-        ...(surf.curb ? [{ op: 'strokeRect', x: b.x, y: b.y, w: b.w, h: b.h, width: 2, color: seamColor, alpha: 0.65 }] : []),
-      ],
+      ops: fillOps,
+      surface: b,
+      curb: surf.curb ? seamColor : null,
     });
   }
 
@@ -952,6 +949,9 @@ const CASE_COLOURS = Object.freeze({
 const FIXED_ROLES = Object.freeze({
   'charger.body': () => 0x273947,
   'charger.bolt': () => 0xffe98a,
+  'hazard.body': () => 0x56605a,
+  'hazard.edge': () => 0xe9b758,
+  'hazard.stripe': () => 0xe6b357,
   'case.body': c => caseColours(c).body,
   'case.edge': c => caseColours(c).edge,
   'case.lid': c => caseColours(c).lid,
@@ -965,6 +965,8 @@ const FIXED_ROLES = Object.freeze({
   // A generated obstacle's own surface, as `resolveObstacleAppearance` (or the theme, unstyled) resolved it.
   surface: c => c.surface?.fill ?? materialOf(c),
   'surface.outline': c => c.surface?.outline ?? c.ink?.outline ?? U.structuralVoid,
+  'surface.accent': c => c.surface?.accent ?? c.ink?.outline ?? U.structuralVoid,
+  'surface.focal': c => c.surface?.focal ?? c.ink?.outline ?? U.structuralVoid,
   highlight: () => 0xffffff,
   // What lies behind a see-through part: the theme's outline ink, so it reads as solid mass.
   backing: c => mix(c.ink?.outline ?? U.structuralVoid, materialOf(c), 0.2),
