@@ -9,7 +9,7 @@ import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts'
 import { sampleSpatialLight, resolvePropAppearance } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { weaponTier } from './weapon-tiers.js';
-import { GROUND_SHADOW_SCALE } from './ground-shadow.js';
+import { containerBinding } from './art-catalog.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -180,59 +180,23 @@ export function drawProps(g, bodies, items, fields, artOpts, eventLights, { near
   }
 }
 
-const CASES = {
-  'gun-case': { body: 0x4a5a52, edge: 0xb9c7b8, lid: 0x5d6f66, latch: 0xd8c27a, inner: 0x1f2a26 },
-  'ammo-canister': { body: 0x64512f, edge: 0xe2c58a, lid: 0x82643d, latch: 0xeac46d, inner: 0x2d2417 },
-  'starred-case': { body: 0x5a3f66, edge: 0xf2d27a, lid: 0x74508a, latch: 0xffe08a, inner: 0x24182c },
-};
-const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.4 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; });
-
-/** A rounded box's outline in the body's own frame: corners cut at `cut`, so a case reads as rounded when turned. */
-function roundedBox(hx, hy, cut, dy = 0) {
-  return [[-hx + cut, -hy + dy], [hx - cut, -hy + dy], [hx, -hy + cut + dy], [hx, hy - cut + dy], [hx - cut, hy + dy], [-hx + cut, hy + dy], [-hx, hy - cut + dy], [-hx, -hy + cut + dy]];
-}
-
 /**
- * Loot containers (#1468): gun and starred cases and ammo canisters, drawn at the body's live pose. Closed, a lid with
- * latches and a handle; opened, an empty dark tray with its lid dropped beside it. Only bodies the view may show reach here.
- * `shadow` is the palette's ground shadow: the hull scaled about the body's centre, at the shadow's own alpha (#1695 B2).
+ * Loot containers (#1468): gun and starred cases and ammo canisters, at the body's live pose. Each is a Point picture
+ * (#1698 pilot; 29.4.1 "SVG art") fitted to the body's box before it is rasterised: closed, a lid with latches and a
+ * handle or star; opened, an empty tray with its lid dropped beside it. Only bodies the view may show reach here.
+ * `shadow` is the palette's ground shadow: the picture tinted flat and scaled about the body's centre (#1695 A2, B2).
  */
-export function drawContainers(g, bodies, { nearView, lowLod }, shadow = DEFAULT_CASE_SHADOW) {
+export function drawContainers(images, bodies, { nearView }, shadow, ink) {
+  images.begin();
   for (const body of bodies.values()) {
     const owner = body.owner;
     if (owner?.kind !== 'container' || body.shape.kind !== 'box') continue;
     const { hx, hy } = body.shape;
     if (!nearView(body.x, body.y, hx + hy)) continue;
-    const look = CASES[owner.variant] ?? CASES['gun-case'], cos = Math.cos(body.angle), sin = Math.sin(body.angle);
-    const world = points => points.map(([x, y]) => ({ x: body.x + cos * x - sin * y, y: body.y + sin * x + cos * y }));
-    const fill = (points, color, alpha = 1) => { g.fillStyle(color, alpha); g.fillPoints(world(points), true); };
-    const stroke = (points, color, width = 2) => { g.lineStyle(width, color, 1); g.strokePoints(world(points), true); };
-    const hull = roundedBox(hx, hy, Math.min(hx, hy) * 0.4);
-    const s = GROUND_SHADOW_SCALE.object;
-    g.fillStyle(shadow.color, shadow.alpha); g.fillPoints(world(roundedBox(hx * s, hy * s, Math.min(hx, hy) * 0.4 * s)), true);
-    if (owner.opened) {
-      fill(hull, look.body); fill(roundedBox(hx - 3, hy - 3, Math.min(hx, hy) * 0.3), look.inner); stroke(hull, look.edge, 1.5);
-      // The lid, fallen open beside the tray.
-      const lid = roundedBox(hx, hy * 0.5, hy * 0.25, hy * 1.7);
-      fill(lid, look.lid, 0.9); stroke(lid, look.edge, 1.5);
-      continue;
-    }
-    fill(hull, look.body); stroke(hull, look.edge);
-    if (lowLod) continue;
-    fill(roundedBox(hx - 4, hy - 4, Math.min(hx, hy) * 0.3), look.lid);
-    g.lineStyle(1.5, look.edge, 0.9);
-    const seam = world([[0, -hy + 2], [0, hy - 2]]); g.lineBetween(seam[0].x, seam[0].y, seam[1].x, seam[1].y);
-    for (const side of [-1, 1]) fill([[side * hx * 0.5 - 2, -hy * 0.35], [side * hx * 0.5 + 2, -hy * 0.35], [side * hx * 0.5 + 2, hy * 0.35], [side * hx * 0.5 - 2, hy * 0.35]], look.latch);
-    if (owner.variant === 'starred-case') {
-      const size = hy * 0.62;
-      fill(STAR.map(([x, y]) => [x * size, y * size]), look.latch); stroke(STAR.map(([x, y]) => [x * size, y * size]), look.edge, 1);
-    } else {
-      fill([[-hx * 0.2, -hy - 2], [hx * 0.2, -hy - 2], [hx * 0.2, -hy + 1], [-hx * 0.2, -hy + 1]], look.edge);
-    }
+    images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, { ink, variant: owner.variant }, shadow);
   }
+  images.end();
 }
-
-const DEFAULT_CASE_SHADOW = Object.freeze({ color: 0x05080b, alpha: 0.22 });
 
 /** Doors and gates: what the view remembers when fogged, the truth otherwise. */
 export function drawGates(fixed, gates, { nearView, lowLod }) {

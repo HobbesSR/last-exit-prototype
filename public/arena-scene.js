@@ -15,6 +15,8 @@ import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import { PICKUP_ART, PickupImages } from './pickup-art.js';
+import { ART_ASSETS, compileCatalog } from './art-catalog.js';
+import { PointImages } from './point-drawer.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
 import {
   FrameView, fadeRoofs, visibleBodies, openableCase, firearmHint, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
@@ -42,10 +44,13 @@ export function makeArenaScene(api) {
       this.load.svg('gladiator-identity', '/assets/warden-identity.svg', { width: 100, height: 100 });
       this.load.svg('gladiator-visor', '/assets/warden-visor.svg', { width: 100, height: 100 });
       for (const { texture, url } of PICKUP_ART.values()) this.load.svg(texture, url);
+      // Catalog art is read as text and compiled, never loaded as a texture (#1698; 29.4.1 "SVG art").
+      for (const [id, { svg }] of Object.entries(ART_ASSETS)) this.load.text(`art:${id}`, svg);
     }
     create() {
       this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME; this.lighting = true; this.wear = true;
       this.colors = themeColors(this.paletteId); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
+      this.art = compileCatalog(id => this.cache.text.get(`art:${id}`));
       this.world = this.add.container(0, 0);
       // Terrain, structures and fixtures are drawn everywhere and dimmed where they are out of sight,
       // so the arena stays legible instead of being cut away. Only actors, loot, shots and effects are
@@ -58,13 +63,16 @@ export function makeArenaScene(api) {
       // with the terrain there, and below actors and items, whose identity colors it must not tint.
       this.eventLight = this.add.graphics().setBlendMode('ADD');
       // Static tile textures are inserted at index 0, beneath everything here.
+      // Loot cases: their shadows, then the cases, above the props and tethers drawn into `dynamic`.
+      const caseShadowLayer = this.add.container(0, 0), caseLayer = this.add.container(0, 0);
+      this.caseImages = new PointImages(this, caseShadowLayer, caseLayer, this.art);
       const pickupLayer = this.add.container(0, 0);
       this.pickupImages = new PickupImages(this, pickupLayer);
       this.foreground = this.add.graphics();
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, this.eventLight, this.shade, this.dynamic, pickupLayer, this.foreground]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, this.eventLight, this.shade, this.dynamic, caseShadowLayer, caseLayer, pickupLayer, this.foreground]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -124,7 +132,7 @@ export function makeArenaScene(api) {
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => a.container.destroy()); this.actors.clear(); this.reloadTrackers.clear();
-      this.pickupImages.reset();
+      this.pickupImages.reset(); this.caseImages.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
       // that subject at every viewport/zoom; its authoritative position is bounded.
       this.cameras.main.removeBounds();
@@ -138,6 +146,8 @@ export function makeArenaScene(api) {
     setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear } = {}) {
       this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
       this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
+      // A role may resolve through the theme, so a restyle drops the case textures too; they rebuild as drawn.
+      this.caseImages.reset();
       const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
     }
     /**
@@ -147,7 +157,7 @@ export function makeArenaScene(api) {
     recordStatic(map, priorGroups = new Map()) {
       this.tileCache.reset();
       this.labels.forEach(l => l.destroy()); this.labels = [];
-      const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear },
+      const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, art: this.art },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.coveredBuildingIds = recorded.coveredBuildingIds; this.buildingsById = recorded.buildingsById;
@@ -382,7 +392,7 @@ export function makeArenaScene(api) {
       api.onFrame(delta);
       const state = api.state(), map = api.map(), rawSelf = api.self();
       if (!state || !map) {
-        this.pickupImages.begin(); this.pickupImages.end();
+        this.pickupImages.begin(); this.pickupImages.end(); this.caseImages.begin(); this.caseImages.end();
         stop('render.frame'); endProfileFrame(); return;
       }
       const actorBodies = bodyRelations(state.bodies);
@@ -470,7 +480,7 @@ export function makeArenaScene(api) {
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);
-      drawContainers(g, bodies, view, { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) });
+      drawContainers(this.caseImages, bodies, view, { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) }, this.colors);
       drawGates(fixed, fogged ? this.rememberedGates : state.gates, view);
       this.pickupImages.begin();
       drawItems(g, foreground, state.items, itemBodies, view, this.pickupImages);

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-62 -8 124 16" width="124" height="16">
+  <!-- The long door (#1698): the fit and cache-policy witness for dynamic points at two real widths. Not shipped. -->
+  <rect id="footprint" x="-60" y="-6" width="120" height="12" fill="none"/>
+  <rect id="panel" data-role="material" data-stroke-role="material.edge" x="-60" y="-6" width="120" height="12" fill="#a07952" stroke="#e8bc74" stroke-width="2"/>
+  <line id="stripe" data-stroke-role="material.light" x1="-54" y1="0" x2="54" y2="0" stroke="#ffffff" stroke-width="1.5"/>
+  <rect id="hinge" data-fit="pin-w" data-role="material.dark" x="-60" y="-6" width="6" height="12" fill="#333"/>
+  <rect id="handle" data-fit="pin-e" data-role="material.light" x="48" y="-3" width="5" height="6" fill="#eee"/>
+</svg>

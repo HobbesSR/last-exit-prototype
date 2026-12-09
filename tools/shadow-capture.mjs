@@ -6,7 +6,8 @@
 //
 // The scene holds what the slice must show: isolated props on dark ground and on a bright sidewalk, a long
 // fence, an angled wall piece, a compound with doorways round a courtyard, a building whose declared roof has a
-// recess, a loot case beside a crate (a static/dynamic overlap) and a ruin wall across the x = 512 tile seam.
+// recess, a loot case beside a crate (a static/dynamic overlap), a ruin wall across the x = 512 tile seam and, for
+// #1698's Point pilot, a charger pad, with a close view (`pilot`) of the pad and the case.
 // Each pair is taken at play and distant zoom, with roofs covered and revealed, after the roof fades settle on a
 // stepped clock; each capture's roof alphas are recorded. `--alphas` repeats the candidate at other shadow alphas,
 // and `--variants walls` casts building shadows from the walls alone, for comparison with the eaves.
@@ -99,7 +100,9 @@ function scene() {
   const cells = [];
   for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) if (!(y >= 2 && x >= 3 && x <= 4)) cells.push({ x, y });
   const roofs = [{ id: 'depot-roof', buildingId: 'depot', groupId: 'depot', bounds: { x: 900, y: 120, w: 320, h: 160 }, origin: { x: 900, y: 120 }, cellSize: 40, cells }];
-  const { map } = arena({ cols: 8, rows: 6, obstacles, buildings, roofs,
+  // The charger's ground pad (#1698 Point pilot), beside the loot case.
+  const chargers = [{ id: 'charger-1', x: 640, y: 440 }];
+  const { map } = arena({ cols: 8, rows: 6, obstacles, buildings, roofs, chargers,
     appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }] } });
   const players = [{ id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 }];
   const bodies = [
@@ -116,6 +119,7 @@ const VIEWS = [
   { id: 'compound-revealed', camera: { x: 1040, y: 700, zoom: PLAY } },
   { id: 'declared-covered', camera: { x: 1060, y: 240, zoom: PLAY }, fog: true },
   { id: 'declared-revealed', camera: { x: 1060, y: 240, zoom: PLAY } },
+  { id: 'pilot', camera: { x: 690, y: 400, zoom: PLAY * 2 } },
   { id: 'distant', camera: { x: 768, y: 576, zoom: 0.62 } },
 ];
 
