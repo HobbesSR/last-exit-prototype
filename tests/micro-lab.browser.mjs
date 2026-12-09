@@ -652,14 +652,19 @@ try {
       await page.mouse.move(...screen({ x: 480, y: 320 }));
       await page.mouse.down();
       await page.mouse.move(...screen({ x: 440, y: 320 }), { steps: 4 });
+      assert.notDeepEqual(await shed(), dressed, 'the drag previews the shortened shed');
+      // Saving while the mouse is still held writes the committed shed, not the preview (review 1473).
+      const savedLot = page.waitForEvent('download');
+      await page.keyboard.press('Control+s');
+      const savedDoc = JSON.parse(await readFile(await (await savedLot).path(), 'utf8'));
+      assert.deepEqual(savedDoc.polygons[0], dressed, 'a mid-drag save writes the pre-drag shed');
+      assert.match(await page.locator('#status').textContent(), /without the drag in progress/);
       await page.mouse.up();
       assert.match(await page.locator('#status').textContent(), /Edit refused\. Polygon\[0\] piece 0/);
       assert.deepEqual(await shed(), dressed, 'the shortening drag is refused too');
-      const savedLot = page.waitForEvent('download');
-      await page.getByRole('button', { name: 'Save JSON' }).click();
-      const savedDoc = JSON.parse(await readFile(await (await savedLot).path(), 'utf8'));
+      await page.locator('#status').evaluate(status => { status.textContent = ''; });
       await page.locator('#import').setInputFiles({ name: 'dressed-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(savedDoc)) });
-      await page.waitForFunction(() => window.microLabDebug().authored?.reference.polygons[0]?.pieces[0].at === 350);
+      await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened depot region.');
       assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, savedDoc, 'what the editor saves, it opens');
     }
 

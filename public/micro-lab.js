@@ -304,8 +304,9 @@ function saveDocument() {
   const payload = author?.getDownloadPayload();
   if (payload) {
     downloadJson(payload.filename, payload.data, 2);
-    author.markSaved();
-    $('status').textContent = `Downloaded ${payload.filename}.`;
+    author.markSaved(payload.data);
+    $('status').textContent = payload.draggingUnsaved
+      ? `Downloaded ${payload.filename} without the drag in progress.` : `Downloaded ${payload.filename}.`;
   } else if (result) downloadJson(`region-${result.brief.type}-${result.brief.seed}.json`, result, 2);
 }
 $('download').addEventListener('click', saveDocument);

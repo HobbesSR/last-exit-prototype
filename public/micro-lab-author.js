@@ -1142,11 +1142,17 @@ export function createAuthorController(host) {
     isDirty: () => !!reference && (JSON.stringify(reference) !== savedReference || draftPolygon.length > 0 || draftRun.length > 0 || boundary.isDrafting()),
     /** What the shared stand-in drawing needs from the editor: the highlighted ids, and a pause while objects are dragged. */
     standInState: () => ({ selected: new Set(selectedIds), hidden: !!dragAction && !dragAction.marquee }),
-    markSaved() { savedReference = JSON.stringify(reference); },
+    /** Record exactly the document that was written, so a save taken mid-drag leaves the drag unsaved. */
+    markSaved(saved = reference) { savedReference = JSON.stringify(saved); },
     debugState: () => reference ? { reference, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length, draftRunCount: draftRun.length } : null,
+    /**
+     * The committed document. While objects are dragged, `reference` holds unchecked preview geometry,
+     * so a save then writes the snapshot from before the drag, which was validated (review 1473).
+     */
     getDownloadPayload: () => reference ? {
       filename: `authored-${reference.brief.type}-${reference.brief.seed}.json`,
-      data: reference,
+      data: dragAction?.before?.reference ?? reference,
+      draggingUnsaved: !!dragAction?.before,
     } : null,
     openMenu(event, point, world) {
       if (dragAction || boundaryPointer !== null) return;
