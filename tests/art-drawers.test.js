@@ -99,7 +99,7 @@ for (const theme of ['plain', 'depot']) test(`the depot lot in the ${theme} skin
   const { thickness } = claimRunColliders(outline, map.obstacles);
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
   recordRun(cache, outline, skin, () => 0xffffff, thickness);
-  assert.equal(cache.drawings.length, 4, 'one drawing per leg');
+  assert.equal(cache.drawings.length, 12, 'three layers of one drawing per leg');
   const spans = drawnAlong(outline, cache);
   // Rail bands are the long shapes; none lies inside a gap.
   for (const { at, span } of outline.gaps) {
@@ -110,6 +110,11 @@ for (const theme of ['plain', 'depot']) test(`the depot lot in the ${theme} skin
   // Posts at both edges of each gap and at each corner (400, 720, 1120 = 0).
   const centres = spans.filter(ds => ds.length > 3 && Math.max(...ds) - Math.min(...ds) < 12).map(ds => (Math.min(...ds) + Math.max(...ds)) / 2);
   for (const d of [0, 400, 720, 520, 600, 880, 960]) assert.ok(centres.some(c => Math.abs(c - d) < 1.5), `${theme}: a post at ${d}`);
+  // Posts are recorded after every leg's rails, so a corner post stands over the next leg's rail (tiles replay in order).
+  const postIds = cache.drawings.map((calls, id) => [id, drawnAlong(outline, { drawings: [calls] })]).filter(([, spans]) => spans.some(ds => ds.length > 3 && Math.max(...ds) - Math.min(...ds) < 12)).map(([id]) => id);
+  assert.ok(postIds.some(id => id >= 8) && postIds.every(id => id >= 4), `posts above the rail layer: ${postIds}`);
+  // Every leg has posts between its corners, the loop's closing leg (1120 to 1440) too.
+  assert.ok(centres.some(c => c > 1130 && c < 1430), 'a post on the closing leg');
 });
 
 test('two skins over one record: the depot skin dresses the gate and the broken stretch, the plain skin draws them plain', () => {

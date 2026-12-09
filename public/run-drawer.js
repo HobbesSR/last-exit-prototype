@@ -142,12 +142,15 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
   const place = (leg, s) => p => ({ x: leg.a.x + leg.u.x * (s + p.x) - leg.u.y * (p.y - skin.centre) * k, y: leg.a.y + leg.u.y * (s + p.x) + leg.u.x * (p.y - skin.centre) * k });
   const stretchTo = (leg, s0, s1, x0, x1) => p => place(leg, 0)({ x: s0 + (p.x - x0) / (x1 - x0) * (s1 - s0), y: p.y });
   const pad = skin.reach * Math.max(1, k) + skin.along + 2;
-  const recorders = legs.map(leg => {
+  // Three layers of drawings, each one per leg: rails and pattern, then pieces, then posts. Tiles replay drawings
+  // in the order they were made, so a post at a corner stands over both legs' rails, not under the next leg's.
+  const layer = () => legs.map(leg => {
     const x0 = Math.min(leg.a.x, leg.b.x) - pad, y0 = Math.min(leg.a.y, leg.b.y) - pad, x1 = Math.max(leg.a.x, leg.b.x) + pad, y1 = Math.max(leg.a.y, leg.b.y) + pad;
     return cache.record(x0, y0, x1, y1);
   });
+  const rails = layer(), pieceLayer = layer(), postLayer = layer();
   const legAt = d => legs.findIndex(l => d >= l.from - 1e-6 && d <= l.from + l.length + 1e-6);
-  const draw = (index, items, map) => drawShapes(recorders[index], items.map(i => ({ ...i, map })), { color });
+  const draw = (recorders, index, items, map) => drawShapes(recorders[index], items.map(i => ({ ...i, map })), { color });
 
   // Rails and pattern over each leg's solid stretches.
   legs.forEach((leg, i) => {
@@ -158,15 +161,15 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
       const joinEnd = b > leg.length - 1e-6 && (i < legs.length - 1 || closedLoop) && solidAt((leg.from + leg.length + 1e-3) % total);
       const half = (thickness ?? skin.thickness) / 2;
       const r0 = a - (joinStart ? half : 0), r1 = b + (joinEnd ? half : 0);
-      const rails = list => { for (const item of list) {
+      const railsOf = list => { for (const item of list) {
         const ys = item.shape.subpaths.flatMap(s => s.points.map(p => p.y)), lo = Math.min(...ys), hi = Math.max(...ys);
         const filled = item.shape.fill && item.shape.subpaths.some(s => s.points.length > 2);
         const shape = filled
           ? { ...item.shape, stroke: null, subpaths: [{ closed: true, points: [{ x: r0, y: lo }, { x: r1, y: lo }, { x: r1, y: hi }, { x: r0, y: hi }] }] }
           : { ...item.shape, fill: null, subpaths: [{ closed: false, points: [{ x: r0, y: (lo + hi) / 2 }, { x: r1, y: (lo + hi) / 2 }] }] };
-        draw(i, [{ shape }], place(leg, 0));
+        draw(rails, i, [{ shape }], place(leg, 0));
       } };
-      rails(skin.rail);
+      railsOf(skin.rail);
       const cuts = cleared.map(p => ({ at: p.at - leg.from, span: p.span }));
       for (const [p0, p1] of skin.pattern ? subtract(a, b, cuts) : []) {
         const shapes = [];
@@ -175,9 +178,9 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
           const subpaths = moved.flatMap(s => clipX(s.points, s.closed && !!shape.fill, p0, p1).map(points => ({ points, closed: s.closed && !!shape.fill })));
           if (subpaths.length) shapes.push({ shape: { ...shape, subpaths } });
         }
-        draw(i, shapes, place(leg, 0));
+        draw(rails, i, shapes, place(leg, 0));
       }
-      rails(skin.railOver);
+      railsOf(skin.railOver);
     }
   });
 
@@ -190,7 +193,7 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
       if (s1 - s0 < 1e-6) continue;
       // The part of the picture this leg holds, in the picture's own x.
       const f0 = art.x0 + (s0 + leg.from - piece.at) / piece.span * (art.x1 - art.x0), f1 = art.x0 + (s1 + leg.from - piece.at) / piece.span * (art.x1 - art.x0);
-      draw(i, art.items, stretchTo(leg, s0, s1, f0, f1));
+      draw(pieceLayer, i, art.items, stretchTo(leg, s0, s1, f0, f1));
     }
   }
 
@@ -203,7 +206,8 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
   for (const leg of legs.slice(1)) stop(leg.from, 'joint');
   for (const g of gaps) { stop(g.at, 'cap'); stop(g.at + g.span, 'cap'); }
   for (const p of pieces) if (!p.span && p.name === 'post') stop(p.at, 'post');
-  const fixed = [...stops.values()].sort((a, b) => a.d - b.d);
+  // A closed loop's last stretch runs back to its start, so spacing counts to the full length.
+  const fixed = [...stops.values(), ...(closedLoop ? [{ d: total }] : [])].sort((a, b) => a.d - b.d);
   for (let j = 0; j + 1 < fixed.length; j++) {
     const a = fixed[j].d, b = fixed[j + 1].d;
     if (!solidAt((a + b) / 2)) continue;
@@ -213,6 +217,6 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
   for (const { d, kind } of [...stops.values()].sort((a, b) => a.d - b.d)) {
     const items = (kind === 'joint' ? skin.joint : kind === 'cap' ? skin.cap : null) ?? skin.post;
     const i = Math.max(0, legAt(Math.min(d, total - 1e-6)));
-    draw(i, items, place(legs[i], d % (total + 1e-9) - legs[i].from));
+    draw(postLayer, i, items, place(legs[i], d % (total + 1e-9) - legs[i].from));
   }
 }
