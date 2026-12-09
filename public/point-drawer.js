@@ -130,11 +130,16 @@ export const POINT_TEXELS = 3;
  * the asset, the resolved roles and the exact footprint size, quantised to 1/4 unit. Exact sizes are the cache
  * policy (#1698: the long door at two widths; footprints come from content, so a match holds a handful).
  */
-export function pointTexture(entry, w, h, context) {
+export function pointKey(entry, w, h, context) {
   const qw = Math.round(w * 4) / 4, qh = Math.round(h * 4) / 4;
   const colours = entry.roles.map(role => resolveArtRole(role, context).toString(16)).join('.');
-  const layout = fitPoint(entry.art, { x: -qw / 2, y: -qh / 2, w: qw, h: qh });
-  return { key: `point:${entry.id}:${colours}:${qw}x${qh}`, layout, w: qw, h: qh };
+  return { key: `point:${entry.id}:${colours}:${qw}x${qh}`, w: qw, h: qh };
+}
+
+/** The texture key with the fitted layout it is drawn from. */
+export function pointTexture(entry, w, h, context) {
+  const k = pointKey(entry, w, h, context);
+  return { ...k, layout: fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }) };
 }
 
 /**
@@ -146,9 +151,14 @@ export class PointImages {
   constructor(scene, shadowLayer, layer, catalog) {
     this.scene = scene; this.shadowLayer = shadowLayer; this.layer = layer; this.catalog = catalog;
     this.images = []; this.shadows = []; this.used = 0; this.keys = new Set();
+    // Placement per texture key, so a hit skips the fit: a case that only moves or turns costs a key lookup.
+    this.placements = new Map();
   }
   begin() { this.used = 0; }
   texture(entry, w, h, context) {
+    const { key } = pointKey(entry, w, h, context);
+    const known = this.placements.get(key);
+    if (known && this.scene.textures.exists(key)) return known;
     const t = pointTexture(entry, w, h, context);
     if (!this.scene.textures.exists(t.key)) {
       // The picture, and its silhouette in white for the shadow. A white silhouette tinted by multiplication keeps the
@@ -167,7 +177,9 @@ export class PointImages {
     }
     const b = t.layout.bounds, tw = Math.ceil(b.w * POINT_TEXELS) + 2, th = Math.ceil(b.h * POINT_TEXELS) + 2;
     // The anchor (the footprint's centre, 0,0 in the layout) as a fraction of the texture.
-    return { key: t.key, originX: (1 - b.x * POINT_TEXELS) / tw, originY: (1 - b.y * POINT_TEXELS) / th, scale: 1 / POINT_TEXELS };
+    const placement = { key: t.key, originX: (1 - b.x * POINT_TEXELS) / tw, originY: (1 - b.y * POINT_TEXELS) / th, scale: 1 / POINT_TEXELS };
+    this.placements.set(key, placement);
+    return placement;
   }
   /** Draw one point: `binding`, the box size `w`×`h`, the pose and the role context. `shadow` is `{ color, alpha }`. */
   draw(binding, w, h, x, y, angle, context, shadow) {
@@ -194,7 +206,7 @@ export class PointImages {
     for (const image of [...this.images, ...this.shadows]) image.destroy();
     this.images.length = 0; this.shadows.length = 0; this.used = 0;
     for (const key of this.keys) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
-    this.keys.clear();
+    this.keys.clear(); this.placements.clear();
   }
 }
 

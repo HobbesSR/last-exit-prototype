@@ -66,13 +66,16 @@ export function makeArenaScene(api) {
       // Loot cases: their shadows, then the cases, above the props and tethers drawn into `dynamic`.
       const caseShadowLayer = this.add.container(0, 0), caseLayer = this.add.container(0, 0);
       this.caseImages = new PointImages(this, caseShadowLayer, caseLayer, this.art);
+      // Pickup tiles and fallback icons: above the cases, so loot lying on a case or its open lid stays on top, and
+      // beneath the pickup textures drawn on those tiles (main's order, when both were drawn into `dynamic`).
+      this.pickups = this.add.graphics();
       const pickupLayer = this.add.container(0, 0);
       this.pickupImages = new PickupImages(this, pickupLayer);
       this.foreground = this.add.graphics();
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, this.eventLight, this.shade, this.dynamic, caseShadowLayer, caseLayer, pickupLayer, this.foreground]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, this.eventLight, this.shade, this.dynamic, caseShadowLayer, caseLayer, this.pickups, pickupLayer, this.foreground]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -452,7 +455,7 @@ export function makeArenaScene(api) {
       const showLabels = view.zoom >= LOD_LABEL_ZOOM;
       for (const label of this.labels) label.setVisible(showLabels && view.nearView(label.x, label.y));
       api.onSight?.();
-      const g = this.dynamic; g.clear();
+      const g = this.dynamic; g.clear(); this.pickups.clear();
       const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
       const fields = map.appearance?.lighting?.fields || [];
@@ -483,7 +486,7 @@ export function makeArenaScene(api) {
       drawContainers(this.caseImages, bodies, view, { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) }, this.colors);
       drawGates(fixed, fogged ? this.rememberedGates : state.gates, view);
       this.pickupImages.begin();
-      drawItems(g, foreground, state.items, itemBodies, view, this.pickupImages);
+      drawItems(this.pickups, foreground, state.items, itemBodies, view, this.pickupImages);
       this.pickupImages.end();
       drawSensors(fixed, map.sensors, view);
       drawExits(fixed, mapExits(map), this.spentExits, view);

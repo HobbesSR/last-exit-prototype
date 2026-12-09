@@ -73,6 +73,22 @@ test('path data: absolute and relative commands, implicit repeats, curves, arcs 
   assert.match(compileSvgArt(svg('<path id="q" d="M0 0 X 1"/>'), 'q.svg').errors[0], /^q\.svg #q: path data: unknown command X|q\.svg #q: path data/);
 });
 
+test('path data: exponents are numbers, and a draw after a close starts from the closed subpath start', () => {
+  const exp = compileSvgArt(svg('<path id="e" data-stroke-role="a" fill="none" stroke="#000" d="M1e1 1 H2E1 v-1e-1"/>'), 'e.svg');
+  assert.deepEqual(exp.errors, []);
+  assert.deepEqual(part(exp.art, 'e').shape.subpaths[0].points, [{ x: 10, y: 1 }, { x: 20, y: 1 }, { x: 20, y: 0.9 }]);
+  const reopened = compileSvgArt(svg('<path id="z" data-stroke-role="a" fill="none" stroke="#000" d="M0 0 L2 0 Z L5 0"/>'), 'z.svg');
+  assert.deepEqual(reopened.errors, []);
+  assert.deepEqual(part(reopened.art, 'z').shape.subpaths[1], { points: [{ x: 0, y: 0 }, { x: 5, y: 0 }], closed: false });
+});
+
+test('a transform on the root svg applies to everything under it', () => {
+  const { art, errors } = compileSvgArt('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" transform="translate(5 0)"><rect id="r" data-role="a" x="0" y="0" width="2" height="2"/></svg>', 'root.svg');
+  assert.deepEqual(errors, []);
+  const b = boundsOf(part(art, 'r'));
+  assert.deepEqual(b, { x: 5, y: 0, w: 2, h: 2 });
+});
+
 test('the catalog: assets hold geometry, roles and origin; bindings hold drawer, plane, fit and shadow (A8)', () => {
   for (const [id, asset] of Object.entries(ART_ASSETS)) {
     assert.deepEqual(Object.keys(asset).filter(k => !ASSET_FIELDS.includes(k)), [], `${id}: asset fields only`);
