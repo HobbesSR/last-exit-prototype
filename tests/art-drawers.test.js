@@ -63,7 +63,11 @@ test('a polygon draws its fill, then a mitred band per exposed edge, then its li
 test('a run skin reads gauge, rails, pattern tile, posts with spacing and named pieces', () => {
   const plain = readRunSkin(asset('fence-plain')), depot = readRunSkin(asset('fence-depot'));
   assert.equal(plain.thickness, 10); assert.equal(depot.thickness, 10);
-  assert.equal(plain.spacing, 80); assert.equal(depot.spacing, 60);
+  assert.equal(plain.spacing, 80); assert.equal(depot.spacing, 120, 'tall chain-link: a post every three 40-unit segments');
+  // The razor-wire coil repeats over the top rail: a 14-unit turn, wider than the fence, its lower half drawn before its upper half.
+  assert.equal(depot.patternOver.w, 14);
+  assert.deepEqual(depot.patternOver.items.map(i => i.node.id), ['coil-under', 'coil-over', 'barb']);
+  assert.equal(plain.patternOver, null);
   assert.equal(plain.pattern, null);
   assert.deepEqual([depot.pattern.x, depot.pattern.w], [0, 6]);
   assert.deepEqual([...plain.pieces.keys()], []);

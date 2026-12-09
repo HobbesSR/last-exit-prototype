@@ -12,6 +12,7 @@ import { part, shapesOf, boundsOf, drawShapes } from './svg-art.js';
 // - `#pattern`: shapes repeated along each solid stretch and clipped to it. `#pattern-tile` (read, never drawn)
 //   is one repeat: its x and width.
 // - `#rail-over`: as `#rail`, drawn over the pattern (a top rail over mesh).
+// - `#pattern-over`: a second repeat drawn over the rail, its repeat given by `#pattern-over-tile` (wire on top).
 // - `#post`: a picture centred on x = 0, placed where a solid stretch ends, at corners solid on both sides, at point
 //   pieces named `post` and between them at most `data-spacing` apart; a corner inside an opening gets none. `#joint`
 //   replaces it at corners and `#cap` where a stretch ends, when present.
@@ -20,15 +21,18 @@ import { part, shapesOf, boundsOf, drawShapes } from './svg-art.js';
 //   piece over a gap dresses the opening; `broken` over a solid stretch also removes the pattern under it. A skin
 //   without the piece draws the plain gap or stretch, so the opening reads the same (E2).
 
-const PARAMETERS = new Set(['gauge', 'pattern-tile']);
+const PARAMETERS = new Set(['gauge', 'pattern-tile', 'pattern-over-tile']);
 
 /** Read a run skin from compiled art. */
 export function readRunSkin(art) {
   const gauge = part(art, 'gauge'), gaugeBox = gauge && boundsOf(gauge);
   if (!gaugeBox || !(gaugeBox.h > 0)) throw new Error(`${art.file}: a run skin needs a #gauge rect`);
   const items = id => { const node = part(art, id); return node ? shapesOf(node, PARAMETERS) : null; };
-  const tileNode = part(art, 'pattern-tile'), tile = tileNode && boundsOf(tileNode);
-  if (part(art, 'pattern') && !(tile?.w > 0)) throw new Error(`${art.file}: #pattern needs a #pattern-tile rect`);
+  const pattern = id => {
+    const tileNode = part(art, `${id}-tile`), tile = tileNode && boundsOf(tileNode);
+    if (part(art, id) && !(tile?.w > 0)) throw new Error(`${art.file}: #${id} needs a #${id}-tile rect`);
+    return tile ? { items: items(id), x: tile.x, w: tile.w } : null;
+  };
   const post = part(art, 'post');
   const pieces = new Map();
   for (const node of art.root.children.flatMap(function all(n) { return [n, ...n.children.flatMap(all)]; })) {
@@ -43,7 +47,7 @@ export function readRunSkin(art) {
   const along = Math.max(...[post, part(art, 'joint'), part(art, 'cap')].filter(Boolean).map(n => { const b = boundsOf(n, { strokes: true }); return Math.max(Math.abs(b.x), Math.abs(b.x + b.w)); }), 0);
   return {
     file: art.file, thickness: gaugeBox.h, centre: gaugeBox.y + gaugeBox.h / 2,
-    rail: items('rail') ?? [], railOver: items('rail-over') ?? [], pattern: tile ? { items: items('pattern'), x: tile.x, w: tile.w } : null,
+    rail: items('rail') ?? [], railOver: items('rail-over') ?? [], pattern: pattern('pattern'), patternOver: pattern('pattern-over'),
     post: items('post'), joint: items('joint'), cap: items('cap'), spacing, pieces, reach, along,
   };
 }
@@ -241,16 +245,19 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
         draw(rails, i, [{ shape }], place(leg, 0));
       } };
       railsOf(skin.rail);
+      // A repeat is tiled from its leg's start and clipped to the stretch.
       const cuts = cleared.map(p => ({ at: p.at - leg.from, span: p.span }));
-      for (const [p0, p1] of skin.pattern ? subtract(a, b, cuts) : []) {
+      const repeat = pattern => { for (const [p0, p1] of pattern ? subtract(a, b, cuts) : []) {
         const shapes = [];
-        for (let t = p0 - ((p0 % skin.pattern.w) + skin.pattern.w) % skin.pattern.w; t < p1; t += skin.pattern.w) {
-          const moved = skin.pattern.items.map(({ shape }) => ({ shape: { ...shape, subpaths: shape.subpaths.map(sp => ({ closed: sp.closed, points: sp.points.map(q => ({ x: q.x - skin.pattern.x + t, y: q.y })) })) } }));
+        for (let t = p0 - ((p0 % pattern.w) + pattern.w) % pattern.w; t < p1; t += pattern.w) {
+          const moved = pattern.items.map(({ shape }) => ({ shape: { ...shape, subpaths: shape.subpaths.map(sp => ({ closed: sp.closed, points: sp.points.map(q => ({ x: q.x - pattern.x + t, y: q.y })) })) } }));
           shapes.push(...clipped(moved, p0, p1));
         }
         draw(rails, i, shapes, place(leg, 0));
-      }
+      } };
+      repeat(skin.pattern);
       railsOf(skin.railOver);
+      repeat(skin.patternOver);
     }
   });
 

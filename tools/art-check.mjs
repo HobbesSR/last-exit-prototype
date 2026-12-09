@@ -38,6 +38,7 @@ function reading(path) {
     const skin = readRunSkin(art);
     out.run = { thickness: round(skin.thickness), spacing: skin.spacing, rails: skin.rail.length, railsOver: skin.railOver.length,
       pattern: skin.pattern && { x: round(skin.pattern.x), width: round(skin.pattern.w), shapes: skin.pattern.items.length },
+      patternOver: skin.patternOver && { x: round(skin.patternOver.x), width: round(skin.patternOver.w), shapes: skin.patternOver.items.length },
       post: skin.post?.length ?? 0, joint: skin.joint?.length ?? 0, cap: skin.cap?.length ?? 0,
       pieces: Object.fromEntries([...skin.pieces].map(([name, p]) => [name, { x0: round(p.x0), x1: round(p.x1), shapes: p.items.length }])) };
   }
