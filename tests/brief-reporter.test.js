@@ -260,10 +260,12 @@ test('startInflightWatchdog verifies process identity before SIGKILL and cancels
   }
 });
 
-test('startInflightWatchdog keeps reporting stalls but skips signaling when process identity is unavailable', () => {
+test('startInflightWatchdog keeps reporting stalls but skips signaling without a verified stamp identity', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'brief-watchdog-unverified-'));
   try {
+    // 777 has no procStart recorded at startup even though the live PID has a stable identity.
     writeFileSync(path.join(dir, '777.json'), JSON.stringify({ pid: 777, file: 'tests/unknown-id.test.js', startedAt: 1_000 }));
+    // 888 recorded procStart at startup, but identity lookup later returns null.
     writeFileSync(path.join(dir, '888.json'), JSON.stringify({ pid: 888, file: 'tests/lost-lookup.test.js', startedAt: 1_000, procStart: 'orig-888' }));
     let clock = 10_000;
     const signals = [];
@@ -275,7 +277,7 @@ test('startInflightWatchdog keeps reporting stalls but skips signaling when proc
       killGraceMs: 25,
       now: () => clock,
       alive: () => true,
-      processIdentity: () => null,
+      processIdentity: pid => (pid === 777 ? 'live-owner-777' : null),
       kill: (pid, signal) => { signals.push([pid, signal]); },
       log: message => { logs.push(message); },
     });
@@ -343,6 +345,7 @@ test('brief-inflight stamps child test processes so the watchdog logs and kills 
           ...env,
           NODE_OPTIONS: nodeOptions,
           BRIEF_INFLIGHT_DIR: inflightDir,
+          BRIEF_FILE_TIMEOUT_MS: '120',
           BRIEF_SCRIPT: 'probe',
           FORCE_COLOR: '0',
           NO_COLOR: '1',

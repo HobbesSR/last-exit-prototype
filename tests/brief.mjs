@@ -1,9 +1,12 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseProcStart, readProcessIdentity } from './brief-inflight.mjs';
 import { acquireMachineLock, LOCK_ENV } from './helpers/machine-lock.js';
+
+export { parseProcStart };
 
 // Runs an npm test script with the thin reporter (tests/brief-reporter.mjs), the same in any shell:
 //   npm run brief -- test          npm run brief -- test:slow          npm run brief -- test:physics
@@ -42,37 +45,6 @@ const isAlive = pid => {
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === 'EPERM'; }
 };
 
-export function parseProcStart(stat) {
-  if (typeof stat !== 'string') return null;
-  const endComm = stat.lastIndexOf(')');
-  if (endComm === -1) return null;
-  const fields = stat.slice(endComm + 1).trim().split(/\s+/);
-  // `/proc/<pid>/stat` fields after `(comm)` begin at field 3 (`state`); field 22 is `starttime`.
-  return fields[19] && /^\d+$/.test(fields[19]) ? fields[19] : null;
-}
-
-const defaultProcessIdentity = pid => {
-  if (process.platform === 'linux') {
-    try { return parseProcStart(readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return null; }
-  }
-  if (process.platform === 'darwin') {
-    try { return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim() || null; } catch { return null; }
-  }
-  if (process.platform === 'win32') {
-    try {
-      const out = execFileSync(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', `try { (Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToFileTimeUtc() } catch {}`],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2_000 },
-      ).trim();
-      return /^\d+$/.test(out) ? out : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-};
-
 /**
  * Watch `dir` for in-flight child test stamps written by `tests/brief-inflight.mjs`.
  * Logs `stalled:` when a file exceeds `stallMs`, and sends SIGTERM (then SIGKILL after
@@ -86,7 +58,7 @@ export function startInflightWatchdog(dir, {
   killGraceMs = 2_000,
   now = () => Date.now(),
   alive = isAlive,
-  processIdentity = defaultProcessIdentity,
+  processIdentity = readProcessIdentity,
   kill = (pid, signal) => process.kill(pid, signal),
   log = message => process.stderr.write(message),
 } = {}) {
@@ -122,9 +94,7 @@ export function startInflightWatchdog(dir, {
       const key = `${pid}:${file}:${startedAt}`;
       let state = tracked.get(key);
       if (!state) {
-        const identity = fileTimeoutMs > 0
-          ? ((typeof procStart === 'string' && procStart) ? procStart : processIdentity(pid))
-          : null;
+        const identity = typeof procStart === 'string' && procStart ? procStart : null;
         state = { entryPath, identity, lastReportedAt: 0, killedAt: null, killTimer: null, unverifiedLogged: false };
         tracked.set(key, state);
       }
