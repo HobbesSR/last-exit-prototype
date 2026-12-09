@@ -8,7 +8,7 @@ import { SHADOW_PASSES } from './tile-cache.js';
 import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
 import { ART_BINDINGS, runBinding } from './art-catalog.js';
 import { recordPoint } from './point-drawer.js';
-import { readPolygonSkin, drawPolygon } from './polygon-drawer.js';
+import { readPolygonSkin, drawPolygon, polygonBounds } from './polygon-drawer.js';
 import { readRunSkin, claimRunColliders, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
@@ -89,9 +89,11 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   }
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
-    // Wide enough for the outline stroke, which reaches 2 units past the body plus half its width.
-    const box = bounds(shapeOf(o));
-    drawObstacle(cache.record(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
+    // A convex outline records the box its Polygon skin paints, bands and overrides included; anything else is wide
+    // enough for the outline stroke, which reaches 2 units past the body plus half its width.
+    const box = o.points?.length ? polygonBounds(outline(shapeOf(o)), polygonSkinFor(art.get(ART_BINDINGS['polygon.plain'].asset), ART_BINDINGS['polygon.plain'])) : bounds(shapeOf(o));
+    const pad = o.points?.length ? 1 : 4;
+    drawObstacle(cache.record(box.x - pad, box.y - pad, box.x + box.w + pad, box.y + box.h + pad), o, ink, map.appearance, artOpts);
   }
   const crownPad = map.obstacles.reduce((pad, o) => o.kind === 'tree' && o.r ? Math.max(pad, o.r * 1.9 + 8) : pad, 8);
   cache.group('canopy', 'canopy', { x: -crownPad, y: -crownPad, w: map.width + crownPad * 2, h: map.height + crownPad * 2 }, priorGroups.get('canopy'));

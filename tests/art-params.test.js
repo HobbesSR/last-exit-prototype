@@ -10,7 +10,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 const { compileSvgArt, compileSvg } = await import('../public/svg-art.js');
 const { ART_BINDINGS, compileCatalog } = await import('../public/art-catalog.js');
 const { resolveParams, paramNameProblems, extractParams, polygonSkinWith } = await import('../public/art-params.js');
-const { readPolygonSkin, drawPolygon } = await import('../public/polygon-drawer.js');
+const { readPolygonSkin, drawPolygon, polygonBounds } = await import('../public/polygon-drawer.js');
 const { recordPoint } = await import('../public/point-drawer.js');
 const { themeColors } = await import('../public/palette.js');
 const { readRunSkin, recordRun } = await import('../public/run-drawer.js');
@@ -90,4 +90,30 @@ test('every override draws: run thickness, spacing and repeat; polygon band dept
 test('an SVG that still carries data-spacing is told where spacing lives now', () => {
   const { errors } = compileSvgArt('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g id="post" data-spacing="60"/></svg>', 'old.svg');
   assert.match(errors.join(' '), /old\.svg #post: data-spacing is a binding parameter now/);
+});
+
+test('a polygon records the box its bands paint: an outward override across a tile edge is replayed by both tiles', () => {
+  const poly = catalog.get('polygon-plain'), binding = ART_BINDINGS['polygon.plain'];
+  // Review 1491: a square whose right edge is at x = 490 with its outline band moved 29–32 units outside.
+  const skin = polygonSkinWith(readPolygonSkin(poly.art), resolveParams(poly, { ...binding, params: { 'outline.from': -32, 'outline.to': -29 } }, 'test'));
+  const acute = [{ x: 100, y: 100 }, { x: 300, y: 110 }, { x: 100, y: 120 }];
+  for (const points of [[{ x: 450, y: 100 }, { x: 490, y: 100 }, { x: 490, y: 140 }, { x: 450, y: 140 }], acute]) {
+    const calls = []; const g = new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); return g; } });
+    drawPolygon(g, points, skin, () => 0);
+    const box = polygonBounds(points, skin);
+    // Every vertex drawn lies in the box; a stroke's vertices lie a stroke width inside it.
+    let width = 0;
+    for (const [m, args] of calls) {
+      if (m === 'lineStyle') width = args[0];
+      if (m === 'fillPoints' || m === 'strokePoints') for (const p of args[0]) {
+        const pad = m === 'strokePoints' ? width : 0;
+        assert.ok(p.x - pad >= box.x - 1e-9 && p.x + pad <= box.x + box.w + 1e-9 && p.y - pad >= box.y - 1e-9 && p.y + pad <= box.y + box.h + 1e-9, `${m} (${p.x}, ${p.y}) in ${JSON.stringify(box)}`);
+      }
+    }
+  }
+  const square = [{ x: 450, y: 100 }, { x: 490, y: 100 }, { x: 490, y: 140 }, { x: 450, y: 140 }], box = polygonBounds(square, skin);
+  assert.ok(box.x + box.w >= 522 - 1e-9, `reaches the band at x = 522: ${box.x + box.w}`);
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  cache.record(box.x - 1, box.y - 1, box.x + box.w + 1, box.y + box.h + 1);
+  assert.deepEqual(['0,0', '1,0'].map(key => cache.drawingsByCell.get(key)?.includes(0) ?? false), [true, true], 'both tiles replay it');
 });
