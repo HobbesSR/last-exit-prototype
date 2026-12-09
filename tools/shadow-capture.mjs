@@ -185,7 +185,7 @@ const VIEWS = [
   { id: 'pilot', camera: { x: 690, y: 400, zoom: PLAY * 2 } },
   { id: 'dynamic-families', camera: { x: 220, y: 790, zoom: PLAY * 1.5 } },
   { id: 'actors-props-pickups', camera: { x: 550, y: 825, zoom: PLAY * 1.5 } },
-  { id: 'pickups-low-lod', camera: { x: 550, y: 840, zoom: 0.25 } },
+  { id: 'pickups-low-lod', camera: { x: 550, y: 840, zoom: 0.18 } },
   { id: 'lots', camera: { x: 540, y: 1360, zoom: PLAY } },
   { id: 'lot-gate', camera: { x: 300, y: 1500, zoom: PLAY * 2 } },
   { id: 'lot-broken', camera: { x: 400, y: 1300, zoom: PLAY * 2 } },
