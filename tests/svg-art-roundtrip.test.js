@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { register } from 'node:module';
+import { readFileSync } from 'node:fs';
+
+// The editor round trip (#1698; 29.4.1 "SVG art"; #1695 comment 24390). `tools/inkscape-roundtrip.mjs` had Inkscape
+// make one artist-style edit to each pilot asset and save it as Inkscape SVG and as plain SVG; the exports are
+// committed. This holds what the compiler and drawers read from them, with no Inkscape needed.
+const root = new URL('..', import.meta.url).href;
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
+const { compileSvgArt, compileSvg, part, boundsOf, nodesOf, unroledShapes } = await import('../public/svg-art.js');
+const { readPolygonSkin } = await import('../public/polygon-drawer.js');
+const { readRunSkin } = await import('../public/run-drawer.js');
+const { fitPoint } = await import('../public/point-drawer.js');
+const { ART_ASSETS } = await import('../public/art-catalog.js');
+
+const dir = new URL('./fixtures/art/inkscape/', import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL('manifest.json', dir), 'utf8'));
+const source = asset => compileSvg(readFileSync(new URL(`../public/assets/art/${asset}.svg`, import.meta.url), 'utf8'), `${asset}.svg`);
+const exported = (asset, edit, kind) => compileSvgArt(readFileSync(new URL(`${asset}--${edit}--${kind}.svg`, dir), 'utf8'), `${asset}--${edit}--${kind}.svg`);
+const near = (a, b, e = 1e-3) => Math.abs(a - b) < e;
+const sameBox = (a, b, e = 1e-3) => near(a.x, b.x, e) && near(a.y, b.y, e) && near(a.w, b.w, e) && near(a.h, b.h, e);
+
+test('every catalog asset has an editor round trip, and every edit has an expectation', () => {
+  const edited = new Set(manifest.edits.map(e => e.asset));
+  assert.deepEqual(Object.keys(ART_ASSETS).filter(id => !edited.has(id)), [], 'assets with no edit in tools/inkscape-roundtrip.mjs');
+  assert.deepEqual(manifest.edits.map(e => `${e.asset}/${e.edit}`).filter(k => !EXPECT[k]), [], 'edits with no expectation');
+});
+
+/** What each edit should change; everything else must read as the source does. */
+const EXPECT = {
+  'charger-pad/resave': (art, src) => {
+    const a = fitPoint(art, { x: 0, y: 0, w: 70, h: 60 }).bounds, b = fitPoint(src, { x: 0, y: 0, w: 70, h: 60 }).bounds;
+    assert.ok(sameBox(a, b), 'the same fitted layout');
+  },
+  'case-closed/raise-handle': art => {
+    assert.ok(near(boundsOf(part(art, 'handle')).y, -15), 'the handle moved up one unit');
+    assert.equal(part(art, 'handle').data.fit, 'pin-n', 'its fit rule survives');
+  },
+  'case-starred-closed/grow-star': (art, src) => {
+    const a = boundsOf(part(art, 'star')), b = boundsOf(part(src, 'star'));
+    assert.ok(near(a.w, b.w * 1.2, 0.01) && near(a.h, b.h * 1.2, 0.01), `the star grew 1.2: ${a.w} vs ${b.w}`);
+    assert.equal(part(art, 'star').data.fit, 'pin', 'its fit rule survives');
+  },
+  'case-open/lower-lid': (art, src) => {
+    assert.ok(near(boundsOf(part(art, 'lid')).y, boundsOf(part(src, 'lid')).y + 1), 'the lid moved down one unit');
+    assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint'))), 'the footprint stays');
+  },
+  'polygon-plain/move-outline-band': art => {
+    const band = readPolygonSkin(art).bands.find(b => b.id === 'outline');
+    assert.ok(near(band.d0, -0.5) && near(band.d1, 2.5), `the band moved one unit inward: ${band.d0}..${band.d1}`);
+  },
+  'fence-plain/post-spacing': art => assert.equal(readRunSkin(art).spacing, 100),
+  'fence-depot/thicker-gauge': art => assert.ok(near(readRunSkin(art).thickness, 12), 'the gauge scaled 1.2'),
+  'fence-depot/move-leaf': (art, src) => {
+    const a = boundsOf(part(art, 'leaf-w')), b = boundsOf(part(src, 'leaf-w'));
+    assert.ok(near(a.x, b.x + 2) && near(a.y, b.y), 'the leaf moved two units along');
+  },
+  'fence-depot/group-top-rail': art => assert.deepEqual(readRunSkin(art).railOver.map(i => i.node.id), ['top-rail-line'], 'still read inside its new group'),
+  'fence-depot/post-to-path': (art, src) => {
+    assert.ok(sameBox(boundsOf(part(art, 'post-body')), boundsOf(part(src, 'post-body')), 0.01), 'the converted path keeps the circle');
+  },
+};
+
+for (const { asset, edit } of manifest.edits) for (const kind of ['inkscape', 'plain']) test(`${manifest.inkscape}: ${asset} after "${edit}", saved as ${kind} SVG`, () => {
+  const { art, errors } = exported(asset, edit, kind);
+  assert.deepEqual(errors, [], 'the whitelist reads the export');
+  const src = source(asset);
+  // Converting a shape to a path drops its data-* attributes (Inkscape 1.4.2): the validator must name the shape.
+  if (edit === 'post-to-path') assert.deepEqual(unroledShapes(art.root), ['post-body'], 'the lost roles are caught, naming the element');
+  else assert.deepEqual(unroledShapes(art.root), [], 'every painted shape keeps its role');
+  // Every id and data-* attribute in the source survives, unless the edit replaced the element.
+  for (const node of nodesOf(src.root)) if (node.id) {
+    const after = part(art, node.id);
+    assert.ok(after, `#${node.id} survives`);
+    const expected = { ...node.data, ...(asset === 'fence-plain' && node.id === 'post' ? { spacing: '100' } : {}) };
+    if (!(edit === 'post-to-path' && node.id === 'post-body')) assert.deepEqual(after.data, expected, `#${node.id}'s data-* attributes`);
+  }
+  EXPECT[`${asset}/${edit}`](art, src);
+});

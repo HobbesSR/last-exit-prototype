@@ -962,6 +962,10 @@ const FIXED_ROLES = Object.freeze({
   'material.edge': c => mix(materialOf(c), c.ink?.outline ?? U.structuralVoid, 0.6),
   'material.light': c => mix(materialOf(c), 0xffffff, 0.35),
   'material.dark': c => mix(materialOf(c), U.structuralVoid, 0.55),
+  // A generated obstacle's own surface, as `resolveObstacleAppearance` (or the theme, unstyled) resolved it.
+  surface: c => c.surface?.fill ?? materialOf(c),
+  'surface.outline': c => c.surface?.outline ?? c.ink?.outline ?? U.structuralVoid,
+  highlight: () => 0xffffff,
   // What lies behind a see-through part: the theme's outline ink, so it reads as solid mass.
   backing: c => mix(c.ink?.outline ?? U.structuralVoid, materialOf(c), 0.2),
 });

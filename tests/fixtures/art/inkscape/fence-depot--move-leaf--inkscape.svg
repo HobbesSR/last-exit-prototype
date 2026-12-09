@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-10 -34 100 44"
+   width="100"
+   height="44"
+   version="1.1"
+   id="svg4"
+   sodipodi:docname="fence-depot.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs4" />
+  <sodipodi:namedview
+     id="namedview4"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <!-- Run skin `depot` (#1698 pilot): tall chain-link, read from above by its razor wire. A top rail over a solid
+       backing, a razor-wire coil along the top, posts every three 40-unit segments, gate leaves swung open at a `gate`
+       gap and torn strands at a `broken` piece. A cross-section: x along the run, y across it.
+       The coil seen from straight above is a sine wave: each turn's upper half (lit, `material.light`) crosses the
+       line one way and its lower half (`material.dark`) crosses back. Each half carries trapezoid blades on both
+       sides, lit as the half they sit on. A post's body lies under the wire and its cap (`#post-top`) over it.
+       The backing stays until the chain-link kind lets sight through (#1715). -->
+  <rect
+     id="gauge"
+     x="0"
+     y="-5"
+     width="40"
+     height="10"
+     fill="none" />
+  <g
+     id="rail">
+    <rect
+       id="backing"
+       data-role="backing"
+       x="0"
+       y="-4"
+       width="40"
+       height="8"
+       fill="#20262b" />
+  </g>
+  <g
+     id="rail-over">
+    <line
+       id="top-rail-line"
+       data-stroke-role="material.light"
+       x1="0"
+       y1="0"
+       x2="40"
+       y2="0"
+       stroke="#c8ab92"
+       stroke-width="1.6" />
+  </g>
+  <g
+     id="pattern-over"
+     fill="none">
+    <rect
+       id="pattern-over-tile"
+       x="0"
+       y="-7"
+       width="14"
+       height="14" />
+    <!-- One turn of the coil. Its lower half and that half's blades first (in shade), then its upper half and blades. -->
+    <path
+       id="coil-under"
+       data-stroke-role="material.dark"
+       d="M7 7 C9.7 7 11.3 -7 14 -7"
+       stroke="#3a2c22"
+       stroke-width="1.2" />
+    <polygon
+       id="blade-under-1a"
+       data-role="material.dark"
+       points="8.87,4.82 9.51,3.13 11.75,4.57 11.50,5.23"
+       fill="#3a2c22" />
+    <polygon
+       id="blade-under-1b"
+       data-role="material.dark"
+       points="8.87,4.82 9.51,3.13 6.89,2.72 6.64,3.38"
+       fill="#3a2c22" />
+    <polygon
+       id="blade-under-2a"
+       data-role="material.dark"
+       points="11.49,-3.13 12.13,-4.82 14.36,-3.38 14.11,-2.72"
+       fill="#3a2c22" />
+    <polygon
+       id="blade-under-2b"
+       data-role="material.dark"
+       points="11.49,-3.13 12.13,-4.82 9.50,-5.23 9.25,-4.57"
+       fill="#3a2c22" />
+    <path
+       id="coil-over"
+       data-stroke-role="material.light"
+       d="M0 -7 C2.7 -7 4.3 7 7 7"
+       stroke="#c8ab92"
+       stroke-width="1.3" />
+    <polygon
+       id="blade-over-1a"
+       data-role="material.light"
+       points="1.87,-4.82 2.51,-3.13 -0.11,-2.72 -0.36,-3.38"
+       fill="#c8ab92" />
+    <polygon
+       id="blade-over-1b"
+       data-role="material.light"
+       points="1.87,-4.82 2.51,-3.13 4.75,-4.57 4.50,-5.23"
+       fill="#c8ab92" />
+    <polygon
+       id="blade-over-2a"
+       data-role="material.light"
+       points="4.49,3.13 5.13,4.82 2.50,5.23 2.25,4.57"
+       fill="#c8ab92" />
+    <polygon
+       id="blade-over-2b"
+       data-role="material.light"
+       points="4.49,3.13 5.13,4.82 7.36,3.38 7.11,2.72"
+       fill="#c8ab92" />
+  </g>
+  <g
+     id="post"
+     data-spacing="120">
+    <circle
+       id="post-body"
+       data-role="material.dark"
+       data-stroke-role="material.light"
+       cx="0"
+       cy="0"
+       r="3.5"
+       fill="#3a2c22"
+       stroke="#c8ab92"
+       stroke-width="1" />
+    <g
+       id="post-top">
+      <circle
+         id="post-cap"
+         data-role="material.light"
+         cx="0"
+         cy="0"
+         r="1.8"
+         fill="#c8ab92" />
+    </g>
+  </g>
+  <g
+     id="piece-gate"
+     fill="none">
+    <polygon
+       id="leaf-w"
+       data-role="material.dark"
+       data-stroke-role="material.light"
+       points="29.36,-27.24 27.24,-29.36 -1.06,-1.06 1.06,1.06 "
+       fill="#3a2c22"
+       stroke="#c8ab92"
+       stroke-width="1"
+       transform="translate(2)" />
+    <line
+       id="leaf-w-mesh"
+       data-stroke-role="material"
+       x1="0"
+       y1="0"
+       x2="28.3"
+       y2="-28.3"
+       stroke="#8d6b52"
+       stroke-width="0.8" />
+    <polygon
+       id="leaf-e"
+       data-role="material.dark"
+       data-stroke-role="material.light"
+       points="78.94,1.06 50.64,-27.24 52.76,-29.36 81.06,-1.06"
+       fill="#3a2c22"
+       stroke="#c8ab92"
+       stroke-width="1" />
+    <line
+       id="leaf-e-mesh"
+       data-stroke-role="material"
+       x1="80"
+       y1="0"
+       x2="51.7"
+       y2="-28.3"
+       stroke="#8d6b52"
+       stroke-width="0.8" />
+  </g>
+  <g
+     id="piece-broken"
+     fill="none">
+    <line
+       data-stroke-role="material"
+       x1="0"
+       y1="-4"
+       x2="8"
+       y2="4"
+       stroke="#8d6b52"
+       stroke-width="0.8"
+       id="line1" />
+    <line
+       data-stroke-role="material"
+       x1="0"
+       y1="4"
+       x2="6"
+       y2="-2"
+       stroke="#8d6b52"
+       stroke-width="0.8"
+       id="line2" />
+    <polyline
+       id="torn-w"
+       data-stroke-role="material.light"
+       points="6,-4 9,-1 7,1 11,4"
+       stroke="#c8ab92"
+       stroke-width="1" />
+    <line
+       data-stroke-role="material"
+       x1="80"
+       y1="-4"
+       x2="72"
+       y2="4"
+       stroke="#8d6b52"
+       stroke-width="0.8"
+       id="line3" />
+    <line
+       data-stroke-role="material"
+       x1="80"
+       y1="4"
+       x2="74"
+       y2="-2"
+       stroke="#8d6b52"
+       stroke-width="0.8"
+       id="line4" />
+    <polyline
+       id="torn-e"
+       data-stroke-role="material.light"
+       points="74,-4 71,-1 73,1 69,4"
+       stroke="#c8ab92"
+       stroke-width="1" />
+    <line
+       id="strand-1"
+       data-stroke-role="material"
+       x1="30"
+       y1="4"
+       x2="33"
+       y2="9"
+       stroke="#8d6b52"
+       stroke-width="0.8" />
+    <line
+       id="strand-2"
+       data-stroke-role="material"
+       x1="52"
+       y1="-4"
+       x2="49"
+       y2="-9"
+       stroke="#8d6b52"
+       stroke-width="0.8" />
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -6 40 16" width="40" height="16">
+  <!-- Polygon skin `plain` (#1698 pilot): today's generated-obstacle look as a recipe. #fill names the fill role;
+       #edge is an edge profile, x along an edge and y the depth inward from it (0 on the edge). -->
+  <rect id="fill" data-role="surface" x="0" y="4" width="40" height="5" fill="#c87a5e"/>
+  <g id="edge">
+    <rect id="outline" data-role="surface.outline" x="0" y="-1.5" width="40" height="3" fill="#1b2026"/>
+    <line id="highlight" data-stroke-role="highlight" x1="0" y1="0" x2="40" y2="0" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  </g>
+</svg>

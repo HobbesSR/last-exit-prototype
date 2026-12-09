@@ -6,8 +6,15 @@ import { mix, groundShadowAlpha } from './palette.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_PASSES } from './tile-cache.js';
 import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
-import { ART_BINDINGS } from './art-catalog.js';
+import { ART_BINDINGS, runBinding } from './art-catalog.js';
 import { recordPoint } from './point-drawer.js';
+import { readPolygonSkin, drawPolygon } from './polygon-drawer.js';
+import { readRunSkin, claimRunColliders, recordRun } from './run-drawer.js';
+import { resolveArtRole } from './appearance.js';
+
+// Skins are read from their compiled art once.
+const skins = new WeakMap();
+const skinOf = (entry, read) => { if (!skins.has(entry)) skins.set(entry, read(entry.art)); return skins.get(entry); };
 
 // The map's static drawing: terrain, structures, fixtures, canopies and roofs, drawn once per map or
 // restyle into recorders that a tile cache bakes (tile-cache.js). Nothing here runs per frame.
@@ -21,7 +28,7 @@ const obstacleFill = (o, ink) => o.kind === 'fence' ? ink.fence : o.kind === 'bu
  * map starts them afresh. Returns the roof groups the frame fades and what it reads to fade them.
  */
 export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, priorGroups, label) {
-  const buildingsById = new Map((map.buildings || []).map(b => [b.id, b])), artOpts = { palette, lighting, wear, buildingsById }; let g;
+  const buildingsById = new Map((map.buildings || []).map(b => [b.id, b])), artOpts = { palette, lighting, wear, buildingsById, art }; let g;
   const roofs = new Map();
   for (const { x, y, w, h } of playableAreaRects(map.playableArea)) {
     const cw = Math.min(map.width, x + w) - x, ch = Math.min(map.height, y + h) - y;
@@ -56,8 +63,23 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   // Door and window markings lie on the ground too, reaching past the roof's overhang (56.2).
   for (const d of map.decals || []) drawDecal(cache.recordGround(d.x - 2, d.y - 2, d.x + d.w + 2, d.y + d.h + 2), d);
   const roofMembers = roofGroups(map);
-  recordGroundShadows(cache, map, ink, groundShadowAlpha(palette), buildingsById, roofMembers);
+  // Runs (#1698; 29.4.1 "SVG art"): each open outline record is drawn by its theme's skin. Its own colliders are
+  // drawn by the run, not one by one, and cast at the run binding's scale.
+  const runs = [], shadowScale = new Map();
+  for (const outline of map.appearance?.outlines ?? []) if (!outline.closed) {
+    const binding = runBinding(outline.theme), { claimed, thickness } = claimRunColliders(outline, map.obstacles);
+    for (const o of claimed) shadowScale.set(o, binding.shadow?.scale);
+    runs.push({ outline, binding, claimed, thickness });
+  }
+  const runDrawn = new Set(runs.flatMap(r => [...r.claimed]));
+  for (const o of map.obstacles) if (o.points?.length && !shadowScale.has(o)) shadowScale.set(o, ART_BINDINGS['polygon.plain'].shadow.scale);
+  recordGroundShadows(cache, map, ink, groundShadowAlpha(palette), buildingsById, roofMembers, shadowScale);
+  for (const { outline, binding, thickness } of runs) {
+    const entry = art.get(binding.asset);
+    recordRun(cache, outline, skinOf(entry, readRunSkin), role => resolveArtRole(role, { ink, material: outline.material }), thickness);
+  }
   for (const o of map.obstacles) {
+    if (runDrawn.has(o)) continue;
     // Wide enough for the outline stroke, which reaches 2 units past the body plus half its width.
     const box = bounds(shapeOf(o));
     drawObstacle(cache.record(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
@@ -186,7 +208,7 @@ function drawVoidStructure(cache, map, ink) {
  * tile cache draws them opaque and applies the palette's shadow alpha once per tile, so overlaps don't stack.
  * Each shadow's record box is its own scaled bound, so a tile it reaches draws it (A7).
  */
-function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers) {
+function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers, shadowScale = new Map()) {
   cache.shadowAlpha = alpha;
   const shadowBox = (b, pass) => cache.recordShadow(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, pass);
   // What each building shows from outside: its declared roofs' eaves cell by cell, so a recess keeps its gap, or
@@ -208,7 +230,7 @@ function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers)
     shadowBox(building, SHADOW_PASSES.floor).fillStyle(0xffffff).fillRect(building.x, building.y, building.w, building.h);
   }
   for (const o of map.obstacles) {
-    const shadow = obstacleShadow(o, buildingsById);
+    const shadow = obstacleShadow(o, buildingsById, shadowScale.get(o));
     if (shadow) fillShadow(shadowBox(shadow.bounds, SHADOW_PASSES.object), shadow, ink.groundShadow);
   }
 }
@@ -317,11 +339,11 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   const resolved = styled ? resolveObstacleAppearance(o, mapAppearance, artOpts) : null;
   // Generated geometry is drawn from the very description the simulation collides with, so a new
   // shape needs no matching renderer branch and cannot be drawn as something other than its body.
+  // A convex outline is a Polygon drawer recipe (#1698; 29.4.1 "SVG art"): its surface colours come from the resolver.
   if (o.points?.length) {
-    const points = outline(shapeOf(o));
-    g.fillStyle(resolved ? resolved.fill : obstacleFill(o, ink)); g.fillPoints(points, true);
-    g.lineStyle(3, resolved ? resolved.outline : ink.outline); g.strokePoints(points, true);
-    g.lineStyle(2, 0xffffff, 0.22); g.strokePoints(points, true);
+    const entry = artOpts.art.get(ART_BINDINGS['polygon.plain'].asset);
+    const surface = { fill: resolved ? resolved.fill : obstacleFill(o, ink), outline: resolved ? resolved.outline : ink.outline };
+    drawPolygon(g, outline(shapeOf(o)), skinOf(entry, readPolygonSkin), role => resolveArtRole(role, { ink, surface }));
     return;
   }
   if (o.kind === 'window') {

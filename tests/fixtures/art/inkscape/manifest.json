@@ -1,0 +1,122 @@
+{
+  "inkscape": "Inkscape 1.4.2 (f4327f4, 2025-05-13)",
+  "edits": [
+    {
+      "asset": "charger-pad",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "charger-pad--resave--inkscape.svg",
+        "charger-pad--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "case-closed",
+      "edit": "raise-handle",
+      "actions": [
+        "select-by-id:handle",
+        "transform-translate:0,-1"
+      ],
+      "files": [
+        "case-closed--raise-handle--inkscape.svg",
+        "case-closed--raise-handle--plain.svg"
+      ]
+    },
+    {
+      "asset": "case-starred-closed",
+      "edit": "grow-star",
+      "actions": [
+        "select-by-id:star",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "case-starred-closed--grow-star--inkscape.svg",
+        "case-starred-closed--grow-star--plain.svg"
+      ]
+    },
+    {
+      "asset": "case-open",
+      "edit": "lower-lid",
+      "actions": [
+        "select-by-id:lid",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "case-open--lower-lid--inkscape.svg",
+        "case-open--lower-lid--plain.svg"
+      ]
+    },
+    {
+      "asset": "polygon-plain",
+      "edit": "move-outline-band",
+      "actions": [
+        "select-by-id:outline",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "polygon-plain--move-outline-band--inkscape.svg",
+        "polygon-plain--move-outline-band--plain.svg"
+      ]
+    },
+    {
+      "asset": "fence-plain",
+      "edit": "post-spacing",
+      "actions": [
+        "select-by-id:post",
+        "object-set-attribute:data-spacing,100"
+      ],
+      "files": [
+        "fence-plain--post-spacing--inkscape.svg",
+        "fence-plain--post-spacing--plain.svg"
+      ]
+    },
+    {
+      "asset": "fence-depot",
+      "edit": "thicker-gauge",
+      "actions": [
+        "select-by-id:gauge",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "fence-depot--thicker-gauge--inkscape.svg",
+        "fence-depot--thicker-gauge--plain.svg"
+      ]
+    },
+    {
+      "asset": "fence-depot",
+      "edit": "move-leaf",
+      "actions": [
+        "select-by-id:leaf-w",
+        "transform-translate:2,0"
+      ],
+      "files": [
+        "fence-depot--move-leaf--inkscape.svg",
+        "fence-depot--move-leaf--plain.svg"
+      ]
+    },
+    {
+      "asset": "fence-depot",
+      "edit": "group-top-rail",
+      "actions": [
+        "select-by-id:top-rail-line",
+        "selection-group"
+      ],
+      "files": [
+        "fence-depot--group-top-rail--inkscape.svg",
+        "fence-depot--group-top-rail--plain.svg"
+      ]
+    },
+    {
+      "asset": "fence-depot",
+      "edit": "post-to-path",
+      "actions": [
+        "select-by-id:post-body",
+        "object-to-path"
+      ],
+      "files": [
+        "fence-depot--post-to-path--inkscape.svg",
+        "fence-depot--post-to-path--plain.svg"
+      ]
+    }
+  ]
+}
