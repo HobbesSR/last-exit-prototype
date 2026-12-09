@@ -18,8 +18,8 @@ Run it with `f63bae90` checked out.
 **Settings:** viewport 1200 × 800 at a device pixel ratio of 1, lighting and wear on. Play zoom is 1.12 and distant zoom 0.62.
 
 **Roof state:** every capture was taken after the roof fades settled on a stepped clock. `meta.json` records each capture's roof alphas:
-- `*-covered` views and the `distant` view: every roof at 1.
-- All other views: every roof at 0.
+- `*-covered` views: every roof at 1.
+- All other views, `distant` included: every roof at 0.
 
 ## Files
 
