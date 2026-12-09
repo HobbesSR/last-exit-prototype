@@ -41,30 +41,31 @@ node tools/shadow-capture.mjs --ref 6e454c2de15fe30a869e5c998596661f54b3bccc --o
 Paired captures and B6 badge comparison for centred actor ground shadows, circle/box physics props and ground pickups on `PointImages` with E6 LOD (`low`: two-colour square-in-square markers, `med`: 1-texel rasterisation, `high`: `3×` full SVG + `1.10×` ground-sitting shadow).
 
 **Revisions** (full SHAs are in `meta-3b.json`):
-- Before: `84d25d2b131ba3978d0d4b7c1adc505c362e17cf` (`forgejo/main`).
-- After (`after` with badge, `after-bare` without badge): `03b35d14d01e41e02fc60096f4bd1e546e503d3b`, with no uncommitted client files.
+- Before: `08fefc2a95ab1aa612f124fa44fc2fe796df5aea` (`forgejo/main`, after `#1717` and `#1718`; note actors/props/pickups themselves were unchanged since pre-series `6e454c2d`).
+- After (`after` with badge, `after-bare` without badge): `df833c728e3700a7a5545b36ebc6627d221bc0c3`, with no uncommitted client files.
 
-**Reproduce:** with `03b35d14` checked out, run:
+**Reproduce:** with `df833c72` checked out, run:
 
 ```
-node tools/shadow-capture.mjs --ref 84d25d2b131ba3978d0d4b7c1adc505c362e17cf --variants bare --out test-results/shadow-capture-3b
+node tools/shadow-capture.mjs --ref 08fefc2a95ab1aa612f124fa44fc2fe796df5aea --variants bare --out test-results/shadow-capture-3b
 ```
 
-**Settings:** viewport 1200 x 800 at a device pixel ratio of 1, lighting and wear on. `actors-props-pickups` is at `1.5×` play zoom (`1.68`), and `pickups-low-lod` is at `0.18` (`< LOD_LOW_ZOOM = 0.20`).
+**Settings:** viewport 1200 x 800 at a device pixel ratio of 1, lighting and wear on. `actors-props-pickups` is at `1.5×` play zoom (`1.68`), and `pickups-low-lod` is at `0.18` (`< LOD_LOW_ZOOM = 0.20`), plus `8×` nearest-neighbor crops (`pickups-low-lod-closeup-*`) of the pickup/actor cluster.
 
 ## Files
 
 - `actors-props-pickups-<palette>-before.png`, `actors-props-pickups-<palette>-after.png`, `actors-props-pickups-<palette>-after-bare.png` (`signature`, `prototype`).
-- `pickups-low-lod-<palette>-before.png` and `pickups-low-lod-<palette>-after.png` (`signature`, `prototype`).
+- `pickups-low-lod-<palette>-before.png`, `pickups-low-lod-<palette>-after.png`, `pickups-low-lod-closeup-<palette>-before.png`, and `pickups-low-lod-closeup-<palette>-after.png` (`signature`, `prototype`).
 
 ## What they show
 
-- **Actors (`contestant`, `gladiator`):** baked offset shadow ellipses are removed from `contestant-body.svg` and `warden-body.svg` and replaced by centred `1.10×` body silhouette shadows in `actorShadowLayer`, hugging arms, packs and rotation symmetrically and synced with visibility and cloak alpha.
+- **Actors (`contestant`, `gladiator`):** baked offset shadow ellipses are removed from `contestant-body.svg` and `warden-body.svg` and replaced by centred `1.10×` body silhouette shadows in `actorShadowLayer` (placed beneath `pickupShadowLayer`/`pickupLayer`/`trapShadowLayer`/`trapLayer`/`foreground` so actor shadows never darken loot, traps, shots or effects), synced with visibility and cloak alpha at `high` LOD and hidden below `high` LOD like every other family.
 - **Loose physics props (`prop.circle`, `prop.box`):** barrel and crate props cast centred `1.10×` shadows on `propShadowLayer` while keeping identical continuous virtual lighting + event-light tinting via `setTint` on white base textures (`zero` texture churn across movement).
-- **Pickups & B6 badge vs bare silhouette evaluation:**
+- **Pickups & Open Decision B6 (badge vs bare silhouettes — for Corey to decide):**
   - **With badge (`after`):** all 14 pickups sit inside uniform `24 × 24` rounded `pickup.badge` plates whose shadow is a crisp `1.10×` centred ground-sitting silhouette (replacing the `(+2, +10)` offset ellipse). Tool, access, gun, ammo, cell and medical SVGs render crisply via `PointImages`.
-  - **Bare silhouettes (`after-bare`):** dark-outlined icons (`medkit`, `bandage`, ammo rounds, `cell`) remain clear on dark/prototype substrates, while thin single-stroke cyan tool icons (`shield-projector`, `stun-pulse`, `grappling-hook`, `throwing-star`) lose figure-ground separation and weapon tier colour coding without the badge border. Keeping `pickup.badge` enabled by default (`pickupBadge = true`, toggleable via `setArtOptions` for future inspection) preserves gameplay legibility; tier pips remain on `foreground` below each weapon badge.
-- **E6 `low` LOD (`pickups-low-lod` at zoom `0.18`):** weapons render two-colour square-in-square markers (`outer: pickup.tier`, `inner: pickup.kind`), non-weapons render `outer: pickup.kind`, `inner: pickup.badge.fill`, and props render solid fill + hollow rim.
+  - **Bare silhouettes (`after-bare`):** dark-outlined icons (`medkit`, `bandage`, ammo rounds, `cell`) remain clear on dark/prototype substrates, while thin single-stroke cyan tool icons (`shield-projector`, `stun-pulse`, `grappling-hook`, `throwing-star`) lose figure-ground contrast and weapon tier border colour coding without the badge.
+  - **`pickupBadge = true`** is kept as the conservative default with a toggle (`setArtOptions({ pickupBadge })`) pending Corey's decision between `after` and `after-bare`; once decided, either badges stay with that reason recorded or the badge plate/switch is retired in 29.4.1.
+- **E6 `low` LOD (`pickups-low-lod-closeup` at zoom `0.18`, magnified `8×`):** weapons clearly show two-colour square-in-square markers (`outer: pickup.tier`, `inner: pickup.kind`), non-weapons show `outer: pickup.kind`, `inner: pickup.badge.fill`, and actors omit their shadows below `high` LOD.
 
 ## Client benchmarks
 

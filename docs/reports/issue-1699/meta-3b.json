@@ -1,7 +1,7 @@
 {
   "ref": "forgejo/main",
-  "refCommit": "84d25d2b131ba3978d0d4b7c1adc505c362e17cf",
-  "headCommit": "03b35d14d01e41e02fc60096f4bd1e546e503d3b",
+  "refCommit": "08fefc2a95ab1aa612f124fa44fc2fe796df5aea",
+  "headCommit": "df833c728e3700a7a5545b36ebc6627d221bc0c3",
   "dirtyWorkingTree": false,
   "servedFromRef": [
     "/appearance.js",
@@ -19,6 +19,7 @@
   },
   "deviceScaleFactor": 1,
   "playZoom": 1.12,
+  "polygonReview": false,
   "views": [
     {
       "id": "props",
@@ -145,6 +146,7 @@
   "variants": [
     "bare"
   ],
+  "minimaps": [],
   "roofs": {
     "props-signature-before.png": {
       "roof:depot-roof": {
