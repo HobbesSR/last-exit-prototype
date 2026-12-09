@@ -94,6 +94,10 @@ try {
   assert.equal(await page.locator('#buildings .error').count(), 0);
   assert.equal(await page.locator('#buildings .warning').count(), expected.graph.warnings);
   await page.screenshot({ path: 'test-results/micro-lab-hut.png' });
+  // The walk view shares the stand-in drawing; no builder emits outline records yet, so it draws none.
+  await page.getByLabel('Show stand-ins').check();
+  assert.equal((await page.evaluate(() => window.microLabDebug().drawn.standIns)).outlines, 0, 'generated hut has no outline records to mark');
+  await page.getByLabel('Show stand-ins').uncheck();
   // Find a seed with unmet guidance using the browser's active dimensions/tier so the warning list UI is exercised without pinning one seed's layout (M29).
   const hutControls = await page.evaluate(() => ({
     width: Number(document.getElementById('region-width').value),
@@ -587,10 +591,12 @@ try {
     buffer: Buffer.from(JSON.stringify(briefCellRef)),
   });
   await page.waitForFunction(() => window.microLabDebug().authored?.reference.bodyProfile === undefined);
-  // Committed checkpoint authored references survive import, export/reimport, and portal check.
+  // Committed authored references survive import, export/reimport, and portal check: the two
+  // checkpoint references (#1683) and the depot fenced lot, #1697's proof region.
   for (const [name, fixturePath] of [
     ['neck', 'tests/fixtures/authored-checkpoint-neck.json'],
     ['hole', 'tests/fixtures/authored-checkpoint-hole.json'],
+    ['depot-lot', 'tests/fixtures/authored-depot-fenced-lot.json'],
   ]) {
     const refData = JSON.parse(await readFile(fixturePath, 'utf8'));
     await page.locator('#import').setInputFiles({
@@ -603,6 +609,11 @@ try {
     assert.deepEqual(snap.promise, [], `${name} reference keeps portal promise in the Region Editor`);
     assert.deepEqual(snap.authored.warnings, [], `${name} reference compiles without warnings`);
     assert.deepEqual(snap.authored.reference, refData, `${name} reference imports losslessly`);
+    if (name === 'depot-lot') {
+      // The fence run and the shed polygon each show their outline, gaps and named pieces; nothing is flagged.
+      assert.deepEqual({ ...snap.drawn.standIns, anchors: undefined }, { outlines: 2, walls: 4, arrows: 8, joints: 9, gaps: 2, pieces: 5, flagged: 0, anchors: undefined });
+      assert.deepEqual(snap.drawn.standIns.anchors.map(a => a.name).sort(), ['broken', 'broken', 'doorway', 'gate', 'post']);
+    }
 
     const dl = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Save JSON' }).click();
@@ -617,6 +628,45 @@ try {
     });
     await page.waitForFunction(id => window.microLabDebug().authored?.reference.brief.id === id, refData.brief.id);
     assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, refData, `${name} reference survives reimport losslessly`);
+
+    if (name === 'depot-lot') {
+      // Shortening a dressed polygon must not strand its piece past the new perimeter: the vertex
+      // delete and the vertex drag are refused, and what saves still opens (review 1472).
+      const { view: lotView } = await page.evaluate(() => window.microLabDebug());
+      const lotBox = await page.locator('#preview').boundingBox();
+      const screen = ({ x, y }) => [
+        lotBox.x + (lotView.offset.x + x * lotView.scale) * lotBox.width / lotView.width,
+        lotBox.y + (lotView.offset.y + y * lotView.scale) * lotBox.height / lotView.height,
+      ];
+      const shed = () => page.evaluate(() => window.microLabDebug().authored.reference.polygons[0]);
+      await page.mouse.click(...screen({ x: 420, y: 280 }));
+      assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.selectedIds, ['storage-shed']);
+      await page.getByLabel('Piece 1 at', { exact: true }).fill('350');
+      await page.getByLabel('Piece 1 at', { exact: true }).press('Enter');
+      await page.waitForFunction(() => window.microLabDebug().authored.reference.polygons[0].pieces[0].at === 350);
+      const dressed = await shed();
+      await page.mouse.click(...screen({ x: 480, y: 320 }), { button: 'right' });
+      await page.getByRole('menuitem', { name: 'Delete vertex' }).click();
+      assert.match(await page.locator('#status').textContent(), /Edit refused\. Polygon\[0\] piece 0/);
+      assert.deepEqual(await shed(), dressed, 'deleting the vertex is refused and the shed keeps its outline');
+      await page.mouse.move(...screen({ x: 480, y: 320 }));
+      await page.mouse.down();
+      await page.mouse.move(...screen({ x: 440, y: 320 }), { steps: 4 });
+      assert.notDeepEqual(await shed(), dressed, 'the drag previews the shortened shed');
+      // Saving while the mouse is still held writes the committed shed, not the preview (review 1473).
+      const savedLot = page.waitForEvent('download');
+      await page.keyboard.press('Control+s');
+      const savedDoc = JSON.parse(await readFile(await (await savedLot).path(), 'utf8'));
+      assert.deepEqual(savedDoc.polygons[0], dressed, 'a mid-drag save writes the pre-drag shed');
+      assert.match(await page.locator('#status').textContent(), /without the drag in progress/);
+      await page.mouse.up();
+      assert.match(await page.locator('#status').textContent(), /Edit refused\. Polygon\[0\] piece 0/);
+      assert.deepEqual(await shed(), dressed, 'the shortening drag is refused too');
+      await page.locator('#status').evaluate(status => { status.textContent = ''; });
+      await page.locator('#import').setInputFiles({ name: 'dressed-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(savedDoc)) });
+      await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened depot region.');
+      assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, savedDoc, 'what the editor saves, it opens');
+    }
 
     await page.screenshot({ path: `test-results/micro-lab-authored-${name}.png` });
   }
@@ -699,6 +749,90 @@ try {
   await page.locator('#import').setInputFiles({ name: 'blank-region.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(blankExport)) });
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened ruins region.');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, blank, 'blank region reopens losslessly');
+
+  // Author a wall run with named gaps and pieces, an unknown material and a duplicate, then save and reload it (#1705).
+  const cell = blank.brief.cellSize;
+  await page.locator('#preview').click({ position: { x: 4, y: 4 } });
+  await page.locator('[data-author-tool=run]').click();
+  assert.equal(await page.getByLabel('Run obstacle kind', { exact: true }).inputValue(), 'ruin-wall');
+  assert.equal(await page.getByLabel('Run thickness', { exact: true }).inputValue(), '0.25');
+  await clickWorld(2 * cell, 2 * cell);
+  await clickWorld(6 * cell, 2 * cell + 9);
+  await clickWorld(6 * cell + 7, 5 * cell);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.draftRunCount, 3);
+  await page.keyboard.press('Escape');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.draftRunCount, 0, 'Escape cancels the draft run');
+  await page.locator('[data-author-tool=run]').click();
+  await page.keyboard.press('KeyF');
+  for (const [x, y] of [[2, 2], [6, 2.2], [6.2, 5]]) await clickWorld(x * cell, y * cell);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.microLabDebug().authored?.reference.runs?.length === 1);
+  let runState = (await page.evaluate(() => window.microLabDebug())).authored;
+  assert.deepEqual(runState.reference.runs[0], { id: 'run-1', kind: 'ruin-wall', points: [{ x: 2, y: 2 }, { x: 6, y: 2 }, { x: 6, y: 5 }], thickness: 0.25 });
+  assert.deepEqual(runState.selectedIds, ['run-1'], 'a finished run is selected');
+  const runEdit = async (label, value) => {
+    await page.getByLabel(label, { exact: true }).fill(value);
+    await page.getByLabel(label, { exact: true }).dispatchEvent('change');
+  };
+  await page.getByRole('button', { name: 'Add gap', exact: true }).click();
+  // Real focus moves: typing in one field and then clicking the next commits the first on blur, and
+  // the click must still land on a control that is mounted (review 1471).
+  await page.getByLabel('Gap 1 at', { exact: true }).fill('3');
+  await page.getByLabel('Gap 1 span', { exact: true }).click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('2');
+  await page.getByLabel('Gap 1 piece', { exact: true }).click();
+  await page.keyboard.type('gate');
+  await page.getByRole('button', { name: 'Add gap', exact: true }).click();
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.runs[0].gaps,
+    [{ at: 3, span: 2, piece: 'gate' }, { at: 0, span: 1 }], 'each blur commits its field and the Add gap click still lands');
+  assert.equal(await page.getByLabel('Gap 1 piece', { exact: true }).inputValue(), 'gate');
+  await runEdit('Gap 2 at', '4');
+  assert.match(await page.locator('#status').textContent(), /overlaps another gap/, 'overlapping gaps are refused');
+  await runEdit('Gap 2 at', '5');
+  await runEdit('Gap 2 piece', 'broken');
+  await page.getByRole('button', { name: 'Add piece', exact: true }).click();
+  await runEdit('Piece 1 name', 'mystery');
+  await runEdit('Piece 1 at', '1');
+  await runEdit('Material', 'glowOrange');
+  await runEdit('Wear', 'weathered');
+  await runEdit('Theme', 'depot');
+  runState = (await page.evaluate(() => window.microLabDebug()));
+  const authoredRun = runState.authored.reference.runs[0];
+  assert.deepEqual(authoredRun.gaps, [{ at: 3, span: 2, piece: 'gate' }, { at: 5, span: 1, piece: 'broken' }]);
+  assert.deepEqual(authoredRun.pieces, [{ name: 'mystery', at: 1 }]);
+  assert.deepEqual(authoredRun.appearance, { material: 'glowOrange', wear: 'weathered', theme: 'depot' });
+  assert.ok(runState.authored.warnings.some(text => text.includes('unknown colour name "glowOrange"')), 'warnings name the unknown material');
+  assert.ok(runState.authored.warnings.some(text => text.includes('unknown piece name "mystery"')), 'warnings name the unknown piece');
+  assert.match(await page.locator('#buildings .warning').first().textContent(), /glowOrange|mystery/);
+  assert.equal(await page.getByLabel('Material', { exact: true }).evaluate(input => input.classList.contains('unknown-name')), true, 'the inspector marks the unknown material');
+  assert.equal(await page.getByLabel('Gap 1 piece', { exact: true }).evaluate(input => input.classList.contains('unknown-name')), false);
+  const runElement = runState.result.elements.find(element => element.label === 'run-1');
+  assert.equal(runElement.template.parts.length, 2, 'one collider per colinear solid stretch between gaps');
+  const outline = runElement.template.appearance.outlines[0];
+  assert.deepEqual(outline.pieces.map(piece => piece.name), ['mystery', 'gate', 'broken']);
+  assert.deepEqual(runState.drawn.standIns, { outlines: 1, walls: 2, arrows: 2, joints: 3, gaps: 2, pieces: 3, flagged: 2,
+    anchors: [{ owner: 'run-1', name: 'mystery', known: false }, { owner: 'run-1', name: 'gate', known: true }, { owner: 'run-1', name: 'broken', known: true }] },
+  'stand-ins mark each leg, joint, gap and piece, and flag the unknown names');
+  await page.locator('[data-author-tool=select]').click();
+  await page.screenshot({ path: 'test-results/micro-lab-author-run.png' });
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Control+d');
+  runState = (await page.evaluate(() => window.microLabDebug())).authored;
+  assert.deepEqual(runState.reference.runs[1].points, authoredRun.points.map(p => ({ x: p.x + 1, y: p.y + 1 })), 'duplicate moves a run by whole cells');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference.runs, [authoredRun], 'undo drops the duplicate');
+  const runDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  const runExport = JSON.parse(await readFile(await (await runDownload).path(), 'utf8'));
+  assert.equal(runExport.version, 'authored-region-1');
+  assert.deepEqual(runExport.runs, [authoredRun], 'the run saves as authored');
+  await page.locator('#import').setInputFiles({ name: 'authored-run.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(runExport)) });
+  await page.waitForFunction(() => document.getElementById('status').textContent.includes('warning(s) in Region checks'));
+  const reloaded = (await page.evaluate(() => window.microLabDebug()));
+  assert.deepEqual(reloaded.authored.reference, runExport, 'a run document reloads losslessly');
+  assert.ok(reloaded.authored.warnings.some(text => text.includes('unknown colour name "glowOrange"')), 'the reloaded run still warns about its material');
+  assert.deepEqual(reloaded.result.elements.find(element => element.label === 'run-1').template, runElement.template, 'the reloaded run compiles identically');
 
   const charger = { kind: 'charger', x: 120, y: 120 };
   const withCharger = { ...blank, coreElements: [charger] };

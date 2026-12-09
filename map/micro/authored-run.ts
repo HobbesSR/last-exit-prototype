@@ -1,3 +1,4 @@
+import { hypot } from '../../shared/math.ts';
 import { rect } from '../../shared/shape.ts';
 import { LIMITS } from './limits.ts';
 import type { ColourName, PieceName, ThemeName, WearName } from '../../shared/appearance-names.ts';
@@ -77,6 +78,20 @@ function straightLegs(points: readonly Cell[]): Leg[] {
 export function runLength(points: readonly Cell[]): number {
   let length = 0;
   for (let i = 1; i < points.length; i++) length += Math.abs(points[i]!.x - points[i - 1]!.x) + Math.abs(points[i]!.y - points[i - 1]!.y);
+  return length;
+}
+
+/**
+ * The length of an outline in its own units, counting the last-to-first edge when `closed`: the
+ * bound for piece positions on a polygon (review 1471).
+ */
+export function outlineLength(points: readonly Vec2[], closed: boolean): number {
+  let length = 0;
+  const count = closed ? points.length : points.length - 1;
+  for (let i = 0; i < count; i++) {
+    const a = points[i]!, b = points[(i + 1) % points.length]!;
+    length += hypot(b.x - a.x, b.y - a.y);
+  }
   return length;
 }
 

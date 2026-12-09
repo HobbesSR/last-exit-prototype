@@ -1,4 +1,5 @@
 import { createAuthorController } from './micro-lab-author.js';
+import { drawStandIns } from './region-editor-standins.js';
 import { bindNewRegionDialog } from './region-editor-new.js';
 import { authoredReferenceErrors, compileAuthoredReference, createAuthoredReference, importBuiltRegion, isAuthoredReference } from '/map/micro/authored-reference.ts';
 import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
@@ -161,6 +162,11 @@ function draw() {
   if ($('spans')?.checked) drawn.spans = inWorld(drawSpans);
   if ($('openings')?.checked) drawn.openings = inWorld(drawOpenings);
   if ($('design-graph')?.checked) drawn.graph = inWorld(drawDesignGraph);
+  // Stand-ins read the compiled outline records only, so the walk view and the editor share one drawing.
+  if (editing || $('standins')?.checked) {
+    const state = author?.standInState() ?? {};
+    if (!state.hidden) drawn.standIns = drawStandIns(ctx, project, result.elements, { selected: state.selected });
+  }
   author?.drawOverlay(ctx);
   if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? '#ed7770' : '#8ee1e0'; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
 }
@@ -291,15 +297,16 @@ $('edit-region')?.addEventListener('click', () => {
 $('generate')?.addEventListener('click', generate);
 $('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); } });
 $('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); } });
-for (const id of ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings']) $(id)?.addEventListener('change', draw);
+for (const id of ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins']) $(id)?.addEventListener('change', draw);
 for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id)?.addEventListener('change', generate);
 
 function saveDocument() {
   const payload = author?.getDownloadPayload();
   if (payload) {
     downloadJson(payload.filename, payload.data, 2);
-    author.markSaved();
-    $('status').textContent = `Downloaded ${payload.filename}.`;
+    author.markSaved(payload.data);
+    $('status').textContent = payload.draggingUnsaved
+      ? `Downloaded ${payload.filename} without the drag in progress.` : `Downloaded ${payload.filename}.`;
   } else if (result) downloadJson(`region-${result.brief.type}-${result.brief.seed}.json`, result, 2);
 }
 $('download').addEventListener('click', saveDocument);

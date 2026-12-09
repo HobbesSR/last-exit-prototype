@@ -477,3 +477,23 @@ Run it in any content change that moves macro.
 `tests/micro-authored-reference.test.js` and `tests/micro-lab.browser.mjs` verify schema validity,
 `validatePortalReach`, sealed-gate no-bypass checks, contestant and hunter walkability, and lossless
 export/reimport in the Region Editor at `/dev/micro/editor`.
+
+## Authored depot fenced lot (#1697)
+
+`authored-depot-fenced-lot.json` is the proof region for the authoring contract (#1697, #1695 E3).
+It is a `depot` brief (`24 × 18`, `cellSize: 40`, `bodyProfile: "cell"`) holding:
+- a closed `ruin-wall` fence run. It has a `gate` gap on the south side, a `broken` breach on the
+  east side, a `broken` stretch of surface damage on the north side and a `post` at its start, with
+  `oxidizedMetal`, `weathered` and `depot` appearance names;
+- a `container` polygon shed with a `doorway` piece and `dustyStucco` appearance;
+- one `supply` loot site in the yard.
+
+`tests/micro-authored-run.test.js` checks the following:
+- the fixture is in its saved form, with no compile warnings;
+- `validatePortalReach` passes;
+- contestants and hunters reach the loot through the gate alone and through the breach alone, but
+  not with both sealed.
+
+`tests/micro-lab.browser.mjs` checks lossless import, export and reimport in the Region Editor, and
+the stand-in counts. It is hand-authored, so edit it in the Region Editor and save it again; it
+never regenerates.

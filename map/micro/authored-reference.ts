@@ -2,7 +2,7 @@ import { briefErrors } from './region-types.ts';
 import { PLACEABLES, buildPlaceable } from './placeables/index.ts';
 import { placeableErrors, placedElements } from './placeables/placeable.ts';
 import { builtRegion } from './result.ts';
-import { appearanceChoice, authoredRunErrors, compileRun, obstacleAppearance, pieceErrors, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
+import { appearanceChoice, authoredRunErrors, compileRun, obstacleAppearance, outlineLength, pieceErrors, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
 import { appearanceNameIssues } from '../../shared/appearance-names.ts';
 import { validShape } from './geometry.ts';
 import { bounds } from '../../shared/shape.ts';
@@ -182,16 +182,15 @@ export function authoredReferenceErrors(doc: unknown): string[] {
       }
       const poly = entry as Record<string, unknown>;
       registerId(poly.id, label);
-      if (!Array.isArray(poly.points) || poly.points.length < 3 || !poly.points.every(isFinitePoint)) {
-        errors.push(`${label} needs at least 3 finite points.`);
-      }
+      const pointsValid = Array.isArray(poly.points) && poly.points.length >= 3 && poly.points.every(isFinitePoint);
+      if (!pointsValid) errors.push(`${label} needs at least 3 finite points.`);
       if (typeof poly.kind !== 'string' || !AUTHORED_OBSTACLE_KINDS.includes(poly.kind as ObstacleKind)) {
         errors.push(`${label} has invalid obstacle kind ${String(poly.kind)}.`);
       }
       if (poly.note !== undefined && typeof poly.note !== 'string') {
         errors.push(`${label} note must be a string.`);
       }
-      errors.push(...pieceErrors(poly.pieces, label));
+      errors.push(...pieceErrors(poly.pieces, label, pointsValid ? outlineLength(poly.points as Vec2[], true) : Infinity));
       if (poly.appearance !== undefined && (!poly.appearance || typeof poly.appearance !== 'object' || Array.isArray(poly.appearance))) {
         errors.push(`${label} appearance must be an object when present.`);
       }

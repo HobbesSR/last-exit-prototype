@@ -2,9 +2,12 @@ import { PLACEABLES, buildPlaceable } from '/map/micro/placeables/index.ts';
 import { demandShapes, placeableErrors } from '/map/micro/placeables/placeable.ts';
 import {
   AUTHORED_OBSTACLE_KINDS,
+  authoredReferenceErrors,
   compileAuthoredReference,
   rotatePlaceableParams,
 } from '/map/micro/authored-reference.ts';
+import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
+import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
 import { lootFootprint, rotateRegionElement } from './region-editor-objects.js';
 import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
@@ -45,6 +48,83 @@ function drawWorldShape(ctx, shape, project) {
     i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
   });
   ctx.closePath();
+}
+
+/** Which vocabulary each appearance input draws from, and the datalist that offers it. */
+const NAME_LISTS = {
+  piece: PIECE_NAMES,
+  colour: [...MATERIAL_NAMES, ...TINT_NAMES],
+  wear: WEAR_NAMES,
+  theme: THEME_NAMES,
+};
+
+function ensureNameLists() {
+  for (const [kind, names] of Object.entries(NAME_LISTS)) {
+    if (document.getElementById(`author-names-${kind}`)) continue;
+    const list = document.createElement('datalist');
+    list.id = `author-names-${kind}`;
+    list.append(...names.map(name => new Option(name, name)));
+    document.body.append(list);
+  }
+}
+
+/** A labelled number field for an inspector row; `onCommit` gets the parsed value, or undefined when blank. */
+function numberField(text, value, { min = 0, step = 'any', optional = false } = {}, onCommit) {
+  const label = document.createElement('label'), input = document.createElement('input');
+  input.type = 'number';
+  input.min = String(min);
+  input.step = String(step);
+  input.value = value === undefined ? '' : String(value);
+  input.setAttribute('aria-label', text);
+  input.addEventListener('change', () => onCommit(input.value.trim() === '' ? (optional ? undefined : NaN) : Number(input.value)));
+  label.append(text.replace(/^(Gap|Piece) \d+ /, ''), input);
+  return label;
+}
+
+/** Show a model value in a field, marking a name outside the shared list. */
+function setFieldValue(input, value) {
+  input.value = value === undefined || value === null ? '' : String(value);
+  const kind = input.dataset.nameKind;
+  if (!kind) return;
+  const unknown = value !== undefined && value !== '' && !isAppearanceName(kind, value);
+  input.classList.toggle('unknown-name', unknown);
+  if (unknown) input.title = `Unknown ${kind} name; the renderer draws it plain.`;
+  else input.removeAttribute('title');
+}
+
+/**
+ * Rows keyed by `key` (the selected item and its list lengths). The rows are rebuilt only when the key
+ * changes; otherwise each field takes its value from `values` (by its label) in place. Committing a
+ * field on blur therefore leaves the button or field the pointer is on mounted, so its click or focus
+ * still lands (review 1471).
+ */
+function keyedRows(container, key, values, build) {
+  if (container.dataset.rowsKey === key) {
+    for (const input of container.querySelectorAll('input[aria-label]')) {
+      const label = input.getAttribute('aria-label');
+      if (label in values) setFieldValue(input, values[label]);
+    }
+    return;
+  }
+  container.dataset.rowsKey = key;
+  container.replaceChildren(...build());
+}
+
+/**
+ * A labelled name field: a text input over a datalist, so a name is picked from the shared list or
+ * typed freely. A name outside the list is marked, since the renderer will draw it plain.
+ */
+function nameField(text, kind, value, onCommit, shown = text) {
+  const label = document.createElement('label'), input = document.createElement('input');
+  input.type = 'text';
+  input.setAttribute('list', `author-names-${kind}`);
+  input.setAttribute('aria-label', text);
+  input.dataset.nameKind = kind;
+  input.autocomplete = 'off';
+  setFieldValue(input, value);
+  input.addEventListener('change', () => onCommit(input.value.trim()));
+  label.append(shown.replace(/^(Gap|Piece) \d+ /, ''), input);
+  return label;
 }
 
 function renderParamFields(container, placeable, params, onChange) {
@@ -105,6 +185,7 @@ export function createAuthorController(host) {
     select: 'Click an object or run to select it. Shift-click toggles objects. Drag empty space for a selection box.',
     placeable: 'Click to place \u00b7 R rotates \u00b7 A selects',
     polygon: 'Click to add vertices \u00b7 Enter or click first point to close \u00b7 Esc cancels',
+    run: 'Click grid vertices to lay a wall or fence \u00b7 Enter or double-click finishes \u00b7 Esc cancels',
     hand: 'Drag to pan \u00b7 Scroll to zoom \u00b7 A selects',
   };
   let reference = null, savedReference = null;
@@ -126,6 +207,7 @@ export function createAuthorController(host) {
   let toolPlaceableId = defaultPlaceable;
   let toolParams = structuredClone(PLACEABLES[defaultPlaceable].examples[0]);
   let draftPolygon = [];
+  let draftRun = [];
   let hoverWorld = null, hoverAlt = false;
   let dragAction = null;
   const undo = [], redo = [];
@@ -133,6 +215,10 @@ export function createAuthorController(host) {
   const kindOptions = () => AUTHORED_OBSTACLE_KINDS.map(kind => new Option(kind, kind));
   $('author-poly-kind').replaceChildren(...kindOptions());
   $('author-sel-poly-kind').replaceChildren(...kindOptions());
+  $('author-run-kind').replaceChildren(...kindOptions());
+  $('author-sel-run-kind').replaceChildren(...kindOptions());
+  $('author-run-kind').value = 'ruin-wall';
+  ensureNameLists();
 
   function entries() {
     if (!reference) return [];
@@ -142,6 +228,7 @@ export function createAuthorController(host) {
       ...(reference.coreElements ?? []).map((item, i) => ({ id: -i - 1, kind: 'core', item, position: item, title: item.kind, list: reference.coreElements })),
       ...reference.placeables.map(item => ({ id: item.id, kind: 'placeable', item, title: item.placeableId, list: reference.placeables })),
       ...reference.polygons.map(item => ({ id: item.id, kind: 'polygon', item, title: `${item.kind} polygon`, list: reference.polygons })),
+      ...(reference.runs ?? []).map(item => ({ id: item.id, kind: 'run', item, title: `${item.kind} run`, list: reference.runs })),
     ];
   }
 
@@ -188,12 +275,23 @@ export function createAuthorController(host) {
     return true;
   }
 
+  /**
+   * Every committed edit must leave a document the importer accepts, so Save never writes JSON that
+   * Open refuses: a vertex edit that strands a polygon's piece past its new perimeter is refused like
+   * any other bad edit (review 1472).
+   */
+  function assertSaveable() {
+    const errors = authoredReferenceErrors(reference);
+    if (errors.length) throw new Error(errors.join(' '));
+  }
+
   function edit(mutate, message) {
     if (dragAction) return false;
     const before = snapshot();
     let compiled, state;
     try {
       mutate();
+      assertSaveable();
       compiled = compileAuthoredReference(reference);
       state = host.prepareCompiled(compiled);
     } catch (error) {
@@ -227,6 +325,7 @@ export function createAuthorController(host) {
   function selectionShapes(entry) {
     if (entry.kind === 'polygon') return [{ kind: 'polygon', x: 0, y: 0, points: entry.item.points }];
     if (entry.kind === 'loot') return [lootFootprint(entry.item)];
+    if (entry.kind === 'run') return runShapes(entry.item, reference.brief.cellSize);
     if (entry.kind === 'generated') return generatedShapes(entry.item.element);
     if (entry.kind === 'placeable') {
       const { x, y, w, h, placed } = placeableBox(entry.item, reference.brief.cellSize);
@@ -237,6 +336,17 @@ export function createAuthorController(host) {
     }
     const size = reference.brief.cellSize;
     return [rect(entry.position.x - size / 4, entry.position.y - size / 4, size / 2, size / 2)];
+  }
+
+  /** A run's footprint along its whole path, gaps included, so it can be picked, boxed and thumbnailed. */
+  function runShapes(run, cellSize) {
+    const half = run.thickness / 2;
+    return run.points.slice(1).map((b, i) => {
+      const a = run.points[i];
+      const x0 = Math.min(a.x, b.x) - half, x1 = Math.max(a.x, b.x) + half;
+      const y0 = Math.min(a.y, b.y) - half, y1 = Math.max(a.y, b.y) + half;
+      return rect(x0 * cellSize, y0 * cellSize, (x1 - x0) * cellSize, (y1 - y0) * cellSize);
+    });
   }
 
   function thumbnail(shapes, color, fixedScale = Infinity) {
@@ -321,6 +431,7 @@ export function createAuthorController(host) {
     $('author-hint').textContent = reference ? toolHints[tool] : '';
     $('author-placeable-controls').hidden = tool !== 'placeable';
     $('author-poly-controls').hidden = tool !== 'polygon';
+    $('author-run-controls').hidden = tool !== 'run';
     $('author-loot-controls').hidden = tool !== 'loot';
     canvas.classList.toggle('tool-draw', !!reference && (boundaryTools.has(tool) || tool === 'loot'));
     for (const [id, active] of [['author-placeable-id', toolPlaceableId], ['author-loot-palette', lootKind]]) {
@@ -329,6 +440,7 @@ export function createAuthorController(host) {
     canvas.classList.toggle('tool-select', !!reference && tool === 'select');
     canvas.classList.toggle('tool-placeable', !!reference && tool === 'placeable');
     canvas.classList.toggle('tool-polygon', !!reference && tool === 'polygon');
+    canvas.classList.toggle('tool-run', !!reference && tool === 'run');
     canvas.classList.toggle('tool-hand', !!reference && tool === 'hand');
     if (tool === 'placeable') {
       renderParamFields($('author-placeable-params'), PLACEABLES[toolPlaceableId], toolParams, next => {
@@ -360,6 +472,8 @@ export function createAuthorController(host) {
     $('author-item-note').closest('label').hidden = !sel || (!!sel.position && sel.kind !== 'generated');
     $('author-selected-placeable').hidden = sel?.kind !== 'placeable';
     $('author-selected-polygon').hidden = sel?.kind !== 'polygon';
+    $('author-selected-run').hidden = sel?.kind !== 'run';
+    $('author-selected-dressing').hidden = sel?.kind !== 'run' && sel?.kind !== 'polygon';
     $('author-selected-loot').hidden = sel?.kind !== 'loot';
     $('author-selected-generated').hidden = !sel?.position;
     $('author-rotate-selected').disabled = !rotationFor(sel);
@@ -381,6 +495,13 @@ export function createAuthorController(host) {
       } else if (sel.kind === 'polygon') {
         $('author-sel-poly-kind').value = sel.item.kind;
         $('author-sel-poly-points').textContent = `${sel.item.points.length} vertices`;
+        renderDressing(sel);
+      } else if (sel.kind === 'run') {
+        $('author-sel-run-kind').value = sel.item.kind;
+        $('author-sel-run-thickness').value = String(sel.item.thickness);
+        $('author-sel-run-info').textContent = `${sel.item.points.length} points \u00b7 ${runLength(sel.item.points)} cells long`;
+        renderGaps(sel);
+        renderDressing(sel);
       } else {
         $('author-sel-generated-x').value = String(sel.position.x);
         $('author-sel-generated-y').value = String(sel.position.y);
@@ -436,6 +557,106 @@ export function createAuthorController(host) {
     if (sel) list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', container: 'nearest' });
   }
 
+  /** Edit one run or polygon by id, so a stale row never writes to a replaced reference; bad edits are refused. */
+  function editItem(id, change, message) {
+    edit(() => {
+      const entry = entries().find(candidate => candidate.id === id);
+      if (!entry) throw new Error('That item is gone.');
+      change(entry.item);
+    }, message);
+  }
+
+  function rowButton(text, label, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.setAttribute('aria-label', label);
+    button.addEventListener('click', onClick);
+    return button;
+  }
+
+  const rowsHeading = text => Object.assign(document.createElement('h4'), { textContent: text });
+
+  function renderGaps(sel) {
+    const { id, item } = sel, gaps = item.gaps ?? [];
+    const values = Object.fromEntries(gaps.flatMap((gap, i) => [[`Gap ${i + 1} at`, gap.at], [`Gap ${i + 1} span`, gap.span], [`Gap ${i + 1} piece`, gap.piece]]));
+    keyedRows($('author-sel-gaps'), `${id}|${gaps.length}`, values, () => [
+      rowsHeading('Gaps (cells along the run)'),
+      ...(item.gaps ?? []).map((gap, i) => {
+        const row = document.createElement('div');
+        row.className = 'author-row';
+        const n = i + 1;
+        row.append(
+          numberField(`Gap ${n} at`, gap.at, { step: 1 }, value => editItem(id, run => { run.gaps[i].at = value; })),
+          numberField(`Gap ${n} span`, gap.span, { min: 1, step: 1 }, value => editItem(id, run => { run.gaps[i].span = value; })),
+          nameField(`Gap ${n} piece`, 'piece', gap.piece, value => editItem(id, run => {
+            if (value) run.gaps[i].piece = value;
+            else delete run.gaps[i].piece;
+          })),
+          rowButton('\u00d7', `Remove gap ${n}`, () => editItem(id, run => {
+            run.gaps.splice(i, 1);
+            if (!run.gaps.length) delete run.gaps;
+          }, 'Removed gap.')),
+        );
+        return row;
+      }),
+      rowButton('Add gap', 'Add gap', () => editItem(id, run => {
+        // Read the live run: an undo since these rows were built may have replaced it.
+        const length = runLength(run.points), taken = run.gaps ?? [];
+        let at = 0;
+        while (at < length && taken.some(gap => at >= gap.at && at < gap.at + gap.span)) at++;
+        if (at >= length) throw new Error('The run has no free cell for another gap.');
+        (run.gaps ??= []).push({ at, span: 1 });
+      }, 'Added gap.')),
+    ]);
+  }
+
+  /** Pieces and appearance names for a selected run or polygon. */
+  function renderDressing(sel) {
+    const { id, item, kind } = sel;
+    const unit = kind === 'run' ? 'cells along the run' : 'world units along the outline';
+    const pieces = item.pieces ?? [];
+    const values = Object.fromEntries(pieces.flatMap((piece, i) => [[`Piece ${i + 1} name`, piece.name], [`Piece ${i + 1} at`, piece.at], [`Piece ${i + 1} span`, piece.span]]));
+    keyedRows($('author-sel-pieces'), `${kind}|${id}|${pieces.length}`, values, () => [
+      rowsHeading(`Pieces (${unit})`),
+      ...(item.pieces ?? []).map((piece, i) => {
+        const row = document.createElement('div'), n = i + 1;
+        row.className = 'author-row';
+        row.append(
+          nameField(`Piece ${n} name`, 'piece', piece.name, value => editItem(id, target => { target.pieces[i].name = value; })),
+          numberField(`Piece ${n} at`, piece.at, { step: kind === 'run' ? 1 : 'any' }, value => editItem(id, target => { target.pieces[i].at = value; })),
+          numberField(`Piece ${n} span`, piece.span, { step: kind === 'run' ? 1 : 'any', optional: true }, value => editItem(id, target => {
+            if (value === undefined) delete target.pieces[i].span;
+            else target.pieces[i].span = value;
+          })),
+          rowButton('\u00d7', `Remove piece ${n}`, () => editItem(id, target => {
+            target.pieces.splice(i, 1);
+            if (!target.pieces.length) delete target.pieces;
+          }, 'Removed piece.')),
+        );
+        return row;
+      }),
+      rowButton('Add piece', 'Add piece', () => editItem(id, target => { (target.pieces ??= []).push({ name: 'post', at: 0 }); }, 'Added piece.')),
+    ]);
+    const appearance = item.appearance ?? {};
+    const setName = key => value => editItem(id, target => {
+      if (value) (target.appearance ??= {})[key] = value;
+      else if (target.appearance) delete target.appearance[key];
+      if (target.appearance && !Object.keys(target.appearance).length) delete target.appearance;
+    });
+    const names = { Material: appearance.material, Wear: appearance.wear, Theme: appearance.theme };
+    keyedRows($('author-sel-appearance'), `${kind}|${id}`, names, () => {
+      const row = document.createElement('div');
+      row.className = 'author-row appearance-row';
+      row.append(
+        nameField('Material', 'colour', appearance.material, setName('material')),
+        nameField('Wear', 'wear', appearance.wear, setName('wear')),
+        nameField('Theme', 'theme', appearance.theme, setName('theme')),
+      );
+      return [rowsHeading('Appearance names'), row];
+    });
+  }
+
   function select(id, toggle = false) {
     if (toggle && id === null) return;
     const members = id === null ? [] : groupFor(id) ?? [id];
@@ -472,6 +693,7 @@ export function createAuthorController(host) {
     savedReference = isNew ? null : JSON.stringify(reference);
     selectedIds = [];
     draftPolygon = [];
+    draftRun = [];
     hoverWorld = null;
     dragAction = null;
     undo.length = redo.length = 0;
@@ -491,6 +713,7 @@ export function createAuthorController(host) {
   function setTool(nextTool) {
     if (!reference || tool === nextTool || dragAction || boundaryPointer !== null) return;
     if (tool === 'polygon') draftPolygon = [];
+    if (tool === 'run') draftRun = [];
     tool = nextTool;
     if (boundaryTools.has(tool)) selectedIds = [];
     boundary.setTool(boundaryTools.has(tool) ? tool : null);
@@ -515,6 +738,48 @@ export function createAuthorController(host) {
     return true;
   }
 
+  function runVertex(world, previous) {
+    const cellSize = host.getCellSize();
+    let x = Math.round(world.x / cellSize), y = Math.round(world.y / cellSize);
+    // Each leg runs along a row or a column, so the further axis wins.
+    if (previous) {
+      if (Math.abs(x - previous.x) >= Math.abs(y - previous.y)) y = previous.y;
+      else x = previous.x;
+    }
+    return { x, y };
+  }
+
+  function commitRun() {
+    if (!reference) return false;
+    if (draftRun.length < 2) {
+      host.setStatus('Need at least 2 vertices to finish a run.');
+      return false;
+    }
+    const id = nextId('run');
+    const run = { id, kind: $('author-run-kind').value, points: draftRun.map(point => ({ ...point })), thickness: Number($('author-run-thickness').value) };
+    const errors = authoredRunErrors(run, id, AUTHORED_OBSTACLE_KINDS);
+    if (errors.length) {
+      host.setStatus(errors.join(' '));
+      return false;
+    }
+    edit(() => {
+      (reference.runs ??= []).push(run);
+      draftRun = [];
+      selectedIds = [id];
+    }, 'Added run.');
+    return true;
+  }
+
+  function cancelRun() {
+    draftRun = [];
+    host.draw();
+  }
+
+  /** An emptied optional list leaves the document as an older one without it. */
+  function dropEmptyRuns() {
+    if (reference.runs && !reference.runs.length) delete reference.runs;
+  }
+
   function deleteSelected() {
     const selected = selectedEntries();
     if (!selected.length) return false;
@@ -525,6 +790,7 @@ export function createAuthorController(host) {
       setGroups((reference.groups ?? [])
         .map(group => group.map(id => remaining.get(members.get(id))).filter(id => id !== undefined))
         .filter(group => group.length >= 2));
+      dropEmptyRuns();
       selectedIds = [];
     }, selected.length === 1 ? `Removed ${selected[0].title}.` : `Removed ${selected.length} objects.`);
   }
@@ -554,14 +820,14 @@ export function createAuthorController(host) {
   }
 
   function appendCopy({ id, kind, item }, cellOffset, worldOffset) {
-    const lists = { generated: 'elements', loot: 'loot', core: 'coreElements', placeable: 'placeables', polygon: 'polygons' };
+    const lists = { generated: 'elements', loot: 'loot', core: 'coreElements', placeable: 'placeables', polygon: 'polygons', run: 'runs' };
     const list = reference[lists[kind]] ??= [];
     const copy = structuredClone(item);
     if (typeof id === 'string') copy.id = nextId(kind);
     else if (kind === 'loot') delete copy.id;
     list.push(copy);
     const position = { generated: copy.element, loot: copy, core: copy }[kind];
-    const delta = kind === 'placeable' ? cellOffset : worldOffset;
+    const delta = kind === 'placeable' || kind === 'run' ? cellOffset : worldOffset;
     translate({ kind, item: copy, position }, item, delta, delta);
     return kind === 'loot' ? list.length : kind === 'core' ? -list.length : copy.id;
   }
@@ -587,6 +853,10 @@ export function createAuthorController(host) {
 
   function translate(sel, original, dx, dy) {
     if (sel.kind === 'polygon') {
+      sel.item.points = original.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+      return;
+    }
+    if (sel.kind === 'run') {
       sel.item.points = original.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
       return;
     }
@@ -628,6 +898,11 @@ export function createAuthorController(host) {
       const cx = x + w / 2, cy = y + h / 2;
       return () => { sel.item.points = sel.item.points.map(p => ({ x: cx - (p.y - cy), y: cy + (p.x - cx) })); };
     }
+    if (sel?.kind === 'run') {
+      // A quarter turn about the first point keeps every vertex on the grid and the path order, so gaps and pieces stay put.
+      const { x, y } = sel.item.points[0];
+      return () => { sel.item.points = sel.item.points.map(p => ({ x: x - (p.y - y), y: y + (p.x - x) })); };
+    }
     return null;
   }
 
@@ -652,9 +927,9 @@ export function createAuthorController(host) {
     });
   }
 
-  function hitEdge(points, point) {
+  function hitEdge(points, point, closed = true) {
     let best = null;
-    for (let i = 0; i < points.length; i++) {
+    for (let i = 0; i < (closed ? points.length : points.length - 1); i++) {
       const start = points[i], end = points[(i + 1) % points.length];
       const a = host.project(start), b = host.project(end);
       const dx = b.x - a.x, dy = b.y - a.y;
@@ -678,6 +953,10 @@ export function createAuthorController(host) {
         return pointInPolygon(world, sel.item.points) || hitEdge(sel.item.points, point);
       }
       if (sel.kind === 'placeable') return inside(placeableBox(sel.item, host.getCellSize()));
+      if (sel.kind === 'run') {
+        const cellSize = host.getCellSize();
+        return hitEdge(sel.item.points.map(p => ({ x: p.x * cellSize, y: p.y * cellSize })), point, false);
+      }
       if (sel.kind === 'loot') return contains(lootFootprint(sel.item), world.x, world.y) || near(sel.position);
       if (sel.kind !== 'generated') return near(sel.position);
       return generatedShapes(sel.item.element).some(shape => pointInPolygon(world, outline(shape)));
@@ -778,11 +1057,13 @@ export function createAuthorController(host) {
   $('author-clear').addEventListener('click', () => {
     if (!entries().length) return;
     edit(() => {
-      for (const list of [reference.elements, reference.loot, reference.coreElements, reference.placeables, reference.polygons]) {
+      for (const list of [reference.elements, reference.loot, reference.coreElements, reference.placeables, reference.polygons, reference.runs]) {
         if (list) list.length = 0;
       }
+      dropEmptyRuns();
       setGroups([]);
       draftPolygon = [];
+      draftRun = [];
       selectedIds = [];
     }, 'Cleared region objects.');
   });
@@ -790,6 +1071,8 @@ export function createAuthorController(host) {
   $('author-poly-snap').addEventListener('change', host.draw);
   $('author-poly-finish').addEventListener('click', commitPolygon);
   $('author-poly-cancel').addEventListener('click', cancelPolygon);
+  $('author-run-finish').addEventListener('click', commitRun);
+  $('author-run-cancel').addEventListener('click', cancelRun);
   $('author-finish-outline').addEventListener('click', boundary.finishOutline);
   $('author-cancel-outline').addEventListener('click', boundary.cancelOutline);
   $('author-delete-run').addEventListener('click', boundary.deleteSelected);
@@ -823,6 +1106,14 @@ export function createAuthorController(host) {
     const sel = findSelected();
     if (sel?.kind === 'polygon') edit(() => { sel.item.kind = event.target.value; });
   });
+  $('author-sel-run-kind').addEventListener('change', event => {
+    const sel = findSelected();
+    if (sel?.kind === 'run') editItem(sel.id, run => { run.kind = event.target.value; });
+  });
+  $('author-sel-run-thickness').addEventListener('change', event => {
+    const sel = findSelected();
+    if (sel?.kind === 'run') editItem(sel.id, run => { run.thickness = Number(event.target.value); });
+  });
   $('author-sel-loot-kind').addEventListener('change', event => {
     const sel = findSelected();
     if (sel?.kind !== 'loot') return;
@@ -848,12 +1139,20 @@ export function createAuthorController(host) {
     enter,
     getBodyProfile: () => reference?.bodyProfile ?? reference?.brief.bodyProfile ?? 'live',
     getWarnings: () => warnings,
-    isDirty: () => !!reference && (JSON.stringify(reference) !== savedReference || draftPolygon.length > 0 || boundary.isDrafting()),
-    markSaved() { savedReference = JSON.stringify(reference); },
-    debugState: () => reference ? { reference, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length } : null,
+    isDirty: () => !!reference && (JSON.stringify(reference) !== savedReference || draftPolygon.length > 0 || draftRun.length > 0 || boundary.isDrafting()),
+    /** What the shared stand-in drawing needs from the editor: the highlighted ids, and a pause while objects are dragged. */
+    standInState: () => ({ selected: new Set(selectedIds), hidden: !!dragAction && !dragAction.marquee }),
+    /** Record exactly the document that was written, so a save taken mid-drag leaves the drag unsaved. */
+    markSaved(saved = reference) { savedReference = JSON.stringify(saved); },
+    debugState: () => reference ? { reference, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length, draftRunCount: draftRun.length } : null,
+    /**
+     * The committed document. While objects are dragged, `reference` holds unchecked preview geometry,
+     * so a save then writes the snapshot from before the drag, which was validated (review 1473).
+     */
     getDownloadPayload: () => reference ? {
       filename: `authored-${reference.brief.type}-${reference.brief.seed}.json`,
-      data: reference,
+      data: dragAction?.before?.reference ?? reference,
+      draggingUnsaved: !!dragAction?.before,
     } : null,
     openMenu(event, point, world) {
       if (dragAction || boundaryPointer !== null) return;
@@ -914,6 +1213,15 @@ export function createAuthorController(host) {
         }, 'Placed loot.');
         return true;
       }
+      if (tool === 'run') {
+        const vertex = runVertex(world, draftRun[draftRun.length - 1]);
+        const prev = draftRun[draftRun.length - 1];
+        if (!prev || vertex.x !== prev.x || vertex.y !== prev.y) {
+          draftRun.push(vertex);
+          host.draw();
+        }
+        return true;
+      }
       if (tool === 'polygon') {
         if (draftPolygon.length >= 3) {
           const first = host.project(draftPolygon[0]);
@@ -971,16 +1279,16 @@ export function createAuthorController(host) {
           const point = original.points[vertex];
           entry.item.points[vertex] = snapWorld({ x: point.x + world.x - startWorld.x, y: point.y + world.y - startWorld.y }, cellSize, snap, event.altKey);
         } else {
-          const grid = items.some(({ entry }) => entry.kind === 'placeable');
+          const grid = items.some(({ entry }) => entry.kind === 'placeable' || entry.kind === 'run');
           const delta = snapWorld({ x: world.x - startWorld.x, y: world.y - startWorld.y },
             cellSize, grid ? 'cell' : snap, !grid && event.altKey);
           for (const { entry, original } of items) {
-            const unit = entry.kind === 'placeable' ? cellSize : 1;
+            const unit = entry.kind === 'placeable' || entry.kind === 'run' ? cellSize : 1;
             translate(entry, original, delta.x / unit, delta.y / unit);
           }
         }
         host.draw();
-      } else if (tool === 'placeable' || tool === 'loot' || draftPolygon.length) host.draw();
+      } else if (tool === 'placeable' || tool === 'loot' || tool === 'run' || draftPolygon.length) host.draw();
     },
     onPointerUp(event, cancelled, world) {
       if (boundaryPointer === event.pointerId) {
@@ -1019,6 +1327,15 @@ export function createAuthorController(host) {
         host.draw();
         return;
       }
+      try {
+        assertSaveable();
+      } catch (error) {
+        ({ reference, selectedIds } = before);
+        syncInspector();
+        host.setStatus(`Edit refused. ${error.message}`);
+        host.draw();
+        return;
+      }
       remember(before);
       compileAndRender(items.length === 1 ? `Moved ${items[0].entry.title}.` : `Moved ${items.length} objects.`);
     },
@@ -1028,7 +1345,8 @@ export function createAuthorController(host) {
       if (reference) host.draw();
     },
     onDoubleClick() {
-      return tool === 'polygon' && draftPolygon.length >= 3 && commitPolygon();
+      return (tool === 'polygon' && draftPolygon.length >= 3 && commitPolygon())
+        || (tool === 'run' && draftRun.length >= 2 && commitRun());
     },
     onKeyDown(event) {
       if (!reference) return false;
@@ -1039,6 +1357,7 @@ export function createAuthorController(host) {
         if (event.code === 'KeyZ') {
           if (event.shiftKey) restoreHistory(redo, undo, 'Redid edit.');
           else if (draftPolygon.length) { draftPolygon.pop(); host.draw(); }
+          else if (draftRun.length) { draftRun.pop(); host.draw(); }
           else if (!boundary.undoDraft()) restoreHistory(undo, redo, 'Undid edit.');
           return true;
         }
@@ -1054,6 +1373,7 @@ export function createAuthorController(host) {
       if (boundary.keyDown(event, deleteKey)) return true;
       if (event.code === 'Escape') {
         if (draftPolygon.length) cancelPolygon();
+        else if (draftRun.length) cancelRun();
         else if (tool !== 'select') setTool('select');
         else select(null);
         return true;
@@ -1066,10 +1386,18 @@ export function createAuthorController(host) {
           return true;
         }
       }
+      if (draftRun.length) {
+        if (event.code === 'Enter' && event.target === canvas) return commitRun();
+        if (deleteKey) {
+          draftRun.pop();
+          host.draw();
+          return true;
+        }
+      }
       if (deleteKey && selectedIds.length) return deleteSelected();
       if (event.code === 'KeyR' && !event.repeat) return tool === 'placeable' ? rotateTool() : rotateSelected();
       const nextTool = {
-        KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon',
+        KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon', KeyF: 'run',
         KeyW: 'footprint', KeyB: 'outline', KeyO: 'portal', KeyT: 'passable', KeyI: 'hint', KeyL: 'loot', KeyH: 'hand',
       }[event.code];
       if (nextTool && !event.altKey) { setTool(nextTool); return true; }
@@ -1097,6 +1425,35 @@ export function createAuthorController(host) {
         ctx.lineWidth = selected ? 2.5 : 1.5;
         ctx.fill();
         ctx.stroke();
+        // The anchor is the site's own point, with its table, as distinct from the footprint it reserves.
+        const anchor = host.project(site);
+        ctx.beginPath();
+        ctx.moveTo(anchor.x - 5, anchor.y);
+        ctx.lineTo(anchor.x + 5, anchor.y);
+        ctx.moveTo(anchor.x, anchor.y - 5);
+        ctx.lineTo(anchor.x, anchor.y + 5);
+        ctx.stroke();
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = selected ? '#fff3bb' : lootColor(site.kind);
+        ctx.fillText(site.table, anchor.x + 7, anchor.y - 7);
+        ctx.restore();
+      }
+
+      // While dragged, runs follow the pointer as raw paths; the compiled stand-ins return on drop.
+      if (dragAction && !dragAction.marquee) {
+        ctx.save();
+        ctx.strokeStyle = '#f2ca55';
+        ctx.lineWidth = 2;
+        for (const run of reference.runs ?? []) {
+          if (!selectedIds.includes(run.id)) continue;
+          ctx.beginPath();
+          run.points.forEach((p, i) => {
+            const q = host.project({ x: p.x * cellSize, y: p.y * cellSize });
+            i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
+          });
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -1219,6 +1576,42 @@ export function createAuthorController(host) {
             ctx.restore();
           }
         } catch { /* ignore invalid hover preview */ }
+      }
+
+      // In-progress run draft: grid vertices, with the next leg following the pointer.
+      if (tool === 'run' && (draftRun.length || hoverWorld)) {
+        const path = draftRun.map(p => ({ x: p.x * cellSize, y: p.y * cellSize }));
+        const next = hoverWorld ? runVertex(hoverWorld, draftRun[draftRun.length - 1]) : null;
+        ctx.save();
+        ctx.strokeStyle = '#b8ec76';
+        ctx.fillStyle = '#b8ec76';
+        ctx.lineWidth = 2;
+        if (path.length) {
+          ctx.beginPath();
+          path.forEach((pt, i) => {
+            const p = host.project(pt);
+            i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
+          });
+          if (next) {
+            const hp = host.project({ x: next.x * cellSize, y: next.y * cellSize });
+            ctx.lineTo(hp.x, hp.y);
+          }
+          ctx.stroke();
+          for (const pt of path) {
+            const p = host.project(pt);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        if (next) {
+          const hp = host.project({ x: next.x * cellSize, y: next.y * cellSize });
+          ctx.globalAlpha = 0.6;
+          ctx.beginPath();
+          ctx.arc(hp.x, hp.y, 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // In-progress polygon draft.

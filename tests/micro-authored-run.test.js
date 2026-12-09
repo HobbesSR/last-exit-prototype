@@ -159,6 +159,35 @@ test('review 1468: appearance cannot overwrite the outline, paths may not overla
   assert.deepEqual(compileAuthoredReference(straight).result.elements.find(e => e.label === 'lot-fence').template.appearance.outlines[0].points.length, 3, 'the drawing keeps the authored vertices');
 });
 
+test('the depot fenced lot (#1697 proof region): openings are the only way into the yard', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { createAccessMask, elementShapes, findRegionRoute, portalStands, validatePortalReach } = await import('../map/micro/sdk.ts');
+  const { microMetrics } = await import('../map/micro/metrics.ts');
+  const { rect } = await import('../shared/shape.ts');
+  const raw = readFileSync(new URL('./fixtures/authored-depot-fenced-lot.json', import.meta.url), 'utf8');
+  const doc = JSON.parse(raw);
+  assert.deepEqual(authoredReferenceErrors(doc), []);
+  assert.equal(JSON.stringify(doc, null, 2) + '\n', raw.replace(/\r\n/g, '\n'), 'the fixture is in its saved form');
+  const { result, warnings } = compileAuthoredReference(doc);
+  assert.deepEqual(warnings, []);
+  const cs = doc.brief.cellSize;
+  const blockers = result.elements.flatMap(e => elementShapes(e));
+  const reach = validatePortalReach({ ...result.brief, blockers }, { search: 'thorough' });
+  assert.equal(reach.valid, true, reach.errors.join(' '));
+
+  // The run's south gate spans x 11–13 on y = 13; its east breach spans y 8–10 on x = 17.
+  const sealGate = rect(11 * cs, 13 * cs - 10, 2 * cs, 20), sealBreach = rect(17 * cs - 10, 8 * cs, 20, 2 * cs);
+  const mask = createAccessMask(result.brief);
+  const stand = portalStands(result.brief)[0].points[0];
+  const [loot] = result.loot;
+  const metrics = microMetrics({ cellSize: cs, bodyProfile: doc.bodyProfile });
+  for (const [role, radius] of [['contestant', metrics.clearance.contestant], ['hunter', metrics.clearance.hunter]]) {
+    assert.ok(findRegionRoute(mask, [...blockers, sealBreach], stand, loot, radius), `${role} enters through the gate`);
+    assert.ok(findRegionRoute(mask, [...blockers, sealGate], stand, loot, radius), `${role} enters through the breach`);
+    assert.equal(findRegionRoute(mask, [...blockers, sealGate, sealBreach], stand, loot, radius), null, `${role} has no other way in`);
+  }
+});
+
 test('review 1469: an oversized run is refused by its length before any per-cell scan', () => {
   const huge = depotDoc();
   huge.runs[0].points = [{ x: 0, y: 0 }, { x: 2 ** 40, y: 0 }];
@@ -168,4 +197,14 @@ test('review 1469: an oversized run is refused by its length before any per-cell
   const errors = authoredReferenceErrors(huge);
   assert.ok(errors.some(e => e.includes('the limit is 512')), errors.join(' '));
   assert.ok(performance.now() - started < 1000, 'refused without walking a trillion edges');
+});
+
+test('polygon pieces are bounded by the closed perimeter, last-to-first edge included (review 1471)', () => {
+  // The shed is 120 × 80: 400 round, of which the closing west edge is the last 80.
+  const onClosingEdge = depotDoc();
+  onClosingEdge.polygons[0].pieces = [{ name: 'doorway', at: 360, span: 40 }];
+  assert.deepEqual(authoredReferenceErrors(onClosingEdge), []);
+  const past = depotDoc();
+  past.polygons[0].pieces = [{ name: 'doorway', at: 380, span: 40 }];
+  assert.ok(authoredReferenceErrors(past).some(e => /^Polygon\[\d+\] piece 0 /.test(e)), 'a piece past the seam is refused');
 });
