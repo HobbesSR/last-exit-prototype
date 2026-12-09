@@ -7,9 +7,12 @@ import { readFileSync } from 'node:fs';
 // geometry, extracted by name; numbers with no picture are the binding's, and a binding may override an extracted one.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
-const { compileSvgArt } = await import('../public/svg-art.js');
+const { compileSvgArt, compileSvg } = await import('../public/svg-art.js');
 const { ART_BINDINGS, compileCatalog } = await import('../public/art-catalog.js');
-const { resolveParams, unknownParams, extractParams } = await import('../public/art-params.js');
+const { resolveParams, paramNameProblems, extractParams, polygonSkinWith } = await import('../public/art-params.js');
+const { readPolygonSkin, drawPolygon } = await import('../public/polygon-drawer.js');
+const { recordPoint } = await import('../public/point-drawer.js');
+const { themeColors } = await import('../public/palette.js');
 const { readRunSkin, recordRun } = await import('../public/run-drawer.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { artParamsText } = await import('../tools/lib/art-params-text.js');
@@ -21,25 +24,67 @@ test('public/assets/art/params.json is current with the SVGs and the bindings', 
     'stale: run node tools/art-params.mjs and commit public/assets/art/params.json');
 });
 
-test('a binding sets only numbers its drawer takes; spacing is the binding\'s, the gauge the SVG\'s', () => {
-  for (const [id, binding] of Object.entries(ART_BINDINGS)) assert.deepEqual(unknownParams(binding), [], id);
+test('a binding sets only numbers its drawer has: extracted ones it overrides, and its own', () => {
+  for (const [id, binding] of Object.entries(ART_BINDINGS)) assert.deepEqual(paramNameProblems(catalog.get(binding.asset), binding), [], id);
   assert.deepEqual(resolveParams(catalog.get('fence-depot'), ART_BINDINGS['run.depot']), { thickness: 10, 'pattern-over.repeat': 14, spacing: 120 });
-  assert.equal(unknownParams({ drawer: 'point', params: { spacing: 3 } })[0], 'spacing', 'a point binding takes no spacing');
+  const charger = ART_BINDINGS.charger, chargerPad = catalog.get('charger-pad');
+  assert.deepEqual(paramNameProblems(chargerPad, { ...charger, params: { spacing: 3 } }), ['params.spacing is not a point parameter']);
+  // A body-fitted case takes its size from the body, so its footprint is not the binding's to set.
+  assert.deepEqual(paramNameProblems(catalog.get('case-closed'), { ...ART_BINDINGS['container.closed'], params: { 'footprint.width': 60 } }),
+    ['params.footprint.width cannot be set: the body sets its size']);
+  assert.throws(() => resolveParams(chargerPad, { ...charger, params: { spacing: 3 } }, 'charger'), /art binding charger \(charger-pad\): params\.spacing is not a point parameter/);
 });
 
-test('a binding override wins over the extracted number, and the run draws with it', () => {
-  const entry = catalog.get('fence-plain'), binding = { ...ART_BINDINGS['run.plain'], params: { thickness: 16, spacing: 50 } };
-  assert.equal(extractParams(entry, 'run').thickness, 10, 'the SVG gauge');
-  const params = resolveParams(entry, binding);
-  assert.deepEqual([params.thickness, params.spacing], [16, 50]);
-  // With no colliders the nominal is the binding's: every rail band spans 16 across, not the gauge's 10 (scaled 1.6).
+test('values are checked at the one resolver: finite, sizes positive, a band from before its to; the binding is named', () => {
+  const plain = catalog.get('fence-plain'), run = ART_BINDINGS['run.plain'];
+  for (const [params, message] of [
+    [{ thickness: NaN }, /art binding run\.plain \(fence-plain\): params\.thickness must be a finite number, not NaN/],
+    [{ thickness: -4 }, /params\.thickness must be positive, not -4/],
+    [{ spacing: 0 }, /params\.spacing must be positive, not 0/],
+    [{ spacing: Infinity }, /params\.spacing must be a finite number, not Infinity/],
+    [{ spacing: '80' }, /params\.spacing must be a finite number, not 80/],
+  ]) assert.throws(() => resolveParams(plain, { ...run, params }, 'run.plain'), message, JSON.stringify(params));
+  const polygon = catalog.get('polygon-plain'), binding = ART_BINDINGS['polygon.plain'];
+  assert.throws(() => resolveParams(polygon, { ...binding, params: { 'outline.from': 2 } }, 'polygon.plain'), /params\.outline\.from must lie before params\.outline\.to/);
+  assert.throws(() => resolveParams(polygon, { ...binding, params: { 'highlight.width': 0 } }, 'polygon.plain'), /params\.highlight\.width must be positive/);
+});
+
+test('extracted numbers keep full precision; only the published table rounds', () => {
+  const art = compileSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect id="gauge" x="0" y="-5.0002" width="40" height="10.0004" fill="none"/></svg>', 'fine.svg');
+  assert.equal(extractParams({ art }, 'run').thickness, 10.0004);
+});
+
+test('every override draws: run thickness, spacing and repeat; polygon band depth; point footprint', () => {
+  // Run: no colliders, so the nominal is the binding's: every rail band spans 16 across, not the gauge's 10.
+  const plain = catalog.get('fence-plain');
+  const runParams = resolveParams(plain, { ...ART_BINDINGS['run.plain'], params: { thickness: 16, spacing: 50 } }, 'test');
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
-  recordRun(cache, { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 200, y: 0 }] }, readRunSkin(entry.art), () => 0, null, params);
-  const ys = cache.drawings[0].filter((_, i, a) => i % 2 === 1 && a[i - 1] === 'fillPoints').flatMap(([p]) => p.map(q => q.y));
+  recordRun(cache, { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 200, y: 0 }] }, readRunSkin(plain.art), () => 0, null, runParams);
+  const fills = calls => calls.filter((_, i, a) => i % 2 === 1 && a[i - 1] === 'fillPoints').map(([p]) => p);
+  const ys = fills(cache.drawings[0]).flatMap(p => p.map(q => q.y));
   assert.ok(Math.max(...ys) > 5.5 && Math.max(...ys) <= 8 + 1e-6, `drawn at 16, not 10: max y ${Math.max(...ys)}`);
-  // Posts every 50 or less over 200: ends plus three between.
-  const posts = cache.drawings[2].filter((_, i, a) => i % 2 === 1 && a[i - 1] === 'fillPoints').length;
-  assert.equal(posts, 5);
+  assert.equal(fills(cache.drawings[2]).length, 5, 'posts every 50 or less over 200: the ends and three between');
+  // Run: the coil repeats every 28 instead of 14, so half as many turns, each the same size.
+  const depot = catalog.get('fence-depot'), coil = repeat => {
+    const params = resolveParams(depot, { ...ART_BINDINGS['run.depot'], params: { spacing: 120, ...(repeat ? { 'pattern-over.repeat': repeat } : {}) } }, 'test');
+    const c = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordRun(c, { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 280, y: 0 }] }, readRunSkin(depot.art), () => 0, 10, params);
+    return c.drawings[3].filter((m, i, a) => i % 2 === 0 && m === 'strokePoints').length;
+  };
+  assert.equal(coil(28) * 2, coil(null), `turns at 28: ${coil(28)}, at 14: ${coil(null)}`);
+  // Polygon: the outline band moved inward to 0..3 draws there.
+  const poly = catalog.get('polygon-plain'), square = [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }, { x: 0, y: 40 }];
+  const band = params => {
+    const calls = []; const g = new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); return g; } });
+    drawPolygon(g, square, polygonSkinWith(readPolygonSkin(poly.art), resolveParams(poly, { ...ART_BINDINGS['polygon.plain'], params }, 'test')), () => 0);
+    return calls.filter(([m]) => m === 'fillPoints')[1][1][0];
+  };
+  assert.ok(band({}).some(p => p.y < 0), 'the authored band straddles the edge');
+  assert.ok(band({ 'outline.from': 0, 'outline.to': 3 }).every(p => p.y >= -1e-9), 'the overridden band lies inside');
+  // Point: the charger pad drawn at a 140×120 footprint instead of 70×60.
+  const pad = catalog.get('charger-pad'), boundsAt = params => recordPoint(new TileCache({ make: { graphics: () => ({}) } }, null, {}), pad, ART_BINDINGS.charger, { x: 0, y: 0 }, { ink: themeColors('signature') }, null, params);
+  const authored = boundsAt(resolveParams(pad, ART_BINDINGS.charger)), doubled = boundsAt(resolveParams(pad, { ...ART_BINDINGS.charger, params: { 'footprint.width': 140, 'footprint.height': 120 } }, 'test'));
+  assert.ok(doubled.w > authored.w * 1.8 && doubled.h > authored.h * 1.8, `${authored.w}×${authored.h} → ${doubled.w}×${doubled.h}`);
 });
 
 test('an SVG that still carries data-spacing is told where spacing lives now', () => {

@@ -10,12 +10,20 @@ import { ART_BINDINGS, runBinding } from './art-catalog.js';
 import { recordPoint } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon } from './polygon-drawer.js';
 import { readRunSkin, claimRunColliders, recordRun } from './run-drawer.js';
-import { resolveParams } from './art-params.js';
+import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
 
 // Skins are read from their compiled art once.
 const skins = new WeakMap();
 const skinOf = (entry, read) => { if (!skins.has(entry)) skins.set(entry, read(entry.art)); return skins.get(entry); };
+// A polygon skin with its binding's parameters applied, once per binding and entry.
+const boundSkins = new WeakMap();
+function polygonSkinFor(entry, binding) {
+  let byEntry = boundSkins.get(binding);
+  if (!byEntry) boundSkins.set(binding, byEntry = new WeakMap());
+  if (!byEntry.has(entry)) byEntry.set(entry, polygonSkinWith(skinOf(entry, readPolygonSkin), resolveParams(entry, binding)));
+  return byEntry.get(entry);
+}
 
 // The map's static drawing: terrain, structures, fixtures, canopies and roofs, drawn once per map or
 // restyle into recorders that a tile cache bakes (tile-cache.js). Nothing here runs per frame.
@@ -135,7 +143,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   // The charger's pad is a Point picture on the ground (#1698 pilot; 29.4.1 "SVG art").
   for (const st of map.chargers || []) {
     const binding = ART_BINDINGS.charger;
-    recordPoint(cache, art.get(binding.asset), binding, st, { ink });
+    const entry = art.get(binding.asset);
+    recordPoint(cache, entry, binding, st, { ink }, null, resolveParams(entry, binding));
     label(st.x, st.y + 45, 'CHARGE CELL · E', '#ffe98a', 11);
   }
   // The waiting area before a match (#236) has no exit and no entry to mark.
@@ -344,7 +353,7 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   if (o.points?.length) {
     const entry = artOpts.art.get(ART_BINDINGS['polygon.plain'].asset);
     const surface = { fill: resolved ? resolved.fill : obstacleFill(o, ink), outline: resolved ? resolved.outline : ink.outline };
-    drawPolygon(g, outline(shapeOf(o)), skinOf(entry, readPolygonSkin), role => resolveArtRole(role, { ink, surface }));
+    drawPolygon(g, outline(shapeOf(o)), polygonSkinFor(entry, ART_BINDINGS['polygon.plain']), role => resolveArtRole(role, { ink, surface }));
     return;
   }
   if (o.kind === 'window') {

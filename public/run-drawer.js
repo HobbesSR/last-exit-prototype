@@ -202,7 +202,8 @@ function clipX(points, closed, lo, hi) {
 /**
  * Record one run into the tile cache. `outline` is its record, `skin` from `readRunSkin`, `thickness` its colliders'
  * (the nominal when null), `color(role)` resolves roles and `params` are its binding's (`resolveParams`): `spacing`,
- * the most between posts (posts stand only at stops without it), and `thickness`, the nominal. Each leg is its own drawing, so a tile records
+ * the most between posts (posts stand only at stops without it), `thickness`, the nominal, and `pattern.repeat` and
+ * `pattern-over.repeat`, how far apart each pattern repeats. Each leg is its own drawing, so a tile records
  * only the legs that reach it; the record box is the leg padded by the skin's reach across and its posts' along (A7).
  */
 export function recordRun(cache, outline, skin, color, thickness = null, params = {}) {
@@ -214,6 +215,9 @@ export function recordRun(cache, outline, skin, color, thickness = null, params 
   const spacing = params.spacing ?? Infinity;
   if (!(spacing > 0)) throw new Error(`${skin.file}: params.spacing must be a positive number`);
   const k = thickness / skin.thickness;
+  // A binding may set how far apart a pattern repeats; its shapes keep their size.
+  const repeatOf = (pattern, name) => pattern && { ...pattern, w: params[name] ?? pattern.w };
+  const pattern = repeatOf(skin.pattern, 'pattern.repeat'), patternOver = repeatOf(skin.patternOver, 'pattern-over.repeat');
   const pieces = outline.pieces ?? [];
   // A piece over a gap dresses the opening; a `broken` piece over a solid stretch also clears its pattern.
   const cleared = pieces.filter(p => p.name === 'broken' && p.span && solidAt(p.at + p.span / 2) && skin.pieces.has('broken'));
@@ -267,9 +271,9 @@ export function recordRun(cache, outline, skin, color, thickness = null, params 
         }
         draw(recorders, i, shapes, place(leg, 0));
       } };
-      repeat(skin.pattern, rails);
+      repeat(pattern, rails);
       railsOf(skin.railOver);
-      repeat(skin.patternOver, wireLayer);
+      repeat(patternOver, wireLayer);
     }
   });
 
