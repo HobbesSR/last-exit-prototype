@@ -26,7 +26,8 @@ export const SVG_WHITELIST = Object.freeze({
   /** Accepted on every element. */
   common: Object.freeze(['id', 'transform', 'style', 'class']),
   /** The `data-*` attributes drawers read (29.4.1 "SVG art"). */
-  data: Object.freeze(['data-role', 'data-stroke-role', 'data-fit', 'data-spacing', 'data-thickness', 'data-shadow']),
+  // Numbers with no picture are the binding's (`params`, the hybrid), never an SVG attribute.
+  data: Object.freeze(['data-role', 'data-stroke-role', 'data-fit']),
   /** Editor bookkeeping: skipped with everything inside it. */
   ignoredElements: Object.freeze(['metadata', 'title', 'desc', 'sodipodi:namedview', 'inkscape:page', 'inkscape:perspective']),
   /** Editor attribute namespaces, skipped. */
@@ -269,7 +270,9 @@ export function compileSvgArt(text, file = 'svg') {
     for (const [key, value] of Object.entries(el.attrs)) {
       if (SVG_WHITELIST.ignoredPrefixes.some(p => key.startsWith(p))) continue;
       if (key.startsWith('data-')) {
-        if (!SVG_WHITELIST.data.includes(key)) report(`unsupported attribute ${key}`);
+        if (!SVG_WHITELIST.data.includes(key)) report(key === 'data-spacing'
+          ? 'data-spacing is a binding parameter now: set `params.spacing` on the binding in public/art-catalog.js'
+          : `unsupported attribute ${key}`);
         else data[key.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = value;
         if (key === 'data-role' || key === 'data-stroke-role') own[key] = value;
         continue;

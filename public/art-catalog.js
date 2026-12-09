@@ -8,7 +8,7 @@ import { compileSvg } from './svg-art.js';
 /** Asset fields: geometry, roles and origin, never placement. */
 export const ASSET_FIELDS = Object.freeze(['svg', 'roles', 'lod']);
 /** Binding fields: placement, never colour or geometry. */
-export const BINDING_FIELDS = Object.freeze(['asset', 'drawer', 'plane', 'fit', 'shadow']);
+export const BINDING_FIELDS = Object.freeze(['asset', 'drawer', 'plane', 'fit', 'shadow', 'params']);
 /** The drawing planes (29.4 "Drawing planes"). Only ground objects cast a ground-sitting shadow (A4). */
 export const PLANES = Object.freeze(['ground', 'ground-object', 'overhead']);
 export const DRAWERS = Object.freeze(['point', 'polygon', 'run']);
@@ -31,6 +31,8 @@ export const ART_ASSETS = Object.freeze({
 /**
  * Bindings, keyed by what the game draws. `fit` is `footprint` (the art at its authored size about the anchor),
  * `body` (the art's `#footprint` fitted to the body's box), `outline` (a polygon's own) or `path` (a run's). `shadow` is `{ scale }` about the anchor, or null.
+ * `params` sets numbers the drawer takes from the binding, and overrides ones it extracts from the SVG (the hybrid,
+ * `public/art-params.js`): a run's `spacing`, the most between posts, and its nominal `thickness`.
  */
 export const ART_BINDINGS = Object.freeze({
   charger: { asset: 'charger-pad', drawer: 'point', plane: 'ground', fit: 'footprint', shadow: null },
@@ -40,8 +42,9 @@ export const ART_BINDINGS = Object.freeze({
   // Generated convex obstacles (`points`), drawn from their own outline.
   'polygon.plain': { asset: 'polygon-plain', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { scale: 1.10 } },
   // Runs by theme (29.4 "Appearance names"); a theme without a skin draws `plain`.
-  'run.plain': { asset: 'fence-plain', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 } },
-  'run.depot': { asset: 'fence-depot', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 } },
+  'run.plain': { asset: 'fence-plain', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 }, params: { spacing: 80 } },
+  // Tall chain-link: a post every three 40-unit segments (Corey, 2026-12-08).
+  'run.depot': { asset: 'fence-depot', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 }, params: { spacing: 120 } },
 });
 
 /** The run binding for an outline's theme, falling back to `plain`. */

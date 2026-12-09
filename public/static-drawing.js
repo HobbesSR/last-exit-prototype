@@ -10,6 +10,7 @@ import { ART_BINDINGS, runBinding } from './art-catalog.js';
 import { recordPoint } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon } from './polygon-drawer.js';
 import { readRunSkin, claimRunColliders, recordRun } from './run-drawer.js';
+import { resolveParams } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
 
 // Skins are read from their compiled art once.
@@ -76,7 +77,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   recordGroundShadows(cache, map, ink, groundShadowAlpha(palette), buildingsById, roofMembers, shadowScale);
   for (const { outline, binding, thickness } of runs) {
     const entry = art.get(binding.asset);
-    recordRun(cache, outline, skinOf(entry, readRunSkin), role => resolveArtRole(role, { ink, material: outline.material }), thickness);
+    recordRun(cache, outline, skinOf(entry, readRunSkin), role => resolveArtRole(role, { ink, material: outline.material }), thickness, resolveParams(entry, binding));
   }
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
