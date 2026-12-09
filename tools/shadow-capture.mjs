@@ -64,8 +64,6 @@ const before = new Map(changed.map(([status, file]) => {
 const VARIANTS = {
   // Building shadows from the walls' footprint instead of the eaves (review 1477's comparison).
   walls: { file: 'public/static-drawing.js', from: 'let rects = eaves.get(building.id);', to: 'let rects = [building];' },
-  // Bare pickup silhouettes without backing tiles (B6 A/B evaluation).
-  bare: { file: 'public/arena-scene.js', from: 'this.pickupBadge = true;', to: 'this.pickupBadge = false;' },
 };
 const variantFiles = name => {
   const v = VARIANTS[name];
@@ -191,7 +189,7 @@ function scene() {
       { id: 'prop-crate', kind: 'prop', x: 515, y: 740, angle: 0.2, generation: 1, shape: { kind: 'box', hx: 20, hy: 12 } },
     ]),
   ];
-  // Ground pickups across weapon tiers, ammo families, cell charges, heals and tools (#1699; B6 with-badge vs bare).
+  // Ground pickups across weapon tiers, ammo families, cell charges, heals and tools (#1699).
   const items = polygonReview ? [] : [
     { id: 'i-pistol', kind: 'weapon', weaponType: 'pistol', quality: 1, x: 420, y: 865 },
     { id: 'i-rifle', kind: 'weapon', weaponType: 'rifle', quality: 3, x: 455, y: 865 },

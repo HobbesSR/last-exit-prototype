@@ -44,10 +44,10 @@ Paired captures and B6 badge comparison for centred actor ground shadows, circle
 - Before: `08fefc2a95ab1aa612f124fa44fc2fe796df5aea` (`forgejo/main`, after `#1717` and `#1718`; note actors/props/pickups themselves were unchanged since pre-series `6e454c2d`).
 - After (`after` with badge, `after-bare` without badge): `df833c728e3700a7a5545b36ebc6627d221bc0c3`, with no uncommitted client files.
 
-**Reproduce:** with `df833c72` checked out, run:
+- **Reproduce:** with `df833c72` checked out (before retiring the B6 switch in the follow-up commit), run:
 
 ```
-node tools/shadow-capture.mjs --ref 08fefc2a95ab1aa612f124fa44fc2fe796df5aea --variants bare --out test-results/shadow-capture-3b
+node tools/shadow-capture.mjs --ref 08fefc2a95ab1aa612f124fa44fc2fe796df5aea --out test-results/shadow-capture-3b
 ```
 
 **Settings:** viewport 1200 x 800 at a device pixel ratio of 1, lighting and wear on. `actors-props-pickups` is at `1.5×` play zoom (`1.68`), and `pickups-low-lod` is at `0.18` (`< LOD_LOW_ZOOM = 0.20`), plus `8×` nearest-neighbor crops (`pickups-low-lod-closeup-*`) of the pickup/actor cluster.
@@ -61,10 +61,10 @@ node tools/shadow-capture.mjs --ref 08fefc2a95ab1aa612f124fa44fc2fe796df5aea --v
 
 - **Actors (`contestant`, `gladiator`):** baked offset shadow ellipses are removed from `contestant-body.svg` and `warden-body.svg` and replaced by centred `1.10×` body silhouette shadows in `actorShadowLayer` (placed beneath `pickupShadowLayer`/`pickupLayer`/`trapShadowLayer`/`trapLayer`/`foreground` so actor shadows never darken loot, traps, shots or effects), synced with visibility and cloak alpha at `high` LOD and hidden below `high` LOD like every other family.
 - **Loose physics props (`prop.circle`, `prop.box`):** barrel and crate props cast centred `1.10×` shadows on `propShadowLayer` while keeping identical continuous virtual lighting + event-light tinting via `setTint` on white base textures (`zero` texture churn across movement).
-- **Pickups & Open Decision B6 (badge vs bare silhouettes — for Corey to decide):**
+- **Pickups & B6 Decision (keep badges for now — Corey, 2026-12-09):**
   - **With badge (`after`):** all 14 pickups sit inside uniform `24 × 24` rounded `pickup.badge` plates whose shadow is a crisp `1.10×` centred ground-sitting silhouette (replacing the `(+2, +10)` offset ellipse). Tool, access, gun, ammo, cell and medical SVGs render crisply via `PointImages`.
-  - **Bare silhouettes (`after-bare`):** dark-outlined icons (`medkit`, `bandage`, ammo rounds, `cell`) remain clear on dark/prototype substrates, while thin single-stroke cyan tool icons (`shield-projector`, `stun-pulse`, `grappling-hook`, `throwing-star`) lose figure-ground contrast and weapon tier border colour coding without the badge.
-  - **`pickupBadge = true`** is kept as the conservative default with a toggle (`setArtOptions({ pickupBadge })`) pending Corey's decision between `after` and `after-bare`; once decided, either badges stay with that reason recorded or the badge plate/switch is retired in 29.4.1.
+  - **Bare silhouettes (`after-bare`):** kept here as comparison evidence; dark-outlined icons (`medkit`, `bandage`, ammo rounds, `cell`) remain clear bare, while thin single-stroke cyan tool icons (`shield-projector`, `stun-pulse`, `grappling-hook`, `throwing-star`) lose figure-ground contrast and weapon tier border colour coding without the badge.
+  - **Decision:** Corey decided to keep everything badged for now (with selective bare silhouettes remaining an option in the future); the temporary `pickupBadge` switch was retired and shadow family/shape rework split to [#1721](http://192.168.1.170:3000/corey/astra_test/issues/1721).
 - **E6 `low` LOD (`pickups-low-lod-closeup` at zoom `0.18`, magnified `8×`):** weapons clearly show two-colour square-in-square markers (`outer: pickup.tier`, `inner: pickup.kind`), non-weapons show `outer: pickup.kind`, `inner: pickup.badge.fill`, and actors omit their shadows below `high` LOD.
 
 ## Client benchmarks (pre-series `6e454c2d` vs final `df833c72`)

@@ -236,8 +236,8 @@ function drawTierPips(graphics, tier, x, y) {
   }
 }
 
-/** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and optional B6 backing badge. */
-export function drawItems(foreground, pickupImages, items, itemBodies, view, shadow, ink, { badge = true } = {}) {
+/** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and B6 backing badge. */
+export function drawItems(foreground, pickupImages, items, itemBodies, view, shadow, ink) {
   const { nearView, lit } = view, lod = frameLod(view);
   pickupImages.begin();
   for (const rawItem of items) {
@@ -251,11 +251,11 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
       weaponType: item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '') : undefined,
       ammoFamily: item.kind === 'ammo' ? canonicalAmmoFamily(item.family ?? '') : undefined,
     });
-    if (lod !== 'low' && badge) {
+    if (lod !== 'low') {
       pickupImages.draw(ART_BINDINGS['pickup.badge'], null, null, item.x, item.y, 0, context, shadow, { lod });
       pickupImages.draw(binding, null, null, item.x, item.y, 0, context, null, { lod });
     } else {
-      pickupImages.draw(binding, null, null, item.x, item.y, 0, context, shadow, { lod });
+      pickupImages.draw(binding, null, null, item.x, item.y, 0, context, null, { lod });
     }
     if (lod !== 'high') continue;
     const y = item.y;

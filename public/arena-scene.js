@@ -46,7 +46,7 @@ export function makeArenaScene(api) {
       for (const [id, { svg }] of Object.entries(ART_ASSETS)) this.load.text(`art:${id}`, svg);
     }
     create() {
-      this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME; this.lighting = true; this.wear = true; this.pickupBadge = true;
+      this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME; this.lighting = true; this.wear = true;
       this.colors = themeColors(this.paletteId); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       this.art = compileCatalog(id => this.cache.text.get(`art:${id}`));
       this.world = this.add.container(0, 0);
@@ -152,8 +152,8 @@ export function makeArenaScene(api) {
     setPalette(id) {
       this.setArtOptions({ palette: id });
     }
-    setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear, pickupBadge = this.pickupBadge } = {}) {
-      this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false; this.pickupBadge = pickupBadge !== false;
+    setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear } = {}) {
+      this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
       this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       // A role may resolve through the theme, so a restyle drops dynamic point textures too; they rebuild as drawn.
       this.pickupImages.reset(); this.propImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
@@ -517,7 +517,7 @@ export function makeArenaScene(api) {
       drawProps(g, this.propImages, bodies, state.items || [], canonicalFields, artOpts, eventLights, view, shadow);
       drawContainers(this.caseImages, bodies, view, shadow, this.colors);
       drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors);
-      drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors, { badge: this.pickupBadge });
+      drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors);
       drawSensors(fixed, this.sensorImages, map.sensors, view, shadow, this.colors);
       drawExits(fixed, mapExits(map), this.spentExits, view);
       drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors);
