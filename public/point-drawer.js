@@ -73,6 +73,10 @@ function shadowItems(art, target) {
   return part(art, 'silhouette') ? fitPoint(art, target, { only: 'silhouette' }).items : fitPoint(art, target).items;
 }
 
+/** The items a dynamic point's silhouette texture draws, in the picture's own layout (so it shares its bounds). */
+const shadowLayout = (entry, t) => part(entry.art, 'silhouette')
+  ? fitPoint(entry.art, { x: -t.w / 2, y: -t.h / 2, w: t.w, h: t.h }, { only: 'silhouette' }).items : t.layout.items;
+
 /** Scale a fitted layout's point maps about `c` by `s`: the centred shadow, p' = c + s·(p − c) (#1695 A2). */
 const scaleItems = (items, c, s) => items.map(item => ({ ...item, map: p => { const q = item.map(p); return { x: c.x + s * (q.x - c.x), y: c.y + s * (q.y - c.y) }; } }));
 
@@ -135,7 +139,7 @@ export function pointTexture(entry, w, h, context) {
 
 /**
  * Pooled images for dynamic points, such as loot cases. Each draw places one image of the fitted texture at the
- * body's pose and, beneath it, its shadow: the same texture tinted flat, scaled about the anchor (A2).
+ * body's pose and, beneath it, its shadow: its silhouette tinted flat, scaled about the anchor (A2).
  * Images are reused by draw order; textures are made once per key and kept until `reset`.
  */
 export class PointImages {
@@ -147,13 +151,19 @@ export class PointImages {
   texture(entry, w, h, context) {
     const t = pointTexture(entry, w, h, context);
     if (!this.scene.textures.exists(t.key)) {
-      const b = t.layout.bounds, canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.ceil(b.w * POINT_TEXELS) + 2); canvas.height = Math.max(1, Math.ceil(b.h * POINT_TEXELS) + 2);
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(POINT_TEXELS, 0, 0, POINT_TEXELS, (1 - b.x * POINT_TEXELS), (1 - b.y * POINT_TEXELS));
-      drawShapes(canvasGraphics(ctx), t.layout.items, { color: role => resolveArtRole(role, context) });
-      this.scene.textures.addCanvas(t.key, canvas);
-      this.keys.add(t.key);
+      // The picture, and its silhouette in white for the shadow. A white silhouette tinted by multiplication keeps the
+      // shadow colour exact at anti-aliased edges; `setTintFill` on the picture mixes the picture's own edge colour
+      // back in there, which showed as a light fringe round every case shadow (#1698 captures).
+      const b = t.layout.bounds;
+      for (const [key, silhouette] of [[t.key, null], [`${t.key}:silhouette`, 0xffffff]]) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.ceil(b.w * POINT_TEXELS) + 2); canvas.height = Math.max(1, Math.ceil(b.h * POINT_TEXELS) + 2);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(POINT_TEXELS, 0, 0, POINT_TEXELS, (1 - b.x * POINT_TEXELS), (1 - b.y * POINT_TEXELS));
+        drawShapes(canvasGraphics(ctx), silhouette === null ? t.layout.items : shadowLayout(entry, t), { color: role => resolveArtRole(role, context), silhouette });
+        this.scene.textures.addCanvas(key, canvas);
+        this.keys.add(key);
+      }
     }
     const b = t.layout.bounds, tw = Math.ceil(b.w * POINT_TEXELS) + 2, th = Math.ceil(b.h * POINT_TEXELS) + 2;
     // The anchor (the footprint's centre, 0,0 in the layout) as a fraction of the texture.
@@ -169,11 +179,11 @@ export class PointImages {
     let image = this.images[i], cast = this.shadows[i];
     if (!image) { cast = this.shadows[i] = make(this.shadowLayer); image = this.images[i] = make(this.layer); }
     const scale = binding.shadow ? binding.shadow.scale : 0;
-    for (const [img, s] of [[cast, scale * t.scale], [image, t.scale]]) {
-      if (img.texture.key !== t.key) img.setTexture(t.key);
+    for (const [img, key, s] of [[cast, `${t.key}:silhouette`, scale * t.scale], [image, t.key, t.scale]]) {
+      if (img.texture.key !== key) img.setTexture(key);
       img.setOrigin(t.originX, t.originY).setScale(s).setPosition(x, y).setRotation(angle).setVisible(s > 0);
     }
-    if (scale) cast.setTintFill(shadow.color).setAlpha(shadow.alpha);
+    if (scale) cast.setTint(shadow.color).setAlpha(shadow.alpha);
   }
   end() {
     for (let i = this.used; i < this.images.length && (this.images[i].visible || this.shadows[i].visible); i++) { this.images[i].setVisible(false); this.shadows[i].setVisible(false); }

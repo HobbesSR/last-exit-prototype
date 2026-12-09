@@ -32,7 +32,7 @@ try {
     const canvases = new Map();
     const image = () => ({ texture: { key: '' }, visible: false, setTexture(k) { this.texture = { key: k }; return this; }, setOrigin(x, y) { this.origin = [x, y]; return this; },
       setScale(s) { this.scale = s; return this; }, setPosition(x, y) { this.x = x; this.y = y; return this; }, setRotation(r) { this.rotation = r; return this; },
-      setVisible(v) { this.visible = v; return this; }, setTintFill(c) { this.tint = c; return this; }, setAlpha(a) { this.alpha = a; return this; }, destroy() {} });
+      setVisible(v) { this.visible = v; return this; }, setTint(c) { this.tint = c; return this; }, setAlpha(a) { this.alpha = a; return this; }, destroy() {} });
     const scene = { textures: { exists: k => canvases.has(k), addCanvas: (k, c) => canvases.set(k, c), remove: k => canvases.delete(k) }, add: { image: (x, y, k) => image().setTexture(k) } };
     const layer = () => ({ add() {}, setVisible() {} });
     const images = new PointImages(scene, layer(), layer(), catalog);
