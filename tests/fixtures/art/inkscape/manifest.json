@@ -228,6 +228,237 @@
         "sensor-node--grow-core--inkscape.svg",
         "sensor-node--grow-core--plain.svg"
       ]
+    },
+    {
+      "asset": "prop-circle-fill",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "prop-circle-fill--resave--inkscape.svg",
+        "prop-circle-fill--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "prop-circle-rim",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "prop-circle-rim--resave--inkscape.svg",
+        "prop-circle-rim--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "prop-box-fill",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "prop-box-fill--resave--inkscape.svg",
+        "prop-box-fill--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "prop-box-rim",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "prop-box-rim--resave--inkscape.svg",
+        "prop-box-rim--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-badge",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-badge--resave--inkscape.svg",
+        "pickup-badge--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-pistol",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-pistol--resave--inkscape.svg",
+        "pickup-pistol--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-rifle",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-rifle--resave--inkscape.svg",
+        "pickup-rifle--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-shotgun",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-shotgun--resave--inkscape.svg",
+        "pickup-shotgun--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-smg",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-smg--resave--inkscape.svg",
+        "pickup-smg--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-ammo-pistol",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-ammo-pistol--resave--inkscape.svg",
+        "pickup-ammo-pistol--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-ammo-automatic",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-ammo-automatic--resave--inkscape.svg",
+        "pickup-ammo-automatic--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-ammo-shotgun",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-ammo-shotgun--resave--inkscape.svg",
+        "pickup-ammo-shotgun--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-cell",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-cell--resave--inkscape.svg",
+        "pickup-cell--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-medkit",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-medkit--resave--inkscape.svg",
+        "pickup-medkit--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-bandage",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-bandage--resave--inkscape.svg",
+        "pickup-bandage--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-shield-projector",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-shield-projector--resave--inkscape.svg",
+        "pickup-shield-projector--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-stun-pulse",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-stun-pulse--resave--inkscape.svg",
+        "pickup-stun-pulse--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-dash",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-dash--resave--inkscape.svg",
+        "pickup-dash--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-explosive-grenade",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-explosive-grenade--resave--inkscape.svg",
+        "pickup-explosive-grenade--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-flashbang",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-flashbang--resave--inkscape.svg",
+        "pickup-flashbang--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-concussion-grenade",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-concussion-grenade--resave--inkscape.svg",
+        "pickup-concussion-grenade--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-throwing-star",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-throwing-star--resave--inkscape.svg",
+        "pickup-throwing-star--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-grappling-hook",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "pickup-grappling-hook--resave--inkscape.svg",
+        "pickup-grappling-hook--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-access",
+      "edit": "move-blade",
+      "actions": [
+        "select-by-id:blade",
+        "transform-translate:1,1"
+      ],
+      "files": [
+        "pickup-access--move-blade--inkscape.svg",
+        "pickup-access--move-blade--plain.svg"
+      ]
+    },
+    {
+      "asset": "pickup-unknown",
+      "edit": "grow-triangle",
+      "actions": [
+        "select-by-id:triangle",
+        "transform-scale:1.1"
+      ],
+      "files": [
+        "pickup-unknown--grow-triangle--inkscape.svg",
+        "pickup-unknown--grow-triangle--plain.svg"
+      ]
     }
   ]
 }

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { compileSvgArt, compileSvg, part, boundsOf, rolesOf, unroledShapes, SvgArtError } = await import('../public/svg-art.js');
-const { ART_ASSETS, ART_BINDINGS, ASSET_FIELDS, BINDING_FIELDS, PLANES, DRAWERS, compileCatalog, containerBinding, gateBinding } = await import('../public/art-catalog.js');
+const { ART_ASSETS, ART_BINDINGS, ASSET_FIELDS, BINDING_FIELDS, PLANES, DRAWERS, compileCatalog, containerBinding, gateBinding, pickupBinding } = await import('../public/art-catalog.js');
 const { fitPoint, recordPoint, pointKey, pointTexture } = await import('../public/point-drawer.js');
 const { artRoleKnown, resolveArtRole } = await import('../public/appearance.js');
 const { TileCache, SHADOW_PASSES } = await import('../public/tile-cache.js');
@@ -96,14 +96,14 @@ test('the catalog: assets hold geometry, roles and origin; bindings hold drawer,
   for (const [id, asset] of Object.entries(ART_ASSETS)) {
     assert.deepEqual(Object.keys(asset).filter(k => !ASSET_FIELDS.includes(k)), [], `${id}: asset fields only`);
     assert.ok(asset.lod?.outer && asset.lod?.inner, `${id}: the E6 record names outer and inner marker roles`);
-    for (const role of [asset.lod.outer, asset.lod.inner]) assert.ok(asset.roles.includes(role), `${id}: LOD role ${role} is one the asset paints`);
   }
   for (const [id, binding] of Object.entries(ART_BINDINGS)) {
     assert.deepEqual(Object.keys(binding).filter(k => !BINDING_FIELDS.includes(k)), [], `${id}: binding fields only`);
     assert.ok(Object.hasOwn(ART_ASSETS, binding.asset), `${id}: names an asset`);
     assert.ok(DRAWERS.includes(binding.drawer) && PLANES.includes(binding.plane), `${id}: a known drawer and plane`);
-    // Only ground objects cast (A4).
+    // Only ground objects cast (A4); layered overlay parts defer casting to their base binding.
     if (binding.plane !== 'ground-object') assert.equal(binding.shadow, null, `${id}: a ${binding.plane} casts nothing`);
+    else if (binding.overlay) assert.equal(binding.shadow, null, `${id}: an overlay casts nothing`);
     else assert.ok(binding.shadow?.scale > 1, `${id}: a ground object's shadow scale`);
   }
   for (const variant of ['gun-case', 'starred-case', 'ammo-canister']) for (const opened of [false, true]) assert.ok(containerBinding(variant, opened), `${variant} ${opened}`);
@@ -114,13 +114,27 @@ test('every catalog asset compiles, paints only named roles, lists exactly those
   for (const [id, entry] of catalog) {
     assert.deepEqual(unroledShapes(entry.art.root), [], `${id}: every painted shape names a role (A5)`);
     assert.deepEqual([...rolesOf(entry.art.root)].sort(), [...entry.roles].sort(), `${id}: its role list`);
-    for (const role of entry.roles) for (const theme of Object.keys(THEMES)) assert.ok(artRoleKnown(role, themeColors(theme)), `${id}: ${role} in ${theme}`);
+    for (const role of [...entry.roles, entry.lod.outer, entry.lod.inner]) for (const theme of Object.keys(THEMES)) assert.ok(artRoleKnown(role, themeColors(theme)), `${id}: ${role} in ${theme}`);
     if (ART_BINDINGS[Object.keys(ART_BINDINGS).find(k => ART_BINDINGS[k].asset === id)]?.drawer === 'point') assert.ok(part(entry.art, 'footprint'), `${id}: a point asset has a footprint`);
   }
   assert.equal(resolveArtRole('charger.body', {}), 0x273947, 'today\'s charger colours under role names (#1527 open)');
   assert.equal(resolveArtRole('charger.bolt', {}), 0xffe98a);
   assert.equal(resolveArtRole('theme.fence', { ink: themeColors('signature') }), themeColors('signature').fence);
   assert.notEqual(resolveArtRole('case.body', { variant: 'starred-case' }), resolveArtRole('case.body', { variant: 'gun-case' }));
+  // Slice 3b (#1699): prop tints, pickup bindings across every category and E6 weapon tier/kind markers.
+  assert.equal(resolveArtRole('prop.tint', {}), 0xffffff);
+  assert.equal(pickupBinding({ kind: 'weapon' }, { weaponType: 'rifle' }), ART_BINDINGS['pickup.rifle']);
+  assert.equal(pickupBinding({ kind: 'ammo' }, { ammoFamily: 'shotgun' }), ART_BINDINGS['pickup.ammo.shotgun']);
+  assert.equal(pickupBinding({ kind: 'tool', tool: 'grappling-hook' }), ART_BINDINGS['pickup.tool.grappling-hook']);
+  assert.equal(pickupBinding({ kind: 'med' }), ART_BINDINGS['pickup.med']);
+  assert.equal(pickupBinding({ kind: 'bandage' }), ART_BINDINGS['pickup.bandage']);
+  assert.equal(pickupBinding({ kind: 'cell' }), ART_BINDINGS['pickup.cell']);
+  assert.equal(pickupBinding({ kind: 'access' }), ART_BINDINGS['pickup.access']);
+  assert.equal(pickupBinding({ kind: 'mystery' }), ART_BINDINGS['pickup.unknown']);
+  assert.equal(resolveArtRole('pickup.tier', { kind: 'weapon', tier: { tier: 5, rgb: 0xffb428 } }), 0xffb428);
+  assert.equal(resolveArtRole('pickup.kind', { kind: 'weapon' }), 0x8bd9f0);
+  assert.equal(resolveArtRole('pickup.badge.fill', { kind: 'med' }), 0x28473f);
+  assert.equal(resolveArtRole('pickup.badge.fill', { kind: 'weapon', tier: { tier: 1, rgb: 0x6239dc } }), 0x192a37);
 });
 
 test('point fit: stretch scales, pin keeps size and moves the centre, pin-<edge> keeps the distance from that edge', () => {

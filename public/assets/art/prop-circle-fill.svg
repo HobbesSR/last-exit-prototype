@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -18 36 36" width="36" height="36">
+  <!-- Loose circular physics prop fill (#1699): white base tinted at draw time by virtual/event lighting. -->
+  <rect id="footprint" x="-16" y="-16" width="32" height="32" fill="none"/>
+  <circle id="body" data-role="prop.tint" cx="0" cy="0" r="16" fill="#ffffff"/>
+</svg>

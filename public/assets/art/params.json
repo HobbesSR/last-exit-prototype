@@ -153,6 +153,231 @@
           "footprint.height": 22
         }
       }
+    },
+    "prop-circle-fill": {
+      "svg": "/assets/art/prop-circle-fill.svg",
+      "params": {
+        "point": {
+          "footprint.width": 32,
+          "footprint.height": 32
+        }
+      }
+    },
+    "prop-circle-rim": {
+      "svg": "/assets/art/prop-circle-rim.svg",
+      "params": {
+        "point": {
+          "footprint.width": 32,
+          "footprint.height": 32
+        }
+      }
+    },
+    "prop-box-fill": {
+      "svg": "/assets/art/prop-box-fill.svg",
+      "params": {
+        "point": {
+          "footprint.width": 32,
+          "footprint.height": 24
+        }
+      }
+    },
+    "prop-box-rim": {
+      "svg": "/assets/art/prop-box-rim.svg",
+      "params": {
+        "point": {
+          "footprint.width": 32,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-badge": {
+      "svg": "/assets/art/pickup-badge.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-pistol": {
+      "svg": "/assets/art/pickup-pistol.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-rifle": {
+      "svg": "/assets/art/pickup-rifle.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-shotgun": {
+      "svg": "/assets/art/pickup-shotgun.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-smg": {
+      "svg": "/assets/art/pickup-smg.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-ammo-pistol": {
+      "svg": "/assets/art/pickup-ammo-pistol.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-ammo-automatic": {
+      "svg": "/assets/art/pickup-ammo-automatic.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-ammo-shotgun": {
+      "svg": "/assets/art/pickup-ammo-shotgun.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-cell": {
+      "svg": "/assets/art/pickup-cell.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-medkit": {
+      "svg": "/assets/art/pickup-medkit.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-bandage": {
+      "svg": "/assets/art/pickup-bandage.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-shield-projector": {
+      "svg": "/assets/art/pickup-shield-projector.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-stun-pulse": {
+      "svg": "/assets/art/pickup-stun-pulse.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-dash": {
+      "svg": "/assets/art/pickup-dash.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-explosive-grenade": {
+      "svg": "/assets/art/pickup-explosive-grenade.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-flashbang": {
+      "svg": "/assets/art/pickup-flashbang.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-concussion-grenade": {
+      "svg": "/assets/art/pickup-concussion-grenade.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-throwing-star": {
+      "svg": "/assets/art/pickup-throwing-star.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-grappling-hook": {
+      "svg": "/assets/art/pickup-grappling-hook.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-access": {
+      "svg": "/assets/art/pickup-access.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
+    },
+    "pickup-unknown": {
+      "svg": "/assets/art/pickup-unknown.svg",
+      "params": {
+        "point": {
+          "footprint.width": 24,
+          "footprint.height": 24
+        }
+      }
     }
   },
   "bindings": {
@@ -280,6 +505,231 @@
       "params": {
         "footprint.width": 22,
         "footprint.height": 22
+      }
+    },
+    "prop.circle": {
+      "asset": "prop-circle-fill",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 32,
+        "footprint.height": 32
+      }
+    },
+    "prop.circle.rim": {
+      "asset": "prop-circle-rim",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 32,
+        "footprint.height": 32
+      }
+    },
+    "prop.box": {
+      "asset": "prop-box-fill",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 32,
+        "footprint.height": 24
+      }
+    },
+    "prop.box.rim": {
+      "asset": "prop-box-rim",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 32,
+        "footprint.height": 24
+      }
+    },
+    "pickup.badge": {
+      "asset": "pickup-badge",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.pistol": {
+      "asset": "pickup-pistol",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.rifle": {
+      "asset": "pickup-rifle",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.shotgun": {
+      "asset": "pickup-shotgun",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.smg": {
+      "asset": "pickup-smg",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.ammo.pistol": {
+      "asset": "pickup-ammo-pistol",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.ammo.automatic": {
+      "asset": "pickup-ammo-automatic",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.ammo.shotgun": {
+      "asset": "pickup-ammo-shotgun",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.cell": {
+      "asset": "pickup-cell",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.med": {
+      "asset": "pickup-medkit",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.bandage": {
+      "asset": "pickup-bandage",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.tool.shield-projector": {
+      "asset": "pickup-shield-projector",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.tool.stun-pulse": {
+      "asset": "pickup-stun-pulse",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.tool.dash": {
+      "asset": "pickup-dash",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.tool.explosive-grenade": {
+      "asset": "pickup-explosive-grenade",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.tool.flashbang": {
+      "asset": "pickup-flashbang",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.tool.concussion-grenade": {
+      "asset": "pickup-concussion-grenade",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.tool.throwing-star": {
+      "asset": "pickup-throwing-star",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.tool.grappling-hook": {
+      "asset": "pickup-grappling-hook",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.access": {
+      "asset": "pickup-access",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
+      }
+    },
+    "pickup.unknown": {
+      "asset": "pickup-unknown",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 24,
+        "footprint.height": 24
       }
     },
     "polygon.plain": {

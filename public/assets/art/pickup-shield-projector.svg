@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24">
+  <!-- Shield projector tool pickup (#1699): 24x24 point icon. -->
+  <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
+  <circle id="ring" data-stroke-role="pickup.tool" cx="0" cy="0" r="7" fill="none" stroke="#8eddeb" stroke-width="2"/>
+  <line id="cross-h" data-stroke-role="pickup.tool" x1="-4" y1="0" x2="4" y2="0" stroke="#8eddeb" stroke-width="2" stroke-linecap="round"/>
+  <line id="cross-v" data-stroke-role="pickup.tool" x1="0" y1="-4" x2="0" y2="4" stroke="#8eddeb" stroke-width="2" stroke-linecap="round"/>
+</svg>

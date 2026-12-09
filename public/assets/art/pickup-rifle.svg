@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24">
+  <!-- Rifle ground pickup (#1699): 24x24 point icon. -->
+  <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
+  <g transform="translate(-12 -12) scale(0.375)">
+    <path id="body" data-role="pickup.gun.body" data-stroke-role="pickup.outline" d="M4 25 H15 L19 21 H39 L42 24 H53 V26 H60 V30 H53 V32 H41 L38 35 H34 L36 45 H29 L25 35 H19 L15 41 H7 L11 32 H4 Z" fill="#c5c3a7" stroke="#192a37" stroke-width="3" stroke-linejoin="round"/>
+    <path id="receiver" data-role="pickup.gun.dark" d="M15 25 H38 V31 H15 Z" fill="#596c69"/>
+    <path id="mag" data-role="pickup.gun.dark" d="M28 35 H33 L34 42 H31 Z" fill="#596c69"/>
+    <path id="rail" data-stroke-role="pickup.outline" d="M20 21 V18 H32 V21" fill="none" stroke="#192a37" stroke-width="3" stroke-linejoin="round"/>
+    <path id="barrel" data-stroke-role="pickup.gun.trim" d="M43 26 H52" fill="none" stroke="#edf0dd" stroke-width="2"/>
+  </g>
+</svg>

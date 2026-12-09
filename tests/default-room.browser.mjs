@@ -69,7 +69,8 @@ try {
   const pipCounts = await page.evaluate(async () => {
     const { drawItems } = await import('/frame-drawing.js');
     const counts = {};
-    const graphics = new Proxy({}, { get: () => () => {} });
+    const noop = () => {};
+    const pickupImages = { begin: noop, draw: noop, end: noop };
     for (const lod of ['low', 'medium', 'full']) {
       counts[lod] = [];
       for (let quality = 1; quality <= 5; quality++) {
@@ -78,9 +79,9 @@ try {
           fillStyle(rgb) { colour = rgb; },
           fillRect() { if (colour === 0xffffff) pips++; },
         };
-        drawItems(graphics, foreground, [{ id: 'weapon', kind: 'weapon', quality, x: 0, y: 0 }], new Map(), {
+        drawItems(foreground, pickupImages, [{ id: 'weapon', kind: 'weapon', quality, x: 0, y: 0 }], new Map(), {
           nearView: () => true, lit: () => true, lowLod: lod === 'low', medLod: lod === 'medium', now: 0,
-        });
+        }, { color: 0, alpha: 0 }, {});
         counts[lod].push(pips);
       }
     }

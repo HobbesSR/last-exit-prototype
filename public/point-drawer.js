@@ -238,7 +238,7 @@ export class PointImages {
     return placement;
   }
   /** Draw one point: `binding`, box size `w`×`h` (footprint when omitted), pose, role context and `shadow` (`{ color, alpha }`). */
-  draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high' } = {}) {
+  draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high', tint = 0xffffff, alpha = 1 } = {}) {
     const entry = this.catalog.get(binding.asset);
     if (w == null || h == null) { const size = pointBindingSize(entry, binding); w ??= size.w; h ??= size.h; }
     const t = this.texture(entry, w, h, context, lod);
@@ -247,12 +247,12 @@ export class PointImages {
     const make = layer => { const image = this.scene.add.image(0, 0, t.key); layer.add(image); return image; };
     let image = this.images[i], cast = this.shadows[i];
     if (!image) { cast = this.shadows[i] = make(this.shadowLayer); image = this.images[i] = make(this.layer); }
-    const scale = t.hasShadow && binding.shadow ? binding.shadow.scale : 0;
+    const scale = t.hasShadow && shadow && binding.shadow ? binding.shadow.scale : 0;
     if (cast.texture.key !== (scale > 0 ? `${t.key}:silhouette` : t.key)) cast.setTexture(scale > 0 ? `${t.key}:silhouette` : t.key);
     cast.setOrigin(t.originX, t.originY).setScale(scale * t.scale).setPosition(x, y).setRotation(angle).setVisible(scale > 0);
     if (scale > 0) cast.setTint(shadow.color).setAlpha(shadow.alpha);
     if (image.texture.key !== t.key) image.setTexture(t.key);
-    image.setOrigin(t.originX, t.originY).setScale(t.scale).setPosition(x, y).setRotation(angle).setVisible(true);
+    image.setOrigin(t.originX, t.originY).setScale(t.scale).setPosition(x, y).setRotation(angle).setTint(tint).setAlpha(alpha).setVisible(true);
   }
   end() {
     for (let i = this.used; i < this.images.length && (this.images[i].visible || this.shadows[i].visible); i++) { this.images[i].setVisible(false); this.shadows[i].setVisible(false); }

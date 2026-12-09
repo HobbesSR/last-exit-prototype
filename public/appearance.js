@@ -947,6 +947,9 @@ const CASE_COLOURS = Object.freeze({
   'ammo-canister': { body: 0x64512f, edge: 0xe2c58a, lid: 0x82643d, latch: 0xeac46d, inner: 0x2d2417 },
   'starred-case': { body: 0x5a3f66, edge: 0xf2d27a, lid: 0x74508a, latch: 0xffe08a, inner: 0x24182c },
 });
+const PICKUP_KIND_COLOURS = Object.freeze({
+  access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, cell: 0xffe98a, ammo: 0xc5f16f, bandage: 0xe9c9a8, tool: 0x8eddeb,
+});
 
 /** Roles with a fixed meaning. Gameplay colours are not themed yet (29.4 "Palettes"); #1527 decides the charger's. */
 const FIXED_ROLES = Object.freeze({
@@ -994,6 +997,33 @@ const FIXED_ROLES = Object.freeze({
   'sensor.body': () => 0x355749,
   'sensor.ring': () => 0xe6d174,
   'sensor.core': () => 0xffeaa0,
+  // Dynamic props (#1699; white base tinted by resolvePropAppearance + event light).
+  'prop.tint': () => 0xffffff,
+  // Ground pickups (#1699; weapon tier & kind accents drive badge border and E6 LOD markers).
+  'pickup.tier': c => c.tier?.rgb ?? PICKUP_KIND_COLOURS.weapon,
+  'pickup.kind': c => PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon,
+  'pickup.badge.fill': c => c.tier ? 0x192a37 : 0x28473f,
+  'pickup.badge.border': c => c.tier?.rgb ?? PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon,
+  'pickup.outline': () => 0x192a37,
+  'pickup.gun.body': () => 0xc5c3a7,
+  'pickup.gun.dark': () => 0x596c69,
+  'pickup.gun.trim': () => 0xedf0dd,
+  'pickup.ammo.tip': () => 0xd38b4f,
+  'pickup.ammo.casing': () => 0xe8c55a,
+  'pickup.ammo.rim': () => 0xc99b38,
+  'pickup.ammo.highlight': () => 0xfbeeb0,
+  'pickup.ammo.shell': () => 0xd96959,
+  'pickup.ammo.shellLight': () => 0xf2a597,
+  'pickup.ammo.shellShade': () => 0xa9483d,
+  'pickup.cell.body': () => 0x9ddfe0,
+  'pickup.cell.well': () => 0x327d89,
+  'pickup.cell.bolt': () => 0xf3f1c8,
+  'pickup.cell.trim': () => 0xe8f6ef,
+  'pickup.med.case': () => 0xf1ece4,
+  'pickup.med.cross': () => 0xe0525f,
+  'pickup.med.glint': () => 0xffffff,
+  'pickup.bandage.pad': () => 0xe9c9a8,
+  'pickup.tool': () => 0x8eddeb,
 });
 const caseColours = c => CASE_COLOURS[c.variant] ?? CASE_COLOURS['gun-case'];
 const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal);

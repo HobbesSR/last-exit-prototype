@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24">
+  <!-- Unknown pickup fallback (#1699): 24x24 point icon. -->
+  <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
+  <polygon id="triangle" data-role="pickup.kind" points="-7,-5 7,-5 0,8" fill="#8bd9f0"/>
+</svg>

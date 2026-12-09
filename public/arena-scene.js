@@ -14,7 +14,6 @@ import { sampleSpatialLight, getCanonicalFields, actorBaseTint, resolveActorTint
 import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
-import { PICKUP_ART, PickupImages } from './pickup-art.js';
 import { ART_ASSETS, compileCatalog } from './art-catalog.js';
 import { PointImages } from './point-drawer.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
@@ -43,12 +42,11 @@ export function makeArenaScene(api) {
       this.load.svg('gladiator', '/assets/warden-body.svg', { width: 100, height: 100 });
       this.load.svg('gladiator-identity', '/assets/warden-identity.svg', { width: 100, height: 100 });
       this.load.svg('gladiator-visor', '/assets/warden-visor.svg', { width: 100, height: 100 });
-      for (const { texture, url } of PICKUP_ART.values()) this.load.svg(texture, url);
       // Catalog art is read as text and compiled, never loaded as a texture (#1698; 29.4.1 "SVG art").
       for (const [id, { svg }] of Object.entries(ART_ASSETS)) this.load.text(`art:${id}`, svg);
     }
     create() {
-      this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME; this.lighting = true; this.wear = true;
+      this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME; this.lighting = true; this.wear = true; this.pickupBadge = true;
       this.colors = themeColors(this.paletteId); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       this.art = compileCatalog(id => this.cache.text.get(`art:${id}`));
       this.world = this.add.container(0, 0);
@@ -68,21 +66,22 @@ export function makeArenaScene(api) {
       // with the terrain there, and below actors and items, whose identity colors it must not tint.
       this.eventLight = this.add.graphics().setBlendMode('ADD');
       // Static tile textures are inserted at index 0, beneath everything here.
+      const propShadowLayer = this.add.container(0, 0), propLayer = this.add.container(0, 0);
+      this.propImages = new PointImages(this, propShadowLayer, propLayer, this.art);
       // Loot cases: their shadows, then the cases, above the props and tethers drawn into `dynamic`.
       const caseShadowLayer = this.add.container(0, 0), caseLayer = this.add.container(0, 0);
       this.caseImages = new PointImages(this, caseShadowLayer, caseLayer, this.art);
-      // Pickup tiles and fallback icons: above the cases, so loot lying on a case or its open lid stays on top, and
-      // beneath the pickup textures drawn on those tiles (main's order, when both were drawn into `dynamic`).
-      this.pickups = this.add.graphics();
-      const pickupLayer = this.add.container(0, 0);
-      this.pickupImages = new PickupImages(this, pickupLayer);
+      // Pickups: above the cases so loot lying on a case or its open lid stays on top.
+      const pickupShadowLayer = this.add.container(0, 0), pickupLayer = this.add.container(0, 0);
+      this.pickupImages = new PointImages(this, pickupShadowLayer, pickupLayer, this.art);
       const trapShadowLayer = this.add.container(0, 0), trapLayer = this.add.container(0, 0);
       this.trapImages = new PointImages(this, trapShadowLayer, trapLayer, this.art);
       this.foreground = this.add.graphics();
+      this.actorShadowLayer = this.add.container(0, 0);
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, caseShadowLayer, caseLayer, trapShadowLayer, this.pickups, pickupLayer, trapLayer, this.foreground]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground, this.actorShadowLayer]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -141,8 +140,8 @@ export function makeArenaScene(api) {
       this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
-      this.actors.forEach(a => a.container.destroy()); this.actors.clear(); this.reloadTrackers.clear();
-      this.pickupImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
+      this.actors.forEach(a => { a.shadow?.destroy(); a.container.destroy(); }); this.actors.clear(); this.reloadTrackers.clear();
+      this.pickupImages.reset(); this.propImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
       // that subject at every viewport/zoom; its authoritative position is bounded.
       this.cameras.main.removeBounds();
@@ -153,11 +152,12 @@ export function makeArenaScene(api) {
     setPalette(id) {
       this.setArtOptions({ palette: id });
     }
-    setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear } = {}) {
-      this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
+    setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear, pickupBadge = this.pickupBadge } = {}) {
+      this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false; this.pickupBadge = pickupBadge !== false;
       this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       // A role may resolve through the theme, so a restyle drops dynamic point textures too; they rebuild as drawn.
-      this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
+      this.pickupImages.reset(); this.propImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
+      this.actors.forEach(a => a.shadow?.setTint(this.colors.groundShadow));
       const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
     }
     /**
@@ -172,8 +172,26 @@ export function makeArenaScene(api) {
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.coveredBuildingIds = recorded.coveredBuildingIds; this.buildingsById = recorded.buildingsById;
     }
+    actorShadowTexture(role) {
+      const key = `${role}-shadow`;
+      if (this.textures.exists(key)) return key;
+      const src = this.textures.get(role)?.getSourceImage();
+      if (!src) return role;
+      const w = src.width || 80, h = src.height || 80;
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(src, 0, 0, w, h);
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      this.textures.addCanvas(key, canvas);
+      return key;
+    }
     makeActor(p) {
       const size = p.role === 'gladiator' ? 65 : 43;
+      const shadow = this.add.image(p.x, p.y, this.actorShadowTexture(p.role)).setDisplaySize(size * 1.10, size * 1.10).setTint(this.colors.groundShadow).setAlpha(groundShadowAlpha(this.paletteId));
+      this.actorShadowLayer.add(shadow);
       const sprite = this.add.image(0, 0, p.role).setDisplaySize(size, size);
       const identity = this.add.image(0, 0, `${p.role}-identity`).setDisplaySize(size, size);
       const visor = this.add.image(0, 0, `${p.role}-visor`).setDisplaySize(size, size);
@@ -182,7 +200,7 @@ export function makeArenaScene(api) {
       const ring = this.add.graphics(), bar = this.add.graphics(), geometry = this.add.graphics().setVisible(false);
       const name = this.add.text(0, -35, p.id === api.playerId() && !api.replay() ? 'YOU' : p.name, { fontFamily: 'Arial', fontSize: LABEL_FONT_PX, fontStyle: 'bold', color: '#f8fce9', stroke: '#294a3e', strokeThickness: 8 }).setOrigin(0.5).setScale(this.nameScale);
       const container = this.add.container(p.x, p.y, [ring, sprite, identity, visor, bar, name, geometry]); this.world.add(container); this.world.bringToTop(this.overheadLayer);
-      const actor = { sprite, identity, visor, ring, bar, name, geometry, container, baseTint }; this.actors.set(p.id, actor); return actor;
+      const actor = { sprite, identity, visor, ring, bar, name, geometry, container, shadow, size, baseTint }; this.actors.set(p.id, actor); return actor;
     }
     /** The active player nearest a pointer, within a fixed screen distance of it, or null. */
     playerAt(pointer) {
@@ -330,6 +348,8 @@ export function makeArenaScene(api) {
         else { actor.container.x = p.x; actor.container.y = p.y; }
         const rot = controlled ? api.aim() : p.heading;
         const alpha = p.cloak ? 0.45 : 1;
+        actor.shadow?.setVisible(actor.container.visible).setPosition(actor.container.x, actor.container.y).setRotation(rot)
+          .setDisplaySize(actor.size * 1.10 * this.marker, actor.size * 1.10 * this.marker).setAlpha(groundShadowAlpha(this.paletteId) * alpha);
         actor.sprite.setRotation(rot); actor.sprite.setAlpha(alpha);
         actor.identity.setRotation(rot); actor.identity.setAlpha(alpha);
         actor.visor.setRotation(rot); actor.visor.setAlpha(alpha);
@@ -394,7 +414,7 @@ export function makeArenaScene(api) {
           actor.ring.lineStyle(7, 0x344b4f); actor.ring.lineBetween(Math.cos(angle) * 15, Math.sin(angle) * 15, Math.cos(angle) * 34, Math.sin(angle) * 34);
         }
       }
-      for (const [id, actor] of this.actors) if (!ids.has(id)) { actor.container.destroy(); this.actors.delete(id); }
+      for (const [id, actor] of this.actors) if (!ids.has(id)) { actor.shadow?.destroy(); actor.container.destroy(); this.actors.delete(id); }
     }
     update(now, delta) {
       const rawDelta = noteFrame();
@@ -402,8 +422,7 @@ export function makeArenaScene(api) {
       api.onFrame(delta);
       const state = api.state(), map = api.map(), rawSelf = api.self();
       if (!state || !map) {
-        this.pickupImages.begin(); this.pickupImages.end();
-        for (const pool of [this.caseImages, this.gateImages, this.sensorImages, this.trapImages]) { pool.begin(); pool.end(); }
+        for (const pool of [this.propImages, this.caseImages, this.pickupImages, this.gateImages, this.sensorImages, this.trapImages]) { pool.begin(); pool.end(); }
         stop('render.frame'); endProfileFrame(); return;
       }
       const actorBodies = bodyRelations(state.bodies);
@@ -463,7 +482,7 @@ export function makeArenaScene(api) {
       const showLabels = view.zoom >= LOD_LABEL_ZOOM;
       for (const label of this.labels) label.setVisible(showLabels && view.nearView(label.x, label.y));
       api.onSight?.();
-      const g = this.dynamic; g.clear(); this.pickups.clear();
+      const g = this.dynamic; g.clear();
       const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
       const fields = map.appearance?.lighting?.fields || [];
@@ -491,12 +510,10 @@ export function makeArenaScene(api) {
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       const shadow = { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) };
-      drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);
+      drawProps(g, this.propImages, bodies, state.items || [], canonicalFields, artOpts, eventLights, view, shadow);
       drawContainers(this.caseImages, bodies, view, shadow, this.colors);
       drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors);
-      this.pickupImages.begin();
-      drawItems(this.pickups, foreground, state.items, itemBodies, view, this.pickupImages);
-      this.pickupImages.end();
+      drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors, { badge: this.pickupBadge });
       drawSensors(fixed, this.sensorImages, map.sensors, view, shadow, this.colors);
       drawExits(fixed, mapExits(map), this.spentExits, view);
       drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors);

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24">
+  <!-- Concussion grenade tool pickup (#1699): 24x24 point icon. -->
+  <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
+  <circle id="outer" data-stroke-role="pickup.tool" cx="0" cy="0" r="6" fill="none" stroke="#8eddeb" stroke-width="2"/>
+  <circle id="inner" data-stroke-role="pickup.tool" cx="0" cy="0" r="2.5" fill="none" stroke="#8eddeb" stroke-width="2"/>
+</svg>

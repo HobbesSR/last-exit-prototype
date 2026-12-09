@@ -8,7 +8,7 @@ import { compileSvg } from './svg-art.js';
 /** Asset fields: geometry, roles and origin, never placement. */
 export const ASSET_FIELDS = Object.freeze(['svg', 'roles', 'lod']);
 /** Binding fields: placement, never colour or geometry. */
-export const BINDING_FIELDS = Object.freeze(['asset', 'drawer', 'plane', 'fit', 'shadow', 'params']);
+export const BINDING_FIELDS = Object.freeze(['asset', 'drawer', 'plane', 'fit', 'shadow', 'params', 'overlay']);
 /** The drawing planes (29.4 "Drawing planes"). Only ground objects cast a ground-sitting shadow (A4). */
 export const PLANES = Object.freeze(['ground', 'ground-object', 'overhead']);
 export const DRAWERS = Object.freeze(['point', 'polygon', 'run']);
@@ -36,11 +36,37 @@ export const ART_ASSETS = Object.freeze({
   'trap-turret-base': { svg: '/assets/art/trap-turret-base.svg', roles: ['trap.hull', 'trap.outline', 'trap.turret.strut', 'trap.turret.well', 'trap.turret.ring'], lod: { outer: 'trap.turret.ring', inner: 'trap.hull' } },
   'trap-turret-barrel': { svg: '/assets/art/trap-turret-barrel.svg', roles: ['trap.metal', 'trap.outline', 'trap.metal.light', 'trap.metal.dark'], lod: { outer: 'trap.metal', inner: 'trap.metal.dark' } },
   'sensor-node': { svg: '/assets/art/sensor-node.svg', roles: ['sensor.body', 'sensor.ring', 'sensor.core'], lod: { outer: 'sensor.ring', inner: 'sensor.core' } },
+  'prop-circle-fill': { svg: '/assets/art/prop-circle-fill.svg', roles: ['prop.tint'], lod: { outer: 'prop.tint', inner: 'prop.tint' } },
+  'prop-circle-rim': { svg: '/assets/art/prop-circle-rim.svg', roles: ['prop.tint'], lod: { outer: 'prop.tint', inner: 'prop.tint', hollow: true } },
+  'prop-box-fill': { svg: '/assets/art/prop-box-fill.svg', roles: ['prop.tint'], lod: { outer: 'prop.tint', inner: 'prop.tint' } },
+  'prop-box-rim': { svg: '/assets/art/prop-box-rim.svg', roles: ['prop.tint'], lod: { outer: 'prop.tint', inner: 'prop.tint', hollow: true } },
+  'pickup-badge': { svg: '/assets/art/pickup-badge.svg', roles: ['pickup.badge.fill', 'pickup.badge.border'], lod: { outer: 'pickup.badge.border', inner: 'pickup.badge.fill' } },
+  'pickup-pistol': { svg: '/assets/art/pickup-pistol.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-rifle': { svg: '/assets/art/pickup-rifle.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-shotgun': { svg: '/assets/art/pickup-shotgun.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-smg': { svg: '/assets/art/pickup-smg.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-ammo-pistol': { svg: '/assets/art/pickup-ammo-pistol.svg', roles: ['pickup.ammo.tip', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.highlight', 'pickup.outline'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-ammo-automatic': { svg: '/assets/art/pickup-ammo-automatic.svg', roles: ['pickup.ammo.tip', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.highlight', 'pickup.outline'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-ammo-shotgun': { svg: '/assets/art/pickup-ammo-shotgun.svg', roles: ['pickup.ammo.shell', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.shellLight', 'pickup.ammo.shellShade', 'pickup.outline'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-cell': { svg: '/assets/art/pickup-cell.svg', roles: ['pickup.cell.body', 'pickup.cell.well', 'pickup.cell.bolt', 'pickup.cell.trim', 'pickup.outline'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-medkit': { svg: '/assets/art/pickup-medkit.svg', roles: ['pickup.med.case', 'pickup.med.cross', 'pickup.med.glint', 'pickup.outline'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-bandage': { svg: '/assets/art/pickup-bandage.svg', roles: ['pickup.med.case', 'pickup.bandage.pad', 'pickup.med.glint', 'pickup.outline'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-shield-projector': { svg: '/assets/art/pickup-shield-projector.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-stun-pulse': { svg: '/assets/art/pickup-stun-pulse.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-dash': { svg: '/assets/art/pickup-dash.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-explosive-grenade': { svg: '/assets/art/pickup-explosive-grenade.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-flashbang': { svg: '/assets/art/pickup-flashbang.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-concussion-grenade': { svg: '/assets/art/pickup-concussion-grenade.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-throwing-star': { svg: '/assets/art/pickup-throwing-star.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-grappling-hook': { svg: '/assets/art/pickup-grappling-hook.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-access': { svg: '/assets/art/pickup-access.svg', roles: ['pickup.kind'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'pickup-unknown': { svg: '/assets/art/pickup-unknown.svg', roles: ['pickup.kind'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
 });
 
 /**
  * Bindings, keyed by what the game draws. `fit` is `footprint` (the art at its authored size about the anchor),
  * `body` (the art's `#footprint` fitted to the body's box), `outline` (a polygon's own) or `path` (a run's). `shadow` is `{ scale }` about the anchor, or null.
+ * `overlay` marks secondary parts layered over a shadow-casting base so they cast no duplicate shadow.
  * `params` sets numbers the drawer takes from the binding, and overrides ones it extracts from the SVG (the hybrid,
  * `public/art-params.js`): a run's `spacing`, the most between posts, and its nominal `thickness`.
  */
@@ -59,6 +85,31 @@ export const ART_BINDINGS = Object.freeze({
   'trap.turret.base': { asset: 'trap-turret-base', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
   'trap.turret.barrel': { asset: 'trap-turret-barrel', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
   'sensor.node': { asset: 'sensor-node', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'prop.circle': { asset: 'prop-circle-fill', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
+  'prop.circle.rim': { asset: 'prop-circle-rim', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null, overlay: true },
+  'prop.box': { asset: 'prop-box-fill', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
+  'prop.box.rim': { asset: 'prop-box-rim', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null, overlay: true },
+  'pickup.badge': { asset: 'pickup-badge', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.pistol': { asset: 'pickup-pistol', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.rifle': { asset: 'pickup-rifle', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.shotgun': { asset: 'pickup-shotgun', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.smg': { asset: 'pickup-smg', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.ammo.pistol': { asset: 'pickup-ammo-pistol', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.ammo.automatic': { asset: 'pickup-ammo-automatic', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.ammo.shotgun': { asset: 'pickup-ammo-shotgun', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.cell': { asset: 'pickup-cell', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.med': { asset: 'pickup-medkit', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.bandage': { asset: 'pickup-bandage', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.tool.shield-projector': { asset: 'pickup-shield-projector', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.tool.stun-pulse': { asset: 'pickup-stun-pulse', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.tool.dash': { asset: 'pickup-dash', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.tool.explosive-grenade': { asset: 'pickup-explosive-grenade', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.tool.flashbang': { asset: 'pickup-flashbang', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.tool.concussion-grenade': { asset: 'pickup-concussion-grenade', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.tool.throwing-star': { asset: 'pickup-throwing-star', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.tool.grappling-hook': { asset: 'pickup-grappling-hook', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.access': { asset: 'pickup-access', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'pickup.unknown': { asset: 'pickup-unknown', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
   // Generated convex obstacles (`points`), drawn from their own outline.
   'polygon.plain': { asset: 'polygon-plain', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { scale: 1.10 } },
   // Runs by theme (29.4 "Appearance names"); a theme without a skin draws `plain`.
@@ -81,6 +132,15 @@ export function gateBinding(gate) {
   if (gate.kind === 'door') return ART_BINDINGS[gate.open ? 'gate.door.open' : 'gate.door.closed'];
   if (gate.open) return ART_BINDINGS['gate.exit.open'];
   return ART_BINDINGS[gate.stale && !gate.known ? 'gate.exit.unknown' : 'gate.exit.closed'];
+}
+
+/** The binding for a ground pickup given canonical weapon type / ammo family, falling back to `pickup.unknown`. */
+export function pickupBinding(item, { weaponType = item?.weaponType, ammoFamily = item?.family } = {}) {
+  const id = item?.kind === 'weapon' ? `pickup.${weaponType}`
+    : item?.kind === 'ammo' ? `pickup.ammo.${ammoFamily}`
+    : item?.kind === 'tool' ? `pickup.tool.${item.tool}`
+    : `pickup.${item?.kind}`;
+  return ART_BINDINGS[id] ?? ART_BINDINGS['pickup.unknown'];
 }
 
 /**
