@@ -1,4 +1,4 @@
-﻿// Distances smaller than this are treated as coincident when clipping outlines.
+// Distances smaller than this are treated as coincident when clipping outlines.
 const EPSILON = 1e-8;
 
 function cross(ax, ay, bx, by) {

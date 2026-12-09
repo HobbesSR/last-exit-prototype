@@ -60,7 +60,10 @@ test('a polygon draws its fill, then a mitred band per exposed edge, then its li
   const some = recorder();
   drawPolygon(some.g, angled, skin, () => 0, [true, false, true, true]);
   assert.equal(some.calls.filter(([m]) => m === 'fillPoints').length, 1 + 3, 'three edge bands');
-  assert.equal(some.calls.filter(([m]) => m === 'strokePoints').length, 3, 'lines per exposed edge');
+  const strokes = some.calls.filter(([m]) => m === 'strokePoints');
+  assert.equal(strokes.length, 1, 'one path across the three connected exposed edges');
+  assert.equal(strokes[0][1][0].length, 4);
+  assert.equal(strokes[0][1][1], false, 'no stroke across the hidden edge');
 });
 
 const boxPoints = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
@@ -71,8 +74,12 @@ test('a wall joint leaves only the exposed portions of a partially covered edge 
   assert.deepEqual(exposed.get('wall'), [true, true, [[0, 1 / 3], [2 / 3, 1]], true]);
   const { g, calls } = recorder();
   drawPolygon(g, points, readPolygonSkin(asset('wall-building')), () => 0, exposed.get('wall'));
-  const bottom = calls.filter(([method, [path]]) => method === 'strokePoints' && path.every(p => p.y === 20));
-  assert.deepEqual(bottom.map(([, [path]]) => path.map(p => p.x)), [[60, 40], [20, 0]]);
+  const strokes = calls.filter(([method]) => method === 'strokePoints')
+    .map(([, [path, closed]]) => [path.map(({ x, y }) => [x, y]), closed]);
+  assert.deepEqual(strokes, [
+    [[[20, 20], [0, 20], [0, 0], [60, 0], [60, 20], [40, 20]], false],
+    [[[20, 17], [3, 17], [3, 3], [57, 3], [57, 17], [40, 17]], false],
+  ]);
 });
 
 test('a void rib is clipped at box boundaries with a consistent world phase on both sides of a seam', () => {

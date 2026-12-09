@@ -154,7 +154,7 @@ export function recordPolygonEdge(record, { x1, y1, x2, y2, nx, ny }, skin, colo
 
 /**
  * Draw a filled outline, its clipped pattern and its exposed edges. `exposed` can supply partial edge intervals.
- * Miter corners where two full edges meet. Trim stops square at hidden edges and at the ends of partial spans.
+ * Mitre where exposed spans meet at a vertex. Trim stops square where exposure ends.
  */
 export function drawPolygon(g, points, skin, color, exposed = null, { accent = null, fillAlpha = 1, edges: trim = true, body = true } = {}) {
   if (points.length < 3) return;
@@ -169,26 +169,51 @@ export function drawPolygon(g, points, skin, color, exposed = null, { accent = n
   if (body && skin.pattern) drawPattern(g, points, skin.pattern, color);
   if ((!trim || !skin.bands.length) && !accent) return;
 
-  const full = i => !exposed || exposed[i] === true;
+  const intervals = points.map((_, i) => spansOf(exposed ? exposed[i] : true));
+  const joins = intervals.map((spans, i) => spans[0]?.[0] === 0 && intervals[(i - 1 + n) % n].at(-1)?.[1] === 1);
   const inward = signedArea(points) > 0 ? 1 : -1;
   const offsets = new Map(), at = d => { if (!offsets.has(d)) offsets.set(d, offsetPolygon(points, d)); return offsets.get(d); };
   const edges = points.map((p, i) => {
     const j = (i + 1) % n, q = points[j], len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
     const nx = inward * (p.y - q.y) / len, ny = inward * (q.x - p.x) / len;
-    return spansOf(exposed ? exposed[i] : true).map(([start, end]) => (t, depth) => {
-      const u = t ? end : start;
-      if (full(i) && u === 0 && full((i - 1 + n) % n)) return at(depth)[i];
-      if (full(i) && u === 1 && full(j)) return at(depth)[j];
-      const v = along(p, q, u);
-      return { x: v.x + nx * depth, y: v.y + ny * depth };
-    });
+    return intervals[i].map(([start, end]) => ({
+      joinsPrevious: start === 0 && joins[i],
+      point(t, depth) {
+        const u = t ? end : start;
+        if (u === 0 && joins[i]) return at(depth)[i];
+        if (u === 1 && joins[j]) return at(depth)[j];
+        const v = along(p, q, u);
+        return { x: v.x + nx * depth, y: v.y + ny * depth };
+      },
+    }));
   });
   const spans = edges.flat();
+  const firstBreak = spans.findIndex(span => !span.joinsPrevious);
   for (const band of trim ? skin.bands : []) {
-    if (band.kind === 'line' && (!exposed || exposed.every(b => b === true))) {
-      g.lineStyle(band.width, color(band.role), band.alpha);
+    if (band.kind === 'band') {
+      drawBand(g, band, color, spans.map(span => span.point));
+      continue;
+    }
+    if (!spans.length) continue;
+    g.lineStyle(band.width, color(band.role), band.alpha);
+    if (firstBreak === -1) {
       g.strokePoints(at(band.d), true);
-    } else drawBand(g, band, color, spans);
+      continue;
+    }
+    // Begin at a gap so any exposed path wrapping around vertex zero retains its joins.
+    let path = [];
+    for (let i = 0; i < spans.length; i++) {
+      const span = spans[(firstBreak + i) % spans.length];
+      if (!span.joinsPrevious) {
+        if (path.length) g.strokePoints(path, false);
+        path = [span.point(0, band.d)];
+      }
+      path.push(span.point(1, band.d));
+    }
+    g.strokePoints(path, false);
   }
-  if (accent) for (const band of skin.accents) drawBand(g, band, color, edges[accent.edge] ?? [], accent.alpha);
+  if (accent) {
+    const spans = (edges[accent.edge] ?? []).map(span => span.point);
+    for (const band of skin.accents) drawBand(g, band, color, spans, accent.alpha);
+  }
 }

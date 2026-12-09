@@ -359,6 +359,7 @@ function obstacleAppearance(o, mapAppearance, artOpts) {
 }
 
 export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
+  if (obstaclePolygonBinding(o)) throw new Error('Draw polygon obstacles with the Polygon drawer');
   const resolved = obstacleAppearance(o, mapAppearance, artOpts);
   if (o.kind === 'window') {
     const fill = resolved ? resolved.fill : ink.glass;

@@ -547,7 +547,6 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
 
   const fill = applyLightSample(baseFill, light, 0.32);
   const outline = ink.outline;
-  const wallInset = mix(fill, outline, 0.22);
   const wallLine = mix(fill, outline, 0.55);
   const hedgeEdge = mix(fill, 0xffffff, 0.4);
   const ruinEdge = mix(fill, 0xffffff, 0.35);
@@ -566,7 +565,6 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
   return {
     fill,
     outline,
-    wallInset,
     wallLine,
     hedgeEdge,
     ruinEdge,
