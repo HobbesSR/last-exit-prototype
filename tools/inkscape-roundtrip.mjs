@@ -24,7 +24,7 @@ export const EDITS = [
   { asset: 'case-starred-closed', edit: 'grow-star', actions: ['select-by-id:star', 'transform-scale:1.2'] },
   { asset: 'case-open', edit: 'lower-lid', actions: ['select-by-id:lid', 'transform-translate:0,1'] },
   { asset: 'polygon-plain', edit: 'move-outline-band', actions: ['select-by-id:outline', 'transform-translate:0,1'] },
-  { asset: 'fence-plain', edit: 'post-spacing', actions: ['select-by-id:post', 'object-set-attribute:data-spacing,100'] },
+  { asset: 'fence-plain', edit: 'thicker-rail', actions: ['select-by-id:rail-north', 'transform-scale:1.2'] },
   { asset: 'fence-depot', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
   { asset: 'fence-depot', edit: 'move-leaf', actions: ['select-by-id:leaf-w', 'transform-translate:2,0'] },
   { asset: 'fence-depot', edit: 'group-top-rail', actions: ['select-by-id:top-rail-line', 'selection-group'] },

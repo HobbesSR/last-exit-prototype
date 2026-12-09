@@ -38,8 +38,11 @@ const refCommit = git('rev-parse', ref), headCommit = git('rev-parse', 'HEAD');
 if (git('status', '--porcelain', '--', 'public', 'shared') && !args.includes('--allow-dirty'))
   throw new Error('Commit the client files first, so the captures name the commit they show (or pass --allow-dirty).');
 const dirty = git('status', '--porcelain', '--', 'public', 'shared').length > 0;
-// The client files that differ between the ref and the working tree; the "before" run serves the ref's copy.
-const changed = git('diff', '--name-only', refCommit, '--', 'public').split('\n').filter(f => f.endsWith('.js'));
+// The client files that differ between the ref and the working tree; the "before" run serves the ref's copy. Art
+// (SVG) and data (JSON) count too: a ref's code reading the working tree's art is neither before nor after.
+const SERVED_TYPES = { '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const typeOf = file => SERVED_TYPES[file.slice(file.lastIndexOf('.'))];
+const changed = git('diff', '--name-only', refCommit, '--', 'public').split('\n').filter(f => typeOf(f));
 const refFile = file => { try { return execFileSync('git', ['show', `${refCommit}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return null; } };
 const before = new Map(changed.map(f => [`/${f.slice('public/'.length)}`, refFile(f)]).filter(([, body]) => body !== null));
 
@@ -152,7 +155,7 @@ try {
     const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
     page.on('pageerror', e => pageErrors.push(`${run.label}: ${e.message}`));
     if (run.files) await page.route(url => run.files.has(new URL(url).pathname), route =>
-      route.fulfill({ contentType: 'text/javascript', body: run.files.get(new URL(route.request().url()).pathname) }));
+      route.fulfill({ contentType: typeOf(new URL(route.request().url()).pathname), body: run.files.get(new URL(route.request().url()).pathname) }));
     await page.route('**/shadow-capture-fixture', route => route.fulfill({ contentType: 'text/html',
       body: '<!doctype html><html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body></html>' }));
     await page.goto(`${base}/shadow-capture-fixture`);

@@ -5,22 +5,10 @@
    height="24"
    version="1.1"
    id="svg1"
-   sodipodi:docname="fence-plain.svg"
-   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
-   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <sodipodi:namedview
-     id="namedview1"
-     pagecolor="#ffffff"
-     bordercolor="#000000"
-     borderopacity="0.25"
-     inkscape:showpageshadow="2"
-     inkscape:pageopacity="0.0"
-     inkscape:pagecheckerboard="0"
-     inkscape:deskcolor="#d1d1d1" />
   <!-- Run skin `plain` (#1698 pilot): post and rail over a solid backing, since a run's colliders block sight.
        A cross-section: x along the run, y across it, y = 0 on the run's line. -->
   <rect
@@ -43,11 +31,12 @@
     <rect
        id="rail-north"
        data-role="material.light"
-       x="0"
-       y="-3.5"
-       width="40"
-       height="2.5"
-       fill="#b89a74" />
+       x="-4"
+       y="-3.75"
+       width="48"
+       height="3"
+       fill="#b89a74"
+       style="stroke-width:1.2" />
     <rect
        id="rail-south"
        data-role="material.light"
@@ -58,8 +47,7 @@
        fill="#b89a74" />
   </g>
   <g
-     id="post"
-     data-spacing="100">
+     id="post">
     <rect
        id="post-body"
        data-role="material"

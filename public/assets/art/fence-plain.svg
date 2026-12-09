@@ -7,7 +7,7 @@
     <rect id="rail-north" data-role="material.light" x="0" y="-3.5" width="40" height="2.5" fill="#b89a74"/>
     <rect id="rail-south" data-role="material.light" x="0" y="1" width="40" height="2.5" fill="#b89a74"/>
   </g>
-  <g id="post" data-spacing="80">
+  <g id="post">
     <rect id="post-body" data-role="material" data-stroke-role="material.edge" x="-4" y="-5.5" width="8" height="11" rx="1.5" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1.5"/>
   </g>
 </svg>

@@ -14,7 +14,7 @@ import { part, shapesOf, boundsOf, drawShapes } from './svg-art.js';
 // - `#rail-over`: as `#rail`, drawn over the pattern (a top rail over mesh).
 // - `#pattern-over`: a second repeat drawn over the rail, its repeat given by `#pattern-over-tile` (wire on top).
 // - `#post`: a picture centred on x = 0, placed where a solid stretch ends, at corners solid on both sides, at point
-//   pieces named `post` and between them at most `data-spacing` apart; a corner inside an opening gets none. `#joint`
+//   pieces named `post` and between them at most the binding's `params.spacing` apart; a corner inside an opening gets none. `#joint`
 //   replaces it at corners and `#cap` where a stretch ends, when present. A `#post-top` inside `#post` (and
 //   `#joint-top`, `#cap-top`) is drawn over `#pattern-over`, the rest of the post under it: wire runs between a
 //   post's body and its cap.
@@ -45,8 +45,6 @@ export function readRunSkin(art) {
     const box = boundsOf(node);
     if (box) pieces.set(node.id.slice(6), { items: shapesOf(node, PARAMETERS), x0: box.x, x1: box.x + box.w });
   }
-  const spacing = post?.data.spacing !== undefined ? +post.data.spacing : Infinity;
-  if (post && !(spacing > 0)) throw new Error(`${art.file}#post: data-spacing must be a positive number`);
   const all = shapesOf(art.root, PARAMETERS);
   const reach = Math.max(...all.flatMap(({ shape }) => shape.subpaths.flatMap(s => s.points.map(p => Math.abs(p.y) + (shape.stroke ? shape.stroke.width / 2 : 0)))), 0);
   const along = Math.max(...[post, part(art, 'joint'), part(art, 'cap')].filter(Boolean).map(n => { const b = boundsOf(n, { strokes: true }); return Math.max(Math.abs(b.x), Math.abs(b.x + b.w)); }), 0);
@@ -54,7 +52,7 @@ export function readRunSkin(art) {
     file: art.file, thickness: gaugeBox.h, centre: gaugeBox.y + gaugeBox.h / 2,
     rail: items('rail') ?? [], railOver: items('rail-over') ?? [], pattern: pattern('pattern'), patternOver: pattern('pattern-over'),
     post: body('post'), joint: body('joint'), cap: body('cap'),
-    postTop: top('post'), jointTop: top('joint'), capTop: top('cap'), spacing, pieces, reach, along,
+    postTop: top('post'), jointTop: top('joint'), capTop: top('cap'), pieces, reach, along,
   };
 }
 
@@ -203,14 +201,23 @@ function clipX(points, closed, lo, hi) {
 
 /**
  * Record one run into the tile cache. `outline` is its record, `skin` from `readRunSkin`, `thickness` its colliders'
- * (the skin's nominal when null) and `color(role)` resolves roles. Each leg is its own drawing, so a tile records
+ * (the nominal when null), `color(role)` resolves roles and `params` are its binding's (`resolveParams`): `spacing`,
+ * the most between posts (posts stand only at stops without it), `thickness`, the nominal, and `pattern.repeat` and
+ * `pattern-over.repeat`, how far apart each pattern repeats. Each leg is its own drawing, so a tile records
  * only the legs that reach it; the record box is the leg padded by the skin's reach across and its posts' along (A7).
  */
-export function recordRun(cache, outline, skin, color, thickness = null) {
+export function recordRun(cache, outline, skin, color, thickness = null, params = {}) {
   const plan = runPlan(outline);
   if (!plan) return;
   const { legs, total, solidAt, closedLoop, slices, stretches, stops } = plan;
-  const k = (thickness ?? skin.thickness) / skin.thickness;
+  // Without colliders the run is drawn at the nominal thickness: the binding's, else the skin's gauge.
+  thickness ??= params.thickness ?? skin.thickness;
+  const spacing = params.spacing ?? Infinity;
+  if (!(spacing > 0)) throw new Error(`${skin.file}: params.spacing must be a positive number`);
+  const k = thickness / skin.thickness;
+  // A binding may set how far apart a pattern repeats; its shapes keep their size.
+  const repeatOf = (pattern, name) => pattern && { ...pattern, w: params[name] ?? pattern.w };
+  const pattern = repeatOf(skin.pattern, 'pattern.repeat'), patternOver = repeatOf(skin.patternOver, 'pattern-over.repeat');
   const pieces = outline.pieces ?? [];
   // A piece over a gap dresses the opening; a `broken` piece over a solid stretch also clears its pattern.
   const cleared = pieces.filter(p => p.name === 'broken' && p.span && solidAt(p.at + p.span / 2) && skin.pieces.has('broken'));
@@ -243,7 +250,7 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
       // A rail's band runs the slice; at a corner solid on both sides it reaches across the joint.
       const joinStart = a < 1e-6 && (i > 0 || closedLoop) && solidAt(leg.from - 1e-3);
       const joinEnd = b > leg.length - 1e-6 && (i < legs.length - 1 || closedLoop) && solidAt(leg.from + leg.length + 1e-3);
-      const half = (thickness ?? skin.thickness) / 2;
+      const half = thickness / 2;
       const r0 = a - (joinStart ? half : 0), r1 = b + (joinEnd ? half : 0);
       const railsOf = list => { for (const item of list) {
         const ys = item.shape.subpaths.flatMap(s => s.points.map(p => p.y)), lo = Math.min(...ys), hi = Math.max(...ys);
@@ -264,9 +271,9 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
         }
         draw(recorders, i, shapes, place(leg, 0));
       } };
-      repeat(skin.pattern, rails);
+      repeat(pattern, rails);
       railsOf(skin.railOver);
-      repeat(skin.patternOver, wireLayer);
+      repeat(patternOver, wireLayer);
     }
   });
 
@@ -293,7 +300,7 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
     const on = [...stops.values()].map(({ d }) => (closedLoop && d < a - 1e-6 ? d + total : d)).filter(d => d >= a - 1e-6 && d <= b + 1e-6);
     const marks = [...new Set([a, ...on, b].map(d => Math.round(d * 1000)))].map(d => d / 1000).sort((x, y) => x - y);
     for (let j = 0; j + 1 < marks.length; j++) {
-      const m0 = marks[j], m1 = marks[j + 1], n = Math.ceil((m1 - m0) / skin.spacing - 1e-6);
+      const m0 = marks[j], m1 = marks[j + 1], n = Math.ceil((m1 - m0) / spacing - 1e-6);
       for (let m = 1; m < n; m++) add(m0 + (m1 - m0) * m / n, 'post');
     }
   }

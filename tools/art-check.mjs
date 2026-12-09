@@ -15,6 +15,7 @@ const { artRoleKnown } = await import('../public/appearance.js');
 const { themeColors, THEMES } = await import('../public/palette.js');
 const { readPolygonSkin } = await import('../public/polygon-drawer.js');
 const { readRunSkin } = await import('../public/run-drawer.js');
+const { DRAWER_PARAMS } = await import('../public/art-params.js');
 
 const args = process.argv.slice(2);
 const against = args.includes('--against') ? args[args.indexOf('--against') + 1] : null;
@@ -36,12 +37,14 @@ function reading(path) {
   }
   if (part(art, 'gauge')) {
     const skin = readRunSkin(art);
-    out.run = { thickness: round(skin.thickness), spacing: skin.spacing, rails: skin.rail.length, railsOver: skin.railOver.length,
+    out.run = { thickness: round(skin.thickness), rails: skin.rail.length, railsOver: skin.railOver.length,
       pattern: skin.pattern && { x: round(skin.pattern.x), width: round(skin.pattern.w), shapes: skin.pattern.items.length },
       patternOver: skin.patternOver && { x: round(skin.patternOver.x), width: round(skin.patternOver.w), shapes: skin.patternOver.items.length },
       post: skin.post?.length ?? 0, joint: skin.joint?.length ?? 0, cap: skin.cap?.length ?? 0,
       pieces: Object.fromEntries([...skin.pieces].map(([name, p]) => [name, { x0: round(p.x0), x1: round(p.x1), shapes: p.items.length }])) };
   }
+  // The numbers each drawer reads from this file, by name (the hybrid; bindings set the rest, public/art-catalog.js).
+  out.params = Object.fromEntries(Object.entries(DRAWER_PARAMS).flatMap(([drawer, { extract }]) => { try { return [[drawer, extract(art)]]; } catch { return []; } }));
   return out;
 }
 
