@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-22 -22 44 44"
+   width="44"
+   height="44"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <!-- Turret and flame trap base (#1699): shared geometry, ring and struts resolve by trapKind. -->
+  <rect
+     id="footprint"
+     x="-19"
+     y="-19"
+     width="38"
+     height="38"
+     fill="none" />
+  <rect
+     id="plate"
+     data-role="trap.hull"
+     data-stroke-role="trap.outline"
+     x="-19"
+     y="-19"
+     width="38"
+     height="38"
+     rx="6"
+     fill="#282c39"
+     stroke="#192a37"
+     stroke-width="2" />
+  <line
+     id="strut-nw"
+     data-stroke-role="trap.turret.strut"
+     x1="-15"
+     y1="-15"
+     x2="-10"
+     y2="-10"
+     stroke="#6d7885"
+     stroke-width="2.5"
+     stroke-linecap="round" />
+  <line
+     id="strut-ne"
+     data-stroke-role="trap.turret.strut"
+     x1="15"
+     y1="-15"
+     x2="10"
+     y2="-10"
+     stroke="#6d7885"
+     stroke-width="2.5"
+     stroke-linecap="round" />
+  <line
+     id="strut-sw"
+     data-stroke-role="trap.turret.strut"
+     x1="-15"
+     y1="15"
+     x2="-10"
+     y2="10"
+     stroke="#6d7885"
+     stroke-width="2.5"
+     stroke-linecap="round" />
+  <line
+     id="strut-se"
+     data-stroke-role="trap.turret.strut"
+     x1="15"
+     y1="15"
+     x2="10"
+     y2="10"
+     stroke="#6d7885"
+     stroke-width="2.5"
+     stroke-linecap="round" />
+  <circle
+     id="ring"
+     data-role="trap.turret.well"
+     data-stroke-role="trap.turret.ring"
+     cx="0"
+     cy="0"
+     r="15"
+     fill="#1e222c"
+     stroke="#ff879f"
+     stroke-width="3" />
+</svg>

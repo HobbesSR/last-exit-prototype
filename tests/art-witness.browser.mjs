@@ -718,14 +718,14 @@ try {
           const hiddenTrapPixelHex = f.pixelAtWorld(hiddenTrap.x, hiddenTrap.y).hex;
           const litGroundHex = f.pixelAtWorld(surfaceRefs.ground.x, surfaceRefs.ground.y).hex;
           const shadedGroundHex = f.pixelAtWorld(surfaceRefs.shadedGround.x, surfaceRefs.shadedGround.y).hex;
-          const itemCalls = [], trapCalls = [], lightCalls = [];
+          const itemCalls = [], lightCalls = [];
           // A glow is drawn as polygons; record each one's centre.
           const orig = {}, lightFill = s.eventLight.fillPoints.bind(s.eventLight);
           s.eventLight.fillPoints = (points, ...rest) => {
             lightCalls.push([points.reduce((sum, p) => sum + p.x, 0) / points.length, points.reduce((sum, p) => sum + p.y, 0) / points.length]);
             return lightFill(points, ...rest);
           };
-          for (const [key, calls] of [['dynamic', itemCalls], ['pickups', itemCalls], ['foreground', trapCalls]]) {
+          for (const [key, calls] of [['dynamic', itemCalls], ['pickups', itemCalls]]) {
             const layer = s[key];
             orig[key] = {};
             for (const method of ['fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'fillCircle', 'strokeCircle', 'fillEllipse']) {
@@ -738,6 +738,7 @@ try {
           s.eventLight.fillPoints = lightFill;
           const litEffect = f.state.effects.find(e => e.id === 'fx-shock'), hiddenEffect = f.state.effects.find(e => e.id === 'fx-hidden');
           const nearCoord = (args, x, y) => Math.abs(args[0] - x) <= 16 && Math.abs(args[1] - y) <= 16;
+          const visibleTrapAt = (x, y) => s.trapImages.images.some(img => img.visible && Math.abs(img.x - x) <= 16 && Math.abs(img.y - y) <= 16);
           return {
             selfVisible: vis('self'),
             allyVisible: vis('ally'),
@@ -748,9 +749,9 @@ try {
             occludedVisible: vis('occluded-actor'),
             indoorVisible: vis('indoor-actor'),
             litItemDrawn: itemCalls.some(a => nearCoord(a, litItem.x, litItem.y)),
-            litTrapDrawn: trapCalls.some(a => nearCoord(a, litTrap.x, litTrap.y)),
+            litTrapDrawn: visibleTrapAt(litTrap.x, litTrap.y),
             hiddenItemDrawn: itemCalls.some(a => nearCoord(a, hiddenItem.x, hiddenItem.y)),
-            hiddenTrapDrawn: trapCalls.some(a => nearCoord(a, hiddenTrap.x, hiddenTrap.y)),
+            hiddenTrapDrawn: visibleTrapAt(hiddenTrap.x, hiddenTrap.y),
             litEffectLight: lightCalls.some(a => nearCoord(a, litEffect.x, litEffect.y)),
             hiddenEffectLight: lightCalls.some(a => nearCoord(a, hiddenEffect.x, hiddenEffect.y)),
             hiddenItemPixelHex,
@@ -917,7 +918,7 @@ try {
     for (const themeId of ['prototype', 'signature']) {
       const lodInfo = await page.evaluate(async ({ themeId, zoom }) => {
         const f = window.witness, s = f.scene;
-        const dynamicCalls = [], fixtureCalls = [];
+        const dynamicCalls = [];
         const wrap = (g, log) => {
           const orig = {};
           for (const m of ['fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'fillCircle', 'strokeCircle', 'fillEllipse', 'lineBetween', 'fillTriangle']) {
@@ -936,17 +937,16 @@ try {
         });
         // Loot tiles draw into `pickups`, above the cases (#1698); both layers count as the frame's dynamic drawing.
         const restoreDyn = wrap(s.dynamic, dynamicCalls), restorePickups = wrap(s.pickups, dynamicCalls);
-        const restoreFix = wrap(s.fixtures, fixtureCalls);
         f.step(16, 600);
         restoreDyn();
         restorePickups();
-        restoreFix();
+        const gateKeys = s.gateImages.images.filter(i => i.visible).map(i => i.texture.key);
         return {
           zoom: s.cameras.main.zoom,
           labelsVisible: s.labels.some(l => l.visible),
           markerScale: s.marker,
           dynamicCalls,
-          fixtureCalls,
+          gateKeys,
         };
       }, { themeId, zoom: lod.zoom });
 
@@ -968,19 +968,20 @@ try {
       const itemBaseRect = lodInfo.dynamicCalls.some(([m, a]) => m === 'fillRect' && a[0] === itemBaseLeft && a[2] === ITEM_BASE_SIZE);
       const itemLowRect = lodInfo.dynamicCalls.some(([m, a]) => m === 'fillRect' && a[0] === itemLowLeft && a[2] === ITEM_LOW_SIZE);
       const itemShadow = lodInfo.dynamicCalls.some(([m]) => m === 'fillEllipse');
-      const gateRounded = lodInfo.fixtureCalls.some(([m]) => m === 'strokeRoundedRect' || m === 'fillRoundedRect');
+      assert.ok(lodInfo.gateKeys.length > 0, `${lod.id}: gates drawn via PointImages`);
       if (lod.zoom < LOD_LOW_ZOOM) {
         assert.equal(itemLowRect, true, `${lod.id}: low LOD items draw 16x16 solid rect`);
         assert.equal(itemBaseRect, false, `${lod.id}: low LOD items omit 24x24 base box`);
         assert.equal(itemRounded, false, `${lod.id}: low LOD items omit rounded rects`);
-        assert.equal(gateRounded, false, `${lod.id}: low LOD gates collapse to plain rects`);
+        assert.ok(lodInfo.gateKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD gates use E6 two-colour markers`);
       } else if (lod.zoom < LOD_MEDIUM_ZOOM) {
         assert.equal(itemBaseRect, true, `${lod.id}: medium LOD items draw 24x24 base rect`);
         assert.equal(itemShadow, false, `${lod.id}: medium LOD items omit drop-shadow ellipses`);
-        assert.equal(gateRounded, true, `${lod.id}: medium LOD gates use rounded rects`);
+        assert.ok(lodInfo.gateKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD gates use medium-resolution SVG textures`);
       } else {
         assert.equal(itemShadow, true, `${lod.id}: high LOD items draw drop-shadow ellipses`);
         assert.equal(itemRounded, true, `${lod.id}: high LOD items draw rounded base boxes`);
+        assert.ok(lodInfo.gateKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD gates use full-resolution SVG textures`);
       }
     }
   }
@@ -1051,8 +1052,13 @@ try {
       } else {
         const ally = f.state.players.find(p => p.id === 'ally');
         const warden = f.state.players.find(p => p.id === 'warden');
+        const turret = f.state.traps.find(t => t.id === 'trap-turret');
+        const spider = f.state.traps.find(t => t.id === 'trap-spider');
+        if (step === 1) f.trapKeysBefore = f.scene.trapImages.keys.size;
         ally.x += 24; ally.y += 18;
         warden.x -= 22; warden.y += 16;
+        if (turret) turret.heading += 0.35;
+        if (spider) { spider.x += 12; spider.heading += 0.25; }
         f.frameAlpha = step * 0.35;
         f.step(50, fixedNow + step * 50);
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -1065,6 +1071,8 @@ try {
         wardenY: s.actors.get('warden').container.y,
         shotX: s.shots[0].x,
         rasterisations: f.motionRasterisations,
+        trapKeysBefore: f.trapKeysBefore,
+        trapKeysAfter: s.trapImages.keys.size,
         allyPixel: f.pixelAtWorld(s.actors.get('ally').container.x, s.actors.get('ally').container.y).hex,
       };
     }, { step, playZoom: PLAY_ZOOM, fixedNow: FIXED_NOW });
@@ -1075,6 +1083,7 @@ try {
     motionFrames.push(frameInfo);
   }
   assert.equal(motionFrames[2].rasterisations, 0, 'pure actor and projectile motion does not rasterise static or overhead tiles');
+  assert.equal(motionFrames[2].trapKeysAfter, motionFrames[2].trapKeysBefore, 'moving and rotating traps reuse their cached textures');
   assert.notEqual(motionFrames[0].allyX, motionFrames[2].allyX, 'motion pass advances actor positions');
   assert.notEqual(motionFrames[0].shotX, motionFrames[2].shotX, 'motion pass interpolates projectile positions');
 
@@ -1095,14 +1104,23 @@ try {
     s.roofs.get('shop-room').alpha = 0.45;
     const actorBefore = s.actors.get('self').container;
     const rememberedBefore = s.gateMemory.size;
+    const keysBefore = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size };
     s.setPalette('neonAftermath');
+    const alphaAfterRestyle = s.roofs.get('shop-room').alpha;
+    const overheadAlphaAfterRestyle = s.tileCache.groups.get('roof:shop-room').alpha;
+    const keysAfterReset = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size };
+    f.step(16, fixedNow);
+    const keysAfterFrame = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size };
     return {
-      alphaAfterRestyle: s.roofs.get('shop-room').alpha,
-      overheadAlphaAfterRestyle: s.tileCache.groups.get('roof:shop-room').alpha,
+      alphaAfterRestyle,
+      overheadAlphaAfterRestyle,
       sameActorContainer: s.actors.get('self').container === actorBefore,
       rememberedBefore,
       rememberedAfter: s.gateMemory.size,
       occludedStillHidden: !s.actors.get('occluded-actor').container.visible,
+      keysBefore,
+      keysAfterReset,
+      keysAfterFrame,
     };
   }, { fixedNow: FIXED_NOW });
 
@@ -1111,6 +1129,10 @@ try {
   assert.equal(restyleState.sameActorContainer, true, 'palette restyle retains actor containers');
   assert.ok(restyleState.rememberedBefore > 0 && restyleState.rememberedAfter === restyleState.rememberedBefore, 'palette restyle retains gate memory');
   assert.equal(restyleState.occludedStillHidden, true, 'palette restyle never exposes a withheld actor');
+  assert.deepEqual(restyleState.keysAfterReset, { gate: 0, trap: 0, sensor: 0 }, 'palette restyle drops cached PointImages textures');
+  assert.ok(restyleState.keysAfterFrame.gate <= restyleState.keysBefore.gate, 'palette restyle does not accumulate gate texture variants');
+  assert.ok(restyleState.keysAfterFrame.trap <= restyleState.keysBefore.trap, 'palette restyle does not accumulate trap texture variants');
+  assert.ok(restyleState.keysAfterFrame.sensor <= restyleState.keysBefore.sensor, 'palette restyle does not accumulate sensor texture variants');
 
   // 5b. Authored retail frontage & service lane slice verification (41.2 step 2, #585 + #583):
   //     Verify that:
