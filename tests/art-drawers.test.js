@@ -66,10 +66,19 @@ test('a run skin reads gauge, rails, pattern tile, posts with spacing and named 
   assert.equal(plain.spacing, 80); assert.equal(depot.spacing, 120, 'tall chain-link: a post every three 40-unit segments');
   // The razor-wire coil repeats over the top rail: a 14-unit turn, wider than the fence, its lower half drawn before its upper half.
   assert.equal(depot.patternOver.w, 14);
-  assert.deepEqual(depot.patternOver.items.map(i => i.node.id), ['coil-under', 'coil-over', 'barb']);
+  // Each half of a turn carries its own blades, lit as that half: the lower half's in shade, the upper half's lit.
+  const ids = depot.patternOver.items.map(i => i.node.id);
+  assert.deepEqual(ids.filter(id => id.startsWith('coil')), ['coil-under', 'coil-over']);
+  for (const item of depot.patternOver.items.filter(i => i.node.id.startsWith('blade'))) {
+    assert.equal(item.shape.fill.role, item.node.id.startsWith('blade-under') ? 'material.dark' : 'material.light', item.node.id);
+    assert.ok(ids.indexOf(item.node.id) > ids.indexOf(item.node.id.startsWith('blade-under') ? 'coil-under' : 'coil-over'), `${item.node.id} drawn with its half`);
+  }
+  assert.ok(ids.indexOf('blade-under-2b') < ids.indexOf('coil-over'), 'the shaded half and its blades lie under the lit half');
   assert.equal(plain.patternOver, null);
-  assert.equal(plain.pattern, null);
-  assert.deepEqual([depot.pattern.x, depot.pattern.w], [0, 6]);
+  assert.equal(plain.pattern, null); assert.equal(depot.pattern, null, 'no mesh band: the wire carries the look');
+  // A post's cap is read apart from its body, to draw over the wire.
+  assert.deepEqual(depot.post.map(i => i.node.id), ['post-body']); assert.deepEqual(depot.postTop.map(i => i.node.id), ['post-cap']);
+  assert.deepEqual(plain.postTop, []);
   assert.deepEqual([...plain.pieces.keys()], []);
   assert.deepEqual([...depot.pieces.keys()], ['gate', 'broken']);
   assert.deepEqual(depot.railOver.map(i => i.node.id), ['top-rail-line']);
@@ -103,7 +112,10 @@ for (const theme of ['plain', 'depot']) test(`the depot lot in the ${theme} skin
   const { thickness } = claimRunColliders(outline, map.obstacles);
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
   recordRun(cache, outline, skin, () => 0xffffff, thickness);
-  assert.equal(cache.drawings.length, 12, 'three layers of one drawing per leg');
+  // Layers of one drawing per leg: rails, pieces, post bodies; the depot skin adds its wire, then the post caps over it.
+  const layers = theme === 'depot' ? ['rails', 'pieces', 'posts', 'wire', 'tops'] : ['rails', 'pieces', 'posts'];
+  assert.equal(cache.drawings.length, 4 * layers.length);
+  const layerOf = name => cache.drawings.slice(4 * layers.indexOf(name), 4 * layers.indexOf(name) + 4);
   const spans = drawnAlong(outline, cache);
   // Rail bands are the long shapes; none lies inside a gap.
   for (const { at, span } of outline.gaps) {
@@ -111,12 +123,19 @@ for (const theme of ['plain', 'depot']) test(`the depot lot in the ${theme} skin
     const gate = theme === 'depot' && outline.pieces.some(p => p.at === at && p.name === 'gate');
     assert.equal(inside.length, 0, `nothing long fills the gap at ${at}${gate ? ' except swung-open leaves' : ''}`);
   }
-  // Posts at both edges of each gap and at each corner (400, 720, 1120 = 0).
-  const centres = spans.filter(ds => ds.length > 3 && Math.max(...ds) - Math.min(...ds) < 12).map(ds => (Math.min(...ds) + Math.max(...ds)) / 2);
+  // Posts at both edges of each gap and at each corner (400, 720, 1120 = 0), all in the post layer, which is recorded
+  // after every leg's rails, so a corner post stands over the next leg's rail (tiles replay in order).
+  const centres = drawnAlong(outline, { drawings: layerOf('posts') }).filter(ds => ds.length > 3).map(ds => (Math.min(...ds) + Math.max(...ds)) / 2);
   for (const d of [0, 400, 720, 520, 600, 880, 960]) assert.ok(centres.some(c => Math.abs(c - d) < 1.5), `${theme}: a post at ${d}`);
-  // Posts are recorded after every leg's rails, so a corner post stands over the next leg's rail (tiles replay in order).
-  const postIds = cache.drawings.map((calls, id) => [id, drawnAlong(outline, { drawings: [calls] })]).filter(([, spans]) => spans.some(ds => ds.length > 3 && Math.max(...ds) - Math.min(...ds) < 12)).map(([id]) => id);
-  assert.ok(postIds.some(id => id >= 8) && postIds.every(id => id >= 4), `posts above the rail layer: ${postIds}`);
+  assert.equal(drawnAlong(outline, { drawings: layerOf('rails') }).filter(ds => ds.length > 3 && Math.max(...ds) - Math.min(...ds) < 8).length, 0, 'no post among the rails');
+  if (theme === 'depot') {
+    // The wire passes over every post body and under every post cap; the caps stand where the posts do.
+    const caps = drawnAlong(outline, { drawings: layerOf('tops') }).map(ds => (Math.min(...ds) + Math.max(...ds)) / 2);
+    const at = list => [...new Set(list.map(d => Math.round(d)))].sort((x, y) => x - y);
+    assert.deepEqual(at(caps), at(centres), 'a cap on every post');
+    assert.ok(caps.every(c => centres.some(d => Math.abs(c - d) < 0.5)), 'each cap on its post');
+    assert.ok(drawnAlong(outline, { drawings: layerOf('wire') }).length > 100, 'the coil and its blades, between bodies and caps');
+  }
   // Every leg has posts between its corners, the loop's closing leg (1120 to 1440) too.
   assert.ok(centres.some(c => c > 1130 && c < 1430), 'a post on the closing leg');
 });
@@ -172,7 +191,7 @@ test('a gap across a corner: the gate bends at the joint, each leg drawing only 
   for (const theme of ['depot', 'plain']) {
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     recordRun(cache, outline, readRunSkin(asset(`fence-${theme}`)), () => 0xffffff, 10);
-    assert.equal(cache.drawings.length, 6, 'three layers of two legs');
+    assert.equal(cache.drawings.length, theme === 'depot' ? 10 : 6, 'a layer of two legs for rails, pieces and posts, plus wire and caps for depot');
     if (theme === 'depot') {
       const first = points(cache.drawings[2]), second = points(cache.drawings[3]);
       assert.ok(first.length && second.length, 'each leg draws its part of the gate');

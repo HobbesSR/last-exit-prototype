@@ -15,7 +15,9 @@ import { part, shapesOf, boundsOf, drawShapes } from './svg-art.js';
 // - `#pattern-over`: a second repeat drawn over the rail, its repeat given by `#pattern-over-tile` (wire on top).
 // - `#post`: a picture centred on x = 0, placed where a solid stretch ends, at corners solid on both sides, at point
 //   pieces named `post` and between them at most `data-spacing` apart; a corner inside an opening gets none. `#joint`
-//   replaces it at corners and `#cap` where a stretch ends, when present.
+//   replaces it at corners and `#cap` where a stretch ends, when present. A `#post-top` inside `#post` (and
+//   `#joint-top`, `#cap-top`) is drawn over `#pattern-over`, the rest of the post under it: wire runs between a
+//   post's body and its cap.
 // - `#piece-<name>`: a picture for a named piece (`gate`, `broken`), its x extent fitted to the piece's span; across
 //   a corner each leg draws its own slice of it. A
 //   piece over a gap dresses the opening; `broken` over a solid stretch also removes the pattern under it. A skin
@@ -34,6 +36,9 @@ export function readRunSkin(art) {
     return tile ? { items: items(id), x: tile.x, w: tile.w } : null;
   };
   const post = part(art, 'post');
+  // A post picture without its top, and its top, which draws over the wire.
+  const body = id => { const node = part(art, id); return node ? shapesOf(node, new Set([...PARAMETERS, `${id}-top`])) : null; };
+  const top = id => items(`${id}-top`) ?? [];
   const pieces = new Map();
   for (const node of art.root.children.flatMap(function all(n) { return [n, ...n.children.flatMap(all)]; })) {
     if (!node.id?.startsWith('piece-')) continue;
@@ -48,7 +53,8 @@ export function readRunSkin(art) {
   return {
     file: art.file, thickness: gaugeBox.h, centre: gaugeBox.y + gaugeBox.h / 2,
     rail: items('rail') ?? [], railOver: items('rail-over') ?? [], pattern: pattern('pattern'), patternOver: pattern('pattern-over'),
-    post: items('post'), joint: items('joint'), cap: items('cap'), spacing, pieces, reach, along,
+    post: body('post'), joint: body('joint'), cap: body('cap'),
+    postTop: top('post'), jointTop: top('joint'), capTop: top('cap'), spacing, pieces, reach, along,
   };
 }
 
@@ -212,13 +218,16 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
   const place = (leg, s) => p => ({ x: leg.a.x + leg.u.x * (s + p.x) - leg.u.y * (p.y - skin.centre) * k, y: leg.a.y + leg.u.y * (s + p.x) + leg.u.x * (p.y - skin.centre) * k });
   const stretchTo = (leg, s0, s1, x0, x1) => p => place(leg, 0)({ x: s0 + (p.x - x0) / (x1 - x0) * (s1 - s0), y: p.y });
   const pad = skin.reach * Math.max(1, k) + skin.along + 2;
-  // Three layers of drawings, each one per leg: rails and pattern, then pieces, then posts. Tiles replay drawings
-  // in the order they were made, so a post at a corner stands over both legs' rails, not under the next leg's.
+  // Layers of drawings, each one per leg: rails and pattern, pieces, post bodies, then (when the skin has them) the
+  // wire over the posts and the post tops over the wire. Tiles replay drawings in the order they were made, so a post
+  // at a corner stands over both legs' rails and the wire passes over both legs' post bodies.
   const layer = () => legs.map(leg => {
     const x0 = Math.min(leg.a.x, leg.b.x) - pad, y0 = Math.min(leg.a.y, leg.b.y) - pad, x1 = Math.max(leg.a.x, leg.b.x) + pad, y1 = Math.max(leg.a.y, leg.b.y) + pad;
     return cache.record(x0, y0, x1, y1);
   });
+  const tops = skin.post && [skin.postTop, skin.jointTop, skin.capTop].some(list => list.length);
   const rails = layer(), pieceLayer = layer(), postLayer = layer();
+  const wireLayer = skin.patternOver ? layer() : null, topLayer = tops ? layer() : null;
   const legAt = d => legs.findIndex(l => d >= l.from - 1e-6 && d <= l.from + l.length + 1e-6);
   const draw = (recorders, index, items, map) => drawShapes(recorders[index], items.map(i => ({ ...i, map })), { color });
   // Shapes clipped to x in [lo, hi]; a filled shape stays closed, a line becomes its pieces.
@@ -247,17 +256,17 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
       railsOf(skin.rail);
       // A repeat is tiled from its leg's start and clipped to the stretch.
       const cuts = cleared.map(p => ({ at: p.at - leg.from, span: p.span }));
-      const repeat = pattern => { for (const [p0, p1] of pattern ? subtract(a, b, cuts) : []) {
+      const repeat = (pattern, recorders) => { for (const [p0, p1] of pattern ? subtract(a, b, cuts) : []) {
         const shapes = [];
         for (let t = p0 - ((p0 % pattern.w) + pattern.w) % pattern.w; t < p1; t += pattern.w) {
           const moved = pattern.items.map(({ shape }) => ({ shape: { ...shape, subpaths: shape.subpaths.map(sp => ({ closed: sp.closed, points: sp.points.map(q => ({ x: q.x - pattern.x + t, y: q.y })) })) } }));
           shapes.push(...clipped(moved, p0, p1));
         }
-        draw(rails, i, shapes, place(leg, 0));
+        draw(recorders, i, shapes, place(leg, 0));
       } };
-      repeat(skin.pattern);
+      repeat(skin.pattern, rails);
       railsOf(skin.railOver);
-      repeat(skin.patternOver);
+      repeat(skin.patternOver, wireLayer);
     }
   });
 
@@ -289,8 +298,9 @@ export function recordRun(cache, outline, skin, color, thickness = null) {
     }
   }
   for (const { d, kind } of [...all.values()].sort((a, b) => a.d - b.d)) {
-    const items = (kind === 'joint' ? skin.joint : kind === 'cap' ? skin.cap : null) ?? skin.post;
-    const i = Math.max(0, legAt(Math.min(d, total - 1e-6)));
-    draw(postLayer, i, items, place(legs[i], d - legs[i].from));
+    const own = kind === 'joint' ? 'joint' : kind === 'cap' ? 'cap' : 'post', name = skin[own] ? own : 'post';
+    const i = Math.max(0, legAt(Math.min(d, total - 1e-6))), at = place(legs[i], d - legs[i].from);
+    draw(postLayer, i, skin[name], at);
+    if (topLayer && skin[`${name}Top`].length) draw(topLayer, i, skin[`${name}Top`], at);
   }
 }
