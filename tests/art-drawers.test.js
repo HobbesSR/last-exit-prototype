@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { register } from 'node:module';
+import { readFileSync } from 'node:fs';
+
+// The Polygon and Run drawers (#1698 pilot; 29.4.1 "SVG art"): what each skin's schema reads, and the depot fenced
+// lot's run (#1697's proof region) drawn with two skins over the same outline record.
+const root = new URL('..', import.meta.url).href;
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
+const { compileSvg } = await import('../public/svg-art.js');
+const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
+const { readRunSkin, claimRunColliders, recordRun, runLegs } = await import('../public/run-drawer.js');
+const { TileCache } = await import('../public/tile-cache.js');
+const { compileAuthoredReference } = await import('../map/micro/authored-reference.ts');
+const { stampBuiltMap } = await import('../map/micro/adapter.ts');
+const { createGenerationContext } = await import('../shared/map/context.ts');
+
+const asset = name => compileSvg(readFileSync(new URL(`../public/assets/art/${name}.svg`, import.meta.url), 'utf8'), `${name}.svg`);
+const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+/** A recorder that keeps its calls as `[method, args]`. */
+const recorder = () => { const calls = []; const g = new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); return g; } }); return { g, calls }; };
+
+function depotLot() {
+  const doc = JSON.parse(readFileSync(new URL('./fixtures/authored-depot-fenced-lot.json', import.meta.url), 'utf8'));
+  const { result } = compileAuthoredReference(doc);
+  const context = createGenerationContext(1);
+  stampBuiltMap(context, { cellSize: doc.brief.cellSize, regions: [result], pairs: [] }, { x: 0, y: 0 });
+  return { map: context.map, outline: context.map.appearance.outlines.find(o => o.id === 'lot-fence') };
+}
+
+test('a polygon skin reads its fill role and its edge profile as bands and lines by depth', () => {
+  const skin = readPolygonSkin(asset('polygon-plain'));
+  assert.deepEqual(skin.fill, { role: 'surface', alpha: 1 });
+  assert.deepEqual(skin.bands.map(b => ({ ...b, ...(b.d0 !== undefined ? { d0: +b.d0.toFixed(3), d1: +b.d1.toFixed(3) } : {}) })), [
+    { kind: 'band', d0: -1.5, d1: 1.5, role: 'surface.outline', alpha: 1, id: 'outline' },
+    { kind: 'line', d: 0, width: 2, role: 'highlight', alpha: 0.22, id: 'highlight' },
+  ]);
+});
+
+test('polygon offsets mitre inward whichever way the outline winds, and clip a sharp corner', () => {
+  const square = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
+  for (const points of [square, [...square].reverse()]) {
+    const inner = offsetPolygon(points, 2);
+    for (const p of inner) assert.ok(near(Math.abs(p.x - 5), 3) && near(Math.abs(p.y - 5), 3), JSON.stringify(inner));
+  }
+  const sliver = [{ x: 0, y: 0 }, { x: 100, y: 5 }, { x: 0, y: 10 }];
+  const tip = offsetPolygon(sliver, 1)[1];
+  assert.ok(Math.hypot(tip.x - 100, tip.y - 5) <= 4 + 1e-9, 'a mitre is at most four times the depth');
+});
+
+test('a polygon draws its fill, then a mitred band per exposed edge, then its lines; an unexposed edge gets none', () => {
+  const skin = readPolygonSkin(asset('polygon-plain'));
+  const angled = [{ x: -60, y: 20 }, { x: 50, y: -40 }, { x: 65, y: -14 }, { x: -45, y: 46 }];
+  const all = recorder();
+  drawPolygon(all.g, angled, skin, role => ({ surface: 1, 'surface.outline': 2, highlight: 3 })[role]);
+  assert.deepEqual(all.calls.map(([m]) => m), ['fillStyle', 'fillPoints', 'fillStyle', 'fillPoints', 'fillPoints', 'fillPoints', 'fillPoints', 'lineStyle', 'strokePoints']);
+  const some = recorder();
+  drawPolygon(some.g, angled, skin, () => 0, [true, false, true, true]);
+  assert.equal(some.calls.filter(([m]) => m === 'fillPoints').length, 1 + 3, 'three edge bands');
+  assert.equal(some.calls.filter(([m]) => m === 'strokePoints').length, 3, 'lines per exposed edge');
+});
+
+test('a run skin reads gauge, rails, pattern tile, posts with spacing and named pieces', () => {
+  const plain = readRunSkin(asset('fence-plain')), depot = readRunSkin(asset('fence-depot'));
+  assert.equal(plain.thickness, 10); assert.equal(depot.thickness, 10);
+  assert.equal(plain.spacing, 80); assert.equal(depot.spacing, 60);
+  assert.equal(plain.pattern, null);
+  assert.deepEqual([depot.pattern.x, depot.pattern.w], [0, 6]);
+  assert.deepEqual([...plain.pieces.keys()], []);
+  assert.deepEqual([...depot.pieces.keys()], ['gate', 'broken']);
+  assert.deepEqual(depot.railOver.map(i => i.node.id), ['top-rail-line']);
+});
+
+test('the depot lot: the run claims its six solid stretches and their thickness; the shed is not claimed', () => {
+  const { map, outline } = depotLot();
+  const { claimed, thickness } = claimRunColliders(outline, map.obstacles);
+  assert.equal(thickness, 10);
+  assert.equal(claimed.size, 6);
+  assert.ok([...claimed].every(o => o.kind === 'ruin-wall'));
+  assert.ok(map.obstacles.filter(o => !claimed.has(o)).every(o => o.kind !== 'ruin-wall'), 'every fence collider is drawn by the run');
+});
+
+/** Where each kind of call lands, in path distance along the run, from a recorded run. */
+function drawnAlong(outline, cache) {
+  const legs = runLegs(outline.points), along = p => {
+    for (const leg of legs) {
+      const s = (p.x - leg.a.x) * leg.u.x + (p.y - leg.a.y) * leg.u.y, t = -(p.x - leg.a.x) * leg.u.y + (p.y - leg.a.y) * leg.u.x;
+      if (s >= -8 && s <= leg.length + 8 && Math.abs(t) < 12) return leg.from + s;
+    }
+    return null;
+  };
+  return cache.drawings.flatMap(calls => calls.filter((_, i) => i % 2 === 0).map((m, i) => [m, calls[2 * i + 1]]))
+    .filter(([m]) => m === 'fillPoints' || m === 'strokePoints').map(([, [points]]) => points.map(along).filter(d => d !== null));
+}
+
+for (const theme of ['plain', 'depot']) test(`the depot lot in the ${theme} skin: both openings stay clear of rails, and posts stand at the corners and the gap edges`, () => {
+  const { map, outline } = depotLot();
+  const skin = readRunSkin(asset(`fence-${theme}`));
+  const { thickness } = claimRunColliders(outline, map.obstacles);
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordRun(cache, outline, skin, () => 0xffffff, thickness);
+  assert.equal(cache.drawings.length, 4, 'one drawing per leg');
+  const spans = drawnAlong(outline, cache);
+  // Rail bands are the long shapes; none lies inside a gap.
+  for (const { at, span } of outline.gaps) {
+    const inside = spans.filter(ds => ds.length && Math.min(...ds) > at + 1 && Math.max(...ds) < at + span - 1 && Math.max(...ds) - Math.min(...ds) > 20);
+    const gate = theme === 'depot' && outline.pieces.some(p => p.at === at && p.name === 'gate');
+    assert.equal(inside.length, 0, `nothing long fills the gap at ${at}${gate ? ' except swung-open leaves' : ''}`);
+  }
+  // Posts at both edges of each gap and at each corner (400, 720, 1120 = 0).
+  const centres = spans.filter(ds => ds.length > 3 && Math.max(...ds) - Math.min(...ds) < 12).map(ds => (Math.min(...ds) + Math.max(...ds)) / 2);
+  for (const d of [0, 400, 720, 520, 600, 880, 960]) assert.ok(centres.some(c => Math.abs(c - d) < 1.5), `${theme}: a post at ${d}`);
+});
+
+test('two skins over one record: the depot skin dresses the gate and the broken stretch, the plain skin draws them plain', () => {
+  const { map, outline } = depotLot();
+  const { thickness } = claimRunColliders(outline, map.obstacles);
+  const count = theme => {
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordRun(cache, outline, readRunSkin(asset(`fence-${theme}`)), () => 0xffffff, thickness);
+    return { cache, spans: drawnAlong(outline, cache) };
+  };
+  const plain = count('plain'), depot = count('depot');
+  // Gate leaves reach about 28 units outward across the gap; the plain skin draws nothing there.
+  const leaves = cache => cache.drawings.flatMap(calls => calls.filter((c, i) => i % 2 === 1 && calls[i - 1] === 'fillPoints'))
+    .filter(([points]) => points.some(p => p.y > 520 + 20));
+  assert.ok(leaves(depot.cache).length >= 2, 'two gate leaves swing out of the south gap');
+  assert.equal(leaves(plain.cache).length, 0);
+  // The broken piece on the solid north stretch (160–240) clears the mesh under it but keeps the backing.
+  const meshIn = spans => spans.filter(ds => ds.length === 2 && Math.min(...ds) > 170 && Math.max(...ds) < 230).length;
+  assert.ok(meshIn(depot.spans) < 12, 'torn, not full mesh');
+});
+
+test('a run with no colliders draws at the skin\'s nominal thickness, and a skin without a piece leaves the gap plain', () => {
+  const outline = { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 200, y: 0 }], gaps: [{ at: 80, span: 40 }], pieces: [{ name: 'gate', at: 80, span: 40 }] };
+  const { claimed, thickness } = claimRunColliders(outline, []);
+  assert.equal(claimed.size, 0); assert.equal(thickness, null);
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordRun(cache, outline, readRunSkin(asset('fence-plain')), () => 0, thickness);
+  const fills = cache.drawings[0].filter((_, i, a) => i % 2 === 1 && a[i - 1] === 'fillPoints').map(([p]) => p);
+  const ys = fills.flatMap(p => p.map(q => q.y));
+  assert.ok(Math.max(...ys) <= 5.5 + 1e-9 && Math.min(...ys) >= -5.5 - 1e-9, 'within the nominal 10 plus the posts');
+  assert.ok(fills.every(p => !(Math.min(...p.map(q => q.x)) > 85 && Math.max(...p.map(q => q.x)) < 115)), 'the gap is plain');
+});

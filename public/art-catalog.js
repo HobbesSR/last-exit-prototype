@@ -23,18 +23,29 @@ export const ART_ASSETS = Object.freeze({
   'case-closed': { svg: '/assets/art/case-closed.svg', roles: ['case.body', 'case.edge', 'case.lid', 'case.latch'], lod: { outer: 'case.edge', inner: 'case.body' } },
   'case-starred-closed': { svg: '/assets/art/case-starred-closed.svg', roles: ['case.body', 'case.edge', 'case.lid', 'case.latch'], lod: { outer: 'case.latch', inner: 'case.body' } },
   'case-open': { svg: '/assets/art/case-open.svg', roles: ['case.body', 'case.edge', 'case.inner', 'case.lid'], lod: { outer: 'case.edge', inner: 'case.inner' } },
+  'polygon-plain': { svg: '/assets/art/polygon-plain.svg', roles: ['surface', 'surface.outline', 'highlight'], lod: { outer: 'surface.outline', inner: 'surface' } },
+  'fence-plain': { svg: '/assets/art/fence-plain.svg', roles: ['backing', 'material', 'material.edge', 'material.light'], lod: { outer: 'material.edge', inner: 'material' } },
+  'fence-depot': { svg: '/assets/art/fence-depot.svg', roles: ['backing', 'material', 'material.dark', 'material.light'], lod: { outer: 'material.light', inner: 'backing' } },
 });
 
 /**
- * Bindings, keyed by what the game draws. `fit` is `footprint` (the art at its authored size about the anchor)
- * or `body` (the art's `#footprint` fitted to the body's box). `shadow` is `{ scale }` about the anchor, or null.
+ * Bindings, keyed by what the game draws. `fit` is `footprint` (the art at its authored size about the anchor),
+ * `body` (the art's `#footprint` fitted to the body's box), `outline` (a polygon's own) or `path` (a run's). `shadow` is `{ scale }` about the anchor, or null.
  */
 export const ART_BINDINGS = Object.freeze({
   charger: { asset: 'charger-pad', drawer: 'point', plane: 'ground', fit: 'footprint', shadow: null },
   'container.closed': { asset: 'case-closed', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
   'container.starred-case.closed': { asset: 'case-starred-closed', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
   'container.open': { asset: 'case-open', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
+  // Generated convex obstacles (`points`), drawn from their own outline.
+  'polygon.plain': { asset: 'polygon-plain', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { scale: 1.10 } },
+  // Runs by theme (29.4 "Appearance names"); a theme without a skin draws `plain`.
+  'run.plain': { asset: 'fence-plain', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 } },
+  'run.depot': { asset: 'fence-depot', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 } },
 });
+
+/** The run binding for an outline's theme, falling back to `plain`. */
+export const runBinding = theme => ART_BINDINGS[`run.${theme}`] ?? ART_BINDINGS['run.plain'];
 
 /** The binding for a loot container's look: its variant's own, else the shared one for its state. */
 export function containerBinding(variant, opened) {

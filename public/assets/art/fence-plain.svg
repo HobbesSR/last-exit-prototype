@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -12 60 24" width="60" height="24">
+  <!-- Run skin `plain` (#1698 pilot): post and rail over a solid backing, since a run's colliders block sight.
+       A cross-section: x along the run, y across it, y = 0 on the run's line. -->
+  <rect id="gauge" x="0" y="-5" width="40" height="10" fill="none"/>
+  <g id="rail">
+    <rect id="backing" data-role="backing" x="0" y="-4" width="40" height="8" fill="#20262b"/>
+    <rect id="rail-north" data-role="material.light" x="0" y="-3.5" width="40" height="2.5" fill="#b89a74"/>
+    <rect id="rail-south" data-role="material.light" x="0" y="1" width="40" height="2.5" fill="#b89a74"/>
+  </g>
+  <g id="post" data-spacing="80">
+    <rect id="post-body" data-role="material" data-stroke-role="material.edge" x="-4" y="-5.5" width="8" height="11" rx="1.5" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1.5"/>
+  </g>
+</svg>

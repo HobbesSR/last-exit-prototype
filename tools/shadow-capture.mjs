@@ -7,17 +7,22 @@
 // The scene holds what the slice must show: isolated props on dark ground and on a bright sidewalk, a long
 // fence, an angled wall piece, a compound with doorways round a courtyard, a building whose declared roof has a
 // recess, a loot case beside a crate (a static/dynamic overlap), a ruin wall across the x = 512 tile seam and, for
-// #1698's Point pilot, a charger pad, with a close view (`pilot`) of the pad and the case.
+// #1698's pilots, a charger pad with a close view (`pilot`) of the pad and the case, and #1697's depot fenced lot in
+// both run skins (`lots`, with close views of its gate and of its broken stretch and breach).
 // Each pair is taken at play and distant zoom, with roofs covered and revealed, after the roof fades settle on a
 // stepped clock; each capture's roof alphas are recorded. `--alphas` repeats the candidate at other shadow alphas,
 // and `--variants walls` casts building shadows from the walls alone, for comparison with the eaves.
 // The working tree's client files must be committed, so both sides of every pair name a commit.
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { serveWithBrowser } from '../tests/helpers/browser.js';
 import { arena } from '../tests/helpers/arena.js';
 import { playerZoom } from '../shared/view.ts';
+import { compileAuthoredReference } from '../map/micro/authored-reference.ts';
+import { stampBuiltMap } from '../map/micro/adapter.ts';
+import { createGenerationContext } from '../shared/map/context.ts';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
@@ -102,8 +107,19 @@ function scene() {
   const roofs = [{ id: 'depot-roof', buildingId: 'depot', groupId: 'depot', bounds: { x: 900, y: 120, w: 320, h: 160 }, origin: { x: 900, y: 120 }, cellSize: 40, cells }];
   // The charger's ground pad (#1698 Point pilot), beside the loot case.
   const chargers = [{ id: 'charger-1', x: 640, y: 440 }];
-  const { map } = arena({ cols: 8, rows: 6, obstacles, buildings, roofs, chargers,
-    appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }] } });
+  // #1697's depot fenced lot twice below the rest, the same geometry in two run skins (#1698 Run pilot): its own
+  // `depot` theme on the left, `plain` on the right. Each is stamped from the fixture as a region would be.
+  const doc = JSON.parse(readFileSync(new URL('../tests/fixtures/authored-depot-fenced-lot.json', import.meta.url), 'utf8'));
+  const { result } = compileAuthoredReference(doc);
+  const outlines = [];
+  for (const [tag, theme, origin] of [['lot-depot', 'depot', { x: -180, y: 1000 }], ['lot-plain', 'plain', { x: 300, y: 1000 }]]) {
+    const context = createGenerationContext(1);
+    stampBuiltMap(context, { cellSize: doc.brief.cellSize, regions: [result], pairs: [] }, origin);
+    for (const o of context.map.obstacles) obstacles.push({ ...o, id: `${tag}-${o.id}`, ...(o.appearance ? { appearance: { ...o.appearance, theme } } : {}) });
+    for (const o of context.map.appearance.outlines) outlines.push({ ...o, id: `${tag}-${o.id}`, theme });
+  }
+  const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, chargers,
+    appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }], outlines } });
   const players = [{ id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 }];
   const bodies = [
     { id: 'body-self', kind: 'actor', actorId: 'self', x: 1040, y: 1000, angle: 0, generation: 1, shape: { kind: 'circle', radius: 12 } },
@@ -120,6 +136,9 @@ const VIEWS = [
   { id: 'declared-covered', camera: { x: 1060, y: 240, zoom: PLAY }, fog: true },
   { id: 'declared-revealed', camera: { x: 1060, y: 240, zoom: PLAY } },
   { id: 'pilot', camera: { x: 690, y: 400, zoom: PLAY * 2 } },
+  { id: 'lots', camera: { x: 540, y: 1360, zoom: PLAY } },
+  { id: 'lot-gate', camera: { x: 300, y: 1500, zoom: PLAY * 2 } },
+  { id: 'lot-broken', camera: { x: 400, y: 1300, zoom: PLAY * 2 } },
   { id: 'distant', camera: { x: 768, y: 576, zoom: 0.62 } },
 ];
 
