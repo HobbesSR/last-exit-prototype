@@ -1,7 +1,7 @@
 {
   "ref": "forgejo/main",
   "refCommit": "08fefc2a95ab1aa612f124fa44fc2fe796df5aea",
-  "headCommit": "7d0e7d05181ec9ddf72adbd6dc5c3cfc1f7779ca",
+  "headCommit": "56a864f0a427419e8f9ab9bf5edbd610b897aaf2",
   "dirtyWorkingTree": false,
   "servedFromRef": [
     "/appearance.js",
@@ -11,7 +11,8 @@
     "/ground-shadow.js",
     "/run-drawer.js",
     "/static-drawing.js",
-    "/shared/appearance-names.ts"
+    "/shared/appearance-names.ts",
+    "/shared/types.ts"
   ],
   "viewport": {
     "width": 1200,
@@ -91,6 +92,14 @@
       "camera": {
         "x": 500,
         "y": 1765,
+        "zoom": 2.24
+      }
+    },
+    {
+      "id": "run-unclaimed-ruin",
+      "camera": {
+        "x": 500,
+        "y": 380,
         "zoom": 2.24
       }
     }
@@ -250,6 +259,24 @@
       }
     },
     "run-families-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-unclaimed-ruin-signature-before.png": {
       "roof:depot-roof": {
         "alpha": 0,
         "visible": false
@@ -429,6 +456,24 @@
         "visible": false
       }
     },
+    "run-unclaimed-ruin-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
     "run-depot-signature-after.png": {
       "roof:depot-roof": {
         "alpha": 0,
@@ -591,6 +636,24 @@
         "visible": false
       }
     },
+    "run-unclaimed-ruin-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
     "run-depot-prototype-after.png": {
       "roof:depot-roof": {
         "alpha": 0,
@@ -736,6 +799,24 @@
       }
     },
     "run-families-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "run-unclaimed-ruin-prototype-after.png": {
       "roof:depot-roof": {
         "alpha": 0,
         "visible": false
