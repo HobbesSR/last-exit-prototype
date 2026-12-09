@@ -1,3 +1,4 @@
+import { hypot } from './math.ts';
 import { outline as shapeOutline, shapeOf, type Bounded } from './shape.ts';
 import type { OutlineAppearance, OutlineGap, Vec2 } from './types.ts';
 
@@ -15,7 +16,7 @@ export function runLegs(points: readonly Vec2[]) {
   const legs = [];
   let d = 0;
   for (let i = 0; i + 1 < points.length; i++) {
-    const a = points[i], b = points[i + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
+    const a = points[i], b = points[i + 1], len = hypot(b.x - a.x, b.y - a.y);
     if (len < 1e-9) continue;
     legs.push({ a, b, u: { x: (b.x - a.x) / len, y: (b.y - a.y) / len }, from: d, length: len });
     d += len;
@@ -34,9 +35,9 @@ function rectangle(o: RunObstacle) {
   if (points.length !== 4) return null;
   const [a, b, c, d] = points;
   const u = subtractPoint(b, a), v = subtractPoint(d, a);
-  const w = Math.hypot(u.x, u.y), h = Math.hypot(v.x, v.y);
+  const w = hypot(u.x, u.y), h = hypot(v.x, v.y);
   if (!(w > 0 && h > 0) || Math.abs(dot(u, v)) > 1e-5 * w * h ||
-      Math.hypot(c.x - a.x - u.x - v.x, c.y - a.y - u.y - v.y) > 1e-5 * Math.max(w, h)) return null;
+      hypot(c.x - a.x - u.x - v.x, c.y - a.y - u.y - v.y) > 1e-5 * Math.max(w, h)) return null;
   return { points, w, h, u: { x: u.x / w, y: u.y / w }, v: { x: v.x / h, y: v.y / h } };
 }
 
@@ -129,7 +130,7 @@ export function runPlan(outline: RunOutline) {
   if (!legs.length) return null;
   const total = legs.at(-1)!.from + legs.at(-1)!.length;
   const gaps = outline.gaps ?? [];
-  const closedLoop = Math.hypot(outline.points[0].x - outline.points.at(-1)!.x, outline.points[0].y - outline.points.at(-1)!.y) < 1e-6;
+  const closedLoop = hypot(outline.points[0].x - outline.points.at(-1)!.x, outline.points[0].y - outline.points.at(-1)!.y) < 1e-6;
   const wrap = (d: number) => closedLoop ? ((d % total) + total) % total : d;
   const solidAt = (d: number) => { const w = wrap(d); return w >= -1e-6 && w <= total + 1e-6 && !gaps.some(g => w >= g.at - 1e-6 && w < g.at + g.span - 1e-6); };
   let stretches = subtractRunIntervals(0, total, gaps);
