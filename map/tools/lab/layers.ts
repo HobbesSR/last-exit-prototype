@@ -13,6 +13,8 @@ import type { RouteMeasure } from "../routes.ts";
 import { openChainEntry } from "./chain-author.ts";
 import { download } from "./download.ts";
 import { PARTS, PART_FILL } from "./parts.ts";
+import { STAND_IN_COLOURS, drawStandIns, outlineNameIssues, outlineRecords } from "../standins.ts";
+import { isAppearanceName } from "../../../shared/appearance-names.ts";
 import { CONTAINER_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
 import type { Part } from "./parts.ts";
 type Context = CanvasRenderingContext2D;
@@ -523,6 +525,35 @@ export function createLayers(state: LayerContext): Layer[] {
     partLayer("pipes", "Pipe runs", "pipe run"),
     partLayer("doors", "Doors", "door, closed"),
     { ...partLayer("roofs", "Roofs", "roof"), on: false, opacity: 0.6 },
+    {
+      // The micro lab's stand-in drawing (#1705, #1695 E4): outline records as paths with direction,
+      // joints, gaps and named-piece anchors, unknown names flagged. Only authored content carries
+      // outline records, so on a generated map the layer draws nothing.
+      id: "standins", pass: "marks", label: "Stand-ins: runs, openings and pieces", stage: "built", on: true, opacity: 1,
+      legend: () => [["outline, direction and joints", STAND_IN_COLOURS.path], ["opening (gap)", STAND_IN_COLOURS.gap],
+        ["named piece", STAND_IN_COLOURS.piece], ["unknown name", STAND_IN_COLOURS.warn]],
+      paint: (g, v, px) => {
+        const { cellSize } = v.built;
+        g.save();
+        g.scale(1 / cellSize, 1 / cellSize);
+        state.drawnTraces.standins = drawStandIns(g, v.built.regions.flatMap((region) => region.elements), px * cellSize);
+        g.restore();
+      },
+      inspect: (_, { built }) => {
+        if (!built) return [];
+        const records = outlineRecords(built.elements);
+        if (!records.length) return [];
+        const pieces = records.flatMap(({ outline }) => outline.pieces ?? []);
+        const unknown = [
+          ...records.flatMap(({ outline }) => outlineNameIssues(outline)),
+          ...pieces.filter((piece) => !isAppearanceName("piece", piece.name)).map((piece) => `piece ${piece.name}`),
+        ];
+        return [
+          `Stand-ins: ${records.length} outline${records.length === 1 ? "" : "s"}, ${records.reduce((n, { outline }) => n + (outline.gaps?.length ?? 0), 0)} gaps, ${pieces.length} pieces`,
+          ...(unknown.length ? [`Unknown names: ${unknown.join("; ")}`] : []),
+        ];
+      },
+    },
     {
       id: "loot", pass: "marks", label: "Loot", stage: "built", on: false, opacity: 1,
       legend: () => [["loot / naked point", NAKED_LOOT], ["gun case", CONTAINER_COLOURS["gun-case"]], ["starred case", CONTAINER_COLOURS["starred-case"]], ["ammo canister", CONTAINER_COLOURS["ammo-canister"]]],

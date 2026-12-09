@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compileAuthoredReference } from '../map/micro/authored-reference.ts';
-import { drawStandIns, outlineRecords, solidStretches } from '../public/region-editor-standins.js';
+import { drawStandIns, outlineRecords, solidStretches } from '../map/tools/standins.ts';
 
 // Review 1471 on #1709: the stand-in wall line stops at each opening; only the gap's dashes and caps
 // cross it. A recording context keeps every stroked path with its style, so the test reads what was drawn.
@@ -54,7 +54,7 @@ test('the depot lot stand-in leaves its gate and breach clear of the wall line a
   const doc = JSON.parse(readFileSync(new URL('./fixtures/authored-depot-fenced-lot.json', import.meta.url), 'utf8'));
   const { result } = compileAuthoredReference(doc);
   const { ctx, strokes } = recordingContext();
-  const drawn = drawStandIns(ctx, p => p, result.elements);
+  const drawn = drawStandIns(ctx, result.elements, 1);
   assert.equal(drawn.walls, 4, 'three stretches of the fence (a run that returns to its start), one for the shed');
 
   const fence = outlineRecords(result.elements).map(record => record.outline).find(outline => outline.gaps?.length);

@@ -22,6 +22,9 @@ export type ElementPart =
   /** Ground the element claims beyond its own geometry, which region placement keeps clear (`map/micro/canvas.ts`). Stamping emits nothing for it. */
   | { part: 'reserve'; x: World; y: World; w: World; h: World };
 
+/** A roof cell's side in world units when an `ElementRoof` names no `cellSize`. */
+export const ROOF_CELL_SIZE = 40;
+
 export interface ElementRoof {
   /** Unique within the template; stamping prefixes it with the placement, so reuse never collides. */
   id?: string | undefined;
@@ -133,7 +136,7 @@ export function placeElement(context: BaseGenerationContext, template: ElementTe
       const roofId = owner && template.roofs.length === 1 ? owner.buildingId : `${scope}.${r.id ?? i + 1}`;
       const groupId = r.groupId === undefined ? roofId
         : `${r.groupScope === 'region' ? placement.nodeId : scope}/${r.groupId}`;
-      const cellSize = r.cellSize ?? 40;
+      const cellSize = r.cellSize ?? ROOF_CELL_SIZE;
       const roofOrigin = { x: x + (r.origin?.x ?? 0), y: y + (r.origin?.y ?? 0) };
       const bounds = r.bounds
         ? { x: x + r.bounds.x, y: y + r.bounds.y, w: r.bounds.w, h: r.bounds.h }

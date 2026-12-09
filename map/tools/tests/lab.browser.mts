@@ -12,6 +12,7 @@ import { libraryFingerprint } from "../../macro/src/coding.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
 import { planBlock } from "../../micro/strategies/block.ts";
 import { buildRegion } from "../../micro/region-types.ts";
+import { compileAuthoredReference } from "../../micro/authored-reference.ts";
 import { chainMapToBson, chainMapToJson } from "../../macro/src/chain/saving.ts";
 import { mapViews } from "../../macro/src/chain/map.ts";
 import { GAME_ENGINES } from "../../engines.ts";
@@ -180,12 +181,12 @@ try {
   // The layers are in chain order, with today's defaults on.
   const FIELDS = ["declared", "resolved", "regions", "proof", "zones", "bonus", "regionType"];
   assert.deepEqual(first.layers.map((layer: any) => layer.id),
-    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "notablePoints", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "loot", "sites", "routes", "defects", "defectSites"]);
+    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "notablePoints", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "standins", "loot", "sites", "routes", "defects", "defectSites"]);
   assert.deepEqual(first.layers.filter((layer: any) => layer.on).map((layer: any) => layer.id),
-    ["regions", "portals", "lots", "allocation", "openings", "walls", "ruins", "cover", "windows", "pipes", "doors", "sites", "routes", "defects", "defectSites"]);
+    ["regions", "portals", "lots", "allocation", "openings", "walls", "ruins", "cover", "windows", "pipes", "doors", "standins", "sites", "routes", "defects", "defectSites"]);
   const ALL = first.layers.map((layer: any) => layer.id) as string[];
   assert.deepEqual(first.layers.filter((layer: any) => layer.pass === "marks").map((layer: any) => layer.id),
-    ["layout", "portals", "internalGuaranteed", "briefs", "notablePoints", "lots", "spans", "openings", "graph", "loot", "sites", "routes", "defectSites"], "each layer draws in one pass, the rest with the areas");
+    ["layout", "portals", "internalGuaranteed", "briefs", "notablePoints", "lots", "spans", "openings", "graph", "standins", "loot", "sites", "routes", "defectSites"], "each layer draws in one pass, the rest with the areas");
   const layer = (id: string) => page.locator(`#layer-${id}`);
   const opacity = (id: string, percent: number) => page.locator(`#layer-${id}-opacity`).fill(String(percent));
   // Every cell field alone, as the old exclusive field select showed it.
@@ -353,6 +354,34 @@ try {
   assert.ok(Object.values(pipeShown.parts as Record<string, number>).every(n => n > 0), "all built part kinds have browser coverage");
   for (const id of ALL) await layer(id).setChecked(id === "pipes");
   assert.ok(await alpha() > 0, "the pipe layer paints the fixture collider");
+  for (const id of ALL) await layer(id).setChecked(first.layers.find((l: any) => l.id === id).on);
+
+  // Stand-ins (#1705): the #1697 proof region's fence run, as an outline record in a stored
+  // result, with an unknown piece and material added. The layer draws its marks and flags both
+  // names; the inspector names them. Only the appearance is carried, so no part count moves.
+  const depot = compileAuthoredReference(JSON.parse(await readFile(new URL("../../../tests/fixtures/authored-depot-fenced-lot.json", import.meta.url), "utf8"))).result;
+  const fence = depot.elements.find(element => element.label === "lot-fence")!;
+  const fenceOutline = structuredClone(fence.template.appearance!.outlines![0]!);
+  Object.assign(fenceOutline, { material: "glowOrange", pieces: [...(fenceOutline.pieces ?? []), { name: "mystery", at: 20 }] });
+  const standInFixture = structuredClone(reference);
+  const standInOwner = standInFixture.results.find(region => region.brief.fillCells?.length)!;
+  const standInCell = standInOwner.brief.fillCells![0]!;
+  standInOwner.elements.push({ label: "lot-fence", x: standInCell.x * standInFixture.cellSize, y: standInCell.y * standInFixture.cellSize,
+    template: { w: fence.template.w, h: fence.template.h, parts: [], appearance: { outlines: [fenceOutline] } } });
+  await page.locator("#load").setInputFiles({ name: "stand-ins.json", mimeType: "application/json",
+    buffer: Buffer.from(chainMapToJson(standInFixture)) });
+  const standInShown = await shown("last-exit-001");
+  assert.deepEqual(standInShown.parts, expectedParts, "an outline record adds no parts");
+  await page.waitForFunction(() => (window as any).mapLab.snapshot().standIns?.outlines === 1);
+  const standIns = (await snapshot()).standIns;
+  // Arrows depend on zoom (a leg under 14 screen pixels gets none), so they are not counted.
+  assert.deepEqual({ ...standIns, arrows: undefined, anchors: undefined }, { outlines: 1, walls: 3, arrows: undefined, joints: 5, gaps: 2, pieces: 5, flagged: 2, anchors: undefined });
+  assert.deepEqual(standIns.anchors.filter((a: any) => !a.known).map((a: any) => a.name), ["mystery"]);
+  for (const id of ALL) await layer(id).setChecked(id === "standins");
+  assert.ok(await alpha() > 0, "the stand-ins layer paints the outline record");
+  await page.evaluate(([x, y]: number[]) => (window as any).mapLab.select(x, y), [standInCell.x, standInCell.y]);
+  assert.match((await snapshot()).inspector, /Stand-ins: 1 outline, 2 gaps, 5 pieces\nUnknown names: lot-fence\.material: unknown colour name "glowOrange"; piece mystery/);
+  await page.evaluate(() => (window as any).mapLab.select(-100, -100));
   for (const id of ALL) await layer(id).setChecked(first.layers.find((l: any) => l.id === id).on);
   await generateIn("lab-small");
   // A save from an old wire version is refused by name, and the shown map stays.
