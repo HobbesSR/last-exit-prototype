@@ -17,6 +17,8 @@ jobs:
       image: node:24.15.0-bookworm
     timeout-minutes: 30
     steps:
+      - name: Record verify start time
+        run: printf 'VERIFY_STARTED_AT=%s\n' "$(date +%s)" >> "$GITHUB_ENV"
       - uses: https://data.forgejo.org/actions/checkout@v4
       # package.json pins npm 12, which the Node image does not bundle.
       - run: npm install -g npm@12.0.2
@@ -45,6 +47,10 @@ jobs:
           # Four test files and their room workers share the container. Size each V8 heap
           # for that concurrency instead of letting each process size it for the whole container.
           NODE_OPTIONS: --max-old-space-size=384 --max-semi-space-size=8
+          # Name any file stuck past 90 s, and kill a hung test file at 5 min so the suite
+          # reports it and finishes instead of stalling to the job's 30 min deadline (#1454, #1634).
+          BRIEF_STALL_MS: '90000'
+          BRIEF_FILE_TIMEOUT_MS: '300000'
         run: |
           report_unit_memory() {
             if [ -r /sys/fs/cgroup/memory.events ] && [ -r /sys/fs/cgroup/memory.peak ]; then
@@ -83,7 +89,22 @@ jobs:
           if [ -r /sys/fs/cgroup/memory.stat ]; then
             awk '$1 == "file" { print "File cache after releasing setup pages (bytes): " $2 }' /sys/fs/cgroup/memory.stat
           fi
-          npm run brief -- test
+          # Budget fast tests to end 3 minutes before verify's 30-minute limit so the EXIT trap
+          # and final memory report step always run, even after a cold setup.
+          deadline=$(( ${VERIFY_STARTED_AT:-$(date +%s)} + 27 * 60 ))
+          remaining=$(( deadline - $(date +%s) ))
+          if [ "$remaining" -lt 1 ]; then
+            printf '\nFast test budget exhausted before test start (less than 3m left in verify)\n' >&2
+            exit 124
+          fi
+          set +e
+          timeout --kill-after=30s "${remaining}s" npm run brief -- test
+          status=$?
+          set -e
+          if [ "$status" = 124 ] || [ "$status" = 137 ]; then
+            printf '\nFast test step hit %ss wall-clock budget\n' "$remaining" >&2
+          fi
+          exit "$status"
       - run: npm run test:mapgen
       - name: Report verify container memory
         if: always()
