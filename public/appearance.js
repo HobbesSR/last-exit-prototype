@@ -568,6 +568,7 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
     wallLine,
     hedgeEdge,
     ruinEdge,
+    pipeEdge: ink.pipeEdge,
     trunkTop,
     focalRim,
     lightSample: light,

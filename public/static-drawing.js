@@ -6,11 +6,12 @@ import { mix, groundShadowAlpha } from './palette.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_PASSES } from './tile-cache.js';
 import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
-import { ART_BINDINGS, runBinding } from './art-catalog.js';
+import { ART_BINDINGS, runAccent, runBinding } from './art-catalog.js';
 import { recordPoint } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { polygonExposure } from './polygon-exposure.js';
-import { readRunSkin, claimRunColliders, recordRun } from './run-drawer.js';
+import { claimRunColliders, obstacleRun } from '../shared/run-geometry.ts';
+import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
 
@@ -29,7 +30,7 @@ function polygonSkinFor(entry, binding) {
 // The map's static drawing: terrain, structures, fixtures, canopies and roofs, drawn once per map or
 // restyle into recorders that a tile cache bakes (tile-cache.js). Nothing here runs per frame.
 
-const obstacleFill = (o, ink) => o.kind === 'fence' ? ink.fence : ink.crates[o.color || 0];
+const obstacleFill = (o, ink) => ink.crates[o.color || 0];
 const boxOutline = box => outline({ ...box, kind: 'rect' });
 const skinFor = (art, binding) => polygonSkinFor(art.get(binding.asset), binding);
 const groundSkin = (art, id) => skinFor(art, ART_BINDINGS[id]);
@@ -41,6 +42,21 @@ const rectSide = ['N', 'E', 'S', 'W'];
 function recordPolygon(record, points, skin, color, exposed, options) {
   const b = polygonBounds(points, skin, options);
   drawPolygon(record(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1), points, skin, color, exposed, options);
+}
+
+const reportedPieces = new WeakMap();
+
+function recordRunArt(record, art, { outline, binding, thickness, kind = outline.runKind }, ink, resolved, materialFallback) {
+  const entry = art.get(binding.asset), skin = skinOf(entry, readRunSkin);
+  let reported = reportedPieces.get(skin);
+  if (!reported) reportedPieces.set(skin, reported = new Set());
+  for (const name of missingRunPieces(outline, skin)) if (!reported.has(name)) {
+    reported.add(name);
+    console.warn(`${skin.file}: missing Run piece "${name}"; drawing the default stretch or gap.`);
+  }
+  const surface = resolved && { fill: resolved.fill, outline: resolved.outline, accent: resolved[runAccent(kind)] };
+  const role = name => resolveArtRole(name, { ink, material: outline.material, materialFallback, surface });
+  recordRun({ record }, outline, skin, role, thickness, resolveParams(entry, binding));
 }
 
 /**
@@ -106,35 +122,54 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   // Door and window markings lie on the ground too, reaching past the roof's overhang (56.2).
   for (const d of map.decals || []) drawDecal(cache.recordGround(d.x - 2, d.y - 2, d.x + d.w + 2, d.y + d.h + 2), d);
   const roofMembers = roofGroups(map);
-  // Runs (#1698; 29.4.1 "SVG art"): each open outline record is drawn by its theme's skin. Its own colliders are
-  // drawn by the run, not one by one, and cast at the run binding's scale.
-  const runs = [], shadowScale = new Map();
+  // Authored runs replace their own collider art. Colliders still cast separately about their own centres.
+  const runs = [], shadows = new Map(), runDrawn = new Set(), colliderRuns = new Map();
   for (const outline of map.appearance?.outlines ?? []) if (!outline.closed) {
-    const binding = runBinding(outline.theme), { claimed, thickness } = claimRunColliders(outline, map.obstacles);
-    for (const o of claimed) shadowScale.set(o, binding.shadow?.scale);
-    runs.push({ outline, binding, claimed, thickness });
+    const binding = runBinding(outline.runKind, outline.theme);
+    const { claimed, thickness } = claimRunColliders(outline, map.obstacles);
+    for (const o of claimed) {
+      runDrawn.add(o);
+      shadows.set(o, { scale: binding.shadow.scale, footprint: true });
+    }
+    runs.push({ outline, binding, thickness, sample: [...claimed][0] });
   }
-  const runDrawn = new Set(runs.flatMap(r => [...r.claimed]));
   const polygons = new Map();
   const joined = [];
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
+    const run = obstacleRun(o);
+    if (run) {
+      const binding = runBinding(run.kind, o.appearance?.theme);
+      colliderRuns.set(o, { ...run, binding });
+      shadows.set(o, { scale: binding.shadow.scale, footprint: true });
+      continue;
+    }
     const binding = obstaclePolygonBinding(o);
     if (binding) {
       const polygon = { key: o, points: outline(shapeOf(o)), binding };
       polygons.set(o, polygon);
-      shadowScale.set(o, binding.shadow.scale);
+      shadows.set(o, binding.shadow);
       joined.push(polygon);
     } else if (o.kind === 'window') joined.push({ key: o, points: outline(shapeOf(o)) });
   }
   const obstacleEdges = polygonExposure(joined);
-  recordGroundShadows(cache, map, ink, groundShadowAlpha(palette), buildingsById, roofMembers, shadowScale);
-  for (const { outline, binding, thickness } of runs) {
-    const entry = art.get(binding.asset);
-    recordRun(cache, outline, skinOf(entry, readRunSkin), role => resolveArtRole(role, { ink, material: outline.material }), thickness, resolveParams(entry, binding));
+  recordGroundShadows(cache, map, ink, groundShadowAlpha(palette), buildingsById, roofMembers, shadows);
+  for (const run of runs) {
+    const { binding, sample } = run;
+    const resolved = sample && resolveObstacleAppearance(sample, map.appearance, artOpts);
+    recordRunArt(binding.plane === 'ground' ? ground : objects, art, run, ink, resolved);
   }
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
+    const run = colliderRuns.get(o);
+    if (run) {
+      const resolved = resolveObstacleAppearance(o, map.appearance, artOpts);
+      recordRunArt(objects, art, run, ink, resolved, resolved.fill);
+      if (resolved.focalRim && !o.points?.length) {
+        drawFocalRim(objects(o.x - 2, o.y - 2, o.x + o.w + 2, o.y + o.h + 2), o, resolved.focalRim);
+      }
+      continue;
+    }
     const polygon = polygons.get(o);
     if (polygon) {
       const resolved = obstacleAppearance(o, map.appearance, artOpts);
@@ -227,7 +262,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
  * tile cache draws them opaque and applies the palette's shadow alpha once per tile, so overlaps don't stack.
  * Each shadow's record box is its own scaled bound, so a tile it reaches draws it (A7).
  */
-function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers, shadowScale = new Map()) {
+function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers, shadows) {
   cache.shadowAlpha = alpha;
   const shadowBox = (b, pass) => cache.recordShadow(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, pass);
   // What each building shows from outside: its declared roofs' eaves cell by cell, so a recess keeps its gap, or
@@ -249,7 +284,8 @@ function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers,
     shadowBox(building, SHADOW_PASSES.floor).fillStyle(0xffffff).fillRect(building.x, building.y, building.w, building.h);
   }
   for (const o of map.obstacles) {
-    const shadow = obstacleShadow(o, buildingsById, shadowScale.get(o));
+    const layer = shadows.get(o);
+    const shadow = obstacleShadow(o, buildingsById, layer?.scale, layer?.footprint);
     if (shadow) fillShadow(shadowBox(shadow.bounds, SHADOW_PASSES.object), shadow, ink.groundShadow);
   }
 }
@@ -358,6 +394,21 @@ function obstacleAppearance(o, mapAppearance, artOpts) {
   return styled ? resolveObstacleAppearance(o, mapAppearance, artOpts) : null;
 }
 
+function drawFocalRim(g, o, focalRim) {
+  if (!focalRim) return;
+  g.lineStyle(3, focalRim.color, focalRim.alpha);
+  if (o.r) {
+    const angles = { N: [Math.PI * 1.25, Math.PI * 1.75], S: [Math.PI * 0.25, Math.PI * 0.75], W: [Math.PI * 0.75, Math.PI * 1.25], E: [-Math.PI * 0.25, Math.PI * 0.25] };
+    const [start, end] = angles[focalRim.side || 'N'] || angles.N;
+    g.beginPath(); g.arc(o.x, o.y, o.r, start, end); g.strokePath();
+    return;
+  }
+  if (focalRim.side === 'N') g.lineBetween(o.x + 2, o.y + 1, o.x + o.w - 2, o.y + 1);
+  else if (focalRim.side === 'S') g.lineBetween(o.x + 2, o.y + o.h - 1, o.x + o.w - 2, o.y + o.h - 1);
+  else if (focalRim.side === 'W') g.lineBetween(o.x + 1, o.y + 2, o.x + 1, o.y + o.h - 2);
+  else if (focalRim.side === 'E') g.lineBetween(o.x + o.w - 1, o.y + 2, o.x + o.w - 1, o.y + o.h - 2);
+}
+
 export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   if (obstaclePolygonBinding(o)) throw new Error('Draw polygon obstacles with the Polygon drawer');
   const resolved = obstacleAppearance(o, mapAppearance, artOpts);
@@ -380,42 +431,13 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
     }
     return;
   }
-  const drawFocalRim = () => {
-    if (!resolved?.focalRim) return;
-    g.lineStyle(3, resolved.focalRim.color, resolved.focalRim.alpha);
-    if (o.r) {
-      const angles = { N: [Math.PI * 1.25, Math.PI * 1.75], S: [Math.PI * 0.25, Math.PI * 0.75], W: [Math.PI * 0.75, Math.PI * 1.25], E: [-Math.PI * 0.25, Math.PI * 0.25] };
-      const [start, end] = angles[resolved.focalRim.side || 'N'] || angles.N;
-      g.beginPath(); g.arc(o.x, o.y, o.r, start, end); g.strokePath();
-      return;
-    }
-    if (resolved.focalRim.side === 'N') g.lineBetween(o.x + 2, o.y + 1, o.x + o.w - 2, o.y + 1);
-    else if (resolved.focalRim.side === 'S') g.lineBetween(o.x + 2, o.y + o.h - 1, o.x + o.w - 2, o.y + o.h - 1);
-    else if (resolved.focalRim.side === 'W') g.lineBetween(o.x + 1, o.y + 2, o.x + 1, o.y + o.h - 2);
-    else if (resolved.focalRim.side === 'E') g.lineBetween(o.x + o.w - 1, o.y + 2, o.x + o.w - 1, o.y + o.h - 2);
-  };
-  if (o.kind === 'pipe') {
-    const pipeFill = resolved ? resolved.fill : ink.pipe;
-    g.fillStyle(pipeFill); g.fillRect(o.x, o.y, o.w, o.h);
-    g.lineStyle(2, ink.pipeEdge, 0.6); o.w > o.h ? g.lineBetween(o.x, o.y + 2, o.x + o.w, o.y + 2) : g.lineBetween(o.x + 2, o.y, o.x + 2, o.y + o.h);
-    drawFocalRim();
-    return;
-  }
-  if (o.kind === 'hedge') {
-    const hedgeFill = resolved ? resolved.fill : ink.hedge;
-    const hedgeEdge = resolved ? (resolved.hedgeEdge ?? ink.hedgeEdge) : ink.hedgeEdge;
-    g.fillStyle(hedgeFill); g.fillRect(o.x, o.y, o.w, o.h);
-    g.lineStyle(2, hedgeEdge, 0.7); g.strokeRect(o.x, o.y, o.w, o.h);
-    drawFocalRim();
-    return;
-  }
   if (o.r) {
     if (o.kind === 'tree') {
       const trunkFill = resolved ? resolved.fill : ink.trunk;
       const trunkTop = resolved ? (resolved.trunkTop ?? mix(trunkFill, 0xffffff, 0.25)) : ink.trunkTop;
       g.fillStyle(trunkFill); g.fillCircle(o.x, o.y, o.r);
       g.fillStyle(trunkTop); g.fillCircle(o.x - o.r * 0.18, o.y - o.r * 0.2, o.r * 0.54);
-      drawFocalRim();
+      drawFocalRim(g, o, resolved?.focalRim);
     } else {
       const rockFill = resolved ? resolved.fill : ink.rock;
       g.fillStyle(rockFill); g.fillCircle(o.x, o.y, o.r);
@@ -429,13 +451,9 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   g.fillStyle(outlineColor); g.fillRoundedRect(o.x - 2, o.y - 2, o.w + 4, o.h + 4, 6);
   g.fillStyle(fill); g.fillRoundedRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2, 4);
   g.lineStyle(3, 0xffffff, 0.22); g.lineBetween(o.x + 7, o.y + 7, o.x + o.w - 7, o.y + 7);
-  if (o.kind === 'fence') {
-    for (let y = o.y + 12; y < o.y + o.h - 6; y += 23) { g.lineStyle(2, ink.fenceLine); g.lineBetween(o.x + 3, y, o.x + o.w - 3, y); }
-    drawFocalRim();
-  } else {
-    g.lineStyle(2, ink.crateLine, 0.3); for (let x = o.x + 13; x < o.x + o.w - 5; x += 16) g.lineBetween(x, o.y + 11, x, o.y + o.h - 7);
-    drawFocalRim();
-  }
+  g.lineStyle(2, ink.crateLine, 0.3);
+  for (let x = o.x + 13; x < o.x + o.w - 5; x += 16) g.lineBetween(x, o.y + 11, x, o.y + o.h - 7);
+  drawFocalRim(g, o, resolved?.focalRim);
 }
 
 /** A door or window marking on the ground outside a building wall. */

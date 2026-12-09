@@ -96,6 +96,9 @@ const EXPECT = {
   'trap-turret-base/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
   'trap-turret-barrel/move-shine': (art, src) => assert.ok(near(boundsOf(part(art, 'shine')).x, boundsOf(part(src, 'shine')).x + 1)),
   'sensor-node/grow-core': (art, src) => assert.ok(near(boundsOf(part(art, 'core')).w, boundsOf(part(src, 'core')).w * 1.25, 0.02)),
+  ...Object.fromEntries(['run-pipe', 'run-hedge', 'run-ruin', 'run-trim'].map(id => [
+    id + '/thicker-gauge', (art, src) => assert.ok(near(readRunSkin(art).thickness, readRunSkin(src).thickness * 1.2, 0.01), 'the gauge scaled 1.2'),
+  ])),
 };
 
 for (const { asset, edit } of manifest.edits) for (const kind of ['inkscape', 'plain']) test(`${manifest.inkscape}: ${asset} after "${edit}", saved as ${kind} SVG`, () => {

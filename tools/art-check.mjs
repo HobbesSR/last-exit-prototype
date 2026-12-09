@@ -4,7 +4,8 @@
 //
 // It lists the compiler's errors, any painted shape without a role and any role the resolver does not know (a
 // misspelling, drawn in the fallback colour), then each schema it recognises: Point
-// (#footprint), Polygon (#fill and #edge) or Run (#gauge). With --against it prints the source's reading beside it.
+// (#footprint), Polygon (#fill and #edge) or Run (#gauge). With --against it prints the source's reading beside it
+// and flags any named Run pictures the replacement no longer supplies.
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 
@@ -14,7 +15,7 @@ const { compileSvgArt, part, boundsOf, nodesOf, unroledShapes, rolesOf } = await
 const { artRoleKnown } = await import('../public/appearance.js');
 const { themeColors, THEMES } = await import('../public/palette.js');
 const { readPolygonSkin } = await import('../public/polygon-drawer.js');
-const { readRunSkin } = await import('../public/run-drawer.js');
+const { missingRunPieces, readRunSkin } = await import('../public/run-drawer.js');
 const { DRAWER_PARAMS } = await import('../public/art-params.js');
 
 const args = process.argv.slice(2);
@@ -23,7 +24,7 @@ const file = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--again
 if (!file) { console.error('usage: node tools/art-check.mjs <file.svg> [--against <source.svg>]'); process.exit(2); }
 
 const round = v => typeof v === 'number' ? +v.toFixed(3) : v;
-function reading(path) {
+function reading(path, requiredPieces = []) {
   const { art, errors } = compileSvgArt(readFileSync(path, 'utf8'), path);
   // A role the resolver does not know in some theme would draw in the fallback colour there: a misspelling.
   const unknown = art ? [...rolesOf(art.root)].filter(role => Object.keys(THEMES).some(theme => !artRoleKnown(role, themeColors(theme)))) : [];
@@ -37,6 +38,7 @@ function reading(path) {
   }
   if (part(art, 'gauge')) {
     const skin = readRunSkin(art);
+    out.missingPieces = missingRunPieces({ pieces: requiredPieces.map(({ name, span }) => ({ name, span })) }, skin);
     out.run = { thickness: round(skin.thickness), rails: skin.rail.length, railsOver: skin.railOver.length,
       pattern: skin.pattern && { x: round(skin.pattern.x), width: round(skin.pattern.w), shapes: skin.pattern.items.length },
       patternOver: skin.patternOver && { x: round(skin.patternOver.x), width: round(skin.patternOver.w), shapes: skin.patternOver.items.length },
@@ -48,6 +50,10 @@ function reading(path) {
   return out;
 }
 
-const result = { file: reading(file), ...(against ? { against: reading(against) } : {}) };
+const source = against && reading(against);
+const required = Object.entries(source?.run?.pieces ?? {}).map(([name, p]) => ({ name, span: p.x1 - p.x0 }));
+if (source?.run?.post) required.push({ name: 'post', span: 0 });
+const result = { file: reading(file, required), ...(source ? { against: source } : {}) };
 console.log(JSON.stringify(result, null, 2));
-process.exitCode = result.file.errors.length || result.file.unroled.length || result.file.unknownRoles.length ? 1 : 0;
+process.exitCode = result.file.errors.length || result.file.unroled.length || result.file.unknownRoles.length || result.file.missingPieces?.length ||
+  (source?.run && !result.file.run) ? 1 : 0;

@@ -1,13 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -12 60 24" width="60" height="24">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -34 100 46" width="100" height="46">
   <!-- Run skin `plain` (#1698 pilot): post and rail over a solid backing, since a run's colliders block sight.
        A cross-section: x along the run, y across it, y = 0 on the run's line. -->
   <rect id="gauge" x="0" y="-5" width="40" height="10" fill="none"/>
   <g id="rail">
-    <rect id="backing" data-role="backing" x="0" y="-4" width="40" height="8" fill="#20262b"/>
+    <rect id="backing" data-role="backing" x="0" y="-5" width="40" height="10" fill="#20262b"/>
     <rect id="rail-north" data-role="material.light" x="0" y="-3.5" width="40" height="2.5" fill="#b89a74"/>
     <rect id="rail-south" data-role="material.light" x="0" y="1" width="40" height="2.5" fill="#b89a74"/>
   </g>
   <g id="post">
     <rect id="post-body" data-role="material" data-stroke-role="material.edge" x="-4" y="-5.5" width="8" height="11" rx="1.5" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1.5"/>
+  </g>
+  <!-- Open leaves preserve a clear passage through the middle of a gate. -->
+  <g id="gate">
+    <path data-role="material" data-stroke-role="material.edge" d="M0 -2 L27 -29 L30 -26 L3 1 Z" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1"/>
+    <path data-role="material" data-stroke-role="material.edge" d="M80 -2 L53 -29 L50 -26 L77 1 Z" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1"/>
+  </g>
+  <g id="broken" fill="none">
+    <path data-stroke-role="material.light" d="M0 -3 L8 -3 L11 0 M0 3 L6 3 L9 1 M80 -3 L72 -3 L69 0 M80 3 L74 3 L71 1" stroke="#b89a74" stroke-width="2"/>
   </g>
 </svg>

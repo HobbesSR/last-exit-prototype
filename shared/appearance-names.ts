@@ -47,6 +47,8 @@ export type TintName = typeof TINT_NAMES[number];
 /** Any name a colour field may hold: a material or a tint. */
 export type ColourName = MaterialName | TintName;
 export type WearName = typeof WEAR_NAMES[number];
+export const RUN_KIND_NAMES = Object.freeze(['fence', 'pipe', 'hedge', 'ruin', 'trim'] as const);
+export type RunKind = typeof RUN_KIND_NAMES[number];
 export type ThemeName = typeof THEME_NAMES[number];
 export type PieceName = typeof PIECE_NAMES[number];
 
@@ -55,6 +57,7 @@ const LISTS = {
   colour: COLOURS,
   wear: new Set<string>(WEAR_NAMES),
   theme: new Set<string>(THEME_NAMES),
+  runKind: new Set<string>(RUN_KIND_NAMES),
   piece: new Set<string>(PIECE_NAMES),
 } as const;
 
@@ -95,6 +98,7 @@ export function appearanceNameIssues(appearance: unknown, path = 'appearance'): 
       else check('colour', value, at);
     } else if (key === 'wear' && typeof value === 'string') check('wear', value, at);
     else if (key === 'theme') check('theme', value, at);
+    else if (key === 'runKind') check('runKind', value, at);
   };
   const check = (kind: NameKind, value: unknown, at: string) => {
     if (!isAppearanceName(kind, value)) issues.push(`${at}: unknown ${kind} name ${JSON.stringify(value)}`);

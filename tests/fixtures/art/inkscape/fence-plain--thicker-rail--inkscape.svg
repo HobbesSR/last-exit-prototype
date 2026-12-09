@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg
-   viewBox="-10 -12 60 24"
-   width="60"
-   height="24"
+   viewBox="-10 -34 100 46"
+   width="100"
+   height="46"
    version="1.1"
-   id="svg1"
+   id="svg3"
    sodipodi:docname="fence-plain.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs1" />
+     id="defs3" />
   <sodipodi:namedview
-     id="namedview1"
+     id="namedview3"
      pagecolor="#ffffff"
      bordercolor="#000000"
      borderopacity="0.25"
@@ -36,9 +36,9 @@
        id="backing"
        data-role="backing"
        x="0"
-       y="-4"
+       y="-5"
        width="40"
-       height="8"
+       height="10"
        fill="#20262b" />
     <rect
        id="rail-north"
@@ -72,5 +72,35 @@
        fill="#8a6c4c"
        stroke="#3b2e22"
        stroke-width="1.5" />
+  </g>
+  <!-- Open leaves preserve a clear passage through the middle of a gate. -->
+  <g
+     id="gate">
+    <path
+       data-role="material"
+       data-stroke-role="material.edge"
+       d="M0 -2 L27 -29 L30 -26 L3 1 Z"
+       fill="#8a6c4c"
+       stroke="#3b2e22"
+       stroke-width="1"
+       id="path1" />
+    <path
+       data-role="material"
+       data-stroke-role="material.edge"
+       d="M80 -2 L53 -29 L50 -26 L77 1 Z"
+       fill="#8a6c4c"
+       stroke="#3b2e22"
+       stroke-width="1"
+       id="path2" />
+  </g>
+  <g
+     id="broken"
+     fill="none">
+    <path
+       data-stroke-role="material.light"
+       d="M0 -3 L8 -3 L11 0 M0 3 L6 3 L9 1 M80 -3 L72 -3 L69 0 M80 3 L74 3 L71 1"
+       stroke="#b89a74"
+       stroke-width="2"
+       id="path3" />
   </g>
 </svg>
