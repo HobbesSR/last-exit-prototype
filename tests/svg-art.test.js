@@ -203,4 +203,10 @@ test('gates, traps and sensors: bindings, fitted doors, dynamic state roles and 
   assert.match(pointKey(exitEntry, 26, 54, { stale: false }, 'low').key, /^lod:gate-exit-closed:/);
   assert.notEqual(pointKey(exitEntry, 26, 54, { stale: false }, 'low').key, pointKey(exitEntry, 26, 54, { stale: true }, 'low').key);
   assert.match(pointKey(exitEntry, 26, 54, { stale: false }, 'med').key, /:med$/);
+  // Passable open gates and doors mark `hollow: true` so low LOD renders an outline instead of a filled block.
+  for (const id of ['gate-door-open', 'gate-exit-open']) {
+    const entry = catalog.get(id);
+    assert.equal(entry.lod.hollow, true, `${id}: open marker is hollow`);
+    assert.match(pointKey(entry, 30, 58, {}, 'low').key, new RegExp(`^lod:${id}:hollow:`));
+  }
 });

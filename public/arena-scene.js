@@ -82,7 +82,7 @@ export function makeArenaScene(api) {
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, caseShadowLayer, caseLayer, this.pickups, pickupLayer, trapShadowLayer, trapLayer, this.foreground]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, caseShadowLayer, caseLayer, trapShadowLayer, this.pickups, pickupLayer, trapLayer, this.foreground]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);

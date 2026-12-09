@@ -63,6 +63,96 @@
           "pattern-over.repeat": 14
         }
       }
+    },
+    "gate-door-closed": {
+      "svg": "/assets/art/gate-door-closed.svg",
+      "params": {
+        "point": {
+          "footprint.width": 40,
+          "footprint.height": 14
+        }
+      }
+    },
+    "gate-door-open": {
+      "svg": "/assets/art/gate-door-open.svg",
+      "params": {
+        "point": {
+          "footprint.width": 40,
+          "footprint.height": 14
+        }
+      }
+    },
+    "gate-exit-closed": {
+      "svg": "/assets/art/gate-exit-closed.svg",
+      "params": {
+        "point": {
+          "footprint.width": 26,
+          "footprint.height": 54
+        }
+      }
+    },
+    "gate-exit-unknown": {
+      "svg": "/assets/art/gate-exit-unknown.svg",
+      "params": {
+        "point": {
+          "footprint.width": 26,
+          "footprint.height": 54
+        }
+      }
+    },
+    "gate-exit-open": {
+      "svg": "/assets/art/gate-exit-open.svg",
+      "params": {
+        "point": {
+          "footprint.width": 30,
+          "footprint.height": 58
+        }
+      }
+    },
+    "trap-mine": {
+      "svg": "/assets/art/trap-mine.svg",
+      "params": {
+        "point": {
+          "footprint.width": 30,
+          "footprint.height": 30
+        }
+      }
+    },
+    "trap-spider": {
+      "svg": "/assets/art/trap-spider.svg",
+      "params": {
+        "point": {
+          "footprint.width": 50,
+          "footprint.height": 50
+        }
+      }
+    },
+    "trap-turret-base": {
+      "svg": "/assets/art/trap-turret-base.svg",
+      "params": {
+        "point": {
+          "footprint.width": 38,
+          "footprint.height": 38
+        }
+      }
+    },
+    "trap-turret-barrel": {
+      "svg": "/assets/art/trap-turret-barrel.svg",
+      "params": {
+        "point": {
+          "footprint.width": 56,
+          "footprint.height": 56
+        }
+      }
+    },
+    "sensor-node": {
+      "svg": "/assets/art/sensor-node.svg",
+      "params": {
+        "point": {
+          "footprint.width": 22,
+          "footprint.height": 22
+        }
+      }
     }
   },
   "bindings": {
@@ -100,6 +190,96 @@
       "params": {
         "footprint.width": 52,
         "footprint.height": 24
+      }
+    },
+    "gate.door.closed": {
+      "asset": "gate-door-closed",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 40,
+        "footprint.height": 14
+      }
+    },
+    "gate.door.open": {
+      "asset": "gate-door-open",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 40,
+        "footprint.height": 14
+      }
+    },
+    "gate.exit.closed": {
+      "asset": "gate-exit-closed",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 26,
+        "footprint.height": 54
+      }
+    },
+    "gate.exit.unknown": {
+      "asset": "gate-exit-unknown",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 26,
+        "footprint.height": 54
+      }
+    },
+    "gate.exit.open": {
+      "asset": "gate-exit-open",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 30,
+        "footprint.height": 58
+      }
+    },
+    "trap.mine": {
+      "asset": "trap-mine",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 30,
+        "footprint.height": 30
+      }
+    },
+    "trap.spider": {
+      "asset": "trap-spider",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 50,
+        "footprint.height": 50
+      }
+    },
+    "trap.turret.base": {
+      "asset": "trap-turret-base",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 38,
+        "footprint.height": 38
+      }
+    },
+    "trap.turret.barrel": {
+      "asset": "trap-turret-barrel",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 56,
+        "footprint.height": 56
+      }
+    },
+    "sensor.node": {
+      "asset": "sensor-node",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 22,
+        "footprint.height": 22
       }
     },
     "polygon.plain": {

@@ -1054,11 +1054,12 @@ try {
         const warden = f.state.players.find(p => p.id === 'warden');
         const turret = f.state.traps.find(t => t.id === 'trap-turret');
         const spider = f.state.traps.find(t => t.id === 'trap-spider');
+        if (!turret || !spider) throw new Error('witness missing trap-turret or trap-spider');
         if (step === 1) f.trapKeysBefore = f.scene.trapImages.keys.size;
         ally.x += 24; ally.y += 18;
         warden.x -= 22; warden.y += 16;
-        if (turret) turret.heading += 0.35;
-        if (spider) { spider.x += 12; spider.heading += 0.25; }
+        turret.heading += 0.35;
+        spider.x += 12; spider.heading += 0.25;
         f.frameAlpha = step * 0.35;
         f.step(50, fixedNow + step * 50);
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -1083,6 +1084,7 @@ try {
     motionFrames.push(frameInfo);
   }
   assert.equal(motionFrames[2].rasterisations, 0, 'pure actor and projectile motion does not rasterise static or overhead tiles');
+  assert.ok(motionFrames[2].trapKeysBefore > 0, 'traps are cached before the motion texture-reuse check');
   assert.equal(motionFrames[2].trapKeysAfter, motionFrames[2].trapKeysBefore, 'moving and rotating traps reuse their cached textures');
   assert.notEqual(motionFrames[0].allyX, motionFrames[2].allyX, 'motion pass advances actor positions');
   assert.notEqual(motionFrames[0].shotX, motionFrames[2].shotX, 'motion pass interpolates projectile positions');

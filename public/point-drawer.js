@@ -1,5 +1,6 @@
 import { part, boundsOf, shapesOf, drawShapes, nodesOf } from './svg-art.js';
 import { resolveArtRole } from './appearance.js';
+import { resolveParams } from './art-params.js';
 import { SHADOW_PASSES } from './tile-cache.js';
 
 // The Point drawer (#1695 E1, B1; 29.4.1 "SVG art"): one picture at a point, fitted to a footprint. Statics compile
@@ -137,12 +138,25 @@ export function pointKey(entry, w, h, context, lod = 'high') {
   const qw = Math.round(w * 4) / 4, qh = Math.round(h * 4) / 4;
   if (lod === 'low') {
     const outer = resolveArtRole(entry.lod.outer, context).toString(16);
+    if (entry.lod.hollow) return { key: `lod:${entry.id}:hollow:${outer}:${qw}x${qh}`, w: qw, h: qh, lod: 'low' };
     const inner = resolveArtRole(entry.lod.inner, context).toString(16);
     return { key: `lod:${entry.id}:${outer}.${inner}:${qw}x${qh}`, w: qw, h: qh, lod: 'low' };
   }
   const colours = entry.roles.map(role => resolveArtRole(role, context).toString(16)).join('.');
   const suffix = lod === 'med' ? ':med' : '';
   return { key: `point:${entry.id}:${colours}:${qw}x${qh}${suffix}`, w: qw, h: qh, lod };
+}
+
+const bindingSizes = new WeakMap();
+/** Resolved footprint size `{ w, h }` for a `fit: 'footprint'` binding, cached per binding (the hybrid, #1698). */
+export function pointBindingSize(entry, binding) {
+  let size = bindingSizes.get(binding);
+  if (!size) {
+    const p = resolveParams(entry, binding);
+    size = { w: p['footprint.width'], h: p['footprint.height'] };
+    bindingSizes.set(binding, size);
+  }
+  return size;
 }
 
 /** The texture key with the fitted layout it is drawn from. */
@@ -177,12 +191,20 @@ export class PointImages {
         canvas.width = cw; canvas.height = ch;
         const ctx = canvas.getContext('2d');
         const hex = c => `#${c.toString(16).padStart(6, '0')}`;
-        ctx.fillStyle = hex(resolveArtRole(entry.lod.outer, context));
-        ctx.fillRect(0, 0, cw, ch);
-        const inset = Math.max(1, Math.min(cw, ch) * 0.2);
-        if (cw > 2 * inset && ch > 2 * inset) {
-          ctx.fillStyle = hex(resolveArtRole(entry.lod.inner, context));
-          ctx.fillRect(inset, inset, cw - 2 * inset, ch - 2 * inset);
+        const outerHex = hex(resolveArtRole(entry.lod.outer, context));
+        if (entry.lod.hollow) {
+          const lw = Math.max(2, Math.min(cw, ch) * 0.18);
+          ctx.strokeStyle = outerHex;
+          ctx.lineWidth = lw;
+          ctx.strokeRect(lw / 2, lw / 2, cw - lw, ch - lw);
+        } else {
+          ctx.fillStyle = outerHex;
+          ctx.fillRect(0, 0, cw, ch);
+          const inset = Math.max(1, Math.min(cw, ch) * 0.2);
+          if (cw > 2 * inset && ch > 2 * inset) {
+            ctx.fillStyle = hex(resolveArtRole(entry.lod.inner, context));
+            ctx.fillRect(inset, inset, cw - 2 * inset, ch - 2 * inset);
+          }
         }
         this.scene.textures.addCanvas(t.key, canvas);
         this.keys.add(t.key);
@@ -218,7 +240,7 @@ export class PointImages {
   /** Draw one point: `binding`, box size `w`×`h` (footprint when omitted), pose, role context and `shadow` (`{ color, alpha }`). */
   draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high' } = {}) {
     const entry = this.catalog.get(binding.asset);
-    if (w == null || h == null) { const f = footprintOf(entry.art); w ??= f.w; h ??= f.h; }
+    if (w == null || h == null) { const size = pointBindingSize(entry, binding); w ??= size.w; h ??= size.h; }
     const t = this.texture(entry, w, h, context, lod);
     const i = this.used++;
     // Every shadow lies beneath every object, so one shadow never darkens its neighbour.

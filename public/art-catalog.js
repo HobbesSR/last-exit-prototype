@@ -15,8 +15,8 @@ export const DRAWERS = Object.freeze(['point', 'polygon', 'run']);
 
 /**
  * Assets. `svg` is the served path; `roles` lists the roles it paints. `lod` is the E6 record: the distant
- * marker's outer and inner colours as roles, and an optional authored low-detail SVG (`svg`). Generating the
- * medium and low detail is #1699's; the origin is the SVG's `#footprint` centre for a point asset.
+ * marker's outer and inner colours as roles (`hollow: true` draws an outline-only marker for passable openings),
+ * and an optional authored low-detail SVG (`svg`). The origin is the SVG's `#footprint` centre for a point asset.
  */
 export const ART_ASSETS = Object.freeze({
   'charger-pad': { svg: '/assets/art/charger-pad.svg', roles: ['charger.body', 'charger.bolt'], lod: { outer: 'charger.body', inner: 'charger.bolt' } },
@@ -27,10 +27,10 @@ export const ART_ASSETS = Object.freeze({
   'fence-plain': { svg: '/assets/art/fence-plain.svg', roles: ['backing', 'material', 'material.edge', 'material.light'], lod: { outer: 'material.edge', inner: 'material' } },
   'fence-depot': { svg: '/assets/art/fence-depot.svg', roles: ['backing', 'material', 'material.dark', 'material.light'], lod: { outer: 'material.light', inner: 'backing' } },
   'gate-door-closed': { svg: '/assets/art/gate-door-closed.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.fill' } },
-  'gate-door-open': { svg: '/assets/art/gate-door-open.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.detail' } },
+  'gate-door-open': { svg: '/assets/art/gate-door-open.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.detail', hollow: true } },
   'gate-exit-closed': { svg: '/assets/art/gate-exit-closed.svg', roles: ['gate.exit.body', 'gate.exit.edge'], lod: { outer: 'gate.exit.edge', inner: 'gate.exit.body' } },
   'gate-exit-unknown': { svg: '/assets/art/gate-exit-unknown.svg', roles: ['gate.exit.body', 'gate.exit.edge', 'gate.exit.veil', 'gate.exit.mark'], lod: { outer: 'gate.exit.mark', inner: 'gate.exit.veil' } },
-  'gate-exit-open': { svg: '/assets/art/gate-exit-open.svg', roles: ['gate.exit.open'], lod: { outer: 'gate.exit.open', inner: 'gate.exit.open' } },
+  'gate-exit-open': { svg: '/assets/art/gate-exit-open.svg', roles: ['gate.exit.open'], lod: { outer: 'gate.exit.open', inner: 'gate.exit.open', hollow: true } },
   'trap-mine': { svg: '/assets/art/trap-mine.svg', roles: ['trap.hull', 'trap.outline', 'trap.mine.ring', 'trap.metal', 'trap.mine.core'], lod: { outer: 'trap.mine.ring', inner: 'trap.hull' } },
   'trap-spider': { svg: '/assets/art/trap-spider.svg', roles: ['trap.spider.leg', 'trap.spider.body', 'trap.outline', 'trap.spider.eye'], lod: { outer: 'trap.spider.eye', inner: 'trap.spider.body' } },
   'trap-turret-base': { svg: '/assets/art/trap-turret-base.svg', roles: ['trap.hull', 'trap.outline', 'trap.turret.strut', 'trap.turret.well', 'trap.turret.ring'], lod: { outer: 'trap.turret.ring', inner: 'trap.hull' } },
