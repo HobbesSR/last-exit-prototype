@@ -3,35 +3,59 @@
 These are the paired captures for the centred ground-sitting shadows described in [29.4 "Drawing planes"](../../29.4-drawing.md#drawing-planes).
 The rule replaces main's `(+5, +8)` drop shadows (#1695 C1).
 
-- `sheet-signature.png`: the default dark theme.
-- `sheet-prototype.png`: the comparison theme.
+**Revisions** (full SHAs are in `meta.json`):
+- Before: `6e2556a93a2901142de00e1b740440d5768d1c13` (`forgejo/main` when the branch was cut).
+- After: `f63bae9027579f0b782168549ac27c8945d032d4`, with no uncommitted client files.
 
-Each sheet has one row per view and one column per run:
+**Reproduce:**
 
-| Column | What was rendered |
-| --- | --- |
-| `before` | `forgejo/main` `6e2556a9`'s client files |
-| `after` | the branch, with the candidate alpha of 0.22 |
-| `after-a0.12` | the branch, alpha 0.12 |
-| `after-a0.32` | the branch, alpha 0.32 |
+```
+node tools/shadow-capture.mjs --ref 6e2556a93a2901142de00e1b740440d5768d1c13 --alphas 0.12,0.32 --variants walls
+```
 
-**Settings:** viewport 1200 × 800 at a device pixel ratio of 1, lighting and wear on. Play zoom is 1.12 and distant zoom 0.62. The full settings are in `meta.json`.
+Run it with `f63bae90` checked out.
 
-**Reproduce** with `node tools/shadow-capture.mjs --alphas 0.12,0.32`. It serves the "before" run's changed client files from the ref given by `--ref`, so both runs render the same scene in the same session.
+**Settings:** viewport 1200 × 800 at a device pixel ratio of 1, lighting and wear on. Play zoom is 1.12 and distant zoom 0.62.
+
+**Roof state:** every capture was taken after the roof fades settled on a stepped clock. `meta.json` records each capture's roof alphas:
+- `*-covered` views and the `distant` view: every roof at 1.
+- All other views: every roof at 0.
+
+## Files
+
+- **Gameplay-scale pairs:** `<view>-<palette>-before.png` and `<view>-<palette>-after.png`, at alpha 0.22, for the `signature` and `prototype` palettes.
+- **Contact sheets:** `sheet-signature.png` and `sheet-prototype.png` hold every view in five columns:
+
+  | Column | What was rendered |
+  | --- | --- |
+  | `before` | the before commit |
+  | `after` | 0.22 |
+  | `after-a0.12` | alpha 0.12 |
+  | `after-a0.32` | alpha 0.32 |
+  | `after-walls` | buildings cast from their walls alone |
 
 ## What the scene shows
 
 - **`props`:**
   - A crate, rock, tree trunk, hedge, ruin wall and pipe on dark ground, and again on a bright sidewalk surface.
-  - The ruin wall straddles the x = 512 tile seam and draws whole on both sides.
+  - The ruin wall straddles the x = 512 tile seam.
   - A loot case beside a crate shows a dynamic shadow overlapping a static one.
 - **`fence`:** a long, cornered fence of 14 segments and an angled polygon wall piece. Overlapping segment shadows don't stack.
-- **`compound-covered` and `compound-revealed`:** three wings round a courtyard, with doorways, shown with roofs covered (fogged view from outside) and revealed. Each building is anchored on its own centre (C2 baseline).
+- **`compound-covered` and `compound-revealed`:** three wings round a courtyard, with doorways. Each building is anchored on its own centre (C2 baseline).
+- **`declared-covered` and `declared-revealed`:** a walled building whose declared roof leaves an 80-unit recess on its south side.
 - **`distant`:** the whole scene at a spectator zoom.
+
+## Eaves or walls (review 1477)
+
+Compare the `after` and `after-walls` columns at one alpha.
+- **Walls:** a 1.05 band cast from the walls lies under the 12-unit roof overhang on every building here. No shadow shows outside a covered roof.
+- **Eaves:** cast cell by cell from each declared roof's eave, the band shows round the roof's outline, and the recess keeps its gap.
+
+The branch casts from the eaves.
 
 ## Performance
 
-`npm run bench:client --spectator --seconds=12` (the whole-arena view), two alternated pairs on the dev machine, uncontended, all runs locked at 60 fps:
+`npm run bench:client --spectator --seconds=12` (the whole-arena view), two alternated pairs on the dev machine, uncontended, all runs locked at 60 fps. These runs measured `b79c0d87`, before the eave and capture changes, which don't touch the per-frame path:
 
 | Run | `render.frame` mean | `render.draw` mean | `render.tiles` mean |
 | --- | --- | --- | --- |
