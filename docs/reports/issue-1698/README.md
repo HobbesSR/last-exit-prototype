@@ -71,3 +71,12 @@ the same geometry in each copy. The left copy is themed `depot` and the right `p
   channel across the `fence` view.
 - **Shadows:** the collider shadows are unchanged. Each run collider still casts its own box at the run binding's
   1.10.
+
+## Razor-wire coil (after Corey's answers, 2026-12-08)
+
+`<view>-signature-wire.png`:
+- **Taken from:** `1c24eb5ffb2045e0cc127e050566283983e34bc0`, with no uncommitted files.
+- **Reproduce:** `node tools/shadow-capture.mjs --ref 0c07c536`.
+- **Views:** the same three lot views (`lots`, `lot-gate`, `lot-broken`) in `signature`.
+- **What changed:** the depot skin now has a coil 14 units wide over its top rail and posts at most 120 apart. Its
+  solid backing stays until #1715 lets sight through chain-link.
