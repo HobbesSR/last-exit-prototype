@@ -1077,6 +1077,8 @@ window.mapLab = Object.freeze({
     selected,
     notablePoints: [...notablePoints],
     drawnNotablePoints: drawnTraces.notablePoints ?? null,
+    /** What the Stand-ins layer drew in the last frame (`map/tools/standins.ts`). */
+    standIns: drawnTraces.standins ?? null,
     drill: drill && {
       id: drill.id, type: drill.type, pending: drill.pending, error: drill.error, difference: drill.difference,
       buildings: drill.traces.map((trace) => trace.label), lots: drill.lots.map((lot) => ({ id: lot.id, type: lot.type })),

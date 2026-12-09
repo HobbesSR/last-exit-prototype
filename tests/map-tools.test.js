@@ -8,7 +8,7 @@ import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
-import { CONTAINER_COLOURS, NAKED_LOOT, colour, rgb } from '../map/tools/drawing.ts';
+import { CONTAINER_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
 import { experimentLibrary, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -30,6 +30,18 @@ test('params take the game defaults, and refuse what placement cannot use', () =
   assert.throws(() => chainParams({ lootTierStep: 0.1 }), /lootTierStep is not a map param/);
   assert.throws(() => chainParams({ columns: 4 }), /columns is not a map param/);
   assert.throws(() => generate('x', SMALL, { version: 2 }), /invalid library/);
+});
+
+// Review 1475 on #1710: a roof without its own cellSize takes stamping's 40-unit default, not the drawing grid's.
+test('roof outlines resolve the roof cell size in world units before the drawing grid', () => {
+  const roofCell = cellSize => {
+    const cells = [];
+    elementPartOutlines({ label: 'shed', x: 0, y: 0, template: { w: 80, h: 40, parts: [], roofs: [{ cells: [{ x: 1, y: 0 }], ...(cellSize ? { cellSize } : {}) }] } },
+      20, (part, rings) => { if (part === 'roofs') cells.push(...rings); });
+    return [cells[0][0].x, cells[0][1].x];
+  };
+  assert.deepEqual(roofCell(undefined), [2, 4], 'default 40-unit roof cell x=40..80 on a 20-unit grid');
+  assert.deepEqual(roofCell(20), [1, 2], 'a stated 20-unit roof cell x=20..40');
 });
 
 test('a batch reports its sample size, and diagnoses on request', () => {

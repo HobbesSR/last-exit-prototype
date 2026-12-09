@@ -2,6 +2,7 @@ import { elementShapes } from "../micro/geometry.ts";
 import type { RegionElement } from "../micro/types.ts";
 import type { LootContainerKind } from "../kernel/contract.ts";
 import { outline } from "../../shared/shape.ts";
+import { ROOF_CELL_SIZE } from "../../shared/map/element.ts";
 import type { ObstacleKind } from "../../shared/types.ts";
 
 /**
@@ -53,7 +54,8 @@ export function elementPartOutlines(element: RegionElement, cellSize: number, vi
     for (const roof of element.template.roofs) {
       const rx = (element.x + (roof.origin?.x ?? 0)) / cellSize;
       const ry = (element.y + (roof.origin?.y ?? 0)) / cellSize;
-      const unit = (roof.cellSize ?? cellSize) / cellSize;
+      // A roof cell's side in world units, defaulting as stamping does, then in drawing units.
+      const unit = (roof.cellSize ?? ROOF_CELL_SIZE) / cellSize;
       visit("roofs", roof.cells.map((c) => rect(rx + c.x * unit, ry + c.y * unit, unit, unit)));
     }
   } else if (element.template.encloses) {
