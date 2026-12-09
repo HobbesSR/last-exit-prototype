@@ -1,13 +1,16 @@
 // Paired captures for ground-sitting shadows (#1695 slice 1; 29.4 "Reviewing an art change").
 // Renders one controlled scene through the real arena renderer twice: with the client files of a reference
-// git ref (default forgejo/main) and with the working tree, and writes the pairs plus a contact sheet.
+// commit and with HEAD's, and writes the gameplay-scale pairs, one contact sheet per palette and `meta.json`.
 //
-//   node tools/shadow-capture.mjs [--ref forgejo/main] [--out test-results/shadow-capture] [--alphas 0.22]
+//   node tools/shadow-capture.mjs --ref <commit> [--out test-results/shadow-capture] [--alphas 0.12,0.32] [--variants walls]
 //
 // The scene holds what the slice must show: isolated props on dark ground and on a bright sidewalk, a long
-// fence, an angled wall piece, a compound with doorways round a courtyard, a loot case beside a crate (a
-// static/dynamic overlap) and a ruin wall across the x = 512 tile seam. Each pair is taken at play and distant
-// zoom, with roofs covered and revealed. `--alphas` repeats the candidate at other shadow alphas.
+// fence, an angled wall piece, a compound with doorways round a courtyard, a building whose declared roof has a
+// recess, a loot case beside a crate (a static/dynamic overlap) and a ruin wall across the x = 512 tile seam.
+// Each pair is taken at play and distant zoom, with roofs covered and revealed, after the roof fades settle on a
+// stepped clock; each capture's roof alphas are recorded. `--alphas` repeats the candidate at other shadow alphas,
+// and `--variants walls` casts building shadows from the walls alone, for comparison with the eaves.
+// The working tree's client files must be committed, so both sides of every pair name a commit.
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,18 +21,34 @@ import { playerZoom } from '../shared/view.ts';
 const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
 const ref = option('ref', 'forgejo/main');
+const variants = option('variants', '').split(',').filter(Boolean);
 const outDir = path.resolve(option('out', 'test-results/shadow-capture'));
 const alphas = option('alphas', '').split(',').filter(Boolean).map(Number);
 const palettes = option('palettes', 'signature,prototype').split(',');
 await mkdir(outDir, { recursive: true });
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
-const refCommit = git('rev-parse', '--short', ref), headCommit = git('rev-parse', '--short', 'HEAD');
+const refCommit = git('rev-parse', ref), headCommit = git('rev-parse', 'HEAD');
+if (git('status', '--porcelain', '--', 'public', 'shared') && !args.includes('--allow-dirty'))
+  throw new Error('Commit the client files first, so the captures name the commit they show (or pass --allow-dirty).');
 const dirty = git('status', '--porcelain', '--', 'public', 'shared').length > 0;
 // The client files that differ between the ref and the working tree; the "before" run serves the ref's copy.
-const changed = git('diff', '--name-only', ref, '--', 'public').split('\n').filter(f => f.endsWith('.js'));
-const refFile = file => { try { return execFileSync('git', ['show', `${ref}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return null; } };
+const changed = git('diff', '--name-only', refCommit, '--', 'public').split('\n').filter(f => f.endsWith('.js'));
+const refFile = file => { try { return execFileSync('git', ['show', `${refCommit}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return null; } };
 const before = new Map(changed.map(f => [`/${f.slice('public/'.length)}`, refFile(f)]).filter(([, body]) => body !== null));
+
+// Source patches for comparison runs, applied to the working tree's served file. A patch that no longer applies fails.
+const VARIANTS = {
+  // Building shadows from the walls' footprint instead of the eaves (review 1477's comparison).
+  walls: { file: 'public/static-drawing.js', from: 'let rects = eaves.get(building.id);', to: 'let rects = [building];' },
+};
+const variantFiles = name => {
+  const v = VARIANTS[name];
+  if (!v) throw new Error(`no variant ${name}`);
+  const body = execFileSync('git', ['show', `HEAD:${v.file}`], { encoding: 'utf8' });
+  if (!body.includes(v.from)) throw new Error(`variant ${name} no longer applies to ${v.file}`);
+  return new Map([[`/${v.file.slice('public/'.length)}`, body.replace(v.from, v.to)]]);
+};
 
 const VIEWPORT = { width: 1200, height: 800 };
 const PLAY = playerZoom(VIEWPORT.width, VIEWPORT.height);
@@ -75,7 +94,12 @@ function scene() {
   wing('north', 760, 470, 560, 150, { s: [1010, 1070] });
   wing('west', 760, 620, 160, 260, { e: [720, 780] });
   wing('east', 1160, 620, 160, 260, { w: [720, 780] });
-  const { map } = arena({ cols: 8, rows: 6, obstacles, buildings,
+  // A walled building whose declared roof leaves an 80-unit recess open on its south side.
+  wing('depot', 900, 120, 320, 160, { s: [1020, 1100] });
+  const cells = [];
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) if (!(y >= 2 && x >= 3 && x <= 4)) cells.push({ x, y });
+  const roofs = [{ id: 'depot-roof', buildingId: 'depot', groupId: 'depot', bounds: { x: 900, y: 120, w: 320, h: 160 }, origin: { x: 900, y: 120 }, cellSize: 40, cells }];
+  const { map } = arena({ cols: 8, rows: 6, obstacles, buildings, roofs,
     appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }] } });
   const players = [{ id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 }];
   const bodies = [
@@ -90,6 +114,8 @@ const VIEWS = [
   { id: 'fence', camera: { x: 380, y: 560, zoom: PLAY } },
   { id: 'compound-covered', camera: { x: 1040, y: 700, zoom: PLAY }, fog: true },
   { id: 'compound-revealed', camera: { x: 1040, y: 700, zoom: PLAY } },
+  { id: 'declared-covered', camera: { x: 1060, y: 240, zoom: PLAY }, fog: true },
+  { id: 'declared-revealed', camera: { x: 1060, y: 240, zoom: PLAY } },
   { id: 'distant', camera: { x: 768, y: 576, zoom: 0.62 } },
 ];
 
@@ -97,7 +123,9 @@ const { browser, base, close } = await serveWithBrowser({ profileSummary: false 
 const shots = [], pageErrors = [];
 try {
   const data = scene();
-  for (const run of [{ label: 'before', files: before }, { label: 'after', files: null }, ...alphas.map(a => ({ label: `after-a${a}`, files: null, alpha: a }))]) {
+  const runs = [{ label: 'before', files: before }, { label: 'after', files: null },
+    ...alphas.map(a => ({ label: `after-a${a}`, files: null, alpha: a })), ...variants.map(v => ({ label: `after-${v}`, files: variantFiles(v) }))];
+  for (const run of runs) {
     const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
     page.on('pageerror', e => pageErrors.push(`${run.label}: ${e.message}`));
     if (run.files) await page.route(url => run.files.has(new URL(url).pathname), route =>
@@ -120,29 +148,42 @@ try {
     }, { data, viewport: VIEWPORT, alpha: run.alpha });
     await page.waitForFunction(() => window.capture?.scene?.ready);
     for (const palette of palettes) for (const view of VIEWS) {
-      await page.evaluate(async ({ palette, view }) => {
+      const roofs = await page.evaluate(async ({ palette, view }) => {
         const f = window.capture, s = f.scene;
         if (f.palette !== palette) { f.palette = palette; s.setArtOptions({ palette, lighting: true, wear: true }); }
         f.camera = view.camera; f.fog = !!view.fog;
         s.cutTo?.();
-        for (let i = 0; i < 30; i++) s.update(600, 50);
+        // Roof fades ease on the frame's elapsed time, so step a clock rather than the real one (review 1477).
+        const realNow = performance.now.bind(performance);
+        f.clock = Math.max(f.clock ?? 0, realNow());
+        const step = delta => { f.clock += delta; performance.now = () => f.clock; try { s.update(600, delta); } finally { performance.now = realNow; } };
+        const roofAlphas = () => [...s.tileCache.groups].filter(([id]) => id.startsWith('roof:')).map(([id, g]) => [id, g.alpha, g.visible]);
+        let prior = '';
+        for (let i = 0; i < 200; i++) {
+          step(50);
+          const now = JSON.stringify(roofAlphas());
+          if (i >= 10 && now === prior && roofAlphas().every(([, a]) => a === 0 || a === 1)) break;
+          prior = now;
+        }
         for (let guard = 0; guard < 60; guard++) {
-          s.update(600, 16);
+          step(16);
           if ([...s.tileCache.tiles.values()].every(t => t.empty || t.resolution > 0)) break;
         }
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return Object.fromEntries(roofAlphas().map(([id, alpha, visible]) => [id, { alpha, visible }]));
       }, { palette, view });
+      if (Object.values(roofs).some(r => r.alpha !== 0 && r.alpha !== 1)) throw new Error(`${view.id} ${palette} ${run.label}: roofs did not settle ${JSON.stringify(roofs)}`);
       const file = `${view.id}-${palette}-${run.label}.png`;
       await page.screenshot({ path: path.join(outDir, file) });
-      shots.push({ view: view.id, palette, run: run.label, file });
+      shots.push({ view: view.id, palette, run: run.label, file, roofs });
     }
     await page.close();
   }
   // One contact sheet per palette: a row per view, a column per run, each capture at half size.
-  const runs = [...new Set(shots.map(s => s.run))];
-  const sheet = await browser.newPage({ viewport: { width: runs.length * 600 + 140, height: 400 }, deviceScaleFactor: 1 });
+  const columns = [...new Set(shots.map(s => s.run))];
+  const sheet = await browser.newPage({ viewport: { width: columns.length * 600 + 140, height: 400 }, deviceScaleFactor: 1 });
   for (const palette of palettes) {
-    const cells = await Promise.all(VIEWS.map(async view => `<tr><th>${view.id}</th>${(await Promise.all(runs.map(async run =>
+    const cells = await Promise.all(VIEWS.map(async view => `<tr><th>${view.id}</th>${(await Promise.all(columns.map(async run =>
       `<td><img width="600" src="data:image/png;base64,${(await readFile(path.join(outDir, `${view.id}-${palette}-${run}.png`))).toString('base64')}"><div>${run}</div></td>`))).join('')}</tr>`));
     await sheet.setContent(`<body style="margin:0;font:13px sans-serif;background:#fff"><p style="margin:4px">${palette}: before ${ref} (${refCommit}), after ${headCommit}${dirty ? ' + working tree' : ''}</p><table>${cells.join('')}</table></body>`);
     await sheet.screenshot({ path: path.join(outDir, `sheet-${palette}.png`), fullPage: true });
@@ -152,7 +193,8 @@ try {
 }
 
 const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty, servedFromRef: [...before.keys()], viewport: VIEWPORT, deviceScaleFactor: 1,
-  playZoom: PLAY, views: VIEWS, palettes, lighting: true, wear: true, alphas };
+  playZoom: PLAY, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
+  roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
 await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));
 const runs = [...new Set(shots.map(s => s.run))];
 const rows = palettes.flatMap(palette => VIEWS.map(view => `<tr><th>${view.id}<br>${palette}</th>${runs.map(run =>

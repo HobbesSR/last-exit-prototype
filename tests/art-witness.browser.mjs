@@ -122,6 +122,9 @@ function createWitnessScene() {
   obstacles.push({ id: 'crate-c1', kind: 'crate', color: 1, x: 970, y: 310, w: 44, h: 44 });
   obstacles.push({ id: 'crate-c2', kind: 'crate', color: 2, x: 1030, y: 310, w: 44, h: 44 });
 
+  // A slab across the x = 1024 tile seam on open ground: its centred shadow band must render the same on both sides (#1695 A7).
+  obstacles.push({ id: 'seam-slab', kind: 'crate', color: 0, x: 964, y: 760, w: 120, h: 120 });
+
   // Sight-blocking wall in the upper-right quadrant so when fog is ON for the viewer at (600, 480),
   // the region behind this wall (around x: 1040..1150, y: 120..210) is in out-of-sight `shade`,
   // testing that shaded terrain/obstacles dim while withheld actors/items/traps behind the wall stay hidden.
@@ -978,6 +981,24 @@ try {
         assert.equal(itemRounded, true, `${lod.id}: high LOD items draw rounded base boxes`);
       }
     }
+  }
+
+  // 3b. Ground shadows across a tile seam (#1695 A7). The slab's outlined box (y 758..882) scales 1.10 about its centre,
+  //     so its south band covers y 882..888.2. Sample just inside the band and just beyond it, either side of x = 1024.
+  {
+    const seam = await page.evaluate(async ({ playZoom }) => {
+      const f = window.witness;
+      await f.settle({ palette: 'signature', lighting: false, wear: false, directed: true, fog: false, camera: { x: 1024, y: 860, zoom: playZoom } });
+      const at = (x, y) => f.pixelAtWorld(x, y).rgb;
+      return { shadow: [at(1018, 885), at(1030, 885)], open: [at(1018, 896), at(1030, 896)],
+        tiles: [...f.scene.tileCache.tiles.values()].filter(t => t.texture).length };
+    }, { playZoom: PLAY_ZOOM });
+    const lum = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
+    const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+    assert.ok(close(...seam.open), `open ground matches across the seam: ${JSON.stringify(seam.open)}`);
+    assert.ok(close(...seam.shadow), `the shadow band matches across the seam: ${JSON.stringify(seam.shadow)}`);
+    for (const side of [0, 1]) assert.ok(lum(seam.open[side]) - lum(seam.shadow[side]) >= 4, `the band darkens the ground on side ${side}: ${JSON.stringify(seam)}`);
+    console.log('Seam shadow', JSON.stringify(seam));
   }
 
   // 4. Short deterministic motion pass (41.2: "Include a short motion pass: static screenshots cannot establish moving-actor recognition"):

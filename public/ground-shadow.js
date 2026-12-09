@@ -45,15 +45,20 @@ export function obstacleShadow(o, buildingsById, s = GROUND_SHADOW_SCALE.object)
 }
 
 /**
- * A building's shadow (B3, C2): its `extent` box scaled about the building's own centre, drawn under its floor.
- * The extent is what the building shows from outside, its walls plus the roof's overhang, because a 1.05 band
- * from the walls alone would lie under the 12-unit overhang on any building narrower than ~480 units.
+ * A building's shadow (B3, C2): the boxes it shows from outside, each scaled about the building's own centre and
+ * drawn under its floor. Those are its roof's eave, cell by cell, or its walls plus the plain roof's overhang,
+ * because a 1.05 band from the walls alone would lie under the 12-unit overhang on any building narrower than
+ * ~480 units. Returns `{ kind: 'rects', rects }` with its world `bounds`.
  */
-export function buildingShadow(building, extent = building, s = GROUND_SHADOW_SCALE.building) {
+export function buildingShadow(building, extent = [building], s = GROUND_SHADOW_SCALE.building) {
   const cx = building.x + building.w / 2, cy = building.y + building.h / 2;
-  const [a, b] = scaleAbout([{ x: extent.x, y: extent.y }, { x: extent.x + extent.w, y: extent.y + extent.h }], cx, cy, s);
-  const box = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
-  return { kind: 'points', points: [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }], bounds: box };
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  const rects = extent.map(r => {
+    const [a, b] = scaleAbout([{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }], cx, cy, s);
+    left = Math.min(left, a.x); top = Math.min(top, a.y); right = Math.max(right, b.x); bottom = Math.max(bottom, b.y);
+    return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+  });
+  return { kind: 'rects', rects, bounds: { x: left, y: top, w: right - left, h: bottom - top } };
 }
 
 /** Fill a shadow silhouette into a recorder or Graphics in one flat colour; the caller sets the alpha. */
@@ -61,5 +66,6 @@ export function fillShadow(g, shadow, color, alpha = 1) {
   g.fillStyle(color, alpha);
   if (shadow.kind === 'circle') g.fillCircle(shadow.x, shadow.y, shadow.r);
   else if (shadow.kind === 'rounded') g.fillRoundedRect(shadow.x, shadow.y, shadow.w, shadow.h, shadow.radius);
+  else if (shadow.kind === 'rects') for (const r of shadow.rects) g.fillRect(r.x, r.y, r.w, r.h);
   else g.fillPoints(shadow.points, true);
 }

@@ -188,19 +188,21 @@ function drawVoidStructure(cache, map, ink) {
 function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers) {
   cache.shadowAlpha = alpha;
   const shadowBox = (b, pass) => cache.recordShadow(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, pass);
-  // What each building shows from outside: its declared roofs' extents, or its walls plus the plain roof's overhang.
-  const declared = new Map();
+  // What each building shows from outside: its declared roofs' eaves cell by cell, so a recess keeps its gap, or
+  // its walls plus the plain roof's overhang. A declared roof with no cells shows the walls.
+  const eaves = new Map();
   for (const roof of map.roofs || []) if (roof.buildingId) {
-    const o = roof.overhang ?? ROOF_OVERHANG, b = roof.bounds, prior = declared.get(roof.buildingId);
-    const box = { left: b.x - o, top: b.y - o, right: b.x + b.w + o, bottom: b.y + b.h + o };
-    declared.set(roof.buildingId, prior ? { left: Math.min(prior.left, box.left), top: Math.min(prior.top, box.top),
-      right: Math.max(prior.right, box.right), bottom: Math.max(prior.bottom, box.bottom) } : box);
+    const overhang = roof.overhang ?? ROOF_OVERHANG, rects = eaves.get(roof.buildingId) ?? [];
+    for (const c of roof.cells) rects.push(...roofCellEave(roof, c, roofCellBorders(roof, c, map), overhang).rects);
+    eaves.set(roof.buildingId, rects);
   }
   for (const building of map.buildings || []) {
-    const roof = declared.get(building.id), o = roof ? null : roofOverhang(building, roofMembers.get(building.id) || [building]);
-    const extent = roof ? { x: roof.left, y: roof.top, w: roof.right - roof.left, h: roof.bottom - roof.top }
-      : { x: building.x - o.w, y: building.y - o.n, w: building.w + o.w + o.e, h: building.h + o.n + o.s };
-    const shadow = buildingShadow(building, extent);
+    let rects = eaves.get(building.id);
+    if (!rects) {
+      const o = roofOverhang(building, roofMembers.get(building.id) || [building]);
+      rects = [{ x: building.x - o.w, y: building.y - o.n, w: building.w + o.w + o.e, h: building.h + o.n + o.s }];
+    } else if (!rects.length) rects = [building];
+    const shadow = buildingShadow(building, rects);
     fillShadow(shadowBox(shadow.bounds, SHADOW_PASSES.footprint), shadow, ink.groundShadow);
     shadowBox(building, SHADOW_PASSES.floor).fillStyle(0xffffff).fillRect(building.x, building.y, building.w, building.h);
   }
@@ -208,6 +210,32 @@ function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers)
     const shadow = obstacleShadow(o, buildingsById);
     if (shadow) fillShadow(shadowBox(shadow.bounds, SHADOW_PASSES.object), shadow, ink.groundShadow);
   }
+}
+
+/**
+ * One declared roof cell's eave silhouette: the cell, the overhang along each exposed edge `b`
+ * (`roofCellBorders`) and the corners two exposed edges meet at. The roof drawer fills it, and the
+ * building's ground shadow is cast from it.
+ */
+function roofCellEave(roof, c, b, overhang) {
+  const cx0 = roof.origin.x + c.x * roof.cellSize, cy0 = roof.origin.y + c.y * roof.cellSize;
+  const cx1 = cx0 + roof.cellSize, cy1 = cy0 + roof.cellSize;
+  const corners = {
+    nw: b.w.exposed.some(s => s.start <= cy0 + 1) && b.n.exposed.some(s => s.start <= cx0 + 1),
+    ne: b.e.exposed.some(s => s.start <= cy0 + 1) && b.n.exposed.some(s => s.end >= cx1 - 1),
+    sw: b.w.exposed.some(s => s.end >= cy1 - 1) && b.s.exposed.some(s => s.start <= cx0 + 1),
+    se: b.e.exposed.some(s => s.end >= cy1 - 1) && b.s.exposed.some(s => s.end >= cx1 - 1),
+  };
+  const rects = [{ x: cx0, y: cy0, w: roof.cellSize, h: roof.cellSize }];
+  for (const seg of b.w.exposed) rects.push({ x: cx0 - overhang, y: seg.start, w: overhang, h: seg.end - seg.start });
+  for (const seg of b.e.exposed) rects.push({ x: cx1, y: seg.start, w: overhang, h: seg.end - seg.start });
+  for (const seg of b.n.exposed) rects.push({ x: seg.start, y: cy0 - overhang, w: seg.end - seg.start, h: overhang });
+  for (const seg of b.s.exposed) rects.push({ x: seg.start, y: cy1, w: seg.end - seg.start, h: overhang });
+  if (corners.nw) rects.push({ x: cx0 - overhang, y: cy0 - overhang, w: overhang, h: overhang });
+  if (corners.ne) rects.push({ x: cx1, y: cy0 - overhang, w: overhang, h: overhang });
+  if (corners.sw) rects.push({ x: cx0 - overhang, y: cy1, w: overhang, h: overhang });
+  if (corners.se) rects.push({ x: cx1, y: cy1, w: overhang, h: overhang });
+  return { rects, corners };
 }
 
 /** A declared roof (`map.roofs`): its cells, the overhang along exposed edges, rims, marks and ridges. */
@@ -219,22 +247,11 @@ function drawDeclaredRoof(g, roof, resolved, overhang, primary, map) {
     const cy1 = cy0 + roof.cellSize;
 
     const b = roofCellBorders(roof, c, map);
-
-    const nwCorner = b.w.exposed.some(s => s.start <= cy0 + 1) && b.n.exposed.some(s => s.start <= cx0 + 1);
-    const neCorner = b.e.exposed.some(s => s.start <= cy0 + 1) && b.n.exposed.some(s => s.end >= cx1 - 1);
-    const swCorner = b.w.exposed.some(s => s.end >= cy1 - 1) && b.s.exposed.some(s => s.start <= cx0 + 1);
-    const seCorner = b.e.exposed.some(s => s.end >= cy1 - 1) && b.s.exposed.some(s => s.end >= cx1 - 1);
+    const eave = roofCellEave(roof, c, b, overhang);
+    const { nw: nwCorner, ne: neCorner, sw: swCorner, se: seCorner } = eave.corners;
 
     g.fillStyle(resolved.roofEave);
-    g.fillRect(cx0, cy0, roof.cellSize, roof.cellSize);
-    for (const seg of b.w.exposed) g.fillRect(cx0 - overhang, seg.start, overhang, seg.end - seg.start);
-    for (const seg of b.e.exposed) g.fillRect(cx1, seg.start, overhang, seg.end - seg.start);
-    for (const seg of b.n.exposed) g.fillRect(seg.start, cy0 - overhang, seg.end - seg.start, overhang);
-    for (const seg of b.s.exposed) g.fillRect(seg.start, cy1, seg.end - seg.start, overhang);
-    if (nwCorner) g.fillRect(cx0 - overhang, cy0 - overhang, overhang, overhang);
-    if (neCorner) g.fillRect(cx1, cy0 - overhang, overhang, overhang);
-    if (swCorner) g.fillRect(cx0 - overhang, cy1, overhang, overhang);
-    if (seCorner) g.fillRect(cx1, cy1, overhang, overhang);
+    for (const r of eave.rects) g.fillRect(r.x, r.y, r.w, r.h);
 
     g.fillStyle(resolved.roofFill);
     g.fillRect(cx0, cy0, roof.cellSize, roof.cellSize);

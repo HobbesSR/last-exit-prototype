@@ -35,14 +35,30 @@ test('static shadows: buildings cast from their roof extent, free-standing objec
   recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false }, new Map(), () => {});
   const passes = cache.shadowPass.slice();
   assert.deepEqual(passes, [SHADOW_PASSES.footprint, SHADOW_PASSES.floor, SHADOW_PASSES.object], 'the wall piece and the window cast nothing');
-  const fill = calls => calls.find((_, i) => i > 0 && ['fillPoints', 'fillRoundedRect'].includes(calls[i - 1]));
+  const fill = calls => calls.find((_, i) => i > 0 && ['fillRect', 'fillRoundedRect'].includes(calls[i - 1]));
   // The roof overhangs 12 on every side; that extent scales by 1.05 about the building's centre (200, 150).
-  const footprint = fill(cache.shadows[0])[0];
-  assert.deepEqual(footprint[0], { x: 200 - 224 * 1.05 / 2, y: 150 - 124 * 1.05 / 2 });
+  const [fx, fy] = fill(cache.shadows[0]);
+  assert.deepEqual([fx, fy], [200 - 224 * 1.05 / 2, 150 - 124 * 1.05 / 2]);
   // The crate's outlined box (2 proud) scales by 1.10 about the crate's own centre (520, 320).
   const [x, y, w, h] = fill(cache.shadows[2]);
   assert.deepEqual([x + w / 2, y + h / 2], [520, 320], 'centred: no drop offset');
   assert.ok(Math.abs(w - 44 * 1.1) < 1e-9 && Math.abs(h - 44 * 1.1) < 1e-9);
   assert.notEqual(cache.layerOf[0], cache.layerOf.at(-1), 'the ground fill and the last obstacle lie in different layers');
   assert.equal(cache.shadowAlpha, 0.22);
+});
+
+// A declared roof casts its eave cell by cell (review 1477): a recess wider than two overhangs stays unshadowed.
+test('static shadows: a declared roof casts its eaves, keeping a recess open', async () => {
+  const { recordStatic } = await import('../public/static-drawing.js');
+  const { arena } = await import('./helpers/arena.js');
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  // Cells (0,0) and (2,0) of a 40-unit grid, with the middle cell empty: a 40-unit recess between two 12-unit overhangs.
+  const roof = { id: 'r', buildingId: 'b', groupId: 'b', bounds: { x: 100, y: 100, w: 120, h: 40 }, origin: { x: 100, y: 100 }, cellSize: 40,
+    cells: [{ x: 0, y: 0 }, { x: 2, y: 0 }] };
+  const { map } = arena({ cols: 4, rows: 3, buildings: [{ id: 'b', x: 100, y: 100, w: 120, h: 40 }], roofs: [roof] });
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false }, new Map(), () => {});
+  const calls = cache.shadows[0], rects = calls.filter((_, i) => calls[i - 1] === 'fillRect');
+  const covers = (x, y) => rects.some(([rx, ry, rw, rh]) => x >= rx && x <= rx + rw && y >= ry && y <= ry + rh);
+  assert.ok(covers(100 - 12, 120) && covers(220 + 12, 120), 'the outer eaves cast');
+  assert.ok(!covers(160, 120), 'the middle of the recess stays open');
 });
