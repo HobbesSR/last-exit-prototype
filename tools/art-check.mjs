@@ -1,0 +1,44 @@
+// Check an art SVG and print what the drawers read from it (#1698; 29.4.1 "SVG art"). Use it on a hand-edited file:
+//
+//   node tools/art-check.mjs <file.svg> [--against public/assets/art/<asset>.svg]
+//
+// It lists the compiler's errors and any painted shape without a role, then each schema it recognises: Point
+// (#footprint), Polygon (#fill and #edge) or Run (#gauge). With --against it prints the source's reading beside it.
+import { readFileSync } from 'node:fs';
+import { register } from 'node:module';
+
+const root = new URL('..', import.meta.url).href;
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
+const { compileSvgArt, part, boundsOf, nodesOf, unroledShapes } = await import('../public/svg-art.js');
+const { readPolygonSkin } = await import('../public/polygon-drawer.js');
+const { readRunSkin } = await import('../public/run-drawer.js');
+
+const args = process.argv.slice(2);
+const against = args.includes('--against') ? args[args.indexOf('--against') + 1] : null;
+const file = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--against');
+if (!file) { console.error('usage: node tools/art-check.mjs <file.svg> [--against <source.svg>]'); process.exit(2); }
+
+const round = v => typeof v === 'number' ? +v.toFixed(3) : v;
+function reading(path) {
+  const { art, errors } = compileSvgArt(readFileSync(path, 'utf8'), path);
+  const out = { errors, unroled: art ? unroledShapes(art.root) : [] };
+  if (!art) return out;
+  out.ids = [...nodesOf(art.root)].filter(n => n.id).map(n => `${n.id}${Object.keys(n.data).length ? ' ' + JSON.stringify(n.data) : ''}`);
+  if (part(art, 'footprint')) out.point = { footprint: Object.fromEntries(Object.entries(boundsOf(part(art, 'footprint'))).map(([k, v]) => [k, round(v)])) };
+  if (part(art, 'fill') && part(art, 'edge')) {
+    const skin = readPolygonSkin(art);
+    out.polygon = { fill: skin.fill.role, bands: skin.bands.map(b => b.kind === 'band' ? `${b.id ?? 'band'} ${b.role} ${round(b.d0)}..${round(b.d1)}` : `${b.id ?? 'line'} ${b.role} at ${round(b.d)} width ${round(b.width)}`) };
+  }
+  if (part(art, 'gauge')) {
+    const skin = readRunSkin(art);
+    out.run = { thickness: round(skin.thickness), spacing: skin.spacing, rails: skin.rail.length, railsOver: skin.railOver.length,
+      pattern: skin.pattern && { x: round(skin.pattern.x), width: round(skin.pattern.w), shapes: skin.pattern.items.length },
+      post: skin.post?.length ?? 0, joint: skin.joint?.length ?? 0, cap: skin.cap?.length ?? 0,
+      pieces: Object.fromEntries([...skin.pieces].map(([name, p]) => [name, { x0: round(p.x0), x1: round(p.x1), shapes: p.items.length }])) };
+  }
+  return out;
+}
+
+const result = { file: reading(file), ...(against ? { against: reading(against) } : {}) };
+console.log(JSON.stringify(result, null, 2));
+process.exitCode = result.file.errors.length || result.file.unroled.length ? 1 : 0;
