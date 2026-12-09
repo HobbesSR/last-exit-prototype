@@ -9,7 +9,7 @@ import { observe, start, stop, count, frame as endProfileFrame } from '/shared/p
 import { noteFrame } from '/diagnostics.js';
 import { PREDICTION_LIMITS } from '/physics-prediction-limits.js';
 import { reloadProgress } from './ui.js';
-import { DEFAULT_THEME, themeColors, css } from './palette.js';
+import { DEFAULT_THEME, themeColors, groundShadowAlpha, css } from './palette.js';
 import { sampleSpatialLight, getCanonicalFields, actorBaseTint, resolveActorTint } from './appearance.js';
 import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
@@ -470,7 +470,7 @@ export function makeArenaScene(api) {
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);
-      drawContainers(g, bodies, view);
+      drawContainers(g, bodies, view, { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) });
       drawGates(fixed, fogged ? this.rememberedGates : state.gates, view);
       this.pickupImages.begin();
       drawItems(g, foreground, state.items, itemBodies, view, this.pickupImages);

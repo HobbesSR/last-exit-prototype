@@ -34,18 +34,25 @@ export function contrast(a, b) {
 // roof), never which swatch fills them, so a palette is swapped without touching a draw call.
 // Objectives, items, actors, traps and hazards keep their own colors: their meanings are #587's.
 
+// Ground-sitting shadows (#1695 A3, B5): a flat near-black silhouette (the `groundShadow` role) at a low alpha,
+// composited once per tile. The Zombs reference is ~8% on bright grass; our grounds are dark, so each theme
+// carries its own `groundShadowAlpha`, settled by paired captures (29.4 "Reviewing an art change").
+const GROUND_SHADOW = 0x05080b;
+const NIGHT_SHADOW_ALPHA = 0.22;
+
 /** The colors the arena was drawn in before 11.1; retained as an explicit global comparison theme (41.2 step 6). */
 const PROTOTYPE = {
   background: 0x162a29, ground: 0x39454c, tuft: 0x568f60, floor: 0x77717a,
   shadow: 0x264439, outline: 0x344d48, wall: 0x92929e, wallInset: 0x798d8c, wallLine: 0x586b6b,
   fence: 0x53636b, fenceLine: 0x354c44, crates: [0x8d5669, 0x526f80, 0x8c815a], crateLine: 0x354e44,
-  hedge: 0x3f7a47, hedgeEdge: 0x79a95d, ruin: 0x77828a, ruinShadow: 0x303740, ruinEdge: 0xa2a9af,
+  hedge: 0x3f7a47, hedgeEdge: 0x79a95d, ruin: 0x77828a, ruinEdge: 0xa2a9af,
   pipe: 0x7d6a52, pipeEdge: 0xc2a57c, glass: 0x77dbe3, glassEdge: 0xc1f4f6,
-  circleShadow: 0x294d39, rock: 0x5c6e68, rockMid: 0x899b91, rockTop: 0xb0bdb0, trunk: 0x4b392c, trunkTop: 0x766047,
+  rock: 0x5c6e68, rockMid: 0x899b91, rockTop: 0xb0bdb0, trunk: 0x4b392c, trunkTop: 0x766047,
   canopy: [0x244b39, 0x3f7747, 0x78a962],
   roofEave: 0x323a4b, roof: 0x4b586b, roofRim: 0x8091a8, roofRidge: 0x748298, roofVent: 0x273240,
   voidFill: 0x0f1a1b, voidLine: 0x1a2c2d, voidRim: 0x3b4d4f, voidEdge: 0x627c7d,
   shade: 0x123330,
+  groundShadow: GROUND_SHADOW,
 };
 
 /**
@@ -60,9 +67,9 @@ function night({ background = U.structuralVoid, ground, floor, wall, outline = U
     tuft: mix(vegetation, white, 0.12), floor,
     shadow: background, outline, wall, wallInset: mix(wall, outline, 0.22), wallLine: mix(wall, outline, 0.55),
     fence, fenceLine: mix(fence, outline, 0.6), crates, crateLine: outline,
-    hedge: L.fadedMint, hedgeEdge: mix(L.fadedMint, white, 0.4), ruin: mix(wall, L.dirtyCream, 0.5), ruinShadow: background, ruinEdge: mix(mix(wall, L.dirtyCream, 0.5), white, 0.35),
+    hedge: L.fadedMint, hedgeEdge: mix(L.fadedMint, white, 0.4), ruin: mix(wall, L.dirtyCream, 0.5), ruinEdge: mix(mix(wall, L.dirtyCream, 0.5), white, 0.35),
     pipe: metal, pipeEdge: mix(metal, white, 0.45), glass, glassEdge: mix(glass, white, 0.5),
-    circleShadow: background, rock: mix(U.dustyStucco, ground, 0.35), rockMid: U.dustyStucco, rockTop: mix(U.dustyStucco, white, 0.3),
+    rock: mix(U.dustyStucco, ground, 0.35), rockMid: U.dustyStucco, rockTop: mix(U.dustyStucco, white, 0.3),
     trunk: mix(U.weatheredBrick, background, 0.4), trunkTop: U.weatheredBrick,
     canopy: [mix(vegetation, background, 0.5), vegetation, mix(vegetation, U.dustyStucco, 0.35)],
     roofEave: mix(roof, background, 0.45), roof, roofRim, roofRidge: mix(roof, roofRim, 0.3), roofVent: background,
@@ -72,6 +79,7 @@ function night({ background = U.structuralVoid, ground, floor, wall, outline = U
     // Out-of-sight dimming is a dark wash tinted by the scene's light; a saturated wash at full value
     // flattened obstacles into the ground beneath it, which the palette test now refuses.
     shade: mix(shadeTint, 0x0e1620, 0.6),
+    groundShadow: GROUND_SHADOW,
   };
 }
 
@@ -80,42 +88,49 @@ function night({ background = U.structuralVoid, ground, floor, wall, outline = U
  * scene identities after it are his suggestions, each with roles assigned from its six swatches here.
  */
 export const THEMES = Object.freeze({
-  prototype: { label: 'Prototype (comparison)', colors: PROTOTYPE },
+  prototype: { label: 'Prototype (comparison)', colors: PROTOTYPE, groundShadowAlpha: NIGHT_SHADOW_ALPHA },
   signature: {
     label: 'Signature night',
     // Cool slate asphalt, weathered coral and brick, cobalt illumination, hot amber highlights.
     colors: night({ ground: mix(U.nightAsphalt, U.structuralVoid, 0.45),
       floor: U.weatheredBrick, wall: L.weatheredCoral, crates: [L.oldSignRed, L.storefrontTeal, L.awningsYellow],
       roof: mix(U.slateShadow, T.cobaltBlue, 0.3), roofRim: T.hotOrange, shadeTint: T.deepStageBlue }),
+    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
   },
   neonAftermath: {
     label: 'Neon Aftermath',
     colors: night({ ground: mix(U.nightAsphalt, U.structuralVoid, 0.45),
       floor: mix(U.nightAsphalt, L.storefrontTeal, 0.35), wall: U.coolConcrete, crates: [L.storefrontTeal, mix(G.broadcastPink, U.nightAsphalt, 0.2), T.hotOrange],
       roof: mix(U.nightAsphalt, T.cobaltBlue, 0.4), roofRim: T.hotOrange, shadeTint: mix(T.cobaltBlue, U.structuralVoid, 0.5) }),
+    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
   },
   sodiumGraveyard: {
     label: 'Sodium Graveyard',
     colors: night({ ground: mix(U.structuralVoid, U.weatheredBrick, 0.2),
       floor: U.weatheredBrick, wall: mix(U.oxidizedMetal, L.awningsYellow, 0.6), fence: U.oxidizedMetal, crates: [L.awningsYellow, mix(T.electricTurquoise, U.structuralVoid, 0.3), U.oxidizedMetal],
       roof: mix(U.structuralVoid, U.oxidizedMetal, 0.4), roofRim: T.electricTurquoise, shadeTint: U.structuralVoid }),
+    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
   },
   deadMall: {
     label: 'Dead Mall District',
     colors: night({ ground: mix(U.slateShadow, U.structuralVoid, 0.6),
       floor: mix(L.weatheredCoral, U.slateShadow, 0.45), wall: L.dirtyCream, crates: [L.weatheredCoral, L.motelTurquoise, mix(L.fadedViolet, L.dirtyCream, 0.3)], vegetation: L.fadedMint,
       roof: mix(U.slateShadow, L.fadedViolet, 0.5), roofRim: L.motelTurquoise, shadeTint: mix(L.fadedViolet, U.structuralVoid, 0.55) }),
+    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
   },
   broadcastLockdown: {
     label: 'Broadcast Lockdown',
     colors: night({ ground: mix(U.structuralVoid, T.deepStageBlue, 0.15),
       floor: mix(U.coolConcrete, T.deepStageBlue, 0.25), wall: U.coolConcrete, crates: [T.crimsonRose, mix(T.deepStageBlue, U.coolConcrete, 0.6), mix(G.prizeGold, U.structuralVoid, 0.3)],
       roof: mix(U.structuralVoid, T.deepStageBlue, 0.6), roofRim: G.signalCyan, shadeTint: T.deepStageBlue }),
+    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
   },
 });
 
 export const DEFAULT_THEME = 'signature';
 /** A theme's colors by id, or the default's for an id that names none. */
 export const themeColors = id => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES[DEFAULT_THEME]).colors;
+/** The alpha a theme's ground shadows are composited at, by id, or the default theme's. */
+export const groundShadowAlpha = id => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES[DEFAULT_THEME]).groundShadowAlpha;
 /** `#rrggbb` for CSS and Phaser's string APIs. */
 export const css = c => `#${c.toString(16).padStart(6, '0')}`;

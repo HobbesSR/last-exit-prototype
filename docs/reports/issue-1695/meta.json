@@ -1,0 +1,1354 @@
+{
+  "ref": "6e2556a9",
+  "refCommit": "6e2556a93a2901142de00e1b740440d5768d1c13",
+  "headCommit": "f63bae9027579f0b782168549ac27c8945d032d4",
+  "dirtyWorkingTree": false,
+  "servedFromRef": [
+    "/arena-scene.js",
+    "/frame-drawing.js",
+    "/palette.js",
+    "/static-drawing.js",
+    "/tile-cache.js"
+  ],
+  "viewport": {
+    "width": 1200,
+    "height": 800
+  },
+  "deviceScaleFactor": 1,
+  "playZoom": 1.12,
+  "views": [
+    {
+      "id": "props",
+      "camera": {
+        "x": 380,
+        "y": 280,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "fence",
+      "camera": {
+        "x": 380,
+        "y": 560,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "compound-covered",
+      "camera": {
+        "x": 1040,
+        "y": 700,
+        "zoom": 1.12
+      },
+      "fog": true
+    },
+    {
+      "id": "compound-revealed",
+      "camera": {
+        "x": 1040,
+        "y": 700,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "declared-covered",
+      "camera": {
+        "x": 1060,
+        "y": 240,
+        "zoom": 1.12
+      },
+      "fog": true
+    },
+    {
+      "id": "declared-revealed",
+      "camera": {
+        "x": 1060,
+        "y": 240,
+        "zoom": 1.12
+      }
+    },
+    {
+      "id": "distant",
+      "camera": {
+        "x": 768,
+        "y": 576,
+        "zoom": 0.62
+      }
+    }
+  ],
+  "palettes": [
+    "signature",
+    "prototype"
+  ],
+  "lighting": true,
+  "wear": true,
+  "alphas": [
+    0.12,
+    0.32
+  ],
+  "variants": [
+    "walls"
+  ],
+  "roofs": {
+    "props-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-signature-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-prototype-before.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-signature-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-prototype-after.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-signature-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-signature-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-signature-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-signature-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-signature-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-signature-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-signature-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-prototype-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-prototype-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-prototype-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-prototype-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-prototype-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-prototype-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-prototype-after-a0.12.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-signature-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-signature-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-signature-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-signature-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-signature-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-signature-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-signature-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-prototype-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-prototype-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-prototype-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-prototype-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-prototype-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-prototype-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-prototype-after-a0.32.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-signature-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-signature-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-signature-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-signature-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-signature-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-signature-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-signature-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "props-prototype-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "fence-prototype-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "compound-covered-prototype-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "compound-revealed-prototype-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "declared-covered-prototype-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:north": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:west": {
+        "alpha": 1,
+        "visible": true
+      },
+      "roof:east": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    "declared-revealed-prototype-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    "distant-prototype-after-walls.png": {
+      "roof:depot-roof": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:north": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:west": {
+        "alpha": 0,
+        "visible": false
+      },
+      "roof:east": {
+        "alpha": 0,
+        "visible": false
+      }
+    }
+  }
+}

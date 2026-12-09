@@ -9,6 +9,7 @@ import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts'
 import { sampleSpatialLight, resolvePropAppearance } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { weaponTier } from './weapon-tiers.js';
+import { GROUND_SHADOW_SCALE } from './ground-shadow.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -194,8 +195,9 @@ function roundedBox(hx, hy, cut, dy = 0) {
 /**
  * Loot containers (#1468): gun and starred cases and ammo canisters, drawn at the body's live pose. Closed, a lid with
  * latches and a handle; opened, an empty dark tray with its lid dropped beside it. Only bodies the view may show reach here.
+ * `shadow` is the palette's ground shadow: the hull scaled about the body's centre, at the shadow's own alpha (#1695 B2).
  */
-export function drawContainers(g, bodies, { nearView, lowLod }) {
+export function drawContainers(g, bodies, { nearView, lowLod }, shadow = DEFAULT_CASE_SHADOW) {
   for (const body of bodies.values()) {
     const owner = body.owner;
     if (owner?.kind !== 'container' || body.shape.kind !== 'box') continue;
@@ -206,7 +208,8 @@ export function drawContainers(g, bodies, { nearView, lowLod }) {
     const fill = (points, color, alpha = 1) => { g.fillStyle(color, alpha); g.fillPoints(world(points), true); };
     const stroke = (points, color, width = 2) => { g.lineStyle(width, color, 1); g.strokePoints(world(points), true); };
     const hull = roundedBox(hx, hy, Math.min(hx, hy) * 0.4);
-    g.fillStyle(0x10191a, 0.28); g.fillPoints(world(roundedBox(hx, hy, Math.min(hx, hy) * 0.4).map(([x, y]) => [x + 2, y + 3])), true);
+    const s = GROUND_SHADOW_SCALE.object;
+    g.fillStyle(shadow.color, shadow.alpha); g.fillPoints(world(roundedBox(hx * s, hy * s, Math.min(hx, hy) * 0.4 * s)), true);
     if (owner.opened) {
       fill(hull, look.body); fill(roundedBox(hx - 3, hy - 3, Math.min(hx, hy) * 0.3), look.inner); stroke(hull, look.edge, 1.5);
       // The lid, fallen open beside the tray.
@@ -228,6 +231,8 @@ export function drawContainers(g, bodies, { nearView, lowLod }) {
     }
   }
 }
+
+const DEFAULT_CASE_SHADOW = Object.freeze({ color: 0x05080b, alpha: 0.22 });
 
 /** Doors and gates: what the view remembers when fogged, the truth otherwise. */
 export function drawGates(fixed, gates, { nearView, lowLod }) {
