@@ -189,6 +189,117 @@
         "fence-depot--post-to-path--inkscape.svg",
         "fence-depot--post-to-path--plain.svg"
       ]
+    },
+    {
+      "asset": "gate-door-closed",
+      "edit": "move-handle",
+      "actions": [
+        "select-by-id:handle",
+        "transform-translate:-2,0"
+      ],
+      "files": [
+        "gate-door-closed--move-handle--inkscape.svg",
+        "gate-door-closed--move-handle--plain.svg"
+      ]
+    },
+    {
+      "asset": "gate-door-open",
+      "edit": "scale-leaf",
+      "actions": [
+        "select-by-id:leaf",
+        "transform-scale:1.1"
+      ],
+      "files": [
+        "gate-door-open--scale-leaf--inkscape.svg",
+        "gate-door-open--scale-leaf--plain.svg"
+      ]
+    },
+    {
+      "asset": "gate-exit-closed",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "gate-exit-closed--resave--inkscape.svg",
+        "gate-exit-closed--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "gate-exit-unknown",
+      "edit": "move-badge",
+      "actions": [
+        "select-by-id:badge-dot",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "gate-exit-unknown--move-badge--inkscape.svg",
+        "gate-exit-unknown--move-badge--plain.svg"
+      ]
+    },
+    {
+      "asset": "gate-exit-open",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "gate-exit-open--resave--inkscape.svg",
+        "gate-exit-open--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "trap-mine",
+      "edit": "grow-core",
+      "actions": [
+        "select-by-id:core",
+        "transform-scale:1.25"
+      ],
+      "files": [
+        "trap-mine--grow-core--inkscape.svg",
+        "trap-mine--grow-core--plain.svg"
+      ]
+    },
+    {
+      "asset": "trap-spider",
+      "edit": "move-eye",
+      "actions": [
+        "select-by-id:eye",
+        "transform-translate:1,0"
+      ],
+      "files": [
+        "trap-spider--move-eye--inkscape.svg",
+        "trap-spider--move-eye--plain.svg"
+      ]
+    },
+    {
+      "asset": "trap-turret-base",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "trap-turret-base--resave--inkscape.svg",
+        "trap-turret-base--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "trap-turret-barrel",
+      "edit": "move-shine",
+      "actions": [
+        "select-by-id:shine",
+        "transform-translate:1,0"
+      ],
+      "files": [
+        "trap-turret-barrel--move-shine--inkscape.svg",
+        "trap-turret-barrel--move-shine--plain.svg"
+      ]
+    },
+    {
+      "asset": "sensor-node",
+      "edit": "grow-core",
+      "actions": [
+        "select-by-id:core",
+        "transform-scale:1.25"
+      ],
+      "files": [
+        "sensor-node--grow-core--inkscape.svg",
+        "sensor-node--grow-core--plain.svg"
+      ]
     }
   ]
 }

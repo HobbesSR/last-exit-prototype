@@ -114,6 +114,22 @@ function scene() {
   const roofs = [{ id: 'depot-roof', buildingId: 'depot', groupId: 'depot', bounds: { x: 900, y: 120, w: 320, h: 160 }, origin: { x: 900, y: 120 }, cellSize: 40, cells }];
   // The charger's ground pad (#1698 Point pilot), beside the loot case.
   const chargers = [{ id: 'charger-1', x: 640, y: 440 }];
+  // Gates, doors, traps and sensors (#1699 Point drawer families) on clear ground beside the pilot pad.
+  const gates = [
+    { id: 'door-closed', kind: 'door', x: 40, y: 740, w: 40, h: 14, open: false, locked: false },
+    { id: 'door-open', kind: 'door', x: 110, y: 740, w: 40, h: 14, open: true, locked: false },
+    { id: 'door-vert', kind: 'door', x: 165, y: 740, w: 14, h: 40, open: false, locked: false },
+    { id: 'gate-closed', x: 220, y: 740, open: false, locked: true },
+    { id: 'gate-open', x: 270, y: 740, open: true, locked: false },
+    { id: 'gate-unknown', x: 320, y: 740, open: false, locked: true, stale: true, known: false },
+  ];
+  const sensors = [{ id: 'sensor-1', x: 420, y: 740 }];
+  const traps = [
+    { id: 'trap-mine', kind: 'mine', x: 50, y: 840, heading: 0 },
+    { id: 'trap-spider', kind: 'spider', x: 130, y: 840, homeX: 130, homeY: 840, heading: 0.4 },
+    { id: 'trap-turret', kind: 'turret', x: 210, y: 840, heading: -0.5 },
+    { id: 'trap-flame', kind: 'flame', x: 290, y: 840, heading: -Math.PI / 2, warning: true, firing: false },
+  ];
   // #1697's depot fenced lot twice below the rest, the same geometry in two run skins (#1698 Run pilot): its own
   // `depot` theme on the left, `plain` on the right. Each is stamped from the fixture as a region would be.
   const doc = JSON.parse(readFileSync(new URL('../tests/fixtures/authored-depot-fenced-lot.json', import.meta.url), 'utf8'));
@@ -125,7 +141,7 @@ function scene() {
     for (const o of context.map.obstacles) obstacles.push({ ...o, id: `${tag}-${o.id}`, ...(o.appearance ? { appearance: { ...o.appearance, theme } } : {}) });
     for (const o of context.map.appearance.outlines) outlines.push({ ...o, id: `${tag}-${o.id}`, theme });
   }
-  const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, chargers,
+  const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, chargers, gates, sensors,
     appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }], outlines } });
   if (polygonReview) {
     map.hazards.push({ id: 'hazard-seam', x: 470, y: 205, w: 110, h: 40 });
@@ -137,7 +153,7 @@ function scene() {
     { id: 'body-self', kind: 'actor', actorId: 'self', x: 1040, y: 1000, angle: 0, generation: 1, shape: { kind: 'circle', radius: 12 } },
     { id: 'case', kind: 'prop', x: 752, y: 330, angle: 0.3, generation: 1, shape: { kind: 'box', hx: 22, hy: 13 }, owner: { kind: 'container', variant: 'gun-case', opened: false } },
   ];
-  return { map, state: { tick: 1, players, gates: [], items: [], traps: [], projectiles: [], effects: [], bodies, tethers: [], hookFlights: [] } };
+  return { map, state: { tick: 1, players, gates: map.gates.map(g => ({ ...g })), items: [], traps, projectiles: [], effects: [], bodies, tethers: [], hookFlights: [] } };
 }
 
 const VIEWS = polygonReview ? [
@@ -157,6 +173,7 @@ const VIEWS = polygonReview ? [
   { id: 'declared-covered', camera: { x: 1060, y: 240, zoom: PLAY }, fog: true },
   { id: 'declared-revealed', camera: { x: 1060, y: 240, zoom: PLAY } },
   { id: 'pilot', camera: { x: 690, y: 400, zoom: PLAY * 2 } },
+  { id: 'dynamic-families', camera: { x: 220, y: 790, zoom: PLAY * 1.5 } },
   { id: 'lots', camera: { x: 540, y: 1360, zoom: PLAY } },
   { id: 'lot-gate', camera: { x: 300, y: 1500, zoom: PLAY * 2 } },
   { id: 'lot-broken', camera: { x: 400, y: 1300, zoom: PLAY * 2 } },

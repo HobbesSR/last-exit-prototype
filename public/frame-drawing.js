@@ -9,7 +9,7 @@ import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts'
 import { sampleSpatialLight, resolvePropAppearance } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { weaponTier } from './weapon-tiers.js';
-import { containerBinding } from './art-catalog.js';
+import { ART_BINDINGS, containerBinding, gateBinding } from './art-catalog.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -180,69 +180,43 @@ export function drawProps(g, bodies, items, fields, artOpts, eventLights, { near
   }
 }
 
+const frameLod = ({ lowLod, medLod }) => lowLod ? 'low' : medLod ? 'med' : 'high';
+
 /**
  * Loot containers (#1468): gun and starred cases and ammo canisters, at the body's live pose. Each is a Point picture
  * (#1698 pilot; 29.4.1 "SVG art") fitted to the body's box before it is rasterised: closed, a lid with latches and a
  * handle or star; opened, an empty tray with its lid dropped beside it. Only bodies the view may show reach here.
  * `shadow` is the palette's ground shadow: the picture tinted flat and scaled about the body's centre (#1695 A2, B2).
  */
-export function drawContainers(images, bodies, { nearView }, shadow, ink) {
+export function drawContainers(images, bodies, view, shadow, ink) {
+  const { nearView } = view, lod = frameLod(view);
   images.begin();
   for (const body of bodies.values()) {
     const owner = body.owner;
     if (owner?.kind !== 'container' || body.shape.kind !== 'box') continue;
     const { hx, hy } = body.shape;
     if (!nearView(body.x, body.y, hx + hy)) continue;
-    images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, { ink, variant: owner.variant }, shadow);
+    images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, { ink, variant: owner.variant }, shadow, { lod });
   }
   images.end();
 }
 
-/** Doors and gates: what the view remembers when fogged, the truth otherwise. */
-export function drawGates(fixed, gates, { nearView, lowLod }) {
+/** Doors and gates: what the view remembers when fogged, the truth otherwise (#1699). */
+export function drawGates(images, gates, view, shadow, ink) {
+  const { nearView } = view, lod = frameLod(view);
+  images.begin();
   for (const gate of gates) {
     if (!nearView(gate.x, gate.y, 60)) continue;
+    const binding = gateBinding(gate), box = gateShape(gate);
     if (gate.kind === 'door') {
-      const box = gateShape(gate);
-      if (lowLod) {
-        if (gate.open) {
-          fixed.lineStyle(2, gate.stale ? 0x687789 : 0xe8bc74);
-          fixed.strokeRect(box.x, box.y, box.w, box.h);
-        } else {
-          fixed.fillStyle(gate.stale ? 0x494451 : 0xa07952);
-          fixed.fillRect(box.x, box.y, box.w, box.h);
-        }
-        continue;
-      }
-      fixed.lineStyle(3, gate.stale ? 0x687789 : 0xe8bc74);
-      if (gate.open) fixed.strokeRect(box.x, box.y - 55, 12, 70);
-      else { fixed.fillStyle(gate.stale ? 0x494451 : 0xa07952); fixed.fillRect(box.x, box.y, box.w, box.h); fixed.strokeRect(box.x, box.y, box.w, box.h); }
-      continue;
-    }
-    if (lowLod) {
-      if (gate.open) {
-        fixed.lineStyle(2, gate.stale ? 0x758583 : 0xa6e5dc, gate.stale ? 0.55 : 1);
-        fixed.strokeRect(gate.x - 13, gate.y - 27, 26, 54);
-      } else {
-        fixed.fillStyle(gate.stale ? 0x263c43 : 0xf5cf76);
-        fixed.fillRect(gate.x - 13, gate.y - 27, 26, 54);
-      }
-      continue;
-    }
-    if (gate.open) {
-      fixed.lineStyle(3, gate.stale ? 0x758583 : 0xa6e5dc, gate.stale ? 0.55 : 1);
-      fixed.strokeRoundedRect(gate.x - 15, gate.y - 29, 30, 58, 3);
-      continue;
-    }
-    fixed.fillStyle(0x304e44); fixed.fillRoundedRect(gate.x - 13, gate.y - 27, 26, 54, 3);
-    fixed.lineStyle(3, 0xf5cf76); fixed.strokeRoundedRect(gate.x - 10, gate.y - 24, 20, 48, 2);
-    fixed.fillStyle(0xf5cf76); fixed.fillCircle(gate.x, gate.y - 3, 4); fixed.fillRect(gate.x - 2, gate.y, 4, 9);
-    if (gate.stale) {
-      fixed.fillStyle(0x263c43, 0.65); fixed.fillRoundedRect(gate.x - 13, gate.y - 27, 26, 54, 3);
-      fixed.lineStyle(2, 0xb2c4c9, 0.8); fixed.strokeCircle(gate.x, gate.y, 7);
-      if (!gate.known) { fixed.lineBetween(gate.x, gate.y - 4, gate.x, gate.y + 1); fixed.fillStyle(0xb2c4c9); fixed.fillCircle(gate.x, gate.y + 4, 1); }
+      const vertical = box.h > box.w;
+      images.draw(binding, vertical ? box.h : box.w, vertical ? box.w : box.h, gate.x, gate.y, vertical ? Math.PI / 2 : 0, { ink, stale: gate.stale }, shadow, { lod });
+    } else {
+      const pad = gate.open ? 4 : 0;
+      images.draw(binding, box.w + pad, box.h + pad, gate.x, gate.y, 0, { ink, stale: gate.stale }, shadow, { lod });
     }
   }
+  images.end();
 }
 
 /** A contrasting row keeps weapon tiers readable independently of their colour. */
@@ -353,16 +327,17 @@ export function drawItems(g, foreground, items, itemBodies, { nearView, lit, low
   }
 }
 
-/** Sensors: their reach and a sweeping beam, drawn through fog because the map declares them. */
-export function drawSensors(fixed, sensors, { nearView, lowLod, now }) {
+/** Sensors: their reach and a sweeping beam (effect layer, #1703), plus the node on the Point drawer (#1699). */
+export function drawSensors(fixed, images, sensors, view, shadow, ink) {
+  const { nearView, now } = view, lod = frameLod(view);
+  images.begin();
   for (const sensor of sensors) {
     if (!nearView(sensor.x, sensor.y, 200)) continue;
     fixed.fillStyle(0xf2df82, 0.08); fixed.fillCircle(sensor.x, sensor.y, 180); fixed.lineStyle(1, 0xe6d174, 0.5); fixed.strokeCircle(sensor.x, sensor.y, 180);
-    if (!lowLod) {
-      fixed.fillStyle(0x355749); fixed.fillCircle(sensor.x, sensor.y, 11); fixed.fillStyle(0xffeaa0); fixed.fillCircle(sensor.x, sensor.y, 4);
-    }
     fixed.lineStyle(2, 0xe6d174, 0.5); fixed.lineBetween(sensor.x, sensor.y, sensor.x + Math.cos(now / 1200) * 174, sensor.y + Math.sin(now / 1200) * 174);
+    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, 0, { ink }, shadow, { lod });
   }
+  images.end();
 }
 
 /**
@@ -384,49 +359,45 @@ export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
   }
 }
 
-export function drawTraps(g, traps, { nearView, lit, lowLod, now }) {
+/** Traps: mine, spider, turret and flame on the Point drawer (#1699); web rings and flame cones stay until #1703. */
+export function drawTraps(webG, flameG, images, traps, view, shadow, ink) {
+  const { nearView, lit, lowLod, now } = view, lod = frameLod(view);
+  const blink = Math.floor(now / 400) % 2 !== 0;
+  images.begin();
   for (const trap of traps) {
     if (trap.spent || !lit(trap.x, trap.y)) continue;
     const heading = trap.heading || 0;
     if (trap.kind === 'mine') {
       if (!nearView(trap.x, trap.y, 20)) continue;
-      g.fillStyle(0x282c39); g.fillCircle(trap.x, trap.y, 15); g.lineStyle(2, 0xff778c); g.strokeCircle(trap.x, trap.y, 12);
-      g.fillStyle(Math.floor(now / 400) % 2 ? 0xff778c : 0x583c48); g.fillCircle(trap.x, trap.y, 4);
+      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, blink }, shadow, { lod });
     } else if (trap.kind === 'spider') {
       // A roaming spider body can chase up to leash (360) from its home ring (240 radius).
       const ringInView = nearView(trap.homeX, trap.homeY, 240);
       const spiderInView = nearView(trap.x, trap.y, 30);
       if (!ringInView && !spiderInView) continue;
       if (ringInView) {
-        g.lineStyle(1, 0xc5aecf, 0.25); g.strokeCircle(trap.homeX, trap.homeY, 240);
+        webG.lineStyle(1, 0xc5aecf, 0.25); webG.strokeCircle(trap.homeX, trap.homeY, 240);
         if (!lowLod) {
           for (let i = 0; i < 8; i++) {
             const a = i * Math.PI / 4;
-            g.lineBetween(trap.homeX, trap.homeY, trap.homeX + Math.cos(a) * 240, trap.homeY + Math.sin(a) * 240);
+            webG.lineBetween(trap.homeX, trap.homeY, trap.homeX + Math.cos(a) * 240, trap.homeY + Math.sin(a) * 240);
           }
         }
       }
       if (spiderInView) {
-        if (!lowLod) {
-          g.lineStyle(3, 0xb297c1);
-          for (let i = 0; i < 8; i++) {
-            const a = i * Math.PI / 4;
-            g.lineBetween(trap.x + Math.cos(a) * 10, trap.y + Math.sin(a) * 10, trap.x + Math.cos(a + 0.25) * 25, trap.y + Math.sin(a + 0.25) * 25);
-          }
-        }
-        g.fillStyle(0x574d6b); g.fillCircle(trap.x, trap.y, 13); g.fillStyle(0xff879f); g.fillCircle(trap.x + Math.cos(heading) * 8, trap.y + Math.sin(heading) * 8, 4);
+        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
       }
     } else {
       if (!nearView(trap.x, trap.y, 260)) continue;
-      g.fillStyle(0x282c39); g.fillRoundedRect(trap.x - 19, trap.y - 19, 38, 38, 6);
-      g.lineStyle(3, trap.kind === 'flame' ? 0xffba62 : 0xff879f); g.strokeCircle(trap.x, trap.y, 15);
-      g.lineStyle(8, 0xadb8c2); g.lineBetween(trap.x, trap.y, trap.x + Math.cos(heading) * 28, trap.y + Math.sin(heading) * 28);
+      images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind }, shadow, { lod });
+      if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
       if (trap.kind === 'flame' && (trap.warning || trap.firing)) {
-        g.fillStyle(trap.firing ? 0xff873e : 0xffd36c, trap.firing ? 0.65 : 0.18);
-        g.fillTriangle(trap.x, trap.y, trap.x + Math.cos(heading - 0.64) * 240, trap.y + Math.sin(heading - 0.64) * 240, trap.x + Math.cos(heading + 0.64) * 240, trap.y + Math.sin(heading + 0.64) * 240);
+        flameG.fillStyle(trap.firing ? 0xff873e : 0xffd36c, trap.firing ? 0.65 : 0.18);
+        flameG.fillTriangle(trap.x, trap.y, trap.x + Math.cos(heading - 0.64) * 240, trap.y + Math.sin(heading - 0.64) * 240, trap.x + Math.cos(heading + 0.64) * 240, trap.y + Math.sin(heading + 0.64) * 240);
       }
     }
   }
+  images.end();
 }
 
 /** Projectiles advanced by the frame's interpolation fraction. */

@@ -15,8 +15,8 @@ export const DRAWERS = Object.freeze(['point', 'polygon', 'run']);
 
 /**
  * Assets. `svg` is the served path; `roles` lists the roles it paints. `lod` is the E6 record: the distant
- * marker's outer and inner colours as roles, and an optional authored low-detail SVG (`svg`). Generating the
- * medium and low detail is #1699's; the origin is the SVG's `#footprint` centre for a point asset.
+ * marker's outer and inner colours as roles (`hollow: true` draws an outline-only marker for passable openings),
+ * and an optional authored low-detail SVG (`svg`). The origin is the SVG's `#footprint` centre for a point asset.
  */
 export const ART_ASSETS = Object.freeze({
   'charger-pad': { svg: '/assets/art/charger-pad.svg', roles: ['charger.body', 'charger.bolt'], lod: { outer: 'charger.body', inner: 'charger.bolt' } },
@@ -32,6 +32,16 @@ export const ART_ASSETS = Object.freeze({
   'ground-void': { svg: '/assets/art/ground-void.svg', roles: ['theme.voidFill', 'theme.voidLine', 'theme.shadow', 'theme.voidRim', 'theme.outline', 'theme.voidEdge'], lod: { outer: 'theme.outline', inner: 'theme.voidFill' } },
   'fence-plain': { svg: '/assets/art/fence-plain.svg', roles: ['backing', 'material', 'material.edge', 'material.light'], lod: { outer: 'material.edge', inner: 'material' } },
   'fence-depot': { svg: '/assets/art/fence-depot.svg', roles: ['backing', 'material', 'material.dark', 'material.light'], lod: { outer: 'material.light', inner: 'backing' } },
+  'gate-door-closed': { svg: '/assets/art/gate-door-closed.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.fill' } },
+  'gate-door-open': { svg: '/assets/art/gate-door-open.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.detail', hollow: true } },
+  'gate-exit-closed': { svg: '/assets/art/gate-exit-closed.svg', roles: ['gate.exit.body', 'gate.exit.edge'], lod: { outer: 'gate.exit.edge', inner: 'gate.exit.body' } },
+  'gate-exit-unknown': { svg: '/assets/art/gate-exit-unknown.svg', roles: ['gate.exit.body', 'gate.exit.edge', 'gate.exit.veil', 'gate.exit.mark'], lod: { outer: 'gate.exit.mark', inner: 'gate.exit.veil' } },
+  'gate-exit-open': { svg: '/assets/art/gate-exit-open.svg', roles: ['gate.exit.open'], lod: { outer: 'gate.exit.open', inner: 'gate.exit.open', hollow: true } },
+  'trap-mine': { svg: '/assets/art/trap-mine.svg', roles: ['trap.hull', 'trap.outline', 'trap.mine.ring', 'trap.metal', 'trap.mine.core'], lod: { outer: 'trap.mine.ring', inner: 'trap.hull' } },
+  'trap-spider': { svg: '/assets/art/trap-spider.svg', roles: ['trap.spider.leg', 'trap.spider.body', 'trap.outline', 'trap.spider.eye'], lod: { outer: 'trap.spider.eye', inner: 'trap.spider.body' } },
+  'trap-turret-base': { svg: '/assets/art/trap-turret-base.svg', roles: ['trap.hull', 'trap.outline', 'trap.turret.strut', 'trap.turret.well', 'trap.turret.ring'], lod: { outer: 'trap.turret.ring', inner: 'trap.hull' } },
+  'trap-turret-barrel': { svg: '/assets/art/trap-turret-barrel.svg', roles: ['trap.metal', 'trap.outline', 'trap.metal.light', 'trap.metal.dark'], lod: { outer: 'trap.metal', inner: 'trap.metal.dark' } },
+  'sensor-node': { svg: '/assets/art/sensor-node.svg', roles: ['sensor.body', 'sensor.ring', 'sensor.core'], lod: { outer: 'sensor.ring', inner: 'sensor.core' } },
 });
 
 /**
@@ -45,6 +55,16 @@ export const ART_BINDINGS = Object.freeze({
   'container.closed': { asset: 'case-closed', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
   'container.starred-case.closed': { asset: 'case-starred-closed', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
   'container.open': { asset: 'case-open', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
+  'gate.door.closed': { asset: 'gate-door-closed', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
+  'gate.door.open': { asset: 'gate-door-open', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
+  'gate.exit.closed': { asset: 'gate-exit-closed', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
+  'gate.exit.unknown': { asset: 'gate-exit-unknown', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { scale: 1.10 } },
+  'gate.exit.open': { asset: 'gate-exit-open', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'trap.mine': { asset: 'trap-mine', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'trap.spider': { asset: 'trap-spider', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'trap.turret.base': { asset: 'trap-turret-base', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'trap.turret.barrel': { asset: 'trap-turret-barrel', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
+  'sensor.node': { asset: 'sensor-node', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
   // Generated convex obstacles (`points`), drawn from their own outline.
   'polygon.plain': { asset: 'polygon-plain', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { scale: 1.10 } },
   'wall.building': { asset: 'wall-building', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { scale: 1.10 } },
@@ -67,6 +87,13 @@ export const runBinding = theme => ART_BINDINGS[`run.${theme}`] ?? ART_BINDINGS[
 export function containerBinding(variant, opened) {
   const state = opened ? 'open' : 'closed';
   return ART_BINDINGS[`container.${variant}.${state}`] ?? ART_BINDINGS[`container.${state}`];
+}
+
+/** The binding for a gate or door in its current open/stale/known state. */
+export function gateBinding(gate) {
+  if (gate.kind === 'door') return ART_BINDINGS[gate.open ? 'gate.door.open' : 'gate.door.closed'];
+  if (gate.open) return ART_BINDINGS['gate.exit.open'];
+  return ART_BINDINGS[gate.stale && !gate.known ? 'gate.exit.unknown' : 'gate.exit.closed'];
 }
 
 /**

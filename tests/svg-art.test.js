@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { compileSvgArt, compileSvg, part, boundsOf, rolesOf, unroledShapes, SvgArtError } = await import('../public/svg-art.js');
-const { ART_ASSETS, ART_BINDINGS, ASSET_FIELDS, BINDING_FIELDS, PLANES, DRAWERS, compileCatalog, containerBinding } = await import('../public/art-catalog.js');
-const { fitPoint, recordPoint, pointTexture } = await import('../public/point-drawer.js');
+const { ART_ASSETS, ART_BINDINGS, ASSET_FIELDS, BINDING_FIELDS, PLANES, DRAWERS, compileCatalog, containerBinding, gateBinding } = await import('../public/art-catalog.js');
+const { fitPoint, recordPoint, pointKey, pointTexture } = await import('../public/point-drawer.js');
 const { artRoleKnown, resolveArtRole } = await import('../public/appearance.js');
 const { TileCache, SHADOW_PASSES } = await import('../public/tile-cache.js');
 const { themeColors, THEMES } = await import('../public/palette.js');
@@ -177,4 +177,36 @@ test('a static ground object records its centred shadow from its own picture, sc
   assert.ok(bounds.w >= 52 * 1.1, 'the record bound includes the shadow');
   const colours = cache.shadows[0].filter((_, i, a) => i % 2 === 1 && (a[i - 1] === 'fillStyle' || a[i - 1] === 'lineStyle')).map(args => args.length === 2 ? args[0] : args[1]);
   assert.deepEqual([...new Set(colours)], [ink.groundShadow], 'drawn opaque in the shadow colour; the tile applies the alpha');
+});
+
+test('gates, traps and sensors: bindings, fitted doors, dynamic state roles and E6 LOD keys', () => {
+  assert.equal(gateBinding({ kind: 'door', open: false }).asset, 'gate-door-closed');
+  assert.equal(gateBinding({ kind: 'door', open: true }).asset, 'gate-door-open');
+  assert.equal(gateBinding({ open: true }).asset, 'gate-exit-open');
+  assert.equal(gateBinding({ open: false, stale: false, known: true }).asset, 'gate-exit-closed');
+  assert.equal(gateBinding({ open: false, stale: true, known: false }).asset, 'gate-exit-unknown');
+
+  const closedDoor = catalog.get('gate-door-closed').art;
+  for (const w of [40, 120]) {
+    const { items } = fitPoint(closedDoor, { x: -w / 2, y: -7, w, h: 14 });
+    const xs = id => { const it = items.find(i => i.node.id === id); return it.shape.subpaths[0].points.map(it.map).map(p => p.x); };
+    assert.ok(near(Math.max(...xs('hinge')) - Math.min(...xs('hinge')), 4), `hinge width stays 4 at w=${w}`);
+    assert.ok(near(Math.max(...xs('handle')) - Math.min(...xs('handle')), 5), `handle width stays 5 at w=${w}`);
+    assert.ok(near(Math.max(...xs('handle')), w / 2 - 4), `handle stays pinned to east edge at w=${w}`);
+  }
+
+  assert.notEqual(resolveArtRole('trap.mine.core', { blink: true }), resolveArtRole('trap.mine.core', { blink: false }));
+  assert.notEqual(resolveArtRole('trap.turret.ring', { trapKind: 'turret' }), resolveArtRole('trap.turret.ring', { trapKind: 'flame' }));
+  assert.notEqual(resolveArtRole('gate.door.fill', { stale: false }), resolveArtRole('gate.door.fill', { stale: true }));
+
+  const exitEntry = catalog.get('gate-exit-closed');
+  assert.match(pointKey(exitEntry, 26, 54, { stale: false }, 'low').key, /^lod:gate-exit-closed:/);
+  assert.notEqual(pointKey(exitEntry, 26, 54, { stale: false }, 'low').key, pointKey(exitEntry, 26, 54, { stale: true }, 'low').key);
+  assert.match(pointKey(exitEntry, 26, 54, { stale: false }, 'med').key, /:med$/);
+  // Passable open gates and doors mark `hollow: true` so low LOD renders an outline instead of a filled block.
+  for (const id of ['gate-door-open', 'gate-exit-open']) {
+    const entry = catalog.get(id);
+    assert.equal(entry.lod.hollow, true, `${id}: open marker is hollow`);
+    assert.match(pointKey(entry, 30, 58, {}, 'low').key, new RegExp(`^lod:${id}:hollow:`));
+  }
 });

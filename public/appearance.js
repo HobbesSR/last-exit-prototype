@@ -970,6 +970,32 @@ const FIXED_ROLES = Object.freeze({
   highlight: () => 0xffffff,
   // What lies behind a see-through part: the theme's outline ink, so it reads as solid mass.
   backing: c => mix(c.ink?.outline ?? U.structuralVoid, materialOf(c), 0.2),
+  // Doors and arena gates (#1699; stale shifts colours into remembered fog tones).
+  'gate.door.fill': c => c.stale ? 0x494451 : 0xa07952,
+  'gate.door.edge': c => c.stale ? 0x687789 : 0xe8bc74,
+  'gate.door.detail': c => c.stale ? 0x3b3e4a : 0x785839,
+  'gate.exit.body': c => c.stale ? 0x263c43 : 0x304e44,
+  'gate.exit.edge': c => c.stale ? 0x758583 : 0xf5cf76,
+  'gate.exit.open': c => c.stale ? 0x758583 : 0xa6e5dc,
+  'gate.exit.veil': () => 0x263c43,
+  'gate.exit.mark': () => 0xb2c4c9,
+  // Traps and sensors (#1699).
+  'trap.hull': () => 0x282c39,
+  'trap.outline': () => 0x192a37,
+  'trap.metal': () => 0xadb8c2,
+  'trap.metal.light': () => 0xe4eef0,
+  'trap.metal.dark': () => 0x5b6773,
+  'trap.mine.ring': () => 0xff778c,
+  'trap.mine.core': c => c.blink ? 0xff778c : 0x583c48,
+  'trap.spider.body': () => 0x574d6b,
+  'trap.spider.leg': () => 0xb297c1,
+  'trap.spider.eye': () => 0xff879f,
+  'trap.turret.well': () => 0x1e222c,
+  'trap.turret.ring': c => c.trapKind === 'flame' ? 0xffba62 : 0xff879f,
+  'trap.turret.strut': c => c.trapKind === 'flame' ? 0x857458 : 0x6d7885,
+  'sensor.body': () => 0x355749,
+  'sensor.ring': () => 0xe6d174,
+  'sensor.core': () => 0xffeaa0,
 });
 const caseColours = c => CASE_COLOURS[c.variant] ?? CASE_COLOURS['gun-case'];
 const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal);

@@ -58,7 +58,12 @@ export function makeArenaScene(api) {
       // Ground and static objects share baked tiles in their recorded draw order; actors join the
       // object plane at runtime. The overhead plane has separate tiles so each group owns its alpha.
       this.decor = this.add.container(0, 0);
-      this.fixtures = this.add.graphics(); this.shade = this.add.graphics(); this.dynamic = this.add.graphics();
+      this.fixtures = this.add.graphics();
+      const gateShadowLayer = this.add.container(0, 0), gateLayer = this.add.container(0, 0);
+      this.gateImages = new PointImages(this, gateShadowLayer, gateLayer, this.art);
+      const sensorShadowLayer = this.add.container(0, 0), sensorLayer = this.add.container(0, 0);
+      this.sensorImages = new PointImages(this, sensorShadowLayer, sensorLayer, this.art);
+      this.shade = this.add.graphics(); this.dynamic = this.add.graphics();
       // Event light (#594) adds onto the ground below the shade, so a glow spilling past a wall dims
       // with the terrain there, and below actors and items, whose identity colors it must not tint.
       this.eventLight = this.add.graphics().setBlendMode('ADD');
@@ -71,11 +76,13 @@ export function makeArenaScene(api) {
       this.pickups = this.add.graphics();
       const pickupLayer = this.add.container(0, 0);
       this.pickupImages = new PickupImages(this, pickupLayer);
+      const trapShadowLayer = this.add.container(0, 0), trapLayer = this.add.container(0, 0);
+      this.trapImages = new PointImages(this, trapShadowLayer, trapLayer, this.art);
       this.foreground = this.add.graphics();
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, this.eventLight, this.shade, this.dynamic, caseShadowLayer, caseLayer, this.pickups, pickupLayer, this.foreground]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, caseShadowLayer, caseLayer, trapShadowLayer, this.pickups, pickupLayer, trapLayer, this.foreground]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -135,7 +142,7 @@ export function makeArenaScene(api) {
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => a.container.destroy()); this.actors.clear(); this.reloadTrackers.clear();
-      this.pickupImages.reset(); this.caseImages.reset();
+      this.pickupImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
       // that subject at every viewport/zoom; its authoritative position is bounded.
       this.cameras.main.removeBounds();
@@ -149,8 +156,8 @@ export function makeArenaScene(api) {
     setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear } = {}) {
       this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
       this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
-      // A role may resolve through the theme, so a restyle drops the case textures too; they rebuild as drawn.
-      this.caseImages.reset();
+      // A role may resolve through the theme, so a restyle drops dynamic point textures too; they rebuild as drawn.
+      this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
       const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
     }
     /**
@@ -395,7 +402,8 @@ export function makeArenaScene(api) {
       api.onFrame(delta);
       const state = api.state(), map = api.map(), rawSelf = api.self();
       if (!state || !map) {
-        this.pickupImages.begin(); this.pickupImages.end(); this.caseImages.begin(); this.caseImages.end();
+        this.pickupImages.begin(); this.pickupImages.end();
+        for (const pool of [this.caseImages, this.gateImages, this.sensorImages, this.trapImages]) { pool.begin(); pool.end(); }
         stop('render.frame'); endProfileFrame(); return;
       }
       const actorBodies = bodyRelations(state.bodies);
@@ -482,15 +490,16 @@ export function makeArenaScene(api) {
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
+      const shadow = { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) };
       drawProps(g, bodies, state.items || [], canonicalFields, artOpts, eventLights, view);
-      drawContainers(this.caseImages, bodies, view, { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) }, this.colors);
-      drawGates(fixed, fogged ? this.rememberedGates : state.gates, view);
+      drawContainers(this.caseImages, bodies, view, shadow, this.colors);
+      drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors);
       this.pickupImages.begin();
       drawItems(this.pickups, foreground, state.items, itemBodies, view, this.pickupImages);
       this.pickupImages.end();
-      drawSensors(fixed, map.sensors, view);
+      drawSensors(fixed, this.sensorImages, map.sensors, view, shadow, this.colors);
       drawExits(fixed, mapExits(map), this.spentExits, view);
-      drawTraps(foreground, state.traps || [], view);
+      drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors);
       drawShots(foreground, this.shots, view);
       drawBloodInFlight(foreground, this.bloodFlights, view);
       drawEffects(foreground, state.effects, view);

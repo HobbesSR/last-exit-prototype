@@ -11,7 +11,7 @@ const { compileSvgArt, compileSvg } = await import('../public/svg-art.js');
 const { ART_BINDINGS, compileCatalog } = await import('../public/art-catalog.js');
 const { resolveParams, paramNameProblems, extractParams, polygonSkinWith } = await import('../public/art-params.js');
 const { readPolygonSkin, drawPolygon, polygonBounds } = await import('../public/polygon-drawer.js');
-const { recordPoint } = await import('../public/point-drawer.js');
+const { recordPoint, PointImages, pointBindingSize } = await import('../public/point-drawer.js');
 const { themeColors } = await import('../public/palette.js');
 const { readRunSkin, recordRun } = await import('../public/run-drawer.js');
 const { TileCache } = await import('../public/tile-cache.js');
@@ -85,6 +85,20 @@ test('every override draws: run thickness, spacing and repeat; polygon band dept
   const pad = catalog.get('charger-pad'), boundsAt = params => recordPoint(new TileCache({ make: { graphics: () => ({}) } }, null, {}), pad, ART_BINDINGS.charger, { x: 0, y: 0 }, { ink: themeColors('signature') }, null, params);
   const authored = boundsAt(resolveParams(pad, ART_BINDINGS.charger)), doubled = boundsAt(resolveParams(pad, { ...ART_BINDINGS.charger, params: { 'footprint.width': 140, 'footprint.height': 120 } }, 'test'));
   assert.ok(doubled.w > authored.w * 1.8 && doubled.h > authored.h * 1.8, `${authored.w}×${authored.h} → ${doubled.w}×${doubled.h}`);
+  // Dynamic footprint-fitted point (`PointImages.draw` with omitted w/h) uses `resolveParams` overrides too.
+  const mineOverride = { ...ART_BINDINGS['trap.mine'], params: { 'footprint.width': 40, 'footprint.height': 40 } };
+  assert.deepEqual(pointBindingSize(catalog.get('trap-mine'), mineOverride), { w: 40, h: 40 });
+  const prevDoc = globalThis.document;
+  const stubCtx = () => ({ setTransform() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {} });
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: stubCtx }) };
+  try {
+    const keys = new Set(), drawn = [];
+    const img = () => ({ texture: { key: '' }, setTexture(k) { this.texture = { key: k }; return this; }, setOrigin() { return this; }, setScale() { return this; }, setPosition() { return this; }, setRotation() { return this; }, setVisible() { return this; }, setTint() { return this; }, setAlpha() { return this; } });
+    const scene = { textures: { exists: k => keys.has(k), addCanvas: k => keys.add(k) }, add: { image: (x, y, k) => { const o = img().setTexture(k); drawn.push(o); return o; } } };
+    const layer = { add() {}, setVisible() {} };
+    new PointImages(scene, layer, layer, catalog).draw(mineOverride, null, null, 0, 0, 0, { ink: themeColors('signature') }, { color: 0, alpha: 0.22 });
+    assert.match(drawn[1].texture.key, /:40x40$/, 'dynamic footprint-fitted PointImages draws at overridden 40x40 size');
+  } finally { globalThis.document = prevDoc; }
 });
 
 test('an SVG that still carries data-spacing is told where spacing lives now', () => {

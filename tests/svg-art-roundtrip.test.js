@@ -79,6 +79,23 @@ const EXPECT = {
   'fence-depot/post-to-path': (art, src) => {
     assert.ok(sameBox(boundsOf(part(art, 'post-body')), boundsOf(part(src, 'post-body')), 0.01), 'the converted path keeps the circle');
   },
+  'gate-door-closed/move-handle': (art, src) => {
+    assert.ok(near(boundsOf(part(art, 'handle')).x, boundsOf(part(src, 'handle')).x - 2), 'the handle moved left two units');
+    assert.equal(part(art, 'handle').data.fit, 'pin-e', 'its pin-e fit survives');
+  },
+  'gate-door-open/scale-leaf': (art, src) => {
+    const a = boundsOf(part(art, 'leaf')), b = boundsOf(part(src, 'leaf'));
+    assert.ok(near(a.w, b.w * 1.1, 0.02), 'the leaf scaled');
+    assert.equal(part(art, 'leaf').data.fit, 'pin-w', 'its pin-w fit survives');
+  },
+  'gate-exit-closed/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
+  'gate-exit-unknown/move-badge': (art, src) => assert.ok(near(boundsOf(part(art, 'badge-dot')).y, boundsOf(part(src, 'badge-dot')).y + 1)),
+  'gate-exit-open/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
+  'trap-mine/grow-core': (art, src) => assert.ok(near(boundsOf(part(art, 'core')).w, boundsOf(part(src, 'core')).w * 1.25, 0.02)),
+  'trap-spider/move-eye': (art, src) => assert.ok(near(boundsOf(part(art, 'eye')).x, boundsOf(part(src, 'eye')).x + 1)),
+  'trap-turret-base/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
+  'trap-turret-barrel/move-shine': (art, src) => assert.ok(near(boundsOf(part(art, 'shine')).x, boundsOf(part(src, 'shine')).x + 1)),
+  'sensor-node/grow-core': (art, src) => assert.ok(near(boundsOf(part(art, 'core')).w, boundsOf(part(src, 'core')).w * 1.25, 0.02)),
 };
 
 for (const { asset, edit } of manifest.edits) for (const kind of ['inkscape', 'plain']) test(`${manifest.inkscape}: ${asset} after "${edit}", saved as ${kind} SVG`, () => {

@@ -35,6 +35,16 @@ export const EDITS = [
   { asset: 'fence-depot', edit: 'move-leaf', actions: ['select-by-id:leaf-w', 'transform-translate:2,0'] },
   { asset: 'fence-depot', edit: 'group-top-rail', actions: ['select-by-id:top-rail-line', 'selection-group'] },
   { asset: 'fence-depot', edit: 'post-to-path', actions: ['select-by-id:post-body', 'object-to-path'] },
+  { asset: 'gate-door-closed', edit: 'move-handle', actions: ['select-by-id:handle', 'transform-translate:-2,0'] },
+  { asset: 'gate-door-open', edit: 'scale-leaf', actions: ['select-by-id:leaf', 'transform-scale:1.1'] },
+  { asset: 'gate-exit-closed', edit: 'resave', actions: [] },
+  { asset: 'gate-exit-unknown', edit: 'move-badge', actions: ['select-by-id:badge-dot', 'transform-translate:0,1'] },
+  { asset: 'gate-exit-open', edit: 'resave', actions: [] },
+  { asset: 'trap-mine', edit: 'grow-core', actions: ['select-by-id:core', 'transform-scale:1.25'] },
+  { asset: 'trap-spider', edit: 'move-eye', actions: ['select-by-id:eye', 'transform-translate:1,0'] },
+  { asset: 'trap-turret-base', edit: 'resave', actions: [] },
+  { asset: 'trap-turret-barrel', edit: 'move-shine', actions: ['select-by-id:shine', 'transform-translate:1,0'] },
+  { asset: 'sensor-node', edit: 'grow-core', actions: ['select-by-id:core', 'transform-scale:1.25'] },
 ];
 
 const version = execFileSync(inkscape, ['--version'], { encoding: 'utf8' }).trim().split('\n')[0];
