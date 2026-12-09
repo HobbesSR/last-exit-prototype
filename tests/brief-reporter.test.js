@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { briefNodeOptions, inflightUrl, npmArgs, parseMs, reporterUrl, startInflightWatchdog } from './brief.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { briefNodeOptions, inflightUrl, npmArgs, parseMs, parseProcStart, reporterUrl, startInflightWatchdog } from './brief.mjs';
 import { drifted, slowerLine } from './brief-reporter.mjs';
 
 const FILES = {
@@ -147,23 +148,32 @@ test('parseMs validates non-negative integer millisecond values', () => {
   }
 });
 
+test('parseProcStart reads field 22 even when comm contains spaces or parentheses', () => {
+  const sample = '4321 (node (worker 1)) S 100 4321 4321 0 -1 4194304 10 0 0 0 12 3 0 0 20 0 7 0 98765432 1024 50';
+  assert.equal(parseProcStart(sample), '98765432');
+  assert.equal(parseProcStart('malformed'), null);
+});
+
 test('startInflightWatchdog removes dead stamps, logs stalls once per interval, and kills timed-out PIDs', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'brief-watchdog-unit-'));
   try {
     writeFileSync(path.join(dir, '111.json'), JSON.stringify({ pid: 111, file: 'tests/dead.test.js', startedAt: 0 }));
-    writeFileSync(path.join(dir, '222.json'), JSON.stringify({ pid: 222, file: 'tests/hung.test.js', startedAt: 1_000 }));
+    writeFileSync(path.join(dir, '222.json'), JSON.stringify({ pid: 222, file: 'tests/hung.test.js', startedAt: 1_000, procStart: 'id-222' }));
     writeFileSync(path.join(dir, 'bad.json'), '{not json');
 
     let clock = 10_000;
     const alivePids = new Set([222]);
+    const identities = new Map([[222, 'id-222']]);
     const signals = [];
     const logs = [];
     const watchdog = startInflightWatchdog(dir, {
       stallMs: 5_000,
       fileTimeoutMs: 12_000,
       pollMs: 60_000,
+      killGraceMs: 60_000,
       now: () => clock,
       alive: pid => alivePids.has(pid),
+      processIdentity: pid => identities.get(pid) ?? null,
       kill: (pid, signal) => { signals.push([pid, signal]); },
       log: message => { logs.push(message); },
     });
@@ -197,6 +207,59 @@ test('startInflightWatchdog removes dead stamps, logs stalls once per interval, 
   }
 });
 
+test('startInflightWatchdog verifies process identity before SIGKILL and cancels timers on stop()', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'brief-watchdog-escalation-'));
+  try {
+    writeFileSync(path.join(dir, '222.json'), JSON.stringify({ pid: 222, file: 'tests/reused.test.js', startedAt: 0, procStart: 'orig-222' }));
+    writeFileSync(path.join(dir, '333.json'), JSON.stringify({ pid: 333, file: 'tests/same.test.js', startedAt: 0, procStart: 'orig-333' }));
+    const identities = new Map([[222, 'orig-222'], [333, 'orig-333']]);
+    const signals = [];
+    const watchdog = startInflightWatchdog(dir, {
+      fileTimeoutMs: 1_000,
+      pollMs: 60_000,
+      killGraceMs: 25,
+      now: () => 2_000,
+      alive: () => true,
+      processIdentity: pid => identities.get(pid) ?? null,
+      kill: (pid, signal) => { signals.push([pid, signal]); },
+      log: () => {},
+    });
+    try {
+      watchdog.scan();
+      assert.deepEqual(signals, [[222, 'SIGTERM'], [333, 'SIGTERM']]);
+      // Simulate OS reusing pid 222 for a different process during the grace window.
+      identities.set(222, 'new-owner-222');
+      await delay(50);
+      assert.deepEqual(signals, [[222, 'SIGTERM'], [333, 'SIGTERM'], [333, 'SIGKILL']]);
+    } finally {
+      watchdog.stop();
+    }
+
+    // Pending escalation timers are canceled when stop() runs.
+    const dir2 = path.join(dir, 'stop-cancel');
+    mkdirSync(dir2, { recursive: true });
+    writeFileSync(path.join(dir2, '444.json'), JSON.stringify({ pid: 444, file: 'tests/stop.test.js', startedAt: 0, procStart: 'orig-444' }));
+    const stopSignals = [];
+    const watchdog2 = startInflightWatchdog(dir2, {
+      fileTimeoutMs: 1_000,
+      pollMs: 60_000,
+      killGraceMs: 25,
+      now: () => 2_000,
+      alive: () => true,
+      processIdentity: pid => (pid === 444 ? 'orig-444' : null),
+      kill: (pid, signal) => { stopSignals.push([pid, signal]); },
+      log: () => {},
+    });
+    watchdog2.scan();
+    assert.deepEqual(stopSignals, [[444, 'SIGTERM']]);
+    watchdog2.stop();
+    await delay(50);
+    assert.deepEqual(stopSignals, [[444, 'SIGTERM']], 'SIGKILL timer is canceled when watchdog stops');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('brief-inflight stamps child test processes so the watchdog logs and kills hung files', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'brief-watchdog-e2e-'));
   const inflightDir = path.join(dir, 'inflight');
@@ -208,18 +271,20 @@ test('brief-inflight stamps child test processes so the watchdog logs and kills 
     killGraceMs: 50,
     log: message => { logs.push(message); },
   });
+  let child;
   try {
     writeFileSync(path.join(dir, 'good.test.mjs'), FILES['good.test.mjs']);
     writeFileSync(
       path.join(dir, 'hang.test.mjs'),
-      "import test from 'node:test';\ntest('never resolves', () => new Promise(() => {}));\n",
+      "import test from 'node:test';\ntest('never resolves', () => new Promise((_, reject) => setTimeout(() => reject(new Error('hang fixture fallback elapsed before watchdog kill')), 8_000)));\n",
     );
     const { NODE_TEST_CONTEXT: _context, BRIEF_TIMES_DIR: _times, ...env } = process.env;
     const nodeOptions = briefNodeOptions('', { inflight: true });
     let stdout = '';
     let stderr = '';
     const exit = await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, ['--test', 'good.test.mjs', 'hang.test.mjs'], {
+      let settled = false;
+      child = spawn(process.execPath, ['--test', 'good.test.mjs', 'hang.test.mjs'], {
         cwd: dir,
         env: {
           ...env,
@@ -231,10 +296,28 @@ test('brief-inflight stamps child test processes so the watchdog logs and kills 
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
+      const deadline = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { child.kill('SIGTERM'); } catch {}
+        setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 500).unref();
+        reject(new Error(`brief-inflight watchdog integration test exceeded 10000ms deadline\nstdout:\n${stdout}\nstderr:\n${stderr}`));
+      }, 10_000);
+      deadline.unref();
       child.stdout.on('data', chunk => { stdout += chunk; });
       child.stderr.on('data', chunk => { stderr += chunk; });
-      child.on('error', reject);
-      child.on('exit', (status, signal) => resolve({ status, signal }));
+      child.on('error', error => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(deadline);
+        reject(error);
+      });
+      child.on('exit', (status, signal) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(deadline);
+        resolve({ status, signal });
+      });
     });
     assert.notEqual(exit.status, 0, stderr);
     assert.match(logs.join(''), /^stalled: hang\.test\.mjs \(/m);
@@ -242,6 +325,9 @@ test('brief-inflight stamps child test processes so the watchdog logs and kills 
     assert.match(stdout, /^ok {3}good {2}3 ok {2}[\d.]+s$/m);
     assert.match(stdout, /^FAIL hang\b/m);
   } finally {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      try { child.kill('SIGKILL'); } catch {}
+    }
     watchdog.stop();
     rmSync(dir, { recursive: true, force: true });
   }

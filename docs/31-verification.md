@@ -519,9 +519,10 @@ Rust workspace:
   the whole job, including those processes and overlapping tests. Verify logs cgroup readings before and after the fast
   suite. Before starting the suite, it asks Linux to release cached pages of large Rust build
   artifacts and npm package downloads to reduce the chance of direct reclaim during timing-sensitive tests.
-  `verify` sets `BRIEF_STALL_MS=90000` and `BRIEF_FILE_TIMEOUT_MS=300000` around an outer `24m`
-  `timeout` for `npm test` so any hung test process logs its file path, terminates with a crash
-  summary, and leaves time for memory diagnostics before the 30-minute job deadline.
+  `verify` sets `BRIEF_STALL_MS=90000` and `BRIEF_FILE_TIMEOUT_MS=300000` around a wall-clock
+  `timeout` budgeted against job start (ending 3 minutes before the 30-minute limit) so any hung
+  test process logs its file path, terminates with a crash summary, and preserves time for memory
+  diagnostics even on cold runs.
   A rise in the `memory.events` `max` counter means a charge was about to exceed the hard limit
   and triggered reclaim. Verify logs the memory breakdown and running test files when it observes
   a rise. The container's `memory.peak` shows how close the total charge, including reclaimable file

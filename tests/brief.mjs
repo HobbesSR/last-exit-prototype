@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -42,10 +42,30 @@ const isAlive = pid => {
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === 'EPERM'; }
 };
 
+export function parseProcStart(stat) {
+  if (typeof stat !== 'string') return null;
+  const endComm = stat.lastIndexOf(')');
+  if (endComm === -1) return null;
+  const fields = stat.slice(endComm + 1).trim().split(/\s+/);
+  // `/proc/<pid>/stat` fields after `(comm)` begin at field 3 (`state`); field 22 is `starttime`.
+  return fields[19] && /^\d+$/.test(fields[19]) ? fields[19] : null;
+}
+
+const defaultProcessIdentity = pid => {
+  if (process.platform === 'linux') {
+    try { return parseProcStart(readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return null; }
+  }
+  if (process.platform === 'darwin') {
+    try { return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim() || null; } catch { return null; }
+  }
+  return null;
+};
+
 /**
  * Watch `dir` for in-flight child test stamps written by `tests/brief-inflight.mjs`.
  * Logs `stalled:` when a file exceeds `stallMs`, and sends SIGTERM (then SIGKILL after
- * `killGraceMs`) when a file exceeds `fileTimeoutMs`. Returns `{ scan, stop }`.
+ * `killGraceMs` if the same process is still running) when a file exceeds `fileTimeoutMs`.
+ * Returns `{ scan, stop }`.
  */
 export function startInflightWatchdog(dir, {
   stallMs = 0,
@@ -54,28 +74,45 @@ export function startInflightWatchdog(dir, {
   killGraceMs = 2_000,
   now = () => Date.now(),
   alive = isAlive,
+  processIdentity = defaultProcessIdentity,
   kill = (pid, signal) => process.kill(pid, signal),
   log = message => process.stderr.write(message),
 } = {}) {
+  let stopped = false;
   const tracked = new Map();
+  const clearEntry = key => {
+    const entry = tracked.get(key);
+    if (!entry) return;
+    if (entry.killTimer) {
+      clearTimeout(entry.killTimer);
+      entry.killTimer = null;
+    }
+    tracked.delete(key);
+  };
   const scan = () => {
+    if (stopped) return;
     let entries;
     try { entries = readdirSync(dir); } catch { return; }
     const currentTime = now();
+    const seenKeys = new Set();
     for (const name of entries) {
       if (!name.endsWith('.json')) continue;
       const entryPath = path.join(dir, name);
       let record;
       try { record = JSON.parse(readFileSync(entryPath, 'utf8')); } catch { continue; }
-      const { pid, file, startedAt } = record ?? {};
+      const { pid, file, startedAt, procStart } = record ?? {};
       if (!Number.isInteger(pid) || typeof file !== 'string' || !Number.isFinite(startedAt)) continue;
-      if (!alive(pid)) {
+      const key = `${pid}:${file}:${startedAt}`;
+      let state = tracked.get(key);
+      const expectedIdentity = state ? state.identity : (typeof procStart === 'string' && procStart ? procStart : processIdentity(pid));
+      const sameOwner = !expectedIdentity || processIdentity(pid) === expectedIdentity;
+      if (!alive(pid) || !sameOwner) {
+        clearEntry(key);
         try { rmSync(entryPath, { force: true }); } catch {}
         continue;
       }
-      const key = `${pid}:${file}`;
-      let state = tracked.get(key);
-      if (!state) tracked.set(key, state = { lastReportedAt: 0, killedAt: null });
+      seenKeys.add(key);
+      if (!state) tracked.set(key, state = { entryPath, identity: expectedIdentity, lastReportedAt: 0, killedAt: null, killTimer: null });
       const elapsedMs = Math.max(0, currentTime - startedAt);
       if (stallMs > 0 && elapsedMs >= stallMs && (!state.lastReportedAt || currentTime - state.lastReportedAt >= stallMs)) {
         state.lastReportedAt = currentTime;
@@ -85,10 +122,24 @@ export function startInflightWatchdog(dir, {
         state.killedAt = currentTime;
         log(`timeout: killing ${file} after ${(elapsedMs / 1000).toFixed(1)}s (limit ${(fileTimeoutMs / 1000).toFixed(1)}s, pid ${pid})\n`);
         try { kill(pid, 'SIGTERM'); } catch {}
-        setTimeout(() => {
-          if (alive(pid)) { try { kill(pid, 'SIGKILL'); } catch {} }
-        }, killGraceMs).unref();
+        state.killTimer = setTimeout(() => {
+          state.killTimer = null;
+          if (stopped || tracked.get(key) !== state) return;
+          if (!existsSync(state.entryPath) || !alive(pid)) {
+            clearEntry(key);
+            return;
+          }
+          if (expectedIdentity && processIdentity(pid) !== expectedIdentity) {
+            clearEntry(key);
+            return;
+          }
+          try { kill(pid, 'SIGKILL'); } catch {}
+        }, killGraceMs);
+        state.killTimer.unref?.();
       }
+    }
+    for (const key of [...tracked.keys()]) {
+      if (!seenKeys.has(key)) clearEntry(key);
     }
   };
   const timer = setInterval(scan, pollMs);
@@ -96,7 +147,9 @@ export function startInflightWatchdog(dir, {
   return {
     scan,
     stop() {
+      stopped = true;
       clearInterval(timer);
+      for (const key of [...tracked.keys()]) clearEntry(key);
       try { rmSync(dir, { recursive: true, force: true }); } catch {}
     },
   };
