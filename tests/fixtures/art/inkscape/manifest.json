@@ -60,14 +60,14 @@
     },
     {
       "asset": "fence-plain",
-      "edit": "post-spacing",
+      "edit": "thicker-rail",
       "actions": [
-        "select-by-id:post",
-        "object-set-attribute:data-spacing,100"
+        "select-by-id:rail-north",
+        "transform-scale:1.2"
       ],
       "files": [
-        "fence-plain--post-spacing--inkscape.svg",
-        "fence-plain--post-spacing--plain.svg"
+        "fence-plain--thicker-rail--inkscape.svg",
+        "fence-plain--thicker-rail--plain.svg"
       ]
     },
     {

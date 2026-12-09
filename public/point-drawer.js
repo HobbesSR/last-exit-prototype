@@ -91,8 +91,10 @@ const unionBox = (a, b) => {
  * `context` is what its roles resolve against (`ink`, `material`, `variant`). A ground pad goes on the ground
  * layer; a ground object also records its centred shadow (A4). Returns the record bound: art, shadow and strokes (A7).
  */
-export function recordPoint(cache, entry, binding, at, context, box = null) {
-  const F = footprintOf(entry.art);
+export function recordPoint(cache, entry, binding, at, context, box = null, params = null) {
+  // A footprint-fitted point is drawn at its binding's footprint size (the hybrid), else the SVG's.
+  const art = footprintOf(entry.art);
+  const F = params ? { w: params['footprint.width'] ?? art.w, h: params['footprint.height'] ?? art.h } : art;
   const target = box ?? { x: at.x - F.w / 2, y: at.y - F.h / 2, w: F.w, h: F.h };
   const { items, bounds } = fitPoint(entry.art, target);
   const color = role => resolveArtRole(role, context);

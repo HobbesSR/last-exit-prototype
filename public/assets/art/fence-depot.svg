@@ -27,7 +27,7 @@
     <polygon id="blade-over-2a" data-role="material.light" points="4.49,3.13 5.13,4.82 2.50,5.23 2.25,4.57" fill="#c8ab92"/>
     <polygon id="blade-over-2b" data-role="material.light" points="4.49,3.13 5.13,4.82 7.36,3.38 7.11,2.72" fill="#c8ab92"/>
   </g>
-  <g id="post" data-spacing="120">
+  <g id="post">
     <circle id="post-body" data-role="material.dark" data-stroke-role="material.light" cx="0" cy="0" r="3.5" fill="#3a2c22" stroke="#c8ab92" stroke-width="1"/>
     <g id="post-top">
       <circle id="post-cap" data-role="material.light" cx="0" cy="0" r="1.8" fill="#c8ab92"/>

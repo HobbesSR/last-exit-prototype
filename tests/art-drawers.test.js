@@ -11,6 +11,7 @@ const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { readRunSkin, claimRunColliders, recordRun, runLegs } = await import('../public/run-drawer.js');
 const { TileCache } = await import('../public/tile-cache.js');
+const { ART_BINDINGS } = await import('../public/art-catalog.js');
 const { compileAuthoredReference } = await import('../map/micro/authored-reference.ts');
 const { stampBuiltMap } = await import('../map/micro/adapter.ts');
 const { createGenerationContext } = await import('../shared/map/context.ts');
@@ -63,7 +64,8 @@ test('a polygon draws its fill, then a mitred band per exposed edge, then its li
 test('a run skin reads gauge, rails, pattern tile, posts with spacing and named pieces', () => {
   const plain = readRunSkin(asset('fence-plain')), depot = readRunSkin(asset('fence-depot'));
   assert.equal(plain.thickness, 10); assert.equal(depot.thickness, 10);
-  assert.equal(plain.spacing, 80); assert.equal(depot.spacing, 120, 'tall chain-link: a post every three 40-unit segments');
+  // Spacing has no picture, so it is the binding's (the hybrid; tests/art-params.test.js holds the table).
+  assert.equal(plain.spacing, undefined); assert.equal(depot.spacing, undefined);
   // The razor-wire coil repeats over the top rail: a 14-unit turn, wider than the fence, its lower half drawn before its upper half.
   assert.equal(depot.patternOver.w, 14);
   // Each half of a turn carries its own blades, lit as that half: the lower half's in shade, the upper half's lit.
@@ -111,7 +113,7 @@ for (const theme of ['plain', 'depot']) test(`the depot lot in the ${theme} skin
   const skin = readRunSkin(asset(`fence-${theme}`));
   const { thickness } = claimRunColliders(outline, map.obstacles);
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
-  recordRun(cache, outline, skin, () => 0xffffff, thickness);
+  recordRun(cache, outline, skin, () => 0xffffff, thickness, ART_BINDINGS[`run.${theme}`].params);
   // Layers of one drawing per leg: rails, pieces, post bodies; the depot skin adds its wire, then the post caps over it.
   const layers = theme === 'depot' ? ['rails', 'pieces', 'posts', 'wire', 'tops'] : ['rails', 'pieces', 'posts'];
   assert.equal(cache.drawings.length, 4 * layers.length);
@@ -145,7 +147,7 @@ test('two skins over one record: the depot skin dresses the gate and the broken 
   const { thickness } = claimRunColliders(outline, map.obstacles);
   const count = theme => {
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
-    recordRun(cache, outline, readRunSkin(asset(`fence-${theme}`)), () => 0xffffff, thickness);
+    recordRun(cache, outline, readRunSkin(asset(`fence-${theme}`)), () => 0xffffff, thickness, ART_BINDINGS[`run.${theme}`].params);
     return { cache, spans: drawnAlong(outline, cache) };
   };
   const plain = count('plain'), depot = count('depot');
@@ -164,7 +166,7 @@ test('a run with no colliders draws at the skin\'s nominal thickness, and a skin
   const { claimed, thickness } = claimRunColliders(outline, []);
   assert.equal(claimed.size, 0); assert.equal(thickness, null);
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
-  recordRun(cache, outline, readRunSkin(asset('fence-plain')), () => 0, thickness);
+  recordRun(cache, outline, readRunSkin(asset('fence-plain')), () => 0, thickness, ART_BINDINGS['run.plain'].params);
   const fills = cache.drawings[0].filter((_, i, a) => i % 2 === 1 && a[i - 1] === 'fillPoints').map(([p]) => p);
   const ys = fills.flatMap(p => p.map(q => q.y));
   assert.ok(Math.max(...ys) <= 5.5 + 1e-9 && Math.min(...ys) >= -5.5 - 1e-9, 'within the nominal 10 plus the posts');
@@ -190,7 +192,7 @@ test('a gap across a corner: the gate bends at the joint, each leg drawing only 
   const points = calls => calls.filter((_, i) => i % 2 === 1 && ['fillPoints', 'strokePoints'].includes(calls[i - 1])).flatMap(([p]) => p);
   for (const theme of ['depot', 'plain']) {
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
-    recordRun(cache, outline, readRunSkin(asset(`fence-${theme}`)), () => 0xffffff, 10);
+    recordRun(cache, outline, readRunSkin(asset(`fence-${theme}`)), () => 0xffffff, 10, ART_BINDINGS[`run.${theme}`].params);
     assert.equal(cache.drawings.length, theme === 'depot' ? 10 : 6, 'a layer of two legs for rails, pieces and posts, plus wire and caps for depot');
     if (theme === 'depot') {
       const first = points(cache.drawings[2]), second = points(cache.drawings[3]);

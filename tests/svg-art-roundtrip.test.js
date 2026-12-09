@@ -50,7 +50,11 @@ const EXPECT = {
     const band = readPolygonSkin(art).bands.find(b => b.id === 'outline');
     assert.ok(near(band.d0, -0.5) && near(band.d1, 2.5), `the band moved one unit inward: ${band.d0}..${band.d1}`);
   },
-  'fence-plain/post-spacing': art => assert.equal(readRunSkin(art).spacing, 100),
+  'fence-plain/thicker-rail': (art, src) => {
+    // The rail is a band read from its geometry: scaled about its centre, it is 1.2 times as deep.
+    const band = s => { const ys = readRunSkin(s).rail.find(i => i.node.id === 'rail-north').shape.subpaths[0].points.map(p => p.y); return Math.max(...ys) - Math.min(...ys); };
+    assert.ok(near(band(art), band(src) * 1.2, 0.01), `rail depth ${band(art)} vs ${band(src)}`);
+  },
   'fence-depot/thicker-gauge': art => assert.ok(near(readRunSkin(art).thickness, 12), 'the gauge scaled 1.2'),
   'fence-depot/move-leaf': (art, src) => {
     const a = boundsOf(part(art, 'leaf-w')), b = boundsOf(part(src, 'leaf-w'));
@@ -90,7 +94,7 @@ for (const { asset, edit } of manifest.edits) for (const kind of ['inkscape', 'p
   for (const node of nodesOf(src.root)) if (node.id) {
     const after = part(art, node.id);
     assert.ok(after, `#${node.id} survives`);
-    const expected = { ...node.data, ...(asset === 'fence-plain' && node.id === 'post' ? { spacing: '100' } : {}) };
+    const expected = node.data;
     if (!(edit === 'post-to-path' && node.id === 'post-body')) assert.deepEqual(after.data, expected, `#${node.id}'s data-* attributes`);
   }
   EXPECT[`${asset}/${edit}`](art, src);

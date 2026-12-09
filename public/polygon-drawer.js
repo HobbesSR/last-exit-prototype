@@ -52,6 +52,31 @@ export function offsetPolygon(points, d) {
  * `exposed` (all edges when omitted). `color(role)` resolves the skin's roles. A band whose edge has an unexposed
  * neighbour stops square at the shared vertex rather than mitring into an internal seam.
  */
+/**
+ * The box `drawPolygon` paints into for `points` with `skin`: the outline, each band's mitred offsets at both depths
+ * and its square ends, and each line's offset padded by its width (a stroke's join reaches up to its width past the
+ * line). A tile recorder needs this box, since an edge band may lie well outside the body (A7).
+ */
+export function polygonBounds(points, skin) {
+  const n = points.length, inward = signedArea(points) > 0 ? 1 : -1;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (p, pad = 0) => { x0 = Math.min(x0, p.x - pad); y0 = Math.min(y0, p.y - pad); x1 = Math.max(x1, p.x + pad); y1 = Math.max(y1, p.y + pad); };
+  points.forEach(p => add(p));
+  const at = (d, pad) => {
+    offsetPolygon(points, d).forEach(p => add(p, pad));
+    // Square ends: each vertex moved along either neighbouring edge's normal.
+    for (let i = 0; i < n; i++) {
+      const p = points[i], q = points[(i + 1) % n], len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      const nx = inward * -(q.y - p.y) / len, ny = inward * (q.x - p.x) / len;
+      for (const v of [p, q]) add({ x: v.x + nx * d, y: v.y + ny * d }, pad);
+    }
+  };
+  for (const band of skin.bands) {
+    if (band.kind === 'band') { at(band.d0, 0); at(band.d1, 0); } else at(band.d, band.width);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 export function drawPolygon(g, points, skin, color, exposed = null) {
   const n = points.length, open = i => !exposed || exposed[i];
   g.fillStyle(color(skin.fill.role), skin.fill.alpha); g.fillPoints(points, true);

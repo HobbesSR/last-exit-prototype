@@ -1,0 +1,140 @@
+{
+  "assets": {
+    "charger-pad": {
+      "svg": "/assets/art/charger-pad.svg",
+      "params": {
+        "point": {
+          "footprint.width": 70,
+          "footprint.height": 60
+        }
+      }
+    },
+    "case-closed": {
+      "svg": "/assets/art/case-closed.svg",
+      "params": {
+        "point": {
+          "footprint.width": 52,
+          "footprint.height": 24
+        }
+      }
+    },
+    "case-starred-closed": {
+      "svg": "/assets/art/case-starred-closed.svg",
+      "params": {
+        "point": {
+          "footprint.width": 52,
+          "footprint.height": 24
+        }
+      }
+    },
+    "case-open": {
+      "svg": "/assets/art/case-open.svg",
+      "params": {
+        "point": {
+          "footprint.width": 52,
+          "footprint.height": 24
+        }
+      }
+    },
+    "polygon-plain": {
+      "svg": "/assets/art/polygon-plain.svg",
+      "params": {
+        "polygon": {
+          "outline.from": -1.5,
+          "outline.to": 1.5,
+          "highlight.depth": 0,
+          "highlight.width": 2
+        }
+      }
+    },
+    "fence-plain": {
+      "svg": "/assets/art/fence-plain.svg",
+      "params": {
+        "run": {
+          "thickness": 10
+        }
+      }
+    },
+    "fence-depot": {
+      "svg": "/assets/art/fence-depot.svg",
+      "params": {
+        "run": {
+          "thickness": 10,
+          "pattern-over.repeat": 14
+        }
+      }
+    }
+  },
+  "bindings": {
+    "charger": {
+      "asset": "charger-pad",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 70,
+        "footprint.height": 60
+      }
+    },
+    "container.closed": {
+      "asset": "case-closed",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 52,
+        "footprint.height": 24
+      }
+    },
+    "container.starred-case.closed": {
+      "asset": "case-starred-closed",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 52,
+        "footprint.height": 24
+      }
+    },
+    "container.open": {
+      "asset": "case-open",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 52,
+        "footprint.height": 24
+      }
+    },
+    "polygon.plain": {
+      "asset": "polygon-plain",
+      "drawer": "polygon",
+      "overrides": {},
+      "params": {
+        "outline.from": -1.5,
+        "outline.to": 1.5,
+        "highlight.depth": 0,
+        "highlight.width": 2
+      }
+    },
+    "run.plain": {
+      "asset": "fence-plain",
+      "drawer": "run",
+      "overrides": {
+        "spacing": 80
+      },
+      "params": {
+        "thickness": 10,
+        "spacing": 80
+      }
+    },
+    "run.depot": {
+      "asset": "fence-depot",
+      "drawer": "run",
+      "overrides": {
+        "spacing": 120
+      },
+      "params": {
+        "thickness": 10,
+        "pattern-over.repeat": 14,
+        "spacing": 120
+      }
+    }
+  }
+}

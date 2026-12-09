@@ -110,8 +110,7 @@
        fill="#c8ab92" />
   </g>
   <g
-     id="post"
-     data-spacing="120">
+     id="post">
     <circle
        id="post-body"
        data-role="material.dark"
