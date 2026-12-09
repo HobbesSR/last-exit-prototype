@@ -47,6 +47,73 @@
         }
       }
     },
+    "wall-building": {
+      "svg": "/assets/art/wall-building.svg",
+      "params": {
+        "polygon": {
+          "outline.depth": 0,
+          "outline.width": 2,
+          "wall-face.depth": 3,
+          "wall-face.width": 2,
+          "focal-rim.depth": 1,
+          "focal-rim.width": 3
+        }
+      }
+    },
+    "wall-ruin": {
+      "svg": "/assets/art/wall-ruin.svg",
+      "params": {
+        "polygon": {
+          "ruin-edge.depth": 1,
+          "ruin-edge.width": 2,
+          "focal-rim.depth": 1,
+          "focal-rim.width": 3
+        }
+      }
+    },
+    "ground-surface": {
+      "svg": "/assets/art/ground-surface.svg",
+      "params": {
+        "polygon": {}
+      }
+    },
+    "ground-curb": {
+      "svg": "/assets/art/ground-curb.svg",
+      "params": {
+        "polygon": {
+          "curb.depth": 0,
+          "curb.width": 2
+        }
+      }
+    },
+    "ground-hazard": {
+      "svg": "/assets/art/ground-hazard.svg",
+      "params": {
+        "polygon": {
+          "warning-edge.depth": 4,
+          "warning-edge.width": 3,
+          "pattern.width": 7,
+          "pattern.phase": 13
+        }
+      }
+    },
+    "ground-void": {
+      "svg": "/assets/art/ground-void.svg",
+      "params": {
+        "polygon": {
+          "rim-shadow.from": -10,
+          "rim-shadow.to": 0,
+          "coping.from": 0,
+          "coping.to": 10,
+          "structural-edge.depth": 0,
+          "structural-edge.width": 2,
+          "coping-highlight.depth": 3,
+          "coping-highlight.width": 2,
+          "pattern.width": 2,
+          "pattern.phase": 0
+        }
+      }
+    },
     "fence-plain": {
       "svg": "/assets/art/fence-plain.svg",
       "params": {
@@ -111,6 +178,87 @@
         "outline.to": 1.5,
         "highlight.depth": 0,
         "highlight.width": 2
+      }
+    },
+    "wall.building": {
+      "asset": "wall-building",
+      "drawer": "polygon",
+      "overrides": {},
+      "params": {
+        "outline.depth": 0,
+        "outline.width": 2,
+        "wall-face.depth": 3,
+        "wall-face.width": 2,
+        "focal-rim.depth": 1,
+        "focal-rim.width": 3
+      }
+    },
+    "wall.ruin": {
+      "asset": "wall-ruin",
+      "drawer": "polygon",
+      "overrides": {},
+      "params": {
+        "ruin-edge.depth": 1,
+        "ruin-edge.width": 2,
+        "focal-rim.depth": 1,
+        "focal-rim.width": 3
+      }
+    },
+    "floor": {
+      "asset": "ground-surface",
+      "drawer": "polygon",
+      "overrides": {},
+      "params": {}
+    },
+    "paving": {
+      "asset": "ground-surface",
+      "drawer": "polygon",
+      "overrides": {},
+      "params": {}
+    },
+    "paving.curb": {
+      "asset": "ground-curb",
+      "drawer": "polygon",
+      "overrides": {},
+      "params": {
+        "curb.depth": 0,
+        "curb.width": 2
+      }
+    },
+    "hazard": {
+      "asset": "ground-hazard",
+      "drawer": "polygon",
+      "overrides": {
+        "pattern.repeat": 22,
+        "pattern.inset": 11
+      },
+      "params": {
+        "warning-edge.depth": 4,
+        "warning-edge.width": 3,
+        "pattern.width": 7,
+        "pattern.phase": 13,
+        "pattern.repeat": 22,
+        "pattern.inset": 11
+      }
+    },
+    "void": {
+      "asset": "ground-void",
+      "drawer": "polygon",
+      "overrides": {
+        "pattern.repeat": 48
+      },
+      "params": {
+        "rim-shadow.from": -10,
+        "rim-shadow.to": 0,
+        "coping.from": 0,
+        "coping.to": 10,
+        "structural-edge.depth": 0,
+        "structural-edge.width": 2,
+        "coping-highlight.depth": 3,
+        "coping-highlight.width": 2,
+        "pattern.width": 2,
+        "pattern.phase": 0,
+        "pattern.repeat": 48
       }
     },
     "run.plain": {

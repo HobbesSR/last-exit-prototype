@@ -9,6 +9,8 @@ const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
+const { polygonExposure } = await import('../public/polygon-exposure.js');
+const { polygonSkinWith, resolveParams } = await import('../public/art-params.js');
 const { readRunSkin, claimRunColliders, recordRun, runLegs } = await import('../public/run-drawer.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { ART_BINDINGS } = await import('../public/art-catalog.js');
@@ -59,6 +61,36 @@ test('a polygon draws its fill, then a mitred band per exposed edge, then its li
   drawPolygon(some.g, angled, skin, () => 0, [true, false, true, true]);
   assert.equal(some.calls.filter(([m]) => m === 'fillPoints').length, 1 + 3, 'three edge bands');
   assert.equal(some.calls.filter(([m]) => m === 'strokePoints').length, 3, 'lines per exposed edge');
+});
+
+const boxPoints = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+
+test('a wall joint leaves only the exposed portions of a partially covered edge in the recorder', () => {
+  const points = boxPoints(0, 0, 60, 20);
+  const exposed = polygonExposure([{ key: 'wall', points }, { key: 'join', points: boxPoints(20, 20, 20, 30).reverse() }]);
+  assert.deepEqual(exposed.get('wall'), [true, true, [[0, 1 / 3], [2 / 3, 1]], true]);
+  const { g, calls } = recorder();
+  drawPolygon(g, points, readPolygonSkin(asset('wall-building')), () => 0, exposed.get('wall'));
+  const bottom = calls.filter(([method, [path]]) => method === 'strokePoints' && path.every(p => p.y === 20));
+  assert.deepEqual(bottom.map(([, [path]]) => path.map(p => p.x)), [[60, 40], [20, 0]]);
+});
+
+test('a void rib is clipped at box boundaries with a consistent world phase on both sides of a seam', () => {
+  const entry = { art: asset('ground-void') };
+  const binding = ART_BINDINGS.void;
+  const skin = polygonSkinWith(readPolygonSkin(entry.art), resolveParams(entry, binding));
+  const seam = 512;
+  const ribEndpoints = (left, right) => {
+    const { g, calls } = recorder();
+    drawPolygon(g, boxPoints(left, 10, right - left, 120), skin, () => 0, null, { edges: false });
+    const ribs = calls.filter(([method]) => method === 'fillPoints').flatMap(([, [path]]) => path);
+    assert.ok(ribs.length > 0);
+    assert.ok(ribs.every(p => p.x >= left - 1e-6 && p.x <= right + 1e-6 && p.y >= 10 - 1e-6 && p.y <= 130 + 1e-6));
+    return ribs.filter(p => near(p.x, seam)).map(p => p.y.toFixed(6)).sort();
+  };
+  const before = ribEndpoints(470, seam);
+  assert.ok(before.length > 0);
+  assert.deepEqual(before, ribEndpoints(seam, 560));
 });
 
 test('a run skin reads gauge, rails, pattern tile, posts with spacing and named pieces', () => {

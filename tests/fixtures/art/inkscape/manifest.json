@@ -59,6 +59,78 @@
       ]
     },
     {
+      "asset": "wall-building",
+      "edit": "move-wall-face",
+      "actions": [
+        "select-by-id:wall-face",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "wall-building--move-wall-face--inkscape.svg",
+        "wall-building--move-wall-face--plain.svg"
+      ]
+    },
+    {
+      "asset": "wall-ruin",
+      "edit": "move-ruin-edge",
+      "actions": [
+        "select-by-id:ruin-edge",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "wall-ruin--move-ruin-edge--inkscape.svg",
+        "wall-ruin--move-ruin-edge--plain.svg"
+      ]
+    },
+    {
+      "asset": "ground-surface",
+      "edit": "move-fill",
+      "actions": [
+        "select-by-id:fill",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "ground-surface--move-fill--inkscape.svg",
+        "ground-surface--move-fill--plain.svg"
+      ]
+    },
+    {
+      "asset": "ground-curb",
+      "edit": "move-curb",
+      "actions": [
+        "select-by-id:curb",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "ground-curb--move-curb--inkscape.svg",
+        "ground-curb--move-curb--plain.svg"
+      ]
+    },
+    {
+      "asset": "ground-hazard",
+      "edit": "move-warning-edge",
+      "actions": [
+        "select-by-id:warning-edge",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "ground-hazard--move-warning-edge--inkscape.svg",
+        "ground-hazard--move-warning-edge--plain.svg"
+      ]
+    },
+    {
+      "asset": "ground-void",
+      "edit": "move-coping",
+      "actions": [
+        "select-by-id:coping",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "ground-void--move-coping--inkscape.svg",
+        "ground-void--move-coping--plain.svg"
+      ]
+    },
+    {
       "asset": "fence-plain",
       "edit": "thicker-rail",
       "actions": [

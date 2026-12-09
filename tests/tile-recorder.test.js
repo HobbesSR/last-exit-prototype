@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { register } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 // The browser modules import `/shared/...` by served path; point that at the repository for Node.
 const root = new URL('..', import.meta.url).href;
@@ -8,6 +9,8 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 const { TileCache } = await import('../public/tile-cache.js');
 const { drawObstacle } = await import('../public/static-drawing.js');
 const { themeColors } = await import('../public/palette.js');
+const { compileCatalog } = await import('../public/art-catalog.js');
+const art = compileCatalog((_id, svg) => readFileSync(new URL(svg.slice(1), new URL('../public/', import.meta.url)), 'utf8'));
 
 // A recorded drawing must hold every call the obstacle makes, in order; a round focal rim is a path.
 for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim records on the ${side} side`, () => {
@@ -32,7 +35,7 @@ test('static shadows: buildings cast from their roof extent, free-standing objec
     { id: 'pane', kind: 'window', x: 400, y: 100, w: 40, h: 10 },
     { id: 'crate', kind: 'crate', color: 0, x: 500, y: 300, w: 40, h: 40 },
   ] });
-  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false }, new Map(), () => {});
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art }, new Map(), () => {});
   const passes = cache.shadowPass.slice();
   assert.deepEqual(passes, [SHADOW_PASSES.footprint, SHADOW_PASSES.floor, SHADOW_PASSES.object], 'the wall piece and the window cast nothing');
   const fill = calls => calls.find((_, i) => i > 0 && ['fillRect', 'fillRoundedRect'].includes(calls[i - 1]));
@@ -56,7 +59,7 @@ test('static shadows: a declared roof casts its eaves, keeping a recess open', a
   const roof = { id: 'r', buildingId: 'b', groupId: 'b', bounds: { x: 100, y: 100, w: 120, h: 40 }, origin: { x: 100, y: 100 }, cellSize: 40,
     cells: [{ x: 0, y: 0 }, { x: 2, y: 0 }] };
   const { map } = arena({ cols: 4, rows: 3, buildings: [{ id: 'b', x: 100, y: 100, w: 120, h: 40 }], roofs: [roof] });
-  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false }, new Map(), () => {});
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art }, new Map(), () => {});
   const calls = cache.shadows[0], rects = calls.filter((_, i) => calls[i - 1] === 'fillRect');
   const covers = (x, y) => rects.some(([rx, ry, rw, rh]) => x >= rx && x <= rx + rw && y >= ry && y <= ry + rh);
   assert.ok(covers(100 - 12, 120) && covers(220 + 12, 120), 'the outer eaves cast');
