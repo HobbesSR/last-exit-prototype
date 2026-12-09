@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24">
+  <!-- Bandage ground pickup (#1699): 24x24 point icon. -->
+  <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
+  <g transform="translate(-12 -12) scale(0.375)">
+    <g transform="rotate(-45 32 32)">
+      <rect id="strip" data-role="pickup.med.case" data-stroke-role="pickup.outline" x="6" y="22" width="52" height="20" rx="10" fill="#f1ece4" stroke="#192a37" stroke-width="3"/>
+      <rect id="pad" data-role="pickup.bandage.pad" data-stroke-role="pickup.outline" x="23" y="24" width="18" height="16" rx="2" fill="#e9c9a8" stroke="#192a37" stroke-width="2"/>
+      <circle id="hole-0" data-role="pickup.outline" cx="13" cy="29" r="1.5" fill="#192a37"/>
+      <circle id="hole-1" data-role="pickup.outline" cx="13" cy="35" r="1.5" fill="#192a37"/>
+      <circle id="hole-2" data-role="pickup.outline" cx="51" cy="29" r="1.5" fill="#192a37"/>
+      <circle id="hole-3" data-role="pickup.outline" cx="51" cy="35" r="1.5" fill="#192a37"/>
+      <path id="glint" data-stroke-role="pickup.med.glint" d="M12 25 H52" fill="none" stroke="#ffffff" stroke-width="2"/>
+    </g>
+  </g>
+</svg>

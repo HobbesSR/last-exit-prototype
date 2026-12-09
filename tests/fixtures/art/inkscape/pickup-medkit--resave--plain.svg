@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-12 -12 24 24"
+   width="24"
+   height="24"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <!-- Medkit ground pickup (#1699): 24x24 point icon. -->
+  <rect
+     id="footprint"
+     x="-12"
+     y="-12"
+     width="24"
+     height="24"
+     fill="none" />
+  <g
+     transform="translate(-12 -12) scale(0.375)"
+     id="g1">
+    <path
+       id="handle"
+       data-stroke-role="pickup.outline"
+       d="M25 17 V11 H39 V17"
+       fill="none"
+       stroke="#192a37"
+       stroke-width="3"
+       stroke-linejoin="round" />
+    <path
+       id="box"
+       data-role="pickup.med.case"
+       data-stroke-role="pickup.outline"
+       d="M14 17 H50 C52 17 53 18 53 20 V49 C53 51 52 52 50 52 H14 C12 52 11 51 11 49 V20 C11 18 12 17 14 17 Z"
+       fill="#f1ece4"
+       stroke="#192a37"
+       stroke-width="3"
+       stroke-linejoin="round" />
+    <path
+       id="cross"
+       data-role="pickup.med.cross"
+       d="M28 23 H36 V30 H43 V38 H36 V45 H28 V38 H21 V30 H28 Z"
+       fill="#e0525f" />
+    <path
+       id="glint"
+       data-stroke-role="pickup.med.glint"
+       d="M15 21 H49"
+       fill="none"
+       stroke="#ffffff"
+       stroke-width="2" />
+  </g>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -14 36 28" width="36" height="28">
+  <!-- Loose rectangular physics prop rim (#1699): white perimeter stroke tinted independently of fill. -->
+  <rect id="footprint" x="-16" y="-12" width="32" height="24" fill="none"/>
+  <rect id="rim" data-stroke-role="prop.tint" x="-16" y="-12" width="32" height="24" fill="none" stroke="#ffffff" stroke-width="2"/>
+</svg>

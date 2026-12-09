@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -14 28 28" width="28" height="28">
+  <!-- Pickup ground badge (#1699; B6 A/B evaluation): 24x24 rounded backing tile with kind/tier border. -->
+  <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
+  <rect id="plate" data-role="pickup.badge.fill" data-stroke-role="pickup.badge.border" x="-12" y="-12" width="24" height="24" rx="5" fill="#28473f" stroke="#8bd9f0" stroke-width="2"/>
+</svg>

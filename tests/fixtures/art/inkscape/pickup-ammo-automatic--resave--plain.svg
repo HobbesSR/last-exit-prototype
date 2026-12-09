@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-12 -12 24 24"
+   width="24"
+   height="24"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <!-- Automatic ammo ground pickup (#1699): 24x24 point icon. -->
+  <rect
+     id="footprint"
+     x="-12"
+     y="-12"
+     width="24"
+     height="24"
+     fill="none" />
+  <g
+     transform="translate(-12 -12) scale(0.375)"
+     id="g1">
+    <path
+       id="tips"
+       data-role="pickup.ammo.tip"
+       data-stroke-role="pickup.outline"
+       d="M16 9 C19 12 21 16 21 21 H11 C11 16 13 12 16 9 Z M32 9 C35 12 37 16 37 21 H27 C27 16 29 12 32 9 Z M48 9 C51 12 53 16 53 21 H43 C43 16 45 12 48 9 Z"
+       fill="#d38b4f"
+       stroke="#192a37"
+       stroke-width="3"
+       stroke-linejoin="round" />
+    <path
+       id="casings"
+       data-role="pickup.ammo.casing"
+       data-stroke-role="pickup.outline"
+       d="M11 21 H21 V48 H11 Z M27 21 H37 V48 H27 Z M43 21 H53 V48 H43 Z"
+       fill="#e8c55a"
+       stroke="#192a37"
+       stroke-width="3"
+       stroke-linejoin="round" />
+    <path
+       id="rims"
+       data-role="pickup.ammo.rim"
+       data-stroke-role="pickup.outline"
+       d="M9 48 H23 V55 H9 Z M25 48 H39 V55 H25 Z M41 48 H55 V55 H41 Z"
+       fill="#c99b38"
+       stroke="#192a37"
+       stroke-width="3"
+       stroke-linejoin="round" />
+    <path
+       id="glints"
+       data-stroke-role="pickup.ammo.highlight"
+       d="M14 25 V44 M30 25 V44 M46 25 V44"
+       fill="none"
+       stroke="#fbeeb0"
+       stroke-width="1.5" />
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24" width="24" height="24">
+  <!-- Energy cell ground pickup (#1699): 24x24 point icon. -->
+  <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
+  <g transform="translate(-12 -12) scale(0.375)">
+    <path id="body" data-role="pickup.cell.body" data-stroke-role="pickup.outline" d="M25 9 H39 V14 H45 L49 19 V49 L45 54 H19 L15 49 V19 L19 14 H25 Z" fill="#9ddfe0" stroke="#192a37" stroke-width="3" stroke-linejoin="round"/>
+    <path id="well" data-role="pickup.cell.well" d="M21 21 H43 V46 H21 Z" fill="#327d89"/>
+    <path id="bolt" data-role="pickup.cell.bolt" d="M35 23 L26 35 H32 L29 44 L39 31 H33 Z" fill="#f3f1c8"/>
+    <path id="base-trim" data-stroke-role="pickup.cell.trim" d="M22 50 H42" fill="none" stroke="#e8f6ef" stroke-width="2"/>
+    <path id="cap-trim" data-stroke-role="pickup.cell.trim" d="M27 14 H37" fill="none" stroke="#e8f6ef" stroke-width="2"/>
+  </g>
+</svg>

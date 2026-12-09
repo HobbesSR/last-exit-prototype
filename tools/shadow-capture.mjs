@@ -166,17 +166,47 @@ function scene() {
   }
   const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, chargers, gates, sensors,
     appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }], outlines } });
+  const players = polygonReview
+    ? [{ id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 }]
+    : [
+      { id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 },
+      { id: 'scout', name: 'Scout', role: 'contestant', kit: 'scout', x: 560, y: 790, heading: 0.25, status: 'active', hp: 100, maxHp: 100 },
+      { id: 'warden', name: 'Warden', role: 'gladiator', kit: 'warden', x: 645, y: 790, heading: Math.PI - 0.35, status: 'active', hp: 120, maxHp: 120 },
+    ];
   if (polygonReview) {
     map.hazards.push({ id: 'hazard-seam', x: 470, y: 205, w: 110, h: 40 });
     // A two-cell interior hole, away from the subjects, exercises both void and its rim.
     for (const row of map.playableArea.rows) if (row.y === 7 || row.y === 8) row.runs = [[0, 5], [7, 8]];
   }
-  const players = [{ id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 }];
   const bodies = [
     { id: 'body-self', kind: 'actor', actorId: 'self', x: 1040, y: 1000, angle: 0, generation: 1, shape: { kind: 'circle', radius: 12 } },
     { id: 'case', kind: 'prop', x: 752, y: 330, angle: 0.3, generation: 1, shape: { kind: 'box', hx: 22, hy: 13 }, owner: { kind: 'container', variant: 'gun-case', opened: false } },
+    ...(polygonReview ? [] : [
+      { id: 'body-scout', kind: 'actor', actorId: 'scout', x: 560, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 12 } },
+      { id: 'body-warden', kind: 'actor', actorId: 'warden', x: 645, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 18 } },
+      // Loose circle and box physics props (#1699).
+      { id: 'prop-barrel', kind: 'prop', x: 475, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 16 } },
+      { id: 'prop-crate', kind: 'prop', x: 515, y: 740, angle: 0.2, generation: 1, shape: { kind: 'box', hx: 20, hy: 12 } },
+    ]),
   ];
-  return { map, state: { tick: 1, players, gates: map.gates.map(g => ({ ...g })), items: [], traps, projectiles: [], effects: [], bodies, tethers: [], hookFlights: [] } };
+  // Ground pickups across weapon tiers, ammo families, cell charges, heals and tools (#1699).
+  const items = polygonReview ? [] : [
+    { id: 'i-pistol', kind: 'weapon', weaponType: 'pistol', quality: 1, x: 420, y: 865 },
+    { id: 'i-rifle', kind: 'weapon', weaponType: 'rifle', quality: 3, x: 455, y: 865 },
+    { id: 'i-shotgun', kind: 'weapon', weaponType: 'shotgun', quality: 4, x: 490, y: 865 },
+    { id: 'i-smg', kind: 'weapon', weaponType: 'smg', quality: 5, x: 525, y: 865 },
+    { id: 'i-ap', kind: 'ammo', family: 'pistol', x: 560, y: 865 },
+    { id: 'i-aa', kind: 'ammo', family: 'automatic', x: 595, y: 865 },
+    { id: 'i-as', kind: 'ammo', family: 'shotgun', x: 630, y: 865 },
+    { id: 'i-cell', kind: 'cell', capacity: 3, charge: 2, x: 665, y: 865 },
+    { id: 'i-med', kind: 'med', x: 420, y: 905 },
+    { id: 'i-band', kind: 'bandage', x: 455, y: 905 },
+    { id: 'i-shield', kind: 'tool', tool: 'shield-projector', x: 490, y: 905 },
+    { id: 'i-stun', kind: 'tool', tool: 'stun-pulse', x: 525, y: 905 },
+    { id: 'i-hook', kind: 'tool', tool: 'grappling-hook', count: 2, x: 560, y: 905 },
+    { id: 'i-star', kind: 'tool', tool: 'throwing-star', count: 3, x: 595, y: 905 },
+  ];
+  return { map, state: { tick: 1, players, gates: map.gates.map(g => ({ ...g })), items, traps, projectiles: [], effects: [], bodies, tethers: [], hookFlights: [] } };
 }
 
 // The matched lot cameras differ only by the stamp offset.
@@ -210,6 +240,8 @@ const VIEWS = runReview ? RUN_VIEWS : polygonReview ? [
   { id: 'declared-revealed', camera: { x: 1060, y: 240, zoom: PLAY } },
   { id: 'pilot', camera: { x: 690, y: 400, zoom: PLAY * 2 } },
   { id: 'dynamic-families', camera: { x: 220, y: 790, zoom: PLAY * 1.5 } },
+  { id: 'actors-props-pickups', camera: { x: 550, y: 825, zoom: PLAY * 1.5 } },
+  { id: 'pickups-low-lod', camera: { x: 550, y: 840, zoom: 0.18 } },
   { id: 'lots', camera: { x: 540, y: 1360, zoom: PLAY } },
   { id: 'lot-gate', camera: { x: 300, y: 1500, zoom: PLAY * 2 } },
   { id: 'lot-broken', camera: { x: 400, y: 1300, zoom: PLAY * 2 } },
@@ -293,6 +325,24 @@ try {
   // One contact sheet per palette: a row per view, a column per run, each capture at half size.
   const columns = [...new Set(shots.map(s => s.run))];
   const sheet = await browser.newPage({ viewport: { width: columns.length * 600 + 140, height: 400 }, deviceScaleFactor: 1 });
+  if (!polygonReview) {
+    for (const palette of palettes) for (const run of columns) {
+      const srcPath = path.join(outDir, `pickups-low-lod-${palette}-${run}.png`);
+      const dataUrl = `data:image/png;base64,${(await readFile(srcPath)).toString('base64')}`;
+      const pngBase64 = await sheet.evaluate(async url => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = 560; canvas.height = 360;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 565, 388, 70, 45, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/png').split(',')[1];
+      }, dataUrl);
+      await writeFile(path.join(outDir, `pickups-low-lod-closeup-${palette}-${run}.png`), Buffer.from(pngBase64, 'base64'));
+    }
+  }
   for (const palette of palettes) {
     const cells = await Promise.all(VIEWS.map(async view => `<tr><th>${view.id}</th>${(await Promise.all(columns.map(async run =>
       `<td><img width="600" src="data:image/png;base64,${(await readFile(path.join(outDir, `${view.id}-${palette}-${run}.png`))).toString('base64')}"><div>${run}</div></td>`))).join('')}</tr>`));

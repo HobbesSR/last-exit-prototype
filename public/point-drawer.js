@@ -2,6 +2,7 @@ import { part, boundsOf, shapesOf, drawShapes, nodesOf } from './svg-art.js';
 import { resolveArtRole } from './appearance.js';
 import { resolveParams } from './art-params.js';
 import { SHADOW_PASSES } from './tile-cache.js';
+import { count } from '/shared/profiler.ts';
 
 // The Point drawer (#1695 E1, B1; 29.4.1 "SVG art"): one picture at a point, fitted to a footprint. Statics compile
 // to vector ops recorded into the tile cache, so they stay crisp at every zoom; dynamic objects draw a texture the
@@ -75,8 +76,8 @@ function shadowItems(art, target) {
 }
 
 /** The items a dynamic point's silhouette texture draws, in the picture's own layout (so it shares its bounds). */
-const shadowLayout = (entry, t) => part(entry.art, 'silhouette')
-  ? fitPoint(entry.art, { x: -t.w / 2, y: -t.h / 2, w: t.w, h: t.h }, { only: 'silhouette' }).items : t.layout.items;
+const shadowLayout = (entry, w, h, layout) => part(entry.art, 'silhouette')
+  ? fitPoint(entry.art, { x: -w / 2, y: -h / 2, w, h }, { only: 'silhouette' }).items : layout.items;
 
 /** Scale a fitted layout's point maps about `c` by `s`: the centred shadow, p' = c + s·(p − c) (#1695 A2). */
 const scaleItems = (items, c, s) => items.map(item => ({ ...item, map: p => { const q = item.map(p); return { x: c.x + s * (q.x - c.x), y: c.y + s * (q.y - c.y) }; } }));
@@ -134,7 +135,17 @@ export const POINT_MED_TEXELS = 1;
  * the asset, the resolved roles, the LOD tier and the exact footprint size, quantised to 1/4 unit. Exact sizes are
  * the cache policy (#1698: the long door at two widths; footprints come from content, so a match holds a handful).
  */
-export function pointKey(entry, w, h, context, lod = 'high') {
+function rolesKey(entry, context) {
+  let out = '';
+  const roles = entry.roles;
+  for (let i = 0; i < roles.length; i++) {
+    const hex = resolveArtRole(roles[i], context).toString(16);
+    out = i ? `${out}.${hex}` : hex;
+  }
+  return out;
+}
+
+export function pointKey(entry, w, h, context, lod = 'high', back = null) {
   const qw = Math.round(w * 4) / 4, qh = Math.round(h * 4) / 4;
   if (lod === 'low') {
     const outer = resolveArtRole(entry.lod.outer, context).toString(16);
@@ -142,9 +153,11 @@ export function pointKey(entry, w, h, context, lod = 'high') {
     const inner = resolveArtRole(entry.lod.inner, context).toString(16);
     return { key: `lod:${entry.id}:${outer}.${inner}:${qw}x${qh}`, w: qw, h: qh, lod: 'low' };
   }
-  const colours = entry.roles.map(role => resolveArtRole(role, context).toString(16)).join('.');
+  const colours = rolesKey(entry, context);
+  const id = back ? `${back.id}+${entry.id}` : entry.id;
+  const fullColours = back ? `${rolesKey(back, context)}+${colours}` : colours;
   const suffix = lod === 'med' ? ':med' : '';
-  return { key: `point:${entry.id}:${colours}:${qw}x${qh}${suffix}`, w: qw, h: qh, lod };
+  return { key: `point:${id}:${fullColours}:${qw}x${qh}${suffix}`, w: qw, h: qh, lod };
 }
 
 const bindingSizes = new WeakMap();
@@ -160,9 +173,16 @@ export function pointBindingSize(entry, binding) {
 }
 
 /** The texture key with the fitted layout it is drawn from. */
-export function pointTexture(entry, w, h, context, lod = 'high') {
-  const k = pointKey(entry, w, h, context, lod);
-  return { ...k, layout: k.lod === 'low' ? null : fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }) };
+export function pointTexture(entry, w, h, context, lod = 'high', back = null) {
+  const k = pointKey(entry, w, h, context, lod, back);
+  if (k.lod === 'low') return { ...k, layout: null, backLayout: null };
+  const layout = fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h });
+  const backLayout = back ? fitPoint(back.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }) : null;
+  if (!backLayout) return { ...k, layout, backLayout: null };
+  const a = backLayout.bounds, b = layout.bounds;
+  const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+  const x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h);
+  return { ...k, layout: { ...layout, bounds: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } }, backLayout };
 }
 
 /**
@@ -171,45 +191,95 @@ export function pointTexture(entry, w, h, context, lod = 'high') {
  * silhouette tinted flat, scaled about the anchor (A2). Images are reused by draw order; textures are made once per
  * key and kept until `reset`.
  */
+const LOW_ATLAS_KEY = 'point:low-atlas';
+const LOW_ATLAS_SIZE = 512;
+const LOW_ATLAS_PAD = 1;
+const lowAtlases = new WeakMap();
+
+const hexColor = c => `#${c.toString(16).padStart(6, '0')}`;
+
+function paintLowMarker(ctx, cw, ch, entry, context) {
+  const outerHex = hexColor(resolveArtRole(entry.lod.outer, context));
+  if (entry.lod.hollow) {
+    const lw = Math.max(2, Math.min(cw, ch) * 0.18);
+    ctx.strokeStyle = outerHex;
+    ctx.lineWidth = lw;
+    ctx.strokeRect(lw / 2, lw / 2, cw - lw, ch - lw);
+    return;
+  }
+  ctx.fillStyle = outerHex;
+  ctx.fillRect(0, 0, cw, ch);
+  const inset = Math.max(1, Math.min(cw, ch) * 0.2);
+  if (cw > 2 * inset && ch > 2 * inset) {
+    ctx.fillStyle = hexColor(resolveArtRole(entry.lod.inner, context));
+    ctx.fillRect(inset, inset, cw - 2 * inset, ch - 2 * inset);
+  }
+}
+
+function getLowAtlas(textures, owner) {
+  if (!textures.createCanvas) return null;
+  let atlas = lowAtlases.get(textures);
+  if (!atlas || !textures.exists(LOW_ATLAS_KEY)) {
+    const tex = textures.createCanvas(LOW_ATLAS_KEY, LOW_ATLAS_SIZE, LOW_ATLAS_SIZE);
+    atlas = { tex, ctx: tex.getContext(), shelfX: 0, shelfY: 0, shelfH: 0, dirty: false, frames: new Set(), owners: new Set() };
+    lowAtlases.set(textures, atlas);
+  }
+  atlas.owners.add(owner);
+  return atlas;
+}
+
+function packLowAtlas(atlas, key, cw, ch, entry, context) {
+  if (atlas.frames.has(key)) return true;
+  const sw = cw + LOW_ATLAS_PAD * 2, sh = ch + LOW_ATLAS_PAD * 2;
+  if (atlas.shelfX + sw > LOW_ATLAS_SIZE) {
+    atlas.shelfY += atlas.shelfH; atlas.shelfX = 0; atlas.shelfH = 0;
+  }
+  if (sw > LOW_ATLAS_SIZE || atlas.shelfY + sh > LOW_ATLAS_SIZE) return false;
+  const ax = atlas.shelfX + LOW_ATLAS_PAD, ay = atlas.shelfY + LOW_ATLAS_PAD;
+  atlas.shelfX += sw;
+  atlas.shelfH = Math.max(atlas.shelfH, sh);
+  atlas.ctx.save();
+  atlas.ctx.translate(ax, ay);
+  atlas.ctx.clearRect(0, 0, cw, ch);
+  paintLowMarker(atlas.ctx, cw, ch, entry, context);
+  atlas.ctx.restore();
+  atlas.tex.add(key, 0, ax, ay, cw, ch);
+  atlas.frames.add(key);
+  atlas.dirty = true;
+  return true;
+}
+
 export class PointImages {
   constructor(scene, shadowLayer, layer, catalog) {
     this.scene = scene; this.shadowLayer = shadowLayer; this.layer = layer; this.catalog = catalog;
-    this.images = []; this.shadows = []; this.used = 0; this.keys = new Set();
+    this.images = []; this.shadows = []; this.states = []; this.used = 0; this.anyShadows = false;
+    this.blitter = null; this.bobs = []; this.bobStates = []; this.bobUsed = 0; this.blitterVisible = null;
+    this.keys = new Set(); this.layerVisible = null; this.shadowVisible = null;
     // Placement per texture key, so a hit skips the fit: an object that only moves or turns costs a key lookup.
     this.placements = new Map();
   }
-  begin() { this.used = 0; }
-  texture(entry, w, h, context, lod = 'high') {
-    const { key } = pointKey(entry, w, h, context, lod);
+  begin() { this.used = 0; this.bobUsed = 0; this.anyShadows = false; }
+  texture(entry, w, h, context, lod = 'high', back = null) {
+    const { key } = pointKey(entry, w, h, context, lod, back);
     const known = this.placements.get(key);
-    if (known && this.scene.textures.exists(key)) return known;
-    const t = pointTexture(entry, w, h, context, lod);
+    if (known) return known;
+    const t = pointTexture(entry, w, h, context, lod, back);
     if (t.lod === 'low') {
       const cw = Math.max(2, Math.ceil(t.w)), ch = Math.max(2, Math.ceil(t.h));
+      const atlas = getLowAtlas(this.scene.textures, this);
+      if (atlas && packLowAtlas(atlas, t.key, cw, ch, entry, context)) {
+        const placement = { key: LOW_ATLAS_KEY, frame: t.key, cw, ch, originX: 0.5, originY: 0.5, scale: 1, hasShadow: false };
+        this.placements.set(key, placement);
+        return placement;
+      }
       if (!this.scene.textures.exists(t.key)) {
         const canvas = document.createElement('canvas');
         canvas.width = cw; canvas.height = ch;
-        const ctx = canvas.getContext('2d');
-        const hex = c => `#${c.toString(16).padStart(6, '0')}`;
-        const outerHex = hex(resolveArtRole(entry.lod.outer, context));
-        if (entry.lod.hollow) {
-          const lw = Math.max(2, Math.min(cw, ch) * 0.18);
-          ctx.strokeStyle = outerHex;
-          ctx.lineWidth = lw;
-          ctx.strokeRect(lw / 2, lw / 2, cw - lw, ch - lw);
-        } else {
-          ctx.fillStyle = outerHex;
-          ctx.fillRect(0, 0, cw, ch);
-          const inset = Math.max(1, Math.min(cw, ch) * 0.2);
-          if (cw > 2 * inset && ch > 2 * inset) {
-            ctx.fillStyle = hex(resolveArtRole(entry.lod.inner, context));
-            ctx.fillRect(inset, inset, cw - 2 * inset, ch - 2 * inset);
-          }
-        }
+        paintLowMarker(canvas.getContext('2d'), cw, ch, entry, context);
         this.scene.textures.addCanvas(t.key, canvas);
         this.keys.add(t.key);
       }
-      const placement = { key: t.key, originX: 0.5, originY: 0.5, scale: 1, hasShadow: false };
+      const placement = { key: t.key, frame: undefined, originX: 0.5, originY: 0.5, scale: 1, hasShadow: false };
       this.placements.set(key, placement);
       return placement;
     }
@@ -221,49 +291,133 @@ export class PointImages {
       // back in there, which showed as a light fringe round every case shadow (#1698 captures).
       const b = t.layout.bounds;
       const passes = withShadow ? [[t.key, null], [`${t.key}:silhouette`, 0xffffff]] : [[t.key, null]];
+      const color = role => resolveArtRole(role, context);
       for (const [k, silhouette] of passes) {
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.ceil(b.w * texels) + 2); canvas.height = Math.max(1, Math.ceil(b.h * texels) + 2);
         const ctx = canvas.getContext('2d');
         ctx.setTransform(texels, 0, 0, texels, (1 - b.x * texels), (1 - b.y * texels));
-        drawShapes(canvasGraphics(ctx), silhouette === null ? t.layout.items : shadowLayout(entry, t), { color: role => resolveArtRole(role, context), silhouette });
+        const g = canvasGraphics(ctx);
+        if (silhouette === null) {
+          if (t.backLayout) drawShapes(g, t.backLayout.items, { color });
+          drawShapes(g, t.layout.items, { color });
+        } else if (t.backLayout) {
+          drawShapes(g, shadowLayout(back, t.w, t.h, t.backLayout), { color, silhouette });
+        } else {
+          drawShapes(g, shadowLayout(entry, t.w, t.h, t.layout), { color, silhouette });
+        }
         this.scene.textures.addCanvas(k, canvas);
         this.keys.add(k);
       }
     }
     const b = t.layout.bounds, tw = Math.ceil(b.w * texels) + 2, th = Math.ceil(b.h * texels) + 2;
     // The anchor (the footprint's centre, 0,0 in the layout) as a fraction of the texture.
-    const placement = { key: t.key, originX: (1 - b.x * texels) / tw, originY: (1 - b.y * texels) / th, scale: 1 / texels, hasShadow: withShadow };
+    const placement = { key: t.key, frame: undefined, originX: (1 - b.x * texels) / tw, originY: (1 - b.y * texels) / th, scale: 1 / texels, hasShadow: withShadow };
     this.placements.set(key, placement);
     return placement;
   }
   /** Draw one point: `binding`, box size `w`×`h` (footprint when omitted), pose, role context and `shadow` (`{ color, alpha }`). */
-  draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high' } = {}) {
+  draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high', tint = 0xffffff, alpha = 1, under = null } = {}) {
+    count('calls.pointDraw');
     const entry = this.catalog.get(binding.asset);
+    const back = under ? this.catalog.get(under.asset) : null;
     if (w == null || h == null) { const size = pointBindingSize(entry, binding); w ??= size.w; h ??= size.h; }
-    const t = this.texture(entry, w, h, context, lod);
+    const t = this.texture(entry, w, h, context, lod, back);
+    if (t.key === LOW_ATLAS_KEY && angle === 0 && this.scene.add.blitter) {
+      if (!this.blitter) {
+        this.blitter = this.scene.add.blitter(0, 0, LOW_ATLAS_KEY);
+        this.layer.add(this.blitter);
+      }
+      const bi = this.bobUsed++, bx = x - t.cw / 2, by = y - t.ch / 2;
+      let bob = this.bobs[bi], bs = this.bobStates[bi];
+      if (!bob) {
+        bob = this.bobs[bi] = this.blitter.create(bx, by, t.frame, true);
+        if (tint !== 0xffffff) bob.setTint(tint);
+        if (alpha !== 1) bob.setAlpha(alpha);
+        this.bobStates[bi] = { frame: t.frame, x: bx, y: by, tint, alpha, vis: true };
+      } else {
+        if (bs.frame !== t.frame) { bob.setFrame(t.frame); bs.frame = t.frame; }
+        if (bs.x !== bx || bs.y !== by) { bob.setPosition(bx, by); bs.x = bx; bs.y = by; }
+        if (bs.tint !== tint) { bob.setTint(tint); bs.tint = tint; }
+        if (bs.alpha !== alpha) { bob.setAlpha(alpha); bs.alpha = alpha; }
+        if (!bs.vis) { bob.setVisible(true); bs.vis = true; }
+      }
+      return;
+    }
     const i = this.used++;
     // Every shadow lies beneath every object, so one shadow never darkens its neighbour.
-    const make = layer => { const image = this.scene.add.image(0, 0, t.key); layer.add(image); return image; };
-    let image = this.images[i], cast = this.shadows[i];
-    if (!image) { cast = this.shadows[i] = make(this.shadowLayer); image = this.images[i] = make(this.layer); }
-    const scale = t.hasShadow && binding.shadow ? binding.shadow.scale : 0;
-    if (cast.texture.key !== (scale > 0 ? `${t.key}:silhouette` : t.key)) cast.setTexture(scale > 0 ? `${t.key}:silhouette` : t.key);
-    cast.setOrigin(t.originX, t.originY).setScale(scale * t.scale).setPosition(x, y).setRotation(angle).setVisible(scale > 0);
-    if (scale > 0) cast.setTint(shadow.color).setAlpha(shadow.alpha);
-    if (image.texture.key !== t.key) image.setTexture(t.key);
-    image.setOrigin(t.originX, t.originY).setScale(t.scale).setPosition(x, y).setRotation(angle).setVisible(true);
+    const make = (layer, frame) => { const image = this.scene.add.image(0, 0, t.key, frame); layer.add(image); return image; };
+    let image = this.images[i], cast = this.shadows[i], s = this.states[i];
+    if (!image) {
+      cast = this.shadows[i] = make(this.shadowLayer);
+      image = this.images[i] = make(this.layer, t.frame);
+      s = this.states[i] = {
+        key: t.key, frame: t.frame, ox: null, oy: null, scale: null, x: null, y: null, angle: null, tint: null, alpha: null, vis: null,
+        skey: null, sox: null, soy: null, sscale: null, sx: null, sy: null, sangle: null, scolor: null, salpha: null, svis: null,
+      };
+    }
+    const shadowSpec = binding.shadow ?? under?.shadow;
+    const scale = t.hasShadow && shadow && shadowSpec ? shadowSpec.scale : 0;
+    if (scale > 0) {
+      this.anyShadows = true;
+      const skey = `${t.key}:silhouette`, ss = scale * t.scale;
+      if (s.skey !== skey) { cast.setTexture(skey); s.skey = skey; }
+      if (s.sox !== t.originX || s.soy !== t.originY) { cast.setOrigin(t.originX, t.originY); s.sox = t.originX; s.soy = t.originY; }
+      if (s.sscale !== ss) { cast.setScale(ss); s.sscale = ss; }
+      if (s.sx !== x || s.sy !== y) { cast.setPosition(x, y); s.sx = x; s.sy = y; }
+      if (s.sangle !== angle) { cast.setRotation(angle); s.sangle = angle; }
+      if (s.scolor !== shadow.color) { cast.setTint(shadow.color); s.scolor = shadow.color; }
+      if (s.salpha !== shadow.alpha) { cast.setAlpha(shadow.alpha); s.salpha = shadow.alpha; }
+      if (!s.svis) { cast.setVisible(true); s.svis = true; }
+    } else if (s.svis !== false) {
+      cast.setVisible(false); s.svis = false;
+    }
+    if (s.key !== t.key || s.frame !== t.frame) { image.setTexture(t.key, t.frame); s.key = t.key; s.frame = t.frame; }
+    if (s.ox !== t.originX || s.oy !== t.originY) { image.setOrigin(t.originX, t.originY); s.ox = t.originX; s.oy = t.originY; }
+    if (s.scale !== t.scale) { image.setScale(t.scale); s.scale = t.scale; }
+    if (s.x !== x || s.y !== y) { image.setPosition(x, y); s.x = x; s.y = y; }
+    if (s.angle !== angle) { image.setRotation(angle); s.angle = angle; }
+    if (s.tint !== tint) { image.setTint(tint); s.tint = tint; }
+    if (s.alpha !== alpha) { image.setAlpha(alpha); s.alpha = alpha; }
+    if (!s.vis) { image.setVisible(true); s.vis = true; }
   }
   end() {
-    for (let i = this.used; i < this.images.length && (this.images[i].visible || this.shadows[i].visible); i++) { this.images[i].setVisible(false); this.shadows[i].setVisible(false); }
-    this.layer.setVisible(this.used > 0); this.shadowLayer.setVisible(this.used > 0);
+    const atlas = lowAtlases.get(this.scene.textures);
+    if (atlas?.dirty) { atlas.tex.refresh(); atlas.dirty = false; }
+    for (let i = this.used; i < this.images.length && (this.states[i].vis || this.states[i].svis); i++) {
+      const s = this.states[i];
+      if (s.vis) { this.images[i].setVisible(false); s.vis = false; }
+      if (s.svis) { this.shadows[i].setVisible(false); s.svis = false; }
+    }
+    for (let i = this.bobUsed; i < this.bobs.length && this.bobStates[i].vis; i++) {
+      this.bobs[i].setVisible(false); this.bobStates[i].vis = false;
+    }
+    const wantLayer = this.used > 0 || this.bobUsed > 0, wantShadow = this.anyShadows;
+    if (this.blitter) {
+      const wantBlitter = this.bobUsed > 0;
+      if (this.blitterVisible !== wantBlitter) { this.blitter.setVisible(wantBlitter); this.blitterVisible = wantBlitter; }
+    }
+    if (this.layerVisible !== wantLayer) { this.layer.setVisible(wantLayer); this.layerVisible = wantLayer; }
+    if (this.shadowVisible !== wantShadow) { this.shadowLayer.setVisible(wantShadow); this.shadowVisible = wantShadow; }
   }
   /** Forget every image and texture: a new map, or a restyle that changes resolved roles. */
   reset() {
     for (const image of [...this.images, ...this.shadows]) image.destroy();
-    this.images.length = 0; this.shadows.length = 0; this.used = 0;
+    this.images.length = 0; this.shadows.length = 0; this.states.length = 0;
+    if (this.blitter) { this.blitter.destroy(); this.blitter = null; }
+    this.bobs.length = 0; this.bobStates.length = 0;
+    this.used = 0; this.bobUsed = 0; this.anyShadows = false;
+    this.layerVisible = null; this.shadowVisible = null; this.blitterVisible = null;
     for (const key of this.keys) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.keys.clear(); this.placements.clear();
+    const atlas = lowAtlases.get(this.scene.textures);
+    if (atlas) {
+      atlas.owners.delete(this);
+      if (atlas.owners.size === 0) {
+        if (this.scene.textures.exists(LOW_ATLAS_KEY)) this.scene.textures.remove(LOW_ATLAS_KEY);
+        lowAtlases.delete(this.scene.textures);
+      }
+    }
   }
 }
 

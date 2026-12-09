@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-12 -12 24 24"
+   width="24"
+   height="24"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="pickup-ammo-shotgun.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <!-- Shotgun shell ground pickup (#1699): 24x24 point icon. -->
+  <rect
+     id="footprint"
+     x="-12"
+     y="-12"
+     width="24"
+     height="24"
+     fill="none" />
+  <g
+     transform="translate(-12 -12) scale(0.375)"
+     id="g1">
+    <path
+       id="hull"
+       data-role="pickup.ammo.shell"
+       data-stroke-role="pickup.outline"
+       d="M23 8 H41 C43 8 44 9 44 11 V41 H20 V11 C20 9 21 8 23 8 Z"
+       fill="#d96959"
+       stroke="#192a37"
+       stroke-width="3"
+       stroke-linejoin="round" />
+    <path
+       id="brass"
+       data-role="pickup.ammo.casing"
+       data-stroke-role="pickup.outline"
+       d="M18 41 H46 V55 H18 Z"
+       fill="#e8c55a"
+       stroke="#192a37"
+       stroke-width="3"
+       stroke-linejoin="round" />
+    <path
+       id="seam"
+       data-stroke-role="pickup.ammo.rim"
+       d="M20 47 H44"
+       fill="none"
+       stroke="#c99b38"
+       stroke-width="2.5" />
+    <path
+       id="glint"
+       data-stroke-role="pickup.ammo.shellLight"
+       d="M25 12 V37"
+       fill="none"
+       stroke="#f2a597"
+       stroke-width="2" />
+    <path
+       id="bands"
+       data-stroke-role="pickup.ammo.shellShade"
+       d="M20 18 H44 M20 32 H44"
+       fill="none"
+       stroke="#a9483d"
+       stroke-width="2" />
+  </g>
+</svg>

@@ -1,24 +1,22 @@
 import { PICKUP_REACH } from '/shared/simulation/rules.ts';
-import { canonicalAmmoFamily, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '/shared/equipment.ts';
+import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
 import { count } from '/shared/profiler.ts';
 import { pointIsLit, seesActor, roofRevealed, stepRoofAlpha, openingDistance, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
 import { outline } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
-import { sampleSpatialLight, resolvePropAppearance } from './appearance.js';
+import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { weaponTier } from './weapon-tiers.js';
-import { ART_BINDINGS, containerBinding, gateBinding } from './art-catalog.js';
+import { ART_BINDINGS, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
 
 // Heard gunfire's ring and edge arrow (#684).
 const HEARD = 0xffba62;
-const COLORS = { access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, cell: 0xffe98a, ammo: 0xc5f16f, bandage: 0xe9c9a8, tool: 0x8eddeb };
 const TIERED_TILE = 0x192a37;
-const TIERED_GLYPH = 0xb9cbd0;
 
 /**
  * What every layer asks of the frame: where the camera is, how detailed to draw, and the two culling
@@ -161,8 +159,10 @@ export function drawHookFlights(g, flights, bodies, { fogged, lit, nearView }) {
 }
 
 /** Loose props, lit by the map's light fields and any event light; props carrying an item are drawn as items. */
-export function drawProps(g, bodies, items, fields, artOpts, eventLights, { nearView }) {
+export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLights, view, shadow) {
+  const { nearView } = view, lod = frameLod(view);
   const drawnItems = new Set(items.map(item => item.id));
+  propImages.begin();
   for (const body of bodies.values()) {
     if (body.kind !== 'prop' || body.owner?.kind === 'container' || (body.owner?.kind === 'item' && drawnItems.has(body.owner.itemId)) || (body.itemId != null && drawnItems.has(body.itemId))) continue;
     const shape = body.shape;
@@ -170,14 +170,20 @@ export function drawProps(g, bodies, items, fields, artOpts, eventLights, { near
     const propLight = sampleSpatialLight(fields, body.x, body.y, artOpts);
     const { fill: propFill, stroke: propStroke } = resolvePropAppearance(0x8fa9a0, 0xdce8d7, propLight, artOpts);
     const propLift = eventLights.length ? eventLightAt(eventLights, body.x, body.y) : [0, 0, 0];
-    g.fillStyle(liftByEventLight(propFill, propLift), 0.9); g.lineStyle(2, liftByEventLight(propStroke, propLift), 0.95);
-    if (shape.kind === 'circle') {
-      g.fillCircle(body.x, body.y, shape.radius); g.strokeCircle(body.x, body.y, shape.radius);
+    const fill = liftByEventLight(propFill, propLift), stroke = liftByEventLight(propStroke, propLift);
+    if (shape.kind === 'circle' || shape.kind === 'box') {
+      const w = shape.kind === 'circle' ? shape.radius * 2 : shape.hx * 2;
+      const h = shape.kind === 'circle' ? shape.radius * 2 : shape.hy * 2;
+      const prefix = shape.kind === 'circle' ? 'prop.circle' : 'prop.box';
+      propImages.draw(ART_BINDINGS[prefix], w, h, body.x, body.y, body.angle ?? 0, {}, shadow, { lod, tint: fill, alpha: 0.9 });
+      propImages.draw(ART_BINDINGS[`${prefix}.rim`], w, h, body.x, body.y, body.angle ?? 0, {}, shadow, { lod, tint: stroke, alpha: 0.95 });
     } else {
+      g.fillStyle(fill, 0.9); g.lineStyle(2, stroke, 0.95);
       const points = outline(bodyShape(body));
       g.fillPoints(points, true); g.strokePoints(points, true);
     }
   }
+  propImages.end();
 }
 
 const frameLod = ({ lowLod, medLod }) => lowLod ? 'low' : medLod ? 'med' : 'high';
@@ -189,31 +195,35 @@ const frameLod = ({ lowLod, medLod }) => lowLod ? 'low' : medLod ? 'med' : 'high
  * `shadow` is the palette's ground shadow: the picture tinted flat and scaled about the body's centre (#1695 A2, B2).
  */
 export function drawContainers(images, bodies, view, shadow, ink) {
-  const { nearView } = view, lod = frameLod(view);
+  const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
+  const context = { ink, variant: '' };
   images.begin();
   for (const body of bodies.values()) {
     const owner = body.owner;
     if (owner?.kind !== 'container' || body.shape.kind !== 'box') continue;
     const { hx, hy } = body.shape;
     if (!nearView(body.x, body.y, hx + hy)) continue;
-    images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, { ink, variant: owner.variant }, shadow, { lod });
+    context.variant = owner.variant;
+    images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, context, shadow, drawOpts);
   }
   images.end();
 }
 
 /** Doors and gates: what the view remembers when fogged, the truth otherwise (#1699). */
 export function drawGates(images, gates, view, shadow, ink) {
-  const { nearView } = view, lod = frameLod(view);
+  const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
+  const context = { ink, stale: false };
   images.begin();
   for (const gate of gates) {
     if (!nearView(gate.x, gate.y, 60)) continue;
     const binding = gateBinding(gate), box = gateShape(gate);
+    context.stale = gate.stale;
     if (gate.kind === 'door') {
       const vertical = box.h > box.w;
-      images.draw(binding, vertical ? box.h : box.w, vertical ? box.w : box.h, gate.x, gate.y, vertical ? Math.PI / 2 : 0, { ink, stale: gate.stale }, shadow, { lod });
+      images.draw(binding, vertical ? box.h : box.w, vertical ? box.w : box.h, gate.x, gate.y, vertical ? Math.PI / 2 : 0, context, shadow, drawOpts);
     } else {
       const pad = gate.open ? 4 : 0;
-      images.draw(binding, box.w + pad, box.h + pad, gate.x, gate.y, 0, { ink, stale: gate.stale }, shadow, { lod });
+      images.draw(binding, box.w + pad, box.h + pad, gate.x, gate.y, 0, context, shadow, drawOpts);
     }
   }
   images.end();
@@ -230,101 +240,49 @@ function drawTierPips(graphics, tier, x, y) {
   }
 }
 
-/** Loot, at its physics body when it has one. */
-export function drawItems(g, foreground, items, itemBodies, { nearView, lit, lowLod, medLod }, pickupImages) {
-  for (const rawItem of items) {
-    const itemBody = itemBodies.get(rawItem.id);
-    const item = itemBody ? { ...rawItem, x: itemBody.x, y: itemBody.y } : rawItem;
-    if (!nearView(item.x, item.y, 30)) continue;
-    if (!lit(item.x, item.y)) continue;
+/** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and B6 backing badge. */
+export function drawItems(foreground, pickupImages, items, itemBodies, view, shadow, ink) {
+  const { nearView, lit } = view, lod = frameLod(view);
+  const drawShadow = lod !== 'low' ? shadow : null;
+  const drawOpts = lod !== 'low' ? { lod, under: ART_BINDINGS['pickup.badge'] } : { lod };
+  const context = { ink, kind: '', tier: null };
+  const bindingOpts = { weaponType: undefined, ammoFamily: undefined };
+  pickupImages.begin();
+  for (const item of items) {
+    const itemBody = itemBodies.get(item.id);
+    const ix = itemBody ? itemBody.x : item.x, iy = itemBody ? itemBody.y : item.y;
+    if (!nearView(ix, iy, 30)) continue;
+    if (!lit(ix, iy)) continue;
     const tier = weaponTier(item);
-    const accent = tier?.rgb ?? COLORS[item.kind];
-    if (lowLod) {
-      if (tier) {
-        g.fillStyle(TIERED_TILE);
-        g.fillRect(item.x - 10, item.y - 10, 20, 20);
-      }
-      g.fillStyle(accent);
-      g.fillRect(item.x - 8, item.y - 8, 16, 16);
-      continue;
-    }
-    if (medLod) {
-      g.fillStyle(tier ? TIERED_TILE : 0x28473f); g.fillRect(item.x - 12, item.y - 12, 24, 24);
-      g.fillStyle(accent); g.fillRect(item.x - 8, item.y - 8, 16, 16);
-      continue;
-    }
-    const y = item.y;
-    g.fillStyle(0x284735, 0.2); g.fillEllipse(item.x + 2, y + 10, 26, 11);
-    // The backing and the border share one rounded rectangle, so no backing shows outside the border.
-    g.fillStyle(tier ? TIERED_TILE : 0x28473f); g.fillRoundedRect(item.x - 12, y - 12, 24, 24, 5);
-    g.lineStyle(tier ? 3 : 2, accent); g.strokeRoundedRect(item.x - 12, y - 12, 24, 24, 5);
-    g.fillStyle(tier ? TIERED_GLYPH : accent);
+    context.kind = item.kind; context.tier = tier;
+    bindingOpts.weaponType = item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '') : undefined;
+    bindingOpts.ammoFamily = item.kind === 'ammo' ? canonicalAmmoFamily(item.family ?? '') : undefined;
+    const binding = pickupBinding(item, bindingOpts);
+    pickupImages.draw(binding, null, null, ix, iy, 0, context, drawShadow, drawOpts);
+    if (lod !== 'high') continue;
     const cellPips = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3;
-    if (pickupImages?.draw(item, item.x, y)) {
-      if (item.kind === 'cell' && !cellPips && item.charge > 0) {
-        foreground.fillStyle(COLORS.cell);
-        foreground.fillCircle(item.x + 8, y + 8, 2);
-      }
+    if (item.kind === 'cell' && !cellPips && item.charge > 0) {
+      foreground.fillStyle(PICKUP_KIND_COLOURS.cell);
+      foreground.fillCircle(ix + 8, iy + 8, 2);
     }
-    else if (item.kind === 'med') { g.fillRect(item.x - 2, y - 7, 4, 14); g.fillRect(item.x - 7, y - 2, 14, 4); }
-    else if (item.kind === 'access') { g.strokeCircle(item.x - 2, y - 2, 4); g.lineBetween(item.x, y, item.x + 6, y + 6); }
-    else if (item.kind === 'weapon') { g.fillRect(item.x - 7, y - 3, 14, 4); g.fillRect(item.x - 3, y, 4, 6); }
-    else if (item.kind === 'ammo') {
-      const family = canonicalAmmoFamily(item.family);
-      if (family === 'pistol') {
-        // A compact, brass-tipped cartridge, centered within the existing pickup tile.
-        g.fillRect(item.x - 2, y - 2, 4, 7);
-        g.fillTriangle(item.x - 2, y - 2, item.x + 2, y - 2, item.x, y - 6);
-        g.fillRect(item.x - 3, y + 4, 6, 2);
-      } else if (family === 'automatic') {
-        // Three narrow pointed rounds distinguish automatic ammunition from pistol rounds.
-        for (const dx of [-5, 0, 5]) {
-          g.fillRect(item.x + dx - 1.5, y - 2, 3, 8);
-          g.fillTriangle(item.x + dx - 1.5, y - 2, item.x + dx + 1.5, y - 2, item.x + dx, y - 5);
-          g.fillRect(item.x + dx - 1.5, y + 4, 3, 2);
-        }
-      } else if (family === 'shotgun') {
-        // A broad red shell with a visible brass base.
-        g.fillStyle(0xd96959);
-        g.fillRoundedRect(item.x - 3, y - 5, 6, 10, 2);
-        g.fillStyle(COLORS.ammo);
-        g.fillRect(item.x - 4, y + 3, 8, 3);
-        g.fillRect(item.x - 2, y - 6, 4, 2);
-      } else {
-        // Keep unknown or older ammo-family snapshots readable.
-        for (const dx of [-5, 0, 5]) {
-          g.fillRect(item.x + dx - 1.5, y - 4, 3, 10);
-          g.fillTriangle(item.x + dx - 1.5, y - 4, item.x + dx + 1.5, y - 4, item.x + dx, y - 7);
-        }
-      }
-    }
-    else if (item.kind === 'cell') { g.strokeRect(item.x - 5, y - 7, 10, 14); g.fillRect(item.x - 2, y - 10, 4, 3); if (item.charge > 0) g.fillRect(item.x - 3, y - 3, 6, 8); }
-    else if (item.kind === 'tool' && item.tool === 'shield-projector') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x - 4, y, item.x + 4, y); g.lineBetween(item.x, y - 4, item.x, y + 4); }
-    else if (item.kind === 'tool' && item.tool === 'stun-pulse') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x + 1, y - 4, item.x - 2, y); g.lineBetween(item.x - 2, y, item.x + 2, y); g.lineBetween(item.x + 2, y, item.x - 1, y + 4); }
-    else if (item.kind === 'tool' && item.tool === 'dash') { g.strokeCircle(item.x, y, 7); g.lineBetween(item.x - 4, y, item.x + 4, y); g.lineBetween(item.x + 1, y - 3, item.x + 4, y); g.lineBetween(item.x + 1, y + 3, item.x + 4, y); }
-    else if (item.kind === 'tool' && item.tool === 'explosive-grenade') { g.strokeCircle(item.x, y + 1, 6); g.lineBetween(item.x - 2, y - 7, item.x + 2, y - 7); g.lineBetween(item.x, y - 7, item.x, y - 5); g.lineBetween(item.x - 3, y + 1, item.x + 3, y + 1); g.lineBetween(item.x, y - 2, item.x, y + 4); }
-    else if (item.kind === 'tool' && item.tool === 'flashbang') { g.strokeRect(item.x - 4, y - 6, 8, 12); g.lineBetween(item.x - 7, y - 2, item.x - 5, y - 2); g.lineBetween(item.x + 5, y - 2, item.x + 7, y - 2); g.lineBetween(item.x - 7, y + 2, item.x - 5, y + 2); g.lineBetween(item.x + 5, y + 2, item.x + 7, y + 2); }
-    else if (item.kind === 'tool' && item.tool === 'concussion-grenade') { g.strokeCircle(item.x, y, 6); g.strokeCircle(item.x, y, 2.5); }
-    else if (item.kind === 'tool' && item.tool === 'throwing-star') { g.lineBetween(item.x, y - 7, item.x, y + 7); g.lineBetween(item.x - 7, y, item.x + 7, y); g.lineBetween(item.x - 4, y - 4, item.x + 4, y + 4); g.lineBetween(item.x + 4, y - 4, item.x - 4, y + 4); }
-    else if (item.kind === 'tool') { g.lineBetween(item.x, y - 8, item.x, y + 5); g.lineBetween(item.x - 6, y, item.x - 4, y + 5); g.lineBetween(item.x - 4, y + 5, item.x + 4, y + 5); g.lineBetween(item.x + 4, y + 5, item.x + 6, y); }
-    else g.fillTriangle(item.x - 7, y - 5, item.x + 7, y - 5, item.x, y + 8);
     if (item.kind === 'tool' && Number.isInteger(item.count) && item.count > 1) {
       for (let i = 0; i < item.count; i++) {
-        const x = item.x + (i - (item.count - 1) / 2) * 5;
-        foreground.fillStyle(COLORS.tool);
-        foreground.fillCircle(x, y + 15, 1.8);
+        const x = ix + (i - (item.count - 1) / 2) * 5;
+        foreground.fillStyle(PICKUP_KIND_COLOURS.tool);
+        foreground.fillCircle(x, iy + 15, 1.8);
       }
     }
     if (cellPips) {
       for (let i = 0; i < item.capacity; i++) {
-        const x = item.x + (i - (item.capacity - 1) / 2) * 6;
-        foreground.lineStyle(1, COLORS.cell);
-        if (i < item.charge) { foreground.fillStyle(COLORS.cell); foreground.fillCircle(x, y + 15, 2); }
-        else foreground.strokeCircle(x, y + 15, 2);
+        const x = ix + (i - (item.capacity - 1) / 2) * 6;
+        foreground.lineStyle(1, PICKUP_KIND_COLOURS.cell);
+        if (i < item.charge) { foreground.fillStyle(PICKUP_KIND_COLOURS.cell); foreground.fillCircle(x, iy + 15, 2); }
+        else foreground.strokeCircle(x, iy + 15, 2);
       }
     }
-    if (tier) drawTierPips(foreground, tier.tier, item.x, y + 15);
+    if (tier) drawTierPips(foreground, tier.tier, ix, iy + 15);
   }
+  pickupImages.end();
 }
 
 /** Sensors: their reach and a sweeping beam (effect layer, #1703), plus the node on the Point drawer (#1699). */

@@ -713,32 +713,27 @@ try {
           const hiddenTrap = f.state.traps.find(t => t.id === 'trap-hidden');
           const litItem = f.state.items.find(i => i.id === 'item-med');
           const litTrap = f.state.traps.find(t => t.id === 'trap-mine');
-          // Read WebGL pixels from the already-rendered fogged frame BEFORE calling `s.update()` inside apaused scene.
+          // Read WebGL pixels from the already-rendered fogged frame BEFORE calling `s.update()` inside a paused scene.
           const hiddenItemPixelHex = f.pixelAtWorld(hiddenItem.x, hiddenItem.y).hex;
           const hiddenTrapPixelHex = f.pixelAtWorld(hiddenTrap.x, hiddenTrap.y).hex;
           const litGroundHex = f.pixelAtWorld(surfaceRefs.ground.x, surfaceRefs.ground.y).hex;
           const shadedGroundHex = f.pixelAtWorld(surfaceRefs.shadedGround.x, surfaceRefs.shadedGround.y).hex;
-          const itemCalls = [], lightCalls = [];
+          const lightCalls = [];
           // A glow is drawn as polygons; record each one's centre.
-          const orig = {}, lightFill = s.eventLight.fillPoints.bind(s.eventLight);
+          const lightFill = s.eventLight.fillPoints.bind(s.eventLight);
           s.eventLight.fillPoints = (points, ...rest) => {
             lightCalls.push([points.reduce((sum, p) => sum + p.x, 0) / points.length, points.reduce((sum, p) => sum + p.y, 0) / points.length]);
             return lightFill(points, ...rest);
           };
-          for (const [key, calls] of [['dynamic', itemCalls], ['pickups', itemCalls]]) {
-            const layer = s[key];
-            orig[key] = {};
-            for (const method of ['fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'fillCircle', 'strokeCircle', 'fillEllipse']) {
-              const draw = orig[key][method] = layer[method];
-              layer[method] = (...args) => { calls.push(args); return draw.apply(layer, args); };
-            }
-          }
           f.step(16, fixedNow);
-          for (const [key, methods] of Object.entries(orig)) Object.assign(s[key], methods);
           s.eventLight.fillPoints = lightFill;
           const litEffect = f.state.effects.find(e => e.id === 'fx-shock'), hiddenEffect = f.state.effects.find(e => e.id === 'fx-hidden');
           const nearCoord = (args, x, y) => Math.abs(args[0] - x) <= 16 && Math.abs(args[1] - y) <= 16;
-          const visibleTrapAt = (x, y) => s.trapImages.images.some(img => img.visible && Math.abs(img.x - x) <= 16 && Math.abs(img.y - y) <= 16);
+          const visiblePointAt = (pool, x, y) => pool.images.some(img => img.visible && Math.abs(img.x - x) <= 16 && Math.abs(img.y - y) <= 16);
+          const shadowVis = id => {
+            const actor = s.actors.get(id);
+            return !!(actor?.shadow && actor.shadow.visible && actor.shadow.alpha > 0);
+          };
           return {
             selfVisible: vis('self'),
             allyVisible: vis('ally'),
@@ -748,10 +743,16 @@ try {
             cloakedVisible: vis('cloaked-actor'),
             occludedVisible: vis('occluded-actor'),
             indoorVisible: vis('indoor-actor'),
-            litItemDrawn: itemCalls.some(a => nearCoord(a, litItem.x, litItem.y)),
-            litTrapDrawn: visibleTrapAt(litTrap.x, litTrap.y),
-            hiddenItemDrawn: itemCalls.some(a => nearCoord(a, hiddenItem.x, hiddenItem.y)),
-            hiddenTrapDrawn: visibleTrapAt(hiddenTrap.x, hiddenTrap.y),
+            selfShadowVisible: shadowVis('self'),
+            allyShadowVisible: shadowVis('ally'),
+            wardenShadowVisible: shadowVis('warden'),
+            cloakedShadowVisible: shadowVis('cloaked-actor'),
+            occludedShadowVisible: shadowVis('occluded-actor'),
+            indoorShadowVisible: shadowVis('indoor-actor'),
+            litItemDrawn: visiblePointAt(s.pickupImages, litItem.x, litItem.y),
+            litTrapDrawn: visiblePointAt(s.trapImages, litTrap.x, litTrap.y),
+            hiddenItemDrawn: visiblePointAt(s.pickupImages, hiddenItem.x, hiddenItem.y),
+            hiddenTrapDrawn: visiblePointAt(s.trapImages, hiddenTrap.x, hiddenTrap.y),
             litEffectLight: lightCalls.some(a => nearCoord(a, litEffect.x, litEffect.y)),
             hiddenEffectLight: lightCalls.some(a => nearCoord(a, hiddenEffect.x, hiddenEffect.y)),
             hiddenItemPixelHex,
@@ -769,10 +770,16 @@ try {
         assert.equal(fogCheck.cloakedVisible, false, `${themeId}: unrevealed cloaked actor hidden in fog`);
         assert.equal(fogCheck.occludedVisible, false, `${themeId}: wall-occluded actor hidden in fog`);
         assert.equal(fogCheck.indoorVisible, false, `${themeId}: roof-concealed actor hidden in fog`);
-        assert.equal(fogCheck.litItemDrawn, true, `${themeId}: lit item drawn in fog`);
-        assert.equal(fogCheck.litTrapDrawn, true, `${themeId}: lit trap drawn in fog`);
-        assert.equal(fogCheck.hiddenItemDrawn, false, `${themeId}: wall-occluded item withheld from dynamic draw calls in fog`);
-        assert.equal(fogCheck.hiddenTrapDrawn, false, `${themeId}: wall-occluded trap withheld from dynamic draw calls in fog`);
+        assert.equal(fogCheck.selfShadowVisible, true, `${themeId}: visible self draws centred ground shadow`);
+        assert.equal(fogCheck.allyShadowVisible, true, `${themeId}: visible ally draws centred ground shadow`);
+        assert.equal(fogCheck.wardenShadowVisible, true, `${themeId}: visible warden draws centred ground shadow`);
+        assert.equal(fogCheck.cloakedShadowVisible, false, `${themeId}: unrevealed cloaked actor casts no shadow in fog`);
+        assert.equal(fogCheck.occludedShadowVisible, false, `${themeId}: wall-occluded actor casts no shadow in fog`);
+        assert.equal(fogCheck.indoorShadowVisible, false, `${themeId}: roof-concealed actor casts no shadow in fog`);
+        assert.equal(fogCheck.litItemDrawn, true, `${themeId}: lit item drawn via PointImages in fog`);
+        assert.equal(fogCheck.litTrapDrawn, true, `${themeId}: lit trap drawn via PointImages in fog`);
+        assert.equal(fogCheck.hiddenItemDrawn, false, `${themeId}: wall-occluded item withheld from PointImages in fog`);
+        assert.equal(fogCheck.hiddenTrapDrawn, false, `${themeId}: wall-occluded trap withheld from PointImages in fog`);
         assert.equal(fogCheck.litEffectLight, true, `${themeId}: a seen shock lights its surroundings in fog`);
         assert.equal(fogCheck.hiddenEffectLight, false, `${themeId}: a wall-occluded shock lights nothing in fog`);
         assert.equal(fogCheck.hiddenItemPixelHex, fogCheck.shadedGroundHex, `${themeId}: withheld item position renders bare shaded ground`);
@@ -918,15 +925,6 @@ try {
     for (const themeId of ['prototype', 'signature']) {
       const lodInfo = await page.evaluate(async ({ themeId, zoom }) => {
         const f = window.witness, s = f.scene;
-        const dynamicCalls = [];
-        const wrap = (g, log) => {
-          const orig = {};
-          for (const m of ['fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'fillCircle', 'strokeCircle', 'fillEllipse', 'lineBetween', 'fillTriangle']) {
-            orig[m] = g[m].bind(g);
-            g[m] = (...args) => { log.push([m, args]); return orig[m](...args); };
-          }
-          return () => { for (const [m, fn] of Object.entries(orig)) g[m] = fn; };
-        };
         await f.settle({
           palette: themeId,
           directed: true,
@@ -935,18 +933,31 @@ try {
           camera: { x: 620, y: 450, zoom },
           roofSteps: 5,
         });
-        // Loot tiles draw into `pickups`, above the cases (#1698); both layers count as the frame's dynamic drawing.
-        const restoreDyn = wrap(s.dynamic, dynamicCalls), restorePickups = wrap(s.pickups, dynamicCalls);
         f.step(16, 600);
-        restoreDyn();
-        restorePickups();
-        const gateKeys = s.gateImages.images.filter(i => i.visible).map(i => i.texture.key);
+        const visibleKeys = pool => [
+          ...pool.images.filter(i => i.visible).map(i => i.frame?.name && i.frame.name !== '__BASE' ? i.frame.name : i.texture.key),
+          ...pool.bobs.filter(b => b.visible).map(b => b.frame.name),
+        ];
+        const anyShadow = pool => pool.shadows.some(sh => sh.visible);
+        const anyActorShadow = [...s.actors.values()].some(a => a.shadow?.visible);
+        const worldOrder = {
+          actorShadow: s.world.getIndex(s.actorShadowLayer),
+          pickupShadow: s.world.getIndex(s.pickupImages.shadowLayer),
+          pickup: s.world.getIndex(s.pickupImages.layer),
+          trap: s.world.getIndex(s.trapImages.layer),
+          foreground: s.world.getIndex(s.foreground),
+        };
         return {
           zoom: s.cameras.main.zoom,
           labelsVisible: s.labels.some(l => l.visible),
           markerScale: s.marker,
-          dynamicCalls,
-          gateKeys,
+          gateKeys: visibleKeys(s.gateImages),
+          pickupKeys: visibleKeys(s.pickupImages),
+          pickupShadowsVisible: anyShadow(s.pickupImages),
+          propKeys: visibleKeys(s.propImages),
+          propShadowsVisible: anyShadow(s.propImages),
+          actorShadowsVisible: anyActorShadow,
+          worldOrder,
         };
       }, { themeId, zoom: lod.zoom });
 
@@ -959,29 +970,33 @@ try {
       } else {
         assert.equal(lodInfo.labelsVisible, true, `${lod.id}: map labels shown at or above LOD_LABEL_ZOOM`);
       }
-      // Check item and gate calls specifically (`item-med` position derived from `witnessData.state.items[0]`):
-      const sampleItem = witnessData.state.items[0];
-      const ITEM_BASE_SIZE = 24, ITEM_LOW_SIZE = 16;
-      const itemBaseLeft = sampleItem.x - ITEM_BASE_SIZE / 2;
-      const itemLowLeft = sampleItem.x - ITEM_LOW_SIZE / 2;
-      const itemRounded = lodInfo.dynamicCalls.some(([m, a]) => m === 'fillRoundedRect' && a[0] === itemBaseLeft);
-      const itemBaseRect = lodInfo.dynamicCalls.some(([m, a]) => m === 'fillRect' && a[0] === itemBaseLeft && a[2] === ITEM_BASE_SIZE);
-      const itemLowRect = lodInfo.dynamicCalls.some(([m, a]) => m === 'fillRect' && a[0] === itemLowLeft && a[2] === ITEM_LOW_SIZE);
-      const itemShadow = lodInfo.dynamicCalls.some(([m]) => m === 'fillEllipse');
       assert.ok(lodInfo.gateKeys.length > 0, `${lod.id}: gates drawn via PointImages`);
+      assert.ok(lodInfo.pickupKeys.length > 0, `${lod.id}: items drawn via PointImages`);
+      assert.ok(lodInfo.propKeys.length > 0, `${lod.id}: props drawn via PointImages`);
+      assert.ok(lodInfo.worldOrder.actorShadow < lodInfo.worldOrder.pickupShadow, `${lod.id}: actor shadows sit beneath pickup shadows`);
+      assert.ok(lodInfo.worldOrder.pickup < lodInfo.worldOrder.foreground, `${lod.id}: pickups sit beneath foreground shots/pips`);
+      assert.ok(lodInfo.worldOrder.actorShadow < lodInfo.worldOrder.foreground, `${lod.id}: actor shadows sit beneath foreground shots/effects`);
       if (lod.zoom < LOD_LOW_ZOOM) {
-        assert.equal(itemLowRect, true, `${lod.id}: low LOD items draw 16x16 solid rect`);
-        assert.equal(itemBaseRect, false, `${lod.id}: low LOD items omit 24x24 base box`);
-        assert.equal(itemRounded, false, `${lod.id}: low LOD items omit rounded rects`);
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD gates use E6 two-colour markers`);
+        assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD items use E6 two-colour markers`);
+        assert.ok(lodInfo.propKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD props use E6 markers`);
+        assert.equal(lodInfo.pickupShadowsVisible, false, `${lod.id}: low LOD items omit shadows`);
+        assert.equal(lodInfo.propShadowsVisible, false, `${lod.id}: low LOD props omit shadows`);
+        assert.equal(lodInfo.actorShadowsVisible, false, `${lod.id}: low LOD actors omit shadows`);
       } else if (lod.zoom < LOD_MEDIUM_ZOOM) {
-        assert.equal(itemBaseRect, true, `${lod.id}: medium LOD items draw 24x24 base rect`);
-        assert.equal(itemShadow, false, `${lod.id}: medium LOD items omit drop-shadow ellipses`);
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD gates use medium-resolution SVG textures`);
+        assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD items use medium-resolution SVG textures`);
+        assert.ok(lodInfo.propKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD props use medium-resolution SVG textures`);
+        assert.equal(lodInfo.pickupShadowsVisible, false, `${lod.id}: medium LOD items omit shadows`);
+        assert.equal(lodInfo.propShadowsVisible, false, `${lod.id}: medium LOD props omit shadows`);
+        assert.equal(lodInfo.actorShadowsVisible, false, `${lod.id}: medium LOD actors omit shadows`);
       } else {
-        assert.equal(itemShadow, true, `${lod.id}: high LOD items draw drop-shadow ellipses`);
-        assert.equal(itemRounded, true, `${lod.id}: high LOD items draw rounded base boxes`);
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD gates use full-resolution SVG textures`);
+        assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD items use full-resolution SVG textures`);
+        assert.ok(lodInfo.propKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD props use full-resolution SVG textures`);
+        assert.equal(lodInfo.pickupShadowsVisible, true, `${lod.id}: high LOD items cast ground-sitting shadows`);
+        assert.equal(lodInfo.propShadowsVisible, true, `${lod.id}: high LOD props cast ground-sitting shadows`);
+        assert.equal(lodInfo.actorShadowsVisible, true, `${lod.id}: high LOD actors cast ground-sitting shadows`);
       }
     }
   }
@@ -1105,21 +1120,25 @@ try {
     s.tileCache.setGroup('roof:shop-room', true, 0.45);
     s.roofs.get('shop-room').alpha = 0.45;
     const actorBefore = s.actors.get('self').container;
+    const shadowTintBefore = s.actors.get('self').shadow.tintTopLeft;
     const rememberedBefore = s.gateMemory.size;
-    const keysBefore = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size };
+    const keysBefore = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size, pickup: s.pickupImages.keys.size, prop: s.propImages.keys.size };
     s.setPalette('neonAftermath');
     const alphaAfterRestyle = s.roofs.get('shop-room').alpha;
     const overheadAlphaAfterRestyle = s.tileCache.groups.get('roof:shop-room').alpha;
-    const keysAfterReset = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size };
+    const keysAfterReset = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size, pickup: s.pickupImages.keys.size, prop: s.propImages.keys.size };
     f.step(16, fixedNow);
-    const keysAfterFrame = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size };
+    const keysAfterFrame = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size, pickup: s.pickupImages.keys.size, prop: s.propImages.keys.size };
     return {
       alphaAfterRestyle,
       overheadAlphaAfterRestyle,
       sameActorContainer: s.actors.get('self').container === actorBefore,
+      shadowTintAfter: s.actors.get('self').shadow.tintTopLeft,
+      expectedShadowTint: s.colors.groundShadow,
       rememberedBefore,
       rememberedAfter: s.gateMemory.size,
       occludedStillHidden: !s.actors.get('occluded-actor').container.visible,
+      occludedShadowStillHidden: !s.actors.get('occluded-actor').shadow.visible,
       keysBefore,
       keysAfterReset,
       keysAfterFrame,
@@ -1129,9 +1148,11 @@ try {
   assert.equal(restyleState.alphaAfterRestyle, 0.45, 'palette restyle preserves in-progress roof fade alpha');
   assert.equal(restyleState.overheadAlphaAfterRestyle, 0.45, 'palette restyle preserves overhead group alpha');
   assert.equal(restyleState.sameActorContainer, true, 'palette restyle retains actor containers');
+  assert.equal(restyleState.shadowTintAfter, restyleState.expectedShadowTint, 'palette restyle sets actor shadow ground tint from theme groundShadow');
   assert.ok(restyleState.rememberedBefore > 0 && restyleState.rememberedAfter === restyleState.rememberedBefore, 'palette restyle retains gate memory');
   assert.equal(restyleState.occludedStillHidden, true, 'palette restyle never exposes a withheld actor');
-  assert.deepEqual(restyleState.keysAfterReset, { gate: 0, trap: 0, sensor: 0 }, 'palette restyle drops cached PointImages textures');
+  assert.equal(restyleState.occludedShadowStillHidden, true, 'palette restyle never exposes a withheld actor shadow');
+  assert.deepEqual(restyleState.keysAfterReset, { gate: 0, trap: 0, sensor: 0, pickup: 0, prop: 0 }, 'palette restyle drops cached PointImages textures');
   assert.ok(restyleState.keysAfterFrame.gate <= restyleState.keysBefore.gate, 'palette restyle does not accumulate gate texture variants');
   assert.ok(restyleState.keysAfterFrame.trap <= restyleState.keysBefore.trap, 'palette restyle does not accumulate trap texture variants');
   assert.ok(restyleState.keysAfterFrame.sensor <= restyleState.keysBefore.sensor, 'palette restyle does not accumulate sensor texture variants');
