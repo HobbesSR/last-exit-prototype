@@ -24,6 +24,12 @@ export const ART_ASSETS = Object.freeze({
   'case-starred-closed': { svg: '/assets/art/case-starred-closed.svg', roles: ['case.body', 'case.edge', 'case.lid', 'case.latch'], lod: { outer: 'case.latch', inner: 'case.body' } },
   'case-open': { svg: '/assets/art/case-open.svg', roles: ['case.body', 'case.edge', 'case.inner', 'case.lid'], lod: { outer: 'case.edge', inner: 'case.inner' } },
   'polygon-plain': { svg: '/assets/art/polygon-plain.svg', roles: ['surface', 'surface.outline', 'highlight'], lod: { outer: 'surface.outline', inner: 'surface' } },
+  'wall-building': { svg: '/assets/art/wall-building.svg', roles: ['surface', 'surface.outline', 'surface.accent', 'surface.focal'], lod: { outer: 'surface.outline', inner: 'surface' } },
+  'wall-ruin': { svg: '/assets/art/wall-ruin.svg', roles: ['surface', 'surface.accent', 'surface.focal'], lod: { outer: 'surface.accent', inner: 'surface' } },
+  'ground-surface': { svg: '/assets/art/ground-surface.svg', roles: ['surface'], lod: { outer: 'surface', inner: 'surface' } },
+  'ground-curb': { svg: '/assets/art/ground-curb.svg', roles: ['surface', 'surface.outline'], lod: { outer: 'surface.outline', inner: 'surface' } },
+  'ground-hazard': { svg: '/assets/art/ground-hazard.svg', roles: ['hazard.body', 'hazard.edge', 'hazard.stripe'], lod: { outer: 'hazard.edge', inner: 'hazard.body' } },
+  'ground-void': { svg: '/assets/art/ground-void.svg', roles: ['theme.voidFill', 'theme.voidLine', 'theme.shadow', 'theme.voidRim', 'theme.outline', 'theme.voidEdge'], lod: { outer: 'theme.outline', inner: 'theme.voidFill' } },
   'fence-plain': { svg: '/assets/art/fence-plain.svg', roles: ['backing', 'material', 'material.edge', 'material.light'], lod: { outer: 'material.edge', inner: 'material' } },
   'fence-depot': { svg: '/assets/art/fence-depot.svg', roles: ['backing', 'material', 'material.dark', 'material.light'], lod: { outer: 'material.light', inner: 'backing' } },
   'gate-door-closed': { svg: '/assets/art/gate-door-closed.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.fill' } },
@@ -112,6 +118,13 @@ export const ART_BINDINGS = Object.freeze({
   'pickup.unknown': { asset: 'pickup-unknown', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { scale: 1.10 } },
   // Generated convex obstacles (`points`), drawn from their own outline.
   'polygon.plain': { asset: 'polygon-plain', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { scale: 1.10 } },
+  'wall.building': { asset: 'wall-building', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { scale: 1.10 } },
+  'wall.ruin': { asset: 'wall-ruin', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { scale: 1.10 } },
+  'floor': { asset: 'ground-surface', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null },
+  'paving': { asset: 'ground-surface', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null },
+  'paving.curb': { asset: 'ground-curb', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null },
+  'hazard': { asset: 'ground-hazard', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null, params: { 'pattern.repeat': 22, 'pattern.inset': 11 } },
+  'void': { asset: 'ground-void', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null, params: { 'pattern.repeat': 48 } },
   // Runs by theme (29.4 "Appearance names"); a theme without a skin draws `plain`.
   'run.plain': { asset: 'fence-plain', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 }, params: { spacing: 80 } },
   // Tall chain-link: a post every three 40-unit segments (Corey, 2026-12-08).

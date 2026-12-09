@@ -2,7 +2,8 @@
 // Renders one controlled scene through the real arena renderer twice: with the client files of a reference
 // commit and with HEAD's, and writes the gameplay-scale pairs, one contact sheet per palette and `meta.json`.
 //
-//   node tools/shadow-capture.mjs --ref <commit> [--out test-results/shadow-capture] [--alphas 0.12,0.32] [--variants walls]
+//   node tools/shadow-capture.mjs --ref <commit> [--out test-results/shadow-capture] [--alphas 0.12,0.32] [--variants walls] [--polygon-review]
+// --polygon-review selects material, seam and fogged void views and also captures the minimap.
 //
 // The scene holds what the slice must show: isolated props on dark ground and on a bright sidewalk, a long
 // fence, an angled wall piece, a compound with doorways round a courtyard, a building whose declared roof has a
@@ -27,6 +28,7 @@ import { createGenerationContext } from '../shared/map/context.ts';
 const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
 const ref = option('ref', 'forgejo/main');
+const polygonReview = args.includes('--polygon-review');
 const variants = option('variants', '').split(',').filter(Boolean);
 const outDir = path.resolve(option('out', 'test-results/shadow-capture'));
 const alphas = option('alphas', '').split(',').filter(Boolean).map(Number);
@@ -42,9 +44,10 @@ const dirty = git('status', '--porcelain', '--', 'public', 'shared').length > 0;
 // (SVG) and data (JSON) count too: a ref's code reading the working tree's art is neither before nor after.
 const SERVED_TYPES = { '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const typeOf = file => SERVED_TYPES[file.slice(file.lastIndexOf('.'))];
-const changed = git('diff', '--name-only', refCommit, '--', 'public').split('\n').filter(f => typeOf(f));
-const refFile = file => { try { return execFileSync('git', ['show', `${refCommit}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch { return null; } };
-const before = new Map(changed.map(f => [`/${f.slice('public/'.length)}`, refFile(f)]).filter(([, body]) => body !== null));
+const changed = git('diff', '--name-status', '--no-renames', refCommit, '--', 'public').split('\n')
+  .map(line => line.split('\t')).filter(([, file]) => file && typeOf(file));
+const refFile = file => execFileSync('git', ['show', `${refCommit}:${file}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+const before = new Map(changed.map(([status, file]) => [`/${file.slice('public/'.length)}`, status === 'A' ? null : refFile(file)]));
 
 // Source patches for comparison runs, applied to the working tree's served file. A patch that no longer applies fails.
 const VARIANTS = {
@@ -78,6 +81,7 @@ function scene() {
   };
   props(170, 'dark');
   props(335, 'bright');
+  if (polygonReview) obstacles.push({ id: 'polygon-bright', kind: 'building', x: 610, y: 360, points: [{ x: -35, y: 10 }, { x: 25, y: -20 }, { x: 35, y: 2 }, { x: -25, y: 32 }] });
   // A crate beside where the loot case sits, so the static and dynamic shadows overlap.
   obstacles.push({ id: 'crate-overlap', kind: 'crate', color: 1, x: 680, y: 313, w: 44, h: 44 });
   // A long fence and an angled wall piece.
@@ -141,22 +145,31 @@ function scene() {
   }
   const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, chargers, gates, sensors,
     appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }], outlines } });
-  const players = [
-    { id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 },
-    { id: 'scout', name: 'Scout', role: 'contestant', kit: 'scout', x: 560, y: 790, heading: 0.25, status: 'active', hp: 100, maxHp: 100 },
-    { id: 'warden', name: 'Warden', role: 'gladiator', kit: 'warden', x: 645, y: 790, heading: Math.PI - 0.35, status: 'active', hp: 120, maxHp: 120 },
-  ];
+  const players = polygonReview
+    ? [{ id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 }]
+    : [
+      { id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 },
+      { id: 'scout', name: 'Scout', role: 'contestant', kit: 'scout', x: 560, y: 790, heading: 0.25, status: 'active', hp: 100, maxHp: 100 },
+      { id: 'warden', name: 'Warden', role: 'gladiator', kit: 'warden', x: 645, y: 790, heading: Math.PI - 0.35, status: 'active', hp: 120, maxHp: 120 },
+    ];
+  if (polygonReview) {
+    map.hazards.push({ id: 'hazard-seam', x: 470, y: 205, w: 110, h: 40 });
+    // A two-cell interior hole, away from the subjects, exercises both void and its rim.
+    for (const row of map.playableArea.rows) if (row.y === 7 || row.y === 8) row.runs = [[0, 5], [7, 8]];
+  }
   const bodies = [
     { id: 'body-self', kind: 'actor', actorId: 'self', x: 1040, y: 1000, angle: 0, generation: 1, shape: { kind: 'circle', radius: 12 } },
-    { id: 'body-scout', kind: 'actor', actorId: 'scout', x: 560, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 12 } },
-    { id: 'body-warden', kind: 'actor', actorId: 'warden', x: 645, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 18 } },
     { id: 'case', kind: 'prop', x: 752, y: 330, angle: 0.3, generation: 1, shape: { kind: 'box', hx: 22, hy: 13 }, owner: { kind: 'container', variant: 'gun-case', opened: false } },
-    // Loose circle and box physics props (#1699).
-    { id: 'prop-barrel', kind: 'prop', x: 475, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 16 } },
-    { id: 'prop-crate', kind: 'prop', x: 515, y: 740, angle: 0.2, generation: 1, shape: { kind: 'box', hx: 20, hy: 12 } },
+    ...(polygonReview ? [] : [
+      { id: 'body-scout', kind: 'actor', actorId: 'scout', x: 560, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 12 } },
+      { id: 'body-warden', kind: 'actor', actorId: 'warden', x: 645, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 18 } },
+      // Loose circle and box physics props (#1699).
+      { id: 'prop-barrel', kind: 'prop', x: 475, y: 790, angle: 0, generation: 1, shape: { kind: 'circle', radius: 16 } },
+      { id: 'prop-crate', kind: 'prop', x: 515, y: 740, angle: 0.2, generation: 1, shape: { kind: 'box', hx: 20, hy: 12 } },
+    ]),
   ];
   // Ground pickups across weapon tiers, ammo families, cell charges, heals and tools (#1699; B6 with-badge vs bare).
-  const items = [
+  const items = polygonReview ? [] : [
     { id: 'i-pistol', kind: 'weapon', weaponType: 'pistol', quality: 1, x: 420, y: 865 },
     { id: 'i-rifle', kind: 'weapon', weaponType: 'rifle', quality: 3, x: 455, y: 865 },
     { id: 'i-shotgun', kind: 'weapon', weaponType: 'shotgun', quality: 4, x: 490, y: 865 },
@@ -175,7 +188,16 @@ function scene() {
   return { map, state: { tick: 1, players, gates: map.gates.map(g => ({ ...g })), items, traps, projectiles: [], effects: [], bodies, tethers: [], hookFlights: [] } };
 }
 
-const VIEWS = [
+const VIEWS = polygonReview ? [
+  { id: 'materials-play', camera: { x: 460, y: 270, zoom: PLAY } },
+  { id: 'materials-distant', camera: { x: 460, y: 270, zoom: 0.62 } },
+  { id: 'floors-play', camera: { x: 1040, y: 700, zoom: PLAY } },
+  { id: 'floors-distant', camera: { x: 1040, y: 700, zoom: 0.62 } },
+  { id: 'outer-void-play', camera: { x: 40, y: 280, zoom: PLAY }, fog: true },
+  { id: 'outer-void-distant', camera: { x: 40, y: 280, zoom: 0.62 }, fog: true },
+  { id: 'interior-void-play', camera: { x: 1152, y: 1536, zoom: PLAY }, fog: true },
+  { id: 'interior-void-distant', camera: { x: 1152, y: 1536, zoom: 0.62 }, fog: true },
+] : [
   { id: 'props', camera: { x: 380, y: 280, zoom: PLAY } },
   { id: 'fence', camera: { x: 380, y: 560, zoom: PLAY } },
   { id: 'compound-covered', camera: { x: 1040, y: 700, zoom: PLAY }, fog: true },
@@ -201,8 +223,11 @@ try {
   for (const run of runs) {
     const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
     page.on('pageerror', e => pageErrors.push(`${run.label}: ${e.message}`));
-    if (run.files) await page.route(url => run.files.has(new URL(url).pathname), route =>
-      route.fulfill({ contentType: typeOf(new URL(route.request().url()).pathname), body: run.files.get(new URL(route.request().url()).pathname) }));
+    if (run.files) await page.route(url => run.files.has(new URL(url).pathname), route => {
+      const pathname = new URL(route.request().url()).pathname;
+      const body = run.files.get(pathname);
+      return body === null ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: typeOf(pathname), body });
+    });
     await page.route('**/shadow-capture-fixture', route => route.fulfill({ contentType: 'text/html',
       body: '<!doctype html><html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body></html>' }));
     await page.goto(`${base}/shadow-capture-fixture`);
@@ -250,11 +275,40 @@ try {
       await page.screenshot({ path: path.join(outDir, file) });
       shots.push({ view: view.id, palette, run: run.label, file, roofs });
     }
+    if (polygonReview) {
+      const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
+      await page.route('**/minimap-capture-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
+      await page.goto(`${base}/minimap-capture-fixture`);
+      await page.evaluate(async data => {
+        const { createHUDController } = await import('/hud-controller.js');
+        const hud = createHUDController({});
+        hud.drawMinimap({ arenaMap: data.map, state: data.state, playerId: 'self', visibility: { directed: true } });
+      }, data);
+      await page.locator('#minimap').screenshot({ path: path.join(outDir, `minimap-${run.label}.png`) });
+    }
     await page.close();
   }
   // One contact sheet per palette: a row per view, a column per run, each capture at half size.
   const columns = [...new Set(shots.map(s => s.run))];
   const sheet = await browser.newPage({ viewport: { width: columns.length * 600 + 140, height: 400 }, deviceScaleFactor: 1 });
+  if (!polygonReview) {
+    for (const palette of palettes) for (const run of columns) {
+      const srcPath = path.join(outDir, `pickups-low-lod-${palette}-${run}.png`);
+      const dataUrl = `data:image/png;base64,${(await readFile(srcPath)).toString('base64')}`;
+      const pngBase64 = await sheet.evaluate(async url => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = 560; canvas.height = 360;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 565, 388, 70, 45, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/png').split(',')[1];
+      }, dataUrl);
+      await writeFile(path.join(outDir, `pickups-low-lod-closeup-${palette}-${run}.png`), Buffer.from(pngBase64, 'base64'));
+    }
+  }
   for (const palette of palettes) {
     const cells = await Promise.all(VIEWS.map(async view => `<tr><th>${view.id}</th>${(await Promise.all(columns.map(async run =>
       `<td><img width="600" src="data:image/png;base64,${(await readFile(path.join(outDir, `${view.id}-${palette}-${run}.png`))).toString('base64')}"><div>${run}</div></td>`))).join('')}</tr>`));
@@ -265,15 +319,17 @@ try {
   await close();
 }
 
-const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty, servedFromRef: [...before.keys()], viewport: VIEWPORT, deviceScaleFactor: 1,
-  playZoom: PLAY, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
-  roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
+const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty,
+  servedFromRef: [...before].filter(([, body]) => body !== null).map(([file]) => file), viewport: VIEWPORT, deviceScaleFactor: 1,
+  playZoom: PLAY, polygonReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
+  minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
+function runsForMeta() { return [...new Set(shots.map(s => s.run))].map(run => `minimap-${run}.png`); }
 await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));
 const runs = [...new Set(shots.map(s => s.run))];
 const rows = palettes.flatMap(palette => VIEWS.map(view => `<tr><th>${view.id}<br>${palette}</th>${runs.map(run =>
   `<td><img src="${view.id}-${palette}-${run}.png" width="600"><br>${run}</td>`).join('')}</tr>`)).join('\n');
 await writeFile(path.join(outDir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Shadow captures</title>
 <p>Before: ${ref} (${refCommit}). After: ${headCommit}${dirty ? ' + working tree' : ''}. Viewport ${VIEWPORT.width}×${VIEWPORT.height} @1x, lighting and wear on.</p>
-<table>${rows}</table>`);
+<table>${rows}</table>${polygonReview ? `<h2>Minimap</h2>${runs.map(run => `<div>${run}<br><img src="minimap-${run}.png"></div>`).join('')}` : ''}`);
 console.log(`${shots.length} captures in ${outDir}`);
 if (pageErrors.length) { console.error(pageErrors.join(' | ')); process.exitCode = 1; }

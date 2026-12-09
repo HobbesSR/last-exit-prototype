@@ -18,6 +18,7 @@ import path from 'node:path';
 import { arrangeCrowd } from './crowd-workload.mjs';
 import { cliArgs } from './helpers/args.js';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { buildCore } from '../tools/build-core.mjs';
 
 const args = cliArgs();
 const seconds = Number(args.get('seconds') ?? 12);
@@ -25,8 +26,9 @@ const [viewportWidth, viewportHeight] = (args.get('viewport') ?? '1440x1000').sp
 const deviceScaleFactor = Number(args.get('dpr') ?? 1);
 const contentId = args.get('content') ?? defaultContent().id;
 const lock = await acquireMachineLock('bench');
+buildCore();
 await mkdir('test-results', { recursive: true });
-const server = await createArenaServer({ replayDir: path.resolve('test-results/replays'), roomThreads: false,
+const server = await createArenaServer({ replayDir: path.resolve('test-results/replays'), roomThreads: false, strictProtocol: true,
   content: () => contentById(contentId),
   ...(args.has('server-profile') ? { profile: true, profileSummary: false } : {}) });
 const base = await listen(server);
@@ -36,6 +38,19 @@ try {
   const page = await browser.newPage({ viewport: { width: viewportWidth, height: viewportHeight }, deviceScaleFactor });
   await page.goto(`${base}/?profile=1&seed=${args.get('seed') ?? 4217}${args.has('size') ? `&size=${args.get('size')}` : ''}`);
   const spectator = args.has('spectator') || args.get('mode') === 'spectator';
+  // Install before the match starts so the initial tiles are included even when frame profiling resets.
+  const tileBuild = args.has('tile-build') ? await page.evaluateHandle(async () => {
+    const { TileCache } = await import('/tile-cache.js');
+    const rasterise = TileCache.prototype.rasterise;
+    const samples = [];
+    TileCache.prototype.rasterise = function (...args) {
+      const start = performance.now();
+      const result = rasterise.apply(this, args);
+      if (!args[0].empty) samples.push(performance.now() - start);
+      return result;
+    };
+    return samples;
+  }) : null;
   let workload;
   // The lobby opens while the map generates (#258); the match to arrange exists only once it is built.
   const builtMatch = async () => {
@@ -56,7 +71,7 @@ try {
     if (!site) throw new Error('Dense benchmark needs a usable building interior');
     Object.assign(player, { x: site.x, y: site.y });
   }
-  await page.getByRole('button', { name: 'Start match', exact: true }).click();
+  await page.getByRole('button', { name: 'Start match', exact: true }).click({ timeout: 60000 });
   // A 36 × 18 map can still be generating for half a minute after the start (42.2).
   await page.waitForFunction(() => window.arenaDebug?.().phase === 'live' && window.arenaDebug().tick > 3, null, { timeout: 90000 });
   if (spectator) {
@@ -70,6 +85,12 @@ try {
   await page.waitForTimeout(seconds * 1000);
   if (!workload && !spectator) await page.keyboard.up('KeyD');
   const { frames, series } = await page.evaluate(() => window.arenaProfile());
+  const tileSamples = tileBuild ? await tileBuild.jsonValue() : [];
+  tileSamples.sort((a, b) => a - b);
+  const tileTotal = tileSamples.reduce((total, ms) => total + ms, 0);
+  const tiles = tileBuild ? { count: tileSamples.length, totalMs: tileTotal,
+    meanMs: tileSamples.length ? tileTotal / tileSamples.length : null,
+    p95Ms: tileSamples.length ? tileSamples[Math.ceil(tileSamples.length * 0.95) - 1] : null } : undefined;
   const physics = !spectator && await page.evaluate(() => {
     const debug = window.arenaDebug();
     return { version: debug.version, prediction: debug.physicsPrediction };
@@ -90,7 +111,7 @@ try {
     await mkdir(path.dirname(path.resolve(args.get('diagnostics'))), { recursive: true });
     await (await download).saveAs(path.resolve(args.get('diagnostics')));
   }
-  if (args.has('json')) console.log(JSON.stringify({ frames, wallMs: elapsedSeconds * 1000, cpuMs, contention, series, ...(physics ? { physics, content: contentId } : {}), ...(workload ? { workload, crowd } : {}), ...(serverProfile ? { server: serverProfile } : {}) }, null, 2));
+  if (args.has('json')) console.log(JSON.stringify({ frames, wallMs: elapsedSeconds * 1000, cpuMs, contention, series, tiles, ...(physics ? { physics, content: contentId } : {}), ...(workload ? { workload, crowd } : {}), ...(serverProfile ? { server: serverProfile } : {}) }, null, 2));
   else {
     const benchmarkLabel = spectator ? 'spectator (whole arena)' : args.get('location') || 'entry';
     console.log(`Last Exit client benchmark — ${benchmarkLabel}, ${elapsedSeconds.toFixed(2)}s (Node process CPU ${cpuMs.toFixed(0)} ms${contention.contended ? `, CONTENDED ${(contention.otherBusyShare * 100).toFixed(1)}%` : ''}), ${frames} rendered frames (${(frames / elapsedSeconds).toFixed(1)} fps average)`);
@@ -102,6 +123,7 @@ try {
     console.log('Headless Chrome may fall back to software GL, so treat GPU-bound draw cost as a ceiling.');
     if (physics) console.log('Physics workload:', JSON.stringify({ content: contentId, ...physics }));
     if (workload) console.log('Crowd workload:', JSON.stringify({ ...workload, ...crowd }));
+    if (tiles) console.log('Tile builds:', JSON.stringify(tiles));
     if (serverProfile) console.log('Server profile:\n' + format(serverProfile.series));
   }
 } finally {

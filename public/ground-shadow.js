@@ -27,8 +27,8 @@ export function obstacleShadow(o, buildingsById, s = GROUND_SHADOW_SCALE.object)
     return { kind: 'circle', x: o.x, y: o.y, r, bounds: { x: o.x - r, y: o.y - r, w: r * 2, h: r * 2 } };
   }
   let points;
-  if (o.points?.length) points = outline(shapeOf(o));
-  else if (o.kind === 'pipe' || o.kind === 'hedge' || o.kind === 'ruin-wall') {
+  if (o.points?.length || o.kind === 'building' || o.kind === 'ruin-wall') points = outline(shapeOf(o));
+  else if (o.kind === 'pipe' || o.kind === 'hedge') {
     // Filled to the body, square cornered.
     points = [{ x: o.x, y: o.y }, { x: o.x + o.w, y: o.y }, { x: o.x + o.w, y: o.y + o.h }, { x: o.x, y: o.y + o.h }];
   } else {

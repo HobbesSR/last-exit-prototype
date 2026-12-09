@@ -935,17 +935,27 @@ try {
         });
         f.step(16, 600);
         const visibleKeys = pool => pool.images.filter(i => i.visible).map(i => i.texture.key);
-        const anyShadow = pool => pool.shadows.some(sh => sh.visible);
-        return {
-          zoom: s.cameras.main.zoom,
-          labelsVisible: s.labels.some(l => l.visible),
-          markerScale: s.marker,
-          gateKeys: visibleKeys(s.gateImages),
-          pickupKeys: visibleKeys(s.pickupImages),
-          pickupShadowsVisible: anyShadow(s.pickupImages),
-          propKeys: visibleKeys(s.propImages),
-          propShadowsVisible: anyShadow(s.propImages),
-        };
+          const anyShadow = pool => pool.shadows.some(sh => sh.visible);
+          const anyActorShadow = [...s.actors.values()].some(a => a.shadow?.visible);
+          const worldOrder = {
+            actorShadow: s.world.getIndex(s.actorShadowLayer),
+            pickupShadow: s.world.getIndex(s.pickupImages.shadowLayer),
+            pickup: s.world.getIndex(s.pickupImages.layer),
+            trap: s.world.getIndex(s.trapImages.layer),
+            foreground: s.world.getIndex(s.foreground),
+          };
+          return {
+            zoom: s.cameras.main.zoom,
+            labelsVisible: s.labels.some(l => l.visible),
+            markerScale: s.marker,
+            gateKeys: visibleKeys(s.gateImages),
+            pickupKeys: visibleKeys(s.pickupImages),
+            pickupShadowsVisible: anyShadow(s.pickupImages),
+            propKeys: visibleKeys(s.propImages),
+            propShadowsVisible: anyShadow(s.propImages),
+            actorShadowsVisible: anyActorShadow,
+            worldOrder,
+          };
       }, { themeId, zoom: lod.zoom });
 
       const file = `${lod.id}-${themeId}.png`;
@@ -960,24 +970,30 @@ try {
       assert.ok(lodInfo.gateKeys.length > 0, `${lod.id}: gates drawn via PointImages`);
       assert.ok(lodInfo.pickupKeys.length > 0, `${lod.id}: items drawn via PointImages`);
       assert.ok(lodInfo.propKeys.length > 0, `${lod.id}: props drawn via PointImages`);
+      assert.ok(lodInfo.worldOrder.actorShadow < lodInfo.worldOrder.pickupShadow, `${lod.id}: actor shadows sit beneath pickup shadows`);
+      assert.ok(lodInfo.worldOrder.pickup < lodInfo.worldOrder.foreground, `${lod.id}: pickups sit beneath foreground shots/pips`);
+      assert.ok(lodInfo.worldOrder.actorShadow < lodInfo.worldOrder.foreground, `${lod.id}: actor shadows sit beneath foreground shots/effects`);
       if (lod.zoom < LOD_LOW_ZOOM) {
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD gates use E6 two-colour markers`);
         assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD items use E6 two-colour markers`);
         assert.ok(lodInfo.propKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD props use E6 markers`);
         assert.equal(lodInfo.pickupShadowsVisible, false, `${lod.id}: low LOD items omit shadows`);
         assert.equal(lodInfo.propShadowsVisible, false, `${lod.id}: low LOD props omit shadows`);
+        assert.equal(lodInfo.actorShadowsVisible, false, `${lod.id}: low LOD actors omit shadows`);
       } else if (lod.zoom < LOD_MEDIUM_ZOOM) {
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD gates use medium-resolution SVG textures`);
         assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD items use medium-resolution SVG textures`);
         assert.ok(lodInfo.propKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD props use medium-resolution SVG textures`);
         assert.equal(lodInfo.pickupShadowsVisible, false, `${lod.id}: medium LOD items omit shadows`);
         assert.equal(lodInfo.propShadowsVisible, false, `${lod.id}: medium LOD props omit shadows`);
+        assert.equal(lodInfo.actorShadowsVisible, false, `${lod.id}: medium LOD actors omit shadows`);
       } else {
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD gates use full-resolution SVG textures`);
         assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD items use full-resolution SVG textures`);
         assert.ok(lodInfo.propKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD props use full-resolution SVG textures`);
         assert.equal(lodInfo.pickupShadowsVisible, true, `${lod.id}: high LOD items cast ground-sitting shadows`);
         assert.equal(lodInfo.propShadowsVisible, true, `${lod.id}: high LOD props cast ground-sitting shadows`);
+        assert.equal(lodInfo.actorShadowsVisible, true, `${lod.id}: high LOD actors cast ground-sitting shadows`);
       }
     }
   }

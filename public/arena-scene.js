@@ -81,7 +81,7 @@ export function makeArenaScene(api) {
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground, this.actorShadowLayer]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, this.actorShadowLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -348,8 +348,12 @@ export function makeArenaScene(api) {
         else { actor.container.x = p.x; actor.container.y = p.y; }
         const rot = controlled ? api.aim() : p.heading;
         const alpha = p.cloak ? 0.45 : 1;
-        actor.shadow?.setVisible(actor.container.visible).setPosition(actor.container.x, actor.container.y).setRotation(rot)
-          .setDisplaySize(actor.size * 1.10 * this.marker, actor.size * 1.10 * this.marker).setAlpha(groundShadowAlpha(this.paletteId) * alpha);
+        const showActorShadow = actor.container.visible && !this.view.lowLod && !this.view.medLod;
+        actor.shadow?.setVisible(showActorShadow);
+        if (showActorShadow && actor.shadow) {
+          actor.shadow.setPosition(actor.container.x, actor.container.y).setRotation(rot)
+            .setDisplaySize(actor.size * 1.10 * this.marker, actor.size * 1.10 * this.marker).setAlpha(groundShadowAlpha(this.paletteId) * alpha);
+        }
         actor.sprite.setRotation(rot); actor.sprite.setAlpha(alpha);
         actor.identity.setRotation(rot); actor.identity.setAlpha(alpha);
         actor.visor.setRotation(rot); actor.visor.setAlpha(alpha);

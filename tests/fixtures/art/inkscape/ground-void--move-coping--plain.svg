@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-5 -27 50 80"
+   width="50"
+   height="80"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <rect
+     id="fill"
+     data-role="theme.voidFill"
+     width="40"
+     height="12"
+     fill="#151b22" />
+  <g
+     id="edge">
+    <rect
+       id="rim-shadow"
+       data-role="theme.shadow"
+       x="0"
+       y="-10"
+       width="40"
+       height="10"
+       fill="#101317"
+       fill-opacity="0.36" />
+    <rect
+       id="coping"
+       data-role="theme.voidRim"
+       x="0"
+       y="1"
+       width="40"
+       height="10"
+       fill="#41495a" />
+    <line
+       id="structural-edge"
+       data-stroke-role="theme.outline"
+       x1="0"
+       y1="0"
+       x2="40"
+       y2="0"
+       stroke="#15191d"
+       stroke-width="2" />
+    <line
+       id="coping-highlight"
+       data-stroke-role="theme.voidEdge"
+       x1="0"
+       y1="3"
+       x2="40"
+       y2="3"
+       stroke="#677185"
+       stroke-opacity="0.85"
+       stroke-width="2" />
+  </g>
+  <line
+     id="pattern"
+     data-stroke-role="theme.voidLine"
+     x1="0"
+     y1="0"
+     x2="24"
+     y2="-24"
+     stroke="#434b59"
+     stroke-opacity="0.55"
+     stroke-width="2" />
+</svg>

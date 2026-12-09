@@ -6,7 +6,7 @@ import { count } from '/shared/profiler.ts';
 import { pointIsLit, seesActor, roofRevealed, stepRoofAlpha, openingDistance, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
 import { outline } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
-import { sampleSpatialLight, resolvePropAppearance } from './appearance.js';
+import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { weaponTier } from './weapon-tiers.js';
 import { ART_BINDINGS, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
@@ -16,7 +16,6 @@ import { ART_BINDINGS, containerBinding, gateBinding, pickupBinding } from './ar
 
 // Heard gunfire's ring and edge arrow (#684).
 const HEARD = 0xffba62;
-const COLORS = { access: 0xf4d26c, med: 0xff8b97, weapon: 0x8bd9f0, cell: 0xffe98a, ammo: 0xc5f16f, bandage: 0xe9c9a8, tool: 0x8eddeb };
 const TIERED_TILE = 0x192a37;
 
 /**
@@ -262,21 +261,21 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
     const y = item.y;
     const cellPips = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3;
     if (item.kind === 'cell' && !cellPips && item.charge > 0) {
-      foreground.fillStyle(COLORS.cell);
+      foreground.fillStyle(PICKUP_KIND_COLOURS.cell);
       foreground.fillCircle(item.x + 8, y + 8, 2);
     }
     if (item.kind === 'tool' && Number.isInteger(item.count) && item.count > 1) {
       for (let i = 0; i < item.count; i++) {
         const x = item.x + (i - (item.count - 1) / 2) * 5;
-        foreground.fillStyle(COLORS.tool);
+        foreground.fillStyle(PICKUP_KIND_COLOURS.tool);
         foreground.fillCircle(x, y + 15, 1.8);
       }
     }
     if (cellPips) {
       for (let i = 0; i < item.capacity; i++) {
         const x = item.x + (i - (item.capacity - 1) / 2) * 6;
-        foreground.lineStyle(1, COLORS.cell);
-        if (i < item.charge) { foreground.fillStyle(COLORS.cell); foreground.fillCircle(x, y + 15, 2); }
+        foreground.lineStyle(1, PICKUP_KIND_COLOURS.cell);
+        if (i < item.charge) { foreground.fillStyle(PICKUP_KIND_COLOURS.cell); foreground.fillCircle(x, y + 15, 2); }
         else foreground.strokeCircle(x, y + 15, 2);
       }
     }

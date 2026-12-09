@@ -43,7 +43,7 @@ const NIGHT_SHADOW_ALPHA = 0.22;
 /** The colors the arena was drawn in before 11.1; retained as an explicit global comparison theme (41.2 step 6). */
 const PROTOTYPE = {
   background: 0x162a29, ground: 0x39454c, tuft: 0x568f60, floor: 0x77717a,
-  shadow: 0x264439, outline: 0x344d48, wall: 0x92929e, wallInset: 0x798d8c, wallLine: 0x586b6b,
+  shadow: 0x264439, outline: 0x344d48, wall: 0x92929e, wallLine: 0x586b6b,
   fence: 0x53636b, fenceLine: 0x354c44, crates: [0x8d5669, 0x526f80, 0x8c815a], crateLine: 0x354e44,
   hedge: 0x3f7a47, hedgeEdge: 0x79a95d, ruin: 0x77828a, ruinEdge: 0xa2a9af,
   pipe: 0x7d6a52, pipeEdge: 0xc2a57c, glass: 0x77dbe3, glassEdge: 0xc1f4f6,
@@ -65,7 +65,7 @@ function night({ background = U.structuralVoid, ground, floor, wall, outline = U
   return {
     background, ground,
     tuft: mix(vegetation, white, 0.12), floor,
-    shadow: background, outline, wall, wallInset: mix(wall, outline, 0.22), wallLine: mix(wall, outline, 0.55),
+    shadow: background, outline, wall, wallLine: mix(wall, outline, 0.55),
     fence, fenceLine: mix(fence, outline, 0.6), crates, crateLine: outline,
     hedge: L.fadedMint, hedgeEdge: mix(L.fadedMint, white, 0.4), ruin: mix(wall, L.dirtyCream, 0.5), ruinEdge: mix(mix(wall, L.dirtyCream, 0.5), white, 0.35),
     pipe: metal, pipeEdge: mix(metal, white, 0.45), glass, glassEdge: mix(glass, white, 0.5),
