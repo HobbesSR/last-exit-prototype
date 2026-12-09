@@ -191,15 +191,74 @@ export function pointTexture(entry, w, h, context, lod = 'high', back = null) {
  * silhouette tinted flat, scaled about the anchor (A2). Images are reused by draw order; textures are made once per
  * key and kept until `reset`.
  */
+const LOW_ATLAS_KEY = 'point:low-atlas';
+const LOW_ATLAS_SIZE = 512;
+const LOW_ATLAS_PAD = 1;
+const lowAtlases = new WeakMap();
+
+const hexColor = c => `#${c.toString(16).padStart(6, '0')}`;
+
+function paintLowMarker(ctx, cw, ch, entry, context) {
+  const outerHex = hexColor(resolveArtRole(entry.lod.outer, context));
+  if (entry.lod.hollow) {
+    const lw = Math.max(2, Math.min(cw, ch) * 0.18);
+    ctx.strokeStyle = outerHex;
+    ctx.lineWidth = lw;
+    ctx.strokeRect(lw / 2, lw / 2, cw - lw, ch - lw);
+    return;
+  }
+  ctx.fillStyle = outerHex;
+  ctx.fillRect(0, 0, cw, ch);
+  const inset = Math.max(1, Math.min(cw, ch) * 0.2);
+  if (cw > 2 * inset && ch > 2 * inset) {
+    ctx.fillStyle = hexColor(resolveArtRole(entry.lod.inner, context));
+    ctx.fillRect(inset, inset, cw - 2 * inset, ch - 2 * inset);
+  }
+}
+
+function getLowAtlas(textures, owner) {
+  if (!textures.createCanvas) return null;
+  let atlas = lowAtlases.get(textures);
+  if (!atlas || !textures.exists(LOW_ATLAS_KEY)) {
+    const tex = textures.createCanvas(LOW_ATLAS_KEY, LOW_ATLAS_SIZE, LOW_ATLAS_SIZE);
+    atlas = { tex, ctx: tex.getContext(), shelfX: 0, shelfY: 0, shelfH: 0, dirty: false, frames: new Set(), owners: new Set() };
+    lowAtlases.set(textures, atlas);
+  }
+  atlas.owners.add(owner);
+  return atlas;
+}
+
+function packLowAtlas(atlas, key, cw, ch, entry, context) {
+  if (atlas.frames.has(key)) return true;
+  const sw = cw + LOW_ATLAS_PAD * 2, sh = ch + LOW_ATLAS_PAD * 2;
+  if (atlas.shelfX + sw > LOW_ATLAS_SIZE) {
+    atlas.shelfY += atlas.shelfH; atlas.shelfX = 0; atlas.shelfH = 0;
+  }
+  if (sw > LOW_ATLAS_SIZE || atlas.shelfY + sh > LOW_ATLAS_SIZE) return false;
+  const ax = atlas.shelfX + LOW_ATLAS_PAD, ay = atlas.shelfY + LOW_ATLAS_PAD;
+  atlas.shelfX += sw;
+  atlas.shelfH = Math.max(atlas.shelfH, sh);
+  atlas.ctx.save();
+  atlas.ctx.translate(ax, ay);
+  atlas.ctx.clearRect(0, 0, cw, ch);
+  paintLowMarker(atlas.ctx, cw, ch, entry, context);
+  atlas.ctx.restore();
+  atlas.tex.add(key, 0, ax, ay, cw, ch);
+  atlas.frames.add(key);
+  atlas.dirty = true;
+  return true;
+}
+
 export class PointImages {
   constructor(scene, shadowLayer, layer, catalog) {
     this.scene = scene; this.shadowLayer = shadowLayer; this.layer = layer; this.catalog = catalog;
     this.images = []; this.shadows = []; this.states = []; this.used = 0; this.anyShadows = false;
+    this.blitter = null; this.bobs = []; this.bobStates = []; this.bobUsed = 0; this.blitterVisible = null;
     this.keys = new Set(); this.layerVisible = null; this.shadowVisible = null;
     // Placement per texture key, so a hit skips the fit: an object that only moves or turns costs a key lookup.
     this.placements = new Map();
   }
-  begin() { this.used = 0; this.anyShadows = false; }
+  begin() { this.used = 0; this.bobUsed = 0; this.anyShadows = false; }
   texture(entry, w, h, context, lod = 'high', back = null) {
     const { key } = pointKey(entry, w, h, context, lod, back);
     const known = this.placements.get(key);
@@ -207,30 +266,20 @@ export class PointImages {
     const t = pointTexture(entry, w, h, context, lod, back);
     if (t.lod === 'low') {
       const cw = Math.max(2, Math.ceil(t.w)), ch = Math.max(2, Math.ceil(t.h));
+      const atlas = getLowAtlas(this.scene.textures, this);
+      if (atlas && packLowAtlas(atlas, t.key, cw, ch, entry, context)) {
+        const placement = { key: LOW_ATLAS_KEY, frame: t.key, cw, ch, originX: 0.5, originY: 0.5, scale: 1, hasShadow: false };
+        this.placements.set(key, placement);
+        return placement;
+      }
       if (!this.scene.textures.exists(t.key)) {
         const canvas = document.createElement('canvas');
         canvas.width = cw; canvas.height = ch;
-        const ctx = canvas.getContext('2d');
-        const hex = c => `#${c.toString(16).padStart(6, '0')}`;
-        const outerHex = hex(resolveArtRole(entry.lod.outer, context));
-        if (entry.lod.hollow) {
-          const lw = Math.max(2, Math.min(cw, ch) * 0.18);
-          ctx.strokeStyle = outerHex;
-          ctx.lineWidth = lw;
-          ctx.strokeRect(lw / 2, lw / 2, cw - lw, ch - lw);
-        } else {
-          ctx.fillStyle = outerHex;
-          ctx.fillRect(0, 0, cw, ch);
-          const inset = Math.max(1, Math.min(cw, ch) * 0.2);
-          if (cw > 2 * inset && ch > 2 * inset) {
-            ctx.fillStyle = hex(resolveArtRole(entry.lod.inner, context));
-            ctx.fillRect(inset, inset, cw - 2 * inset, ch - 2 * inset);
-          }
-        }
+        paintLowMarker(canvas.getContext('2d'), cw, ch, entry, context);
         this.scene.textures.addCanvas(t.key, canvas);
         this.keys.add(t.key);
       }
-      const placement = { key: t.key, originX: 0.5, originY: 0.5, scale: 1, hasShadow: false };
+      const placement = { key: t.key, frame: undefined, originX: 0.5, originY: 0.5, scale: 1, hasShadow: false };
       this.placements.set(key, placement);
       return placement;
     }
@@ -263,7 +312,7 @@ export class PointImages {
     }
     const b = t.layout.bounds, tw = Math.ceil(b.w * texels) + 2, th = Math.ceil(b.h * texels) + 2;
     // The anchor (the footprint's centre, 0,0 in the layout) as a fraction of the texture.
-    const placement = { key: t.key, originX: (1 - b.x * texels) / tw, originY: (1 - b.y * texels) / th, scale: 1 / texels, hasShadow: withShadow };
+    const placement = { key: t.key, frame: undefined, originX: (1 - b.x * texels) / tw, originY: (1 - b.y * texels) / th, scale: 1 / texels, hasShadow: withShadow };
     this.placements.set(key, placement);
     return placement;
   }
@@ -274,15 +323,36 @@ export class PointImages {
     const back = under ? this.catalog.get(under.asset) : null;
     if (w == null || h == null) { const size = pointBindingSize(entry, binding); w ??= size.w; h ??= size.h; }
     const t = this.texture(entry, w, h, context, lod, back);
+    if (t.key === LOW_ATLAS_KEY && angle === 0 && this.scene.add.blitter) {
+      if (!this.blitter) {
+        this.blitter = this.scene.add.blitter(0, 0, LOW_ATLAS_KEY);
+        this.layer.add(this.blitter);
+      }
+      const bi = this.bobUsed++, bx = x - t.cw / 2, by = y - t.ch / 2;
+      let bob = this.bobs[bi], bs = this.bobStates[bi];
+      if (!bob) {
+        bob = this.bobs[bi] = this.blitter.create(bx, by, t.frame, true);
+        if (tint !== 0xffffff) bob.setTint(tint);
+        if (alpha !== 1) bob.setAlpha(alpha);
+        this.bobStates[bi] = { frame: t.frame, x: bx, y: by, tint, alpha, vis: true };
+      } else {
+        if (bs.frame !== t.frame) { bob.setFrame(t.frame); bs.frame = t.frame; }
+        if (bs.x !== bx || bs.y !== by) { bob.setPosition(bx, by); bs.x = bx; bs.y = by; }
+        if (bs.tint !== tint) { bob.setTint(tint); bs.tint = tint; }
+        if (bs.alpha !== alpha) { bob.setAlpha(alpha); bs.alpha = alpha; }
+        if (!bs.vis) { bob.setVisible(true); bs.vis = true; }
+      }
+      return;
+    }
     const i = this.used++;
     // Every shadow lies beneath every object, so one shadow never darkens its neighbour.
-    const make = layer => { const image = this.scene.add.image(0, 0, t.key); layer.add(image); return image; };
+    const make = (layer, frame) => { const image = this.scene.add.image(0, 0, t.key, frame); layer.add(image); return image; };
     let image = this.images[i], cast = this.shadows[i], s = this.states[i];
     if (!image) {
       cast = this.shadows[i] = make(this.shadowLayer);
-      image = this.images[i] = make(this.layer);
+      image = this.images[i] = make(this.layer, t.frame);
       s = this.states[i] = {
-        key: t.key, ox: null, oy: null, scale: null, x: null, y: null, angle: null, tint: null, alpha: null, vis: null,
+        key: t.key, frame: t.frame, ox: null, oy: null, scale: null, x: null, y: null, angle: null, tint: null, alpha: null, vis: null,
         skey: null, sox: null, soy: null, sscale: null, sx: null, sy: null, sangle: null, scolor: null, salpha: null, svis: null,
       };
     }
@@ -302,7 +372,7 @@ export class PointImages {
     } else if (s.svis !== false) {
       cast.setVisible(false); s.svis = false;
     }
-    if (s.key !== t.key) { image.setTexture(t.key); s.key = t.key; }
+    if (s.key !== t.key || s.frame !== t.frame) { image.setTexture(t.key, t.frame); s.key = t.key; s.frame = t.frame; }
     if (s.ox !== t.originX || s.oy !== t.originY) { image.setOrigin(t.originX, t.originY); s.ox = t.originX; s.oy = t.originY; }
     if (s.scale !== t.scale) { image.setScale(t.scale); s.scale = t.scale; }
     if (s.x !== x || s.y !== y) { image.setPosition(x, y); s.x = x; s.y = y; }
@@ -312,12 +382,21 @@ export class PointImages {
     if (!s.vis) { image.setVisible(true); s.vis = true; }
   }
   end() {
+    const atlas = lowAtlases.get(this.scene.textures);
+    if (atlas?.dirty) { atlas.tex.refresh(); atlas.dirty = false; }
     for (let i = this.used; i < this.images.length && (this.states[i].vis || this.states[i].svis); i++) {
       const s = this.states[i];
       if (s.vis) { this.images[i].setVisible(false); s.vis = false; }
       if (s.svis) { this.shadows[i].setVisible(false); s.svis = false; }
     }
-    const wantLayer = this.used > 0, wantShadow = this.anyShadows;
+    for (let i = this.bobUsed; i < this.bobs.length && this.bobStates[i].vis; i++) {
+      this.bobs[i].setVisible(false); this.bobStates[i].vis = false;
+    }
+    const wantLayer = this.used > 0 || this.bobUsed > 0, wantShadow = this.anyShadows;
+    if (this.blitter) {
+      const wantBlitter = this.bobUsed > 0;
+      if (this.blitterVisible !== wantBlitter) { this.blitter.setVisible(wantBlitter); this.blitterVisible = wantBlitter; }
+    }
     if (this.layerVisible !== wantLayer) { this.layer.setVisible(wantLayer); this.layerVisible = wantLayer; }
     if (this.shadowVisible !== wantShadow) { this.shadowLayer.setVisible(wantShadow); this.shadowVisible = wantShadow; }
   }
@@ -325,9 +404,20 @@ export class PointImages {
   reset() {
     for (const image of [...this.images, ...this.shadows]) image.destroy();
     this.images.length = 0; this.shadows.length = 0; this.states.length = 0;
-    this.used = 0; this.anyShadows = false; this.layerVisible = null; this.shadowVisible = null;
+    if (this.blitter) { this.blitter.destroy(); this.blitter = null; }
+    this.bobs.length = 0; this.bobStates.length = 0;
+    this.used = 0; this.bobUsed = 0; this.anyShadows = false;
+    this.layerVisible = null; this.shadowVisible = null; this.blitterVisible = null;
     for (const key of this.keys) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.keys.clear(); this.placements.clear();
+    const atlas = lowAtlases.get(this.scene.textures);
+    if (atlas) {
+      atlas.owners.delete(this);
+      if (atlas.owners.size === 0) {
+        if (this.scene.textures.exists(LOW_ATLAS_KEY)) this.scene.textures.remove(LOW_ATLAS_KEY);
+        lowAtlases.delete(this.scene.textures);
+      }
+    }
   }
 }
 

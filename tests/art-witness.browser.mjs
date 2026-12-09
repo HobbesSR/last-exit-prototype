@@ -934,7 +934,10 @@ try {
           roofSteps: 5,
         });
         f.step(16, 600);
-        const visibleKeys = pool => pool.images.filter(i => i.visible).map(i => i.texture.key);
+        const visibleKeys = pool => [
+          ...pool.images.filter(i => i.visible).map(i => i.frame?.name && i.frame.name !== '__BASE' ? i.frame.name : i.texture.key),
+          ...pool.bobs.filter(b => b.visible).map(b => b.frame.name),
+        ];
         const anyShadow = pool => pool.shadows.some(sh => sh.visible);
         const anyActorShadow = [...s.actors.values()].some(a => a.shadow?.visible);
         const worldOrder = {
