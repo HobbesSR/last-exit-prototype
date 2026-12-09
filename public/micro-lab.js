@@ -1,5 +1,6 @@
 import { createAuthorController } from './micro-lab-author.js';
-import { drawStandIns } from './region-editor-standins.js';
+import { drawStandIns } from '/map/tools/standins.ts';
+import { PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
 import { bindNewRegionDialog } from './region-editor-new.js';
 import { authoredReferenceErrors, compileAuthoredReference, createAuthoredReference, importBuiltRegion, isAuthoredReference } from '/map/micro/authored-reference.ts';
 import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
@@ -13,7 +14,6 @@ import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
 import { downloadJson } from '/download.js';
 import { microMetrics } from '/map/micro/metrics.ts';
 import { createRegionMask, elementShapes, portalStands, spreadPoints, validatePortalReach } from '/map/micro/sdk.ts';
-import { outline, transform } from '/shared/shape.ts';
 
 const $ = id => document.getElementById(id);
 const editing = document.body.hasAttribute('data-region-editor');
@@ -124,7 +124,6 @@ function diagnostics() {
 }
 function project(point) { return { x: offset.x + point.x * scale, y: offset.y + point.y * scale }; }
 function worldPoint(point) { return { x: (point.x - offset.x) / scale, y: (point.y - offset.y) / scale }; }
-function path(points) { ctx.beginPath(); points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); }
 function draw() {
   const { width, height } = surface;
   ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
@@ -136,25 +135,7 @@ function draw() {
   ctx.fillStyle = '#263c37'; for (const cell of spec.cells) { const p = project({ x: cell.x * cellSize, y: cell.y * cellSize }); ctx.fillRect(p.x + .5, p.y + .5, cellSize * scale - 1, cellSize * scale - 1); }
   if ($('allocation')?.checked) drawn.allocation = inWorld(drawAllocation);
   if ($('routes')?.checked) for (const route of portalRoutes) { ctx.strokeStyle = route.role === 'hunter' ? '#e9ad59' : '#72d8d2'; ctx.lineWidth = Math.max(2, route.radius * scale / 4); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); }
-  for (const element of result.elements) for (const part of element.template.parts) if (part.part === 'obstacle') { const points = outline(transform(part.shape, element.x, element.y)); path(points); ctx.fillStyle = part.kind === 'tree' ? '#567d4e' : '#84918c'; ctx.fill(); ctx.strokeStyle = '#c4d3bd'; ctx.lineWidth = 1; ctx.stroke(); }
-  if ($('roofs')?.checked) {
-    drawn.roofCells = 0;
-    ctx.fillStyle = '#3d2c3bb8';
-    for (const element of result.elements) {
-      if (element.template.roofs?.length) for (const roof of element.template.roofs) {
-        const unit = roof.cellSize ?? 40;
-        for (const cell of roof.cells) {
-          const p = project({ x: element.x + (roof.origin?.x ?? 0) + cell.x * unit,
-            y: element.y + (roof.origin?.y ?? 0) + cell.y * unit });
-          ctx.fillRect(p.x, p.y, unit * scale, unit * scale);
-          drawn.roofCells++;
-        }
-      } else if (element.template.encloses) {
-        const p = project({ x: element.x, y: element.y });
-        ctx.fillRect(p.x, p.y, element.template.w * scale, element.template.h * scale);
-      }
-    }
-  }
+  drawParts();
   for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? '#6abf87' : '#d66955'; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
   if (!editing) for (const loot of result.loot) { const p = project(loot); ctx.fillStyle = '#f2ca55'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff1ae'; ctx.lineWidth = 1; ctx.stroke(); }
   for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
@@ -165,7 +146,7 @@ function draw() {
   // Stand-ins read the compiled outline records only, so the walk view and the editor share one drawing.
   if (editing || $('standins')?.checked) {
     const state = author?.standInState() ?? {};
-    if (!state.hidden) drawn.standIns = drawStandIns(ctx, project, result.elements, { selected: state.selected });
+    if (!state.hidden) drawn.standIns = inWorldDraw(px => drawStandIns(ctx, result.elements, px, { selected: state.selected }));
   }
   author?.drawOverlay(ctx);
   if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? '#ed7770' : '#8ee1e0'; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
@@ -177,7 +158,33 @@ function builtBounds(spec) {
 const gridPoint = (x, y, size) => ({ x: x * size, y: y * size });
 function line(a, b, colour, width) { const p = project(a), q = project(b); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
 /** Draw the building traces in world units through the shared drawing (`building/draw.ts`), at the preview's projection. */
-function inWorld(drawTraces) { ctx.save(); ctx.transform(scale, 0, 0, scale, offset.x, offset.y); try { return drawTraces(ctx, traces, 1 / scale); } finally { ctx.restore(); } }
+function inWorldDraw(draw) { ctx.save(); ctx.transform(scale, 0, 0, scale, offset.x, offset.y); try { return draw(1 / scale); } finally { ctx.restore(); } }
+function inWorld(drawTraces) { return inWorldDraw(px => drawTraces(ctx, traces, px)); }
+/**
+ * The built geometry as flat fills by part, through the Map Lab's part sorting and colours
+ * (`map/tools/drawing.ts`), so both labs draw the same stand-in geometry (#1705). Gates are drawn
+ * from the live collision instead, since the walk view opens and closes them; roofs follow the toggle.
+ */
+function drawParts() {
+  const roofs = $('roofs')?.checked;
+  if (roofs) drawn.roofCells = 0;
+  // In cell units, as the Map Lab draws them.
+  const cellSize = specOf(result).cellSize;
+  inWorldDraw(worldPx => {
+    ctx.scale(cellSize, cellSize);
+    const px = worldPx / cellSize;
+    const roofPath = new Path2D();
+    for (const element of result.elements) elementPartOutlines(element, cellSize, (part, rings) => {
+      if (part === 'doors') return;
+      const into = part === 'roofs' ? roofPath : new Path2D();
+      for (const ring of rings) { ring.forEach((p, i) => i ? into.lineTo(p.x, p.y) : into.moveTo(p.x, p.y)); into.closePath(); }
+      if (part === 'roofs') { if (roofs && element.template.roofs?.length) drawn.roofCells += rings.length; return; }
+      ctx.fillStyle = PART_FILL[part]; ctx.fill(into); ctx.strokeStyle = '#0b1515'; ctx.lineWidth = px; ctx.stroke(into);
+    });
+    // Roofs over every part, at the Map Lab's roof opacity.
+    if (roofs) { ctx.globalAlpha = 0.6; ctx.fillStyle = PART_FILL.roofs; ctx.fill(roofPath); }
+  });
+}
 function walkerRadius() { return microMetrics(specOf(result)).body[avatar.role === 'gladiator' ? 'hunter' : 'contestant']; }
 function fitView() { zoom = 1; pan = { x: 0, y: 0 }; $('zoom-level').value = '100%'; }
 function zoomView(factor, at = { x: surface.width / 2, y: surface.height / 2 }) {

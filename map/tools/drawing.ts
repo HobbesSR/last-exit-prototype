@@ -53,7 +53,8 @@ export function elementPartOutlines(element: RegionElement, cellSize: number, vi
     for (const roof of element.template.roofs) {
       const rx = (element.x + (roof.origin?.x ?? 0)) / cellSize;
       const ry = (element.y + (roof.origin?.y ?? 0)) / cellSize;
-      visit("roofs", roof.cells.map((c) => rect(rx + c.x, ry + c.y, 1, 1)));
+      const unit = (roof.cellSize ?? cellSize) / cellSize;
+      visit("roofs", roof.cells.map((c) => rect(rx + c.x * unit, ry + c.y * unit, unit, unit)));
     }
   } else if (element.template.encloses) {
     visit("roofs", [rect(element.x / cellSize, element.y / cellSize, element.template.w / cellSize, element.template.h / cellSize)]);
