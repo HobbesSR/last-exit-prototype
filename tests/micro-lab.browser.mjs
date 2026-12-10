@@ -13,6 +13,20 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   const errors = [];
   collectBrowserErrors(page, errors, { consoleErrors: text => !text.includes('404') });
+  // The empty canvas offers a pointer- and keyboard-accessible way to start a region.
+  await page.goto(`${base}/dev/micro/editor`);
+  const emptyNewRegion = page.locator('#new-region-empty');
+  const backgroundColor = () => emptyNewRegion.evaluate(button => getComputedStyle(button).backgroundColor);
+  const restingColor = await backgroundColor();
+  await emptyNewRegion.hover();
+  assert.notEqual(await backgroundColor(), restingColor, 'empty canvas New Region highlights on hover');
+  await page.mouse.move(0, 0);
+  await page.locator('#preview').press('Tab');
+  assert.equal(await emptyNewRegion.evaluate(button => button.matches(':focus-visible')
+    && getComputedStyle(button).outlineStyle === 'solid'), true, 'empty canvas New Region shows keyboard focus');
+  await emptyNewRegion.click();
+  assert.equal(await page.locator('#new-region-dialog').isVisible(), true, 'empty canvas New Region opens the dialog');
+
   await page.goto(`${base}/dev/micro`);
   await page.waitForFunction(() => window.microLabDebug?.().result, null, { timeout: 15000 });
   // The explorer opens on the game depot, built from the lab's example brief.

@@ -114,15 +114,20 @@ body.region-editor-page {
   gap: 3px;
 }
 
-.tool-group button, .editor-toolbar button {
+.region-editor .editor-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 30px;
   height: 29px;
+  padding: 0 6px;
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
   color: #b8c8c2;
   cursor: pointer;
   font-size: 1rem;
+  line-height: 1;
 }
 
 .tool-group button:hover, .editor-toolbar button:hover {
@@ -173,7 +178,7 @@ body.region-editor-page {
   border: 0;
 }
 
-.editor-toolbar .view-controls button {
+.region-editor .editor-toolbar .view-controls button {
   height: 27px;
   min-width: 28px;
 }
@@ -400,8 +405,16 @@ body.region-editor-page {
   line-height: 1.5;
 }
 
-.empty-import {
+.editor-canvas-stage #author-empty-canvas > button {
   pointer-events: auto;
+}
+
+.editor-canvas-stage #author-empty-canvas > button:focus-visible {
+  outline: 2px solid #b8ec76;
+  outline-offset: 2px;
+}
+
+.empty-import {
   margin-top: 7px;
   padding: 8px 12px;
   border: 1px solid #587065;
