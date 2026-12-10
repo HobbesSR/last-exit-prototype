@@ -71,18 +71,34 @@ export function sizeOf(dir) {
 
 const gib = bytes => `${(bytes / GIB).toFixed(2)} GiB`;
 
+/**
+ * The Cargo invocation that cleans `root`'s own `rust/target` and nothing else. Cargo would otherwise take its target
+ * and build directories from the inherited environment or config (`CARGO_TARGET_DIR`, `build.target-dir`,
+ * `build.build-dir`), which may name a cache shared across worktrees; pinning both to the checked folder, in the
+ * environment and on the command line, keeps the clean inside this worktree (review 1503).
+ */
+export function cargoClean(root, { sweep, days }, env = process.env) {
+  const rust = path.join(root, 'rust'), target = path.join(rust, 'target');
+  const pinned = { ...env, CARGO_TARGET_DIR: target, CARGO_BUILD_TARGET_DIR: target, CARGO_BUILD_BUILD_DIR: target };
+  const args = sweep
+    ? ['sweep', '--time', String(days), rust]
+    : ['clean', '--manifest-path', path.join(rust, 'Cargo.toml'), '--target-dir', target];
+  return { command: 'cargo', args, options: { cwd: rust, env: pinned, stdio: 'ignore' } };
+}
+
 function cleanTarget(root, { days, limitBytes, dryRun }) {
-  const target = path.join(root, 'rust', 'target'), manifest = path.join(root, 'rust', 'Cargo.toml');
+  const target = path.join(root, 'rust', 'target');
   const stat = lstat(target);
   if (!stat?.isDirectory() || stat.isSymbolicLink()) return 'rust/target: none';
   const before = sizeOf(target);
   const sweep = spawnSync('cargo', ['sweep', '--version'], { stdio: 'ignore' }).status === 0;
+  const run = () => { const { command, args, options } = cargoClean(root, { sweep, days }); execFileSync(command, args, options); };
   if (sweep) {
     if (dryRun) return `rust/target: ${gib(before)}; would run cargo sweep --time ${days}`;
-    execFileSync('cargo', ['sweep', '--time', String(days)], { cwd: path.join(root, 'rust'), stdio: 'ignore' });
+    run();
   } else if (before > limitBytes) {
     if (dryRun) return `rust/target: ${gib(before)} > ${gib(limitBytes)}; would run cargo clean`;
-    execFileSync('cargo', ['clean', '--manifest-path', manifest], { stdio: 'ignore' });
+    run();
   } else {
     return `rust/target: ${gib(before)}, under ${gib(limitBytes)}; kept (install cargo-sweep to trim it by age)`;
   }
