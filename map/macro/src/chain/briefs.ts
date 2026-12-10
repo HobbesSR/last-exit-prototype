@@ -73,7 +73,7 @@ export const briefs: MacroStages["briefs"] = (layout, resolved, layoutRegions, z
   // Placement refuses such params already; a layout made or loaded elsewhere might not have been through it.
   const countError = countParamsProblem(layout.params);
   if (countError) throw new Error(countError);
-  // Flat indices translate to cells by the declared grid's width (20, "Next boundaries").
+  // Flat indices translate to cells by the declared grid's width (20.5, "Next boundaries").
   const { width } = gridSize(layout.params);
   const zoneOf = (cell: Cell): Zone => {
     const zone = zones.find(({ cells: b }) => cell.x >= b.x0 && cell.x <= b.x1 && cell.y >= b.y0 && cell.y <= b.y1);

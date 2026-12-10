@@ -388,7 +388,7 @@ export interface HealthResponse {
   devTools: DevToolsPolicy;
   liveRooms: number;
   emptyLiveRooms: number;
-  /** `fast` messages sent on datagrams since the server started (24.5 "Delivery"). */
+  /** `fast` messages sent on datagrams since the server started (24.5.1 "Delivery"). */
   fastDatagrams: number;
   /** Of those, deltas over one of the edge's fragments: 24.2's cue for priority packing. */
   fastFragmentedDeltas: number;

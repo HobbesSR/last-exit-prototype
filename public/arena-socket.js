@@ -65,7 +65,7 @@ export function packInputDatagram(inputs, max = Infinity, ack = null) {
 const hexBytes = hex => Uint8Array.from(hex.match(/../g) ?? [], pair => parseInt(pair, 16));
 
 /**
- * Rebuilds the server's datagram messages from the edge's fragments (24.5 "Delivery"): each datagram is a `u16`
+ * Rebuilds the server's datagram messages from the edge's fragments (24.5.1 "Delivery"): each datagram is a `u16`
  * big-endian message number, a `u8` index and a `u8` count, then its part of the message. Push each datagram; a
  * message comes back once every fragment of it has arrived, otherwise null. A fragment that is malformed or
  * repeated is ignored. At most `pending` incomplete messages are kept, and none more than `pending` numbers from

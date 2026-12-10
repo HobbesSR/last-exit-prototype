@@ -125,7 +125,7 @@ export function standJoins(graph: PortalGraph, reach: Reach): DividedPortal[] {
  * made; with `'straight'` there are none, and a crossing costs the straight line between its
  * portals, read from their positions. A query adds one reach from the start and one from the goal
  * over their regions' portals, then searches the graph. The caller owns invalidation: a door change makes a new
- * planner, or will rebuild only the regions it touches (22.6, "Doors").
+ * planner, or will rebuild only the regions it touches (22.6.2, "Doors").
  */
 export function createPortalPlanner(graph: PortalGraph, reach: Reach, measured: Float64Array[] | 'straight' = regionTables(graph, reach)) {
   const count = graph.portals.length;

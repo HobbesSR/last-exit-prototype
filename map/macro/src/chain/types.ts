@@ -29,7 +29,7 @@ export type Stage<Inputs extends readonly unknown[], Output> = (...inputs: Input
  * `map/kernel/scale.ts`. Tiles are `CHAIN_TILE_SIZE` cells a side.
  */
 export interface ChainParams {
-  /** Game enforces the set piece classes' quotas; playground may relax them (51 "Playground mode"). */
+  /** Game enforces the set piece classes' quotas; playground may relax them (51.11 "Playground mode"). */
   mode?: "game" | "playground";
   /** Tiles per zone, west to east. */
   zoneWidth: number;
@@ -249,12 +249,12 @@ export interface Report extends StageMark<"report"> {
   metrics: Record<string, number>;
 }
 
-// ── The finished map (51 "What the finished map is") ────────────────────────
+// ── The finished map (51.12 "What the finished map is") ────────────────────────
 
 /**
  * What the game lends macro to build and compose regions, since macro and micro don't
  * import each other (50). `version` names the strategies, so saved results are never
- * rebuilt by different ones without saying so (51 "Saving").
+ * rebuilt by different ones without saying so (51.12 "Saving").
  */
 export interface MapEngines<Element = unknown> {
   version: string;

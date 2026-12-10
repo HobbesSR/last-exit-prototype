@@ -256,7 +256,7 @@ test('information test on a live map: obstacles out of every known cell, removed
 });
 
 test('tiles packed on one copy of a map and adopted by another are the tiles it would build, and plan the same', () => {
-  // Doors, so some tiles carry gate sets; a wall, so triangles vary. The worker packs a gladiator's (22.6, "Bot adoption").
+  // Doors, so some tiles carry gate sets; a wall, so triangles vary. The worker packs a gladiator's (22.6.3, "Bot adoption").
   const map = field({ obstacles: wallWithDoorway('w', 12 * S), gates: [door('d', 12 * S - 6, 1104, { locked: true })] });
   const packed = structuredClone(packedTilesFor(map, 'gladiator')), adopted = structuredClone(map), built = structuredClone(map);
   adoptPackedTiles(adopted, packed);

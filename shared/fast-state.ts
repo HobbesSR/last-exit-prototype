@@ -17,7 +17,7 @@ export const DISPLACEMENT_QUANTUM = 1 / 256;
  * The fast part's rounded fields, by list and field (24.2 decision 3): only those client prediction does not
  * collide with. The viewer's own record and every body stay exact. Bodies with an item were on decision 3's list,
  * but body poses travel exact (24.3, #1475), and a type rounding some bodies but not others would cost
- * every exact body a byte a field, more than item bodies would save (24.5 "Delivery", Quantization). The wire
+ * every exact body a byte a field, more than item bodies would save (24.5.1 "Delivery", Quantization). The wire
  * schema types these fields from this table (wire-schema.ts), so the two cannot drift.
  */
 export const FAST_QUANTA: Readonly<Record<string, Readonly<Record<string, number>>>> = Object.freeze({
@@ -70,7 +70,7 @@ export function fastFrame<T extends Record<string, unknown>>(view: T): Record<st
 /** How many ticks of sent fast frames a view keeps as baselines, 1.6 s (24.2 "Acknowledgement and baselines"). */
 export const FAST_HISTORY_TICKS = 32;
 /**
- * The edge's fragments (24.5 "Delivery"; `rust/edge/src/frame.rs`, `datagram`): each datagram to a client is a
+ * The edge's fragments (24.5.1 "Delivery"; `rust/edge/src/frame.rs`, `datagram`): each datagram to a client is a
  * header (`u16` message number, `u8` index, `u8` count) and at most `DATAGRAM_PAYLOAD_BYTES` of one message. The
  * 1,104 bytes fit the smallest WebTransport datagram QUIC allows at its minimum path MTU, so the limit holds on
  * any path. `tests/edge-contract.test.js` holds these to the edge's.
@@ -105,7 +105,7 @@ export function createFastHistory(ticks = FAST_HISTORY_TICKS) {
 type Event = { id: unknown; tick: number };
 
 /**
- * The events a view's fast frames carry (24.5 "Events"). A match keeps only its newest `KEPT_EVENTS`
+ * The events a view's fast frames carry (24.5.1 "Events"). A match keeps only its newest `KEPT_EVENTS`
  * (rules.ts), and over datagrams an event would reach a client only if a frame holding it arrived before that
  * many newer ones pushed it out. One view's window keeps each event in its frames for `ticks` ticks after the tick
  * it happened, the history's span, so a client that keeps any frame within the history's span receives it: the
@@ -127,7 +127,7 @@ export function createEventWindow(ticks = FAST_HISTORY_TICKS) {
 }
 
 /**
- * A reader's events (24.5 "Events"): the `KEPT_EVENTS` newest of those it held and those a new frame carries, each
+ * A reader's events (24.5.1 "Events"): the `KEPT_EVENTS` newest of those it held and those a new frame carries, each
  * once. Since a frame carries every event of the window, and the newest ones beside, one it held that the frame
  * lacks is older than all the frame carries. A reader that kept a frame within each event's window so draws the
  * events a `state` of the same tick would carry, without a repeat or a gap.
@@ -161,7 +161,7 @@ export function holdItemBodies(frame: FastFrame, holdsItem: (itemId: unknown) =>
 type Keyed = { id: unknown };
 
 /**
- * A reader's side of the split (24.5 "Delivery"): what a client holds of the fast frames and slow layers its
+ * A reader's side of the split (24.5.1 "Delivery"): what a client holds of the fast frames and slow layers its
  * session is sent, and the frame to draw from them.
  * - `baseline(tick)` is the decoder's `baseline` option: the frames it holds, as rebuilt.
  * - `fast(message)` takes a decoded `fast` message. A frame older than the newest held is ignored, and null is

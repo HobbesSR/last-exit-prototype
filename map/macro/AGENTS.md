@@ -53,4 +53,4 @@ mapgen and the planned path have each built the same thing more than once
   `node map/tools/tests/lab.browser.mts`, from the repository root.
 - The chain's seed sweep for any change to the chain or its inputs, from the
   repository root: `node map/tools/cli.mts sweep --check
-  map/tools/fixtures/chain-baseline.json` (root 53 and 31).
+  map/tools/fixtures/chain-baseline.json` (root 53.2 and 31).

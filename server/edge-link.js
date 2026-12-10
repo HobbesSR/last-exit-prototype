@@ -9,7 +9,7 @@ import { CLIENT_MESSAGE, CLOSE_CODE, CLOSE_REASON, MAX_MESSAGE_BYTES, deliverabl
 // given it. A datagram also carries the client's acknowledgement of fast state (24.5.1 "Stage 3's contracts"),
 // passed on when it differs from the last. Every session with datagrams offers the room `datagram(bytes)`,
 // which the edge sends to the client as up to four datagram fragments, so a player session on WebTransport is
-// sent fast state on datagrams (24.5 "Delivery").
+// sent fast state on datagrams (24.5.1 "Delivery").
 
 export const LINK_VERSION = 5;
 /** The longest frame (type and body) the link accepts; a longer length is a malformed link. */

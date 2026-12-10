@@ -9,7 +9,7 @@ import {
 import { generateMacro } from '../map/chain.ts';
 
 /**
- * The chain's seed sweep (53, "Proving a change: the sweep"; #146). The quick cases are
+ * The chain's seed sweep (53.2, "Proving a change: the sweep"; #146). The quick cases are
  * pinned here against the committed baseline; the full sweep is `node map/tools/cli.mts
  * sweep --check map/tools/fixtures/chain-baseline.json`.
  */

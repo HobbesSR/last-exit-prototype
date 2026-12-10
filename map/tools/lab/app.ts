@@ -84,7 +84,7 @@ let live: string[] = [];
 /** The game, where the micro tools are: the lab runs on the game's server, so it is at the root (20.5). */
 const gameUrl = "";
 /**
- * Contestant and hunter routes between two points of the built map (53 "Routes"), measured on
+ * Contestant and hunter routes between two points of the built map (53.1.1 "Routes"), measured on
  * request in a worker. `from` and `to` name the panel's choices: a site, or the selected cell.
  */
 let routes: { from: string; to: string; pending: boolean; measure: RouteMeasure | null; error: string; ms: number } | null = null;

@@ -46,7 +46,7 @@ export interface MapViews<Element = unknown> {
 }
 
 /**
- * The one accessor (51 "What the finished map is"). Views are recomputed from the map's
+ * The one accessor (51.12 "What the finished map is"). Views are recomputed from the map's
  * objects, never stored, and each is computed once per accessor. `compose` is the game's,
  * needed only for the built map and the report.
  */

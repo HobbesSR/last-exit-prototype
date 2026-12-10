@@ -966,7 +966,7 @@ export interface DiscoveryMemory {
    * playable ground, which the minimap has nothing to draw in.
    */
   surveyed?: Set<number> | undefined;
-  /** Doors as a bot last observed them, by sight or by trying one (22.6, "Doors"). Never projected or recorded. */
+  /** Doors as a bot last observed them, by sight or by trying one (22.6.2, "Doors"). Never projected or recorded. */
   gates?: Map<GateId, GateObservation> | undefined;
   /** Counts each change to what a bot knows, so a plan made before one is known to be stale. */
   revision?: number | undefined;
