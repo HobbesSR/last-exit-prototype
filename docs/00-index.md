@@ -60,7 +60,7 @@ holds, in its parent; the numbers in brackets are those children.
 | [21-stack.md](21-stack.md) | Chosen components, why, and what a replacement must satisfy (21.1 third-party licences) |
 | [22-ownership.md](22-ownership.md) | Guide to ownership by subsystem and the boundaries tests enforce, including hierarchical navigation, content and presentation, and development tools (22.1–22.8) |
 | [23-types.md](23-types.md) | The TypeScript arrangement in `shared/`, branding policy, erasure |
-| [24-networking-privacy.md](24-networking-privacy.md) | Server authority, potential visibility, field contracts, spectator delay; wire encoding, lossy deltas, data models and transport (24.1–24.5) |
+| [24-networking-privacy.md](24-networking-privacy.md) | Server authority, potential visibility, field contracts, spectator delay; wire encoding, lossy deltas, data models, transport, dev view, input timing (24.1–24.7) |
 | [25-pacing-and-rendering.md](25-pacing-and-rendering.md) | Tick pacing against real time, the receive buffer, presentation smoothing, shading |
 | [26-recording-contract.md](26-recording-contract.md) | Replay format, integrity, bounded recording, failure and recovery, playback (26.1 per-schema change records) |
 | [27-rust-path.md](27-rust-path.md) | Rust/Node boundaries, the edge, the WASM core and its adapter, shared math, the `rust/` workspace; the tick inventory (27.1), the governing tick (27.2) and its adapters (27.3) |
