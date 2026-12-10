@@ -25,12 +25,10 @@ for lead ownership, model routing and the worker brief.
   See [31.3](docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture) and the
   [fixture README](tests/fixtures/README.md).
 - Preserve fixed-tick order, one-input-per-tick ordering and RNG/ID order unless the task
-  explicitly calls for a reviewed change. Until pre-alpha, backward compatibility with older
-  user-generated artifacts (recordings, saved maps, older content) is optional; saved test
-  infrastructure is regenerated or migrated with the change that moves it ([26](docs/26-recording-contract.md#versioning-and-compatibility)).
-  The frozen fixture is the one exception. Its recaptures batch, and a decided change may land
-  before the batch is cut, with only the tests the stale fixture breaks skipped until the cut
-  ([31.3](docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)).
+  explicitly calls for a reviewed change. Compatibility with older artifacts follows
+  [26](docs/26-recording-contract.md#versioning-and-compatibility). The frozen fixture's
+  recaptures batch: a decided change may land first, skipping only the tests the stale fixture
+  breaks ([31.3](docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)).
 - Follow existing ownership boundaries. Server application code must not use the
   diagnostic `room.game` escape hatch; tests and benchmarks may arrange scenarios.
 - Read current requirements before implementing accepted gameplay additions.

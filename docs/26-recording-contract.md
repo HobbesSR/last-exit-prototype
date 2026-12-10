@@ -253,55 +253,16 @@ The schema history, with the sections that explain each step:
 | 10 | Renderable physics bodies, lifecycle/placement and tether endpoints (#440) | 10 for experimental physics matches; ordinary floors unchanged |
 | 9 | Optional experimental character geometry, floor motor regions and physics discontinuities (#439) | unchanged |
 | none, then 1 | older recordings carry no `schema`; 1 introduced the pair | 0 |
-| 2 | a sequence number on each recorded command, and the per-player input queue (below) | 0 |
-| 3 | `contentId` in the header (below) | 0 |
+| 2 | a sequence number on each recorded command, and the per-player input queue ([26.1](26.1-schema-history.md#schemas-2-3-and-7-and-content-2-to-content-5)) | 0 |
+| 3 | `contentId` in the header ([26.1](26.1-schema-history.md#schemas-2-3-and-7-and-content-2-to-content-5)) | 0 |
 | 4 | cell-masked maps ([Cell-masked maps](26.1-schema-history.md#cell-masked-maps-schema-4)) | 4 for a masked map, else 0 |
 | 5 | the diagnostics trailer ([Diagnostic markers](#diagnostic-markers-schema-5)) | unchanged |
 | 6 | an optional `presentation` display descriptor in the header ([Presentation descriptor](#presentation-descriptor-schema-6)) | unchanged |
-| 7 | an optional `route` of world points in recorded player state, for bots planning over tiles (below) | unchanged |
+| 7 | an optional `route` of world points in recorded player state, for bots planning over tiles ([26.1](26.1-schema-history.md#schemas-2-3-and-7-and-content-2-to-content-5)) | unchanged |
 | 8 | optional private physics gameplay state in experimental authoritative frames; no solver blob | unchanged |
 
-The paragraphs below describe each change as it was made, so a number in one
-is the schema current at the time, not today's.
-
-Schema 2 is the first use of that reasoning. Queuing input per player put a sequence number on every
-recorded command and the queue itself into recorded player state — additive, so `schema` rose and
-`minSchema` stayed at zero, and a reader written against schema 1 still plays recordings written
-after it. The same change raised `version` to `last-exit-0.7`, because what a recording *means* moved
-too: a tick now spends one input rather than whatever had accumulated.
-
-Schema 3 added `contentId` to the header, again additively. It is a third axis and the three do not
-substitute for one another: the schema pair says whether a file can be *read*, `version` says which
-rules produced it, and `contentId` says which numbers those rules ran over. Two matches can share a
-version and disagree about what a pistol does, and a reader looking at an old archive needs to tell
-which. The content itself is not in the header — it is fixed for the whole match, so naming it once
-costs a string where carrying it would repeat the same tables in every frame.
-
-F-11 changes the default from two-hunter `content-1` to three-hunter `content-2`.
-It retains `last-exit-0.7`: the roster data changes, not the rules interpreting it.
-Schema remained 3/minimum 0 at that change because player arrays already support arbitrary lengths;
-an extra roster entry is data, not a new field or format. Playback uses recorded
-maps and frames, not a resimulation with today's default content, so both old and
-new rosters remain playable without a content lookup. `content-1` stayed explicitly
-selectable for simulation characterization until #920 retired it; this did not restore a 0.6 engine.
-
-`content-3` (#424, Corey 2026-10-23) changes the default again: bots plan over free-space
-tiles, contestants over what they know ([22.6](22.6-hierarchical-navigation.md)). Its numbers
-and roster are `content-2`'s, and it retains `last-exit-0.7`: how bots choose their inputs is
-not a rule a player's inputs are judged by, and the content id names the change. A bot planning
-over tiles keeps its route as world points in `route`, where the grid planner keeps tile steps
-in `path`. The field is new recorded player state, so schema rose to 7 and `minSchema` stayed:
-playback reads recorded frames and never the route, so any reader plays these recordings.
-`content-2` stayed selectable with its bot grid planner until #920 retired both;
-the diagnostic Lab grid baseline remains ([53.1](53.1-map-lab-and-tools.md)).
-
-`content-4` (#470, Corey 2026-10-23) spreads each bot's repath over several ticks. It changes
-when a bot's route changes, not what is recorded: still world points in `route`, so the schema
-stays 7 and rules stay `last-exit-0.7`. A search in progress is derived state, like the plan
-it replaces: it is not recorded or snapshotted, and a resumed match plans afresh.
-
-`content-5` (#470 part 2) adds local repair of a contestant's route round nearby changes. Like
-`content-4` it changes when a route changes, not what is recorded, so the schema and rules stay.
+The early-schema and content-set records (schemas 2, 3 and 7; `content-2` to `content-5`) are in
+[26.1](26.1-schema-history.md#schemas-2-3-and-7-and-content-2-to-content-5).
 
 `version` is a separate axis and keeps its meaning: which simulation rules produced the recording.
 The schema pair decides whether a file can be *read*; `version` says what its contents *mean*.
