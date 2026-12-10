@@ -11,6 +11,11 @@ interface RunObstacle extends Bounded {
 type Interval = [number, number];
 type Candidate<T> = { o: T; s0: number; s1: number; across: number; slice: Interval };
 
+/** The theme for an unthemed chain-link fence, authored or standalone. */
+export function defaultRunTheme(obstacleKind: string | undefined, runKind?: OutlineAppearance['runKind']) {
+  return obstacleKind === 'chain-link' && (runKind === undefined || runKind === 'fence') ? 'depot' : undefined;
+}
+
 /** The legs of a path: start, unit direction, length and their distance from the path's start. */
 export function runLegs(points: readonly Vec2[]) {
   const legs = [];

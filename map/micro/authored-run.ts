@@ -1,4 +1,5 @@
 import { hypot } from '../../shared/math.ts';
+import { defaultRunTheme } from '../../shared/run-geometry.ts';
 import { rect } from '../../shared/shape.ts';
 import { LIMITS } from './limits.ts';
 import { isAppearanceName, type ColourName, type PieceName, type RunKind, type ThemeName, type WearName } from '../../shared/appearance-names.ts';
@@ -199,7 +200,8 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
   const gaps = run.gaps ?? [];
   const solid = (d: number) => !gaps.some(g => d >= g.at && d < g.at + g.span);
   const choice = appearanceChoice(run.appearance);
-  if (run.kind === 'chain-link' && (run.runKind === undefined || run.runKind === 'fence')) choice.theme ??= 'depot';
+  const defaultTheme = defaultRunTheme(run.kind, run.runKind);
+  if (defaultTheme !== undefined) choice.theme ??= defaultTheme;
   const appearance = obstacleAppearance(choice);
   const parts: ElementPart[] = [];
   let maxX = 0, maxY = 0;
