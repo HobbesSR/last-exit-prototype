@@ -17,12 +17,13 @@ References: [Phaser](https://github.com/phaserjs/phaser), [SAT.js collision resp
 Physics uses Rapier 2D as the required match simulation engine, pinned at
 Apache-2.0 `rapier2d` **0.36.1**, compiled into the Rust core's WASM ([27](27-rust-path.md#physics), #1192).
 It was `@dimforge/rapier2d-compat` 0.21.0, built from the same parry2d and nalgebra, until #1192 (#920, #975, #976). The legacy custom solver
-(`behavior-seat-1.json.gz`, [42.6](42.6-physics-comparison.md)) is retired (#920);
+(`behavior-seat-1.json.gz`, [42.6](archive/2026-12-10-evidence/42.6-physics-comparison.md)) is retired (#920);
 Planck.js was the reserve during integration. The P0 comparison and retained failures are in
-[42.6](42.6-physics-comparison.md); reviewed remediation gates are in
-[42.9](42.9-physics-remediation.md). The Rapier adapter is a
+[42.6](archive/2026-12-10-evidence/42.6-physics-comparison.md); the reviewed gates are in
+[29.1](29.1-physics-design.md), and the remediation record that set them is archived
+([42.9](archive/2026-12-10-evidence/42.9-physics-remediation.md)). The Rapier adapter is a
 production dependency initialized by the async physics factory (`behavior-physics-1.v8.gz`).
 Its contracts and executed phase boundaries are in [29.1](29.1-physics-design.md),
-[29.2](29.2-physics-state-networking.md) and [42.11](42.11-physics-p1.md), with
+[29.2](29.2-physics-state-networking.md) and [42.11](archive/2026-12-10-evidence/42.11-physics-p1.md), with
 remaining qualification/capacity work on epic #436. P9's developer-only local
 playtest and measured integration checkpoint are in [42.20](42.20-physics-p9.md).

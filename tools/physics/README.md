@@ -28,7 +28,7 @@ Run from the repository root:
 npm run test:physics
 ```
 
-The retained revised measurements and limitations are in [42.9](../../docs/42.9-physics-remediation.md).
+The retained revised measurements and limitations are in [42.9](../../docs/archive/2026-12-10-evidence/42.9-physics-remediation.md).
 
 The physics test files also run in the normal fast tier through `tests/*.test.js`.
 
@@ -123,4 +123,4 @@ lock and ran a short seeded whole-match sample sequentially. Both benched the ol
 with it in #1358; the recorded figures stay as history. The integration bench measured step, authoritative
 snapshot and one projection over 500 samples after 100 warmup ticks, with frame sizing outside the timed
 interval. It was not the P0 physics-only workload or P9 capacity qualification. Findings and limits are in
-[42.11](../../docs/42.11-physics-p1.md).
+[42.11](../../docs/archive/2026-12-10-evidence/42.11-physics-p1.md).
