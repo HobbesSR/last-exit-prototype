@@ -22,6 +22,7 @@
     "test:physics": "node tests/sets.mjs physics",
     "check": "node tests/check.mjs",
     "check:git-credentials": "node tools/check-git-credentials.mjs",
+    "clean:worktree": "node tools/clean-worktree.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p map/tools && tsc -p server",
     "test:times": "node tests/timing.mjs",
     "brief": "node tests/brief.mjs",
