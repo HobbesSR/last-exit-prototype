@@ -235,7 +235,7 @@ file already over budget without bringing it back under.
 
 Placeholder values are not claims. Loot's spawn chance, tier gradient, density, supply and kind
 weights are stand-ins (Corey, 2026-11-05,
-[17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)): a test
+archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)): a test
 may assert that some loot spawns where its mechanic needs a pickup, never a value or a band.
 The loot-per-tile band the larger-size `map-library` files asserted predated this and retired with
 them (#821).

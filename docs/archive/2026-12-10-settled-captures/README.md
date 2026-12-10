@@ -47,6 +47,10 @@
 | Region content is a stand-in (2026-10-30) | [17.2.11](17.2.11-navigation-structure-direction.md#region-content-is-a-stand-in) | [54](../../54-region-types.md#navigation-structure) |
 | Detour, not density (2026-10-30) | [17.2.11](17.2.11-navigation-structure-direction.md#detour-not-density) | [54](../../54-region-types.md#navigation-structure) |
 | Fewer portals per region (2026-11-07) | [17.2.11](17.2.11-navigation-structure-direction.md#fewer-portals-per-region) | [52.1](../../52.1-perimeter-authoring.md) and [52](../../52-map-primitives-and-library.md) |
+| Ground sealed off by growth (2026-11-01) | [17.2.10](17.2.10-portal-cord-direction.md#ground-sealed-off-by-growth-2026-11-01) | [20.1](../../20.1-region-contract.md#what-a-builder-is-trusted-to-do), [20.3.4](../../20.3.4-structure-builders.md) |
+| Route protection is too strong (2026-10-31) | [17.2.11](17.2.11-navigation-structure-direction.md#route-protection-is-too-strong) | [20.1](../../20.1-region-contract.md#what-a-builder-is-trusted-to-do) |
+| Loot placement is a placeholder (2026-10-31, 2026-11-05) | [17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder) | [20.1](../../20.1-region-contract.md#what-a-builder-is-trusted-to-do), [14](../../14-match-rules.md), [31](../../31-verification.md) |
+| Loot, sealed ground and hinted edges (#1770, 2026-12-10) | [17.2.11](17.2.11-navigation-structure-direction.md#loot-sealed-ground-and-hinted-edges-corey-2026-12-10-1770) | [20.1](../../20.1-region-contract.md#what-a-builder-is-trusted-to-do), [51.4](../../51.4-resolution.md#perimeter-segment-types-decided-1752) |
 | Container footprints (#1535, 2026-12-04) | [17.8](17.8-loot-rework.md#container-footprints-1535-2026-12-04) | [14.1](../../14.1-equipment-and-loot.md#containers-1468) |
 
 The open questions in each source record stay in place.

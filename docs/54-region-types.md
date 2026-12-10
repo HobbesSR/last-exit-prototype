@@ -38,7 +38,7 @@ These hold for every entry in the catalogue's parts (54.1 to 54.4), so the entri
 - **Loot** rolls each cell's loot chance and takes the cell's tier, from the
   brief's zones (52, "Tier zones"). `open` places none (M25). This is a
   placeholder for testing mechanics; builders are to place loot deliberately
-  later ([17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)).
+  later (archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)).
 - **Core elements first.** Elements with mechanics other than core elements,
   such as traps, sensors and turrets (F-05, F-15), how builders incorporate
   them, and locked doors (P-06) are deferred until generation with core
