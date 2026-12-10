@@ -43,8 +43,8 @@ holds, in its parent; the numbers in brackets are those children.
 | File | Holds |
 | --- | --- |
 | [11-product-intent.md](11-product-intent.md) | Premise, success condition, spatial and control intent, presentation target, match loops (11.1 world and art direction) |
-| [12-player-requirements.md](12-player-requirements.md) | P-01 – P-16, the non-negotiable player requirements, with roles and kits |
-| [13-accepted-features.md](13-accepted-features.md) | F-01 – F-21, accepted direction and per-feature implementation status |
+| [12-player-requirements.md](12-player-requirements.md) | The non-negotiable player requirements (P-numbers), with roles and kits |
+| [13-accepted-features.md](13-accepted-features.md) | Accepted features (F-numbers): direction and per-feature implementation status |
 | [14-match-rules.md](14-match-rules.md) | Implemented defaults: capacities, inventory, objective, traps, timings, lifecycle; the rules version |
 | [15-information-rules.md](15-information-rules.md) | What each viewer may know: sight, projections, spectators, privacy |
 | [16-deferred.md](16-deferred.md) | Settled decisions, and requirements deliberately postponed |
