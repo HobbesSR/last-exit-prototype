@@ -192,6 +192,7 @@ Any further change must keep the fixed-tick order, the RNG/ID order and the reco
 | [29.2](29.2-physics-state-networking.md) | Physics ticks, state, prediction and replay |
 | [29.3](29.3-shape-construction-and-assembly.md) | Shape construction (union, subtraction, convex pieces, #488) and placeable element assemblies |
 | [29.4](29.4-drawing.md) | How drawing is cached in tiles, drawing planes, overhead roofs and canopies, palettes and the constraints on art passes |
+| [29.4.2](29.4.2-appearance-and-lighting.md) | The appearance resolver and names, outlines, district lighting and event light (a child of 29.4) |
 | [29.5](29.5-rapier-capabilities.md) | Rapier capability ledger: what the core uses, what it built itself, what could adopt Rapier's own (#1477). Check before building a physical mechanic |
 
 ## Earlier heading links

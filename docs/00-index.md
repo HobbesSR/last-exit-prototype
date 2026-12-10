@@ -91,11 +91,11 @@ holds, in its parent; the numbers in brackets are those children.
 | --- | --- |
 | [50-map-generation.md](50-map-generation.md) | The two halves and who owns what, the SDK as a shared library, the duplication ledger, a reading guide |
 | [51-generation-chain.md](51-generation-chain.md) | The pipeline: invariants, stages, core elements, saving (51.1–51.12) |
-| [52-map-primitives-and-library.md](52-map-primitives-and-library.md) | Cells, segments, region types, tiles, set pieces, tier zones, scale (52.1 perimeter authoring) |
-| [53-map-artifacts-and-tools.md](53-map-artifacts-and-tools.md) | Compatibility domains, determinism, storage, wire form, the sweep (53.1 the Map Lab and tools) |
+| [52-map-primitives-and-library.md](52-map-primitives-and-library.md) | Cells, segments, region types, tiles, set pieces, tier zones, scale (52.1 perimeter authoring, 52.2 the bundled libraries) |
+| [53-map-artifacts-and-tools.md](53-map-artifacts-and-tools.md) | Compatibility domains, determinism, storage, wire form (53.1 the Map Lab and tools, 53.2 the sweep) |
 | [54-region-types.md](54-region-types.md) | The region type catalogue: shared rules, portal counts, the table; entries (54.1–54.4) |
 | [55-zone-plans.md](55-zone-plans.md) | Zone plans, starting with the diamond: grid, mask, tiers, sizes, anchors, authorship |
-| [56-buildings.md](56-buildings.md) | The building library: designs, realization in cells, walls from runs, build order (56.1 roofs, 56.2 ground decals) |
+| [56-buildings.md](56-buildings.md) | The building library: designs, realization in cells, walls from runs, build order (56.1 roofs, 56.2 ground decals, 56.3 library layers) |
 
 ## References
 
