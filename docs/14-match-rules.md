@@ -41,11 +41,11 @@ default roster's gladiators keep their kits. It was built from the experimental 
 need and the lab's small scenes did not: ground capacity 65,536 (a 36x18 map has 8,608 items; a synthetic 72x36 measured in
 [42.22](archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md) has about 31,000. It was 16,384 while physics stopped at 36x18; no
 map that could start then reaches either) and `worldPhysics.dropReserve` 48, the dynamic-body
-slots that ordinary map items leave free so a player's drop can be admitted. Without the reserve, a real
-12x6 map's 974 ground items and 11 actors fill the world's 128 dynamic-body slots at tick 0 and no player can
-drop anything, since the game preserves the inventory of a drop it cannot admit. Items past the budget stay
-logical and pickable, as the overflow rule allows; the field defaults to 0, so no other content set changes
-(`tests/physics-drop-reserve.test.js`).
+slots that ordinary map items leave free so a player's drop can be admitted, since the game keeps the
+inventory of a drop it cannot admit. Items past the budget stay logical and pickable, as the overflow rule
+allows; the field defaults to 0, so no other content set changes (`tests/physics-drop-reserve.test.js`). P9
+added it when a 12x6 map's ground items filled the world's then 128 dynamic-body slots at tick 0 (the retired
+[42.20](archive/2026-12-10-evidence/42.20-physics-p9.md)).
 Tuning is as it was in the experimental
 profiles. **Human feel review (2026-10-28, Corey):** after the physics lab review the feel was judged solid
 ("All the physics feel good. Some mechanics need tuning I think, but the system feels solid") and accepted for
