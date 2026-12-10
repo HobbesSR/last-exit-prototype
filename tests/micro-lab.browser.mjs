@@ -13,6 +13,20 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   const errors = [];
   collectBrowserErrors(page, errors, { consoleErrors: text => !text.includes('404') });
+  // The empty canvas offers a pointer- and keyboard-accessible way to start a region.
+  await page.goto(`${base}/dev/micro/editor`);
+  const emptyNewRegion = page.locator('#new-region-empty');
+  const backgroundColor = () => emptyNewRegion.evaluate(button => getComputedStyle(button).backgroundColor);
+  const restingColor = await backgroundColor();
+  await emptyNewRegion.hover();
+  assert.notEqual(await backgroundColor(), restingColor, 'empty canvas New Region highlights on hover');
+  await page.mouse.move(0, 0);
+  await page.locator('#preview').press('Tab');
+  assert.equal(await emptyNewRegion.evaluate(button => button.matches(':focus-visible')
+    && getComputedStyle(button).outlineStyle === 'solid'), true, 'empty canvas New Region shows keyboard focus');
+  await emptyNewRegion.click();
+  assert.equal(await page.locator('#new-region-dialog').isVisible(), true, 'empty canvas New Region opens the dialog');
+
   await page.goto(`${base}/dev/micro`);
   await page.waitForFunction(() => window.microLabDebug?.().result, null, { timeout: 15000 });
   // The explorer opens on the game depot, built from the lab's example brief.
@@ -335,6 +349,25 @@ try {
   assert.deepEqual(handedOff.result.elements, generated.elements);
   assert.deepEqual(handedOff.result.loot, generated.loot);
   assert.deepEqual(handedOff.result.coreElements, generated.coreElements);
+
+  const toolbar = page.getByRole('toolbar', { name: 'Region editing tools' });
+  const offCenterButtons = await toolbar.getByRole('button').evaluateAll(buttons => buttons.filter(button => {
+    const style = getComputedStyle(button);
+    return !['flex', 'inline-flex'].includes(style.display) || style.alignItems !== 'center' || style.justifyContent !== 'center'
+      || style.paddingTop !== '0px' || style.paddingBottom !== '0px';
+  }).map(button => button.getAttribute('aria-label') ?? button.textContent));
+  assert.deepEqual(offCenterButtons, [], 'Region Editor toolbar buttons center their contents');
+
+  const selectedTool = toolbar.getByRole('button', { name: 'Select and move', pressed: true });
+  const toolColors = () => selectedTool.evaluate(button => {
+    const { backgroundColor, color } = getComputedStyle(button);
+    return { backgroundColor, color };
+  });
+  await page.mouse.move(0, 0);
+  const selectedColors = await toolColors();
+  await selectedTool.hover();
+  assert.deepEqual(await toolColors(), selectedColors, 'hover preserves the selected tool colors');
+
   const panAfterControl = async (name) => {
     await page.getByRole('button', { name, exact: true }).click();
     const beforePan = await page.evaluate(() => window.microLabDebug());
