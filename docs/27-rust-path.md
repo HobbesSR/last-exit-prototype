@@ -270,11 +270,11 @@ it, rather than through synchronous imports: `createGame` awaits it for a game, 
 
 The state flip (`#1066`, `#1214`) and subsequent governing-tick cutover (`#1282`, `#1288`, `#1346`) are complete: live matches run [27.2](27.2-tick-architecture.md)'s four-stage tick in `rust/core/src/tick/` with no `Game` mirror. The completed step-by-step flip log (`Steps 2–6e.5c`, `D1–D9`) and its pre-flip evidence links (`42.61`–`42.76`) are archived in [the state-flip history](archive/2026-11-28-rust-tick-migration/27-state-flip-history.md).
 
-**Dev Physics Lab:** `/dev/physics` uses the same [match tick as the room](27.2-tick-architecture.md#physics-lab-1391). Its setup springs and on-demand solver diagnostics are exercised by `tests/physics-playtest.browser.mjs`.
+**Dev Physics Lab:** `/dev/physics` uses the same [match tick as the room](27.3-tick-adapters.md#physics-lab-1391). Its setup springs and on-demand solver diagnostics are exercised by `tests/physics-playtest.browser.mjs`.
 
 **Item and hearing tuning.** Match setup carries weapon, magazine, battery and consumable tuning in the
 content-selected item catalogue. Reserve capacities and hearing-grid settings are match-wide, and the
-hearing grid takes its cell size from `DISCOVERY_CELL_SIZE`. [27.2](27.2-tick-architecture.md#live-adapter-3d1)
+hearing grid takes its cell size from `DISCOVERY_CELL_SIZE`. [27.3](27.3-tick-adapters.md#live-adapter-3d1)
 owns the setup contract.
 
 **Roof and fog queries (#1222, adapter 63).** The core's `Roofs::roof_at` and
@@ -338,7 +338,7 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
     projection, [27.2](27.2-tick-architecture.md)).
 - **Lockfile.** `rust/Cargo.lock` is committed, because the workspace builds a binary and a module that ship.
 - **Checks.** `rust/deny.toml` holds the licence policy ([21.1](21.1-third-party-licenses.md#the-rust-workspace)).
-  [31](31-verification.md#continuous-integration) lists the checks and what they cost.
+  [31.4](31.4-continuous-integration.md) lists the checks and what they cost.
 - **The math guard.** `rust/core/clippy.toml` forbids `mul_add` in the core. It also forbids every platform
   transcendental on `f64` and `f32`: the trigonometric and hyperbolic functions, exponentials and logarithms, powers,
   `cbrt` and `hypot`. `sqrt` and `+ - * /` stay allowed. CI's clippy treats a use as an error. This is the
@@ -368,7 +368,7 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
     anything that uses the core.
   - **The first call.** The loader reads `adapter_version` before anything else. That is the version of the contract
     between the module and its adapter. The live match's `match_*` exports and setup layouts through adapter version 66 are owned in
-    [27.2](27.2-tick-architecture.md#live-adapter-3d1).
+    [27.3](27.3-tick-adapters.md#live-adapter-3d1).
   - **The loader** is `shared/core.ts`'s `loadCore`. It takes the bytes and checks the version; `initCore` and
     tests that build their own module both call it.
   - **Its contract** is `CoreExports`: memory and buffer entry points. The math's per-scalar exports are a separate
