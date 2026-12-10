@@ -73,4 +73,4 @@ follow [32](docs/32-delegation.md).
 - Work only in your own worktree on a `<agent>/<feature>` branch from fresh
   `forgejo/main`. Only humans merge.
 - Review callers, dependencies and missing changes around the diff. Rerun author
-  checks only under the exceptions in [34](docs/34-forgejo-workflow.md#the-task-loop).
+  checks only under the exceptions in [34.2](docs/34.2-reviewing.md#read-widely-run-narrowly).

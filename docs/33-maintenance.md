@@ -160,9 +160,10 @@ belong in one place, linked by the guide and by the parts that need them.
   and the resulting diff. Documentation-only splits do not require simulation or
   benchmark runs; changes to executable checks require their focused validation.
 
-Issue #100 migrates 17, 20, 22 and 51, whose breadth was already making tasks load
-unrelated context. Other files keep their identities and content; split them when
-their task boundaries justify it; #510 split 53, 54, 22.6, 20.3 and 29 that way, after measuring
-what agents' reads of them loaded (`npm run docs:reads`, from Claude Code transcripts;
-`-- --since <ISO date>` measures after a split). New topics can use children instead of filling
-another top-level range. The two-digit area system in [00](00-index.md) stays intact.
+Split when a task boundary justifies it. Where Claude Code transcripts are
+available, `npm run docs:reads` measures what agents' reads of the file load and
+supports the case (`-- --since <ISO date>` measures after a split, as #510 did for
+53, 54, 22.6, 20.3 and 29); it cannot see other agents' sessions, so it is evidence,
+not a precondition. New topics can
+use children instead of filling another top-level range. The two-digit area system
+in [00](00-index.md) stays intact.
