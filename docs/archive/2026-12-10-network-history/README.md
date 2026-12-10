@@ -6,6 +6,7 @@ This folder holds dated landing records, a historical measurement inventory and 
 - [24.3-wire-data-model-inventory.md](24.3-wire-data-model-inventory.md): the Summary, Method, Findings, per-field inventory and raw-evidence pointers of #1139, measured under the earlier `f32` engine and before #1153, from [24.3](../../24.3-wire-data-model.md).
 - [24.4-checkpoint-1-history-and-sequence.md](24.4-checkpoint-1-history-and-sequence.md): "Checkpoint 1 history (#1147)", "Why this precedes #1130 and #1131" and "Execution sequence" from [24.4](../../24.4-relational-data-model.md).
 - [24.5-stage-3-evidence.md](24.5-stage-3-evidence.md): the dated loss, whole-frame, test-evidence and size records (2026-11-18, 2026-11-19) of "Stage 3's contracts" in [24.5](../../24.5-transport.md).
+- [24-wire-version-history.md](24-wire-version-history.md): the version-by-version narrative of `WIRE_VERSION` 6 to 31 from "Wire protocol and middleware boundary" in [24](../../24-networking-privacy.md), moved with its wording (#1755, follow-up F5).
 
 ## What supersedes this
 
@@ -13,3 +14,4 @@ This folder holds dated landing records, a historical measurement inventory and 
 - The #1139 inventory: [24.4](../../24.4-relational-data-model.md) owns the implemented relations, `shared/wire-schema.ts` is the live schema, and [24.3](../../24.3-wire-data-model.md) keeps the proposals the inventory fed. The codec evidence is [42.49](../../42.49-wire-codec-selection.md), [42.51](../../42.51-protobuf-head-to-head.md) and [42.54](../../42.54-field-typed-codec.md).
 - The #1147 checkpoints and sequence: 24.4 "Implemented outward contract (#1153)" and its accepted contracts, which "remain normative".
 - The stage 3 evidence: the contracts in 24.5 "Stage 3's contracts", with the numbers owned by [42.59](../../42.59-split-delivery-under-loss.md) and [42.60](../../42.60-whole-fast-frames.md).
+- The `WIRE_VERSION` history: [24 "Wire protocol and middleware boundary"](../../24-networking-privacy.md#wire-protocol-and-middleware-boundary) states what `WIRE_VERSION` is, when it bumps and what it guards; `shared/protocol.ts` holds the value.
