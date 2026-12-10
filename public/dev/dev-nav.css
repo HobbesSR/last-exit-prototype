@@ -145,21 +145,40 @@
   }
   .global-tool-nav .brand-breadcrumbs {
     min-height: 40px;
+    min-width: 0;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding: 6px 0;
     margin-right: 12px;
+    white-space: normal;
+  }
+  .global-tool-nav .brand-breadcrumbs a,
+  .global-tool-nav .brand-breadcrumbs .current-page {
+    overflow-wrap: anywhere;
   }
   .global-tool-nav .utility-links {
     min-height: 40px;
+    flex-shrink: 0;
+    align-self: flex-start;
   }
   .global-tool-nav .links {
     order: 3;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    gap: 0 12px;
     width: 100%;
   }
   .global-tool-nav .links a {
-    height: 40px;
+    height: 38px;
+    padding: 0 4px;
   }
   .global-tool-wrapper .app-nav {
-    overflow-x: auto;
+    flex-wrap: wrap;
+    gap: 0 14px;
     padding: 0 12px;
+  }
+  .global-tool-wrapper .app-nav a.sub-tab {
+    height: 38px;
+    margin-right: 0;
   }
 }
