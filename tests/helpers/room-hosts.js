@@ -8,16 +8,6 @@ import { createLayerDecoder } from '../../shared/frame-layers.ts';
 import { createFrameNormalizer } from '../../shared/relational-frame.ts';
 import { readServerMessage } from '../../shared/wire-schema.ts';
 
-export async function until(condition, what, timeoutMs = 10000) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = await condition();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-    await new Promise(resolve => setTimeout(resolve, 15));
-  }
-}
-
 /** A room service of either kind over a temp archive, on real time, torn down by `finish()`. */
 export async function host(threads) {
   const dir = await mkdtemp(path.join(tmpdir(), 'room-hosts-'));

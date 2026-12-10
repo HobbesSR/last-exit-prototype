@@ -5,7 +5,8 @@ import path from 'node:path';
 import { MAX_BUFFERED_BYTES } from '../../server/protocol.js';
 import { readServerMessage } from '../../shared/wire-schema.ts';
 import { generatedMap } from '../helpers/room-harness.js';
-import { host, until } from '../helpers/room-hosts.js';
+import { host } from '../helpers/room-hosts.js';
+import { until } from '../helpers/until.js';
 import { readArchive } from '../helpers/recordings.js';
 
 test('both hosts record the same frames for the same map and seed', async () => {

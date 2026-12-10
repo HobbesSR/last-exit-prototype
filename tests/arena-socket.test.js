@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { until } from './helpers/until.js';
 import { ACK_ALONE_MS, createArenaSocketOpener, chooseTransport, createDatagramAssembler, createFrameReader, encodeStreamFrame, forcedTransport, packInputDatagram } from '../public/arena-socket.js';
 
 // The browser socket's choice, fallback and framing, with a fake WebSocket and WebTransport: no browser.
@@ -14,11 +15,8 @@ const next = (target, type, timeoutMs = 5000) => new Promise((resolve, reject) =
   target.addEventListener(type, onEvent, { once: true });
 });
 
-/** Polls until `condition` holds or `timeoutMs` passes; the assertion after it reports a miss. */
-const until = async (condition, timeoutMs = 2000) => {
-  const end = Date.now() + timeoutMs;
-  while (!condition() && Date.now() < end) await new Promise(r => setTimeout(r, 2));
-};
+/** Waits for an async step of the opener; fails naming `what` if it never comes. */
+const waitFor = (condition, what) => until(condition, what, { timeoutMs: 2000, pollMs: 2 });
 
 class FakeWebSocket extends EventTarget {
   static made = [];
@@ -86,13 +84,13 @@ test('without a WebTransport offer, or a WebTransport in the browser, the edge W
   ]) {
     const open = opener({ WebTransport: fakeTransport(), ...extra }), socket = open();
     assert.equal(socket.readyState, 0);
-    await until(() => socket.transport);
+    await waitFor(() => socket.transport, 'the transport choice');
     assert.equal(socket.transport, 'websocket');
     assert.equal(FakeWebSocket.made[0].url, 'ws://arena.test:4434/arena');
   }
   const tlsOpen = opener({ WebTransport: undefined, fetchConfig: async () => ({ webTransport: null, webSocket: { port: 4435, tls: true } }) });
   tlsOpen();
-  await until(() => FakeWebSocket.made.length);
+  await waitFor(() => FakeWebSocket.made.length, 'the TLS WebSocket');
   assert.equal(FakeWebSocket.made[0].url, 'wss://arena.test:4435/arena');
 
   for (const extra of [
@@ -111,7 +109,7 @@ test('without a WebTransport offer, or a WebTransport in the browser, the edge W
     fetchConfig: async () => { throw new Error('503'); },
     fetchTransport: async () => offer,
   })();
-  await until(() => fallback.transport);
+  await waitFor(() => fallback.transport, 'the fallback past a failed deploy config');
   assert.equal(fallback.transport, 'websocket', 'transport fallback bypasses a failed deploy-config endpoint');
   assert.equal(FakeWebSocket.made[0].url, 'ws://arena.test:4434/arena');
 });
@@ -121,7 +119,7 @@ test('a WebTransport that never opens falls back after the timeout, and the page
   let fetches = 0;
   const open = opener({ WebTransport: Transport, fetchConfig: async () => { fetches++; return offer; } });
   const first = open(), opened = next(first, 'open');
-  await until(() => first.transport);
+  await waitFor(() => first.transport, 'the fallback after the WebTransport timeout');
   assert.equal(first.transport, 'websocket');
   assert.equal(Transport.made.length, 1);
   assert.equal(Transport.made[0].url, 'https://arena.test:4433/arena');
@@ -130,7 +128,7 @@ test('a WebTransport that never opens falls back after the timeout, and the page
   FakeWebSocket.made[0].dispatchEvent(new Event('open'));
   await opened; assert.equal(first.readyState, 1);
 
-  const second = open(); await until(() => second.transport);
+  const second = open(); await waitFor(() => second.transport, "the fallen-back page's next socket");
   assert.equal(second.transport, 'websocket');
   assert.equal(Transport.made.length, 1, 'no second WebTransport attempt');
   assert.equal(fetches, 1, 'the config is fetched once per page');
@@ -177,7 +175,7 @@ test('forced modes: ws fetches config once and skips WebTransport; wt never fall
   let fetches = 0;
   const fetchConfig = async () => { fetches++; return offer; };
   const forcedWs = opener({ WebTransport: Transport, fetchConfig, location: { ...location, search: '?transport=ws' } })();
-  await until(() => forcedWs.transport);
+  await waitFor(() => forcedWs.transport, 'the forced WebSocket');
   assert.equal(forcedWs.transport, 'websocket'); assert.equal(fetches, 1); assert.equal(Transport.made.length, 0);
   assert.equal(FakeWebSocket.made[0].url, 'ws://arena.test:4434/arena');
 
@@ -261,7 +259,7 @@ test('over WebTransport, inputs go as datagrams repeating the two before them; a
   assert.deepEqual([...plain.made[0].sent[0]], [...frame(0, Buffer.from(input(0)))]);
 
   const ws = opener({ WebTransport: undefined })();
-  await until(() => ws.transport);
+  await waitFor(() => ws.transport, 'the WebSocket without WebTransport');
   assert.equal(ws.transport, 'websocket');
   assert.equal(ws.sendInput, ws.send);
   // Closed at once, so it never falls back to a WebSocket that a later test would count.
@@ -289,8 +287,9 @@ test('closing while WebTransport is opening abandons the session at once, with o
 test('a failed WebTransport asks for the config again, so a restarted edge\'s new certificate is learned', async () => {
   let fetches = 0;
   const open = opener({ WebTransport: fakeTransport({ opens: false }), fetchConfig: async () => { fetches++; return offer; } });
-  open(); await until(() => FakeWebSocket.made.length);
-  open(); await until(() => FakeWebSocket.made.length > 1);
+  const fellBack = open(); await waitFor(() => FakeWebSocket.made.length, 'the WebSocket fallback');
+  const again = open(); await waitFor(() => FakeWebSocket.made.length > 1, "the fallen-back page's next WebSocket");
+  assert.deepEqual([fellBack.transport, again.transport], ['websocket', 'websocket']);
   assert.equal(fetches, 1, 'the fallen-back page does not need it');
   const Stalled = fakeTransport({ opens: false });
   const forced = opener({ WebTransport: Stalled, timeoutMs: 20, fetchConfig: async () => { fetches++; return offer; },
@@ -298,7 +297,7 @@ test('a failed WebTransport asks for the config again, so a restarted edge\'s ne
   const first = forced();
   for (let i = 0; i < 50 && !Stalled.made.length; i++) await new Promise(r => setTimeout(r, 2));
   first.close(); await new Promise(r => setTimeout(r, 5));
-  forced(); await until(() => fetches === 3);
+  forced(); await waitFor(() => fetches === 3, 'the fresh config fetch');
   assert.equal(fetches, 3, 'after an abandoned attempt, the next socket fetches afresh');
 });
 
@@ -411,7 +410,7 @@ test('malformed transport offers are rejected against the shared offer rules wit
     assert.equal(first.transport, 'websocket');
     assert.equal(FakeWebSocket.made[0].url, 'ws://arena.test:4434/arena');
     const second = open();
-    await until(() => second.transport);
+    await waitFor(() => second.transport, 'the second socket on the cached offer');
     assert.equal(second.transport, 'websocket');
     assert.equal(fetches, 1, 'fallback keeps the cached WebSocket offer');
     // Force a WS close while CONNECTING to clear the cached offer; the third open re-fetches a valid WT offer
