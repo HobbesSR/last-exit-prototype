@@ -23,7 +23,8 @@ Planck.js was the reserve during integration. The P0 comparison and retained fai
 [29.1](29.1-physics-design.md), and the remediation record that set them is archived
 ([42.9](archive/2026-12-10-evidence/42.9-physics-remediation.md)). The Rapier adapter is a
 production dependency initialized by the async physics factory (`behavior-physics-1.v8.gz`).
-Its contracts and executed phase boundaries are in [29.1](29.1-physics-design.md),
-[29.2](29.2-physics-state-networking.md) and [42.11](archive/2026-12-10-evidence/42.11-physics-p1.md), with
-remaining qualification/capacity work on epic #436. P9's developer-only local
+Its contracts are in [29.1](29.1-physics-design.md) and
+[29.2](29.2-physics-state-networking.md), with remaining qualification/capacity work on
+epic #436. The P1 phase trace is archived as historical evidence
+([42.11](archive/2026-12-10-evidence/42.11-physics-p1.md)). P9's developer-only local
 playtest and measured integration checkpoint are in [42.20](42.20-physics-p9.md).
