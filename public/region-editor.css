@@ -130,9 +130,13 @@ body.region-editor-page {
   color: #eff8f1;
 }
 
-.tool-group [data-author-tool][aria-pressed="true"] {
+.tool-group [data-author-tool][aria-pressed="true"], .editor-toolbar #walk-mode[aria-pressed="true"] {
   background: #b8ec76;
   color: #17241e;
+}
+
+.region-editor [data-edit-only][inert] {
+  opacity: .5;
 }
 
 .toolbar-divider {

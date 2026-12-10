@@ -58,6 +58,86 @@ try {
   assert.equal(new URL(page.url()).pathname, '/dev/micro', 'malformed authored import stays in the lab');
   assert.deepEqual(await page.evaluate(() => window.microLabDebug().result), varied.result, 'malformed authored import preserves the generated region');
 
+  // Walk the authored depot through its south gate and east breach, and into solid fence.
+  const depotReference = JSON.parse(await readFile('tests/fixtures/authored-depot-fenced-lot.json', 'utf8'));
+  await page.locator('#import').setInputFiles({
+    name: 'authored-depot-fenced-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(depotReference)),
+  });
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Loaded'));
+  assert.equal(new URL(page.url()).pathname, '/dev/micro', 'authored import stays in Explorer');
+  const authoredSnapshot = (await page.evaluate(() => window.microLabDebug())).result;
+  assert.ok(authoredSnapshot.manifest.authoredPolygons > 0, 'compiled snapshot identifies authored geometry');
+  await page.locator('#status').evaluate(status => { status.textContent = ''; });
+  await page.locator('#import').setInputFiles({
+    name: 'authored-snapshot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(authoredSnapshot)),
+  });
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Loaded'));
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).result, authoredSnapshot, 'compiled authored snapshot retains its geometry');
+  await page.locator('#status').evaluate(status => { status.textContent = ''; });
+  await page.locator('#import').setInputFiles({
+    name: 'authored-depot-fenced-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(depotReference)),
+  });
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Loaded'));
+  async function placeWalker(x, y) {
+    const { view } = await page.evaluate(() => window.microLabDebug());
+    const box = await page.locator('#preview').boundingBox();
+    await page.locator('#preview').click({
+      position: {
+        x: (view.offset.x + (x - view.origin.x) * view.scale) * box.width / view.width,
+        y: (view.offset.y + (y - view.origin.y) * view.scale) * box.height / view.height,
+      },
+      modifiers: ['Shift'],
+    });
+    const avatar = (await page.evaluate(() => window.microLabDebug())).avatar;
+    assert.ok(Math.abs(avatar.x - x) < 2 && Math.abs(avatar.y - y) < 2, `walker placed at ${x}, ${y}, got ${JSON.stringify(avatar)}: ${await page.locator('#status').textContent()}`);
+  }
+  async function walkDepot(surface) {
+    for (const role of ['contestant', 'gladiator']) {
+      await page.locator('#role').selectOption(role);
+      assert.equal((await page.evaluate(() => window.microLabDebug())).avatar.role, role);
+      for (const [name, x, y, key, axis, limit] of [
+        ['gate', 480, 550, 'KeyW', 'y', 510],
+        ['breach', 710, 360, 'KeyA', 'x', 670],
+      ]) {
+        await placeWalker(x, y);
+        await page.locator('#preview').focus();
+        await page.keyboard.down(key);
+        try {
+          await page.waitForFunction(({ axis, limit }) => window.microLabDebug().avatar[axis] < limit, { axis, limit }, { timeout: 5000 });
+        } finally {
+          await page.keyboard.up(key);
+        }
+        assert.ok((await page.evaluate(({ axis }) => window.microLabDebug().avatar[axis], { axis })) < limit, `${surface} ${role} crosses ${name}`);
+      }
+      await placeWalker(400, 580);
+      await page.locator('#preview').focus();
+      await page.keyboard.down('KeyW');
+      await page.waitForTimeout(1000);
+      await page.keyboard.up('KeyW');
+      const blocked = (await page.evaluate(() => window.microLabDebug())).avatar;
+      assert.ok(blocked.y > 520, `${surface} ${role} is blocked by solid fence`);
+    }
+  }
+  await walkDepot('Explorer');
+  await page.locator('#edit-region').click();
+  await page.waitForFunction(() => window.microLabDebug?.().mode === 'author');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, depotReference, 'handoff retains the original authored reference');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).avatar, null, 'editor walking is opt-in');
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'false');
+  await page.locator('#walk-mode').click();
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'true');
+  await walkDepot('Editor');
+  await page.locator('#reset').click();
+  assert.ok((await page.evaluate(() => window.microLabDebug())).avatar, 'reset retains the editor walker');
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'false');
+  const exitedWalk = await page.evaluate(() => window.microLabDebug());
+  assert.equal(exitedWalk.avatar, null, 'Escape exits editor walk mode');
+  assert.deepEqual(exitedWalk.authored.reference, depotReference, 'walking and exiting preserve the authored reference');
+  await page.goto(`${base}/dev/micro`);
+  await page.waitForFunction(() => window.microLabDebug?.().result, null, { timeout: 15000 });
+
   // A region type that builds from a design: its building views match the build in memory (56 L4).
   const views = ['Show design graph', 'Show allocation', 'Show spans', 'Show openings'];
   await page.getByLabel('Region shape').selectOption('rect');

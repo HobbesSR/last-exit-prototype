@@ -34,7 +34,7 @@
       <section class="editor-workspace" aria-label="Region Editor workspace">
         <section class="preview-panel editor-preview" aria-label="Region canvas and view controls">
           <div class="editor-toolbar" role="toolbar" aria-label="Region editing tools">
-            <div class="tool-group">
+            <div class="tool-group" data-edit-only>
               <button type="button" class="tool-button" data-author-tool="select" aria-label="Select and move" title="Select and move (A)">↖</button>
               <button type="button" class="tool-button" data-author-tool="placeable" aria-label="Placeable" title="Placeable (S)">◇</button>
               <button type="button" class="tool-button" data-author-tool="polygon" aria-label="Freeform polygon" title="Freeform polygon (D)">⬠</button>
@@ -43,19 +43,24 @@
               <button type="button" class="tool-button" data-author-tool="hand" aria-label="Pan canvas" title="Pan canvas (H)">✥</button>
             </div>
             <span class="toolbar-divider"></span>
-            <div class="tool-group boundary-tools" role="group" aria-label="Region geometry tools">
+            <div class="tool-group boundary-tools" role="group" aria-label="Region geometry tools" data-edit-only>
               <button type="button" data-author-tool="footprint" title="Paint region cells (W)">Cells</button>
               <button type="button" data-author-tool="outline" title="Draw region outline (B)">Outline</button>
               <button type="button" data-author-tool="portal" title="Draw or select portals (O)">Portal</button>
               <button type="button" data-author-tool="passable" title="Draw or select internal passable edges (T)">Passable</button>
               <button type="button" data-author-tool="hint" title="Draw or select hints (I)">Hint</button>
             </div>
-            <div class="tool-group">
+            <div class="tool-group" data-edit-only>
               <button id="author-undo" type="button" aria-label="Undo" title="Undo">↶</button>
               <button id="author-redo" type="button" aria-label="Redo" title="Redo">↷</button>
             </div>
             <span class="toolbar-spacer"></span>
-            <label class="snap-control">Snap<select id="author-poly-snap" aria-label="Canvas snap"><option value="cell">Cell</option><option value="half">Half-cell</option><option value="quarter">Quarter-cell</option><option value="free">Free (Alt)</option></select></label>
+            <label class="snap-control" data-edit-only>Snap<select id="author-poly-snap" aria-label="Canvas snap"><option value="cell">Cell</option><option value="half">Half-cell</option><option value="quarter">Quarter-cell</option><option value="free">Free (Alt)</option></select></label>
+            <button id="walk-mode" type="button" aria-pressed="false" aria-controls="editor-walk-controls" disabled>Walk mode</button>
+            <div class="walk-controls" id="editor-walk-controls" hidden>
+              <label>Walk as<select id="role" aria-label="Walk as"><option value="contestant">Contestant</option><option value="gladiator">Hunter</option></select></label>
+              <button id="reset" type="button">Reset walker</button>
+            </div>
             <div class="view-controls" aria-label="Zoom controls">
               <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
               <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
@@ -76,12 +81,12 @@
               </div>
             </div>
           </div>
-          <div class="editor-canvas-footer"><span id="author-hint">Select a tool to begin editing.</span><span>Scroll to zoom <i></i> Space + drag to pan</span>
+          <div class="editor-canvas-footer"><span id="author-hint">Select a tool to begin editing.</span><span id="walk-note" hidden>WASD or arrows to move, E to operate doors, Shift-click to place the walker and Esc to return to editing.</span><span>Scroll to zoom <i></i> <span id="pan-note">Space + drag to pan</span></span>
           </div>
           <div class="preview-caption"><p id="legend"><span class="legend-loot">●</span> Loot <span class="legend-portal">&#9473;</span> Portal <span class="legend-passable">&#9473;</span> Passable <span class="legend-hint">&#9473;</span> Hint <span class="legend-route">━</span> Clearance route <span class="legend-door">■</span> Door</p>
           </div>
         </section>
-        <aside class="editor-inspector" aria-label="Object inspector">
+        <aside class="editor-inspector" aria-label="Object inspector" data-edit-only>
           <div class="inspector-tabs"><strong>Inspector</strong><span id="author-object-count">0 objects</span>
           </div>
           <div id="author-panel" class="inspector-content" hidden>
