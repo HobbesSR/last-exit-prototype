@@ -5,8 +5,10 @@ The P0 comparison lab's engine harness (rapier.mjs, the runner, report, queries,
 P9's integrated local playtest is at `/dev/physics` when running `npm run dev`.
 Try A character contact/crowd, B crates and C hook; use Reset to pin tuning and
 Download JSON to retain configuration/actions/frames for Import and rerun.
-This does not change default matches. Human feel/promotion gates and measurement
-limits live in [42.20](../../docs/42.20-physics-p9.md).
+This does not change default matches. The lab is described in
+[29.2](../../docs/29.2-physics-state-networking.md#developer-physics-lab) and the accepted feel review in
+[14](../../docs/14-match-rules.md); P9's measurement limits are in the retired
+[42.20](../../docs/archive/2026-12-10-evidence/42.20-physics-p9.md).
 
 Sequential P9 client measurement (after other tests finish):
 

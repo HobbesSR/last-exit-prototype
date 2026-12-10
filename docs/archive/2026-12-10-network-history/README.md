@@ -10,6 +10,6 @@ This folder holds dated landing records, a historical measurement inventory and 
 ## What supersedes this
 
 - Stages 1 to 3 of #1131: [24 "State encoding"](../../24-networking-privacy.md#state-encoding) and [24 "Schema closure"](../../24-networking-privacy.md#schema-closure) own the live contracts, and [24.1](../../24.1-wire-encoding-design.md) "Adoption status" keeps the delta, envelope-compression and body-pose records and the open work.
-- The #1139 inventory: [24.4](../../24.4-relational-data-model.md) owns the implemented relations, `shared/wire-schema.ts` is the live schema, and [24.3](../../24.3-wire-data-model.md) keeps the proposals the inventory fed. The codec evidence is [42.49](../../42.49-wire-codec-selection.md), [42.51](../../42.51-protobuf-head-to-head.md) and [42.54](../../42.54-field-typed-codec.md).
+- The #1139 inventory: [24.4](../../24.4-relational-data-model.md) owns the implemented relations, `shared/wire-schema.ts` is the live schema, and [24.3](../../24.3-wire-data-model.md) keeps the proposals the inventory fed. The codec evidence is [42.49](../2026-12-10-evidence/42.49-wire-codec-selection.md), [42.51](../2026-12-10-evidence/42.51-protobuf-head-to-head.md) and [42.54](../../42.54-field-typed-codec.md).
 - The #1147 checkpoints and sequence: 24.4 "Implemented outward contract (#1153)" and its accepted contracts, which "remain normative".
 - The stage 3 evidence: the contracts in 24.5 "Stage 3's contracts", with the numbers owned by [42.59](../../42.59-split-delivery-under-loss.md) and [42.60](../../42.60-whole-fast-frames.md).

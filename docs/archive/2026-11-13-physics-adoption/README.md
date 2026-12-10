@@ -18,7 +18,7 @@ approved in #963 comment 13639; done in #1049).
   state the current rules once, without stage framing. Tuning numbers stay in
   [14](../../14-match-rules.md), schema numbers in [26](../../26-recording-contract.md).
 - *Evidence for each stage:* [42.6](../2026-12-10-evidence/42.6-physics-comparison.md) (P0 comparison),
-  [42.9](../2026-12-10-evidence/42.9-physics-remediation.md) (remediation), [42.11](../2026-12-10-evidence/42.11-physics-p1.md)–[42.20](../../42.20-physics-p9.md)
+  [42.9](../2026-12-10-evidence/42.9-physics-remediation.md) (remediation), [42.11](../2026-12-10-evidence/42.11-physics-p1.md)–[42.20](../2026-12-10-evidence/42.20-physics-p9.md)
   (P1–P9), [42.21](../../42.21-jelly-squish.md) (jelly and squish lab).
 - *Engine choice and reserves:* [21](../../21-stack.md).
 - *The ballistic lab:* its code, `tools/physics/ballistics.mjs`, and [42.18](../../42.18-physics-p7.md);

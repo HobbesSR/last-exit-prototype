@@ -81,7 +81,7 @@ holds, in its parent; the numbers in brackets are those children.
 | File | Holds |
 | --- | --- |
 | [41-roadmap.md](41-roadmap.md) | The order between efforts and the reason for each, with each one's tracker |
-| [42-performance-history.md](42-performance-history.md) | Current comparison points and retained measurements by topic (42.x); the archive route for superseded evidence |
+| [42-performance-history.md](42-performance-history.md) | Current comparison points and retained measurements by topic (42.x); the archive route for superseded evidence; the rules for keeping evidence provenance and the retained witness scripts |
 
 ### 5x — Map generation
 

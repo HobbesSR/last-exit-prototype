@@ -543,7 +543,7 @@ salvage remain separate follow-ups.
 The Physics Lab exports `last-exit-physics-lab-2` (#1391) with pinned map and
 content, ordered actions, retained match tick frames and private diagnostic
 samples. Import reruns the actions through the same driver and compares the
-frames exactly. `last-exit-physics-lab-1` exports ([42.20](42.20-physics-p9.md))
+frames exactly. `last-exit-physics-lab-1` exports (the retired [P9 record](archive/2026-12-10-evidence/42.20-physics-p9.md))
 require a checkout with the pre-#1391 Lab driver, such as `38cbd27e`, for exact
 reruns. These are local diagnostic formats. Production replay readers, schema
 and rules identity are separate.
