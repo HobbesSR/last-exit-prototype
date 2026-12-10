@@ -9,10 +9,11 @@ import { DATAGRAM_HEADER_BYTES, DATAGRAM_PAYLOAD_BYTES, MAX_FAST_FRAGMENTS } fro
 // The edge's contracts are written three times: in the Rust edge, in Node (and the browser client), and in
 // 24.5. The version handshake catches two sides on different versions, not two that disagree under one, and
 // the only check that runs both is the slow edge.browser.mjs (#1185). This reads the Rust source's constants
-// and 24.5 as text and holds every side to them, so a change to any side alone fails here.
+// and 24.5 (its child 24.5.1 for the datagram fragments) as text and holds every side to them, so a change to any
+// side alone fails here.
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-const FRAME_RS = read('rust/edge/src/frame.rs'), LIB_RS = read('rust/edge/src/lib.rs'), DOC = read('docs/24.5-transport.md');
+const FRAME_RS = read('rust/edge/src/frame.rs'), LIB_RS = read('rust/edge/src/lib.rs'), DOC = read('docs/24.5-transport.md'), STAGE_3 = read('docs/24.5.1-stage-3-contracts.md');
 
 /** The `const NAME: type = <integer literal>;` items of Rust source; other consts (expressions, durations) are left out. */
 function rustConstants(source) {
@@ -84,7 +85,7 @@ test("the edge's datagram fragments agree with Node's overflow limit and 24.5", 
   assert.equal(rust('HEADER'), DATAGRAM_HEADER_BYTES);
   assert.equal(rust('FRAGMENT_BYTES'), DATAGRAM_PAYLOAD_BYTES);
   assert.equal(rust('MAX_FRAGMENTS'), MAX_FAST_FRAGMENTS);
-  const stated = DOC.match(/at most ([\d,]+) bytes of the message, in at most (\d+) datagrams/);
+  const stated = STAGE_3.match(/at most ([\d,]+) bytes of the message, in at most (\d+) datagrams/);
   assert.ok(stated, "24.5 states the edge's fragment size and count");
   assert.deepEqual([Number(stated[1].replaceAll(',', '')), Number(stated[2])], [DATAGRAM_PAYLOAD_BYTES, MAX_FAST_FRAGMENTS]);
 });
