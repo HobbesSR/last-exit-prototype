@@ -160,8 +160,10 @@ belong in one place, linked by the guide and by the parts that need them.
   and the resulting diff. Documentation-only splits do not require simulation or
   benchmark runs; changes to executable checks require their focused validation.
 
-Split when a task boundary justifies it, after measuring what agents' reads of the
-file load (`npm run docs:reads`, from Claude Code transcripts; `-- --since <ISO date>`
-measures after a split, as #510 did for 53, 54, 22.6, 20.3 and 29). New topics can
+Split when a task boundary justifies it. Where Claude Code transcripts are
+available, `npm run docs:reads` measures what agents' reads of the file load and
+supports the case (`-- --since <ISO date>` measures after a split, as #510 did for
+53, 54, 22.6, 20.3 and 29); it cannot see other agents' sessions, so it is evidence,
+not a precondition. New topics can
 use children instead of filling another top-level range. The two-digit area system
 in [00](00-index.md) stays intact.
