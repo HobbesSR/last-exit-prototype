@@ -74,6 +74,23 @@ export const EDITS = [
   { asset: 'run-hedge', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
   { asset: 'run-ruin', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
   { asset: 'run-trim', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
+  { asset: 'roof', edit: 'move-eave', actions: ['select-by-id:eave', 'transform-translate:0,1'] },
+  { asset: 'roof-vent', edit: 'move-louvers', actions: ['select-by-id:louvers', 'transform-translate:0,1'] },
+  { asset: 'roof-sign', edit: 'move-stripe', actions: ['select-by-id:stripe', 'transform-translate:0,-1'] },
+  { asset: 'tree-canopy', edit: 'grow-mid', actions: ['select-by-id:mid', 'transform-scale:1.1'] },
+  { asset: 'mark-impact-crater', edit: 'grow-core', actions: ['select-by-id:core', 'transform-scale:1.2'] },
+  { asset: 'mark-patch-repair', edit: 'resave', actions: [] },
+  { asset: 'mark-pavement-crack', edit: 'resave', actions: [] },
+  { asset: 'mark-vegetation-patch', edit: 'resave', actions: [] },
+  { asset: 'mark-drain-stain', edit: 'resave', actions: [] },
+  { asset: 'mark-floor-stain', edit: 'resave', actions: [] },
+  { asset: 'mark-faded-panel', edit: 'resave', actions: [] },
+  { asset: 'mark-scorch-group', edit: 'resave', actions: [] },
+  { asset: 'decal-window', edit: 'resave', actions: [] },
+  { asset: 'decal-door-hut', edit: 'resave', actions: [] },
+  { asset: 'decal-door-depot', edit: 'resave', actions: [] },
+  { asset: 'decal-door-compound', edit: 'resave', actions: [] },
+  { asset: 'decal-door-plain', edit: 'resave', actions: [] },
 ];
 
 const version = execFileSync(inkscape, ['--version'], { encoding: 'utf8' }).trim().split('\n')[0];

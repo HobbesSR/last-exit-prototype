@@ -196,7 +196,7 @@ test('BuildingNeglectAppearance floorStain uses dx/dy relative to building origi
   const resolved = resolveBuildingAppearance(building, {}, { wear: true });
   assert.equal(resolved.floorMarks.length, 1);
   const mark = resolved.floorMarks[0];
-  assert.equal(mark.kind, 'ellipse');
+  assert.equal(mark.binding, 'mark.floor-stain');
   assert.equal(mark.layer, 'neglect-stain');
   assert.equal(mark.x, 400 + 50);
   assert.equal(mark.y, 600 + 60);
@@ -341,10 +341,8 @@ test('existing hut region strategy adopts commercial retail storefront appearanc
   // Verify damaged storefront resolves scorch group on roof and soot mark on floor
   const damagedSample = damaged[0];
   const resolvedDamaged = resolveBuildingAppearance({ id: 'dmg-1', x: 100, y: 100, w: 200, h: 160, appearance: damagedSample.template.appearance.building }, {}, { wear: true });
-  assert.ok(resolvedDamaged.roofMarks.some(m => m.layer === 'wear-scorch-halo'), 'damaged building resolves scorch halo on roof');
-  assert.ok(resolvedDamaged.roofMarks.some(m => m.layer === 'wear-scorch-core'), 'damaged building resolves scorch core on roof');
-  assert.ok(resolvedDamaged.roofMarks.some(m => m.layer === 'wear-scorch-streak'), 'damaged building resolves scorch blast streak on roof');
-  assert.ok(resolvedDamaged.floorMarks.some(m => m.layer === 'neglect-stain'), 'damaged building resolves soot stain on floor');
+  assert.ok(resolvedDamaged.roofMarks.some(m => m.binding === 'mark.scorch-group' && m.layer === 'wear-scorch-group'), 'damaged building resolves scorch mark on roof');
+  assert.ok(resolvedDamaged.floorMarks.some(m => m.binding === 'mark.floor-stain' && m.layer === 'neglect-stain'), 'damaged building resolves soot stain on floor');
 
   // Verify stamping and presentation resolution on a styled hut
   const sampleBrief = chainBrief({

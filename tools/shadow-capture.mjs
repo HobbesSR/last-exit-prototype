@@ -32,7 +32,8 @@ const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return
 const ref = option('ref', 'forgejo/main');
 const polygonReview = args.includes('--polygon-review');
 const runReview = args.includes('--run-review');
-if (polygonReview && runReview) throw new Error('Choose either --polygon-review or --run-review.');
+const roofReview = args.includes('--roof-review');
+if ([polygonReview, runReview, roofReview].filter(Boolean).length > 1) throw new Error('Choose at most one of --polygon-review, --run-review, or --roof-review.');
 const variants = option('variants', '').split(',').filter(Boolean);
 const outDir = path.resolve(option('out', 'test-results/shadow-capture'));
 const alphas = option('alphas', '').split(',').filter(Boolean).map(Number);
@@ -123,7 +124,40 @@ function scene() {
   wing('west', 760, 620, 160, 260, { e: [720, 780] });
   wing('east', 1160, 620, 160, 260, { w: [720, 780] });
   // A walled building whose declared roof leaves an 80-unit recess open on its south side.
+  const decals = [];
+  const roofAppearance = roofReview ? {
+    roofSign: { color: 'weatheredCoral', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 24, dy: 16, w: 120, h: 24 },
+    neglect: {
+      fadedPanel: { dx: 180, dy: 20, w: 72, h: 36 },
+      roofDrainStain: { dx: 24, dy: 70, w: 48, h: 28 },
+      scorchMark: { dx: 230, dy: 80, w: 54, h: 34 },
+      impactCrater: { dx: 40, dy: 105, w: 38, h: 28 },
+      vegetationEdge: { dx: 12, dy: 142, w: 52, h: 14, along: 'S' },
+      floorStain: { dx: 140, dy: 50, w: 54, h: 34 },
+    },
+  } : undefined;
   wing('depot', 900, 120, 320, 160, { s: [1020, 1100] });
+  if (roofAppearance) buildings[buildings.length - 1].appearance = roofAppearance;
+  if (roofReview) {
+    // Second building with no declared roof exercises fallback building roofs + wear/sign/decals alongside depot-roof.
+    wing('shop', 680, 120, 180, 140, { s: [740, 800] });
+    buildings[buildings.length - 1].appearance = {
+      roofSign: { color: 'mutedAmber', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 18, dy: 14, w: 100, h: 22 },
+      neglect: {
+        fadedPanel: { dx: 20, dy: 48, w: 60, h: 32 },
+        roofDrainStain: { dx: 112, dy: 22, w: 42, h: 24 },
+        scorchMark: { dx: 96, dy: 74, w: 46, h: 30 },
+        floorStain: { dx: 64, dy: 54, w: 48, h: 28 },
+      },
+    };
+    decals.push(
+      { theme: 'hut', marks: 'door', side: 'N', x: 690, y: 98, w: 48, h: 22 },
+      { theme: 'depot', marks: 'door', side: 'E', x: 860, y: 150, w: 22, h: 48 },
+      { theme: 'compound', marks: 'door', side: 'S', x: 1040, y: 280, w: 48, h: 22 },
+      { theme: 'plain', marks: 'window', side: 'W', x: 658, y: 150, w: 22, h: 48 },
+      { theme: 'plain', marks: 'door', side: 'S', x: 740, y: 260, w: 44, h: 22 },
+    );
+  }
   const cells = [];
   for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) if (!(y >= 2 && x >= 3 && x <= 4)) cells.push({ x, y });
   const roofs = [{ id: 'depot-roof', buildingId: 'depot', groupId: 'depot', bounds: { x: 900, y: 120, w: 320, h: 160 }, origin: { x: 900, y: 120 }, cellSize: 40, cells }];
@@ -164,8 +198,20 @@ function scene() {
       if (kind) obstacles.push({ id: `family-${runKind}`, kind, x: 300, y: y - 10, w: 400, h: 20 });
     }
   }
-  const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, chargers, gates, sensors,
-    appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }], outlines } });
+  const wear = roofReview ? [
+    { id: 'gw-patch', kind: 'patch-repair', bounds: { x: 160, y: 270, w: 44, h: 28 } },
+    { id: 'gw-crack', kind: 'pavement-crack', bounds: { x: 220, y: 270, w: 44, h: 28 } },
+    { id: 'gw-veg', kind: 'vegetation-patch', bounds: { x: 280, y: 274, w: 42, h: 20 } },
+    { id: 'gw-drain', kind: 'drain-stain', bounds: { x: 345, y: 270, w: 48, h: 30 } },
+    { id: 'gw-panel', kind: 'faded-panel', bounds: { x: 420, y: 270, w: 48, h: 28 } },
+  ] : undefined;
+  const scars = roofReview ? [
+    { id: 'gs-scorch', kind: 'scorch-group', bounds: { x: 490, y: 268, w: 52, h: 34 } },
+    { id: 'gs-crater', kind: 'impact-crater', bounds: { x: 560, y: 268, w: 46, h: 34 } },
+  ] : undefined;
+  const { map } = arena({ cols: 8, rows: 10, obstacles, buildings, roofs, ...(decals.length ? { decals } : {}), chargers, gates, sensors,
+    appearance: { surfaces: [{ bounds: { x: 0, y: 260, w: 760, h: 150 }, material: 'dirtySidewalk' }], outlines,
+      ...(wear ? { wear } : {}), ...(scars ? { scars } : {}) } });
   const players = polygonReview
     ? [{ id: 'self', name: 'Witness', role: 'contestant', x: 1040, y: 1000, heading: -1.57, status: 'active', hp: 100, maxHp: 100 }]
     : [
@@ -222,7 +268,16 @@ const RUN_VIEWS = [
   { id: 'run-families', camera: { x: 500, y: 1765, zoom: PLAY * 2 } },
   { id: 'run-unclaimed-ruin', camera: { x: 500, y: 380, zoom: PLAY * 2 } },
 ];
-const VIEWS = runReview ? RUN_VIEWS : polygonReview ? [
+const ROOF_VIEWS = [
+  { id: 'roof-covered', camera: { x: 950, y: 200, zoom: PLAY }, fog: true, player: { x: 1040, y: 1000 }, wear: true },
+  { id: 'roof-midfade', camera: { x: 950, y: 200, zoom: PLAY }, fog: true, player: { x: 960, y: 180 }, midFade: 'roof:depot', wear: true },
+  { id: 'roof-midfade-restyle', camera: { x: 950, y: 200, zoom: PLAY }, fog: true, player: { x: 960, y: 180 }, midFade: 'keep', restyle: true, wear: true },
+  { id: 'roof-revealed', camera: { x: 950, y: 200, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: true },
+  { id: 'roof-wear-off', camera: { x: 950, y: 200, zoom: PLAY }, fog: true, player: { x: 1040, y: 1000 }, wear: false },
+  { id: 'wear-on', camera: { x: 420, y: 240, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: true },
+  { id: 'wear-off', camera: { x: 420, y: 240, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: false },
+];
+const VIEWS = roofReview ? ROOF_VIEWS : runReview ? RUN_VIEWS : polygonReview ? [
   { id: 'materials-play', camera: { x: 460, y: 270, zoom: PLAY } },
   { id: 'materials-distant', camera: { x: 460, y: 270, zoom: 0.62 } },
   { id: 'floors-play', camera: { x: 1040, y: 700, zoom: PLAY } },
@@ -269,7 +324,7 @@ try {
       const { makeArenaScene } = await import('/arena-scene.js');
       if (alpha !== undefined) { const { THEMES } = await import('/palette.js'); for (const theme of Object.values(THEMES)) theme.groundShadowAlpha = alpha; }
       const { initCoreSight } = await import('/shared/sight-core.ts');
-      const f = window.capture = { ...data, palette: 'signature', fog: false, camera: { x: 0, y: 0, zoom: 1 }, scene: null };
+      const f = window.capture = { ...data, palette: 'signature', wear: true, fog: false, camera: { x: 0, y: 0, zoom: 1 }, scene: null };
       const self = () => f.state.players[0];
       f.game = new Phaser.Game({ type: Phaser.WEBGL, ...viewport, audio: { noAudio: true }, render: { preserveDrawingBuffer: true },
         scene: makeArenaScene({ sight: await initCoreSight(), map: () => f.map, state: () => f.state, self, playerId: () => 'self',
@@ -282,7 +337,17 @@ try {
     for (const palette of palettes) for (const view of VIEWS) {
       const roofs = await page.evaluate(async ({ palette, view }) => {
         const f = window.capture, s = f.scene;
-        if (f.palette !== palette) { f.palette = palette; s.setArtOptions({ palette, lighting: true, wear: true }); }
+        const targetPalette = view.restyle ? (palette === 'signature' ? 'prototype' : 'signature') : palette;
+        const targetWear = view.wear ?? true;
+        if (f.palette !== targetPalette || f.wear !== targetWear) {
+          f.palette = targetPalette; f.wear = targetWear;
+          s.setArtOptions({ palette: targetPalette, lighting: true, wear: targetWear });
+        }
+        if (view.player) {
+          f.state.players[0].x = view.player.x; f.state.players[0].y = view.player.y;
+          const body = f.state.bodies.find(b => b.id === 'body-self');
+          if (body) { body.x = view.player.x; body.y = view.player.y; }
+        }
         f.camera = view.camera; f.fog = !!view.fog;
         s.cutTo?.();
         // Roof fades ease on the frame's elapsed time, so step a clock rather than the real one (review 1477).
@@ -290,21 +355,35 @@ try {
         f.clock = Math.max(f.clock ?? 0, realNow());
         const step = delta => { f.clock += delta; performance.now = () => f.clock; try { s.update(600, delta); } finally { performance.now = realNow; } };
         const roofAlphas = () => [...s.tileCache.groups].filter(([id]) => id.startsWith('roof:')).map(([id, g]) => [id, g.alpha, g.visible]);
-        let prior = '';
-        for (let i = 0; i < 200; i++) {
-          step(50);
-          const now = JSON.stringify(roofAlphas());
-          if (i >= 10 && now === prior && roofAlphas().every(([, a]) => a === 0 || a === 1)) break;
-          prior = now;
+        if (view.midFade === 'keep') {
+          step(0);
+        } else if (typeof view.midFade === 'string') {
+          for (let i = 0; i < 60; i++) {
+            step(25);
+            const entry = roofAlphas().find(([id]) => id === view.midFade);
+            if (entry && entry[1] >= 0.3 && entry[1] <= 0.7) break;
+          }
+        } else {
+          let prior = '';
+          for (let i = 0; i < 200; i++) {
+            step(50);
+            const now = JSON.stringify(roofAlphas());
+            if (i >= 10 && now === prior && roofAlphas().every(([, a]) => a === 0 || a === 1)) break;
+            prior = now;
+          }
         }
         for (let guard = 0; guard < 60; guard++) {
-          step(16);
+          step(view.midFade ? 0 : 16);
           if ([...s.tileCache.tiles.values()].every(t => t.empty || t.resolution > 0)) break;
         }
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         return Object.fromEntries(roofAlphas().map(([id, alpha, visible]) => [id, { alpha, visible }]));
       }, { palette, view });
-      if (Object.values(roofs).some(r => r.alpha !== 0 && r.alpha !== 1)) throw new Error(`${view.id} ${palette} ${run.label}: roofs did not settle ${JSON.stringify(roofs)}`);
+      if (!view.midFade && Object.values(roofs).some(r => r.alpha !== 0 && r.alpha !== 1)) throw new Error(`${view.id} ${palette} ${run.label}: roofs did not settle ${JSON.stringify(roofs)}`);
+      if (view.midFade) {
+        const depot = roofs['roof:depot'];
+        if (!depot || !(depot.alpha > 0.1 && depot.alpha < 0.9)) throw new Error(`${view.id} ${palette} ${run.label}: roof:depot did not hold mid-fade ${JSON.stringify(roofs)}`);
+      }
       const file = `${view.id}-${palette}-${run.label}.png`;
       await page.screenshot({ path: path.join(outDir, file) });
       shots.push({ view: view.id, palette, run: run.label, file, roofs });
@@ -325,7 +404,7 @@ try {
   // One contact sheet per palette: a row per view, a column per run, each capture at half size.
   const columns = [...new Set(shots.map(s => s.run))];
   const sheet = await browser.newPage({ viewport: { width: columns.length * 600 + 140, height: 400 }, deviceScaleFactor: 1 });
-  if (!polygonReview) {
+  if (!polygonReview && !runReview && !roofReview) {
     for (const palette of palettes) for (const run of columns) {
       const srcPath = path.join(outDir, `pickups-low-lod-${palette}-${run}.png`);
       const dataUrl = `data:image/png;base64,${(await readFile(srcPath)).toString('base64')}`;
@@ -355,7 +434,7 @@ try {
 
 const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty,
   servedFromRef: [...before].filter(([, body]) => body !== null).map(([file]) => file), viewport: VIEWPORT, deviceScaleFactor: 1,
-  playZoom: PLAY, polygonReview, runReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
+  playZoom: PLAY, polygonReview, runReview, roofReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
   minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
 function runsForMeta() { return [...new Set(shots.map(s => s.run))].map(run => `minimap-${run}.png`); }
 await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));

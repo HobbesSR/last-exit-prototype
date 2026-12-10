@@ -6,7 +6,7 @@ import { mix, groundShadowAlpha } from './palette.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_PASSES } from './tile-cache.js';
 import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
-import { ART_BINDINGS, runAccent, runBinding } from './art-catalog.js';
+import { ART_BINDINGS, decalBinding, runAccent, runBinding } from './art-catalog.js';
 import { recordPoint } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { polygonExposure } from './polygon-exposure.js';
@@ -42,6 +42,57 @@ const rectSide = ['N', 'E', 'S', 'W'];
 function recordPolygon(record, points, skin, color, exposed, options) {
   const b = polygonBounds(points, skin, options);
   drawPolygon(record(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1), points, skin, color, exposed, options);
+}
+
+function recordMark(cache, art, mark, ink, group = null) {
+  const binding = ART_BINDINGS[mark.binding];
+  const entry = art.get(binding.asset);
+  const box = mark.box;
+  recordPoint(cache, entry, binding, { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+    { ...mark.context, ink }, box, null, { group, angle: mark.angle ?? 0 });
+}
+
+function recordMarks(cache, art, marks, ink, fallbackBounds, group = null) {
+  const ops = [];
+  for (const item of marks) {
+    if (item.binding) recordMark(cache, art, item, ink, group);
+    else ops.push(item);
+  }
+  if (ops.length) {
+    const g = group !== null
+      ? cache.record(fallbackBounds.x, fallbackBounds.y, fallbackBounds.x + fallbackBounds.w, fallbackBounds.y + fallbackBounds.h, group)
+      : cache.recordGround(fallbackBounds.x, fallbackBounds.y, fallbackBounds.x + fallbackBounds.w, fallbackBounds.y + fallbackBounds.h);
+    recordAppearanceOps(g, ops);
+  }
+}
+
+const edgeExposure = (border, start, len, reverse) => {
+  if (border.hasNeighbor || !border.exposed.length) return false;
+  if (border.exposed.length === 1 && border.exposed[0].start <= start + 1e-6 && border.exposed[0].end >= start + len - 1e-6) return true;
+  return reverse
+    ? border.exposed.slice().reverse().map(s => [(start + len - s.end) / len, (start + len - s.start) / len])
+    : border.exposed.map(s => [(s.start - start) / len, (s.end - start) / len]);
+};
+
+function roofCellsCover(roof, cellSet, x, y, w, h) {
+  const c0 = Math.floor((x - roof.origin.x + 1e-6) / roof.cellSize);
+  const c1 = Math.floor((x + w - roof.origin.x - 1e-6) / roof.cellSize);
+  const r0 = Math.floor((y - roof.origin.y + 1e-6) / roof.cellSize);
+  const r1 = Math.floor((y + h - roof.origin.y - 1e-6) / roof.cellSize);
+  for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) if (!cellSet.has(`${cx},${cy}`)) return false;
+  return true;
+}
+
+function declaredRoofVentPoint(roof) {
+  if (roof.bounds.w < 140 || roof.bounds.h < 120 || !roof.cells.length) return null;
+  const cellSet = new Set(roof.cells.map(c => `${c.x},${c.y}`));
+  const px = roof.bounds.x + 70, py = roof.bounds.y + 70;
+  if (roofCellsCover(roof, cellSet, px, py, 60, 40)) return { x: px + 30, y: py + 20 };
+  for (const c of roof.cells) {
+    const x = roof.origin.x + c.x * roof.cellSize + 10, y = roof.origin.y + c.y * roof.cellSize + 10;
+    if (roofCellsCover(roof, cellSet, x, y, 60, 40)) return { x: x + 30, y: y + 20 };
+  }
+  return null;
 }
 
 const reportedPieces = new WeakMap();
@@ -97,7 +148,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       const floor = boxOutline({ x: x + 18, y: y + 18, w: w - 36, h: h - 36 });
       recordPolygon(ground, floor, groundSkin(art, 'floor'), role => resolveArtRole(role, { ink, surface: { fill: resolved.floorFill } }));
     }
-    if (resolved.floorMarks.length) recordAppearanceOps(ground(x, y, x + w, y + h), resolved.floorMarks);
+    if (resolved.floorMarks.length) recordMarks(cache, art, resolved.floorMarks, ink, { x, y, w, h });
   }
   // Static ground-plane material, commercial markings, neglect, competition scars and static washes (29.4).
   const groundAppearance = resolveGroundAppearance(map.appearance, artOpts);
@@ -116,11 +167,19 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   }
   for (const item of groundAppearance) {
     if (item.layer === 'paving') continue;
+    if (item.mark) { recordMark(cache, art, item.mark, ink); continue; }
     const b = item.bounds;
     recordAppearanceOps(cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h), item.ops);
   }
   // Door and window markings lie on the ground too, reaching past the roof's overhang (56.2).
-  for (const d of map.decals || []) drawDecal(cache.recordGround(d.x - 2, d.y - 2, d.x + d.w + 2, d.y + d.h + 2), d);
+  for (const d of map.decals || []) {
+    const binding = decalBinding(d), entry = art.get(binding.asset);
+    const along = d.side === 'N' || d.side === 'S', length = along ? d.w : d.h, depth = along ? d.h : d.w;
+    const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+    const angle = d.side === 'S' ? 0 : d.side === 'N' ? Math.PI : d.side === 'E' ? -Math.PI / 2 : Math.PI / 2;
+    recordPoint(cache, entry, binding, { x: cx, y: cy }, { ink, theme: d.theme },
+      { x: cx - length / 2, y: cy - depth / 2, w: length, h: depth }, null, { angle });
+  }
   const roofMembers = roofGroups(map);
   // Authored runs replace their own collider art. Colliders still cast separately about their own centres.
   const runs = [], shadows = new Map(), runDrawn = new Set(), colliderRuns = new Map();
@@ -188,15 +247,37 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const box = bounds(shapeOf(o));
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
+  const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
   const crownPad = map.obstacles.reduce((pad, o) => o.kind === 'tree' && o.r ? Math.max(pad, o.r * 1.9 + 8) : pad, 8);
   cache.group('canopy', 'canopy', { x: -crownPad, y: -crownPad, w: map.width + crownPad * 2, h: map.height + crownPad * 2 }, priorGroups.get('canopy'));
   for (const o of map.obstacles) if (o.kind === 'tree' && o.r) {
     // The simulation still sees the original trunk circle. The wider crown is presentation only.
-    const radius = o.r * 1.9, crown = cache.record(o.x - radius - 8, o.y - radius - 8, o.x + radius + 8, o.y + radius + 8, 'canopy');
-    crown.fillStyle(ink.canopy[0], 0.5); crown.fillCircle(o.x + 3, o.y + 5, radius);
-    crown.fillStyle(ink.canopy[1], 0.42); crown.fillCircle(o.x - 3, o.y - 3, radius * 0.86);
-    crown.fillStyle(ink.canopy[2], 0.25); crown.fillEllipse(o.x - radius * 0.35, o.y - radius * 0.4, radius * 0.9, radius * 0.65);
+    const radius = o.r * 1.9;
+    recordPoint(cache, canopyEntry, canopyBinding, o, { ink },
+      { x: o.x - radius, y: o.y - radius, w: radius * 2, h: radius * 2 }, null, { group: 'canopy' });
   }
+  // Roofs on the overhead plane via the Polygon drawer (fill, eave, rim, ridges) and Point drawer (vents, signs, marks).
+  const roofEntry = art.get(ART_BINDINGS.roof.asset);
+  const roofBaseSkin = skinFor(art, ART_BINDINGS.roof);
+  const roofBaseParams = resolveParams(roofEntry, ART_BINDINGS.roof);
+  const roofSkins = new Map([[ROOF_OVERHANG, roofBaseSkin]]);
+  const roofSkin = overhang => {
+    if (!roofSkins.has(overhang)) {
+      roofSkins.set(overhang, polygonSkinWith(roofBaseSkin, {
+        ...roofBaseParams,
+        'eave.from': -overhang, 'eave.to': 0,
+        'eave-fill.from': -Math.max(0, overhang - 4), 'eave-fill.to': 0,
+        'rim.depth': -overhang,
+      }));
+    }
+    return roofSkins.get(overhang);
+  };
+  const ventBinding = ART_BINDINGS['roof.vent'], ventEntry = art.get(ventBinding.asset);
+  const ventParams = resolveParams(ventEntry, ventBinding);
+  const roofColorRole = resolved => role => resolveArtRole(role, {
+    ink,
+    surface: { fill: resolved.roofFill, eave: resolved.roofEave, rim: resolved.roofRim, ridge: resolved.roofRidge, vent: resolved.roofVent },
+  });
   // Buildings a declared roof covers; the frame's fade step skips them as well.
   const coveredBuildingIds = new Set(map.roofs?.map(r => r.buildingId).filter(Boolean));
   // Each declared roof's appearance, and whether it is its building's primary roof (the one carrying marks).
@@ -206,7 +287,22 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const left = roof.bounds.x - overhang, top = roof.bounds.y - overhang;
     const width = roof.bounds.w + overhang * 2, height = roof.bounds.h + overhang * 2;
     roofs.set(roof.id, cache.group(key, 'roof', { x: left, y: top, w: width, h: height }, priorGroups.get(key)));
-    drawDeclaredRoof(cache.record(left - 2, top - 2, left + width + 2, top + height + 2, key), roof, resolved, overhang, primary, map);
+    const recordRoof = (l, t, r, b) => cache.record(l, t, r, b, key);
+    const skin = roofSkin(overhang), role = roofColorRole(resolved);
+    for (const c of roof.cells) {
+      const cx0 = roof.origin.x + c.x * roof.cellSize, cy0 = roof.origin.y + c.y * roof.cellSize, cs = roof.cellSize;
+      const b = roofCellBorders(roof, c, map);
+      const exposed = [edgeExposure(b.n, cx0, cs, false), edgeExposure(b.e, cy0, cs, false), edgeExposure(b.s, cx0, cs, true), edgeExposure(b.w, cy0, cs, true)];
+      recordPolygon(recordRoof, boxOutline({ x: cx0, y: cy0, w: cs, h: cs }), skin, role, exposed);
+    }
+    if (primary && roof.cells.length) {
+      const ventAt = overhang > 0 ? declaredRoofVentPoint(roof) : null;
+      if (ventAt) {
+        recordPoint(cache, ventEntry, ventBinding, ventAt,
+          { ink, surface: { rim: resolved.roofRim, vent: resolved.roofVent } }, null, ventParams, { group: key });
+      }
+      if (resolved.roofMarks.length) recordMarks(cache, art, resolved.roofMarks, ink, { x: left, y: top, w: width, h: height }, key);
+    }
   }
   for (const building of map.buildings || []) {
     if (coveredBuildingIds.has(building.id)) continue;
@@ -215,13 +311,14 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     // The roof overhangs its walls, except along an edge it shares with another room of its group.
     const left = building.x - o.w, top = building.y - o.n, width = building.w + o.w + o.e, height = building.h + o.n + o.s;
     roofs.set(building.id, cache.group(key, 'roof', { x: left, y: top, w: width, h: height }, priorGroups.get(key)));
-    const roof = cache.record(left - 2, top - 2, left + width + 2, top + height + 2, key);
-    roof.fillStyle(resolved.roofEave); roof.fillRoundedRect(left + 2, top + 2, width - 4, height - 4, 5);
-    roof.lineStyle(4, resolved.roofRim); roof.strokeRoundedRect(left + 4, top + 4, width - 8, height - 8, 4);
-    roof.fillStyle(resolved.roofFill); roof.fillRect(left + 19, top + 14, width - 38, height - 28);
-    if (resolved.roofMarks.length) recordAppearanceOps(roof, resolved.roofMarks);
-    roof.lineStyle(2, resolved.roofRidge); for (let y = top + 24; y < top + height - 14; y += 24) roof.lineBetween(left + 19, y, left + width - 19, y);
-    roof.fillStyle(resolved.roofVent); roof.fillRect(building.x + 70, building.y + 70, 60, 40);
+    const recordRoof = (l, t, r, b) => cache.record(l, t, r, b, key);
+    const exposed = [o.n > 0, o.e > 0, o.s > 0, o.w > 0];
+    recordPolygon(recordRoof, boxOutline(building), roofSkin(ROOF_OVERHANG), roofColorRole(resolved), exposed);
+    if (building.w >= 140 && building.h >= 120) {
+      recordPoint(cache, ventEntry, ventBinding, { x: building.x + 100, y: building.y + 100 },
+        { ink, surface: { rim: resolved.roofRim, vent: resolved.roofVent } }, null, ventParams, { group: key });
+    }
+    if (resolved.roofMarks.length) recordMarks(cache, art, resolved.roofMarks, ink, { x: left, y: top, w: width, h: height }, key);
   }
   for (const gap of map.gaps) {
     g = cache.record(gap.x - 30, gap.y - 10, gap.x - 15, gap.y + 10);
@@ -292,8 +389,7 @@ function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers,
 
 /**
  * One declared roof cell's eave silhouette: the cell, the overhang along each exposed edge `b`
- * (`roofCellBorders`) and the corners two exposed edges meet at. The roof drawer fills it, and the
- * building's ground shadow is cast from it.
+ * (`roofCellBorders`) and the corners two exposed edges meet at. The building's ground shadow is cast from it.
  */
 function roofCellEave(roof, c, b, overhang) {
   const cx0 = roof.origin.x + c.x * roof.cellSize, cy0 = roof.origin.y + c.y * roof.cellSize;
@@ -314,77 +410,6 @@ function roofCellEave(roof, c, b, overhang) {
   if (corners.sw) rects.push({ x: cx0 - overhang, y: cy1, w: overhang, h: overhang });
   if (corners.se) rects.push({ x: cx1, y: cy1, w: overhang, h: overhang });
   return { rects, corners };
-}
-
-/** A declared roof (`map.roofs`): its cells, the overhang along exposed edges, rims, marks and ridges. */
-function drawDeclaredRoof(g, roof, resolved, overhang, primary, map) {
-  for (const c of roof.cells) {
-    const cx0 = roof.origin.x + c.x * roof.cellSize;
-    const cy0 = roof.origin.y + c.y * roof.cellSize;
-    const cx1 = cx0 + roof.cellSize;
-    const cy1 = cy0 + roof.cellSize;
-
-    const b = roofCellBorders(roof, c, map);
-    const eave = roofCellEave(roof, c, b, overhang);
-    const { nw: nwCorner, ne: neCorner, sw: swCorner, se: seCorner } = eave.corners;
-
-    g.fillStyle(resolved.roofEave);
-    for (const r of eave.rects) g.fillRect(r.x, r.y, r.w, r.h);
-
-    g.fillStyle(resolved.roofFill);
-    g.fillRect(cx0, cy0, roof.cellSize, roof.cellSize);
-    const inExt = Math.max(0, overhang - 4);
-    for (const seg of b.w.exposed) g.fillRect(cx0 - inExt, seg.start, inExt, seg.end - seg.start);
-    for (const seg of b.e.exposed) g.fillRect(cx1, seg.start, inExt, seg.end - seg.start);
-    for (const seg of b.n.exposed) g.fillRect(seg.start, cy0 - inExt, seg.end - seg.start, inExt);
-    for (const seg of b.s.exposed) g.fillRect(seg.start, cy1, seg.end - seg.start, inExt);
-    if (nwCorner) g.fillRect(cx0 - inExt, cy0 - inExt, inExt, inExt);
-    if (neCorner) g.fillRect(cx1, cy0 - inExt, inExt, inExt);
-    if (swCorner) g.fillRect(cx0 - inExt, cy1, inExt, inExt);
-    if (seCorner) g.fillRect(cx1, cy1, inExt, inExt);
-
-    g.lineStyle(4, resolved.roofRim);
-    for (const seg of b.w.exposed) {
-      const y0 = seg.start - (seg.start <= cy0 + 1 && nwCorner ? overhang : 0);
-      const y1 = seg.end + (seg.end >= cy1 - 1 && swCorner ? overhang : 0);
-      g.lineBetween(cx0 - overhang, y0, cx0 - overhang, y1);
-      if (seg.start > cy0 + 1) g.lineBetween(cx0 - overhang, seg.start, cx0, seg.start);
-      if (seg.end < cy1 - 1) g.lineBetween(cx0 - overhang, seg.end, cx0, seg.end);
-    }
-    for (const seg of b.e.exposed) {
-      const y0 = seg.start - (seg.start <= cy0 + 1 && neCorner ? overhang : 0);
-      const y1 = seg.end + (seg.end >= cy1 - 1 && seCorner ? overhang : 0);
-      g.lineBetween(cx1 + overhang, y0, cx1 + overhang, y1);
-      if (seg.start > cy0 + 1) g.lineBetween(cx1, seg.start, cx1 + overhang, seg.start);
-      if (seg.end < cy1 - 1) g.lineBetween(cx1, seg.end, cx1 + overhang, seg.end);
-    }
-    for (const seg of b.n.exposed) {
-      const x0 = seg.start - (seg.start <= cx0 + 1 && nwCorner ? overhang : 0);
-      const x1 = seg.end + (seg.end >= cx1 - 1 && neCorner ? overhang : 0);
-      g.lineBetween(x0, cy0 - overhang, x1, cy0 - overhang);
-      if (seg.start > cx0 + 1) g.lineBetween(seg.start, cy0 - overhang, seg.start, cy0);
-      if (seg.end < cx1 - 1) g.lineBetween(seg.end, cy0 - overhang, seg.end, cy0);
-    }
-    for (const seg of b.s.exposed) {
-      const x0 = seg.start - (seg.start <= cx0 + 1 && swCorner ? overhang : 0);
-      const x1 = seg.end + (seg.end >= cx1 - 1 && seCorner ? overhang : 0);
-      g.lineBetween(x0, cy1 + overhang, x1, cy1 + overhang);
-      if (seg.start > cx0 + 1) g.lineBetween(seg.start, cy1, seg.start, cy1 + overhang);
-      if (seg.end < cx1 - 1) g.lineBetween(seg.end, cy1, seg.end, cy1 + overhang);
-    }
-  }
-  if (resolved.roofMarks.length && primary) recordAppearanceOps(g, resolved.roofMarks);
-
-  g.lineStyle(2, resolved.roofRidge);
-  for (let ry = roof.bounds.y + 12; ry < roof.bounds.y + roof.bounds.h - 10; ry += 24) {
-    for (const c of roof.cells) {
-      const cy0 = roof.origin.y + c.y * roof.cellSize;
-      if (ry >= cy0 && ry < cy0 + roof.cellSize) {
-        const cx0 = roof.origin.x + c.x * roof.cellSize;
-        g.lineBetween(cx0 + 4, ry, cx0 + roof.cellSize - 4, ry);
-      }
-    }
-  }
 }
 
 /** One obstacle in `ink`, styled by its appearance when it or the map carries one. */
@@ -454,41 +479,4 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
   g.lineStyle(2, ink.crateLine, 0.3);
   for (let x = o.x + 13; x < o.x + o.w - 5; x += 16) g.lineBetween(x, o.y + 11, x, o.y + o.h - 7);
   drawFocalRim(g, o, resolved?.focalRim);
-}
-
-/** A door or window marking on the ground outside a building wall. */
-function drawDecal(g, d) {
-  // Drawn in the decal's own frame: `u` runs along its wall, `v` away from the building.
-  const along = d.side === 'N' || d.side === 'S', length = along ? d.w : d.h, depth = along ? d.h : d.w;
-  const at = (u, v) => d.side === 'S' ? { x: d.x + u, y: d.y + v } : d.side === 'N' ? { x: d.x + u, y: d.y + d.h - v }
-    : d.side === 'E' ? { x: d.x + v, y: d.y + u } : { x: d.x + d.w - v, y: d.y + u };
-  const quad = (u0, v0, u1, v1) => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
-  // A window lets light out onto the ground; it is fainter than a door's step in every theme.
-  if (d.marks === 'window') {
-    const tint = { hut: 0x9c8a62, depot: 0xc9d1d4, compound: 0x9a958a }[d.theme] ?? 0xb7bdb4;
-    g.fillStyle(tint, 0.22); g.fillPoints(quad(0, 0, length, depth), true);
-    g.fillStyle(tint, 0.2); g.fillPoints(quad(length * 0.15, 0, length * 0.85, depth * 0.7), true);
-    return;
-  }
-  if (d.theme === 'hut') {
-    // A worn dirt path, widening as it leaves the door.
-    g.fillStyle(0x6b5a44, 0.6); g.fillPoints([at(3, 0), at(length - 3, 0), at(length, depth), at(0, depth)], true);
-    g.fillStyle(0x87724f, 0.35); g.fillPoints([at(length * 0.3, 0), at(length * 0.7, 0), at(length * 0.75, depth - 3), at(length * 0.25, depth - 3)], true);
-  } else if (d.theme === 'depot') {
-    // Hazard stripes: dark bands slanting across a yellow ground, cut to the decal.
-    g.fillStyle(0xe6b357, 0.7); g.fillPoints(quad(0, 0, length, depth), true);
-    g.fillStyle(0x2b2a26, 0.75);
-    const slant = depth * 0.6, band = 6;
-    for (let u = -slant; u < length; u += band * 2) {
-      const clip = x => Math.max(0, Math.min(length, x));
-      g.fillPoints([at(clip(u), 0), at(clip(u + band), 0), at(clip(u + band + slant), depth), at(clip(u + slant), depth)], true);
-    }
-  } else if (d.theme === 'compound') {
-    // A stone step with a darker lip at its outer edge.
-    g.fillStyle(0x8d8a80, 0.85); g.fillPoints(quad(0, 0, length, depth), true);
-    g.fillStyle(0x4e4b45, 0.85); g.fillPoints(quad(0, depth - 3, length, depth), true);
-    g.fillStyle(0xbfbab0, 0.35); g.fillPoints(quad(2, 2, length - 2, 4), true);
-  } else {
-    g.fillStyle(0xa3a89e, 0.38); g.fillPoints(quad(0, 0, length, depth), true);
-  }
 }

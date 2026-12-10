@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-26 -19 52 38"
+   width="52"
+   height="38"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="mark-scorch-group.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <!-- Competition scorch scar mark (#1702): ash halo, soot cores, and directional blast streaks. -->
+  <rect
+     id="footprint"
+     x="-22"
+     y="-15"
+     width="44"
+     height="30"
+     fill="none" />
+  <ellipse
+     id="halo"
+     data-role="mark.scorch.ash"
+     cx="0"
+     cy="0"
+     rx="22"
+     ry="15"
+     fill="#433f44"
+     fill-opacity="0.5" />
+  <ellipse
+     id="core"
+     data-role="mark.scorch.soot"
+     cx="-2"
+     cy="1"
+     rx="13.5"
+     ry="8.5"
+     fill="#29333d"
+     fill-opacity="0.68" />
+  <ellipse
+     id="lobe"
+     data-role="mark.scorch.soot"
+     cx="10.5"
+     cy="-4.8"
+     rx="7.5"
+     ry="4.5"
+     fill="#29333d"
+     fill-opacity="0.52" />
+  <line
+     id="ember"
+     data-stroke-role="mark.scorch.ember"
+     x1="-16.5"
+     y1="-5"
+     x2="15"
+     y2="6.5"
+     stroke="#664f45"
+     stroke-width="3"
+     stroke-opacity="0.6" />
+  <line
+     id="char"
+     data-stroke-role="mark.scorch.soot"
+     x1="-12"
+     y1="7"
+     x2="13"
+     y2="-6"
+     stroke="#29333d"
+     stroke-width="2"
+     stroke-opacity="0.6" />
+</svg>

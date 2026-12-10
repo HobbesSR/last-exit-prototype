@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-26 -16 52 32" width="52" height="32">
+  <!-- Plain doorway threshold decal (#1702). -->
+  <rect id="footprint" x="-22" y="-12" width="44" height="24" fill="none"/>
+  <rect id="step" data-role="decal.door.plain" x="-22" y="-12" width="44" height="24" fill="#a3a89e" fill-opacity="0.38"/>
+</svg>

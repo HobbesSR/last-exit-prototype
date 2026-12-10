@@ -14,7 +14,10 @@ const { polygonSkinWith, resolveParams } = await import('../public/art-params.js
 const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
 const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
 const { TileCache } = await import('../public/tile-cache.js');
-const { ART_BINDINGS, runBinding } = await import('../public/art-catalog.js');
+const { ART_ASSETS, ART_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
+const { recordStatic } = await import('../public/static-drawing.js');
+const { themeColors } = await import('../public/palette.js');
+const { arena } = await import('./helpers/arena.js');
 const { compileAuthoredReference } = await import('../map/micro/authored-reference.ts');
 const { stampBuiltMap } = await import('../map/micro/adapter.ts');
 const { createGenerationContext } = await import('../shared/map/context.ts');
@@ -294,4 +297,91 @@ test('Run rails meet at a non-right-angle corner and claim an aligned rotated co
   const fills = cache.drawings.slice(0, 2).map(calls => calls[calls.indexOf('fillPoints') + 1][0]);
   assert.ok(Math.hypot(fills[0][1].x - fills[1][0].x, fills[0][1].y - fills[1][0].y) < 1e-6);
   assert.ok(Math.hypot(fills[0][2].x - fills[1][3].x, fills[0][2].y - fills[1][3].y) < 1e-6);
+});
+
+const fullCatalog = compileCatalog((_id, svg) => readFileSync(new URL(`../public${svg}`, import.meta.url), 'utf8'));
+
+test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders trims exposed edges only, primary roof gets vent and marks, no shadow cast', () => {
+  const skin = readPolygonSkin(asset('roof'));
+  assert.equal(skin.fill.role, 'roof.fill');
+  assert.deepEqual(skin.bands.map(b => b.id), ['eave', 'eave-fill', 'rim']);
+  assert.equal(skin.pattern.role, 'roof.ridge');
+  assert.equal(skin.pattern.phase, 16);
+
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const building = {
+    id: 'b-main', x: 100, y: 100, w: 160, h: 120,
+    appearance: {
+      roofPaint: 'storefrontTeal',
+      roofSign: { color: 'weatheredCoral', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 16, dy: 12, w: 80, h: 20 },
+      neglect: { impactCrater: { dx: 120, dy: 80, w: 32, h: 24 } },
+    },
+  };
+  const { map } = arena({
+    cols: 4, rows: 3,
+    buildings: [building],
+    roofs: [
+      { id: 'r-primary', buildingId: 'b-main', groupId: 'g1', bounds: { x: 100, y: 100, w: 160, h: 120 }, origin: { x: 100, y: 100 }, cellSize: 40,
+        cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 }] },
+      { id: 'r-annex', buildingId: 'b-main', groupId: 'g2', bounds: { x: 260, y: 100, w: 40, h: 40 }, origin: { x: 260, y: 100 }, cellSize: 40,
+        cells: [{ x: 0, y: 0 }] },
+      { id: 'r-awning', groupId: 'g3', bounds: { x: 400, y: 100, w: 40, h: 40 }, origin: { x: 400, y: 100 }, cellSize: 40, overhang: 0,
+        cells: [{ x: 0, y: 0 }] },
+    ],
+  });
+  const shadowsBefore = cache.shadows.length;
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: true, art: fullCatalog }, new Map(), () => {});
+  // Only the building footprint + floor erase sit in shadows; roofs themselves cast no ground shadow (A4).
+  assert.equal(cache.shadows.length - shadowsBefore, 2, 'only building footprint and floor erase in shadow cache');
+  assert.ok(cache.groups.has('roof:r-primary') && cache.groups.has('roof:r-annex') && cache.groups.has('roof:r-awning'));
+  // Primary roof draws 11 cells + 1 vent + 1 sign + 1 crater = 14 overhead drawings; annex draws 1 cell (no marks/vent); awning draws 1 cell.
+  const countInGroup = g => [...cache.overheadByCell.values()].reduce((s, m) => {
+    for (const id of m.get(g) || []) s.add(id);
+    return s;
+  }, new Set()).size;
+  assert.equal(countInGroup('roof:r-primary'), 14, 'primary roof carries its cells, vent, sign and crater');
+  assert.equal(countInGroup('roof:r-annex'), 1, 'non-primary roof carries no marks or vent');
+  assert.equal(countInGroup('roof:r-awning'), 1, 'overhang-0 awning skips eave and vent');
+  // At x = 260 (abutting seam between r-primary cell (3,0) and r-annex cell (0,0)), no rim stroke lies on x = 260 + 12 or x = 260 - 12.
+  const annexIds = [...cache.overheadByCell.values()].flatMap(m => m.get('roof:r-annex') || []);
+  const annexCalls = cache.overheadDrawings[annexIds[0]];
+  const strokes = annexCalls.filter((_, i) => i > 0 && annexCalls[i - 1] === 'strokePoints').map(([pts]) => pts);
+  assert.ok(!strokes.some(pts => pts.some(p => Math.abs(p.x - 248) < 1e-6)), 'no west overhang rim along abutting east/west seam');
+});
+
+test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, wear:false strips marks, decals orient by side', () => {
+  const { map } = arena({
+    cols: 4, rows: 3,
+    obstacles: [{ id: 'tree-1', kind: 'tree', x: 200, y: 200, r: 22 }],
+    decals: [
+      { theme: 'hut', marks: 'door', side: 'N', x: 100, y: 76, w: 44, h: 24 },
+      { theme: 'depot', marks: 'door', side: 'E', x: 200, y: 100, w: 24, h: 44 },
+      { theme: 'compound', marks: 'door', side: 'S', x: 300, y: 200, w: 44, h: 24 },
+      { theme: 'plain', marks: 'window', side: 'W', x: 76, y: 100, w: 24, h: 44 },
+    ],
+    appearance: {
+      wear: [
+        { id: 'w1', kind: 'patch-repair', bounds: { x: 400, y: 100, w: 30, h: 20 } },
+        { id: 'w2', kind: 'pavement-crack', bounds: { x: 440, y: 100, w: 30, h: 20 } },
+        { id: 'w3', kind: 'vegetation-patch', bounds: { x: 480, y: 100, w: 30, h: 15 } },
+        { id: 'w4', kind: 'drain-stain', bounds: { x: 520, y: 100, w: 36, h: 22 } },
+        { id: 'w5', kind: 'faded-panel', bounds: { x: 560, y: 100, w: 30, h: 20 } },
+      ],
+      scars: [
+        { id: 's1', kind: 'scorch-group', bounds: { x: 600, y: 100, w: 36, h: 24 } },
+        { id: 's2', kind: 'impact-crater', bounds: { x: 650, y: 100, w: 34, h: 26 } },
+      ],
+    },
+  });
+  const cacheOn = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const prior = new Map([['canopy', { visible: true, alpha: 0.4 }]]);
+  recordStatic(cacheOn, map, { ink: themeColors('signature'), palette: 'signature', lighting: true, wear: true, art: fullCatalog }, prior, () => {});
+  assert.equal(cacheOn.groups.get('canopy').alpha, 0.4, 'canopy preserves prior fade alpha');
+  assert.equal(cacheOn.shadows.length, 1, 'only trunk casts a ground shadow; canopy casts none');
+
+  const cacheOff = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordStatic(cacheOff, map, { ink: themeColors('signature'), palette: 'signature', lighting: true, wear: false, art: fullCatalog }, new Map(), () => {});
+  assert.equal(cacheOn.drawings.length - cacheOff.drawings.length, 7, 'wear:false omits all 7 cosmetic wear/scar mark drawings');
+  assert.equal(decalBinding({ marks: 'window', theme: 'depot' }).asset, 'decal-window');
+  assert.equal(decalBinding({ marks: 'door', theme: 'unknown' }).asset, 'decal-door-plain');
 });

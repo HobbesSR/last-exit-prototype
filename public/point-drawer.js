@@ -91,21 +91,45 @@ const unionBox = (a, b) => {
  * Record a static point into the tile cache: `entry` is a compiled catalog asset, `binding` its binding, `at`
  * the anchor in world units and `box` the footprint to fit (the art's own size about `at` when omitted).
  * `context` is what its roles resolve against (`ink`, `material`, `variant`). A ground pad goes on the ground
- * layer; a ground object also records its centred shadow (A4). Returns the record bound: art, shadow and strokes (A7).
+ * layer; an overhead group (`options.group`) records into that group; a ground object also records its centred
+ * shadow (A4). `options.angle` rotates the fitted art about `target`'s centre. Returns the record bound (A7).
  */
-export function recordPoint(cache, entry, binding, at, context, box = null, params = null) {
+export function recordPoint(cache, entry, binding, at, context, box = null, params = null, { group = null, angle = 0 } = {}) {
   // A footprint-fitted point is drawn at its binding's footprint size (the hybrid), else the SVG's.
   const art = footprintOf(entry.art);
   const F = params ? { w: params['footprint.width'] ?? art.w, h: params['footprint.height'] ?? art.h } : art;
   const target = box ?? { x: at.x - F.w / 2, y: at.y - F.h / 2, w: F.w, h: F.h };
-  const { items, bounds } = fitPoint(entry.art, target);
+  let { items, bounds } = fitPoint(entry.art, target);
+  if (angle) {
+    const cx = target.x + target.w / 2, cy = target.y + target.h / 2;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    items = items.map(item => ({
+      ...item,
+      map: p => {
+        const q = item.map(p), dx = q.x - cx, dy = q.y - cy;
+        return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+      },
+    }));
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const { shape, map } of items) {
+      const strokePad = shape.stroke ? shape.stroke.width / 2 : 0;
+      for (const s of shape.subpaths) for (const q of s.points) {
+        const p = map(q);
+        left = Math.min(left, p.x - strokePad); right = Math.max(right, p.x + strokePad);
+        top = Math.min(top, p.y - strokePad); bottom = Math.max(bottom, p.y + strokePad);
+      }
+    }
+    bounds = { x: left, y: top, w: right - left, h: bottom - top };
+  }
   const color = role => resolveArtRole(role, context);
   const pad = 1;
-  const g = binding.plane === 'ground'
-    ? cache.recordGround(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad)
-    : cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad);
+  const g = group !== null
+    ? cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad, group)
+    : binding.plane === 'ground'
+      ? cache.recordGround(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad)
+      : cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad);
   drawShapes(g, items, { color });
-  if (binding.plane !== 'ground-object' || !binding.shadow) return bounds;
+  if (group !== null || binding.plane !== 'ground-object' || !binding.shadow) return bounds;
   const c = { x: target.x + target.w / 2, y: target.y + target.h / 2 }, s = binding.shadow.scale;
   const shadow = scaleItems(shadowItems(entry.art, target), c, s);
   const shadowBounds = { x: c.x + s * (bounds.x - c.x), y: c.y + s * (bounds.y - c.y), w: bounds.w * s, h: bounds.h * s };

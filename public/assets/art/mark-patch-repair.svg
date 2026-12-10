@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -19 48 38" width="48" height="38">
+  <!-- Asphalt patch repair mark (#1702): dark fresh slate patch with tar perimeter seam. -->
+  <rect id="footprint" x="-20" y="-15" width="40" height="30" fill="none"/>
+  <rect id="patch" data-role="mark.patch.fill" data-stroke-role="mark.patch.seam" x="-20" y="-15" width="40" height="30" fill="#37414a" fill-opacity="0.88" stroke="#29333d" stroke-width="2" stroke-opacity="0.82"/>
+</svg>

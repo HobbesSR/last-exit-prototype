@@ -579,6 +579,174 @@
         "run-trim--thicker-gauge--inkscape.svg",
         "run-trim--thicker-gauge--plain.svg"
       ]
+    },
+    {
+      "asset": "roof",
+      "edit": "move-eave",
+      "actions": [
+        "select-by-id:eave",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "roof--move-eave--inkscape.svg",
+        "roof--move-eave--plain.svg"
+      ]
+    },
+    {
+      "asset": "roof-vent",
+      "edit": "move-louvers",
+      "actions": [
+        "select-by-id:louvers",
+        "transform-translate:0,1"
+      ],
+      "files": [
+        "roof-vent--move-louvers--inkscape.svg",
+        "roof-vent--move-louvers--plain.svg"
+      ]
+    },
+    {
+      "asset": "roof-sign",
+      "edit": "move-stripe",
+      "actions": [
+        "select-by-id:stripe",
+        "transform-translate:0,-1"
+      ],
+      "files": [
+        "roof-sign--move-stripe--inkscape.svg",
+        "roof-sign--move-stripe--plain.svg"
+      ]
+    },
+    {
+      "asset": "tree-canopy",
+      "edit": "grow-mid",
+      "actions": [
+        "select-by-id:mid",
+        "transform-scale:1.1"
+      ],
+      "files": [
+        "tree-canopy--grow-mid--inkscape.svg",
+        "tree-canopy--grow-mid--plain.svg"
+      ]
+    },
+    {
+      "asset": "mark-impact-crater",
+      "edit": "grow-core",
+      "actions": [
+        "select-by-id:core",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "mark-impact-crater--grow-core--inkscape.svg",
+        "mark-impact-crater--grow-core--plain.svg"
+      ]
+    },
+    {
+      "asset": "mark-patch-repair",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "mark-patch-repair--resave--inkscape.svg",
+        "mark-patch-repair--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "mark-pavement-crack",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "mark-pavement-crack--resave--inkscape.svg",
+        "mark-pavement-crack--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "mark-vegetation-patch",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "mark-vegetation-patch--resave--inkscape.svg",
+        "mark-vegetation-patch--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "mark-drain-stain",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "mark-drain-stain--resave--inkscape.svg",
+        "mark-drain-stain--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "mark-floor-stain",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "mark-floor-stain--resave--inkscape.svg",
+        "mark-floor-stain--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "mark-faded-panel",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "mark-faded-panel--resave--inkscape.svg",
+        "mark-faded-panel--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "mark-scorch-group",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "mark-scorch-group--resave--inkscape.svg",
+        "mark-scorch-group--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "decal-window",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "decal-window--resave--inkscape.svg",
+        "decal-window--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "decal-door-hut",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "decal-door-hut--resave--inkscape.svg",
+        "decal-door-hut--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "decal-door-depot",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "decal-door-depot--resave--inkscape.svg",
+        "decal-door-depot--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "decal-door-compound",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "decal-door-compound--resave--inkscape.svg",
+        "decal-door-compound--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "decal-door-plain",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "decal-door-plain--resave--inkscape.svg",
+        "decal-door-plain--resave--plain.svg"
+      ]
     }
   ]
 }

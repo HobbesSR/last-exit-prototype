@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-19 -12 38 24" width="38" height="24">
+  <!-- Vegetation encroachment tuft (#1702): base foliage cluster with shaded and sunlit lobes. -->
+  <rect id="footprint" x="-15" y="-8" width="30" height="16" fill="none"/>
+  <ellipse id="tuft-base" data-role="mark.veg.base" cx="0" cy="0" rx="15" ry="8" fill="#68735c" fill-opacity="0.78"/>
+  <ellipse id="tuft-shade" data-role="mark.veg.shade" cx="-3.3" cy="0.8" rx="9.3" ry="5.6" fill="#646d5f" fill-opacity="0.82"/>
+  <ellipse id="tuft-light" data-role="mark.veg.light" cx="3.8" cy="-1" rx="8.2" ry="5" fill="#718067" fill-opacity="0.85"/>
+</svg>

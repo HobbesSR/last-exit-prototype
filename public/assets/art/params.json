@@ -477,6 +477,165 @@
           "footprint.height": 24
         }
       }
+    },
+    "roof": {
+      "svg": "/assets/art/roof.svg",
+      "params": {
+        "polygon": {
+          "eave.from": -12,
+          "eave.to": 0,
+          "eave-fill.from": -8,
+          "eave-fill.to": 0,
+          "rim.depth": -12,
+          "rim.width": 4,
+          "pattern.width": 2,
+          "pattern.phase": 16
+        }
+      }
+    },
+    "roof-vent": {
+      "svg": "/assets/art/roof-vent.svg",
+      "params": {
+        "point": {
+          "footprint.width": 60,
+          "footprint.height": 40
+        }
+      }
+    },
+    "roof-sign": {
+      "svg": "/assets/art/roof-sign.svg",
+      "params": {
+        "point": {
+          "footprint.width": 120,
+          "footprint.height": 24
+        }
+      }
+    },
+    "tree-canopy": {
+      "svg": "/assets/art/tree-canopy.svg",
+      "params": {
+        "point": {
+          "footprint.width": 80,
+          "footprint.height": 80
+        }
+      }
+    },
+    "mark-impact-crater": {
+      "svg": "/assets/art/mark-impact-crater.svg",
+      "params": {
+        "point": {
+          "footprint.width": 40,
+          "footprint.height": 30
+        }
+      }
+    },
+    "mark-patch-repair": {
+      "svg": "/assets/art/mark-patch-repair.svg",
+      "params": {
+        "point": {
+          "footprint.width": 40,
+          "footprint.height": 30
+        }
+      }
+    },
+    "mark-pavement-crack": {
+      "svg": "/assets/art/mark-pavement-crack.svg",
+      "params": {
+        "point": {
+          "footprint.width": 30,
+          "footprint.height": 20
+        }
+      }
+    },
+    "mark-vegetation-patch": {
+      "svg": "/assets/art/mark-vegetation-patch.svg",
+      "params": {
+        "point": {
+          "footprint.width": 30,
+          "footprint.height": 16
+        }
+      }
+    },
+    "mark-drain-stain": {
+      "svg": "/assets/art/mark-drain-stain.svg",
+      "params": {
+        "point": {
+          "footprint.width": 44,
+          "footprint.height": 28
+        }
+      }
+    },
+    "mark-floor-stain": {
+      "svg": "/assets/art/mark-floor-stain.svg",
+      "params": {
+        "point": {
+          "footprint.width": 46,
+          "footprint.height": 28
+        }
+      }
+    },
+    "mark-faded-panel": {
+      "svg": "/assets/art/mark-faded-panel.svg",
+      "params": {
+        "point": {
+          "footprint.width": 40,
+          "footprint.height": 20
+        }
+      }
+    },
+    "mark-scorch-group": {
+      "svg": "/assets/art/mark-scorch-group.svg",
+      "params": {
+        "point": {
+          "footprint.width": 44,
+          "footprint.height": 30
+        }
+      }
+    },
+    "decal-window": {
+      "svg": "/assets/art/decal-window.svg",
+      "params": {
+        "point": {
+          "footprint.width": 44,
+          "footprint.height": 24
+        }
+      }
+    },
+    "decal-door-hut": {
+      "svg": "/assets/art/decal-door-hut.svg",
+      "params": {
+        "point": {
+          "footprint.width": 44,
+          "footprint.height": 24
+        }
+      }
+    },
+    "decal-door-depot": {
+      "svg": "/assets/art/decal-door-depot.svg",
+      "params": {
+        "point": {
+          "footprint.width": 44,
+          "footprint.height": 24
+        }
+      }
+    },
+    "decal-door-compound": {
+      "svg": "/assets/art/decal-door-compound.svg",
+      "params": {
+        "point": {
+          "footprint.width": 44,
+          "footprint.height": 24
+        }
+      }
+    },
+    "decal-door-plain": {
+      "svg": "/assets/art/decal-door-plain.svg",
+      "params": {
+        "point": {
+          "footprint.width": 44,
+          "footprint.height": 24
+        }
+      }
     }
   },
   "bindings": {
@@ -976,6 +1135,170 @@
       "overrides": {},
       "params": {
         "thickness": 2
+      }
+    },
+    "roof": {
+      "asset": "roof",
+      "drawer": "polygon",
+      "overrides": {
+        "pattern.repeat": 24,
+        "pattern.inset": 4
+      },
+      "params": {
+        "eave.from": -12,
+        "eave.to": 0,
+        "eave-fill.from": -8,
+        "eave-fill.to": 0,
+        "rim.depth": -12,
+        "rim.width": 4,
+        "pattern.width": 2,
+        "pattern.phase": 16,
+        "pattern.repeat": 24,
+        "pattern.inset": 4
+      }
+    },
+    "roof.vent": {
+      "asset": "roof-vent",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 60,
+        "footprint.height": 40
+      }
+    },
+    "roof.sign": {
+      "asset": "roof-sign",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 120,
+        "footprint.height": 24
+      }
+    },
+    "canopy": {
+      "asset": "tree-canopy",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 80,
+        "footprint.height": 80
+      }
+    },
+    "mark.impact-crater": {
+      "asset": "mark-impact-crater",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 40,
+        "footprint.height": 30
+      }
+    },
+    "mark.patch-repair": {
+      "asset": "mark-patch-repair",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 40,
+        "footprint.height": 30
+      }
+    },
+    "mark.pavement-crack": {
+      "asset": "mark-pavement-crack",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 30,
+        "footprint.height": 20
+      }
+    },
+    "mark.vegetation-patch": {
+      "asset": "mark-vegetation-patch",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 30,
+        "footprint.height": 16
+      }
+    },
+    "mark.drain-stain": {
+      "asset": "mark-drain-stain",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 44,
+        "footprint.height": 28
+      }
+    },
+    "mark.floor-stain": {
+      "asset": "mark-floor-stain",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 46,
+        "footprint.height": 28
+      }
+    },
+    "mark.faded-panel": {
+      "asset": "mark-faded-panel",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 40,
+        "footprint.height": 20
+      }
+    },
+    "mark.scorch-group": {
+      "asset": "mark-scorch-group",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 44,
+        "footprint.height": 30
+      }
+    },
+    "decal.window": {
+      "asset": "decal-window",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 44,
+        "footprint.height": 24
+      }
+    },
+    "decal.door.hut": {
+      "asset": "decal-door-hut",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 44,
+        "footprint.height": 24
+      }
+    },
+    "decal.door.depot": {
+      "asset": "decal-door-depot",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 44,
+        "footprint.height": 24
+      }
+    },
+    "decal.door.compound": {
+      "asset": "decal-door-compound",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 44,
+        "footprint.height": 24
+      }
+    },
+    "decal.door.plain": {
+      "asset": "decal-door-plain",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 44,
+        "footprint.height": 24
       }
     }
   }

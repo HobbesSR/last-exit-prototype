@@ -124,6 +124,18 @@ const EXPECT = {
   ...Object.fromEntries(['run-pipe', 'run-hedge', 'run-ruin', 'run-trim'].map(id => [
     id + '/thicker-gauge', (art, src) => assert.ok(near(readRunSkin(art).thickness, readRunSkin(src).thickness * 1.2, 0.01), 'the gauge scaled 1.2'),
   ])),
+  'roof/move-eave': (art, src) => movedBand(art, src, 'eave'),
+  'roof-vent/move-louvers': (art, src) => assert.ok(near(boundsOf(part(art, 'louvers')).y, boundsOf(part(src, 'louvers')).y + 1)),
+  'roof-sign/move-stripe': (art, src) => assert.ok(near(boundsOf(part(art, 'stripe')).y, boundsOf(part(src, 'stripe')).y - 1)),
+  'tree-canopy/grow-mid': (art, src) => assert.ok(near(boundsOf(part(art, 'mid')).w, boundsOf(part(src, 'mid')).w * 1.1, 0.25)),
+  'mark-impact-crater/grow-core': (art, src) => assert.ok(near(boundsOf(part(art, 'core')).w, boundsOf(part(src, 'core')).w * 1.2, 0.25)),
+  ...Object.fromEntries([
+    'mark-patch-repair', 'mark-pavement-crack', 'mark-vegetation-patch', 'mark-drain-stain',
+    'mark-floor-stain', 'mark-faded-panel', 'mark-scorch-group',
+    'decal-window', 'decal-door-hut', 'decal-door-depot', 'decal-door-compound', 'decal-door-plain',
+  ].map(id => [
+    `${id}/resave`, (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
+  ])),
 };
 
 for (const { asset, edit } of manifest.edits) for (const kind of ['inkscape', 'plain']) test(`${manifest.inkscape}: ${asset} after "${edit}", saved as ${kind} SVG`, () => {
