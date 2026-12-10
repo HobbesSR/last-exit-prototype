@@ -15,6 +15,7 @@ const QUERY_GROUP: Record<QueryGroup, number> = {
   void: 0x0080,
   gate: 0x0100,
   solidProp: 0x0200,
+  chainLink: 0x0400,
 };
 const KIND = { static: 0, actor: 1, prop: 2 } as const;
 const SHAPE = { circle: 0, box: 1, convex: 2 } as const;

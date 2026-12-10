@@ -183,6 +183,10 @@ fn throw(
     let aim = atan2(at[1] - pos[1], at[0] - pos[0]);
     let worth = if kind == ToolKind::ThrowingStar {
         d <= (tuning.speed * f64::from(tuning.life)).min(STAR_RANGE)
+            && !ctx
+                .view
+                .chain_link_contact(pos, at, projectile::PROJECTILE_RADIUS)
+                .is_finite()
             && !ally_in_line(ctx, id, enemy, pos, at)
     } else {
         grenade(ctx, id, enemy, at, aim, tuning, situation)
@@ -216,7 +220,7 @@ fn grenade(
     if distance(landing, at) > radius * BLAST_SHARE
         || ctx
             .view
-            .shot_contact(pos, landing, projectile::GRENADE_RADIUS)
+            .throwable_contact(pos, landing, projectile::GRENADE_RADIUS)
             .is_finite()
         || !ctx.line(landing, at)
     {

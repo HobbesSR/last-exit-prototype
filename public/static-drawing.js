@@ -10,7 +10,7 @@ import { ART_BINDINGS, decalBinding, runAccent, runBinding } from './art-catalog
 import { recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { polygonExposure } from './polygon-exposure.js';
-import { claimRunColliders, obstacleRun } from '../shared/run-geometry.ts';
+import { claimRunColliders, defaultRunTheme, obstacleRun } from '../shared/run-geometry.ts';
 import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
@@ -213,7 +213,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     if (runDrawn.has(o)) continue;
     const run = obstacleRun(o);
     if (run) {
-      const binding = runBinding(run.kind, o.appearance?.theme);
+      const binding = runBinding(run.kind, o.appearance?.theme ?? defaultRunTheme(o.kind, run.kind));
       colliderRuns.set(o, { ...run, binding });
       shadows.set(o, { scale: binding.shadow.scale, footprint: true });
       continue;

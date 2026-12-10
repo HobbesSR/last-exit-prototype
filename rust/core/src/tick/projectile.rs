@@ -1,4 +1,4 @@
-//! Resolve projectile travel against shot-blocking geometry and frozen actor paths (27.2 R6).
+//! Resolve projectile travel against geometry and frozen actor paths (27.2 R6).
 
 use crate::math::hypot;
 
@@ -11,7 +11,7 @@ use super::{
 };
 
 const CONTACT_CONTEST: u64 = 0x7072_6f6a_6563_7469;
-const PROJECTILE_RADIUS: f64 = 2.0;
+pub(super) const PROJECTILE_RADIUS: f64 = 2.0;
 pub(super) const GRENADE_RADIUS: f64 = 4.0;
 const GRENADE_DRAG: f64 = 0.90;
 
@@ -54,7 +54,7 @@ fn sweep_grenade<C, P>(
     let [vx, vy] = projectile.velocity;
     if vx != 0.0 || vy != 0.0 {
         let to = [from[0] + vx, from[1] + vy];
-        let wall = view.start.shot_contact(from, to, GRENADE_RADIUS);
+        let wall = view.start.throwable_contact(from, to, GRENADE_RADIUS);
         if wall.is_finite() {
             let t = wall.clamp(0.0, 1.0) * 0.99;
             projectile.position = [from[0] + vx * t, from[1] + vy * t];
@@ -141,7 +141,11 @@ fn sweep<C, P>(
         from[0] + projectile.velocity[0],
         from[1] + projectile.velocity[1],
     ];
-    let wall = view.start.shot_contact(from, to, PROJECTILE_RADIUS);
+    let wall = if projectile.tool == Some(ToolKind::ThrowingStar) {
+        view.start.throwable_contact(from, to, PROJECTILE_RADIUS)
+    } else {
+        view.start.shot_contact(from, to, PROJECTILE_RADIUS)
+    };
     let owner = match projectile.source {
         Entity::Actor(actor) => Some(actor),
         _ => None,

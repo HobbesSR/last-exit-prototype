@@ -1,4 +1,5 @@
 import { hypot } from '../../shared/math.ts';
+import { defaultRunTheme } from '../../shared/run-geometry.ts';
 import { rect } from '../../shared/shape.ts';
 import { LIMITS } from './limits.ts';
 import { isAppearanceName, type ColourName, type PieceName, type RunKind, type ThemeName, type WearName } from '../../shared/appearance-names.ts';
@@ -198,7 +199,10 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
   const half = run.thickness / 2;
   const gaps = run.gaps ?? [];
   const solid = (d: number) => !gaps.some(g => d >= g.at && d < g.at + g.span);
-  const appearance = obstacleAppearance(run.appearance);
+  const choice = appearanceChoice(run.appearance);
+  const defaultTheme = defaultRunTheme(run.kind, run.runKind);
+  if (defaultTheme !== undefined) choice.theme ??= defaultTheme;
+  const appearance = obstacleAppearance(choice);
   const parts: ElementPart[] = [];
   let maxX = 0, maxY = 0;
   const legs = straightLegs(run.points);
@@ -235,7 +239,7 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
     points: run.points.map((p): Vec2 => ({ x: p.x * cellSize, y: p.y * cellSize })),
     pieceLength: cellSize,
     ...(run.runKind !== undefined ? { runKind: run.runKind } : {}),
-    ...appearanceChoice(run.appearance),
+    ...choice,
     ...(gaps.length ? { gaps: gaps.map(g => ({ at: world(g.at), span: world(g.span) })) } : {}),
     ...(pieces.length ? { pieces } : {}),
   };

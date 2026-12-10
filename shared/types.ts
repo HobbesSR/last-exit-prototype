@@ -122,8 +122,8 @@ export type ToolKind = 'grappling-hook' | 'shield-projector' | 'stun-pulse' | 'd
 export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med';
 export type TrapKind = 'mine' | 'turret' | 'flame' | 'spider';
-/** `window`, `pipe` and `hedge` block bodies but not sight or shots (`seeThrough`, 29). */
-export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'tree' | 'hedge';
+/** See 29 for the sight, reach and collision rules of see-through obstacles. */
+export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'tree' | 'hedge' | 'chain-link';
 export type EffectKind = 'shock' | 'scan' | 'slash' | 'loot' | 'upgrade' | 'rail' | 'charge' | 'grapple' | 'stun-pulse' | 'dash' | 'explosion' | 'flash' | 'concussion';
 export type SlotIndex = number;
 

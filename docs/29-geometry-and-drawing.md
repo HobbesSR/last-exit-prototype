@@ -117,8 +117,10 @@ what produces sliding along walls and around corners. Final position is rounded 
 
 Sight is separate from collision and uses edges, not bodies. `edgesOf(shape)` turns any shape into
 closed segments; a circle becomes a `CIRCLE_SEGMENTS`-sided outline (16), which is fixed and shared
-because changing it changes which rays graze a tree. Windows are excluded from sight edges but not
-from collision, so a shot and a look pass a window while a body and a dropped item do not.
+because changing it changes which rays graze a tree. Windows, pipes, hedges and chain-link fences
+pass sight and gunfire. They block actor movement, physical bodies and hand reach. Chain-link also
+stops thrown tools, including grenades and throwing stars. A grenade stops at contact and keeps its
+fuse. Physical bodies use the standard collision material.
 Everything off the playable area — the outer arena perimeter and any interior mask hole (such as
 #1612's filled regions) — is a tall structure whose perimeter blocks sight like a wall (Corey,
 2026-12-06, #1606). `shared/sight.ts` indexes `voidEdges(map)` from `shared/playable-area.ts`

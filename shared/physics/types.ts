@@ -7,7 +7,7 @@ export type BodyShape =
   | { kind: 'box'; hx: number; hy: number }
   | { kind: 'convex'; vertices: Point[] };
 export type BodyKind = 'actor' | 'prop' | 'static';
-export type QueryGroup = 'seeThrough' | 'obstacle' | 'boundary' | 'void' | 'gate' | 'solidProp';
+export type QueryGroup = 'seeThrough' | 'chainLink' | 'obstacle' | 'boundary' | 'void' | 'gate' | 'solidProp';
 export type BodySpec = {
   id: string; kind: BodyKind; shape: BodyShape; x: number; y: number;
   collisionProfile?: 'loot';

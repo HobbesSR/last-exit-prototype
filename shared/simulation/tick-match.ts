@@ -293,11 +293,14 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   // The new tick numbers new items from the largest ID it holds (`Ids::from_state`).
   if (s.itemSerial !== undefined && s.itemSerial !== top + 1) refuse(`the next item ID ${s.itemSerial} is not one past the largest held, ${top}`);
 
-  const seeThroughObstacles = new Set(s.map.obstacles.filter(o => seeThrough(o.kind)).map(o => `obstacle:${o.id}`));
+  const seeThroughGroups = new Map<string, QueryGroup>();
+  for (const o of s.map.obstacles) if (seeThrough(o.kind)) {
+    seeThroughGroups.set(`obstacle:${o.id}`, o.kind === 'chain-link' ? 'chainLink' : 'seeThrough');
+  }
   const geometryGroup = (id: string): QueryGroup =>
     id.startsWith('boundary:') ? 'boundary'
       : id.startsWith('void:') ? 'void'
-        : seeThroughObstacles.has(id) ? 'seeThrough' : 'obstacle';
+        : seeThroughGroups.get(id) ?? 'obstacle';
 
   // --- Props, gates, geometry --------------------------------------------
   props.forEach(({ spec }, i) => bodies.push({

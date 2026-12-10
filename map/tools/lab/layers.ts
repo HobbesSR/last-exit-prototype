@@ -510,7 +510,7 @@ export function createLayers(state: LayerContext): Layer[] {
     traceLayer("openings", "Drill-down: openings", "marks", true, drawOpenings),
     traceLayer("graph", "Drill-down: design graph", "marks", false, drawDesignGraph),
     {
-      ...partLayer("walls", "Building walls", "building wall"),
+      ...partLayer("walls", "Building walls and fences", "building wall or chain-link fence"),
       inspect: (_, { built }) => {
         if (!built) return [];
         const own = state.parts?.regions.get(built.brief.id);

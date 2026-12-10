@@ -22,7 +22,7 @@ export const PART_FILL: Record<Part, string> = {
 };
 /** Every obstacle kind's part, so a new kind can't be drawn as nothing. */
 const OBSTACLE_PART: Record<ObstacleKind, Part> = {
-  building: "walls", "ruin-wall": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover", window: "windows", pipe: "pipes",
+  building: "walls", "ruin-wall": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover", "chain-link": "walls", window: "windows", pipe: "pipes",
 };
 
 /** The map's backdrop, also the outline drawn round marks. */

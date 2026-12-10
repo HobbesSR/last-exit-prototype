@@ -21,13 +21,12 @@
      inkscape:pageopacity="0.0"
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1" />
-  <!-- Run skin `depot` (#1698 pilot): tall chain-link, read from above by its razor wire. A top rail over a solid
-       backing, a razor-wire coil along the top, posts every three 40-unit segments, gate leaves swung open at a `gate`
+  <!-- Run skin `depot` (#1698 pilot): tall chain-link, read from above by its razor wire. A top rail and a razor-wire
+       coil, posts every three 40-unit segments, gate leaves swung open at a `gate`
        gap and torn strands at a `broken` piece. A cross-section: x along the run, y across it.
        The coil seen from straight above is a sine wave: each turn's upper half (lit, `material.light`) crosses the
        line one way and its lower half (`material.dark`) crosses back. Each half carries trapezoid blades on both
-       sides, lit as the half they sit on. A post's body lies under the wire and its cap (`#post-top`) over it.
-       The backing stays until the chain-link kind lets sight through (#1715). -->
+       sides, lit as the half they sit on. A post's body lies under the wire and its cap (`#post-top`) over it. -->
   <rect
      id="gauge"
      x="0"
@@ -35,17 +34,6 @@
      width="40"
      height="10"
      fill="none" />
-  <g
-     id="rail">
-    <rect
-       id="backing"
-       data-role="backing"
-       x="0"
-       y="-4"
-       width="40"
-       height="8"
-       fill="#20262b" />
-  </g>
   <g
      id="rail-over">
     <g

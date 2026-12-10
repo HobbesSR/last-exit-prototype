@@ -545,7 +545,7 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
   const cy = obstacle.r ? obstacle.y : obstacle.y + (obstacle.h || 0) / 2;
   const light = sampleSpatialLight(fields, cx, cy, art);
 
-  let baseFill = obstacle.kind === 'fence' ? ink.fence
+  let baseFill = obstacle.kind === 'fence' || obstacle.kind === 'chain-link' ? ink.fence
     : obstacle.kind === 'building' ? ink.wall
     : obstacle.kind === 'window' ? ink.glass
     : obstacle.kind === 'pipe' ? ink.pipe
