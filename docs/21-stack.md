@@ -26,5 +26,6 @@ production dependency initialized by the async physics factory (`behavior-physic
 Its contracts are in [29.1](29.1-physics-design.md) and
 [29.2](29.2-physics-state-networking.md), with remaining qualification/capacity work on
 epic #436. The P1 phase trace is archived as historical evidence
-([42.11](archive/2026-12-10-evidence/42.11-physics-p1.md)). P9's developer-only local
-playtest and measured integration checkpoint are in [42.20](42.20-physics-p9.md).
+([42.11](archive/2026-12-10-evidence/42.11-physics-p1.md)). The developer-only local
+physics lab is described in [29.2](29.2-physics-state-networking.md#developer-physics-lab); P9's measured
+integration checkpoint is retired history ([42.20](archive/2026-12-10-evidence/42.20-physics-p9.md)).

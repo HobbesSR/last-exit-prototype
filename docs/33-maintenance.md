@@ -36,7 +36,7 @@ implemented requirement, in the same change. Keep deferred work in
 by a design decision. Record meaningful engine or library substitutions in
 [21](21-stack.md) with license and rationale.
 
-## Ownership and retained evidence
+## Retained evidence
 
 The #380 ownership decision separates current contracts from dated observations:
 
@@ -53,43 +53,15 @@ The #380 ownership decision separates current contracts from dated observations:
 | Dated chain captures | [42.4](42.4-chain-checkpoint-history.md) |
 | Player, host and operator entry; developer labs; agent setup | [README](../README.md) and its audience guides, designed in [33.2](33.2-readme-design.md); [20.5](20.5-tools-and-next-boundaries.md); [34.1](34.1-worktree-setup-and-github.md) respectively |
 
-Retain historical evidence in the repository. Keep witness scripts at their
-existing paths; moving documentation does not authorize deleting or adapting them.
-A historical witness may require its recorded revision and input, rather than HEAD.
-Keep source pins, dates, workload/seed/shape/roster, machine/runtime/browser/viewport
-where known, dirty-source state, dependency pins, run order/count, aggregation,
-input hashes, raw locations and negative findings with each measurement. Explicitly
-mark missing provenance as unknown; do not borrow another record's machine details.
-A new rerun is new evidence, never a replacement for a missing historical artifact.
+The rules for keeping historical evidence with its provenance, and the retained
+witness-script table, are in [42](42-performance-history.md#ownership-and-retained-evidence). A measurement's
+home is [42](42-performance-history.md), as the placement table above says.
 
-Before moving a section that cites local raw artifacts, inspect those artifacts and
-retain substantiated durable data under `docs/reports/` with source paths, checksums
-and provenance. Keep original local files intact. If a required artifact or input pin
-cannot be established, leave the affected block in place and record the gap. A
-compact guide must not replace the evidence it links to. Keep safety-critical
-fixture rules in AGENTS even when complete provenance has one owner.
+<a id="ownership-and-retained-evidence"></a>
+Moved to [Ownership and retained evidence](42-performance-history.md#ownership-and-retained-evidence).
 
-### Runnable tools and historical witnesses
-
-| Class | Retained paths and source context |
-| --- | --- |
-| Maintained command/test surface | `tools/{micro-region,decompose-region,builder-fill}.mjs`; `map/tools/{cli,mcp,sweep,sweep-briefs}.mts` and dependencies; `tools/forgejo-usage.mjs` and `tools/doc-reads.mjs` are machine-local process tooling |
-| Maintained measurement tools | `map/tools/navigation-structure.ts`, `map/tools/library-comparison.mts`, `map/tools/edge-clearance.mts`; what they measure is in [51.10](51.10-measurement.md) |
-| Active navigation research/test dependencies | `tools/navigation/{clearance,graph,hierarchy,optimistic,witnesses}.mjs`; retain while tests import them |
-| Current corridor comparison | `tools/navigation/corridor-report.mjs`; [31.3](31.3-content-batches-and-recaptures.md#content-changes-one-bump-per-batch) defines when to rerun it and links the historical baseline |
-| Reproducible navigation reports | `tools/navigation/{report,continuation}.mjs`, `docs/reports/navigation-364.json`, `navigation-364-continuation.json`; source pins and limits in [42.1](42.1-navigation-experiment.md). `tools/navigation/portal-report.mjs` and `docs/reports/navigation-420.json`, in [42.5](42.5-portal-graph.md). `tools/navigation/mesh-report.mjs` and `docs/reports/navigation-422.json`, in [42.7](42.7-navigation-mesh.md) |
-| Fixture-reproduction witnesses | `tools/compound-siting-audit.mjs`, `compound-siting-solution-audit.mjs`; exact briefs and commands in the fixture README; full-map regeneration is a different workload |
-| Pinned migration witness | `map/tools/tests/library-v3-audit.mjs`, S3 source pin `3fe884f`, 224-case comparison; a HEAD assertion failure does not justify deletion |
-| Historical audit/timing harnesses | `tools/{boundary-portal-audit,depot-portal-audit,local-quarter-fill-audit,delegation-adoption-audit,compound-delegation-audit,compound-delegation-timing,hut-delegation-audit,hut-delegation-timing}.mjs`; source/input context in 42.3. `map/tools/placement-probe.mts` (#857; [42.39](42.39-reachability-lookahead.md)) and `map/tools/seam-pitch-probe.mts` (#761; [the report](reports/issue-761/README.md)) |
-| Historical audits with retired helpers | `tools/{empty-region-audit,park-route-audit}.mjs` import `tools/experiments/park-pocket-routes.mjs`. Use the checkout pinned in the [empty-region report](42.27-empty-region-fallback.md) or the applicable park method in [42.29](42.29-park-perturbable-routes.md#method), [42.30](42.30-park-hedge-fronts.md#method), [42.31](42.31-rubble-plant-live-cord.md#method) or [42.33](42.33-live-cord-rollout.md#method). `tools/hut-cord-audit.mjs` imports `tools/hut-cord-order.mjs` from the hut-yard-3 review at `faf7c19` onward. See the [hut report](reports/issue-647/README.md) for each run's checkout. Both helpers retired in #1393. |
-
-Hut witnesses load `3b54da0`, with `e6d0449` also used by timing. Compound
-preparation timing defaults to `4a7a5ba`; the recorded after run uses `0a8e3aa`
-and contemporaneous sibling modules. Compound adoption consumes the preserved
-`types-24` candidate report, not an equivalent rerun on an already-adopting HEAD.
-Timing harnesses may create temporary patched source files; they are not unit gates.
-Do not claim fresh-checkout reproducibility without verifying retained input
-locations and explicit input flags or a non-destructive setup recipe.
+<a id="runnable-tools-and-historical-witnesses"></a>
+Moved to [Runnable tools and historical witnesses](42-performance-history.md#runnable-tools-and-historical-witnesses).
 
 ## Rules for this documentation
 

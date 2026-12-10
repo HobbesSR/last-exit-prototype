@@ -67,7 +67,7 @@ World geometry is static convex shapes built from the map's obstacles and playab
 is a sensor. `segmentShapeDistance` (`shape-queries.ts`) supplies continuous distance from a closed segment to a filled
 shape, with analytic circles and polygon/rectangle containment and edge tests; the swept queries
 (`shared/simulation/swept.ts`: the hook tip and tether, shots and the lab's Cast ahead) use it through
-`firstContact`, and so does the navigation adapter in [42.1](42.1-navigation-experiment.md). The
+`firstContact`, and so does the navigation adapter in the retired [42.1](archive/2026-12-10-evidence/42.1-navigation-experiment.md). The
 engine's own contact does not. Shots and the hook query the map through `geometryContact`, which keeps
 static shapes and gate shapes in the static cell grid that movement's colliders, sight's edges and the gate index also
 use (`shared/buckets.ts`, 200-unit cells), and hands `firstContact` only those whose bounds meet

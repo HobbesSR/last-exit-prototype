@@ -16,11 +16,13 @@ and evidence behind active contracts. The
 indexes superseded stage, adapter and experiment measurements. It holds
 42.10, 42.12–42.17, 42.19, 42.22, 42.24, 42.26, 42.32, 42.38, 42.40,
 42.41 and 42.61–42.75. The
-[physics-selection archive](archive/2026-12-10-evidence/README.md) holds
-42.6, 42.9 and 42.11, the custom-solver comparison, the Rapier remediation
+[2026-12-10 evidence archive](archive/2026-12-10-evidence/README.md) holds
+42.6, 42.9 and 42.11 (the custom-solver comparison, the Rapier remediation
 and the first integration stage; the engine decision is in
-[21](21-stack.md) and [29.1](29.1-physics-design.md). Both archives'
-reports remain evidence of their stated checkpoints. The crowd slowdown, closed unreproduced, and older evidence without a child
+[21](21-stack.md) and [29.1](29.1-physics-design.md)), then 42.1, 42.20, 42.29, 42.30,
+42.49 and 42.51, each superseded as its README says. Both archives'
+reports remain evidence of their stated checkpoints. The evidence-keeping rules and the
+retained witness scripts are [below](#ownership-and-retained-evidence). The crowd slowdown, closed unreproduced, and older evidence without a child
 are below.
 
 ### Runtime and server cost
@@ -30,9 +32,7 @@ are below.
 | [42.2](42.2-runtime-performance.md) | Runtime, privacy, crowd, rendering and live-match measurements, with historical checkpoint routes |
 | [42.47](42.47-wire-encoding.md) | JSON versus dictionary binary and quantized binary on tuned 12x6/36x18 broadcast state (#1093): bytes, serialization CPU and limitations |
 | [42.48](42.48-input-timing.md) | Input spend policies under simulated latency, jitter and loss: arrival queue, tick-stamped jitter buffer, resimulation load (#1096); a model, not a live measurement |
-| [42.49](42.49-wire-codec-selection.md) | Codec backends on the players+bodies slice (#1130): descriptor codec D, msgpackr records, JSON and JSON+deflate in Node and Chrome; recommends D |
 | [42.50](42.50-lossy-deltas.md) | Acknowledged-baseline deltas under simulated loss (#1094), an offline model: splitting reliable and datagram layers meets every budget; all-datagram does not |
-| [42.51](42.51-protobuf-head-to-head.md) | Stock protobuf against D on 42.49's slice (#1130): viable in both tested mappings, and neither dominates D on bytes, CPU, allocation or malformed input |
 | [42.52](42.52-predictor-contacts.md) | Predictor-side contact qualification under candidate quantization (#1142): exact controls, rotated props, moving actors and stored generated geometry; poses, contact events and fallback cuts |
 | [42.54](42.54-field-typed-codec.md) | Field-typed D against stock protobuf on the relational slice (#1130): D wins the declared rule; protobuf's steady messages are 1.59–1.83× D's bytes |
 | [42.55](42.55-wire-adoption.md) | The descriptor codec live (#1131 stage 2): steady messages 15.8–16.7% of JSON's bytes; Node encode 0.78–1.14× and decode 0.69–0.77× of JSON's CPU |
@@ -58,7 +58,6 @@ are below.
 
 | Child | Load for |
 | --- | --- |
-| [42.1](42.1-navigation-experiment.md) | Safe local graph experiment (#364): continuous safe edges, sampled passage misses, negative result for the every-boundary-transition hierarchy |
 | [42.5](42.5-portal-graph.md) | Portal graph stage 1 (#420): swept promise confirmation, table and query costs, route stretch |
 | [42.7](42.7-navigation-mesh.md) | Free-space mesh as navigation's bottom level (#422): promise confirmation, build time and memory, route costs |
 | [42.8](42.8-bot-adoption.md) | Bots planning over free-space tiles under `content-3` (#424): stalls, escapes, tick cost, route quality |
@@ -69,7 +68,6 @@ are below.
 | Child | Load for |
 | --- | --- |
 | [42.18](42.18-physics-p7.md) | P7 (#447): lab-only thrown cube, height sweep, roof/window intervals, retained playback |
-| [42.20](42.20-physics-p9.md) | P9 (#449): staged integration gates, playtest tooling, measured envelopes, promotion limits |
 | [42.21](42.21-jelly-squish.md) | Lab-only native-spring jelly and compression signals (#455); gameplay decisions open |
 
 ### Generation, content and builders
@@ -91,8 +89,6 @@ are below.
 | [42.25](42.25-park-pocket.md) | One production park hedge pocket: detour, access, loot, structure, cost (#698) |
 | [42.27](42.27-empty-region-fallback.md) | Geometry-empty regions by reason and cover/park's single-piece fallback (#717) |
 | [42.28](42.28-builder-census.md) | Per-builder census: empty share, fill covered, margin and protected-route share, mechanism firing (#749) |
-| [42.29](42.29-park-perturbable-routes.md) | Park on a live cord witness instead of frozen routes, against the old builder (#750) |
-| [42.30](42.30-park-hedge-fronts.md) | Park hedges grown as fronts with the #649 helpers; adopted in types-62 (#760) |
 | [42.31](42.31-rubble-plant-live-cord.md) | Rubble and plant on a live cord witness, and the reassessment before further rollout (#759) |
 | [42.33](42.33-live-cord-rollout.md) | Cover, ruins, depot, hall and market on a live cord, batched commits, two more exact savings (#787) |
 | [42.34](42.34-edge-clearance.md) | What keeps unguaranteed region edges clear, per side class and builder (#836) |
@@ -137,6 +133,49 @@ raw outputs were not found during the 2026-10-20 #381 retention pass:
 Their recorded observations remain historical statements, not newly verified
 results. The checked-in #340 focused input fixtures remain available through
 [the fixture provenance](../tests/fixtures/README.md).
+
+## Ownership and retained evidence
+
+The #380 ownership table, which says where each current fact and each kind of evidence belongs, stays in
+[33](33-maintenance.md#retained-evidence).
+
+Retain historical evidence in the repository. Keep witness scripts at their
+existing paths; moving documentation does not authorize deleting or adapting them.
+A historical witness may require its recorded revision and input, rather than HEAD.
+Keep source pins, dates, workload/seed/shape/roster, machine/runtime/browser/viewport
+where known, dirty-source state, dependency pins, run order/count, aggregation,
+input hashes, raw locations and negative findings with each measurement. Explicitly
+mark missing provenance as unknown; do not borrow another record's machine details.
+A new rerun is new evidence, never a replacement for a missing historical artifact.
+
+Before moving a section that cites local raw artifacts, inspect those artifacts and
+retain substantiated durable data under `docs/reports/` with source paths, checksums
+and provenance. Keep original local files intact. If a required artifact or input pin
+cannot be established, leave the affected block in place and record the gap. A
+compact guide must not replace the evidence it links to. Keep safety-critical
+fixture rules in AGENTS even when complete provenance has one owner.
+
+### Runnable tools and historical witnesses
+
+| Class | Retained paths and source context |
+| --- | --- |
+| Maintained command/test surface | `tools/{micro-region,decompose-region,builder-fill}.mjs`; `map/tools/{cli,mcp,sweep,sweep-briefs}.mts` and dependencies; `tools/forgejo-usage.mjs` and `tools/doc-reads.mjs` are machine-local process tooling |
+| Maintained measurement tools | `map/tools/navigation-structure.ts`, `map/tools/library-comparison.mts`, `map/tools/edge-clearance.mts`; what they measure is in [51.10](51.10-measurement.md) |
+| Active navigation research/test dependencies | `tools/navigation/{clearance,graph,hierarchy,optimistic,witnesses}.mjs`; retain while tests import them |
+| Current corridor comparison | `tools/navigation/corridor-report.mjs`; [31.3](31.3-content-batches-and-recaptures.md#content-changes-one-bump-per-batch) defines when to rerun it and links the historical baseline |
+| Reproducible navigation reports | `tools/navigation/{report,continuation}.mjs`, `docs/reports/navigation-364.json`, `navigation-364-continuation.json`; source pins and limits in the retired [42.1](archive/2026-12-10-evidence/42.1-navigation-experiment.md). `tools/navigation/portal-report.mjs` and `docs/reports/navigation-420.json`, in [42.5](42.5-portal-graph.md). `tools/navigation/mesh-report.mjs` and `docs/reports/navigation-422.json`, in [42.7](42.7-navigation-mesh.md) |
+| Fixture-reproduction witnesses | `tools/compound-siting-audit.mjs`, `compound-siting-solution-audit.mjs`; exact briefs and commands in the fixture README; full-map regeneration is a different workload |
+| Pinned migration witness | `map/tools/tests/library-v3-audit.mjs`, S3 source pin `3fe884f`, 224-case comparison; a HEAD assertion failure does not justify deletion |
+| Historical audit/timing harnesses | `tools/{boundary-portal-audit,depot-portal-audit,local-quarter-fill-audit,delegation-adoption-audit,compound-delegation-audit,compound-delegation-timing,hut-delegation-audit,hut-delegation-timing}.mjs`; source/input context in 42.3. `map/tools/placement-probe.mts` (#857; [42.39](42.39-reachability-lookahead.md)) and `map/tools/seam-pitch-probe.mts` (#761; [the report](reports/issue-761/README.md)) |
+| Historical audits with retired helpers | `tools/{empty-region-audit,park-route-audit}.mjs` import `tools/experiments/park-pocket-routes.mjs`. Use the checkout pinned in the [empty-region report](42.27-empty-region-fallback.md) or the applicable park method in the retired [42.29](archive/2026-12-10-evidence/42.29-park-perturbable-routes.md#method), [42.30](archive/2026-12-10-evidence/42.30-park-hedge-fronts.md#method), [42.31](42.31-rubble-plant-live-cord.md#method) or [42.33](42.33-live-cord-rollout.md#method). `tools/hut-cord-audit.mjs` imports `tools/hut-cord-order.mjs` from the hut-yard-3 review at `faf7c19` onward. See the [hut report](reports/issue-647/README.md) for each run's checkout. Both helpers retired in #1393. |
+
+Hut witnesses load `3b54da0`, with `e6d0449` also used by timing. Compound
+preparation timing defaults to `4a7a5ba`; the recorded after run uses `0a8e3aa`
+and contemporaneous sibling modules. Compound adoption consumes the preserved
+`types-24` candidate report, not an equivalent rerun on an already-adopting HEAD.
+Timing harnesses may create temporary patched source files; they are not unit gates.
+Do not claim fresh-checkout reproducibility without verifying retained input
+locations and explicit input flags or a non-destructive setup recipe.
 
 ## Historical heading routes
 

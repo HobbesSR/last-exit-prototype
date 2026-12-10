@@ -41,10 +41,17 @@ default roster's gladiators keep their kits. It was built from the experimental 
 need and the lab's small scenes did not: ground capacity 65,536 (a 36x18 map has 8,608 items; a synthetic 72x36 measured in
 [42.22](archive/2026-11-27-pre-flip-evidence/42.22-tick-cost-attribution.md) has about 31,000. It was 16,384 while physics stopped at 36x18; no
 map that could start then reaches either) and `worldPhysics.dropReserve` 48, the dynamic-body
-slots that ordinary map items leave free so a player's drop can be admitted ([42.20](42.20-physics-p9.md)).
+slots that ordinary map items leave free so a player's drop can be admitted, since the game keeps the
+inventory of a drop it cannot admit. Items past the budget stay logical and pickable, as the overflow rule
+allows; the field defaults to 0, so no other content set changes (`tests/physics-drop-reserve.test.js`). P9
+added it when a 12x6 map's ground items filled the world's then 128 dynamic-body slots at tick 0 (the retired
+[42.20](archive/2026-12-10-evidence/42.20-physics-p9.md)).
 Tuning is as it was in the experimental
-profiles: the human feel review of 2026-10-28 ([42.20](42.20-physics-p9.md)) accepted it as it
-stands and deferred tuning, so nothing here was rebalanced for the switch.
+profiles. **Human feel review (2026-10-28, Corey):** after the physics lab review the feel was judged solid
+("All the physics feel good. Some mechanics need tuning I think, but the system feels solid") and accepted for
+the live game as it stands ("Everything could go into the live game as is with the current tuning ... Tuning is
+later."). The shipped values are therefore the experimental profiles' values, including the hook's 140-tick
+cooldown, and nothing here was rebalanced for the switch.
 
 `content-7` (#682, #865; the default until #1303) is `content-6` with gladiator bots planning trips across
 regions over the portal graph (`hunterPlanning: 'portals'`, 22.6). When its goal is in another region, a
@@ -190,7 +197,7 @@ drops, character footprints and the default planner's local repair (shipped sinc
 archives and the frozen fixture retain their recorded behavior. The bounds below were written as
 implementation assumptions for review and are the shipped values, accepted as they stand
 with tuning deferred.
-P9's local `/dev/physics` playtest ([42.20](42.20-physics-p9.md)) copies and pins
+The local `/dev/physics` lab ([29.2](29.2-physics-state-networking.md#developer-physics-lab)) copies and pins
 `content-6` at each reset. Its scenes stage characters, props, the hook, the
 squish shell and the jelly; they introduce no match rules. Ballistics (P7), the loot
 overhaul (L1/L2) and jelly/squish stay outside the default.
