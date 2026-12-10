@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { CLOSE_REASON } from '../server/protocol.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { host, until } from './helpers/room-hosts.js';
+import { host } from './helpers/room-hosts.js';
+import { until } from './helpers/until.js';
 
 // The room lifecycle (room.js) run on both hosts of it: every room in this thread, and each on its own
 // worker thread (#1089), through the same scenarios. Maps are the pregenerated arena, never generated here.

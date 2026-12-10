@@ -321,7 +321,8 @@ test('brief-inflight stamps child test processes so the watchdog logs and kills 
   const logs = [];
   const watchdog = startInflightWatchdog(inflightDir, {
     stallMs: 40,
-    fileTimeoutMs: 120,
+    // Well above a loaded runner's startup for the passing file (0.4 s seen in CI run 2969, #1728).
+    fileTimeoutMs: 2_000,
     pollMs: 20,
     killGraceMs: 50,
     log: message => { logs.push(message); },
@@ -345,7 +346,7 @@ test('brief-inflight stamps child test processes so the watchdog logs and kills 
           ...env,
           NODE_OPTIONS: nodeOptions,
           BRIEF_INFLIGHT_DIR: inflightDir,
-          BRIEF_FILE_TIMEOUT_MS: '120',
+          BRIEF_FILE_TIMEOUT_MS: '2000',
           BRIEF_SCRIPT: 'probe',
           FORCE_COLOR: '0',
           NO_COLOR: '1',

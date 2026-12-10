@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generatedMap } from './helpers/room-harness.js';
-import { host, until } from './helpers/room-hosts.js';
+import { host } from './helpers/room-hosts.js';
+import { until } from './helpers/until.js';
 import { profileFields } from '../server/http-api.js';
 import { profileResponse } from '../shared/protocol.ts';
 import { wireCodec } from '../shared/wire-schema.ts';

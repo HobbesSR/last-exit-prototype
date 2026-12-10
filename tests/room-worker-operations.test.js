@@ -6,14 +6,7 @@ import path from 'node:path';
 import { createRoomService } from '../server/room-service.js';
 import { createFileReplayStore } from '../server/replay-store.js';
 import { readServerMessage } from '../shared/wire-schema.ts';
-
-async function until(condition, description, timeoutMs = 5000) {
-  const deadline = Date.now() + timeoutMs;
-  while (!condition()) {
-    if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${description}`);
-    await new Promise(resolve => setTimeout(resolve, 10));
-  }
-}
+import { until } from './helpers/until.js';
 
 async function settled(promise, description) {
   let timer;

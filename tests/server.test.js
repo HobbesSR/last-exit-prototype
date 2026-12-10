@@ -8,6 +8,7 @@ import { WIRE_VERSION } from '../server/protocol.js';
 import { VERSION } from '../shared/simulation/rules.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { listen } from './helpers/listen.js';
+import { until } from './helpers/until.js';
 import { attachTestEdge, next, open, createRoom, readSocketMessage } from './helpers/arena-socket.js';
 import { createLayerDecoder } from '../shared/frame-layers.ts';
 import { generatedMap, reusedMap } from './helpers/room-harness.js';
@@ -33,10 +34,6 @@ const fastMap = reusedMap;
 test('abandoned live rooms keep a reconnect grace then stop simulation and finalize their replay', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-abandoned-'));
   const server = await createArenaServer({ replayDir: dir, generateMap: fastMap, roomThreads: false });
-  const until = async predicate => {
-    const deadline = Date.now() + 5000;
-    while (!await predicate()) { assert.ok(Date.now() < deadline, 'condition timed out'); await new Promise(r => setTimeout(r, 15)); }
-  };
   try {
     const base = await listen(server);
     await attachTestEdge(server);
@@ -45,11 +42,11 @@ test('abandoned live rooms keep a reconnect grace then stop simulation and final
     const welcome = next(ws, 'welcome'); ws.send(JSON.stringify({ type: 'join', room: created.id, ownerKey: created.ownerKey })); await welcome;
     const live = next(ws, 'state'); ws.send(JSON.stringify({ type: 'start' })); await live;
     const room = server.rooms.get(created.id), closed = new Promise(resolve => ws.once('close', resolve)); ws.close(); await closed;
-    await until(() => room.clients.size === 0 && room.emptySince);
+    await until(() => room.clients.size === 0 && room.emptySince, 'the room to empty');
     assert.equal(room.finished, false, 'reconnection grace preserves live match');
     room.emptySince = Date.now() - EMPTY_ROOM_GRACE_MS - 1;
-    await until(() => room.finished);
-    await until(async () => (await (await fetch(base + '/api/replays')).json()).some(r => r.id === room.id));
+    await until(() => room.finished, 'the room to finish');
+    await until(async () => (await (await fetch(base + '/api/replays')).json()).some(r => r.id === room.id), 'the replay to be listed');
     const replay = readArchive(await readFile(path.join(dir, room.id + '.json.gz')));
     assert.equal(replay.frames.at(-1).state.phase, 'finished');
     assert.ok(replay.frames.at(-1).commands.some(c => c.type === 'abandoned'));
