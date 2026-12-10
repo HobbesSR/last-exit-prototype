@@ -3531,7 +3531,7 @@
   "runs": [
     {
       "id": "lot-fence",
-      "kind": "ruin-wall",
+      "kind": "chain-link",
       "thickness": 0.25,
       "points": [
         {

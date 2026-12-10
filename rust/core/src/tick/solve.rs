@@ -383,6 +383,24 @@ impl Bodies {
             .unwrap_or(f64::INFINITY)
     }
 
+    /// Swept throwable contact, including chain-link but passing other see-through obstacles.
+    pub(super) fn throwable_contact(&self, from: Point, to: Point, radius: f64) -> f64 {
+        self.engine
+            .cast_disk(
+                from,
+                to,
+                radius,
+                physics::QUERY_THROWABLE_STATICS | physics::QUERY_GATE,
+            )
+            .unwrap_or(f64::INFINITY)
+    }
+
+    pub(super) fn chain_link_contact(&self, from: Point, to: Point, radius: f64) -> f64 {
+        self.engine
+            .cast_disk(from, to, radius, physics::QUERY_CHAIN_LINK)
+            .unwrap_or(f64::INFINITY)
+    }
+
     /// Whether a disk of `radius` at `at` is clear of static geometry (within `static_tolerance`), closed gates,
     /// and optionally solid props (never containers).
     pub(super) fn clear_disk(
@@ -451,7 +469,9 @@ impl Bodies {
                 || !self.engine.intersects_disk(
                     at,
                     radius - super::STATIC_TOLERANCE,
-                    physics::QUERY_OBSTACLE | physics::QUERY_SEE_THROUGH,
+                    physics::QUERY_OBSTACLE
+                        | physics::QUERY_SEE_THROUGH
+                        | physics::QUERY_CHAIN_LINK,
                 ))
             && (ignore_gates || !self.engine.intersects_disk(at, radius, physics::QUERY_GATE))
     }
@@ -478,7 +498,9 @@ impl Bodies {
                         a,
                         b,
                         radius - super::STATIC_TOLERANCE,
-                        physics::QUERY_OBSTACLE | physics::QUERY_SEE_THROUGH,
+                        physics::QUERY_OBSTACLE
+                            | physics::QUERY_SEE_THROUGH
+                            | physics::QUERY_CHAIN_LINK,
                     )
                     .is_none())
     }

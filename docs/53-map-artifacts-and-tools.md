@@ -51,6 +51,10 @@ Tile rasterisation cache identity is governed separately by client-only
 - **Colour fields.** These narrow from `string | number` to names in TypeScript. No generated data
   held a number, and the client still draws a legacy number it reads (29.4 "Appearance names").
 
+**Chain-link fences (#1715).** The authored depot lot uses the new `chain-link` obstacle kind.
+Live wire version 31 carries it in the JSON map payload. Chain snapshots already store element parts
+whole. Procedural builders emit the same content, so the chain versions and sweep stay fixed.
+
 **The Run drawer (#1701) keeps the existing versions.**
 - **Live wire.** `OutlineAppearance.runKind` in `map.appearance.outlines` is optional presentation metadata.
   A client that ignores the field, or reads an outline without it, draws the fence skin for the outline's

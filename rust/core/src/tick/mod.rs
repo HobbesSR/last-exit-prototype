@@ -113,6 +113,14 @@ impl View<'_> {
         self.bodies.contact(true, false, from, to, radius)
     }
 
+    pub(super) fn throwable_contact(&self, from: Point, to: Point, radius: f64) -> f64 {
+        self.bodies.throwable_contact(from, to, radius)
+    }
+
+    pub(super) fn chain_link_contact(&self, from: Point, to: Point, radius: f64) -> f64 {
+        self.bodies.chain_link_contact(from, to, radius)
+    }
+
     pub(super) fn clear_with_gates(&self, at: Point, radius: f64) -> bool {
         self.bodies.clear_disk(at, radius, false, 0.0)
     }

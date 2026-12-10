@@ -13,10 +13,10 @@ import { voidEdges } from './playable-area.ts';
 // its colliders separately, and both read where the gates are from `gate-index.ts`.
 
 /**
- * Whether sight and shots pass an obstacle of this kind while bodies and hands do not (29): a
- * window, a low pipe run or a hedge, which the game, being 2D, treats the same way (17.2.8 M34).
+ * Whether sight and gunfire pass an obstacle of this kind while it stops bodies and hands: a
+ * window, a low pipe run, a hedge or a chain-link fence (29).
  */
-export const seeThrough = (kind: string | undefined): boolean => kind === 'window' || kind === 'pipe' || kind === 'hedge';
+export const seeThrough = (kind: string | undefined): boolean => kind === 'window' || kind === 'pipe' || kind === 'hedge' || kind === 'chain-link';
 /** How far an eye sees, in world units. */
 export const VISION = 620;
 /** A visibility polygon vertex, which keeps the ray angle that produced it. */

@@ -139,7 +139,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     if (runDrawn.has(o)) continue;
     const run = obstacleRun(o);
     if (run) {
-      const binding = runBinding(run.kind, o.appearance?.theme);
+      const binding = runBinding(run.kind, o.appearance?.theme ?? (o.kind === 'chain-link' ? 'depot' : undefined));
       colliderRuns.set(o, { ...run, binding });
       shadows.set(o, { scale: binding.shadow.scale, footprint: true });
       continue;

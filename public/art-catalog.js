@@ -31,7 +31,7 @@ export const ART_ASSETS = Object.freeze({
   'ground-hazard': { svg: '/assets/art/ground-hazard.svg', roles: ['hazard.body', 'hazard.edge', 'hazard.stripe'], lod: { outer: 'hazard.edge', inner: 'hazard.body' } },
   'ground-void': { svg: '/assets/art/ground-void.svg', roles: ['theme.voidFill', 'theme.voidLine', 'theme.shadow', 'theme.voidRim', 'theme.outline', 'theme.voidEdge'], lod: { outer: 'theme.outline', inner: 'theme.voidFill' } },
   'fence-plain': { svg: '/assets/art/fence-plain.svg', roles: ['backing', 'material', 'material.edge', 'material.light'], lod: { outer: 'material.edge', inner: 'material' } },
-  'fence-depot': { svg: '/assets/art/fence-depot.svg', roles: ['backing', 'material', 'material.dark', 'material.light'], lod: { outer: 'material.light', inner: 'backing' } },
+  'fence-depot': { svg: '/assets/art/fence-depot.svg', roles: ['material', 'material.dark', 'material.light'], lod: { outer: 'material.light', inner: 'material.dark' } },
   'run-pipe': { svg: '/assets/art/run-pipe.svg', roles: ['surface', 'surface.accent'], lod: { outer: 'surface.accent', inner: 'surface' } },
   'run-hedge': { svg: '/assets/art/run-hedge.svg', roles: ['surface', 'surface.accent'], lod: { outer: 'surface.accent', inner: 'surface' } },
   'run-ruin': { svg: '/assets/art/run-ruin.svg', roles: ['surface', 'surface.accent'], lod: { outer: 'surface.accent', inner: 'surface' } },

@@ -198,7 +198,9 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
   const half = run.thickness / 2;
   const gaps = run.gaps ?? [];
   const solid = (d: number) => !gaps.some(g => d >= g.at && d < g.at + g.span);
-  const appearance = obstacleAppearance(run.appearance);
+  const choice = appearanceChoice(run.appearance);
+  if (run.kind === 'chain-link' && (run.runKind === undefined || run.runKind === 'fence')) choice.theme ??= 'depot';
+  const appearance = obstacleAppearance(choice);
   const parts: ElementPart[] = [];
   let maxX = 0, maxY = 0;
   const legs = straightLegs(run.points);
@@ -235,7 +237,7 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
     points: run.points.map((p): Vec2 => ({ x: p.x * cellSize, y: p.y * cellSize })),
     pieceLength: cellSize,
     ...(run.runKind !== undefined ? { runKind: run.runKind } : {}),
-    ...appearanceChoice(run.appearance),
+    ...choice,
     ...(gaps.length ? { gaps: gaps.map(g => ({ at: world(g.at), span: world(g.span) })) } : {}),
     ...(pieces.length ? { pieces } : {}),
   };

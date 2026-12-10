@@ -46,7 +46,7 @@ test('a room sends a container to the viewer in range, opens it for the viewer, 
     // The binary codec carries the owner exactly.
     const message = owner.rawMessages.filter(m => m.type === 'state').at(-1);
     assert.deepEqual(wireCodec().decode(wireCodec().encode(message)), message);
-    assert.equal(WIRE_VERSION, 30);
+    assert.equal(WIRE_VERSION, 31);
   } finally { await h.service.close(); }
 });
 

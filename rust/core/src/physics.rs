@@ -58,14 +58,18 @@ pub const QUERY_BOUNDARY: u32 = 0x0040;
 pub const QUERY_VOID: u32 = 0x0080;
 pub const QUERY_GATE: u32 = 0x0100;
 pub const QUERY_SOLID_PROP: u32 = 0x0200;
+pub const QUERY_CHAIN_LINK: u32 = 0x0400;
 pub const ALL_QUERY_GROUPS: u32 = QUERY_SEE_THROUGH
     | QUERY_OBSTACLE
     | QUERY_BOUNDARY
     | QUERY_VOID
     | QUERY_GATE
-    | QUERY_SOLID_PROP;
-pub const QUERY_ALL_STATICS: u32 = QUERY_SEE_THROUGH | QUERY_OBSTACLE | QUERY_BOUNDARY | QUERY_VOID;
+    | QUERY_SOLID_PROP
+    | QUERY_CHAIN_LINK;
+pub const QUERY_ALL_STATICS: u32 =
+    QUERY_SEE_THROUGH | QUERY_OBSTACLE | QUERY_BOUNDARY | QUERY_VOID | QUERY_CHAIN_LINK;
 pub const QUERY_SHOT_STATICS: u32 = QUERY_OBSTACLE | QUERY_BOUNDARY | QUERY_VOID;
+pub const QUERY_THROWABLE_STATICS: u32 = QUERY_SHOT_STATICS | QUERY_CHAIN_LINK;
 /// Shapes used by the tick body codec.
 pub const SHAPE_CIRCLE: u32 = 0;
 pub const SHAPE_BOX: u32 = 1;
@@ -1239,6 +1243,26 @@ mod tests {
             "expected f64 round-trip near {x}, {y}, got {:?}",
             &pose[..2]
         );
+    }
+
+    #[test]
+    fn chain_link_blocks_body_and_throwable_queries_but_passes_shots() {
+        let mut world = World::new();
+        let params = BodyParams {
+            kind: KIND_STATIC,
+            map_geometry: true,
+            pose: [100.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            material: [1.0, 0.0, 0.0],
+            damping: [None; 2],
+            groups: ((STATIC_GROUP | QUERY_CHAIN_LINK) << 16) | 0x000f,
+        };
+        world
+            .add_body(&params, SHAPE_BOX, 5.0, 20.0, &[], false)
+            .unwrap();
+        let cast = |mask| world.cast_disk([0.0, 0.0], [150.0, 0.0], 2.0, mask);
+        assert!(cast(QUERY_ALL_STATICS).is_some());
+        assert!(cast(QUERY_THROWABLE_STATICS).is_some());
+        assert!(cast(QUERY_SHOT_STATICS).is_none());
     }
 
     #[test]

@@ -116,6 +116,7 @@ test('a run skin reads gauge, rails, pattern tile, posts with spacing and named 
     assert.ok(ids.indexOf(item.node.id) > ids.indexOf(item.node.id.startsWith('blade-under') ? 'coil-under' : 'coil-over'), `${item.node.id} drawn with its half`);
   }
   assert.ok(ids.indexOf('blade-under-2b') < ids.indexOf('coil-over'), 'the shaded half and its blades lie under the lit half');
+  assert.deepEqual(depot.rail, [], 'the chain-link skin leaves the ground visible');
   assert.equal(plain.patternOver, null);
   assert.equal(plain.pattern, null); assert.equal(depot.pattern, null, 'no mesh band: the wire carries the look');
   // A post's cap is read apart from its body, to draw over the wire.
@@ -131,8 +132,8 @@ test('the depot lot: the run claims its six solid stretches and their thickness;
   const { claimed, thickness } = claimRunColliders(outline, map.obstacles);
   assert.equal(thickness, 10);
   assert.equal(claimed.size, 6);
-  assert.ok([...claimed].every(o => o.kind === 'ruin-wall'));
-  assert.ok(map.obstacles.filter(o => !claimed.has(o)).every(o => o.kind !== 'ruin-wall'), 'every fence collider is drawn by the run');
+  assert.ok([...claimed].every(o => o.kind === 'chain-link'));
+  assert.ok(map.obstacles.filter(o => !claimed.has(o)).every(o => o.kind !== 'chain-link'), 'every fence collider is drawn by the run');
 });
 
 /** Where each kind of call lands, in path distance along the run, from a recorded run. */

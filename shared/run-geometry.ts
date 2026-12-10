@@ -43,7 +43,7 @@ function rectangle(o: RunObstacle) {
 
 /** Fit standalone fences, pipes and hedges. Ruin walls keep the Polygon drawer unless an outline claims them. */
 export function obstacleRun(o: RunObstacle) {
-  const kind = o.kind;
+  const kind = o.kind === 'chain-link' ? 'fence' : o.kind;
   if (kind !== 'fence' && kind !== 'pipe' && kind !== 'hedge') return null;
   const box = rectangle(o);
   if (!box) return null;

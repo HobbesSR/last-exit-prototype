@@ -16,8 +16,8 @@ import { CONTESTANT_HP } from '../shared/simulation/rules.ts';
 // The loader half of the live adapter (27.2 "Live adapter (3d.1)"): a small real game, mapped into the new tick's setup.
 // One game serves the mapping assertions; the refusals each mutate it, so they share it too (it is only read from).
 
-async function game() {
-  const { map } = arena({ cols: 6, rows: 4, seed: 11,
+async function game(obstacles = []) {
+  const { map } = arena({ cols: 6, rows: 4, seed: 11, obstacles,
     gates: [{ id: 'd0', x: 400, y: 300, w: 26, h: 54, open: false, locked: true, kind: 'door' },
       { id: 'd1', x: 700, y: 300, w: 54, h: 26, open: true, locked: false, kind: 'door' }],
     hazards: [{ x: 900, y: 100, w: 120, h: 80 }],
@@ -80,6 +80,27 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     }
     assert.ok(setup.bodies.some(b => b.id.kind === 'actor' && b.body.damping[0] === null));
   } finally { disposePhysics(s); }
+});
+
+test('the live tick passes a shot through chain-link and stops thrown tools', async () => {
+  const s = await game([{ id: 'fence', kind: 'chain-link', x: 500, y: 80, w: 10, h: 100 }]);
+  let match;
+  try {
+    const { setup, ids } = matchSetup(s);
+    const source = { kind: 'actor', id: setup.state.actors[0].word };
+    for (const [id, tool] of [[1, undefined], [2, 'explosive-grenade'], [3, 'throwing-star']]) {
+      setup.state.projectiles.push({ id, projectile: { source, tool, position: [470, 120], velocity: [60, 0],
+        damage: 1, activeFrom: 0, expiresAt: 20 } });
+    }
+    match = new TickMatch(s, setup, ids);
+    match.step();
+    const [shot, grenade] = match.snapshot().state.projectiles;
+    assert.deepEqual(match.snapshot().state.projectiles.map(p => p.id), [1, 2]);
+    assert.deepEqual(shot.projectile.position, [530, 120]);
+    assert.ok(grenade.projectile.position[0] > 470 && grenade.projectile.position[0] < 500);
+    assert.deepEqual(grenade.projectile.velocity, [0, 0]);
+    assert.equal(grenade.projectile.expiresAt, 20);
+  } finally { match?.dispose(); disposePhysics(s); }
 });
 
 test('match duration and wall close follow the content and declared map size', async () => {

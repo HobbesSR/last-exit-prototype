@@ -8,6 +8,7 @@ import { diskPenetration } from '../shared/shape-queries.ts';
 import { gateShape } from '../shared/gate-index.ts';
 import { coreSight, initCoreSight } from '../shared/sight-core.ts';
 import { generatedMap } from './helpers/room-harness.js';
+import { arena } from './helpers/arena.js';
 
 // The core's collision queries are ports of `canOccupy` (shared/movement.ts) and `lineClear` and `reachClear`
 // (shared/sight.ts), which keep their JavaScript callers until #1234 moves them. So the two copies are held
@@ -17,6 +18,17 @@ import { generatedMap } from './helpers/room-harness.js';
 
 const sight = await initCoreSight();
 const RADII = [0, 12, 15, 16, 24];
+
+test('chain-link passes sight and shots while blocking reach and movement in TypeScript and WASM', () => {
+  const { map } = arena({ cols: 2, rows: 2, obstacles: [{ id: 'fence', kind: 'chain-link', x: 180, y: 100, w: 10, h: 180 }] });
+  const a = { x: 155, y: 192 }, b = { x: 215, y: 192 };
+  for (const rules of [{ canOccupy, lineClear, reachClear }, sight]) {
+    assert.equal(rules.lineClear(map, a, b), true);
+    assert.equal(rules.reachClear(map, a, b), false);
+    assert.equal(rules.canOccupy(map, 185, 192, 12), false);
+    assert.equal(rules.canOccupy(map, 185, 192, 2, false, true), true);
+  }
+});
 
 /** A fixed sequence in [0, 1), so a failure names a case that repeats. */
 function random(seed) {
