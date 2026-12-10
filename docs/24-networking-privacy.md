@@ -17,6 +17,16 @@ Dynamic-physics prediction and projection ([29.2](29.2-physics-state-networking.
 are implemented and required (#920, #975, #976). Movement prediction and reconciliation
 are implemented; exact reconciliation is not promised for hidden contacts.
 
+| Child | Load for |
+| --- | --- |
+| [24.1](24.1-wire-encoding-design.md) | The accepted wire-encoding direction, candidate precision and the adoption status of the descriptor codec D |
+| [24.2](24.2-lossy-transport-deltas.md) | The lossy-transport delta design: reliable slow layers, acknowledged-baseline datagrams for fast state |
+| [24.3](24.3-wire-data-model.md) | The engine data model proposals for the wire (the measured pre-relational inventory is archived) |
+| [24.4](24.4-relational-data-model.md) | Relational data strategy, keyed outward IDs, static geometry split and structured localized events |
+| [24.5](24.5-transport.md) | Transport: WebTransport from the Rust edge with the WebSocket fallback, the link and the stage contracts |
+| [24.6](24.6-dev-view-and-directed-presentation.md) | The dev view (`DEV_TOOLS`, pause, teleport, take over) and the directed presentation modes |
+| [24.7](24.7-input-timing-and-lag-compensation.md) | Tick-stamped input, the input buffer and its clock, latency measurement and lag compensation |
+
 ## Wire protocol and middleware boundary
 
 `shared/protocol.ts` is the single transport-free source of truth for the live wire protocol (#957), imported directly by the client's modules under `public/` and re-exported with server-only room/seed helpers by `server/protocol.js`. It owns `WIRE_VERSION`, WebSocket message names (`CLIENT_MESSAGE`, `SERVER_MESSAGE`), close codes and reasons (`CLOSE_CODE`, `CLOSE_REASON`), HTTP endpoint paths (`HTTP_ENDPOINT`), rate and buffer limits, TypeScript payload contracts, the inbound validator (`validateClientMessage`), and checked outbound builders and validators (`validateServerMessage`, `assertServerMessage`, and the server message and HTTP response builders). Every outbound WebSocket message in `server/` is constructed through those checked builders and validated at `send()` in `server/room-views.js`, and every HTTP JSON response in `server/http-api.js` is built through its checked HTTP response builder. Domain-specific sub-contracts remain with their owners and are referenced rather than duplicated: live projection allowlists in `shared/simulation/projection-contract.ts`, keyframe/delta layers in `shared/frame-layers.ts`, discovery deltas in `shared/discovery.ts`, content/presentation descriptors in `shared/presentation.ts`, replay headers/frames/marks in `shared/recording.ts`, and chain snapshot encoding (`CHAIN_WIRE_VERSION`) in `map/macro/src/chain/saving.ts`. A boundary test in `tests/server-boundaries.test.js` fails if `server/` or `public/` sends or dispatches on a wire message not named in `shared/protocol.ts` or constructs raw server/HTTP envelopes outside the checked builders.
@@ -46,7 +56,7 @@ infers an encoding from a failed decode.
   matchmaking request is answered with that `error` too. Older tools that omit `wireVersion` are not checked.
 - **Granting.** `binary` is the descriptor codec (`shared/wire-schema.ts`), whose schema version is
   `WIRE_VERSION`. `json` is a debug encoding of the same projection, granted only to a session the `DEV_TOOLS`
-  policy admits ([Dev view](#dev-view)); otherwise the join is refused with an `error`, never given binary
+  policy admits ([Dev view](24.6-dev-view-and-directed-presentation.md#dev-view)); otherwise the join is refused with an `error`, never given binary
   instead. The welcome's `stateEncoding` confirms what the connection will be sent.
 - **Reading.** The client (`public/room-connection.js`, `public/dev-view.js`) reads `state` only in the encoding
   its welcome confirmed, and closes with a notice on anything else, including bytes the codec refuses. A page
@@ -98,77 +108,17 @@ Validation is transport-free and session concerns sit behind a minimal session i
 
 ## Client authority
 
-Clients send bounded movement axes, aim, button state, monotonic sequence numbers and, on every input, the tick it is for (#1096, below). One-shot commands ride along only when sent: `reload`, `dropAmmo`, and `transit`, a station id of at most 64 characters naming a gladiator's transit destination (#692, 14). A destination is checked against the map when the tick spends it, so an unknown one is refused there. `target` nominates the interaction's target ([27.2](27.2-tick-architecture.md#rules) R8): `{ kind: 'extraction' }`, a gate by its `gateIdx`, a charger or transit station by its id, or a ground item by its outward id (#1164), which the receive boundary maps back through the match's key. The new tick validates only that target and never falls through to another, so a nomination that is malformed or names nothing on the map allows no interaction at all, neither the default target nor a rail destination, while movement and combat stand. It reaches the core as `unresolved`, which rejects a pressed interact with it, so the rejection is in that tick's events ([27.2](27.2-tick-architecture.md#core-changes-before-the-switch-3d4a)). An item's id must lie in the wire's id domain. The old tick ignores a valid target, and no client sends one yet. They cannot set health, world positions, inventory, or match outcomes. The server expires stale input and checks interaction range, cooldowns, collision, and extraction availability. Local movement is predicted with the same collision code and reconciled from authoritative snapshots. Input is buffered per player and a tick spends at most one. That is what makes reconciliation exact, and it replaced coalescing rather than refining it: clients send on their own interval, so two messages can land between two ticks and none between the next two, and a merge applied one movement step where the client had already predicted two while a late packet applied the previous step twice. Both directions diverged, on a large fraction of ticks, and reached the player as a correction indistinguishable from a real one. Latching went with it — a one-shot press needed rescuing only because a merge could erase it, and nothing is merged now.
+Clients send bounded movement axes, aim, button state, monotonic sequence numbers and, on every input, the tick it is for (#1096, [below](24.7-input-timing-and-lag-compensation.md#tick-stamped-input)). One-shot commands ride along only when sent: `reload`, `dropAmmo`, and `transit`, a station id of at most 64 characters naming a gladiator's transit destination (#692, 14). A destination is checked against the map when the tick spends it, so an unknown one is refused there. `target` nominates the interaction's target ([27.2](27.2-tick-architecture.md#rules) R8): `{ kind: 'extraction' }`, a gate by its `gateIdx`, a charger or transit station by its id, or a ground item by its outward id (#1164), which the receive boundary maps back through the match's key. The new tick validates only that target and never falls through to another, so a nomination that is malformed or names nothing on the map allows no interaction at all, neither the default target nor a rail destination, while movement and combat stand. It reaches the core as `unresolved`, which rejects a pressed interact with it, so the rejection is in that tick's events ([27.2](27.2-tick-architecture.md#core-changes-before-the-switch-3d4a)). An item's id must lie in the wire's id domain. The old tick ignores a valid target, and no client sends one yet. They cannot set health, world positions, inventory, or match outcomes. The server expires stale input and checks interaction range, cooldowns, collision, and extraction availability. Local movement is predicted with the same collision code and reconciled from authoritative snapshots. Input is buffered per player and a tick spends at most one. That is what makes reconciliation exact, and it replaced coalescing rather than refining it: clients send on their own interval, so two messages can land between two ticks and none between the next two, and a merge applied one movement step where the client had already predicted two while a late packet applied the previous step twice. Both directions diverged, on a large fraction of ticks, and reached the player as a correction indistinguishable from a real one. Latching went with it — a one-shot press needed rescuing only because a merge could erase it, and nothing is merged now.
 
 A client may also send `{ type: 'diagnostic', kind, tick, startTick?, count?, worstMs? }` to flag a performance problem for the replay (26). It is metadata beside inputs, handled before the `input` branch, and is never queued, recorded as a command or read by the simulation. `kind` must be `frame-drop`, `packet-gap` or `manual`; numbers are rounded and clamped, and anything else is ignored. `tick` is the tick the client was drawing, which lags the server by its receive buffer and round trip, so the server holds it within `MAX_DIAGNOSTIC_LAG_TICKS` (150) before the tick it arrived at, never after, and records the reported tick and the arrival tick as well. A session may send one per `MIN_DIAGNOSTIC_INTERVAL_MS` (250) and `MAX_DIAGNOSTICS_PER_SESSION` (64) per match; spectators' reports are ignored. The client sends episodes, not samples: a run of frames over 50 ms or packet gaps over 150 ms is one report with its first and last tick, count and worst value (`public/diagnostics.js`). A visibility change ends the open episodes and forgets the previous frame and packet times, because frames stop while a tab is hidden and the first one back would otherwise measure the whole absence; nothing is reported for the time away. The `B` key and the flag button send a `manual` report.
 
 Two sequence numbers are kept, and the split is the point. One records what was *accepted*, guarding ordering and duplicates on arrival; `lastSeq`, the one transmitted, records what a tick has *spent*. Acknowledging on arrival would tell a client an input was applied while it is still waiting in the buffer.
 
-### Tick-stamped input
+### Tick-stamped input and lag compensation
 
-Protocol validation sanitizes input once. The match and waiting area admit that sanitized value directly into their
-buffers. In-process callers can pass raw input through the same sanitizer. `unresolved` is an internal marker for
-a pressed malformed nomination. A client-supplied marker follows the same rules as any malformed nomination.
-A drag from an inventory slot into the world sends `drop: true` with the source `slot`. The boundary records that
-as a drop of the named slot and preserves the selection. Drop without a slot acts on the current selection.
+<a id="tick-stamped-input"></a><a id="lag-compensation"></a>
 
-Every input names the tick it is for (#1096; Corey's decisions in [17.4](17.4-live-service.md) #16). The server buffers it and spends it on that tick and no other (`shared/simulation/input.ts`), so when an input takes effect is the client's choice, not the network's. Before stamps, inputs queued in arrival order and a send rate equal to the tick rate never drained the backlog a retransmission stall left: on a lossy socket the queue held 140 to 180 ms more input than the network needed (42.48). The wire refuses an input without a stamp; in-process callers (tests, tools) may still omit one, and a tick then spends those in arrival order.
-
-- **Late input is discarded, never rewound.** A stamp for a tick that has already run is dropped. Nothing is resimulated for movement; only hits are judged in the past ([Lag compensation](#lag-compensation)). Delayed sealing with resimulation (#1096's option 2) is not built; it is revisited only if discarded inputs prove noticeable in play.
-- **The lead is bounded by measured latency.** A stamp may lead the next tick by at most `inputLeadFrom(rtt)` ticks: 4 plus three times the round trip the server measured below, at most 28 (1.4 s) and that much before the first measurement. A lead buys a client nothing but its own delay, so the bound limits the buffer; a claimed past is never honoured at all, so faking lag gains nothing here.
-- **One input per tick, in sequence order.** Stamps advance one tick per input. A newer input stamped for a tick already buffered supersedes it and everything buffered after it, which is how a client clock that steps back is absorbed.
-- **The client steers by margin.** Each frame reports to its own player `inputMargin`: how many ticks before its tick the worst input since the last tick arrived, negative when late. The client's input clock (`shared/input-clock.ts`) stamps from an estimate of the server's tick (its least-delayed recent frame plus the measured round trip) and then sends slightly faster (×0.9 period) while a recent input was late or below the target margin, slightly slower (×1.05) while a full window of 20 arrived above it, otherwise at the tick rate. It jumps forward when its stamps would surely be late and steps back only when further ahead than any server buffers, which is a new clock (a new map). The target margin is 1 tick by default (Corey, #1096) and is a tuning value, not a rule.
-- **Prediction reconciles by tick.** A frame for tick T has spent or discarded everything stamped T or earlier; the client replays the rest from the frame's tick, and a tick no input was stamped for replays as the server spends it ([29.2](29.2-physics-state-networking.md#prediction-and-reconciliation)).
-
-An empty tick repeats the last spent input's movement and aim for a short while (10 ticks) — one late packet is far likelier than a player releasing every key — but never its one-shot presses, since that would turn packet loss into an action the player never asked for. The repeat is reported (`inputStalled`) so a correction the client could not have predicted is distinguishable from one it mispredicted. Measured against the simulated links of 42.48 (`tests/bench-input-timing.mjs`, section R, the implementation itself), the stamped buffer on today's socket spends a good link's input sooner than the arrival-order queue did (128 against 195 ms at target 1) and starves far fewer ticks on poor links (1.0% against 21.9%), at the price of more delay there (723 against 331 ms): the margin it holds for the jitter tail. Datagrams (#1095) would still need redundant inputs per packet, because the sequence guard refuses an input overtaken by a newer one.
-
-Instantaneous attacks are resolved against what their attacker could see. It measures what that needs, and then uses it. The server stamps a token once a second, the client echoes it, and the server times the
-return against its own clock: the client reports no number and can only return something it could not
-have held earlier. It can still stall an echo, and that only ever makes its own connection look
-slower — the direction that would buy a cheat more rewind — so the reported figure is the minimum of
-the last five samples rather than their mean, and it is clamped at 400 ms. A lag switch cannot pull a
-minimum upward without holding back every echo in the window, and the clamp bounds what it would win
-if it did. Anything that later trades on latency must treat this as an upper bound the server chose,
-never as a client statement.
-
-## Lag compensation
-
-Experimental physics P4 (#441) adds `predictionMotor` tuning, a match constant since #1131 stage 3 (sent with the map, restored to own frames by the client)
-(acceleration, braking, maximum speed, whether motor surfaces apply) beside the authorized correction-tick
-body lists. Own velocity remains private to that player; observed actors still
-omit velocity. No view carries angular velocity or sleep state (#1131 stage 3). Fixed prediction proxies use only authorized
-projected poses. No hidden contacts, force sources, endpoint IDs or backend
-checkpoints are sent to explain correction. Tick, consumed `lastSeq`, body
-generation and placement define reconciliation boundaries ([29.2](29.2-physics-state-networking.md)).
-The own-only `predictionTethered` movement-status flag enables fallback without
-revealing a hidden tether endpoint.
-This live-only addition changes no recording/schema, server rules or content
-identity, while matches run under the required physics rules and motor profile (#920, #976).
-
-A player aims at what is on their screen, and what is on their screen is old: two ticks of
-interpolation delay by design, plus however long the frame took to arrive. Resolving a swing against
-where the target is *now* charges the attacker for both, and the amount is invisible and varies with
-their connection. `shared/simulation/rewind.ts` keeps ten ticks of positions and resolves a gladiator's
-melee and a warden's shockwave against the positions their attacker was looking at, derived from the
-measured round trip plus the buffer's own delay. Range, firing arc and cover all read the rewound
-position: a compensated hit still had to have had line of sight.
-
-This is not permissiveness, and the distinction is what the tests pin. A target that has stepped out
-of reach since can still be hit; a target that has only just stepped *into* reach cannot, because the
-attacker could not have seen them there. The cost is paid by the person being shot at, who can be hit
-after reaching cover on their own screen. That trade is the standard one, and it is why the window is
-bounded at half a second: past that a connection is too far behind to compensate for without the
-victim's experience becoming the absurd one.
-
-Travel-time projectiles are deliberately left alone. A player already leads a moving target by the
-flight time, aiming where it will be rather than where it was, so rewinding the shot as well would
-compensate twice and land it behind. That is a decision about this game's weapons, not a gap:
-revisit it if a hitscan weapon is ever added.
-
-The history never reaches a snapshot or a recording. It is derivable from the frames a recording
-already holds, so carrying it would store the same positions twice. A player with no measured
-latency — a bot, a local match, anyone before their first round trip returns — carries no trace of
-the mechanism at all, which is why the frozen behaviour baseline is unchanged by it.
+Moved to [24.7](24.7-input-timing-and-lag-compensation.md): [Tick-stamped input](24.7-input-timing-and-lag-compensation.md#tick-stamped-input) and [Lag compensation](24.7-input-timing-and-lag-compensation.md#lag-compensation).
 
 ## Potential visibility
 
@@ -207,52 +157,11 @@ Status: proposed architecture ([17.4](17.4-live-service.md) #16, [28.1](28.1-dep
 - **Viewer-safe is not publicly accessible.** Projection stripping defines what fields a viewer payload may disclose; who may receive the stream or download an archive remains governed by explicit access and lifetime policy (`17.4` #3 and #6, `#1098`, `#1074`).
 - **Shared primitives, decoupled wire/archive contracts.** Live wire (`#1093`/`#1094`) and `delta-1` recording (`#901`) stay separate contracts while sharing closed projection allowlists and keyed-list delta primitives (`shared/keyed-list.ts`). Forward-only progressive spectation over a bounded window does not require `#1102`'s arbitrary-seek archive timeline.
 
-### Directed presentation modes
+### Directed presentation modes and the dev view
 
-An authorized directed feed supports two presentation modes (F-19, user answer
-in [17.3](17.3-product-gameplay.md) #17): follow using the player's sight, or
-omniscient viewing with follow or free roam. These are presentation choices over
-the existing feed; selecting a mode grants no socket role, slot or input authority.
-Admission, spectator delay and the dev exception remain as specified here.
-Stronger spectator restrictions and anti-cheat policy are deferred.
+<a id="directed-presentation-modes"></a><a id="dev-view"></a>
 
-A new connection or newly opened replay starts at the whole-arena view with
-player vision selected for subsequent follows. V switches that follow preference;
-it persists across subjects within the view, but is not a cross-session stored
-preference. Esc or panning releases the subject into omniscient free roam, and 0
-returns to the omniscient whole arena. Selecting a subject again uses the current
-follow preference. An explicit dev step-out/back roundtrip restores its saved
-follow/free framing and vision preference within that connection; reconnecting
-discards the saved dev settings. Opening a replay gets its own defaults.
-
-Player-vision mode uses the current subject as its sight viewer. Absence never
-silently changes modes: without a current subject there is no sight, dynamic
-entities are hidden (including minimap actors), and static terrain stays shaded.
-V still permits an explicit omniscient view. The camera can remember a position
-without inventing a viewer; [25](25-pacing-and-rendering.md) owns that temporal
-rule. Present subjects use shared sight, cloak and reveal rules in the scene and
-minimap. This approximates their experience from directed data: it does not
-recreate network delivery, prediction or private discovery history; directed
-minimap terrain remains fully available as described in [15](15-information-rules.md).
-
-<a id="dev-view"></a>
-
-### Dev view
-
-The dev view is a development tool for watching a live match: the directed view with no delay. Who may open it is a server policy, `DEV_TOOLS` = `none`, `owner` or `all` (`server/protocol.js`). Unset means `none`, so a server started for real players offers it to nobody; `npm run dev` and `npm run dev:lan` pass `--dev-tools=all`, which outranks the environment. Under `owner` a session needs the room's owner key, as the delayed spectator stream does; under `all` anyone may open it, including a player who also holds a slot, which is the exception [15](15-information-rules.md) records. A dev session joins with `mode: 'dev'`, counts against the same 24 non-player places, and otherwise behaves as a spectator: no slot, no recording, no commands, no diagnostics. Every dev session in a room shares one payload, built from the current frame rather than the delayed one. Each welcome carries `devTools`, whether that session may open the view, so the client offers the link only where it would be admitted. A welcome into a room whose map is still generating (#258) carries `ready: false` and no map or state. Spectators and dev views receive the map and core tick 0 together in `ready` at the start. A player is shown the waiting yard instead until the start (#236): their welcome carries the yard's map, and `state` frames with `phase: 'waiting'` carry every player there (people only, in the fields a match shows of a player in sight, and the player's own fields, plus bodies for client Rapier prediction, #975, with the yard's physics profile and prediction motor in the welcome's `constants`). The match map is first sent to a player in the `ready` the start brings. Input before the start moves them in the yard and is neither a match command nor recorded.
-
-A player steps out to it in place, with the telescope button or the backquote key, and back the same way (#246). The client opens a second socket as the dev viewer and draws its frames, while the player's own socket stays open, so they keep their slot; it sends no input meanwhile, so the server's usual repeat lets the character go idle, and it keeps receiving the player's frames so stepping back is immediate. Pauses, the lobby and saved replays still arrive on the player's socket. Opening a replay steps back first. `?room=…&dev` opens a standalone dev view with no player. Its camera belongs to `public/camera-director.js`, which every directed view shares (replays and spectators too): the whole arena, a free view (drag or WASD/arrows to pan, the wheel to zoom about the pointer), or a followed player. A followed player is shown in their own sight by default, at their own zoom, using the same shared sight rule a player's view uses; V turns that fog off and the wheel can then zoom, Esc stops following where the camera is, and 0 returns to the whole arena. The fog is drawn from data the directed view already has, so it shows what that player could see, not what their client was sent.
-
-Any session the policy admits, a player's included, may pause and resume its own room with `{ type: 'dev', action: 'pause' | 'resume' }`; other rooms keep running. While paused, the scheduler drops owed time and leaves the match at its current tick. Resuming produces neither a burst nor a `server-stall` mark. Every session in the room is told with `{ type: 'paused', paused }`, and a welcome carries `paused`. Players stop sending input while paused, and the client forgets its packet timing at both ends, as it does for a hidden tab, so the pause is not reported as a packet gap. The recording gets one `pause` mark when the room resumes or ends (26). The empty-room grace keeps counting while paused: a paused room nobody is watching is still abandoned. The dev view's button or Space toggles it.
-
-A dev session may also move any active player or bot: `{ type: 'dev', action: 'teleport', id, x, y }`, which the dev view sends with T for the followed player (or the viewer's own, stepped out of) to the point under the cursor. The simulation refuses a point that body could not occupy and answers the sender with `{ type: 'teleport', ok, id }`. On the default tick a successful move is applied between ticks, recorded as a `{ type: 'teleport', id, x, y }` command with the next frame, and broadcast immediately while paused. Rewind history is left alone: a lagged shooter still saw the player where they were.
-
-An admitted teleport is an observation at the next tick, and the reply reports that tick's
-committed warp. While paused, an admitted request explicitly runs one tick so it can return a result. A committed
-warp publishes the paused state. If that tick ends the match, the room broadcasts the terminal frame for either
-reply. Scheduler wakes leave the room paused. See [27.2](27.2-tick-architecture.md#the-opt-in-room-tick-3d4c).
-
-The dev view receives the lobby's human roster on admission and as it changes. It offers **Take over bot** when the followed actor is active in a live frame and absent from that roster. The button opens a player connection with `{ type: 'join', mode: 'takeover', room, ownerKey, botId, role }`. The role is a hint for pending seat counts; the room checks dev-tools permission and admits only the specified active bot in a started match. It preserves that actor's identity, pose, and loadout and uses the existing resume observation to hand over input. A stale or unauthorized request receives `error` and the spectator connection stays open. On welcome the page switches to the new player connection and closes the previous connection(s), returning any previously held seat to bot control. The additional join mode is rejected by older servers as an unknown mode.
+Moved to [24.6](24.6-dev-view-and-directed-presentation.md): [Directed presentation modes](24.6-dev-view-and-directed-presentation.md#directed-presentation-modes) and [Dev view](24.6-dev-view-and-directed-presentation.md#dev-view).
 
 A socket that has fallen 512 KB behind skips state frames, which the next frame supersedes; every other message (a pause, a lobby change, a saved replay) is sent regardless (`deliverable` in `server/protocol.js`). A session's `deliver` says whether it sent, so a skipped frame is known not to have delivered a keyframe (below).
 
