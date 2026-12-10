@@ -38,9 +38,23 @@ by a design decision. Record meaningful engine or library substitutions in
 
 ## Retained evidence
 
-The #380 ownership decision, the rules for keeping historical evidence with its
-provenance, and the retained witness-script table are in
-[42](42-performance-history.md#ownership-and-retained-evidence). A measurement's
+The #380 ownership decision separates current contracts from dated observations:
+
+| Fact | Canonical owner |
+| --- | --- |
+| Active map compatibility domains and refusal rules | [53](53-map-artifacts-and-tools.md); separate wire, macro, library, module and region-result versions |
+| Delegation execution, builder and snapshot compatibility | [20.7](20.7-builder-delegation.md) |
+| Replay format/read floor, simulation meaning and content selection | [26](26-recording-contract.md), with gameplay defaults in [14](14-match-rules.md) |
+| Complete fixture lineage, digests and reconstruction | [Fixture README](../tests/fixtures/README.md); [31](31-verification.md) owns verification policy |
+| Catalogue intent, status, fallback and type-specific obligations | [54](54-region-types.md); implementation mechanics in [20.3](20.3-builders-decomposition.md), margins in [20.6](20.6-passable-margins.md), delegation in 20.7 |
+| Crowd slowdown status (closed unreproduced) | [42](42-performance-history.md#the-reported-slowdown-was-not-reproduced) |
+| Runtime measurements | [42.2](42.2-runtime-performance.md) |
+| Generation, delegation and verification-cost evidence | [42.3](42.3-generation-and-delegation-evidence.md) |
+| Dated chain captures | [42.4](42.4-chain-checkpoint-history.md) |
+| Player, host and operator entry; developer labs; agent setup | [README](../README.md) and its audience guides, designed in [33.2](33.2-readme-design.md); [20.5](20.5-tools-and-next-boundaries.md); [34.1](34.1-worktree-setup-and-github.md) respectively |
+
+The rules for keeping historical evidence with its provenance, and the retained
+witness-script table, are in [42](42-performance-history.md#ownership-and-retained-evidence). A measurement's
 home is [42](42-performance-history.md), as the placement table above says.
 
 <a id="ownership-and-retained-evidence"></a>
