@@ -1,6 +1,6 @@
 # Frames from the core's output: continuity (#1344)
 
-Frames moved from the `Game` mirror to the core-fed frame store ([27.2](../../27.2-tick-architecture.md#frames-3d3),
+Frames moved from the `Game` mirror to the core-fed frame store ([27.3](../../27.3-tick-adapters.md#frames-3d3),
 recording schema 26). This report shows that the simulation did not move and the frames kept their values.
 
 ## Method

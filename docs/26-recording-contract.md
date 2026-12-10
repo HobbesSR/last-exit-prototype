@@ -1,29 +1,8 @@
 # 26. Recording contract
 
-P5 (#445) raises the writer schema to **12** for optional authored map
-`physicsProps`, floor `drag`, and private body `collisionProfile`, `linearDamping`
-and `angularDamping`. Its explicit content/rules identities are in
-[14](14-match-rules.md). Required renderable shapes/poses retain the schema-10
-physics contract, so minimum readers stay unchanged. These optional fields do
-not require solver initialization during old or new playback. Live/spectator map
-payloads omit private prop authoring; the recorded source map retains it.
-
-L0 (#442) raises the writer schema to **11** for optional item `instanceId`,
-`lineageId`, `quality` and private authoritative `itemSerial` allocation state.
-These fields do not change drawing requirements, so `minSchema` remains 10 for physics matches.
-Explicit `content-equipment-1` selected intentional identity/atomic-transfer/player-order rules
-`last-exit-0.8-equipment-1`; defaults before #523 retained `last-exit-0.7`. Playback consumes
-stored item/inventory states, never allocates IDs or resimulates transfers. Persisting the
-allocation counter retains the history of IDs no longer present in the current frame. See [14](14-match-rules.md).
-Retired `content-loot-1` and `content-ammo-1` (#1427; display labels retained in `shared/presentation.ts`)
-descended from the shipped set and recorded under the one physics rules version (#920); archives
-made before that name `last-exit-0.8-loot-1` and `last-exit-0.8-ammo-1` and stay readable, since
-playback never resimulates. Replay reconstruction (`reconstructReplayStart` in `server/replay-start.js`,
-which calls `contentById`) refuses retired content IDs, while stored-frame playback keeps reading
-them. L2 (#444) raises the writer schema to **13**: frames of `content-ammo-1`
-(or reloading content) carry player `reserves` and `reload`, `ammo` ground items and `reload`/`dropAmmo`
-commands; older readers ignore the fields and draw an ammo pickup as an unknown item, so `minSchema`
-stays at 10.
+| Child | Load for |
+| --- | --- |
+| [26.1](26.1-schema-history.md) | The per-schema change records, newest first: what each schema 4 to 45 added, its reader floor, and the adapter and wire versions it moved. Also the field-level definitions of the recorded commands, planner versions, tick-stamped input and cell-masked maps |
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
 core tick and use the same archive contract below. Default content is `content-19` (#1625, adopting the existing content experiments for size-based match/hazard timing, 15% bleed with a 2 HP floor, manual firearm pickup, automatic reload, death blood and gladiator blood investigation) over `content-18` (#1590, adopting `content-tools-5`'s stage 8 tools; #1602 removed the ordinary `shield` consumable, bumping the adapter to 86, the wire to 29 and the schema to 43; #1614 adds `reloadsCompleted` to inventory state and player records, bumping the adapter to 87, the wire to 30 and the schema to 44; #1566 records the match's effective content in the replay setup, bumping the schema to 45; #1615 adds opt-in `content-auto-reload-1` with `autoReload` in setup tuning, bumping the adapter to 88 without changing stored frames or live wire) over `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
@@ -31,192 +10,43 @@ core tick and use the same archive contract below. Default content is `content-1
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **37**
-and `minSchema` 37 (`minimumReaderForMatch`). Since #901, archives are stored as lines
-with delta frames ([Schema 17](#schema-17-lines-and-delta-frames-901)), which no older reader can
-read, and schema 18 (#948, #949) drops dead recorded fields (`Player.path`,
-`GameMap.{modules,nodes,routes,streets}`, `physics.{profile,settings,world.pending}`) while remaining
-compatible with schema 17 readers; schema 19 adds tick stamps to recorded input
-([Schema 19](#schema-19-tick-stamped-input-1096)); schema 20 records the relational presentation
-([Schema 20](#schema-20-relational-presentation-1153)); schema 21 records measured lag as observation commands
-([Schema 21](#schema-21-observations-as-commands-1283)). This build still reads every schema from 10. Optional appearance
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **45**
+and `minSchema` 45 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
-The `content-manual-weapon-pickup-1` experiment (#1607) adds `manualWeaponPickup`
-to setup tuning and raises the core adapter to 89. The archive schema stays 44
-and the live wire stays 30. Ground firearm rows already encode the rounds and
-drop owner used to distinguish spawn ammo from retained magazines.
+## Schema change records
 
-The `content-19` adoption selects existing content parameters. It adds no further
-serialized state shape, adapter, live-wire or archive-schema change. The content
-values remain part of schema 45's effective `setup.content` record.
+Each schema's change record is in [26.1](26.1-schema-history.md), newest first. Where a record also defines a field's current meaning, one sentence of the rule is quoted here with its link.
 
-## Schema 45: effective content in the replay setup (#1566)
-
-`setup.content` records the match's own content: every value of the `MatchContent` it was pinned to, as the match ran
-under it. Tunable values that shape a match are content parameters (Corey, 2026-12-06), so this is what lets a replay
-resimulate under the values it was recorded with, even after the build changes what it ships under the same ID. Start
-reconstruction builds a schema 45 match from it and refuses one without it or whose `setup.content` names another set
-than `contentId`. Reconstruction chooses by schema: an older archive names only its set, which it resolves through
-`contentById` as before, ignoring any `setup.content` the archive holds. Stored frames are unchanged, so stored-frame playback reads either schema as before.
-Content values are fixed for a match: a mid-match change, as a later runtime console might make, is not recorded yet.
-
-## Schema 44: cumulative reload completion counter (#1614)
-
-Core inventory rows append `reloads_completed` (`INVENTORY_WORDS` 52, `ACTOR_STRIDE` 112), incremented whenever
-`complete_reload` finishes a reload. Player records carry `reloadsCompleted` only once positive, projected owner-only
-so the HUD completion cue distinguishes completed reloads from same-slot swaps and detects 1-round completions when
-fire is held on the same tick. A schema 43 archive needs no translation. The core adapter is 87 and the live wire is 30.
-
-## Schema 42: experimental stackable throwables (#1588)
-
-Core equipment rows encode a stack count on `Tool` items (0 for non-stackable tools), projectile
-rows carry an optional tool subtype (`PROJECTILE_STRIDE` 13), catalogue entries carry optional
-throwable tuning, and detonation facts record the actor, tool and `EventPoint` for deterministic
-replay of `explosion`, `flash` and `concussion` presentation effects. The core adapter is 85 and
-the live wire is 28. The experiment uses `content-tools-5`.
-
-## Schema 41: experimental contestant dash (#1587)
-
-Core actor rows carry the active dash window and locked aim direction (`ACTOR_STRIDE` 111), and
-equipment and effect tables append the Dash tool and effect. Presentation emits a dash burst
-effect on activation, and stored frames retain the dash state and effect for deterministic replay.
-The core adapter is 84 and the live wire is 27. The experiment uses `content-tools-4`.
-
-## Schema 40: experimental contestant stun pulse (#1586)
-
-Equipment rows append the Stun pulse subtype. The pulse fact carries the caster and spent
-battery ID. Presentation centers the ring on the caster's committed pose. Stored frames
-retain the visual ring and charge-spend event.
-Live viewers receive the ring through ordinary effect visibility and the charge-spend
-event only on the caster's own stream. The core adapter is 83 and the live wire is 26.
-The experiment uses `content-tools-3`.
-
-## Schema 39: experimental shield projector and battery capacities (#1585)
-
-Core actor rows carry the equipped projector's item ID, phase, recovery deadline and charge level.
-Core equipment rows carry each experimental battery's own capacity, and a crack fact identifies the spent
-battery. Stored frames retain the projector state and crack events for replay. Live snapshots expose the
-projector status and crack feedback only to the owner. The viewer-safe spectator feed omits the crack
-because it reveals a spend from the wearer's inventory. The core adapter is 82 and the live wire is 25.
-The experiment uses `content-tools-2`.
-
-## Schema 38: experimental contestant grappling hook (#1582)
-
-Core equipment rows add a tool variant. Hook rows add contestant flight and fixed-anchor phases, and the release event can report a snap. Stored frame and live item records carry a tool subtype, and hook presentation can mark an anchored end point so the viewer can draw the rope and suspend local movement prediction while pulled. The new item and phase tags append to the existing tables. The core adapter is 81 and the live wire 24. The feature is opt-in under `content-tools-1`.
-
-## Schema 37: cumulative bleed drain and hit damage in core state and stored frames (#1572)
-
-`bleedDrained` and `hitDamaged` move once, in state, frames, the wire and this schema together. An actor row carries
-`bleed_drained` (cumulative health lost to bleed drain) and `hit_damaged` (cumulative health lost to hits/hazards after
-shield absorption, both decoded only once positive), after `burnt`. A player record carries `bleedDrained` and `hitDamaged`
-only once positive, so the viewer's HUD separates bleed drain from direct damage across lethal ticks, mixed ticks, and
-catch-up batches. A schema 36 archive needs no translation. The core adapter is 80 and the live wire 23.
-
-## Schema 36: the bleed drain and blood's radius (#1570)
-
-The bleed drain (17.8 "Bleed drain") moves the setup and a blood row once, with the wire. The setup's bleed tuning has a
-share, a floor and the unmodified maximum health that caps what is pending, in place of a fixed drain per step. A blood
-row, in the core's state and in stored frames, ends with the decal's `radius`, which followed how full the bleeder's
-pool was. Under content without bleed nothing is thrown and the setup has no bleed, so decoded state and frames are what
-schema 35 wrote and the frozen fixture is unchanged. The core adapter is 79 and the live wire 22. A schema 35 archive
-recorded under `content-bleed-1` holds blood without a radius and is not translated: bleed was opt-in until adoption
-(step 7), and backward compatibility with such archives is optional before pre-alpha.
-
-## Schema 35: burnt max health in core state and stored frames (#1558 step 5)
-
-Burn moves once, in state, frames, the wire and this schema together. An actor row carries `burnt`, the maximum health
-burn has taken this match (decoded only once positive), after its bleed. The setup's hazard tuning ends with the burn
-shares option (`flame`, `wall`), absent when neither share burns. A player record carries `burnt` only once something has
-burned it; its `maxHp` is already the reduced maximum. Under content without burn, decoded state and frames are what
-schema 34 wrote, so the frozen fixture is unchanged. The core adapter is 78 and the live wire 21. A schema 34 archive
-needs no translation: nothing in it burned. Schema 35 also stores a player's `bleed`, which schema 33 promised: the frame
-builder's field list (`PLAYER_ORDER`, `tick-frame.ts`) left it out, so schema 33 and 34 archives recorded under
-`content-bleed-1` hold no pending bleed and replay without the segment (review 1348).
-
-## Schema 34: blood in core state and stored frames (#1558 step 4)
-
-Blood moves once, in state, frames, the wire and this schema together. The core's state tables end with a blood
-section (`from`, `at`, `thrown`, `landed`, `until`) and the count of drops thrown (`bloodThrown`, decoded only once
-nonzero), so an ID is never reused; the change list carries the blood the tick wrote (drops thrown, and drops landing
-with their settled place), and every reader removes a decal at its `until` tick, so no expiry is listed. A drop lost at
-touchdown, with no room for its decal, is a removed entity (`Blood`, tag 11). The setup's bleed tuning ends with the decal
-lifetime. A frame carries `blood`, each drop's `{ id, x, y, fromX, fromY, thrown, landed, until }`, only while there is
-some, so under content without bleed decoded state and frames are what schema 33 wrote and the frozen fixture is
-unchanged. The core adapter is 77 and the live wire 20. A schema 33 archive needs no translation: it holds no blood.
-
-## Schema 33: pending bleed and the kit channel in stored frames (#1558)
-
-#1558's client step changes the stored frame shape, so it takes schema 33. A player carries `bleed`, its pending bleed,
-only while bleeding, and a kit channel is `channel: { kit: true, started, until }`. A ground bandage was already
-`kind: 'bandage'` in schema 32's frames; it is now a frame item kind (`ItemKind`), last in the enum table. Under content
-without bleed, frames are what schema 32 wrote, so the frozen fixture is unchanged. A schema 32 archive needs no
-translation: nobody bleeds or channels at tick zero, and its later stored frames play without the segment or the kit's
-channel bar. The live wire goes to 19: the viewer's own record carries `bleed`, and `Channel` takes `kit`.
-
-## Schema 32: bleed, bandage and the kit channel in core state (#1558)
-
-Schema 32 records an actor's pending bleed (`bleed`: `pending`, `nextAt` and the `credit` actor), a projectile's bleed
-part (`bleed`), the bandage as a ground loot kind (`bandage`) and the health kit as a channel target (`kit`). Each of
-these is present only when it is in use, so under content without bleed, decoded state, changes and frames are what
-schema 31 wrote. The core adapter is 76. The live wire stays at 18, since frames don't carry bleed yet (#1558 step 3).
-
-## Schema 31: per-exit slots and channels in stored frames (#1538)
-
-A room stores the frames it projects, so #1538's client step changes the stored frame shape and takes schema 31
-(`EXIT_SLOTS_SCHEMA`). A frame carries each exit's `exitSlots`, a player carries `channel` (its target, `started` and
-`until`) in place of `charging`, and `cellChargeTicks` is gone. Replay reconstruction translates a schema 30 opening
-frame before comparing it: it drops `cellChargeTicks`, sets each exit to the content's full slots and reads a null
-`charging` as a null `channel`. Nobody channels at tick zero, so a stored held charge is left as it was and reported.
-Later ticks verify the inbound queue only, so a schema 30 archive still verifies. Its stored frames still play, but
-they carry no per-exit counts and no channel: playback shows every exit open and no channel bar.
-
-## Schema 30: channels and the exit list (#1538)
-
-Schema 30 records an actor's channel instead of its charging state, battery charges as whole charges, and a list of
-exits, each with its own slots, instead of one extraction. `Escaped` names its exit, that exit's remaining slots and the remaining slots over every exit, which `pod_powered` reports.
-`ChannelStarted` and `ChannelStopped` take fact tags 14 and 15. Frames still carry `slots` as the sum over exits, and
-the live wire stays at version 17. Under the compatibility rule above, older archives are not translated: their
-opening frames reconstruct, but their later ticks do not replay to the same frames.
-
-## Schema 29: SMG weapon model (#1522)
-
-Schema 29 supports the `smg` weapon tag in projections and archives. `content-weapons-1` pins the
-initial SMG and weapon tiers by content ID for reconstruction. Live wire version 17 carries the new
-model. The three ammo family tags stay the same.
-
-## Schema 27: loot containers (#1468)
-
-A frame's physics bodies may include loot containers. Their owner is `{ kind: 'container', containerId, variant, opened }`,
-with `containerId` the container's number in map order and `variant` `gun-case` or `starred-case`. Schema 28 adds
-`ammo-canister` to the variants. A recording's map
-keeps `GameMap.containers`, including each container's table and labels, which the live public payload withholds. The
-change is additive, so the reader floor stays 20. A reader built before it shows a container as an unowned prop body.
-Replay reconstruction (`server/replay-start.js`) accepts schemas 26 through 29. It translates the legacy
-ammo family and shotgun names on reconstruction while playback retains the original stored frames.
-
-## Schema 26: frames from the core's output (#1344)
-
-Frames are built from the core's completed ticks by the frame store (`shared/simulation/tick-frame.ts`,
-[27.2](27.2-tick-architecture.md#frames-3d3)), not from the `Game` mirror. Their values are unchanged. Two things differ:
-- **Player field order.** Each player record is written in one fixed order. Before, the order followed the history of
-  writes to the mirror's player object, so it depended on when input arrived.
-- **No receive-boundary internals.** A player no longer carries `receivedSeq`, `inputQueue`, `inputTick` or
-  `inputMarginNext`. They are the boundary's admission state, which no reader of a frame reads, and they reached frames
-  only because the old frame cloned the mirror's player whole. `lastSeq`, `inputStalled`, `inputMargin` and
-  `inputLeadTicks` stay, as do the roster's `name`, `role`, `kit` and `seat`.
-
-Playback is unchanged and still uses reader floor 20; readers never depended on key order or the dropped fields.
-`tools/frame-continuity.mjs` showed that, over the frozen fixture's two bot matches and its scripted scene, the core's
-completed ticks are byte-identical and every frame and view equals its schema 25 counterpart once keys are sorted and
-the dropped fields are removed ([report](reports/issue-1344/frame-continuity.md)). Resimulation (`verifyBotCommands`,
-below) reconstructs schema 26 archives only, since it compares the opening frame exactly. Schema 25 archives are still
-playable.
-
-Inventory rework content (`content-13`, #1462) records five positions, with an initially empty dedicated tool
-slot last. Playback renders the inventory array stored in each frame. `content-14` (#1463) activates this layout by
-default alongside #1487's reloading and ammo items under `last-exit-0.10-physics`, `WIRE_VERSION = 16` and recording schema `28`.
+- <a id="schema-45-effective-content-in-the-replay-setup-1566"></a>`setup.content` records the match's own content: every value of the `MatchContent` it was pinned to, as the match ran under it. ([Schema 45: effective content in the replay setup (#1566)](26.1-schema-history.md#schema-45-effective-content-in-the-replay-setup-1566))
+- <a id="schema-44-cumulative-reload-completion-counter-1614"></a>[Schema 44: cumulative reload completion counter (#1614)](26.1-schema-history.md#schema-44-cumulative-reload-completion-counter-1614)
+- <a id="schema-42-experimental-stackable-throwables-1588"></a>[Schema 42: experimental stackable throwables (#1588)](26.1-schema-history.md#schema-42-experimental-stackable-throwables-1588)
+- <a id="schema-41-experimental-contestant-dash-1587"></a>[Schema 41: experimental contestant dash (#1587)](26.1-schema-history.md#schema-41-experimental-contestant-dash-1587)
+- <a id="schema-40-experimental-contestant-stun-pulse-1586"></a>[Schema 40: experimental contestant stun pulse (#1586)](26.1-schema-history.md#schema-40-experimental-contestant-stun-pulse-1586)
+- <a id="schema-39-experimental-shield-projector-and-battery-capacities-1585"></a>[Schema 39: experimental shield projector and battery capacities (#1585)](26.1-schema-history.md#schema-39-experimental-shield-projector-and-battery-capacities-1585)
+- <a id="schema-38-experimental-contestant-grappling-hook-1582"></a>[Schema 38: experimental contestant grappling hook (#1582)](26.1-schema-history.md#schema-38-experimental-contestant-grappling-hook-1582)
+- <a id="schema-37-cumulative-bleed-drain-and-hit-damage-in-core-state-and-stored-frames-1572"></a>[Schema 37: cumulative bleed drain and hit damage in core state and stored frames (#1572)](26.1-schema-history.md#schema-37-cumulative-bleed-drain-and-hit-damage-in-core-state-and-stored-frames-1572)
+- <a id="schema-36-the-bleed-drain-and-bloods-radius-1570"></a>[Schema 36: the bleed drain and blood's radius (#1570)](26.1-schema-history.md#schema-36-the-bleed-drain-and-bloods-radius-1570)
+- <a id="schema-35-burnt-max-health-in-core-state-and-stored-frames-1558-step-5"></a>[Schema 35: burnt max health in core state and stored frames (#1558 step 5)](26.1-schema-history.md#schema-35-burnt-max-health-in-core-state-and-stored-frames-1558-step-5)
+- <a id="schema-34-blood-in-core-state-and-stored-frames-1558-step-4"></a>[Schema 34: blood in core state and stored frames (#1558 step 4)](26.1-schema-history.md#schema-34-blood-in-core-state-and-stored-frames-1558-step-4)
+- <a id="schema-33-pending-bleed-and-the-kit-channel-in-stored-frames-1558"></a>[Schema 33: pending bleed and the kit channel in stored frames (#1558)](26.1-schema-history.md#schema-33-pending-bleed-and-the-kit-channel-in-stored-frames-1558)
+- <a id="schema-32-bleed-bandage-and-the-kit-channel-in-core-state-1558"></a>[Schema 32: bleed, bandage and the kit channel in core state (#1558)](26.1-schema-history.md#schema-32-bleed-bandage-and-the-kit-channel-in-core-state-1558)
+- <a id="schema-31-per-exit-slots-and-channels-in-stored-frames-1538"></a>[Schema 31: per-exit slots and channels in stored frames (#1538)](26.1-schema-history.md#schema-31-per-exit-slots-and-channels-in-stored-frames-1538)
+- <a id="schema-30-channels-and-the-exit-list-1538"></a>[Schema 30: channels and the exit list (#1538)](26.1-schema-history.md#schema-30-channels-and-the-exit-list-1538)
+- <a id="schema-29-smg-weapon-model-1522"></a>[Schema 29: SMG weapon model (#1522)](26.1-schema-history.md#schema-29-smg-weapon-model-1522)
+- <a id="schema-27-loot-containers-1468"></a>[Schema 27: loot containers (#1468)](26.1-schema-history.md#schema-27-loot-containers-1468)
+- <a id="schema-26-frames-from-the-cores-output-1344"></a>[Schema 26: frames from the core's output (#1344)](26.1-schema-history.md#schema-26-frames-from-the-cores-output-1344)
+- <a id="schema-24-authored-loot-for-replay-setup-1284"></a>[Schema 24: authored loot for replay setup (#1284)](26.1-schema-history.md#schema-24-authored-loot-for-replay-setup-1284)
+- <a id="schema-23-bot-command-checkability-1321"></a>A change to what first-class bots command takes a new `BOT_PLANNER_VERSION` (`server/match.js`). ([Schema 23: bot command checkability (#1321)](26.1-schema-history.md#schema-23-bot-command-checkability-1321))
+- <a id="schema-22-the-inbound-queue-as-commands-1283"></a>First-class bots' commands are not recorded (Corey, 2026-11-23). ([Schema 22: the inbound queue as commands (#1283)](26.1-schema-history.md#schema-22-the-inbound-queue-as-commands-1283))
+- <a id="schema-21-observations-as-commands-1283"></a>[Schema 21: observations as commands (#1283)](26.1-schema-history.md#schema-21-observations-as-commands-1283)
+- <a id="schema-20-relational-presentation-1153"></a>[Schema 20: relational presentation (#1153)](26.1-schema-history.md#schema-20-relational-presentation-1153)
+- <a id="schema-19-tick-stamped-input-1096"></a>Schema 19 records the tick each client input is for. ([Schema 19: tick-stamped input (#1096)](26.1-schema-history.md#schema-19-tick-stamped-input-1096))
+- <a id="schema-16-contestant-roster-place-792"></a>[Schema 16: contestant roster place (#792)](26.1-schema-history.md#schema-16-contestant-roster-place-792)
+- <a id="schema-15-transit-route-selection-692"></a>[Schema 15: transit route selection (#692)](26.1-schema-history.md#schema-15-transit-route-selection-692)
+- <a id="schema-14-experimental-hook-446"></a>[Schema 14: experimental hook (#446)](26.1-schema-history.md#schema-14-experimental-hook-446)
+- <a id="cell-masked-maps-schema-4"></a>`GameMap.playableArea` records the owned cells as sorted row runs, including holes, at a stated `cellSize`. ([Cell-masked maps (schema 4)](26.1-schema-history.md#cell-masked-maps-schema-4))
 
 ## Schema 25: planner portal graph for replay setup (#1284)
 
@@ -260,119 +90,6 @@ seat's bot its live label is witnessed by hand, outside the test tiers and CI (C
 recording to verify as recorded and to fail when replayed with `verifyBotCommands(archive, { labels: false })`, which
 drops the relabels' ranks. The script's header says when to run it and what it found when it was introduced.
 
-## Schema 24: authored loot for replay setup (#1284)
-
-The optional `setup` header object holds inputs used to reconstruct the match. Its `items` field
-records a detached copy of the authored map items before `createGame` initializes them. It
-preserves their original IDs and authored ammo and quality values
-for match construction. Playback reads the initialized numeric records from `map.items` and uses
-reader floor 20. Older schema 23 archives are playable and lack the original loot records.
-
-## Schema 23: bot command checkability (#1321)
-
-The optional header `botPlannerVersion` identifies the first-class bot planner. Each committed tick may
-carry `botCommandDigest`, the lowercase SHA-256 of the committed bot command rows encoded using
-`encodeInbound`, with each numeric wire word serialized as an IEEE-754 binary64 little-endian value in
-row order. This includes gesture flags and the empty row sequence. The initial pre-tick frame has no digest.
-A finish or abandonment can add a frame at the last tick without advancing the simulation, so that frame also
-has no digest. Human and external bot commands remain in `commands`. The digest is metadata and playback remains based on
-stored frames. Schema 23 is additive and retains `minSchema` 20. Older archives lack these fields.
-
-Remaining bot routes are private snapshot diagnostics (#1338). New frames omit them. Playback of
-archives that include the optional `Player.route` field still uses their stored frames.
-
-The resimulator that checks these digests is described under [Schema 25](#schema-25-planner-portal-graph-for-replay-setup-1284).
-It requires the matching planner version and complete history, so missing frames prevent continuous reconstruction.
-
-**Planner versions.** A change to what first-class bots command takes a new `BOT_PLANNER_VERSION` (`server/match.js`).
-An archive from another version still plays from its stored frames, but its bot commands are not verified.
-- 1: the planner since #1321.
-- 2 (#1538): contestant bots learn by sight whether an exit is spent, as doors, instead of reading the live slots.
-- 3 (#1538): gladiators goalkeep over every free exit, and contestant bots channel only with no threat in sight (18 B-03, B-04).
-- 4 (#1568, #1517): local dynamic detours add committed open-space lateral passing and single-file choke yield/pullout retreat (`rust/core/src/tick/bots/dynamic.rs`).
-- 5 (#1603): contestant bots seek shield projectors when they have an empty tool slot and charge to spare above their extraction reserve (18 B-10).
-- 6 (#1618, #1653): bots use stabilized portal corridors. Gladiators pursue a target's last visible
-  position. Contestants follow the updated loot and flee policy. #1653 merged under planner v5,
-  so recordings made between that merge and this bump label its planner digests v5.
-  Schema 45 already records the content-19 settings.
-
-## Schema 22: the inbound queue as commands (#1283)
-
-A frame's `commands` contain the room-owned commands for that frame (start, the roster's joins and choices,
-abandonment), followed by T's last spent inbound queue in its queue order, less first-class bots' derived commands
-(`shared/simulation/tick-record.ts`). Human and external bot commands are recorded. The inbound queue is attached to the
-matching committed frame, not recorded when merely queued. An input that never reached a tick, was superseded or was
-refused at the boundary is not recorded. Each of 27.2's three kinds of inbound item is one recorded type:
-- `{ type: 'command', id, source, tick, seq, input }`: input through the receive boundary, a person's or that of a
-  bot controlling a player. The core's `Input` leaves out fields at their empty value, and names a transit station
-  and a nominated target by authored ID. A nomination the boundary could not map is `target: { kind: 'unresolved' }`.
-- `{ type: 'observation', kind, … }`: `viewLag` and `inputLead` (`id`, `ticks`), `join` (`id`, optional `kit`),
-  `leave` (`id`), and a dev `teleport` (`body`, `x`, `y`) as requested. The core's tick discontinuities give the
-  live reply. The archive stores the resulting body pose and generation with the frame.
-- `{ type: 'carried', kind, … }`: an `impulse` (`body`, `x`, `y`), a `killReward` (`id`) and a `gateObserved` (`id`,
-  `gate`, `open`, `locked`).
-
-An actor is its player ID, a gate or station its authored ID, an item its item ID. A body is a label: `actor:<player>`,
-`item:<id>` or `prop:<authored label>`.
-
-Live `join`, `resume` and `leave` commands record the room's roster changes, including the name and role for joins
-and resumes. The paired `join` or `leave` observation records the core's seat handoff when the tick spends it. If a
-room finishes before that tick, the final frame still carries the room's roster command.
-
-First-class bots' commands are not recorded (Corey, 2026-11-23). They are the match's own computation from history;
-reconstructing them requires the matching bot version and complete history. Partial archives still support stored-frame
-playback, but cannot claim exact bot-command reconstruction across missing history. A seat's `leave` and `join`
-observations mark where a bot derives that seat's commands. On arena 9's eleven-bot match, storing these commands would
-add 41% to a gzipped recording (1.39 to 1.96 MB over 1800 ticks). The new path's frames also leave out `rng` and
-`scatterSerial`, which that tick does not keep.
-
-Since 3d.4d the room writes header schema 22. Playback reads stored frames with the same `minSchema` 20, including
-archives written under schema 21.
-
-## Schema 21: observations as commands (#1283)
-
-The authoritative core takes everything that enters a tick from one recorded inbound queue: commands, events carried from
-the previous tick, and observations ([27.2](27.2-tick-architecture.md#boundary)). Joins, leaves and dev teleports
-were already recorded commands. Schema 21 adds the last observations, the server-measured view lag and input lead.
-When a measurement changes either value, the room records `{ type: 'viewLag', id, ticks }` and
-`{ type: 'inputLead', id, ticks }` (`server/match.js` `setViewLag`), with `ticks` 0 for none. An unchanged
-measurement records nothing, and nothing is recorded before the start. A join or leave implies a view lag of 0.
-
-The change is additive and `minSchema` stays at 20: playback draws stored frames and reads no command.
-Schema 21 archives also carry `viewLagTicks` and `inputLeadTicks` in player state. Rules stay
-`last-exit-0.8-physics`.
-
-The schema 22 recording frame is S1, T's inbound queue and apply's discontinuity markers
-(`rust/core/src/tick/output.rs`). S1 is the previous frame with the tick's change list applied, which is the delta
-form [Schema 17](#schema-17-lines-and-delta-frames-901) already stores, and a keyframe is the core's `Snapshot`.
-A marker names a body placed, warped or removed in that tick. The cutover maps these onto the frame's fields and
-records the inbound queue as the frame's `commands`. A frame on that path (`shared/simulation/tick-frame.ts`, 27.2
-"Frames (3d.3)") keeps the physics presentation, `bodies`, `tethers` and `hookFlights`, and drops the private
-`physics` block, the old world's state, which playback never read. A placed body is marked `placed` and takes a new body ID.
-A generation counts within one body ID, renewed by a warp, where the old world's counted across the match.
-
-## Schema 20: relational presentation (#1153)
-
-`RELATIONAL_SCHEMA = 20` raises both writer schema and minimum reader to 20.
-Pre-20 readers must refuse these recordings as too-new; the reader floor stays
-`MIN_SCHEMA = 10`. New frames retain complete private gameplay state and captured
-player metadata, with numeric presentation bodies/owners and item identities,
-body-only physical poses, dynamic gate state and event-time participant payloads.
-The header map retains ordered gate geometry. Playback merges dynamics into that
-geometry and normalizes legacy schema-10..19 bodies, items and gates without a
-solver. The shared event formatter accepts legacy `{ text }` records. Arbitrary
-backward seeks hydrate detached display values without editing archive frames,
-their order, checkpoint bytes or digest verification.
-
-Recordings keep internal IDs. Live views since #1164 send IDs from match-wide counters (bodies,
-tethers, items and `s.serial` for events, effects and projectiles) through a per-match keyed
-one-to-one mapping, so a live ID is a keyed view of the recorded one. The key is never recorded;
-a recording is published only after its match, and its playback never meets a keyed ID. Neither the
-schema nor the frame encoding changed for it ([24.4](24.4-relational-data-model.md#keyed-outward-ids-1164)).
-
-Rules remain `last-exit-0.8-physics`: #1153 deliberately changes projections, not
-simulation. The frozen fixture's arenas are retained; its reviewed projection
-update carries independent unchanged-gameplay/private-PhysicsWorld evidence.
 
 ## Physics rules version (#921)
 
@@ -538,7 +255,7 @@ The schema history, with the sections that explain each step:
 | none, then 1 | older recordings carry no `schema`; 1 introduced the pair | 0 |
 | 2 | a sequence number on each recorded command, and the per-player input queue (below) | 0 |
 | 3 | `contentId` in the header (below) | 0 |
-| 4 | cell-masked maps ([Cell-masked maps](#cell-masked-maps-schema-4)) | 4 for a masked map, else 0 |
+| 4 | cell-masked maps ([Cell-masked maps](26.1-schema-history.md#cell-masked-maps-schema-4)) | 4 for a masked map, else 0 |
 | 5 | the diagnostics trailer ([Diagnostic markers](#diagnostic-markers-schema-5)) | unchanged |
 | 6 | an optional `presentation` display descriptor in the header ([Presentation descriptor](#presentation-descriptor-schema-6)) | unchanged |
 | 7 | an optional `route` of world points in recorded player state, for bots planning over tiles (below) | unchanged |
@@ -820,70 +537,6 @@ idempotent close, continued input/other-room ticks, late joins, sparse playback
 and live status UI. Run full checks/browser suite and isolated server/client
 benchmarks. Owner-only access, retention, BSON, process isolation and crash-file
 salvage remain separate follow-ups.
-
-## Cell-masked maps (schema 4)
-
-`GameMap.playableArea` records the owned cells as sorted row runs, including
-holes, at a stated `cellSize`. Collision, prediction, the arena floor and the
-minimap use it. Maps also carry optional `hunterSpawns`, a `generator` label
-(`chain-live-1`), and generated loot `tier` metadata.
-
-Schema 4 introduced these additions (`minimumReaderForMap` then required 4 for
-masked maps, leaving diamond archives at 0); #953 raised `MIN_SCHEMA` to 10,
-deleted `minimumReaderForMap` and the client's diamond/route/module fallbacks,
-and requires `playableArea` on drawn maps and replays. Simulation rules at the
-time stayed `last-exit-0.7` and tuning stayed `content-2`. Frozen simulation
-characterization continues to use its stored legacy maps offline and is not
-regenerated.
-
-## Schema 19: tick-stamped input (#1096)
-
-Schema 19 records the tick each client input is for ([24](24-networking-privacy.md#tick-stamped-input)).
-A recorded `input` command keeps its `input` as accepted, now with `tick`; the player's buffered
-`inputQueue` entries carry the same stamp; and recorded player state gains `inputMargin` (the margin the
-client was told this tick), `inputMarginNext` (arrivals gathered for the next tick) and
-`inputLeadTicks` (the lead its measured round trip grants). Every field is optional and present only
-when a stamped input or a measurement put it there, so in-process matches that queue unstamped input
-(the physics fixture among them) record exactly what they did before. The change is additive and
-`minSchema` stays at 17: playback draws stored frames and reads none of these.
-
-An input refused as late or too far ahead never reaches the simulation and is not recorded; that it
-arrived shows only in the next frame's `inputMargin`. Which tick spent a recorded input follows from its
-stamp, which the recording carries, so the rules version stays `last-exit-0.8-physics`: nothing
-dispatches on it, and the recording states what a reader needs. The supported recording remains a record
-of authoritative ticks; there is no delayed sealing, and no recorded tick is rewritten (#1096's option 2
-was not built).
-
-## Schema 16: contestant roster place (#792)
-
-Schema 16 adds an optional `seat` to recorded player state: a contestant's roster place, which a client
-uses to assign the same identity hue before and after a human takeover, a reconnect or a callsign change.
-It is presentation identity, not gameplay, and it changes nothing about how a match runs. The change is
-additive, so `minSchema` stays at 10; a reader between 10 and 15 ignores the field and draws the hue from
-the id or callsign as before. Rules stay `last-exit-0.8-physics` and no content id changes.
-
-## Schema 15: transit route selection (#692)
-
-Schema 15 records the optional `transit` command (a station id) with the others, and, while a gladiator is in
-transit, its `status: 'transit'` and private `transit` state (destination and arrival tick). Both appear only
-under content that uses them: `content-10` tunes travel time to zero, so its frames never carry the state.
-The change is additive, so minimum readers are unchanged. A reader that does not know the status draws nothing
-for that player, as for any player that is not active.
-
-## Schema 14: experimental hook (#446)
-
-Schema 14 adds optional private `physics.hooks`, explicit bounded spring/rope
-constraint fields, and optional `hookFlights` presentation records. This was
-the next writer revision after L2's schema 13; the physics reader floor remains 10.
-New P6 simulation behavior was separately identified
-by `last-exit-0.8-physics-6` and `content-physics-6` until #921; no legacy content is changed.
-P8 added explicit `last-exit-0.8-physics-8` / `content-physics-8` for local dynamic
-navigation and drop-placement behavior. It keeps P6's frame representation,
-schema and minimum reader; private local detours are not recorded. Old content
-and recorded poses remain unchanged.
-Flight/pending/pull transitions are stored state, not instructions to replay an
-engine. Old frames omit the new records; seek/removal follows complete captured
-lists. Private pending target/generation/force state never enters live projection.
 
 ## Physics Lab diagnostic recordings
 

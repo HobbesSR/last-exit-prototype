@@ -38,7 +38,7 @@ These landing links preserve bookmarks into the former single file.
 
 <a id="live-chain-checkpoint-2026-10-03"></a>
 
-- Live-chain checkpoint (2026-10-03): settled into [14](14-match-rules.md#live-chain-maps) and [26](26-recording-contract.md#cell-masked-maps-schema-4); 17.2.1 is archived.
+- Live-chain checkpoint (2026-10-03): settled into [14](14-match-rules.md#live-chain-maps) and [26.1](26.1-schema-history.md#cell-masked-maps-schema-4); 17.2.1 is archived.
 
 <a id="answers"></a>
 
