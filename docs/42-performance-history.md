@@ -74,7 +74,13 @@ are below.
 
 | Child | Load for |
 | --- | --- |
-| [42.3](42.3-generation-and-delegation-evidence.md) | Generation, delegation, catalogue samples and verification-cost evidence, with retained raw reports |
+| [42.3](42.3-generation-and-delegation-evidence.md) | Router: where each former section of the generation and delegation record moved (#1755 F3); every old heading anchor lands there |
+| [42.92](42.92-hut-compound-depot-market-adoption.md) | Hut, compound, depot, hall and market composition, cord adoption, review responses and the movable-cord comparison (#532, #533, #534, #647, #663) |
+| [42.93](42.93-delegation-pilots-and-first-adoptions.md) | The hut yard-to-cover pilot, candidate review, compound exterior-yard adoption, cheaper crossing preparation and historical source samples (#330, #331, #338, #344) |
+| [42.94](42.94-block-planning-evidence.md) | Block fallback pilot, work budget calibration, cost witnesses, hunter-width admission and neck alley diagnosis (#535, #580, #605, #614) |
+| [42.95](42.95-residual-pockets-and-infill.md) | Residual pockets, wings, machinery bands, infill and the boundary-first seam reassessment (#531, #570, #575, #716) |
+| [42.96](42.96-builder-verification-cost.md) | Test-suite cost checkpoints, build-duration assertions, brief replay, builder test headroom and the placeable-extraction witness (#432, #541, #543, #548) |
+| [42.97](42.97-generation-timing-and-planner-cost.md) | Generation time at each authored size, and the portal-validator fallback, parcel commit, route-start, shared-origin and clearance-reuse costs (#644, #645, #722–#724) |
 | [42.88](42.88-route-proof-retry-experiments.md) | Shipped proof optimizations (#1548, erosion by parts), and the rubble/park results that ended exact caching and bounded local repair (#1535, #1548–#1551) |
 | [42.89](42.89-navigation-tile-revisions.md) | Reuse rate, preparation savings and byte equality for packed navigation tiles across a localized content edit (#1552) |
 | [42.90](42.90-navigation-content-reuse.md) | Net navigation reuse on adjacent shipped map revisions, including warm and uncached reads and update cost (#1556) |
@@ -219,27 +225,27 @@ Moved to [Spectator and replay level of detail (#272, 2026-10-13)](42.2-runtime-
 
 ## Map generation at each authored size (2026-10-04)
 
-Moved to [Map generation at each authored size (2026-10-04)](42.3-generation-and-delegation-evidence.md#map-generation-at-each-authored-size-2026-10-04).
+Moved to [Map generation at each authored size (2026-10-04)](42.97-generation-timing-and-planner-cost.md#map-generation-at-each-authored-size-2026-10-04).
 
 ## Hut yard-to-cover pilot (#330, 2026-10-10)
 
-Moved to [Hut yard-to-cover pilot (#330, 2026-10-10)](42.3-generation-and-delegation-evidence.md#hut-yard-to-cover-pilot-330-2026-10-10).
+Moved to [Hut yard-to-cover pilot (#330, 2026-10-10)](42.93-delegation-pilots-and-first-adoptions.md#hut-yard-to-cover-pilot-330-2026-10-10).
 
 ### PR #336 review response: macro-hut cost (2026-10-11)
 
-Moved to [PR #336 review response](42.3-generation-and-delegation-evidence.md#pr-336-review-response-macro-hut-cost-2026-10-11).
+Moved to [PR #336 review response](42.93-delegation-pilots-and-first-adoptions.md#pr-336-review-response-macro-hut-cost-2026-10-11).
 
 ## Delegation adoption candidate review (#331, 2026-10-13)
 
-Moved to [Delegation adoption candidate review (#331, 2026-10-13)](42.3-generation-and-delegation-evidence.md#delegation-adoption-candidate-review-331-2026-10-13).
+Moved to [Delegation adoption candidate review (#331, 2026-10-13)](42.93-delegation-pilots-and-first-adoptions.md#delegation-adoption-candidate-review-331-2026-10-13).
 
 ## Compound exterior-yard adoption (#338, 2026-10-13)
 
-Moved to [Compound exterior-yard adoption (#338, 2026-10-13)](42.3-generation-and-delegation-evidence.md#compound-exterior-yard-adoption-338-2026-10-13).
+Moved to [Compound exterior-yard adoption (#338, 2026-10-13)](42.93-delegation-pilots-and-first-adoptions.md#compound-exterior-yard-adoption-338-2026-10-13).
 
 ## Cheaper incompatible-crossing preparation (#344, 2026-10-13)
 
-Moved to [Cheaper incompatible-crossing preparation (#344, 2026-10-13)](42.3-generation-and-delegation-evidence.md#cheaper-incompatible-crossing-preparation-344-2026-10-13).
+Moved to [Cheaper incompatible-crossing preparation (#344, 2026-10-13)](42.93-delegation-pilots-and-first-adoptions.md#cheaper-incompatible-crossing-preparation-344-2026-10-13).
 
 ## Empty compound siting diagnosis (#340, 2026-10-13)
 

@@ -10,9 +10,9 @@ These files are byte-for-byte copies of local `test-results/` artifacts inspecte
 | `test-results/336-hut-timing.json` | `336-hut-timing.json` | `f8268fd045999c70777ed0f650fa8ff92b17042260ea735f4e2c81c719aab573` |
 | `test-results/330-measure.mjs` | `330-measure.mjs` | `8e4daced009d38496d943ad9f93b9e091ef6045aa0ac06b182e618399a3d4ed2` |
 
-The hut audit pins the before strategy to `3b54da0` via `git show`; its embedded metadata records working tree hut changes on the current side and current supporting modules. The historical report is evidence of that run, not a clean HEAD comparison. The baseline Markdown and paired fill JSON are retained as its cited inputs. The audit uses `--seeds=20 --maps --diagnose`; see [42.3](../../42.3-generation-and-delegation-evidence.md#hut-yard-to-cover-pilot-330-2026-10-10).
+The hut audit pins the before strategy to `3b54da0` via `git show`; its embedded metadata records working tree hut changes on the current side and current supporting modules. The historical report is evidence of that run, not a clean HEAD comparison. The baseline Markdown and paired fill JSON are retained as its cited inputs. The audit uses `--seeds=20 --maps --diagnose`; see [42.93](../../42.93-delegation-pilots-and-first-adoptions.md#hut-yard-to-cover-pilot-330-2026-10-10).
 
-The PR #336 response timing file is a separate historical comparison. Its source and run-order context is described in [42.3](../../42.3-generation-and-delegation-evidence.md#pr-336-review-response-macro-hut-cost-2026-10-11).
+The PR #336 response timing file is a separate historical comparison. Its source and run-order context is described in [42.93](../../42.93-delegation-pilots-and-first-adoptions.md#pr-336-review-response-macro-hut-cost-2026-10-11).
 
 The retained `330-measure.mjs` is a historical input dependency, unchanged. Its
 relative imports require its original `test-results/` location in a separate

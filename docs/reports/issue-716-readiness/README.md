@@ -7,7 +7,7 @@ witness-repair experiment preserves the frozen content yet still hits the scale
 cap in all three attempts. No production code, public API, content version,
 baseline or frozen fixture changes here.
 
-Owning record: [42.3](../../42.3-generation-and-delegation-evidence.md).
+Owning record: [42.95](../../42.95-residual-pockets-and-infill.md).
 Direction: [17.2.11](../../17.2.11-navigation-structure-direction.md).
 Obligations: [20.6](../../20.6-passable-margins.md).
 Parent ownership: [20.3.5](../../20.3.5-district-and-core-element-builders.md).

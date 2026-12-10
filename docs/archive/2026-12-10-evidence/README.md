@@ -36,6 +36,21 @@ the active series.
 | [42.30](42.30-park-hedge-fronts.md) | Park hedges grown as fronts with the #649 helpers; adopted in `types-62` (#760). Predecessor of [42.31](../../42.31-rubble-plant-live-cord.md) and [42.33](../../42.33-live-cord-rollout.md), which measure fronts in the adopted batch |
 | [42.49](42.49-wire-codec-selection.md) | Codec backends on the players+bodies slice (#1130): descriptor codec D, msgpackr records, JSON and JSON+deflate in Node and Chrome; recommended D. Superseded by [42.54](../../42.54-field-typed-codec.md), and summarized in [24.1](../../24.1-wire-encoding-design.md#selection-record) |
 | [42.51](42.51-protobuf-head-to-head.md) | Stock protobuf against D on 42.49's slice (#1130): viable in both tested mappings, and neither dominates D on bytes, CPU, allocation or malformed input. Superseded by [42.54](../../42.54-field-typed-codec.md), and summarized in [24.1](../../24.1-wire-encoding-design.md#selection-record) |
+| [42.3 excerpt](42.3-sdk-block-planning.md) | Alongside SDK block planning comparison (#610 / #535): the opt-in multi-lot planner against guillotine, kept as evidence after its retirement in #929 |
+
+Docs pass follow-up F3 (#1755) added one more record to this folder from main
+`d93becd8`: the #610 alongside comparison of an opt-in multi-lot SDK block planner
+against the guillotine default, moved word for word out of
+[42.3](../../42.3-generation-and-delegation-evidence.md) when that record was split
+by topic. It was archived because #929 retired the planner, its experimental
+budget and its comparison runner, and the comparison did not justify promotion.
+The conclusion is stated in [20.3.5](../../20.3.5-district-and-core-element-builders.md),
+[20.4](../../20.4-hierarchical-generation.md) and
+[20.5](../../20.5-tools-and-next-boundaries.md); the macro-block timing witness it
+moved to the slow tier is owned by [31](../../31-verification.md). Its raw capture
+stays in [docs/reports/issue-610](../../reports/issue-610/). The block fallback
+pilot, its work budget and the hunter-width admission are live and stay in
+[42.94](../../42.94-block-planning-evidence.md).
 
 The records cite each other with sibling links. Their links to documents that
 remain active point two levels up.
