@@ -1,6 +1,6 @@
 # 27. Rust path
 
-Current architecture reference for the Rust/Node boundaries, the `rust/` workspace, the shared WASM core (`last-exit-core`) and its adapter, the network edge (`last-exit-edge`), math/physics parity, and the remaining TypeScript copies. For the governing four-stage simulation tick, see [27.2](27.2-tick-architecture.md).
+Current architecture reference for the Rust/Node boundaries, the `rust/` workspace, the shared WASM core (`last-exit-core`) and its adapter, the network edge (`last-exit-edge`), math/physics parity, and the remaining TypeScript copies. For the governing four-stage simulation tick, see [27.2](27.2-tick-architecture.md); for the tick mechanic census and its order-dependent rules, [27.1](27.1-tick-mechanic-inventory.md).
 
 **Decided 2026-11-17; tracked under #1173.** The backend's foundations are split across Rust and Node:
 - **Network edge (`rust/edge/`):** terminates WebTransport and WebSocket sessions ([24.5](24.5-transport.md)).
