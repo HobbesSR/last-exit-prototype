@@ -25,7 +25,7 @@ experimental inspection tools ([20.4](20.4-hierarchical-generation.md)); product
 builders do not consume their plans. The multi-lot block comparison did not justify
 promotion and its opt-in planner was retired in #929. The measured result and
 limits are retained in
-[42.3](42.3-generation-and-delegation-evidence.md#alongside-sdk-block-planning-comparison-610--535-2026-10-27).
+[archived 42.3 comparison](archive/2026-12-10-evidence/42.3-sdk-block-planning.md#alongside-sdk-block-planning-comparison-610--535-2026-10-27).
 
 ## Representation and ownership
 

@@ -30,7 +30,7 @@ unit step gives each V8 isolate a 384 MiB old-space limit and 8 MiB semi-space l
 test files and their room workers can share the CI container (#1321). The container's measured
 budget is 2,428,502,016 bytes (2.26 GiB, #1394). WASM linear memory is outside those V8 heap limits
 and its resident pages count toward both process RSS and the container's memory usage. The dated concurrency incident
-is retained in [42.3](42.3-generation-and-delegation-evidence.md#verification-cost-checkpoints).
+is retained in [42.96](42.96-builder-verification-cost.md#verification-cost-checkpoints).
 Use the normal scripts for integration; focused `node --test` commands remain
 available. The chain sweep's internal worker pool is separate.
 
@@ -69,7 +69,7 @@ spec reporter; `test:times` stays the isolated per-file measurement against the 
 
 The unit suite has two tiers. `npm test` is the fast tier for iterating on a PR:
 everything under `tests/*.test.js`. Dated counts and timings are in
-[42.3](42.3-generation-and-delegation-evidence.md#verification-cost-checkpoints). `npm run test:all` adds
+[42.96](42.96-builder-verification-cost.md#verification-cost-checkpoints). `npm run test:all` adds
 `tests/slow/`: the bot-match traces against the frozen
 fixture, bots completing whole matches, and the builder sweeps ([31.1](31.1-test-catalogue.md)).
 Their evidence only moves when generation or simulation moves; each set's share is in
@@ -120,7 +120,7 @@ all in `map/tools/tests/`. `npm run test:browser` runs them;
 `npm run brief -- test:set macro:placeables --browser` runs just that tab. A change to the chain or its inputs (macro's stages and
 library, the game's strategies, the kernel, `shared/`) also runs the chain's
 seed sweep from the repository root, `node map/tools/cli.mts sweep --check
-map/tools/fixtures/chain-baseline.json` (224 whole maps, plus macro alone on two seeds at each larger authored size, about ten minutes since the matched libraries (595 s, 42.37), [42.3](42.3-generation-and-delegation-evidence.md#brief-replay-541-2026-10-27)); `npm test`
+map/tools/fixtures/chain-baseline.json` (224 whole maps, plus macro alone on two seeds at each larger authored size, about ten minutes since the matched libraries (595 s, 42.37), [42.96](42.96-builder-verification-cost.md#brief-replay-541-2026-10-27)); `npm test`
 pins its quick cases. It must show no drift unless the PR declares a content
 change and recaptures last ([53](53-map-artifacts-and-tools.md)). A change to one
 region type's builder iterates on `sweep --check ... --type <type>`, which rebuilds that
@@ -181,7 +181,7 @@ The slow tier as a whole has a budget as well: its `tests/slow/` files, each tim
 development machine, total at most 900 s (Corey, 2026-11-05, #800 S5;
 `npm run test:times -- tests/slow/*.test.js`). The total is a duration, measured with nothing else
 heavy running (#815); dated totals are in
-[42.3](42.3-generation-and-delegation-evidence.md#verification-cost-checkpoints). A change that would take the total past it
+[42.96](42.96-builder-verification-cost.md#verification-cost-checkpoints). A change that would take the total past it
 cuts as much elsewhere or raises it with Corey. Splitting a file moves its time, not the total.
 The fast tier has no whole-tier budget; its per-file budget and the cost statement below govern it.
 
@@ -211,7 +211,7 @@ body states, for each test file added or grown:
 - **Its tier**, and what it adds there. The fast tier runs four files at a time, so a single file
   longer than about a quarter of the tier's wall time becomes its critical path whatever the total.
   CI's runner is slower than the development machine, about 2.5 to 4 times on 2026-11-04
-  ([42.3](42.3-generation-and-delegation-evidence.md#verification-cost-checkpoints)): a minute
+  ([42.96](42.96-builder-verification-cost.md#verification-cost-checkpoints)): a minute
   here is several minutes on every PR's `verify`.
 - **Why that scope.** Name the claim and why the scene it builds is the cheapest that shows it
   ([Test arenas](#test-arenas)). A rule about rooms, protocol or one builder does not generate a
@@ -270,7 +270,7 @@ supersedes #567's `CI` skip). The macro-sized cases build one region with hundre
 portals and check what it holds: the cover, compound, hut and plant cases in
 `tests/micro-*.test.js`, and the slow `micro-block-scale` and `micro-depot-scale`. Those assertions are the
 functional witness and stay in the fast tier; each fast-tier case costs 0.3 to 2 s alone
-(measurements in [42.3](42.3-generation-and-delegation-evidence.md#build-duration-assertions-made-opt-in-548-2026-10-27)).
+(measurements in [42.96](42.96-builder-verification-cost.md#build-duration-assertions-made-opt-in-548-2026-10-27)).
 How long a build took depends on the machine and what else it runs, so the default run
 neither asserts nor prints it. `tests/helpers/budget.js` reads `BUILD_BUDGETS`, and an
 unrecognised value fails with the supported ones:
