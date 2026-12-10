@@ -21,15 +21,19 @@ bounded candidate analysis and allocation; its design record is [19](19-decompos
 | ID | Topic | Read |
 | --- | --- | --- |
 | 20.1 | Region contract and briefs | [20.1](20.1-region-contract.md) |
+| 20.1.1 | Registered region-type strategies: what each type's strategy does | [20.1.1](20.1.1-registered-strategies.md) |
 | 20.2 | Geometry and access | [20.2](20.2-geometry-access.md) |
 | 20.3 | Builders and child-region decomposition: guide to canvas adoption (20.3.1), decomposition (20.3.2) and each builder's mechanics by catalogue group (20.3.3–20.3.5) | [20.3](20.3-builders-decomposition.md) |
 | 20.4 | Hierarchical generation, and the retired physical realization | [20.4](20.4-hierarchical-generation.md) |
 | 20.5 | Tools and next boundaries | [20.5](20.5-tools-and-next-boundaries.md) |
+| 20.5.1 | Region Editor manual: using the editor at `/dev/micro/editor` | [20.5.1](20.5.1-region-editor-manual.md) |
 | 20.6 | Guaranteed passability and automatic clear margins | [20.6](20.6-passable-margins.md) |
 | 20.7 | Builder patch preparation, bounded execution, owning snapshots, and the hut and compound adopters | [20.7](20.7-builder-delegation.md) |
+| 20.7.1 | Builder delegation: the implemented preparation, execution and snapshot contracts and the adopters | [20.7.1](20.7.1-delegation-contracts.md) |
 | 20.8 | Placeables: the registered things builders put down, what they own and how to add one | [20.8](20.8-placeables.md) |
 | 20.9 | A builder's usual structure: the order of its work and the SDK piece for each step, as guidance | [20.9](20.9-builder-structure.md) |
 | 20.10 | Portal cords, prospective parcels and peripheral handoffs (#644–#649, #750–#787; yard handoff and perimeter-reach tools implemented) | [20.10](20.10-portal-cords.md) |
+| 20.10.1 | Portal cords: the implemented API, coordinators, transaction invariants and growth helpers | [20.10.1](20.10.1-portal-cord-api.md) |
 
 ## Earlier heading links
 

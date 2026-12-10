@@ -10,6 +10,12 @@ L1's wall-run emitter, L2's design passes, L3's allocator, L4's lab views and
 L5's buildings with several spaces are implemented, so the first milestone is
 complete. Marked proposals are not requirements until Corey adopts them.
 
+| Child | Load for |
+| --- | --- |
+| [56.1](56.1-roofs.md) | Declared contiguous roofs on the cell/segment grid, their relationship to `Building`, sight rules and versioning |
+| [56.2](56.2-ground-decals.md) | The ground-plane decal that marks where a roofed building can be entered or seen into |
+| [56.3](56.3-building-library-layers.md) | The building library's implemented layers: wall-run emitter (L1), design and realization (L2), allocation (L3), views (L4), buildings with several spaces (L5) |
+
 > **Building topology and building geometry are related but distinct procedural problems.**
 
 > A generator should be able to first decide *what building it wants* and then determine *how that building can be realized in the available space*.
@@ -138,254 +144,22 @@ it doesn't pick what a type builds (19).
 - **No separate collision model.** #185's primitives each emit visual,
   collision and semantic geometry. Here one shape does all three (29).
 
-## L1 wall-run API
+The implemented layers of the building library are in [56.3](56.3-building-library-layers.md).
 
-`emitWallRun` in `map/micro/building/walls.ts`, exported through `sdk.ts`,
-accepts a kernel `Run` and options for cell size, wall thickness, offset,
-start/end trims and openings. Thickness, offset, trims and opening centres and
-lengths are in cells. The offset locates the wall's near face relative to the
-guide: positive is toward +y for a horizontal run and +x for a vertical run.
-An offset of minus half the thickness straddles the guide. Trims give adjoining
-walls explicit corner ownership.
+<a id="l1-wall-run-api"></a>
+- L1 wall-run API: [L1 wall-run API](56.3-building-library-layers.md#l1-wall-run-api).
 
-Openings are sorted along the run. A `door` emits a gate, a `window` emits a
-window obstacle, and `open` leaves a gap. Invalid, overlapping or out-of-bounds
-openings are rejected. Parts follow the run, with gates at their openings;
-callers assemble them in their established order to preserve generated IDs.
-The emitter does not know a region's cells: callers still own containment and
-the portal promise.
+<a id="l2-design-and-realization-api"></a>
+- L2 design and realization API: [L2 design and realization API](56.3-building-library-layers.md#l2-design-and-realization-api).
 
-The emitter works in cells and scales once. It refuses a cell size that isn't a
-whole number of world units (52, "Coordinates"), and that integer ratio is what
-lets `hut`, authored in world units, come out exactly the same through it.
+<a id="l3-allocation-api"></a>
+- L3 allocation API: [L3 allocation API](56.3-building-library-layers.md#l3-allocation-api).
 
-## L2 design and realization API
+<a id="l4-building-views"></a>
+- L4 building views: [L4 building views](56.3-building-library-layers.md#l4-building-views).
 
-The SDK exports these pure passes from `map/micro/building/`:
-
-- `validateBuildingDesign` checks identities, references and well-formed guidance.
-  Spaces carry an `area` range, an optional `outside` preference and tags.
-  Connections have an id, owners `a` and `b`, a `door`, `open` or `window` kind,
-  and an optional exterior `side`, which only a connection with an `outside`
-  end may carry. The reserved owner `outside` includes holes.
-  There is no required flag, and validation does not demand connected spaces or
-  that the allocation meet the area guidance.
-- `deriveBuildingBoundaries` takes a footprint and the spaces' assigned cells.
-  Ownership must partition that footprint without overlaps. It adds exterior
-  neighbor cells as the outside owner, calls the kernel's `boundaryRuns`, and
-  chains runs into spans with ordered, directed steps. Rings close; disconnected
-  boundaries remain separate; junctions terminate paths. Exterior runs split
-  where their inward side changes, including at diagonal touches.
-- `placeBuildingOpenings` chooses the longest suitable straight run, with ties
-  in kernel order, and centers the opening in its usable length, on the half
-  cell nearest that middle (L5). An opening
-  cannot turn a corner. Its default width is the kernel doorway width; explicit
-  widths and corner trims can be supplied to this pass. It reports absent
-  boundaries, insufficient length and overlapping placements as `misses`.
-  An exterior side preference selects that side's runs. A missed connection
-  remains guidance and does not prevent the other walls from being realized.
-- `realizeBuilding` composes the passes and returns their intermediate data,
-  `misses`, structural `issues`, and an element `template` with its world-unit
-  `origin`. Geometry is local to the footprint's bounding-box origin. It emits
-  perimeter walls inward, shared interior walls once, and gates after obstacles.
-  Callers can select exterior assembly order and horizontal ownership of convex
-  corners. At a concave corner the horizontal wall always extends by the wall
-  thickness, so the two inward walls don't meet only at a point. Corner trims
-  that would consume a whole run are refused as an issue. Thickness is in
-  `(0, 1]` cells, keeping walls within their cells.
-
-Element roofs are declared on the cell/segment grid (`template.roofs`).
-`realizeBuilding` partitions the roofed cells into 4-neighbor contiguous
-components, allowing concave and holed footprints. A filled rectangular
-footprint continues to set `encloses: true` for backwards compatibility with
-legacy rectangular building boxes, while non-rectangular footprints emit
-`roofs` with `encloses: false`. Exterior perimeter edges derive `ROOF_OVERHANG`
-(12 units), interior abutting edges have zero overhang, and exterior door openings
-derive doorway threshold cells that reveal the roof (29). See [56.1](56.1-roofs.md) for
-data shape, relation to `Building`, sight rules, and versioning. Outside doors and windows also
-emit ground decals (`template.decals`), themed by the strategy; see [56.2](56.2-ground-decals.md).
-The caller still owns the
-region's portal promise and the decision to use a realization with misses.
-
-`hut` supplies a one-space 4 × 4 allocation, a door on its selected doorstep
-side, and an opposite window. Its N/E/S/W assembly order, horizontal corner
-ownership and gates-last ordering preserve the previous output exactly.
-Designs, allocations and pass results remain transient plain data (17.2.8 M30).
-No fields or part labels are added to saved elements in this behavior-preserving
-stage; provenance stays in the intermediate space and connection ids until the
-lab and a later element-format decision need it.
-
-## L3 allocation API
-
-`allocateBuilding(design, footprint, options)` in `building/allocation.ts`,
-exported through `sdk.ts`, assigns all footprint cells exactly once. It returns
-either `ok: true` with an allocation, resolved design, placed openings, named
-score components and search diagnostics, or `ok: false` with a reason and the
-same diagnostics. Inputs and outputs are transient plain data. Live strategies
-do not call it until L5; no generated content or saved format changes in L3.
-
-The chosen search is **seeded guillotine partitioning with backtracking**: each
-straight cut divides the pending spaces into two nonempty groups whose area
-ranges fit the two sides, then recursively partitions both sides. A singleton
-group becomes a room; larger groups can branch again. Both axes and all proper
-subsets of pending spaces are considered (at most 254 for eight spaces).
-Unlike `allocateCandidates` (20.3.2),
-this task requires an exact partition into named spaces with usable interfaces;
-the existing allocator scores independent claims and residuals and has no
-cross-piece feasibility hook. Extending that contract for this first consumer
-would couple two different searches. L3 instead reuses canonical cells,
-connectivity and boundary runs in the building SDK. It does not copy the
-candidate allocator or change its policy. Rectangle, L, notch, four-quadrant and
-double-loaded corridor tests exercise branching partitions, including emitted
-geometry at hunter size.
-
-The allocator's internal feasibility rules are area within each space's range,
-connected usable spaces, and a connected graph of interior openings. They do
-not add a requirement to the region contract (M29). The conservative L3 room
-family interprets “at least 3 × 3” as cells entirely covered by 3 × 3 patches
-whose centers are four-neighbor connected. This rejects thin appendages and
-pinches as well as undersized rooms. It is a search limitation, not a claim
-that other shapes cannot work. A joining run needs at least three cells: a
-two-cell opening and half a cell at each end. Area, room shape and optimistic
-interface connectivity prune branches inside the search. There is no external
-generate/check/retry loop.
-
-Before optional openings are placed, a spanning tree selects usable interior
-door/open connections, preferring the design's guidance. Missing tree edges
-receive supplemental door connections with collision-free ids. Windows never
-connect the tree. The returned **resolved design** puts those connections first;
-pass it with the allocation to `realizeBuilding`, using its default wall
-thickness (0.25 cells). Other requested connections remain in the resolved
-design and may be reported as misses when absent, too short or occupied.
-The returned `openings` and `connections` score use untrimmed placement, matching
-the default overlap corner policy. They are allocation diagnostics, not the
-authoritative placements for every realization option: `corners: 'horizontal'`
-can shift exterior opening centers or cause misses after trimming. Use the
-openings and misses returned by `realizeBuilding` for the chosen wall options.
-No exterior entry is required or synthesized: exterior connections remain
-caller guidance. The caller still chooses a footprint that keeps the region's
-portal promise and owns any validation of its final geometry. Concave roofs
-still require `encloses: false` under L2.
-
-Feasible results are compared by the sum of two named components: `connections`
-counts fulfilled requested openings; `outside` counts met `prefer`/`avoid`
-preferences. Tags have no scoring or gameplay meaning. Trial ordering first
-favors potential requested adjacencies, estimating how many doorways fit along
-each shared seam. It then favors balanced group sizes, connections to isolated
-rooms, and balanced area targets; the seed breaks remaining ties. These are
-soft ranking estimates, never feasibility constraints. Completed candidates
-still use the actual untrimmed opening count, and DFS search is not optimal.
-Cells and space and connection identities are canonicalized, so caller array order does not
-change the result. The allocator never consumes the strategy's random stream.
-
-The footprint is at most 24 × 24 cells and there are at most eight spaces.
-`maxSteps` bounds the work, not only the trials explored (default 2,000,
-maximum 20,000). A cut is first tested against the two groups' area sums,
-which is cheap. One that passes is charged a step before its connectivity and
-boundary checks, and each trial explored is charged another. `maxSolutions`
-bounds feasible complete partitions compared (default 16, maximum 128).
-Diagnostics report `steps`, `cuts` (the evaluated-cut share of `steps`),
-`solutions`, `budgetExhausted` and `optimal: false`. A result retained before a limit is
-still usable. No-result reasons distinguish invalid input, impossible area
-totals, budget exhaustion and failure within this search family. None of the
-latter two proves that every possible partition is impossible: general
-non-guillotine partitions remain outside L3. The strategy can choose a smaller
-design as in M31.
-
-## L4 building views
-
-A strategy may take a second argument, a `BuildingObserver`
-(`building/trace.ts`, exported through `sdk.ts`), and call it once for each
-building it keeps in its result. The `BuildingTrace` it receives holds the
-element's label, the world position of the allocation's cell (0, 0), the cell
-size, and the design, allocation and realization the element was built from.
-`buildRegion(brief, registry, observe)` passes it on. A strategy that builds no
-design ignores it. `hut` reports its house, and `compound` its ring (L5).
-`block` passes the observer to its lots, prefixing each label with the full
-child ID (the block brief ID followed by the lot ID), as it prefixes the lot's elements.
-The trace is
-handed over while the strategy runs and is never part of the result, so
-nothing is stored (17.2.8 M30), and building with or without an observer gives
-the same result.
-
-The micro lab (20.5) runs the `hut`, `compound` and `block` region types on a brief made
-from its example shape, and draws each trace beside the geometry: the design
-graph, the allocation, spans with their owners, and openings. A connection
-whose two spaces got no opening is marked as unmet guidance, a warning (M29).
-The lab checks the portal promise over the result's geometry. It is the only
-error it shows.
-
-## L5 buildings with several spaces
-
-This is a deliberate content change: it moves the regions' results, the built
-maps and the report, and no view before them. The sweep baseline was
-re-captured last (53).
-
-**`hut`** tries designs largest first: three spaces, then two, then the
-one-space house in its 4 × 4 box, then `open` (M24, M31). The three-space
-boxes are 6 × 6, 8 × 6 and 9 × 4, the two-space 6 × 4 and 7 × 5, each either
-way round. At L5 a box was tried only in a region at least 2 cells wider and
-taller than it, as the 4 × 4 needed 6 × 6, so a region up to 7 cells across kept
-the one-space house exactly. That prefilter was later removed (#243, #298): a box
-now needs only to fit, and may sit flush with the region boundary ([54](54-region-types.md)
-`hut`). Sizes, then each size's places, go in a seeded order. Each place
-passes `hut`'s checks as before: off the portal approaches, the yard kept
-joined, and doorstep blocks the yard joins to a portal.
-- **The design:** a `front` space holds the one outside door, on the side
-  being tried, and asks for a window. Each `back-n` space asks for a door into
-  the front and a window. Every space prefers the outside and is at least 9
-  cells. `allocateBuilding` partitions the box, seeded per region, and adds
-  joining doors where the asked ones can't reach every space.
-- **What the house must have:** its outside door placed, and its placed
-  interior doors joining every space. A box and side whose house lacks either
-  isn't used. Missed windows and asked interior doors stay misses, guidance
-  the lab marks (M29).
-- **Doorsteps:** where the door sits between cells, both 2 × 2 blocks it
-  spans must be yard a portal reaches.
-- **Why the promise holds:** the house still takes only its box, so the yard
-  joins what the empty region joined. It has one outside door, so no route
-  runs through it.
-
-**`compound`**'s ring of rooms and gate passages is one design over the ring's
-cells. The compound's own layout, unchanged, is the allocation: the guillotine
-search can't partition a ring. Each side's rooms ask for a door onto the court
-(the outside, on their court side), each corner room a door into its
-neighbour along the north or south side, and each passage a door in the outer
-wall and an `open` connection along its whole court face. The realization
-encloses nothing, and `splitBuilding` gives each space its own element and
-each room its own roof. Labels are unchanged (`compound-room-n`,
-`compound-gate-S`). A wall between two rooms is now one wall, where each room
-used to draw its own.
-
-The library gained what these needed:
-- **Half-cell openings.** An opening's center is the half cell nearest the
-  middle of its usable length. A corner trim at one end of a run used to put a
-  door off the half-cell lattice, where a hunter's swept route, as
-  `findRegionRoute` samples it, couldn't line up with it.
-- **Clear spaces.** `realizeBuilding`'s `clear` lists spaces kept clear to
-  their whole cells. A wall one shares with a space not listed stands wholly in
-  that space, so the compound's passages stay a doorway wide. Otherwise an
-  interior wall straddles its guide.
-- **Opening widths.** `realizeBuilding` passes `widths` by connection id to
-  `placeBuildingOpenings`.
-- **Owners and pieces.** A realization's `owners` names the boundary each part
-  stands on. `splitBuilding(realization, allocation, { cellSize, roofed })`, in
-  `building/pieces.ts` and exported through `sdk.ts`, groups parts into one
-  element per space in the allocation's order. A wall on the outside belongs
-  to its space. A wall between spaces belongs to a roofed one where there is
-  one, else the one listed first. A roofed space must fill its bounding box,
-  since a roof is a rectangle. The trace of a split building carries the label
-  its pieces' labels extend, such as `compound`.
-
-**Proof.** The promise tests for `hut` and `compound` pass unmodified, over
-their masks, seeds and gate counts. A hunter walks into every space of a
-house through its one outside door, and every room of a compound is reached
-through its gates. At L5, a region up to 7 × 7 built exactly what it built before
-L5; the later prefilter removal changed that (above). The report showed no defects over 60 game and 30 playground maps, and the
-per-region diagnosis none over 3 game maps. The micro lab shows a three-space
-house, one with an unmet asked door as a warning, and a compound. Generating
-a game map took about 7% longer (a mean of 326 ms against 303 ms over 60
-maps), the cost of allocating larger houses.
+<a id="l5-buildings-with-several-spaces"></a>
+- L5 buildings with several spaces: [L5 buildings with several spaces](56.3-building-library-layers.md#l5-buildings-with-several-spaces).
 
 ## Build order
 

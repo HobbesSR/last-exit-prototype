@@ -56,6 +56,7 @@ recorded in [22.1](22.1-shared-simulation.md).
 | 22.1 | Shared simulation | [22.1](22.1-shared-simulation.md) |
 | 22.2 | Map generation and live map assembly | [22.2](22.2-map-generation.md) |
 | 22.3 | Server | [22.3](22.3-server.md) |
+| 22.3.1 | Room threads: each room's worker thread and its message boundaries | [22.3.1](22.3.1-room-threads.md) |
 | 22.4 | Client | [22.4](22.4-client.md) |
 | 22.5 | Lobbies, matchmaking and rooms: the design for #237, what each part owns and the stages | [22.5](22.5-lobbies-and-matchmaking.md) |
 | 22.6 | Hierarchical navigation (#353): a free-space mesh and the knowledge tiles bots plan over (standard since #920), plus gladiator portal-graph legs (`content-7`, #682); private map knowledge and optimistic bot planning; load the relevant 22.6.x part | [22.6](22.6-hierarchical-navigation.md) |
