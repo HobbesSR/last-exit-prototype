@@ -337,6 +337,9 @@ try {
     for (const palette of palettes) for (const view of VIEWS) {
       const roofs = await page.evaluate(async ({ palette, view }) => {
         const f = window.capture, s = f.scene;
+        const diag = await import('/diagnostics.js').catch(() => null);
+        f.origUpdate ??= s.update.bind(s);
+        s.update = f.origUpdate;
         const targetPalette = view.restyle ? (palette === 'signature' ? 'prototype' : 'signature') : palette;
         const targetWear = view.wear ?? true;
         if (f.palette !== targetPalette || f.wear !== targetWear) {
@@ -353,15 +356,19 @@ try {
         // Roof fades ease on the frame's elapsed time, so step a clock rather than the real one (review 1477).
         const realNow = performance.now.bind(performance);
         f.clock = Math.max(f.clock ?? 0, realNow());
-        const step = delta => { f.clock += delta; performance.now = () => f.clock; try { s.update(600, delta); } finally { performance.now = realNow; } };
+        diag?.forgetTiming?.();
+        const step = delta => {
+          f.clock += delta; performance.now = () => f.clock;
+          try { if (delta === 0) diag?.forgetTiming?.(); f.origUpdate(600, delta); } finally { performance.now = realNow; }
+        };
         const roofAlphas = () => [...s.tileCache.groups].filter(([id]) => id.startsWith('roof:')).map(([id, g]) => [id, g.alpha, g.visible]);
         if (view.midFade === 'keep') {
           step(0);
         } else if (typeof view.midFade === 'string') {
-          for (let i = 0; i < 60; i++) {
-            step(25);
-            const entry = roofAlphas().find(([id]) => id === view.midFade);
-            if (entry && entry[1] >= 0.3 && entry[1] <= 0.7) break;
+          for (let i = 0; i < 80; i++) {
+            step(8);
+            const entry = roofAlphas().find(([id]) => id.startsWith(view.midFade));
+            if (entry && entry[1] >= 0.4 && entry[1] <= 0.6) break;
           }
         } else {
           let prior = '';
@@ -376,12 +383,13 @@ try {
           step(view.midFade ? 0 : 16);
           if ([...s.tileCache.tiles.values()].every(t => t.empty || t.resolution > 0)) break;
         }
+        if (view.midFade) s.update = () => {};
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         return Object.fromEntries(roofAlphas().map(([id, alpha, visible]) => [id, { alpha, visible }]));
       }, { palette, view });
       if (!view.midFade && Object.values(roofs).some(r => r.alpha !== 0 && r.alpha !== 1)) throw new Error(`${view.id} ${palette} ${run.label}: roofs did not settle ${JSON.stringify(roofs)}`);
       if (view.midFade) {
-        const depot = roofs['roof:depot'];
+        const depot = Object.entries(roofs).find(([id]) => id.startsWith('roof:depot'))?.[1];
         if (!depot || !(depot.alpha > 0.1 && depot.alpha < 0.9)) throw new Error(`${view.id} ${palette} ${run.label}: roof:depot did not hold mid-fade ${JSON.stringify(roofs)}`);
       }
       const file = `${view.id}-${palette}-${run.label}.png`;
