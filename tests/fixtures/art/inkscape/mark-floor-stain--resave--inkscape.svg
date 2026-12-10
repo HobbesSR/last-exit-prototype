@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-27 -18 54 36"
+   width="54"
+   height="36"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="mark-floor-stain.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <!-- Interior floor neglect stain (#1702): damp pool with darker inner residue. -->
+  <rect
+     id="footprint"
+     x="-23"
+     y="-14"
+     width="46"
+     height="28"
+     fill="none" />
+  <ellipse
+     id="outer"
+     data-role="mark.stain.outer"
+     cx="0"
+     cy="0"
+     rx="23"
+     ry="14"
+     fill="#3d3d43"
+     fill-opacity="0.46" />
+  <ellipse
+     id="core"
+     data-role="mark.stain.core"
+     cx="-2"
+     cy="1"
+     rx="13"
+     ry="8"
+     fill="#29333d"
+     fill-opacity="0.32" />
+</svg>

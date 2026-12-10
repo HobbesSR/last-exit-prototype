@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -27 50 80" width="50" height="80">
+  <!-- Roof Polygon skin (#1702): interior fill, exposed eave overhang and rim, and world-aligned horizontal ridges. -->
+  <rect id="fill" data-role="roof.fill" width="40" height="12" fill="#4b586b"/>
+  <g id="edge">
+    <rect id="eave" data-role="roof.eave" x="0" y="-12" width="40" height="12" fill="#323a4b"/>
+    <rect id="eave-fill" data-role="roof.fill" x="0" y="-8" width="40" height="8" fill="#4b586b"/>
+    <line id="rim" data-stroke-role="roof.rim" x1="0" y1="-12" x2="40" y2="-12" stroke="#8091a8" stroke-width="4"/>
+  </g>
+  <line id="pattern" data-stroke-role="roof.ridge" x1="0" y1="16" x2="40" y2="16" stroke="#748298" stroke-width="2"/>
+</svg>

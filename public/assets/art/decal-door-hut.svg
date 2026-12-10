@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-26 -16 52 32" width="52" height="32">
+  <!-- Hut doorway decal (#1702): worn dirt path widening outward from y = -12 toward y = +12. -->
+  <rect id="footprint" x="-22" y="-12" width="44" height="24" fill="none"/>
+  <polygon id="path" data-role="decal.door.hut.base" points="-19,-12 19,-12 22,12 -22,12" fill="#6b5a44" fill-opacity="0.6"/>
+  <polygon id="rut" data-role="decal.door.hut.inner" points="-8.8,-12 8.8,-12 11,9 -11,9" fill="#87724f" fill-opacity="0.35"/>
+</svg>

@@ -71,6 +71,23 @@ export const ART_ASSETS = Object.freeze({
   'pickup-grappling-hook': { svg: '/assets/art/pickup-grappling-hook.svg', roles: ['pickup.tool'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
   'pickup-access': { svg: '/assets/art/pickup-access.svg', roles: ['pickup.kind'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
   'pickup-unknown': { svg: '/assets/art/pickup-unknown.svg', roles: ['pickup.kind'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
+  'roof': { svg: '/assets/art/roof.svg', roles: ['roof.fill', 'roof.eave', 'roof.rim', 'roof.ridge'], lod: { outer: 'roof.rim', inner: 'roof.fill' } },
+  'roof-vent': { svg: '/assets/art/roof-vent.svg', roles: ['roof.vent', 'roof.vent.frame', 'roof.vent.slat'], lod: { outer: 'roof.vent.frame', inner: 'roof.vent' } },
+  'roof-sign': { svg: '/assets/art/roof-sign.svg', roles: ['sign.backing', 'sign.face', 'sign.stripe'], lod: { outer: 'sign.backing', inner: 'sign.face' } },
+  'tree-canopy': { svg: '/assets/art/tree-canopy.svg', roles: ['canopy.shade', 'canopy.mid', 'canopy.light'], lod: { outer: 'canopy.shade', inner: 'canopy.mid' } },
+  'mark-impact-crater': { svg: '/assets/art/mark-impact-crater.svg', roles: ['mark.crater.halo', 'mark.crater.basin', 'mark.crater.core', 'mark.crater.streak'], lod: { outer: 'mark.crater.halo', inner: 'mark.crater.core' } },
+  'mark-patch-repair': { svg: '/assets/art/mark-patch-repair.svg', roles: ['mark.patch.fill', 'mark.patch.seam'], lod: { outer: 'mark.patch.seam', inner: 'mark.patch.fill' } },
+  'mark-pavement-crack': { svg: '/assets/art/mark-pavement-crack.svg', roles: ['mark.crack.chip', 'mark.crack.line'], lod: { outer: 'mark.crack.line', inner: 'mark.crack.chip' } },
+  'mark-vegetation-patch': { svg: '/assets/art/mark-vegetation-patch.svg', roles: ['mark.veg.base', 'mark.veg.shade', 'mark.veg.light'], lod: { outer: 'mark.veg.shade', inner: 'mark.veg.base' } },
+  'mark-drain-stain': { svg: '/assets/art/mark-drain-stain.svg', roles: ['mark.stain.outer', 'mark.stain.core'], lod: { outer: 'mark.stain.outer', inner: 'mark.stain.core' } },
+  'mark-floor-stain': { svg: '/assets/art/mark-floor-stain.svg', roles: ['mark.stain.outer', 'mark.stain.core'], lod: { outer: 'mark.stain.outer', inner: 'mark.stain.core' } },
+  'mark-faded-panel': { svg: '/assets/art/mark-faded-panel.svg', roles: ['mark.panel.faded', 'mark.panel.base'], lod: { outer: 'mark.panel.faded', inner: 'mark.panel.base' } },
+  'mark-scorch-group': { svg: '/assets/art/mark-scorch-group.svg', roles: ['mark.scorch.ash', 'mark.scorch.soot', 'mark.scorch.ember'], lod: { outer: 'mark.scorch.ash', inner: 'mark.scorch.soot' } },
+  'decal-window': { svg: '/assets/art/decal-window.svg', roles: ['decal.window'], lod: { outer: 'decal.window', inner: 'decal.window' } },
+  'decal-door-hut': { svg: '/assets/art/decal-door-hut.svg', roles: ['decal.door.hut.base', 'decal.door.hut.inner'], lod: { outer: 'decal.door.hut.base', inner: 'decal.door.hut.inner' } },
+  'decal-door-depot': { svg: '/assets/art/decal-door-depot.svg', roles: ['decal.door.depot.base', 'decal.door.depot.stripe'], lod: { outer: 'decal.door.depot.base', inner: 'decal.door.depot.stripe' } },
+  'decal-door-compound': { svg: '/assets/art/decal-door-compound.svg', roles: ['decal.door.compound.base', 'decal.door.compound.lip', 'decal.door.compound.glint'], lod: { outer: 'decal.door.compound.lip', inner: 'decal.door.compound.base' } },
+  'decal-door-plain': { svg: '/assets/art/decal-door-plain.svg', roles: ['decal.door.plain'], lod: { outer: 'decal.door.plain', inner: 'decal.door.plain' } },
 });
 
 /**
@@ -137,6 +154,24 @@ export const ART_BINDINGS = Object.freeze({
   'run.hedge': { asset: 'run-hedge', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 } },
   'run.ruin': { asset: 'run-ruin', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { scale: 1.10 } },
   'run.trim': { asset: 'run-trim', drawer: 'run', plane: 'ground', fit: 'path', shadow: null },
+  // Roofs, canopies, wear/scar marks, and door/window decals (#1702).
+  'roof': { asset: 'roof', drawer: 'polygon', plane: 'overhead', fit: 'outline', shadow: null, params: { 'pattern.repeat': 24, 'pattern.inset': 4 } },
+  'roof.vent': { asset: 'roof-vent', drawer: 'point', plane: 'overhead', fit: 'footprint', shadow: null },
+  'roof.sign': { asset: 'roof-sign', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
+  'canopy': { asset: 'tree-canopy', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
+  'mark.impact-crater': { asset: 'mark-impact-crater', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'mark.patch-repair': { asset: 'mark-patch-repair', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'mark.pavement-crack': { asset: 'mark-pavement-crack', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'mark.vegetation-patch': { asset: 'mark-vegetation-patch', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'mark.drain-stain': { asset: 'mark-drain-stain', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'mark.floor-stain': { asset: 'mark-floor-stain', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'mark.faded-panel': { asset: 'mark-faded-panel', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'mark.scorch-group': { asset: 'mark-scorch-group', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'decal.window': { asset: 'decal-window', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'decal.door.hut': { asset: 'decal-door-hut', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'decal.door.depot': { asset: 'decal-door-depot', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'decal.door.compound': { asset: 'decal-door-compound', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
+  'decal.door.plain': { asset: 'decal-door-plain', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
 });
 
 const RUN_SKINS = Object.freeze({
@@ -178,6 +213,12 @@ export function pickupBinding(item, { weaponType = item?.weaponType, ammoFamily 
     : item?.kind === 'tool' ? `pickup.tool.${item.tool}`
     : `pickup.${item?.kind}`;
   return ART_BINDINGS[id] ?? ART_BINDINGS['pickup.unknown'];
+}
+
+/** The binding for a door or window ground decal, falling back to `decal.door.plain`. */
+export function decalBinding(decal) {
+  if (decal?.marks === 'window') return ART_BINDINGS['decal.window'];
+  return ART_BINDINGS[`decal.door.${decal?.theme}`] ?? ART_BINDINGS['decal.door.plain'];
 }
 
 /**

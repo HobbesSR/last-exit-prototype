@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-27 -18 54 36" width="54" height="36">
+  <!-- Interior floor neglect stain (#1702): damp pool with darker inner residue. -->
+  <rect id="footprint" x="-23" y="-14" width="46" height="28" fill="none"/>
+  <ellipse id="outer" data-role="mark.stain.outer" cx="0" cy="0" rx="23" ry="14" fill="#3d3d43" fill-opacity="0.46"/>
+  <ellipse id="core" data-role="mark.stain.core" cx="-2" cy="1" rx="13" ry="8" fill="#29333d" fill-opacity="0.32"/>
+</svg>

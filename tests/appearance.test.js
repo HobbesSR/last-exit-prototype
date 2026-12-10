@@ -122,10 +122,10 @@ test('resolveBuildingAppearance and resolveObstacleAppearance compose in fixed o
   assert.notEqual(styledFull.roofFill, neutral.roofFill, 'authored legacy-teal roof differs from default theme roof');
   assert.notEqual(styledFull.roofFill, styledNoLight.roofFill, 'switching off lighting changes lit roof fill while retaining material identity');
   assert.notEqual(styledNoLight.roofFill, neutral.roofFill, 'with lighting off, legacy-teal roof retains its material identity');
-  assert.ok(styledFull.roofMarks.some(m => m.layer === 'wear-faded-panel'), 'wear=true includes faded roof panel');
-  assert.ok(styledFull.roofMarks.some(m => m.layer === 'wear-drain-pool'), 'wear=true includes roof drain stain');
+  assert.ok(styledFull.roofMarks.some(m => m.binding === 'mark.faded-panel' && m.layer === 'wear-faded-panel'), 'wear=true includes faded roof panel');
+  assert.ok(styledFull.roofMarks.some(m => m.binding === 'mark.drain-stain' && m.layer === 'wear-drain-stain'), 'wear=true includes roof drain stain');
   assert.ok(!styledNoWear.roofMarks.some(m => m.layer.startsWith('wear-')), 'wear=false omits neglect marks while keeping commercial roof sign');
-  assert.ok(styledNoWear.roofMarks.some(m => m.layer === 'commercial-sign'), 'wear=false keeps commercial roof sign');
+  assert.ok(styledNoWear.roofMarks.some(m => m.binding === 'roof.sign' && m.layer === 'commercial-sign'), 'wear=false keeps commercial roof sign');
 
   // North wall has focalRim authored per obstacle; south wall does not:
   const buildingsById = new Map([[building.id, building]]);
@@ -553,11 +553,9 @@ test('reusable cosmetic destruction and material vocabulary (#585): impact crate
 
   // Building marks:
   const bFull = resolveBuildingAppearance(building, null, { wear: true });
-  assert.ok(bFull.roofMarks.some(m => m.layer === 'wear-crater-halo'), 'roof includes crater halo');
-  assert.ok(bFull.roofMarks.some(m => m.layer === 'wear-crater-core'), 'roof includes crater core');
-  assert.ok(bFull.roofMarks.some(m => m.layer === 'wear-crater-streak'), 'roof includes crater fracture streaks');
-  assert.ok(bFull.roofMarks.some(m => m.layer === 'wear-vegetation'), 'roof includes vegetation edge');
-  assert.ok(bFull.floorMarks.some(m => m.layer === 'neglect-stain'), 'floor includes interior crater stain');
+  assert.ok(bFull.roofMarks.some(m => m.binding === 'mark.impact-crater' && m.layer === 'wear-impact-crater'), 'roof includes impact crater mark');
+  assert.ok(bFull.roofMarks.some(m => m.binding === 'mark.vegetation-patch' && m.layer === 'wear-vegetation'), 'roof includes vegetation edge mark');
+  assert.ok(bFull.floorMarks.some(m => m.binding === 'mark.floor-stain' && m.layer === 'neglect-stain'), 'floor includes interior crater stain');
 
   const bNoWear = resolveBuildingAppearance(building, null, { wear: false });
   assert.ok(!bNoWear.roofMarks.some(m => m.layer.startsWith('wear-')), 'wear: false strips all crater and vegetation marks');

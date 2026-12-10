@@ -369,15 +369,17 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const st = desc.neglect.floorStain;
     const stainX = Math.max(building.x + 24, Math.min(building.x + building.w - 24, st.dx !== undefined ? building.x + st.dx : (st.x ?? (building.x + building.w * 0.72))));
     const stainY = Math.max(building.y + 24, Math.min(building.y + building.h - 24, st.dy !== undefined ? building.y + st.dy : (st.y ?? (building.y + building.h * 0.36))));
+    const fw = st.w ?? 46, fh = st.h ?? 28;
     floorMarks.push({
-      kind: 'ellipse',
+      binding: 'mark.floor-stain',
       layer: 'neglect-stain',
       x: stainX,
       y: stainY,
-      w: st.w ?? 46,
-      h: st.h ?? 28,
-      color: mix(U.structuralVoid, U.weatheredBrick, 0.25),
-      alpha: 0.42,
+      w: fw,
+      h: fh,
+      box: { x: stainX - fw / 2, y: stainY - fh / 2, w: fw, h: fh },
+      angle: 0,
+      context: { mark: { outer: mix(U.structuralVoid, U.weatheredBrick, 0.25), core: U.structuralVoid } },
     });
   }
 
@@ -390,11 +392,13 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const sh = Math.min(rs.h ?? 24, Math.max(12, building.h - 32));
     const sx = Math.max(building.x + 12, Math.min(building.x + building.w - sw - 12, building.x + (rs.dx ?? 26)));
     const sy = Math.max(building.y + 12, Math.min(building.y + building.h - sh - 12, building.y + (rs.dy ?? 18)));
-    roofMarks.push(
-      { kind: 'rect', layer: 'commercial-backing', x: sx - 3, y: sy - 3, w: sw + 6, h: sh + 6, color: backingColor, alpha: 0.9 },
-      { kind: 'rect', layer: 'commercial-sign', x: sx, y: sy, w: sw, h: sh, color: signColor, alpha: 0.92 },
-      { kind: 'rect', layer: 'commercial-stripe', x: sx + 8, y: sy + sh - 8, w: sw - 16, h: 4, color: resolveSwatch(rs.stripe, L.dirtyCream), alpha: 0.82 },
-    );
+    roofMarks.push({
+      binding: 'roof.sign',
+      layer: 'commercial-sign',
+      box: { x: sx, y: sy, w: sw, h: sh },
+      angle: 0,
+      context: { surface: { fill: signColor, outline: backingColor, accent: resolveSwatch(rs.stripe, L.dirtyCream) } },
+    });
   }
 
   // Roof wear: faded panel & roof drain stain (11.1 §5.6, 41.2)
@@ -406,10 +410,13 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const py = Math.max(building.y + 12, Math.min(building.y + building.h - ph - 12, building.y + (fp.dy ?? 56)));
     const fadedColor = applyLightSample(mix(baseRoof, U.coolConcrete, 0.48), centerLight, 0.25);
     const exposedUnderlay = applyLightSample(mix(U.slateShadow, U.oxidizedMetal, 0.38), centerLight, 0.2);
-    roofMarks.push(
-      { kind: 'rect', layer: 'wear-faded-panel', x: px, y: py, w: pw, h: ph, color: fadedColor, alpha: 0.85 },
-      { kind: 'rect', layer: 'wear-exposed-seam', x: px + 8, y: py + 8, w: Math.max(16, pw * 0.42), h: Math.max(12, ph * 0.45), color: exposedUnderlay, alpha: 0.78 },
-    );
+    roofMarks.push({
+      binding: 'mark.faded-panel',
+      layer: 'wear-faded-panel',
+      box: { x: px, y: py, w: pw, h: ph },
+      angle: 0,
+      context: { mark: { faded: fadedColor, base: exposedUnderlay } },
+    });
   }
 
   if (art.wear && desc?.neglect?.roofDrainStain) {
@@ -418,10 +425,13 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const dh = Math.min(ds.h ?? 28, Math.max(12, building.h - 32));
     const dx = Math.max(building.x + dw / 2 + 12, Math.min(building.x + building.w - dw / 2 - 12, building.x + (ds.dx ?? 155)));
     const dy = Math.max(building.y + dh / 2 + 12, Math.min(building.y + building.h - dh / 2 - 12, building.y + (ds.dy ?? 38)));
-    roofMarks.push(
-      { kind: 'ellipse', layer: 'wear-drain-pool', x: dx, y: dy, w: dw, h: dh, color: U.structuralVoid, alpha: 0.48 },
-      { kind: 'rect', layer: 'wear-drain-streak', x: dx - 6, y: dy - 20, w: 12, h: 34, color: mix(U.structuralVoid, U.oxidizedMetal, 0.35), alpha: 0.44 },
-    );
+    roofMarks.push({
+      binding: 'mark.drain-stain',
+      layer: 'wear-drain-stain',
+      box: { x: dx - dw / 2, y: dy - dh / 2, w: dw, h: dh },
+      angle: 0,
+      context: { mark: { outer: U.structuralVoid, core: mix(U.structuralVoid, U.oxidizedMetal, 0.35) } },
+    });
   }
 
   // Roof competition scar / scorch mark (11.1 §5.5, 41.2)
@@ -434,20 +444,24 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const soot = U.structuralVoid;
     const ash = mix(U.structuralVoid, U.weatheredBrick, 0.32);
     const ember = mix(U.oxidizedMetal, U.structuralVoid, 0.45);
-    roofMarks.push(
-      { kind: 'ellipse', layer: 'wear-scorch-halo', x: sx, y: sy, w: sw, h: sh, color: ash, alpha: 0.52 },
-      { kind: 'ellipse', layer: 'wear-scorch-core', x: sx - 3, y: sy + 1, w: sw * 0.62, h: sh * 0.58, color: soot, alpha: 0.68 },
-      { op: 'line', kind: 'line', layer: 'wear-scorch-streak', x1: sx - sw * 0.35, y1: sy - sh * 0.15, x2: sx + sw * 0.32, y2: sy + sh * 0.2, width: 3, color: ember, alpha: 0.6 },
-    );
+    const fw = Math.max(20, sw * 0.7), fh = Math.max(16, sh * 0.65);
+    roofMarks.push({
+      binding: 'mark.scorch-group',
+      layer: 'wear-scorch-group',
+      box: { x: sx - sw / 2, y: sy - sh / 2, w: sw, h: sh },
+      angle: (appearanceUnit(`${building.id ?? ''}:scorch`, 'angle') - 0.5) * 0.4,
+      context: { mark: { ash, soot, ember } },
+    });
     floorMarks.push({
-      kind: 'ellipse',
+      binding: 'mark.floor-stain',
       layer: 'neglect-stain',
       x: sx,
       y: sy,
-      w: Math.max(20, sw * 0.7),
-      h: Math.max(16, sh * 0.65),
-      color: mix(U.structuralVoid, U.weatheredBrick, 0.35),
-      alpha: 0.5,
+      w: fw,
+      h: fh,
+      box: { x: sx - fw / 2, y: sy - fh / 2, w: fw, h: fh },
+      angle: 0,
+      context: { mark: { outer: mix(U.structuralVoid, U.weatheredBrick, 0.35), core: soot } },
     });
   }
 
@@ -460,21 +474,25 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const cy = Math.max(building.y + ch / 2 + 12, Math.min(building.y + building.h - ch / 2 - 12, building.y + (ic.dy ?? 40)));
     const pulverized = applyLightSample(mix(U.coolConcrete, U.dirtySidewalk, 0.35), centerLight, 0.25);
     const craterCore = applyLightSample(U.structuralVoid, centerLight, 0.2);
-    roofMarks.push(
-      { kind: 'ellipse', layer: 'wear-crater-halo', x: cx, y: cy, w: cw, h: ch, color: pulverized, alpha: 0.6 },
-      { kind: 'ellipse', layer: 'wear-crater-core', x: cx - 2, y: cy + 1, w: Math.round(cw * 0.6), h: Math.round(ch * 0.58), color: craterCore, alpha: 0.88 },
-      { op: 'line', kind: 'line', layer: 'wear-crater-streak', x1: cx - Math.round(cw * 0.25), y1: cy - Math.round(ch * 0.25), x2: cx - Math.round(cw * 0.46), y2: cy - Math.round(ch * 0.42), width: 2, color: craterCore, alpha: 0.75 },
-      { op: 'line', kind: 'line', layer: 'wear-crater-streak', x1: cx + Math.round(cw * 0.22), y1: cy + Math.round(ch * 0.22), x2: cx + Math.round(cw * 0.45), y2: cy + Math.round(ch * 0.44), width: 2, color: craterCore, alpha: 0.75 },
-    );
+    const craterPit = mix(craterCore, 0x000000, 0.35);
+    const fw = Math.max(18, Math.round(cw * 0.65)), fh = Math.max(14, Math.round(ch * 0.62));
+    roofMarks.push({
+      binding: 'mark.impact-crater',
+      layer: 'wear-impact-crater',
+      box: { x: cx - cw / 2, y: cy - ch / 2, w: cw, h: ch },
+      angle: (appearanceUnit(`${building.id ?? ''}:crater`, 'angle') - 0.5) * 0.4,
+      context: { mark: { halo: pulverized, basin: craterCore, core: craterPit, streak: craterCore } },
+    });
     floorMarks.push({
-      kind: 'ellipse',
+      binding: 'mark.floor-stain',
       layer: 'neglect-stain',
       x: cx,
       y: cy,
-      w: Math.max(18, Math.round(cw * 0.65)),
-      h: Math.max(14, Math.round(ch * 0.62)),
-      color: craterCore,
-      alpha: 0.6,
+      w: fw,
+      h: fh,
+      box: { x: cx - fw / 2, y: cy - fh / 2, w: fw, h: fh },
+      angle: 0,
+      context: { mark: { outer: craterCore, core: craterPit } },
     });
   }
 
@@ -487,10 +505,14 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const vy = Math.max(building.y + vh / 2 + 8, Math.min(building.y + building.h - vh / 2 - 8, building.y + (ve.dy ?? 24)));
     const vegColor = applyLightSample(U.urbanVegetation, centerLight, 0.25);
     const vegShadow = mix(vegColor, U.slateShadow, 0.25);
-    roofMarks.push(
-      { kind: 'ellipse', layer: 'wear-vegetation', x: vx, y: vy, w: vw, h: vh, color: vegColor, alpha: 0.78 },
-      { kind: 'ellipse', layer: 'wear-vegetation', x: vx - Math.round(vw * 0.2), y: vy + 1, w: Math.round(vw * 0.6), h: Math.round(vh * 0.7), color: vegShadow, alpha: 0.8 },
-    );
+    const vegLight = mix(vegColor, L.fadedMint, 0.22);
+    roofMarks.push({
+      binding: 'mark.vegetation-patch',
+      layer: 'wear-vegetation',
+      box: { x: vx - vw / 2, y: vy - vh / 2, w: vw, h: vh },
+      angle: (appearanceHash(`${building.id ?? ''}:veg`, 'flip') & 1) ? Math.PI : 0,
+      context: { mark: { base: vegColor, shade: vegShadow, light: vegLight } },
+    });
   }
 
   return {
@@ -743,37 +765,31 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
     }
   }
 
-  // 3. Long-term neglect / wear marks on ground (drain stain, faded panel)
+  // 3. Long-term neglect / wear marks on ground (authored mark pictures placed deterministically)
   if (art.wear) {
     for (const w of mapAppearance.wear || []) {
       const b = w.bounds;
       if (!b) continue;
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       const light = sampleSpatialLight(fields, cx, cy, art);
+      const id = w.id || w.kind;
       if (w.kind === 'drain-stain') {
         const stainOuter = applyLightSample(mix(U.structuralVoid, U.oxidizedMetal, 0.35), light, 0.2);
         const stainCore = U.structuralVoid;
         items.push({
           layer: 'wear',
-          id: w.id || 'drain-stain',
+          id,
           bounds: { x: b.x - 6, y: b.y - 6, w: b.w + 12, h: b.h + 12 },
-          ops: [
-            { op: 'fillEllipse', x: cx, y: cy, w: b.w, h: b.h, color: stainOuter, alpha: 0.44 },
-            { op: 'fillEllipse', x: cx - 3, y: cy - 2, w: b.w * 0.58, h: b.h * 0.55, color: stainCore, alpha: 0.52 },
-            { op: 'fillRect', x: cx - 5, y: b.y, w: 10, h: Math.round(b.h * 0.55), color: stainCore, alpha: 0.48 },
-          ],
+          mark: { binding: 'mark.drain-stain', box: b, angle: (appearanceUnit(id, 'angle') - 0.5) * 0.3, context: { mark: { outer: stainOuter, core: stainCore } } },
         });
       } else if (w.kind === 'faded-panel') {
         const panelBase = applyLightSample(resolveSwatch(w.color, L.storefrontTeal), light, 0.25);
         const faded = applyLightSample(mix(panelBase, U.coolConcrete, 0.5), light, 0.25);
         items.push({
           layer: 'wear',
-          id: w.id || 'faded-panel',
+          id,
           bounds: { x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 },
-          ops: [
-            { op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: faded, alpha: 0.72 },
-            { op: 'fillRect', x: b.x + 6, y: b.y + 4, w: Math.round(b.w * 0.45), h: Math.max(6, b.h - 8), color: panelBase, alpha: 0.76 },
-          ],
+          mark: { binding: 'mark.faded-panel', box: b, angle: (appearanceHash(id, 'flip') & 1) ? Math.PI : 0, context: { mark: { base: panelBase, faded } } },
         });
       } else if (w.kind === 'patch-repair') {
         const basePatch = resolveSwatch(w.color, U.nightAsphalt);
@@ -781,31 +797,18 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
         const seamColor = applyLightSample(resolveSwatch(w.seamColor, U.structuralVoid), light, 0.2);
         items.push({
           layer: 'wear',
-          id: w.id || 'patch-repair',
+          id,
           bounds: { x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 },
-          ops: [
-            { op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: patchFill, alpha: 0.88 },
-            { op: 'strokeRect', x: b.x, y: b.y, w: b.w, h: b.h, width: 2, color: seamColor, alpha: 0.82 },
-          ],
+          mark: { binding: 'mark.patch-repair', box: b, angle: 0, context: { mark: { fill: patchFill, seam: seamColor } } },
         });
       } else if (w.kind === 'pavement-crack') {
         const crackColor = applyLightSample(resolveSwatch(w.color, U.structuralVoid), light, 0.2);
         const chipColor = applyLightSample(U.coolConcrete, light, 0.25);
-        const x1 = b.x + Math.round(b.w * 0.12), y1 = b.y + Math.round(b.h * 0.22);
-        const x2 = b.x + Math.round(b.w * 0.48), y2 = b.y + Math.round(b.h * 0.58);
-        const x3 = b.x + Math.round(b.w * 0.88), y3 = b.y + Math.round(b.h * 0.78);
-        const bx = b.x + Math.round(b.w * 0.65), by = b.y + Math.round(b.h * 0.25);
         items.push({
           layer: 'wear',
-          id: w.id || 'pavement-crack',
+          id,
           bounds: { x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 },
-          ops: [
-            { op: 'line', x1: x1 + 1, y1: y1 + 1, x2: x2 + 1, y2: y2 + 1, width: 1, color: chipColor, alpha: 0.38 },
-            { op: 'line', x1: x2 + 1, y1: y2 + 1, x2: x3 + 1, y2: y3 + 1, width: 1, color: chipColor, alpha: 0.38 },
-            { op: 'line', x1, y1, x2, y2, width: 2, color: crackColor, alpha: 0.82 },
-            { op: 'line', x1: x2, y1: y2, x2: x3, y2: y3, width: 2, color: crackColor, alpha: 0.8 },
-            { op: 'line', x1: x2, y1: y2, x2: bx, y2: by, width: 2, color: crackColor, alpha: 0.7 },
-          ],
+          mark: { binding: 'mark.pavement-crack', box: b, angle: (appearanceHash(id, 'flip') & 1) ? Math.PI : 0, context: { mark: { line: crackColor, chip: chipColor } } },
         });
       } else if (w.kind === 'vegetation-patch') {
         const vegBase = applyLightSample(resolveSwatch(w.color, U.urbanVegetation), light, 0.25);
@@ -813,38 +816,29 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
         const vegHighlight = mix(vegBase, L.fadedMint, 0.22);
         items.push({
           layer: 'wear',
-          id: w.id || 'vegetation-patch',
+          id,
           bounds: { x: b.x - 6, y: b.y - 6, w: b.w + 12, h: b.h + 12 },
-          ops: [
-            { op: 'fillEllipse', x: cx, y: cy, w: b.w, h: b.h, color: vegBase, alpha: 0.78 },
-            { op: 'fillEllipse', x: cx - Math.round(b.w * 0.22), y: cy + Math.round(b.h * 0.1), w: Math.round(b.w * 0.62), h: Math.round(b.h * 0.7), color: vegShadow, alpha: 0.82 },
-            { op: 'fillEllipse', x: cx + Math.round(b.w * 0.25), y: cy - Math.round(b.h * 0.12), w: Math.round(b.w * 0.55), h: Math.round(b.h * 0.62), color: vegHighlight, alpha: 0.85 },
-          ],
+          mark: { binding: 'mark.vegetation-patch', box: b, angle: (appearanceHash(id, 'flip') & 1) ? Math.PI : 0, context: { mark: { base: vegBase, shade: vegShadow, light: vegHighlight } } },
         });
       }
     }
 
-    // 4. Cosmetic competition scars (single scorch group: soot halo + charred core + directional blast streaks, 11.1 §5.5 & 41.2)
+    // 4. Cosmetic competition scars (authored mark pictures placed deterministically, 11.1 §5.5 & 41.2)
     for (const scar of mapAppearance.scars || []) {
       const b = scar.bounds;
       if (!b) continue;
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       const light = sampleSpatialLight(fields, cx, cy, art);
+      const id = scar.id || scar.kind;
       if (scar.kind === 'scorch-group') {
         const soot = U.structuralVoid;
         const ash = mix(U.structuralVoid, U.weatheredBrick, 0.32);
         const ember = mix(U.oxidizedMetal, U.structuralVoid, 0.45);
         items.push({
           layer: 'scars',
-          id: scar.id || 'scorch-group',
+          id,
           bounds: { x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 },
-          ops: [
-            { op: 'fillEllipse', x: cx, y: cy, w: b.w, h: b.h, color: ash, alpha: 0.46 },
-            { op: 'fillEllipse', x: cx - 4, y: cy + 2, w: b.w * 0.62, h: b.h * 0.58, color: soot, alpha: 0.66 },
-            { op: 'fillEllipse', x: cx + b.w * 0.24, y: cy - b.h * 0.16, w: b.w * 0.34, h: b.h * 0.3, color: soot, alpha: 0.52 },
-            { op: 'line', x1: cx - b.w * 0.38, y1: cy - b.h * 0.18, x2: cx + b.w * 0.36, y2: cy + b.h * 0.22, width: 3, color: ember, alpha: 0.55 },
-            { op: 'line', x1: cx - b.w * 0.28, y1: cy + b.h * 0.24, x2: cx + b.w * 0.3, y2: cy - b.h * 0.2, width: 2, color: soot, alpha: 0.6 },
-          ],
+          mark: { binding: 'mark.scorch-group', box: b, angle: (appearanceUnit(id, 'angle') - 0.5) * 0.4, context: { mark: { ash, soot, ember } } },
         });
       } else if (scar.kind === 'impact-crater') {
         const pulverizedRim = applyLightSample(resolveSwatch(scar.color, mix(U.coolConcrete, U.dirtySidewalk, 0.35)), light, 0.25);
@@ -853,17 +847,9 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
         const fractureColor = applyLightSample(resolveSwatch(scar.ejectionColor, U.structuralVoid), light, 0.2);
         items.push({
           layer: 'scars',
-          id: scar.id || 'impact-crater',
+          id,
           bounds: { x: b.x - 8, y: b.y - 8, w: b.w + 16, h: b.h + 16 },
-          ops: [
-            { op: 'fillEllipse', x: cx, y: cy, w: b.w, h: b.h, color: pulverizedRim, alpha: 0.58 },
-            { op: 'fillEllipse', x: cx, y: cy, w: Math.round(b.w * 0.62), h: Math.round(b.h * 0.6), color: craterBasin, alpha: 0.88 },
-            { op: 'fillEllipse', x: cx - 2, y: cy + 1, w: Math.round(b.w * 0.32), h: Math.round(b.h * 0.32), color: craterCore, alpha: 0.92 },
-            { op: 'line', x1: cx - Math.round(b.w * 0.25), y1: cy - Math.round(b.h * 0.25), x2: cx - Math.round(b.w * 0.46), y2: cy - Math.round(b.h * 0.42), width: 2, color: fractureColor, alpha: 0.78 },
-            { op: 'line', x1: cx + Math.round(b.w * 0.22), y1: cy + Math.round(b.h * 0.22), x2: cx + Math.round(b.w * 0.45), y2: cy + Math.round(b.h * 0.44), width: 2, color: fractureColor, alpha: 0.78 },
-            { op: 'line', x1: cx + Math.round(b.w * 0.24), y1: cy - Math.round(b.h * 0.2), x2: cx + Math.round(b.w * 0.44), y2: cy - Math.round(b.h * 0.38), width: 2, color: fractureColor, alpha: 0.7 },
-            { op: 'line', x1: cx - Math.round(b.w * 0.2), y1: cy + Math.round(b.h * 0.22), x2: cx - Math.round(b.w * 0.4), y2: cy + Math.round(b.h * 0.45), width: 2, color: fractureColor, alpha: 0.68 },
-          ],
+          mark: { binding: 'mark.impact-crater', box: b, angle: (appearanceUnit(id, 'angle') - 0.5) * 0.4, context: { mark: { halo: pulverizedRim, basin: craterBasin, core: craterCore, streak: fractureColor } } },
         });
       }
     }
@@ -1027,6 +1013,47 @@ const FIXED_ROLES = Object.freeze({
   'pickup.med.glint': () => 0xffffff,
   'pickup.bandage.pad': () => 0xe9c9a8,
   'pickup.tool': () => 0x8eddeb,
+  // Roofs, canopies, wear/scar marks, and door/window decals (#1702).
+  'roof.fill': c => c.surface?.fill ?? c.ink?.roof ?? U.slateShadow,
+  'roof.eave': c => c.surface?.eave ?? c.ink?.roofEave ?? U.structuralVoid,
+  'roof.rim': c => c.surface?.rim ?? c.ink?.roofRim ?? U.coolConcrete,
+  'roof.ridge': c => c.surface?.ridge ?? c.ink?.roofRidge ?? U.slateShadow,
+  'roof.vent': c => c.surface?.vent ?? c.ink?.roofVent ?? U.structuralVoid,
+  'roof.vent.frame': c => mix(c.surface?.vent ?? c.ink?.roofVent ?? U.structuralVoid, c.surface?.rim ?? c.ink?.roofRim ?? U.coolConcrete, 0.35),
+  'roof.vent.slat': c => mix(c.surface?.vent ?? c.ink?.roofVent ?? U.structuralVoid, 0x000000, 0.35),
+  'sign.face': c => c.surface?.fill ?? L.weatheredCoral,
+  'sign.backing': c => c.surface?.outline ?? U.structuralVoid,
+  'sign.stripe': c => c.surface?.accent ?? L.dirtyCream,
+  'canopy.shade': c => c.ink?.canopy?.[0] ?? mix(U.urbanVegetation, U.structuralVoid, 0.5),
+  'canopy.mid': c => c.ink?.canopy?.[1] ?? U.urbanVegetation,
+  'canopy.light': c => c.ink?.canopy?.[2] ?? mix(U.urbanVegetation, U.dustyStucco, 0.35),
+  'mark.stain.outer': c => c.mark?.outer ?? mix(U.structuralVoid, U.oxidizedMetal, 0.35),
+  'mark.stain.core': c => c.mark?.core ?? U.structuralVoid,
+  'mark.panel.base': c => c.mark?.base ?? L.storefrontTeal,
+  'mark.panel.faded': c => c.mark?.faded ?? mix(L.storefrontTeal, U.coolConcrete, 0.5),
+  'mark.patch.fill': c => c.mark?.fill ?? mix(U.nightAsphalt, U.structuralVoid, 0.55),
+  'mark.patch.seam': c => c.mark?.seam ?? U.structuralVoid,
+  'mark.crack.line': c => c.mark?.line ?? U.structuralVoid,
+  'mark.crack.chip': c => c.mark?.chip ?? U.coolConcrete,
+  'mark.veg.base': c => c.mark?.base ?? U.urbanVegetation,
+  'mark.veg.shade': c => c.mark?.shade ?? mix(U.urbanVegetation, U.slateShadow, 0.28),
+  'mark.veg.light': c => c.mark?.light ?? mix(U.urbanVegetation, L.fadedMint, 0.22),
+  'mark.scorch.ash': c => c.mark?.ash ?? mix(U.structuralVoid, U.weatheredBrick, 0.32),
+  'mark.scorch.soot': c => c.mark?.soot ?? U.structuralVoid,
+  'mark.scorch.ember': c => c.mark?.ember ?? mix(U.oxidizedMetal, U.structuralVoid, 0.45),
+  'mark.crater.halo': c => c.mark?.halo ?? mix(U.coolConcrete, U.dirtySidewalk, 0.35),
+  'mark.crater.basin': c => c.mark?.basin ?? U.structuralVoid,
+  'mark.crater.core': c => c.mark?.core ?? mix(U.structuralVoid, 0x000000, 0.35),
+  'mark.crater.streak': c => c.mark?.streak ?? U.structuralVoid,
+  'decal.window': c => ({ hut: 0x9c8a62, depot: 0xc9d1d4, compound: 0x9a958a }[c.theme] ?? 0xb7bdb4),
+  'decal.door.hut.base': () => 0x6b5a44,
+  'decal.door.hut.inner': () => 0x87724f,
+  'decal.door.depot.base': () => 0xe6b357,
+  'decal.door.depot.stripe': () => 0x2b2a26,
+  'decal.door.compound.base': () => 0x8d8a80,
+  'decal.door.compound.lip': () => 0x4e4b45,
+  'decal.door.compound.glint': () => 0xbfbab0,
+  'decal.door.plain': () => 0xa3a89e,
 });
 const caseColours = c => CASE_COLOURS[c.variant] ?? CASE_COLOURS['gun-case'];
 const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal);

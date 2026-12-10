@@ -84,7 +84,8 @@ export function polygonBounds(points, skin, { edges = true, accent = null } = {}
     }
   };
   for (const band of [...(edges ? skin.bands : []), ...(accent ? skin.accents : [])]) {
-    if (band.kind === 'band') { at(band.d0, 0); at(band.d1, 0); } else at(band.d, band.width);
+    if (band.kind === 'band') { if (band.d0 < band.d1) { at(band.d0, 0); at(band.d1, 0); } }
+    else at(band.d, band.width);
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
@@ -128,6 +129,7 @@ function drawPattern(g, points, pattern, color) {
 }
 
 function drawBand(g, band, color, spans, alpha = 1) {
+  if (band.kind === 'band' && !(band.d0 < band.d1)) return;
   const ink = color(band.role);
   if (band.kind === 'band') {
     g.fillStyle(ink, band.alpha * alpha);

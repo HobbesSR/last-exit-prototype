@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-34 -24 68 48"
+   width="68"
+   height="48"
+   version="1.1"
+   id="svg3"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs3" />
+  <!-- Rooftop HVAC / vent unit (#1702): 60x40 footprint on the overhead plane. -->
+  <rect
+     id="footprint"
+     x="-30"
+     y="-20"
+     width="60"
+     height="40"
+     fill="none" />
+  <rect
+     id="housing"
+     data-role="roof.vent"
+     data-stroke-role="roof.vent.frame"
+     x="-30"
+     y="-20"
+     width="60"
+     height="40"
+     rx="3"
+     fill="#273240"
+     stroke="#536174"
+     stroke-width="2" />
+  <rect
+     id="well"
+     data-role="roof.vent.slat"
+     x="-22"
+     y="-13"
+     width="44"
+     height="26"
+     rx="1"
+     fill="#182029" />
+  <g
+     id="louvers"
+     data-stroke-role="roof.vent.frame"
+     stroke="#536174"
+     stroke-width="2"
+     transform="translate(0,1)">
+    <line
+       x1="-18"
+       y1="-6"
+       x2="18"
+       y2="-6"
+       id="line1" />
+    <line
+       x1="-18"
+       y1="0"
+       x2="18"
+       y2="0"
+       id="line2" />
+    <line
+       x1="-18"
+       y1="6"
+       x2="18"
+       y2="6"
+       id="line3" />
+  </g>
+</svg>
