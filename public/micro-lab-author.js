@@ -1136,6 +1136,7 @@ export function createAuthorController(host) {
 
   return {
     isActive: () => !!reference,
+    isPointerEditing: () => !!dragAction || boundaryPointer !== null,
     enter,
     getBodyProfile: () => reference?.bodyProfile ?? reference?.brief.bodyProfile ?? 'live',
     getWarnings: () => warnings,

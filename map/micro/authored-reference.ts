@@ -78,7 +78,7 @@ export interface AuthoredRegionReference {
 
 /** Compiled output of an authored region reference. */
 export interface CompiledAuthoredReference {
-  result: BuiltRegion;
+  result: BuiltRegion & Pick<AuthoredRegionReference, 'bodyProfile'>;
   warnings: string[];
   traces: BuildingTrace[];
 }
@@ -96,9 +96,9 @@ export function createAuthoredReference(brief: RegionBrief, notes = '', bodyProf
 }
 
 /** Import a built region without rebuilding or flattening its generated templates. */
-export function importBuiltRegion(result: BuiltRegion, bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
+export function importBuiltRegion(result: CompiledAuthoredReference['result'], bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
   return {
-    ...createAuthoredReference(result.brief, '', bodyProfile),
+    ...createAuthoredReference(result.brief, '', bodyProfile ?? result.bodyProfile),
     elements: result.elements.map((element, index) => ({
       id: `element-${index + 1}`,
       element: structuredClone(element),
@@ -397,13 +397,14 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
     });
   }
 
-  const result = builtRegion(
+  const result: CompiledAuthoredReference['result'] = builtRegion(
     doc.brief,
     elements,
     structuredClone(doc.loot ?? []),
     structuredClone(doc.coreElements ?? []),
     { authoredPlaceables: doc.placeables.length, authoredPolygons: doc.polygons.length, ...(doc.runs?.length ? { authoredRuns: doc.runs.length } : {}) },
   );
+  if (doc.bodyProfile !== undefined) result.bodyProfile = doc.bodyProfile;
   return { result, warnings, traces };
 }
 
