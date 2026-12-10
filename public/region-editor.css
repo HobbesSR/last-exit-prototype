@@ -130,12 +130,12 @@ body.region-editor-page {
   line-height: 1;
 }
 
-.tool-group button:hover, .editor-toolbar button:hover {
+.region-editor .editor-toolbar button:hover:where(:not(:disabled)) {
   background: #263b38;
   color: #eff8f1;
 }
 
-.tool-group [data-author-tool][aria-pressed="true"], .editor-toolbar #walk-mode[aria-pressed="true"] {
+.region-editor .editor-toolbar button[aria-pressed="true"] {
   background: #b8ec76;
   color: #17241e;
 }

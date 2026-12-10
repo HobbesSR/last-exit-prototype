@@ -349,6 +349,25 @@ try {
   assert.deepEqual(handedOff.result.elements, generated.elements);
   assert.deepEqual(handedOff.result.loot, generated.loot);
   assert.deepEqual(handedOff.result.coreElements, generated.coreElements);
+
+  const toolbar = page.getByRole('toolbar', { name: 'Region editing tools' });
+  const offCenterButtons = await toolbar.getByRole('button').evaluateAll(buttons => buttons.filter(button => {
+    const style = getComputedStyle(button);
+    return !['flex', 'inline-flex'].includes(style.display) || style.alignItems !== 'center' || style.justifyContent !== 'center'
+      || style.paddingTop !== '0px' || style.paddingBottom !== '0px';
+  }).map(button => button.getAttribute('aria-label') ?? button.textContent));
+  assert.deepEqual(offCenterButtons, [], 'Region Editor toolbar buttons center their contents');
+
+  const selectedTool = toolbar.getByRole('button', { name: 'Select and move', pressed: true });
+  const toolColors = () => selectedTool.evaluate(button => {
+    const { backgroundColor, color } = getComputedStyle(button);
+    return { backgroundColor, color };
+  });
+  await page.mouse.move(0, 0);
+  const selectedColors = await toolColors();
+  await selectedTool.hover();
+  assert.deepEqual(await toolColors(), selectedColors, 'hover preserves the selected tool colors');
+
   const panAfterControl = async (name) => {
     await page.getByRole('button', { name, exact: true }).click();
     const beforePan = await page.evaluate(() => window.microLabDebug());
