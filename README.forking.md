@@ -65,7 +65,7 @@ See the numbered docs for [subsystem ownership](docs/22-ownership.md), the [Rust
 
 ## Architecture Boundaries
 
-- **Match and prediction.** Node prepares match setup from the map, roster, and content. The core creates the live match and admits the opening bodies. The match, waiting yard, and Physics Lab use the same tick. Browser prediction runs through the core's tick solver. [27.2](docs/27.2-tick-architecture.md#the-cutover-3d4d)
+- **Match and prediction.** Node prepares match setup from the map, roster, and content. The core creates the live match and admits the opening bodies. The match, waiting yard, and Physics Lab use the same tick. Browser prediction runs through the core's tick solver. [27.3](docs/27.3-tick-adapters.md#the-cutover-3d4d)
 - **Visibility.** The core owns shared roof-concealment and lit-point queries. The browser uses them alongside its own rendering and roof fades. [27](docs/27-rust-path.md#the-state-flip), [29.4](docs/29.4-drawing.md)
 - **Transport.** The browser validates WebTransport and WebSocket offers before opening a connection. On the local Node link, the edge reconnects on ordinary link loss and exits on a malformed or incompatible `ACCEPT`. [24.5](docs/24.5-transport.md#the-link)
 

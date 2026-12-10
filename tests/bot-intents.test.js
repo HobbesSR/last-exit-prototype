@@ -7,7 +7,7 @@ import { arena } from './helpers/arena.js';
 import { stagePhysics } from './helpers/scenario.js';
 import { identifyItems } from './helpers/item-identity.js';
 
-// A bot's intent is a committed command (27.2 "Core bot intent"): the core plans it from the last completed tick and
+// A bot's intent is a committed command (27.3 "Core bot intent"): the core plans it from the last completed tick and
 // the tick applies it, so what an intent holds is read from the command row the tick took.
 
 test('a bot walking to a cell with a full inventory commits the slot to discard', async t => {

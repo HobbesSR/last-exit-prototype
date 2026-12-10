@@ -20,7 +20,7 @@ if (!size) { console.error(`--size must be one of ${LIVE_ZONE_SIZES.map(zoneSize
 // `--content=<id>` measures another shipped content set. The default is what a live room ships. Every game runs on the
 // physics engine, so it is built with createGame and disposed at the end.
 const contentId = args.get('content') ?? CONTENT_ID;
-// Rooms adopt the tiles their map worker built (22.6, "Bot adoption"), untimed here as there; `--cold` leaves bots to build them.
+// Rooms adopt the tiles their map worker built (22.6.3, "Bot adoption"), untimed here as there; `--cold` leaves bots to build them.
 const prepared = map => { if (!args.has('cold')) for (const packed of prebuiltTiles(map, contentById(contentId))) adoptPackedTiles(map, packed); return map; };
 
 const lock = await acquireMachineLock('bench');

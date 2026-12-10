@@ -7,7 +7,7 @@ import { builtMapCollision } from '../../map/micro/adapter.ts';
 import { measureRoutes } from '../../map/tools/routes.ts';
 import { canOccupy } from '../../shared/movement.ts';
 
-/** The Map Lab's contestant and hunter routes through a built map (53, "Routes"; #204). */
+/** The Map Lab's contestant and hunter routes through a built map (53.1.1, "Routes"; #204). */
 
 const built = (seed, params) => mapViews(generate(seed, params), GAME_ENGINES.compose).built;
 const rounded = (n) => (n === null ? null : Math.round(n * 1000) / 1000);

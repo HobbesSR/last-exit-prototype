@@ -3,7 +3,7 @@ import { PIECE_NAMES } from '../shared/appearance-names.ts';
 import { part, shapesOf, boundsOf, drawShapes } from './svg-art.js';
 
 // The Run drawer (#1695 E1, E2; 29.4.1 "SVG art"): a fence, wall or hedge drawn along a path from its outline record
-// (`map.appearance.outlines`, 29.4 "Appearance names"). The map supplies the path, its gaps and its named pieces; the
+// (`map.appearance.outlines`, 29.4.2 "Appearance names"). The map supplies the path, its gaps and its named pieces; the
 // skin supplies a cross-section and pictures. Two skins over the same record give two fences with the same openings.
 //
 // Schema. The SVG is a cross-section: x runs along the run and y across it, with y = 0 on the run's line.

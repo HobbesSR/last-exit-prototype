@@ -11,7 +11,7 @@ export type { Cell };
 /** A region type names the strategy that fills a region of its class. The game's registry resolves it. */
 export type RegionTypeId = string;
 
-/** A spawn, hunter spawn, exit, charger or warp (51 "Core elements"). */
+/** A spawn, hunter spawn, exit, charger or warp (51.11 "Core elements"). */
 export type CoreElementKind = 'spawn' | 'hunter-spawn' | 'exit' | 'charger' | 'warp';
 export const CORE_ELEMENT_KINDS: readonly CoreElementKind[] = Object.freeze(['spawn', 'hunter-spawn', 'exit', 'charger', 'warp']);
 

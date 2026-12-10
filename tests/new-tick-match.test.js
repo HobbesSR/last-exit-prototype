@@ -8,7 +8,7 @@ import { viewLagFrom } from '../shared/simulation/rewind.ts';
 import { arena } from './helpers/arena.js';
 import { withReloading } from './helpers/reloading-content.js';
 
-// The new tick's room-facing match (27.2 "The room-facing match (3d.3)"): what it records with each frame,
+// The new tick's room-facing match (27.3 "The room-facing match (3d.3)"): what it records with each frame,
 // and that its frames record and project. The adapter's own checks are tick-adapter.test.js.
 
 async function newMatch() {

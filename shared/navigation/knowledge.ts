@@ -6,7 +6,7 @@ import { Heap } from './portal-graph.ts';
 import { hypot } from '../math.ts';
 
 /**
- * What one contestant may plan with (22.6, "Knowledge and optimistic planning"). The map is cut
+ * What one contestant may plan with (22.6.2, "Knowledge and optimistic planning"). The map is cut
  * into tiles on the discovery grid, each triangulated from the geometry within its reach alone
  * (`freeSpaceTile`), so a tile is known exactly when every cell its reach touches, its support,
  * is known: its triangles are then a function of what the contestant has seen. Unknown cells
@@ -119,7 +119,7 @@ function boxOfCell(map: CollisionMap, size: World, cols: number, cell: number): 
   return { x, y, w: Math.min(size, map.width - x), h: Math.min(size, map.height - y) };
 }
 
-/** Keep the worker handoff used by the current room planner (22.6, "Bot adoption"). */
+/** Keep the worker handoff used by the current room planner (22.6.3, "Bot adoption"). */
 export function packedTilesFor(map: CollisionMap, role: Role): PackedTiles {
   const { tiles, clearance, size, cols } = freeTilesFor(map, role);
   return packTiles(tiles, clearance, size, cols);

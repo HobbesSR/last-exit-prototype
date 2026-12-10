@@ -31,7 +31,7 @@ recapture batch (#1583). Both 12 × 6 arenas were regenerated with `chain-live-7
 which supplies the current loot catalogue and the starter tool pickups. Both traces use the 7,200-tick
 live size limit. The recapture includes shield consumable removal (#1602), contestant bot projector
 pickup and charge reserve (#1603), and the route and objective changes from #1618 (bot planner
-version 6, [26](../../docs/26-recording-contract.md#schema-23-bot-command-checkability-1321)).
+version 6, [26.1](../../docs/26.1-schema-history.md#schema-23-bot-command-checkability-1321)).
 The unmodified playability and live-map tests passed before capture. All 20 scripted labels were
 checked on the refreshed seed 4217 arena. Both deaths produce eight blood drops each, and the
 script's one exit is spent at tick 665.
@@ -224,7 +224,7 @@ SHA-256 `214cf3ecbe9477bc37d1d9067ee3e5ac14da9342a2533b159a0bcba6fe5544ba`.
 Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1476-opening-loot-asleep`.
 
 Previous checkpoint `1344-core-frames` builds frames from the core's output
-([27.2](../../docs/27.2-tick-architecture.md#frames-3d3), recording schema 26), under Corey's 2026-11-25 decision that
+([27.3](../../docs/27.3-tick-adapters.md#frames-3d3), recording schema 26), under Corey's 2026-11-25 decision that
 checks follow the architecture ([31.3](../../docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)). The simulation is unchanged:
 each bot match runs the same ticks, and `tools/frame-continuity.mjs` showed the core's opening snapshot, every completed
 tick and every hundredth whole snapshot byte-identical to `1283-3d.4d`. It also showed every frame and view equal once
@@ -236,7 +236,7 @@ and reproduced `1283-3d.4d` exactly with `--check` on its own commit (`08fb0e4d`
 unchanged. Gzip SHA-256 `6008b447fee4b305c55b7ada8905643b8391d92b492a6e5f54652a7b9e19c705`. Scripted JSON SHA-256
 `1a18b8ab321dd7b80078ba196b1fbb502efb17370fa42adabad1355d263137ac`.
 
-Previous checkpoint `1283-3d.4d` adopts the tick in [27.2](../../docs/27.2-tick-architecture.md#the-cutover-3d4d)
+Previous checkpoint `1283-3d.4d` adopts the tick in [27.3](../../docs/27.3-tick-adapters.md#the-cutover-3d4d)
 (wire 13, schema 22, `last-exit-0.8-physics`, `content-7`). The arenas and portal graphs were carried
 forward with serialized SHA-256 `be9ea312c4da5f9b390e49da96e9f724fc09f9fd9e5ebe8c99c764d9303a9ee5`.
 Gzip SHA-256 `c86d6c1c01eda793bd8d9cc91019a110a375be50fd1615fcd6dac0feda3a9feb`.

@@ -459,7 +459,7 @@ export const placer = ({ openFace, attempts, lookahead, trace }: {
   const zones = new Map(makeZones(params, plan).map((zone) => [zone.id, zone]));
   const mask = layoutSlots(params, plan);
 
-  // A core element class is painted only inside its owning set pieces (51, "Core elements"), so
+  // A core element class is painted only inside its owning set pieces (51.11, "Core elements"), so
   // the fill never places a design that paints one. Nor one stating `fillable: false`, which only set pieces place (52).
   const featureClasses = new Set(Object.entries(library.cellClasses)
     .filter(([, cellClass]) => Object.keys(cellClass.coreElements ?? {}).length).map(([id]) => id));

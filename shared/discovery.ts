@@ -195,7 +195,7 @@ export function discover(
 }
 
 /**
- * Remember a door as it stands, seen or tried (22.6, "Doors"). Returns whether the memory
+ * Remember a door as it stands, seen or tried (22.6.2, "Doors"). Returns whether the memory
  * changed; `bump` counts the change in `memory.revision` at once, for an observation made
  * outside a discovery sample, such as an interaction.
  */

@@ -2418,7 +2418,7 @@ try {
   assert.match(await refusedPage.locator("#status").innerText(), /state version 1, not 2/);
   await refusedPage.close();
 
-  // Routes (53 "Routes"): the game's route search for both bodies, measured in the worker on
+  // Routes (53.1.1 "Routes"): the game's route search for both bodies, measured in the worker on
   // request. A spawn to the exit on the default seed draws both, with the lengths the tools'
   // own measurement gives; the void outside the map's mask is plainly unreachable.
   const routePage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });

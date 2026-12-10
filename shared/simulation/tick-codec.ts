@@ -3,7 +3,7 @@ import type { AmmoFamily, ContainerKind, EffectKind, Kit, ToolKind, WeaponType }
 import { TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 
-// The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.2 "Live adapter (3d.1)"). Every
+// The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.3 "Live adapter (3d.1)"). Every
 // constant here has the Rust name and value, and every row is written and read in the order its module documentation gives.
 // The records are the new tick's (`rust/core/src/tick/state.rs`) as plain typed objects; a Rust enum is a discriminated
 // union. Tables are arrays of entries in ascending ID order, which is a `BTreeMap`'s iteration order.

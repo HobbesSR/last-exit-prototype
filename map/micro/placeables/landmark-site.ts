@@ -131,7 +131,7 @@ const COLLAPSED_PARKING: LandmarkPlan = {
     ],
   },
   // The bays are 3 × 3 rooms, but the guillotine search cannot cover a comb; this layout is the
-  // allocation, as `compound`'s ring is (56, L5).
+  // allocation, as `compound`'s ring is (56.3 L5).
   allocation: {
     footprint: [...box(0, 0, 11, 3), ...box(0, 3, 3, 3), ...box(4, 3, 3, 3), ...box(8, 3, 3, 3)],
     spaces: [

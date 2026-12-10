@@ -39,7 +39,7 @@ const gateTick = (tick, id, gate) => ({ tick, inbound: [], discontinuities: [], 
     removed: [], poses: [], events: [] } });
 
 test('frame gates serialize, project and encode as cloned gates did (#655)', async () => {
-  // Frames come from the core (27.2 "Frames"), so a door changes by a completed tick's gate record, given to the frame
+  // Frames come from the core (27.3 "Frames"), so a door changes by a completed tick's gate record, given to the frame
   // store directly; the expected list is the store's gate states as those ticks leave them.
   const s = await createGame(4217, generatedMap(), defaultContent()), encoders = new Map();
   try {

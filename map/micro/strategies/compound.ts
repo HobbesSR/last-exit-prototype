@@ -236,7 +236,7 @@ function siteCompound(brief: RegionBrief, mask: ReturnType<typeof createRegionMa
  * side, a room or a passage, so it is a dead end. `gates` sides, drawn from the seed, have a passage through the ring from a gate
  * in the outer wall to the court.
  *
- * The ring is one building design (56 L5): its rooms and passages are spaces over the ring's
+ * The ring is one building design (56.3 L5): its rooms and passages are spaces over the ring's
  * cells, and the layout above is their allocation, since `allocateBuilding`'s guillotine search
  * can't partition a ring. Walls between spaces are built once. A passage is kept clear, so the
  * walls it shares stand in the rooms and it stays a doorway wide, and it lies open to the court

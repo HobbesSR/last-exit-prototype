@@ -13,7 +13,7 @@ import { deliversFast } from '../server/room-views.js';
 import { EFFECT_KINDS } from '../shared/enum-tables.ts';
 import { UNITS_PER_METRE } from '../shared/physics/units.ts';
 
-// The split delivery (24.5 "Stage 3's contracts"): a player session with datagrams is sent its fast state on
+// The split delivery (24.5.1 "Stage 3's contracts"): a player session with datagrams is sent its fast state on
 // datagrams, as deltas against the newest frame it acknowledged, and its slow layers on the stream. A fake
 // datagram peer stands in for the edge and the client: it loses datagrams, acknowledges late, and must rebuild
 // every frame it keeps exactly as a stream peer in the same room is sent it.

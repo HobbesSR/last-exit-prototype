@@ -24,7 +24,7 @@ export const isArenaSeed = (seed: number): boolean => Number.isInteger(seed) && 
 export const INTERPOLATION_DELAY_TICKS = 2;
 /**
  * How many of the newest events a match keeps (`event`, loot.ts), and so how many a frame carries. A reader of
- * fast frames, which hold events longer, draws this many too (24.5 "Events"; fast-state.ts).
+ * fast frames, which hold events longer, draws this many too (24.5.1 "Events"; fast-state.ts).
  */
 export const KEPT_EVENTS = 6;
 

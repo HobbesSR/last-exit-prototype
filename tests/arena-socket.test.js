@@ -311,7 +311,7 @@ test('binary messages are Blobs unless an ArrayBuffer is asked for, as on a WebS
   assert.ok(data instanceof Blob); assert.deepEqual([...new Uint8Array(await data.arrayBuffer())], [5]);
 });
 
-/** The edge's fragments of `message` under `number` (24.5 "Delivery"), each 4 header bytes and up to `size` bytes. */
+/** The edge's fragments of `message` under `number` (24.5.1 "Delivery"), each 4 header bytes and up to `size` bytes. */
 const fragments = (number, message, size = 1100) => {
   const count = Math.ceil(message.length / size);
   return Array.from({ length: count }, (_, i) => Uint8Array.of(number >> 8, number & 255, i, count, ...message.subarray(i * size, (i + 1) * size)));

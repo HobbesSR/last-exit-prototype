@@ -55,7 +55,7 @@ const FORCED = {
   arrival: { starterTools: 8 },
 };
 
-/** The core elements a type sites, requested as the chain's class rule would (51 "Core elements"). */
+/** The core elements a type sites, requested as the chain's class rule would (51.11 "Core elements"). */
 const CORE = {
   arrival: { spawn: 3 },
   departure: { exit: 1, 'hunter-spawn': 1 },

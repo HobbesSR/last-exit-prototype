@@ -7,7 +7,7 @@ import type { Box, CollisionMap, Vec2, World } from './types.ts';
 import { hypot } from './math.ts';
 
 /**
- * The shape module's free-space index (22.6, "Bottom level"): the ground a disk's centre may
+ * The shape module's free-space index (22.6.1, "Bottom level"): the ground a disk's centre may
  * occupy, as a constrained Delaunay triangulation. The open ground of a domain, outside the
  * outlines of everything a body collides with, is eroded by the disk's clearance (its
  * configuration space, as Recast erodes by an agent's radius), so any path inside the mesh keeps
@@ -357,7 +357,7 @@ function nearInBucketOrder(buckets: Map<string, number[]>, box: Box): number[] {
 }
 
 /**
- * One tile of a map's free space for a body of `clearance` (22.6, "Knowledge"): the eroded
+ * One tile of a map's free space for a body of `clearance` (22.6.2, "Knowledge"): the eroded
  * ground within `box`, triangulated on its own. Doors count as open; the triangles within a
  * door's reach (its outline widened by the erosion) carry its gate, so a planner applies each
  * door's state as an edge condition rather than rebuilding geometry.
@@ -451,7 +451,7 @@ function readFreeSpaceTile(map: CollisionMap, box: Box, clearance: World, cacheT
 
 /**
  * Tiles of one clearance on a grid of `size`-unit cells, `cols` wide, packed to cross a worker
- * (22.6, "Bot adoption"): their arrays laid end to end in three buffers, which transfer without
+ * (22.6.3, "Bot adoption"): their arrays laid end to end in three buffers, which transfer without
  * copying. Posting the tiles as objects would cost the receiving thread a long deserialization;
  * packed, a tile is unpacked into views of the buffers only when a planner first reads it.
  */

@@ -26,10 +26,10 @@ use std::slice;
 /// The version of the contract between this module and its JavaScript adapter. A loader checks it
 /// before calling anything else, and it changes whenever an export's meaning or layout does.
 ///
-/// 43: the new tick's live adapter (`match_*`, 27.2 3d.1) and its word layout (`tick/codec.rs`).
-/// 44: `Fact::Escaped` carries the slots left after it (27.2 3d.2).
-/// 45: a pose row carries the body's whole pose (27.2 3d.3).
-/// 46: the opening discovery at setup and an unresolved nomination target (27.2 3d.4).
+/// 43: the new tick's live adapter (`match_*`, 27.3 3d.1) and its word layout (`tick/codec.rs`).
+/// 44: `Fact::Escaped` carries the slots left after it (27.3 3d.2).
+/// 45: a pose row carries the body's whole pose (27.3 3d.3).
+/// 46: the opening discovery at setup and an unresolved nomination target (27.3 3d.4).
 /// 49: runtime map rule tables and flat navigation uploads (27, #1318).
 /// 50: committed bot planning and the setup roster (27.2, #1321).
 /// 51: private bot routes move from the completed tick to `match_bot_routes` (27.2, #1338).
@@ -620,7 +620,7 @@ pub unsafe extern "C" fn discovery_sample(
     }
 }
 
-// The new tick's live adapter (27.2 "Live adapter (3d.1)"). A match is built once from a setup
+// The new tick's live adapter (27.3 "Live adapter (3d.1)"). A match is built once from a setup
 // buffer and the map's existing handles, then driven by whole ticks. Every word layout is
 // `tick/codec.rs`'s. Output buffers belong to the match and are valid until its next call.
 

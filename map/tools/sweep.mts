@@ -1,5 +1,5 @@
 /**
- * The generation chain's seed sweep (53, "Proving a change: the sweep"): each map is reduced to one
+ * The generation chain's seed sweep (53.2, "Proving a change: the sweep"): each map is reduced to one
  * content hash per object and view, so a change says which stage it moved.
  *
  * A map holds two objects, the Layout and the region results, and every other stage
@@ -190,7 +190,7 @@ function sweepUnit(sweepCase: SweepCase, seed: string, key: string): { entries: 
 }
 
 /**
- * Throws, naming every map and defect, when any map's report has defects (53, #822). The
+ * Throws, naming every map and defect, when any map's report has defects (53.2, #822). The
  * sweep pins content; a defect is a broken map, not a content choice, so neither a check nor
  * a capture goes on past one.
  */

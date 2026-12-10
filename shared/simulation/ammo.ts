@@ -1,7 +1,7 @@
 import type { Game } from '../types.ts';
 import { weaponVariant } from './item-catalogue.ts';
 
-// L2 reloading (14 "Reloading", #444): weapon-owned magazines and per-player reserves outside the slots.
+// L2 reloading (14.1 "Reloading", #444): weapon-owned magazines and per-player reserves outside the slots.
 // A spawned weapon holds at most one full magazine and nothing is placed beside it (17.8, #1468 slice 3);
 // the core does the same for a container's weapon (`rust/core/src/tick/loot.rs`). Ammo comes from #1487.
 

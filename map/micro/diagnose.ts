@@ -9,7 +9,7 @@ export interface BrokenPromise { region: string; errors: string[] }
 /**
  * What a builder's promise check finds in one region's own geometry (`diagnoseBuiltMap`),
  * empty when it keeps its promise. It reads the region alone, so a replay of one region
- * type's briefs (53) can run it without a map.
+ * type's briefs (53.2) can run it without a map.
  *
  * The search is thorough (20.10): a grid miss is retried on a free-space mesh with every
  * segment swept, the proof cord adopters (hut, compound, park) keep while they place. A

@@ -1,7 +1,7 @@
 // #1130 bounded codec selection witness, isolated from the live protocol: JSON, JSON+deflate,
 // a static descriptor/DataView codec and msgpackr records on the players+bodies slice of real
 // production broadcast messages. Node timing here; Chrome via wire-codec-browser.mjs (--browser).
-// Budgets were declared on #1130 before measurement; 42.49 records the results.
+// Budgets were declared on #1130 before measurement; archived 42.49 records the results; 24.1 "Selection record" states the outcome.
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { deserialize } from 'node:v8';

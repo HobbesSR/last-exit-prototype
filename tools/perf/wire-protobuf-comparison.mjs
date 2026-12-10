@@ -1,4 +1,4 @@
-// #1130 follow-up: stock protobuf (protobufjs) head-to-head with the descriptor codec D on 42.49's slice. Reads the
+// #1130 follow-up: stock protobuf (protobufjs) head-to-head with the descriptor codec D on archived 42.49's slice. Reads the
 // corpus written by wire-codec-selection.mjs --corpus-out (the same real production messages) and re-measures JSON,
 // D and msgpackr-provisioned in the same process so the ratios are paired. Budgets: #1130 comment 15382.
 // Usage: node tools/perf/wire-protobuf-comparison.mjs --corpus=FILE --out=FILE [--timing] [--browser] [--repeats=3] [--min-batch-ms=200]

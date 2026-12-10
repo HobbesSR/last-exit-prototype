@@ -1,6 +1,6 @@
 // #1095 (24.5 stage 3): how large is a live player's whole fast frame on a generated map, against the edge's
 // 1,100-byte fragment? Recovery and joins send one: a session that has acknowledged nothing the history still holds
-// gets whole frames until it does (24.5 "Delivery"). 42.59 measured only one eliminated view's (176 B), and 24.2's
+// gets whole frames until it does (24.5.1 "Delivery"). 42.59 measured only one eliminated view's (176 B), and 24.2's
 // 0.66–2.4 KB was an estimate.
 //
 // A room of the shipped content on a generated map, every seat played by a bot, run on the fake clock as

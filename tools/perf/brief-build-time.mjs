@@ -2,7 +2,7 @@
 // Usage: node tools/perf/brief-build-time.mjs --a=<checkout> --b=<checkout> [--types=rubble,park] [--maps=12]
 //   [--pairs=3] [--cache=test-results/sweep-briefs]
 //
-// Capture the cache first (`sweep --capture-briefs`, 53). Each run is a child process that loads one
+// Capture the cache first (`sweep --capture-briefs`, 53.2). Each run is a child process that loads one
 // checkout's builders (`map/engines.ts`), rebuilds the first `--maps` cached maps' briefs of each type
 // in one thread, and reports wall and process CPU time, the machine's other load and a hash of every
 // result. Runs alternate A, B, A, B… under the exclusive machine lock, and each pair's B/A ratio is

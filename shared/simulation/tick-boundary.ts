@@ -12,7 +12,7 @@ import type { MatchIds, TickMatch } from './tick-match.ts';
 import type { BotIntent } from './bots.ts';
 import type { Game, InputTarget, Kit, Player, PlayerId, PlayerInput, Tick } from '../types.ts';
 
-// The receive boundary of the new tick (docs/27.2 "Node adapter (3d.2)"): what arrives between ticks becomes the inbound
+// The receive boundary of the new tick (docs/27.3 "Node adapter (3d.2)"): what arrives between ticks becomes the inbound
 // queue's rows. Player input keeps 24's stamped-input contract by keeping its buffer: `queueInput` admits on sequence,
 // stamp and lead, gathers the margin, supersedes what is queued for the new stamp's tick or later, and holds unstamped
 // input first in, first out to its depth. Only the input the next tick spends leaves the buffer (`takeQueued`), as that

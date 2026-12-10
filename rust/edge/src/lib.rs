@@ -1,6 +1,6 @@
 //! The network edge (#1095, #1207, docs/24.5, docs/27). It terminates WebTransport and WebSocket and forwards
 //! each session to Node over one framed TCP link, as "Stage 1's contracts" through "Stage 4" in 24.5 specify,
-//! and sends Node's SEND frames to WebTransport clients as datagram fragments ("Stage 3's contracts").
+//! and sends Node's SEND frames to WebTransport clients as datagram fragments (24.5.1 "Stage 3's contracts").
 
 pub mod frame;
 pub mod origin;

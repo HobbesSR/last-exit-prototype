@@ -7,7 +7,7 @@ import type { Actor, CarriedItem, Discontinuity, Equipment, Fact, GroundItem as 
 import type { MatchIds, TickMatch } from './tick-match.ts';
 import type { BodyId, EventParticipant, Game, GroundItem, InventoryItem, Player, PlayerChannel, PlayerStatus, Projectile, Trap } from '../types.ts';
 
-// The one mapping from the core's records to the records Node's frames hold (docs/27.2 "Frames"): actors to player
+// The one mapping from the core's records to the records Node's frames hold (docs/27.3 "Frames"): actors to player
 // fields, ground and carried items, traps and projectiles, T's facts to effects and events, and bodies' lifetimes. Pure
 // functions over a match's `Context`, which the frame store (`tick-frame.ts`) calls.
 //
@@ -211,7 +211,7 @@ export function present(stage: Stage, facts: readonly Fact[], made: readonly Mad
 export interface BodyLife { readonly id: BodyId; readonly generation: number }
 
 /**
- * The bodies' lifetimes, from the core's discontinuity markers (27.2 "Frames (3d.3)"). A body gets a new presentation ID
+ * The bodies' lifetimes, from the core's discontinuity markers (27.3 "Frames (3d.3)"). A body gets a new presentation ID
  * when it enters the world and keeps it until it leaves; IDs count across the match, and the wire key maps them outward
  * (#1164). A generation counts within one lifetime: 1 on entry, renewed by a warp, so `(id, generation)` changes whenever a
  * viewer must not interpolate (24.4), and no count of the match's placements or warps reaches a client.

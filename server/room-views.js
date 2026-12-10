@@ -162,7 +162,7 @@ export function broadcast(room, state) {
   profiler.count('loop.viewsBuilt', views.size); profiler.count('loop.viewsSent', room.clients.size);
 }
 /**
- * How a session is sent match frames (24.5 "Stage 3's contracts"), one condition: a player session with
+ * How a session is sent match frames (24.5.1 "Stage 3's contracts"), one condition: a player session with
  * datagrams and binary state gets the split, fast state on datagrams and the slow layers on its stream. A shared
  * view (dev, delayed spectators), a session without datagrams, or a JSON session gets today's `state` on the
  * stream, as 24.2 decision 2 gives the shared views. There is no second delta path.

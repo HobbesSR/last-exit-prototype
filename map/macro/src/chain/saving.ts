@@ -1,5 +1,5 @@
 /**
- * Saving a chain map (51 "Saving", 53). A save holds the Layout and, optionally, the region
+ * Saving a chain map (51.12 "Saving", 53). A save holds the Layout and, optionally, the region
  * results, never a view. Each records its inputs and the version of the algorithm that
  * made it:
  * - the Layout: its seed, params and library fingerprint, and `MACRO_VERSION`

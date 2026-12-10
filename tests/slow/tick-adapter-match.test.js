@@ -11,9 +11,9 @@ import { stepTick } from '../../shared/simulation/tick-step.ts';
 import { playerView } from '../../shared/simulation/visibility.ts';
 import { checkFrame, checkKnowledge, checkProjection, checkRecords } from '../helpers/tick-frame.js';
 
-// A whole bot match on the new tick's path (27.2 "Node adapter (3d.2)"), on a chain arena stored in the frozen fixture, so no
+// A whole bot match on the new tick's path (27.3 "Node adapter (3d.2)"), on a chain arena stored in the frozen fixture, so no
 // map is generated here. The match runs on an in-process session with today's default content to its end. Each tick's
-// frame (27.2 "Frames (3d.3)") is held to the snapshot's poses and projected for one player in turn, the frame store's
+// frame (27.3 "Frames (3d.3)") is held to the snapshot's poses and projected for one player in turn, the frame store's
 // records to the snapshot every tenth tick, and the knowledge the core sends with its decisions to its cues every tick and
 // to its memory wherever a tick's discovery changed it. The cheap witness is ../tick-adapter.test.js.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * #649: compare today's park with today's park given `hedgeFronts: X`, the growth-helper
- * experiment (42.30), on one map per size, size-{12,24,36}-1.
+ * experiment (archived 42.30), on one map per size, size-{12,24,36}-1.
  * (Note: The former #750/#759/#787 base-commit comparison against frozen routes was retired with
  * the frozen-route control in #923; the tool is listed for the Track 4 tools sweep).
  *

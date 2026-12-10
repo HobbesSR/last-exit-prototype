@@ -4,7 +4,7 @@ import type { TickFrames } from './tick-frame.ts';
 import type { TickMatch } from './tick-match.ts';
 import type { Game } from '../types.ts';
 
-// One tick's sequence on the Node side (docs/27.2 "Node adapter (3d.2)"), shared by the room, room replay and in-process
+// One tick's sequence on the Node side (docs/27.3 "Node adapter (3d.2)"), shared by the room, room replay and in-process
 // games: submit the rows due, step the core, keep the game's clock and phase, and acknowledge. The frame
 // store follows the match itself (`TickMatch.follow`), so it is not a step here.
 

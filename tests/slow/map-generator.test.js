@@ -29,7 +29,7 @@ test("the map worker returns exactly the map generated inline, and each request 
     assert.deepEqual([first.seed, second.seed], [4217, 9], "each request is answered with its own seed's map, in its own order");
     assert.notEqual(JSON.stringify(first), JSON.stringify(inline), 'and not with a copy of another');
     assert.deepEqual(portalGraphOf(second), portalGraphOf(inline), 'the portal graph crosses beside the map');
-    // A gladiator's tiles cross too, packed (22.6, "Bot adoption"): read from one buffer, equal to those built inline.
+    // A gladiator's tiles cross too, packed (22.6.3, "Bot adoption"): read from one buffer, equal to those built inline.
     const { cols, size } = discoveryGrid(inline), boxOf = cell => ({ x: (cell % cols) * size, y: Math.floor(cell / cols) * size, w: size, h: size });
     const crossed = [cols * 3 + 5, cols * 5 + 40, cols * 10 + 90].map(cell => freeSpaceTile(second, boxOf(cell), 25));
     assert.ok(crossed.every(t => t.points.buffer === crossed[0].points.buffer), 'one packed buffer, not tiles built here');

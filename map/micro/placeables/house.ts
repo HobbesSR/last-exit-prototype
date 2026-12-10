@@ -8,7 +8,7 @@ import type { Box, BuildingAppearance } from '../../../shared/types.ts';
 import type { Placeable } from './placeable.ts';
 
 /*
- * `house`: a roofed house of one to three spaces behind one outside door (56 L5). `hut` builds
+ * `house`: a roofed house of one to three spaces behind one outside door (56.3 L5). `hut` builds
  * its houses with it. It demands its doorstep, the hunter's 2 × 2 blocks outside the door.
  */
 
