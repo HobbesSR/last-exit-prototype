@@ -45,7 +45,7 @@ holds, in its parent; the numbers in brackets are those children.
 | [11-product-intent.md](11-product-intent.md) | Premise, success condition, spatial and control intent, presentation target, match loops (11.1 world and art direction) |
 | [12-player-requirements.md](12-player-requirements.md) | P-01 – P-16, the non-negotiable player requirements, with roles and kits |
 | [13-accepted-features.md](13-accepted-features.md) | F-01 – F-21, accepted direction and per-feature implementation status |
-| [14-match-rules.md](14-match-rules.md) | Implemented defaults: capacities, inventory, objective, traps, timings, lifecycle; the rules version |
+| [14-match-rules.md](14-match-rules.md) | Implemented defaults: capacities, inventory, objective, traps, timings, lifecycle; the rules version (14.1 equipment, items and loot) |
 | [15-information-rules.md](15-information-rules.md) | What each viewer may know: sight, projections, spectators, privacy |
 | [16-deferred.md](16-deferred.md) | Settled decisions, and requirements deliberately postponed |
 | [17-open-questions.md](17-open-questions.md) | Guide to the question records and verbatim answers (17.1–17.8) |
@@ -62,8 +62,8 @@ holds, in its parent; the numbers in brackets are those children.
 | [23-types.md](23-types.md) | The TypeScript arrangement in `shared/`, branding policy, erasure |
 | [24-networking-privacy.md](24-networking-privacy.md) | Server authority, potential visibility, field contracts, spectator delay; wire encoding, lossy deltas, data models and transport (24.1–24.5) |
 | [25-pacing-and-rendering.md](25-pacing-and-rendering.md) | Tick pacing against real time, the receive buffer, presentation smoothing, shading |
-| [26-recording-contract.md](26-recording-contract.md) | Replay format, integrity, bounded recording, failure and recovery, playback |
-| [27-rust-path.md](27-rust-path.md) | Rust/Node boundaries, the edge, the WASM core and its adapter, shared math, the `rust/` workspace; the tick inventory (27.1) and the governing tick (27.2) |
+| [26-recording-contract.md](26-recording-contract.md) | Replay format, integrity, bounded recording, failure and recovery, playback (26.1 per-schema change records) |
+| [27-rust-path.md](27-rust-path.md) | Rust/Node boundaries, the edge, the WASM core and its adapter, shared math, the `rust/` workspace; the tick inventory (27.1), the governing tick (27.2) and its adapters (27.3) |
 | [28-operational-limits.md](28-operational-limits.md) | What this build deliberately does not do, and what public hosting would need (28.1 proposed deployment topology) |
 | [29-geometry-and-drawing.md](29-geometry-and-drawing.md) | Guide to shapes, collision, sight edges, Rapier physics, physics state, shape construction, drawing and the Rapier capability ledger (29.1–29.5) |
 
@@ -71,7 +71,7 @@ holds, in its parent; the numbers in brackets are those children.
 
 | File | Holds |
 | --- | --- |
-| [31-verification.md](31-verification.md) | Verification policy: gates, test cost, test sets, checks by changed area, test arenas, CI; test catalogue, benchmarks, content batches and recaptures (31.1–31.3) |
+| [31-verification.md](31-verification.md) | Verification policy: gates, test cost, test sets, checks by changed area, test arenas, CI; test catalogue, benchmarks, content batches and recaptures, CI (31.1–31.4) |
 | [32-delegation.md](32-delegation.md) | Task selection, model routing, the worker brief, manual model switches |
 | [33-maintenance.md](33-maintenance.md) | Where a new fact belongs, the archive, hierarchical documents; the Foundation Pass and README design (33.1, 33.2) |
 | [34-forgejo-workflow.md](34-forgejo-workflow.md) | Forgejo as source of truth, agent accounts and worktrees, the task loop, shared machine resources; reviewing (34.2), setup and GitHub (34.1) |
