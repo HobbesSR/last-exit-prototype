@@ -446,7 +446,7 @@ tuned, so now is the time."
   3. The governing design, [27.2](../../27.2-tick-architecture.md) (#1282): a state model, a shared effect
      vocabulary, and stages over a frozen pre-state with one resolver and one apply.
   4. The tick built to that design (#1283). It is **built dark and cut over once** (Corey, 2026-11-22,
-     [17.7](../../17.7-tick-resolution.md) follow-ups 9–10). The new tick merges unwired. The frozen old tick keeps
+     [17.7](../2026-12-10-settled-captures/17.7-tick-resolution.md) follow-ups 9–10). The new tick merges unwired. The frozen old tick keeps
      `main` playable until one cutover PR switches to the new tick, re-baselines the fixture and triages the
      tests ([27.2](../../27.2-tick-architecture.md#build-approach)).
   5. Phase 2 and discovery into the core (#1215).

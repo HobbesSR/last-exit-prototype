@@ -48,7 +48,7 @@ holds, in its parent; the numbers in brackets are those children.
 | [14-match-rules.md](14-match-rules.md) | Implemented defaults: capacities, inventory, objective, traps, timings, lifecycle; the rules version (14.1 equipment, items and loot) |
 | [15-information-rules.md](15-information-rules.md) | What each viewer may know: sight, projections, spectators, privacy |
 | [16-deferred.md](16-deferred.md) | Settled decisions, and requirements deliberately postponed |
-| [17-open-questions.md](17-open-questions.md) | Guide to the question records and verbatim answers (17.1–17.8) |
+| [17-open-questions.md](17-open-questions.md) | Guide to the question records and verbatim answers (17.1–17.8; 17.7 is archived) |
 | [18-bot-intelligence.md](18-bot-intelligence.md) | What bots would need for each mechanic; a register, never a mandate |
 | [19-decomposition-design.md](19-decomposition-design.md) | Decomposition SDK direction: candidate assignment, generator contracts, residuals and interfaces |
 

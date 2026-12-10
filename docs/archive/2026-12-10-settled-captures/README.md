@@ -2,7 +2,7 @@
 
 **What it holds.** Verbatim captures from the question records under [17](../../17-open-questions.md), each moved word for word with its dates and IDs. One file per source record, named after it.
 
-**Why it was archived.** Each answer here has settled into a requirement that an owning numbered document now states, and no active document cites the capture as the rationale for a current decision ([33](../../33-maintenance.md#rules-for-this-documentation), [33](../../33-maintenance.md#the-archive); docs pass #1755, step S2). The source record keeps a one-line pointer at each moved item, so its number or question ID still resolves. Relative links inside the captures were re-pointed for this folder; their wording is unchanged.
+**Why it was archived.** Each answer here has settled into a requirement that an owning numbered document now states, and no active document cites the capture as the rationale for a current decision ([33](../../33-maintenance.md#rules-for-this-documentation), [33](../../33-maintenance.md#the-archive); docs pass #1755, steps S2 and F4). Active documents may link a capture as labelled history in a "(Corey, date)" attribution, since the active document states the rule itself (33, 2026-12-10). The source record keeps a one-line pointer at each moved item, so its number or question ID still resolves. Relative links inside the captures were re-pointed for this folder; their wording is unchanged.
 
 **What supersedes it.** Per capture:
 
@@ -29,5 +29,24 @@
 | Adoption (#1558 step 7, 2026-12-04) | [17.8](17.8-loot-rework.md#adoption-1558-step-7-2026-12-04) | [14](../../14-match-rules.md#bleed-and-healing-loot-1558) and [13](../../13-accepted-features.md) F-23 |
 | Tool decisions (2026-12-05, #1582) | [17.8](17.8-loot-rework.md#tool-decisions-corey-2026-12-05-1582) | [13](../../13-accepted-features.md) F-21 and [14](../../14-match-rules.md#equipment-and-inventory) |
 | Shield consumable removal (2026-12-05, #1602) | [17.8](17.8-loot-rework.md#shield-consumable-removal-corey-2026-12-05-1602) | [14](../../14-match-rules.md#shield-projector-1585) |
+| Tick resolution answers (the whole of 17.7: #1282 follow-ups and design interview, 2026-11-22) | [17.7](17.7-tick-resolution.md) | [27.2](../../27.2-tick-architecture.md) (rules R1 to R12 answer every D01 to D27 item of [27.1](../../27.1-tick-mechanic-inventory.md)); the number 17.7 is retired |
+| Placeholder regions and new types (2026-10-04, S4 #169) | [17.2.7](17.2.7-zone-plans.md#placeholder-regions-and-new-types-2026-10-04-s4-169) | [16](../../16-deferred.md) (ground layers, deferred) and [54](../../54-region-types.md#drafted-types) |
+| M26, a region as an allocation (2026-10-04) | [17.2.8](17.2.8-building-questions.md#m26) | [56](../../56-buildings.md#the-one-requirement), [51.1](../../51.1-principles-and-names.md#principles) principle 5 |
+| M28, what a space means in play (2026-10-04) | [17.2.8](17.2.8-building-questions.md#m28) | [56](../../56-buildings.md#the-one-requirement) |
+| M29, connections by who can cross (2026-10-04) | [17.2.8](17.2.8-building-questions.md#m29) | [56](../../56-buildings.md#the-one-requirement), [54](../../54-region-types.md) |
+| M35, what a placeable owns (#405, 2026-10-22) | [17.2.8](17.2.8-building-questions.md#m35) | [20.8](../../20.8-placeables.md#what-a-placeable-owns) |
+| M38, notable points beyond builder siting (#1631, 2026-12-06) | [17.2.8](17.2.8-building-questions.md#m38) | [20.2](../../20.2-geometry-access.md#region-notable-points) and [20.3](../../20.3-builders-decomposition.md#loot-and-container-placement) |
+| M39, one way to place each concept (#1737, 2026-12-09 and 2026-12-10) | [17.2.8](17.2.8-building-questions.md#m39) | [20.8](../../20.8-placeables.md#direction-one-way-to-place-each-concept) (accepted, not yet implemented) |
+| M40, authored references: one brief, several fills (#1733, 2026-12-09 and 2026-12-10) | [17.2.8](17.2.8-building-questions.md#m40) | [20.5](../../20.5-tools-and-next-boundaries.md#authored-references-direction) (accepted, not yet implemented) |
+| Original direction (#643, 2026-10-28) | [17.2.10](17.2.10-portal-cord-direction.md#original-direction) | [20.10](../../20.10-portal-cords.md#purpose-and-freedom-of-composition) |
+| Further direction, quoted by Claude (2026-10-28) | [17.2.10](17.2.10-portal-cord-direction.md#further-direction-quoted-by-claude) | [20.10](../../20.10-portal-cords.md#validator-search-modes) and [54](../../54-region-types.md#navigation-structure) |
+| Hut retained-yard policy (2026-10-29) | [17.2.10](17.2.10-portal-cord-direction.md#hut-retained-yard-policy-after-adoption-evidence-2026-10-29) | [20.3.4](../../20.3.4-structure-builders.md#hut-builder) |
+| Builder choice of relinquished space (2026-10-29) | [17.2.10](17.2.10-portal-cord-direction.md#builder-choice-of-relinquished-space-2026-10-29) | [20.7](../../20.7-builder-delegation.md#recommended-starting-point) and [20.10](../../20.10-portal-cords.md#purpose-and-freedom-of-composition) |
+| Compound review coverage direction (2026-10-29) | [17.2.10](17.2.10-portal-cord-direction.md#compound-review-coverage-direction-2026-10-29) | [42.3](../../42.3-generation-and-delegation-evidence.md) (a one-time pre-merge decision) |
+| Thorough map diagnosis (2026-11-01) | [17.2.10](17.2.10-portal-cord-direction.md#thorough-map-diagnosis-2026-11-01) | [20.10](../../20.10-portal-cords.md#validator-search-modes) |
+| Region content is a stand-in (2026-10-30) | [17.2.11](17.2.11-navigation-structure-direction.md#region-content-is-a-stand-in) | [54](../../54-region-types.md#navigation-structure) |
+| Detour, not density (2026-10-30) | [17.2.11](17.2.11-navigation-structure-direction.md#detour-not-density) | [54](../../54-region-types.md#navigation-structure) |
+| Fewer portals per region (2026-11-07) | [17.2.11](17.2.11-navigation-structure-direction.md#fewer-portals-per-region) | [52.1](../../52.1-perimeter-authoring.md) and [52](../../52-map-primitives-and-library.md) |
+| Container footprints (#1535, 2026-12-04) | [17.8](17.8-loot-rework.md#container-footprints-1535-2026-12-04) | [14.1](../../14.1-equipment-and-loot.md#containers-1468) |
 
 The open questions in each source record stay in place.

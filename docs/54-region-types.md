@@ -74,7 +74,7 @@ may use these rules as they stand to make a region act as an obstacle (Corey,
 
 ## Navigation structure
 
-Corey's direction (2026-10-30, [17.2.11](17.2.11-navigation-structure-direction.md)):
+Corey's direction (2026-10-30; archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#region-content-is-a-stand-in)):
 the catalogue and its content are stand-ins until he gives authorship direction.
 Content should leave much less empty space and make movement need exploration:
 barriers that deflect a path relative to its target, and emergent dead ends in the

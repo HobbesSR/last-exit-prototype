@@ -100,7 +100,9 @@ small, and it makes reopening a settled choice a deliberate act.
   capture, check what links to it. If an active document still relies on it as the
   rationale for a decision, either state that rationale in the owning document
   first, or leave the capture in place. Redirect inbound links to the current owner
-  in the same change.
+  in the same change. A "(Corey, date)" attribution or other provenance note may link the
+  specific archived capture as history, labelled as such, provided the active document
+  states the full current rule itself (Corey, 2026-12-10, #1755).
 
 ## Hierarchical documents
 

@@ -60,6 +60,10 @@ Deferred within map generation, by Corey's answers in [17](17-open-questions.md)
   novel rather than stronger, weighted only by distance from the map's horizontal centre
   line. Leave room for it, but it waits until the "bread and butter" loot set has been
   authored ([17.8](17.8-loot-rework.md), #1431).
+- **Ground layers:** a deferred engine capability. Builders will replace what the ground is,
+  separately from laying passable decals, in a stack of layers that avoids drawing gross ground
+  changes over actual ground where that saves rendering cost. No bespoke placeholder tag exists;
+  a region may be plain (Corey, 2026-10-04; [verbatim capture, as history](archive/2026-12-10-settled-captures/17.2.7-zone-plans.md#placeholder-regions-and-new-types-2026-10-04-s4-169)).
 - **Primitive sets:** what declarations become physically in each part of the
   map ([52](52-map-primitives-and-library.md)).
 - **Zone-driven hazards,** and builders with no region to attach to
