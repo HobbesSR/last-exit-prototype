@@ -1,68 +1,110 @@
-function renderDevNav() {
+export const DEV_NAV_GROUPS = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    href: '/dev',
+    matches: (path) => path === '/dev',
+    items: [],
+  },
+  {
+    id: 'macro',
+    label: 'Macro Map',
+    href: '/dev/map',
+    matches: (path) => path === '/dev/map' || path.startsWith('/dev/map/'),
+    items: [],
+  },
+  {
+    id: 'micro',
+    label: 'Micro Map',
+    href: '/dev/micro',
+    matches: (path) => path === '/dev/micro' || path.startsWith('/dev/micro/'),
+    items: [
+      { href: '/dev/micro', label: 'Region Builder Explorer' },
+      { href: '/dev/micro/editor', label: 'Region Editor' },
+      { href: '/dev/micro/decomposition', label: 'Decomposition' },
+      { href: '/dev/micro/generation', label: 'Generation Trace' },
+    ],
+  },
+  {
+    id: 'physics',
+    label: 'Physics',
+    href: '/dev/physics',
+    matches: (path) =>
+      path === '/dev/physics' ||
+      path === '/dev/physics-lab.html' ||
+      path.startsWith('/dev/physics/'),
+    items: [],
+  },
+];
+
+export function normalizeDevPath(pathname) {
+  const clean = String(pathname || '/').replace(/\/+$/, '');
+  return clean || '/';
+}
+
+export function resolveDevNavRoute(pathname) {
+  const path = normalizeDevPath(pathname);
+  const group = DEV_NAV_GROUPS.find((entry) => entry.matches(path)) ?? null;
+  const activeItem = group?.items.find((item) => normalizeDevPath(item.href) === path) ?? null;
+  return { path, group, activeItem };
+}
+
+function renderBreadcrumbs(group, activeItem) {
+  const groupLabel = group?.label ?? 'Tools';
+  if (!activeItem) {
+    return `<span class="current-page">${groupLabel}</span>`;
+  }
+  return `<a class="group-crumb" href="${group.href}">${groupLabel}</a>
+      <span class="divider">/</span>
+      <span class="current-page">${activeItem.label}</span>`;
+}
+
+export function renderDevNav() {
+  const { path, group, activeItem } = resolveDevNavRoute(location.pathname);
+
   const wrapper = document.createElement('div');
   wrapper.className = 'global-tool-wrapper';
 
   const nav = document.createElement('nav');
   nav.className = 'global-tool-nav';
+  nav.setAttribute('aria-label', 'Developer tools');
 
-  const links = [
-    { href: '/dev', text: 'Overview', match: 'dev-portal' },
-    { href: '/dev/map', text: 'Macro Map', match: 'dev/map' },
-    { href: '/dev/physics', text: 'Physics', match: 'dev/physics' },
-    { href: '/dev/micro', text: 'Micro Maps', match: 'dev/micro' },
-    { href: '/dev/micro/editor', text: 'Region Editor', match: 'dev/micro/editor' },
-    // Licences of the vendor code these tools load (#551).
-    { href: '/third-party-notices.txt', text: 'Notices', match: 'notices' }
-  ];
-
-  let linksHtml = '';
-  let currentPageName = 'Tools';
-  const isEditor = location.pathname.replace(/\/$/, '') === '/dev/micro/editor';
-  const isMicro = location.pathname.startsWith('/dev/micro') && !isEditor;
-
-  for (const link of links) {
-    let active = false;
-    if (link.match === 'dev-portal') {
-      active = location.pathname === '/dev' || location.pathname === '/dev/';
-    } else {
-      active = link.href === '/dev/micro' ? isMicro : location.pathname.startsWith(link.href);
-    }
-    
-    if (active) {
-      currentPageName = link.text;
-    }
-
-    linksHtml += `<a href="${link.href}"${active ? ' class="active"' : ''}>${link.text}</a>\n`;
-  }
+  const linksHtml = DEV_NAV_GROUPS.map((entry) => {
+    const active = group?.id === entry.id;
+    const ariaCurrent = active
+      ? ` aria-current="${activeItem && normalizeDevPath(entry.href) !== path ? 'true' : 'page'}"`
+      : '';
+    return `<a href="${entry.href}"${active ? ' class="active"' : ''}${ariaCurrent}>${entry.label}</a>`;
+  }).join('\n      ');
 
   nav.innerHTML = `
     <div class="brand-breadcrumbs">
       <a href="/" title="Back to Game">LAST EXIT</a>
       <span class="divider">/</span>
-      <span class="current-page">${currentPageName}</span>
+      ${renderBreadcrumbs(group, activeItem)}
     </div>
     <div class="links">
       ${linksHtml}
     </div>
+    <div class="utility-links">
+      <!-- Licences of the vendor code these tools load (#551). -->
+      <a href="/third-party-notices.txt">Notices</a>
+    </div>
   `;
   wrapper.appendChild(nav);
 
-  if (isMicro) {
+  if (group && group.items.length > 0) {
     const subNav = document.createElement('nav');
     subNav.className = 'app-nav';
-    
-    const subLinks = [
-      { href: '/dev/micro', text: 'Region Builder Explorer' },
-      { href: '/dev/micro/decomposition', text: 'Decomposition' },
-      { href: '/dev/micro/generation', text: 'Generation Trace' }
-    ];
-    
-    let subLinksHtml = '';
-    for (const link of subLinks) {
-      const active = location.pathname === link.href || location.pathname === link.href + '/';
-      subLinksHtml += `<a href="${link.href}" class="sub-tab${active ? ' active' : ''}">${link.text}</a>`;
-    }
-    subNav.innerHTML = subLinksHtml;
+    subNav.setAttribute('aria-label', `${group.label} pages`);
+
+    subNav.innerHTML = group.items
+      .map((item) => {
+        const active = normalizeDevPath(item.href) === path;
+        const ariaCurrent = active ? ' aria-current="page"' : '';
+        return `<a href="${item.href}" class="sub-tab${active ? ' active' : ''}"${ariaCurrent}>${item.label}</a>`;
+      })
+      .join('');
     wrapper.appendChild(subNav);
   }
 
@@ -71,4 +113,6 @@ function renderDevNav() {
   else document.addEventListener('DOMContentLoaded', insert);
 }
 
-renderDevNav();
+if (typeof document !== 'undefined') {
+  renderDevNav();
+}

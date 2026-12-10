@@ -22,7 +22,7 @@
 .global-tool-nav .brand-breadcrumbs {
   display: flex;
   align-items: center;
-  margin-right: 30px;
+  margin-right: 26px;
   font-weight: 600;
   color: var(--dev-nav-text);
   white-space: nowrap;
@@ -32,6 +32,15 @@
   color: #fff;
   text-decoration: none;
   font-weight: 700;
+}
+
+.global-tool-nav .brand-breadcrumbs a.group-crumb {
+  color: var(--dev-nav-text);
+  font-weight: 500;
+}
+
+.global-tool-nav .brand-breadcrumbs a.group-crumb:hover {
+  color: var(--dev-nav-hover);
 }
 
 .global-tool-nav .brand-breadcrumbs .divider {
@@ -45,23 +54,36 @@
   color: var(--dev-nav-brand);
 }
 
-.global-tool-nav .links {
+.global-tool-nav .links,
+.global-tool-nav .utility-links {
   display: flex;
   align-items: stretch;
 }
 
-.global-tool-nav .links a {
+.global-tool-nav .utility-links {
+  margin-left: auto;
+}
+
+.global-tool-nav .links a,
+.global-tool-nav .utility-links a {
   display: flex;
   align-items: center;
   color: var(--dev-nav-text);
   text-decoration: none;
-  padding: 0 15px;
+  padding: 0 14px;
   border-bottom: 2px solid transparent;
   transition: all 0.2s;
   font-weight: 500;
+  white-space: nowrap;
 }
 
-.global-tool-nav .links a:hover {
+.global-tool-nav .utility-links a {
+  font-size: 13px;
+  padding: 0 10px;
+}
+
+.global-tool-nav .links a:hover,
+.global-tool-nav .utility-links a:hover {
   color: var(--dev-nav-hover);
 }
 
@@ -100,6 +122,8 @@
   cursor: pointer;
   font-family: inherit;
   font-size: 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .app-nav button:hover,
@@ -113,14 +137,29 @@
   border-bottom-color: var(--dev-nav-brand);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .global-tool-nav {
     flex-wrap: wrap;
     height: auto;
     padding: 0 12px;
   }
+  .global-tool-nav .brand-breadcrumbs {
+    min-height: 40px;
+    margin-right: 12px;
+  }
+  .global-tool-nav .utility-links {
+    min-height: 40px;
+  }
   .global-tool-nav .links {
+    order: 3;
     overflow-x: auto;
     width: 100%;
+  }
+  .global-tool-nav .links a {
+    height: 40px;
+  }
+  .global-tool-wrapper .app-nav {
+    overflow-x: auto;
+    padding: 0 12px;
   }
 }
