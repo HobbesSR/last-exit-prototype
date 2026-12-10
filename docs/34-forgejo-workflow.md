@@ -75,7 +75,11 @@ from fresh `forgejo/main`.
    [32](32-delegation.md) before claiming or creating an implementation task.
 2. In your worktree: `git fetch forgejo`, then
    `git switch -c <prefix>/<feature> forgejo/main`. Run `npm ci` (and in `map/macro/`)
-   when a lockfile changed.
+   when a lockfile changed. Then `npm run clean:worktree`: the previous task's output is
+   done with, and nothing else prunes a worktree. It removes `test-results/` and `replays/`
+   files older than 14 days (keeping `test-results/test-times/`, the test runner's history)
+   and trims `rust/target` (`cargo sweep` when installed, else `cargo clean` past 5 GB).
+   It cleans only the worktree it runs in and never follows links (#1724).
 3. Commit only to that branch. Never check out, commit to, merge or rebase onto
    `main` or another agent's branch.
 4. Run the gates in [31](31-verification.md) for what you touched, then
