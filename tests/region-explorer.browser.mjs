@@ -1,7 +1,7 @@
 // Region Builder Explorer acceptance: node tests/region-explorer.browser.mjs
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
-import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
+import { assertDevNavFits, collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 import { REGION_TYPES, buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { builtMapCollision } from '../map/micro/adapter.ts';
@@ -228,10 +228,12 @@ try {
   await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'open');
   assert.equal((await debug()).imported, null);
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await assertDevNavFits(page, 'Micro Map', 'Region Builder Explorer');
   await page.getByLabel('Seed', { exact: true }).focus();
   assert.equal(await page.getByLabel('Seed', { exact: true }).evaluate(input => document.activeElement === input), true, 'stacked parameters remain focusable');
   await page.screenshot({ path: 'test-results/region-workspace-narrow.png', fullPage: true });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await assertDevNavFits(page, 'Micro Map', 'Region Builder Explorer');
   assert.deepEqual(errors, []);
   console.log('Region Builder Explorer browser acceptance passed.');
 } finally {

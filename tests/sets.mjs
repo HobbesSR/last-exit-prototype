@@ -41,7 +41,7 @@ export const SETS = {
   },
   client: {
     about: 'what the browser draws and how it presents and buffers frames',
-    fast: ['appearance', 'appearance-names', 'event-light', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder', 'blood', 'svg-art', 'svg-art-roundtrip', 'art-drawers', 'art-params'],
+    fast: ['appearance', 'appearance-names', 'event-light', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder', 'blood', 'svg-art', 'svg-art-roundtrip', 'art-drawers', 'art-params', 'dev-nav'],
     browser: ['art-witness', 'overhead', 'dev-view', 'containers', 'blood'],
     sources: ['public/**', 'shared/relational-frame.ts', 'shared/blood.ts', 'shared/appearance-names.ts'],
   },

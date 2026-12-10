@@ -1,7 +1,7 @@
 // Standalone acceptance for the decomposition-to-physical-geometry demonstration.
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
-import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
+import { assertDevNavFits, collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 import { generate, generateMacro } from '../map/tools/core.ts';
 import { mapViews } from '../map/macro/src/chain/map.ts';
 import { briefFragment } from '../map/micro/brief-link.ts';
@@ -116,6 +116,8 @@ try {
   await page.waitForFunction(() => window.generationDemoDebug?.().shown && !window.generationDemoDebug().linked);
   assert.match(await page.locator('#status').textContent(), /doesn't decompose/);
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'mobile demo has no horizontal overflow');
+  await assertDevNavFits(page, 'Micro Map', 'Generation Trace');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await assertDevNavFits(page, 'Micro Map', 'Generation Trace');
   assert.deepEqual(errors, [], errors.join('\n'));
 } finally { await close(); }
