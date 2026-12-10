@@ -65,14 +65,24 @@ try {
   });
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Loaded'));
   assert.equal(new URL(page.url()).pathname, '/dev/micro', 'authored import stays in Explorer');
+  const sourceRadii = {};
+  for (const role of ['contestant', 'gladiator']) {
+    await page.locator('#role').selectOption(role);
+    sourceRadii[role] = (await page.evaluate(() => window.microLabDebug())).walkerRadius;
+  }
   const authoredSnapshot = (await page.evaluate(() => window.microLabDebug())).result;
   assert.ok(authoredSnapshot.manifest.authoredPolygons > 0, 'compiled snapshot identifies authored geometry');
+  assert.equal(authoredSnapshot.bodyProfile, depotReference.bodyProfile, 'compiled snapshot retains the authored body profile');
   await page.locator('#status').evaluate(status => { status.textContent = ''; });
   await page.locator('#import').setInputFiles({
     name: 'authored-snapshot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(authoredSnapshot)),
   });
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Loaded'));
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).result, authoredSnapshot, 'compiled authored snapshot retains its geometry');
+  for (const role of ['contestant', 'gladiator']) {
+    await page.locator('#role').selectOption(role);
+    assert.equal((await page.evaluate(() => window.microLabDebug())).walkerRadius, sourceRadii[role], `snapshot retains ${role} walker radius`);
+  }
   await page.locator('#status').evaluate(status => { status.textContent = ''; });
   await page.locator('#import').setInputFiles({
     name: 'authored-depot-fenced-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(depotReference)),
@@ -115,7 +125,7 @@ try {
       await page.waitForTimeout(1000);
       await page.keyboard.up('KeyW');
       const blocked = (await page.evaluate(() => window.microLabDebug())).avatar;
-      assert.ok(blocked.y > 520, `${surface} ${role} is blocked by solid fence`);
+      assert.ok(blocked.y > 520 && blocked.y < 575, `${surface} ${role} moves toward and is blocked by solid fence`);
     }
   }
   await walkDepot('Explorer');

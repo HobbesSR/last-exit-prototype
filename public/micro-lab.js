@@ -43,7 +43,7 @@ let importedReference = null, editorWalk = false, editGates = null;
 const walking = () => !editing || editorWalk;
 const regionType = () => $('builder').value.slice('region:'.length);
 /** The lab walks its own examples at cell proportions, and an imported brief at its own. */
-const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getBodyProfile() : importedReference?.bodyProfile ?? (imported ? r.brief.bodyProfile : 'cell') });
+const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getBodyProfile() : (imported ? r.bodyProfile ?? r.brief.bodyProfile : 'cell') });
 
 /** The lab's example region as a brief: its cells, its ports as portals, and one zone. */
 function briefFromControls() {

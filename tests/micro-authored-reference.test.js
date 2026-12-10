@@ -31,6 +31,7 @@ test('generated regions import as independent editable elements and compile loss
   assert.deepEqual(compiled.loot, result.loot);
   assert.deepEqual(compiled.coreElements, result.coreElements);
   assert.deepEqual(compiled.brief, result.brief);
+  assert.equal(importBuiltRegion(compiled).bodyProfile, 'cell');
   assert.equal(new Set(doc.elements.map(item => item.id)).size, result.elements.length);
   if (doc.elements.length) {
     doc.elements[0].element.x += 10;
