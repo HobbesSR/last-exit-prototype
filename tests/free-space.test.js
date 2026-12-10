@@ -34,7 +34,7 @@ function sweepsClear(map, path, radius) {
   return path.points.slice(1).every((p, i) => sweptClear(map, path.points[i], p, radius));
 }
 
-test('the passages 42.1 found the 24- and 40-unit grids disconnect are connected', () => {
+test('the passages archived 42.1 found the 24- and 40-unit grids disconnect are connected', () => {
   // A wall across the patch with one gap: 40 units for a contestant, 60 for a gladiator.
   for (const [role, gap] of [['contestant', 40], ['gladiator', 60]]) {
     const map = scene(8, 4, [{ id: 'a', kind: 'wall', x: 180, y: 0, w: 10, h: 48 - gap / 2 }, { id: 'b', kind: 'wall', x: 180, y: 48 + gap / 2, w: 10, h: 192 - 48 - gap / 2 }]);

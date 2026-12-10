@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { heardOf } from '../../shared/simulation/tick-projection.ts';
 import { projectView, viewSourceOf } from '../../shared/simulation/visibility.ts';
 
-// Checks on the new tick's frames (docs/27.2 "Frames (3d.3)") and the knowledge written beside them, shared by
+// Checks on the new tick's frames (docs/27.3 "Frames (3d.3)") and the knowledge written beside them, shared by
 // tests/tick-adapter.test.js and its slow whole-match test.
 
 /**

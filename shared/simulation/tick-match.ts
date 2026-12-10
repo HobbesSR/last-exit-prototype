@@ -20,7 +20,7 @@ import type { Actor, ActorEntry, ContainerEntry, Presence, Window, BodyRow, Deco
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
 
-// The loader half of the live adapter (docs/27.2 "Live adapter (3d.1)"): a freshly created `Game` mapped into the new
+// The loader half of the live adapter (docs/27.3 "Live adapter (3d.1)"): a freshly created `Game` mapped into the new
 // tick's record shapes (`rust/core/src/tick/state.rs`) and the setup a `tick::Match` starts from. It produces plain
 // typed objects; the encoder that serializes them into the codec's words (`tick/codec.rs`) is separate. It is a
 // match-start loader: a game that has run, or holds anything the new state cannot, is refused.
@@ -415,7 +415,7 @@ type MatchCore = CoreExports & MatchExports;
 const live = new FinalizationRegistry<{ core: MatchCore; pointer: number }>(({ core, pointer }) => core.match_free(pointer));
 
 /**
- * A new-tick match started from a game's setup (27.2 "Live adapter (3d.1)"). Every call makes its views after the call, since a
+ * A new-tick match started from a game's setup (27.3 "Live adapter (3d.1)"). Every call makes its views after the call, since a
  * call may grow WASM memory, and decodes the output into objects before the next, so nothing borrowed outlives a call.
  */
 export class TickMatch {

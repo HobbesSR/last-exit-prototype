@@ -1,7 +1,7 @@
 // #1130 field-typed comparison: stock protobuf over the native model (wire-typed-schema.mjs). No adapter: the
 // native objects are already protobuf-shaped, and the shared converter owns projection <-> native and validation
 // (required fields, one oneof member, enum ranges). This file adds only framing: format, schema version, message id
-// and the body length, which protobuf needs to refuse a message cut at a field boundary (42.51).
+// and the body length, which protobuf needs to refuse a message cut at a field boundary (archived 42.51).
 // `types` is anything exposing the root message type with protobufjs' encode(obj).finish() / decode(bytes):
 // a pbjs static module (deployable, no runtime codegen) or a reflection root (Node, same generated functions).
 const FORMAT = 0xd4;

@@ -1,5 +1,5 @@
 /**
- * The appearance vocabulary map data may name (29.4 "Appearance names", #1697).
+ * The appearance vocabulary map data may name (29.4.2 "Appearance names", #1697).
  *
  * Map data chooses appearance by meaning: a material, a tint, a wear state, a theme and named
  * pieces along an outline. It never carries renderer colours or art file names. `public/appearance.js`

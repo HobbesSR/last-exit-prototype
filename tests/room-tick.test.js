@@ -94,7 +94,7 @@ test('the opt-in room records spent inputs and keeps the same actor through a li
 
 test('a frame captured before the next tick shows a seat change, and a finish in that tick archives it', async () => {
   // The receive boundary hands a seat over at once; the core spends the change at the next tick. Frames come from the
-  // core's output (27.2 "Frames"), so until that tick a frame shows the seat under its new controller (review 1102).
+  // core's output (27.3 "Frames"), so until that tick a frame shows the seat under its new controller (review 1102).
   const { h, room, owner, writer } = await optInRoom();
   const run = ms => { for (let elapsed = 0; elapsed < ms; elapsed += 50) h.wake(50); };
   try {

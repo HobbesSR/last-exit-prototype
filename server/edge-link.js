@@ -6,7 +6,7 @@ import { CLIENT_MESSAGE, CLOSE_CODE, CLOSE_REASON, MAX_MESSAGE_BYTES, deliverabl
 // seam, so a room cannot tell the transport except by whether it has datagrams (`OPEN`'s capability flag).
 // Inputs may also arrive as datagrams (24.5 "Stage 2's contracts"), each carrying the newest input and those
 // just before it; the link passes each input on once, in order, so the room sees what a stream would have
-// given it. A datagram also carries the client's acknowledgement of fast state (24.5 "Stage 3's contracts"),
+// given it. A datagram also carries the client's acknowledgement of fast state (24.5.1 "Stage 3's contracts"),
 // passed on when it differs from the last. Every session with datagrams offers the room `datagram(bytes)`,
 // which the edge sends to the client as up to four datagram fragments, so a player session on WebTransport is
 // sent fast state on datagrams (24.5 "Delivery").

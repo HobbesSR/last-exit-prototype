@@ -1,4 +1,4 @@
-//! The word layout between the new tick and JavaScript (27.2 "Live adapter (3d.1)"), and the live
+//! The word layout between the new tick and JavaScript (27.3 "Live adapter (3d.1)"), and the live
 //! match the WASM exports wrap. `shared/simulation/tick-codec.ts` mirrors this file: this module is
 //! the layout's one owner.
 //!

@@ -9,7 +9,7 @@
 // carrying it and the inputs sent just before it, so a lost datagram costs nothing while the next arrives; on a
 // WebSocket it is `send`.
 //
-// On WebTransport the server may also send messages as datagrams (24.5 "Stage 3's contracts"): the edge splits
+// On WebTransport the server may also send messages as datagrams (24.5.1 "Stage 3's contracts"): the edge splits
 // each into up to four fragments, and the socket dispatches it as a binary `message` once all have arrived, as
 // if it had come on the stream. `acknowledge(tick)` names the newest fast frame the page holds; it rides the next
 // input datagram, or goes alone when no input has gone lately. On a WebSocket it does nothing.

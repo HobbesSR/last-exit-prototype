@@ -1,5 +1,5 @@
 /**
- * Replaying one region type's real briefs (53, "Replaying one region type"): the inner check
+ * Replaying one region type's real briefs (53.2, "Replaying one region type"): the inner check
  * before the full sweep, for a change to a builder.
  *
  * A builder can't move anything upstream of the briefs, so regenerating a map to see it is

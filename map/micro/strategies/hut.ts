@@ -31,7 +31,7 @@ const BODY = 2;
 /** Bound composition work in unusually large merged regions; residual yards may still take cover. */
 const MAX_HOUSES = 8;
 /**
- * The larger designs, tried before the one-space house, largest first (54 `hut`, 56 L5). Each
+ * The larger designs, tried before the one-space house, largest first (54 `hut`, 56.3 L5). Each
  * names its spaces and the boxes it may take, in cells. Rooms are at least 3 × 3 (56).
  */
 const LARGER: ReadonlyArray<{ spaces: number; boxes: ReadonlyArray<readonly [number, number]> }> = [

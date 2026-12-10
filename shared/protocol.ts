@@ -270,7 +270,7 @@ export interface StateMessage {
 }
 
 /**
- * A frame's fast part (24.5 "Stage 3's contracts"): whole, or a delta against a baseline the reader holds, which
+ * A frame's fast part (24.5.1 "Stage 3's contracts"): whole, or a delta against a baseline the reader holds, which
  * only the codec writes and reads. It names the roster and the slow layers' version it was projected with.
  */
 export interface FastMessage {

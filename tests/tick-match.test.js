@@ -13,7 +13,7 @@ import { arena } from './helpers/arena.js';
 import { withReloading } from './helpers/reloading-content.js';
 import { CONTESTANT_HP } from '../shared/simulation/rules.ts';
 
-// The loader half of the live adapter (27.2 "Live adapter (3d.1)"): a small real game, mapped into the new tick's setup.
+// The loader half of the live adapter (27.3 "Live adapter (3d.1)"): a small real game, mapped into the new tick's setup.
 // One game serves the mapping assertions; the refusals each mutate it, so they share it too (it is only read from).
 
 async function game(obstacles = []) {

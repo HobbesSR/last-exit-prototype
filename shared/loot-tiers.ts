@@ -1,7 +1,7 @@
 import type { GameMap, Vec2 } from './types.ts';
 
 /**
- * The shared spatial reward/danger selector (F-12, F-15; 14 "Weapon quality").
+ * The shared spatial reward/danger selector (F-12, F-15; 14.1 "Weapon quality").
  *
  * The map's bounding rectangle is split into five virtual columns and five rows. These are
  * distribution zones, not map tiles: a live chain map's frame is exactly the diamond plan's 5 x 5

@@ -9,7 +9,7 @@ import { QUICK_CASES } from '../../map/tools/sweep.mts';
 import { captureBriefs, replayBriefs, replayFailed, typesToReplay } from '../../map/tools/sweep-briefs.mts';
 
 /**
- * The brief replay (53, "Replaying one region type"; #541). The quick cases are captured once
+ * The brief replay (53.2, "Replaying one region type"; #541). The quick cases are captured once
  * against the committed baseline's own hashes, and each test replays or tampers with a copy.
  */
 const BASELINE = JSON.parse(readFileSync(new URL('../../map/tools/fixtures/chain-baseline.json', import.meta.url), 'utf8'));

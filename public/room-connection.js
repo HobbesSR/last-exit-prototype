@@ -118,7 +118,7 @@ export function createRoomConnection({
     }
     // Items and gates arrive as changes against a keyframe this socket was sent (shared/frame-layers.ts).
     const layers = createLayerDecoder(), frames = createFrameNormalizer();
-    // A player on datagrams is sent `fast` and `slow` instead of `state` (24.5 "Stage 3's contracts"). A room
+    // A player on datagrams is sent `fast` and `slow` instead of `state` (24.5.1 "Stage 3's contracts"). A room
     // plays one match, so the reader lasts the socket. Datagrams can overtake the stream: a match frame may
     // arrive before the `ready` that carries the match's map, so it is kept and acknowledged at once, and drawn
     // only once the match's envelope (`ready`, or the welcome to a started room) has arrived.

@@ -84,7 +84,7 @@ export const MAX_FAST_DATAGRAM_BYTES = DATAGRAM_PAYLOAD_BYTES * MAX_FAST_FRAGMEN
 type FastFrame = Record<string, unknown>;
 
 /**
- * One view's sent fast frames, by tick, as baselines for its deltas (24.5 "Stage 3's contracts"). It keeps the
+ * One view's sent fast frames, by tick, as baselines for its deltas (24.5.1 "Stage 3's contracts"). It keeps the
  * last `ticks` ticks behind the newest recorded. A tick recorded twice (a paused room re-sending its tick after
  * a dev teleport) is never a baseline: the reader may hold either frame, so an acknowledgement of it is ambiguous.
  * The client's copy of the frames it holds can use the same, since the codec rebuilds the frames exactly.

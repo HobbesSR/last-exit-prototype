@@ -118,7 +118,7 @@ export type WeaponTable<T> = Record<Exclude<WeaponType, 'smg'>, T> & { smg?: T }
 /** `bandage` lies on the ground only: a bleeding contestant consumes it where it lies (#1558). */
 export type ItemKind = 'weapon' | 'med' | 'cell' | 'access' | 'ammo' | 'bandage' | 'tool';
 export type ToolKind = 'grappling-hook' | 'shield-projector' | 'stun-pulse' | 'dash' | 'explosive-grenade' | 'flashbang' | 'concussion-grenade' | 'throwing-star';
-/** L2 reserve rounds (14 "Reloading"); a weapon draws from exactly one family. */
+/** L2 reserve rounds (14.1 "Reloading"); a weapon draws from exactly one family. */
 export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med';
 export type TrapKind = 'mine' | 'turret' | 'flame' | 'spider';
@@ -225,7 +225,7 @@ export interface MatchContent {
   /** L0 item ownership; optional drops stop at this logical ground-entry limit. */
   itemInstances: { groundCapacity: number };
   /**
-   * Explicit L2 selection (14 "Reloading"); a weapon's `ammo` is then its
+   * Explicit L2 selection (14.1 "Reloading"); a weapon's `ammo` is then its
    * loaded magazine, at most `magazine`; reloads move rounds from the player's family reserve.
    */
   reloading?: {
@@ -1089,7 +1089,7 @@ export interface Snapshot<I extends ItemKey = ItemId> {
   duration: Tick;
   tick: Tick;
   phase: Phase;
-  /** The old tick's match RNG. A frame on the new tick's path has none (27.2 "Frames (3d.3)"), since that tick keeps none. */
+  /** The old tick's match RNG. A frame on the new tick's path has none (27.3 "Frames (3d.3)"), since that tick keeps none. */
   rng?: number;
   hazardX: World;
   slots: number;

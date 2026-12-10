@@ -22,8 +22,8 @@ import { withReloading } from './helpers/reloading-content.js';
 import { checkFrame, checkKnowledge, checkProjection, checkRecords } from './helpers/tick-frame.js';
 import { now } from './helpers/scenario.js';
 
-// The Node adapter (27.2 "Node adapter (3d.2)"): the receive boundary, bot commands and knowledge, on a small arena, and the
-// frames on that path (27.2 "Frames (3d.3)"), each on an in-process session as a room runs one. What a started game did is
+// The Node adapter (27.3 "Node adapter (3d.2)"): the receive boundary, bot commands and knowledge, on a small arena, and the
+// frames on that path (27.3 "Frames (3d.3)"), each on an in-process session as a room runs one. What a started game did is
 // read from the frame store (`now`, `stateOf`). The whole-match check on a generated map is
 // tests/slow/tick-adapter-match.test.js.
 

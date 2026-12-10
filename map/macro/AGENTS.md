@@ -18,7 +18,8 @@ Read, in this order:
    - `docs/51-generation-chain.md`: route to 51.1 (invariants) or the relevant
      stage child; do not load every child
    - `docs/52-map-primitives-and-library.md`: the library model
-   - `docs/53-map-artifacts-and-tools.md`: artifacts, determinism and the sweep;
+   - `docs/53-map-artifacts-and-tools.md`: artifacts and determinism;
+     `docs/53.2-the-sweep.md`: the sweep and the brief replay;
      `docs/53.1-map-lab-and-tools.md`: the Map Lab, CLI and MCP
 3. For anything inside a region: root docs 19 and the relevant child of 20.
 4. Root `docs/17.2-map-questions.md`: route to the relevant verbatim answers

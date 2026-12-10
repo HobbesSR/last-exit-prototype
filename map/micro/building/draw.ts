@@ -4,7 +4,7 @@ import type { BuildingConnection } from './design.ts';
 import type { BuildingTrace } from './trace.ts';
 
 /**
- * Drawing a strategy's building traces (56 L4), for the tools that show them: the micro lab
+ * Drawing a strategy's building traces (56.3 L4), for the tools that show them: the micro lab
  * and the Map Lab's region drill-down (20.5, 53). Everything is drawn in world units, in the
  * pen's current transform, so each tool sets its own projection. `px` is one screen pixel in
  * world units: line widths, dots and text are given in screen pixels and scaled by it.

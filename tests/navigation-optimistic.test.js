@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { neutralGraph, speculative } from '../tools/navigation/optimistic.mjs';
 import { beginQuery } from '../tools/navigation/graph.mjs';
 
-// neutralGraph takes dimensions, never a map, so hidden geometry cannot reach it by construction (42.1).
+// neutralGraph takes dimensions, never a map, so hidden geometry cannot reach it by construction (archived 42.1).
 test('a dimensions-only empty-knowledge graph plans repeatably, including sliced work', () => {
   const plans=[0,1].map(() => {
     const graph=neutralGraph(384,192,24,14);

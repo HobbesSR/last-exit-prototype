@@ -3,7 +3,7 @@ import type { BodyRef, BotLabel, Carried, Command, Inbound, Input, Observation, 
 import type { MatchIds } from './tick-match.ts';
 import type { ContainerId, GateId, Kit, PlayerId, Tick } from '../types.ts';
 
-// What a frame on the new tick's path records as its `commands` (docs/26 "Schema 22", 27.2 Boundary): T's inbound queue as
+// What a frame on the new tick's path records as its `commands` (docs/26.1 "Schema 22", 27.2 Boundary): T's inbound queue as
 // the core spent it, one recorded command per row, in the queue's order, less the first-class bots' commands. The three
 // kinds of row are the three recorded types: `command` (input through the receive boundary: a person's, or that of a bot
 // controlling a player), `observation` (view lag, input lead, join, leave, dev teleport) and `carried` (events carried

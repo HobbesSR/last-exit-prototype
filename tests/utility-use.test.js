@@ -6,7 +6,7 @@ import { arena } from './helpers/arena.js';
 import { stagePhysics } from './helpers/scenario.js';
 import { identifyItems } from './helpers/item-identity.js';
 
-// What a bot uses is planned by the core, whose utility rules own the effect and its cap (27.2 "Core bot intent"):
+// What a bot uses is planned by the core, whose utility rules own the effect and its cap (27.3 "Core bot intent"):
 // the bot commits a use only when it applies and its cooldown allows.
 
 test('a bot commits a utility use only when it applies and its cooldown allows', async t => {

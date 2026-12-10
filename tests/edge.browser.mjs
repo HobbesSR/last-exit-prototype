@@ -52,7 +52,7 @@ try {
   const counts = server.edgeLink.counts();
   assert.ok(counts.sends > 20 && counts.acks > 10, `fast state went as datagrams and was acknowledged (${JSON.stringify(counts)})`);
 
-  // Under loss (24.5 "Stage 3's contracts"): each fast datagram the player's session sends is noted, delta or whole,
+  // Under loss (24.5.1 "Stage 3's contracts"): each fast datagram the player's session sends is noted, delta or whole,
   // as the room decides (a delta when the acknowledged frame is in the session's history).
   const live = server.rooms.get(room), client = [...live.clients].find(c => c.playerId), datagram = client.datagram;
   const sent = [];

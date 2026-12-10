@@ -5,7 +5,7 @@ import { createFillMask } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { SIZE, THOROUGH, brief, MASKS as PARK_MASKS, blockers, kind, boxOf } from './helpers/park-fixtures.js';
 
-/** Park's hedge fronts (#649, 42.30), on by default since #760; `hedgeFronts: 0` turns them off. */
+/** Park's hedge fronts (#649, archived 42.30; 42.33), on by default since #760; `hedgeFronts: 0` turns them off. */
 
 /** micro-park's field, L and ring masks. */
 const MASKS = { field: PARK_MASKS.field, ell: PARK_MASKS.ell, ring: PARK_MASKS.ring };

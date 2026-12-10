@@ -17,7 +17,7 @@ import type { BodyLife, Cast, Context, Stage } from './tick-records.ts';
 import type { TickMatch } from './tick-match.ts';
 import type { BloodDrop, Effect, Game, GameEvent, GameEventPayload, GateIdx, GateState, GroundItem, ItemId, Player, PlayerIdx, PropId, Snapshot, TetherId, Trap } from '../types.ts';
 
-// The new tick's frames (docs/27.2 "Frames"), built from the core's output: the `Snapshot` the recording writer stores and
+// The new tick's frames (docs/27.3 "Frames"), built from the core's output: the `Snapshot` the recording writer stores and
 // `playerView` projects. The store follows the match's completed ticks (`TickMatch.follow`) and keeps the records it last
 // received, so the frame of a tick is the previous one with that tick's change list applied (27.2 "Output (3c)"). It does
 // not read the `Game`'s simulation fields (#1284). From the game it reads only what the core does not hold:

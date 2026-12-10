@@ -162,7 +162,7 @@ try {
   await page.goto(`${base}/dev/micro`);
   await page.waitForFunction(() => window.microLabDebug?.().result, null, { timeout: 15000 });
 
-  // A region type that builds from a design: its building views match the build in memory (56 L4).
+  // A region type that builds from a design: its building views match the build in memory (56.3 L4).
   const views = ['Show design graph', 'Show allocation', 'Show spans', 'Show openings'];
   await page.getByLabel('Region shape').selectOption('rect');
   await page.getByLabel('Contestant north port').uncheck();

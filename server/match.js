@@ -37,7 +37,7 @@ export const BOT_PLANNER_VERSION = 6;
 // Who holds which place, over any game's roster: the match's own, or a lobby's before its map exists. Who controls a
 // place is the game player's `bot`, which joins, resumes and leaves change at once (the receive boundary's, #1346).
 // Whether it is active is `statuses()`, per slot: the game's players' until the match starts, then the core's, from the
-// frame store's records (docs/27.2 "The room-facing match").
+// frame store's records (docs/27.3 "The room-facing match").
 // A place is open while a bot holds it, for a joining player to take over. Counting and admission use this one rule.
 function openSlots(game, statuses, role) {
   const status = statuses();

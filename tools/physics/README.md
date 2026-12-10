@@ -52,7 +52,7 @@ Limits that constrain interpretation:
   Body counts mean props; loot-only masking is covered by separate witnesses.
 - The 128 moving-projectile queries are swept circles against current poses.
   They do not model projectile damage, lifecycle or moving-target queries.
-- P0 used game-owned springs and ropes; its unchanged evidence is in 42.6.
+- P0 used game-owned springs and ropes; its unchanged evidence is in the archived [42.6](../../docs/archive/2026-12-10-evidence/42.6-physics-comparison.md).
   The #451 suite adds opt-in native centre springs, uncapped and evaluation-only,
   and retains force-limited game-owned ropes. Native springs reject finite force
   caps. They are not an approved hook contract; jelly/squish remain #455.
