@@ -30,6 +30,12 @@ boundaries that would have to exist first are below.
 
 Moved from the roadmap when it narrowed to the order of efforts (2026-11-13, #1054).
 
+**Footprint and client updates** (Corey, [17.4](17.4-live-service.md) #1 and #2). Plan for worldwide play. A VPS or
+a turnkey hosting service is an option for deployment. After a rollout that requires a client update, returning
+players must update before joining a new match. First-release access (invited playtests, anonymous play or
+accounts), concurrency targets, what happens to matches in progress during a rollout, and crash recovery are still
+open.
+
 Use ordinary functions and explicit dependencies in one process. A future worker
 boundary should follow the match API; this boundary does not require workers, service
 discovery, a new database, TypeScript migration or an internal gameplay event bus.
