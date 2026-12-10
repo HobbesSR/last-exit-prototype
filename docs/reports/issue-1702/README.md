@@ -1,6 +1,6 @@
 # Issue #1702 — Art slice 6: roofs, canopies, wear/scar marks and decals
 
-Ref: #1702 (parent #1695), base `forgejo/main` (`cdcef2f3`), branch `antigravity/1702-roofs-canopies-wear` (`36c0e9b4`).
+Ref: #1702 (parent #1695), branch `antigravity/1702-roofs-canopies-wear` (`0a5e94ea`, captures vs `forgejo/main` `344910d3`).
 
 ## Changes summary
 
@@ -25,8 +25,8 @@ Artifacts:
 
 Verified views in both `signature` and `prototype` palettes:
 - `roof-covered` — covered `depot-roof` (south recess with exposed borders, vents, `roofSign`, roof wear/scars, 4-side door/window decals) and fallback `shop` roof (`alpha: 1`).
-- `roof-midfade` — `depot-roof` eased smoothly mid-fade (`signature` `0.567`, `prototype` `0.558`) while neighboring `shop` roof stayed opaque (`1`).
-- `roof-midfade-restyle` — palette switched mid-fade (`signature` -> `prototype` at `0.376`, `prototype` -> `signature` at `0.384`); new palette tiles rendered without resetting the roof group to `0` or `1`.
+- `roof-midfade` — `depot-roof` eased smoothly mid-fade (`signature` `0.573`, `prototype` `0.573`) while neighboring `shop` roof stayed opaque (`1`).
+- `roof-midfade-restyle` — palette switched mid-fade (`signature` -> `prototype` at `0.573`, `prototype` -> `signature` at `0.573`) with `sys.sceneUpdate` paused; new palette tiles rendered with zero alpha drift across `setArtOptions` and screenshot capture.
 - `roof-revealed` — roofs faded to `0`, exposing building interiors and authored `floor-stain` marks.
 - `roof-wear-off` — `wear: false` hides building roof marks (`fadedPanel`, `roofDrainStain`, `scorchMark`, `impactCrater`, `vegetationEdge`) while retaining structural vents, `roofSign`, rims, eaves, ridges, and `decals`.
 - `wear-on` vs `wear-off` — all 7 sidewalk/ground wear & scar marks appear under `wear: true` and vanish under `wear: false`, while `tree-dark` / `tree-bright` canopies remain overhead with no ground shadow.

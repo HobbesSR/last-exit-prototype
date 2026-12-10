@@ -1,7 +1,7 @@
 {
   "ref": "forgejo/main",
-  "refCommit": "cdcef2f3b40e24744307cb361b17cef1416a40c6",
-  "headCommit": "36c0e9b424436a55f6b5d9399b738525f4c23d5f",
+  "refCommit": "344910d39c3892893f0b5e484b413ac824b0e9d8",
+  "headCommit": "0a5e94ea88480ffec504693b65c2ef7ab458f477",
   "dirtyWorkingTree": false,
   "servedFromRef": [
     "/appearance.js",
@@ -157,7 +157,7 @@
     },
     "roof-midfade-signature-before.png": {
       "roof:depot-roof": {
-        "alpha": 0.5676666666567334,
+        "alpha": 0.5733333333333341,
         "visible": true
       },
       "roof:north": {
@@ -179,7 +179,7 @@
     },
     "roof-midfade-restyle-signature-before.png": {
       "roof:depot-roof": {
-        "alpha": 0.37833333330849894,
+        "alpha": 0.5733333333333341,
         "visible": true
       },
       "roof:north": {
@@ -311,7 +311,7 @@
     },
     "roof-midfade-prototype-before.png": {
       "roof:depot-roof": {
-        "alpha": 0.5479999999950338,
+        "alpha": 0.5733333333333341,
         "visible": true
       },
       "roof:north": {
@@ -333,7 +333,7 @@
     },
     "roof-midfade-restyle-prototype-before.png": {
       "roof:depot-roof": {
-        "alpha": 0.3213333333532024,
+        "alpha": 0.5733333333333341,
         "visible": true
       },
       "roof:north": {
@@ -465,7 +465,7 @@
     },
     "roof-midfade-signature-after.png": {
       "roof:depot-roof": {
-        "alpha": 0.5640000000099349,
+        "alpha": 0.5733333333333341,
         "visible": true
       },
       "roof:north": {
@@ -487,7 +487,7 @@
     },
     "roof-midfade-restyle-signature-after.png": {
       "roof:depot-roof": {
-        "alpha": 0.3736666666467994,
+        "alpha": 0.5733333333333341,
         "visible": true
       },
       "roof:north": {
@@ -619,7 +619,7 @@
     },
     "roof-midfade-prototype-after.png": {
       "roof:depot-roof": {
-        "alpha": 0.5596666666617004,
+        "alpha": 0.5733333333333341,
         "visible": true
       },
       "roof:north": {
@@ -641,7 +641,7 @@
     },
     "roof-midfade-restyle-prototype-after.png": {
       "roof:depot-roof": {
-        "alpha": 0.32966666668653577,
+        "alpha": 0.5733333333333341,
         "visible": true
       },
       "roof:north": {
