@@ -10,7 +10,8 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
-const { polygonSkinWith, resolveParams } = await import('../public/art-params.js');
+const { resolveParams, polygonSkinWith } = await import('../public/art-params.js');
+const { fitPoint, recordPoint } = await import('../public/point-drawer.js');
 const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
 const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
 const { TileCache } = await import('../public/tile-cache.js');
@@ -384,4 +385,63 @@ test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, 
   assert.equal(cacheOn.drawings.length - cacheOff.drawings.length, 7, 'wear:false omits all 7 cosmetic wear/scar mark drawings');
   assert.equal(decalBinding({ marks: 'window', theme: 'depot' }).asset, 'decal-window');
   assert.equal(decalBinding({ marks: 'door', theme: 'unknown' }).asset, 'decal-door-plain');
+});
+
+test('slice 6 resized roof vent respects recesses using resolved footprint, and fitPoint rotates geometry and shadow together', () => {
+  // Resize roof-vent SVG footprint & housing to 90x40 (keeping fullCatalog unmodified).
+  const resizedCatalog = new Map(fullCatalog);
+  const resizedVentSvg = readFileSync(new URL('../public/assets/art/roof-vent.svg', import.meta.url), 'utf8')
+    .replaceAll('x="-30" y="-20" width="60" height="40"', 'x="-45" y="-20" width="90" height="40"');
+  resizedCatalog.set('roof-vent', { ...fullCatalog.get('roof-vent'), art: compileSvg(resizedVentSvg, 'roof-vent.svg') });
+
+  // Case A: 200x120 L-ish declared roof with recess at (2..3, 1..2): only row 0 has width >= 90, but 40px vent at +10 inset reaches y=50 (row 1 col 2 recess) -> must omit vent.
+  const noFitCells = [
+    { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 },
+    { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 4, y: 1 },
+    { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 4, y: 2 },
+  ];
+  // Case B: 200x120 declared roof with recess only at (2..4, 2): (70,70) fails against row-2 recess at 90x40, fallback (10,10) fits cols 0..2 x rows 0..1 at 90x40.
+  const shiftedCells = [
+    { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 },
+    { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 },
+    { x: 0, y: 2 }, { x: 1, y: 2 },
+  ];
+  const countGroup = (cache, g) => [...cache.overheadByCell.values()].reduce((s, m) => {
+    for (const id of m.get(g) || []) s.add(id);
+    return s;
+  }, new Set()).size;
+
+  const { map: mapA } = arena({
+    cols: 4, rows: 3,
+    buildings: [{ id: 'b-fallback', x: 300, y: 100, w: 140, h: 120 }],
+    roofs: [{ id: 'r-no-fit', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: noFitCells }],
+  });
+  const cacheA = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordStatic(cacheA, mapA, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: resizedCatalog }, new Map(), () => {});
+  assert.equal(countGroup(cacheA, 'roof:r-no-fit'), noFitCells.length, 'resized 90x40 vent omitted instead of entering (2,1) recess');
+  assert.equal(countGroup(cacheA, 'roof:b-fallback'), 1, '140x120 fallback building omits resized 90x40 vent instead of overhanging');
+
+  const { map: mapB } = arena({
+    cols: 4, rows: 3,
+    roofs: [{ id: 'r-shift', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: shiftedCells }],
+  });
+  const cacheB = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordStatic(cacheB, mapB, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: resizedCatalog }, new Map(), () => {});
+  assert.equal(countGroup(cacheB, 'roof:r-shift'), shiftedCells.length + 1, 'resized 90x40 vent places onto covered (10,10)..(100,50) span');
+  const ventIds = [...cacheB.overheadByCell.values()].flatMap(m => m.get('roof:r-shift') || []);
+  const ventCalls = cacheB.overheadDrawings[ventIds[ventIds.length - 1]];
+  const ventXs = ventCalls.filter(c => Array.isArray(c)).flat().map(p => p.x).filter(Number.isFinite);
+  assert.ok(Math.min(...ventXs) >= 40 + 10 - 1 && Math.max(...ventXs) <= 40 + 10 + 90 + 1, 'vent draws inside resolved 90x40 box');
+
+  // Verify fitPoint({ angle }) rotates drawn bounds and ground-object shadows consistently.
+  const rectBox = { x: 80, y: 80, w: 40, h: 20 };
+  const unrot = fitPoint(fullCatalog.get('roof-vent').art, rectBox);
+  const rot90 = fitPoint(fullCatalog.get('roof-vent').art, rectBox, { angle: Math.PI / 2 });
+  assert.ok(near(rot90.bounds.w, unrot.bounds.h, 1e-6) && near(rot90.bounds.h, unrot.bounds.w, 1e-6), '90-degree rotation swaps aspect in fitPoint bounds');
+
+  const shadowCache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const boxBinding = ART_BINDINGS['prop.box'];
+  const rotatedShadowBounds = recordPoint(shadowCache, fullCatalog.get(boxBinding.asset), boxBinding,
+    { x: 200, y: 200 }, { ink: themeColors('signature'), variant: 0 }, { x: 180, y: 190, w: 40, h: 20 }, null, { angle: Math.PI / 2 });
+  assert.ok(rotatedShadowBounds.h > rotatedShadowBounds.w, 'rotated ground-object shadow + draw union reflects rotated aspect');
 });

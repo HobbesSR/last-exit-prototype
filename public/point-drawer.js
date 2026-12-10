@@ -39,23 +39,34 @@ function fitRules(art) {
 /**
  * Lay out the art against a target box `{ x, y, w, h }` (in the target's units, for example a body's own frame).
  * Returns `{ items, bounds }`: drawable shapes each with its own point map, and the fitted bounds including
- * half of each stroke (A7). Strokes keep their authored width (B1: never stretch a stroke).
+ * half of each stroke (A7). When `angle` is non-zero, points rotate about `target`'s centre before computing
+ * bounds. Strokes keep their authored width (B1: never stretch a stroke).
  */
-export function fitPoint(art, target, { only = null } = {}) {
+export function fitPoint(art, target, { only = null, angle = 0 } = {}) {
   const F = footprintOf(art), sx = target.w / F.w, sy = target.h / F.h;
   const stretch = p => ({ x: target.x + (p.x - F.x) * sx, y: target.y + (p.y - F.y) * sy });
   const rules = fitRules(art), holderBounds = new Map();
+  const cx = target.x + target.w / 2, cy = target.y + target.h / 2;
+  const cos = angle ? Math.cos(angle) : 1, sin = angle ? Math.sin(angle) : 0;
   const mapFor = node => {
     const { fit, holder } = rules.get(node);
-    if (fit === 'stretch') return stretch;
-    if (!fit.startsWith('pin')) throw new Error(`${art.file}#${holder.id ?? holder.tag}: unknown data-fit "${fit}"`);
-    const anchor = fit === 'pin' ? '' : fit.slice(4);
-    if (!/^(|c|n|s|e|w|ne|nw|se|sw)$/.test(anchor)) throw new Error(`${art.file}#${holder.id ?? holder.tag}: unknown data-fit "${fit}"`);
-    if (!holderBounds.has(holder)) holderBounds.set(holder, boundsOf(holder));
-    const b = holderBounds.get(holder), c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }, moved = stretch(c);
-    const dx = anchor.includes('w') ? target.x - F.x : anchor.includes('e') ? target.x + target.w - (F.x + F.w) : moved.x - c.x;
-    const dy = anchor.includes('n') ? target.y - F.y : anchor.includes('s') ? target.y + target.h - (F.y + F.h) : moved.y - c.y;
-    return p => ({ x: p.x + dx, y: p.y + dy });
+    let base;
+    if (fit === 'stretch') base = stretch;
+    else {
+      if (!fit.startsWith('pin')) throw new Error(`${art.file}#${holder.id ?? holder.tag}: unknown data-fit "${fit}"`);
+      const anchor = fit === 'pin' ? '' : fit.slice(4);
+      if (!/^(|c|n|s|e|w|ne|nw|se|sw)$/.test(anchor)) throw new Error(`${art.file}#${holder.id ?? holder.tag}: unknown data-fit "${fit}"`);
+      if (!holderBounds.has(holder)) holderBounds.set(holder, boundsOf(holder));
+      const b = holderBounds.get(holder), c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }, moved = stretch(c);
+      const dx = anchor.includes('w') ? target.x - F.x : anchor.includes('e') ? target.x + target.w - (F.x + F.w) : moved.x - c.x;
+      const dy = anchor.includes('n') ? target.y - F.y : anchor.includes('s') ? target.y + target.h - (F.y + F.h) : moved.y - c.y;
+      base = p => ({ x: p.x + dx, y: p.y + dy });
+    }
+    if (!angle) return base;
+    return p => {
+      const q = base(p), dx = q.x - cx, dy = q.y - cy;
+      return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+    };
   };
   const source = only ? part(art, only) : art.root;
   const items = shapesOf(source, only ? new Set() : PARAMETERS).map(item => ({ ...item, map: mapFor(item.node) }));
@@ -70,9 +81,15 @@ export function fitPoint(art, target, { only = null } = {}) {
   return { items, bounds: { x: left, y: top, w: right - left, h: bottom - top } };
 }
 
+/** Effective target `{ w, h }` of a point asset after optional parameter overrides. */
+export function pointSize(entry, params = null) {
+  const art = footprintOf(entry.art);
+  return params ? { w: params['footprint.width'] ?? art.w, h: params['footprint.height'] ?? art.h } : art;
+}
+
 /** The shapes a point's shadow is cast from: `#silhouette` if the art has one, else what it draws. */
-function shadowItems(art, target) {
-  return part(art, 'silhouette') ? fitPoint(art, target, { only: 'silhouette' }).items : fitPoint(art, target).items;
+function shadowItems(art, target, angle = 0) {
+  return part(art, 'silhouette') ? fitPoint(art, target, { only: 'silhouette', angle }).items : fitPoint(art, target, { angle }).items;
 }
 
 /** The items a dynamic point's silhouette texture draws, in the picture's own layout (so it shares its bounds). */
@@ -96,31 +113,9 @@ const unionBox = (a, b) => {
  */
 export function recordPoint(cache, entry, binding, at, context, box = null, params = null, { group = null, angle = 0 } = {}) {
   // A footprint-fitted point is drawn at its binding's footprint size (the hybrid), else the SVG's.
-  const art = footprintOf(entry.art);
-  const F = params ? { w: params['footprint.width'] ?? art.w, h: params['footprint.height'] ?? art.h } : art;
+  const F = pointSize(entry, params);
   const target = box ?? { x: at.x - F.w / 2, y: at.y - F.h / 2, w: F.w, h: F.h };
-  let { items, bounds } = fitPoint(entry.art, target);
-  if (angle) {
-    const cx = target.x + target.w / 2, cy = target.y + target.h / 2;
-    const cos = Math.cos(angle), sin = Math.sin(angle);
-    items = items.map(item => ({
-      ...item,
-      map: p => {
-        const q = item.map(p), dx = q.x - cx, dy = q.y - cy;
-        return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
-      },
-    }));
-    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-    for (const { shape, map } of items) {
-      const strokePad = shape.stroke ? shape.stroke.width / 2 : 0;
-      for (const s of shape.subpaths) for (const q of s.points) {
-        const p = map(q);
-        left = Math.min(left, p.x - strokePad); right = Math.max(right, p.x + strokePad);
-        top = Math.min(top, p.y - strokePad); bottom = Math.max(bottom, p.y + strokePad);
-      }
-    }
-    bounds = { x: left, y: top, w: right - left, h: bottom - top };
-  }
+  const { items, bounds } = fitPoint(entry.art, target, { angle });
   const color = role => resolveArtRole(role, context);
   const pad = 1;
   const g = group !== null
@@ -131,7 +126,7 @@ export function recordPoint(cache, entry, binding, at, context, box = null, para
   drawShapes(g, items, { color });
   if (group !== null || binding.plane !== 'ground-object' || !binding.shadow) return bounds;
   const c = { x: target.x + target.w / 2, y: target.y + target.h / 2 }, s = binding.shadow.scale;
-  const shadow = scaleItems(shadowItems(entry.art, target), c, s);
+  const shadow = scaleItems(shadowItems(entry.art, target, angle), c, s);
   const shadowBounds = { x: c.x + s * (bounds.x - c.x), y: c.y + s * (bounds.y - c.y), w: bounds.w * s, h: bounds.h * s };
   drawShapes(cache.recordShadow(shadowBounds.x - pad, shadowBounds.y - pad, shadowBounds.x + shadowBounds.w + pad, shadowBounds.y + shadowBounds.h + pad, SHADOW_PASSES.object),
     shadow, { color, silhouette: context.ink?.groundShadow ?? 0, strokeScale: s });

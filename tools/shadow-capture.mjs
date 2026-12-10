@@ -334,17 +334,32 @@ try {
             setFollow() {}, pan() {}, zoomAt() {} } }) });
     }, { data, viewport: VIEWPORT, alpha: run.alpha });
     await page.waitForFunction(() => window.capture?.scene?.ready);
-    for (const palette of palettes) for (const view of VIEWS) {
+    for (const palette of palettes) {
+      let lastMidFadeAlpha = null;
+      for (const view of VIEWS) {
       const roofs = await page.evaluate(async ({ palette, view }) => {
         const f = window.capture, s = f.scene;
         const diag = await import('/diagnostics.js').catch(() => null);
+        f.origSceneUpdate ??= s.sys.sceneUpdate;
         f.origUpdate ??= s.update.bind(s);
-        s.update = f.origUpdate;
+        // Pause Phaser's cached sceneUpdate callback so RAF never steps fadeRoofs behind our back.
+        s.sys.sceneUpdate = () => {};
+        const roofAlphas = () => [...s.tileCache.groups].filter(([id]) => id.startsWith('roof:')).map(([id, g]) => [id, g.alpha, g.visible]);
         const targetPalette = view.restyle ? (palette === 'signature' ? 'prototype' : 'signature') : palette;
         const targetWear = view.wear ?? true;
+        const preRestyle = Object.fromEntries(roofAlphas().map(([id, alpha]) => [id, alpha]));
         if (f.palette !== targetPalette || f.wear !== targetWear) {
           f.palette = targetPalette; f.wear = targetWear;
           s.setArtOptions({ palette: targetPalette, lighting: true, wear: targetWear });
+        }
+        const postRestyle = Object.fromEntries(roofAlphas().map(([id, alpha]) => [id, alpha]));
+        if (view.midFade === 'keep') {
+          for (const [id, pre] of Object.entries(preRestyle)) {
+            const post = postRestyle[id];
+            if (Math.abs((post ?? -1) - pre) > 1e-9) {
+              throw new Error(`${view.id} ${palette}: setArtOptions changed ${id} alpha from ${pre} to ${post}`);
+            }
+          }
         }
         if (view.player) {
           f.state.players[0].x = view.player.x; f.state.players[0].y = view.player.y;
@@ -361,7 +376,6 @@ try {
           f.clock += delta; performance.now = () => f.clock;
           try { if (delta === 0) diag?.forgetTiming?.(); f.origUpdate(600, delta); } finally { performance.now = realNow; }
         };
-        const roofAlphas = () => [...s.tileCache.groups].filter(([id]) => id.startsWith('roof:')).map(([id, g]) => [id, g.alpha, g.visible]);
         if (view.midFade === 'keep') {
           step(0);
         } else if (typeof view.midFade === 'string') {
@@ -383,7 +397,6 @@ try {
           step(view.midFade ? 0 : 16);
           if ([...s.tileCache.tiles.values()].every(t => t.empty || t.resolution > 0)) break;
         }
-        if (view.midFade) s.update = () => {};
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         return Object.fromEntries(roofAlphas().map(([id, alpha, visible]) => [id, { alpha, visible }]));
       }, { palette, view });
@@ -391,10 +404,15 @@ try {
       if (view.midFade) {
         const depot = Object.entries(roofs).find(([id]) => id.startsWith('roof:depot'))?.[1];
         if (!depot || !(depot.alpha > 0.1 && depot.alpha < 0.9)) throw new Error(`${view.id} ${palette} ${run.label}: roof:depot did not hold mid-fade ${JSON.stringify(roofs)}`);
+        if (view.midFade === 'keep' && lastMidFadeAlpha !== null && Math.abs(depot.alpha - lastMidFadeAlpha) > 1e-6) {
+          throw new Error(`${view.id} ${palette} ${run.label}: roof:depot alpha drifted across restyle (${lastMidFadeAlpha} -> ${depot.alpha})`);
+        }
+        if (view.midFade !== 'keep') lastMidFadeAlpha = depot.alpha;
       }
       const file = `${view.id}-${palette}-${run.label}.png`;
       await page.screenshot({ path: path.join(outDir, file) });
       shots.push({ view: view.id, palette, run: run.label, file, roofs });
+    }
     }
     if (polygonReview) {
       const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');

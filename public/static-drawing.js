@@ -7,7 +7,7 @@ import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppeara
 import { SHADOW_PASSES } from './tile-cache.js';
 import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
 import { ART_BINDINGS, decalBinding, runAccent, runBinding } from './art-catalog.js';
-import { recordPoint } from './point-drawer.js';
+import { recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { polygonExposure } from './polygon-exposure.js';
 import { claimRunColliders, obstacleRun } from '../shared/run-geometry.ts';
@@ -83,16 +83,31 @@ function roofCellsCover(roof, cellSet, x, y, w, h) {
   return true;
 }
 
-function declaredRoofVentPoint(roof) {
-  if (roof.bounds.w < 140 || roof.bounds.h < 120 || !roof.cells.length) return null;
+const VENT_INSET = 10;
+const VENT_OFFSET = 70;
+
+function declaredRoofVentBox(roof, ventSize) {
+  const { w, h } = ventSize;
+  if (roof.bounds.w < VENT_OFFSET + w + VENT_INSET || roof.bounds.h < VENT_OFFSET + h + VENT_INSET || !roof.cells.length) return null;
   const cellSet = new Set(roof.cells.map(c => `${c.x},${c.y}`));
-  const px = roof.bounds.x + 70, py = roof.bounds.y + 70;
-  if (roofCellsCover(roof, cellSet, px, py, 60, 40)) return { x: px + 30, y: py + 20 };
+  const px = roof.bounds.x + VENT_OFFSET, py = roof.bounds.y + VENT_OFFSET;
+  if (roofCellsCover(roof, cellSet, px, py, w, h)) return { x: px, y: py, w, h };
   for (const c of roof.cells) {
-    const x = roof.origin.x + c.x * roof.cellSize + 10, y = roof.origin.y + c.y * roof.cellSize + 10;
-    if (roofCellsCover(roof, cellSet, x, y, 60, 40)) return { x: x + 30, y: y + 20 };
+    const x = roof.origin.x + c.x * roof.cellSize + VENT_INSET;
+    const y = roof.origin.y + c.y * roof.cellSize + VENT_INSET;
+    if (x + w + VENT_INSET <= roof.bounds.x + roof.bounds.w
+      && y + h + VENT_INSET <= roof.bounds.y + roof.bounds.h
+      && roofCellsCover(roof, cellSet, x, y, w, h)) {
+      return { x, y, w, h };
+    }
   }
   return null;
+}
+
+function buildingRoofVentBox(building, ventSize) {
+  const { w, h } = ventSize;
+  if (building.w < VENT_OFFSET + w + VENT_INSET || building.h < VENT_OFFSET + h + VENT_INSET) return null;
+  return { x: building.x + VENT_OFFSET, y: building.y + VENT_OFFSET, w, h };
 }
 
 const reportedPieces = new WeakMap();
@@ -273,7 +288,12 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     return roofSkins.get(overhang);
   };
   const ventBinding = ART_BINDINGS['roof.vent'], ventEntry = art.get(ventBinding.asset);
-  const ventParams = resolveParams(ventEntry, ventBinding);
+  const ventParams = resolveParams(ventEntry, ventBinding), ventSize = pointSize(ventEntry, ventParams);
+  const recordRoofVent = (box, key, resolved) => {
+    if (!box) return;
+    recordPoint(cache, ventEntry, ventBinding, { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+      { ink, surface: { rim: resolved.roofRim, vent: resolved.roofVent } }, box, ventParams, { group: key });
+  };
   const roofColorRole = resolved => role => resolveArtRole(role, {
     ink,
     surface: { fill: resolved.roofFill, eave: resolved.roofEave, rim: resolved.roofRim, ridge: resolved.roofRidge, vent: resolved.roofVent },
@@ -296,11 +316,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       recordPolygon(recordRoof, boxOutline({ x: cx0, y: cy0, w: cs, h: cs }), skin, role, exposed);
     }
     if (primary && roof.cells.length) {
-      const ventAt = overhang > 0 ? declaredRoofVentPoint(roof) : null;
-      if (ventAt) {
-        recordPoint(cache, ventEntry, ventBinding, ventAt,
-          { ink, surface: { rim: resolved.roofRim, vent: resolved.roofVent } }, null, ventParams, { group: key });
-      }
+      if (overhang > 0) recordRoofVent(declaredRoofVentBox(roof, ventSize), key, resolved);
       if (resolved.roofMarks.length) recordMarks(cache, art, resolved.roofMarks, ink, { x: left, y: top, w: width, h: height }, key);
     }
   }
@@ -314,10 +330,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const recordRoof = (l, t, r, b) => cache.record(l, t, r, b, key);
     const exposed = [o.n > 0, o.e > 0, o.s > 0, o.w > 0];
     recordPolygon(recordRoof, boxOutline(building), roofSkin(ROOF_OVERHANG), roofColorRole(resolved), exposed);
-    if (building.w >= 140 && building.h >= 120) {
-      recordPoint(cache, ventEntry, ventBinding, { x: building.x + 100, y: building.y + 100 },
-        { ink, surface: { rim: resolved.roofRim, vent: resolved.roofVent } }, null, ventParams, { group: key });
-    }
+    recordRoofVent(buildingRoofVentBox(building, ventSize), key, resolved);
     if (resolved.roofMarks.length) recordMarks(cache, art, resolved.roofMarks, ink, { x: left, y: top, w: width, h: height }, key);
   }
   for (const gap of map.gaps) {
