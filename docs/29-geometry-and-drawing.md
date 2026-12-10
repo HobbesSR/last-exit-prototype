@@ -179,7 +179,7 @@ swept queries, and deliberately stop short of being a physics system:
 - Convex decomposition for concave generated content exists (shape construction,
   [29.3](29.3-shape-construction-and-assembly.md#shape-construction)). F-14 in [13](13-accepted-features.md)
   accepted the physics direction and required a measured comparison against middleware, which
-  [42.6](42.6-physics-comparison.md) made before the engine was built.
+  [42.6](archive/2026-12-10-evidence/42.6-physics-comparison.md) made before the engine was built.
 
 Any further change must keep the fixed-tick order, the RNG/ID order and the recorded outcomes in
 [31](31-verification.md) intact, or be introduced as an explicit versioned gameplay change.

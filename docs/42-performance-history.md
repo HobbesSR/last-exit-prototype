@@ -15,8 +15,12 @@ and evidence behind active contracts. The
 [pre-flip evidence archive](archive/2026-11-27-pre-flip-evidence/README.md)
 indexes superseded stage, adapter and experiment measurements. It holds
 42.10, 42.12–42.17, 42.19, 42.22, 42.24, 42.26, 42.32, 42.38, 42.40,
-42.41 and 42.61–42.75. Its reports remain evidence of their stated
-checkpoints. The crowd slowdown, closed unreproduced, and older evidence without a child
+42.41 and 42.61–42.75. The
+[physics-selection archive](archive/2026-12-10-evidence/README.md) holds
+42.6, 42.9 and 42.11, the custom-solver comparison, the Rapier remediation
+and the first integration stage; the engine decision is in
+[21](21-stack.md) and [29.1](29.1-physics-design.md). Both archives'
+reports remain evidence of their stated checkpoints. The crowd slowdown, closed unreproduced, and older evidence without a child
 are below.
 
 ### Runtime and server cost
@@ -26,16 +30,16 @@ are below.
 | [42.2](42.2-runtime-performance.md) | Runtime, privacy, crowd, rendering and live-match measurements, with historical checkpoint routes |
 | [42.47](42.47-wire-encoding.md) | JSON versus dictionary binary and quantized binary on tuned 12x6/36x18 broadcast state (#1093): bytes, serialization CPU and limitations |
 | [42.48](42.48-input-timing.md) | Input spend policies under simulated latency, jitter and loss: arrival queue, tick-stamped jitter buffer, resimulation load (#1096); a model, not a live measurement |
-| [42.49](42.49-wire-codec-selection.md) | Codec backend comparison on the players+bodies slice (#1130): descriptor/DataView versus msgpackr records, JSON and JSON+deflate, in Node and Chrome. Covers bytes, CPU, allocation, exactness, malformed input, distinct baselines, plus the capped-packing and quantized probes |
-| [42.50](42.50-lossy-deltas.md) | Acknowledged-baseline deltas under simulated loss (#1094): today's reliable layers against all-datagram and split delivery, bytes, fit, staleness, shared baselines, history memory, diff CPU and quantized prediction; an offline model over real projections |
-| [42.51](42.51-protobuf-head-to-head.md) | Stock protobuf (protobufjs, schema generated from the descriptor schema) head-to-head with the descriptor codec on 42.49's slice (#1130): bytes, Node and Chrome CPU, allocation, adapter cost against library-only cost, semantics and malformed input |
+| [42.49](42.49-wire-codec-selection.md) | Codec backends on the players+bodies slice (#1130): descriptor codec D, msgpackr records, JSON and JSON+deflate in Node and Chrome; recommends D |
+| [42.50](42.50-lossy-deltas.md) | Acknowledged-baseline deltas under simulated loss (#1094), an offline model: splitting reliable and datagram layers meets every budget; all-datagram does not |
+| [42.51](42.51-protobuf-head-to-head.md) | Stock protobuf against D on 42.49's slice (#1130): viable in both tested mappings, and neither dominates D on bytes, CPU, allocation or malformed input |
 | [42.52](42.52-predictor-contacts.md) | Predictor-side contact qualification under candidate quantization (#1142): exact controls, rotated props, moving actors and stored generated geometry; poses, contact events and fallback cuts |
-| [42.54](42.54-field-typed-codec.md) | Field-typed descriptor codec against stock protobuf on the relational v4 slice (#1130): one per-field type model, bytes, Node and Chrome CPU with process CPU, deployable minified bundles, exactness and malformed input |
-| [42.55](42.55-wire-adoption.md) | The descriptor codec live (#1131 stage 2): the production runtime against JSON on a live room's own state messages, bytes and Node encode/decode CPU per view, steady and keyframes |
-| [42.56](42.56-transport-probe.md) | A real WebTransport session, Node to Chrome through a lossy UDP relay (#1095): datagrams against a reliable stream and a WebSocket, delivery, latency and staleness per network profile, the datagram cap and connection setup |
+| [42.54](42.54-field-typed-codec.md) | Field-typed D against stock protobuf on the relational slice (#1130): D wins the declared rule; protobuf's steady messages are 1.59–1.83× D's bytes |
+| [42.55](42.55-wire-adoption.md) | The descriptor codec live (#1131 stage 2): steady messages 15.8–16.7% of JSON's bytes; Node encode 0.78–1.14× and decode 0.69–0.77× of JSON's CPU |
+| [42.56](42.56-transport-probe.md) | A real WebTransport session through a lossy UDP relay (#1095): staleness p95 on poor 345 ms for datagrams against 1,463 ms for a reliable stream |
 | [42.57](42.57-edge-cpu.md) | The Rust edge's CPU carrying 1, 4 and 8 Chrome players on WebTransport through a live match (#1095, stage 1) |
-| [42.58](42.58-sight-core-adapter.md) | The core's first per-tick module: `visibilityPolygon` in Rust through the flat-buffer adapter against the TypeScript, the crossing's cost, and the budget it sets (#1175, stage 2) |
-| [42.59](42.59-split-delivery-under-loss.md) | Stage 3's split delivery in Chrome through the edge and a lossy relay (#1095): received and drawn frames, deltas and whole-frame recovery, staleness per profile, the ping pile-up it found, and the relay's reordering |
+| [42.58](42.58-sight-core-adapter.md) | `visibilityPolygon` in Rust through the flat-buffer adapter (#1175, stage 2): 135–160 µs against the TypeScript's 419–431 µs; object building is the cost to watch |
+| [42.59](42.59-split-delivery-under-loss.md) | Stage 3's split delivery in Chrome through the edge and a lossy relay (#1095): staleness matches 42.56's datagrams; steady frames all went as deltas |
 | [42.60](42.60-whole-fast-frames.md) | A live player's whole fast frame on each generated size (#1095): whole and delta sizes over full bot matches against the edge's 1,100-byte fragment |
 | [42.76](42.76-state-flip-benchmark.md) | End-of-flip tick and boundary cost against pre-6a, with and without traps (#1214) |
 | [42.77](42.77-tick-inventory-checkpoint.md) | Tick and snapshot cost at the mechanic inventory checkpoint (#1279 step 1), with a 13% unpaired timing drift on the same code |
@@ -43,10 +47,10 @@ are below.
 | [42.79](42.79-core-frames-benchmark.md) | Frames from the core's output paired against `main`: frame cost down, tick unchanged (#1344) |
 | [42.80](42.80-in-process-without-mirror-benchmark.md) | In-process games without the mirror's applier, paired against `main`: step 1–2% lower (#1345) |
 | [42.81](42.81-room-without-mirror-benchmark.md) | A room without the mirror's applier, paired against `main` on the room loop: tick about 1.6% lower, memory refresh up 0.016 ms (#1346) |
-| [42.82](42.82-projection-from-core-output-benchmark.md) | Projection from the core's output and a knowledge cache, eleven viewers, paired against its base: projection and encoding unchanged, memory refresh 0.05 → 0.02 ms (#1343) |
-| [42.83](42.83-core-projection-decision-benchmark.md) | The core decides each player view (#1357, stage 1b), eleven viewers, paired against its base: decision plus assembly equals the TypeScript projection; flat from 12x6 to 24x12 |
-| [42.84](42.84-join-latency.md) | WebTransport join latency vs WebSocket TCP delay proxy (#1201): `ready` (`658 KB`, 98.5% uncompressed `map` JSON) drops to `37.5 KB/s` (`17.1 s`) on `wifi` and `18.8 KB/s` (`34.1 s`) on `poor`, and `124.2 KB/s` (`5.2 s`) on `poor-lossless` behind QUIC CWND and `SEND_WINDOW` |
-| [42.85](42.85-body-ceiling.md) | Moving bodies in the core's step (#1469): linear in bodies, map size confounded in one run per cell (sleeping loot 0.27–0.38 ms at 512); a sleeper 0.9 µs a crate per tick, 0.08 µs once the solve visits only bodies that can move; sustained-awake crates about 11.5 µs, 512 of them 5.8–6.1 ms p50 |
+| [42.82](42.82-projection-from-core-output-benchmark.md) | Projection from the core's output and a knowledge cache, eleven viewers (#1343): projection and encoding unchanged, memory refresh 0.05 → 0.02 ms |
+| [42.83](42.83-core-projection-decision-benchmark.md) | The core decides each player view (#1357, stage 1b), eleven viewers: decision plus assembly equals the TypeScript projection; flat from 12x6 to 24x12 |
+| [42.84](42.84-join-latency.md) | WebTransport join latency against a WebSocket TCP delay proxy (#1201): the 658 KB `ready` takes 17.1 s on wifi and 34.1 s on poor |
+| [42.85](42.85-body-ceiling.md) | Moving bodies in the core's step (#1469): linear in bodies; a sleeper costs 0.9 µs a tick, 0.08 µs once skipped; awake crates 11.5 µs |
 | [42.86](42.86-live-body-capacity.md) | Live-room stage timings at body capacities 128, 512 and 1,024 (#1476), with the 36×18 explicit-loot opening as a capacity check |
 | [42.87](42.87-body-cost-series.md) | Per-tick cost of the map's bodies (#1374): the 24×12 4× loot baseline (16.4–17.2 ms mean) and the series' stages, benched once at the end |
 
@@ -64,9 +68,6 @@ are below.
 
 | Child | Load for |
 | --- | --- |
-| [42.6](42.6-physics-comparison.md) | Physics P0 (#437): common witnesses, solver comparison, failed gates, no-go evidence |
-| [42.9](42.9-physics-remediation.md) | Rapier remediation (#451): revised gates, native springs, bounded speed and capacity proposal |
-| [42.11](42.11-physics-p1.md) | Experimental P1 (#438): room-owned worlds, paired phase traces, integration validation |
 | [42.18](42.18-physics-p7.md) | P7 (#447): lab-only thrown cube, height sweep, roof/window intervals, retained playback |
 | [42.20](42.20-physics-p9.md) | P9 (#449): staged integration gates, playtest tooling, measured envelopes, promotion limits |
 | [42.21](42.21-jelly-squish.md) | Lab-only native-spring jelly and compression signals (#455); gameplay decisions open |
@@ -106,7 +107,7 @@ are below.
 
 | Child | Load for |
 | --- | --- |
-| [42.45](42.45-art-delivery-evidence.md) | Technical art plan's delivered steps: storefront, landmark and catalogue kits, palette × field contrast sweep, actor identity layer, wear vocabulary, signature promotion and its client benchmark (#581) |
+| [42.45](42.45-art-delivery-evidence.md) | Technical art plan's delivered steps (#581): storefront, landmark and catalogue kits, contrast sweep, actor identity layer, wear vocabulary, signature promotion, client benchmark |
 | [42.46](42.46-room-threads.md) | Room threads (#1089): the active room's delivery gaps while a second room prepares and starts, threaded against inline, at 12x6 and 36x18 |
 | [42.53](42.53-relational-projections.md) | Relational projection continuity, compatibility and verification (#1153) |
 
