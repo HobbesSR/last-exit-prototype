@@ -1,7 +1,7 @@
 # Issue #605 calibration evidence
 
 These retained reports record the sequential observations described in
-[42.3](../../42.3-generation-and-delegation-evidence.md#decomposition-counted-work-calibration-605--535-2026-10-26).
+[42.94](../../42.94-block-planning-evidence.md#decomposition-counted-work-calibration-605--535-2026-10-26).
 They are historical captures, not repeatability or worst-case guarantees. Both
 predate the later dispatch optimization. The budgeted capture records a dirty
 worktree and source hashes; its script hash names the script at capture time,

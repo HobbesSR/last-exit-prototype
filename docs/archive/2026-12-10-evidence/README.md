@@ -26,6 +26,21 @@ developer physics lab and its tests still depend on them.
 | [42.6](42.6-physics-comparison.md) | Physics P0 (#437): common witnesses, solver comparison, failed gates, no-go evidence |
 | [42.9](42.9-physics-remediation.md) | Rapier remediation (#451): revised gates, native springs, bounded speed and capacity proposal |
 | [42.11](42.11-physics-p1.md) | Experimental P1 (#438): room-owned worlds, paired phase traces, integration validation |
+| [42.3 excerpt](42.3-sdk-block-planning.md) | Alongside SDK block planning comparison (#610 / #535): the opt-in multi-lot planner against guillotine, kept as evidence after its retirement in #929 |
+
+Docs pass follow-up F3 (#1755) added one more record to this folder from main
+`d93becd8`: the #610 alongside comparison of an opt-in multi-lot SDK block planner
+against the guillotine default, moved word for word out of
+[42.3](../../42.3-generation-and-delegation-evidence.md) when that record was split
+by topic. It was archived because #929 retired the planner, its experimental
+budget and its comparison runner, and the comparison did not justify promotion.
+The conclusion is stated in [20.3.5](../../20.3.5-district-and-core-element-builders.md),
+[20.4](../../20.4-hierarchical-generation.md) and
+[20.5](../../20.5-tools-and-next-boundaries.md); the macro-block timing witness it
+moved to the slow tier is owned by [31](../../31-verification.md). Its raw capture
+stays in [docs/reports/issue-610](../../reports/issue-610/). The block fallback
+pilot, its work budget and the hunter-width admission are live and stay in
+[42.94](../../42.94-block-planning-evidence.md).
 
 The records cite each other with sibling links. Their links to documents that
 remain active point two levels up.
