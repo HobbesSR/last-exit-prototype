@@ -679,6 +679,16 @@ impl<K: Copy> World<K> {
     /// are candidates: the set may hold bodies that miss the box but never leaves out one that meets it. Callers run
     /// their own exact test and put the result in their own order.
     pub fn dynamic_slots_in_box(&self, min: [f64; 2], max: [f64; 2]) -> Vec<u32> {
+        self.slots_in_box(min, max, QueryFilter::only_dynamic())
+    }
+
+    /// The slots of the fixed bodies' colliders whose broad-phase boxes meet the box from `min` to `max`: candidates,
+    /// as `dynamic_slots_in_box` gives them. Map geometry's colliders share one fixed body, each with its own slot.
+    pub fn fixed_slots_in_box(&self, min: [f64; 2], max: [f64; 2]) -> Vec<u32> {
+        self.slots_in_box(min, max, QueryFilter::only_fixed())
+    }
+
+    fn slots_in_box(&self, min: [f64; 2], max: [f64; 2], filter: QueryFilter) -> Vec<u32> {
         let mut query_bvh = self.query_bvh.borrow_mut();
         query_bvh.sync(&self.colliders);
         let pipeline = QueryPipeline {
@@ -686,7 +696,7 @@ impl<K: Copy> World<K> {
             bvh: &query_bvh.bvh,
             bodies: &self.bodies,
             colliders: &self.colliders,
-            filter: QueryFilter::only_dynamic(),
+            filter,
         };
         pipeline
             .intersect_aabb_conservative(Aabb::new(vector(min[0], min[1]), vector(max[0], max[1])))

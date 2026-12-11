@@ -370,11 +370,17 @@ impl Bodies {
 
     /// Whether a box meets a body that physically fills it: a solid prop or a container. Gate occupancy asks this; a
     /// container is left out of `solid_props` (sight, hooks, spill clearance) but still keeps a gate from closing on it.
-    /// Moving bodies come from the broad phase; fixed ones, which it does not index, are all tested.
+    /// The candidates come from the broad phase: the moving bodies near the box, and the fixed colliders whose boxes
+    /// meet it, which never move and so need no reach.
     pub(super) fn floor_bodies_overlap_box(&self, [x, y, w, h]: [f64; 4]) -> bool {
+        let fixed = self
+            .engine
+            .fixed_slots_in_box([x, y], [x + w, y + h])
+            .into_iter()
+            .filter_map(|slot| self.engine.id(slot));
         self.moving_near([x, y], [x + w, y + h])
             .into_iter()
-            .chain(self.fixed.keys().copied())
+            .chain(fixed)
             .any(|id| {
                 (self.solid_props.contains_key(&id) || matches!(id, BodyId::Container(_)))
                     && self.engine.intersects(

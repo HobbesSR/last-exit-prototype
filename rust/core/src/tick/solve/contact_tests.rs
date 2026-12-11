@@ -440,44 +440,16 @@ fn fixed_container_still_occupies_a_box() {
 }
 
 #[test]
-fn item_body_without_a_record_is_not_placement_loot() {
-    use crate::sight::GateSet;
-    use crate::tick::placement::{DropPlan, DropTuning};
-    use crate::tick::state::{ItemId, State};
-    use crate::tick::{ClaimView, Commit};
+fn setup_drops_an_item_body_without_a_record() {
+    use crate::tick::Scenario;
+    use crate::tick::state::ItemId;
 
-    let owner = actor(0, 0.0, 0.0, CONTESTANT);
-    let BodyId::Actor(owner_id) = owner.0 else {
-        unreachable!()
-    };
     let (_, mut orphan) = actor(1, 200.0, 0.0, 4.0);
     orphan.params.kind = KIND_PROP;
     orphan.params.groups = (LOOT_GROUP << 16) | 1;
-    let mut bodies = Bodies::default();
-    bodies.insert(owner.0, owner.1);
-    bodies.insert(BodyId::Item(ItemId(7)), orphan);
-    let solved = bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
-    let gates = GateSet::new(&[], &[0], &[], &[0, 0, 0, 0, 0]);
-    let view = ClaimView {
-        tick: 0,
-        seed: 0,
-        solved: super::AfterSolve::new(&solved, &bodies),
-        bounds: None,
-        sight_gates: &gates,
-        bodies: &bodies,
-    };
-    // Debug builds check the field's counts against a scan of every body, which skips the unrecorded item.
-    let state = State::default();
-    let planned = DropTuning::default().plan(DropPlan {
-        state: &state,
-        view,
-        reserved: &BTreeMap::new(),
-        commit: &Commit::default(),
-        replacing: None,
-        owner: owner_id,
-        ordinal: 0,
-        copies: 1,
-        mandatory: false,
-    });
-    assert_eq!(planned.map(|drops| drops.len()), Some(1));
+    let mut scenario = Scenario::default();
+    scenario.body(BodyId::Item(ItemId(7)), orphan);
+    let game = scenario.start(0, 10);
+    // Every item body has its record, which the placement field's counts rely on (review 1564).
+    assert_eq!(game.bodies.slot(BodyId::Item(ItemId(7))), None);
 }

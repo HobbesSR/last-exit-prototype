@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::solve::{BODY_CAPACITY, MAX_DYNAMIC};
 use crate::math::{cos, hypot, sin};
@@ -367,8 +367,8 @@ impl<'a> Field<'a> {
             loot_count: 0,
             dynamic_count: 0,
         };
-        // The moving bodies other than items that the field leaves out: inactive actors' and the ignored one.
-        let mut skipped = 0;
+        // The moving bodies the field leaves out: inactive actors', items already taken this tick, and the ignored one.
+        let mut skipped = BTreeSet::new();
         // Actors come first in body order, so this walks the actor bodies alone.
         for id in view.solved.bodies() {
             let BodyId::Actor(actor) = id else {
@@ -376,7 +376,7 @@ impl<'a> Field<'a> {
             };
             let radius = view.solved.radius(id).expect("solved actor radius");
             if !state.active(actor) || Some(id) == ignore {
-                skipped += 1;
+                skipped.insert(id);
                 continue;
             }
             let at = applied_position(view, commit, id).expect("solved actor pose");
@@ -385,22 +385,25 @@ impl<'a> Field<'a> {
             }
             field.actors.push((at, radius));
         }
+        for effect in &commit.lifecycle {
+            if let Lifecycle::RemoveItem(item) = *effect
+                && view.solved.radius(BodyId::Item(item)).is_some()
+            {
+                skipped.insert(BodyId::Item(item));
+            }
+        }
         if let Some(id) = ignore
-            && !matches!(id, BodyId::Actor(_) | BodyId::Item(_))
             && view.solved.radius(id).is_some()
         {
-            skipped += 1;
+            skipped.insert(id);
         }
-        // Loot is the item bodies that still have a record: one taken this tick, or one a setup supplied without a
-        // record, is left out, as the ignored body is.
-        field.loot_count = state
-            .items
-            .keys()
-            .map(|&item| BodyId::Item(item))
-            .filter(|&id| Some(id) != ignore && view.solved.radius(id).is_some())
-            .count();
         let (moving, items) = view.solved.counts();
-        field.dynamic_count = moving - skipped - (items - field.loot_count);
+        let skipped_items = skipped
+            .iter()
+            .filter(|id| matches!(id, BodyId::Item(_)))
+            .count();
+        field.dynamic_count = moving - skipped.len();
+        field.loot_count = items - skipped_items;
         #[cfg(debug_assertions)]
         field.check_counts(commit);
         for spawn in reserved.values() {
@@ -421,7 +424,9 @@ impl<'a> Field<'a> {
         field
     }
 
-    /// The counts as a scan of every moving body finds them, which the counts above must match.
+    /// The counts as a scan of every moving body finds them, which the counts above rely on matching: every item body
+    /// has a record (`Scenario::try_start` drops one without), so one whose record is gone was taken this tick, and its
+    /// removal waits in the commit.
     #[cfg(debug_assertions)]
     fn check_counts(&self, commit: &Commit) {
         let counted: Vec<BodyId> = self
