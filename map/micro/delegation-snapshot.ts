@@ -1,6 +1,7 @@
-import { prepareDelegation, validateBriefPartition } from './delegation.ts';
-import type { PatchRejection } from './delegation.ts';
-import { DELEGATION_ALGORITHM_VERSION, executeDelegation, flattenDelegationResult } from './delegation-execute.ts';
+import { canonicalDelegationBrief, DELEGATION_ALGORITHM_VERSION, LEGACY_DELEGATION_ALGORITHM_VERSION,
+  prepareCanonicalDelegation, validateBriefPartition } from './delegation.ts';
+import type { DelegationAlgorithmVersion, PatchOffer, PatchRejection } from './delegation.ts';
+import { executeDelegation, flattenDelegationResult } from './delegation-execute.ts';
 import type { DelegationExecutionNode, ExecutionRegistry } from './delegation-execute.ts';
 import type { BuiltRegion } from './types.ts';
 import { delegationJSON as json, sameDelegationJSON as same } from './delegation-json.ts';
@@ -14,7 +15,7 @@ export type SavedDelegationNode = Omit<DelegationExecutionNode, 'preparation' | 
 };
 export interface DelegationSnapshot {
   version: typeof DELEGATION_SNAPSHOT_VERSION;
-  algorithmVersion: typeof DELEGATION_ALGORITHM_VERSION;
+  algorithmVersion: DelegationAlgorithmVersion;
   generation: SavedDelegationNode;
 }
 
@@ -27,27 +28,30 @@ export function saveDelegationSnapshot(node: DelegationExecutionNode, options: {
       ...(children ? { children: children.map(save) } : {}),
     };
   }
-  const snapshot: DelegationSnapshot = { version: DELEGATION_SNAPSHOT_VERSION, algorithmVersion: DELEGATION_ALGORITHM_VERSION, generation: save(node) };
+  const snapshot: DelegationSnapshot = { version: DELEGATION_SNAPSHOT_VERSION, algorithmVersion: node.version, generation: save(node) };
   // Check that saving cannot lose semantic input to JSON encoding.
   json(snapshot);
   return snapshot;
 }
 
 /** Recover a fully saved object without dispatching any builder, including abandoned attempts. */
-function recover(saved: SavedDelegationNode, expectedDepth = 0): DelegationExecutionNode {
-  if (!saved || saved.version !== DELEGATION_ALGORITHM_VERSION || saved.depth !== expectedDepth)
+function recover(saved: SavedDelegationNode, algorithmVersion: DelegationAlgorithmVersion, expectedDepth = 0): DelegationExecutionNode {
+  if (!saved || saved.version !== algorithmVersion || saved.depth !== expectedDepth)
     throw new Error('Invalid delegation generation version or depth.');
   const { decisions, children, retained, ...authored } = structuredClone(saved);
   if (!retained) throw new Error(`Missing saved result for ${saved.input?.id}.`);
   if (retained.version !== 'region-2' || !Array.isArray(retained.elements) || !Array.isArray(retained.loot) || !Array.isArray(retained.coreElements))
     throw new Error(`Invalid saved result for ${saved.input?.id}.`);
   // The SDK checks complete ownership/interface input even for terminal empty.
-  prepareDelegation(saved.input, [], { receiving: () => null });
-  if (saved.offers) prepareDelegation(saved.input, saved.offers, { ...saved.policyData, receiving: () => null });
+  const input = canonicalDelegationBrief(saved.input);
+  const prepare = (offers: readonly PatchOffer[]) =>
+    prepareCanonicalDelegation(input, offers, { ...saved.policyData, receiving: () => null }, algorithmVersion);
+  prepareCanonicalDelegation(input, [], { receiving: () => null }, algorithmVersion);
+  if (saved.offers) prepare(saved.offers);
   if (saved.requestedBuilder !== saved.input.type || typeof saved.builderVersion !== 'string' || !saved.builderVersion)
     throw new Error('Invalid saved builder provenance.');
   const node: DelegationExecutionNode = { ...authored, retained };
-  if (children) node.children = children.map(child => recover(child, expectedDepth + 1));
+  if (children) node.children = children.map(child => recover(child, algorithmVersion, expectedDepth + 1));
   if (decisions) {
     if (!Array.isArray(saved.offers) || !Array.isArray(decisions.acceptedKeys) || !Array.isArray(decisions.rejected)
       || new Set(decisions.acceptedKeys).size !== decisions.acceptedKeys.length)
@@ -55,7 +59,7 @@ function recover(saved: SavedDelegationNode, expectedDepth = 0): DelegationExecu
     const selected = new Set(decisions.acceptedKeys);
     const accepted = saved.offers.filter(offer => selected.has(offer.key));
     if (accepted.length !== selected.size) throw new Error('Saved accepted patch keys do not match requests.');
-    const prepared = prepareDelegation(saved.input, accepted, { ...saved.policyData, receiving: () => null });
+    const prepared = prepare(accepted);
     if (prepared.rejected.length || !same(prepared.children.map(c => c.key), decisions.acceptedKeys))
       throw new Error('Saved accepted patches cannot reconstruct their interfaces.');
     const rejectedKeys = decisions.rejected.map(r => r.key);
@@ -73,7 +77,7 @@ function recover(saved: SavedDelegationNode, expectedDepth = 0): DelegationExecu
   if (node.actualBuilder === 'empty') {
     const emptyManifest = { cells: node.input.cells.length, structures: 0, obstacles: 0, gates: 0, loot: 0, coreElements: 0 };
     if (typeof node.fallbackReason !== 'string' || !node.fallbackReason || retained.elements.length || retained.loot.length || retained.coreElements.length
-      || node.builderVersion !== DELEGATION_ALGORITHM_VERSION || !same(retained.manifest, emptyManifest)
+      || node.builderVersion !== algorithmVersion || !same(retained.manifest, emptyManifest)
       || !['explicit-empty', 'depth-limit', 'complete-region', 'builder-empty'].includes(node.fallbackKind ?? ''))
       throw new Error('Terminal empty results must remain empty.');
     if (node.fallbackKind === 'complete-region'
@@ -96,8 +100,9 @@ function recover(saved: SavedDelegationNode, expectedDepth = 0): DelegationExecu
 export function readDelegationSnapshot(snapshot: DelegationSnapshot, registry?: ExecutionRegistry): DelegationExecutionNode {
   if (!snapshot || snapshot.version !== DELEGATION_SNAPSHOT_VERSION)
     throw new Error(`Unsupported delegation snapshot version ${snapshot?.version}. Expected ${DELEGATION_SNAPSHOT_VERSION}.`);
-  if (snapshot.algorithmVersion !== DELEGATION_ALGORITHM_VERSION)
-    throw new Error(`Delegation algorithm version ${snapshot.algorithmVersion} does not match ${DELEGATION_ALGORITHM_VERSION}.`);
+  const { algorithmVersion } = snapshot;
+  if (algorithmVersion !== LEGACY_DELEGATION_ALGORITHM_VERSION && algorithmVersion !== DELEGATION_ALGORITHM_VERSION)
+    throw new Error(`Unsupported delegation algorithm version ${algorithmVersion}.`);
   json(snapshot);
   const root = snapshot.generation;
   if (!root || !Number.isSafeInteger(root.maxDepth) || root.maxDepth! < 0 || !root.registryVersions)
@@ -119,13 +124,13 @@ export function readDelegationSnapshot(snapshot: DelegationSnapshot, registry?: 
   }
   versions(root);
   function missing(at: SavedDelegationNode): boolean { return !at.retained || (at.children ?? []).some(missing); }
-  if (!missing(root)) return recover(root);
+  if (!missing(root)) return recover(root, algorithmVersion);
   if (!registry) throw new Error('Omitted delegation results require the recorded builder registry.');
   for (const [name, version] of Object.entries(root.registryVersions)) {
     if (!Object.hasOwn(registry, name) || registry[name]!.version !== version)
       throw new Error(`Delegation builder ${name} version ${version} does not match ${registry[name]?.version ?? 'missing'}.`);
   }
-  const rebuilt = executeDelegation(root.input, registry, { maxDepth: root.maxDepth! });
+  const rebuilt = executeDelegation(root.input, registry, { maxDepth: root.maxDepth!, algorithmVersion });
   // Authored decisions are immutable evidence, even when geometry was omitted.
   const wanted = saveDelegationSnapshot(rebuilt, { omitResults: true });
   const supplied = structuredClone(snapshot);
@@ -137,7 +142,7 @@ export function readDelegationSnapshot(snapshot: DelegationSnapshot, registry?: 
     (at.children ?? []).forEach((child, index) => checkKept(child, built.children![index]!));
   }
   checkKept(root, rebuilt);
-  return recover(saveDelegationSnapshot(rebuilt).generation);
+  return recover(saveDelegationSnapshot(rebuilt).generation, algorithmVersion);
 }
 
 /** The ordinary region-2 runtime view is derived from the owning saved objects. */

@@ -1,14 +1,15 @@
 import { cellKey, compareCells } from '../kernel/cell.ts';
 import type { RegionBrief } from '../kernel/contract.ts';
-import { canonicalDelegationBrief, canonicalPreparedDelegationBrief, prepareCanonicalDelegation, prepareCanonicalInitialPartition } from './delegation.ts';
-import type { PatchOffer, PatchPreparationPolicy, PreparedDelegation } from './delegation.ts';
+import { canonicalDelegationBrief, canonicalPreparedDelegationBrief, DELEGATION_ALGORITHM_VERSION, LEGACY_DELEGATION_ALGORITHM_VERSION,
+  prepareCanonicalDelegation, prepareCanonicalInitialPartition } from './delegation.ts';
+import type { DelegationAlgorithmVersion, PatchOffer, PatchPreparationPolicy, PreparedDelegation } from './delegation.ts';
 import type { BuildingObserver, BuildingTrace } from './building/trace.ts';
 import type { BuiltRegion } from './types.ts';
 import { sameDelegationJSON } from './delegation-json.ts';
 import { builtRegion } from './result.ts';
 
 /** Physical patch execution is separate from the brief preparation SDK and production registry. */
-export const DELEGATION_ALGORITHM_VERSION = 'builder-delegation-1';
+export { DELEGATION_ALGORITHM_VERSION } from './delegation.ts';
 export type ExecutionPolicyData = Omit<PatchPreparationPolicy, 'receiving'>;
 export interface ExecutionContext {
   /** Current retained interface after the one permitted patch batch. */
@@ -28,7 +29,7 @@ export type ExecutionRegistry = Readonly<Record<string, ExecutionBuilder>>;
 export interface DelegationDispatch { prepared: PreparedDelegation; children: DelegationExecutionNode[] }
 export type FallbackKind = 'explicit-empty' | 'depth-limit' | 'complete-region' | 'builder-empty';
 export interface DelegationExecutionNode {
-  version: typeof DELEGATION_ALGORITHM_VERSION;
+  version: DelegationAlgorithmVersion;
   input: RegionBrief;
   depth: number;
   requestedBuilder: string;
@@ -51,6 +52,10 @@ export interface DelegationExecutionNode {
   maxDepth?: number;
 }
 export interface ExecutionOptions { maxDepth?: number; observe?: BuildingObserver }
+type DelegationExecutionOptions = ExecutionOptions & {
+  /** Snapshot recovery can execute the recorded algorithm. */
+  algorithmVersion?: DelegationAlgorithmVersion;
+};
 /** Initial decomposition has child owners only, with no retained builder invocation. */
 export interface DelegationPartitionExecution { input: RegionBrief; children: DelegationExecutionNode[] }
 
@@ -59,12 +64,6 @@ class EmptyHandoff {
   readonly kind: FallbackKind;
   constructor(reason: string, kind: FallbackKind = 'builder-empty') { this.reason = reason; this.kind = kind; }
 }
-const emptyResult = (brief: RegionBrief): BuiltRegion => builtRegion(brief, [], []);
-const emptyNode = (input: RegionBrief, depth: number, reason: string, kind: FallbackKind): DelegationExecutionNode => ({
-  version: DELEGATION_ALGORITHM_VERSION, input: structuredClone(input), depth,
-  requestedBuilder: input.type, actualBuilder: 'empty', builderVersion: DELEGATION_ALGORITHM_VERSION,
-  retained: emptyResult(input), fallbackReason: reason, fallbackKind: kind,
-});
 function completeOffer(input: RegionBrief, offer: PatchOffer): boolean {
   if (!Array.isArray(offer.cells) || offer.cells.length !== input.cells.length) return false;
   const owned = new Set(input.cells.map(cellKey));
@@ -74,8 +73,13 @@ function completeOffer(input: RegionBrief, offer: PatchOffer): boolean {
 function prefixed(label: string, prefix: string): string { return prefix ? `${prefix}/${label}` : label; }
 
 /** Dispatch owns execution only; patch preparation and initial planning supply its partition. */
-function executionDispatcher(registry: ExecutionRegistry, maxDepth: number) {
+function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algorithmVersion: DelegationAlgorithmVersion) {
   const registryVersions: Record<string, string> = {};
+  const emptyNode = (input: RegionBrief, depth: number, reason: string, kind: FallbackKind): DelegationExecutionNode => ({
+    version: algorithmVersion, input: structuredClone(input), depth,
+    requestedBuilder: input.type, actualBuilder: 'empty', builderVersion: algorithmVersion,
+    retained: builtRegion(input, [], []), fallbackReason: reason, fallbackKind: kind,
+  });
   const remember = (type: string): ExecutionBuilder => {
     if (!Object.hasOwn(registry, type)) throw new Error(`Unknown execution builder ${type}.`);
     const entry = registry[type]!;
@@ -109,7 +113,7 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number) {
         const receiver = remember(offer.type).receiving;
         return receiver ? receiver(child, offer) : null;
       },
-    });
+    }, algorithmVersion);
     const context: ExecutionContext = {
       get brief() { return structuredClone(current); },
       prepareDelegation(requested, policy = {}) {
@@ -170,7 +174,7 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number) {
       || !sameDelegationJSON(retained.brief, current))
       throw new Error(`Builder ${brief.type} must return a result for its retained brief.`);
     const node: DelegationExecutionNode = {
-      version: DELEGATION_ALGORITHM_VERSION, input: inputBrief, depth,
+      version: algorithmVersion, input: inputBrief, depth,
       requestedBuilder: brief.type, actualBuilder: brief.type, builderVersion: entry.version,
       retained: structuredClone(retained), observerEvents: events,
     };
@@ -181,15 +185,20 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number) {
 }
 
 /** Initial decomposition invokes this once per initial brief; its depth starts at zero. */
-export function executeDelegation(input: RegionBrief, registry: ExecutionRegistry, options: ExecutionOptions = {}): DelegationExecutionNode {
+export function executeDelegation(input: RegionBrief, registry: ExecutionRegistry,
+  options: DelegationExecutionOptions = {}): DelegationExecutionNode {
   return executeOwnedDelegation(input, registry, options, false);
 }
 
 /** Only the immediate partition dispatch path may reuse its checked cell ownership. */
-function executeOwnedDelegation(input: RegionBrief, registry: ExecutionRegistry, options: ExecutionOptions, checkedCells: boolean): DelegationExecutionNode {
+function executeOwnedDelegation(input: RegionBrief, registry: ExecutionRegistry,
+  options: DelegationExecutionOptions, checkedCells: boolean): DelegationExecutionNode {
   const maxDepth = options.maxDepth ?? 3;
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 0) throw new Error('Maximum delegation depth must be a nonnegative integer.');
-  const { dispatch, registryVersions } = executionDispatcher(registry, maxDepth);
+  const { algorithmVersion = DELEGATION_ALGORITHM_VERSION } = options;
+  if (algorithmVersion !== LEGACY_DELEGATION_ALGORITHM_VERSION && algorithmVersion !== DELEGATION_ALGORITHM_VERSION)
+    throw new Error(`Unsupported delegation algorithm version ${algorithmVersion}.`);
+  const { dispatch, registryVersions } = executionDispatcher(registry, maxDepth, algorithmVersion);
   const canonicalInput = checkedCells ? canonicalPreparedDelegationBrief(input) : canonicalDelegationBrief(input);
   const result = dispatch([canonicalInput], 0)[0]!;
   result.registryVersions = registryVersions;
