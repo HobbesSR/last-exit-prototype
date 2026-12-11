@@ -482,7 +482,7 @@ solver and the old world adapter was retired in #1428 stage 4.
   body's position before and after every substep, then the collision events, then the constraints that broke.
 - **Slots, not handles.** A body is a slot; a collider's user data is its slot, so events name slots, and the
   adapter maps them to IDs. Removed colliders' late events find no slot and are dropped, as rapier.js's unmapped
-  handles were.
+  handles were. Today the engine's slot table itself records each slot's body ID ([29.1](29.1-physics-design.md#ownership), #1474).
 - **The same arithmetic.** Rapier runs in `f64` (`rapier2d-f64`, `#1475`), matching the core's maths and the
   JavaScript ABI without an `f32` rounding boundary: world units divide and multiply by `SCALE` in `f64`. The
   motor, speed cap and bounded constraint use the core's port of `shared/math.ts` (`hypot`, `sin`, `cos`).
