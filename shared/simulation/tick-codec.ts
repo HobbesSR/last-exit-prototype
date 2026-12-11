@@ -393,6 +393,7 @@ export interface Tuning {
     dedicatedToolSlot?: boolean;
     autoReload?: boolean;
     manualWeaponPickup?: boolean;
+    manualToolPickup?: boolean;
     reserveCapacity: [number, number, number] | null;
     drops: { groundCapacity: number; optionalBodyCapacity: number; bodyCapacity: number; dropReserve: number } };
   interactions: { transitBase: number; transitPerUnit: number; channelTicks: number; kitChannel?: boolean };
@@ -757,6 +758,7 @@ function putTuning(w: Writer, t: Tuning): void {
   w.flag(i.dedicatedToolSlot ?? false);
   w.flag(i.autoReload ?? false);
   w.flag(i.manualWeaponPickup ?? false);
+  w.flag(i.manualToolPickup ?? false);
   w.option(3, i.reserveCapacity, capacities => {
     for (const capacity of capacities) w.u32(capacity);
   });

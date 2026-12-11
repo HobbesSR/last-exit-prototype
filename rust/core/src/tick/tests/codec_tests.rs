@@ -1193,6 +1193,7 @@ fn sample_setup() -> Setup {
             dedicated_tool_slot: true,
             auto_reload: true,
             manual_weapon_pickup: true,
+            manual_tool_pickup: true,
             reloading: Some(ReloadTuning {
                 reserve_capacity: [60, 100, 40],
             }),
@@ -1299,6 +1300,7 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     ));
     assert!(back.combat.items.auto_reload);
     assert!(back.combat.items.manual_weapon_pickup);
+    assert!(back.combat.items.manual_tool_pickup);
     assert!(back.combat.items.kit_channel);
     let bleed = back.combat.rules.bleed.expect("bleed rules round trip");
     assert_eq!(

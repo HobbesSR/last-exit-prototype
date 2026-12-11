@@ -26,6 +26,8 @@ pub struct ItemRules {
     pub auto_reload: bool,
     /// Firearms require an interaction. Fresh firearm ammo goes into family reserves (#1607).
     pub manual_weapon_pickup: bool,
+    /// Tools require an interaction: E takes one into the empty tool slot or swaps out the held tool (#1741).
+    pub manual_tool_pickup: bool,
     /// A medkit channels for `channel_ticks` and heals and ends bleeding on completion, instead of healing at once
     /// (#1558).
     pub kit_channel: bool,
@@ -83,7 +85,8 @@ pub struct ItemClaim {
     pub(super) item: ItemId,
     pub(super) distance: f64,
     explicit: bool,
-    swap: Option<CarriedItem>,
+    /// The slot whose item the pickup drops, and that item.
+    swap: Option<(u8, CarriedItem)>,
 }
 
 fn reject(facts: &mut Vec<Fact>, actor: ActorId, reason: Rejection) {
@@ -100,6 +103,22 @@ impl ItemRules {
                     ..
                 })
             )
+    }
+
+    fn manual_tool(&self, loot: Loot) -> bool {
+        self.manual_tool_pickup
+            && matches!(
+                loot,
+                Loot::Equipment(Equipment {
+                    kind: EquipmentKind::Tool { .. },
+                    ..
+                })
+            )
+    }
+
+    /// Loot that walking over never takes: only E or Hand picks it up (#1607, #1741).
+    pub(super) fn manual_pickup(&self, loot: Loot) -> bool {
+        self.manual_firearm(loot) || self.manual_tool(loot)
     }
 
     pub(super) fn ordinary_slot_count(&self) -> usize {
@@ -472,7 +491,7 @@ impl ItemRules {
             let current_view = view.current();
             let eligible = |item: &GroundItem, position: Point| {
                 (item.dropped_by != Some(actor) || view.start.tick >= item.pickup_ready_at)
-                    && !self.manual_firearm(item.loot)
+                    && !self.manual_pickup(item.loot)
                     && !(record.bot
                         && record.inventory.has_cell()
                         && matches!(
@@ -575,7 +594,8 @@ impl ItemRules {
         let full = record.inventory.slots[..self.ordinary_slot_count()]
             .iter()
             .all(Option::is_some);
-        if nominated.is_none() && (record.bot || !full && !self.manual_weapon_pickup) {
+        let manual_rules = self.manual_weapon_pickup || self.manual_tool_pickup;
+        if nominated.is_none() && (record.bot || !full && !manual_rules) {
             return Vec::new();
         }
         let items = &view.start.state.items;
@@ -596,8 +616,8 @@ impl ItemRules {
                 {
                     return None;
                 }
-                let manual_weapon = self.manual_firearm(item.loot);
-                if nominated.is_none() && !full && !manual_weapon {
+                let manual = self.manual_pickup(item.loot);
+                if nominated.is_none() && !full && !manual {
                     return None;
                 }
                 let current = item.position(view.solved.position(BodyId::Item(id)))?;
@@ -613,13 +633,16 @@ impl ItemRules {
                     && (!record.bot || nominated == Some(id))
                     && matches!(item.loot, Loot::Equipment(equipment) if !matches!(equipment.kind, EquipmentKind::Tool { .. }))
                     && !record.inventory.selected_item().is_some_and(|held| matches!(held.equipment.kind, EquipmentKind::Tool { .. }))
-                    && self.swap_fits(record.inventory, id, *item)
+                    && self.swap_fits(record.inventory, record.inventory.selected, id, *item)
                 {
-                    record.inventory.selected_item()
+                    record
+                        .inventory
+                        .selected_item()
+                        .map(|held| (record.inventory.selected, held))
                 } else {
-                    None
+                    self.tool_swap(record.bot, nominated == Some(id), record.inventory, id, *item)
                 };
-                let take = fits && (nominated.is_some() || manual_weapon);
+                let take = fits && (nominated.is_some() || manual);
                 if !take && swap.is_none() {
                     return None;
                 }
@@ -633,8 +656,36 @@ impl ItemRules {
             .collect()
     }
 
-    fn swap_fits(&self, mut draft: Inventory, id: ItemId, item: GroundItem) -> bool {
-        draft.remove(draft.selected as usize);
+    /// Under manual tool pickup, a ground tool that does not fit replaces the held tool, whatever is selected (#1741).
+    /// A tool of the held kind and tier is never swapped for: it can only top up a stack.
+    fn tool_swap(
+        &self,
+        bot: bool,
+        nominated: bool,
+        inventory: Inventory,
+        id: ItemId,
+        item: GroundItem,
+    ) -> Option<(u8, CarriedItem)> {
+        let Loot::Equipment(Equipment {
+            kind: EquipmentKind::Tool { kind, .. },
+            quality,
+        }) = item.loot
+        else {
+            return None;
+        };
+        let held = inventory.slots[inventory::TOOL_SLOT]?;
+        let twin = held.equipment.quality == quality
+            && matches!(held.equipment.kind, EquipmentKind::Tool { kind: held_kind, .. } if held_kind == kind);
+        let slot = inventory::TOOL_SLOT as u8;
+        (self.manual_tool_pickup
+            && (!bot || nominated)
+            && !twin
+            && self.swap_fits(inventory, slot, id, item))
+        .then_some((slot, held))
+    }
+
+    fn swap_fits(&self, mut draft: Inventory, slot: u8, id: ItemId, item: GroundItem) -> bool {
+        draft.remove(slot as usize);
         draft
             .take(id, item.lineage.unwrap_or(id), item.loot, self)
             .is_some_and(|transfer| transfer.remaining.is_none())
@@ -756,12 +807,11 @@ impl ItemRules {
             return false;
         }
         let outgoing = claim.swap;
-        let selected = draft.selected;
-        if let Some(outgoing) = outgoing {
-            if draft.selected_item() != Some(outgoing) {
+        if let Some((slot, held)) = outgoing {
+            if draft.item(slot) != Some(held) {
                 return false;
             }
-            draft.remove(selected as usize);
+            draft.remove(slot as usize);
         }
         let mut loot = item.loot;
         let mut overflow = None;
@@ -790,12 +840,12 @@ impl ItemRules {
         else {
             return false;
         };
-        if let Some(outgoing) = outgoing {
+        if let Some((slot, held)) = outgoing {
             let request = DropRequest {
                 owner: actor,
                 source: DropSource::Slot {
-                    slot: selected,
-                    item: outgoing.id,
+                    slot,
+                    item: held.id,
                 },
                 mandatory: false,
             };

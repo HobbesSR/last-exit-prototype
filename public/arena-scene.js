@@ -18,7 +18,7 @@ import { ART_ASSETS, compileCatalog } from './art-catalog.js';
 import { PointImages } from './point-drawer.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
 import {
-  FrameView, fadeRoofs, visibleBodies, openableCase, firearmHint, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
+  FrameView, fadeRoofs, visibleBodies, openableCase, pickupHint, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
 
@@ -507,9 +507,9 @@ export function makeArenaScene(api) {
       const hintCase = !api.directed() && self ? openableCase([...bodies.values()], self) : undefined;
       const caseHint = hintCase !== undefined;
       if (caseHint !== this.caseHint) { this.caseHint = caseHint; api.onCaseHint?.(caseHint); }
-      const weaponHint = !api.directed() && self
-        ? firearmHint(state.items, itemBodies, self, view, api.manualWeaponPickup?.()) : null;
-      if (weaponHint !== this.weaponHint) { this.weaponHint = weaponHint; api.onWeaponHint?.(weaponHint); }
+      const pickHint = !api.directed() && self
+        ? pickupHint(state.items, itemBodies, self, view, api.manualPickup?.()) : null;
+      if (pickHint !== this.pickupHint) { this.pickupHint = pickHint; api.onPickupHint?.(pickHint); }
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');

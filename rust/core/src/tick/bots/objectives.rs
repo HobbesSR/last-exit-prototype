@@ -453,23 +453,36 @@ pub(super) fn visible_upgrade(
     Some((at, equipment.quality, upgrade))
 }
 
-pub(super) fn visible_manual_firearm(
+/// A firearm or tool that only an interaction takes (#1607, #1741), which the bot wants and can take without a swap.
+pub(super) fn visible_manual_pickup(
     ctx: &Context<'_>,
     actor: ActorId,
     pos: Point,
     id: ItemId,
 ) -> Option<Point> {
-    if !ctx.rules.items.manual_weapon_pickup {
+    let item = ctx.view.state.items.get(&id)?;
+    let rules = &ctx.rules.items;
+    let Loot::Equipment(equipment) = item.loot else {
+        return None;
+    };
+    if !rules.manual_pickup(item.loot) {
         return None;
     }
-    let item = ctx.view.state.items.get(&id)?;
     let seen = ctx.memory.get(&actor).map(|memory| memory.items.get(&id));
     let inventory = &ctx.view.state.actors[&actor].inventory;
     let at = item.position(ctx.bodies.position(BodyId::Item(id)))?;
-    (inventory.slots[..ctx.rules.items.ordinary_slot_count()]
-        .iter()
-        .any(Option::is_none)
-        && wants_manual_firearm(ctx, inventory, item)
+    let wanted = match equipment.kind {
+        EquipmentKind::Tool { kind, count } => {
+            super::tools::wants_tool(rules, inventory, kind, count, equipment.quality)
+        }
+        _ => {
+            inventory.slots[..rules.ordinary_slot_count()]
+                .iter()
+                .any(Option::is_none)
+                && wants_manual_firearm(ctx, inventory, item)
+        }
+    };
+    (wanted
         && nearby_loot(pos, at, false)
         && at[0] > ctx.wall() + 100.0
         && seen.is_none_or(|seen| seen.is_some_and(|seen| item.loot == seen.item.loot))

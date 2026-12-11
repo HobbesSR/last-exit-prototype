@@ -230,7 +230,7 @@ export function createHUDController(actions) {
     if (e.target.closest('[data-tip]')) e.preventDefault();
   });
   /** The interact button's last full render (label, tip, whether a case hint may take it) and the arena's case hint. */
-  let interact = null, caseHint = false, weaponHint = null;
+  let interact = null, caseHint = false, pickupHint = null;
   // `presentation` is the displayed match's content descriptor, null when unknown; `hz` its tick rate.
   function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
     const me = state.players.find(p => p.id === playerId) || (view === 'replay' ? state.players[0] : null);
@@ -669,16 +669,18 @@ export function createHUDController(actions) {
   function showInteract() {
     if (!interact) return;
     const onCase = caseHint && interact.caseEligible;
-    const onWeapon = !onCase && interact.caseEligible && weaponHint;
-    setText($('interact-label'), onCase ? 'OPEN' : onWeapon || interact.label);
-    const tip = onCase ? 'Open case (E)' : onWeapon ? `${onWeapon === 'TAKE' ? 'Take' : 'Swap'} firearm (E)` : interact.tip;
+    // `pickupHint` reads like 'TAKE tool': the label is the verb, the tip names the item.
+    const [verb, noun] = (!onCase && interact.caseEligible && pickupHint || '').split(' ');
+    setText($('interact-label'), onCase ? 'OPEN' : verb || interact.label);
+    const tip = onCase ? 'Open case (E)' : verb ? `${verb === 'TAKE' ? 'Take' : 'Swap'} ${noun} (E)` : interact.tip;
     if ($('interact').dataset.tip !== tip) $('interact').dataset.tip = tip;
   }
   return {
     drawMinimap,
     /** Whether the arena's latest draw shows an unopened case the player could open (#1468). */
     setCaseHint(value) { if (caseHint === value) return; caseHint = value; showInteract(); },
-    setWeaponHint(value) { if (weaponHint === value) return; weaponHint = value; showInteract(); },
+    /** The arena's E hint for a firearm or tool only E takes (#1607, #1741), such as 'TAKE tool', or null. */
+    setPickupHint(value) { if (pickupHint === value) return; pickupHint = value; showInteract(); },
     render(props) {
       if (!props.state) return;
       profiler.start('render.hud');

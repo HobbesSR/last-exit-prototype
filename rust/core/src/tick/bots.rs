@@ -791,7 +791,7 @@ fn intent(
             && let Some((at, upgrade)) = objectives::visible_upgrade(ctx, id, pos, item_id)
                 .map(|(at, _, upgrade)| (at, upgrade))
                 .or_else(|| {
-                    objectives::visible_manual_firearm(ctx, id, pos, item_id)
+                    objectives::visible_manual_pickup(ctx, id, pos, item_id)
                         .map(|at| (at, upgrades::Upgrade::FreeSlot))
                 })
             && distance(pos, at) < items::REACH
@@ -2231,6 +2231,56 @@ mod tests {
             input(12, Some(contestant(1)), 0).target,
             Some(Target::Item(ItemId(20)))
         );
+    }
+
+    #[test]
+    fn manual_tool_pickup_nominates_a_wanted_tool() {
+        let bot = contestant(0);
+        let mut rules = Combat::default();
+        rules.items.dedicated_tool_slot = true;
+        rules.items.manual_tool_pickup = true;
+        let input = |held: Option<ToolKind>| {
+            plan(
+                &rules,
+                &[(bot, false, true)],
+                false,
+                700,
+                |scenario| {
+                    let mut actor = record(true);
+                    actor.inventory.slots[inventory::TOOL_SLOT] = held.map(|kind| CarriedItem {
+                        id: ItemId(9),
+                        lineage: ItemId(9),
+                        equipment: Equipment {
+                            kind: EquipmentKind::Tool { kind, count: 0 },
+                            quality: 1,
+                        },
+                    });
+                    place(scenario, bot, [400.0, 200.0], actor);
+                    scenario.state.items.insert(
+                        ItemId(20),
+                        GroundItem {
+                            building: None,
+                            loot: Loot::Equipment(Equipment {
+                                kind: EquipmentKind::Tool {
+                                    kind: ToolKind::Dash,
+                                    count: 0,
+                                },
+                                quality: 1,
+                            }),
+                            lineage: None,
+                            unplaced_at: Some([420.0, 200.0]),
+                            dropped_by: None,
+                            pickup_ready_at: 0,
+                        },
+                    );
+                },
+                |_| {},
+            )
+            .0[0]
+        };
+        assert_eq!(input(None).target, Some(Target::Item(ItemId(20))));
+        // Bots keep the tool they hold rather than swapping it (wants_tool).
+        assert_eq!(input(Some(ToolKind::StunPulse)).target, None);
     }
 
     #[test]
