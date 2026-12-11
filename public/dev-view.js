@@ -5,6 +5,7 @@ import { CLIENT_MESSAGE, SERVER_MESSAGE } from '/shared/protocol.ts';
 import { deliveredAs, envelopePresentation, pageNegotiation } from '/room-connection.js';
 import { readServerMessage } from '/shared/wire-schema.ts';
 import { $, fillFollowOptions } from '/ui.js';
+import { modalOpen } from '/interface/modal.js';
 
 // The dev view (24) and its `#dev-*` controls. A player who steps out to it (#246) keeps their own socket,
 // and their slot, and watches through a second one that this module owns: only frames come from it, while
@@ -97,12 +98,12 @@ export function createDevView({
     if (point) sendDev({ action: 'teleport', id, x: point.x, y: point.y });
   }
   addEventListener('keydown', event => {
-    if (event.code !== 'KeyT' || event.repeat || !active() || replaying() || event.target.closest?.('input, textarea, select') || document.querySelector('dialog:modal')) return;
+    if (event.code !== 'KeyT' || event.repeat || !active() || replaying() || event.target.closest?.('input, textarea, select') || modalOpen()) return;
     teleportToCursor();
   });
   // Backquote steps out to the dev view and back, wherever the button is.
   addEventListener('keydown', event => {
-    if (event.code !== 'Backquote' || event.repeat || event.target.closest?.('input, textarea, select') || document.querySelector('dialog:modal') || $('dev-view').hidden) return;
+    if (event.code !== 'Backquote' || event.repeat || event.target.closest?.('input, textarea, select') || modalOpen() || $('dev-view').hidden) return;
     feed ? leave() : enter();
   });
   $('dev-view').onclick = () => feed ? leave() : enter();
