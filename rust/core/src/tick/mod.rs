@@ -478,11 +478,14 @@ impl Scenario {
                     .state
                     .items
                     .get(&item)
-                    .is_none_or(|item| item.unplaced_at.is_some())
+                    .is_some_and(|item| item.unplaced_at.is_some())
             {
-                // An unplaced item has no body yet, and a body with no item record is no item: every item body has
-                // its record, which the placement field's counts rely on.
                 continue;
+            } else if let BodyId::Item(item) = id
+                && !self.state.items.contains_key(&item)
+            {
+                // A setup may supply an item body with no record: it still collides, but is no loot (review 1565).
+                bodies.insert_unrecorded_item(item, spec);
             } else {
                 bodies.insert(id, spec);
             }

@@ -424,8 +424,8 @@ impl<'a> Field<'a> {
         field
     }
 
-    /// The counts as a scan of every moving body finds them, which the counts above rely on matching: every item body
-    /// has a record (`Scenario::try_start` drops one without), so one whose record is gone was taken this tick, and its
+    /// The counts as a scan of every moving body finds them, which the counts above rely on matching: an item body a
+    /// setup supplied with no record is left out of the totals, so one whose record is gone was taken this tick, and its
     /// removal waits in the commit.
     #[cfg(debug_assertions)]
     fn check_counts(&self, commit: &Commit) {

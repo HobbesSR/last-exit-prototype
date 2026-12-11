@@ -165,6 +165,9 @@ pub(super) struct Bodies {
     reach: f64,
     /// How many item bodies are in the world.
     item_bodies: usize,
+    /// The moving item bodies a setup supplied with no item record (`insert_unrecorded_item`): bodies in the solve
+    /// that the placement totals leave out. Almost always empty.
+    unrecorded_items: BTreeSet<ItemId>,
 }
 
 /// What the broad-phase queries add to `reach`, for the rounding of world units to Rapier's metres.
@@ -416,8 +419,24 @@ impl Bodies {
     }
 
     /// How many moving bodies are in the world, and how many of them are items.
+    /// How many moving bodies, and of them item bodies, the placement totals count: every one but the unrecorded
+    /// item bodies.
     pub(super) fn moving_counts(&self) -> (usize, usize) {
-        (self.moving.len(), self.item_bodies)
+        let unrecorded = self.unrecorded_items.len();
+        (
+            self.moving.len() - unrecorded,
+            self.item_bodies - unrecorded,
+        )
+    }
+
+    /// Insert an item body a setup supplied with no item record. It is in the solve like any body, but the placement
+    /// totals leave it out, as a scan that skips items with no record would.
+    pub(super) fn insert_unrecorded_item(&mut self, item: ItemId, spec: BodySpec) {
+        let id = BodyId::Item(item);
+        self.insert(id, spec);
+        if self.moving.contains_key(&id) {
+            self.unrecorded_items.insert(item);
+        }
     }
 
     /// Whether a disk meets a solid prop, as the old world's `overlaps_prop` asked its engine (#1428).
@@ -639,6 +658,7 @@ impl Bodies {
     pub(super) fn remove(&mut self, id: BodyId) -> bool {
         if let BodyId::Item(item) = id {
             self.opening_loot.remove(&item);
+            self.unrecorded_items.remove(&item);
         }
         let slot = if let Some(body) = self.moving.remove(&id) {
             if matches!(id, BodyId::Item(_)) {
