@@ -105,6 +105,7 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.get('/dev/micro/editor', (req, res) => res.sendFile(path.join(ROOT, 'public/region-editor.html')));
     app.get('/dev/micro/decomposition', (req, res) => res.sendFile(path.join(ROOT, 'public/decomposition-lab.html')));
     app.get('/dev/micro/generation', (req, res) => res.sendFile(path.join(ROOT, 'public/generation-demo.html')));
+    app.get('/dev/micro/placeables', (req, res) => res.sendFile(path.join(ROOT, 'map/tools/lab/placeables.html')));
   }
   app.use(express.static(path.join(ROOT, 'public')));
   let edge = null;

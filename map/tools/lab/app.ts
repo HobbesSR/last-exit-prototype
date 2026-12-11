@@ -25,7 +25,6 @@ import { download } from "./download.ts";
 import type { LabReply, LabRequest } from "./worker.ts";
 import { PARTS, addElementParts, partPaths } from "./parts.ts";
 import type { Part } from "./parts.ts";
-import { renderPlaceables } from "./placeables.ts";
 import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
 import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment } from "../lab-state.ts";
@@ -983,7 +982,7 @@ input("seed").onkeydown = (event) => {
   if (event.key === "Enter") generateMap();
 };
 
-type Tab = "world" | "chain" | "placeables" | "solve";
+type Tab = "world" | "chain" | "solve";
 function showTab(tab: Tab): void {
   if (tab === "solve") syncPlacementControls();
   $("worldView").hidden = tab !== "world";
@@ -991,18 +990,14 @@ function showTab(tab: Tab): void {
   $("solveTab").classList.toggle("active", tab === "solve");
   if (tab !== "solve") solveView.hide();
   $("chainViewContainer").hidden = tab !== "chain";
-  $("placeablesView").hidden = tab !== "placeables";
   $("worldTab").classList.toggle("active", tab === "world");
   $("chainTab").classList.toggle("active", tab === "chain");
-  $("placeablesTab").classList.toggle("active", tab === "placeables");
   if (tab === "chain") renderChainLibrary();
-  else if (tab === "placeables") renderPlaceables($("placeablesView"));
   else if (tab === "world") resize();
 }
 $("solveTab").onclick = () => showTab("solve");
 $("worldTab").onclick = () => showTab("world");
 $("chainTab").onclick = () => showTab("chain");
-$("placeablesTab").onclick = () => showTab("placeables");
 
 let drag: { x: number; y: number; camera: typeof camera; moved: boolean } | null = null;
 canvas.onpointerdown = (event) => {

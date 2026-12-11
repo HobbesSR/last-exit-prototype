@@ -115,9 +115,9 @@ root (typecheck plus the unit tests in that directory). Its `tests/slow/` holds 
 quota checks and the 36 × 18 playground placement (`wfc-large`, 8.8 s, #1071) and runs in that same default macro suite; the seeds and assertions
 are shared with the fast content checks, not reduced to fit the timing budget. The historical macro-suite checkpoint is also retained in 42.3. The Map Lab (`map/tools/lab/`) has its
 browser checks for its map flows (`node map/tools/tests/lab.browser.mts`), placement
-(`placement.browser.mts`) and the independent Placeables tab (`placeables.browser.mts`),
+(`placement.browser.mts`) and the Placeables page at `/dev/micro/placeables` (`placeables.browser.mts`),
 all in `map/tools/tests/`. `npm run test:browser` runs them;
-`npm run brief -- test:set macro:placeables --browser` runs just that tab. A change to the chain or its inputs (macro's stages and
+`npm run brief -- test:set macro:placeables --browser` runs just that page. A change to the chain or its inputs (macro's stages and
 library, the game's strategies, the kernel, `shared/`) also runs the chain's
 seed sweep from the repository root, `node map/tools/cli.mts sweep --check
 map/tools/fixtures/chain-baseline.json` (224 whole maps, plus macro alone on two seeds at each larger authored size, about ten minutes since the matched libraries (595 s, 42.37), [42.96](42.96-builder-verification-cost.md#brief-replay-541-2026-10-27)); `npm test`
