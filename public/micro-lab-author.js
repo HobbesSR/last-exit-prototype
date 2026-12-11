@@ -352,10 +352,10 @@ export function createAuthorController(host) {
     });
   }
 
-  function thumbnail(shapes, color, fixedScale = Infinity) {
+  function thumbnail(shapes, color, fixedScale = Infinity, width = 64, height = 40) {
     const icon = document.createElement('canvas');
-    icon.width = 64;
-    icon.height = 40;
+    icon.width = width;
+    icon.height = height;
     icon.setAttribute('aria-hidden', 'true');
     const ctx = icon.getContext('2d');
     const boxes = shapes.map(bounds);
@@ -363,8 +363,10 @@ export function createAuthorController(host) {
     const y = Math.min(...boxes.map(box => box.y));
     const w = Math.max(...boxes.map(box => box.x + box.w)) - x;
     const h = Math.max(...boxes.map(box => box.y + box.h)) - y;
-    const scale = Math.min(52 / Math.max(w, 1), 30 / Math.max(h, 1), fixedScale);
-    const project = p => ({ x: 32 + (p.x - x - w / 2) * scale, y: 20 + (p.y - y - h / 2) * scale });
+    const padX = Math.max(12, Math.round(width * 0.15));
+    const padY = Math.max(10, Math.round(height * 0.2));
+    const scale = Math.min((width - padX) / Math.max(w, 1), (height - padY) / Math.max(h, 1), fixedScale);
+    const project = p => ({ x: width / 2 + (p.x - x - w / 2) * scale, y: height / 2 + (p.y - y - h / 2) * scale });
     ctx.fillStyle = color + '55';
     ctx.strokeStyle = color;
     for (const shape of shapes) {
@@ -437,19 +439,7 @@ export function createAuthorController(host) {
         kind: 'placeable',
         item: { placeableId: entry.id, params: PLACEABLES[entry.id].examples[0], cell: { x: 0, y: 0 } },
       });
-      const icon = thumbnail(shapes, '#b8ec76');
-      icon.width = 96;
-      icon.height = 60;
-      const ctx = icon.getContext('2d');
-      const boxes = shapes.map(bounds);
-      const x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y));
-      const w = Math.max(...boxes.map(b => b.x + b.w)) - x, h = Math.max(...boxes.map(b => b.y + b.h)) - y;
-      const scale = Math.min(82 / Math.max(w, 1), 48 / Math.max(h, 1));
-      const project = p => ({ x: 48 + (p.x - x - w / 2) * scale, y: 30 + (p.y - y - h / 2) * scale });
-      ctx.fillStyle = '#b8ec7655';
-      ctx.strokeStyle = '#b8ec76';
-      for (const shape of shapes) { drawWorldShape(ctx, shape, project); ctx.fill(); ctx.stroke(); }
-      thumbWrap.append(icon);
+      thumbWrap.append(thumbnail(shapes, '#b8ec76', Infinity, 96, 60));
       const head = document.createElement('div');
       head.className = 'placeable-card-title';
       const title = document.createElement('strong');
@@ -913,16 +903,8 @@ export function createAuthorController(host) {
 
   function selectAll() {
     if (!reference) return false;
-    if (tool !== 'select') {
-      if (tool === 'polygon') draftPolygon = [];
-      if (tool === 'run') draftRun = [];
-      tool = 'select';
-      boundary.setTool(null);
-      hoverWorld = null;
-      syncToolUI();
-    }
+    setTool('select');
     const allIds = entries().map(entry => entry.id);
-    setInspectorTab('tool');
     setSelection(allIds);
     host.setStatus(allIds.length
       ? `Selected all ${allIds.length} ${allIds.length === 1 ? 'object' : 'objects'}.`

@@ -417,9 +417,6 @@ try {
   await page.keyboard.press('Delete');
   await page.waitForFunction(() => window.microLabDebug().result.elements.length === 0);
 
-  await page.getByRole('tab', { name: 'General', exact: true }).click();
-  await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
-
   const clickWorld = async (wx, wy, modifiers = []) => {
     const { view } = await page.evaluate(() => window.microLabDebug());
     const box = await page.locator('#preview').boundingBox();
@@ -431,6 +428,23 @@ try {
       },
     });
   };
+
+  // Ctrl+A on an empty region discards an active draft and redraws the canvas.
+  const cleanCanvas = await page.locator('#preview').evaluate(canvas => canvas.toDataURL());
+  await page.locator('[data-author-tool=polygon]').click();
+  await clickWorld(4 * 40, 4 * 40);
+  await clickWorld(8 * 40, 4 * 40);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.draftCount, 2);
+  assert.notEqual(await page.locator('#preview').evaluate(canvas => canvas.toDataURL()), cleanCanvas);
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Control+a');
+  const afterDraftCtrlA = await page.evaluate(() => window.microLabDebug().authored);
+  assert.equal(afterDraftCtrlA.tool, 'select', 'Ctrl+A switches back to Select');
+  assert.equal(afterDraftCtrlA.draftCount, 0, 'Ctrl+A discards the in-progress polygon draft');
+  assert.equal(await page.locator('#preview').evaluate(canvas => canvas.toDataURL()), cleanCanvas, 'Ctrl+A redraws the canvas without the discarded draft');
+
+  await page.getByRole('tab', { name: 'General', exact: true }).click();
+  await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
 
   await page.locator('[data-author-tool=placeable]').click();
   assert.equal(await page.getByRole('tab', { name: 'Tool', exact: true }).getAttribute('aria-selected'), 'true', 'choosing a tool activates the Tool tab');
@@ -480,8 +494,11 @@ try {
     ['landmark-site'],
   );
   await page.locator('#placeable-filter-reset').click();
-  await page.locator('#placeable-dialog-grid [data-kind=cover-piece]').click();
+  await page.locator('#placeable-dialog-grid [data-kind=house]').click();
   assert.equal(await page.locator('#placeable-picker-dialog').isVisible(), false, 'choosing a card closes the catalog dialog');
+  assert.equal(await page.locator('#author-placeable-selected-name').textContent(), 'house', 'dialog choice updates selected placeable label');
+  assert.equal(await page.locator('#author-placeable-id [data-kind=house]').getAttribute('aria-pressed'), 'true', 'dialog choice selects the item in the inline picker');
+  assert.equal(await page.locator('#author-placeable-params select[name="door"]').isVisible(), true, 'dialog choice updates the parameter fields');
   await page.locator('#author-placeable-id [data-kind=cover-piece]').click();
   await page.locator('#author-placeable-params select[name="piece"]').selectOption('barrier');
   await clickWorld(6 * 40 + 20, 6 * 40 + 20);
