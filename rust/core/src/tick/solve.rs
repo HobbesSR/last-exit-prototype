@@ -311,16 +311,17 @@ impl Bodies {
     }
 
     pub(super) fn lab_contacts(&mut self) -> impl Iterator<Item = (BodyId, BodyId, [f64; 5])> + '_ {
-        let rows = self.engine.debug_contacts().as_chunks::<7>().0.to_vec();
+        self.engine.debug_contacts();
         let engine = &self.engine;
-        rows.into_iter()
-            .filter_map(move |[a, b, x, y, nx, ny, distance]| {
+        engine.output().as_chunks::<7>().0.iter().filter_map(
+            move |&[a, b, x, y, nx, ny, distance]| {
                 Some((
                     engine.id(a as u32)?,
                     engine.id(b as u32)?,
                     [x, y, nx, ny, distance],
                 ))
-            })
+            },
+        )
     }
 
     pub(super) fn lab_forces(&mut self) -> impl Iterator<Item = (BodyId, [f64; 4])> + '_ {
@@ -369,13 +370,15 @@ impl Bodies {
 
     /// Whether a box meets a body that physically fills it: a solid prop or a container. Gate occupancy asks this; a
     /// container is left out of `solid_props` (sight, hooks, spill clearance) but still keeps a gate from closing on it.
+    /// Moving bodies come from the broad phase; fixed ones, which it does not index, are all tested.
     pub(super) fn floor_bodies_overlap_box(&self, [x, y, w, h]: [f64; 4]) -> bool {
         self.moving_near([x, y], [x + w, y + h])
             .into_iter()
+            .chain(self.fixed.keys().copied())
             .any(|id| {
                 (self.solid_props.contains_key(&id) || matches!(id, BodyId::Container(_)))
                     && self.engine.intersects(
-                        self.moving[&id].slot,
+                        self.live_slot(id),
                         physics::SHAPE_BOX,
                         w / 2.0,
                         h / 2.0,
@@ -825,13 +828,7 @@ impl Bodies {
                         motor.acceleration,
                     )
                 });
-            input.extend_from_slice(&[
-                f64::from(self.moving[id].slot),
-                enabled,
-                x,
-                y,
-                acceleration,
-            ]);
+            input.extend_from_slice(&[f64::from(self.live_slot(*id)), enabled, x, y, acceleration]);
         }
         let mut impulse_count = 0;
         for (&id, &[x, y]) in impulses {

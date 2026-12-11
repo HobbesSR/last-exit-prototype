@@ -403,3 +403,81 @@ fn a_moving_crate_redraws_its_own_shape_in_place_beside_sleepers() {
         "the moving crate's shape stayed"
     );
 }
+
+/// A box body of the given kind, for the fixed-body cases below (review 1563).
+fn block(kind: u32, x: f64, half: f64) -> BodySpec {
+    let (_, mut spec) = wall(0, x, 0.0, half, half);
+    spec.params.kind = kind;
+    spec.params.groups = 0x0004_0007;
+    spec
+}
+
+#[test]
+fn lab_spring_from_a_fixed_prop_drives_the_moving_end() {
+    let mut bodies = Bodies::default();
+    bodies.insert(BodyId::Prop(0), block(KIND_STATIC, 0.0, 5.0));
+    bodies.insert(BodyId::Prop(1), block(KIND_PROP, 80.0, 5.0));
+    assert!(bodies.lab_spring(0, 1, [40.0, 50.0, 5.0, 1e6]));
+    let start = bodies.position(BodyId::Prop(1)).unwrap()[0];
+    for _ in 0..20 {
+        bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
+    }
+    let end = bodies.position(BodyId::Prop(1)).unwrap()[0];
+    assert!(end < start, "the spring left the moving prop at {end}");
+}
+
+#[test]
+fn fixed_container_still_occupies_a_box() {
+    use crate::tick::state::ContainerId;
+
+    let mut bodies = Bodies::default();
+    bodies.insert(
+        BodyId::Container(ContainerId(0)),
+        block(KIND_STATIC, 50.0, 8.0),
+    );
+    assert!(bodies.floor_bodies_overlap_box([45.0, -4.0, 10.0, 8.0]));
+    assert!(!bodies.floor_bodies_overlap_box([100.0, -4.0, 10.0, 8.0]));
+}
+
+#[test]
+fn item_body_without_a_record_is_not_placement_loot() {
+    use crate::sight::GateSet;
+    use crate::tick::placement::{DropPlan, DropTuning};
+    use crate::tick::state::{ItemId, State};
+    use crate::tick::{ClaimView, Commit};
+
+    let owner = actor(0, 0.0, 0.0, CONTESTANT);
+    let BodyId::Actor(owner_id) = owner.0 else {
+        unreachable!()
+    };
+    let (_, mut orphan) = actor(1, 200.0, 0.0, 4.0);
+    orphan.params.kind = KIND_PROP;
+    orphan.params.groups = (LOOT_GROUP << 16) | 1;
+    let mut bodies = Bodies::default();
+    bodies.insert(owner.0, owner.1);
+    bodies.insert(BodyId::Item(ItemId(7)), orphan);
+    let solved = bodies.step(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
+    let gates = GateSet::new(&[], &[0], &[], &[0, 0, 0, 0, 0]);
+    let view = ClaimView {
+        tick: 0,
+        seed: 0,
+        solved: super::AfterSolve::new(&solved, &bodies),
+        bounds: None,
+        sight_gates: &gates,
+        bodies: &bodies,
+    };
+    // Debug builds check the field's counts against a scan of every body, which skips the unrecorded item.
+    let state = State::default();
+    let planned = DropTuning::default().plan(DropPlan {
+        state: &state,
+        view,
+        reserved: &BTreeMap::new(),
+        commit: &Commit::default(),
+        replacing: None,
+        owner: owner_id,
+        ordinal: 0,
+        copies: 1,
+        mandatory: false,
+    });
+    assert_eq!(planned.map(|drops| drops.len()), Some(1));
+}
