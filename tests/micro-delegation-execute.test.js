@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeDelegation, executionLeaves, flattenDelegationResult } from '../map/micro/delegation-execute.ts';
 import { validateBriefPartition } from '../map/micro/delegation.ts';
+import { saveDelegationSnapshot, readDelegationSnapshot, delegationSnapshotResult } from '../map/micro/delegation-snapshot.ts';
 
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
 const brief = (owned = cells(0, 0, 12, 6), extra = {}) => ({ id: 'root', seed: 91, type: 'parent', cellSize: 40,
@@ -12,6 +13,48 @@ const built = (input, label = input.type) => ({ version: 'region-2', brief: inpu
   coreElements: [], loot: [{ x: 0, y: 0, table: 'general' }],
   manifest: { cells: input.cells.length, structures: 1, obstacles: 0, gates: 0, loot: 1, coreElements: 0, attempted: 2 } });
 const entry = (build, receiving) => ({ version: 'test-1', build, ...(receiving ? { receiving } : {}) });
+
+test('version-1 snapshots recover a delegation with nonportal seam edges', () => {
+  const registry = {
+    parent: entry((_input, context) => {
+      context.delegate([offer('edge', cells(10, 0, 2, 6), 'empty')]);
+      return built(context.brief);
+    }),
+  };
+  const current = executeDelegation(brief(), registry);
+  assert.ok(current.preparation.retained.hints.length > 0);
+  assert.ok(current.children[0].input.hints.length > 0);
+  assert.equal(current.children[0].builderVersion, 'builder-delegation-2');
+
+  // Version 1 used the same crossing and ownership, but did not add seam hints.
+  // This input has no inherited hints, so removing them recreates its old shape.
+  const full = JSON.parse(JSON.stringify(saveDelegationSnapshot(current)));
+  full.algorithmVersion = 'builder-delegation-1';
+  function makeVersionOne(node) {
+    node.version = 'builder-delegation-1';
+    if (node.actualBuilder === 'empty') node.builderVersion = 'builder-delegation-1';
+    delete node.input.hints;
+    delete node.retained.brief.hints;
+    for (const child of node.children ?? []) makeVersionOne(child);
+  }
+  makeVersionOne(full.generation);
+  assert.equal(full.generation.decisions.acceptedKeys[0], 'edge');
+  assert.equal(full.generation.children.length, 1);
+  assert.ok(full.generation.children[0].input.portals.length > 0);
+  const recovered = readDelegationSnapshot(full);
+  assert.equal(recovered.version, 'builder-delegation-1');
+  assert.equal(recovered.preparation.retained.hints, undefined);
+  assert.equal(recovered.children[0].input.hints, undefined);
+  assert.equal(recovered.children[0].builderVersion, 'builder-delegation-1');
+  const omitted = structuredClone(full);
+  function omit(node) {
+    delete node.retained;
+    for (const child of node.children ?? []) omit(child);
+  }
+  omit(omitted.generation);
+  assert.deepEqual(readDelegationSnapshot(omitted, registry), recovered);
+  assert.deepEqual(delegationSnapshotResult(omitted, registry), flattenDelegationResult(recovered));
+});
 
 test('executes prepared children and flattens original ownership, labels and additive counts', () => {
   const observed = [];

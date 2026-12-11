@@ -12,6 +12,10 @@ import { hunterClearance, portalStands } from './portals.ts';
 import { delegationSeed } from './random.ts';
 import type { Shape } from '../../shared/shape.ts';
 
+export const LEGACY_DELEGATION_ALGORITHM_VERSION = 'builder-delegation-1';
+export const DELEGATION_ALGORITHM_VERSION = 'builder-delegation-2';
+export type DelegationAlgorithmVersion = typeof LEGACY_DELEGATION_ALGORITHM_VERSION | typeof DELEGATION_ALGORITHM_VERSION;
+
 export interface PatchOffer {
   /** Stable builder-authored identity. Use patchFootprintKey for automatic offers. */
   key: string;
@@ -245,12 +249,12 @@ export function prepareCanonicalInitialPartition(input: RegionBrief, children: r
 export function prepareDelegation(input: RegionBrief, offers: readonly PatchOffer[], policy: PatchPreparationPolicy,
   observer?: (event: CrossingCandidateEvent) => void): PreparedDelegation {
   if (typeof policy?.receiving !== 'function') throw new Error('Preparation needs explicit receiving-builder feasibility policy.');
-  return prepareCanonicalDelegation(canonicalDelegationBrief(input), offers, policy, observer);
+  return prepareCanonicalDelegation(canonicalDelegationBrief(input), offers, policy, DELEGATION_ALGORITHM_VERSION, observer);
 }
 
 /** Internal executor path: input has already passed canonicalDelegationBrief or preparation. */
 export function prepareCanonicalDelegation(parent: RegionBrief, offers: readonly PatchOffer[], policy: PatchPreparationPolicy,
-  observer?: (event: CrossingCandidateEvent) => void): PreparedDelegation {
+  algorithmVersion: DelegationAlgorithmVersion, observer?: (event: CrossingCandidateEvent) => void): PreparedDelegation {
   if (typeof policy?.receiving !== 'function') throw new Error('Preparation needs explicit receiving-builder feasibility policy.');
   const owned = new Set(parent.cells.map(cellKey));
   const keys = new Set<string>(), requested = new Set<string>();
@@ -345,6 +349,7 @@ export function prepareCanonicalDelegation(parent: RegionBrief, offers: readonly
       b.portals.push({ ...portal });
       crossings.push({ a: seam.a, b: seam.b, portal });
 
+      if (algorithmVersion === LEGACY_DELEGATION_ALGORITHM_VERSION) continue;
       const hints: Hint[] = [];
       for (const run of seam.runs) {
         if (run !== portalRun) {
@@ -362,9 +367,11 @@ export function prepareCanonicalDelegation(parent: RegionBrief, offers: readonly
     }
     const complete = local.map((part, i) => {
       const brief = localBrief(parent, part.cells, i ? accepted[i - 1] : undefined);
-      if ((brief.hints?.length ?? 0) + part.hints.length > LIMITS.portals)
-        throw new InfeasiblePatch(`Too many perimeter hint runs for ${brief.id}.`);
-      if (part.hints.length) brief.hints = orderRuns([...(brief.hints ?? []), ...part.hints]);
+      if (part.hints.length) {
+        if ((brief.hints?.length ?? 0) + part.hints.length > LIMITS.portals)
+          throw new InfeasiblePatch(`Too many perimeter hint runs for ${brief.id}.`);
+        brief.hints = orderRuns([...(brief.hints ?? []), ...part.hints]);
+      }
       brief.portals = part.portals;
       return brief;
     });
