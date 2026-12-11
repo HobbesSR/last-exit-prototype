@@ -1,0 +1,77 @@
+/*
+ * The interface's chrome tokens (11.1 §10, #1778): what every page's panels, text, buttons and
+ * dialogs are drawn in, the game client and every dev tool alike. Arena drawing keeps its own
+ * themes (palette.js); map-feature colours in the tools are map/tools/drawing.ts's.
+ *
+ * The --swatch-* block is 11.1's Color Palette v1.0, held equal to palette.js's SWATCHES by
+ * tests/ui-tokens.test.js. Every chrome colour is a swatch or a mix of swatches, so retuning a
+ * swatch retunes the interface with it.
+ */
+:root {
+  /* Urban material */
+  --swatch-night-asphalt: #49535A;
+  --swatch-cool-concrete: #7C8088;
+  --swatch-slate-shadow: #5B6169;
+  --swatch-weathered-brick: #7A5A54;
+  --swatch-dirty-sidewalk: #9A9389;
+  --swatch-structural-void: #29333D;
+  --swatch-dusty-stucco: #B0A497;
+  --swatch-oxidized-metal: #99664C;
+  --swatch-urban-vegetation: #68735C;
+  /* Legacy commercial */
+  --swatch-storefront-teal: #4F8C92;
+  --swatch-old-sign-red: #B5544F;
+  --swatch-awnings-yellow: #C69A49;
+  --swatch-dirty-cream: #CFC5AF;
+  --swatch-weathered-coral: #C9775F;
+  --swatch-faded-violet: #766B87;
+  --swatch-motel-turquoise: #69AAA3;
+  --swatch-old-advert-blue: #5579A8;
+  --swatch-faded-mint: #91A98C;
+  /* Theatrical */
+  --swatch-cobalt-blue: #305EC4;
+  --swatch-showtime-magenta: #B642B6;
+  --swatch-hot-orange: #E87C42;
+  --swatch-electric-turquoise: #19BDD3;
+  --swatch-crimson-rose: #D8445C;
+  --swatch-ultraviolet: #7760C8;
+  --swatch-deep-stage-blue: #243B82;
+  --swatch-hot-pink: #EB4B9A;
+  --swatch-toxic-lime: #A4DF47;
+  /* Gameplay */
+  --swatch-signal-cyan: #36D6E7;
+  --swatch-hazard-red: #E04545;
+  --swatch-sodium-amber: #F0B43A;
+  --swatch-prize-gold: #FFE06B;
+  --swatch-extraction-mint: #55F0B1;
+  --swatch-broadcast-pink: #D94BC6;
+
+  /* Surfaces: the structural void, deepened toward black, lightest where something sits raised. */
+  --ui-bg: color-mix(in srgb, var(--swatch-structural-void) 45%, #000);
+  --ui-surface: color-mix(in srgb, var(--swatch-structural-void) 62%, #000);
+  --ui-raised: color-mix(in srgb, var(--swatch-structural-void) 80%, #000);
+  --ui-hover: var(--swatch-structural-void);
+  --ui-line: color-mix(in srgb, var(--swatch-structural-void) 70%, var(--swatch-slate-shadow));
+  --ui-line-strong: var(--swatch-slate-shadow);
+
+  /* Text: warm cream over the cool slate. */
+  --ui-text: color-mix(in srgb, var(--swatch-dirty-cream) 40%, #fff);
+  --ui-text-muted: color-mix(in srgb, var(--swatch-cool-concrete) 45%, var(--swatch-dirty-cream));
+  --ui-text-faint: var(--swatch-cool-concrete);
+
+  /* The broadcast's one accent, and the gameplay signals for state. */
+  --ui-accent: var(--swatch-toxic-lime);
+  --ui-accent-hover: color-mix(in srgb, var(--swatch-toxic-lime) 82%, #fff);
+  --ui-accent-ink: var(--ui-bg);
+  --ui-danger: var(--swatch-hazard-red);
+  --ui-warning: var(--swatch-sodium-amber);
+  --ui-info: var(--swatch-signal-cyan);
+  --ui-success: var(--swatch-extraction-mint);
+  --ui-focus: var(--ui-accent);
+  --ui-backdrop: color-mix(in srgb, var(--ui-bg) 72%, transparent);
+
+  --ui-font: Inter, "Segoe UI", system-ui, sans-serif;
+  --ui-font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --ui-radius: 5px;
+  --ui-radius-lg: 8px;
+}

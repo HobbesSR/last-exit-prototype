@@ -35,6 +35,14 @@ named owner decides. Smaller owners that the parts don't list:
   owns the replay timeline and its diagnostic markers, which it treats as
   untrusted file content; `public/sat-browser.js` hands the browser the global
   SAT build.
+- `public/interface/` owns the interface chrome for the game client and every dev
+  tool (#1778, [11.1](11.1-world-and-art-direction.md#10-interface-chrome)):
+  - `tokens.css` holds the colour, font and radius tokens, derived from 11.1's swatches;
+  - `base.css` holds the shared `ui-` components;
+  - `notices.js` is the open-source notices modal that every notices link opens;
+  - `modal.js` is the one check page shortcuts make before acting, so a modal dialog keeps the keyboard.
+
+  A page's own stylesheet keeps only its layout.
 - `public/dev/dev-nav.js` and `.css` own the developer tools' shared navigation
   bar, and `public/lab-walk.js` the labs' walker keys and gate toggle
   ([20.5](20.5-tools-and-next-boundaries.md)). They are DOM-only, so they sit

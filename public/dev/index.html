@@ -5,144 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Last Exit | Developer Portal</title>
   <link rel="stylesheet" href="/dev/dev-nav.css">
+  <link rel="stylesheet" href="/dev/portal.css">
   <script type="module" src="/dev/dev-nav.js"></script>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #172a2b;
-      color: #e5f0ec;
-      font-family: system-ui, sans-serif;
-    }
-    .portal-container {
-      max-width: 920px;
-      margin: 3rem auto 4rem;
-      padding: 0 2rem;
-    }
-    h1 {
-      font-size: 2rem;
-      margin: 0.35rem 0 0.5rem;
-    }
-    .portal-intro {
-      margin: 0;
-      color: #b4c7c1;
-      line-height: 1.5;
-    }
-    .eyebrow {
-      color: #72d8d2;
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-    }
-    .portal-section {
-      margin-top: 2.25rem;
-    }
-    .section-heading {
-      margin: 0 0 1rem;
-      padding-bottom: 0.45rem;
-      border-bottom: 1px solid #2b4744;
-      font-size: 0.95rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #c8f185;
-    }
-    .overview-panel {
-      background: #1a3030;
-      border: 1px solid #27403d;
-      border-radius: 8px;
-      padding: 1.15rem 1.35rem;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-    .overview-panel p {
-      margin: 0;
-      color: #c4d5cf;
-      font-size: 0.95rem;
-      line-height: 1.45;
-      max-width: 560px;
-    }
-    .overview-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-    }
-    .overview-link {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.45rem 0.85rem;
-      border-radius: 6px;
-      border: 1px solid #355853;
-      background: #223c3c;
-      color: #e5f0ec;
-      text-decoration: none;
-      font-size: 0.88rem;
-      font-weight: 500;
-      transition: background 0.2s, border-color 0.2s;
-    }
-    .overview-link:hover {
-      background: #284747;
-      border-color: #72d8d2;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-      gap: 1.15rem;
-    }
-    .card {
-      display: block;
-      background: #1e3636;
-      border: 1px solid #27403d;
-      border-radius: 8px;
-      padding: 1.35rem;
-      text-decoration: none;
-      color: inherit;
-      transition: background 0.2s, border-color 0.2s;
-    }
-    .card:hover {
-      background: #233e3e;
-      border-color: #72d8d2;
-    }
-    .card h3 {
-      margin: 0 0 0.45rem 0;
-      font-size: 1.15rem;
-      color: #fff;
-    }
-    .card p {
-      margin: 0;
-      color: #8da59e;
-      font-size: 0.92rem;
-      line-height: 1.45;
-    }
-  </style>
 </head>
-<body>
+<body class="ui-page">
   <main class="portal-container">
-    <span class="eyebrow">DEVELOPMENT TOOLS</span>
+    <span class="ui-eyebrow">Development tools</span>
     <h1>Developer Portal</h1>
     <p class="portal-intro">All map generation and physical simulation labs, served directly by the game server.</p>
 
     <section class="portal-section" aria-labelledby="heading-overview">
-      <h2 id="heading-overview" class="section-heading">Overview</h2>
-      <div class="overview-panel">
+      <h2 id="heading-overview" class="ui-section-heading">Overview</h2>
+      <div class="overview-panel ui-panel">
         <p>Browse labs by area: whole-map chain inspection under Macro Map, region builders and authoring under Micro Map, and Rapier simulation under Physics.</p>
         <div class="overview-actions">
-          <a href="/" class="overview-link">Back to Game</a>
-          <a href="/third-party-notices.txt" class="overview-link">Third-Party Notices</a>
+          <a href="/" class="ui-button">Back to Game</a>
+          <a href="/third-party-notices.txt" class="ui-button" target="_blank" rel="noopener" data-notices>Third-Party Notices</a>
         </div>
       </div>
     </section>
 
     <section class="portal-section" aria-labelledby="heading-macro">
-      <h2 id="heading-macro" class="section-heading">Macro Map</h2>
+      <h2 id="heading-macro" class="ui-section-heading">Macro Map</h2>
       <div class="grid">
-        <a href="/dev/map" class="card">
+        <a href="/dev/map" class="card ui-card">
           <h3>Map Lab</h3>
           <p>Whole-map generator and chain inspector across World, Placement, Chain Library, and Placeables.</p>
         </a>
@@ -150,21 +36,21 @@
     </section>
 
     <section class="portal-section" aria-labelledby="heading-micro">
-      <h2 id="heading-micro" class="section-heading">Micro Map</h2>
+      <h2 id="heading-micro" class="ui-section-heading">Micro Map</h2>
       <div class="grid">
-        <a href="/dev/micro" class="card">
+        <a href="/dev/micro" class="card ui-card">
           <h3>Region Builder Explorer</h3>
           <p>Try every region builder on resizable shapes, inspect its buildings, and walk the result.</p>
         </a>
-        <a href="/dev/micro/editor" class="card">
+        <a href="/dev/micro/editor" class="card ui-card">
           <h3>Region Editor</h3>
           <p>Place and shape authored region objects with a focused canvas and inspector.</p>
         </a>
-        <a href="/dev/micro/decomposition" class="card">
+        <a href="/dev/micro/decomposition" class="card ui-card">
           <h3>Decomposition</h3>
           <p>Inspect how large parent regions are partitioned into building footprints.</p>
         </a>
-        <a href="/dev/micro/generation" class="card">
+        <a href="/dev/micro/generation" class="card ui-card">
           <h3>Generation Trace</h3>
           <p>End-to-end trace: decompose a region, generate geometry, and walk it.</p>
         </a>
@@ -172,9 +58,9 @@
     </section>
 
     <section class="portal-section" aria-labelledby="heading-physics">
-      <h2 id="heading-physics" class="section-heading">Physics</h2>
+      <h2 id="heading-physics" class="ui-section-heading">Physics</h2>
       <div class="grid">
-        <a href="/dev/physics" class="card">
+        <a href="/dev/physics" class="card ui-card">
           <h3>Physics Playtest</h3>
           <p>Try character contact, physical props and the hook. Export pinned tuning and action traces.</p>
         </a>

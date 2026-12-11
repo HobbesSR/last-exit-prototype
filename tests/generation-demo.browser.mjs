@@ -82,6 +82,13 @@ try {
   await page.locator('#preview').click(); await page.keyboard.down('KeyD');
   await page.waitForFunction(x => window.generationDemoDebug().walker.x !== x, start.x, { timeout: 7000 });
   await page.keyboard.up('KeyD');
+  // A modal has the keyboard (#1778): reading the notices in Walk mode leaves the walker where it is.
+  await page.locator('.global-tool-nav a[data-notices]').click();
+  await page.locator('.ui-notices-text').focus();
+  const reading = await page.evaluate(() => window.generationDemoDebug().walker);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(300); await page.keyboard.up('ArrowRight');
+  assert.deepEqual(await page.evaluate(() => window.generationDemoDebug().walker), reading, 'keys in the notices modal do not move the walker');
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: 'test-results/generation-demo.png', fullPage: true });
   // A chain map's block, opened by the Map Lab's link (20.5): its lots and alleys, the geometry
   // the map stored for it, and a walk through it with the game's collision.

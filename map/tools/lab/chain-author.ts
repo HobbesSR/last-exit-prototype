@@ -16,6 +16,9 @@ document.addEventListener("keydown", (e) => {
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (document.getElementById("chainViewContainer")?.hidden) return;
+  // A modal (the notices among them) has the keyboard. public/interface/modal.js's check, which the lab
+  // cannot import across its served roots.
+  if (document.querySelector("dialog:modal")) return;
 
   const target = e.target as HTMLElement | null;
   if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;

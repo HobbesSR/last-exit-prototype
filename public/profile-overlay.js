@@ -1,5 +1,6 @@
 import * as profiler from '/shared/profiler.ts';
 import { HZ } from '/ui.js';
+import { modalOpen } from '/interface/modal.js';
 
 // The profiling readout: the P key and `?profile` turn the shared profiler on, and an overlay shows its
 // series under a few headline lines. Profiling is opt-in so instrumented hot paths cost nothing during
@@ -28,7 +29,7 @@ export function createProfileOverlay({ toast, status }) {
     toast(value ? 'Profiling on. Press P to stop.' : 'Profiling off.');
   }
   setInterval(render, 500);
-  addEventListener('keydown', e => { if (e.key === 'p' || e.key === 'P') if (!e.target.closest('input, textarea')) setProfiling(!profiler.profiling()); });
+  addEventListener('keydown', e => { if (e.key === 'p' || e.key === 'P') if (!e.target.closest('input, textarea') && !modalOpen()) setProfiling(!profiler.profiling()); });
   if (new URLSearchParams(location.search).has('profile')) profiler.enable(true);
   return { setProfiling };
 }

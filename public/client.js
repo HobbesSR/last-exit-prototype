@@ -20,6 +20,8 @@ import { createInputPrediction } from '/input-prediction.js';
 import { createDevView } from '/dev-view.js';
 import { THEMES, DEFAULT_THEME, themeColors, css } from '/palette.js';
 import { $, HZ, INTERPOLATION_DELAY_TICKS } from '/ui.js';
+import { bindNotices } from '/interface/notices.js';
+import { modalOpen } from '/interface/modal.js';
 
 const icon = name => `<i data-lucide="${name}"></i>`;
 const icons = () => window.lucide?.createIcons();
@@ -330,7 +332,7 @@ function inputTick() {
   if (state?.physicsProfile && document.hidden) return false;
   const predicted = prediction.predicted();
   if (room.paused() || devView.feeding() || replayController.active() || !state || !predicted || !room.isOpen() || predicted.status !== 'active') { hudController.cancelDrag(); return false; }
-  const blocked = document.querySelector('dialog:modal');
+  const blocked = modalOpen();
   if (blocked) hudController.cancelDrag();
   let pointerAim;
   if (scene?.ready) {
@@ -415,6 +417,7 @@ $('dev-palette').value = palette;
 $('dev-palette').onchange = event => { choosePalette(event.currentTarget.value); event.currentTarget.blur(); };
 $('watch-match').onclick = () => { if (room.savedReplay()) watchReplay(room.savedReplay().id); };
 icons();
+bindNotices();
 const game = new Phaser.Game({ type: Phaser.AUTO, parent: 'game', backgroundColor: css(themeColors(palette).background), antialias: true, scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, scene: ArenaScene, audio: { noAudio: true }, render: { preserveDrawingBuffer: true } });
 // Phaser's own render pass runs after the scene's update, outside render.frame. It is where Graphics
 // are tessellated and batched, so it must be timed separately or draw cost is invisible here.
