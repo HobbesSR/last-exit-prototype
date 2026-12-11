@@ -3538,37 +3538,25 @@
     {
       "name": "Fill 1",
       "note": "",
-      "placeables": [],
-      "polygons": [
+      "placeables": [
         {
           "id": "storage-shed",
-          "kind": "container",
-          "note": "Shed against the north fence; cover for whoever holds the yard.",
-          "points": [
-            {
-              "x": 360,
-              "y": 240
-            },
-            {
-              "x": 480,
-              "y": 240
-            },
-            {
-              "x": 480,
-              "y": 320
-            },
-            {
-              "x": 360,
-              "y": 320
-            }
-          ],
-          "appearance": {
-            "material": "dustyStucco",
-            "wear": "weathered",
-            "theme": "depot"
-          }
+          "placeableId": "house",
+          "params": {
+            "w": 3,
+            "h": 3,
+            "door": "S",
+            "spaces": 1,
+            "seed": 0
+          },
+          "cell": {
+            "x": 9,
+            "y": 6
+          },
+          "note": "Shed against the north fence, its door to the yard; cover for whoever holds the yard."
         }
       ],
+      "polygons": [],
       "runs": [
         {
           "id": "lot-fence",

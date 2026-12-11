@@ -168,6 +168,8 @@ test('the depot fenced lot (#1697 proof region): openings are the only way into 
   assert.equal(JSON.stringify(doc, null, 2) + '\n', raw.replace(/\r\n/g, '\n'), 'the fixture is in its saved form');
   const { result, warnings } = compileAuthoredReference(doc);
   assert.deepEqual(warnings, []);
+  // The shed is a building whose door is a gate, so it opens in Walk mode and in a match (#1800).
+  assert.ok(result.elements.find(e => e.label === 'storage-shed').template.parts.some(p => p.part === 'gate'), 'the shed has a door');
   const cs = doc.brief.cellSize;
   const blockers = result.elements.flatMap(e => elementShapes(e));
   const reach = validatePortalReach({ ...result.brief, blockers }, { search: 'thorough' });

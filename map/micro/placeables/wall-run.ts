@@ -30,6 +30,7 @@ export const WALL_RUN = Object.freeze<Placeable<WallRunParams>>({
   id: 'wall-run',
   version: 'wall-run-1',
   summary: 'A plain straight wall along one edge of a strip of cells.',
+  picker: false, // line-defined or strategy-internal: hidden until #1753 retires it (20.8)
   params: [
     { name: 'length', summary: 'Cells along the run.', kind: 'int', min: 1, max: LIMITS.run },
     { name: 'turned', summary: 'Vertical rather than horizontal.', kind: 'boolean' },

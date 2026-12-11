@@ -12,6 +12,7 @@ export interface ParkHedgePocketParams {
 
 export const PARK_HEDGE_POCKET = Object.freeze<Placeable<ParkHedgePocketParams>>({
   id: 'park-hedge-pocket', version: 'park-hedge-pocket-1', summary: 'A hedge pocket with an east opening.',
+  picker: false, // line-defined or strategy-internal: hidden until #1753 retires it (20.8)
   params: [],
   examples: [{}],
   build({ appearance }, cellSize) {

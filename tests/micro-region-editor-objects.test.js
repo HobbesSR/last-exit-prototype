@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLACEABLES, buildPlaceable } from '../map/micro/placeables/index.ts';
-import { filterPlaceableCatalog, placeableCatalog, rotateRegionElement } from '../public/region-editor-objects.js';
+import { filterPlaceableCatalog, pickableIds, placeableCatalog, rotateRegionElement } from '../public/region-editor-objects.js';
 
 test('rotation treats gates as center-anchored and reserves as top-left boxes', () => {
   const element = {
@@ -94,22 +94,24 @@ test('rotation turns outline paths with their colliders and keeps along-path dis
   assert.deepEqual(outline.gaps, [{ at: 40, span: 20 }]);
 });
 
-test('placeable catalog assigns family, tags, and size tier for every registered placeable', () => {
+test('placeable catalog assigns family, tags, and size tier for every pickable placeable', () => {
   const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
-  assert.deepEqual(catalog.map(entry => entry.id), Object.keys(PLACEABLES).sort());
+  // Line-defined and strategy-internal placeables are hidden until #1753 retires them (20.8, #1800).
+  const hidden = ['checkpoint-barrier', 'park-hedge-block', 'park-hedge-pocket', 'plant-pipe-run', 'ruin-room-span', 'wall-run'];
+  assert.deepEqual(Object.keys(PLACEABLES).filter(id => PLACEABLES[id].picker === false).sort(), hidden);
+  assert.deepEqual(catalog.map(entry => entry.id), pickableIds(PLACEABLES));
+  assert.deepEqual(pickableIds(PLACEABLES), Object.keys(PLACEABLES).filter(id => !hidden.includes(id)).sort());
   for (const entry of catalog) {
     assert.ok(entry.family.length > 0, `${entry.id} has a family`);
     assert.ok(entry.tags.length > 0, `${entry.id} has tags`);
     assert.ok(entry.width > 0 && entry.height > 0, `${entry.id} has positive footprint`);
     assert.ok(['small', 'medium', 'large'].includes(entry.sizeCategory), `${entry.id} has a valid size tier`);
   }
-  assert.deepEqual(
-    filterPlaceableCatalog(catalog, { family: 'Park', size: 'large' }).map(entry => entry.id),
-    ['park-hedge-pocket'],
-  );
+  assert.deepEqual(filterPlaceableCatalog(catalog, { family: 'Park' }).map(entry => entry.id), ['park-tree']);
   assert.deepEqual(
     filterPlaceableCatalog(catalog, { tag: 'doors', size: 'medium' }).map(entry => entry.id),
     ['house'],
   );
-  assert.ok(filterPlaceableCatalog(catalog, { search: 'checkpoint' }).some(entry => entry.id === 'checkpoint-barrier'));
+  assert.deepEqual(filterPlaceableCatalog(catalog, { search: 'checkpoint' }), [], 'a hidden placeable is not found by search');
+  assert.ok(filterPlaceableCatalog(catalog, { search: 'slab' }).some(entry => entry.id === 'fallen-slab'));
 });

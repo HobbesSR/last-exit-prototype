@@ -16,6 +16,7 @@ const SIDES = ['north', 'east', 'south', 'west'] as const;
 export const RUIN_ROOM_SPAN = Object.freeze<Placeable<RuinRoomSpanParams>>({
   id: 'ruin-room-span', version: 'ruin-room-span-1',
   summary: 'One surviving wall cell of a roofless room.',
+  picker: false, // line-defined or strategy-internal: hidden until #1753 retires it (20.8)
   params: [{ name: 'side', summary: 'Room side carrying the wall.', kind: 'enum', values: ['north', 'east', 'south', 'west'] }],
   examples: [{ side: 'north' }, { side: 'east' }, { side: 'south' }, { side: 'west' }],
   rotate: p => ({ ...p, side: SIDES[(SIDES.indexOf(p.side) + 1) % SIDES.length]! }),

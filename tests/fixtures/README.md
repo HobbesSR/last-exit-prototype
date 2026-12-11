@@ -486,8 +486,9 @@ It is a `depot` brief (`24 × 18`, `cellSize: 40`, `bodyProfile: "cell"`) whose 
 - a closed `ruin-wall` fence run. It has a `gate` gap on the south side, a `broken` breach on the
   east side, a `broken` stretch of surface damage on the north side and a `post` at its start, with
   `oxidizedMetal`, `weathered` and `depot` appearance names;
-- a `container` polygon shed with `dustyStucco` appearance (its `doorway` piece went with polygon
-  pieces in #1733's migration to `authored-region-2`; #1737 makes it a building with a door);
+- a shed, `storage-shed`: a 3 × 3 `house` placeable inside the north fence, with its door to the
+  yard on the south. It was a `container` polygon whose `doorway` piece drew an opening that didn't
+  open, and #1800 made it a building with a door (20.8);
 - one `supply` loot site in the yard.
 
 `tests/micro-authored-run.test.js` checks the following:
