@@ -11,8 +11,10 @@ import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
 import { filterPlaceableCatalog, lootFootprint, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
+import { PLACEMENT_RULES, loadPreventedRules, placementIssues, placementRefusal, savePreventedRules } from './region-editor-placement.js';
 import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
 import { bounds, outline, rect, transform } from '/shared/shape.ts';
+import { convexPieces } from '/shared/shape-construction.ts';
 import { contains } from '/shared/shape-queries.ts';
 
 function pointInPolygon(point, vertices) {
@@ -58,6 +60,33 @@ const NAME_LISTS = {
   wear: WEAR_NAMES,
   theme: THEME_NAMES,
 };
+
+/** Refused placements and objects that break a placement rule (#1734). */
+const REFUSED_COLOR = '#ff6b6b';
+
+/** A short wrapped note on a dark plate, placed beside the pointer and kept on the canvas. */
+function drawCursorNote(ctx, at, text) {
+  ctx.save();
+  ctx.font = '12px sans-serif';
+  // The canvas is drawn in CSS pixels under the device-pixel scale.
+  const { a: sx, d: sy } = ctx.getTransform(), viewWidth = ctx.canvas.width / sx, viewHeight = ctx.canvas.height / sy;
+  const lines = [];
+  for (const word of text.split(' ')) {
+    const last = lines[lines.length - 1];
+    if (last && ctx.measureText(`${last} ${word}`).width <= 260) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  const width = Math.max(...lines.map(line => ctx.measureText(line).width)) + 12, height = lines.length * 15 + 8;
+  const x = Math.max(4, Math.min(at.x + 14, viewWidth - width - 4)), y = Math.max(4, Math.min(at.y + 14, viewHeight - height - 4));
+  ctx.fillStyle = '#1b0d0ee6';
+  ctx.strokeStyle = REFUSED_COLOR;
+  ctx.fillRect(x, y, width, height);
+  ctx.strokeRect(x, y, width, height);
+  ctx.fillStyle = '#ffd9d9';
+  ctx.textBaseline = 'top';
+  lines.forEach((line, i) => ctx.fillText(line, x + 6, y + 5 + i * 15));
+  ctx.restore();
+}
 
 function ensureNameLists() {
   for (const [kind, names] of Object.entries(NAME_LISTS)) {
@@ -247,6 +276,15 @@ export function createAuthorController(host) {
   let hoverWorld = null, hoverAlt = false;
   let dragAction = null;
   const undo = [], redo = [];
+  /** Placement rules are editor preferences, kept in the browser rather than the reference (#1734). */
+  const prevented = loadPreventedRules(globalThis.localStorage);
+  /** Each object's rule issues, derived from the shown fill's geometry after every compile. */
+  let placementFlags = new Map();
+  /** The shown fill's objects as of the last compile, for the hover preview. */
+  let shownObjects = [];
+  /** Why the last placement was refused, drawn at the pointer until it moves on. */
+  let refusal = null;
+  let pointerWorld = null;
 
   const kindOptions = () => AUTHORED_OBSTACLE_KINDS.map(kind => new Option(kind, kind));
   $('author-poly-kind').replaceChildren(...kindOptions());
@@ -259,9 +297,8 @@ export function createAuthorController(host) {
   /** The fill being edited: everything placed, as against the brief a builder receives. */
   const fill = () => reference?.fills[fillIndex];
 
-  function entries() {
-    if (!reference) return [];
-    const f = fill();
+  function entries(f = fill()) {
+    if (!reference || !f) return [];
     return [
       ...(f.elements ?? []).map(item => ({ id: item.id, kind: 'generated', item, position: item.element, title: item.element.label, list: f.elements })),
       ...(f.loot ?? []).map((item, i) => ({ id: i + 1, kind: 'loot', item, position: item, title: `Loot \u00b7 ${item.kind ?? item.table}`, list: f.loot })),
@@ -332,15 +369,18 @@ export function createAuthorController(host) {
     try {
       mutate();
       assertSaveable();
+      assertPlacement(before);
       compiled = compileAuthoredReference(reference, fill().name);
       state = host.prepareCompiled(compiled);
     } catch (error) {
       ({ reference, fillIndex, selectedIds } = before);
       syncInspector();
-      host.setStatus(`Edit refused. ${error.message}`);
+      showRefusal(error);
+      host.setStatus(`${error instanceof PlacementRefused ? 'Placement' : 'Edit'} refused. ${error.message}`);
       host.draw();
       return false;
     }
+    refusal = null;
     remember(before);
     compileAndRender(message, compiled, state);
     return true;
@@ -376,6 +416,51 @@ export function createAuthorController(host) {
     }
     const size = reference.brief.cellSize;
     return [rect(entry.position.x - size / 4, entry.position.y - size / 4, size / 2, size / 2)];
+  }
+
+  const entryName = entry => typeof entry.id === 'string' ? entry.id
+    : entry.kind === 'loot' ? `loot ${entry.id}` : `${entry.item.kind} site ${-entry.id}`;
+
+  /**
+   * A fill's objects as the placement rules read them: convex world shapes, so a concave polygon is
+   * its pieces. `outline` is what a flag draws: the polygon as authored, the rest as their shapes.
+   */
+  function placementObjects(f = fill()) {
+    return entries(f).map(entry => {
+      const polygon = entry.kind === 'polygon', shapes = polygon ? convexPieces([entry.item.points]) : selectionShapes(entry);
+      return { id: entry.id, name: entryName(entry), shapes, outline: polygon ? [{ kind: 'polygon', x: 0, y: 0, points: entry.item.points }] : shapes };
+    });
+  }
+
+  const placementContext = (f = fill()) => ({ cells: reference.brief.cells, cellSize: reference.brief.cellSize, relinquished: f?.relinquished ?? [] });
+
+  /** Why a click with the Placeable or Loot tool would be refused where the pointer is, if it would. */
+  function previewRefusal() {
+    if (!hoverWorld || !PLACEMENT_RULES.some(({ key }) => prevented[key])) return null;
+    const cellSize = host.getCellSize();
+    const candidate = tool === 'placeable'
+      ? { kind: 'placeable', item: { placeableId: toolPlaceableId, params: toolParams, cell: { x: Math.floor(hoverWorld.x / cellSize), y: Math.floor(hoverWorld.y / cellSize) } } }
+      : tool === 'loot' ? { kind: 'loot', item: lootSite(hoverWorld, hoverAlt) } : null;
+    if (!candidate) return null;
+    const object = { id: '\u0000candidate', name: tool === 'loot' ? 'This loot' : `This ${toolPlaceableId}`, shapes: selectionShapes(candidate) };
+    const issues = placementIssues([...shownObjects, object], placementContext(), new Set([object.id])).get(object.id);
+    return issues?.find(issue => prevented[issue.rule])?.text ?? null;
+  }
+
+  /** A placement a prevented rule refuses, shown at the pointer and in the status line. */
+  class PlacementRefused extends Error {}
+
+  /** Refuse the edit if what it placed or moved breaks a prevented rule. Other fills and fill switches are not placements. */
+  function assertPlacement(before) {
+    if (!PLACEMENT_RULES.some(({ key }) => prevented[key])) return;
+    const was = before.reference.fills[before.fillIndex];
+    if (before.fillIndex !== fillIndex || before.reference.fills.length !== reference.fills.length || was.name !== fill().name) return;
+    const refused = placementRefusal(placementObjects(was), placementObjects(), placementContext(), prevented);
+    if (refused) throw new PlacementRefused(refused.text);
+  }
+
+  function showRefusal(error) {
+    refusal = error instanceof PlacementRefused && pointerWorld ? { world: pointerWorld, text: error.message } : null;
   }
 
   /** A run's footprint along its whole path, gaps included, so it can be picked, boxed and thumbnailed. */
@@ -571,6 +656,7 @@ export function createAuthorController(host) {
     }
     $('author-brief-tools').hidden = mode !== 'brief';
     $('author-fill-tools').hidden = mode !== 'fill';
+    $('author-placement-rules').hidden = !reference || mode !== 'fill';
     $('author-hint').textContent = reference ? toolHints[tool] : '';
     $('author-placeable-controls').hidden = tool !== 'placeable';
     $('author-poly-controls').hidden = tool !== 'polygon';
@@ -839,7 +925,10 @@ export function createAuthorController(host) {
 
   function compileAndRender(statusText = 'Region updated.', precompiled, prebuiltState) {
     const compiled = precompiled ?? compileAuthoredReference(reference, fill().name);
-    warnings = compiled.warnings;
+    // Flags come from the geometry alone, so they show again whenever a document is opened (#1734).
+    shownObjects = placementObjects();
+    placementFlags = placementIssues(shownObjects, placementContext());
+    warnings = [...compiled.warnings, ...[...placementFlags.values()].flat().map(issue => `Placement: ${issue.text}`)];
     const { type, seed, cells, portals } = reference.brief;
     $('author-brief-summary').textContent = `${type} \u00b7 seed ${seed} \u00b7 ${cells.length} cells`;
     const generalSummary = $('author-general-summary');
@@ -860,7 +949,7 @@ export function createAuthorController(host) {
     }
     syncFillUI();
     syncInspector();
-    host.applyCompiled(compiled, statusText, prebuiltState);
+    host.applyCompiled({ ...compiled, warnings }, statusText, prebuiltState);
   }
 
   /** The picker, name and note of the active fill. A field being typed in is left alone. */
@@ -914,6 +1003,7 @@ export function createAuthorController(host) {
     if (tool === nextTool || dragAction || boundaryPointer !== null) return;
     if (tool === 'polygon') draftPolygon = [];
     if (tool === 'run') draftRun = [];
+    refusal = null;
     tool = nextTool;
     mode = modeOf(tool, mode);
     if (tool !== 'hand') lastTool[mode] = tool;
@@ -1021,11 +1111,14 @@ export function createAuthorController(host) {
       return false;
     }
     const id = nextId('poly');
-    edit(() => {
-      fill().polygons.push({ id, kind: $('author-poly-kind').value, points: draftPolygon });
-      draftPolygon = [];
+    // A refused polygon keeps its draft, so the author can move a vertex and finish again.
+    if (edit(() => {
+      fill().polygons.push({ id, kind: $('author-poly-kind').value, points: [...draftPolygon] });
       selectedIds = [id];
-    }, 'Added polygon.');
+    }, 'Added polygon.')) {
+      draftPolygon = [];
+      host.draw();
+    }
     return true;
   }
 
@@ -1053,11 +1146,13 @@ export function createAuthorController(host) {
       host.setStatus(errors.join(' '));
       return false;
     }
-    edit(() => {
+    if (edit(() => {
       (fill().runs ??= []).push(run);
-      draftRun = [];
       selectedIds = [id];
-    }, 'Added run.');
+    }, 'Added run.')) {
+      draftRun = [];
+      host.draw();
+    }
     return true;
   }
 
@@ -1457,6 +1552,21 @@ export function createAuthorController(host) {
     if (!table.trim()) syncInspector();
     else if (sel.item.table !== table) edit(() => { sel.item.table = table; });
   });
+  $('author-placement-rules').append(...PLACEMENT_RULES.map(({ key, label }) => {
+    const row = document.createElement('label'), box = document.createElement('input');
+    row.className = 'check';
+    box.type = 'checkbox';
+    box.id = `author-prevent-${key}`;
+    box.checked = prevented[key];
+    box.addEventListener('change', () => {
+      prevented[key] = box.checked;
+      savePreventedRules(globalThis.localStorage, prevented);
+      host.setStatus(`${label.replace('Prevent', box.checked ? 'Preventing' : 'Allowing')}.`);
+      host.draw();
+    });
+    row.append(box, ` ${label}`);
+    return row;
+  }));
   $('author-delete-selected').addEventListener('click', deleteSelected);
   $('author-group-selected').addEventListener('click', groupSelected);
   $('author-ungroup-selected').addEventListener('click', ungroupSelected);
@@ -1473,7 +1583,7 @@ export function createAuthorController(host) {
     standInState: () => ({ selected: new Set(selectedIds), hidden: !!dragAction && !dragAction.marquee }),
     /** Record exactly the document that was written, so a save taken mid-drag leaves the drag unsaved. */
     markSaved(saved = reference) { savedReference = JSON.stringify(saved); },
-    debugState: () => reference ? { reference, fill: structuredClone(fill()), fillName: fill().name, mode, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length, draftRunCount: draftRun.length } : null,
+    debugState: () => reference ? { reference, fill: structuredClone(fill()), fillName: fill().name, mode, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length, draftRunCount: draftRun.length, preventedRules: { ...prevented }, placementIssues: Object.fromEntries(placementFlags) } : null,
     /**
      * The committed document. While objects are dragged, `reference` holds unchecked preview geometry,
      * so a save then writes the snapshot from before the drag, which was validated (review 1473).
@@ -1519,6 +1629,8 @@ export function createAuthorController(host) {
     onPointerDown(event, point, world) {
       if (!reference || tool === 'hand') return false;
       if (dragAction || boundaryPointer !== null) return true;
+      pointerWorld = world;
+      refusal = null;
       if (boundaryTools.has(tool)) {
         if (boundary.pointerDown(event, world)) {
           boundaryPointer = event.pointerId;
@@ -1602,6 +1714,11 @@ export function createAuthorController(host) {
       hoverWorld = world;
       hoverAlt = event.altKey;
       const cellSize = host.getCellSize(), snap = $('author-poly-snap').value;
+      pointerWorld = world;
+      // A refusal stays beside the pointer until it moves a cell away.
+      const hadRefusal = !!refusal;
+      if (refusal && Math.hypot(world.x - refusal.world.x, world.y - refusal.world.y) > cellSize) refusal = null;
+      if (hadRefusal && !refusal && !dragAction) host.draw();
       if (dragAction?.pointerId === event.pointerId) {
         const { marquee, items, vertex, startWorld } = dragAction;
         if (marquee) {
@@ -1629,6 +1746,7 @@ export function createAuthorController(host) {
         return;
       }
       if (dragAction?.pointerId !== event.pointerId) return;
+      if (world) pointerWorld = world;
       const { before, items, marquee, startWorld, endWorld, shift, startScreen } = dragAction;
       dragAction = null;
       if (marquee) {
@@ -1657,13 +1775,16 @@ export function createAuthorController(host) {
       }
       try {
         assertSaveable();
+        assertPlacement(before);
       } catch (error) {
         ({ reference, fillIndex, selectedIds } = before);
         syncInspector();
-        host.setStatus(`Edit refused. ${error.message}`);
+        showRefusal(error);
+        host.setStatus(`${error instanceof PlacementRefused ? 'Placement' : 'Edit'} refused. ${error.message}`);
         host.draw();
         return;
       }
+      refusal = null;
       remember(before);
       compileAndRender(items.length === 1 ? `Moved ${items[0].entry.title}.` : `Moved ${items.length} objects.`);
     },
@@ -1740,20 +1861,21 @@ export function createAuthorController(host) {
       const cellSize = host.getCellSize();
 
       boundary.render(ctx, { dimRelinquished: mode === 'brief' });
+      const blocked = tool === 'placeable' || tool === 'loot' ? previewRefusal() : null;
       const movingLoot = new Set(dragAction?.items?.filter(({ entry }) => entry.kind === 'loot').map(({ entry }) => entry.id));
       for (const [i, site] of (fill().loot ?? []).entries()) {
         drawLoot(site, selectedIds.includes(i + 1), movingLoot.has(i + 1) ? 0.85 : 1);
       }
       if (tool === 'loot' && hoverWorld) {
-        drawLoot(lootSite(hoverWorld, hoverAlt), false, 0.5);
+        drawLoot(lootSite(hoverWorld, hoverAlt), false, 0.5, blocked);
       }
 
-      function drawLoot(site, selected, alpha) {
+      function drawLoot(site, selected, alpha, refused = false) {
         ctx.save();
         ctx.globalAlpha = alpha;
         drawWorldShape(ctx, lootFootprint(site), host.project);
-        ctx.fillStyle = lootColor(site.kind) + '55';
-        ctx.strokeStyle = selected ? '#fff3bb' : lootColor(site.kind);
+        ctx.fillStyle = (refused ? REFUSED_COLOR : lootColor(site.kind)) + '55';
+        ctx.strokeStyle = refused ? REFUSED_COLOR : selected ? '#fff3bb' : lootColor(site.kind);
         ctx.lineWidth = selected ? 2.5 : 1.5;
         ctx.fill();
         ctx.stroke();
@@ -1814,6 +1936,34 @@ export function createAuthorController(host) {
             ctx.strokeRect(p.x - 4, p.y - 4, 8, 8);
           }
         }
+      }
+
+      // Objects that break a placement rule, allowed or not, stay flagged until the geometry changes.
+      const flagged = [];
+      if (!dragAction || dragAction.marquee) {
+        const byId = new Map(shownObjects.map(object => [object.id, object]));
+        ctx.save();
+        ctx.strokeStyle = REFUSED_COLOR;
+        ctx.fillStyle = REFUSED_COLOR;
+        ctx.lineWidth = 2;
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'left';
+        for (const [id, issues] of placementFlags) {
+          const shapes = byId.get(id)?.outline;
+          if (!shapes?.length) continue;
+          const rules = issues.map(issue => issue.rule);
+          flagged.push({ id, rules });
+          ctx.setLineDash([3, 3]);
+          for (const shape of shapes) {
+            drawWorldShape(ctx, shape, host.project);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+          const box = shapes.map(bounds).reduce((a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) }));
+          const at = host.project(box);
+          ctx.fillText(`\u26a0 ${rules.map(rule => PLACEMENT_RULES.find(each => each.key === rule).short).join(' \u00b7 ')}`, at.x, at.y - 4);
+        }
+        ctx.restore();
       }
 
       // Selected placeable body and clear-demand boxes.
@@ -1893,14 +2043,14 @@ export function createAuthorController(host) {
               for (const part of el.template.parts) {
                 if (part.part === 'obstacle') {
                   drawWorldShape(ctx, transform(part.shape, cell.x * cellSize + el.x, cell.y * cellSize + el.y), host.project);
-                  ctx.fillStyle = '#b8ec76';
+                  ctx.fillStyle = blocked ? REFUSED_COLOR : '#b8ec76';
                   ctx.fill();
                 }
               }
             }
             demandShapes(placed.demand, cell.x, cell.y, cellSize).forEach((shape, idx) => {
               drawWorldShape(ctx, shape, host.project);
-              ctx.strokeStyle = idx === 0 ? '#b8ec76' : '#72d8d2';
+              ctx.strokeStyle = blocked ? REFUSED_COLOR : idx === 0 ? '#b8ec76' : '#72d8d2';
               ctx.lineWidth = 1.5;
               if (idx > 0) ctx.setLineDash([4, 4]);
               ctx.stroke();
@@ -1971,7 +2121,10 @@ export function createAuthorController(host) {
         });
         ctx.restore();
       }
-      return { draftPoints: tool === 'polygon' ? draftPolygon.length : 0 };
+      // Why a placement is or was refused, beside the pointer.
+      const note = blocked && hoverWorld ? { world: hoverWorld, text: blocked } : refusal;
+      if (note) drawCursorNote(ctx, host.project(note.world), note.text);
+      return { draftPoints: tool === 'polygon' ? draftPolygon.length : 0, placementFlags: flagged, placementNote: note?.text ?? null };
     },
   };
 }
