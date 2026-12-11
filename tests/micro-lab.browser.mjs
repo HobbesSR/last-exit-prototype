@@ -990,20 +990,25 @@ try {
   page.removeAllListeners('download');
   // The failing portal stays red under the editor's run overlay, and selecting it to fix it keeps the red (review 1545).
   const middle = blocked.axis === 'h' ? { x: bx + along / 2, y: by } : { x: bx, y: by + along / 2 };
-  const pixelAt = point => page.evaluate(({ x, y }) => {
+  // Sample across the stroke's width: an object's 1 px outline may lie on the portal's centre line.
+  const pixelAt = point => page.evaluate(({ x, y, across }) => {
     const { view } = window.microLabDebug(), canvas = document.getElementById('preview');
     const px = Math.round((view.offset.x + x * view.scale) * canvas.width / view.width), py = Math.round((view.offset.y + y * view.scale) * canvas.height / view.height);
-    return [...canvas.getContext('2d').getImageData(px, py, 1, 1).data];
-  }, point);
-  const isRed = ([r, g, b]) => r > 200 && g < 130 && b < 130;
-  assert.ok(isRed(await pixelAt(middle)), `the failing portal draws red: ${await pixelAt(middle)}`);
+    const context = canvas.getContext('2d');
+    return [-2, -1, 1, 2].map(d => [...context.getImageData(px + (across === 'x' ? d : 0), py + (across === 'y' ? d : 0), 1, 1).data]);
+  }, { ...point, across: blocked.axis === 'v' ? 'x' : 'y' });
+  const isRed = samples => samples.filter(([r, g, b]) => r > 200 && g < 130 && b < 130).length >= 2;
+  assert.ok(isRed(await pixelAt(middle)), `the failing portal draws red: ${JSON.stringify(await pixelAt(middle))}`);
   await page.locator('#preview').focus();
   await page.keyboard.press('KeyO');
   await clickWorld(middle.x, middle.y);
   assert.match(await page.locator('#status').textContent(), /Selected run/);
-  assert.ok(isRed(await pixelAt(middle)), `a selected failing portal stays red: ${await pixelAt(middle)}`);
+  assert.ok(isRed(await pixelAt(middle)), `a selected failing portal stays red: ${JSON.stringify(await pixelAt(middle))}`);
   // The banner stays one line; its control opens the full list in Region checks.
   assert.ok((await page.locator('#portal-warning').boundingBox()).height < 40, 'the warning is one line');
+  // The centred desktop banner sizes to its content, not to the space right of its anchor (review 1548).
+  const desktopSummary = await page.locator('#portal-warning-summary').evaluate(span => ({ width: span.clientWidth, needed: span.scrollWidth }));
+  assert.ok(desktopSummary.width >= Math.min(desktopSummary.needed, 200), `the desktop summary has room: ${JSON.stringify(desktopSummary)}`);
   // On a narrow canvas the summary and its control take a second row and stay readable and inside (review 1546).
   for (const width of [375, 320]) {
     await page.setViewportSize({ width, height: 844 });

@@ -513,6 +513,8 @@ body.region-editor-page {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 6px;
+  /* Its own content width, capped: with left: 50% an auto width shrinks to the half right of the anchor (review 1548). */
+  width: max-content;
   max-width: min(640px, calc(100% - 24px));
   transform: translateX(-50%);
   padding: 4px 6px 4px 12px;
@@ -543,6 +545,7 @@ body.region-editor-page {
     left: 8px;
     right: 8px;
     grid-template-columns: minmax(0, 1fr) auto;
+    width: auto;
     max-width: none;
     transform: none;
   }
