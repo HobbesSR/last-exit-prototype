@@ -4,7 +4,7 @@ import type { ElementTemplate } from '../../shared/map/element.ts';
 import type { Cell, RegionResult } from '../kernel/contract.ts';
 
 // The brief and the engine-neutral result are the kernel's; this layer adds the game's geometry.
-export type { BuiltMap, Cell, CoreElementKind, CoreElementSite, Hint, HintStated, LootSite, Portal, PortalPair, RegionBrief, RegionTypeId, ZoneContext } from '../kernel/contract.ts';
+export type { BuiltMap, Cell, CoreElementKind, CoreElementSite, Hint, HintStrength, LootSite, Portal, PortalPair, RegionBrief, RegionTypeId, ZoneContext } from '../kernel/contract.ts';
 
 export interface RegionElement {
   label: string;

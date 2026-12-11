@@ -157,24 +157,35 @@ test("a hand-placed brief has global cells, its class rule's parameters, and the
   assert.deepEqual(list.map(contractErrors), [[], []]);
 });
 
-test("hinted perimeter stretches reach both briefs as maximal runs, apart from the portal", () => {
+test("derived perimeter hints reach both briefs as strong or weak runs, apart from the portal (#1752)", () => {
   const { list } = hand({ "1,1": "hut-hinted" });
   const hut = list.find((b) => b.id === "hut@11,6")!, open = list.find((b) => b.id === "open@6,6")!;
-  // An internal tile segment states the same for both sides (51.4), so the hint is mutual.
-  const stated = { inside: "not-passable-hint", across: "not-passable-hint" };
-  const runs = [{ axis: "v", x: 11, y: 6, length: 2, stated }, { axis: "v", x: 11, y: 10, length: 2, stated }];
-  assert.deepEqual(hut.hints, runs);
-  assert.deepEqual(open.hints, runs);
+  // An internal tile segment states the same for both sides (51.4), so the hint is strong.
+  const strong = [{ axis: "v", x: 11, y: 6, length: 2, strength: "strong" }, { axis: "v", x: 11, y: 10, length: 2, strength: "strong" }];
+  assert.deepEqual(hut.hints?.filter((h) => h.strength === "strong"), strong);
+  assert.deepEqual(open.hints?.filter((h) => h.strength === "strong"), strong);
+  // Every non-portal segment on the map's outside becomes a weak hint when unstated.
+  assert.deepEqual(hut.hints?.filter((h) => h.strength === "weak"), [
+    { axis: "h", x: 11, y: 6, length: 1, strength: "weak" },
+    { axis: "h", x: 11, y: 12, length: 1, strength: "weak" },
+    { axis: "v", x: 12, y: 6, length: 6, strength: "weak" },
+  ]);
   assert.deepEqual(hut.portals.map(({ id: _, ...run }) => run), [{ axis: "v", x: 11, y: 8, length: 2 }]);
   assert.deepEqual(list.map(contractErrors), [[], []]);
-  // Unhinted libraries leave the field off, so their briefs keep their shape.
-  assert.equal(hand({ "1,1": "hut-west" }).list.every((b) => b.hints === undefined), true);
+  // Even without authored hints, every non-portal perimeter segment is a weak hint.
+  const west = hand({ "1,1": "hut-west" }).list.find((b) => b.id === "hut@11,6")!;
+  assert.equal(west.hints?.every((h) => h.strength === "weak"), true);
+  assert.ok((west.hints?.length ?? 0) > 0);
 });
 
-test("a hint facing no region, here an unplaced slot, is one run, and is not a portal", () => {
+test("a tile hint facing no region, here an unplaced slot, is a strong hint and not a portal", () => {
   const { list } = hand({ "1,1": "hut-edge" });
   const hut = list.find((b) => b.type === "hut")!;
-  assert.deepEqual(hut.hints, [{ axis: "v", x: 6, y: 6, length: 6, stated: { inside: "not-passable-hint", across: null } }]);
+  assert.deepEqual(hut.hints, [
+    { axis: "h", x: 6, y: 6, length: 1, strength: "weak" },
+    { axis: "h", x: 6, y: 12, length: 1, strength: "weak" },
+    { axis: "v", x: 6, y: 6, length: 6, strength: "strong" },
+  ]);
   // The only portal is the hut's unstated far face, which reads as `any` against the field; the hint is none.
   assert.deepEqual(hut.portals.map(({ id: _, ...run }) => run), [{ axis: "v", x: 7, y: 6, length: 6 }]);
 });
@@ -198,8 +209,10 @@ test("a hint is split where a concave region passes to the other side of its lin
   const list = briefs(layout, resolution(layout, library), derive(layout, library), chainZones(params), library, 3);
   assert.equal(list.length, 1);
   // Across each run is an absent slot, which no cell of the map fills.
-  const stated = { inside: "not-passable-hint", across: null };
-  assert.deepEqual(list[0]!.hints, [{ axis: "v", x: 36, y: 30, length: 6, stated }, { axis: "v", x: 36, y: 36, length: 6, stated }]);
+  assert.deepEqual(list[0]!.hints?.filter((h) => h.strength === "strong"), [
+    { axis: "v", x: 36, y: 30, length: 6, strength: "strong" },
+    { axis: "v", x: 36, y: 36, length: 6, strength: "strong" },
+  ]);
   assert.deepEqual(contractErrors(list[0]!), []);
 });
 
@@ -212,11 +225,13 @@ test("a hint under a passable side is a portal, not a hint", () => {
   const [first] = briefs(layout, resolution(layout, library), derive(layout, library), chainZones(PLAYGROUND), library, 3);
   assert.deepEqual(first!.portals.map(({ id: _, ...run }) => run), [{ axis: "v", x: 11, y: 8, length: 1 }]);
   // The hint under the passable segment is one run with the hinted ones below it; the portal is none of them.
-  const stated = { inside: "not-passable-hint", across: "not-passable-hint" };
-  assert.deepEqual(first!.hints, [{ axis: "v", x: 11, y: 6, length: 2, stated }, { axis: "v", x: 11, y: 9, length: 3, stated }]);
+  assert.deepEqual(first!.hints?.filter((h) => h.strength === "strong"), [
+    { axis: "v", x: 11, y: 6, length: 2, strength: "strong" },
+    { axis: "v", x: 11, y: 9, length: 3, strength: "strong" },
+  ]);
 });
 
-test("a hint carries what each side stated, and is split where that changes (#406)", () => {
+test("a hint carries derived strength and splits where strength changes (#1752)", () => {
   // The field west of the hut hints the top half of their shared edge and states `any` on the rest.
   const library: ChainLibrary = { ...HAND, tiles: [...HAND.tiles, { id: "field-east", defaultCellClass: "open", orientations: [0],
     segments: { ...hinted("v:6,0", "v:6,1", "v:6,2"), ...Object.fromEntries([3, 4, 5].map((y) => [`v:6,${y}`, { passability: "any" as const }])) } }] };
@@ -224,16 +239,27 @@ test("a hint carries what each side stated, and is split where that changes (#40
   const layout: Layout = { seed: "hand", params: PLAYGROUND, library: "hand", slots, setPieces: [] };
   const list = briefs(layout, resolution(layout, library), derive(layout, library), chainZones(PLAYGROUND), library, 3);
   const hut = list.find((b) => b.type === "hut")!, field = list.find((b) => b.id === "open@6,6")!;
-  assert.deepEqual(hut.hints, [
-    { axis: "v", x: 12, y: 6, length: 3, stated: { inside: "not-passable-hint", across: "not-passable-hint" } },
-    { axis: "v", x: 12, y: 9, length: 3, stated: { inside: "not-passable-hint", across: "any" } },
-  ]);
-  // The field's brief names the same stretches from its own side.
-  assert.deepEqual(field.hints, [
-    { axis: "v", x: 12, y: 6, length: 3, stated: { inside: "not-passable-hint", across: "not-passable-hint" } },
-    { axis: "v", x: 12, y: 9, length: 3, stated: { inside: "any", across: "not-passable-hint" } },
-  ]);
+  const seam = (hints: typeof hut.hints) => hints?.filter((h) => h.axis === "v" && h.x === 12 && h.y >= 6 && h.y < 12);
+  const expected = [
+    { axis: "v", x: 12, y: 6, length: 3, strength: "strong" },
+    { axis: "v", x: 12, y: 9, length: 3, strength: "weak" },
+  ];
+  assert.deepEqual(seam(hut.hints), expected);
+  assert.deepEqual(seam(field.hints), expected);
   assert.deepEqual(list.map(contractErrors).flat(), []);
+});
+
+test("a short emergent crossing demoted by #893 becomes a weak hint (#1752)", () => {
+  // One-cell hut notch on the east edge of slot (1,1): emergent `any`+`any` length 1 (< MIN_PORTAL_LENGTH).
+  const cells = Array.from({ length: 6 }, (_, y) => y === 2 ? ".....h" : "......");
+  const library: ChainLibrary = { ...HAND, tiles: [...HAND.tiles,
+    { id: "hut-notch", defaultCellClass: "open", cells, legend: { h: "hut" }, orientations: [0] }] };
+  const layout: Layout = { seed: "hand", params: PLAYGROUND, library: "hand",
+    slots: [{ col: 1, row: 1, design: "hut-notch", orientation: 0 }, { col: 2, row: 1, design: "field", orientation: 0 }], setPieces: [] };
+  const list = briefs(layout, resolution(layout, library), derive(layout, library), chainZones(PLAYGROUND), library, 3);
+  const hut = list.find((b) => b.type === "hut")!;
+  assert.deepEqual(hut.portals, []);
+  assert.deepEqual(hut.hints?.find((h) => h.axis === "v" && h.x === 12), { axis: "v", x: 12, y: 8, length: 1, strength: "weak" });
 });
 
 test("a region across zones gets one zone context per zone, and a region with no portal lists none", () => {

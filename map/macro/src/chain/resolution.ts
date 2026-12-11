@@ -56,8 +56,11 @@ export const resolution: MacroStages["resolution"] = (layout, library) => {
   for (const [key, sides] of Object.entries(grid.segments) as [SegmentKey, DeclaredSegment][]) {
     const [lower, upper] = segmentCells(grid, key);
     const across = lower !== undefined && upper !== undefined;
-    if (across && !passabilityFits(sides.lower?.passability, sides.upper?.passability))
-      throw new Error(`segment ${key} states ${sides.lower?.passability} against ${sides.upper?.passability}, which placement refuses`);
+    // The map's outside acts like a non-passable side, so outward `passable` is refused too (#1752).
+    const lowerPass = lower === undefined ? "not-passable-hint" : sides.lower?.passability;
+    const upperPass = upper === undefined ? "not-passable-hint" : sides.upper?.passability;
+    if (!passabilityFits(lowerPass, upperPass))
+      throw new Error(`segment ${key} states ${lower === undefined ? "outside" : sides.lower?.passability} against ${upper === undefined ? "outside" : sides.upper?.passability}, which placement refuses`);
     const passable = guaranteesPassability(sides.lower?.passability, sides.upper?.passability,
       across && cells[lower] === cells[upper]);
     segments[key] = {

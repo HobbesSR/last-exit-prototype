@@ -10,8 +10,8 @@ import type { ChainParams } from "../src/chain/types.ts";
 
 const content = (name: string): unknown => JSON.parse(readFileSync(new URL(`../content/${name}.json`, import.meta.url), "utf8"));
 const MODULES = {
-  "common-primitives@7": content("common-primitives@7"), "common-set-pieces@7": content("common-set-pieces@7"),
-  "district-set-pieces@6": content("district-set-pieces@6"),
+  "common-primitives@8": content("common-primitives@8"), "common-set-pieces@8": content("common-set-pieces@8"),
+  "district-set-pieces@7": content("district-set-pieces@7"),
 };
 const OWNERS = { arrival: "start", departure: "end" };
 /** Each size's distribution from 52 and 55, and the original number of placement seeds. */

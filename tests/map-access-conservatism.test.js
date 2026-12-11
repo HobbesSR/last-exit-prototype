@@ -44,9 +44,25 @@ test('region-local hunter checks can reject clear movement through the assembled
     // the feature hints its sides and keeps the one authored crossing, as bundled tiles do (52.1).
     segments: { ...field.segments, ...hintedSides, 'h:1,2': { passability: 'passable' }, 'h:1,3': { passability: 'passable' } },
   });
+  const baseCover = library.tiles.find(tile => tile.id === 'cover-ground');
   const params = chainParams({ mode: 'playground', zoneWidth: 2, zoneHeight: 2 }), slots = [];
-  for (let row = 3; row <= 5; row++) for (let col = 3; col <= 5; col++)
-    slots.push({ col, row, design: col === 4 && row === 4 ? 'centered-rubble-probe' : 'cover-ground', orientation: 0 });
+  for (let row = 3; row <= 5; row++) for (let col = 3; col <= 5; col++) {
+    if (col === 4 && row === 4) {
+      slots.push({ col, row, design: 'centered-rubble-probe', orientation: 0 });
+      continue;
+    }
+    // An isolated 3x3 ring places outer sides against the map perimeter, so clear outward `passable` (#1752).
+    const id = `cover-ground-ring-${col}-${row}`;
+    const segments = structuredClone(baseCover.segments);
+    for (const [k, s] of Object.entries(segments)) {
+      if (s.passability !== 'passable') continue;
+      if ((col === 3 && k.startsWith('v:0,')) || (col === 5 && k.startsWith('v:6,')) ||
+          (row === 3 && k.startsWith('h:0,')) || (row === 5 && k.startsWith('h:6,')))
+        s.passability = 'not-passable-hint';
+    }
+    library.tiles.push({ ...baseCover, id, orientations: [0], segments });
+    slots.push({ col, row, design: id, orientation: 0 });
+  }
   const layout = { seed: 'centered-access-probe', params, library: libraryFingerprint(library), slots, setPieces: [] };
   const resolved = resolution(layout, library), found = regions(resolved, layout.seed);
   const inputs = briefs(layout, resolved, found, chainZones(params), library, 40);

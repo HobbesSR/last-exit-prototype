@@ -123,16 +123,35 @@ test('centered rubble leaves a clear ring that carries hunter movement through a
   for (const key of crossing) assert.equal(stated[key], 'passable', key);
   for (const key of sides) assert.equal(stated[key], 'not-passable-hint', key);
   assert.ok(Object.values(design.segments).every(segment => segment.adjacency === undefined));
+  const isolatedLibrary = structuredClone(CHAIN_LIBRARY);
   for (const orientation of design.orientations) {
     const slots = [];
-    for (let row = 3; row <= 5; row++) for (let col = 3; col <= 5; col++)
-      slots.push([col, row, col === 4 && row === 4 ? design.id : member(court.tiles[(row - 3) * 3 + col - 3].tileSetId),
-        col === 4 && row === 4 ? orientation : 0]);
-    const placed = layout(slots, CHAIN_LIBRARY, params), grid = declaredGrid(placed, CHAIN_LIBRARY);
+    for (let row = 3; row <= 5; row++) for (let col = 3; col <= 5; col++) {
+      if (col === 4 && row === 4) {
+        slots.push([col, row, design.id, orientation]);
+        continue;
+      }
+      // Placing the 3x3 courtyard alone in playground exposes outer cover sides to the perimeter (#1752).
+      const baseId = member(court.tiles[(row - 3) * 3 + col - 3].tileSetId);
+      const borderId = `${baseId}-ring-${col}-${row}`;
+      if (!isolatedLibrary.tiles.some(t => t.id === borderId)) {
+        const baseTile = isolatedLibrary.tiles.find(t => t.id === baseId);
+        const segments = structuredClone(baseTile.segments);
+        for (const [k, s] of Object.entries(segments)) {
+          if (s.passability !== 'passable') continue;
+          if ((col === 3 && k.startsWith('v:0,')) || (col === 5 && k.startsWith('v:6,')) ||
+              (row === 3 && k.startsWith('h:0,')) || (row === 5 && k.startsWith('h:6,')))
+            s.passability = 'not-passable-hint';
+        }
+        isolatedLibrary.tiles.push({ ...baseTile, id: borderId, orientations: [0], segments });
+      }
+      slots.push([col, row, borderId, 0]);
+    }
+    const placed = layout(slots, isolatedLibrary, params), grid = declaredGrid(placed, isolatedLibrary);
     assert.deepEqual(layoutViolations(grid), [], `${orientation} adjacency`);
-    const resolved = resolution(placed, CHAIN_LIBRARY), found = regions(resolved, placed.seed);
+    const resolved = resolution(placed, isolatedLibrary), found = regions(resolved, placed.seed);
     assert.deepEqual(portalViolations(found), [], `${orientation} portal width`);
-    const inputs = briefs(placed, resolved, found, chainZones(params), CHAIN_LIBRARY, 40);
+    const inputs = briefs(placed, resolved, found, chainZones(params), isolatedLibrary, 40);
     const rubble = inputs.find(input => input.type === 'rubble');
     const open = inputs.find(input => input.type === 'open');
     assert.equal(rubble.cells.length, 16, `${orientation} centered rubble ownership`);

@@ -7,214 +7,751 @@
   "passabilityRules": "matched",
   "fitPlacedSetPieces": true,
   "cellClasses": {
-    "open": { "regionType": "open-field" },
-    "hut": { "regionType": "hut" },
-    "arrival": { "regionType": "arrival", "coreElements": { "spawn": "contestantCount" } },
-    "departure": { "regionType": "departure", "coreElements": { "exit": "exitCount", "hunter-spawn": "hunterCount" } },
-    "charging": { "regionType": "charging", "coreElements": { "charger": 1 } }
+    "open": {
+      "regionType": "open-field"
+    },
+    "hut": {
+      "regionType": "hut"
+    },
+    "arrival": {
+      "regionType": "arrival",
+      "coreElements": {
+        "spawn": "contestantCount"
+      }
+    },
+    "departure": {
+      "regionType": "departure",
+      "coreElements": {
+        "exit": "exitCount",
+        "hunter-spawn": "hunterCount"
+      }
+    },
+    "charging": {
+      "regionType": "charging",
+      "coreElements": {
+        "charger": 1
+      }
+    }
   },
   "tiles": [
     {
       "id": "field",
       "defaultCellClass": "open",
-      "orientations": [0, 90, 180, 270],
+      "orientations": [
+        0,
+        90,
+        180,
+        270
+      ],
       "weight": 4
     },
     {
       "id": "hut-corner",
       "defaultCellClass": "open",
-      "cells": ["hhh...", "hhh...", "hhh...", "......", "......", "......"],
-      "legend": { "h": "hut" },
-      "segments": {
-        "v:3,0": { "passability": "not-passable-hint" },
-        "h:3,0": { "passability": "not-passable-hint" },
-        "h:3,1": { "passability": "not-passable-hint" },
-        "h:3,2": { "passability": "not-passable-hint" },
-        "h:0,0": { "adjacency": "hut" },
-        "h:0,1": { "adjacency": "hut" },
-        "h:0,2": { "adjacency": "hut" },
-        "v:0,0": { "adjacency": "hut" },
-        "v:0,1": { "adjacency": "hut" },
-        "v:0,2": { "adjacency": "hut" },
-        "v:3,1": { "passability": "passable" },
-        "v:3,2": { "passability": "passable" }
+      "cells": [
+        "hhh...",
+        "hhh...",
+        "hhh...",
+        "......",
+        "......",
+        "......"
+      ],
+      "legend": {
+        "h": "hut"
       },
-      "orientations": [0, 90, 180, 270]
+      "segments": {
+        "v:3,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:3,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:3,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:3,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,0": {
+          "adjacency": "hut"
+        },
+        "h:0,1": {
+          "adjacency": "hut"
+        },
+        "h:0,2": {
+          "adjacency": "hut"
+        },
+        "v:0,0": {
+          "adjacency": "hut"
+        },
+        "v:0,1": {
+          "adjacency": "hut"
+        },
+        "v:0,2": {
+          "adjacency": "hut"
+        },
+        "v:3,1": {
+          "passability": "passable"
+        },
+        "v:3,2": {
+          "passability": "passable"
+        }
+      },
+      "orientations": [
+        0,
+        90,
+        180,
+        270
+      ]
     },
     {
       "id": "hut-row",
       "defaultCellClass": "open",
-      "cells": [".....h", ".....h", ".....h", ".....h", ".....h", ".....h"],
-      "legend": { "h": "hut" },
-      "segments": {
-        "v:5,0": { "passability": "not-passable-hint" },
-        "v:5,1": { "passability": "not-passable-hint" },
-        "v:5,2": { "passability": "not-passable-hint" },
-        "v:5,3": { "passability": "not-passable-hint" },
-        "v:6,0": { "adjacency": "hut" },
-        "v:6,1": { "adjacency": "hut" },
-        "v:6,2": { "adjacency": "hut" },
-        "v:6,3": { "adjacency": "hut" },
-        "v:6,4": { "adjacency": "hut" },
-        "v:6,5": { "adjacency": "hut" },
-        "v:5,4": { "passability": "passable" },
-        "v:5,5": { "passability": "passable" }
+      "cells": [
+        ".....h",
+        ".....h",
+        ".....h",
+        ".....h",
+        ".....h",
+        ".....h"
+      ],
+      "legend": {
+        "h": "hut"
       },
-      "orientations": [0, 90, 180, 270],
-      "eligibleTiers": [2, 3, 4]
+      "segments": {
+        "v:5,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "adjacency": "hut"
+        },
+        "v:6,1": {
+          "adjacency": "hut"
+        },
+        "v:6,2": {
+          "adjacency": "hut"
+        },
+        "v:6,3": {
+          "adjacency": "hut"
+        },
+        "v:6,4": {
+          "adjacency": "hut"
+        },
+        "v:6,5": {
+          "adjacency": "hut"
+        },
+        "v:5,4": {
+          "passability": "passable"
+        },
+        "v:5,5": {
+          "passability": "passable"
+        }
+      },
+      "orientations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "eligibleTiers": [
+        2,
+        3,
+        4
+      ]
     },
     {
       "id": "hut-annex",
       "defaultCellClass": "open",
-      "cells": [".....h", ".....h", ".....h", ".....h", ".....h", ".....h"],
-      "legend": { "h": "hut" },
-      "segments": {
-        "v:5,0": { "passability": "not-passable-hint" },
-        "v:5,1": { "passability": "not-passable-hint" },
-        "v:5,2": { "passability": "not-passable-hint" },
-        "v:5,3": { "passability": "not-passable-hint" },
-        "v:5,4": { "passability": "not-passable-hint" },
-        "v:5,5": { "passability": "not-passable-hint" },
-        "v:6,0": { "adjacency": "hut" },
-        "v:6,1": { "adjacency": "hut" },
-        "v:6,2": { "adjacency": "hut" },
-        "v:6,3": { "adjacency": "hut" },
-        "v:6,4": { "adjacency": "hut" },
-        "v:6,5": { "adjacency": "hut" }
+      "cells": [
+        ".....h",
+        ".....h",
+        ".....h",
+        ".....h",
+        ".....h",
+        ".....h"
+      ],
+      "legend": {
+        "h": "hut"
       },
-      "orientations": [0, 90, 180, 270],
-      "eligibleTiers": [2, 3, 4],
+      "segments": {
+        "v:5,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "adjacency": "hut"
+        },
+        "v:6,1": {
+          "adjacency": "hut"
+        },
+        "v:6,2": {
+          "adjacency": "hut"
+        },
+        "v:6,3": {
+          "adjacency": "hut"
+        },
+        "v:6,4": {
+          "adjacency": "hut"
+        },
+        "v:6,5": {
+          "adjacency": "hut"
+        }
+      },
+      "orientations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "eligibleTiers": [
+        2,
+        3,
+        4
+      ],
       "weight": 0.25
     },
     {
       "id": "yard-edge",
       "defaultCellClass": "open",
       "segments": {
-        "v:6,0": { "adjacency": "open" },
-        "v:6,1": { "adjacency": "open" },
-        "v:6,2": { "adjacency": "open" },
-        "v:6,3": { "adjacency": "open" },
-        "v:6,4": { "adjacency": "open" },
-        "v:6,5": { "adjacency": "open" }
+        "v:6,0": {
+          "adjacency": "open"
+        },
+        "v:6,1": {
+          "adjacency": "open"
+        },
+        "v:6,2": {
+          "adjacency": "open"
+        },
+        "v:6,3": {
+          "adjacency": "open"
+        },
+        "v:6,4": {
+          "adjacency": "open"
+        },
+        "v:6,5": {
+          "adjacency": "open"
+        }
       },
-      "orientations": [0, 90, 180, 270]
+      "orientations": [
+        0,
+        90,
+        180,
+        270
+      ]
     },
     {
       "id": "borderland",
       "defaultCellClass": "open",
-      "cells": [".....a", ".....a", ".....a", ".....a", ".....a", ".....a"],
-      "legend": { "a": "any" },
-      "segments": {
-        "v:5,0": { "passability": "not-passable-hint" },
-        "v:5,1": { "passability": "not-passable-hint" },
-        "v:5,2": { "passability": "not-passable-hint" },
-        "v:5,3": { "passability": "not-passable-hint" },
-        "v:5,4": { "passability": "not-passable-hint" },
-        "v:5,5": { "passability": "not-passable-hint" }
+      "cells": [
+        ".....a",
+        ".....a",
+        ".....a",
+        ".....a",
+        ".....a",
+        ".....a"
+      ],
+      "legend": {
+        "a": "any"
       },
-      "orientations": [0, 90, 180, 270],
-      "eligibleTiers": [1, 2, 3, 4]
+      "segments": {
+        "v:5,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:5,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "eligibleTiers": [
+        1,
+        2,
+        3,
+        4
+      ]
     },
     {
       "id": "arrival-pad",
       "defaultCellClass": "open",
-      "cells": ["......", "......", "..aa..", "..aa..", "......", "......"],
-      "legend": { "a": "arrival" },
-      "segments": { "h:2,2": { "passability": "passable" }, "h:2,3": { "passability": "passable" }, "h:4,2": { "passability": "not-passable-hint" }, "h:4,3": { "passability": "not-passable-hint" }, "v:2,2": { "passability": "not-passable-hint" }, "v:2,3": { "passability": "not-passable-hint" }, "v:4,2": { "passability": "not-passable-hint" }, "v:4,3": { "passability": "not-passable-hint" } },
-      "orientations": [0]
+      "cells": [
+        "......",
+        "......",
+        "..aa..",
+        "..aa..",
+        "......",
+        "......"
+      ],
+      "legend": {
+        "a": "arrival"
+      },
+      "segments": {
+        "h:2,2": {
+          "passability": "passable"
+        },
+        "h:2,3": {
+          "passability": "passable"
+        },
+        "h:4,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:4,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:2,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:2,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:4,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:4,3": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ]
     },
     {
       "id": "departure-pad",
       "defaultCellClass": "departure",
       "segments": {
-        "v:0,0": { "passability": "not-passable-hint" },
-        "v:0,1": { "passability": "not-passable-hint" },
-        "v:0,4": { "passability": "not-passable-hint" },
-        "v:0,5": { "passability": "not-passable-hint" },
-        "v:6,0": { "passability": "not-passable-hint" },
-        "v:6,1": { "passability": "not-passable-hint" },
-        "v:6,4": { "passability": "not-passable-hint" },
-        "v:6,5": { "passability": "not-passable-hint" },
-        "h:0,0": { "passability": "not-passable-hint" },
-        "h:0,1": { "passability": "not-passable-hint" },
-        "h:0,4": { "passability": "not-passable-hint" },
-        "h:0,5": { "passability": "not-passable-hint" },
-        "h:6,0": { "passability": "not-passable-hint" },
-        "h:6,1": { "passability": "not-passable-hint" },
-        "h:6,4": { "passability": "not-passable-hint" },
-        "h:6,5": { "passability": "not-passable-hint" },
-        "v:0,2": { "passability": "passable" }, "v:0,3": { "passability": "passable" },
-        "v:6,2": { "passability": "passable" }, "v:6,3": { "passability": "passable" },
-        "h:0,2": { "passability": "passable" }, "h:0,3": { "passability": "passable" },
-        "h:6,2": { "passability": "passable" }, "h:6,3": { "passability": "passable" }
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "passable"
+        },
+        "v:0,3": {
+          "passability": "passable"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "passable"
+        },
+        "h:0,3": {
+          "passability": "passable"
+        },
+        "h:6,2": {
+          "passability": "passable"
+        },
+        "h:6,3": {
+          "passability": "passable"
+        }
       },
-      "orientations": [0, 90, 180, 270]
+      "orientations": [
+        0,
+        90,
+        180,
+        270
+      ]
     },
     {
       "id": "charger-pad",
       "defaultCellClass": "open",
-      "cells": ["......", ".cc...", ".cc...", "......", "......", "......"],
-      "legend": { "c": "charging" },
-      "segments": { "h:3,1": { "passability": "passable" }, "h:3,2": { "passability": "passable" }, "h:1,1": { "passability": "not-passable-hint" }, "h:1,2": { "passability": "not-passable-hint" }, "v:1,1": { "passability": "not-passable-hint" }, "v:1,2": { "passability": "not-passable-hint" }, "v:3,1": { "passability": "not-passable-hint" }, "v:3,2": { "passability": "not-passable-hint" } },
-      "orientations": [0, 90, 180, 270]
+      "cells": [
+        "......",
+        ".cc...",
+        ".cc...",
+        "......",
+        "......",
+        "......"
+      ],
+      "legend": {
+        "c": "charging"
+      },
+      "segments": {
+        "h:3,1": {
+          "passability": "passable"
+        },
+        "h:3,2": {
+          "passability": "passable"
+        },
+        "h:1,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:1,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:1,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:1,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:3,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:3,2": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0,
+        90,
+        180,
+        270
+      ]
     }
   ],
   "tileSets": [
-    { "id": "fields", "members": ["field", "borderland"] },
-    { "id": "hut-corners", "members": ["hut-corner"] },
-    { "id": "arrivals", "members": ["arrival-pad"] },
-    { "id": "departures", "members": ["departure-pad"] },
-    { "id": "chargers", "members": ["charger-pad"] }
+    {
+      "id": "fields",
+      "members": [
+        "field",
+        "borderland"
+      ]
+    },
+    {
+      "id": "hut-corners",
+      "members": [
+        "hut-corner"
+      ]
+    },
+    {
+      "id": "arrivals",
+      "members": [
+        "arrival-pad"
+      ]
+    },
+    {
+      "id": "departures",
+      "members": [
+        "departure-pad"
+      ]
+    },
+    {
+      "id": "chargers",
+      "members": [
+        "charger-pad"
+      ]
+    }
   ],
   "setPieces": [
-    { "id": "entry", "tiles": [{ "dx": 0, "dy": 0, "tileSetId": "arrivals" }], "eligibleTiers": [1] },
+    {
+      "id": "entry",
+      "tiles": [
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "arrivals"
+        }
+      ],
+      "eligibleTiers": [
+        1
+      ]
+    },
     {
       "id": "exit-yard",
-      "tiles": [{ "dx": 0, "dy": 0, "tileSetId": "fields" }, { "dx": 1, "dy": 0, "tileSetId": "departures" }],
-      "eligibleTiers": [5]
+      "tiles": [
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "departures"
+        }
+      ],
+      "eligibleTiers": [
+        5
+      ]
     },
-    { "id": "charger-pod", "tiles": [{ "dx": 0, "dy": 0, "tileSetId": "chargers" }], "eligibleTiers": [2, 3, 4] },
+    {
+      "id": "charger-pod",
+      "tiles": [
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "chargers"
+        }
+      ],
+      "eligibleTiers": [
+        2,
+        3,
+        4
+      ]
+    },
     {
       "id": "hut-cluster",
       "tiles": [
-        { "dx": 0, "dy": 0, "tileSetId": "hut-corners", "orientation": 180 },
-        { "dx": 1, "dy": 0, "tileSetId": "hut-corners", "orientation": 270 },
-        { "dx": 0, "dy": 1, "tileSetId": "hut-corners", "orientation": 90 },
-        { "dx": 1, "dy": 1, "tileSetId": "hut-corners", "orientation": 0 }
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "hut-corners",
+          "orientation": 180
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "hut-corners",
+          "orientation": 270
+        },
+        {
+          "dx": 0,
+          "dy": 1,
+          "tileSetId": "hut-corners",
+          "orientation": 90
+        },
+        {
+          "dx": 1,
+          "dy": 1,
+          "tileSetId": "hut-corners",
+          "orientation": 0
+        }
       ],
       "primaryRegionClass": "hut"
     },
     {
       "id": "plaza-wide",
       "tiles": [
-        { "dx": 0, "dy": 0, "tileSetId": "fields" }, { "dx": 1, "dy": 0, "tileSetId": "fields" },
-        { "dx": 2, "dy": 0, "tileSetId": "fields" }, { "dx": 0, "dy": 1, "tileSetId": "fields" },
-        { "dx": 1, "dy": 1, "tileSetId": "fields" }, { "dx": 2, "dy": 1, "tileSetId": "fields" }
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 2,
+          "dy": 0,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 0,
+          "dy": 1,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 1,
+          "dy": 1,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 2,
+          "dy": 1,
+          "tileSetId": "fields"
+        }
       ]
     },
     {
       "id": "plaza-tall",
       "tiles": [
-        { "dx": 0, "dy": 0, "tileSetId": "fields" }, { "dx": 0, "dy": 1, "tileSetId": "fields" },
-        { "dx": 0, "dy": 2, "tileSetId": "fields" }, { "dx": 1, "dy": 0, "tileSetId": "fields" },
-        { "dx": 1, "dy": 1, "tileSetId": "fields" }
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 0,
+          "dy": 1,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 0,
+          "dy": 2,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 1,
+          "dy": 1,
+          "tileSetId": "fields"
+        }
       ]
     },
     {
       "id": "plaza-square",
       "tiles": [
-        { "dx": 0, "dy": 0, "tileSetId": "fields" }, { "dx": 1, "dy": 0, "tileSetId": "fields" },
-        { "dx": 0, "dy": 1, "tileSetId": "fields" }, { "dx": 1, "dy": 1, "tileSetId": "fields" },
-        { "dx": 2, "dy": 2, "tileSetId": "fields" }
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 0,
+          "dy": 1,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 1,
+          "dy": 1,
+          "tileSetId": "fields"
+        },
+        {
+          "dx": 2,
+          "dy": 2,
+          "tileSetId": "fields"
+        }
       ]
     }
   ],
   "setPieceClasses": [
-    { "id": "start", "placementRule": "start", "quota": 1, "setPieces": ["entry"], "coreElements": { "spawn": "contestantCount" } },
-    { "id": "end", "placementRule": "end", "quota": 1, "setPieces": ["exit-yard"], "coreElements": { "exit": "exitCount", "hunter-spawn": "hunterCount" } },
-    { "id": "enormous", "placementRule": "enormous", "quota": 3, "setPieces": ["plaza-wide", "plaza-tall", "plaza-square"] },
-    { "id": "medium", "placementRule": "medium", "quota": 4, "setPieces": ["hut-cluster"] },
-    { "id": "small", "placementRule": "small", "quota": 10, "setPieces": ["hut-cluster"] },
-    { "id": "charger", "placementRule": "charger", "quota": 1, "setPieces": ["charger-pod"], "coreElements": { "charger": 1 } }
+    {
+      "id": "start",
+      "placementRule": "start",
+      "quota": 1,
+      "setPieces": [
+        "entry"
+      ],
+      "coreElements": {
+        "spawn": "contestantCount"
+      }
+    },
+    {
+      "id": "end",
+      "placementRule": "end",
+      "quota": 1,
+      "setPieces": [
+        "exit-yard"
+      ],
+      "coreElements": {
+        "exit": "exitCount",
+        "hunter-spawn": "hunterCount"
+      }
+    },
+    {
+      "id": "enormous",
+      "placementRule": "enormous",
+      "quota": 3,
+      "setPieces": [
+        "plaza-wide",
+        "plaza-tall",
+        "plaza-square"
+      ]
+    },
+    {
+      "id": "medium",
+      "placementRule": "medium",
+      "quota": 4,
+      "setPieces": [
+        "hut-cluster"
+      ]
+    },
+    {
+      "id": "small",
+      "placementRule": "small",
+      "quota": 10,
+      "setPieces": [
+        "hut-cluster"
+      ]
+    },
+    {
+      "id": "charger",
+      "placementRule": "charger",
+      "quota": 1,
+      "setPieces": [
+        "charger-pod"
+      ],
+      "coreElements": {
+        "charger": 1
+      }
+    }
   ]
 }

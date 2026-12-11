@@ -93,9 +93,9 @@ test("every version mismatch is refused by name", () => {
       new RegExp(`unsupported wire version ${version}; this reader takes wire version ${CHAIN_WIRE_VERSION}; regenerate the map from its seed`));
   }
   assert.throws(() => decodeChainMap({ ...wire, layout: { ...wire.layout, macro: MACRO_VERSION + 1 } }, LIBRARY),
-    /placed by macro version 5, and this reader's stages are version 4/);
-  for (const macro of [2, 3]) assert.throws(() => decodeChainMap({ ...wire, layout: { ...wire.layout, macro } }, LIBRARY),
-    new RegExp(`placed by macro version ${macro}, and this reader's stages are version 4`));
+    new RegExp(`placed by macro version ${MACRO_VERSION + 1}, and this reader's stages are version ${MACRO_VERSION}`));
+  for (const macro of [2, 3, 4]) assert.throws(() => decodeChainMap({ ...wire, layout: { ...wire.layout, macro } }, LIBRARY),
+    new RegExp(`placed by macro version ${macro}, and this reader's stages are version ${MACRO_VERSION}`));
   // A macro-3 save carrying stored results is refused before its results meet briefs derived without loot chance (#1468 slice 3).
   assert.ok(wire.build.results?.length, "the refused save carries stored results");
   assert.throws(() => decodeChainMap(wire, { ...LIBRARY, setPieces: LIBRARY.setPieces.slice(1) }), /made with a different library/);

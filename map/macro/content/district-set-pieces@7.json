@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "name": "district-set-pieces",
-  "version": 6,
+  "version": 7,
   "includes": [
     {
       "name": "common-primitives",
-      "version": 7
+      "version": 8
     }
   ],
   "setPieces": [

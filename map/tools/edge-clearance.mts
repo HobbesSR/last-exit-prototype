@@ -18,7 +18,7 @@ import { chainMapToJson } from '../macro/src/chain/saving.ts';
 import { boundarySamplesOf } from './navigation-structure.ts';
 import { composeRegions } from '../micro/compose.ts';
 import { builtMapCollision, builtMapFrame } from '../micro/adapter.ts';
-import { hintStrength } from '../micro/hints.ts';
+import { hintStrength, type HintStrength } from '../micro/hints.ts';
 import { navigationClearance, navigationMap } from '../../shared/map/navigation.ts';
 import { sweptClear } from '../../shared/movement.ts';
 import { bounds, transform, type Shape } from '../../shared/shape.ts';
@@ -79,12 +79,12 @@ function measure(map: ToolMap) {
     return axis === 'h' ? `h:${x! + d},${y}` : `v:${x},${y! + d}`; };
   const bodies = (['contestant', 'gladiator'] as const).map(role => ({ body: (role === 'gladiator' ? 'hunter' : role) as Body, clearance: navigationClearance(role) }));
 
-  interface Sample { region: number; type: string; cls: Cls; hinted: '' | 'mutual' | 'one-sided'; key: string; across: number;
+  interface Sample { region: number; type: string; cls: Cls; hinted: '' | HintStrength; key: string; across: number;
     fill: boolean; result: Record<Body, { blocked: boolean; own: boolean; other: boolean; why: Why | null }> }
   const samples: Sample[] = [];
   built.regions.forEach((r, region) => {
     const portal = new Set(r.brief.portals.flatMap(runKeys));
-    const hinted = new Map<string, 'mutual' | 'one-sided'>();
+    const hinted = new Map<string, HintStrength>();
     for (const h of r.brief.hints ?? []) for (const k of runKeys(h)) hinted.set(k, hintStrength(h));
     const fill = new Set((r.brief.fillCells ?? r.brief.cells).map(c => `${c.x},${c.y}`));
     for (const { cell: c, dx, dy, p, a, b } of boundarySamplesOf(r.brief.cells, size, origin)) {
@@ -192,7 +192,7 @@ function measure(map: ToolMap) {
     edgeByType: Object.fromEntries(bodies.map(({ body }) => [body, Object.fromEntries(group(samples.filter(s => s.cls === 'edge'), s => s.type).map(([k, l]) => [k, {
       ...tally(l, body), hinted: tally(l.filter(s => s.hinted), body) }]))])),
     hintedShare: { unguaranteed: unguaranteed.filter(s => s.hinted).length / unguaranteed.length,
-      mutual: unguaranteed.filter(s => s.hinted === 'mutual').length, oneSided: unguaranteed.filter(s => s.hinted === 'one-sided').length },
+      strong: unguaranteed.filter(s => s.hinted === 'strong').length, weak: unguaranteed.filter(s => s.hinted === 'weak').length },
     seams: seamSummary,
     internalGuaranteedByType: Object.fromEntries([...internal].sort(([a], [b]) => a < b ? -1 : 1)),
   };

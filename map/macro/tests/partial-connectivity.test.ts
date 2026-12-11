@@ -68,7 +68,7 @@ test("two any classes can settle differently across an authored hint and interna
 });
 
 test("a mask hole is outside while an unplaced in-mask slot remains unknown", () => {
-  const lib = library(tile("left", "open", { "v:6,0": { passability: "passable" } }), tile("right", "hut"));
+  const lib = library(tile("left", "open", { "v:6,0": { passability: "not-passable-hint" } }), tile("right", "hut"));
   const outside = seam(lib, slots.slice(0, 1), placed("left"));
   assert.equal(outside.kind, "outside");
   assert.equal(outside.upper.state, "outside");
@@ -90,6 +90,8 @@ test("contradictory asks, fixed-class mismatch and invalid matched sides are con
   const invalid = library(tile("left", "open", { "v:6,0": { passability: "passable" } }),
     tile("right", "hut", { "v:0,0": { passability: "not-passable-hint" } }));
   assert.equal(seam(invalid).kind, "conflict");
+  // Outward `passable` facing the map's outside is a conflict too (#1752).
+  assert.equal(seam(invalid, slots.slice(0, 1), placed("left")).kind, "conflict");
 });
 
 test("orientations preserve kernel coordinates, side ownership and one seam per segment", () => {

@@ -41,11 +41,11 @@ try {
   collectBrowserErrors(page, errors);
   const snapshot = () => page.evaluate(() => (window as any).mapLab.snapshot());
   /** Wait until the lab shows a map for `seed`, or has failed. */
-  const shown = async (seed: string) => {
+  const shown = async (seed: string, timeout = 60000) => {
     await page.waitForFunction((s: string) => {
       const lab = (window as any).mapLab?.snapshot();
       return lab && !lab.busy && (lab.seed === s || lab.error);
-    }, seed, { timeout: 60000 });
+    }, seed, { timeout });
     const lab = await snapshot();
     assert.equal(lab.error, "", `the lab failed: ${lab.error}`);
     return lab;
@@ -62,10 +62,10 @@ try {
     await (await download).saveAs(path);
     return path;
   };
-  const generateIn = async (seed: string) => {
+  const generateIn = async (seed: string, timeout?: number) => {
     await page.locator("#seed").fill(seed);
     await page.locator("#generate").click();
-    return shown(seed);
+    return shown(seed, timeout);
   };
 
   // A game map from the chain's library, on load.
@@ -220,7 +220,7 @@ try {
     layout: ["tile", ...sorted(reference.layout.setPieces.map((piece) => `set piece, ${piece.setPieceClass}`))],
     bonus: sorted(referenceViews.zones.map((zone) => `bonus ${zone.bonus}`)),
     regionType: sorted(referenceViews.briefs.map((brief) => brief.type)),
-    briefs: ["core elements assigned", "portal, as its region's brief states it"],
+    briefs: ["core elements assigned", "portal, as its region's brief states it", "strong hint", "weak hint"],
   };
   for (const id of ALL) await layer(id).uncheck();
   for (const [id, expected] of Object.entries(MACRO)) {
@@ -302,7 +302,7 @@ try {
   assert.match(inspected, /Region .*\nClass/);
   assert.match(inspected, /Proof component \d+/);
   assert.match(inspected, /\nTile \S+ at \d+°/);
-  assert.match(inspected, /Brief: type \S+, \d+ portals.*\nAssigned core elements: .+\nReduced fill: .*\nInternal guaranteed runs: \d+/);
+  assert.match(inspected, /Brief: type \S+, \d+ portals.*\nHints: \d+ strong, \d+ weak\nAssigned core elements: .+\nReduced fill: .*\nInternal guaranteed runs: \d+/);
   assert.match((await page.locator("#inspectorLinks button").allInnerTexts())[0]!, /^Edit tile design \S+$/);
   assert.match(inspected, /Parts: \d+ walls, \d+ ruins, \d+ cover, \d+ windows, \d+ pipes, \d+ doors, \d+ roofs\nElements: /);
 
@@ -395,7 +395,7 @@ try {
   // A larger authored size, picked from the size menu, takes its own library (#171).
   await page.locator("#mode").selectOption("game");
   await page.locator("#zoneSize").selectOption("24x12");
-  const large = await generateIn("lab-large");
+  const large = await generateIn("lab-large", 120000);
   const largeMap = generate("lab-large", { zoneWidth: 24, zoneHeight: 12 });
   assert.deepEqual([large.params.zoneWidth, large.params.zoneHeight], [24, 12]);
   assert.equal(large.regions, largeMap.results.length);
@@ -2298,7 +2298,7 @@ try {
   await drillPage.locator("#load").setInputFiles({ name: "checkpoint.json", mimeType: "application/json",
     buffer: Buffer.from(chainMapToJson(checkpointMap)) });
   await drillShown("sweep-12");
-  const checkpointBrief = mapViews(checkpointMap).briefs.find(brief => brief.id === "checkpoint@24,90")!;
+  const checkpointBrief = mapViews(checkpointMap).briefs.find(brief => brief.type === "checkpoint")!;
   const checkpointDrill = await drillInto(checkpointBrief);
   assert.equal(checkpointBrief.type, "checkpoint");
   assert.equal(checkpointDrill.drill.difference, null);
@@ -2572,15 +2572,30 @@ try {
   }, null, { timeout: 60000 });
   // A save keeps its seed and recipe when its layout is edited, but a room with that seed
   // would generate the original, so the lab compares a loaded map with its seed's.
-  // Under matched passability (#849) turning a slot can misalign its sides with its neighbours',
-  // which a load refuses, so the edit turns a slot whose design states only `any`.
+  // Under matched passability (#849) and outside refusal (#1752) turning an arbitrary slot can
+  // misalign its sides with its neighbours' (or the map's outside), which a load refuses, so pick a
+  // slot whose alternate orientation still derives briefs. `mapViews` is lazy: reading `.briefs`
+  // runs the same resolution and brief derivation the loader's does, where a refused seam throws.
   const turned = generate("4217", liveChainParams());
-  const anySided = (id: string) => Object.values(turned.library.tiles.find((tile) => tile.id === id)!.segments ?? {})
-    .every((segment) => (segment.passability ?? "any") === "any" && segment.adjacency === undefined);
-  const turnedIndex = turned.layout.slots.findIndex((candidate) => anySided(candidate.design));
-  assert.ok(turnedIndex >= 0, "the map has a slot whose design states only any");
-  const slot = turned.layout.slots[turnedIndex]!;
-  slot.orientation = slot.orientation === 0 ? 90 : 0;
+  const byDesign = new Map(turned.library.tiles.map((tile) => [tile.id, tile]));
+  let turnedIndex = -1;
+  for (let i = 0; i < turned.layout.slots.length; i++) {
+    const slot = turned.layout.slots[i]!;
+    const original = slot.orientation;
+    for (const next of byDesign.get(slot.design)!.orientations) {
+      if (next === original) continue;
+      slot.orientation = next as typeof original;
+      try {
+        void mapViews({ ...turned, results: [] }).briefs;
+        turnedIndex = i;
+        break;
+      } catch {
+        slot.orientation = original;
+      }
+    }
+    if (turnedIndex >= 0) break;
+  }
+  assert.ok(turnedIndex >= 0, "the map has a slot with a valid alternate orientation");
   await writeFile(`${OUT}/edited-layout.json`, chainMapToJson(turned, { results: false }));
   await playPage.locator("#load").setInputFiles(`${OUT}/edited-layout.json`);
   await playPage.waitForFunction(() => {

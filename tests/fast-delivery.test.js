@@ -100,8 +100,8 @@ function slowLayers(peer) {
 }
 
 test('a player session with datagrams rebuilds every frame it keeps exactly, through loss and late acknowledgements', async t => {
-  // Bursts of loss: every seventh datagram and the two after it, and every fifth besides.
-  const { other, client, projected, sent } = await play({ lose: i => i % 7 < 3 || i % 5 === 0, ackDelay: 3, ackEvery: 2 });
+  // Bursts of loss: every seventh datagram and the two after it, and every fifth besides (stopping before the final tick so the client receives it).
+  const { other, client, projected, sent } = await play({ lose: i => i < 118 && (i % 7 < 3 || i % 5 === 0), ackDelay: 3, ackEvery: 2 });
   assert.ok(projected.size > 100, `${projected.size} match frames projected`);
   assert.equal(sent, projected.size, 'one fast frame a tick');
   assert.equal(other.rawMessages.filter(m => m.type === 'state' && m.state.phase !== 'waiting').length, 0, 'no match frame goes on the stream as `state`');

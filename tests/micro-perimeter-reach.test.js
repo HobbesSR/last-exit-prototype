@@ -57,7 +57,7 @@ test('opposing long perimeter walls keep only the side that leaves hunter cleara
 
 test('perimeterRuns lists the hints, then every stretch no portal or hint holds, for runs', () => {
   // An 8 × 6 region: a portal on the north face at columns 2–3, a hint down the west face.
-  const west = { axis: 'v', x: 0, y: 0, length: 6, stated: { inside: 'not-passable-hint', across: 'any' } };
+  const west = { axis: 'v', x: 0, y: 0, length: 6, strength: 'weak' };
   const b = { ...make(8, 6), portals: [{ id: 'p', axis: 'h', x: 2, y: 0, length: 2 }], hints: [west] };
   assert.deepEqual(perimeterRuns(b), [west]);
   const runs = perimeterRuns(b, 'unguaranteed');

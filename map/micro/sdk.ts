@@ -12,7 +12,7 @@ export { createRouteClearance } from './route-clearance.ts';
 export { regionNotablePoints } from './notable-points.ts';
 export type { RegionNotablePoint } from './notable-points.ts';
 export { microMetrics } from './metrics.ts';
-export type { Cell, Hint, HintStated, RegionMask, RegionRandom, BuiltRegion, Portal, RegionBrief } from './types.ts';
+export type { Cell, Hint, HintStrength, RegionMask, RegionRandom, BuiltRegion, Portal, RegionBrief } from './types.ts';
 
 // Placement.
 export { spreadPoints } from './placement.ts';
@@ -28,7 +28,7 @@ export type { PortalReachInput, PortalReachOptions, PortalReachResult, PortalRea
 
 // Hints and perimeter walls.
 export { boundaryBoxFilter, boxesAgainstHints, clipHints, hintedCells, hintErrors, hintsOfStrength, hintStrength, portalMargin } from './hints.ts';
-export type { CellBox, HintedRegion, HintStrength } from './hints.ts';
+export type { CellBox, HintedRegion } from './hints.ts';
 export { perimeterRuns, perimeterWalls, commitPerimeterWalls, reachPerimeter } from './perimeter-reach.ts';
 export type { PerimeterEdges, PerimeterReachOptions, PerimeterWalls } from './perimeter-reach.ts';
 

@@ -78,7 +78,7 @@ test("region ids and seeds follow the region's own cells, so an unrelated change
   const layout = layouts.get(SEEDS[0]!)!;
   const before = derive(layout, LIBRARY);
   const last = layout.slots.at(-1)!;
-  const changed = { ...layout, slots: [...layout.slots.slice(0, -1), { ...last, design: "departure-pad", orientation: 0 as const }] };
+  const changed = { ...layout, slots: [...layout.slots.slice(0, -1), { ...last, design: "arrival-pad", orientation: 0 as const }] };
   const after = new Map(derive(changed, LIBRARY).regions.map((r) => [r.id, r]));
   const lastCell = (last.row * 6) * 360 + last.col * 6;
   const untouched = before.regions.filter((r) => r.cells.every((c) => Math.abs(Math.floor(c / 360) - Math.floor(lastCell / 360)) > 6));
@@ -163,12 +163,10 @@ test("a passable pair split where the region across changes is two short portals
   assert.equal(portalViolations(found).length, 2);
 });
 
-test("an outward prescription at the map's edge is valid and not guaranteed", () => {
-  const { resolved, found } = hand({ "0,0": "gate-north" });
-  assert.deepEqual(resolved.segments["h:2,0"], { guarantee: "none", stated: [null, "passable"] });
-  assert.deepEqual(resolved.segments["h:3,0"], { guarantee: "none", stated: [null, "passable"] });
-  // Facing cells outside the mask is the same: nothing is across.
-  assert.deepEqual(resolved.segments["v:6,1"], { guarantee: "none", stated: ["any", null] });
+test("outward passable at the map's edge is refused; outward hints and any promise nothing (#1752)", () => {
+  assert.throws(() => hand({ "0,0": "gate-north" }), /placement refuses/);
+  const { resolved, found } = hand({ "0,0": "field" });
+  assert.deepEqual(resolved.segments["h:2,0"], undefined);
   assert.deepEqual(found.portals, []);
   assert.deepEqual(portalViolations(found), []);
 });

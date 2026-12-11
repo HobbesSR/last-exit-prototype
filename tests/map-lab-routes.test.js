@@ -21,11 +21,11 @@ test('route lengths on a small playground are pinned', () => {
     hunter: [rounded(measure.hunter.length), rounded(measure.hunter.walked)],
     squeezes: measure.squeezes.map((run) => run.length),
   }, {
-    contestant: [5094.214, 4875.873],
-    hunter: [5578.88, 5323.362],
-    squeezes: [1, 2, 2, 3],
+    contestant: [4393.784, 4248.96],
+    hunter: [4601.665, 4356.399],
+    squeezes: [1, 1, 3, 1, 1, 1, 1, 1],
   });
-  assert.equal(rounded(measure.ratio), 1.095);
+  assert.equal(rounded(measure.ratio), 1.047);
   for (const route of [measure.contestant, measure.hunter]) {
     assert.deepEqual(route.points[0], measure.from);
     assert.deepEqual(route.points.at(-1), measure.to);

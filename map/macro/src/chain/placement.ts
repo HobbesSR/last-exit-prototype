@@ -123,6 +123,16 @@ function fitsOn(side: Side, a: OrientedDesign, b: OrientedDesign): boolean {
   }
   return true;
 }
+/**
+ * Whether `design` fits the map's outside on `side`: the outside acts like a non-passable
+ * side, so an outward `passable` segment is refused just like `passable` against a hint (#1752).
+ */
+export function fitsOutsideSide(design: OrientedDesign, side: Side): boolean {
+  for (let k = 0; k < S; k++) {
+    if (!passabilityFits(design.segments.get(BORDER[side](k).segMine)?.passability, "not-passable-hint")) return false;
+  }
+  return true;
+}
 /** `b` east of `a`. */
 export function fitsEast(a: OrientedDesign, b: OrientedDesign): boolean { return fitsOn("E", a, b); }
 /** `b` south of `a`. */
@@ -300,11 +310,15 @@ function sample(
   const slotAt = new Map(mask.map((cell, i) => [`${cell.x},${cell.y}`, i]));
   const assigned: Array<{ design: string; orientation: Orientation } | undefined> = new Array(mask.length);
   const instances: SetPieceInstance[] = [];
-  // A piece's sides must fit pieces already placed beside it (51.3, #856).
+  // A piece's sides must fit pieces already placed beside it (51.3, #856) and the map's outside (#1752).
   const oriented = orientedDesigns(library);
+  const sideSteps: readonly (readonly [Side, number, number])[] = [["E", 1, 0], ["W", -1, 0], ["S", 0, 1], ["N", 0, -1]];
+  const outsideSides = mask.map((cell) => sideSteps.filter(([, dx, dy]) => !slotAt.has(`${cell.x + dx},${cell.y + dy}`)).map(([side]) => side));
+  const fitsMaskEdge = (j: number, design: OrientedDesign): boolean => outsideSides[j]!.every((side) => fitsOutsideSide(design, side));
   const fitsPlacedNeighbours = (j: number, id: string, orientation: Orientation): boolean => {
     const here = oriented(id, orientation), { x, y } = mask[j]!;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    if (!fitsMaskEdge(j, here)) return false;
+    for (const [, dx, dy] of sideSteps) {
       const n = slotAt.get(`${x + dx},${y + dy}`), there = n === undefined ? undefined : assigned[n];
       if (!there) continue;
       const other = oriented(there.design, there.orientation);
@@ -315,7 +329,7 @@ function sample(
   };
 
   const picks = (params.mode ?? "game") === "game" ? pickSetPieces(library, pieces, plan, columns, rows, random) : [];
-  for (const [nth, { setPieceClass, piece, filter }] of picks.entries()) {
+  const candidatesOf = picks.map(({ setPieceClass, piece, filter }, nth) => {
     const width = Math.max(...piece.tiles.map((s) => s.dx)) + 1;
     // The members of each slot's tile set eligible in that slot's zone, and allowing the
     // slot's orientation where it fixes one.
@@ -324,42 +338,61 @@ function sample(
       return tileSets.get(tileSetId)!.members.map((id) => designs.get(id)!).filter((tile) =>
         eligibleIn(tile, zone) && (orientation === undefined || tile.orientations.includes(orientation)));
     };
-    // Orientations a slot's member may take: those fitting placed neighbours.
-    const turns = (k: number, j: number, design: ChainTileDesign): Orientation[] => {
-      const allowed = (piece.tiles[k]!.orientation !== undefined ? [piece.tiles[k]!.orientation] : design.orientations) as Orientation[];
-      return allowed.filter((orientation) => fitsPlacedNeighbours(j, design.id, orientation));
-    };
-    const fitting = (k: number, j: number): ChainTileDesign[] =>
-      eligible(k, j).filter((design) => turns(k, j, design).length > 0);
-    const placements: number[][] = [];
+    const anchors: number[][] = [];
     for (const anchor of mask) {
       if (!filter(anchor, width)) continue;
       const covered = piece.tiles.map((s) => slotAt.get(`${anchor.x + s.dx},${anchor.y + s.dy}`));
-      if (covered.every((j, k) => j !== undefined && !assigned[j] &&
+      if (covered.every((j, k) => j !== undefined &&
         (!piece.eligibleTiers || piece.eligibleTiers.includes(zones.get(mask[j]!.zoneId)!.tier)) &&
-        fitting(k, j).length > 0))
-        placements.push(covered as number[]);
+        eligible(k, j).length > 0))
+        anchors.push(covered as number[]);
     }
-    if (!placements.length) {
-      trace?.({ type: "set-piece-failed", setPiece: piece.id, reason: "no eligible placement" });
-      return `set piece ${piece.id}`;
+    return { nth, setPieceClass, piece, eligible, anchors };
+  });
+  type Candidate = typeof candidatesOf[number];
+  const remaining: Candidate[] = [...candidatesOf];
+  const turnsFor = (piece: ChainSetPiece, k: number, j: number, design: ChainTileDesign): Orientation[] => {
+    const allowed = (piece.tiles[k]!.orientation !== undefined ? [piece.tiles[k]!.orientation] : design.orientations) as Orientation[];
+    return allowed.filter((orientation) => fitsPlacedNeighbours(j, design.id, orientation));
+  };
+  const validPlacementsFor = (c: Candidate): number[][] =>
+    c.anchors.filter((covered) => covered.every((j, k) => !assigned[j] && c.eligible(k, j).some((d) => turnsFor(c.piece, k, j, d).length > 0)));
+  // Place the most constrained set piece next (minimum valid anchors, breaking ties largest-first)
+  // so tight edge and narrow-band picks aren't crowded out before placing (#1752).
+  while (remaining.length) {
+    let bestIdx = 0;
+    let bestPlacements = validPlacementsFor(remaining[0]!);
+    if (bestPlacements.length > 0) {
+      for (let idx = 1; idx < remaining.length; idx++) {
+        const candidatePlacements = validPlacementsFor(remaining[idx]!);
+        if (candidatePlacements.length < bestPlacements.length) {
+          bestIdx = idx;
+          bestPlacements = candidatePlacements;
+          if (bestPlacements.length === 0) break;
+        }
+      }
     }
-    const covered = random.pick(placements);
-    for (const [k, s] of piece.tiles.entries()) {
-      const choices = fitting(k, covered[k]!);
+    const chosen = remaining.splice(bestIdx, 1)[0]!;
+    if (!bestPlacements.length) {
+      trace?.({ type: "set-piece-failed", setPiece: chosen.piece.id, reason: "no eligible placement" });
+      return `set piece ${chosen.piece.id}`;
+    }
+    const covered = random.pick(bestPlacements);
+    for (const [k, s] of chosen.piece.tiles.entries()) {
+      const choices = chosen.eligible(k, covered[k]!).filter((design) => turnsFor(chosen.piece, k, covered[k]!, design).length > 0);
       // A slot whose own piece's earlier members left it no fit fails here, as the solve would.
       if (!choices.length) {
-        trace?.({ type: "set-piece-failed", setPiece: piece.id, reason: "earlier members left no fitting design" });
-        return `set piece ${piece.id}`;
+        trace?.({ type: "set-piece-failed", setPiece: chosen.piece.id, reason: "earlier members left no fitting design" });
+        return `set piece ${chosen.piece.id}`;
       }
       const design = random.pick(choices);
-      const orientation = (s.orientation ?? random.pick(turns(k, covered[k]!, design))) as Orientation;
+      const orientation = (s.orientation ?? random.pick(turnsFor(chosen.piece, k, covered[k]!, design))) as Orientation;
       assigned[covered[k]!] = { design: design.id, orientation };
-      trace?.({ type: "set-piece-slot", instance: `${piece.id}#${nth}`, setPiece: piece.id,
-        setPieceClass: setPieceClass.id, slot: covered[k]!, design: design.id, orientation });
+      trace?.({ type: "set-piece-slot", instance: `${chosen.piece.id}#${chosen.nth}`, setPiece: chosen.piece.id,
+        setPieceClass: chosen.setPieceClass.id, slot: covered[k]!, design: design.id, orientation });
     }
     instances.push({
-      id: `${piece.id}#${nth}`, setPiece: piece.id, setPieceClass: setPieceClass.id,
+      id: `${chosen.piece.id}#${chosen.nth}`, setPiece: chosen.piece.id, setPieceClass: chosen.setPieceClass.id,
       slots: covered.map((j) => ({ col: mask[j]!.col, row: mask[j]!.row })),
     });
   }
@@ -379,7 +412,9 @@ function sample(
       x: cell.x, y: cell.y,
       domain: fixed
         ? [{ templateId: fixed.design, orientation: fixed.orientation, difficulty: 0, weight: 1 }]
-        : optionsFor(zones.get(cell.zoneId)!),
+        : outsideSides[i]!.length
+          ? optionsFor(zones.get(cell.zoneId)!).filter((option) => fitsMaskEdge(i, oriented(option.templateId, option.orientation)))
+          : optionsFor(zones.get(cell.zoneId)!),
       links: [],
     };
   });
