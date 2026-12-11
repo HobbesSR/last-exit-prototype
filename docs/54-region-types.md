@@ -35,10 +35,11 @@ These hold for every entry in the catalogue's parts (54.1 to 54.4), so the entri
 - **Guaranteed segments** carry no geometry (51 stage 6).
 - **Core elements** are sited before the loot fill, as the entry builder does
   today (20). A core element class sites exactly the counts its brief lists.
-- **Loot** rolls each cell's loot chance and takes the cell's tier, from the
-  brief's zones (52, "Tier zones"). `open` places none (M25). This is a
-  placeholder for testing mechanics; builders are to place loot deliberately
-  later ([17.2.11](17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)).
+- **Loot** is placed deliberately by the builder through `placeExplicitLoot`
+  ([14.1](14.1-equipment-and-loot.md#containers-1468)). Every site it places must be
+  reachable, which is trusted rather than enforced
+  ([20.1](20.1-region-contract.md#what-a-builder-is-trusted-to-do)). The earlier per-cell
+  roll was a placeholder (archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)).
 - **Core elements first.** Elements with mechanics other than core elements,
   such as traps, sensors and turrets (F-05, F-15), how builders incorporate
   them, and locked doors (P-06) are deferred until generation with core
