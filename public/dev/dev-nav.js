@@ -23,6 +23,7 @@ export const DEV_NAV_GROUPS = [
     items: [
       { href: '/dev/micro', label: 'Region Builder Explorer' },
       { href: '/dev/micro/editor', label: 'Region Editor' },
+      { href: '/dev/micro/placeables', label: 'Placeables' },
       { href: '/dev/micro/decomposition', label: 'Decomposition' },
       { href: '/dev/micro/generation', label: 'Generation Trace' },
     ],

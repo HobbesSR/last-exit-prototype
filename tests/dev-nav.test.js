@@ -11,7 +11,7 @@ test('dev nav defines the four top-level groups in order', () => {
   const micro = DEV_NAV_GROUPS.find((group) => group.id === 'micro');
   assert.deepEqual(
     micro?.items.map((item) => item.href),
-    ['/dev/micro', '/dev/micro/editor', '/dev/micro/decomposition', '/dev/micro/generation'],
+    ['/dev/micro', '/dev/micro/editor', '/dev/micro/placeables', '/dev/micro/decomposition', '/dev/micro/generation'],
   );
 });
 
@@ -25,6 +25,7 @@ test('dev nav resolves every dev route into its group and sub-page', () => {
     ['/dev/micro/', 'micro', '/dev/micro'],
     ['/dev/micro/editor', 'micro', '/dev/micro/editor'],
     ['/dev/micro/editor/', 'micro', '/dev/micro/editor'],
+    ['/dev/micro/placeables', 'micro', '/dev/micro/placeables'],
     ['/dev/micro/decomposition', 'micro', '/dev/micro/decomposition'],
     ['/dev/micro/generation', 'micro', '/dev/micro/generation'],
     ['/dev/physics', 'physics', null],
@@ -53,6 +54,7 @@ test('dev portal groups pages under Overview, Macro Map, Micro Map, and Physics'
   assert.deepEqual(sections[2].hrefs, [
     '/dev/micro',
     '/dev/micro/editor',
+    '/dev/micro/placeables',
     '/dev/micro/decomposition',
     '/dev/micro/generation',
   ]);
@@ -68,6 +70,7 @@ test('every dev page loads the shared dev nav assets', async () => {
     'public/decomposition-lab.html',
     'public/generation-demo.html',
     'public/dev/physics-lab.html',
+    'map/tools/lab/placeables.html',
   ]) {
     const html = await readFile(file, 'utf8');
     assert.match(html, /href="\/dev\/dev-nav\.css"/, `${file} includes dev-nav.css`);

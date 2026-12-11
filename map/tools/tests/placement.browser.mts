@@ -316,7 +316,8 @@ try {
   await page.locator('#solveCancel').click();
   assert.match(await page.locator('#solveRecipe').innerText(), /24 × 12.*diamond-24x12/);
   await page.setViewportSize({ width: 390, height: 900 });
-  for (const tab of ['solveTab', 'placeablesTab']) {
+  // The Placeables page checks its own phone width (placeables.browser.mts).
+  for (const tab of ['solveTab']) {
     await page.locator(`#${tab}`).click();
     const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));
     assert.ok(dimensions.width <= dimensions.viewport, `${tab} has no horizontal overflow: ${JSON.stringify(dimensions)}`);

@@ -8,7 +8,7 @@ import { outline } from "../../../shared/shape.ts";
 import { PARTS, PART_FILL, addElementParts, partPaths } from "./parts.ts";
 
 /**
- * The Placeables tab (#433, 20.8): every placeable in `PLACEABLES`, a preview of each example,
+ * The Placeables page (#433, 20.8; `/dev/micro/placeables`): every placeable in `PLACEABLES`, a preview of each example,
  * and its parameters editable within their specs. Edited parameters go through
  * `buildPlaceable`, as a tool's unchecked input would, so the tab shows `placeableErrors` or a
  * refusal's reason rather than a preview the specs don't allow.

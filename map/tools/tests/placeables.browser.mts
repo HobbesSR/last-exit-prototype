@@ -1,4 +1,4 @@
-/** Independent Placeables tab acceptance; run from the repository root. */
+/** Placeables page acceptance (`/dev/micro/placeables`); run from the repository root. */
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { DEFAULT_CELL_SIZE } from "../../engines.ts";
@@ -9,18 +9,21 @@ import { collectBrowserErrors, serveDevWithBrowser } from "../../../tests/helper
 const OUT = "test-results/map-lab";
 await mkdir(OUT, { recursive: true });
 const { base: gameUrl, browser, close } = await serveDevWithBrowser({ strictProtocol: false });
-const base = gameUrl + '/dev/map';
 try {
-  // The Placeables tab (#433, 20.8): every registered placeable, each example previewed, and
+  // The Placeables page (#433, 20.8): every registered placeable, each example previewed, and
   // parameters edited within their specs, with errors and refusals shown in place of a preview.
   const placeablesPage = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
   const placeableErrors: string[] = [];
   collectBrowserErrors(placeablesPage, placeableErrors);
-  await placeablesPage.goto(base, { waitUntil: "domcontentloaded" });
-  await placeablesPage.locator("#placeablesTab").click();
+  // Reached as an author would: Micro Map's Placeables link in the dev nav.
+  await placeablesPage.goto(gameUrl + '/dev/micro/decomposition', { waitUntil: "domcontentloaded" });
+  await placeablesPage.locator('.app-nav a.sub-tab', { hasText: "Placeables" }).click();
+  await placeablesPage.waitForURL(/\/dev\/micro\/placeables$/);
   const view = placeablesPage.locator("#placeablesView");
+  await view.waitFor();
   assert.equal(await view.isVisible(), true);
-  assert.equal(await placeablesPage.locator("#worldView").isVisible(), false);
+  // It sits under Micro Map, and the Map Lab no longer has a Placeables tab.
+  assert.equal(await placeablesPage.locator('.app-nav a.sub-tab.active').innerText(), "Placeables");
   /** Whether a canvas has anything drawn on it. */
   const painted = (canvas: any) => canvas.evaluate((c: HTMLCanvasElement) => {
     const data = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
@@ -84,11 +87,6 @@ try {
     assert.ok(examplesHeading.y >= preview.y + preview.height && exampleCard.y + exampleCard.height <= 900, "examples heading and first card remain visible with the preview");
     await placeablesPage.screenshot({ path: `${OUT}/placeable-workspace-${width}.png` });
   }
-  const previewParams = await view.locator("details pre").textContent();
-  await placeablesPage.locator("#chainTab").click();
-  await placeablesPage.locator("#placeablesTab").click();
-  assert.match(await view.locator(".placeable-title").innerText(), /^warehouse /);
-  assert.equal(await view.locator("details pre").textContent(), previewParams, "placeable selection and parameters survive tab changes");
   // A number parameter's spec bounds it but sets no granularity.
   await view.locator('[data-placeable="cover-piece"]').click();
   assert.equal(await view.locator('[name="length"]').getAttribute("step"), "any");
@@ -97,6 +95,8 @@ try {
   assert.equal(await placeablesPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no sideways scroll at phone width");
   await placeablesPage.screenshot({ path: `${OUT}/placeables-mobile.png`, fullPage: true });
   assert.deepEqual(placeableErrors, []);
+  await placeablesPage.goto(gameUrl + '/dev/map', { waitUntil: "domcontentloaded" });
+  assert.equal(await placeablesPage.locator("#placeablesTab, #placeablesView").count(), 0, "the Map Lab has no Placeables tab");
   await placeablesPage.close();
 
   console.log("Placeables browser acceptance passed.");
