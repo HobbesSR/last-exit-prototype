@@ -1169,6 +1169,26 @@ try {
   await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.coreElements.length, 2);
 
+  // Portals that no longer fit wait for room; removing a placed one and creating keeps the preview's
+  // placements, without a waiting portal refilling the cleared run (review 1552).
+  await page.locator('#new-region').click();
+  const addPortalButton = page.locator('#new-region-add-portal');
+  for (let i = 0; i < 40 && await addPortalButton.isEnabled(); i++) await addPortalButton.click();
+  assert.equal(await addPortalButton.isEnabled(), false, 'the outline fills with portals');
+  await page.locator('#new-region-width').fill('8');
+  await page.locator('#new-region-height').fill('8');
+  assert.match(await page.locator('#new-region-unplaced').textContent(), /do not fit this footprint/);
+  const shownPortals = page.locator('#new-region-preview .new-region-portal');
+  const shownBefore = await shownPortals.count();
+  await shownPortals.first().focus();
+  await page.keyboard.press('Delete');
+  assert.equal(await shownPortals.count(), shownBefore - 1);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#new-region-create').click();
+  await page.waitForFunction(() => window.microLabDebug().authored?.reference.brief.cells.length === 64);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals.length, shownBefore - 1,
+    'Create keeps the placements the preview shows');
+
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact Region Editor has no horizontal overflow');
   assert.equal(errors.length, 0, errors.join('\n'));

@@ -1,3 +1,4 @@
+import { hypot } from '../../shared/math.ts';
 import type { Portal } from './types.ts';
 
 /** Placing portals on a new region's exterior runs (#1732): the New Region dialog's geometry. */
@@ -21,8 +22,8 @@ function score(point: Point, portal: Portal): { distance: number; score: number 
   const along = portal.axis === 'h' ? point.x - portal.x : point.y - portal.y;
   const clamped = Math.min(portal.length, Math.max(0, along));
   const x = portal.x + (portal.axis === 'h' ? clamped : 0), y = portal.y + (portal.axis === 'v' ? clamped : 0);
-  const distance = Math.sqrt((point.x - x) ** 2 + (point.y - y) ** 2), centre = portalMidpoint(portal);
-  return { distance, score: distance + 0.01 * Math.sqrt((point.x - centre.x) ** 2 + (point.y - centre.y) ** 2) };
+  const distance = hypot(point.x - x, point.y - y), centre = portalMidpoint(portal);
+  return { distance, score: distance + 0.01 * hypot(point.x - centre.x, point.y - centre.y) };
 }
 
 /** Whether a run is clear of every placed portal except the one at `except`. */

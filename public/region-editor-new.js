@@ -31,6 +31,8 @@ export function bindNewRegionDialog(createDocument) {
   let selected = [];
   let unplaced = [];
   let parameterKey;
+  // The footprint the current placement was made for; placement reruns only when it changes.
+  let placedFor;
   const edited = new Map();
   let drag;
 
@@ -140,7 +142,12 @@ export function bindNewRegionDialog(createDocument) {
       renderParameters(w, h);
       layout = newRegionLayout({ type: type.value, shape: shape.value, width: w, height: h, parameters: readParameters(w, h) });
       intended ??= layout.portalCandidates.slice(0, 2).map(portal => ({ ...portal }));
-      ({ placed: selected, unplaced } = placePortals(layout.portalRuns, intended));
+      // Re-placing on an unchanged footprint would let a waiting portal refill a run the author just cleared.
+      const footprint = layout.portalRuns.map(run => run.id).join(' ');
+      if (footprint !== placedFor) {
+        ({ placed: selected, unplaced } = placePortals(layout.portalRuns, intended));
+        placedFor = footprint;
+      }
       create.disabled = false;
     } catch (reason) {
       error.textContent = reason.message;
@@ -148,6 +155,7 @@ export function bindNewRegionDialog(createDocument) {
       addPortal.disabled = true;
       summary.textContent = '';
       unplacedNote.textContent = '';
+      placedFor = undefined;
       renderPreview();
       return;
     }
@@ -245,7 +253,7 @@ export function bindNewRegionDialog(createDocument) {
   document.getElementById('new-region-cancel').addEventListener('click', () => dialog.close());
   form.addEventListener('submit', event => {
     event.preventDefault();
-    update();
+    // Every field already updates the layout as it changes; Create takes the placements the preview shows.
     if (!layout || create.disabled) return;
     try {
       const brief = { ...layout.brief, portals: selected.map(portal => ({ ...portal })) };
