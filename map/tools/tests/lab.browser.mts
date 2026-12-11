@@ -2573,8 +2573,9 @@ try {
   // A save keeps its seed and recipe when its layout is edited, but a room with that seed
   // would generate the original, so the lab compares a loaded map with its seed's.
   // Under matched passability (#849) and outside refusal (#1752) turning an arbitrary slot can
-  // misalign its sides or proof with its neighbours', which a load refuses, so pick a slot
-  // whose alternate orientation still validates under macro views.
+  // misalign its sides with its neighbours' (or the map's outside), which a load refuses, so pick a
+  // slot whose alternate orientation still derives briefs. `mapViews` is lazy: reading `.briefs`
+  // runs the same resolution and brief derivation the loader's does, where a refused seam throws.
   const turned = generate("4217", liveChainParams());
   const byDesign = new Map(turned.library.tiles.map((tile) => [tile.id, tile]));
   let turnedIndex = -1;
@@ -2585,7 +2586,7 @@ try {
       if (next === original) continue;
       slot.orientation = next as typeof original;
       try {
-        mapViews({ ...turned, results: [] });
+        void mapViews({ ...turned, results: [] }).briefs;
         turnedIndex = i;
         break;
       } catch {
