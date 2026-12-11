@@ -80,7 +80,8 @@ test('a live chain map: loot carries its definition\'s tier, and only a tiered w
   for (const item of loot) assert.ok(definitions.some(def => defines(item)(def) && def.tier === item.tier), `${item.id} (${item.kind}, tier ${item.tier})`);
   const plain = createGameRecord(9, structuredClone(map), defaultContent());
   assert.ok(plain.items.every(i => i.quality === undefined || i.kind === 'weapon' && i.tier > 1 && i.quality === i.tier));
-  assert.ok(plain.items.some(i => i.kind === 'weapon' && plain.map.spawns.some(sp => Math.hypot(i.x - sp.x, i.y - sp.y) <= STARTER_RESERVE)));
+  // Starter pistols were retired (#1677); starter tools sit within STARTER_RESERVE of spawns (#1679).
+  assert.ok(plain.items.some(i => i.kind === 'tool' && plain.map.spawns.some(sp => Math.hypot(i.x - sp.x, i.y - sp.y) <= STARTER_RESERVE)));
   // A rolled bandage lies on the map (chain-live-6, #1558), and content without the bandage refuses it.
   assert.ok(plain.items.some(i => i.kind === 'bandage'));
   assert.throws(() => createGameRecord(9, structuredClone(map), contentById('content-16')), /Invalid map item .* payload for content-16/);
