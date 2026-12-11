@@ -33,7 +33,8 @@ test('a shape reaching far past the brief costs no more than the brief', () => {
   const far = { id: 'far', name: 'far', shapes: [rect(-1e7, -1e7, 2e7, 2e7)] };
   const started = performance.now();
   assert.deepEqual(rules(placementIssues([far], context), 'far'), ['outside', 'relinquished']);
-  assert.ok(performance.now() - started < 50, 'the outside test is bounded by the brief, not the shape');
+  // A per-cell scan of this square (4e12 cells) would never finish; 1 s leaves shared runners room for scheduling pauses (review 1573).
+  assert.ok(performance.now() - started < 1000, 'the outside test is bounded by the brief, not the shape');
   // Inside the brief's extent, a cell the brief lacks still counts as outside.
   const notched = { ...context, cells: context.cells.filter(cell => !(cell.x === 1 && cell.y === 1)) };
   assert.deepEqual(rules(placementIssues([box('in', 12, 12, 5, 5)], notched), 'in'), ['outside']);
