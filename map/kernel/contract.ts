@@ -24,18 +24,19 @@ export const CORE_ELEMENT_KINDS: readonly CoreElementKind[] = Object.freeze(['sp
 export interface Portal extends Run { id: string }
 
 /**
- * What one side of a hinted segment stated (52): `null` where no cell of the map is across.
- * Neither side states `passable`, since that would guarantee a passage and leave no hint.
+ * How strongly a perimeter segment hints that geometry belongs beside it (51.4, #1752):
+ * `strong` when both sides state a hint (or a tile side states a hint against the map's outside),
+ * `weak` for every other non-portal perimeter segment (`any`/unstated against a hint,
+ * `any`/unstated against the map's outside, or a short emergent crossing demoted by #893).
  */
-export type HintStated = 'not-passable-hint' | 'any' | 'unstated' | null;
+export type HintStrength = 'strong' | 'weak';
 
 /**
- * A hinted perimeter run (51 stage 5), with what each side of it stated, `inside` being
- * the region's side. The labels are passed as stated; `hintStrength` (`map/micro/hints.ts`)
- * says what they imply. A run ends where either label changes. A hint without labels
- * claims nothing beyond the hint itself.
+ * A hinted perimeter run (51 stage 5), carrying its derived strength (`strong` or `weak`).
+ * A run ends where the strength changes, the owner across changes, or the region passes to
+ * the other side of the line. Absent strength (legacy or hand-built fixtures) reads as `weak`.
  */
-export interface Hint extends Run { stated?: { inside: HintStated; across: HintStated } }
+export interface Hint extends Run { strength?: HintStrength }
 
 /** One zone's context for the brief cells it covers (51 stage 5). */
 export interface ZoneContext { tier: number; bonus: number; cells: Cell[] }
@@ -73,13 +74,12 @@ export interface RegionBrief {
   /** Guaranteed runs inside this owner; they are not external portals (20.6). */
   internalGuaranteed?: Run[];
   /**
-   * Stretches of the region's perimeter where the library hints that the designer wants
-   * the edge occupied (52, "not-passable hint"), as maximal runs. Guidance, never a
-   * requirement: guaranteed clear cells and portal connectivity remain the obligations; a builder that ignores a hint
-   * is still correct. A run lies on the perimeter with the region's cells on one side,
-   * like a portal's, and no hint overlaps a portal. It faces a single owner (another
-   * region, or the map's edge and mask) and names none, but carries what each side stated.
-   * Absent when nothing is hinted.
+   * Non-portal stretches of the region's perimeter (51.4, #1752), as maximal runs with derived
+   * strength (`strong` or `weak`). Guidance, never a requirement: guaranteed clear cells and
+   * portal connectivity remain the obligations; a builder that ignores a hint is still correct.
+   * A run lies on the perimeter with the region's cells on one side, like a portal's, and no
+   * hint overlaps a portal. Absent when a region's whole perimeter is portals (or omitted in
+   * hand-built fixtures).
    */
   hints?: Hint[];
 }

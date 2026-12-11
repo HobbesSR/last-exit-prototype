@@ -1,6 +1,7 @@
 import { compareCells } from '../kernel/cell.ts';
 import { LIMITS } from './limits.ts';
-import type { Cell, Hint, RegionBrief } from './types.ts';
+import type { Cell, Hint, HintStrength, RegionBrief } from './types.ts';
+export type { HintStrength };
 
 /** What the hint helpers read of a brief. */
 export type HintedRegion = Pick<RegionBrief, 'cells'> & Partial<Pick<RegionBrief, 'hints' | 'portals'>>;
@@ -65,22 +66,13 @@ export function stretchesOf(run: { axis: 'h' | 'v'; x: number; y: number; length
 /** The keys of the region's cells, as `stretchesOf` reads them. */
 export const ownedOf = (region: HintedRegion): Set<string> => new Set(region.cells.map(c => keyOf(c.x, c.y)));
 
-const STATED: readonly unknown[] = ['not-passable-hint', 'any', 'unstated', null];
-/** Labels a hint can carry: the inside is on the map, and at least one side hints. */
-const statedFits = (stated: unknown): boolean => {
-  if (!stated || typeof stated !== 'object') return false;
-  const { inside, across } = stated as Record<string, unknown>;
-  return STATED.includes(inside) && inside !== null && STATED.includes(across) && (inside === 'not-passable-hint' || across === 'not-passable-hint');
-};
-
 /**
- * How strongly a hint suggests geometry (#406). It is `mutual` when both sides state
- * `not-passable-hint`, and `one-sided` when the other side states `any`, states nothing,
- * or is the map's outside, or when the hint carries no labels. Either stays guidance.
+ * How strongly a hint suggests geometry (#406, #1752). `strong` when both sides stated a hint
+ * or a tile side stated a hint against the map's outside; `weak` otherwise (and for hints
+ * that omit `strength`). Either stays guidance.
  */
-export type HintStrength = 'mutual' | 'one-sided';
 export function hintStrength(hint: Hint): HintStrength {
-  return hint.stated?.inside === 'not-passable-hint' && hint.stated.across === 'not-passable-hint' ? 'mutual' : 'one-sided';
+  return hint.strength === 'strong' ? 'strong' : 'weak';
 }
 
 /**
@@ -116,9 +108,9 @@ export function clipHints(hints: readonly Hint[], parentCells: readonly Cell[], 
 
 /**
  * Why a brief's hints are malformed, or none. Each must be a run on the perimeter with the
- * region on one side, whose labels, if any, have a side hinting and the inside on the map,
- * and none may overlap a portal: a hint is never a requirement, so it
- * can't claim a segment the portal promise already holds.
+ * region on one side, whose `strength`, if present, is `'strong'` or `'weak'`, and none may
+ * overlap a portal: a hint is never a requirement, so it can't claim a segment the portal
+ * promise already holds.
  */
 export function hintErrors(region: HintedRegion): string[] {
   if (region.hints === undefined) return [];
@@ -129,7 +121,9 @@ export function hintErrors(region: HintedRegion): string[] {
     promised.add(portal.axis === 'h' ? segmentKey('h', portal.x + i, portal.y) : segmentKey('v', portal.x, portal.y + i));
   for (const hint of region.hints) {
     try { stretchesOf(hint, owned); } catch (error) { errors.push(error instanceof Error ? error.message : String(error)); continue; }
-    if (hint.stated !== undefined && !statedFits(hint.stated)) { errors.push('A hint\'s labels must say what each side stated, with one side hinting.'); continue; }
+    if (hint.strength !== undefined && hint.strength !== 'strong' && hint.strength !== 'weak') {
+      errors.push('A hint\'s strength must be "strong" or "weak".'); continue;
+    }
     for (let i = 0; i < hint.length; i++)
       if (promised.has(hint.axis === 'h' ? segmentKey('h', hint.x + i, hint.y) : segmentKey('v', hint.x, hint.y + i))) { errors.push('A hint overlaps a portal.'); break; }
   }

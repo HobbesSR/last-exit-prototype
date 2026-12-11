@@ -5,7 +5,7 @@ import { adjacencyCompatibility, setPieceSeamProblems } from '../map/macro/src/c
 
 /**
  * #851's sparser tile sides, adopted as the bundled content in #895 (`common-primitives@7`,
- * `common-set-pieces@7`, `district-set-pieces@6`; 52.1, 42.44): `sparse` fill and `alternate`
+ * updated in `@8` for #1752's map-edge `landing`/`evac` hints): `sparse` fill and `alternate`
  * set-piece borders. Macro only. The experiment's other schemes are in 42.40.
  */
 const LINE = { N: 'h:0', E: 'v:6', S: 'h:6', W: 'v:0' };

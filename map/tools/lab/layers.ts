@@ -414,25 +414,37 @@ export function createLayers(state: LayerContext): Layer[] {
       },
     },
     {
-      id: "briefs", pass: "marks", label: "Briefs: portals and core elements", stage: "briefs", on: false, opacity: 1,
-      legend: () => [["portal, as its region's brief states it", BRIEF_PORTAL], ["core elements assigned", "#ffd166"]],
+      id: "briefs", pass: "marks", label: "Briefs: portals, hints and core elements", stage: "briefs", on: false, opacity: 1,
+      legend: () => [["portal, as its region's brief states it", BRIEF_PORTAL], ["strong hint", "#e2807f"], ["weak hint", "#b78e59"], ["core elements assigned", "#ffd166"]],
       paint: (g, v, px) => {
-        // Each region's portals are drawn a little inside it, so a shared portal shows both briefs'
-        // statements. Portal ids are too long to label; the inspector lists them.
-        const { width } = v.resolved, inset = Math.min(0.3, 4 * px), lines = new Path2D();
+        // Each region's portals and hints are drawn a little inside it, so a shared edge shows
+        // both briefs' statements. Portal ids are too long to label; the inspector lists them.
+        const { width, height } = v.resolved, inset = Math.min(0.3, 4 * px);
+        const portals = new Path2D(), strong = new Path2D(), weak = new Path2D();
+        const addRun = (into: Path2D, run: { axis: "h" | "v"; x: number; y: number; length: number }, own: number) => {
+          // Cell (x, y) is the run's first cell on its far side (`run.ts`); guard map edges so x === width doesn't wrap.
+          const h = run.axis === "h";
+          const onFar = run.x < width && run.y < height && state.regionAt[run.y * width + run.x] === own;
+          const inside = onFar ? inset : -inset;
+          const [x, y] = h ? [run.x, run.y + inside] : [run.x + inside, run.y];
+          into.moveTo(x, y);
+          into.lineTo(h ? x + run.length : x, h ? y : y + run.length);
+        };
         v.regions.regions.forEach((region, own) => {
-          for (const portal of state.briefOf.get(region.id)?.brief.portals ?? []) {
-            // Cell (x, y) is the run's first cell on its far side (`run.ts`); the region is there or on the near side.
-            const h = portal.axis === "h", inside = state.regionAt[portal.y * width + portal.x] === own ? inset : -inset;
-            const [x, y] = h ? [portal.x, portal.y + inside] : [portal.x + inside, portal.y];
-            lines.moveTo(x, y);
-            lines.lineTo(h ? x + portal.length : x, h ? y : y + portal.length);
-          }
+          const brief = state.briefOf.get(region.id)?.brief;
+          for (const portal of brief?.portals ?? []) addRun(portals, portal, own);
+          for (const hint of brief?.hints ?? []) addRun(hint.strength === "strong" ? strong : weak, hint, own);
         });
         g.lineCap = "butt";
+        g.strokeStyle = "#b78e59";
+        g.lineWidth = Math.max(0.08, 1.25 * px);
+        g.stroke(weak);
+        g.strokeStyle = "#e2807f";
+        g.lineWidth = Math.max(0.11, 1.75 * px);
+        g.stroke(strong);
         g.strokeStyle = BRIEF_PORTAL;
         g.lineWidth = Math.max(0.12, 2 * px);
-        g.stroke(lines);
+        g.stroke(portals);
         for (const { brief, anchor } of state.briefOf.values()) {
           const text = assigned(brief);
           if (text) tag(g, text, anchor.x, anchor.y, px, "#ffd166");
@@ -441,8 +453,11 @@ export function createLayers(state: LayerContext): Layer[] {
       inspect: (_, { region }) => {
         const brief = region && state.briefOf.get(region.id)?.brief;
         if (!brief) return [];
+        const hints = brief.hints ?? [];
+        const strong = hints.filter((hint) => hint.strength === "strong").length;
         return [
           `Brief: type ${brief.type}, ${brief.portals.length} portals${brief.portals.length ? ` (${brief.portals.map((portal) => portal.id).join(", ")})` : ""}`,
+          `Hints: ${strong} strong, ${hints.length - strong} weak`,
           `Assigned core elements: ${assigned(brief) || "none"}`,
           `Reduced fill: ${(brief.fillCells ?? brief.cells).length}/${brief.cells.length} owned cells; ${(brief.clearCells ?? []).length} known-clear access cells`,
           `Internal guaranteed runs: ${(brief.internalGuaranteed ?? []).length}`,

@@ -82,8 +82,10 @@ try {
   await page.locator('#solvePrev').click();
   assert.equal((await snapshot()).attempt, 0, 'step back returns to the previous attempt');
   assert.equal((await snapshot()).index, firstAttempt.length - 1);
+  const nextRefusal = trace.events.find(event => event.attempt > 0 && event.type === 'refusal');
+  assert.ok(nextRefusal, 'later attempt records a refusal');
   await page.locator('#solveNextRefusal').click();
-  assert.equal((await snapshot()).attempt, 1, 'refusal navigation crosses attempts');
+  assert.equal((await snapshot()).attempt, nextRefusal.attempt, 'refusal navigation crosses attempts');
   assert.equal((await snapshot()).event.type, 'refusal');
   await page.locator('#solveResult').click();
   const result = await snapshot();

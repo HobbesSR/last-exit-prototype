@@ -12,7 +12,7 @@ import type { ChainParams } from "../../src/chain/types.ts";
 
 const content = (name: string): unknown => JSON.parse(readFileSync(new URL(`../../content/${name}.json`, import.meta.url), "utf8"));
 const LIBRARY: ChainLibrary = resolveLibrary(content("diamond-12x6"), {
-  "common-primitives@7": content("common-primitives@7"), "common-set-pieces@7": content("common-set-pieces@7"),
+  "common-primitives@8": content("common-primitives@8"), "common-set-pieces@8": content("common-set-pieces@8"),
 });
 
 test("a 36 x 18 zone playground places every slot", () => {

@@ -14,7 +14,7 @@ import type { OrientedDesign } from "./declared-grid.ts";
 import { CHAIN_TILE_SIZE } from "./library.ts";
 import type { ChainLibrary, ChainTileDesign } from "./library.ts";
 import { partsOf } from "./design-parts.ts";
-import { BORDER, fitsEast, fitsSouth, edgeConnectsEast, edgeConnectsSouth } from "./placement.ts";
+import { BORDER, fitsEast, fitsOutsideSide, fitsSouth, edgeConnectsEast, edgeConnectsSouth } from "./placement.ts";
 import type { Side } from "./placement.ts";
 import type { Stream } from "./random.ts";
 import { DEFAULT_RESOLVED_CLASS, guaranteesPassability } from "./resolution.ts";
@@ -112,6 +112,9 @@ export function buildSkeleton(
 
   const slotAt = new Map<string, number>();
   mask.forEach((c, i) => slotAt.set(`${c.x},${c.y}`, i));
+  const sideSteps: readonly (readonly [Side, number, number])[] = [["E", 1, 0], ["W", -1, 0], ["S", 0, 1], ["N", 0, -1]];
+  const outsideSides = mask.map((c) => sideSteps.filter(([, dx, dy]) => !slotAt.has(`${c.x + dx},${c.y + dy}`)).map(([side]) => side));
+  const fitsSlotEdge = (slot: number, des: OrientedDesign): boolean => outsideSides[slot]!.every((side) => fitsOutsideSide(des, side));
 
   // Find all candidate seams that CAN connect.
   const candidateSeams: CandidateSeam[] = [];
@@ -158,63 +161,37 @@ export function buildSkeleton(
     return res;
   }
 
+  function canConnectSlots(slotA: number, slotB: number, dir: "E" | "S"): boolean {
+    const assignA = assigned[slotA], assignB = assigned[slotB];
+    const fits = dir === "E" ? fitsEast : fitsSouth;
+    const connects = dir === "E" ? edgeConnectsEast : edgeConnectsSouth;
+    if (!assignA && !assignB && outsideSides[slotA]!.length === 0 && outsideSides[slotB]!.length === 0) {
+      return (dir === "E" ? zonesCanConnectEast : zonesCanConnectSouth)(mask[slotA]!.zoneId, mask[slotB]!.zoneId);
+    }
+    const listA = assignA
+      ? [oriented(assignA.design, assignA.orientation)]
+      : fillByZone(zones.get(mask[slotA]!.zoneId)!).flatMap((t) =>
+        t.orientations.map((o) => oriented(t.id, o as Orientation)).filter((d) => fitsSlotEdge(slotA, d)));
+    const listB = assignB
+      ? [oriented(assignB.design, assignB.orientation)]
+      : fillByZone(zones.get(mask[slotB]!.zoneId)!).flatMap((t) =>
+        t.orientations.map((o) => oriented(t.id, o as Orientation)).filter((d) => fitsSlotEdge(slotB, d)));
+    return listA.some((desA) => listB.some((desB) => fits(desA, desB) && connects(desA, desB)));
+  }
+
   for (let i = 0; i < mask.length; i++) {
     const { x, y } = mask[i]!;
 
     // East neighbor
     const eastIdx = slotAt.get(`${x + 1},${y}`);
-    if (eastIdx !== undefined && nodeOf[i] !== nodeOf[eastIdx]) {
-      const assignA = assigned[i], assignB = assigned[eastIdx];
-      let can = true;
-      if (assignA && assignB) {
-        const desA = oriented(assignA.design, assignA.orientation), desB = oriented(assignB.design, assignB.orientation);
-        can = fitsEast(desA, desB) && edgeConnectsEast(desA, desB);
-      } else if (assignA && !assignB) {
-        const desA = oriented(assignA.design, assignA.orientation);
-        can = fillByZone(zones.get(mask[eastIdx]!.zoneId)!).some((t) =>
-          t.orientations.some((o) => {
-            const desB = oriented(t.id, o as Orientation);
-            return fitsEast(desA, desB) && edgeConnectsEast(desA, desB);
-          }));
-      } else if (!assignA && assignB) {
-        const desB = oriented(assignB.design, assignB.orientation);
-        can = fillByZone(zones.get(mask[i]!.zoneId)!).some((t) =>
-          t.orientations.some((o) => {
-            const desA = oriented(t.id, o as Orientation);
-            return fitsEast(desA, desB) && edgeConnectsEast(desA, desB);
-          }));
-      } else {
-        can = zonesCanConnectEast(mask[i]!.zoneId, mask[eastIdx]!.zoneId);
-      }
-      if (can) candidateSeams.push({ seamId: seamId++, u: nodeOf[i]!, v: nodeOf[eastIdx]!, slotA: i, slotB: eastIdx, dir: "E" });
+    if (eastIdx !== undefined && nodeOf[i] !== nodeOf[eastIdx] && canConnectSlots(i, eastIdx, "E")) {
+      candidateSeams.push({ seamId: seamId++, u: nodeOf[i]!, v: nodeOf[eastIdx]!, slotA: i, slotB: eastIdx, dir: "E" });
     }
 
     // South neighbor
     const southIdx = slotAt.get(`${x},${y + 1}`);
-    if (southIdx !== undefined && nodeOf[i] !== nodeOf[southIdx]) {
-      const assignA = assigned[i], assignB = assigned[southIdx];
-      let can = true;
-      if (assignA && assignB) {
-        const desA = oriented(assignA.design, assignA.orientation), desB = oriented(assignB.design, assignB.orientation);
-        can = fitsSouth(desA, desB) && edgeConnectsSouth(desA, desB);
-      } else if (assignA && !assignB) {
-        const desA = oriented(assignA.design, assignA.orientation);
-        can = fillByZone(zones.get(mask[southIdx]!.zoneId)!).some((t) =>
-          t.orientations.some((o) => {
-            const desB = oriented(t.id, o as Orientation);
-            return fitsSouth(desA, desB) && edgeConnectsSouth(desA, desB);
-          }));
-      } else if (!assignA && assignB) {
-        const desB = oriented(assignB.design, assignB.orientation);
-        can = fillByZone(zones.get(mask[i]!.zoneId)!).some((t) =>
-          t.orientations.some((o) => {
-            const desA = oriented(t.id, o as Orientation);
-            return fitsSouth(desA, desB) && edgeConnectsSouth(desA, desB);
-          }));
-      } else {
-        can = zonesCanConnectSouth(mask[i]!.zoneId, mask[southIdx]!.zoneId);
-      }
-      if (can) candidateSeams.push({ seamId: seamId++, u: nodeOf[i]!, v: nodeOf[southIdx]!, slotA: i, slotB: southIdx, dir: "S" });
+    if (southIdx !== undefined && nodeOf[i] !== nodeOf[southIdx] && canConnectSlots(i, southIdx, "S")) {
+      candidateSeams.push({ seamId: seamId++, u: nodeOf[i]!, v: nodeOf[southIdx]!, slotA: i, slotB: southIdx, dir: "S" });
     }
   }
 

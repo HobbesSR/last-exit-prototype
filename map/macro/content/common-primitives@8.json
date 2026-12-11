@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "common-primitives",
-  "version": 7,
+  "version": 8,
   "cellClasses": {
     "open": {
       "regionType": "open"
@@ -15002,13 +15002,13 @@
           "passability": "not-passable-hint"
         },
         "v:0,3": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "v:0,4": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "v:0,5": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -15260,13 +15260,13 @@
           "passability": "passable"
         },
         "v:0,3": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "v:0,4": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "v:0,5": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -15414,13 +15414,13 @@
           "passability": "not-passable-hint"
         },
         "v:6,3": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "v:6,4": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "v:6,5": {
-          "passability": "passable"
+          "passability": "not-passable-hint"
         },
         "h:6,3": {
           "passability": "not-passable-hint"

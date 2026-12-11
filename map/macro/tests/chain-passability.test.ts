@@ -53,9 +53,12 @@ test("seams: like with like, any fits anything, and the solver refuses the rest"
     assert.deepEqual(portalViolations(found), [], name);
     const slots = grid();
     assert.equal(openFaceRule(lib, slots, 2, 1)(slots, [0, 1]) === true, expected, name);
-    // Each outward authored prescription retains provenance but promises nothing.
-    const outside = resolution({ ...layout, slots: layout.slots.slice(0, 1) }, lib).segments["v:6,0"];
-    if (a !== undefined) assert.deepEqual(outside, { guarantee: "none", stated: [a, null] }, name);
+    // Each outward authored prescription retains provenance and promises nothing; outward `passable` is refused (#1752).
+    if (a === "passable") assert.throws(() => resolution({ ...layout, slots: layout.slots.slice(0, 1) }, lib), /placement refuses/, name);
+    else {
+      const outside = resolution({ ...layout, slots: layout.slots.slice(0, 1) }, lib).segments["v:6,0"];
+      if (a !== undefined) assert.deepEqual(outside, { guarantee: "none", stated: [a, null] }, name);
+    }
   }
 });
 

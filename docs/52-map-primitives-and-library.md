@@ -124,7 +124,8 @@ with a don't-care value. This is Corey's model (verbatim in 17, 2026-09-27).
   but retains its clear-margin obligation as an internal guaranteed run
   ([20.6](20.6-passable-margins.md), [51.7](51.7-briefs.md)).
   - A `passable` prescription becomes a **guarantee** once placement is solved
-    (51 stage 2), except on a segment facing the map's outside. The
+    (51 stage 2); segments facing the map's outside act like `not-passable-hint`
+    and refuse outward `passable` (#1752). The
     guaranteed stretches of each boundary are **portals**. Portals are
     derived, not authored, but an author designs passable sections with the
     portals they will form in mind (51 stage 3).
@@ -151,9 +152,10 @@ with a don't-care value. This is Corey's model (verbatim in 17, 2026-09-27).
     guarantee. The Map Lab authors the value without requiring any geometry.
   - The brief carries the hinted runs and the SDK offers helpers for them (#287;
     20.1, 20.3, 51.7). Builders adopt them one at a time.
-  - A hint both sides state counts for more than one facing `any` or unstated:
-    the brief carries both stated values, and builders may prefer mutual hints
-    (Corey, #406; 20.1). It is still not a requirement.
+  - A hint both sides state (or against the map's outside) is `strong` and counts
+    for more than a `weak` hint (facing `any`, unstated, or a short emergent crossing
+    demoted by #893): the brief carries `strength` (`'strong' | 'weak'`), and builders
+    may filter by strength (Corey, #406, #1752; 20.1). It is still not a requirement.
 - **When geometry returns:** a label will imply values on several dimensions.
   - `wall` implies not passable.
   - A fence blocks movement but is passable, because hunters can break fences

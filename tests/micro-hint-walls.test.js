@@ -14,15 +14,12 @@ import { cellsOf } from './helpers/cells.js';
 
 const SIZE = 40;
 const key = c => `${c.x},${c.y}`;
-const MUTUAL = { inside: 'not-passable-hint', across: 'not-passable-hint' };
-const ONE_SIDED = { inside: 'not-passable-hint', across: 'any' };
-
 // An 8 × 6 region hinted along its north face, its west face and part of its south face.
 const brief = (hints, portals = []) => ({ id: 'r', seed: 1, type: 'open', cellSize: SIZE, cells: cellsOf(8, 6),
   zones: [{ tier: 1, bonus: 0, cells: cellsOf(8, 6) }], portals, hints });
-const NORTH = { axis: 'h', x: 0, y: 0, length: 8, stated: MUTUAL };
-const WEST = { axis: 'v', x: 0, y: 0, length: 6, stated: ONE_SIDED };
-const SOUTH = { axis: 'h', x: 2, y: 6, length: 4, stated: MUTUAL };
+const NORTH = { axis: 'h', x: 0, y: 0, length: 8, strength: 'strong' };
+const WEST = { axis: 'v', x: 0, y: 0, length: 6, strength: 'weak' };
+const SOUTH = { axis: 'h', x: 2, y: 6, length: 4, strength: 'strong' };
 
 test('walls stand in the cells beside each hint, against its line, and close a convex corner', () => {
   const walls = perimeterWalls(brief([NORTH, WEST, SOUTH]), { label: 'hint-wall', kind: 'building' });
@@ -90,8 +87,8 @@ test('avoided shapes and addressed cells split a wall, short stretches are left 
   assert.deepEqual(perimeterWalls(b, { label: 'hint-wall', kind: 'building', avoid: [rect(2 * SIZE, 0, SIZE, SIZE), rect(5 * SIZE, 0, SIZE, SIZE)], minLength: 3 }).elements, []);
 });
 
-test('a builder walls only mutual hints by passing them, and a brief without hints gets no walls', () => {
-  const walls = perimeterWalls(hintsOfStrength(brief([NORTH, WEST, SOUTH]), 'mutual'), { label: 'hint-wall', kind: 'building' });
+test('a builder walls only strong hints by passing them, and a brief without hints gets no walls', () => {
+  const walls = perimeterWalls(hintsOfStrength(brief([NORTH, WEST, SOUTH]), 'strong'), { label: 'hint-wall', kind: 'building' });
   assert.deepEqual(walls.elements.map(e => e.label), ['hint-wall-h-0-0', 'hint-wall-h-2-5']);
   assert.deepEqual(perimeterWalls(brief(undefined), { label: 'hint-wall', kind: 'building' }), { elements: [], shapes: [], cells: [] });
   assert.throws(() => perimeterWalls(brief([NORTH]), { label: 'hint-wall', kind: 'building', minLength: 0 }), RangeError);
@@ -102,8 +99,8 @@ const FIELD = {
   cells: cellsOf(24, 18),
   portals: [{ id: 'west', axis: 'v', x: 0, y: 7, length: 3 }, { id: 'east', axis: 'v', x: 24, y: 12, length: 3 },
     { id: 'north', axis: 'h', x: 18, y: 0, length: 2 }],
-  hints: [{ axis: 'h', x: 0, y: 0, length: 18, stated: MUTUAL }, { axis: 'v', x: 0, y: 0, length: 7, stated: ONE_SIDED },
-    { axis: 'v', x: 0, y: 10, length: 8, stated: ONE_SIDED }, { axis: 'h', x: 0, y: 18, length: 24, stated: MUTUAL }],
+  hints: [{ axis: 'h', x: 0, y: 0, length: 18, strength: 'strong' }, { axis: 'v', x: 0, y: 0, length: 7, strength: 'weak' },
+    { axis: 'v', x: 0, y: 10, length: 8, strength: 'weak' }, { axis: 'h', x: 0, y: 18, length: 24, strength: 'strong' }],
 };
 
 test('hall, ruins and rubble wall their hints around their own pieces and keep the portal promise', () => {

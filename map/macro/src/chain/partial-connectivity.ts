@@ -120,7 +120,10 @@ export function placementSeams(library: ChainLibrary, slots: readonly PlacementS
     if (l.slot === u.slot && lower.resolved !== undefined && lower.resolved === upper.resolved &&
       !stated(l.slot!, l.design!, key)) continue;
     let kind: ConnectivityKind;
-    if (lower.state === "outside" || upper.state === "outside") kind = "outside";
+    if (lower.state === "outside" || upper.state === "outside") {
+      const placed = lower.state === "outside" ? upper : lower;
+      kind = placed.state === "placed" && !passabilityFits(placed.passability, "not-passable-hint") ? "conflict" : "outside";
+    }
     else if (l.conflict || u.conflict || (lower.state === "placed" && upper.state === "placed" && !passabilityFits(lower.passability, upper.passability))) kind = "conflict";
     else if (lower.state === "unplaced" || upper.state === "unplaced") kind = "unresolved";
     else if (guaranteesPassability(lower.passability, upper.passability,
