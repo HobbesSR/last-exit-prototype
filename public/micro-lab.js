@@ -2,6 +2,7 @@ import { createAuthorController } from './micro-lab-author.js';
 import { drawStandIns } from '/map/tools/standins.ts';
 import { PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
 import { bindNewRegionDialog } from './region-editor-new.js';
+import { FAILED_PORTAL } from './region-editor-boundary.js';
 import { authoredReferenceErrors, compileAuthoredReference, createAuthoredReference, importBuiltRegion, isAuthoredReference } from '/map/micro/authored-reference.ts';
 import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
 import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
@@ -13,7 +14,7 @@ import { canOccupy } from '/shared/movement.ts';
 import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
 import { downloadJson } from '/download.js';
 import { microMetrics } from '/map/micro/metrics.ts';
-import { createRegionMask, elementShapes, portalStands, spreadPoints, validatePortalReach } from '/map/micro/sdk.ts';
+import { createRegionMask, elementShapes, hunterClearance, portalStands, spreadPoints, validatePortalReach } from '/map/micro/sdk.ts';
 
 const $ = id => document.getElementById(id);
 const editing = document.body.hasAttribute('data-region-editor');
@@ -32,7 +33,7 @@ canvas.tabIndex = 0;
 canvas.addEventListener('pointerdown', () => canvas.focus());
 let result = null, collision = null, avatar = null, keys = new Set(), scale = 1, offset = { x: 0, y: 0 }, origin = { x: 0, y: 0 };
 /** The buildings the strategy made from designs, held in memory only (17.2.8 M30), and the portal check. */
-let traces = [], promise = null, portalRoutes = [], drawn = {};
+let traces = [], promise = null, promiseFailures = [], portalRoutes = [], drawn = {};
 let zoom = 1, pan = { x: 0, y: 0 }, drag = null;
 /**
  * A brief from elsewhere: a Map Lab region's, by link, or a file's (20.5). It is built as the
@@ -69,13 +70,14 @@ function buildRegionState(built, found) {
     result: built,
     traces: found,
     promise: check.errors,
+    promiseFailures: check.failures,
     portalRoutes: check.routes,
     origin: builtMapFrame(map).origin,
     collision: builtMapCollision(map),
   };
 }
 function applyBuiltState(state) {
-  ({ result, traces, promise, portalRoutes, origin, collision } = state);
+  ({ result, traces, promise, promiseFailures, portalRoutes, origin, collision } = state);
 }
 function buildBriefState(brief) {
   const found = [], built = buildRegion(brief, undefined, trace => found.push(trace));
@@ -101,7 +103,7 @@ function generate() {
     $('status').textContent = `Generated ${regionType()} region from seed ${result.brief.seed}.`;
     $('edit-region').disabled = false;
     diagnostics(); draw();
-  } catch (error) { result = collision = avatar = null; traces = []; promise = null; portalRoutes = []; $('buildings').replaceChildren(); $('download').disabled = true; $('edit-region').disabled = true; $('reset').disabled = true; $('status').textContent = `Could not generate this region: ${error.message}`; $('diagnostics').replaceChildren(); $('ports').replaceChildren(); draw(); }
+  } catch (error) { result = collision = avatar = null; traces = []; promise = null; promiseFailures = []; portalRoutes = []; $('buildings').replaceChildren(); $('download').disabled = true; $('edit-region').disabled = true; $('reset').disabled = true; $('status').textContent = `Could not generate this region: ${error.message}`; $('diagnostics').replaceChildren(); $('ports').replaceChildren(); draw(); }
 }
 function diagnostics(warnings = author?.getWarnings() ?? []) {
   const spec = specOf(result), metrics = microMetrics(spec), unit = spec.cellSize;
@@ -117,7 +119,27 @@ function diagnostics(warnings = author?.getWarnings() ?? []) {
   $('buildings').replaceChildren(...(promise?.length ? promise.map(error => item(`Portal promise broken: ${error}`, 'error')) : []),
     ...warnings.map(text => item(`Warning: ${text}`, 'warning')),
     ...traces.flatMap(trace => [item(traceSummary(trace)), ...guidanceNotMet(trace).map(text => item(text, 'warning'))]));
+  portalWarning();
 }
+/**
+ * The editor's standing warning while the portal promise fails (#1738): the reach check runs on
+ * every committed edit. The banner stays one line, naming the first failure and a count; the full
+ * list is in Region checks, which scrolls (review 1545).
+ */
+function portalWarning() {
+  const banner = $('portal-warning');
+  if (!banner) return;
+  banner.hidden = !promise?.length;
+  if (!promise?.length) return;
+  const more = promise.length - 1;
+  $('portal-warning-summary').textContent = more ? `${promise[0]} (and ${more} more)` : promise[0];
+  banner.title = promise.join('\n');
+}
+$('portal-warning-details')?.addEventListener('click', () => {
+  const checks = document.querySelector('.editor-diagnostics');
+  checks.open = true;
+  ($('buildings').querySelector('.error') ?? checks).scrollIntoView({ block: 'nearest' });
+});
 function project(point) { return { x: offset.x + point.x * scale, y: offset.y + point.y * scale }; }
 function worldPoint(point) { return { x: (point.x - offset.x) / scale, y: (point.y - offset.y) / scale }; }
 function draw() {
@@ -135,7 +157,10 @@ function draw() {
   for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? '#6abf87' : '#d66955'; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
   if (walking()) for (const loot of result.loot) { const p = project(loot); ctx.fillStyle = '#f2ca55'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff1ae'; ctx.lineWidth = 1; ctx.stroke(); }
   for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
-  for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), '#e9f7c4', 4);
+  const failing = new Set(promiseFailures.map(failure => failure.portal));
+  for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), failing.has(portal.id) ? FAILED_PORTAL : '#e9f7c4', failing.has(portal.id) ? 6 : 4);
+  const failedStands = drawFailedStands();
+  if (editing) drawn.failedStands = failedStands;
   if ($('spans')?.checked) drawn.spans = inWorld(drawSpans);
   if ($('openings')?.checked) drawn.openings = inWorld(drawOpenings);
   if ($('design-graph')?.checked) drawn.graph = inWorld(drawDesignGraph);
@@ -146,6 +171,16 @@ function draw() {
   }
   if (!walking()) author.drawOverlay(ctx);
   if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? '#ed7770' : '#8ee1e0'; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
+}
+/** Ring each hunter stand that failed the portal promise, at the hunter's clearance. */
+function drawFailedStands() {
+  const points = promiseFailures.flatMap(failure => failure.points);
+  if (!points.length) return 0;
+  const radius = hunterClearance(result.brief.cellSize) * scale;
+  ctx.save(); ctx.strokeStyle = FAILED_PORTAL; ctx.fillStyle = FAILED_PORTAL + '33'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+  for (const point of points) { const p = project(point); ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(4, radius), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+  return points.length;
 }
 function builtBounds(spec) {
   const xs = spec.cells.map(c => c.x), ys = spec.cells.map(c => c.y), x = Math.min(...xs), y = Math.min(...ys);
@@ -279,6 +314,7 @@ const author = editing ? createAuthorController({
   setStatus: text => { $('status').textContent = text; },
   draw,
   prepareCompiled: ({ result, traces }) => buildRegionState(result, traces),
+  failingPortals: () => new Set(promiseFailures.map(failure => failure.portal)),
   fitView() { fitView(); draw(); },
   applyCompiled(compiled, statusText, prebuiltState = null) {
     applyBuiltState(prebuiltState ?? buildRegionState(compiled.result, compiled.traces));
@@ -337,7 +373,14 @@ for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 's
 function saveDocument() {
   const payload = author?.getDownloadPayload();
   if (payload) {
-    downloadJson(payload.filename, payload.data, 2);
+    // A save may break the promise, but only on purpose, and the file says so (#1738).
+    const broken = promise?.length ? [...promise] : null;
+    if (broken && !confirm(`The portal promise is not met:\n${broken.join('\n')}\n\nSave anyway? The file will record that it failed.`)) {
+      $('status').textContent = 'Save cancelled: the portal promise is not met.';
+      return;
+    }
+    const { portalPromiseBroken: _stale, ...data } = payload.data;
+    downloadJson(payload.filename, broken ? { ...data, portalPromiseBroken: broken } : data, 2);
     author.markSaved(payload.data);
     $('status').textContent = payload.draggingUnsaved
       ? `Downloaded ${payload.filename} without the drag in progress.` : `Downloaded ${payload.filename}.`;
@@ -352,7 +395,7 @@ if (editing) addEventListener('beforeunload', event => {
   event.preventDefault();
   event.returnValue = true;
 });
-window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, portalRoutes, drawn, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
+window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, promiseFailures, portalRoutes, drawn, portalWarning: editing ? !$('portal-warning').hidden : null, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
 
 function prepareAuthoredReference(reference) {
   const errors = authoredReferenceErrors(reference);

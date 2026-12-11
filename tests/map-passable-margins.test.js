@@ -50,8 +50,11 @@ test('clear opposite portals still reject a full-height separating wall', () => 
     { id: 'west', axis: 'v', x: 1, y: 2, length: 2 }, { id: 'east', axis: 'v', x: 9, y: 2, length: 2 },
   ], cells(0, 0, 10, 6));
   assert.deepEqual(validatePortalReach({ ...input, blockers: [] }).errors, []);
-  assert.deepEqual(validatePortalReach({ ...input, blockers: [rect(180, 0, 40, 240)] }).errors,
-    ['Portal east is unreachable from portal west.']);
+  const walled = validatePortalReach({ ...input, blockers: [rect(180, 0, 40, 240)] });
+  assert.deepEqual(walled.errors, ['Portal east is unreachable from portal west.']);
+  // The failure names the portal and every stand along it, for tools that point at it (#1738).
+  assert.deepEqual(walled.failures.map(({ portal, reason }) => ({ portal, reason })), [{ portal: 'east', reason: 'unreachable' }]);
+  assert.ok(walled.failures[0].points.length > 0 && walled.failures[0].points.every(p => p.x === 360));
 });
 
 test('endpoint caps admit a corner turn, side strips alone leave a real pinch', () => {

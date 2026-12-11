@@ -496,6 +496,66 @@ body.region-editor-page {
   pointer-events: none;
 }
 
+/*
+ * Standing warning while the portal promise fails (#1738); the full list is in Region checks.
+ * One line on a wide canvas; on a narrow one the heading and its control share the first row and
+ * the summary takes the whole second row, so the message keeps room to read (review 1546).
+ */
+.editor-canvas-stage {
+  container-type: inline-size;
+}
+
+.editor-canvas-stage .portal-warning {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 6px;
+  /* Its own content width, capped: with left: 50% an auto width shrinks to the half right of the anchor (review 1548). */
+  width: max-content;
+  max-width: min(640px, calc(100% - 24px));
+  transform: translateX(-50%);
+  padding: 4px 6px 4px 12px;
+  border: 1px solid #ff5a4a;
+  border-radius: 6px;
+  color: #ffe2dc;
+  background: #3a1512e6;
+  font-size: .72rem;
+  white-space: nowrap;
+}
+
+.editor-canvas-stage .portal-warning[hidden] {
+  display: none;
+}
+
+.editor-canvas-stage .portal-warning span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editor-canvas-stage .portal-warning button {
+  font-size: .68rem;
+}
+
+@container (max-width: 560px) {
+  .editor-canvas-stage .portal-warning {
+    left: 8px;
+    right: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+
+  .editor-canvas-stage .portal-warning span {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
 .editor-canvas-stage #author-empty-canvas[hidden] {
   display: none;
 }

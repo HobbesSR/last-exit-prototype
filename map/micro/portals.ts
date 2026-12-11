@@ -20,9 +20,21 @@ export interface PortalJoin {
   search: 'direct' | 'grid' | 'mesh' | 'none';
   points: Vec2[] | null;
 }
+/**
+ * One portal's failure, for tools that point at it: the portal and the hunter stands that failed.
+ * `short` has no stands; `obstructed` lists the blocked stands; `divided` the stands from the
+ * break onward; `unreachable` all of the portal's stands.
+ */
+export interface PortalReachFailure {
+  portal: string;
+  reason: 'short' | 'obstructed' | 'divided' | 'unreachable';
+  points: Vec2[];
+}
 export interface PortalReachResult {
   valid: boolean;
   errors: string[];
+  /** The portal-specific entries of `errors`, in the same order. Input errors have none. */
+  failures: PortalReachFailure[];
   routes: Array<RegionRoute & { from: string; to: string }>;
   /** Includes adjacent stands along long portals as well as inter-portal joins. */
   joins: PortalJoin[];
@@ -106,13 +118,16 @@ export function portalApproaches(brief: PortalRegion | RegionBrief, type: string
  * A miss in either mode doesn't prove impossibility (20.2). It reports; it never repairs.
  */
 export function validatePortalReach(input: PortalReachInput, options: PortalReachOptions = {}): PortalReachResult {
-  const errors: string[] = [], routes: PortalReachResult['routes'] = [], joins: PortalJoin[] = [];
+  const errors: string[] = [], failures: PortalReachFailure[] = [], routes: PortalReachResult['routes'] = [], joins: PortalJoin[] = [];
+  const fail = (portal: string, reason: PortalReachFailure['reason'], points: Vec2[], message: string) => {
+    errors.push(message); failures.push({ portal, reason, points });
+  };
   let mesh: FreeSpace | undefined, meshBuilds = 0;
   try {
     if (options.search !== undefined && options.search !== 'grid' && options.search !== 'thorough') throw new Error('Unknown portal search mode.');
     if (!Array.isArray(input.blockers) || input.blockers.some(shape => !validShape(shape))) throw new Error('Blockers must be valid convex collision shapes.');
     const mask = createAccessMask(input), stands = portalStands(input), radius = hunterClearance(input.cellSize);
-    if (stands.length < 2) return { valid: true, errors, routes, joins, meshBuilds };
+    if (stands.length < 2) return { valid: true, errors, failures, routes, joins, meshBuilds };
     const route = (from: Vec2, to: Vec2): Vec2[] | null => {
       let points = findRegionRoute(mask, input.blockers, from, to, radius);
       // The planner already sweeps direct visibility first. A two-point result
@@ -146,25 +161,25 @@ export function validatePortalReach(input: PortalReachInput, options: PortalReac
       joins.push({ from, to, search, points });
       return points;
     };
-    const reached: Array<{ id: string; at: Vec2 }> = [];
+    const reached: Array<{ id: string; at: Vec2; points: Vec2[] }> = [];
     for (const { portal, points } of stands) {
-      if (!points.length) { errors.push(`Portal ${portal.id} is too short for a hunter.`); continue; }
+      if (!points.length) { fail(portal.id, 'short', [], `Portal ${portal.id} is too short for a hunter.`); continue; }
       // A stand straddles the seam, so a clear body there is the crossing: a wall on the
       // boundary overlaps it, and the access mask holds no space outside the margins.
       const blocked = points.filter(p => !travelClear(mask, input.blockers, p, p, radius));
-      if (blocked.length) { errors.push(`Portal ${portal.id} is obstructed at ${blocked.length} of ${points.length} hunter stands.`); continue; }
+      if (blocked.length) { fail(portal.id, 'obstructed', blocked, `Portal ${portal.id} is obstructed at ${blocked.length} of ${points.length} hunter stands.`); continue; }
       // Along one portal a straight sweep usually suffices; a route covers a portal bent by an obstacle.
-      let joined = true;
-      for (let i = 1; i < points.length && joined; i++) joined = !!route(points[i - 1]!, points[i]!);
-      if (!joined) { errors.push(`Portal ${portal.id} is divided: part of it is unreachable from the rest.`); continue; }
-      reached.push({ id: portal.id, at: points[0]! });
+      let split = -1;
+      for (let i = 1; i < points.length && split < 0; i++) if (!route(points[i - 1]!, points[i]!)) split = i;
+      if (split >= 0) { fail(portal.id, 'divided', points.slice(split), `Portal ${portal.id} is divided: part of it is unreachable from the rest.`); continue; }
+      reached.push({ id: portal.id, at: points[0]!, points });
     }
     const [first, ...rest] = reached;
     for (const other of first ? rest : []) {
       const points = route(first.at, other.at);
       if (points) routes.push({ role: 'hunter', radius, points, from: first.id, to: other.id });
-      else errors.push(`Portal ${other.id} is unreachable from portal ${first.id}.`);
+      else fail(other.id, 'unreachable', other.points, `Portal ${other.id} is unreachable from portal ${first.id}.`);
     }
   } catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
-  return { valid: errors.length === 0, errors, routes, joins, meshBuilds };
+  return { valid: errors.length === 0, errors, failures, routes, joins, meshBuilds };
 }

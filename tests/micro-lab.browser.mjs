@@ -961,6 +961,76 @@ try {
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened ruins region.');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, blank, 'blank region reopens losslessly');
 
+  // A blocked portal warns, highlights its stands, and asks before saving; clearing it removes both (#1738).
+  assert.equal(await page.locator('#portal-warning').isVisible(), false, 'a kept promise shows no warning');
+  const blocked = blank.brief.portals[0], cs = blank.brief.cellSize;
+  const [bx, by] = [blocked.x * cs, blocked.y * cs], along = blocked.length * cs;
+  const inward = blocked.axis === 'h' ? (blocked.y === 0 ? cs : -cs) : (blocked.x === 0 ? cs : -cs);
+  const blockerPoints = blocked.axis === 'h'
+    ? [{ x: bx, y: by }, { x: bx + along, y: by }, { x: bx + along, y: by + inward }, { x: bx, y: by + inward }]
+    : [{ x: bx, y: by }, { x: bx + inward, y: by }, { x: bx + inward, y: by + along }, { x: bx, y: by + along }];
+  const blockedDoc = { ...blank, polygons: [{ id: 'blocker', kind: 'building', points: blockerPoints }] };
+  await page.locator('#import').setInputFiles({ name: 'blocked.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(blockedDoc)) });
+  await page.locator('#portal-warning').waitFor({ state: 'visible' });
+  const blockedState = await page.evaluate(() => window.microLabDebug());
+  assert.ok(blockedState.promise.length > 0 && blockedState.promiseFailures.some(failure => failure.portal === blocked.id), 'the check names the blocked portal');
+  assert.match(await page.locator('#portal-warning').textContent(), new RegExp(`Portal ${blocked.id} `), 'the warning names the blocked portal');
+  assert.ok(blockedState.drawn.failedStands > 0, 'the failing stands are drawn on the canvas');
+  let saved = false;
+  page.on('download', () => { saved = true; });
+  page.once('dialog', dialog => { assert.match(dialog.message(), /portal promise is not met/); dialog.dismiss(); });
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Save cancelled'));
+  assert.equal(saved, false, 'declining the confirmation saves nothing');
+  page.once('dialog', dialog => dialog.accept());
+  const brokenDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  const brokenExport = JSON.parse(await readFile(await (await brokenDownload).path(), 'utf8'));
+  assert.deepEqual(brokenExport, { ...blockedDoc, portalPromiseBroken: blockedState.promise }, 'a confirmed save records the failure');
+  page.removeAllListeners('download');
+  // The failing portal stays red under the editor's run overlay, and selecting it to fix it keeps the red (review 1545).
+  const middle = blocked.axis === 'h' ? { x: bx + along / 2, y: by } : { x: bx, y: by + along / 2 };
+  // Sample across the stroke's width: an object's 1 px outline may lie on the portal's centre line.
+  const pixelAt = point => page.evaluate(({ x, y, across }) => {
+    const { view } = window.microLabDebug(), canvas = document.getElementById('preview');
+    const px = Math.round((view.offset.x + x * view.scale) * canvas.width / view.width), py = Math.round((view.offset.y + y * view.scale) * canvas.height / view.height);
+    const context = canvas.getContext('2d');
+    return [-2, -1, 1, 2].map(d => [...context.getImageData(px + (across === 'x' ? d : 0), py + (across === 'y' ? d : 0), 1, 1).data]);
+  }, { ...point, across: blocked.axis === 'v' ? 'x' : 'y' });
+  const isRed = samples => samples.filter(([r, g, b]) => r > 200 && g < 130 && b < 130).length >= 2;
+  assert.ok(isRed(await pixelAt(middle)), `the failing portal draws red: ${JSON.stringify(await pixelAt(middle))}`);
+  await page.locator('#preview').focus();
+  await page.keyboard.press('KeyO');
+  await clickWorld(middle.x, middle.y);
+  assert.match(await page.locator('#status').textContent(), /Selected run/);
+  assert.ok(isRed(await pixelAt(middle)), `a selected failing portal stays red: ${JSON.stringify(await pixelAt(middle))}`);
+  // The banner stays one line; its control opens the full list in Region checks.
+  assert.ok((await page.locator('#portal-warning').boundingBox()).height < 40, 'the warning is one line');
+  // The centred desktop banner sizes to its content, not to the space right of its anchor (review 1548).
+  const desktopSummary = await page.locator('#portal-warning-summary').evaluate(span => ({ width: span.clientWidth, needed: span.scrollWidth }));
+  assert.ok(desktopSummary.width >= Math.min(desktopSummary.needed, 200), `the desktop summary has room: ${JSON.stringify(desktopSummary)}`);
+  // On a narrow canvas the summary and its control take a second row and stay readable and inside (review 1546).
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [stage, summary, details] = await Promise.all(['.editor-canvas-stage', '#portal-warning-summary', '#portal-warning-details'].map(selector => page.locator(selector).boundingBox()));
+    assert.ok(summary.width >= 100, `the summary keeps room to read at ${width} px: ${summary.width}`);
+    assert.ok(details.x >= stage.x && details.x + details.width <= stage.x + stage.width, `the details control stays inside the canvas at ${width} px`);
+  }
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.locator('#portal-warning-details').click();
+  assert.equal(await page.locator('.editor-diagnostics').evaluate(details => details.open), true, 'Show all opens Region checks');
+  assert.match(await page.locator('#buildings .error').first().textContent(), new RegExp(`Portal ${blocked.id} `));
+  await page.locator('#author-items button').filter({ hasText: 'blocker' }).click();
+  await page.keyboard.press('Delete');
+  await page.locator('#portal-warning').waitFor({ state: 'hidden' });
+  assert.equal((await page.evaluate(() => window.microLabDebug())).drawn.failedStands, 0, 'clearing the blocker clears the highlight');
+  const keptDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  assert.deepEqual(JSON.parse(await readFile(await (await keptDownload).path(), 'utf8')), { ...blank, polygons: [] }, 'a kept promise saves without asking or a failure record');
+  await page.locator('#status').evaluate(status => { status.textContent = ''; });
+  await page.locator('#import').setInputFiles({ name: 'blank-region.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(blankExport)) });
+  await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened ruins region.');
+
   // Author a wall run with named gaps and pieces, an unknown material and a duplicate, then save and reload it (#1705).
   const cell = blank.brief.cellSize;
   await page.locator('#preview').click({ position: { x: 4, y: 4 } });

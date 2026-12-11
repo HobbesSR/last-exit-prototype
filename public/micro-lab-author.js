@@ -206,6 +206,7 @@ export function createAuthorController(host) {
     draw: () => { syncBoundaryControls(); host.draw(); },
     setStatus: host.setStatus,
     canvas,
+    failingPortals: host.failingPortals,
   });
   let toolPlaceableId = defaultPlaceable;
   let toolParams = structuredClone(PLACEABLES[defaultPlaceable].examples[0]);
@@ -807,6 +808,8 @@ export function createAuthorController(host) {
 
   function enter(document, compiled, state, isNew = false) {
     reference = structuredClone(document);
+    // A record of an earlier save; the live check replaces it, and Save writes it afresh (#1738).
+    delete reference.portalPromiseBroken;
     savedReference = isNew ? null : JSON.stringify(reference);
     selectedIds = [];
     draftPolygon = [];
