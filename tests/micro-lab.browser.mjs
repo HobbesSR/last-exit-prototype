@@ -918,18 +918,51 @@ try {
   const regionTypes = await page.locator('#new-region-type option').evaluateAll(options => options.map(option => option.value));
   assert.deepEqual(regionTypes, [...regionTypes].sort(), 'New Region lists types alphabetically');
   await page.locator('#new-region-type').selectOption('ruins');
-  await page.locator('#new-region-shape').selectOption('rectangle');
+  // Each shape shows its own parameters, and the footprint follows them (#1732).
+  await page.locator('#new-region-shape').selectOption('l');
   await page.locator('#new-region-width').fill('12');
   await page.locator('#new-region-height').fill('10');
-  await page.locator('#new-region-portal-count').fill('2');
-  await page.locator('#new-region-portal-count').dispatchEvent('change');
-  const portalSelects = page.locator('#new-region-portals select');
-  assert.equal(await portalSelects.count(), 2);
-  for (let i = 0; i < 2; i++) {
-    const options = await portalSelects.nth(i).locator('option').evaluateAll(nodes => nodes.filter(node => !node.disabled).map(node => node.value));
-    await portalSelects.nth(i).selectOption(options[i]);
-  }
-  const selectedPortalIds = await Promise.all([portalSelects.nth(0).inputValue(), portalSelects.nth(1).inputValue()]);
+  const parameterIds = () => page.locator('#new-region-parameters input').evaluateAll(inputs => inputs.map(input => input.id));
+  assert.deepEqual(await parameterIds(), ['new-region-parameter-cutWidth', 'new-region-parameter-cutHeight']);
+  await page.locator('#new-region-parameter-cutWidth').fill('4');
+  await page.locator('#new-region-parameter-cutHeight').fill('3');
+  assert.equal(await page.locator('#new-region-preview .new-region-cell').count(), 108, 'the L footprint loses its 4 x 3 notch');
+  await page.locator('#new-region-shape').selectOption('rectangle');
+  assert.deepEqual(await parameterIds(), [], 'a rectangle needs only width and height');
+  assert.equal(await page.locator('#new-region-preview .new-region-cell').count(), 120);
+  // Portals are placed on the preview, not chosen from lists: add, drag, remove and nudge.
+  assert.equal(await page.locator('#new-region-dialog select').count(), 2, 'only type and shape are lists');
+  const portalGroups = page.locator('#new-region-preview .new-region-portal');
+  assert.equal(await portalGroups.count(), 2, 'a new region starts with two portals');
+  const gridPoint = (x, y) => page.locator('#new-region-preview').evaluate((svg, [px, py]) => {
+    const point = new DOMPoint(px, py).matrixTransform(svg.getScreenCTM());
+    return { x: point.x, y: point.y };
+  }, [x, y]);
+  // Earlier size changes moved the default portals to their nearest free runs; read where they are.
+  const portalMid = index => portalGroups.nth(index).locator('line').evaluate(line => ({
+    x: (Number(line.getAttribute('x1')) + Number(line.getAttribute('x2'))) / 2,
+    y: (Number(line.getAttribute('y1')) + Number(line.getAttribute('y2'))) / 2 }));
+  let point = await gridPoint(7, 0);
+  await page.mouse.click(point.x, point.y);
+  assert.equal(await portalGroups.count(), 3, 'clicking the outline adds a portal');
+  const west = await portalMid(0);
+  assert.equal(west.x, 0);
+  point = await gridPoint(west.x, west.y);
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  point = await gridPoint(0, 8);
+  await page.mouse.move(point.x, point.y, { steps: 4 });
+  await page.mouse.up();
+  assert.equal(await portalGroups.count(), 3, 'dragging a portal keeps it');
+  const east = await portalMid(1);
+  assert.equal(east.x, 12);
+  point = await gridPoint(east.x, east.y);
+  await page.mouse.click(point.x, point.y);
+  assert.equal(await portalGroups.count(), 2, 'clicking a portal removes it');
+  await portalGroups.nth(1).focus();
+  await page.keyboard.press('ArrowRight');
+  const selectedPortalIds = ['portal-v-0-7', 'portal-h-7-0'];
+  assert.match(await page.locator('#new-region-portal-summary').textContent(), /Portal 1: vertical at 0, 7; Portal 2: horizontal at 7, 0/);
   page.once('dialog', dialog => dialog.dismiss());
   await page.locator('#new-region-create').click();
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, beforeNewRegion, 'declining replacement preserves the current region');

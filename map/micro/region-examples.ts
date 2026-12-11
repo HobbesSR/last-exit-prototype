@@ -24,6 +24,65 @@ export interface RegionExampleOptions {
 
 const third = (size: number) => Math.round(size / 3);
 
+/** One number that defines a shape, beside its bounding width and height. */
+export interface ShapeParameter {
+  id: string;
+  name: string;
+  /** The value that reproduces the explorer's fixed-ratio footprint. */
+  initial: (width: number, height: number) => number;
+  /** Inclusive bounds; later parameters may depend on earlier ones. */
+  range: (width: number, height: number, values: Record<string, number>) => [number, number];
+}
+
+const holeX0 = (width: number) => Math.round(width * 10 / 24);
+const holeY0 = (height: number) => Math.round(height * 3 / 18);
+
+/** Each shape's own parameters (#1732). Bounds keep the footprint one connected piece. */
+export const SHAPE_PARAMETERS: Record<RegionShape, readonly ShapeParameter[]> = {
+  rectangle: [],
+  l: [
+    { id: 'cutWidth', name: 'Notch width', initial: w => third(w), range: w => [1, w - 2] },
+    { id: 'cutHeight', name: 'Notch height', initial: (_, h) => third(h), range: (_, h) => [1, h - 2] },
+  ],
+  hole: [
+    // At 24 x 18 this is the hole x=10..13, y=3..5.
+    { id: 'holeWidth', name: 'Hole width', initial: w => Math.max(1, Math.round(w * 14 / 24) - holeX0(w)), range: w => [1, w - 2] },
+    { id: 'holeHeight', name: 'Hole height', initial: (_, h) => Math.max(1, Math.round(h * 6 / 18) - holeY0(h)), range: (_, h) => [1, h - 2] },
+    { id: 'holeX', name: 'Hole left', initial: w => holeX0(w), range: (w, _, v) => [1, w - 1 - v.holeWidth!] },
+    { id: 'holeY', name: 'Hole top', initial: (_, h) => holeY0(h), range: (_, h, v) => [1, h - 1 - v.holeHeight!] },
+  ],
+  neck: [
+    { id: 'neckLength', name: 'Neck length', initial: w => w - 2 * third(w), range: w => [1, w - 2] },
+    { id: 'neckWidth', name: 'Neck width', initial: (_, h) => h - 2 * third(h), range: (_, h) => [2, h - 1] },
+  ],
+  cross: [
+    { id: 'armWidth', name: 'Vertical arm width', initial: w => w - 2 * third(w), range: w => [2, w - 1] },
+    { id: 'armHeight', name: 'Horizontal arm height', initial: (_, h) => h - 2 * third(h), range: (_, h) => [2, h - 1] },
+  ],
+  stair: [
+    { id: 'upperCut', name: 'Upper step cut', initial: w => third(w), range: w => [1, w - 2] },
+    { id: 'middleCut', name: 'Middle step cut', initial: w => Math.max(2, Math.round(w / 6)), range: (_, __, v) => [1, v.upperCut!] },
+    { id: 'upperRows', name: 'Upper step rows', initial: (_, h) => third(h), range: (_, h) => [1, h - 2] },
+    { id: 'lowerRows', name: 'Lower step rows', initial: (_, h) => third(h), range: (_, h, v) => [1, h - 1 - v.upperRows!] },
+  ],
+};
+
+/** Fill missing parameters with their initial values and check each against its range. */
+export function shapeParameters(shape: RegionShape, width: number, height: number,
+  given: Record<string, number> = {}): Record<string, number> {
+  const values: Record<string, number> = {};
+  for (const parameter of SHAPE_PARAMETERS[shape]) {
+    const value = Object.hasOwn(given, parameter.id) ? given[parameter.id]! : parameter.initial(width, height);
+    const [min, max] = parameter.range(width, height, values);
+    if (!Number.isInteger(value) || value < min || value > max)
+      throw new RangeError(`${parameter.name} must be an integer from ${min} to ${max}.`);
+    values[parameter.id] = value;
+  }
+  for (const id of Object.keys(given)) if (!Object.hasOwn(values, id))
+    throw new RangeError(`Shape ${shape} has no parameter ${id}.`);
+  return values;
+}
+
 function validateFootprint(type: string, shape: RegionShape, width: number, height: number): void {
   if (typeof type !== 'string' || !Object.hasOwn(REGION_TYPES, type))
     throw new RangeError(`Unknown explorer region type ${String(type)}.`);
@@ -32,37 +91,49 @@ function validateFootprint(type: string, shape: RegionShape, width: number, heig
     if (!Number.isInteger(value) || value < 8 || value > 48) throw new RangeError(`${name} must be an integer from 8 to 48.`);
 }
 
-function keep(shape: RegionShape, x: number, y: number, width: number, height: number): boolean {
-  const left = third(width), right = width - third(width);
-  const top = third(height), bottom = height - third(height);
+function keep(shape: RegionShape, x: number, y: number, width: number, height: number,
+  p: Record<string, number>): boolean {
   switch (shape) {
     case 'rectangle': return true;
-    case 'l': return x < right || y >= top;
-    case 'hole': {
-      // At 24 x 18 this is the hole x=10..13, y=3..5.
-      const x0 = Math.round(width * 10 / 24), x1 = Math.max(x0 + 1, Math.round(width * 14 / 24));
-      const y0 = Math.round(height * 3 / 18), y1 = Math.max(y0 + 1, Math.round(height * 6 / 18));
-      return x < x0 || x >= x1 || y < y0 || y >= y1;
+    case 'l': return x < width - p.cutWidth! || y >= p.cutHeight!;
+    case 'hole': return x < p.holeX! || x >= p.holeX! + p.holeWidth! || y < p.holeY! || y >= p.holeY! + p.holeHeight!;
+    case 'neck': {
+      const left = Math.floor((width - p.neckLength!) / 2), top = Math.floor((height - p.neckWidth!) / 2);
+      return x < left || x >= left + p.neckLength! || y >= top && y < top + p.neckWidth!;
     }
-    case 'neck': return x < left || x >= right || y >= top && y < bottom;
-    case 'cross': return x >= left && x < right || y >= top && y < bottom;
-    case 'stair': return x < right || y >= top && (x < width - Math.max(2, Math.round(width / 6)) || y >= bottom);
+    case 'cross': {
+      const left = Math.floor((width - p.armWidth!) / 2), top = Math.floor((height - p.armHeight!) / 2);
+      return x >= left && x < left + p.armWidth! || y >= top && y < top + p.armHeight!;
+    }
+    case 'stair': return x < width - p.upperCut! || y >= p.upperRows!
+      && (x < width - p.middleCut! || y >= height - p.lowerRows!);
   }
 }
 
-function footprint(shape: RegionShape, width: number, height: number): Cell[] {
+function footprint(shape: RegionShape, width: number, height: number, given?: Record<string, number>): Cell[] {
+  const values = shapeParameters(shape, width, height, given);
   const cells: Cell[] = [];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++)
-    if (keep(shape, x, y, width, height)) cells.push({ x, y });
+    if (keep(shape, x, y, width, height, values)) cells.push({ x, y });
   return cells;
 }
 
-/** An empty authoring brief and non-overlapping portal locations on its exterior. */
-export function newRegionLayout({ type, shape, width, height }: {
-  type: string; shape: RegionShape; width: number; height: number;
-}): { brief: RegionBrief; portalCandidates: Portal[] } {
+/** Whether two portal runs share a boundary segment. */
+export function portalsOverlap(a: Portal, b: Portal): boolean {
+  if (a.axis !== b.axis) return false;
+  return a.axis === 'h' ? a.y === b.y && a.x < b.x + b.length && b.x < a.x + a.length
+    : a.x === b.x && a.y < b.y + b.length && b.y < a.y + a.length;
+}
+
+/**
+ * An empty authoring brief, every two-segment portal run on its exterior (`portalRuns`, which
+ * overlap one another), and a non-overlapping default choice among them (`portalCandidates`).
+ */
+export function newRegionLayout({ type, shape, width, height, parameters }: {
+  type: string; shape: RegionShape; width: number; height: number; parameters?: Record<string, number>;
+}): { brief: RegionBrief; portalCandidates: Portal[]; portalRuns: Portal[] } {
   validateFootprint(type, shape, width, height);
-  const cells = footprint(shape, width, height);
+  const cells = footprint(shape, width, height, parameters);
   const owned = new Set(cells.map(({ x, y }) => `${x},${y}`));
   const exterior = new Set<string>(['-1,-1']);
   const queue: Cell[] = [{ x: -1, y: -1 }];
@@ -95,16 +166,13 @@ export function newRegionLayout({ type, shape, width, height }: {
     || a.axis.localeCompare(b.axis) || a.y - b.y || a.x - b.x);
   const east = candidates.findIndex(portal => rank(portal) === 1);
   if (east > 1) candidates.splice(1, 0, candidates.splice(east, 1)[0]!);
-  const occupied = new Set<string>(), portalCandidates: Portal[] = [];
-  for (const portal of candidates) {
-    const segments = Array.from({ length: 2 }, (_, i) => portal.axis === 'h'
-      ? `h,${portal.x + i},${portal.y}` : `v,${portal.x},${portal.y + i}`);
-    if (segments.some(segment => occupied.has(segment))) continue;
-    segments.forEach(segment => occupied.add(segment));
-    portalCandidates.push(portal);
-  }
+  const portalCandidates: Portal[] = [];
+  for (const portal of candidates)
+    if (!portalCandidates.some(chosen => portalsOverlap(chosen, portal))) portalCandidates.push(portal);
+  const portalRuns = candidates.map(portal => ({ ...portal }))
+    .sort((a, b) => a.axis.localeCompare(b.axis) || a.y - b.y || a.x - b.x);
   return { brief: { id: 'authored-region', seed: 4217, type, cellSize: 40, cells,
-    zones: [{ tier: 2, bonus: 0, cells: [...cells] }], portals: [] }, portalCandidates };
+    zones: [{ tier: 2, bonus: 0, cells: [...cells] }], portals: [] }, portalCandidates, portalRuns };
 }
 
 /** Choose a two-segment outside-boundary run nearest the usual example position. */

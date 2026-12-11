@@ -923,12 +923,18 @@ body.region-editor-page {
 #new-region-dialog :is(button, input, select):focus-visible { outline: 2px solid #b8ec76; outline-offset: 2px; }
 #new-region-dialog #new-region-create { background: #b8ec76; color: #14221f; font-weight: 700; }
 .new-region-layout { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr); gap: 1.5rem; }
-.new-region-fields, .new-region-portals { display: grid; gap: .75rem; align-content: start; }
+.new-region-fields, .new-region-parameters { display: grid; gap: .75rem; align-content: start; }
 .new-region-fields label { display: grid; gap: .3rem; }
 .new-region-preview-wrap { display: grid; align-content: start; gap: .5rem; color: #a9bbb0; font-size: .8rem; }
-#new-region-preview { width: 100%; max-height: 320px; background: #101b1c; border: 1px solid #45645a; }
+#new-region-preview { width: 100%; max-height: 320px; background: #101b1c; border: 1px solid #45645a; touch-action: none; cursor: pointer; }
+#new-region-portal-summary { margin: 0; }
+#new-region-dialog #new-region-add-portal { justify-self: start; }
 .new-region-cell { fill: #517362; stroke: #344e44; stroke-width: .04; }
-.new-region-portal { stroke: #f0c46a; stroke-width: .35; stroke-linecap: round; }
+.new-region-run { stroke: #b8ec76; stroke-width: .12; stroke-opacity: .45; stroke-linecap: round; }
+.new-region-portal { outline: none; }
+.new-region-portal-line { stroke: #f0c46a; stroke-width: .35; stroke-linecap: round; }
+.new-region-portal:focus-visible .new-region-portal-line { stroke: #fff4c9; stroke-width: .5; }
+.new-region-portal-label { fill: #f0c46a; font-size: .9px; font-weight: 700; text-anchor: middle; pointer-events: none; }
 #new-region-dialog .new-region-error { color: #ffaaa0; min-height: 1.2em; }
 .new-region-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 @media (max-width: 600px) { .new-region-layout { grid-template-columns: 1fr; } }
