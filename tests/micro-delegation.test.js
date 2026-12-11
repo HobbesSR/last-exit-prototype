@@ -8,6 +8,7 @@ import { elementShapes } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
 import { rect } from '../shared/shape.ts';
 import { clearFootprint } from '../map/kernel/margins.ts';
+import { LIMITS } from '../map/micro/limits.ts';
 
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
 const keys = list => list.map(c => `${c.x},${c.y}`).sort();
@@ -156,6 +157,28 @@ test('delegated corners hint the whole shared side without a portal', () => {
   ];
   assert.deepEqual(result.retained.hints, hints);
   assert.deepEqual(result.children[0].brief.hints, hints);
+});
+
+test('a crossing at the start or entirety of a seam leaves only nonempty hints', () => {
+  for (const height of [2, 3]) {
+    const parent = brief(cells(0, 0, 4, height));
+    const result = prepareDelegation(parent, [offer('edge', cells(0, 0, 2, height))], policy());
+    assertPartition(parent, result);
+    assert.equal(result.crossings.length, 1);
+    const { axis, x, y, length } = result.crossings[0].portal;
+    assert.deepEqual({ axis, x, y, length }, { axis: 'v', x: 2, y: 0, length: 2 });
+    const expected = height === 2 ? [] : [{ axis: 'v', x: 2, y: 2, length: 1, strength: 'weak' }];
+    for (const child of allBriefs(result)) assert.deepEqual(child.hints ?? [], expected);
+  }
+});
+
+test('an inherited hint list at the limit refuses additional seam hints', () => {
+  const hint = { axis: 'h', x: 0, y: 0, length: 1, strength: 'weak' };
+  const parent = brief(undefined, { hints: Array.from({ length: LIMITS.portals }, () => ({ ...hint })) });
+  const result = prepareDelegation(parent, [offer('east', cells(7, 0, 2, 6))], policy());
+  assert.deepEqual(result.children, []);
+  assert.match(result.rejected[0].reason, /Too many perimeter hint runs for parent/);
+  assert.deepEqual(result.retained.hints, parent.hints);
 });
 
 test('an explicitly empty fill still has ownership and portal obligations', () => {
