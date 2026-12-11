@@ -4,7 +4,9 @@ import { placeableErrors, placedElements } from './placeables/placeable.ts';
 import { builtRegion } from './result.ts';
 import { appearanceChoice, authoredRunErrors, compileRun, obstacleAppearance, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
 import { appearanceNameIssues } from '../../shared/appearance-names.ts';
-import { validShape } from './geometry.ts';
+import { elementShapes, validShape } from './geometry.ts';
+import { cellComponents } from './components.ts';
+import { patchFootprintKey, prepareDelegation, type BriefCrossing } from './delegation.ts';
 import { bounds } from '../../shared/shape.ts';
 import { convexPieces } from '../../shared/shape-construction.ts';
 import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS, type SiteKind } from '../kernel/contract.ts';
@@ -14,6 +16,7 @@ import type { BuildingRealization } from './building/realize.ts';
 import type { BuildingTrace } from './building/trace.ts';
 import type { BuiltRegion, Cell, CoreElementSite, LootSite, RegionBrief, RegionElement } from './types.ts';
 import type { ObstacleKind, Vec2 } from '../../shared/types.ts';
+import type { Shape } from '../../shared/shape.ts';
 
 export type { AuthoredAppearanceChoice, AuthoredRun, AuthoredRunGap } from './authored-run.ts';
 
@@ -101,11 +104,59 @@ export interface AuthoredRegionReference {
   fills: AuthoredFill[];
 }
 
+/**
+ * What a fill's relinquished cells became when prepared as a runtime handoff (#1733, 20.10.1): the
+ * patches given up, each with the brief a receiving builder would get, and the crossings that pair
+ * the retained brief with them. A patch the preparation refused stays with the fill, with its reason.
+ */
+export interface AuthoredHandoff {
+  children: { key: string; cells: Cell[] }[];
+  crossings: BriefCrossing[];
+  rejected: { cells: Cell[]; reason: string }[];
+}
+
 /** Compiled output of an authored region reference. */
 export interface CompiledAuthoredReference {
+  /** Its `brief` is the brief the fill retains: the reference's brief less any cells handed off. */
   result: BuiltRegion & Pick<AuthoredRegionReference, 'bodyProfile'>;
   warnings: string[];
   traces: BuildingTrace[];
+  /** Present when the fill relinquishes cells. */
+  handoff?: AuthoredHandoff;
+}
+
+/** The region type a relinquished patch is offered to. No builder runs on it in the editor. */
+export const RELINQUISHED_TYPE = 'relinquished';
+
+/**
+ * Prepare a fill's relinquished cells as the runtime prepares a builder's handoff
+ * (`prepareDelegation`, 20.10.1), with the fill's placed geometry as the parent's declared
+ * blockers. Each connected group of cells is one offer. The retained brief comes back with
+ * the smaller owned area, a crossing portal to each accepted patch, the hints along the seam
+ * and the crossing's clear margin. Geometry that blocks every crossing, or sits in the
+ * patch, refuses that patch, as it would at runtime.
+ */
+export function prepareFillHandoff(brief: RegionBrief, relinquished: readonly Cell[], blockers: Shape[]): { retained: RegionBrief; handoff: AuthoredHandoff } {
+  const offers = cellComponents(relinquished.map(c => ({ x: c.x, y: c.y })))
+    .map(cells => ({ key: patchFootprintKey(cells), type: RELINQUISHED_TYPE, cells }));
+  const cellsOf = new Map(offers.map(offer => [offer.key, offer.cells]));
+  let prepared;
+  try {
+    prepared = prepareDelegation(brief, offers, { receiving: () => null, blockers });
+  } catch (error) {
+    // Geometry that already breaks the brief's own clear margins refuses every handoff.
+    return { retained: structuredClone(brief), handoff: { children: [], crossings: [],
+      rejected: offers.map(offer => ({ cells: offer.cells, reason: (error as Error).message })) } };
+  }
+  return {
+    retained: prepared.children.length ? prepared.retained : structuredClone(brief),
+    handoff: {
+      children: prepared.children.map(child => ({ key: child.key, cells: child.brief.cells })),
+      crossings: prepared.crossings,
+      rejected: prepared.rejected.map(({ key, reason }) => ({ cells: cellsOf.get(key) ?? [],
+        reason: reason.split(`${brief.id}/delegate/${encodeURIComponent(key)}`).join('the relinquished cells') })),
+    },
+  };
 }
 
 /** The name a new reference gives its only fill. */
@@ -480,15 +531,24 @@ export function compileAuthoredReference(doc: AuthoredRegionReference, fillName?
     });
   }
 
+  // The fill's own relinquished cells decide the brief it keeps; its geometry is the back pressure.
+  let brief = doc.brief, handoff: AuthoredHandoff | undefined;
+  if (fill.relinquished?.length) {
+    ({ retained: brief, handoff } = prepareFillHandoff(doc.brief, fill.relinquished, elements.flatMap(element => elementShapes(element))));
+    for (const { cells, reason } of handoff.rejected) {
+      warnings.push(`Relinquished cells kept (${cells.length} from ${cells[0]!.x},${cells[0]!.y}): ${reason}`);
+    }
+  }
+
   const result: CompiledAuthoredReference['result'] = builtRegion(
-    doc.brief,
+    brief,
     elements,
     structuredClone(fill.loot ?? []),
     structuredClone(fill.coreElements ?? []),
     { authoredPlaceables: fill.placeables.length, authoredPolygons: fill.polygons.length, ...(fill.runs?.length ? { authoredRuns: fill.runs.length } : {}) },
   );
   if (doc.bodyProfile !== undefined) result.bodyProfile = doc.bodyProfile;
-  return { result, warnings, traces };
+  return { result, warnings, traces, ...(handoff ? { handoff } : {}) };
 }
 
 function sameParams(a: Record<string, unknown>, b: Record<string, unknown>): boolean {

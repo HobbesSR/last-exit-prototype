@@ -134,12 +134,46 @@ test('one brief keeps several named fills; each compiles alone against the same 
   assert.deepEqual(reopened, doc, 'both fills, the relinquished cells and both touching portals survive export and reimport');
   const first = compileAuthoredReference(reopened), second = compileAuthoredReference(reopened, 'Open yard');
   assert.deepEqual(first, compileAuthoredReference(reopened, FIRST_FILL_NAME), 'the first fill is the default');
-  assert.deepEqual(second.result.brief, first.result.brief, 'switching fills leaves the brief unchanged');
-  assert.deepEqual(first.result.brief.portals.map(p => p.id), ['hunter-west', 'hunter-east', 'hunter-west-b'], 'compiling never merges touching portals');
+  assert.deepEqual(reopened, doc, 'compiling either fill leaves the reference and its brief unchanged');
+  assert.deepEqual(second.result.brief, brief, 'a fill that relinquishes nothing keeps the whole brief');
+  assert.deepEqual(second.result.brief.portals.map(p => p.id), ['hunter-west', 'hunter-east', 'hunter-west-b'], 'compiling never merges touching portals');
+  assert.equal(first.result.brief.cells.length, brief.cells.length - 2, 'the first fill keeps the brief less its relinquished cells');
   assert.equal(first.result.manifest.authoredPolygons, 1);
   assert.deepEqual(first.result.loot, []);
   assert.deepEqual(second.result.loot, [{ x: 200, y: 200, table: 'general' }]);
   assert.throws(() => compileAuthoredReference(reopened, 'Missing'), /no fill named Missing/);
+});
+
+test('a fill\'s relinquished cells go through the runtime handoff; its geometry can refuse them (#1733)', () => {
+  const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
+  const doc = createAuthoredReference(brief);
+  const corner = [];
+  for (let y = 0; y < 4; y++) for (let x = 12; x < 16; x++) corner.push({ x, y });
+  doc.fills[0].relinquished = corner;
+  const handed = compileAuthoredReference(doc);
+  const retained = handed.result.brief;
+  assert.deepEqual(handed.warnings, []);
+  assert.deepEqual(handed.handoff.children.map(child => child.cells.length), [16]);
+  assert.equal(retained.cells.length, brief.cells.length - 16, 'the retained brief owns the smaller area');
+  assert.ok(!retained.cells.some(c => c.x >= 12 && c.y < 4));
+  const [crossing] = handed.handoff.crossings;
+  assert.ok(retained.portals.some(p => p.id === crossing.portal.id), 'the retained brief gains the paired crossing portal');
+  assert.ok(retained.clearCells.length > (brief.clearCells?.length ?? 0), 'with its clear margin');
+  const reach = validatePortalReach({ ...retained, blockers: [] }, { search: 'thorough' });
+  assert.equal(reach.valid, true, reach.errors.join(' '));
+
+  // A wall along the whole seam leaves no hunter crossing, so the fill keeps its cells.
+  const sealed = withFill(doc, { polygons: [
+    { id: 'a', kind: 'building', points: [{ x: 440, y: 0 }, { x: 470, y: 0 }, { x: 470, y: 190 }, { x: 440, y: 190 }] },
+    { id: 'b', kind: 'building', points: [{ x: 440, y: 170 }, { x: 600, y: 170 }, { x: 600, y: 190 }, { x: 440, y: 190 }] },
+  ] });
+  const kept = compileAuthoredReference(sealed);
+  assert.deepEqual(kept.result.brief, brief);
+  assert.deepEqual(kept.handoff.children, []);
+  assert.match(kept.warnings.join(' '), /Relinquished cells kept \(16 from 12,0\): No compatible hunter crossing between micro-lab and the relinquished cells/);
+  // Geometry inside the patch refuses it too.
+  const crate = { id: 'crate', kind: 'crate', points: [{ x: 560, y: 40 }, { x: 600, y: 40 }, { x: 600, y: 80 }] };
+  assert.match(compileAuthoredReference(withFill(doc, { polygons: [crate] })).warnings.join(' '), /conflicts with declared parent geometry/);
 });
 
 test('fills need unique names and relinquish only whole brief cells, once each', () => {
