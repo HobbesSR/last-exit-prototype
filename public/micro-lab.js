@@ -15,6 +15,7 @@ import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
 import { downloadJson } from '/download.js';
 import { microMetrics } from '/map/micro/metrics.ts';
 import { createRegionMask, elementShapes, hunterClearance, portalStands, spreadPoints, validatePortalReach } from '/map/micro/sdk.ts';
+import { modalOpen } from '/interface/modal.js';
 
 const $ = id => document.getElementById(id);
 const editing = document.body.hasAttribute('data-region-editor');
@@ -271,7 +272,8 @@ function toggleGate() {
 }
 walkWithKeys(keys, () => walking() && avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
 addEventListener('keydown', event => {
-  if (editing && document.querySelector('dialog[open]')) return;
+  // A modal (the notices among them) has the keyboard: no shortcut, edit or walk under it.
+  if (modalOpen() || editing && document.querySelector('dialog[open]')) return;
   if (editing && (event.ctrlKey || event.metaKey) && event.code === 'KeyS' && author?.isActive()) {
     event.preventDefault(); saveDocument(); return;
   }

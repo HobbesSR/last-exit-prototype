@@ -1,4 +1,5 @@
 import { playerZoom } from '/shared/view.ts';
+import { modalOpen } from '/interface/modal.js';
 
 // Where a directed camera points: replays, spectators and the dev view all share it. It frames the whole
 // arena, a free view panned and zoomed by hand, or a followed player, shown in that player's sight
@@ -81,7 +82,7 @@ export function createCameraDirector({ getState, getSubject, getPosition, active
     if (x || y) pan(x * PAN_SPEED * delta / 1000 / zoom, y * PAN_SPEED * delta / 1000 / zoom);
   }
 
-  const typing = event => event.target.closest?.('input, textarea, select') || document.querySelector('dialog:modal');
+  const typing = event => event.target.closest?.('input, textarea, select') || modalOpen();
   addEventListener('keydown', event => {
     if (!active() || typing(event)) return;
     const key = event.code;

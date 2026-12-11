@@ -21,6 +21,7 @@ import { createDevView } from '/dev-view.js';
 import { THEMES, DEFAULT_THEME, themeColors, css } from '/palette.js';
 import { $, HZ, INTERPOLATION_DELAY_TICKS } from '/ui.js';
 import { bindNotices } from '/interface/notices.js';
+import { modalOpen } from '/interface/modal.js';
 
 const icon = name => `<i data-lucide="${name}"></i>`;
 const icons = () => window.lucide?.createIcons();
@@ -331,7 +332,7 @@ function inputTick() {
   if (state?.physicsProfile && document.hidden) return false;
   const predicted = prediction.predicted();
   if (room.paused() || devView.feeding() || replayController.active() || !state || !predicted || !room.isOpen() || predicted.status !== 'active') { hudController.cancelDrag(); return false; }
-  const blocked = document.querySelector('dialog:modal');
+  const blocked = modalOpen();
   if (blocked) hudController.cancelDrag();
   let pointerAim;
   if (scene?.ready) {

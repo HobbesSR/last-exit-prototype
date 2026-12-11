@@ -39,7 +39,8 @@ named owner decides. Smaller owners that the parts don't list:
   tool (#1778, [11.1](11.1-world-and-art-direction.md#10-interface-chrome)):
   - `tokens.css` holds the colour, font and radius tokens, derived from 11.1's swatches;
   - `base.css` holds the shared `ui-` components;
-  - `notices.js` is the open-source notices modal that every notices link opens.
+  - `notices.js` is the open-source notices modal that every notices link opens;
+  - `modal.js` is the one check page shortcuts make before acting, so a modal dialog keeps the keyboard.
 
   A page's own stylesheet keeps only its layout.
 - `public/dev/dev-nav.js` and `.css` own the developer tools' shared navigation

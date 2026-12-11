@@ -1,4 +1,5 @@
 import { $ } from '/ui.js';
+import { modalOpen } from '/interface/modal.js';
 import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 
 // Device state and one-shot intent only. No socket, sequence, prediction or authoritative writes.
@@ -54,7 +55,7 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
   const held = new Set();
   function clearInput() { moveFrom = null; pendingMove = null; dragDropSource = null; held.clear(); pointerFire = false; sneakHeld = false; pulseSkill = false; pulseInteract = false; pulseDrop = false; pulseReload = false; pendingAmmoDrop = null; pendingTransit = null; selectedSlot = undefined; for (const stick of [movementStick, aimingStick]) Object.assign(stick, { x: 0, y: 0, active: false }); document.querySelectorAll('.virtual-stick span').forEach(el => el.style.transform = ''); }
   listen(document, 'keydown', e => {
-    if (e.target.matches('input,select,textarea') || document.querySelector('dialog:modal')) return;
+    if (e.target.matches('input,select,textarea') || modalOpen()) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     held.add(e.code);
     if (!e.repeat && e.code === 'KeyG') pulseDrop = true;

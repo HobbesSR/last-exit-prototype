@@ -108,13 +108,65 @@
 .ui-icon-button:focus-visible,
 .ui-card:focus-visible,
 .ui-link:focus-visible,
-.ui-dialog :focus-visible {
+.ui-dialog :focus-visible:not(.ui-input):not(.ui-select) {
   outline: 2px solid var(--ui-focus);
   outline-offset: 3px;
 }
 
 .ui-link {
   color: var(--ui-accent);
+}
+
+/* Form controls: a label over its input or select, and a checkbox or radio beside its text. */
+.ui-label {
+  display: grid;
+  gap: 6px;
+  color: var(--ui-text-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.ui-input,
+.ui-select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-radius);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.ui-input::placeholder {
+  color: var(--ui-text-faint);
+}
+.ui-input:hover:not(:disabled),
+.ui-select:hover:not(:disabled) {
+  border-color: var(--ui-text-faint);
+}
+.ui-input:focus-visible,
+.ui-select:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.ui-input:disabled,
+.ui-select:disabled {
+  opacity: 0.5;
+}
+.ui-select option {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+.ui-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-text);
+  font-size: 0.85rem;
+}
+.ui-check input {
+  accent-color: var(--ui-accent);
 }
 
 .ui-dialog {

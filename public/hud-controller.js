@@ -10,6 +10,7 @@ import { mapExits } from '/shared/map/world.ts';
 import { slotPresentation } from '/equipment-ui.js';
 import * as profiler from '/shared/profiler.ts';
 import { $, HZ, kitName, kitSkill, reloadProgress, tickRate, time, toolCooldownProgress, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
+import { modalOpen } from '/interface/modal.js';
 
 // A frame's own tick value when it has one: present values beat the descriptor, zero included.
 const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -135,7 +136,7 @@ export function createHUDController(actions) {
     });
     listen(button, 'pointerdown', e => {
       suppressedClicks.delete(button);
-      if (drag || !dragEnabled || (e.pointerType !== 'touch' && e.button !== 0) || document.querySelector('dialog:modal') || actions.canDrag?.() === false || button.dataset.occupied !== 'true') return;
+      if (drag || !dragEnabled || (e.pointerType !== 'touch' && e.button !== 0) || modalOpen() || actions.canDrag?.() === false || button.dataset.occupied !== 'true') return;
       drag = { button, pointerId: e.pointerId, source: index, x: e.clientX, y: e.clientY, moved: false };
       button.setPointerCapture(e.pointerId);
     });
@@ -152,7 +153,7 @@ export function createHUDController(actions) {
       if (!active.moved) return;
       button.blur();
       suppressedClicks.add(button); e.preventDefault();
-      if (!dragEnabled || document.querySelector('dialog:modal') || actions.canDrag?.() === false) return;
+      if (!dragEnabled || modalOpen() || actions.canDrag?.() === false) return;
       const destination = slotAtPoint(e.clientX, e.clientY);
       if (destination !== null && destination !== active.source) actions.moveSlot(active.source, destination);
       else if (document.elementFromPoint(e.clientX, e.clientY) === document.querySelector('#game canvas')) actions.dropSlot(active.source);
@@ -260,7 +261,7 @@ export function createHUDController(actions) {
 
     if (me) {
       const gladiator = me.role === 'gladiator';
-      dragEnabled = !gladiator && isPlay && !document.querySelector('dialog:modal');
+      dragEnabled = !gladiator && isPlay && !modalOpen();
       if (!dragEnabled) cancelDrag();
       const cell = carriedCell(me);
       setHidden($('drop-item'), gladiator || !isPlay);
