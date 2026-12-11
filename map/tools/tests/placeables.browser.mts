@@ -9,15 +9,18 @@ import { collectBrowserErrors, serveDevWithBrowser } from "../../../tests/helper
 const OUT = "test-results/map-lab";
 await mkdir(OUT, { recursive: true });
 const { base: gameUrl, browser, close } = await serveDevWithBrowser({ strictProtocol: false });
-const base = gameUrl + '/dev/micro/placeables';
 try {
   // The Placeables page (#433, 20.8): every registered placeable, each example previewed, and
   // parameters edited within their specs, with errors and refusals shown in place of a preview.
   const placeablesPage = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
   const placeableErrors: string[] = [];
   collectBrowserErrors(placeablesPage, placeableErrors);
-  await placeablesPage.goto(base, { waitUntil: "domcontentloaded" });
+  // Reached as an author would: Micro Map's Placeables link in the dev nav.
+  await placeablesPage.goto(gameUrl + '/dev/micro/decomposition', { waitUntil: "domcontentloaded" });
+  await placeablesPage.locator('.app-nav a.sub-tab', { hasText: "Placeables" }).click();
+  await placeablesPage.waitForURL(/\/dev\/micro\/placeables$/);
   const view = placeablesPage.locator("#placeablesView");
+  await view.waitFor();
   assert.equal(await view.isVisible(), true);
   // It sits under Micro Map, and the Map Lab no longer has a Placeables tab.
   assert.equal(await placeablesPage.locator('.app-nav a.sub-tab.active').innerText(), "Placeables");
