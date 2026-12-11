@@ -9,7 +9,7 @@ import {
 import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
-import { lootFootprint, rotateRegionElement } from './region-editor-objects.js';
+import { filterPlaceableCatalog, lootFootprint, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
 import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
 import { bounds, outline, rect, transform } from '/shared/shape.ts';
 import { contains } from '/shared/shape-queries.ts';
@@ -174,6 +174,7 @@ export function createAuthorController(host) {
 
   const canvas = $('preview'), menu = $('author-context-menu');
   const toolButtons = [...document.querySelectorAll('[data-author-tool]')];
+  const tabButtons = [...document.querySelectorAll('[data-inspector-tab]')];
   const boundaryTools = new Set(['footprint', 'outline', 'portal', 'passable', 'hint']);
   const toolHints = {
     footprint: 'Drag to paint cells. Hold Shift to erase.',
@@ -191,11 +192,13 @@ export function createAuthorController(host) {
   let reference = null, savedReference = null;
   let warnings = [];
   let tool = 'select';
+  let inspectorTab = 'tool';
   let selectedIds = [];
   let clipboard = null;
   let pasteCount = 0;
   let lootKind = '';
   let boundaryPointer = null;
+  const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
   const boundary = createBoundaryEditor({
     getBrief: () => reference?.brief,
     updateBrief: (brief, status) => edit(() => { reference.brief = brief; }, status),
@@ -350,10 +353,10 @@ export function createAuthorController(host) {
     });
   }
 
-  function thumbnail(shapes, color, fixedScale = Infinity) {
+  function thumbnail(shapes, color, fixedScale = Infinity, width = 64, height = 40) {
     const icon = document.createElement('canvas');
-    icon.width = 64;
-    icon.height = 40;
+    icon.width = width;
+    icon.height = height;
     icon.setAttribute('aria-hidden', 'true');
     const ctx = icon.getContext('2d');
     const boxes = shapes.map(bounds);
@@ -361,8 +364,10 @@ export function createAuthorController(host) {
     const y = Math.min(...boxes.map(box => box.y));
     const w = Math.max(...boxes.map(box => box.x + box.w)) - x;
     const h = Math.max(...boxes.map(box => box.y + box.h)) - y;
-    const scale = Math.min(52 / Math.max(w, 1), 30 / Math.max(h, 1), fixedScale);
-    const project = p => ({ x: 32 + (p.x - x - w / 2) * scale, y: 20 + (p.y - y - h / 2) * scale });
+    const padX = Math.max(12, Math.round(width * 0.15));
+    const padY = Math.max(10, Math.round(height * 0.2));
+    const scale = Math.min((width - padX) / Math.max(w, 1), (height - padY) / Math.max(h, 1), fixedScale);
+    const project = p => ({ x: width / 2 + (p.x - x - w / 2) * scale, y: height / 2 + (p.y - y - h / 2) * scale });
     ctx.fillStyle = color + '55';
     ctx.strokeStyle = color;
     for (const shape of shapes) {
@@ -394,6 +399,80 @@ export function createAuthorController(host) {
     return { ...position, table: $('author-loot-table').value, ...(lootKind && { kind: lootKind }) };
   }
 
+  function setInspectorTab(tab) {
+    if (!tabButtons.length) return;
+    inspectorTab = tab === 'general' ? 'general' : 'tool';
+    for (const button of tabButtons) {
+      const active = button.dataset.inspectorTab === inspectorTab;
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+    }
+    $('author-tool-pane').hidden = inspectorTab !== 'tool';
+    $('author-general-pane').hidden = inspectorTab !== 'general';
+  }
+
+  function renderPlaceableDialog() {
+    const grid = $('placeable-dialog-grid');
+    if (!grid) return;
+    const filtered = filterPlaceableCatalog(catalog, {
+      family: $('placeable-filter-family').value,
+      tag: $('placeable-filter-tag').value,
+      size: $('placeable-filter-size').value,
+      search: $('placeable-filter-search').value,
+    });
+    $('placeable-filter-count').textContent = `${filtered.length} of ${catalog.length} placeables`;
+    if (!filtered.length) {
+      const empty = document.createElement('p');
+      empty.className = 'author-meta';
+      empty.textContent = 'No placeables match those filters.';
+      grid.replaceChildren(empty);
+      return;
+    }
+    grid.replaceChildren(...filtered.map(entry => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'placeable-card';
+      card.dataset.kind = entry.id;
+      card.setAttribute('aria-pressed', String(entry.id === toolPlaceableId));
+      const thumbWrap = document.createElement('div');
+      thumbWrap.className = 'placeable-card-thumb';
+      const shapes = selectionShapes({
+        kind: 'placeable',
+        item: { placeableId: entry.id, params: PLACEABLES[entry.id].examples[0], cell: { x: 0, y: 0 } },
+      });
+      thumbWrap.append(thumbnail(shapes, '#b8ec76', Infinity, 96, 60));
+      const head = document.createElement('div');
+      head.className = 'placeable-card-title';
+      const title = document.createElement('strong');
+      title.textContent = entry.label;
+      const size = document.createElement('span');
+      size.className = 'placeable-card-size';
+      size.textContent = `${entry.width}\u00d7${entry.height}`;
+      head.append(title, size);
+      const summary = document.createElement('p');
+      summary.className = 'placeable-card-summary';
+      summary.textContent = entry.summary;
+      const tags = document.createElement('div');
+      tags.className = 'placeable-card-tags';
+      for (const label of [entry.family, ...entry.tags]) {
+        const chip = document.createElement('span');
+        chip.textContent = label;
+        tags.append(chip);
+      }
+      card.append(thumbWrap, head, summary, tags);
+      card.addEventListener('click', () => {
+        toolPlaceableId = entry.id;
+        toolParams = structuredClone(PLACEABLES[entry.id].examples[0]);
+        $('placeable-picker-dialog').close();
+        syncToolUI();
+        $('author-placeable-id').querySelector(`[data-kind="${entry.id}"]`)?.scrollIntoView({ block: 'nearest' });
+        host.draw();
+        canvas.focus();
+      });
+      return card;
+    }));
+  }
+
   function buildPalettes() {
     $('author-placeable-id').replaceChildren(...placeableIds.map(id => {
       const params = PLACEABLES[id].examples[0];
@@ -403,6 +482,18 @@ export function createAuthorController(host) {
         toolParams = structuredClone(params);
       });
     }));
+    const familySelect = $('placeable-filter-family');
+    const tagSelect = $('placeable-filter-tag');
+    if (familySelect && familySelect.options.length <= 1) {
+      for (const family of [...new Set(catalog.map(entry => entry.family))].sort()) {
+        familySelect.add(new Option(family, family));
+      }
+    }
+    if (tagSelect && tagSelect.options.length <= 1) {
+      for (const tag of [...new Set(catalog.flatMap(entry => entry.tags))].sort()) {
+        tagSelect.add(new Option(tag, tag));
+      }
+    }
     $('author-loot-palette').replaceChildren(...['', ...Object.keys(CONTAINER_FOOTPRINTS)].map(kind =>
       paletteItem(kind, lootNames[kind] ?? 'Loose loot', thumbnail([lootFootprint({ x: 0, y: 0, kind })], lootColor(kind), 0.65),
         () => { lootKind = kind; })));
@@ -444,8 +535,11 @@ export function createAuthorController(host) {
     canvas.classList.toggle('tool-run', !!reference && tool === 'run');
     canvas.classList.toggle('tool-hand', !!reference && tool === 'hand');
     if (tool === 'placeable') {
-      renderParamFields($('author-placeable-params'), PLACEABLES[toolPlaceableId], toolParams, next => {
-        const errors = placeableErrors(PLACEABLES[toolPlaceableId], next);
+      const placeable = PLACEABLES[toolPlaceableId];
+      $('author-placeable-selected-name').textContent = toolPlaceableId;
+      $('author-placeable-summary').textContent = placeable.summary;
+      renderParamFields($('author-placeable-params'), placeable, toolParams, next => {
+        const errors = placeableErrors(placeable, next);
         if (errors.length) {
           host.setStatus(errors.join(' '));
           syncToolUI();
@@ -455,7 +549,13 @@ export function createAuthorController(host) {
         syncToolUI();
         host.draw();
       });
-      $('author-rotate-tool').disabled = !rotatePlaceableParams(PLACEABLES[toolPlaceableId], toolParams);
+      if (!placeable.params.length) {
+        const note = document.createElement('p');
+        note.className = 'author-meta';
+        note.textContent = 'No adjustable parameters.';
+        $('author-placeable-params').append(note);
+      }
+      $('author-rotate-tool').disabled = !rotatePlaceableParams(placeable, toolParams);
     }
   }
 
@@ -545,9 +645,10 @@ export function createAuthorController(host) {
         btn.append(id);
       }
       if (entry.item.note) btn.title = entry.item.note;
-      btn.addEventListener('click', event => { setTool('select'); select(entry.id, event.shiftKey); canvas.focus(); });
+      btn.addEventListener('click', event => { setInspectorTab('tool'); setTool('select'); select(entry.id, event.shiftKey); canvas.focus(); });
       btn.addEventListener('contextmenu', event => {
         event.preventDefault();
+        setInspectorTab('tool');
         setTool('select');
         if (!selectedIds.includes(entry.id)) select(entry.id);
         showMenu(event, objectActions());
@@ -683,8 +784,24 @@ export function createAuthorController(host) {
   function compileAndRender(statusText = 'Region updated.', precompiled, prebuiltState) {
     const compiled = precompiled ?? compileAuthoredReference(reference);
     warnings = compiled.warnings;
-    const { type, seed, cells } = reference.brief;
+    const { type, seed, cells, portals } = reference.brief;
     $('author-brief-summary').textContent = `${type} \u00b7 seed ${seed} \u00b7 ${cells.length} cells`;
+    const generalSummary = $('author-general-summary');
+    if (generalSummary) {
+      const items = [
+        ['Type', type],
+        ['Seed', String(seed)],
+        ['Cells', String(cells.length)],
+        ['Portals', String(portals.length)],
+        ['Body profile', reference.bodyProfile ?? reference.brief.bodyProfile ?? 'live'],
+      ];
+      generalSummary.replaceChildren(...items.flatMap(([label, value]) => {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = label;
+        dd.textContent = value;
+        return [dt, dd];
+      }));
+    }
     syncInspector();
     host.applyCompiled(compiled, statusText, prebuiltState);
   }
@@ -706,15 +823,19 @@ export function createAuthorController(host) {
     boundary.setTool(null);
     buildPalettes();
     $('author-notes').value = reference.notes;
+    $('author-objects-panel').hidden = false;
     $('author-panel').hidden = false;
     $('author-empty-canvas').hidden = true;
+    setInspectorTab('tool');
     syncHistory();
     syncToolUI();
     compileAndRender(`Opened ${reference.brief.type} region.`, compiled, state);
   }
 
   function setTool(nextTool) {
-    if (!reference || tool === nextTool || dragAction || boundaryPointer !== null) return;
+    if (!reference) return;
+    setInspectorTab('tool');
+    if (tool === nextTool || dragAction || boundaryPointer !== null) return;
     if (tool === 'polygon') draftPolygon = [];
     if (tool === 'run') draftRun = [];
     tool = nextTool;
@@ -781,6 +902,17 @@ export function createAuthorController(host) {
   /** An emptied optional list leaves the document as an older one without it. */
   function dropEmptyRuns() {
     if (reference.runs && !reference.runs.length) delete reference.runs;
+  }
+
+  function selectAll() {
+    if (!reference) return false;
+    setTool('select');
+    const allIds = entries().map(entry => entry.id);
+    setSelection(allIds);
+    host.setStatus(allIds.length
+      ? `Selected all ${allIds.length} ${allIds.length === 1 ? 'object' : 'objects'}.`
+      : 'No objects to select.');
+    return true;
   }
 
   function deleteSelected() {
@@ -1034,8 +1166,36 @@ export function createAuthorController(host) {
   document.addEventListener('pointerdown', event => { if (!menu.contains(event.target)) closeMenu(); });
 
   for (const button of toolButtons) button.addEventListener('click', () => {
+    setInspectorTab('tool');
     setTool(button.dataset.authorTool);
     canvas.focus();
+  });
+  for (const button of tabButtons) {
+    button.addEventListener('click', () => setInspectorTab(button.dataset.inspectorTab));
+    button.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      const next = tabButtons[(tabButtons.indexOf(button) + (event.key === 'ArrowRight' ? 1 : -1) + tabButtons.length) % tabButtons.length];
+      setInspectorTab(next.dataset.inspectorTab);
+      next.focus();
+    });
+  }
+  $('author-placeable-expand')?.addEventListener('click', () => {
+    if (!reference) return;
+    renderPlaceableDialog();
+    $('placeable-picker-dialog').showModal();
+  });
+  $('placeable-dialog-close')?.addEventListener('click', () => $('placeable-picker-dialog').close());
+  $('placeable-filter-search')?.addEventListener('input', renderPlaceableDialog);
+  for (const id of ['placeable-filter-family', 'placeable-filter-tag', 'placeable-filter-size']) {
+    $(id)?.addEventListener('change', renderPlaceableDialog);
+  }
+  $('placeable-filter-reset')?.addEventListener('click', () => {
+    $('placeable-filter-search').value = '';
+    $('placeable-filter-family').value = '';
+    $('placeable-filter-tag').value = '';
+    $('placeable-filter-size').value = '';
+    renderPlaceableDialog();
   });
   $('author-undo').addEventListener('click', () => restoreHistory(undo, redo, 'Undid edit.'));
   $('author-redo').addEventListener('click', () => restoreHistory(redo, undo, 'Redid edit.'));
@@ -1056,19 +1216,6 @@ export function createAuthorController(host) {
     if (!sel) return;
     if (text) sel.item.note = text;
     else delete sel.item.note;
-  });
-  $('author-clear').addEventListener('click', () => {
-    if (!entries().length) return;
-    edit(() => {
-      for (const list of [reference.elements, reference.loot, reference.coreElements, reference.placeables, reference.polygons, reference.runs]) {
-        if (list) list.length = 0;
-      }
-      dropEmptyRuns();
-      setGroups([]);
-      draftPolygon = [];
-      draftRun = [];
-      selectedIds = [];
-    }, 'Cleared region objects.');
   });
   $('author-rotate-tool').addEventListener('click', rotateTool);
   $('author-poly-snap').addEventListener('change', host.draw);
@@ -1250,6 +1397,7 @@ export function createAuthorController(host) {
         return true;
       }
       if (sel) {
+        setInspectorTab('tool');
         if (!selectedIds.includes(sel.id)) select(sel.id);
         dragAction = {
           vertex, startWorld: world, pointerId: event.pointerId, before: snapshot(),
@@ -1366,6 +1514,7 @@ export function createAuthorController(host) {
           return true;
         }
         if (event.code === 'KeyY') { restoreHistory(redo, undo, 'Redid edit.'); return true; }
+        if (event.code === 'KeyA' && !event.shiftKey && event.target === canvas) return selectAll();
         if (event.code === 'KeyD' && findSelected()) return duplicateSelected();
         if (event.code === 'KeyX' && !event.shiftKey) return copySelected(true);
         if (event.code === 'KeyC' && !event.shiftKey) return copySelected();

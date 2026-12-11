@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rotateRegionElement } from '../public/region-editor-objects.js';
+import { PLACEABLES, buildPlaceable } from '../map/micro/placeables/index.ts';
+import { filterPlaceableCatalog, placeableCatalog, rotateRegionElement } from '../public/region-editor-objects.js';
 
 test('rotation treats gates as center-anchored and reserves as top-left boxes', () => {
   const element = {
@@ -91,4 +92,24 @@ test('rotation turns outline paths with their colliders and keeps along-path dis
   }
   assert.deepEqual(outline.pieces, pieces);
   assert.deepEqual(outline.gaps, [{ at: 40, span: 20 }]);
+});
+
+test('placeable catalog assigns family, tags, and size tier for every registered placeable', () => {
+  const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
+  assert.deepEqual(catalog.map(entry => entry.id), Object.keys(PLACEABLES).sort());
+  for (const entry of catalog) {
+    assert.ok(entry.family.length > 0, `${entry.id} has a family`);
+    assert.ok(entry.tags.length > 0, `${entry.id} has tags`);
+    assert.ok(entry.width > 0 && entry.height > 0, `${entry.id} has positive footprint`);
+    assert.ok(['small', 'medium', 'large'].includes(entry.sizeCategory), `${entry.id} has a valid size tier`);
+  }
+  assert.deepEqual(
+    filterPlaceableCatalog(catalog, { family: 'Park', size: 'large' }).map(entry => entry.id),
+    ['park-hedge-pocket'],
+  );
+  assert.deepEqual(
+    filterPlaceableCatalog(catalog, { tag: 'doors', size: 'medium' }).map(entry => entry.id),
+    ['house'],
+  );
+  assert.ok(filterPlaceableCatalog(catalog, { search: 'checkpoint' }).some(entry => entry.id === 'checkpoint-barrier'));
 });

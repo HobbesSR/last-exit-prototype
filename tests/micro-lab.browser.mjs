@@ -394,9 +394,28 @@ try {
   await page.locator('#author-sel-generated-x').fill(String(importedElement.element.x + 20));
   await page.locator('#preview').click({ position: { x: 4, y: 4 } });
   assert.equal((await page.evaluate(() => window.microLabDebug())).result.elements[0].x, importedElement.element.x + 20);
-  await page.locator('#author-clear').click();
+  assert.equal(await page.locator('#author-clear').count(), 0, 'Clear all button is removed');
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Control+a');
+  const allSelected = await page.evaluate(() => window.microLabDebug().authored);
+  const expectedTotal = (allSelected.reference.elements?.length ?? 0)
+    + (allSelected.reference.loot?.length ?? 0)
+    + (allSelected.reference.coreElements?.length ?? 0)
+    + allSelected.reference.placeables.length
+    + allSelected.reference.polygons.length
+    + (allSelected.reference.runs?.length ?? 0);
+  assert.ok(expectedTotal > 1, 'imported checkpoint has multiple objects');
+  assert.equal(allSelected.selectedIds.length, expectedTotal, 'Ctrl+A selects every object when the canvas has focus');
+  await page.keyboard.press('Delete');
+  await page.waitForFunction(() => {
+    const ref = window.microLabDebug().authored?.reference;
+    return ref && !(ref.elements?.length || ref.loot?.length || ref.coreElements?.length || ref.placeables.length || ref.polygons.length || ref.runs?.length);
+  });
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(count => window.microLabDebug().result.elements.length === count, generated.elements.length);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Delete');
   await page.waitForFunction(() => window.microLabDebug().result.elements.length === 0);
-  await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
 
   const clickWorld = async (wx, wy, modifiers = []) => {
     const { view } = await page.evaluate(() => window.microLabDebug());
@@ -410,7 +429,76 @@ try {
     });
   };
 
+  // Ctrl+A on an empty region discards an active draft and redraws the canvas.
+  const cleanCanvas = await page.locator('#preview').evaluate(canvas => canvas.toDataURL());
+  await page.locator('[data-author-tool=polygon]').click();
+  await clickWorld(4 * 40, 4 * 40);
+  await clickWorld(8 * 40, 4 * 40);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.draftCount, 2);
+  assert.notEqual(await page.locator('#preview').evaluate(canvas => canvas.toDataURL()), cleanCanvas);
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Control+a');
+  const afterDraftCtrlA = await page.evaluate(() => window.microLabDebug().authored);
+  assert.equal(afterDraftCtrlA.tool, 'select', 'Ctrl+A switches back to Select');
+  assert.equal(afterDraftCtrlA.draftCount, 0, 'Ctrl+A discards the in-progress polygon draft');
+  assert.equal(await page.locator('#preview').evaluate(canvas => canvas.toDataURL()), cleanCanvas, 'Ctrl+A redraws the canvas without the discarded draft');
+
+  await page.getByRole('tab', { name: 'General', exact: true }).click();
+  await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
+
   await page.locator('[data-author-tool=placeable]').click();
+  assert.equal(await page.getByRole('tab', { name: 'Tool', exact: true }).getAttribute('aria-selected'), 'true', 'choosing a tool activates the Tool tab');
+
+  const pickerMetricsBefore = await page.evaluate(() => {
+    const picker = document.getElementById('author-placeable-picker-scroll');
+    const params = document.getElementById('author-placeable-params');
+    const pane = document.getElementById('author-tool-pane');
+    return {
+      overflows: picker.scrollHeight > picker.clientHeight,
+      paramsRect: params.getBoundingClientRect().toJSON(),
+      paneRect: pane.getBoundingClientRect().toJSON(),
+    };
+  });
+  assert.equal(pickerMetricsBefore.overflows, true, 'placeable picker scrolls internally');
+  await page.locator('#author-placeable-picker-scroll').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  const pickerMetricsAfter = await page.evaluate(() => {
+    const params = document.getElementById('author-placeable-params');
+    const pane = document.getElementById('author-tool-pane');
+    return {
+      paramsRect: params.getBoundingClientRect().toJSON(),
+      paneRect: pane.getBoundingClientRect().toJSON(),
+    };
+  });
+  assert.ok(
+    pickerMetricsAfter.paramsRect.top >= pickerMetricsAfter.paneRect.top
+      && pickerMetricsAfter.paramsRect.bottom <= pickerMetricsAfter.paneRect.bottom + 1
+      && Math.abs(pickerMetricsAfter.paramsRect.top - pickerMetricsBefore.paramsRect.top) < 1,
+    'placeable parameters stay visible and stationary while scrolling the picker',
+  );
+
+  await page.locator('#author-placeable-expand').click();
+  assert.equal(await page.locator('#placeable-picker-dialog').isVisible(), true, 'Browse all opens the placeable catalog dialog');
+  await page.locator('#placeable-filter-family').selectOption('Building');
+  assert.deepEqual(
+    await page.locator('#placeable-dialog-grid .placeable-card').evaluateAll(cards => cards.map(c => c.dataset.kind)),
+    ['compound-ring', 'hall-pillar', 'house', 'landmark-site', 'market-stall', 'warehouse'],
+  );
+  await page.locator('#placeable-filter-size').selectOption('large');
+  assert.deepEqual(
+    await page.locator('#placeable-dialog-grid .placeable-card').evaluateAll(cards => cards.map(c => c.dataset.kind)),
+    ['compound-ring', 'landmark-site', 'warehouse'],
+  );
+  await page.locator('#placeable-filter-tag').selectOption('landmark');
+  assert.deepEqual(
+    await page.locator('#placeable-dialog-grid .placeable-card').evaluateAll(cards => cards.map(c => c.dataset.kind)),
+    ['landmark-site'],
+  );
+  await page.locator('#placeable-filter-reset').click();
+  await page.locator('#placeable-dialog-grid [data-kind=house]').click();
+  assert.equal(await page.locator('#placeable-picker-dialog').isVisible(), false, 'choosing a card closes the catalog dialog');
+  assert.equal(await page.locator('#author-placeable-selected-name').textContent(), 'house', 'dialog choice updates selected placeable label');
+  assert.equal(await page.locator('#author-placeable-id [data-kind=house]').getAttribute('aria-pressed'), 'true', 'dialog choice selects the item in the inline picker');
+  assert.equal(await page.locator('#author-placeable-params select[name="door"]').isVisible(), true, 'dialog choice updates the parameter fields');
   await page.locator('#author-placeable-id [data-kind=cover-piece]').click();
   await page.locator('#author-placeable-params select[name="piece"]').selectOption('barrier');
   await clickWorld(6 * 40 + 20, 6 * 40 + 20);
@@ -545,7 +633,7 @@ try {
     assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.placeables.length, 1, `${code} deletes the selection`);
     await page.keyboard.press('Control+z');
   }
-  const interceptedShortcuts = await page.locator('#author-notes').evaluate(input => ['c', 'x', 'v', 'g'].filter(key => {
+  const interceptedShortcuts = await page.locator('#author-notes').evaluate(input => ['a', 'c', 'x', 'v', 'g'].filter(key => {
     const event = new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, ctrlKey: true, bubbles: true, cancelable: true });
     input.dispatchEvent(event);
     return event.defaultPrevented;
