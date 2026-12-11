@@ -916,6 +916,14 @@ try {
   assert.ok(isRed(await pixelAt(middle)), `a selected failing portal stays red: ${await pixelAt(middle)}`);
   // The banner stays one line; its control opens the full list in Region checks.
   assert.ok((await page.locator('#portal-warning').boundingBox()).height < 40, 'the warning is one line');
+  // On a narrow canvas the summary and its control take a second row and stay readable and inside (review 1546).
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [stage, summary, details] = await Promise.all(['.editor-canvas-stage', '#portal-warning-summary', '#portal-warning-details'].map(selector => page.locator(selector).boundingBox()));
+    assert.ok(summary.width >= 100, `the summary keeps room to read at ${width} px: ${summary.width}`);
+    assert.ok(details.x >= stage.x && details.x + details.width <= stage.x + stage.width, `the details control stays inside the canvas at ${width} px`);
+  }
+  await page.setViewportSize({ width: 1200, height: 900 });
   await page.locator('#portal-warning-details').click();
   assert.equal(await page.locator('.editor-diagnostics').evaluate(details => details.open), true, 'Show all opens Region checks');
   assert.match(await page.locator('#buildings .error').first().textContent(), new RegExp(`Portal ${blocked.id} `));

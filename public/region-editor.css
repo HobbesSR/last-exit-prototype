@@ -391,14 +391,23 @@ body.region-editor-page {
   pointer-events: none;
 }
 
-/* Standing one-line warning while the portal promise fails (#1738); the full list is in Region checks. */
+/*
+ * Standing warning while the portal promise fails (#1738); the full list is in Region checks.
+ * One line on a wide canvas; on a narrow one the heading and its control share the first row and
+ * the summary takes the whole second row, so the message keeps room to read (review 1546).
+ */
+.editor-canvas-stage {
+  container-type: inline-size;
+}
+
 .editor-canvas-stage .portal-warning {
   position: absolute;
   top: 8px;
   left: 50%;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
   max-width: min(640px, calc(100% - 24px));
   transform: translateX(-50%);
   padding: 4px 6px 4px 12px;
@@ -421,8 +430,22 @@ body.region-editor-page {
 }
 
 .editor-canvas-stage .portal-warning button {
-  flex: none;
   font-size: .68rem;
+}
+
+@container (max-width: 560px) {
+  .editor-canvas-stage .portal-warning {
+    left: 8px;
+    right: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    max-width: none;
+    transform: none;
+  }
+
+  .editor-canvas-stage .portal-warning span {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }
 
 .editor-canvas-stage #author-empty-canvas[hidden] {
