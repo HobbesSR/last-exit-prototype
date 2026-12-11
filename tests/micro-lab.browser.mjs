@@ -978,6 +978,72 @@ try {
   await page.keyboard.press('Control+z');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals.length, portalCount + 2, 'Merge is one undo step');
 
+  // Placement rules (#1734): each toggle refuses or allows its kind of placement, a refusal says why at the
+  // pointer, an allowed break stays flagged, and flags and preferences both come back after a reload.
+  const given = { x: 20, y: 8 }, clear = { x: 4, y: 8 };
+  const rulesDoc = { ...structuredClone(lotDoc), fills: [{ name: 'Fill 1', note: '', placeables: [], polygons: [], relinquished: [given] }] };
+  await page.locator('#import').setInputFiles({ name: 'rules.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rulesDoc)) });
+  await page.waitForFunction(() => window.microLabDebug().authored?.fill.relinquished?.length === 1 && !window.microLabDebug().authored.fill.loot);
+  const debug = () => page.evaluate(() => window.microLabDebug());
+  const lootSites = async () => (await debug()).authored.fill.loot ?? [];
+  const flagged = async (id, rule) => (await debug()).drawn.placementFlags.some(flag => flag.id === id && flag.rules.includes(rule));
+  await pickTool('loot');
+  await clickWorld(...lotCenter(clear));
+  assert.equal((await lootSites()).length, 1);
+  assert.deepEqual((await debug()).drawn.placementFlags, [], 'a placement that breaks no rule is not flagged');
+  const refusedHere = async (rule, reason) => {
+    assert.match(await page.locator('#status').textContent(), /^Placement refused\./, `prevented ${rule}: status`);
+    assert.match((await debug()).drawn.placementNote, reason, `prevented ${rule}: the reason shows at the pointer`);
+  };
+  for (const [rule, cell, reason] of [['overlap', clear, /overlaps loot 1/], ['relinquished', given, /this fill relinquishes/]]) {
+    const count = (await lootSites()).length;
+    await page.locator(`#author-prevent-${rule}`).check();
+    await clickWorld(...lotCenter(cell));
+    assert.equal((await lootSites()).length, count, `prevented ${rule} refuses the placement`);
+    await refusedHere(rule, reason);
+    await page.locator(`#author-prevent-${rule}`).uncheck();
+    await clickWorld(...lotCenter(cell));
+    assert.equal((await lootSites()).length, count + 1, `allowed ${rule} places it`);
+    assert.ok(await flagged(count + 1, rule), `the allowed ${rule} is flagged`);
+  }
+  assert.ok((await debug()).authored.warnings.some(text => /^Relinquished cells kept/.test(text)), 'the flagged loot keeps its cells, as the flag says');
+  // Moving counts as placing: send loot 1 off the brief through the inspector.
+  await pickTool('select');
+  await clickWorld(...lotCenter(clear));
+  const selectedLoot = (await debug()).authored.selectedId;
+  const moveOff = async () => { await page.locator('#author-sel-generated-x').fill(String(-2 * lotSize)); await page.locator('#author-sel-generated-x').press('Tab'); };
+  await page.locator('#author-prevent-outside').check();
+  await moveOff();
+  assert.equal((await lootSites())[selectedLoot - 1].x, lotCenter(clear)[0], 'prevented outside refuses the move');
+  await refusedHere('outside', /outside the brief's cells/);
+  await page.locator('#author-prevent-outside').uncheck();
+  await moveOff();
+  assert.equal((await lootSites())[selectedLoot - 1].x, -2 * lotSize, 'allowed outside moves it');
+  assert.ok(await flagged(selectedLoot, 'outside'), 'the allowed move is flagged');
+  const flagsBefore = (await debug()).drawn.placementFlags;
+  await page.locator('#author-prevent-overlap').check();
+  const rulesSave = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  const rulesSaved = await readFile(await (await rulesSave).path(), 'utf8');
+  assert.ok(!/prevent|placement/i.test(rulesSaved), 'neither the rules nor the flags are stored in the reference');
+  await page.reload();
+  await page.waitForFunction(() => window.microLabDebug && !window.microLabDebug().authored);
+  await page.locator('#import').setInputFiles({ name: 'rules-saved.json', mimeType: 'application/json', buffer: Buffer.from(rulesSaved) });
+  await page.waitForFunction(() => window.microLabDebug().authored?.fill.loot?.length === 3);
+  assert.deepEqual((await debug()).drawn.placementFlags, flagsBefore, 'the flags show again after a reload');
+  assert.equal(await page.locator('#author-prevent-overlap').isChecked(), true, 'the preference survives a reload');
+  // A deletion renumbers later loot, and the loot on the relinquished cell takes the deleted one's id; it is not a move.
+  await page.locator('#author-prevent-relinquished').check();
+  await pickTool('select');
+  await clickWorld(...lotCenter(clear));
+  await page.locator('#preview').press('Delete');
+  assert.equal((await lootSites()).length, 2, 'a deletion is never refused by a placement rule');
+  // Undo leaves the document as saved, so the next import asks nothing.
+  await page.locator('#preview').press('Control+z');
+  assert.equal((await lootSites()).length, 3);
+  await page.locator('#author-prevent-relinquished').uncheck();
+  await page.locator('#author-prevent-overlap').uncheck();
+
   // Explicit imported margins must release removed portal clearance and keep independent clearance.
   const marginRef = structuredClone(exportedRef);
   const { cells, portals, internalGuaranteed } = marginRef.brief;
