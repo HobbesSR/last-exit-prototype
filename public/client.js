@@ -294,16 +294,19 @@ const ArenaScene = makeArenaScene({
     replayController.renderFrame();
   },
   onCaseHint: open => hudController.setCaseHint(open),
-  onWeaponHint: hint => hudController.setWeaponHint(hint),
-  manualWeaponPickup: (() => {
-    let lastId, enabled = false;
+  onPickupHint: hint => hudController.setPickupHint(hint),
+  manualPickup: (() => {
+    let lastId, manual = null;
     return () => {
       const id = displayPresentation()?.contentId;
       if (id !== lastId) {
         lastId = id;
-        try { enabled = !!contentById(id).manualWeaponPickup; } catch { enabled = false; }
+        try {
+          const content = contentById(id);
+          manual = { weapon: !!content.manualWeaponPickup, tool: !!content.manualToolPickup };
+        } catch { manual = null; }
       }
-      return enabled;
+      return manual;
     };
   })(),
   minimapPlayers: () => (directed() ? presentationFrame() : state)?.players,

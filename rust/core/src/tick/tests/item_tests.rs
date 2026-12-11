@@ -698,6 +698,127 @@ fn manual_firearm_swap_preserves_the_dropped_magazine_and_ignores_owner_locked_d
     assert!(game.state().items.contains_key(&outgoing));
 }
 
+fn tool(kind: ToolKind) -> EquipmentKind {
+    EquipmentKind::Tool { kind, count: 0 }
+}
+
+fn manual_tool_rules() -> Combat {
+    let mut rules = Combat::default();
+    rules.items.dedicated_tool_slot = true;
+    rules.items.manual_tool_pickup = true;
+    rules
+}
+
+fn interact(game: &mut Match, actor: ActorId, tick: Tick, seq: u64, target: Option<Target>) {
+    submit(
+        game,
+        actor,
+        tick,
+        seq,
+        Input {
+            interact: true,
+            target,
+            ..Input::default()
+        },
+    );
+}
+
+#[test]
+fn manual_tool_pickup_waits_for_interaction_then_fills_the_tool_slot() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    let hook = ItemId(40);
+    add_loot(
+        &mut scenario,
+        hook,
+        20.0,
+        loot(tool(ToolKind::GrapplingHook)),
+    );
+    let mut game = scenario.start(30, 10);
+    let rules = manual_tool_rules();
+
+    game.step(&rules).unwrap();
+    assert!(game.state().items.contains_key(&hook));
+    interact(&mut game, A, 2, 1, None);
+    let tick = game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&A].inventory.slots[4].unwrap().id, hook);
+    assert!(has(
+        &tick,
+        Fact::Pickup {
+            actor: A,
+            item: hook,
+            count: 1
+        }
+    ));
+}
+
+#[test]
+fn manual_tool_swap_drops_the_held_tool_whatever_is_selected_but_never_for_its_twin() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    equip(&mut scenario, A, 0, 10, pistol(5));
+    equip(&mut scenario, A, 4, 11, tool(ToolKind::Dash));
+    let twin = ItemId(40);
+    add_loot(&mut scenario, twin, 20.0, loot(tool(ToolKind::Dash)));
+    let mut game = scenario.start(30, 10);
+    let rules = manual_tool_rules();
+
+    // A dash for the held dash changes nothing, so E does not offer it.
+    interact(&mut game, A, 1, 1, None);
+    game.step(&rules).unwrap();
+    assert_eq!(
+        game.state().actors[&A].inventory.slots[4].unwrap().id,
+        ItemId(11)
+    );
+    assert!(game.state().items.contains_key(&twin));
+
+    let hook = ItemId(41);
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    equip(&mut scenario, A, 0, 10, pistol(5));
+    equip(&mut scenario, A, 4, 11, tool(ToolKind::Dash));
+    add_loot(
+        &mut scenario,
+        hook,
+        20.0,
+        loot(tool(ToolKind::GrapplingHook)),
+    );
+    let mut game = scenario.start(30, 10);
+    interact(&mut game, A, 1, 1, None);
+    game.step(&rules).unwrap();
+    let inventory = &game.state().actors[&A].inventory;
+    assert_eq!(inventory.slots[4].unwrap().id, hook);
+    assert_eq!(inventory.selected_item().unwrap().id, ItemId(10));
+    let dropped = &game.state().items[&ItemId(11)];
+    assert_eq!(dropped.loot, loot(tool(ToolKind::Dash)));
+    assert_eq!(dropped.dropped_by, Some(A));
+}
+
+#[test]
+fn bots_take_manual_tools_only_by_nomination() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    scenario.state.actors.get_mut(&A).unwrap().bot = true;
+    let hook = ItemId(40);
+    add_loot(
+        &mut scenario,
+        hook,
+        20.0,
+        loot(tool(ToolKind::GrapplingHook)),
+    );
+    let mut game = scenario.start(30, 10);
+    let rules = manual_tool_rules();
+
+    game.step(&rules).unwrap();
+    assert!(game.state().items.contains_key(&hook));
+    interact(&mut game, A, 2, 1, None);
+    game.step(&rules).unwrap();
+    assert!(game.state().items.contains_key(&hook));
+    interact(&mut game, A, 3, 2, Some(Target::Item(hook)));
+    game.step(&rules).unwrap();
+    assert_eq!(game.state().actors[&A].inventory.slots[4].unwrap().id, hook);
+}
+
 #[test]
 fn reload_completes_before_fire_and_matching_drops_win_over_new_reloads() {
     let mut scenario = Scenario::default();

@@ -261,7 +261,10 @@ export interface MatchContent {
   kitChannel?: boolean | undefined;
   /** Firing while the selected firearm's magazine is empty starts a reload when compatible reserve ammo is held (#1615). Absent or false: fire does nothing. */
   autoReload?: boolean | undefined;
+  /** Firearms need E or Hand; walking over one never takes it (#1607). Absent or false: walking over takes it. */
   manualWeaponPickup?: boolean | undefined;
+  /** Tools need E or Hand, which takes one into the empty tool slot or swaps out the held tool (#1741). Absent or false: walking over takes it. */
+  manualToolPickup?: boolean | undefined;
   /**
    * An eliminated actor throws a radial burst of `count` blood splatters around its body (#1621), each flying
    * `flightTicks` to land between `nearDistance` and `farDistance` away with a fullness from `minFullness` to

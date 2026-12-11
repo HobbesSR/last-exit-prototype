@@ -65,7 +65,7 @@ try {
     }
     // The HUD's open hint reads only the cases the view shows (#1468, review 1230). A sight boundary stops at a wall at
     // x = 150: the case at 130 is seen, the one at 175 is hidden though both are in reach of a contestant at 145.
-    const { visibleBodies, openableCase, firearmHint } = await import('/frame-drawing.js');
+    const { visibleBodies, openableCase, pickupHint } = await import('/frame-drawing.js');
     const me = { x: 145, y: 100 };
     const seenCase = body(7, 'gun-case', false, 130, 100, 0)[1], hiddenCase = body(8, 'gun-case', false, 175, 100, 0)[1];
     const sightTo = wall => {
@@ -80,15 +80,24 @@ try {
     const player = { x: 0, y: 0, role: 'contestant', status: 'active', inventory: [null, null, null, null, null], selectedSlot: 0 };
     const gun = { id: 1, kind: 'weapon', x: 20, y: 0 };
     const itemView = { nearView: () => true, lit: x => x < 40 };
-    const weapon = (items, who = player, enabled = true) => firearmHint(items, new Map(), who, itemView, enabled);
+    const weapon = (items, who = player, enabled = true) => pickupHint(items, new Map(), who, itemView, { weapon: enabled });
     const full = { ...player, inventory: [{ kind: 'weapon' }, { kind: 'med' }, { kind: 'med' }, { kind: 'med' }, null] };
     const weapons = [weapon([gun]), weapon([gun], full), weapon([gun], player, false),
-      firearmHint([{ ...gun, x: 45 }], new Map(), player, { ...itemView, lit: () => true }, true),
+      pickupHint([{ ...gun, x: 45 }], new Map(), player, { ...itemView, lit: () => true }, { weapon: true }),
       weapon([{ ...gun, x: 41 }]), weapon([gun], { ...player, role: 'gladiator' }),
       weapon([gun], { ...full, selectedSlot: 4 }), weapon([{ ...gun, kind: 'ammo' }])];
-    return { looks, drawn, offscreen, reused, casts, hud, weapons };
+    // Manual tools (#1741): E takes one into the empty tool slot or swaps the held tool, whatever is selected, but
+    // never for its twin, which only tops up a throwable stack.
+    const hook = { id: 2, kind: 'tool', tool: 'grappling-hook', x: 20, y: 0 };
+    const holding = (tool, count) => ({ ...full, selectedSlot: 0, inventory: [...full.inventory.slice(0, 4), { kind: 'tool', tool, count }] });
+    const tool = (items, who = player, manual = { tool: true }) => pickupHint(items, new Map(), who, itemView, manual);
+    const tools = [tool([hook]), tool([hook], holding('dash')), tool([hook], holding('grappling-hook')),
+      tool([{ ...hook, tool: 'flashbang' }], holding('flashbang', 1)), tool([hook], player, { weapon: true }),
+      tool([gun, hook], holding('dash'), { weapon: true, tool: true })];
+    return { looks, drawn, offscreen, reused, casts, hud, weapons, tools };
   });
-  assert.deepEqual(result.weapons, ['TAKE', 'SWAP', null, null, null, null, null, null], 'firearm hints respect content, range, visibility, role and inventory');
+  assert.deepEqual(result.weapons, ['TAKE firearm', 'SWAP firearm', null, null, null, null, null, null], 'firearm hints respect content, range, visibility, role and inventory');
+  assert.deepEqual(result.tools, ['TAKE tool', 'SWAP tool', null, 'TAKE tool', null, 'SWAP firearm'], 'tool hints fill or swap the tool slot, skip a twin, and yield to firearms');
   assert.equal(result.drawn, 4, 'all four draw');
   assert.equal(result.offscreen, 0, 'an off-camera container is skipped');
   assert.ok(result.reused, 'drawing a case again reuses its texture');

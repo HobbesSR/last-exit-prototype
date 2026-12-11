@@ -223,6 +223,8 @@ SHIPPED['content-19'] = {
   deathBlood: SHIPPED['content-blood-search-1']!.deathBlood,
   bloodSearch: true,
 };
+// Opt-in manual tool pickup: E or Hand takes a tool or swaps out the held one (#1741, batched for the next content set).
+SHIPPED['content-manual-tool-pickup-1'] = { ...SHIPPED['content-19']!, id: 'content-manual-tool-pickup-1', manualToolPickup: true };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {
