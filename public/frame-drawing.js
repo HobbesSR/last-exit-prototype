@@ -1,4 +1,5 @@
 import { PICKUP_REACH } from '/shared/simulation/rules.ts';
+import { throwableTuning } from '/shared/simulation/item-catalogue.ts';
 import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
@@ -119,34 +120,41 @@ export function openableCase(cases, me) {
 
 /**
  * The E hint for a visible nearby item that only E takes: `'TAKE firearm'`, `'SWAP firearm'`, `'TAKE tool'` or
- * `'SWAP tool'`, else null. `manual` says which kinds the content makes manual (#1607, #1741); a firearm wins over a
- * tool. A tool swap replaces the held tool whatever is selected. The simulation resolves reach, stack room and lockout.
+ * `'SWAP tool'`, else null. `manual` says which kinds the content makes manual (#1607, #1741). Like the simulation's
+ * interaction, the hint names the nearest eligible pickup of either kind. A tool swap replaces the held tool whatever
+ * is selected; a tool of the held kind and tier only tops up a throwable stack with room. The simulation resolves
+ * reach, obstruction and lockout.
  */
 export function pickupHint(items, itemBodies, me, view, manual) {
   if (!manual?.weapon && !manual?.tool || me?.role !== 'contestant' || me.status !== 'active' || !me.inventory) return null;
   const toolLayout = me.inventory.length === TOOL_LAYOUT_SLOT_COUNT;
   const ordinary = toolLayout ? me.inventory.slice(0, ORDINARY_SLOT_COUNT) : me.inventory;
   const full = ordinary.every(Boolean);
-  const nearby = kind => items.filter(item => {
-    if (item.kind !== kind) return false;
-    const position = itemBodies.get(item.id) ?? item;
-    return view.nearView(position.x, position.y, 30) && view.lit(position.x, position.y)
-      && Math.hypot(position.x - me.x, position.y - me.y) < PICKUP_REACH;
-  });
-  if (manual.weapon && !(full && (!ordinary[me.selectedSlot] || ordinary[me.selectedSlot].kind === 'tool'))
-    && nearby('weapon').length) return full ? 'SWAP firearm' : 'TAKE firearm';
-  if (!manual.tool || !toolLayout) return null;
-  const held = me.inventory[TOOL_SLOT];
-  for (const item of nearby('tool')) {
-    if (!held) return 'TAKE tool';
-    // Its twin only tops up a throwable stack; E never swaps for it.
-    if (held.tool === item.tool && (held.quality ?? 1) === (item.quality ?? 1)) {
-      if (held.count != null) return 'TAKE tool';
-      continue;
+  const held = toolLayout ? me.inventory[TOOL_SLOT] : null;
+  const hint = item => {
+    if (item.kind === 'weapon' && manual.weapon) {
+      if (!full) return 'TAKE firearm';
+      const selected = ordinary[me.selectedSlot];
+      return selected && selected.kind !== 'tool' ? 'SWAP firearm' : null;
     }
-    return 'SWAP tool';
+    if (item.kind !== 'tool' || !manual.tool || !toolLayout) return null;
+    if (!held) return 'TAKE tool';
+    if (held.tool !== item.tool || (held.quality ?? 1) !== (item.quality ?? 1)) return 'SWAP tool';
+    const capacity = throwableTuning(item.tool)?.stackCapacity;
+    return capacity !== undefined && (held.count ?? 0) < capacity ? 'TAKE tool' : null;
+  };
+  let nearest = null, nearestDistance = PICKUP_REACH;
+  for (const item of items) {
+    const label = hint(item);
+    if (!label) continue;
+    const position = itemBodies.get(item.id) ?? item;
+    const distance = Math.hypot(position.x - me.x, position.y - me.y);
+    if (distance < nearestDistance && view.nearView(position.x, position.y, 30) && view.lit(position.x, position.y)) {
+      nearest = label;
+      nearestDistance = distance;
+    }
   }
-  return null;
+  return nearest;
 }
 
 export function drawTethers(g, tethers, bodies, { fogged, lit, nearView }) {

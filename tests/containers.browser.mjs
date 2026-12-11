@@ -87,17 +87,21 @@ try {
       weapon([{ ...gun, x: 41 }]), weapon([gun], { ...player, role: 'gladiator' }),
       weapon([gun], { ...full, selectedSlot: 4 }), weapon([{ ...gun, kind: 'ammo' }])];
     // Manual tools (#1741): E takes one into the empty tool slot or swaps the held tool, whatever is selected, but
-    // never for its twin, which only tops up a throwable stack.
+    // never for its twin, which only tops up a throwable stack with room. With both kinds in reach the hint names the
+    // nearer, as the interaction does (review 1559).
     const hook = { id: 2, kind: 'tool', tool: 'grappling-hook', x: 20, y: 0 };
     const holding = (tool, count) => ({ ...full, selectedSlot: 0, inventory: [...full.inventory.slice(0, 4), { kind: 'tool', tool, count }] });
     const tool = (items, who = player, manual = { tool: true }) => pickupHint(items, new Map(), who, itemView, manual);
     const tools = [tool([hook]), tool([hook], holding('dash')), tool([hook], holding('grappling-hook')),
-      tool([{ ...hook, tool: 'flashbang' }], holding('flashbang', 1)), tool([hook], player, { weapon: true }),
-      tool([gun, hook], holding('dash'), { weapon: true, tool: true })];
+      tool([{ ...hook, tool: 'flashbang' }], holding('flashbang', 1)), tool([{ ...hook, tool: 'flashbang' }], holding('flashbang', 3)),
+      tool([hook], player, { weapon: true }),
+      tool([{ ...gun, x: 25 }, { ...hook, x: 10 }], holding('dash'), { weapon: true, tool: true }),
+      tool([{ ...gun, x: 10 }, { ...hook, x: 25 }], holding('dash'), { weapon: true, tool: true })];
     return { looks, drawn, offscreen, reused, casts, hud, weapons, tools };
   });
   assert.deepEqual(result.weapons, ['TAKE firearm', 'SWAP firearm', null, null, null, null, null, null], 'firearm hints respect content, range, visibility, role and inventory');
-  assert.deepEqual(result.tools, ['TAKE tool', 'SWAP tool', null, 'TAKE tool', null, 'SWAP firearm'], 'tool hints fill or swap the tool slot, skip a twin, and yield to firearms');
+  assert.deepEqual(result.tools, ['TAKE tool', 'SWAP tool', null, 'TAKE tool', null, null, 'SWAP tool', 'SWAP firearm'],
+    'tool hints fill or swap the tool slot, skip a twin or a full stack, and name the nearer of a tool and a firearm');
   assert.equal(result.drawn, 4, 'all four draw');
   assert.equal(result.offscreen, 0, 'an off-camera container is skipped');
   assert.ok(result.reused, 'drawing a case again reuses its texture');
