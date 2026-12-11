@@ -7,6 +7,8 @@ import { appearanceNameIssues } from '../../shared/appearance-names.ts';
 import { elementShapes, validShape } from './geometry.ts';
 import { cellComponents } from './components.ts';
 import { patchFootprintKey, prepareDelegation, type BriefCrossing } from './delegation.ts';
+import { perimeterHints } from './hints.ts';
+import { validatePortalReach } from './portals.ts';
 import { bounds } from '../../shared/shape.ts';
 import { convexPieces } from '../../shared/shape-construction.ts';
 import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS, type SiteKind } from '../kernel/contract.ts';
@@ -128,33 +130,78 @@ export interface CompiledAuthoredReference {
 /** The region type a relinquished patch is offered to. No builder runs on it in the editor. */
 export const RELINQUISHED_TYPE = 'relinquished';
 
+/** A fill's placed content, as its handoff preparation reads it. */
+export interface FillContent {
+  /** Every obstacle and gate shape: nothing placed may sit in a handed-off patch or its crossing. */
+  blockers: Shape[];
+  /** The shapes a hunter cannot pass, for the retained routes: gates follow the portal check's door policy. */
+  walls: Shape[];
+  /** Loot and core sites, which stay with the retained owner. */
+  sites: (LootSite | CoreElementSite)[];
+}
+
 /**
  * Prepare a fill's relinquished cells as the runtime prepares a builder's handoff
  * (`prepareDelegation`, 20.10.1), with the fill's placed geometry as the parent's declared
- * blockers. Each connected group of cells is one offer. The retained brief comes back with
- * the smaller owned area, a crossing portal to each accepted patch, the hints along the seam
- * and the crossing's clear margin. Geometry that blocks every crossing, or sits in the
- * patch, refuses that patch, as it would at runtime.
+ * blockers. Each connected group of cells is one offer, tried in turn on top of the ones
+ * already accepted. The retained brief comes back with the smaller owned area, a crossing
+ * portal to each accepted patch, the hints along the seam and the crossing's clear margin.
+ * An offer is refused, and its cells stay with the fill, when geometry blocks every crossing
+ * or sits in the patch, when a loot or core site sits on its cells, or when the retained
+ * brief's portals would no longer reach each other through the fill's walls (20.10.1,
+ * transaction invariants). A portal that already failed before the handoff doesn't refuse it.
  */
-export function prepareFillHandoff(brief: RegionBrief, relinquished: readonly Cell[], blockers: Shape[]): { retained: RegionBrief; handoff: AuthoredHandoff } {
+export function prepareFillHandoff(brief: RegionBrief, relinquished: readonly Cell[], content: FillContent): { retained: RegionBrief; handoff: AuthoredHandoff } {
   const offers = cellComponents(relinquished.map(c => ({ x: c.x, y: c.y })))
     .map(cells => ({ key: patchFootprintKey(cells), type: RELINQUISHED_TYPE, cells }));
-  const cellsOf = new Map(offers.map(offer => [offer.key, offer.cells]));
-  let prepared;
-  try {
-    prepared = prepareDelegation(brief, offers, { receiving: () => null, blockers });
-  } catch (error) {
-    // Geometry that already breaks the brief's own clear margins refuses every handoff.
-    return { retained: structuredClone(brief), handoff: { children: [], crossings: [],
-      rejected: offers.map(offer => ({ cells: offer.cells, reason: (error as Error).message })) } };
+  const size = brief.cellSize, rejected: AuthoredHandoff['rejected'] = [];
+  const delegate = (key: string) => `${brief.id}/delegate/${encodeURIComponent(key)}`;
+  const named = (text: string, key: string) => text.split(delegate(key)).join('the relinquished cells');
+  const portalName = (id: string) => id.startsWith(`${brief.id}/interface/`) ? 'the new crossing' : `portal ${id}`;
+  const reach = (candidate: RegionBrief) => validatePortalReach({ ...candidate, blockers: content.walls });
+  const failedBefore = new Set(reach(brief).failures.map(failure => failure.portal));
+  const siteOn = (cells: readonly Cell[]) => content.sites.find(site => {
+    const footprint = 'table' in site && site.kind ? CONTAINER_FOOTPRINTS[site.kind] : { hx: 0, hy: 0 };
+    return cells.some(c => site.x + footprint.hx >= c.x * size && site.x - footprint.hx < (c.x + 1) * size
+      && site.y + footprint.hy >= c.y * size && site.y - footprint.hy < (c.y + 1) * size);
+  });
+  const accepted: typeof offers = [];
+  let prepared: ReturnType<typeof prepareDelegation> | null = null;
+  for (const offer of offers) {
+    const site = siteOn(offer.cells);
+    if (site) {
+      const what = 'table' in site ? `Loot site${site.id ? ` ${site.id}` : ''}` : `Core site ${site.kind}`;
+      rejected.push({ cells: offer.cells, reason: `${what} at ${site.x},${site.y} sits on the relinquished cells.` });
+      continue;
+    }
+    let next: ReturnType<typeof prepareDelegation>;
+    try {
+      next = prepareDelegation(brief, [...accepted, offer], { receiving: () => null, blockers: content.blockers });
+    } catch (error) {
+      // Geometry that already breaks the brief's own clear margins refuses every handoff.
+      rejected.push({ cells: offer.cells, reason: named((error as Error).message, offer.key) });
+      continue;
+    }
+    const refusal = next.rejected.find(entry => entry.key === offer.key);
+    if (refusal) { rejected.push({ cells: offer.cells, reason: named(refusal.reason, offer.key) }); continue; }
+    // Preparation proves the crossing is clear; the retained routes through the fill's walls are checked here.
+    const check = reach(next.retained), broken = check.failures.filter(failure => !failedBefore.has(failure.portal));
+    if (broken.length || (check.errors.length && !check.failures.length)) {
+      const failure = broken[0];
+      rejected.push({ cells: offer.cells, reason: failure
+        ? `Handing them off would leave ${portalName(failure.portal)} ${failure.reason === 'divided' ? 'divided' : 'unreachable'} in the retained brief.`
+        : `The retained brief could not be checked: ${check.errors[0]}` });
+      continue;
+    }
+    accepted.push(offer);
+    prepared = next;
   }
   return {
-    retained: prepared.children.length ? prepared.retained : structuredClone(brief),
+    retained: prepared ? prepared.retained : structuredClone(brief),
     handoff: {
-      children: prepared.children.map(child => ({ key: child.key, cells: child.brief.cells })),
-      crossings: prepared.crossings,
-      rejected: prepared.rejected.map(({ key, reason }) => ({ cells: cellsOf.get(key) ?? [],
-        reason: reason.split(`${brief.id}/delegate/${encodeURIComponent(key)}`).join('the relinquished cells') })),
+      children: prepared ? prepared.children.map(child => ({ key: child.key, cells: child.brief.cells })) : [],
+      crossings: prepared ? prepared.crossings : [],
+      rejected,
     },
   };
 }
@@ -167,11 +214,29 @@ export function createAuthoredFill(name = FIRST_FILL_NAME, note = ''): AuthoredF
   return { name, note, placeables: [], polygons: [] };
 }
 
-/** Create an editable reference seeded from a region brief, with one empty fill. */
+/**
+ * A copy of the brief whose perimeter is all portals and hints (#1752): a segment it leaves
+ * unstated becomes a weak hint, as an unstated seam does at runtime.
+ */
+export function coveredBrief(brief: RegionBrief): RegionBrief {
+  const copy = structuredClone(brief), hints = perimeterHints(copy);
+  if (hints.length) copy.hints = hints; else delete copy.hints;
+  return copy;
+}
+
+/** How many of the brief's perimeter segments are neither a portal nor a hint. */
+function unclassifiedSegments(brief: RegionBrief): number {
+  const segments = (run: { axis: 'h' | 'v'; x: number; y: number; length: number }) =>
+    Array.from({ length: run.length }, (_, i) => run.axis === 'h' ? `h:${run.x + i},${run.y}` : `v:${run.x},${run.y + i}`);
+  const stated = new Set((brief.hints ?? []).flatMap(segments));
+  return perimeterHints(brief).flatMap(segments).filter(segment => !stated.has(segment)).length;
+}
+
+/** Create an editable reference seeded from a region brief, with one empty fill. Its perimeter is covered. */
 export function createAuthoredReference(brief: RegionBrief, notes = '', bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
   return {
     version: AUTHORED_REFERENCE_VERSION,
-    brief: structuredClone(brief),
+    brief: coveredBrief(brief),
     ...(bodyProfile ? { bodyProfile } : {}),
     notes,
     fills: [createAuthoredFill()],
@@ -227,6 +292,10 @@ export function authoredReferenceErrors(doc: unknown): string[] {
   const brief = record.brief as RegionBrief;
   const bErrors = briefErrors(brief);
   errors.push(...bErrors);
+  if (!bErrors.length) {
+    const unclassified = unclassifiedSegments(brief);
+    if (unclassified) errors.push(`The brief leaves ${unclassified} perimeter segments neither portal nor hint; each must be one (#1752).`);
+  }
   if (record.bodyProfile !== undefined && record.bodyProfile !== 'live' && record.bodyProfile !== 'cell') {
     errors.push('Authored reference bodyProfile must be "live" or "cell".');
   }
@@ -534,7 +603,11 @@ export function compileAuthoredReference(doc: AuthoredRegionReference, fillName?
   // The fill's own relinquished cells decide the brief it keeps; its geometry is the back pressure.
   let brief = doc.brief, handoff: AuthoredHandoff | undefined;
   if (fill.relinquished?.length) {
-    ({ retained: brief, handoff } = prepareFillHandoff(doc.brief, fill.relinquished, elements.flatMap(element => elementShapes(element))));
+    ({ retained: brief, handoff } = prepareFillHandoff(doc.brief, fill.relinquished, {
+      blockers: elements.flatMap(element => elementShapes(element, true)),
+      walls: elements.flatMap(element => elementShapes(element)),
+      sites: [...fill.loot ?? [], ...fill.coreElements ?? []],
+    }));
     for (const { cells, reason } of handoff.rejected) {
       warnings.push(`Relinquished cells kept (${cells.length} from ${cells[0]!.x},${cells[0]!.y}): ${reason}`);
     }

@@ -3486,6 +3486,50 @@
         "y": 8,
         "length": 2
       }
+    ],
+    "hints": [
+      {
+        "axis": "h",
+        "x": 0,
+        "y": 0,
+        "length": 24,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 0,
+        "y": 18,
+        "length": 24,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 0,
+        "y": 0,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 24,
+        "y": 0,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 0,
+        "y": 10,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 24,
+        "y": 10,
+        "length": 8,
+        "strength": "weak"
+      }
     ]
   },
   "bodyProfile": "cell",

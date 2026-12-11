@@ -436,19 +436,19 @@ try {
     });
   };
 
-  // Ctrl+A on an empty region discards an active draft and redraws the canvas.
-  const cleanCanvas = await page.locator('#preview').evaluate(canvas => canvas.toDataURL());
+  // Ctrl+A on an empty region discards an active draft, and the next frame draws none of it.
   await pickTool('polygon');
   await clickWorld(4 * 40, 4 * 40);
   await clickWorld(8 * 40, 4 * 40);
-  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.draftCount, 2);
-  assert.notEqual(await page.locator('#preview').evaluate(canvas => canvas.toDataURL()), cleanCanvas);
+  let drafted = await page.evaluate(() => window.microLabDebug());
+  assert.equal(drafted.authored.draftCount, 2);
+  assert.equal(drafted.drawn.draftPoints, 2, 'the frame shows the draft');
   await page.locator('#preview').focus();
   await page.keyboard.press('Control+a');
-  const afterDraftCtrlA = await page.evaluate(() => window.microLabDebug().authored);
-  assert.equal(afterDraftCtrlA.tool, 'select', 'Ctrl+A switches back to Select');
-  assert.equal(afterDraftCtrlA.draftCount, 0, 'Ctrl+A discards the in-progress polygon draft');
-  assert.equal(await page.locator('#preview').evaluate(canvas => canvas.toDataURL()), cleanCanvas, 'Ctrl+A redraws the canvas without the discarded draft');
+  drafted = await page.evaluate(() => window.microLabDebug());
+  assert.equal(drafted.authored.tool, 'select', 'Ctrl+A switches back to Select');
+  assert.equal(drafted.authored.draftCount, 0, 'Ctrl+A discards the in-progress polygon draft');
+  assert.equal(drafted.drawn.draftPoints, 0, 'Ctrl+A redraws the canvas without the discarded draft');
 
   await page.getByRole('tab', { name: 'General', exact: true }).click();
   await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
@@ -740,7 +740,8 @@ try {
   const maxX = Math.max(...boundaryBrief.cells.map(cell => cell.x)) + 1;
   const maxY = Math.max(...boundaryBrief.cells.map(cell => cell.y)) + 1;
   const extensionX = topXs.find(x => x > minX && x < maxX - 1 &&
-    ![...boundaryBrief.portals, ...(boundaryBrief.hints ?? [])].some(run =>
+    // Hints cover the rest of the perimeter and follow the footprint edit; only a portal is in the way.
+    !boundaryBrief.portals.some(run =>
       run.axis === 'h' && run.y === maxY && x >= run.x && x < run.x + run.length));
   assert.notEqual(extensionX, undefined);
   const corners = [[minX, topY], [maxX, topY], [maxX, maxY], [extensionX + 1, maxY],
@@ -917,9 +918,9 @@ try {
   await page.waitForFunction(() => window.microLabDebug().authored.fill.relinquished?.length === 1);
   await clickWorld(...lotCenter(first));
   await page.waitForFunction(() => window.microLabDebug().authored.fill.relinquished?.length === 2);
-  // Two portals meeting end to end, and a strong hint, on free stretches of the perimeter.
+  // Two portals meeting end to end, and a strong hint, on stretches no portal holds; weak hints cover the rest.
   const northEdge = new Set(lotDoc.brief.cells.filter(cell => !lotOwned.has(`${cell.x},${cell.y - 1}`)).map(cell => `${cell.x},${cell.y}`));
-  const taken = new Set([...lotDoc.brief.portals, ...(lotDoc.brief.hints ?? [])].filter(run => run.axis === 'h').flatMap(run =>
+  const taken = new Set(lotDoc.brief.portals.filter(run => run.axis === 'h').flatMap(run =>
     Array.from({ length: run.length }, (_, i) => `${run.x + i},${run.y}`)));
   const spot = length => lotDoc.brief.cells.find(({ x, y }) => Array.from({ length }, (_, i) => `${x + i},${y}`).every(key => northEdge.has(key) && !taken.has(key)));
   const portalsAt = spot(4);
@@ -948,10 +949,13 @@ try {
   await page.locator('#author-hint-strong').click();
   assert.match(await page.locator('#author-boundary-help').textContent(), /Both sides suggest a wall here/);
   await dragRun(hintAt, 2);
-  await page.waitForFunction(count => window.microLabDebug().authored.reference.brief.hints.length === count, (lotDoc.brief.hints?.length ?? 0) + 1);
+  await page.waitForFunction(() => window.microLabDebug().authored.reference.brief.hints.some(hint => hint.strength === 'strong'));
   brief = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief;
-  assert.deepEqual(brief.hints.at(-1), { axis: 'h', x: hintAt.x, y: hintAt.y, length: 2, strength: 'strong' });
-  assert.match(await page.locator('#status').textContent(), /Added hint/);
+  assert.deepEqual(brief.hints.filter(hint => hint.strength === 'strong'), [{ axis: 'h', x: hintAt.x, y: hintAt.y, length: 2, strength: 'strong' }],
+    'the painted span turns strong and its weak neighbours stay weak');
+  assert.ok(!brief.hints.some(hint => hint.axis === 'h' && hint.y === portalsAt.y && hint.x < portalsAt.x + 4 && hint.x + hint.length > portalsAt.x),
+    'the new portals took their segments from the weak hints');
+  assert.match(await page.locator('#status').textContent(), /Added strong hint/);
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).promise, [], 'the new portals keep the promise, so Save asks nothing');
   const firstSave = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save JSON' }).click();
@@ -959,7 +963,7 @@ try {
   assert.deepEqual(twoFills.fills.map(fill => fill.name), ['Fill 1', 'Fill 2'], 'Save writes every fill');
   assert.equal(twoFills.fills[0].relinquished.length, 2);
   assert.equal(twoFills.fills[1].loot.length, 1);
-  assert.equal(twoFills.brief.hints.at(-1).strength, 'strong');
+  assert.ok(twoFills.brief.hints.some(hint => hint.strength === 'strong'));
   assert.deepEqual(twoFills.brief.portals.slice(portalCount).map(portal => portal.id), touching, 'the saved brief keeps two ids');
   const { portalPromiseBroken: _record, ...cleanFill } = twoFills.fills[0];
   await page.locator('#import').setInputFiles({ name: 'two-fills.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(twoFills)) });

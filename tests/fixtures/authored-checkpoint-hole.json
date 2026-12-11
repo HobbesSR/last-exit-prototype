@@ -3397,6 +3397,85 @@
         "y": 0,
         "length": 2
       }
+    ],
+    "hints": [
+      {
+        "axis": "h",
+        "x": 0,
+        "y": 0,
+        "length": 10,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 12,
+        "y": 0,
+        "length": 12,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 10,
+        "y": 3,
+        "length": 4,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 10,
+        "y": 6,
+        "length": 4,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 0,
+        "y": 18,
+        "length": 24,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 0,
+        "y": 0,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 24,
+        "y": 0,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 10,
+        "y": 3,
+        "length": 3,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 14,
+        "y": 3,
+        "length": 3,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 0,
+        "y": 10,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 24,
+        "y": 10,
+        "length": 8,
+        "strength": "weak"
+      }
     ]
   },
   "bodyProfile": "cell",

@@ -7,6 +7,7 @@ import {
   compileAuthoredReference,
   createAuthoredFill,
   createAuthoredReference,
+  coveredBrief,
   FIRST_FILL_NAME,
   isAuthoredReference,
   importBuiltRegion,
@@ -17,6 +18,7 @@ import { regionExample } from '../map/micro/region-examples.ts';
 import { buildPlaceable, PLACEABLES } from '../map/micro/placeables/index.ts';
 import { createAccessMask, elementShapes, findRegionRoute, portalStands, validatePortalReach } from '../map/micro/sdk.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
+import { hintErrors, perimeterHints } from '../map/micro/hints.ts';
 import { builtMapCollision } from '../map/micro/adapter.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { bounds, outline, polygon, rect, transform } from '../shared/shape.ts';
@@ -35,7 +37,7 @@ test('generated regions import as independent editable elements and compile loss
   assert.deepEqual(compiled.elements, result.elements);
   assert.deepEqual(compiled.loot, result.loot);
   assert.deepEqual(compiled.coreElements, result.coreElements);
-  assert.deepEqual(compiled.brief, result.brief);
+  assert.deepEqual(compiled.brief, coveredBrief(result.brief), 'the brief, its unstated perimeter covered by weak hints');
   assert.equal(importBuiltRegion(compiled).bodyProfile, 'cell');
   assert.equal(new Set(doc.fills[0].elements.map(item => item.id)).size, result.elements.length);
   if (doc.fills[0].elements.length) {
@@ -135,7 +137,7 @@ test('one brief keeps several named fills; each compiles alone against the same 
   const first = compileAuthoredReference(reopened), second = compileAuthoredReference(reopened, 'Open yard');
   assert.deepEqual(first, compileAuthoredReference(reopened, FIRST_FILL_NAME), 'the first fill is the default');
   assert.deepEqual(reopened, doc, 'compiling either fill leaves the reference and its brief unchanged');
-  assert.deepEqual(second.result.brief, brief, 'a fill that relinquishes nothing keeps the whole brief');
+  assert.deepEqual(second.result.brief, doc.brief, 'a fill that relinquishes nothing keeps the whole brief');
   assert.deepEqual(second.result.brief.portals.map(p => p.id), ['hunter-west', 'hunter-east', 'hunter-west-b'], 'compiling never merges touching portals');
   assert.equal(first.result.brief.cells.length, brief.cells.length - 2, 'the first fill keeps the brief less its relinquished cells');
   assert.equal(first.result.manifest.authoredPolygons, 1);
@@ -168,12 +170,62 @@ test('a fill\'s relinquished cells go through the runtime handoff; its geometry 
     { id: 'b', kind: 'building', points: [{ x: 440, y: 170 }, { x: 600, y: 170 }, { x: 600, y: 190 }, { x: 440, y: 190 }] },
   ] });
   const kept = compileAuthoredReference(sealed);
-  assert.deepEqual(kept.result.brief, brief);
+  assert.deepEqual(kept.result.brief, doc.brief);
   assert.deepEqual(kept.handoff.children, []);
   assert.match(kept.warnings.join(' '), /Relinquished cells kept \(16 from 12,0\): No compatible hunter crossing between micro-lab and the relinquished cells/);
   // Geometry inside the patch refuses it too.
   const crate = { id: 'crate', kind: 'crate', points: [{ x: 560, y: 40 }, { x: 600, y: 40 }, { x: 600, y: 80 }] };
   assert.match(compileAuthoredReference(withFill(doc, { polygons: [crate] })).warnings.join(' '), /conflicts with declared parent geometry/);
+});
+
+test('a handoff that breaks the retained routes, or takes placed content, is refused (#1733)', () => {
+  const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
+  brief.portals = brief.portals.filter(p => p.id === 'hunter-west');
+  const east = [];
+  for (let y = 0; y < 12; y++) for (let x = 14; x < 16; x++) east.push({ x, y });
+  const doc = createAuthoredReference(brief);
+  doc.fills[0].relinquished = east;
+  assert.equal(compileAuthoredReference(doc).handoff.children.length, 1, 'the bare east strip hands off');
+  // A full-height wall: the original promise holds (one portal), but west could not reach the new crossing.
+  const wall = withFill(doc, { polygons: [{ id: 'wall', kind: 'building', points: [{ x: 160, y: 0 }, { x: 180, y: 0 }, { x: 180, y: 480 }, { x: 160, y: 480 }] }] });
+  assert.equal(validatePortalReach({ ...wall.brief, blockers: compileAuthoredReference(withFill(wall, { relinquished: undefined })).result.elements.flatMap(e => elementShapes(e)) }).valid, true);
+  const walled = compileAuthoredReference(wall);
+  assert.deepEqual(walled.handoff.children, []);
+  assert.deepEqual(walled.result.brief, doc.brief, 'the fill keeps its cells');
+  assert.deepEqual(walled.warnings, ['Relinquished cells kept (24 from 14,0): Handing them off would leave the new crossing unreachable in the retained brief.']);
+  // Loot, and a gate-only element, on the relinquished cells stay with the retained owner.
+  assert.deepEqual(compileAuthoredReference(withFill(doc, { loot: [{ x: 610, y: 100, table: 'general' }] })).warnings,
+    ['Relinquished cells kept (24 from 14,0): Loot site at 610,100 sits on the relinquished cells.']);
+  const gate = { id: 'gate', element: { label: 'gate', x: 580, y: 100, template: { w: 40, h: 10, parts: [{ part: 'gate', x: 20, y: 5, w: 40, h: 10 }] } } };
+  assert.match(compileAuthoredReference(withFill(doc, { elements: [gate] })).warnings.join(' '), /kept \(24 from 14,0\): .*conflicts with declared parent geometry/);
+});
+
+test('every perimeter segment of an authored brief is a portal or a hint (#1733, #1752)', () => {
+  const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
+  delete brief.hints;
+  const doc = createAuthoredReference(brief);
+  assert.deepEqual(authoredReferenceErrors(doc), []);
+  assert.ok(doc.brief.hints.every(hint => hint.strength === 'weak'), 'an unstated segment becomes a weak hint');
+  const bare = structuredClone(doc);
+  bare.brief.hints.pop();
+  assert.match(authoredReferenceErrors(bare).join(' '), /perimeter segments neither portal nor hint/);
+  // Painting replaces the strength on its span only; a portal takes its segments from any hint.
+  const painted = perimeterHints(doc.brief, { axis: 'h', x: 3, y: 0, length: 4, strength: 'strong' });
+  assert.deepEqual(painted.filter(hint => hint.axis === 'h' && hint.y === 0), [
+    { axis: 'h', x: 0, y: 0, length: 3, strength: 'weak' },
+    { axis: 'h', x: 3, y: 0, length: 4, strength: 'strong' },
+    { axis: 'h', x: 7, y: 0, length: 9, strength: 'weak' },
+  ]);
+  const portal = { id: 'north', axis: 'h', x: 4, y: 0, length: 2 };
+  const ported = perimeterHints({ ...doc.brief, hints: painted, portals: [...doc.brief.portals, portal] });
+  assert.deepEqual(ported.filter(hint => hint.axis === 'h' && hint.y === 0).map(h => [h.x, h.length, h.strength]),
+    [[0, 3, 'weak'], [3, 1, 'strong'], [6, 1, 'strong'], [7, 9, 'weak']]);
+  // Removing the portal, or growing the footprint, leaves its segments as weak hints.
+  assert.deepEqual(perimeterHints({ ...doc.brief, hints: ported }).filter(hint => hint.axis === 'h' && hint.y === 0).map(h => [h.x, h.length, h.strength]),
+    [[0, 3, 'weak'], [3, 1, 'strong'], [4, 2, 'weak'], [6, 1, 'strong'], [7, 9, 'weak']]);
+  const grown = { ...doc.brief, cells: [...doc.brief.cells, { x: 16, y: 0 }] };
+  assert.equal(hintErrors({ ...grown, hints: perimeterHints(grown) }).length, 0);
+  assert.equal(perimeterHints(grown).reduce((n, h) => n + h.length, 0) + grown.portals.reduce((n, p) => n + p.length, 0), 2 * (16 + 12) + 2, 'the new cell adds three segments and buries one');
 });
 
 test('fills need unique names and relinquish only whole brief cells, once each', () => {

@@ -2,7 +2,7 @@ import { briefShapeErrors } from '/map/micro/brief-validation.ts';
 import { LIMITS, checkedMargins, checkedRegionCells } from '/map/micro/limits.ts';
 import { applyClearConstraints, withClearMargins } from '/map/kernel/margins.ts';
 import { MIN_PORTAL_LENGTH } from '/map/kernel/scale.ts';
-import { hintStrength } from '/map/micro/hints.ts';
+import { hintStrength, perimeterHints } from '/map/micro/hints.ts';
 
 const key = ({ x, y }) => `${x},${y}`;
 const cellAt = (world, size) => ({ x: Math.floor(world.x / size), y: Math.floor(world.y / size) });
@@ -126,6 +126,11 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
     setStatus(`Selected ${label}. Press Delete to remove it.`);
     redraw();
   };
+  /** Select the run of `field` in `brief` that holds this segment, as edits may split or merge runs. */
+  const reselect = (field, brief, segment) => {
+    const index = (brief[field] ?? []).findIndex(run => Array.from({ length: run.length }, (_, i) => segmentKey(run, i)).includes(segment));
+    selected = index < 0 ? null : { field, index, run: JSON.stringify(brief[field][index]) };
+  };
   const clearSelection = () => {
     const changed = selected !== null;
     selected = null;
@@ -135,6 +140,9 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
     try {
       checkedRegionCells(next.cells);
       checkedMargins(next);
+      // Every perimeter segment stays a portal or a hint: exposed or vacated segments become weak hints (#1733).
+      const hints = perimeterHints(next);
+      if (hints.length) next.hints = hints; else delete next.hints;
       const errors = briefShapeErrors(next);
       if (!validInternal(next)) errors.push('An internal passable run would leave the footprint.');
       if (errors.length) throw new Error(errors[0]);
@@ -212,9 +220,14 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       redraw();
       return true;
     }
+    if (selected.field === 'hints' && hintStrength(next.hints[selected.index]) === 'weak') {
+      setStatus('A weak hint is the least a perimeter segment can be. Paint a portal over it to change it.');
+      return true;
+    }
     next[selected.field].splice(selected.index, 1);
     rebuildConstraints(next, original);
-    if (commit(next, 'Removed selected run.')) { selected = null; redraw(); }
+    // A removed strong hint leaves its segments weak; a removed portal leaves them weak hints.
+    if (commit(next, selected.field === 'hints' ? 'Made the hint weak.' : 'Removed selected run.')) { selected = null; redraw(); }
     return true;
   };
   const canMerge = () => selected?.field === 'portals' && touchingPortal(getBrief(), selected.index) >= 0;
@@ -229,7 +242,8 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       return true;
     }
     hint.strength = hintStrength(hint) === 'strong' ? 'weak' : 'strong';
-    if (commit(next, `Made the hint ${hint.strength}.`)) { selected.run = JSON.stringify(hint); redraw(); }
+    // The hints are redrawn as maximal runs, so the toggled one may merge with a neighbour.
+    if (commit(next, `Made the hint ${hint.strength}.`)) { reselect('hints', next, segmentKey(hint, 0)); redraw(); }
     return true;
   }
   /** Replace the selected portal and the one it touches with a single portal that keeps the first id. */
@@ -356,7 +370,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       if (selected && !draggedRun(current.screenStart, event)) { setStatus('Selected run. Press Delete to remove it, or drag to draw a new run.'); redraw(); return; }
       const original = getBrief(), next = structuredClone(original), run = runBetween(next, current.start, world, current.field === 'internalGuaranteed');
       if (current.field === 'portals' && run.length < MIN_PORTAL_LENGTH) { setStatus(`A portal needs at least ${MIN_PORTAL_LENGTH} segments.`); redraw(); return; }
-      const occupied = new Set((next[current.field] ?? []).flatMap(existing => Array.from({ length: existing.length }, (_, i) => segmentKey(existing, i))));
+      const occupied = new Set(current.field === 'hints' ? [] : (next[current.field] ?? []).flatMap(existing => Array.from({ length: existing.length }, (_, i) => segmentKey(existing, i))));
       if (Array.from({ length: run.length }, (_, i) => segmentKey(run, i)).some(segment => occupied.has(segment))) {
         setStatus('The run overlaps an existing run of the same kind. Select and delete it first.'); redraw(); return;
       }
@@ -365,12 +379,12 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
         while (ids.has(`portal-${n}`)) n++;
         run.id = `portal-${n}`;
       }
-      if (current.field === 'hints') run.strength = getHintStrength();
-      next[current.field] ??= [];
-      next[current.field].push(run);
+      // A painted hint replaces the strength of the segments it covers; a portal takes its segments from any hint.
+      if (current.field === 'hints') { run.strength = getHintStrength(); next.hints = perimeterHints(next, run); }
+      else { next[current.field] ??= []; next[current.field].push(run); }
       rebuildConstraints(next, original);
-      if (commit(next, `Added ${current.field === 'internalGuaranteed' ? 'internal passable run' : tool}.`)) {
-        selected = { field: current.field, index: next[current.field].length - 1, run: JSON.stringify(run) };
+      if (commit(next, `Added ${current.field === 'internalGuaranteed' ? 'internal passable run' : current.field === 'hints' ? `${run.strength} hint` : tool}.`)) {
+        reselect(current.field, next, segmentKey(run, 0));
         redraw();
       }
     },

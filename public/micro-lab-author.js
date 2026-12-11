@@ -1734,8 +1734,9 @@ export function createAuthorController(host) {
       if (nextTool && !event.altKey) { setTool(nextTool); return true; }
       return false;
     },
+    /** Draw the editor's overlay. Returns what the draw shows that the reference doesn't: the draft's points. */
     drawOverlay(ctx) {
-      if (!reference) return;
+      if (!reference) return { draftPoints: 0 };
       const cellSize = host.getCellSize();
 
       boundary.render(ctx, { dimRelinquished: mode === 'brief' });
@@ -1970,6 +1971,7 @@ export function createAuthorController(host) {
         });
         ctx.restore();
       }
+      return { draftPoints: tool === 'polygon' ? draftPolygon.length : 0 };
     },
   };
 }

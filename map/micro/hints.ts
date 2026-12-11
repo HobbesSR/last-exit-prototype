@@ -131,6 +131,47 @@ export function hintErrors(region: HintedRegion): string[] {
 }
 
 /**
+ * The region's whole perimeter as hints, for an authored brief (#1733, #1752): every perimeter
+ * segment no portal holds is a hint. A segment keeps the strength of the hint that covered it,
+ * `paint` overrides that on its own segments, and a segment no hint covered becomes `weak`, as
+ * a seam nobody stated does at runtime. Hints that left the perimeter or now lie under a portal
+ * lose those segments. Runs are maximal, ending at corners, strength changes, portals, where the
+ * region crosses to the other side of the line, and `LIMITS.run`; they come horizontal first,
+ * then by `y` and `x`.
+ */
+export function perimeterHints(region: HintedRegion, paint?: Hint): Hint[] {
+  const owned = ownedOf(region), segmentKey = (axis: string, x: number, y: number) => `${axis}:${x},${y}`;
+  const held = new Set<string>(), stated = new Map<string, HintStrength>();
+  const segments = (run: { axis: 'h' | 'v'; x: number; y: number; length: number }) =>
+    Array.from({ length: run.length }, (_, i) => run.axis === 'h' ? segmentKey('h', run.x + i, run.y) : segmentKey('v', run.x, run.y + i));
+  for (const portal of region.portals ?? []) for (const segment of segments(portal)) held.add(segment);
+  for (const hint of [...region.hints ?? [], ...paint ? [paint] : []]) for (const segment of segments(hint)) stated.set(segment, hintStrength(hint));
+  const found: { axis: 'h' | 'v'; line: number; side: number; at: number; strength: HintStrength }[] = [];
+  const add = (axis: 'h' | 'v', line: number, at: number, side: number) => {
+    const segment = axis === 'h' ? segmentKey('h', at, line) : segmentKey('v', line, at);
+    if (!held.has(segment)) found.push({ axis, line, side, at, strength: stated.get(segment) ?? 'weak' });
+  };
+  for (const { x, y } of region.cells) {
+    if (!owned.has(keyOf(x, y - 1))) add('h', y, x, 1);
+    if (!owned.has(keyOf(x, y + 1))) add('h', y + 1, x, -1);
+    if (!owned.has(keyOf(x - 1, y))) add('v', x, y, 1);
+    if (!owned.has(keyOf(x + 1, y))) add('v', x + 1, y, -1);
+  }
+  found.sort((p, q) => p.axis.localeCompare(q.axis) || p.line - q.line || p.side - q.side || p.at - q.at);
+  const runs: Hint[] = [];
+  for (let i = 0; i < found.length;) {
+    const first = found[i]!;
+    let length = 1;
+    for (i++; i < found.length && length < LIMITS.run && found[i]!.axis === first.axis && found[i]!.line === first.line
+      && found[i]!.side === first.side && found[i]!.at === first.at + length && found[i]!.strength === first.strength; i++) length++;
+    runs.push(first.axis === 'h'
+      ? { axis: 'h', x: first.at, y: first.line, length, strength: first.strength }
+      : { axis: 'v', x: first.line, y: first.at, length, strength: first.strength });
+  }
+  return runs.sort((p, q) => p.axis.localeCompare(q.axis) || p.y - q.y || p.x - q.x);
+}
+
+/**
  * The region's cells beside a hinted segment, in row order. A builder that wants to honour
  * its hints looks here first; one that ignores them is still correct (20.3).
  */

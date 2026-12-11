@@ -170,7 +170,7 @@ function draw() {
     const state = walking() ? {} : author.standInState();
     if (!state.hidden) drawn.standIns = inWorldDraw(px => drawStandIns(ctx, result.elements, px, { selected: state.selected }));
   }
-  if (!walking()) author.drawOverlay(ctx);
+  if (!walking()) drawn.draftPoints = author.drawOverlay(ctx).draftPoints;
   if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? '#ed7770' : '#8ee1e0'; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
 }
 /** Ring each hunter stand that failed the portal promise, at the hunter's clearance. */
