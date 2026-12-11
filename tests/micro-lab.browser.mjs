@@ -957,6 +957,12 @@ try {
   const east = await portalMid(1);
   assert.equal(east.x, 12);
   point = await gridPoint(east.x, east.y);
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  const nudged = await gridPoint(east.x, east.y + 0.25);
+  await page.mouse.move(nudged.x, nudged.y, { steps: 3 });
+  await page.mouse.up();
+  assert.deepEqual(await portalMid(1), east, 'a drag that ends in the same slot keeps the portal (review 1551)');
   await page.mouse.click(point.x, point.y);
   assert.equal(await portalGroups.count(), 2, 'clicking a portal removes it');
   await portalGroups.nth(1).focus();

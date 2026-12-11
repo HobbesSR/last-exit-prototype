@@ -1,3 +1,4 @@
+import { portalsOverlap } from './region-portal-placement.ts';
 import { REGION_TYPES } from './region-types.ts';
 import type { Cell, CoreElementKind, Portal, RegionBrief } from './types.ts';
 
@@ -67,16 +68,35 @@ export const SHAPE_PARAMETERS: Record<RegionShape, readonly ShapeParameter[]> = 
   ],
 };
 
-/** Fill missing parameters with their initial values and check each against its range. */
+export interface ResolvedShapeParameter { id: string; name: string; min: number; max: number; value: number }
+
+/**
+ * Each parameter's range and value, in order. An omitted value takes its initial value clamped to
+ * the range the earlier values leave; a given value is kept as given (validate with shapeParameters)
+ * unless `clamp` is set, as when the author resizes the footprint under values they typed.
+ */
+export function resolveShapeParameters(shape: RegionShape, width: number, height: number,
+  given: Record<string, number> = {}, { clamp = false } = {}): ResolvedShapeParameter[] {
+  const values: Record<string, number> = {};
+  return SHAPE_PARAMETERS[shape].map(({ id, name, initial, range }) => {
+    const [min, max] = range(width, height, values);
+    const stated = Object.hasOwn(given, id) && Number.isFinite(given[id]);
+    const wanted = stated ? given[id]! : initial(width, height);
+    const value = stated && !clamp ? wanted : Math.min(max, Math.max(min, Math.round(wanted)));
+    values[id] = value;
+    return { id, name, min, max, value };
+  });
+}
+
+/** Resolve parameters (see resolveShapeParameters) and check every given value against its range. */
 export function shapeParameters(shape: RegionShape, width: number, height: number,
   given: Record<string, number> = {}): Record<string, number> {
   const values: Record<string, number> = {};
-  for (const parameter of SHAPE_PARAMETERS[shape]) {
-    const value = Object.hasOwn(given, parameter.id) ? given[parameter.id]! : parameter.initial(width, height);
-    const [min, max] = parameter.range(width, height, values);
-    if (!Number.isInteger(value) || value < min || value > max)
-      throw new RangeError(`${parameter.name} must be an integer from ${min} to ${max}.`);
-    values[parameter.id] = value;
+  for (const { id, name, min, max, value } of resolveShapeParameters(shape, width, height, given)) {
+    const raw = Object.hasOwn(given, id) ? given[id]! : value;
+    if (!Number.isInteger(raw) || raw < min || raw > max)
+      throw new RangeError(`${name} must be an integer from ${min} to ${max}.`);
+    values[id] = value;
   }
   for (const id of Object.keys(given)) if (!Object.hasOwn(values, id))
     throw new RangeError(`Shape ${shape} has no parameter ${id}.`);
@@ -116,13 +136,6 @@ function footprint(shape: RegionShape, width: number, height: number, given?: Re
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++)
     if (keep(shape, x, y, width, height, values)) cells.push({ x, y });
   return cells;
-}
-
-/** Whether two portal runs share a boundary segment. */
-export function portalsOverlap(a: Portal, b: Portal): boolean {
-  if (a.axis !== b.axis) return false;
-  return a.axis === 'h' ? a.y === b.y && a.x < b.x + b.length && b.x < a.x + a.length
-    : a.x === b.x && a.y < b.y + b.length && b.y < a.y + a.length;
 }
 
 /**

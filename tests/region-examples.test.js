@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { REGION_SHAPES, SHAPE_PARAMETERS, newRegionLayout, portalsOverlap, regionExample, shapeParameters } from '../map/micro/region-examples.ts';
+import { REGION_SHAPES, SHAPE_PARAMETERS, newRegionLayout, regionExample, resolveShapeParameters, shapeParameters } from '../map/micro/region-examples.ts';
+import { pickAt, placePortals, portalsOverlap } from '../map/micro/region-portal-placement.ts';
 import { briefErrors, buildRegion, REGION_TYPES } from '../map/micro/region-types.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 
@@ -122,6 +123,29 @@ test('each shape takes its own parameters, and their extremes stay one connected
   assert.equal(portalsOverlap({ axis: 'h', x: 2, y: 0, length: 2 }, { axis: 'h', x: 3, y: 0, length: 2 }), true);
   assert.equal(portalsOverlap({ axis: 'h', x: 2, y: 0, length: 2 }, { axis: 'h', x: 4, y: 0, length: 2 }), false);
   assert.equal(portalsOverlap({ axis: 'h', x: 2, y: 0, length: 2 }, { axis: 'v', x: 2, y: 0, length: 2 }), false);
+  // Omitted values resolve against the range earlier values leave, for every caller alike (review 1551).
+  assert.equal(newRegionLayout({ type: 'cover', shape: 'stair', width: 24, height: 18, parameters: { upperCut: 1 } })
+    .brief.cells.length, 24 * 18 - 6 - 6);
+  assert.deepEqual(resolveShapeParameters('l', 8, 8, { cutWidth: 20 }, { clamp: true }).map(p => p.value), [6, 3]);
+  assert.throws(() => shapeParameters('l', 8, 8, { cutWidth: 20 }), /Notch width must be an integer from 1 to 6/);
+});
+
+test('New Region portal picking and placement keep the author\'s portals (#1732, review 1551)', () => {
+  const { portalRuns, portalCandidates } = newRegionLayout({ type: 'cover', shape: 'rectangle', width: 12, height: 10 });
+  const west = portalRuns.find(run => run.id === 'portal-v-0-8');
+  // The centre of a free run beside a portal picks the run; the portal itself, or a tie, picks the portal.
+  assert.deepEqual(pickAt({ x: 0, y: 7 }, portalRuns, [west], 1.25), { run: portalRuns.find(run => run.id === 'portal-v-0-6') });
+  assert.deepEqual(pickAt({ x: 0, y: 9 }, portalRuns, [west], 1.25), { portal: 0 });
+  assert.deepEqual(pickAt({ x: 0, y: 8 }, portalRuns, [west], 1.25), { portal: 0 });
+  assert.equal(pickAt({ x: 6, y: 5 }, portalRuns, [west], 1.25), undefined);
+
+  const large = newRegionLayout({ type: 'cover', shape: 'rectangle', width: 24, height: 18 });
+  const intended = large.portalCandidates.slice(0, 20);
+  const small = placePortals(newRegionLayout({ type: 'cover', shape: 'rectangle', width: 8, height: 8 }).portalRuns, intended);
+  assert.ok(small.unplaced.length > 0 && small.placed.length + small.unplaced.length === 20);
+  assert.ok(small.placed.every((a, i) => small.placed.every((b, j) => i === j || !portalsOverlap(a, b))));
+  assert.deepEqual(placePortals(large.portalRuns, intended).placed, intended, 'growing back places every portal where it was');
+  assert.deepEqual(placePortals(portalRuns, portalCandidates.slice(0, 2)).placed, portalCandidates.slice(0, 2));
 });
 
 test('special builders receive their core requests and can build the example brief', () => {

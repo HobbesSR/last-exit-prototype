@@ -1,21 +1,12 @@
-import { REGION_SHAPES, SHAPE_PARAMETERS, newRegionLayout, portalsOverlap } from '/map/micro/region-examples.ts';
+import { REGION_SHAPES, newRegionLayout, resolveShapeParameters } from '/map/micro/region-examples.ts';
+import { nearestFreeRun, pickAt, placePortals, portalMidpoint, runIsFree } from '/map/micro/region-portal-placement.ts';
 import { REGION_TYPES } from '/map/micro/region-types.ts';
 
 const ns = 'http://www.w3.org/2000/svg';
 /** How far from a run, in cells, a press still picks it. */
 const REACH = 1.25;
-
-const midpoint = portal => ({
-  x: portal.x + (portal.axis === 'h' ? portal.length / 2 : 0),
-  y: portal.y + (portal.axis === 'v' ? portal.length / 2 : 0),
-});
-
-function distanceToRun(point, portal) {
-  const along = portal.axis === 'h' ? point.x - portal.x : point.y - portal.y;
-  const clamped = Math.min(portal.length, Math.max(0, along));
-  const x = portal.x + (portal.axis === 'h' ? clamped : 0), y = portal.y + (portal.axis === 'v' ? clamped : 0);
-  return Math.hypot(point.x - x, point.y - y);
-}
+/** How far, in screen pixels, a press must travel to count as a drag rather than a click. */
+const DRAG_THRESHOLD = 4;
 
 const describe = portal => `${portal.axis === 'h' ? 'horizontal' : 'vertical'} at ${portal.x}, ${portal.y}`;
 
@@ -29,13 +20,17 @@ export function bindNewRegionDialog(createDocument) {
   const parameterFields = document.getElementById('new-region-parameters');
   const preview = document.getElementById('new-region-preview');
   const summary = document.getElementById('new-region-portal-summary');
+  const unplacedNote = document.getElementById('new-region-unplaced');
   const addPortal = document.getElementById('new-region-add-portal');
   const error = document.getElementById('new-region-error');
   const create = document.getElementById('new-region-create');
   let layout;
-  let selected;
-  let parameterShape;
-  let parameterSize;
+  // The author's portals as placed, and those the current footprint has no room for. Placement
+  // always starts from `intended`, so a footprint that shrinks and grows again gets them back.
+  let intended;
+  let selected = [];
+  let unplaced = [];
+  let parameterKey;
   const edited = new Map();
   let drag;
 
@@ -43,27 +38,24 @@ export function bindNewRegionDialog(createDocument) {
   type.value = 'cover';
   for (const entry of REGION_SHAPES) shape.add(new Option(entry.name, entry.id));
 
-  /** The shape's own fields; values the author typed survive size changes, clamped to the new range. */
+  const typedParameters = () => Object.fromEntries([...edited].filter(([, value]) => Number.isFinite(value)));
+
+  /** Rebuild the shape's fields when the shape or size changes; typed values are kept, clamped to the new ranges. */
   function renderParameters(w, h) {
-    if (parameterShape !== shape.value) edited.clear();
-    if (parameterShape === shape.value && parameterSize === `${w}x${h}`) return;
-    parameterShape = shape.value;
-    parameterSize = `${w}x${h}`;
+    const key = `${shape.value} ${w}x${h}`;
+    if (key === parameterKey) return;
+    if (!parameterKey?.startsWith(`${shape.value} `)) edited.clear();
+    parameterKey = key;
     parameterFields.replaceChildren();
-    const values = {};
-    for (const parameter of SHAPE_PARAMETERS[shape.value]) {
-      const [min, max] = parameter.range(w, h, values);
-      const typed = edited.get(parameter.id);
-      const wanted = Number.isFinite(typed) ? typed : parameter.initial(w, h);
-      values[parameter.id] = Math.min(max, Math.max(min, wanted));
+    for (const { id, name, min, max, value } of resolveShapeParameters(shape.value, w, h, typedParameters(), { clamp: true })) {
       const label = document.createElement('label');
-      label.textContent = parameter.name;
+      label.textContent = name;
       const input = document.createElement('input');
-      Object.assign(input, { id: `new-region-parameter-${parameter.id}`, type: 'number', min: String(min),
-        max: String(max), step: '1', value: String(values[parameter.id]), required: true });
-      input.dataset.parameter = parameter.id;
+      Object.assign(input, { id: `new-region-parameter-${id}`, type: 'number', min: String(min),
+        max: String(max), step: '1', value: String(value), required: true });
+      input.dataset.parameter = id;
       input.addEventListener('input', () => {
-        edited.set(parameter.id, Number(input.value));
+        edited.set(id, input.value === '' ? NaN : Number(input.value));
         update();
       });
       label.append(input);
@@ -71,50 +63,21 @@ export function bindNewRegionDialog(createDocument) {
     }
   }
 
+  /** The values in the fields; later fields' bounds follow the earlier values. */
   function readParameters(w, h) {
     const values = {};
-    for (const input of parameterFields.querySelectorAll('input')) {
-      values[input.dataset.parameter] = Number(input.value);
-    }
-    // Later ranges depend on earlier values, so refresh the bounds shown to the author.
-    const known = {};
-    for (const parameter of SHAPE_PARAMETERS[shape.value]) {
-      const [min, max] = parameter.range(w, h, known);
-      const input = document.getElementById(`new-region-parameter-${parameter.id}`);
+    for (const input of parameterFields.querySelectorAll('input')) values[input.dataset.parameter] = input.value === '' ? NaN : Number(input.value);
+    for (const { id, min, max } of resolveShapeParameters(shape.value, w, h, values)) {
+      const input = document.getElementById(`new-region-parameter-${id}`);
       input.min = String(min);
       input.max = String(max);
-      known[parameter.id] = values[parameter.id];
     }
     return values;
   }
 
-  const free = (run, except) => !selected.some((portal, index) => index !== except && portalsOverlap(portal, run));
-
-  /** The free run under a point; among overlapping runs, the one centred nearest it. */
-  function nearestRun(point, except, reach = Infinity) {
-    let best, bestScore = Infinity;
-    for (const run of layout.portalRuns) {
-      const distance = distanceToRun(point, run);
-      if (distance > reach || !free(run, except)) continue;
-      const centre = midpoint(run), score = distance + 0.01 * Math.hypot(point.x - centre.x, point.y - centre.y);
-      if (score < bestScore) [best, bestScore] = [run, score];
-    }
-    return best;
-  }
-
-  /** Keep the author's portals across footprint changes, moving each to the nearest free run if its own is gone. */
-  function reconcilePortals() {
-    if (!selected) {
-      selected = layout.portalCandidates.slice(0, 2).map(portal => ({ ...portal }));
-      return;
-    }
-    const previous = selected;
-    selected = [];
-    for (const portal of previous) {
-      const same = layout.portalRuns.find(run => run.id === portal.id);
-      const run = same && free(same) ? same : nearestRun(midpoint(portal));
-      if (run) selected.push({ ...run });
-    }
+  /** Record the author's own change: what is placed now, then anything still waiting for room. */
+  function commitPortals() {
+    intended = [...selected.map(portal => ({ ...portal })), ...unplaced];
   }
 
   function renderPreview(focusIndex) {
@@ -146,7 +109,7 @@ export function bindNewRegionDialog(createDocument) {
       group.dataset.index = String(index);
       group.append(line(portal, 'new-region-portal-line'));
       const label = document.createElementNS(ns, 'text');
-      const { x, y } = midpoint(portal);
+      const { x, y } = portalMidpoint(portal);
       label.setAttribute('x', x + (portal.axis === 'v' ? (portal.x === 0 ? -0.7 : 0.7) : 0));
       label.setAttribute('y', y + (portal.axis === 'h' ? (portal.y === 0 ? -0.6 : 1) : 0.35));
       label.setAttribute('class', 'new-region-portal-label');
@@ -161,7 +124,11 @@ export function bindNewRegionDialog(createDocument) {
     summary.textContent = selected.length
       ? selected.map((portal, index) => `Portal ${index + 1}: ${describe(portal)}`).join('; ')
       : 'No portals.';
-    addPortal.disabled = !layout.portalRuns.some(run => free(run));
+    unplacedNote.textContent = unplaced.length
+      ? `${unplaced.length} ${unplaced.length === 1 ? 'portal does' : 'portals do'} not fit this footprint. `
+        + 'A larger footprint places them again; Create leaves them out.'
+      : '';
+    addPortal.disabled = !layout.portalRuns.some(run => runIsFree(run, selected));
     renderPreview(focusIndex);
   }
 
@@ -172,13 +139,15 @@ export function bindNewRegionDialog(createDocument) {
     try {
       renderParameters(w, h);
       layout = newRegionLayout({ type: type.value, shape: shape.value, width: w, height: h, parameters: readParameters(w, h) });
-      reconcilePortals();
+      intended ??= layout.portalCandidates.slice(0, 2).map(portal => ({ ...portal }));
+      ({ placed: selected, unplaced } = placePortals(layout.portalRuns, intended));
       create.disabled = false;
     } catch (reason) {
       error.textContent = reason.message;
       create.disabled = true;
       addPortal.disabled = true;
       summary.textContent = '';
+      unplacedNote.textContent = '';
       renderPreview();
       return;
     }
@@ -192,37 +161,34 @@ export function bindNewRegionDialog(createDocument) {
 
   preview.addEventListener('pointerdown', event => {
     if (!layout || event.button !== 0) return;
-    const point = pointerCell(event);
-    let index = -1, bestDistance = REACH;
-    selected.forEach((portal, i) => {
-      const distance = distanceToRun(point, portal);
-      if (distance <= bestDistance) [index, bestDistance] = [i, distance];
-    });
-    if (index >= 0) {
-      drag = { index, moved: false };
-    } else {
-      const run = nearestRun(point, undefined, REACH);
-      if (!run) return;
-      selected.push({ ...run });
-      drag = { index: selected.length - 1, moved: true };
+    const pick = pickAt(pointerCell(event), layout.portalRuns, selected, REACH);
+    if (!pick) return;
+    if ('run' in pick) {
+      selected.push({ ...pick.run });
+      commitPortals();
       renderPortals();
     }
+    // A press on a new run has already acted; a press on a portal removes it unless it becomes a drag.
+    drag = { index: 'run' in pick ? selected.length - 1 : pick.portal, startX: event.clientX,
+      startY: event.clientY, dragging: 'run' in pick };
     event.preventDefault();
     preview.setPointerCapture(event.pointerId);
   });
   preview.addEventListener('pointermove', event => {
     if (!drag) return;
-    const run = nearestRun(pointerCell(event), drag.index);
+    if (!drag.dragging && Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) < DRAG_THRESHOLD) return;
+    drag.dragging = true;
+    const run = nearestFreeRun(pointerCell(event), layout.portalRuns, selected, drag.index);
     if (!run || run.id === selected[drag.index].id) return;
     selected[drag.index] = { ...run };
-    drag.moved = true;
+    commitPortals();
     renderPortals();
   });
   const endDrag = event => {
     if (!drag) return;
-    // A press on a portal that never moved removes it.
-    if (!drag.moved && event.type === 'pointerup') {
+    if (!drag.dragging && event.type === 'pointerup') {
       selected.splice(drag.index, 1);
+      commitPortals();
       renderPortals();
     }
     drag = undefined;
@@ -236,18 +202,22 @@ export function bindNewRegionDialog(createDocument) {
     if (!layout || !Number.isInteger(index)) return;
     if (event.key === 'Delete' || event.key === 'Backspace') {
       selected.splice(index, 1);
+      commitPortals();
       renderPortals(Math.min(index, selected.length - 1));
     } else if (directions[event.key]) {
-      const [dx, dy] = directions[event.key], from = midpoint(selected[index]);
+      const [dx, dy] = directions[event.key], from = portalMidpoint(selected[index]);
       let best, bestScore = Infinity;
       for (const run of layout.portalRuns) {
-        if (run.id === selected[index].id || !free(run, index)) continue;
-        const to = midpoint(run), ahead = (to.x - from.x) * dx + (to.y - from.y) * dy;
+        if (run.id === selected[index].id || !runIsFree(run, selected, index)) continue;
+        const to = portalMidpoint(run), ahead = (to.x - from.x) * dx + (to.y - from.y) * dy;
         const aside = Math.abs((to.x - from.x) * dy - (to.y - from.y) * dx);
         const score = ahead ** 2 + 4 * aside ** 2;
         if (ahead > 0 && score < bestScore) [best, bestScore] = [run, score];
       }
-      if (best) selected[index] = { ...best };
+      if (best) {
+        selected[index] = { ...best };
+        commitPortals();
+      }
       renderPortals(index);
     } else {
       return;
@@ -257,9 +227,11 @@ export function bindNewRegionDialog(createDocument) {
 
   addPortal.addEventListener('click', () => {
     if (!layout) return;
-    const run = layout.portalCandidates.find(candidate => free(candidate)) ?? layout.portalRuns.find(candidate => free(candidate));
+    const run = layout.portalCandidates.find(candidate => runIsFree(candidate, selected))
+      ?? layout.portalRuns.find(candidate => runIsFree(candidate, selected));
     if (!run) return;
     selected.push({ ...run });
+    commitPortals();
     renderPortals(selected.length - 1);
   });
 
