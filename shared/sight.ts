@@ -7,16 +7,12 @@ import { BUCKET, bucketBox, cellsAlong, flatGrid } from './buckets.ts';
 import { gateIndex, gateShape } from './gate-index.ts';
 import { obstacleCache, PREPARATION_CHUNK, type CacheKey, type ObstacleCache } from './obstacle-cache.ts';
 import { voidEdges } from './playable-area.ts';
+import { passesSight } from './obstacle-types.ts';
 
 // Sight casting (#1184): rays against the map's edges, for lines of sight, reach and visibility polygons.
 // It owns its own index of what blocks sight, built from the obstacle list; collision (`movement.ts`) keeps
 // its colliders separately, and both read where the gates are from `gate-index.ts`.
 
-/**
- * Whether sight and gunfire pass an obstacle of this kind while it stops bodies and hands: a
- * window, a low pipe run, a hedge or a chain-link fence (29).
- */
-export const seeThrough = (kind: string | undefined): boolean => kind === 'window' || kind === 'pipe' || kind === 'hedge' || kind === 'chain-link';
 /** How far an eye sees, in world units. */
 export const VISION = 620;
 /** A visibility polygon vertex, which keeps the ray angle that produced it. */
@@ -63,7 +59,7 @@ function* buildSightIndex(obstacles: readonly Obstacle[], map: SightMap): Genera
   let work = 0;
   for (const o of obstacles) {
     const shape = shapeOf(o);
-    if (seeThrough(o.kind)) { bucketBox(through, bounds(shape), windows.length); windows.push(edgesOf(shape)); }
+    if (passesSight(o.kind)) { bucketBox(through, bounds(shape), windows.length); windows.push(edgesOf(shape)); }
     else for (const edge of edgesOf(shape)) {
       const i = segments.length;
       segments.push(edge);

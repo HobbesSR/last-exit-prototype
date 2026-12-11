@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canOccupy } from '../shared/movement.ts';
-import { lineClear, reachClear, seeThrough } from '../shared/sight.ts';
+import { lineClear, reachClear } from '../shared/sight.ts';
+import { passesShots, passesSight } from '../shared/obstacle-types.ts';
 import { insideMap, playableAreaFromCells } from '../shared/playable-area.ts';
 import { bounds, shapeOf } from '../shared/shape.ts';
 import { diskPenetration } from '../shared/shape-queries.ts';
@@ -96,7 +97,7 @@ test('the core answers canOccupy as movement does, over the map, at every obstac
   for (let x = -40; x < map.width + 40; x += 97) for (let y = -40; y < map.height + 40; y += 89) cases.push([x, y, RADII[cases.length % RADII.length], cases.length % 4]);
   map.obstacles.forEach((o, i) => {
     const r = RADII[1 + i % (RADII.length - 1)];
-    for (const [x, y] of around(bounds(shapeOf(o)), r)) cases.push([x, y, r, (cases.length + (seeThrough(o.kind) ? 2 : 0)) % 4]);
+    for (const [x, y] of around(bounds(shapeOf(o)), r)) cases.push([x, y, r, (cases.length + (passesShots(o.kind) ? 2 : 0)) % 4]);
   });
   const { yes, no } = compare('canOccupy', cases,
     (x, y, r, flags) => canOccupy(map, x, y, r, (flags & 1) !== 0, (flags & 2) !== 0),
@@ -130,7 +131,7 @@ test('the core answers lineClear and reachClear as sight does, through windows a
     const x = next() * map.width, y = next() * map.height, reach = i % 2 ? 400 : 3000;
     cases.push([{ x, y }, { x: x + (next() - 0.5) * reach, y: y + (next() - 0.5) * reach }, null]);
   }
-  for (const o of map.obstacles) if (seeThrough(o.kind)) {
+  for (const o of map.obstacles) if (passesSight(o.kind)) {
     const box = bounds(shapeOf(o)), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     cases.push([{ x: cx - 60, y: cy }, { x: cx + 60, y: cy }, null], [{ x: cx, y: cy - 60 }, { x: cx, y: cy + 60 }, null]);
   }

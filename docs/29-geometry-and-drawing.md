@@ -81,8 +81,10 @@ in its last bits (#668).
 occupancy queries serve placement and planning (`movePlayer` moved every body in contents 1 to 5,
 and was retired in #975 when the waiting yard moved onto Rapier). Since #1184 it owns collision alone:
 
-- **Line and reach queries** in `shared/sight.ts` include `lineClear`, `reachClear` and `seeThrough`,
-  over its own index of the edges that block sight and the see-through obstacles that stop hands. It
+- **Line and reach queries** in `shared/sight.ts` include `lineClear` and `reachClear`,
+  over its own index of the edges that block sight and the see-through obstacles that stop hands.
+  Which obstacles pass sight, shots and throws is the obstacle-type table's (`shared/obstacle-types.ts`,
+  [20.8](20.8-placeables.md#design-for-1737-proposed-2026-12-10)). It
   imports nothing from collision. `visibilityPolygon` is the Rust core's (`rust/core/src/sight.rs`,
   through `shared/sight-core.ts`), uploaded from that index; the TypeScript cast retired in #1175 (27).
 - **Where the gates are** is `shared/gate-index.ts` (`gateShape`, `gatesNear`), which both read.
