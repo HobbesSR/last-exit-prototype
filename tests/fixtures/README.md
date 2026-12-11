@@ -441,10 +441,11 @@ alone (no builds): for each region type and each axis (portal count, owned cells
 brief over seeds `size-24-1` to `-5` and `size-36-1` to `-5` of the game-mode 24 × 12 and 36 × 18
 libraries is kept when it exceeds the largest that type gets in the full sweep's `sweep-1` to
 `sweep-120` game maps; a brief that wins both is kept once. Each entry records its seed and both
-values. Recaptured for #1468 slice 3 (`types-68`), whose zones no longer carry a loot chance: the
-same 14 briefs over 12 types, up to 46 portals (rubble) and 12,384 cells (compound). Gzip uses
-mtime 0; SHA-256 `0e05c61db989f156e069cdc24516da81a12f35251262ce86a8b5b65a5c32b904`. Park's
-brief is checked in `tests/slow/micro-large-briefs-park.test.js`. The previous captures: `84d2553`
+values. Recaptured at `f1a6b51` for #1752 (`types-71`, `MACRO_VERSION = 5`, derived `strong`/`weak` hints and outside-refusal / MRV placement):
+13 briefs over 12 types, up to 59 portals (`rubble`) and 13,608 cells (`market`). Gzip uses
+mtime 0; SHA-256 `31c09a341719e77ba8b3ae6b7836547bb0e47301a80f8fc3ace0f408e73029f3`. Park's
+brief is checked in `tests/slow/micro-large-briefs-park.test.js`. The previous captures: for #1468 slice 3 (`types-68`), whose zones no longer carry a loot chance,
+14 briefs over 12 types, up to 46 portals (rubble) and 12,384 cells (compound), SHA-256 `0e05c61db989f156e069cdc24516da81a12f35251262ce86a8b5b65a5c32b904`; `84d2553`
 for the sparse-sides libraries (#851, #895, `common-primitives@7`), the same selection; `f8c7633`
 for placement's reachability lookahead (#857), 13 briefs over 12 types, up to 88 portals (market)
 and 11,484 cells (market); `e5058c8` for the matched libraries (#849, `common-primitives@6`, with the placement stall limit),
