@@ -38,6 +38,7 @@ Fresh map and container guns come with a full magazine. Picking one up also adds
   - Click any player or bot to follow them in their own sight (`V` toggles their fog of war; `Esc` stops following).
   - Follow an active bot by clicking it or choosing it from **Camera focus**, then click **Take over bot**. You enter play with that bot's current position, health, and equipment. If you stepped out from a player, your previous character returns to bot control.
   - Press `T` to teleport the followed actor, or your own actor when stepped out, to the cursor. Press `Space` to pause and resume the room.
+  - Click the wrench button in the dev bar to open the developer tools overview (`/dev`) in a new tab, leaving the match open.
 
 ## Replays
 
