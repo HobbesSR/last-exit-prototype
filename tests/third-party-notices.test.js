@@ -53,6 +53,8 @@ test('the server delivers the notices to every client and the wrapped modules po
         assert.equal((await response.text()).replace(/\r\n/g, '\n'), renderNotices());
         const page = await (await fetch(`${base}/`)).text();
         assert.ok(page.includes(`href="${NOTICES_URL}"`), 'the game page links the notices');
+        // The link opens the shared notices modal (#1778), whose module every client is served.
+        assert.equal((await fetch(`${base}/interface/notices.js`)).status, 200, 'the notices modal is served');
         if (devTools === 'all') {
           const wrapped = await (await fetch(`${base}${VENDOR_MODULES.pathfinding}`)).text();
           assert.match(wrapped.split('\n')[0], /pathfinding 0\.4\.18 \(MIT\), heap 0\.2\.5 \(PSF\).*\/third-party-notices\.txt/);

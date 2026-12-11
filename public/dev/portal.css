@@ -1,0 +1,59 @@
+/* The /dev overview's layout. Colours and components are the shared chrome's (public/interface, #1778). */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+.portal-container {
+  max-width: 920px;
+  margin: 3rem auto 4rem;
+  padding: 0 2rem;
+}
+.portal-container h1 {
+  font-size: 2rem;
+  margin: 0.35rem 0 0.5rem;
+}
+.portal-intro {
+  margin: 0;
+  color: var(--ui-text-muted);
+  line-height: 1.5;
+}
+.portal-section {
+  margin-top: 2.25rem;
+}
+.overview-panel {
+  padding: 1.15rem 1.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.overview-panel p {
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  max-width: 560px;
+}
+.overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 1.15rem;
+}
+.card {
+  padding: 1.35rem;
+}
+.card h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.15rem;
+}
+.card p {
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}

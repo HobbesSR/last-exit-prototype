@@ -1,0 +1,168 @@
+/*
+ * The interface's shared components (11.1 §10, #1778), drawn only in tokens.css's colours.
+ * Every class is prefixed `ui-` and nothing here styles bare elements, so a page adopts the
+ * components one at a time without the rest of its stylesheet changing.
+ */
+@import url("/interface/tokens.css");
+
+.ui-page {
+  margin: 0;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: var(--ui-font);
+}
+
+.ui-eyebrow {
+  display: block;
+  color: var(--ui-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ui-section-heading {
+  margin: 0 0 1rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--ui-line);
+  color: var(--ui-accent);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ui-panel {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+}
+
+/* A panel that is a link or button: it lifts and takes the accent edge on hover. */
+.ui-card {
+  display: block;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+.ui-card:hover {
+  background: var(--ui-raised);
+  border-color: var(--ui-accent);
+}
+
+.ui-button,
+.ui-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-radius);
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.ui-button {
+  min-height: 36px;
+  padding: 0 14px;
+}
+.ui-icon-button {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0;
+}
+.ui-icon-button svg {
+  width: 18px;
+  height: 18px;
+}
+.ui-button:hover:not(:disabled),
+.ui-icon-button:hover:not(:disabled) {
+  background: var(--ui-hover);
+  border-color: var(--ui-accent);
+}
+.ui-button.is-primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent-ink);
+}
+.ui-button.is-primary:hover:not(:disabled) {
+  background: var(--ui-accent-hover);
+}
+.ui-button:disabled,
+.ui-icon-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.ui-button:focus-visible,
+.ui-icon-button:focus-visible,
+.ui-card:focus-visible,
+.ui-link:focus-visible,
+.ui-dialog :focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+
+.ui-link {
+  color: var(--ui-accent);
+}
+
+.ui-dialog {
+  width: min(720px, calc(100% - 28px));
+  max-height: calc(100dvh - 48px);
+  padding: 22px 24px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: 0 24px 90px color-mix(in srgb, #000 55%, transparent);
+  font-family: var(--ui-font);
+}
+.ui-dialog::backdrop {
+  background: var(--ui-backdrop);
+  backdrop-filter: blur(3px);
+}
+.ui-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.ui-dialog-heading h2 {
+  margin: 0.2rem 0 0;
+  font-size: 1.35rem;
+}
+.ui-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* The notices modal (notices.js): the licence text, scrolled inside the dialog. */
+.ui-notices-text {
+  max-height: min(60dvh, 640px);
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  color: var(--ui-text-muted);
+  font-family: var(--ui-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

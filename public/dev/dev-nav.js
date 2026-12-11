@@ -1,3 +1,5 @@
+import { NOTICES_URL, bindNotices } from '../interface/notices.js';
+
 export const DEV_NAV_GROUPS = [
   {
     id: 'overview',
@@ -87,8 +89,8 @@ export function renderDevNav() {
       ${linksHtml}
     </div>
     <div class="utility-links">
-      <!-- Licences of the vendor code these tools load (#551). -->
-      <a href="/third-party-notices.txt">Notices</a>
+      <!-- Licences of the vendor code these tools load (#551), in the shared notices modal. -->
+      <a href="${NOTICES_URL}" target="_blank" rel="noopener" data-notices>Notices</a>
     </div>
   `;
   wrapper.appendChild(nav);
@@ -115,4 +117,6 @@ export function renderDevNav() {
 
 if (typeof document !== 'undefined') {
   renderDevNav();
+  // One binding serves every notices link on a dev page, the overview's included.
+  bindNotices();
 }
