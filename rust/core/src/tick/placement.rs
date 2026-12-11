@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::solve::{BODY_CAPACITY, MAX_DYNAMIC};
 use crate::math::{cos, hypot, sin};
@@ -334,12 +334,18 @@ fn nearest_position(origin: Point, mut clear: impl FnMut(Point) -> bool) -> Opti
     })
 }
 
+/// Where placement may put a body: clear of the map, the actors and the loot, within the body limit. Actors are few,
+/// so the field lists them. Loot bodies come from the broad phase near each spot tested (#1474); the field lists only
+/// the loot the engine doesn't hold yet: reserved spawns and the drops it has planned.
 struct Field<'a> {
     state: &'a State,
     view: ClaimView<'a>,
+    ignore: Option<BodyId>,
     actors: Vec<(Point, f64)>,
     contestants: Vec<Point>,
-    loot: Vec<(Point, f64)>,
+    /// Loot not in the engine: reserved spawns and planned drops.
+    planned_loot: Vec<(Point, f64)>,
+    loot_count: usize,
     dynamic_count: usize,
 }
 
@@ -354,51 +360,115 @@ impl<'a> Field<'a> {
         let mut field = Self {
             state,
             view,
+            ignore,
             actors: Vec::new(),
             contestants: Vec::new(),
-            loot: Vec::new(),
+            planned_loot: Vec::new(),
+            loot_count: 0,
             dynamic_count: 0,
         };
-        for id in view.solved.bodies().filter(|&id| Some(id) != ignore) {
-            match id {
-                BodyId::Actor(actor) => {
-                    if !state.active(actor) {
-                        continue;
-                    }
-                    let at = applied_position(view, commit, id).expect("solved actor pose");
-                    if actor.kind == ActorKind::Contestant {
-                        field.contestants.push(at);
-                    }
-                    field
-                        .actors
-                        .push((at, view.solved.radius(id).expect("solved actor radius")));
-                }
-                BodyId::Item(item) => {
-                    if !state.items.contains_key(&item) {
-                        continue;
-                    }
-                    field.loot.push((
-                        view.solved.position(id).expect("solved item pose"),
-                        view.solved.radius(id).expect("solved item radius"),
-                    ));
-                }
-                _ => {}
+        // The moving bodies the field leaves out: inactive actors', items already taken this tick, and the ignored one.
+        let mut skipped = BTreeSet::new();
+        // Actors come first in body order, so this walks the actor bodies alone.
+        for id in view.solved.bodies() {
+            let BodyId::Actor(actor) = id else {
+                break;
+            };
+            let radius = view.solved.radius(id).expect("solved actor radius");
+            if !state.active(actor) || Some(id) == ignore {
+                skipped.insert(id);
+                continue;
             }
-            field.dynamic_count += 1;
+            let at = applied_position(view, commit, id).expect("solved actor pose");
+            if actor.kind == ActorKind::Contestant {
+                field.contestants.push(at);
+            }
+            field.actors.push((at, radius));
         }
+        for effect in &commit.lifecycle {
+            if let Lifecycle::RemoveItem(item) = *effect
+                && view.solved.radius(BodyId::Item(item)).is_some()
+            {
+                skipped.insert(BodyId::Item(item));
+            }
+        }
+        if let Some(id) = ignore
+            && view.solved.radius(id).is_some()
+        {
+            skipped.insert(id);
+        }
+        let (moving, items) = view.solved.counts();
+        let skipped_items = skipped
+            .iter()
+            .filter(|id| matches!(id, BodyId::Item(_)))
+            .count();
+        field.dynamic_count = moving - skipped.len();
+        field.loot_count = items - skipped_items;
+        #[cfg(debug_assertions)]
+        field.check_counts(commit);
         for spawn in reserved.values() {
             let (body, disks) = match spawn {
                 Spawn::Actor { body, .. } => (body, &mut field.actors),
                 Spawn::Item {
                     body: Some(body), ..
                 }
-                | Spawn::AdmitItem { body, .. } => (body, &mut field.loot),
+                | Spawn::AdmitItem { body, .. } => {
+                    field.loot_count += 1;
+                    (body, &mut field.planned_loot)
+                }
                 _ => continue,
             };
             disks.push(([body.params.pose[0], body.params.pose[1]], body.radius()));
             field.dynamic_count += 1;
         }
         field
+    }
+
+    /// The counts as a scan of every moving body finds them, which the counts above rely on matching: an item body a
+    /// setup supplied with no record is left out of the totals, so one whose record is gone was taken this tick, and its
+    /// removal waits in the commit.
+    #[cfg(debug_assertions)]
+    fn check_counts(&self, commit: &Commit) {
+        let counted: Vec<BodyId> = self
+            .view
+            .solved
+            .bodies()
+            .filter(|&id| Some(id) != self.ignore)
+            .filter(|&id| match id {
+                BodyId::Actor(actor) => self.state.active(actor),
+                BodyId::Item(item) => self.state.items.contains_key(&item),
+                _ => true,
+            })
+            .collect();
+        let items = counted
+            .iter()
+            .filter(|id| matches!(id, BodyId::Item(_)))
+            .count();
+        debug_assert_eq!(
+            (self.dynamic_count, self.loot_count),
+            (counted.len(), items),
+            "placement counts diverged from the body scan ({} lifecycle effects)",
+            commit.lifecycle.len()
+        );
+    }
+
+    /// The loot bodies the engine holds whose positions may lie within `distance` of `point`, each with its position
+    /// and radius.
+    fn loot_near(&self, point: Point, distance: f64) -> impl Iterator<Item = (Point, f64)> + '_ {
+        self.view
+            .solved
+            .bodies_near(point, distance)
+            .into_iter()
+            .filter(move |&id| {
+                Some(id) != self.ignore
+                    && matches!(id, BodyId::Item(item) if self.state.items.contains_key(&item))
+            })
+            .map(|id| {
+                (
+                    self.view.solved.position(id).expect("solved item pose"),
+                    self.view.solved.radius(id).expect("solved item radius"),
+                )
+            })
     }
 
     fn geometry_clear(&self, point: Point, radius: f64) -> bool {
@@ -409,12 +479,15 @@ impl<'a> Field<'a> {
     }
 
     fn clear(&self, point: Point, radius: f64) -> bool {
+        let reach = radius + self.view.solved.reach();
         self.geometry_clear(point, radius)
             && self
                 .actors
                 .iter()
-                .chain(&self.loot)
-                .all(|&(at, other)| distance(point, at) >= radius + other)
+                .chain(&self.planned_loot)
+                .copied()
+                .chain(self.loot_near(point, reach))
+                .all(|(at, other)| distance(point, at) >= radius + other)
     }
 
     fn drop_clear(&self, origin: Point, point: Point) -> bool {
@@ -429,9 +502,11 @@ impl<'a> Field<'a> {
                 .iter()
                 .all(|&(at, radius)| distance(point, at) > radius + LOOT_RADIUS)
             && self
-                .loot
+                .planned_loot
                 .iter()
-                .all(|&(at, radius)| distance(point, at) > 32.0_f64.max(radius + LOOT_RADIUS))
+                .copied()
+                .chain(self.loot_near(point, 32.0_f64.max(self.view.solved.reach() + LOOT_RADIUS)))
+                .all(|(at, radius)| distance(point, at) > 32.0_f64.max(radius + LOOT_RADIUS))
     }
 }
 
@@ -527,7 +602,7 @@ impl DropTuning {
             .count();
         if !mandatory
             && (logical.saturating_add(copies) > self.ground_capacity
-                || field.loot.len().saturating_add(copies) > self.optional_body_capacity
+                || field.loot_count.saturating_add(copies) > self.optional_body_capacity
                 || field.dynamic_count.saturating_add(copies) > self.body_limit())
         {
             return None;
@@ -557,7 +632,8 @@ impl DropTuning {
                 .filter(|_| field.dynamic_count < self.body_limit())
                 .map(|point| {
                     field.dynamic_count += 1;
-                    field.loot.push((point, LOOT_RADIUS));
+                    field.loot_count += 1;
+                    field.planned_loot.push((point, LOOT_RADIUS));
                     let magnitude = distance(origin, point);
                     let velocity = [
                         (point[0] - origin[0]) / magnitude * 60.0,

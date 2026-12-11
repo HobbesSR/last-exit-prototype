@@ -481,6 +481,11 @@ impl Scenario {
                     .is_some_and(|item| item.unplaced_at.is_some())
             {
                 continue;
+            } else if let BodyId::Item(item) = id
+                && !self.state.items.contains_key(&item)
+            {
+                // A setup may supply an item body with no record: it still collides, but is no loot (review 1565).
+                bodies.insert_unrecorded_item(item, spec);
             } else {
                 bodies.insert(id, spec);
             }

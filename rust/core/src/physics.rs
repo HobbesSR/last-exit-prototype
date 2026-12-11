@@ -1,8 +1,9 @@
 //! Rapier compiled into the core (docs/27 "Physics", #1192), through `tick/solve.rs`.
 //!
-//! `Bodies` in `tick/solve.rs` owns body identities and the order of the engine inputs. This module
-//! holds Rapier's sets. `Bodies` maps each body ID to an engine slot. A collider stores that slot in
-//! `user_data` so contact events can be resolved back to body IDs.
+//! This module holds Rapier's sets and the one table of bodies: each slot's handles, engine data and the body ID its
+//! owner gave it (#1474). A body and its collider store the slot in `user_data`, so events and the awake set find the
+//! slot, and the slot names the body. `Bodies` in `tick/solve.rs` keeps the index from body ID to slot and the order
+//! of the engine inputs.
 //!
 //! One `step` runs all four substeps from one flat input buffer, with motors, forces and impulses,
 //! bounded constraints, and speed caps. Rapier runs in `f64` (`rapier2d-f64`), so world units
@@ -75,7 +76,9 @@ pub const SHAPE_CIRCLE: u32 = 0;
 pub const SHAPE_BOX: u32 = 1;
 
 #[derive(Clone, Copy)]
-struct Slot {
+struct Slot<K> {
+    /// The body ID its owner gave it.
+    id: K,
     body: RigidBodyHandle,
     collider: ColliderHandle,
     map_geometry: bool,
@@ -198,8 +201,8 @@ impl QueryBvh {
     }
 }
 
-/// Rapier's sets and the slot table that `Bodies` uses to address them.
-pub struct World {
+/// Rapier's sets and the table of bodies, by slot, each named by an ID of type `K`.
+pub struct World<K = ()> {
     parameters: IntegrationParameters,
     pipeline: PhysicsPipeline,
     islands: IslandManager,
@@ -215,7 +218,7 @@ pub struct World {
     events: Events,
     /// The one fixed body every map-geometry collider hangs off, made with the first.
     geometry: Option<RigidBodyHandle>,
-    slots: Vec<Option<Slot>>,
+    slots: Vec<Option<Slot<K>>>,
     free_slots: Vec<u32>,
     /// The floors and damping profiles for this solve.
     floor: Option<Floor>,
@@ -234,7 +237,7 @@ pub struct World {
     output: Vec<f64>,
 }
 
-impl Default for World {
+impl<K: Copy> Default for World<K> {
     fn default() -> Self {
         Self::new()
     }
@@ -318,7 +321,7 @@ pub struct BodyParams {
     pub groups: u32,
 }
 
-impl World {
+impl<K: Copy> World<K> {
     pub fn new() -> Self {
         let mut parameters = IntegrationParameters {
             dt: DT,
@@ -357,7 +360,16 @@ impl World {
         }
     }
 
-    fn slot(&self, slot: u32) -> Slot {
+    /// The body ID in a slot, or `None` once the slot is free.
+    pub fn id(&self, slot: u32) -> Option<K> {
+        self.slots
+            .get(slot as usize)
+            .copied()
+            .flatten()
+            .map(|entry| entry.id)
+    }
+
+    fn slot(&self, slot: u32) -> Slot<K> {
         self.slots[slot as usize].expect("a live physics slot")
     }
 
@@ -369,8 +381,10 @@ impl World {
     /// Adds a body and its collider and returns its slot, or `None` if Rapier cannot build the
     /// convex hull. `a` is a circle's radius or a box's half width, `b` is a box's half height,
     /// and `vertices` holds a convex shape's `x, y` pairs.
+    #[allow(clippy::too_many_arguments)]
     pub fn add_body(
         &mut self,
+        id: K,
         params: &BodyParams,
         shape_kind: u32,
         a: f64,
@@ -433,6 +447,7 @@ impl World {
         let drag =
             (params.kind == KIND_PROP).then(|| params.damping.map(|value| value.unwrap_or(0.0)));
         let entry = Some(Slot {
+            id,
             body,
             collider: collider_handle,
             map_geometry: params.map_geometry,
@@ -658,6 +673,35 @@ impl World {
             filter,
         };
         f(pipeline)
+    }
+
+    /// The slots of the dynamic bodies whose broad-phase boxes meet the box from `min` to `max`, in world units. These
+    /// are candidates: the set may hold bodies that miss the box but never leaves out one that meets it. Callers run
+    /// their own exact test and put the result in their own order.
+    pub fn dynamic_slots_in_box(&self, min: [f64; 2], max: [f64; 2]) -> Vec<u32> {
+        self.slots_in_box(min, max, QueryFilter::only_dynamic())
+    }
+
+    /// The slots of the fixed bodies' colliders whose broad-phase boxes meet the box from `min` to `max`: candidates,
+    /// as `dynamic_slots_in_box` gives them. Map geometry's colliders share one fixed body, each with its own slot.
+    pub fn fixed_slots_in_box(&self, min: [f64; 2], max: [f64; 2]) -> Vec<u32> {
+        self.slots_in_box(min, max, QueryFilter::only_fixed())
+    }
+
+    fn slots_in_box(&self, min: [f64; 2], max: [f64; 2], filter: QueryFilter) -> Vec<u32> {
+        let mut query_bvh = self.query_bvh.borrow_mut();
+        query_bvh.sync(&self.colliders);
+        let pipeline = QueryPipeline {
+            dispatcher: self.narrow_phase.query_dispatcher(),
+            bvh: &query_bvh.bvh,
+            bodies: &self.bodies,
+            colliders: &self.colliders,
+            filter,
+        };
+        pipeline
+            .intersect_aabb_conservative(Aabb::new(vector(min[0], min[1]), vector(max[0], max[1])))
+            .map(|(_, collider)| collider.user_data as u32)
+            .collect()
     }
 
     /// Fraction in `[0.0, 1.0]` along `from -> to` where a disk of `radius` (or a ray when `radius == 0.0`)
@@ -994,6 +1038,11 @@ impl World {
         &self.output
     }
 
+    /// The last result `step`, `pose` or `debug_contacts` wrote.
+    pub fn output(&self) -> &[f64] {
+        &self.output
+    }
+
     /// Visit a body this step: from the start, at its current pose, or, woken during a substep, from its rest pose,
     /// still until then. Each substep writes its position after that substep.
     fn visit(&mut self, slot: u32, woken_after: Option<usize>, visited: &mut Vec<Visit>) {
@@ -1059,7 +1108,7 @@ mod tests {
             groups: (0x0004 << 16) | 0x0007,
         };
         world
-            .add_body(&params, SHAPE_CIRCLE, 12.0, 0.0, &[], false)
+            .add_body((), &params, SHAPE_CIRCLE, 12.0, 0.0, &[], false)
             .expect("a ball")
     }
 
@@ -1225,7 +1274,15 @@ mod tests {
         };
         assert!(
             world
-                .add_body(&params, 2, 0.0, 0.0, &[0.0, 0.0, 1.0, 0.0, 2.0, 0.0], false)
+                .add_body(
+                    (),
+                    &params,
+                    2,
+                    0.0,
+                    0.0,
+                    &[0.0, 0.0, 1.0, 0.0, 2.0, 0.0],
+                    false
+                )
                 .is_none()
         );
     }
@@ -1257,7 +1314,7 @@ mod tests {
             groups: ((STATIC_GROUP | QUERY_CHAIN_LINK) << 16) | 0x000f,
         };
         world
-            .add_body(&params, SHAPE_BOX, 5.0, 20.0, &[], false)
+            .add_body((), &params, SHAPE_BOX, 5.0, 20.0, &[], false)
             .unwrap();
         let cast = |mask| world.cast_disk([0.0, 0.0], [150.0, 0.0], 2.0, mask);
         assert!(cast(QUERY_ALL_STATICS).is_some());
@@ -1277,7 +1334,7 @@ mod tests {
             groups: ((STATIC_GROUP | QUERY_SEE_THROUGH) << 16) | 0x000f,
         };
         world
-            .add_body(&fence_params, SHAPE_BOX, 5.0, 20.0, &[], false)
+            .add_body((), &fence_params, SHAPE_BOX, 5.0, 20.0, &[], false)
             .unwrap();
         let prop_params = BodyParams {
             kind: KIND_PROP,
@@ -1288,7 +1345,7 @@ mod tests {
             groups: ((PROP_GROUP | QUERY_SOLID_PROP) << 16) | 0x0007,
         };
         let crate_slot = world
-            .add_body(&prop_params, SHAPE_BOX, 10.0, 10.0, &[], false)
+            .add_body((), &prop_params, SHAPE_BOX, 10.0, 10.0, &[], false)
             .unwrap();
 
         // Prime query BVH before moving/removing.
