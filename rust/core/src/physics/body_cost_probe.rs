@@ -42,7 +42,7 @@ fn body(
         groups,
     };
     let slot = world
-        .add_body(&params, shape, a, b, &[], false)
+        .add_body((), &params, shape, a, b, &[], false)
         .expect("a body");
     if kind != KIND_STATIC {
         world.set_limits(slot, 768.0, 0.0);

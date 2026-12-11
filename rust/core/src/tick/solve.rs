@@ -137,10 +137,13 @@ impl Solved {
 
 #[derive(Default)]
 pub(super) struct Bodies {
-    engine: physics::World,
-    slots: BTreeMap<BodyId, u32>,
-    names: BTreeMap<u32, BodyId>,
-    dynamic: BTreeMap<BodyId, DynamicBody>,
+    /// The table of bodies: each slot's handles, engine data and body ID (#1474).
+    engine: physics::World<BodyId>,
+    /// The index into it, from body ID to slot, in two parts. Each body is in exactly one.
+    /// Fixed bodies: map geometry, closed gates and static props.
+    fixed: BTreeMap<BodyId, u32>,
+    /// Moving bodies with their radii, in body order: the order of the step's rows and of every scan of moving bodies.
+    moving: BTreeMap<BodyId, Moving>,
     /// Opening loose loot that has yet to get its first body. A pickup can retire a record
     /// before admission, and the same item ID can later return as a drop.
     opening_loot: BTreeSet<ItemId>,
@@ -244,11 +247,25 @@ fn canonicalize_groups(id: BodyId, kind: u32, groups: u32) -> u32 {
     ((membership | query) << 16) | filter
 }
 
-struct DynamicBody {
+struct Moving {
+    slot: u32,
     radius: f64,
 }
 
 impl Bodies {
+    /// A body's slot, whether it moves or not.
+    fn slot(&self, id: BodyId) -> Option<u32> {
+        self.moving
+            .get(&id)
+            .map(|body| body.slot)
+            .or_else(|| self.fixed.get(&id).copied())
+    }
+
+    /// The slot of a body the caller knows is in the world.
+    fn live_slot(&self, id: BodyId) -> u32 {
+        self.slot(id).expect("a body in the world")
+    }
+
     pub(super) fn for_opening(state: &State) -> Self {
         let opening_loot = state
             .items
@@ -269,10 +286,7 @@ impl Bodies {
         b: u32,
         [rest, stiffness, damping, max_force]: [f64; 4],
     ) -> bool {
-        let (Some(&a), Some(&b)) = (
-            self.slots.get(&BodyId::Prop(a)),
-            self.slots.get(&BodyId::Prop(b)),
-        ) else {
+        let (Some(a), Some(b)) = (self.slot(BodyId::Prop(a)), self.slot(BodyId::Prop(b))) else {
             return false;
         };
         if a == b || self.lab_springs.len() >= MAX_CONSTRAINTS {
@@ -297,16 +311,13 @@ impl Bodies {
     }
 
     pub(super) fn lab_contacts(&mut self) -> impl Iterator<Item = (BodyId, BodyId, [f64; 5])> + '_ {
-        let names = &self.names;
-        self.engine
-            .debug_contacts()
-            .as_chunks::<7>()
-            .0
-            .iter()
-            .filter_map(|&[a, b, x, y, nx, ny, distance]| {
+        let rows = self.engine.debug_contacts().as_chunks::<7>().0.to_vec();
+        let engine = &self.engine;
+        rows.into_iter()
+            .filter_map(move |[a, b, x, y, nx, ny, distance]| {
                 Some((
-                    *names.get(&(a as u32))?,
-                    *names.get(&(b as u32))?,
+                    engine.id(a as u32)?,
+                    engine.id(b as u32)?,
                     [x, y, nx, ny, distance],
                 ))
             })
@@ -314,11 +325,10 @@ impl Bodies {
 
     pub(super) fn lab_forces(&mut self) -> impl Iterator<Item = (BodyId, [f64; 4])> + '_ {
         let engine = &mut self.engine;
-        let slots = &self.slots;
-        self.dynamic.keys().map(move |&id| {
+        self.moving.iter().map(move |(&id, body)| {
             (
                 id,
-                engine.user_force(slots[&id]).try_into().expect("force row"),
+                engine.user_force(body.slot).try_into().expect("force row"),
             )
         })
     }
@@ -343,7 +353,7 @@ impl Bodies {
         let body = BodyId::Gate(id);
         if open {
             self.remove(body);
-        } else if !self.slots.contains_key(&body)
+        } else if self.slot(body).is_none()
             && let Some(spec) = self.gate_specs.get(&id)
         {
             self.insert(body, spec.clone());
@@ -365,7 +375,7 @@ impl Bodies {
             .any(|id| {
                 (self.solid_props.contains_key(&id) || matches!(id, BodyId::Container(_)))
                     && self.engine.intersects(
-                        self.slots[&id],
+                        self.moving[&id].slot,
                         physics::SHAPE_BOX,
                         w / 2.0,
                         h / 2.0,
@@ -389,8 +399,8 @@ impl Bodies {
                 [max[0] + grow, max[1] + grow],
             )
             .into_iter()
-            .filter_map(|slot| self.names.get(&slot).copied())
-            .filter(|id| self.dynamic.contains_key(id))
+            .filter_map(|slot| self.engine.id(slot))
+            .filter(|id| self.moving.contains_key(id))
             .collect();
         ids.sort_unstable();
         ids
@@ -398,7 +408,7 @@ impl Bodies {
 
     /// How many moving bodies are in the world, and how many of them are items.
     pub(super) fn moving_counts(&self) -> (usize, usize) {
-        (self.dynamic.len(), self.item_bodies)
+        (self.moving.len(), self.item_bodies)
     }
 
     /// Whether a disk meets a solid prop, as the old world's `overlaps_prop` asked its engine (#1428).
@@ -553,7 +563,7 @@ impl Bodies {
     }
 
     pub(super) fn insert(&mut self, id: BodyId, mut spec: BodySpec) {
-        assert!(!self.slots.contains_key(&id), "body ID already in use");
+        assert!(self.slot(id).is_none(), "body ID already in use");
         spec.params.groups = canonicalize_groups(id, spec.params.kind, spec.params.groups);
         let [a, b] = spec.dimensions;
         let sleeping = match id {
@@ -564,6 +574,7 @@ impl Bodies {
         let slot = self
             .engine
             .add_body(
+                id,
                 &spec.params,
                 spec.shape,
                 a,
@@ -572,14 +583,15 @@ impl Bodies {
                 sleeping && spec.params.pose[3..].iter().all(|&speed| speed == 0.0),
             )
             .expect("validated body shape");
-        self.slots.insert(id, slot);
-        self.names.insert(slot, id);
-        if spec.params.kind != KIND_STATIC {
+        if spec.params.kind == KIND_STATIC {
+            self.fixed.insert(id, slot);
+        } else {
             self.engine
                 .set_limits(slot, spec.speed_limit, spec.tip_radius);
-            self.dynamic.insert(
+            self.moving.insert(
                 id,
-                DynamicBody {
+                Moving {
+                    slot,
                     radius: spec.radius(),
                 },
             );
@@ -619,16 +631,19 @@ impl Bodies {
         if let BodyId::Item(item) = id {
             self.opening_loot.remove(&item);
         }
-        let Some(slot) = self.slots.remove(&id) else {
+        let slot = if let Some(body) = self.moving.remove(&id) {
+            if matches!(id, BodyId::Item(_)) {
+                self.item_bodies -= 1;
+            }
+            body.slot
+        } else if let Some(slot) = self.fixed.remove(&id) {
+            slot
+        } else {
             return false;
         };
-        if self.dynamic.remove(&id).is_some() && matches!(id, BodyId::Item(_)) {
-            self.item_bodies -= 1;
-        }
         if matches!(id, BodyId::Container(_)) {
             self.container_shapes.remove(&id);
         }
-        self.names.remove(&slot);
         self.engine.remove_body(slot);
         if self.solid_props.remove(&id).is_some() {
             self.redraw_props();
@@ -638,7 +653,7 @@ impl Bodies {
 
     /// Every dynamic body's pose, in body order: a snapshot's poses.
     pub(super) fn dynamic_poses(&mut self) -> BTreeMap<BodyId, Pose> {
-        let ids: Vec<_> = self.dynamic.keys().copied().collect();
+        let ids: Vec<_> = self.moving.keys().copied().collect();
         ids.into_iter()
             .filter_map(|id| Some((id, self.pose(id)?)))
             .collect()
@@ -646,15 +661,12 @@ impl Bodies {
 
     /// A dynamic body's position read in place, whether awake or asleep.
     fn dynamic_position(&self, id: BodyId) -> Option<Point> {
-        if !self.dynamic.contains_key(&id) {
-            return None;
-        }
-        let words = self.engine.pose_words(self.slots[&id]);
+        let words = self.engine.pose_words(self.moving.get(&id)?.slot);
         Some([words[0], words[1]])
     }
 
     pub(super) fn container_pose(&self, id: super::ContainerId) -> Option<(Point, f64)> {
-        let &slot = self.slots.get(&BodyId::Container(id))?;
+        let slot = self.slot(BodyId::Container(id))?;
         let pose = self.engine.pose_words(slot);
         Some(([pose[0], pose[1]], pose[2]))
     }
@@ -671,20 +683,20 @@ impl Bodies {
     }
 
     pub(super) fn dynamic_radius(&self, id: BodyId) -> Option<f64> {
-        self.dynamic.get(&id).map(|body| body.radius)
+        self.moving.get(&id).map(|body| body.radius)
     }
 
     pub(super) fn is_dynamic(&self, id: BodyId) -> bool {
-        self.dynamic.contains_key(&id)
+        self.moving.contains_key(&id)
     }
 
     pub(super) fn angle(&mut self, id: BodyId) -> Option<f64> {
-        let &slot = self.slots.get(&id)?;
+        let slot = self.slot(id)?;
         Some(self.engine.pose(slot)[2])
     }
 
     pub(super) fn warp(&mut self, id: BodyId, to: Point, angle: f64) {
-        if let Some(&slot) = self.slots.get(&id) {
+        if let Some(slot) = self.slot(id) {
             self.engine.set_pose(slot, to[0], to[1], angle);
             if self.solid_props.contains_key(&id) {
                 self.stale.insert(id);
@@ -694,12 +706,12 @@ impl Bodies {
 
     /// The body's whole pose: position, rotation, motion and sleep.
     pub(super) fn pose(&mut self, id: BodyId) -> Option<Pose> {
-        let &slot = self.slots.get(&id)?;
+        let slot = self.slot(id)?;
         Some(pose_of(self.engine.pose(slot)))
     }
 
     pub(super) fn position(&mut self, id: BodyId) -> Option<Point> {
-        let &slot = self.slots.get(&id)?;
+        let slot = self.slot(id)?;
         let pose = self.engine.pose(slot);
         Some([pose[0], pose[1]])
     }
@@ -723,7 +735,7 @@ impl Bodies {
             .solid_props
             .iter()
             .map(|(&id, shape)| {
-                let pose = self.engine.pose_words(self.slots[&id]);
+                let pose = self.engine.pose_words(self.live_slot(id));
                 prop_shape(shape, pose[0], pose[1], pose[2])
             })
             .collect();
@@ -743,7 +755,7 @@ impl Bodies {
             return;
         };
         let index = self.prop_index[&id];
-        let pose = self.engine.pose_words(self.slots[&id]);
+        let pose = self.engine.pose_words(self.live_slot(id));
         let drawn = prop_shape(shape, pose[0], pose[1], pose[2]);
         if self.prop_shapes[index] != drawn {
             Arc::make_mut(&mut self.prop_shapes)[index] = drawn;
@@ -780,22 +792,25 @@ impl Bodies {
             .keys()
             .chain(impulses.keys())
             .copied()
-            .filter(|id| self.dynamic.contains_key(id))
+            .filter(|id| self.moving.contains_key(id))
             .collect();
         for tether in tethers.values() {
             driven.extend(
                 [tether.a]
                     .into_iter()
-                    .filter(|id| self.dynamic.contains_key(id)),
+                    .filter(|id| self.moving.contains_key(id)),
             );
             if let TetherEnd::Body(b) = tether.b
-                && self.dynamic.contains_key(&b)
+                && self.moving.contains_key(&b)
             {
                 driven.insert(b);
             }
         }
         for spring in &self.lab_springs {
-            driven.extend([spring[0], spring[1]].map(|slot| self.names[&(slot as u32)]));
+            driven.extend(
+                [spring[0], spring[1]]
+                    .map(|slot| self.engine.id(slot as u32).expect("a lab spring's end")),
+            );
         }
         let mut input = std::mem::take(self.engine.input_vec());
         input.clear();
@@ -810,23 +825,29 @@ impl Bodies {
                         motor.acceleration,
                     )
                 });
-            input.extend_from_slice(&[f64::from(self.slots[id]), enabled, x, y, acceleration]);
+            input.extend_from_slice(&[
+                f64::from(self.moving[id].slot),
+                enabled,
+                x,
+                y,
+                acceleration,
+            ]);
         }
         let mut impulse_count = 0;
         for (&id, &[x, y]) in impulses {
-            if self.dynamic.contains_key(&id) {
-                input.extend_from_slice(&[f64::from(self.slots[&id]), x, y]);
+            if let Some(body) = self.moving.get(&id) {
+                input.extend_from_slice(&[f64::from(body.slot), x, y]);
                 impulse_count += 1;
             }
         }
         let mut constraints = Vec::new();
         for (&id, tether) in tethers {
-            let Some(&a) = self.slots.get(&tether.a) else {
+            let Some(a) = self.slot(tether.a) else {
                 continue;
             };
             let (b, break_force, anchor) = match tether.b {
                 TetherEnd::Body(body) => {
-                    let Some(&b) = self.slots.get(&body) else {
+                    let Some(b) = self.slot(body) else {
                         continue;
                     };
                     (f64::from(b), 0.0, [0.0, 0.0])
@@ -856,12 +877,13 @@ impl Bodies {
         }
         *self.engine.input_vec() = input;
 
-        let out = self.engine.step(
+        self.engine.step(
             driven.len(),
             0,
             impulse_count,
             constraints.len() + self.lab_springs.len(),
         );
+        let out = self.engine.output();
         assert_eq!(out[0], 0.0, "Rapier rejected the tick's inputs");
         let count = out[4] as usize;
         let bodies = out[HEADER..HEADER + count * STEPPED_STRIDE]
@@ -869,7 +891,7 @@ impl Bodies {
             .0
             .iter()
             .map(|row| {
-                let id = self.names[&(row[0] as u32)];
+                let id = self.engine.id(row[0] as u32).expect("a stepped body");
                 let path = std::array::from_fn(|i| [row[8 + 2 * i], row[9 + 2 * i]]);
                 (
                     id,
@@ -887,8 +909,8 @@ impl Bodies {
             .0
             .iter()
             .filter_map(|&[substep, a, b, started]| {
-                let a = *self.names.get(&(a as u32))?;
-                let b = *self.names.get(&(b as u32))?;
+                let a = self.engine.id(a as u32)?;
+                let b = self.engine.id(b as u32)?;
                 Some(Contact {
                     substep: substep as u8,
                     a: a.min(b),
@@ -939,7 +961,7 @@ impl<'a> AfterSolve<'a> {
 
     /// Every moving body, in body order.
     pub(super) fn bodies(&self) -> impl Iterator<Item = BodyId> + 'a {
-        self.bodies.dynamic.keys().copied()
+        self.bodies.moving.keys().copied()
     }
 
     /// The moving bodies whose positions may lie within `radius` of `at`, in body order: candidates for an exact test
