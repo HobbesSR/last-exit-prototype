@@ -873,6 +873,44 @@ try {
   await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened ruins region.');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, blank, 'blank region reopens losslessly');
 
+  // A blocked portal warns, highlights its stands, and asks before saving; clearing it removes both (#1738).
+  assert.equal(await page.locator('#portal-warning').isVisible(), false, 'a kept promise shows no warning');
+  const blocked = blank.brief.portals[0], cs = blank.brief.cellSize;
+  const [bx, by] = [blocked.x * cs, blocked.y * cs], along = blocked.length * cs;
+  const inward = blocked.axis === 'h' ? (blocked.y === 0 ? cs : -cs) : (blocked.x === 0 ? cs : -cs);
+  const blockerPoints = blocked.axis === 'h'
+    ? [{ x: bx, y: by }, { x: bx + along, y: by }, { x: bx + along, y: by + inward }, { x: bx, y: by + inward }]
+    : [{ x: bx, y: by }, { x: bx + inward, y: by }, { x: bx + inward, y: by + along }, { x: bx, y: by + along }];
+  const blockedDoc = { ...blank, polygons: [{ id: 'blocker', kind: 'building', points: blockerPoints }] };
+  await page.locator('#import').setInputFiles({ name: 'blocked.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(blockedDoc)) });
+  await page.locator('#portal-warning').waitFor({ state: 'visible' });
+  const blockedState = await page.evaluate(() => window.microLabDebug());
+  assert.ok(blockedState.promise.length > 0 && blockedState.promiseFailures.some(failure => failure.portal === blocked.id), 'the check names the blocked portal');
+  assert.match(await page.locator('#portal-warning').textContent(), new RegExp(`Portal ${blocked.id} `), 'the warning names the blocked portal');
+  assert.ok(blockedState.drawn.failedStands > 0, 'the failing stands are drawn on the canvas');
+  let saved = false;
+  page.on('download', () => { saved = true; });
+  page.once('dialog', dialog => { assert.match(dialog.message(), /portal promise is not met/); dialog.dismiss(); });
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Save cancelled'));
+  assert.equal(saved, false, 'declining the confirmation saves nothing');
+  page.once('dialog', dialog => dialog.accept());
+  const brokenDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  const brokenExport = JSON.parse(await readFile(await (await brokenDownload).path(), 'utf8'));
+  assert.deepEqual(brokenExport, { ...blockedDoc, portalPromiseBroken: blockedState.promise }, 'a confirmed save records the failure');
+  page.removeAllListeners('download');
+  await page.locator('#author-items button').filter({ hasText: 'blocker' }).click();
+  await page.keyboard.press('Delete');
+  await page.locator('#portal-warning').waitFor({ state: 'hidden' });
+  assert.equal((await page.evaluate(() => window.microLabDebug())).drawn.failedStands, 0, 'clearing the blocker clears the highlight');
+  const keptDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  assert.deepEqual(JSON.parse(await readFile(await (await keptDownload).path(), 'utf8')), { ...blank, polygons: [] }, 'a kept promise saves without asking or a failure record');
+  await page.locator('#status').evaluate(status => { status.textContent = ''; });
+  await page.locator('#import').setInputFiles({ name: 'blank-region.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(blankExport)) });
+  await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened ruins region.');
+
   // Author a wall run with named gaps and pieces, an unknown material and a duplicate, then save and reload it (#1705).
   const cell = blank.brief.cellSize;
   await page.locator('#preview').click({ position: { x: 4, y: 4 } });

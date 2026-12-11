@@ -23,8 +23,8 @@ export { siteStarterTools, starterToolCount } from './starter-tools.ts';
 export type { StarterToolOptions } from './starter-tools.ts';
 
 // Portals.
-export { portalApproaches, portalStands, validatePortalReach } from './portals.ts';
-export type { PortalReachInput, PortalReachOptions, PortalReachResult, PortalJoin, PortalStands } from './portals.ts';
+export { hunterClearance, portalApproaches, portalStands, validatePortalReach } from './portals.ts';
+export type { PortalReachInput, PortalReachOptions, PortalReachResult, PortalReachFailure, PortalJoin, PortalStands } from './portals.ts';
 
 // Hints and perimeter walls.
 export { boundaryBoxFilter, boxesAgainstHints, clipHints, hintedCells, hintErrors, hintsOfStrength, hintStrength, portalMargin } from './hints.ts';

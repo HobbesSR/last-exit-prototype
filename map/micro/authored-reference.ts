@@ -74,6 +74,11 @@ export interface AuthoredRegionReference {
   loot?: LootSite[];
   coreElements?: CoreElementSite[];
   groups?: (string | number)[][];
+  /**
+   * Written by the Region Editor when the document was saved while its portal promise failed:
+   * the reach check's messages at save. A record, not an input; absent when the promise held.
+   */
+  portalPromiseBroken?: string[];
 }
 
 /** Compiled output of an authored region reference. */
@@ -138,6 +143,10 @@ export function authoredReferenceErrors(doc: unknown): string[] {
     errors.push('Authored reference bodyProfile must be "live" or "cell".');
   }
   if (typeof record.notes !== 'string') errors.push('Authored reference notes must be a string.');
+  if (record.portalPromiseBroken !== undefined && (!Array.isArray(record.portalPromiseBroken)
+    || !record.portalPromiseBroken.length || record.portalPromiseBroken.some(text => typeof text !== 'string'))) {
+    errors.push('Authored reference portalPromiseBroken must be a non-empty array of strings when present.');
+  }
 
   const ids = new Set<string>();
   const registerId = (id: unknown, label: string) => {

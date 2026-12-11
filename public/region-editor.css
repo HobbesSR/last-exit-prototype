@@ -391,6 +391,31 @@ body.region-editor-page {
   pointer-events: none;
 }
 
+/* Standing warning while the portal promise fails (#1738); clicks pass through to the canvas. */
+.editor-canvas-stage .portal-warning {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  max-width: min(560px, calc(100% - 24px));
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border: 1px solid #ff5a4a;
+  border-radius: 6px;
+  color: #ffe2dc;
+  background: #3a1512e6;
+  font-size: .72rem;
+  pointer-events: none;
+}
+
+.editor-canvas-stage .portal-warning[hidden] {
+  display: none;
+}
+
+.editor-canvas-stage .portal-warning ul {
+  margin: 2px 0 0;
+  padding-left: 16px;
+}
+
 .editor-canvas-stage #author-empty-canvas[hidden] {
   display: none;
 }

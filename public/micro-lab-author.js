@@ -690,6 +690,8 @@ export function createAuthorController(host) {
 
   function enter(document, compiled, state, isNew = false) {
     reference = structuredClone(document);
+    // A record of an earlier save; the live check replaces it, and Save writes it afresh (#1738).
+    delete reference.portalPromiseBroken;
     savedReference = isNew ? null : JSON.stringify(reference);
     selectedIds = [];
     draftPolygon = [];
