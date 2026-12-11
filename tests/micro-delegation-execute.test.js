@@ -29,7 +29,7 @@ test('executes prepared children and flattens original ownership, labels and add
     }),
   };
   const root = executeDelegation(brief(), registry, { observe: e => observed.push(e.label) });
-  assert.equal(root.version, 'builder-delegation-1');
+  assert.equal(root.version, 'builder-delegation-2');
   assert.equal(root.maxDepth, 3);
   assert.deepEqual(root.registryVersions, { parent: 'test-1', child: 'test-1' });
   assert.deepEqual(root.children.map(c => c.input.id), root.preparation.children.map(c => c.brief.id));

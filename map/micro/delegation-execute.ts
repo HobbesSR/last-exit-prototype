@@ -8,7 +8,7 @@ import { sameDelegationJSON } from './delegation-json.ts';
 import { builtRegion } from './result.ts';
 
 /** Physical patch execution is separate from the brief preparation SDK and production registry. */
-export const DELEGATION_ALGORITHM_VERSION = 'builder-delegation-1';
+export const DELEGATION_ALGORITHM_VERSION = 'builder-delegation-2';
 export type ExecutionPolicyData = Omit<PatchPreparationPolicy, 'receiving'>;
 export interface ExecutionContext {
   /** Current retained interface after the one permitted patch batch. */

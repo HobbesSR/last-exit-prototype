@@ -1,5 +1,5 @@
 import { cellKey, compareCells } from '../kernel/cell.ts';
-import type { Cell, Portal, RegionBrief } from '../kernel/contract.ts';
+import type { Cell, Hint, Portal, RegionBrief } from '../kernel/contract.ts';
 import { boundaryRuns } from '../kernel/run.ts';
 import type { Run } from '../kernel/run.ts';
 import { clearFootprint } from '../kernel/margins.ts';
@@ -300,10 +300,10 @@ export function prepareCanonicalDelegation(parent: RegionBrief, offers: readonly
     if (!retainedCells.length) throw new InfeasiblePatch('Complete-region handoff belongs to terminal empty execution, not patch preparation.');
     try { checkedRegionCells(retainedCells); } catch { throw new InfeasiblePatch('Patch disconnects retained ownership.'); }
     // Crossing feasibility needs ownership and inherited portals only. Defer
-    // zones, hints and fill context until every seam has a compatible crossing.
-    const local = [{ id: parent.id, cells: retainedCells, cellSize: parent.cellSize, portals: [] as Portal[] },
+    // inherited hint clipping, zones and fill until all crossings are selected.
+    const local = [{ id: parent.id, cells: retainedCells, cellSize: parent.cellSize, portals: [] as Portal[], hints: [] as Hint[] },
       ...accepted.map(o => ({ id: `${parent.id}/delegate/${encodeURIComponent(o.key)}`, cells: o.cells,
-        cellSize: parent.cellSize, portals: [] as Portal[] }))];
+        cellSize: parent.cellSize, portals: [] as Portal[], hints: [] as Hint[] }))];
     const ownerAt = new Map(local.flatMap(b => b.cells.map(c => [cellKey(c), b.id] as const)));
     for (const portal of parent.portals) {
       const owners = new Set(insideCells(portal, owned).map(c => ownerAt.get(cellKey(c))!));
@@ -317,7 +317,9 @@ export function prepareCanonicalDelegation(parent: RegionBrief, offers: readonly
     let mask: ReturnType<typeof createRegionMask> | undefined;
     const width = Math.ceil(2 * radius / parent.cellSize);
     for (const seam of boundaryRuns(local)) {
-      let selected: Portal | undefined;
+      const a = local.find(b => b.id === seam.a)!;
+      const b = local.find(b => b.id === seam.b)!;
+      let selected: { portal: Portal; run: Run; offset: number } | undefined;
       for (const run of [...seam.runs].sort((a, b) => b.length - a.length || a.axis.localeCompare(b.axis) || a.y - b.y || a.x - b.x)) {
         const emit = observer ? (reason: CrossingCandidateEvent['reason'], portal: Portal | null, protectedCells: Cell[] = []) =>
           observer(structuredClone({ offerKeys: accepted.map(o => o.key), a: seam.a, b: seam.b, run, portal, reason, protectedCells })) : undefined;
@@ -329,20 +331,43 @@ export function prepareCanonicalDelegation(parent: RegionBrief, offers: readonly
         const protectedIntersection = protectedAddresses.length ? clearFootprint([portal], protectedAddresses) : [];
         if (protectedIntersection.length) { emit?.('protected-footprint', portal, protectedIntersection); continue; }
         const playableMask = mask ??= createRegionMask({ cells: [...parent.cells, ...parent.clearCells!], cellSize: parent.cellSize });
-        const owner = local.find(b => b.id === seam.a)!;
-        const stands = portalStands({ ...owner, portals: [portal] })[0]!.points;
+        const stands = portalStands({ ...a, portals: [portal] })[0]!.points;
         if (!stands.length || !stands.every((p, i) => travelClear(playableMask, blockers, p, stands[Math.max(0, i - 1)]!, radius))) {
           emit?.('blocked-travel', portal); continue;
         }
         emit?.('selected', portal);
-        selected = portal; break;
+        selected = { portal, run, offset };
+        break;
       }
       if (!selected) throw new InfeasiblePatch(`No compatible hunter crossing between ${seam.a} and ${seam.b}.`);
-      local.find(b => b.id === seam.a)!.portals.push(selected);
-      local.find(b => b.id === seam.b)!.portals.push(structuredClone(selected));
-      crossings.push({ a: seam.a, b: seam.b, portal: selected });
+      const { portal, run: portalRun, offset } = selected;
+      a.portals.push(portal);
+      b.portals.push({ ...portal });
+      crossings.push({ a: seam.a, b: seam.b, portal });
+
+      const hints: Hint[] = [];
+      for (const run of seam.runs) {
+        if (run !== portalRun) {
+          hints.push({ ...run, strength: 'weak' });
+          continue;
+        }
+        if (offset > 0) hints.push({ ...run, length: offset, strength: 'weak' });
+        const end = offset + portal.length;
+        if (end < run.length) hints.push({ axis: run.axis,
+          x: run.x + (run.axis === 'h' ? end : 0), y: run.y + (run.axis === 'v' ? end : 0),
+          length: run.length - end, strength: 'weak' });
+      }
+      a.hints.push(...hints);
+      b.hints.push(...hints);
     }
-    const complete = local.map((part, i) => ({ ...localBrief(parent, part.cells, i ? accepted[i - 1] : undefined), portals: part.portals }));
+    const complete = local.map((part, i) => {
+      const brief = localBrief(parent, part.cells, i ? accepted[i - 1] : undefined);
+      if ((brief.hints?.length ?? 0) + part.hints.length > LIMITS.portals)
+        throw new InfeasiblePatch(`Too many perimeter hint runs for ${brief.id}.`);
+      if (part.hints.length) brief.hints = orderRuns([...(brief.hints ?? []), ...part.hints]);
+      brief.portals = part.portals;
+      return brief;
+    });
     const briefs = finishPartition(parent, complete, message => new InfeasiblePatch(message), briefs => {
       if (blockers.length) {
         const retainedFill = createFillMask(briefs[0]!);
