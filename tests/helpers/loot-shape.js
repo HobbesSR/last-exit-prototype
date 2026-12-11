@@ -1,5 +1,5 @@
 import { circle, fieldsOf, rect } from '../../shared/shape.ts';
-import { CONTAINER_FOOTPRINTS } from '../../map/kernel/contract.ts';
+import { containerFootprint } from '../../map/kernel/contract.ts';
 import { lineClear } from '../../shared/sight.ts';
 import { createGenerationContext } from '../../shared/map/context.ts';
 import { placeElement } from '../../shared/map/element.ts';
@@ -8,7 +8,7 @@ import { createRegionRouteSearch, findRegionRoute, travelClear } from '../../map
 
 /** The ground a loot site reserves: its container kind's footprint when it places one, else a naked point's disc of `radius`. */
 export const lootShape = (site, radius) => {
-  const body = site.kind && CONTAINER_FOOTPRINTS[site.kind];
+  const body = site.kind && containerFootprint(site.kind, site.turn);
   return body ? rect(site.x - body.hx, site.y - body.hy, 2 * body.hx, 2 * body.hy) : circle(site.x, site.y, radius);
 };
 

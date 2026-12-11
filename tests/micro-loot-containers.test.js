@@ -5,8 +5,8 @@ import { composeRegions } from '../map/micro/compose.ts';
 import { areaLootCount, createLootField, elementShapes, findAlcoveSpots, findHallwayEndSpots, findStructureCentres, shapesOverlap } from '../map/micro/sdk.ts';
 import { liveMapFromBuilt } from '../map/live.ts';
 import { rect } from '../shared/shape.ts';
-import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
-import { CONTAINER_FOOTPRINTS } from '../map/kernel/contract.ts';
+import { CONTAINER_BODIES, checkContainerIds, containerBody } from '../shared/simulation/containers.ts';
+import { CONTAINER_FOOTPRINTS, containerFootprint } from '../map/kernel/contract.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
@@ -40,6 +40,17 @@ test('every container body fits inside its kind\'s authored footprint', () => {
   for (const [kind, body] of Object.entries(CONTAINER_BODIES)) {
     const footprint = CONTAINER_FOOTPRINTS[kind];
     assert.ok(body.hx <= footprint.hx && body.hy <= footprint.hy, `${kind} body ${body.hx}x${body.hy} fits footprint ${footprint.hx}x${footprint.hy}`);
+  }
+});
+
+test('a turned container swaps its footprint on odd turns and starts its unturned body at the turn (#1798)', () => {
+  const { hx, hy } = CONTAINER_FOOTPRINTS['gun-case'];
+  assert.deepEqual([0, 1, 2, 3, undefined].map(turn => containerFootprint('gun-case', turn)),
+    [{ hx, hy }, { hx: hy, hy: hx }, { hx, hy }, { hx: hy, hy: hx }, { hx, hy }]);
+  for (const turn of [undefined, 1, 2, 3]) {
+    const body = containerBody({ id: 'c', x: 10, y: 20, kind: 'gun-case', table: 'general', labels: [], ...(turn ? { turn } : {}) });
+    assert.equal(body.angle, (turn ?? 0) * (Math.PI / 2));
+    assert.deepEqual(body.shape, { kind: 'box', hx: CONTAINER_BODIES['gun-case'].hx, hy: CONTAINER_BODIES['gun-case'].hy });
   }
 });
 
@@ -132,8 +143,12 @@ test('liveMapFromBuilt emits containers and resolves naked points, including amm
     discovery: false,
     roster: { contestants: ['A', 'B'], gladiators: ['H1'] },
   };
+  // No builder turns a container yet; an authored one may, and the live map keeps its turn (#1798).
+  const turned = regions.find(r => r.brief.id === 'depot').loot.find(site => site.kind);
+  turned.turn = 3;
   const map = liveMapFromBuilt(11, composeRegions(regions), content);
   assert.ok(Array.isArray(map.containers) && map.containers.length > 0, 'live map places containers');
+  assert.deepEqual(map.containers.filter(c => c.turn).map(c => [c.kind, c.turn]), [[turned.kind, 3]], 'the turned site keeps its turn');
   assert.ok(map.containers.some(c => c.kind === 'gun-case'), 'places gun cases');
   assert.ok(map.containers.some(c => c.kind === 'starred-case'), 'places starred cases');
   assert.ok(map.containers.some(c => c.kind === 'ammo-canister' && c.labels.includes('ammo')), 'depot places an ammo canister');

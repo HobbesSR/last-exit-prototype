@@ -1,5 +1,5 @@
 import { hypot } from '../../shared/math.ts';
-import { CONTAINER_FOOTPRINTS, type CoreElementSite, type LootContainerKind, type LootSite } from '../kernel/contract.ts';
+import { containerFootprint, type CoreElementSite, type LootContainerKind, type LootSite } from '../kernel/contract.ts';
 import { bounds, circle, rect, transform } from '../../shared/shape.ts';
 import type { Shape } from '../../shared/shape.ts';
 import type { LootTableName } from '../../shared/simulation/loot-tables.ts';
@@ -176,7 +176,7 @@ function singlePortalApproaches(brief: RegionBrief): Shape[] {
 
 function siteFootprint(x: number, y: number, container: LootContainerKind | undefined, lootRadius: number): Shape {
   if (!container) return circle(x, y, lootRadius);
-  const { hx, hy } = CONTAINER_FOOTPRINTS[container];
+  const { hx, hy } = containerFootprint(container);
   return rect(x - hx, y - hy, 2 * hx, 2 * hy);
 }
 

@@ -223,7 +223,7 @@ export function createAuthorController(host) {
     passable: 'Drag along an interior grid line to mark it passable. Click a run to select it.',
     hint: 'Drag along the outer boundary to draw a hint. Click a hint to select it.',
     relinquish: 'Drag to mark brief cells this fill gives up to other builders. Hold Shift to erase.',
-    loot: 'Choose a loot footprint, then click to place it.',
+    loot: 'Choose a loot footprint, then click to place it \u00b7 R turns a container',
     select: 'Click an object to select it. Shift-click toggles objects. Drag empty space for a selection box. Right-click a portal, hint or passable run to edit it in Brief mode.',
     placeable: 'Click to place \u00b7 R rotates \u00b7 A selects',
     polygon: 'Click to add vertices \u00b7 Enter or click first point to close \u00b7 Esc cancels',
@@ -243,6 +243,8 @@ export function createAuthorController(host) {
   let clipboard = null;
   let pasteCount = 0;
   let lootKind = '';
+  /** The Loot tool's container turn, in quarter turns clockwise (#1798); a placed container keeps it. */
+  let lootTurn = 0;
   let boundaryPointer = null;
   const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
   const boundary = createBoundaryEditor({
@@ -519,7 +521,7 @@ export function createAuthorController(host) {
     const position = snap === 'cell' && !altKey
       ? { x: (Math.floor(world.x / cellSize) + 0.5) * cellSize, y: (Math.floor(world.y / cellSize) + 0.5) * cellSize }
       : snapWorld(world, cellSize, snap, altKey);
-    return { ...position, table: $('author-loot-table').value, ...(lootKind && { kind: lootKind }) };
+    return { ...position, table: $('author-loot-table').value, ...(lootKind && { kind: lootKind }), ...(lootKind && lootTurn && { turn: lootTurn }) };
   }
 
   function setInspectorTab(tab) {
@@ -664,6 +666,7 @@ export function createAuthorController(host) {
     $('author-poly-controls').hidden = tool !== 'polygon';
     $('author-run-controls').hidden = tool !== 'run';
     $('author-loot-controls').hidden = tool !== 'loot';
+    $('author-loot-turn').textContent = lootKind ? `Turned ${90 * lootTurn}\u00b0 \u00b7 R turns it` : '';
     canvas.classList.toggle('tool-draw', !!reference && (boundaryTools.has(tool) || tool === 'loot'));
     for (const [id, active] of [['author-placeable-id', toolPlaceableId], ['author-loot-palette', lootKind]]) {
       for (const button of $(id).children) button.setAttribute('aria-pressed', String(button.dataset.kind === active));
@@ -748,6 +751,7 @@ export function createAuthorController(host) {
         if (sel.kind === 'loot') {
           $('author-sel-loot-kind').value = sel.item.kind ?? '';
           $('author-sel-loot-table').value = sel.item.table;
+          $('author-sel-loot-turn').textContent = sel.item.kind ? `Turned ${90 * (sel.item.turn ?? 0)}\u00b0 \u00b7 R turns it` : '';
         }
       }
     }
@@ -1276,6 +1280,13 @@ export function createAuthorController(host) {
 
   function rotateTool() {
     if (!reference) return false;
+    if (tool === 'loot') {
+      if (!lootKind) return false;
+      lootTurn = (lootTurn + 1) % 4;
+      syncToolUI();
+      host.draw();
+      return true;
+    }
     const next = rotatePlaceableParams(PLACEABLES[toolPlaceableId], toolParams);
     if (!next) return false;
     toolParams = next;
@@ -1292,6 +1303,11 @@ export function createAuthorController(host) {
     if (sel?.kind === 'generated') {
       const rotated = rotateRegionElement(sel.item.element, 1, reference.brief.cellSize);
       if (rotated) return () => { sel.item.element = rotated; };
+    }
+    if (sel?.kind === 'loot' && sel.item.kind) {
+      // A container turns about its site by a quarter turn clockwise; its footprint follows (#1798). Absent is 0.
+      const turn = ((sel.item.turn ?? 0) + 1) % 4;
+      return () => { if (turn) sel.item.turn = turn; else delete sel.item.turn; };
     }
     if (sel?.kind === 'polygon') {
       const { x, y, w, h } = bounds(selectionShapes(sel)[0]);
@@ -1545,7 +1561,7 @@ export function createAuthorController(host) {
     if (sel?.kind !== 'loot') return;
     edit(() => {
       if (event.target.value) sel.item.kind = event.target.value;
-      else delete sel.item.kind;
+      else { delete sel.item.kind; delete sel.item.turn; }
     });
   });
   const lootTable = $('author-sel-loot-table');
@@ -1850,7 +1866,7 @@ export function createAuthorController(host) {
         }
       }
       if (deleteKey && selectedIds.length) return deleteSelected();
-      if (event.code === 'KeyR' && !event.repeat) return tool === 'placeable' ? rotateTool() : rotateSelected();
+      if (event.code === 'KeyR' && !event.repeat) return tool === 'placeable' || tool === 'loot' ? rotateTool() : rotateSelected();
       const nextTool = {
         KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon', KeyF: 'run',
         KeyW: 'footprint', KeyB: 'outline', KeyO: 'portal', KeyT: 'passable', KeyI: 'hint', KeyL: 'loot', KeyH: 'hand', KeyQ: 'relinquish',

@@ -102,13 +102,24 @@ export type LootContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
  * The ground each container kind's site reserves, as half extents in world units around the site, axis-aligned
  * (#1535). Builders fit container sites to these, never to the game's bodies, so tuning a body within its footprint
  * moves no map; changing a footprint is a map content change (`REGION_TYPES_VERSION`). The game refuses a body that
- * doesn't fit inside its kind's footprint. PLACEHOLDERS: equal to the bodies of #1531 when introduced.
+ * doesn't fit inside its kind's footprint. PLACEHOLDERS: equal to the bodies of #1531 when introduced. These are the
+ * unturned extents; `containerFootprint` gives a turned site's world extents.
  */
 export const CONTAINER_FOOTPRINTS: Readonly<Record<LootContainerKind, { readonly hx: number; readonly hy: number }>> = {
   'gun-case': { hx: 26, hy: 19 },
   'ammo-canister': { hx: 18, hy: 16 },
   'starred-case': { hx: 32, hy: 22 },
 };
+/** Quarter turns clockwise (20.8). An absent turn is 0. */
+export type QuarterTurn = 0 | 1 | 2 | 3;
+/**
+ * The world half extents a container site reserves: its kind's footprint, with `hx` and `hy` swapped on an odd turn
+ * (#1798). This is the one place a turn changes a footprint; the body's own extents never turn (20.8).
+ */
+export function containerFootprint(kind: LootContainerKind, turn: QuarterTurn | undefined = 0): { hx: number; hy: number } {
+  const { hx, hy } = CONTAINER_FOOTPRINTS[kind];
+  return turn === 1 || turn === 3 ? { hx: hy, hy: hx } : { hx, hy };
+}
 /** A loot spawn point or container a builder places (#1468): it names the table its draw uses. */
 export interface LootSite extends Site {
   /** Stable site ID within the map; printable ASCII without `"` or `\`. */
@@ -119,6 +130,8 @@ export interface LootSite extends Site {
   labels?: readonly string[];
   /** Present when placing a container rather than a naked spawn point. */
   kind?: LootContainerKind;
+  /** A container's quarter turns clockwise (#1798); absent is 0, and a naked spawn point has none. No builder sets it yet. */
+  turn?: QuarterTurn;
 }
 
 /**

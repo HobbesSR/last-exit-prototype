@@ -715,6 +715,8 @@ export interface Container extends Vec2 {
   kind: ContainerKind;
   table: import('./simulation/loot-tables.ts').LootTableName;
   labels: readonly string[];
+  /** Quarter turns clockwise its body starts at (#1798); absent is 0. Its footprint turns with it (`map/kernel/contract.ts`). */
+  turn?: 0 | 1 | 2 | 3 | undefined;
   /** The region that placed it, when one did. */
   nodeId?: NodeId | undefined;
 }

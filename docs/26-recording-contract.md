@@ -19,6 +19,7 @@ Storage-only changes must preserve frozen gameplay fixtures.
 
 Each schema's change record is in [26.1](26.1-schema-history.md), newest first. Where a record also defines a field's current meaning, one sentence of the rule is quoted here with its link.
 
+- <a id="schema-46-loot-container-turns-1798"></a>[Schema 46: loot container turns (#1798)](26.1-schema-history.md#schema-46-loot-container-turns-1798)
 - <a id="schema-45-effective-content-in-the-replay-setup-1566"></a>`setup.content` records the match's own content: every value of the `MatchContent` it was pinned to, as the match ran under it. ([Schema 45: effective content in the replay setup (#1566)](26.1-schema-history.md#schema-45-effective-content-in-the-replay-setup-1566))
 - <a id="schema-44-cumulative-reload-completion-counter-1614"></a>[Schema 44: cumulative reload completion counter (#1614)](26.1-schema-history.md#schema-44-cumulative-reload-completion-counter-1614)
 - <a id="schema-42-experimental-stackable-throwables-1588"></a>[Schema 42: experimental stackable throwables (#1588)](26.1-schema-history.md#schema-42-experimental-stackable-throwables-1588)

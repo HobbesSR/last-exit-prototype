@@ -159,10 +159,11 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     if (site.kind !== undefined) {
       if (site.kind === 'starred-case' && hasTool && !labels.includes('tool')) labels.push('tool');
       // Builders reserved the kind's authored footprint, not the body (#1535); a body that outgrew it needs a new footprint.
+      // Both are compared unturned: a turn rotates the body and the footprint together (#1798).
       const { hx, hy } = CONTAINER_BODIES[site.kind], footprint = CONTAINER_FOOTPRINTS[site.kind];
       if (hx > footprint.hx || hy > footprint.hy) throw new Error(`Live container ${id}: the ${site.kind} body (${hx} by ${hy}) is larger than its footprint (${footprint.hx} by ${footprint.hy}).`);
       if (!canOccupy(map, spot.x, spot.y, Math.min(hx, hy))) throw new Error(`Live container ${id} is obstructed at ${spot.x},${spot.y}.`);
-      containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels });
+      containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels, ...(site.turn ? { turn: site.turn } : {}) });
       continue;
     }
     const rolled = rollLoot(catalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });

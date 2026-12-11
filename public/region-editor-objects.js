@@ -1,5 +1,5 @@
 import { circle, rect } from '../shared/shape.ts';
-import { CONTAINER_FOOTPRINTS } from '../map/kernel/contract.ts';
+import { containerFootprint } from '../map/kernel/contract.ts';
 
 /**
  * Picker metadata for registered placeables: grouping family and filter tags.
@@ -76,9 +76,9 @@ export function filterPlaceableCatalog(entries, { family = '', tag = '', size = 
 // A naked site reserves that largest supported body footprint in the editor.
 export const MAX_NAKED_LOOT_RADIUS = 16;
 
-/** Return the geometry reserved by a loot site for editor drawing and hit testing. */
+/** Return the geometry reserved by a loot site for editor drawing and hit testing: a container's turned footprint. */
 export function lootFootprint(site) {
-  const footprint = site.kind && CONTAINER_FOOTPRINTS[site.kind];
+  const footprint = site.kind && containerFootprint(site.kind, site.turn);
   return footprint
     ? rect(site.x - footprint.hx, site.y - footprint.hy, footprint.hx * 2, footprint.hy * 2)
     : circle(site.x, site.y, MAX_NAKED_LOOT_RADIUS);
