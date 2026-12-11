@@ -152,8 +152,10 @@ export interface FillContent {
  * transaction invariants). A portal that already failed before the handoff doesn't refuse it.
  */
 export function prepareFillHandoff(brief: RegionBrief, relinquished: readonly Cell[], content: FillContent): { retained: RegionBrief; handoff: AuthoredHandoff } {
+  // In the preparation's own key order, so each offer is tried after every one already accepted.
   const offers = cellComponents(relinquished.map(c => ({ x: c.x, y: c.y })))
-    .map(cells => ({ key: patchFootprintKey(cells), type: RELINQUISHED_TYPE, cells }));
+    .map(cells => ({ key: patchFootprintKey(cells), type: RELINQUISHED_TYPE, cells }))
+    .sort((a, b) => a.key.localeCompare(b.key));
   const size = brief.cellSize, rejected: AuthoredHandoff['rejected'] = [];
   const delegate = (key: string) => `${brief.id}/delegate/${encodeURIComponent(key)}`;
   const named = (text: string, key: string) => text.split(delegate(key)).join('the relinquished cells');
@@ -184,6 +186,12 @@ export function prepareFillHandoff(brief: RegionBrief, relinquished: readonly Ce
     }
     const refusal = next.rejected.find(entry => entry.key === offer.key);
     if (refusal) { rejected.push({ cells: offer.cells, reason: named(refusal.reason, offer.key) }); continue; }
+    // Acceptance is monotonic: a group that would displace one already accepted is refused instead.
+    const displaced = next.rejected.find(entry => accepted.some(earlier => earlier.key === entry.key));
+    if (displaced) {
+      rejected.push({ cells: offer.cells, reason: `Handing them off too would refuse cells already handed off: ${named(displaced.reason, displaced.key)}` });
+      continue;
+    }
     // Preparation proves the crossing is clear; the retained routes through the fill's walls are checked here.
     const check = reach(next.retained), broken = check.failures.filter(failure => !failedBefore.has(failure.portal));
     if (broken.length || (check.errors.length && !check.failures.length)) {
@@ -197,7 +205,8 @@ export function prepareFillHandoff(brief: RegionBrief, relinquished: readonly Ce
     prepared = next;
   }
   return {
-    retained: prepared ? prepared.retained : structuredClone(brief),
+    // The new seam is classified like the rest of the authored perimeter: unstated segments are weak hints.
+    retained: prepared ? coveredBrief(prepared.retained) : structuredClone(brief),
     handoff: {
       children: prepared ? prepared.children.map(child => ({ key: child.key, cells: child.brief.cells })) : [],
       crossings: prepared ? prepared.crossings : [],

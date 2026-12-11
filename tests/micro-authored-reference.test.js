@@ -200,6 +200,27 @@ test('a handoff that breaks the retained routes, or takes placed content, is ref
   assert.match(compileAuthoredReference(withFill(doc, { elements: [gate] })).warnings.join(' '), /kept \(24 from 14,0\): .*conflicts with declared parent geometry/);
 });
 
+test('handoff acceptance is monotonic in either paint order, and the retained seam is classified (#1733)', () => {
+  const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
+  brief.portals = [];
+  // Each cut hands off alone; together they disconnect the retained ownership.
+  const a = [], b = [];
+  for (let y = 4; y < 6; y++) for (let x = 0; x < 10; x++) a.push({ x, y });
+  for (let y = 6; y < 8; y++) for (let x = 10; x < 16; x++) b.push({ x, y });
+  const segments = run => Array.from({ length: run.length }, (_, i) => run.axis === 'h' ? `h:${run.x + i},${run.y}` : `v:${run.x},${run.y + i}`);
+  const compiled = [[...a, ...b], [...b, ...a]].map(cells => {
+    const doc = createAuthoredReference(brief);
+    doc.fills[0].relinquished = cells;
+    return compileAuthoredReference(doc);
+  });
+  assert.deepEqual(compiled[1], compiled[0], 'paint order changes nothing');
+  assert.deepEqual(compiled[0].handoff.children.map(child => child.cells.length), [20]);
+  assert.deepEqual(compiled[0].warnings, ['Relinquished cells kept (12 from 10,6): Patch disconnects retained ownership.']);
+  const retained = compiled[0].result.brief, stated = new Set(retained.hints.flatMap(segments));
+  assert.deepEqual(perimeterHints(retained).flatMap(segments).filter(segment => !stated.has(segment)), [], 'the new seam is weak hints');
+  assert.ok(retained.hints.some(hint => hint.axis === 'h' && hint.y === 6 && hint.x < 10), 'including the segments along the cut');
+});
+
 test('every perimeter segment of an authored brief is a portal or a hint (#1733, #1752)', () => {
   const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
   delete brief.hints;
