@@ -22,8 +22,8 @@ function nearestSegment(brief, world, internal) {
   const owned = new Set(brief.cells.map(key)), size = brief.cellSize;
   const x = world.x / size, y = world.y / size;
   const candidates = [
-    { axis: 'h', x: Math.floor(x), y: Math.round(y), distance: Math.abs(y - Math.round(y)) },
-    { axis: 'v', x: Math.round(x), y: Math.floor(y), distance: Math.abs(x - Math.round(x)) },
+    { axis: 'h', x: Math.floor(x) || 0, y: Math.round(y) || 0, distance: Math.abs(y - Math.round(y)) },
+    { axis: 'v', x: Math.round(x) || 0, y: Math.floor(y) || 0, distance: Math.abs(x - Math.round(x)) },
   ];
   return candidates.filter(c => c.distance <= 0.42
     && (internal ? side(owned, c.axis, c.x, c.y) === 2 : Math.abs(side(owned, c.axis, c.x, c.y)) === 1))
@@ -154,7 +154,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
   };
   const appendOutlinePoint = world => {
     const size = getBrief().cellSize;
-    const point = { x: Math.round(world.x / size), y: Math.round(world.y / size) };
+    const point = { x: Math.round(world.x / size) || 0, y: Math.round(world.y / size) || 0 };
     const last = outline.at(-1);
     if (!last || point.x !== last.x || point.y !== last.y) outline.push(point);
   };

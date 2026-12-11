@@ -1,6 +1,77 @@
 import { circle, rect } from '../shared/shape.ts';
 import { CONTAINER_FOOTPRINTS } from '../map/kernel/contract.ts';
 
+/**
+ * Picker metadata for registered placeables: grouping family and filter tags.
+ * Dimensions and size tier are derived from each placeable's first example demand.
+ */
+export const PLACEABLE_CATALOG_META = Object.freeze({
+  warehouse: { family: 'Building', tags: ['roofed', 'doors', 'depot', 'plant'] },
+  house: { family: 'Building', tags: ['roofed', 'doors', 'hut'] },
+  'compound-ring': { family: 'Building', tags: ['roofed', 'doors', 'compound'] },
+  'landmark-site': { family: 'Building', tags: ['roofed', 'doors', 'landmark'] },
+  'market-stall': { family: 'Building', tags: ['roofed', 'cover', 'market'] },
+  'hall-pillar': { family: 'Building', tags: ['pillar', 'hall'] },
+  'cover-piece': { family: 'Cover', tags: ['cover', 'crate', 'barrier', 'depot'] },
+  'container-row': { family: 'Cover', tags: ['cover', 'line', 'container', 'depot'] },
+  'rubble-debris': { family: 'Cover', tags: ['cover', 'ruins', 'squeeze'] },
+  'fallen-slab': { family: 'Cover', tags: ['cover', 'ruins', 'slab'] },
+  'wall-run': { family: 'Wall & Barrier', tags: ['wall', 'line', 'perimeter'] },
+  'checkpoint-barrier': { family: 'Wall & Barrier', tags: ['wall', 'ruins', 'checkpoint'] },
+  'ruin-room-span': { family: 'Wall & Barrier', tags: ['wall', 'ruins'] },
+  'park-tree': { family: 'Park', tags: ['park', 'cover', 'soft-cover'] },
+  'park-hedge-block': { family: 'Park', tags: ['park', 'hedge', 'line'] },
+  'park-hedge-pocket': { family: 'Park', tags: ['park', 'hedge', 'enclosure'] },
+  'plant-machine': { family: 'Industrial', tags: ['plant', 'machine'] },
+  'plant-pipe-run': { family: 'Industrial', tags: ['plant', 'line', 'doorway'] },
+});
+
+export function placeableSizeCategory(w, h) {
+  const area = w * h;
+  if (area <= 4 && Math.max(w, h) <= 2) return 'small';
+  if (area > 16) return 'large';
+  return 'medium';
+}
+
+/** Build picker catalog entries for every placeable using its default example footprint. */
+export function placeableCatalog(placeables, buildPlaceableFn, cellSize = 40) {
+  return Object.keys(placeables).sort().map(id => {
+    const placeable = placeables[id];
+    const meta = PLACEABLE_CATALOG_META[id] ?? { family: 'General', tags: [] };
+    let body = { w: 1, h: 1 };
+    try {
+      const built = buildPlaceableFn(id, placeable.examples[0], cellSize);
+      if (built && !('refused' in built)) body = built.demand.body;
+    } catch { /* fall back to 1x1 body */ }
+    return {
+      id,
+      label: id.replaceAll('-', ' '),
+      summary: placeable.summary,
+      family: meta.family,
+      tags: [...meta.tags],
+      width: body.w,
+      height: body.h,
+      sizeCategory: placeableSizeCategory(body.w, body.h),
+      rotatable: Boolean(placeable.rotate),
+    };
+  });
+}
+
+/** Filter placeable catalog entries by family, tag, size tier, and free-text search. */
+export function filterPlaceableCatalog(entries, { family = '', tag = '', size = '', search = '' } = {}) {
+  const query = search.trim().toLowerCase();
+  return entries.filter(entry => {
+    if (family && entry.family !== family) return false;
+    if (tag && !entry.tags.includes(tag)) return false;
+    if (size && entry.sizeCategory !== size) return false;
+    if (query) {
+      const haystack = `${entry.id} ${entry.label} ${entry.summary} ${entry.family} ${entry.tags.join(' ')}`.toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+}
+
 // shared/simulation/body-templates.ts accepts loot radii through 16 world units.
 // A naked site reserves that largest supported body footprint in the editor.
 export const MAX_NAKED_LOOT_RADIUS = 16;
