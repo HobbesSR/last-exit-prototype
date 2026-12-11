@@ -2,6 +2,7 @@ import { createAuthorController } from './micro-lab-author.js';
 import { drawStandIns } from '/map/tools/standins.ts';
 import { PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
 import { bindNewRegionDialog } from './region-editor-new.js';
+import { FAILED_PORTAL } from './region-editor-boundary.js';
 import { authoredReferenceErrors, compileAuthoredReference, createAuthoredReference, importBuiltRegion, isAuthoredReference } from '/map/micro/authored-reference.ts';
 import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
 import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
@@ -122,14 +123,23 @@ function diagnostics(warnings = author?.getWarnings() ?? []) {
 }
 /**
  * The editor's standing warning while the portal promise fails (#1738): the reach check runs on
- * every committed edit, and the banner names each failing portal until an edit clears it.
+ * every committed edit. The banner stays one line, naming the first failure and a count; the full
+ * list is in Region checks, which scrolls (review 1545).
  */
 function portalWarning() {
   const banner = $('portal-warning');
   if (!banner) return;
   banner.hidden = !promise?.length;
-  $('portal-warning-list').replaceChildren(...(promise ?? []).map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
+  if (!promise?.length) return;
+  const more = promise.length - 1;
+  $('portal-warning-summary').textContent = more ? `${promise[0]} (and ${more} more)` : promise[0];
+  banner.title = promise.join('\n');
 }
+$('portal-warning-details')?.addEventListener('click', () => {
+  const checks = document.querySelector('.editor-diagnostics');
+  checks.open = true;
+  ($('buildings').querySelector('.error') ?? checks).scrollIntoView({ block: 'nearest' });
+});
 function project(point) { return { x: offset.x + point.x * scale, y: offset.y + point.y * scale }; }
 function worldPoint(point) { return { x: (point.x - offset.x) / scale, y: (point.y - offset.y) / scale }; }
 function draw() {
@@ -148,7 +158,7 @@ function draw() {
   if (walking()) for (const loot of result.loot) { const p = project(loot); ctx.fillStyle = '#f2ca55'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff1ae'; ctx.lineWidth = 1; ctx.stroke(); }
   for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
   const failing = new Set(promiseFailures.map(failure => failure.portal));
-  for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), failing.has(portal.id) ? '#ff5a4a' : '#e9f7c4', failing.has(portal.id) ? 6 : 4);
+  for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), failing.has(portal.id) ? FAILED_PORTAL : '#e9f7c4', failing.has(portal.id) ? 6 : 4);
   const failedStands = drawFailedStands();
   if (editing) drawn.failedStands = failedStands;
   if ($('spans')?.checked) drawn.spans = inWorld(drawSpans);
@@ -167,7 +177,7 @@ function drawFailedStands() {
   const points = promiseFailures.flatMap(failure => failure.points);
   if (!points.length) return 0;
   const radius = hunterClearance(result.brief.cellSize) * scale;
-  ctx.save(); ctx.strokeStyle = '#ff5a4a'; ctx.fillStyle = '#ff5a4a33'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+  ctx.save(); ctx.strokeStyle = FAILED_PORTAL; ctx.fillStyle = FAILED_PORTAL + '33'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
   for (const point of points) { const p = project(point); ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(4, radius), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
   ctx.restore();
   return points.length;
@@ -304,6 +314,7 @@ const author = editing ? createAuthorController({
   setStatus: text => { $('status').textContent = text; },
   draw,
   prepareCompiled: ({ result, traces }) => buildRegionState(result, traces),
+  failingPortals: () => new Set(promiseFailures.map(failure => failure.portal)),
   fitView() { fitView(); draw(); },
   applyCompiled(compiled, statusText, prebuiltState = null) {
     applyBuiltState(prebuiltState ?? buildRegionState(compiled.result, compiled.traces));

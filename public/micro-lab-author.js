@@ -203,6 +203,7 @@ export function createAuthorController(host) {
     draw: () => { syncBoundaryControls(); host.draw(); },
     setStatus: host.setStatus,
     canvas,
+    failingPortals: host.failingPortals,
   });
   let toolPlaceableId = defaultPlaceable;
   let toolParams = structuredClone(PLACEABLES[defaultPlaceable].examples[0]);

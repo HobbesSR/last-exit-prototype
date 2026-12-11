@@ -900,6 +900,25 @@ try {
   const brokenExport = JSON.parse(await readFile(await (await brokenDownload).path(), 'utf8'));
   assert.deepEqual(brokenExport, { ...blockedDoc, portalPromiseBroken: blockedState.promise }, 'a confirmed save records the failure');
   page.removeAllListeners('download');
+  // The failing portal stays red under the editor's run overlay, and selecting it to fix it keeps the red (review 1545).
+  const middle = blocked.axis === 'h' ? { x: bx + along / 2, y: by } : { x: bx, y: by + along / 2 };
+  const pixelAt = point => page.evaluate(({ x, y }) => {
+    const { view } = window.microLabDebug(), canvas = document.getElementById('preview');
+    const px = Math.round((view.offset.x + x * view.scale) * canvas.width / view.width), py = Math.round((view.offset.y + y * view.scale) * canvas.height / view.height);
+    return [...canvas.getContext('2d').getImageData(px, py, 1, 1).data];
+  }, point);
+  const isRed = ([r, g, b]) => r > 200 && g < 130 && b < 130;
+  assert.ok(isRed(await pixelAt(middle)), `the failing portal draws red: ${await pixelAt(middle)}`);
+  await page.locator('#preview').focus();
+  await page.keyboard.press('KeyO');
+  await clickWorld(middle.x, middle.y);
+  assert.match(await page.locator('#status').textContent(), /Selected run/);
+  assert.ok(isRed(await pixelAt(middle)), `a selected failing portal stays red: ${await pixelAt(middle)}`);
+  // The banner stays one line; its control opens the full list in Region checks.
+  assert.ok((await page.locator('#portal-warning').boundingBox()).height < 40, 'the warning is one line');
+  await page.locator('#portal-warning-details').click();
+  assert.equal(await page.locator('.editor-diagnostics').evaluate(details => details.open), true, 'Show all opens Region checks');
+  assert.match(await page.locator('#buildings .error').first().textContent(), new RegExp(`Portal ${blocked.id} `));
   await page.locator('#author-items button').filter({ hasText: 'blocker' }).click();
   await page.keyboard.press('Delete');
   await page.locator('#portal-warning').waitFor({ state: 'hidden' });

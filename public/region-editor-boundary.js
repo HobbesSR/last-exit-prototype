@@ -67,7 +67,10 @@ function validInternal(brief) {
     side(owned, run.axis, run.x + (run.axis === 'h' ? i : 0), run.y + (run.axis === 'v' ? i : 0)) === 2).every(Boolean));
 }
 
-export function createBoundaryEditor({ getBrief, updateBrief, draw, project, setStatus, canvas }) {
+/** The stroke for a portal that fails the portal promise, shared with the lab's own portal drawing. */
+export const FAILED_PORTAL = '#ff5a4a';
+
+export function createBoundaryEditor({ getBrief, updateBrief, draw, project, setStatus, canvas, failingPortals = () => new Set() }) {
   let tool = null, drag = null, outline = [], hover = null, selected = null;
   const redraw = () => draw();
   const draggedRun = (start, end) => Math.hypot(start.clientX - end.clientX, start.clientY - end.clientY) >= 4;
@@ -291,13 +294,17 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
         ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       };
       ctx.save();
+      // A portal failing the promise stays red, selected or not (#1738): selection adds a halo.
+      const failing = failingPortals();
+      const failed = (field, run) => field === 'portals' && failing.has(run.id);
       for (const { field, color } of runTypes) {
         (brief[field] ?? []).forEach((run, index) => {
-          if (selected?.field !== field || selected.index !== index) line(run, color, 4);
+          if (selected?.field !== field || selected.index !== index) line(run, failed(field, run) ? FAILED_PORTAL : color, failed(field, run) ? 6 : 4);
         });
       }
       const selectedRun = selected && brief[selected.field]?.[selected.index];
-      if (selectedRun) line(selectedRun, '#ffffff', 6);
+      if (selectedRun && failed(selected.field, selectedRun)) { line(selectedRun, '#ffffff', 11); line(selectedRun, FAILED_PORTAL, 5); }
+      else if (selectedRun) line(selectedRun, '#ffffff', 6);
       const cellBox = c => {
         const a = project({ x: c.x * size, y: c.y * size }), b = project({ x: (c.x + 1) * size, y: (c.y + 1) * size });
         return [a.x, a.y, b.x - a.x, b.y - a.y];

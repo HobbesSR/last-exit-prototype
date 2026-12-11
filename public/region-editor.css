@@ -391,29 +391,38 @@ body.region-editor-page {
   pointer-events: none;
 }
 
-/* Standing warning while the portal promise fails (#1738); clicks pass through to the canvas. */
+/* Standing one-line warning while the portal promise fails (#1738); the full list is in Region checks. */
 .editor-canvas-stage .portal-warning {
   position: absolute;
   top: 8px;
   left: 50%;
-  max-width: min(560px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(640px, calc(100% - 24px));
   transform: translateX(-50%);
-  padding: 6px 12px;
+  padding: 4px 6px 4px 12px;
   border: 1px solid #ff5a4a;
   border-radius: 6px;
   color: #ffe2dc;
   background: #3a1512e6;
   font-size: .72rem;
-  pointer-events: none;
+  white-space: nowrap;
 }
 
 .editor-canvas-stage .portal-warning[hidden] {
   display: none;
 }
 
-.editor-canvas-stage .portal-warning ul {
-  margin: 2px 0 0;
-  padding-left: 16px;
+.editor-canvas-stage .portal-warning span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editor-canvas-stage .portal-warning button {
+  flex: none;
+  font-size: .68rem;
 }
 
 .editor-canvas-stage #author-empty-canvas[hidden] {
