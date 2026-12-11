@@ -424,7 +424,7 @@ pub(super) fn resolve_blast<C, P>(
     if blast.radius <= 0.0 {
         return;
     }
-    for body in solved.bodies() {
+    for body in solved.bodies_near(blast.origin, blast.radius) {
         let at = solved.position(body).expect("solved body");
         let range = hypot(at[0] - blast.origin[0], at[1] - blast.origin[1]);
         let outside = if blast.inclusive {

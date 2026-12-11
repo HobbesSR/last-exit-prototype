@@ -660,6 +660,25 @@ impl World {
         f(pipeline)
     }
 
+    /// The slots of the dynamic bodies whose broad-phase boxes meet the box from `min` to `max`, in world units. These
+    /// are candidates: the set may hold bodies that miss the box but never leaves out one that meets it. Callers run
+    /// their own exact test and put the result in their own order.
+    pub fn dynamic_slots_in_box(&self, min: [f64; 2], max: [f64; 2]) -> Vec<u32> {
+        let mut query_bvh = self.query_bvh.borrow_mut();
+        query_bvh.sync(&self.colliders);
+        let pipeline = QueryPipeline {
+            dispatcher: self.narrow_phase.query_dispatcher(),
+            bvh: &query_bvh.bvh,
+            bodies: &self.bodies,
+            colliders: &self.colliders,
+            filter: QueryFilter::only_dynamic(),
+        };
+        pipeline
+            .intersect_aabb_conservative(Aabb::new(vector(min[0], min[1]), vector(max[0], max[1])))
+            .map(|(_, collider)| collider.user_data as u32)
+            .collect()
+    }
+
     /// Fraction in `[0.0, 1.0]` along `from -> to` where a disk of `radius` (or a ray when `radius == 0.0`)
     /// first hits a collider matching `group_mask`, or `None` when clear. Coordinates and radius are in world units.
     pub fn cast_disk(

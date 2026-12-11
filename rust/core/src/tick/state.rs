@@ -39,6 +39,7 @@ pub struct ActorId {
     pub seat: u32,
 }
 
+/// Body order is variant order: actors sort first, which lets placement walk the actor bodies alone.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum BodyId {
     Actor(ActorId),

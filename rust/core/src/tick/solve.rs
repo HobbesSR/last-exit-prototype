@@ -157,6 +157,28 @@ pub(super) struct Bodies {
     gate_specs: BTreeMap<GateId, BodySpec>,
     actor_specs: BTreeMap<ActorId, BodySpec>,
     lab_springs: Vec<[f64; CONSTRAINT_STRIDE]>,
+    /// The farthest any moving body has reached from its position, by its shape or its radius: how far past a box a
+    /// body can lie and still meet it, which the broad-phase queries grow their boxes by (#1474). It never shrinks.
+    reach: f64,
+    /// How many item bodies are in the world.
+    item_bodies: usize,
+}
+
+/// What the broad-phase queries add to `reach`, for the rounding of world units to Rapier's metres.
+const BROAD_PHASE_MARGIN: f64 = 1.0;
+
+/// How far a body's shape reaches from its position: a circle's radius, a box's half diagonal or a hull's farthest
+/// vertex.
+fn extent(spec: &BodySpec) -> f64 {
+    if spec.shape == physics::SHAPE_CIRCLE || spec.shape == physics::SHAPE_BOX {
+        return spec.radius();
+    }
+    spec.vertices
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&[x, y]| crate::math::hypot(x, y))
+        .fold(0.0, f64::max)
 }
 
 /// A solid prop's collider as needed by the tick's swept queries.
@@ -338,20 +360,45 @@ impl Bodies {
     /// Whether a box meets a body that physically fills it: a solid prop or a container. Gate occupancy asks this; a
     /// container is left out of `solid_props` (sight, hooks, spill clearance) but still keeps a gate from closing on it.
     pub(super) fn floor_bodies_overlap_box(&self, [x, y, w, h]: [f64; 4]) -> bool {
-        let containers = self
-            .slots
-            .keys()
-            .filter(|id| matches!(id, BodyId::Container(_)));
-        self.solid_props.keys().chain(containers).any(|id| {
-            self.engine.intersects(
-                self.slots[id],
-                physics::SHAPE_BOX,
-                w / 2.0,
-                h / 2.0,
-                x + w / 2.0,
-                y + h / 2.0,
+        self.moving_near([x, y], [x + w, y + h])
+            .into_iter()
+            .any(|id| {
+                (self.solid_props.contains_key(&id) || matches!(id, BodyId::Container(_)))
+                    && self.engine.intersects(
+                        self.slots[&id],
+                        physics::SHAPE_BOX,
+                        w / 2.0,
+                        h / 2.0,
+                        x + w / 2.0,
+                        y + h / 2.0,
+                    )
+            })
+    }
+
+    /// The moving bodies whose positions may lie in the box from `min` to `max`, in body order. The broad phase gives
+    /// them, so the set may hold bodies outside the box but never leaves one out: callers run their exact test on
+    /// each, in this order (#1474). Every body's shape lies within `reach` of its position, so its broad-phase box
+    /// meets the given box grown by `reach`. The dynamic poses are the engine's: read it only while nothing has moved a
+    /// body since the solve, or the poses being tested are the engine's own.
+    pub(super) fn moving_near(&self, min: Point, max: Point) -> Vec<BodyId> {
+        let grow = self.reach + BROAD_PHASE_MARGIN;
+        let mut ids: Vec<BodyId> = self
+            .engine
+            .dynamic_slots_in_box(
+                [min[0] - grow, min[1] - grow],
+                [max[0] + grow, max[1] + grow],
             )
-        })
+            .into_iter()
+            .filter_map(|slot| self.names.get(&slot).copied())
+            .filter(|id| self.dynamic.contains_key(id))
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    /// How many moving bodies are in the world, and how many of them are items.
+    pub(super) fn moving_counts(&self) -> (usize, usize) {
+        (self.dynamic.len(), self.item_bodies)
     }
 
     /// Whether a disk meets a solid prop, as the old world's `overlaps_prop` asked its engine (#1428).
@@ -536,6 +583,10 @@ impl Bodies {
                     radius: spec.radius(),
                 },
             );
+            self.reach = self.reach.max(extent(&spec)).max(spec.radius());
+            if matches!(id, BodyId::Item(_)) {
+                self.item_bodies += 1;
+            }
         }
         // A container is a pushable prop that nothing else treats as solid: it blocks no sight, hook or placement, so
         // the item it opens lands where it stands (#1468).
@@ -571,7 +622,9 @@ impl Bodies {
         let Some(slot) = self.slots.remove(&id) else {
             return false;
         };
-        self.dynamic.remove(&id);
+        if self.dynamic.remove(&id).is_some() && matches!(id, BodyId::Item(_)) {
+            self.item_bodies -= 1;
+        }
         if matches!(id, BodyId::Container(_)) {
             self.container_shapes.remove(&id);
         }
@@ -887,6 +940,25 @@ impl<'a> AfterSolve<'a> {
     /// Every moving body, in body order.
     pub(super) fn bodies(&self) -> impl Iterator<Item = BodyId> + 'a {
         self.bodies.dynamic.keys().copied()
+    }
+
+    /// The moving bodies whose positions may lie within `radius` of `at`, in body order: candidates for an exact test
+    /// (`Bodies::moving_near`). The engine still holds the solve's poses while the stages read this view.
+    pub(super) fn bodies_near(&self, at: Point, radius: f64) -> Vec<BodyId> {
+        self.bodies.moving_near(
+            [at[0] - radius, at[1] - radius],
+            [at[0] + radius, at[1] + radius],
+        )
+    }
+
+    /// How many moving bodies there are, and how many of them are items.
+    pub(super) fn counts(&self) -> (usize, usize) {
+        self.bodies.moving_counts()
+    }
+
+    /// No moving body's radius or shape reaches farther from its position than this.
+    pub(super) fn reach(&self) -> f64 {
+        self.bodies.reach
     }
 
     pub(super) fn radius(&self, id: BodyId) -> Option<f64> {
