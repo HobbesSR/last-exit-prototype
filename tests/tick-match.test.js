@@ -82,6 +82,27 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
   } finally { disposePhysics(s); }
 });
 
+// The obstacle-type table's three query groups end to end (#1799), each outcome stated here rather than read from the
+// table: a hedge passes shots and thrown tools, a crate stops both, and chain-link (below) passes shots only.
+for (const [kind, expected] of [
+  ['hedge', [[1, [530, 120]], [2, [530, 120]], [3, [530, 120]]]],
+  ['crate', [[2, [495.74, 120]]]],
+]) test(`the live tick: a ${kind} ${kind === 'hedge' ? 'passes' : 'stops'} shots and thrown tools`, async () => {
+  const s = await game([{ id: 'fence', kind, x: 500, y: 80, w: 10, h: 100 }]);
+  let match;
+  try {
+    const { setup, ids } = matchSetup(s);
+    const source = { kind: 'actor', id: setup.state.actors[0].word };
+    for (const [id, tool] of [[1, undefined], [2, 'explosive-grenade'], [3, 'throwing-star']]) {
+      setup.state.projectiles.push({ id, projectile: { source, tool, position: [470, 120], velocity: [60, 0],
+        damage: 1, activeFrom: 0, expiresAt: 20 } });
+    }
+    match = new TickMatch(s, setup, ids);
+    match.step();
+    assert.deepEqual(match.snapshot().state.projectiles.map(p => [p.id, p.projectile.position]), expected);
+  } finally { match?.dispose(); disposePhysics(s); }
+});
+
 test('the live tick passes a shot through chain-link and stops thrown tools', async () => {
   const s = await game([{ id: 'fence', kind: 'chain-link', x: 500, y: 80, w: 10, h: 100 }]);
   let match;
