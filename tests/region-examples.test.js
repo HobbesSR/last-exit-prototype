@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { REGION_SHAPES, newRegionLayout, regionExample } from '../map/micro/region-examples.ts';
+import { REGION_SHAPES, SHAPE_PARAMETERS, newRegionLayout, regionExample, resolveShapeParameters, shapeParameters } from '../map/micro/region-examples.ts';
+import { pickAt, placePortals, portalsOverlap } from '../map/micro/region-portal-placement.ts';
 import { briefErrors, buildRegion, REGION_TYPES } from '../map/micro/region-types.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 
@@ -64,8 +65,9 @@ test('inputs reject unknown types, unsupported shapes, and out-of-range controls
 test('new authoring layouts have empty briefs and distinct exterior portal locations', () => {
   for (const { id: shape } of REGION_SHAPES) for (const [width, height] of [[8, 8], [17, 13], [24, 18], [48, 48]]) {
     const options = { type: 'arrival', shape, width, height };
-    const { brief, portalCandidates } = newRegionLayout(options);
-    assert.deepEqual(newRegionLayout(options), { brief, portalCandidates });
+    const { brief, portalCandidates, portalRuns } = newRegionLayout(options);
+    assert.deepEqual(newRegionLayout(options), { brief, portalCandidates, portalRuns });
+    for (const portal of portalCandidates) assert.ok(portalRuns.some(run => run.id === portal.id), portal.id);
     assert.equal(brief.id, 'authored-region');
     assert.equal(brief.seed, 4217);
     assert.equal(brief.cellSize, 40);
@@ -91,6 +93,59 @@ test('new authoring layouts have empty briefs and distinct exterior portal locat
   }
   for (const options of [{ type: 'missing' }, { shape: 'missing' }, { width: 7 }, { height: 49 }])
     assert.throws(() => newRegionLayout({ type: 'cover', shape: 'rectangle', width: 24, height: 18, ...options }));
+});
+
+test('each shape takes its own parameters, and their extremes stay one connected piece (#1732)', () => {
+  for (const { id: shape } of REGION_SHAPES) for (const [width, height] of [[8, 8], [24, 18], [48, 48]]) {
+    // Initial values reproduce the fixed-ratio explorer footprint.
+    assert.deepEqual(newRegionLayout({ type: 'cover', shape, width, height, parameters: shapeParameters(shape, width, height) }).brief.cells,
+      regionExample({ shape, width, height }).cells, `${shape} ${width}x${height} initial`);
+    for (const target of SHAPE_PARAMETERS[shape]) for (const end of [0, 1]) {
+      const parameters = {};
+      for (const parameter of SHAPE_PARAMETERS[shape]) {
+        const range = parameter.range(width, height, parameters);
+        parameters[parameter.id] = parameter === target ? range[end]
+          : Math.min(range[1], Math.max(range[0], parameter.initial(width, height)));
+      }
+      const label = `${shape} ${width}x${height} ${JSON.stringify(parameters)}`;
+      const { brief, portalRuns } = newRegionLayout({ type: 'cover', shape, width, height, parameters });
+      assert.ok(brief.cells.length < width * height && connected(brief.cells), label);
+      assert.ok(portalRuns.length >= 2, label);
+    }
+  }
+  const notched = newRegionLayout({ type: 'cover', shape: 'l', width: 12, height: 10, parameters: { cutWidth: 4, cutHeight: 3 } });
+  assert.equal(notched.brief.cells.length, 108);
+  const owned = new Set(notched.brief.cells.map(key));
+  assert.ok(!owned.has('8,2') && owned.has('7,2') && owned.has('8,3'));
+  for (const parameters of [{ cutWidth: 11 }, { cutWidth: 2.5 }, { holeWidth: 3 }])
+    assert.throws(() => newRegionLayout({ type: 'cover', shape: 'l', width: 12, height: 10, parameters }), JSON.stringify(parameters));
+  assert.throws(() => shapeParameters('hole', 12, 10, { holeWidth: 8, holeX: 4 }), /Hole left must be an integer from 1 to 3/);
+  assert.equal(portalsOverlap({ axis: 'h', x: 2, y: 0, length: 2 }, { axis: 'h', x: 3, y: 0, length: 2 }), true);
+  assert.equal(portalsOverlap({ axis: 'h', x: 2, y: 0, length: 2 }, { axis: 'h', x: 4, y: 0, length: 2 }), false);
+  assert.equal(portalsOverlap({ axis: 'h', x: 2, y: 0, length: 2 }, { axis: 'v', x: 2, y: 0, length: 2 }), false);
+  // Omitted values resolve against the range earlier values leave, for every caller alike (review 1551).
+  assert.equal(newRegionLayout({ type: 'cover', shape: 'stair', width: 24, height: 18, parameters: { upperCut: 1 } })
+    .brief.cells.length, 24 * 18 - 6 - 6);
+  assert.deepEqual(resolveShapeParameters('l', 8, 8, { cutWidth: 20 }, { clamp: true }).map(p => p.value), [6, 3]);
+  assert.throws(() => shapeParameters('l', 8, 8, { cutWidth: 20 }), /Notch width must be an integer from 1 to 6/);
+});
+
+test('New Region portal picking and placement keep the author\'s portals (#1732, review 1551)', () => {
+  const { portalRuns, portalCandidates } = newRegionLayout({ type: 'cover', shape: 'rectangle', width: 12, height: 10 });
+  const west = portalRuns.find(run => run.id === 'portal-v-0-8');
+  // The centre of a free run beside a portal picks the run; the portal itself, or a tie, picks the portal.
+  assert.deepEqual(pickAt({ x: 0, y: 7 }, portalRuns, [west], 1.25), { run: portalRuns.find(run => run.id === 'portal-v-0-6') });
+  assert.deepEqual(pickAt({ x: 0, y: 9 }, portalRuns, [west], 1.25), { portal: 0 });
+  assert.deepEqual(pickAt({ x: 0, y: 8 }, portalRuns, [west], 1.25), { portal: 0 });
+  assert.equal(pickAt({ x: 6, y: 5 }, portalRuns, [west], 1.25), undefined);
+
+  const large = newRegionLayout({ type: 'cover', shape: 'rectangle', width: 24, height: 18 });
+  const intended = large.portalCandidates.slice(0, 20);
+  const small = placePortals(newRegionLayout({ type: 'cover', shape: 'rectangle', width: 8, height: 8 }).portalRuns, intended);
+  assert.ok(small.unplaced.length > 0 && small.placed.length + small.unplaced.length === 20);
+  assert.ok(small.placed.every((a, i) => small.placed.every((b, j) => i === j || !portalsOverlap(a, b))));
+  assert.deepEqual(placePortals(large.portalRuns, intended).placed, intended, 'growing back places every portal where it was');
+  assert.deepEqual(placePortals(portalRuns, portalCandidates.slice(0, 2)).placed, portalCandidates.slice(0, 2));
 });
 
 test('special builders receive their core requests and can build the example brief', () => {

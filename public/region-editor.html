@@ -223,7 +223,7 @@
     <dialog id="new-region-dialog" aria-labelledby="new-region-title">
       <form id="new-region-form">
         <h2 id="new-region-title">New Region</h2>
-        <p>Choose a footprint and portal locations to start editing.</p>
+        <p>Choose a footprint and place its portals to start editing.</p>
         <div class="new-region-layout">
           <div class="new-region-fields">
             <label>Region type<select id="new-region-type"></select></label>
@@ -232,10 +232,15 @@
               <label>Width<input id="new-region-width" type="number" min="8" max="48" step="1" value="24" required></label>
               <label>Height<input id="new-region-height" type="number" min="8" max="48" step="1" value="18" required></label>
             </div>
-            <label>Portal count<input id="new-region-portal-count" type="number" min="0" step="1" value="2" required></label>
-            <div id="new-region-portals" class="new-region-portals"></div>
+            <div id="new-region-parameters" class="new-region-parameters"></div>
           </div>
-          <div class="new-region-preview-wrap"><svg id="new-region-preview" role="img" aria-label="Region footprint and selected portal locations"></svg><span>Highlighted edges are portals</span></div>
+          <div class="new-region-preview-wrap">
+            <svg id="new-region-preview" role="group" aria-label="Region footprint and portals"></svg>
+            <span>Click the outline to add a portal. Drag a portal to move it; click it to remove it. A focused portal moves with the arrow keys and Delete removes it.</span>
+            <p id="new-region-portal-summary" aria-live="polite"></p>
+            <p id="new-region-unplaced" class="new-region-unplaced" role="status"></p>
+            <button id="new-region-add-portal" type="button">Add portal</button>
+          </div>
         </div>
         <p id="new-region-error" class="new-region-error" role="alert"></p>
         <div class="new-region-actions"><button id="new-region-cancel" type="button">Cancel</button><button id="new-region-create" type="submit">Create</button></div>
