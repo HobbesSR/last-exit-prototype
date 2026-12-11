@@ -24,9 +24,20 @@ test('each rule flags the objects that break it, and contact is not overlap', ()
   assert.match(issues.get('a')[0].text, /a overlaps b\./);
   assert.deepEqual(rules(issues, 'touching'), [], 'sharing an edge with a is not overlapping it');
   assert.deepEqual(rules(issues, 'outside'), ['outside'], 'it meets b only along an edge');
-  assert.match(issues.get('outside')[0].text, /outside the brief's cells \(1 cell\)/);
+  assert.match(issues.get('outside')[0].text, /outside the brief's cells/);
   assert.deepEqual(rules(issues, 'given'), ['relinquished']);
-  assert.match(issues.get('given')[0].text, /the handoff keeps those cells with the fill/);
+  assert.match(issues.get('given')[0].text, /covers 1 cell this fill relinquishes\. Region checks says whether the handoff keeps them/);
+});
+
+test('a shape reaching far past the brief costs no more than the brief', () => {
+  const far = { id: 'far', name: 'far', shapes: [rect(-1e7, -1e7, 2e7, 2e7)] };
+  const started = performance.now();
+  assert.deepEqual(rules(placementIssues([far], context), 'far'), ['outside', 'relinquished']);
+  assert.ok(performance.now() - started < 50, 'the outside test is bounded by the brief, not the shape');
+  // Inside the brief's extent, a cell the brief lacks still counts as outside.
+  const notched = { ...context, cells: context.cells.filter(cell => !(cell.x === 1 && cell.y === 1)) };
+  assert.deepEqual(rules(placementIssues([box('in', 12, 12, 5, 5)], notched), 'in'), ['outside']);
+  assert.deepEqual(rules(placementIssues([box('in', 2, 2, 5, 5)], notched), 'in'), []);
 });
 
 test('a prevented rule refuses only what an edit placed or moved', () => {
@@ -40,6 +51,16 @@ test('a prevented rule refuses only what an edit placed or moved', () => {
   const overlapping = [box('a', 0, 0), box('b', 5, 0), box('c', 20, 10)];
   const strict = { overlap: true, outside: true, relinquished: true };
   assert.equal(placementRefusal(overlapping, overlapping.slice(0, 2), context, strict), null);
+  // Two identical objects in a row moved one cell east together: the one landing on the relinquished
+  // cell is checked though its new geometry matches the other's old geometry (review 1572).
+  const row = [box('west', 10, 0), box('east', 20, 0)];
+  const shifted = [box('west', 20, 0), box('east', 30, 0)];
+  assert.equal(placementRefusal(row, shifted, context, { ...DEFAULT_PREVENTED, relinquished: true })?.id, 'east');
+  assert.equal(placementRefusal([box('a', 0, 0), box('b', 10, 0)], [box('a', 10, 0), box('b', 20, 0)], context, { ...DEFAULT_PREVENTED, overlap: true }), null,
+    'moving onto where another object was is fine once it has moved on');
+  const relinquishedOnly = { ...context, relinquished: [{ x: 2, y: 0 }] };
+  assert.equal(placementRefusal(row, shifted, relinquishedOnly, { ...DEFAULT_PREVENTED, relinquished: true })?.id, 'west',
+    'the object moved onto the relinquished cell is refused even though the other object had that geometry');
   assert.equal(placementRefusal(overlapping, overlapping, context, strict), null);
   assert.equal(placementRefusal([], [box('new', 30, 10, 5, 5)], context, strict).rule, 'relinquished');
   assert.equal(placementRefusal([box('a', 0, 0)], [box('a', 0, 0), box('copy', 0, 0)], context, strict).id, 'copy',

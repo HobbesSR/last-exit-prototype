@@ -1032,6 +1032,16 @@ try {
   await page.waitForFunction(() => window.microLabDebug().authored?.fill.loot?.length === 3);
   assert.deepEqual((await debug()).drawn.placementFlags, flagsBefore, 'the flags show again after a reload');
   assert.equal(await page.locator('#author-prevent-overlap').isChecked(), true, 'the preference survives a reload');
+  // A deletion renumbers later loot, and the loot on the relinquished cell takes the deleted one's id; it is not a move.
+  await page.locator('#author-prevent-relinquished').check();
+  await pickTool('select');
+  await clickWorld(...lotCenter(clear));
+  await page.locator('#preview').press('Delete');
+  assert.equal((await lootSites()).length, 2, 'a deletion is never refused by a placement rule');
+  // Undo leaves the document as saved, so the next import asks nothing.
+  await page.locator('#preview').press('Control+z');
+  assert.equal((await lootSites()).length, 3);
+  await page.locator('#author-prevent-relinquished').uncheck();
   await page.locator('#author-prevent-overlap').uncheck();
 
   // Explicit imported margins must release removed portal clearance and keep independent clearance.

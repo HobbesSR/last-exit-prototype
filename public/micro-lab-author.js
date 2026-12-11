@@ -362,14 +362,15 @@ export function createAuthorController(host) {
     if (errors.length) throw new Error(errors.join(' '));
   }
 
-  function edit(mutate, message) {
+  /** `placing: false` keeps an edit that places nothing, such as a deletion, out of the placement rules. */
+  function edit(mutate, message, { placing = true } = {}) {
     if (dragAction) return false;
     const before = snapshot();
     let compiled, state;
     try {
       mutate();
       assertSaveable();
-      assertPlacement(before);
+      if (placing) assertPlacement(before);
       compiled = compileAuthoredReference(reference, fill().name);
       state = host.prepareCompiled(compiled);
     } catch (error) {
@@ -423,12 +424,13 @@ export function createAuthorController(host) {
 
   /**
    * A fill's objects as the placement rules read them: convex world shapes, so a concave polygon is
-   * its pieces. `outline` is what a flag draws: the polygon as authored, the rest as their shapes.
+   * its pieces. `outline` is what a flag draws: the polygon as authored, the rest as their shapes, each
+   * a copy of the committed geometry, so a vertex drag or a refused edit never moves a flag (review 1572).
    */
   function placementObjects(f = fill()) {
     return entries(f).map(entry => {
       const polygon = entry.kind === 'polygon', shapes = polygon ? convexPieces([entry.item.points]) : selectionShapes(entry);
-      return { id: entry.id, name: entryName(entry), shapes, outline: polygon ? [{ kind: 'polygon', x: 0, y: 0, points: entry.item.points }] : shapes };
+      return { id: entry.id, name: entryName(entry), shapes, outline: polygon ? [{ kind: 'polygon', x: 0, y: 0, points: entry.item.points.map(p => ({ ...p })) }] : shapes };
     });
   }
 
@@ -1189,7 +1191,8 @@ export function createAuthorController(host) {
         .filter(group => group.length >= 2));
       dropEmptyRuns();
       selectedIds = [];
-    }, selected.length === 1 ? `Removed ${selected[0].title}.` : `Removed ${selected.length} objects.`);
+    // A deletion renumbers later loot and core sites, so it must not read as moving them.
+    }, selected.length === 1 ? `Removed ${selected[0].title}.` : `Removed ${selected.length} objects.`, { placing: false });
   }
 
   function groupSelected() {
