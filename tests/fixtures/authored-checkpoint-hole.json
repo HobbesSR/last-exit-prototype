@@ -1,5 +1,5 @@
 {
-  "version": "authored-region-1",
+  "version": "authored-region-2",
   "brief": {
     "id": "checkpoint-hole-ref",
     "seed": 4218,
@@ -3397,159 +3397,244 @@
         "y": 0,
         "length": 2
       }
+    ],
+    "hints": [
+      {
+        "axis": "h",
+        "x": 0,
+        "y": 0,
+        "length": 10,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 12,
+        "y": 0,
+        "length": 12,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 10,
+        "y": 3,
+        "length": 4,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 10,
+        "y": 6,
+        "length": 4,
+        "strength": "weak"
+      },
+      {
+        "axis": "h",
+        "x": 0,
+        "y": 18,
+        "length": 24,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 0,
+        "y": 0,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 24,
+        "y": 0,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 10,
+        "y": 3,
+        "length": 3,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 14,
+        "y": 3,
+        "length": 3,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 0,
+        "y": 10,
+        "length": 8,
+        "strength": "weak"
+      },
+      {
+        "axis": "v",
+        "x": 24,
+        "y": 10,
+        "length": 8,
+        "strength": "weak"
+      }
     ]
   },
   "bodyProfile": "cell",
   "notes": "Checkpoint on a 24x18 holed region with 3 portals (west, east, and contestant-north above the hole). Intent (54.2, #1670): use the interior hole as part of the barrier line so the north portal is cleanly grouped onto the west side. Seal the 3-cell upper corridor above the hole with a solid ruin wall anchored to the hole NE corner, then run a see-through window fence from the hole SE corner to the south boundary with one 3-cell controlled gate. Place the 4x4 guard post in the east yard with its north window watching the gate lane and its door on the south flank. Screen both approaches with cover and an angled gate deflector without reopening a bypass around the hole.",
-  "placeables": [
+  "fills": [
     {
-      "id": "upper-seal",
-      "placeableId": "wall-run",
-      "params": {
-        "length": 3,
-        "turned": true,
-        "side": "end",
-        "thickness": 0.5,
-        "inset": 0,
-        "kind": "ruin-wall"
-      },
-      "cell": {
-        "x": 13,
-        "y": 0
-      },
-      "note": "Seals the 3-cell corridor above the hole (x=13.5..14, y=0..3) flush to the hole NE corner so contestant-north feeds into the west yard rather than bypassing the main gate."
-    },
-    {
-      "id": "guard-post",
-      "placeableId": "house",
-      "params": {
-        "w": 4,
-        "h": 4,
-        "door": "S",
-        "spaces": 1,
-        "seed": 0
-      },
-      "cell": {
-        "x": 16,
-        "y": 12
-      },
-      "note": "Roofed 4x4 guard post in the east yard keeping a 2-cell patrol gap from the crossing fence; its north window overlooks the gate lane and its south door opens onto the quiet south yard."
-    },
-    {
-      "id": "north-flank-cover",
-      "placeableId": "cover-piece",
-      "params": {
-        "piece": "barrier",
-        "turned": false,
-        "length": 0.9,
-        "offset": 0.5
-      },
-      "cell": {
-        "x": 6,
-        "y": 4
-      },
-      "note": "Breaks long sightlines for players coming down from contestant-north around the west side of the hole."
-    },
-    {
-      "id": "west-yard-crate",
-      "placeableId": "cover-piece",
-      "params": {
-        "piece": "crate",
-        "turned": false,
-        "length": 0.85,
-        "offset": 0.5
-      },
-      "cell": {
-        "x": 5,
-        "y": 12
-      },
-      "note": "West-approach cover off the main hunter-west lane, giving a second sight-break option before reaching the gate funnel."
-    },
-    {
-      "id": "east-yard-container",
-      "placeableId": "cover-piece",
-      "params": {
-        "piece": "container",
-        "turned": false,
-        "length": 1,
-        "offset": 0.5
-      },
-      "cell": {
-        "x": 20,
-        "y": 6
-      },
-      "note": "East-side container placed clear of hunter-east and the guard post lane for return-fire cover."
-    }
-  ],
-  "polygons": [
-    {
-      "id": "fence-upper",
-      "kind": "window",
-      "points": [
+      "name": "Fill 1",
+      "note": "",
+      "placeables": [
         {
-          "x": 540,
-          "y": 240
+          "id": "upper-seal",
+          "placeableId": "wall-run",
+          "params": {
+            "length": 3,
+            "turned": true,
+            "side": "end",
+            "thickness": 0.5,
+            "inset": 0,
+            "kind": "ruin-wall"
+          },
+          "cell": {
+            "x": 13,
+            "y": 0
+          },
+          "note": "Seals the 3-cell corridor above the hole (x=13.5..14, y=0..3) flush to the hole NE corner so contestant-north feeds into the west yard rather than bypassing the main gate."
         },
         {
-          "x": 560,
-          "y": 240
+          "id": "guard-post",
+          "placeableId": "house",
+          "params": {
+            "w": 4,
+            "h": 4,
+            "door": "S",
+            "spaces": 1,
+            "seed": 0
+          },
+          "cell": {
+            "x": 16,
+            "y": 12
+          },
+          "note": "Roofed 4x4 guard post in the east yard keeping a 2-cell patrol gap from the crossing fence; its north window overlooks the gate lane and its south door opens onto the quiet south yard."
         },
         {
-          "x": 560,
-          "y": 400
+          "id": "north-flank-cover",
+          "placeableId": "cover-piece",
+          "params": {
+            "piece": "barrier",
+            "turned": false,
+            "length": 0.9,
+            "offset": 0.5
+          },
+          "cell": {
+            "x": 6,
+            "y": 4
+          },
+          "note": "Breaks long sightlines for players coming down from contestant-north around the west side of the hole."
         },
         {
-          "x": 540,
-          "y": 400
+          "id": "west-yard-crate",
+          "placeableId": "cover-piece",
+          "params": {
+            "piece": "crate",
+            "turned": false,
+            "length": 0.85,
+            "offset": 0.5
+          },
+          "cell": {
+            "x": 5,
+            "y": 12
+          },
+          "note": "West-approach cover off the main hunter-west lane, giving a second sight-break option before reaching the gate funnel."
+        },
+        {
+          "id": "east-yard-container",
+          "placeableId": "cover-piece",
+          "params": {
+            "piece": "container",
+            "turned": false,
+            "length": 1,
+            "offset": 0.5
+          },
+          "cell": {
+            "x": 20,
+            "y": 6
+          },
+          "note": "East-side container placed clear of hunter-east and the guard post lane for return-fire cover."
         }
       ],
-      "note": "Upper wing of the main crossing fence below the hole (x=13.5..14, y=6..10), anchored to the hole SE corner; window kind keeps sight open across the fence."
-    },
-    {
-      "id": "fence-lower",
-      "kind": "window",
-      "points": [
+      "polygons": [
         {
-          "x": 540,
-          "y": 520
+          "id": "fence-upper",
+          "kind": "window",
+          "points": [
+            {
+              "x": 540,
+              "y": 240
+            },
+            {
+              "x": 560,
+              "y": 240
+            },
+            {
+              "x": 560,
+              "y": 400
+            },
+            {
+              "x": 540,
+              "y": 400
+            }
+          ],
+          "note": "Upper wing of the main crossing fence below the hole (x=13.5..14, y=6..10), anchored to the hole SE corner; window kind keeps sight open across the fence."
         },
         {
-          "x": 560,
-          "y": 520
+          "id": "fence-lower",
+          "kind": "window",
+          "points": [
+            {
+              "x": 540,
+              "y": 520
+            },
+            {
+              "x": 560,
+              "y": 520
+            },
+            {
+              "x": 560,
+              "y": 720
+            },
+            {
+              "x": 540,
+              "y": 720
+            }
+          ],
+          "note": "Lower wing of the main crossing fence (x=13.5..14, y=13..18), anchored to the south boundary and leaving a single 3-cell controlled gate (y=10..13)."
         },
         {
-          "x": 560,
-          "y": 720
-        },
-        {
-          "x": 540,
-          "y": 720
+          "id": "gate-deflector",
+          "kind": "ruin-wall",
+          "points": [
+            {
+              "x": 392,
+              "y": 424
+            },
+            {
+              "x": 432,
+              "y": 416
+            },
+            {
+              "x": 440,
+              "y": 484
+            },
+            {
+              "x": 400,
+              "y": 492
+            }
+          ],
+          "note": "Angled gate deflector west of the gate (x~9.8..11, y~10.4..12.3); forces approaching players to stagger around it while keeping >= 2.5 cells clearance to the gate and hole."
         }
-      ],
-      "note": "Lower wing of the main crossing fence (x=13.5..14, y=13..18), anchored to the south boundary and leaving a single 3-cell controlled gate (y=10..13)."
-    },
-    {
-      "id": "gate-deflector",
-      "kind": "ruin-wall",
-      "points": [
-        {
-          "x": 392,
-          "y": 424
-        },
-        {
-          "x": 432,
-          "y": 416
-        },
-        {
-          "x": 440,
-          "y": 484
-        },
-        {
-          "x": 400,
-          "y": 492
-        }
-      ],
-      "note": "Angled gate deflector west of the gate (x~9.8..11, y~10.4..12.3); forces approaching players to stagger around it while keeping >= 2.5 cells clearance to the gate and hole."
+      ]
     }
   ]
 }

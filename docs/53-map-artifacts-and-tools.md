@@ -47,7 +47,7 @@ Tile rasterisation cache identity is governed separately by client-only
 **The authoring contract (#1697, 2026-12-08) changes no version.**
 - **Additive fields.** It adds named pieces and outline records (`ElementAppearance.outlines` and
   `map.appearance.outlines`), `wear` and `theme` names on obstacles, and optional `runs`, `pieces`
-  and `appearance` in `authored-region-1`. The chain wire saves region elements whole, so the new
+  and `appearance` in `authored-region-1` (now `authored-region-2`, below). The chain wire saves region elements whole, so the new
   template appearance round-trips without `CHAIN_WIRE_VERSION` moving. Older game clients ignore
   `map.appearance.outlines`, so `WIRE_VERSION` stays as it is.
 - **Recordings.** Recordings store the map as sent and need no schema change ([26](26-recording-contract.md)).
@@ -55,6 +55,14 @@ Tile rasterisation cache identity is governed separately by client-only
   frozen fixture do not move.
 - **Colour fields.** These narrow from `string | number` to names in TypeScript. No generated data
   held a number, and the client still draws a legacy number it reads (29.4 "Appearance names").
+
+**Authored references move to `authored-region-2` (#1733).** The editable reference now holds one
+brief and several named fills, each fill with its own placed content and relinquished cells; polygon
+pieces are gone ([20.5](20.5-tools-and-next-boundaries.md#authored-region-2)). It is a tool format,
+read only by the Region Editor, the Explorer and tests, and pre-alpha: the three committed fixtures
+were migrated and version 1 is no longer read ([26](26-recording-contract.md#versioning-and-compatibility)).
+A compiled fill is the same `region-2` result as before, so no wire, chain or builder version moves.
+The depot fixture's shed drew a `doorway` piece it no longer has; collision is unchanged.
 
 **Chain-link fences (#1715).** The authored depot lot uses the new `chain-link` obstacle kind.
 Live wire version 31 carries it in the JSON map payload. Chain snapshots already store element parts
@@ -64,7 +72,7 @@ whole. Procedural builders emit the same content, so the chain versions and swee
 - **Live wire.** `OutlineAppearance.runKind` in `map.appearance.outlines` is optional presentation metadata.
   A client that ignores the field, or reads an outline without it, draws the fence skin for the outline's
   theme. `WIRE_VERSION` stays 30.
-- **Authored runs and chain wire.** Runs in `authored-region-1` can also specify `runKind`. The validator
+- **Authored runs and chain wire.** Authored runs can also specify `runKind`. The validator
   rejects `trim` for collision-backed runs. The chain wire saves region elements whole, so the field
   round-trips with `CHAIN_WIRE_VERSION` still at 8.
 - **Recordings.** Recordings store the map as sent. The recording schema stays the same

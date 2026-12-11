@@ -2,9 +2,13 @@ import { briefErrors } from './region-types.ts';
 import { PLACEABLES, buildPlaceable } from './placeables/index.ts';
 import { placeableErrors, placedElements } from './placeables/placeable.ts';
 import { builtRegion } from './result.ts';
-import { appearanceChoice, authoredRunErrors, compileRun, obstacleAppearance, outlineLength, pieceErrors, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
+import { appearanceChoice, authoredRunErrors, compileRun, obstacleAppearance, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
 import { appearanceNameIssues } from '../../shared/appearance-names.ts';
-import { validShape } from './geometry.ts';
+import { elementShapes, validShape } from './geometry.ts';
+import { cellComponents } from './components.ts';
+import { patchFootprintKey, prepareDelegation, type BriefCrossing } from './delegation.ts';
+import { perimeterHints } from './hints.ts';
+import { validatePortalReach } from './portals.ts';
 import { bounds } from '../../shared/shape.ts';
 import { convexPieces } from '../../shared/shape-construction.ts';
 import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS, type SiteKind } from '../kernel/contract.ts';
@@ -13,11 +17,12 @@ import type { BuildingAllocation, BuildingDesign } from './building/design.ts';
 import type { BuildingRealization } from './building/realize.ts';
 import type { BuildingTrace } from './building/trace.ts';
 import type { BuiltRegion, Cell, CoreElementSite, LootSite, RegionBrief, RegionElement } from './types.ts';
-import type { ObstacleKind, PieceRef, Vec2 } from '../../shared/types.ts';
+import type { ObstacleKind, Vec2 } from '../../shared/types.ts';
+import type { Shape } from '../../shared/shape.ts';
 
 export type { AuthoredAppearanceChoice, AuthoredRun, AuthoredRunGap } from './authored-run.ts';
 
-export const AUTHORED_REFERENCE_VERSION = 'authored-region-1' as const;
+export const AUTHORED_REFERENCE_VERSION = 'authored-region-2' as const;
 
 export const AUTHORED_SITE_KINDS: readonly SiteKind[] = Object.freeze([...CORE_ELEMENT_KINDS, 'starter-tool']);
 
@@ -47,8 +52,6 @@ export interface AuthoredPolygon {
   id: string;
   points: Vec2[];
   kind: ObstacleKind;
-  /** Named pieces in world units along the outline from `points[0]`, kept whole through convex decomposition. */
-  pieces?: PieceRef[];
   appearance?: AuthoredAppearanceChoice;
   note?: string;
 }
@@ -60,12 +63,14 @@ export interface AuthoredElement {
   note?: string;
 }
 
-/** Editable region reference document that compiles to `region-2` without discarding authoring structure. */
-export interface AuthoredRegionReference {
-  version: typeof AUTHORED_REFERENCE_VERSION;
-  brief: RegionBrief;
-  bodyProfile?: 'live' | 'cell';
-  notes: string;
+/**
+ * One example of what a builder might place inside the reference's brief (#1733). Item ids and
+ * groups are scoped to their fill, so two fills may reuse an id.
+ */
+export interface AuthoredFill {
+  /** Unique within the reference; the editor's fill picker shows it. */
+  name: string;
+  note: string;
   placeables: AuthoredPlaceable[];
   polygons: AuthoredPolygon[];
   /** Wall and fence runs on the grid (`authored-run.ts`). Optional: older documents have none. */
@@ -75,45 +80,200 @@ export interface AuthoredRegionReference {
   coreElements?: CoreElementSite[];
   groups?: (string | number)[][];
   /**
-   * Written by the Region Editor when the document was saved while its portal promise failed:
-   * the reach check's messages at save. A record, not an input; absent when the promise held.
+   * Cells of the brief this fill gives up to other builders (#1733, 20.7). A fill may give up
+   * different cells from another fill of the same brief. Stored here; the placement rule that
+   * reads them is #1734's.
+   */
+  relinquished?: Cell[];
+  /**
+   * Written by the Region Editor when the document was saved while this fill broke the portal
+   * promise: the reach check's messages at save. A record, not an input; absent when it held.
    */
   portalPromiseBroken?: string[];
 }
 
+/**
+ * Editable region reference document (`authored-region-2`, #1733): one brief, which is what a
+ * builder receives, and one or more named fills, each an example of what it places inside.
+ * Each fill compiles to `region-2` without discarding authoring structure.
+ */
+export interface AuthoredRegionReference {
+  version: typeof AUTHORED_REFERENCE_VERSION;
+  brief: RegionBrief;
+  bodyProfile?: 'live' | 'cell';
+  /** Notes on the region as a whole; each fill carries its own note. */
+  notes: string;
+  fills: AuthoredFill[];
+}
+
+/**
+ * What a fill's relinquished cells became when prepared as a runtime handoff (#1733, 20.10.1): the
+ * patches given up, each with the brief a receiving builder would get, and the crossings that pair
+ * the retained brief with them. A patch the preparation refused stays with the fill, with its reason.
+ */
+export interface AuthoredHandoff {
+  children: { key: string; cells: Cell[] }[];
+  crossings: BriefCrossing[];
+  rejected: { cells: Cell[]; reason: string }[];
+}
+
 /** Compiled output of an authored region reference. */
 export interface CompiledAuthoredReference {
+  /** Its `brief` is the brief the fill retains: the reference's brief less any cells handed off. */
   result: BuiltRegion & Pick<AuthoredRegionReference, 'bodyProfile'>;
   warnings: string[];
   traces: BuildingTrace[];
+  /** Present when the fill relinquishes cells. */
+  handoff?: AuthoredHandoff;
 }
 
-/** Create an empty editable reference seeded from a region brief. */
-export function createAuthoredReference(brief: RegionBrief, notes = '', bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
+/** The region type a relinquished patch is offered to. No builder runs on it in the editor. */
+export const RELINQUISHED_TYPE = 'relinquished';
+
+/** A fill's placed content, as its handoff preparation reads it. */
+export interface FillContent {
+  /** Every obstacle and gate shape: nothing placed may sit in a handed-off patch or its crossing. */
+  blockers: Shape[];
+  /** The shapes a hunter cannot pass, for the retained routes: gates follow the portal check's door policy. */
+  walls: Shape[];
+  /** Loot and core sites, which stay with the retained owner. */
+  sites: (LootSite | CoreElementSite)[];
+}
+
+/**
+ * Prepare a fill's relinquished cells as the runtime prepares a builder's handoff
+ * (`prepareDelegation`, 20.10.1), with the fill's placed geometry as the parent's declared
+ * blockers. Each connected group of cells is one offer, tried in turn on top of the ones
+ * already accepted. The retained brief comes back with the smaller owned area, a crossing
+ * portal to each accepted patch, the hints along the seam and the crossing's clear margin.
+ * An offer is refused, and its cells stay with the fill, when geometry blocks every crossing
+ * or sits in the patch, when a loot or core site sits on its cells, or when the retained
+ * brief's portals would no longer reach each other through the fill's walls (20.10.1,
+ * transaction invariants). A portal that already failed before the handoff doesn't refuse it.
+ */
+export function prepareFillHandoff(brief: RegionBrief, relinquished: readonly Cell[], content: FillContent): { retained: RegionBrief; handoff: AuthoredHandoff } {
+  // In the preparation's own key order, so each offer is tried after every one already accepted.
+  const offers = cellComponents(relinquished.map(c => ({ x: c.x, y: c.y })))
+    .map(cells => ({ key: patchFootprintKey(cells), type: RELINQUISHED_TYPE, cells }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+  const size = brief.cellSize, rejected: AuthoredHandoff['rejected'] = [];
+  const delegate = (key: string) => `${brief.id}/delegate/${encodeURIComponent(key)}`;
+  const named = (text: string, key: string) => text.split(delegate(key)).join('the relinquished cells');
+  const portalName = (id: string) => id.startsWith(`${brief.id}/interface/`) ? 'the new crossing' : `portal ${id}`;
+  const reach = (candidate: RegionBrief) => validatePortalReach({ ...candidate, blockers: content.walls });
+  const failedBefore = new Set(reach(brief).failures.map(failure => failure.portal));
+  const siteOn = (cells: readonly Cell[]) => content.sites.find(site => {
+    const footprint = 'table' in site && site.kind ? CONTAINER_FOOTPRINTS[site.kind] : { hx: 0, hy: 0 };
+    return cells.some(c => site.x + footprint.hx >= c.x * size && site.x - footprint.hx < (c.x + 1) * size
+      && site.y + footprint.hy >= c.y * size && site.y - footprint.hy < (c.y + 1) * size);
+  });
+  const accepted: typeof offers = [];
+  let prepared: ReturnType<typeof prepareDelegation> | null = null;
+  for (const offer of offers) {
+    const site = siteOn(offer.cells);
+    if (site) {
+      const what = 'table' in site ? `Loot site${site.id ? ` ${site.id}` : ''}` : `Core site ${site.kind}`;
+      rejected.push({ cells: offer.cells, reason: `${what} at ${site.x},${site.y} sits on the relinquished cells.` });
+      continue;
+    }
+    let next: ReturnType<typeof prepareDelegation>;
+    try {
+      next = prepareDelegation(brief, [...accepted, offer], { receiving: () => null, blockers: content.blockers });
+    } catch (error) {
+      // Geometry that already breaks the brief's own clear margins refuses every handoff.
+      rejected.push({ cells: offer.cells, reason: named((error as Error).message, offer.key) });
+      continue;
+    }
+    const refusal = next.rejected.find(entry => entry.key === offer.key);
+    if (refusal) { rejected.push({ cells: offer.cells, reason: named(refusal.reason, offer.key) }); continue; }
+    // Acceptance is monotonic: a group that would displace one already accepted is refused instead.
+    const displaced = next.rejected.find(entry => accepted.some(earlier => earlier.key === entry.key));
+    if (displaced) {
+      rejected.push({ cells: offer.cells, reason: `Handing them off too would refuse cells already handed off: ${named(displaced.reason, displaced.key)}` });
+      continue;
+    }
+    // Preparation proves the crossing is clear; the retained routes through the fill's walls are checked here.
+    const check = reach(next.retained), broken = check.failures.filter(failure => !failedBefore.has(failure.portal));
+    if (broken.length || (check.errors.length && !check.failures.length)) {
+      const failure = broken[0];
+      rejected.push({ cells: offer.cells, reason: failure
+        ? `Handing them off would leave ${portalName(failure.portal)} ${failure.reason === 'divided' ? 'divided' : 'unreachable'} in the retained brief.`
+        : `The retained brief could not be checked: ${check.errors[0]}` });
+      continue;
+    }
+    accepted.push(offer);
+    prepared = next;
+  }
   return {
-    version: AUTHORED_REFERENCE_VERSION,
-    brief: structuredClone(brief),
-    ...(bodyProfile ? { bodyProfile } : {}),
-    notes,
-    placeables: [],
-    polygons: [],
+    // The new seam is classified like the rest of the authored perimeter: unstated segments are weak hints.
+    retained: prepared ? coveredBrief(prepared.retained) : structuredClone(brief),
+    handoff: {
+      children: prepared ? prepared.children.map(child => ({ key: child.key, cells: child.brief.cells })) : [],
+      crossings: prepared ? prepared.crossings : [],
+      rejected,
+    },
   };
 }
 
-/** Import a built region without rebuilding or flattening its generated templates. */
-export function importBuiltRegion(result: CompiledAuthoredReference['result'], bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
+/** The name a new reference gives its only fill. */
+export const FIRST_FILL_NAME = 'Fill 1';
+
+/** An empty fill. */
+export function createAuthoredFill(name = FIRST_FILL_NAME, note = ''): AuthoredFill {
+  return { name, note, placeables: [], polygons: [] };
+}
+
+/**
+ * A copy of the brief whose perimeter is all portals and hints (#1752): a segment it leaves
+ * unstated becomes a weak hint, as an unstated seam does at runtime.
+ */
+export function coveredBrief(brief: RegionBrief): RegionBrief {
+  const copy = structuredClone(brief), hints = perimeterHints(copy);
+  if (hints.length) copy.hints = hints; else delete copy.hints;
+  return copy;
+}
+
+/** How many of the brief's perimeter segments are neither a portal nor a hint. */
+function unclassifiedSegments(brief: RegionBrief): number {
+  const segments = (run: { axis: 'h' | 'v'; x: number; y: number; length: number }) =>
+    Array.from({ length: run.length }, (_, i) => run.axis === 'h' ? `h:${run.x + i},${run.y}` : `v:${run.x},${run.y + i}`);
+  const stated = new Set((brief.hints ?? []).flatMap(segments));
+  return perimeterHints(brief).flatMap(segments).filter(segment => !stated.has(segment)).length;
+}
+
+/** Create an editable reference seeded from a region brief, with one empty fill. Its perimeter is covered. */
+export function createAuthoredReference(brief: RegionBrief, notes = '', bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
   return {
-    ...createAuthoredReference(result.brief, '', bodyProfile ?? result.bodyProfile),
+    version: AUTHORED_REFERENCE_VERSION,
+    brief: coveredBrief(brief),
+    ...(bodyProfile ? { bodyProfile } : {}),
+    notes,
+    fills: [createAuthoredFill()],
+  };
+}
+
+/** Import a built region as one fill, without rebuilding or flattening its generated templates. */
+export function importBuiltRegion(result: CompiledAuthoredReference['result'], bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
+  const doc = createAuthoredReference(result.brief, '', bodyProfile ?? result.bodyProfile);
+  Object.assign(doc.fills[0]!, {
     elements: result.elements.map((element, index) => ({
       id: `element-${index + 1}`,
       element: structuredClone(element),
     })),
     loot: structuredClone(result.loot),
     coreElements: structuredClone(result.coreElements),
-  };
+  });
+  return doc;
 }
 
-/** Type guard for candidate `authored-region-1` JSON payloads. */
+/** The fill with this name, or the first fill when no name is given. Throws when there is none. */
+export function authoredFill(doc: AuthoredRegionReference, name?: string): AuthoredFill {
+  const fill = name === undefined ? doc.fills[0] : doc.fills.find(candidate => candidate.name === name);
+  if (!fill) throw new Error(name === undefined ? 'The reference has no fill.' : `The reference has no fill named ${name}.`);
+  return fill;
+}
+
+/** Type guard for candidate `authored-region-2` JSON payloads. */
 export function isAuthoredReference(data: unknown): data is AuthoredRegionReference {
   return Boolean(data && typeof data === 'object' && !Array.isArray(data)
     && (data as { version?: unknown }).version === AUTHORED_REFERENCE_VERSION);
@@ -129,7 +289,7 @@ function isFinitePoint(point: unknown): point is Vec2 {
     && Number.isFinite((point as Vec2).x) && Number.isFinite((point as Vec2).y));
 }
 
-/** Validate an unknown value against the `authored-region-1` contract. */
+/** Validate an unknown value against the `authored-region-2` contract. */
 export function authoredReferenceErrors(doc: unknown): string[] {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return ['Authored reference must be an object.'];
   const record = doc as Record<string, unknown>;
@@ -138,14 +298,57 @@ export function authoredReferenceErrors(doc: unknown): string[] {
   if (record.version !== AUTHORED_REFERENCE_VERSION) {
     errors.push(`Expected version ${AUTHORED_REFERENCE_VERSION}.`);
   }
-  errors.push(...briefErrors(record.brief as RegionBrief));
+  const brief = record.brief as RegionBrief;
+  const bErrors = briefErrors(brief);
+  errors.push(...bErrors);
+  if (!bErrors.length) {
+    const unclassified = unclassifiedSegments(brief);
+    if (unclassified) errors.push(`The brief leaves ${unclassified} perimeter segments neither portal nor hint; each must be one (#1752).`);
+  }
   if (record.bodyProfile !== undefined && record.bodyProfile !== 'live' && record.bodyProfile !== 'cell') {
     errors.push('Authored reference bodyProfile must be "live" or "cell".');
   }
   if (typeof record.notes !== 'string') errors.push('Authored reference notes must be a string.');
+  if (!Array.isArray(record.fills) || !record.fills.length) {
+    errors.push('Authored reference fills must be a non-empty array.');
+    return errors;
+  }
+  const owned = bErrors.length ? null : new Set(brief.cells.map(c => `${c.x},${c.y}`));
+  const names = new Set<string>();
+  record.fills.forEach((entry, index) => {
+    const name = entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>).name : undefined;
+    const label = typeof name === 'string' && name.trim() ? `Fill ${name}` : `Fill[${index}]`;
+    if (typeof name !== 'string' || !name.trim()) errors.push(`${label} name must be a non-empty string.`);
+    else if (names.has(name)) errors.push(`Duplicate fill name ${name}.`);
+    else names.add(name);
+    errors.push(...fillErrors(entry, owned).map(error => `${label}: ${error}`));
+  });
+  return errors;
+}
+
+/** Why one fill is malformed. `owned` holds the brief's cells, or null when the brief is invalid. */
+function fillErrors(entry: unknown, owned: ReadonlySet<string> | null): string[] {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return ['A fill must be an object.'];
+  const record = entry as Record<string, unknown>;
+  const errors: string[] = [];
+  if (typeof record.note !== 'string') errors.push('Fill note must be a string.');
   if (record.portalPromiseBroken !== undefined && (!Array.isArray(record.portalPromiseBroken)
     || !record.portalPromiseBroken.length || record.portalPromiseBroken.some(text => typeof text !== 'string'))) {
-    errors.push('Authored reference portalPromiseBroken must be a non-empty array of strings when present.');
+    errors.push('Fill portalPromiseBroken must be a non-empty array of strings when present.');
+  }
+  if (record.relinquished !== undefined) {
+    if (!Array.isArray(record.relinquished)) {
+      errors.push('Fill relinquished must be a cell list when present.');
+    } else {
+      const seen = new Set<string>();
+      for (const cell of record.relinquished) {
+        if (!isWholeCell(cell)) { errors.push('Relinquished cells need integer x and y.'); continue; }
+        const key = `${cell.x},${cell.y}`;
+        if (seen.has(key)) errors.push(`Relinquished cell ${key} is listed twice.`);
+        else if (owned && !owned.has(key)) errors.push(`Relinquished cell ${key} is outside the brief.`);
+        seen.add(key);
+      }
+    }
   }
 
   const ids = new Set<string>();
@@ -159,7 +362,7 @@ export function authoredReferenceErrors(doc: unknown): string[] {
   };
 
   if (!Array.isArray(record.placeables)) {
-    errors.push('Authored reference placeables must be an array.');
+    errors.push('Fill placeables must be an array.');
   } else {
     record.placeables.forEach((entry, index) => {
       const label = `Placeable[${index}]`;
@@ -182,7 +385,7 @@ export function authoredReferenceErrors(doc: unknown): string[] {
   }
 
   if (!Array.isArray(record.polygons)) {
-    errors.push('Authored reference polygons must be an array.');
+    errors.push('Fill polygons must be an array.');
   } else {
     record.polygons.forEach((entry, index) => {
       const label = `Polygon[${index}]`;
@@ -200,7 +403,6 @@ export function authoredReferenceErrors(doc: unknown): string[] {
       if (poly.note !== undefined && typeof poly.note !== 'string') {
         errors.push(`${label} note must be a string.`);
       }
-      errors.push(...pieceErrors(poly.pieces, label, pointsValid ? outlineLength(poly.points as Vec2[], true) : Infinity));
       if (poly.appearance !== undefined && (!poly.appearance || typeof poly.appearance !== 'object' || Array.isArray(poly.appearance))) {
         errors.push(`${label} appearance must be an object when present.`);
       }
@@ -209,7 +411,7 @@ export function authoredReferenceErrors(doc: unknown): string[] {
 
   if (record.runs !== undefined) {
     if (!Array.isArray(record.runs)) {
-      errors.push('Authored reference runs must be an array when present.');
+      errors.push('Fill runs must be an array when present.');
     } else {
       record.runs.forEach((entry, index) => {
         const label = `Run[${index}]`;
@@ -225,7 +427,7 @@ export function authoredReferenceErrors(doc: unknown): string[] {
 
   if (record.elements !== undefined) {
     if (!Array.isArray(record.elements)) {
-      errors.push('Authored reference elements must be an array when present.');
+      errors.push('Fill elements must be an array when present.');
     } else {
       record.elements.forEach((entry, index) => {
         const label = `Element[${index}]`;
@@ -267,7 +469,7 @@ export function authoredReferenceErrors(doc: unknown): string[] {
 
   if (record.loot !== undefined) {
     if (!Array.isArray(record.loot)) {
-      errors.push('Authored reference loot must be an array when present.');
+      errors.push('Fill loot must be an array when present.');
     } else {
       record.loot.forEach((entry, index) => {
         const label = `Loot[${index}]`;
@@ -288,7 +490,7 @@ export function authoredReferenceErrors(doc: unknown): string[] {
   }
   if (record.coreElements !== undefined) {
     if (!Array.isArray(record.coreElements)) {
-      errors.push('Authored reference coreElements must be an array when present.');
+      errors.push('Fill coreElements must be an array when present.');
     } else {
       record.coreElements.forEach((entry, index) => {
         const label = `CoreElement[${index}]`;
@@ -303,7 +505,7 @@ export function authoredReferenceErrors(doc: unknown): string[] {
 
   if (record.groups !== undefined) {
     if (!Array.isArray(record.groups)) {
-      errors.push('Authored reference groups must be an array when present.');
+      errors.push('Fill groups must be an array when present.');
     } else {
       const members = new Set<string | number>();
       record.groups.forEach((group, index) => {
@@ -333,19 +535,21 @@ export function authoredReferenceErrors(doc: unknown): string[] {
 }
 
 /**
- * Compile an `authored-region-1` reference into a playable `region-2` result, keeping any
- * building traces and non-fatal item warnings separate from the raw authored document.
+ * Compile one fill of an `authored-region-2` reference (the first unless `fillName` names
+ * another) into a playable `region-2` result, keeping any building traces and non-fatal item
+ * warnings separate from the raw authored document.
  */
-export function compileAuthoredReference(doc: AuthoredRegionReference): CompiledAuthoredReference {
+export function compileAuthoredReference(doc: AuthoredRegionReference, fillName?: string): CompiledAuthoredReference {
   const bErrors = briefErrors(doc.brief);
   if (bErrors.length) throw new Error(`Invalid brief: ${bErrors.join(' ')}`);
+  const fill = authoredFill(doc, fillName);
 
   const cellSize = doc.brief.cellSize;
-  const elements: RegionElement[] = structuredClone((doc.elements ?? []).map(item => item.element));
+  const elements: RegionElement[] = structuredClone((fill.elements ?? []).map(item => item.element));
   const warnings: string[] = [];
   const traces: BuildingTrace[] = [];
 
-  for (const item of doc.placeables) {
+  for (const item of fill.placeables) {
     const placed = buildPlaceable(item.placeableId, item.params, cellSize);
     if ('refused' in placed) {
       warnings.push(`${item.id} (${item.placeableId}): ${placed.refused}`);
@@ -365,7 +569,7 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
     }
   }
 
-  for (const poly of doc.polygons) {
+  for (const poly of fill.polygons) {
     const pieces = convexPieces([poly.points]).filter(validShape);
     if (!pieces.length) {
       warnings.push(`${poly.id}: polygon is degenerate and produced no convex pieces.`);
@@ -387,16 +591,15 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
         w: maxX,
         h: maxY,
         parts: pieces.map(shape => ({ part: 'obstacle' as const, shape, kind: poly.kind, ...(appearance ? { appearance } : {}) })),
-        // The outline keeps the authored polygon whole, so its pieces survive convex decomposition.
-        ...(poly.appearance || poly.pieces?.length
-          ? { appearance: { outlines: [{ id: poly.id, closed: true, points: structuredClone(poly.points), ...appearanceChoice(poly.appearance),
-            ...(poly.pieces?.length ? { pieces: structuredClone(poly.pieces) } : {}) }] } }
+        // The outline keeps the authored polygon whole through convex decomposition.
+        ...(poly.appearance
+          ? { appearance: { outlines: [{ id: poly.id, closed: true, points: structuredClone(poly.points), ...appearanceChoice(poly.appearance) }] } }
           : {}),
       },
     });
   }
 
-  for (const run of doc.runs ?? []) elements.push(compileRun(run, cellSize));
+  for (const run of fill.runs ?? []) elements.push(compileRun(run, cellSize));
 
   // Unknown names warn rather than refuse: the renderer draws them plain, and Author mode marks them.
   for (const element of elements) {
@@ -406,15 +609,28 @@ export function compileAuthoredReference(doc: AuthoredRegionReference): Compiled
     });
   }
 
+  // The fill's own relinquished cells decide the brief it keeps; its geometry is the back pressure.
+  let brief = doc.brief, handoff: AuthoredHandoff | undefined;
+  if (fill.relinquished?.length) {
+    ({ retained: brief, handoff } = prepareFillHandoff(doc.brief, fill.relinquished, {
+      blockers: elements.flatMap(element => elementShapes(element, true)),
+      walls: elements.flatMap(element => elementShapes(element)),
+      sites: [...fill.loot ?? [], ...fill.coreElements ?? []],
+    }));
+    for (const { cells, reason } of handoff.rejected) {
+      warnings.push(`Relinquished cells kept (${cells.length} from ${cells[0]!.x},${cells[0]!.y}): ${reason}`);
+    }
+  }
+
   const result: CompiledAuthoredReference['result'] = builtRegion(
-    doc.brief,
+    brief,
     elements,
-    structuredClone(doc.loot ?? []),
-    structuredClone(doc.coreElements ?? []),
-    { authoredPlaceables: doc.placeables.length, authoredPolygons: doc.polygons.length, ...(doc.runs?.length ? { authoredRuns: doc.runs.length } : {}) },
+    structuredClone(fill.loot ?? []),
+    structuredClone(fill.coreElements ?? []),
+    { authoredPlaceables: fill.placeables.length, authoredPolygons: fill.polygons.length, ...(fill.runs?.length ? { authoredRuns: fill.runs.length } : {}) },
   );
   if (doc.bodyProfile !== undefined) result.bodyProfile = doc.bodyProfile;
-  return { result, warnings, traces };
+  return { result, warnings, traces, ...(handoff ? { handoff } : {}) };
 }
 
 function sameParams(a: Record<string, unknown>, b: Record<string, unknown>): boolean {

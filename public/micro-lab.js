@@ -170,7 +170,7 @@ function draw() {
     const state = walking() ? {} : author.standInState();
     if (!state.hidden) drawn.standIns = inWorldDraw(px => drawStandIns(ctx, result.elements, px, { selected: state.selected }));
   }
-  if (!walking()) author.drawOverlay(ctx);
+  if (!walking()) drawn.draftPoints = author.drawOverlay(ctx).draftPoints;
   if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? '#ed7770' : '#8ee1e0'; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
 }
 /** Ring each hunter stand that failed the portal promise, at the hunter's clearance. */
@@ -381,8 +381,10 @@ function saveDocument() {
       $('status').textContent = 'Save cancelled: the portal promise is not met.';
       return;
     }
-    const { portalPromiseBroken: _stale, ...data } = payload.data;
-    downloadJson(payload.filename, broken ? { ...data, portalPromiseBroken: broken } : data, 2);
+    // The record goes on the fill the check ran for; a stale one on any fill is dropped.
+    const fills = payload.data.fills.map(({ portalPromiseBroken: _stale, ...fill }) =>
+      broken && fill.name === payload.fillName ? { ...fill, portalPromiseBroken: broken } : fill);
+    downloadJson(payload.filename, { ...payload.data, fills }, 2);
     author.markSaved(payload.data);
     $('status').textContent = payload.draggingUnsaved
       ? `Downloaded ${payload.filename} without the drag in progress.` : `Downloaded ${payload.filename}.`;

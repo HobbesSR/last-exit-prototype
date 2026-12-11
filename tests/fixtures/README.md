@@ -463,7 +463,7 @@ Run it in any content change that moves macro.
 ## Authored checkpoint references (#1683)
 
 `authored-checkpoint-neck.json` and `authored-checkpoint-hole.json` are two contrasting editable
-`authored-region-1` references for the `checkpoint` region type (`24 × 18`, `cellSize: 40`,
+`authored-region-2` references, each with one fill (`Fill 1`, migrated from version 1 in #1733), for the `checkpoint` region type (`24 × 18`, `cellSize: 40`,
 `bodyProfile: "cell"`), authored for the example-driven builder prototype (#1670, #1683):
 
 - `authored-checkpoint-neck.json` — two-portal `neck` brief (`hunter-west`, `hunter-east`) with
@@ -482,11 +482,12 @@ export/reimport in the Region Editor at `/dev/micro/editor`.
 ## Authored depot fenced lot (#1697)
 
 `authored-depot-fenced-lot.json` is the proof region for the authoring contract (#1697, #1695 E3).
-It is a `depot` brief (`24 × 18`, `cellSize: 40`, `bodyProfile: "cell"`) holding:
+It is a `depot` brief (`24 × 18`, `cellSize: 40`, `bodyProfile: "cell"`) whose one fill holds:
 - a closed `ruin-wall` fence run. It has a `gate` gap on the south side, a `broken` breach on the
   east side, a `broken` stretch of surface damage on the north side and a `post` at its start, with
   `oxidizedMetal`, `weathered` and `depot` appearance names;
-- a `container` polygon shed with a `doorway` piece and `dustyStucco` appearance;
+- a `container` polygon shed with `dustyStucco` appearance (its `doorway` piece went with polygon
+  pieces in #1733's migration to `authored-region-2`; #1737 makes it a building with a door);
 - one `supply` loot site in the yard.
 
 `tests/micro-authored-run.test.js` checks the following:
