@@ -5,7 +5,9 @@ import {
   AUTHORED_REFERENCE_VERSION,
   authoredReferenceErrors,
   compileAuthoredReference,
+  createAuthoredFill,
   createAuthoredReference,
+  FIRST_FILL_NAME,
   isAuthoredReference,
   importBuiltRegion,
   rotatePlaceableParams,
@@ -20,6 +22,9 @@ import { canOccupy } from '../shared/movement.ts';
 import { bounds, outline, polygon, rect, transform } from '../shared/shape.ts';
 import { construct } from '../shared/shape-construction.ts';
 
+/** The document with its first fill patched. */
+const withFill = (doc, patch) => ({ ...doc, fills: [{ ...doc.fills[0], ...patch }, ...doc.fills.slice(1)] });
+
 test('generated regions import as independent editable elements and compile losslessly', () => {
   const result = buildRegion(regionExample({ type: 'checkpoint', shape: 'neck', width: 20, height: 14, seed: 42 }));
   const doc = importBuiltRegion(result, 'cell');
@@ -32,12 +37,12 @@ test('generated regions import as independent editable elements and compile loss
   assert.deepEqual(compiled.coreElements, result.coreElements);
   assert.deepEqual(compiled.brief, result.brief);
   assert.equal(importBuiltRegion(compiled).bodyProfile, 'cell');
-  assert.equal(new Set(doc.elements.map(item => item.id)).size, result.elements.length);
-  if (doc.elements.length) {
-    doc.elements[0].element.x += 10;
-    assert.notEqual(doc.elements[0].element.x, result.elements[0].x);
+  assert.equal(new Set(doc.fills[0].elements.map(item => item.id)).size, result.elements.length);
+  if (doc.fills[0].elements.length) {
+    doc.fills[0].elements[0].element.x += 10;
+    assert.notEqual(doc.fills[0].elements[0].element.x, result.elements[0].x);
     assert.equal(compileAuthoredReference(doc).result.elements[0].x, result.elements[0].x + 10);
-    doc.elements[0].id = '';
+    doc.fills[0].elements[0].id = '';
     assert.ok(authoredReferenceErrors(doc).some(error => error.includes('id must be')));
   }
 });
@@ -45,7 +50,7 @@ test('generated regions import as independent editable elements and compile loss
 test('createAuthoredReference preserves brief, bodyProfile, notes, placeables, and raw polygon vertices across JSON round-trip', () => {
   const brief = regionExample({ type: 'checkpoint', shape: 'neck', width: 20, height: 14, seed: 42 });
   const doc = createAuthoredReference(brief, 'Hold the neck with angled cover.', 'cell');
-  doc.placeables.push({
+  doc.fills[0].placeables.push({
     id: 'cover-1',
     placeableId: 'cover-piece',
     params: { piece: 'barrier', turned: false, length: 0.6, offset: 0.5 },
@@ -60,7 +65,7 @@ test('createAuthoredReference preserves brief, bodyProfile, notes, placeables, a
     { x: 280, y: 240 },
     { x: 240, y: 240 },
   ];
-  doc.polygons.push({
+  doc.fills[0].polygons.push({
     id: 'poly-1',
     kind: 'ruin-wall',
     points: rawPoints,
@@ -73,7 +78,7 @@ test('createAuthoredReference preserves brief, bodyProfile, notes, placeables, a
   assert.equal(roundTripped.bodyProfile, 'cell');
   assert.deepEqual(authoredReferenceErrors(roundTripped), []);
   assert.deepEqual(roundTripped, doc);
-  assert.deepEqual(roundTripped.polygons[0].points, rawPoints);
+  assert.deepEqual(roundTripped.fills[0].polygons[0].points, rawPoints);
 });
 
 test('authoredReferenceErrors rejects malformed documents and invalid item payloads', () => {
@@ -84,65 +89,98 @@ test('authoredReferenceErrors rejects malformed documents and invalid item paylo
   assert.equal(isAuthoredReference({ version: 'region-2' }), false);
   assert.ok(authoredReferenceErrors({ ...valid, version: 'region-2' }).some(e => e.includes(AUTHORED_REFERENCE_VERSION)));
   assert.ok(authoredReferenceErrors({ ...valid, brief: { ...brief, cells: [] } }).length > 0);
-  assert.deepEqual(authoredReferenceErrors({ ...valid, portalPromiseBroken: ['Portal a is unreachable from portal b.'] }), []);
+  assert.deepEqual(authoredReferenceErrors(withFill(valid, { portalPromiseBroken: ['Portal a is unreachable from portal b.'] })), []);
   for (const bad of [[], 'broken', [1]]) {
-    assert.ok(authoredReferenceErrors({ ...valid, portalPromiseBroken: bad }).some(e => e.includes('portalPromiseBroken')), JSON.stringify(bad));
+    assert.ok(authoredReferenceErrors(withFill(valid, { portalPromiseBroken: bad })).some(e => e.includes('portalPromiseBroken')), JSON.stringify(bad));
   }
-  assert.ok(authoredReferenceErrors({
-    ...valid,
+  assert.ok(authoredReferenceErrors(withFill(valid, {
     placeables: [{ id: 'p-1', placeableId: 'not-a-placeable', params: {}, cell: { x: 1, y: 1 } }],
-  }).some(e => e.includes('unknown placeable')));
-  assert.ok(authoredReferenceErrors({
-    ...valid,
+  })).some(e => e.includes('unknown placeable')));
+  assert.ok(authoredReferenceErrors(withFill(valid, {
     placeables: [{ id: 'p-1', placeableId: 'cover-piece', params: { piece: 'crate', turned: false, length: 5, offset: 0.5 }, cell: { x: 1, y: 1 } }],
-  }).some(e => e.includes('length')));
-  assert.ok(authoredReferenceErrors({
-    ...valid,
+  })).some(e => e.includes('length')));
+  assert.ok(authoredReferenceErrors(withFill(valid, {
     polygons: [{ id: 'poly-1', kind: 'ruin-wall', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }] }],
-  }).some(e => e.includes('at least 3')));
-  assert.ok(authoredReferenceErrors({
-    ...valid,
+  })).some(e => e.includes('at least 3')));
+  assert.ok(authoredReferenceErrors(withFill(valid, {
     polygons: [{ id: 'poly-1', kind: 'laser', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }] }],
-  }).some(e => e.includes('invalid obstacle kind')));
-  assert.ok(authoredReferenceErrors({
-    ...valid,
+  })).some(e => e.includes('invalid obstacle kind')));
+  assert.ok(authoredReferenceErrors(withFill(valid, {
     placeables: [{ id: 'dup', placeableId: 'hall-pillar', params: {}, cell: { x: 2, y: 2 } }],
     polygons: [{ id: 'dup', kind: 'crate', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }] }],
-  }).some(e => e.includes('Duplicate authored item id dup')));
+  })).some(e => e.includes('Duplicate authored item id dup')));
   assert.ok(authoredReferenceErrors({ ...valid, bodyProfile: 'wide' }).some(e => e.includes('bodyProfile')));
-  assert.ok(authoredReferenceErrors({ ...valid, loot: [null] }).some(e => e.includes('Loot[0]')));
-  assert.ok(authoredReferenceErrors({ ...valid, loot: [{ x: 100, y: 100, table: 'general', kind: 'bad-case' }] }).some(e => e.includes('container kind')));
-  assert.ok(authoredReferenceErrors({ ...valid, coreElements: [null] }).some(e => e.includes('CoreElement[0]')));
-  assert.ok(authoredReferenceErrors({ ...valid, coreElements: [{ x: 100, y: 100, kind: 'bad-site' }] }).some(e => e.includes('CoreElement[0]')));
-  assert.deepEqual(authoredReferenceErrors({
-    ...valid,
+  assert.ok(authoredReferenceErrors(withFill(valid, { loot: [null] })).some(e => e.includes('Loot[0]')));
+  assert.ok(authoredReferenceErrors(withFill(valid, { loot: [{ x: 100, y: 100, table: 'general', kind: 'bad-case' }] })).some(e => e.includes('container kind')));
+  assert.ok(authoredReferenceErrors(withFill(valid, { coreElements: [null] })).some(e => e.includes('CoreElement[0]')));
+  assert.ok(authoredReferenceErrors(withFill(valid, { coreElements: [{ x: 100, y: 100, kind: 'bad-site' }] })).some(e => e.includes('CoreElement[0]')));
+  assert.deepEqual(authoredReferenceErrors(withFill(valid, {
     loot: [{ x: 100, y: 100, table: 'general', kind: 'gun-case' }],
     coreElements: [{ x: 120, y: 120, kind: 'spawn' }, { x: 160, y: 120, kind: 'starter-tool' }],
-  }), []);
+  })), []);
+});
+
+test('one brief keeps several named fills; each compiles alone against the same brief (#1733)', () => {
+  const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
+  // Two portals that meet end to end stay two portals with their own ids.
+  brief.portals.push({ id: 'hunter-west-b', axis: 'v', x: 0, y: 7, length: 2 });
+  const doc = createAuthoredReference(brief, 'Two ways to fill one yard.');
+  doc.fills[0].polygons.push({ id: 'shed', kind: 'building', points: [{ x: 160, y: 160 }, { x: 240, y: 160 }, { x: 240, y: 240 }] });
+  doc.fills[0].relinquished = [{ x: 10, y: 6 }, { x: 11, y: 6 }];
+  doc.fills.push({ ...createAuthoredFill('Open yard', 'Only loot.'), loot: [{ x: 200, y: 200, table: 'general' }], polygons: [{ id: 'shed', kind: 'crate', points: [{ x: 40, y: 40 }, { x: 80, y: 40 }, { x: 80, y: 80 }] }] });
+  assert.deepEqual(authoredReferenceErrors(doc), []);
+
+  const reopened = JSON.parse(JSON.stringify(doc));
+  assert.deepEqual(reopened, doc, 'both fills, the relinquished cells and both touching portals survive export and reimport');
+  const first = compileAuthoredReference(reopened), second = compileAuthoredReference(reopened, 'Open yard');
+  assert.deepEqual(first, compileAuthoredReference(reopened, FIRST_FILL_NAME), 'the first fill is the default');
+  assert.deepEqual(second.result.brief, first.result.brief, 'switching fills leaves the brief unchanged');
+  assert.deepEqual(first.result.brief.portals.map(p => p.id), ['hunter-west', 'hunter-east', 'hunter-west-b'], 'compiling never merges touching portals');
+  assert.equal(first.result.manifest.authoredPolygons, 1);
+  assert.deepEqual(first.result.loot, []);
+  assert.deepEqual(second.result.loot, [{ x: 200, y: 200, table: 'general' }]);
+  assert.throws(() => compileAuthoredReference(reopened, 'Missing'), /no fill named Missing/);
+});
+
+test('fills need unique names and relinquish only whole brief cells, once each', () => {
+  const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
+  const valid = createAuthoredReference(brief);
+  for (const fills of [undefined, [], 'fill']) {
+    assert.ok(authoredReferenceErrors({ ...valid, fills }).some(e => e.includes('fills must be a non-empty array')), JSON.stringify(fills));
+  }
+  assert.ok(authoredReferenceErrors({ ...valid, fills: [valid.fills[0], createAuthoredFill()] }).some(e => e.includes(`Duplicate fill name ${FIRST_FILL_NAME}`)));
+  assert.ok(authoredReferenceErrors(withFill(valid, { name: ' ' })).some(e => e.includes('name must be a non-empty string')));
+  assert.ok(authoredReferenceErrors(withFill(valid, { note: 3 })).some(e => e.includes('note must be a string')));
+  assert.ok(authoredReferenceErrors(withFill(valid, { relinquished: [{ x: 99, y: 99 }] })).some(e => e.includes('outside the brief')));
+  assert.ok(authoredReferenceErrors(withFill(valid, { relinquished: [{ x: 1, y: 1 }, { x: 1, y: 1 }] })).some(e => e.includes('listed twice')));
+  assert.ok(authoredReferenceErrors(withFill(valid, { relinquished: [{ x: 0.5, y: 1 }] })).some(e => e.includes('integer')));
+  // Ids are scoped to their fill: a second fill may reuse one.
+  const twin = { ...createAuthoredFill('Twin'), polygons: [{ id: 'p', kind: 'crate', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }] }] };
+  assert.deepEqual(authoredReferenceErrors({ ...valid, fills: [{ ...valid.fills[0], polygons: twin.polygons }, twin] }), []);
 });
 
 test('authored groups validate editor identities and do not affect compilation', () => {
   const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
   const doc = createAuthoredReference(brief);
-  doc.polygons = [{ id: 'poly', kind: 'crate', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }] }];
-  doc.loot = [{ x: 100, y: 100, table: 'general' }];
-  doc.coreElements = [{ x: 120, y: 120, kind: 'spawn' }];
+  doc.fills[0].polygons = [{ id: 'poly', kind: 'crate', points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }] }];
+  doc.fills[0].loot = [{ x: 100, y: 100, table: 'general' }];
+  doc.fills[0].coreElements = [{ x: 120, y: 120, kind: 'spawn' }];
   const ungrouped = compileAuthoredReference(doc);
-  doc.groups = [['poly', 1, -1]];
+  doc.fills[0].groups = [['poly', 1, -1]];
   assert.deepEqual(authoredReferenceErrors(doc), []);
   assert.deepEqual(compileAuthoredReference(doc), ungrouped);
-  assert.deepEqual(authoredReferenceErrors({ ...doc, groups: [] }), []);
+  assert.deepEqual(authoredReferenceErrors(withFill(doc, { groups: [] })), []);
   for (const groups of [null, {}, [[]], [['poly']], [['poly', 'missing']], [['poly', 0]],
     [['poly', 2]], [['poly', -2]], [['poly', 1.5]], [['poly', ['poly']]],
     [['poly', 'poly']], [['poly', 1], [1, -1]]]) {
-    assert.ok(authoredReferenceErrors({ ...doc, groups }).length > 0, JSON.stringify(groups));
+    assert.ok(authoredReferenceErrors(withFill(doc, { groups })).length > 0, JSON.stringify(groups));
   }
 });
 
 test('compileAuthoredReference compiles placeables, building traces, convex polygons, and concave L polygons', () => {
   const brief = regionExample({ type: 'checkpoint', shape: 'rectangle', width: 20, height: 14, seed: 10 });
   const doc = createAuthoredReference(brief, 'Compound test');
-  doc.placeables.push(
+  doc.fills[0].placeables.push(
     {
       id: 'cover-1',
       placeableId: 'cover-piece',
@@ -175,7 +213,7 @@ test('compileAuthoredReference compiles placeables, building traces, convex poly
     { x: 160, y: 320 },
     { x: 120, y: 400 },
   ];
-  doc.polygons.push(
+  doc.fills[0].polygons.push(
     { id: 'poly-tri', kind: 'crate', points: triangle },
     { id: 'poly-l', kind: 'building', points: concaveL },
   );
@@ -197,13 +235,13 @@ test('compileAuthoredReference compiles placeables, building traces, convex poly
   const lEl = compiled.result.elements.find(e => e.label === 'poly-l');
   assert.ok(lEl);
   assert.ok(lEl.template.parts.length >= 2, 'concave L polygon decomposes into >= 2 convex parts');
-  assert.deepEqual(doc.polygons[1].points, concaveL, 'raw authored polygon vertices remain un-decomposed');
+  assert.deepEqual(doc.fills[0].polygons[1].points, concaveL, 'raw authored polygon vertices remain un-decomposed');
 });
 
 test('compileAuthoredReference integrates with validatePortalReach and builtMapCollision', () => {
   const brief = regionExample({ type: 'checkpoint', shape: 'rectangle', width: 16, height: 12, seed: 3 });
   const clearDoc = createAuthoredReference(brief, 'Clear sight cover');
-  clearDoc.polygons.push({
+  clearDoc.fills[0].polygons.push({
     id: 'side-cover',
     kind: 'crate',
     points: [
@@ -225,7 +263,7 @@ test('compileAuthoredReference integrates with validatePortalReach and builtMapC
   assert.equal(canOccupy(collision, 120, 240, 14), true, 'walker fits on clear ground');
 
   const blockedDoc = createAuthoredReference(brief, 'Seal crossing');
-  blockedDoc.polygons.push({
+  blockedDoc.fills[0].polygons.push({
     id: 'full-wall',
     kind: 'building',
     points: [
@@ -246,13 +284,13 @@ test('compileAuthoredReference integrates with validatePortalReach and builtMapC
 test('compileAuthoredReference warns on refused placeable and degenerate polygon without throwing', () => {
   const brief = regionExample({ type: 'open', shape: 'rectangle', width: 16, height: 12, seed: 5 });
   const doc = createAuthoredReference(brief, 'Warnings');
-  doc.placeables.push({
+  doc.fills[0].placeables.push({
     id: 'refused-house',
     placeableId: 'house',
     params: { w: 3, h: 9, door: 'N', spaces: 3, seed: 0 },
     cell: { x: 2, y: 1 },
   });
-  doc.polygons.push({
+  doc.fills[0].polygons.push({
     id: 'collinear',
     kind: 'ruin-wall',
     points: [{ x: 40, y: 40 }, { x: 80, y: 40 }, { x: 120, y: 40 }],
@@ -368,8 +406,8 @@ test('committed checkpoint authored references are valid, lossless, sealed again
     assert.equal(isAuthoredReference(doc), true);
     assert.deepEqual(authoredReferenceErrors(doc), []);
     assert.ok(doc.notes.trim().length > 0, 'region-level intent note is present');
-    assert.ok(doc.placeables.length >= 2 && doc.placeables.every(p => p.note && p.note.trim().length > 0), 'placeables carry intent notes');
-    assert.ok(doc.polygons.length >= 2 && doc.polygons.every(p => p.note && p.note.trim().length > 0), 'polygons carry intent notes');
+    assert.ok(doc.fills[0].placeables.length >= 2 && doc.fills[0].placeables.every(p => p.note && p.note.trim().length > 0), 'placeables carry intent notes');
+    assert.ok(doc.fills[0].polygons.length >= 2 && doc.fills[0].polygons.every(p => p.note && p.note.trim().length > 0), 'polygons carry intent notes');
     assert.deepEqual(JSON.parse(JSON.stringify(doc)), doc);
 
     const compiled = compileAuthoredReference(doc);
@@ -412,7 +450,7 @@ test('committed checkpoint authored references are valid, lossless, sealed again
 
   // Verify neck's staggered baffles block straight horizontal fire across the entire gate opening (y=300..420).
   const neckDoc = JSON.parse(readFileSync(cases[0].file, 'utf8'));
-  const neckBaffles = neckDoc.polygons.filter(p => p.kind === 'ruin-wall').map(p => ({
+  const neckBaffles = neckDoc.fills[0].polygons.filter(p => p.kind === 'ruin-wall').map(p => ({
     minY: Math.min(...p.points.map(pt => pt.y)),
     maxY: Math.max(...p.points.map(pt => pt.y)),
   }));

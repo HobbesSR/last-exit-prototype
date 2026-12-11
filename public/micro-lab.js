@@ -381,8 +381,10 @@ function saveDocument() {
       $('status').textContent = 'Save cancelled: the portal promise is not met.';
       return;
     }
-    const { portalPromiseBroken: _stale, ...data } = payload.data;
-    downloadJson(payload.filename, broken ? { ...data, portalPromiseBroken: broken } : data, 2);
+    // The record goes on the fill the check ran for; a stale one on any fill is dropped.
+    const fills = payload.data.fills.map(({ portalPromiseBroken: _stale, ...fill }) =>
+      broken && fill.name === payload.fillName ? { ...fill, portalPromiseBroken: broken } : fill);
+    downloadJson(payload.filename, { ...payload.data, fills }, 2);
     author.markSaved(payload.data);
     $('status').textContent = payload.draggingUnsaved
       ? `Downloaded ${payload.filename} without the drag in progress.` : `Downloaded ${payload.filename}.`;

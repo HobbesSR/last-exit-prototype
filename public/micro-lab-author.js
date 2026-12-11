@@ -4,6 +4,7 @@ import {
   AUTHORED_OBSTACLE_KINDS,
   authoredReferenceErrors,
   compileAuthoredReference,
+  createAuthoredFill,
   rotatePlaceableParams,
 } from '/map/micro/authored-reference.ts';
 import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
@@ -175,23 +176,39 @@ export function createAuthorController(host) {
   const canvas = $('preview'), menu = $('author-context-menu');
   const toolButtons = [...document.querySelectorAll('[data-author-tool]')];
   const tabButtons = [...document.querySelectorAll('[data-inspector-tab]')];
-  const boundaryTools = new Set(['footprint', 'outline', 'portal', 'passable', 'hint']);
+  const modeButtons = [...document.querySelectorAll('[data-author-mode]')];
+  // Brief mode edits what builders receive; Fill mode edits one example of what goes inside it (#1733).
+  const briefTools = new Set(['footprint', 'outline', 'portal', 'passable', 'hint']);
+  const boundaryTools = new Set([...briefTools, 'relinquish']);
+  const modeOf = (name, current) => name === 'hand' ? current : briefTools.has(name) ? 'brief' : 'fill';
+  const toolExplain = {
+    portal: 'A passable opening builders must keep reachable from every other portal.',
+    passable: 'A stretch inside the region that must stay passable, with its clear footprint; not a portal.',
+    'strong hint': 'Both sides suggest a wall here; guidance only.',
+    'weak hint': 'Only one side suggests a wall here; guidance only.',
+  };
   const toolHints = {
     footprint: 'Drag to paint cells. Hold Shift to erase.',
     outline: 'Click corners or drag to trace the region. Press Enter to finish.',
     portal: 'Drag along the outer boundary to draw a portal. Click a portal to select it.',
     passable: 'Drag along an interior grid line to mark it passable. Click a run to select it.',
     hint: 'Drag along the outer boundary to draw a hint. Click a hint to select it.',
+    relinquish: 'Drag to mark brief cells this fill gives up to other builders. Hold Shift to erase.',
     loot: 'Choose a loot footprint, then click to place it.',
-    select: 'Click an object or run to select it. Shift-click toggles objects. Drag empty space for a selection box.',
+    select: 'Click an object to select it. Shift-click toggles objects. Drag empty space for a selection box. Right-click a portal, hint or passable run to edit it in Brief mode.',
     placeable: 'Click to place \u00b7 R rotates \u00b7 A selects',
     polygon: 'Click to add vertices \u00b7 Enter or click first point to close \u00b7 Esc cancels',
     run: 'Click grid vertices to lay a wall or fence \u00b7 Enter or double-click finishes \u00b7 Esc cancels',
     hand: 'Drag to pan \u00b7 Scroll to zoom \u00b7 A selects',
   };
   let reference = null, savedReference = null;
+  /** Which of the reference's fills the editor shows; the brief and notes belong to the whole document. */
+  let fillIndex = 0;
   let warnings = [];
   let tool = 'select';
+  let mode = 'fill';
+  const lastTool = { brief: 'footprint', fill: 'select' };
+  let hintChoice = 'weak';
   let inspectorTab = 'tool';
   let selectedIds = [];
   let clipboard = null;
@@ -201,7 +218,22 @@ export function createAuthorController(host) {
   const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
   const boundary = createBoundaryEditor({
     getBrief: () => reference?.brief,
-    updateBrief: (brief, status) => edit(() => { reference.brief = brief; }, status),
+    updateBrief: (brief, status) => edit(() => {
+      reference.brief = brief;
+      // A fill can only give up cells the brief still owns.
+      const owned = new Set(brief.cells.map(cell => `${cell.x},${cell.y}`));
+      for (const each of reference.fills) {
+        if (!each.relinquished) continue;
+        each.relinquished = each.relinquished.filter(cell => owned.has(`${cell.x},${cell.y}`));
+        if (!each.relinquished.length) delete each.relinquished;
+      }
+    }, status),
+    getRelinquished: () => fill()?.relinquished ?? [],
+    updateRelinquished: (cells, status) => edit(() => {
+      if (cells.length) fill().relinquished = cells;
+      else delete fill().relinquished;
+    }, status),
+    getHintStrength: () => hintChoice,
     project: host.project,
     draw: () => { syncBoundaryControls(); host.draw(); },
     setStatus: host.setStatus,
@@ -224,27 +256,31 @@ export function createAuthorController(host) {
   $('author-run-kind').value = 'ruin-wall';
   ensureNameLists();
 
+  /** The fill being edited: everything placed, as against the brief a builder receives. */
+  const fill = () => reference?.fills[fillIndex];
+
   function entries() {
     if (!reference) return [];
+    const f = fill();
     return [
-      ...(reference.elements ?? []).map(item => ({ id: item.id, kind: 'generated', item, position: item.element, title: item.element.label, list: reference.elements })),
-      ...(reference.loot ?? []).map((item, i) => ({ id: i + 1, kind: 'loot', item, position: item, title: `Loot \u00b7 ${item.kind ?? item.table}`, list: reference.loot })),
-      ...(reference.coreElements ?? []).map((item, i) => ({ id: -i - 1, kind: 'core', item, position: item, title: item.kind, list: reference.coreElements })),
-      ...reference.placeables.map(item => ({ id: item.id, kind: 'placeable', item, title: item.placeableId, list: reference.placeables })),
-      ...reference.polygons.map(item => ({ id: item.id, kind: 'polygon', item, title: `${item.kind} polygon`, list: reference.polygons })),
-      ...(reference.runs ?? []).map(item => ({ id: item.id, kind: 'run', item, title: `${item.kind} run`, list: reference.runs })),
+      ...(f.elements ?? []).map(item => ({ id: item.id, kind: 'generated', item, position: item.element, title: item.element.label, list: f.elements })),
+      ...(f.loot ?? []).map((item, i) => ({ id: i + 1, kind: 'loot', item, position: item, title: `Loot \u00b7 ${item.kind ?? item.table}`, list: f.loot })),
+      ...(f.coreElements ?? []).map((item, i) => ({ id: -i - 1, kind: 'core', item, position: item, title: item.kind, list: f.coreElements })),
+      ...f.placeables.map(item => ({ id: item.id, kind: 'placeable', item, title: item.placeableId, list: f.placeables })),
+      ...f.polygons.map(item => ({ id: item.id, kind: 'polygon', item, title: `${item.kind} polygon`, list: f.polygons })),
+      ...(f.runs ?? []).map(item => ({ id: item.id, kind: 'run', item, title: `${item.kind} run`, list: f.runs })),
     ];
   }
 
   const selectedEntries = () => entries().filter(entry => selectedIds.includes(entry.id));
   const findSelected = () => selectedIds.length === 1 ? selectedEntries()[0] : undefined;
-  const groupFor = id => reference?.groups?.find(group => group.includes(id));
-  const selectedGroups = () => (reference?.groups ?? []).filter(group => group.some(id => selectedIds.includes(id)));
+  const groupFor = id => fill()?.groups?.find(group => group.includes(id));
+  const selectedGroups = () => (fill()?.groups ?? []).filter(group => group.some(id => selectedIds.includes(id)));
   const canGroup = () => selectedIds.length > 1 && groupFor(selectedIds[0])?.length !== selectedIds.length;
 
   function setGroups(groups) {
-    if (groups.length) reference.groups = groups;
-    else delete reference.groups;
+    if (groups.length) fill().groups = groups;
+    else delete fill().groups;
   }
 
   function nextId(prefix) {
@@ -254,7 +290,7 @@ export function createAuthorController(host) {
     return `${prefix}-${n}`;
   }
 
-  const snapshot = () => ({ reference: structuredClone(reference), selectedIds: [...selectedIds] });
+  const snapshot = () => ({ reference: structuredClone(reference), fillIndex, selectedIds: [...selectedIds] });
   function syncHistory() {
     $('author-undo').disabled = !undo.length;
     $('author-redo').disabled = !redo.length;
@@ -270,7 +306,7 @@ export function createAuthorController(host) {
   function restoreHistory(from, to, message) {
     if (!from.length || dragAction || boundaryPointer !== null) return false;
     to.push(snapshot());
-    ({ reference, selectedIds } = from.pop());
+    ({ reference, fillIndex, selectedIds } = from.pop());
     boundary.reset();
     syncBoundaryControls();
     $('author-notes').value = reference.notes;
@@ -296,10 +332,10 @@ export function createAuthorController(host) {
     try {
       mutate();
       assertSaveable();
-      compiled = compileAuthoredReference(reference);
+      compiled = compileAuthoredReference(reference, fill().name);
       state = host.prepareCompiled(compiled);
     } catch (error) {
-      ({ reference, selectedIds } = before);
+      ({ reference, fillIndex, selectedIds } = before);
       syncInspector();
       host.setStatus(`Edit refused. ${error.message}`);
       host.draw();
@@ -509,8 +545,17 @@ export function createAuthorController(host) {
     $('author-cancel-outline').disabled = !boundary.outlineSize();
     $('author-delete-run').hidden = !(selectedRun || ['portal', 'hint', 'passable'].includes(tool));
     $('author-delete-run').disabled = !selectedRun;
+    $('author-boundary-title').textContent = tool === 'relinquish' && !selectedRun ? 'Relinquished cells' : 'Region geometry';
+    // A new hint is drawn strong or weak as chosen; a selected hint can be flipped.
+    const strength = boundary.selectedHintStrength();
+    $('author-hint-options').hidden = tool !== 'hint';
+    for (const choice of ['strong', 'weak']) $(`author-hint-${choice}`).setAttribute('aria-pressed', String(hintChoice === choice));
+    $('author-toggle-hint-strength').hidden = strength === null;
+    if (strength) $('author-toggle-hint-strength').textContent = strength === 'strong' ? 'Make weak' : 'Make strong';
+    $('author-merge-portal').hidden = !boundary.canMergeSelected();
     const help = $('author-boundary-help');
-    const text = selectedRun ? `Selected ${selectedRun}. Press Delete to remove it.` : toolHints[tool];
+    const explain = toolExplain[selectedRun ?? (tool === 'hint' ? `${hintChoice} hint` : tool)];
+    const text = `${selectedRun ? `Selected ${selectedRun}. Press Delete to remove it.` : toolHints[tool]}${explain ? ` ${explain}` : ''}`;
     if (!$('author-boundary-controls').hidden && help.textContent !== text) help.textContent = text;
   }
 
@@ -520,6 +565,12 @@ export function createAuthorController(host) {
       button.disabled = !reference;
       button.setAttribute('aria-pressed', String(button.dataset.authorTool === tool));
     }
+    for (const button of modeButtons) {
+      button.disabled = !reference;
+      button.setAttribute('aria-pressed', String(button.dataset.authorMode === mode));
+    }
+    $('author-brief-tools').hidden = mode !== 'brief';
+    $('author-fill-tools').hidden = mode !== 'fill';
     $('author-hint').textContent = reference ? toolHints[tool] : '';
     $('author-placeable-controls').hidden = tool !== 'placeable';
     $('author-poly-controls').hidden = tool !== 'polygon';
@@ -716,18 +767,21 @@ export function createAuthorController(host) {
   /** Pieces and appearance names for a selected run or polygon. */
   function renderDressing(sel) {
     const { id, item, kind } = sel;
-    const unit = kind === 'run' ? 'cells along the run' : 'world units along the outline';
     const pieces = item.pieces ?? [];
     const values = Object.fromEntries(pieces.flatMap((piece, i) => [[`Piece ${i + 1} name`, piece.name], [`Piece ${i + 1} at`, piece.at], [`Piece ${i + 1} span`, piece.span]]));
-    keyedRows($('author-sel-pieces'), `${kind}|${id}|${pieces.length}`, values, () => [
-      rowsHeading(`Pieces (${unit})`),
+    // Only runs have pieces; a polygon keeps its appearance names (#1733).
+    if (kind !== 'run') {
+      $('author-sel-pieces').replaceChildren();
+      delete $('author-sel-pieces').dataset.rowsKey;
+    } else keyedRows($('author-sel-pieces'), `${kind}|${id}|${pieces.length}`, values, () => [
+      rowsHeading('Pieces (cells along the run)'),
       ...(item.pieces ?? []).map((piece, i) => {
         const row = document.createElement('div'), n = i + 1;
         row.className = 'author-row';
         row.append(
           nameField(`Piece ${n} name`, 'piece', piece.name, value => editItem(id, target => { target.pieces[i].name = value; })),
-          numberField(`Piece ${n} at`, piece.at, { step: kind === 'run' ? 1 : 'any' }, value => editItem(id, target => { target.pieces[i].at = value; })),
-          numberField(`Piece ${n} span`, piece.span, { step: kind === 'run' ? 1 : 'any', optional: true }, value => editItem(id, target => {
+          numberField(`Piece ${n} at`, piece.at, { step: 1 }, value => editItem(id, target => { target.pieces[i].at = value; })),
+          numberField(`Piece ${n} span`, piece.span, { step: 1, optional: true }, value => editItem(id, target => {
             if (value === undefined) delete target.pieces[i].span;
             else target.pieces[i].span = value;
           })),
@@ -776,13 +830,15 @@ export function createAuthorController(host) {
     host.draw();
   }
 
+  /** Runs belong to the brief, so selecting one moves to Brief mode with that run's own tool. */
   function selectBoundaryRun(run) {
     setSelection([]);
+    setTool({ portals: 'portal', hints: 'hint', internalGuaranteed: 'passable' }[run.field]);
     boundary.selectRun(run);
   }
 
   function compileAndRender(statusText = 'Region updated.', precompiled, prebuiltState) {
-    const compiled = precompiled ?? compileAuthoredReference(reference);
+    const compiled = precompiled ?? compileAuthoredReference(reference, fill().name);
     warnings = compiled.warnings;
     const { type, seed, cells, portals } = reference.brief;
     $('author-brief-summary').textContent = `${type} \u00b7 seed ${seed} \u00b7 ${cells.length} cells`;
@@ -802,14 +858,31 @@ export function createAuthorController(host) {
         return [dt, dd];
       }));
     }
+    syncFillUI();
     syncInspector();
     host.applyCompiled(compiled, statusText, prebuiltState);
   }
 
+  /** The picker, name and note of the active fill. A field being typed in is left alone. */
+  function syncFillUI() {
+    const select = $('author-fill-select');
+    const fills = reference?.fills ?? [];
+    select.replaceChildren(...fills.map((each, i) => new Option(each.name, String(i))));
+    if (reference) select.value = String(fillIndex);
+    select.disabled = !reference;
+    for (const id of ['author-fill-new', 'author-fill-duplicate', 'author-fill-rename']) $(id).disabled = !reference;
+    $('author-fill-delete').disabled = fills.length < 2;
+    const name = $('author-fill-name'), note = $('author-fill-note');
+    name.disabled = note.disabled = !reference;
+    if (document.activeElement !== name) name.value = fill()?.name ?? '';
+    if (document.activeElement !== note) note.value = fill()?.note ?? '';
+  }
+
   function enter(document, compiled, state, isNew = false) {
     reference = structuredClone(document);
+    fillIndex = 0;
     // A record of an earlier save; the live check replaces it, and Save writes it afresh (#1738).
-    delete reference.portalPromiseBroken;
+    for (const each of reference.fills) delete each.portalPromiseBroken;
     savedReference = isNew ? null : JSON.stringify(reference);
     selectedIds = [];
     draftPolygon = [];
@@ -818,6 +891,9 @@ export function createAuthorController(host) {
     dragAction = null;
     undo.length = redo.length = 0;
     tool = 'select';
+    mode = 'fill';
+    lastTool.brief = 'footprint';
+    lastTool.fill = 'select';
     $('author-document-title').textContent = `${reference.brief.type[0].toUpperCase()}${reference.brief.type.slice(1)} region`;
     boundaryPointer = null;
     boundary.setTool(null);
@@ -839,12 +915,103 @@ export function createAuthorController(host) {
     if (tool === 'polygon') draftPolygon = [];
     if (tool === 'run') draftRun = [];
     tool = nextTool;
+    mode = modeOf(tool, mode);
+    if (tool !== 'hand') lastTool[mode] = tool;
     if (boundaryTools.has(tool)) selectedIds = [];
     boundary.setTool(boundaryTools.has(tool) ? tool : null);
     syncInspector(true);
     hoverWorld = null;
     syncToolUI();
     host.draw();
+  }
+
+  /** `Fill N` for the first N no fill uses. */
+  function freeFillName() {
+    const names = new Set(reference.fills.map(each => each.name));
+    let n = 1;
+    while (names.has(`Fill ${n}`)) n++;
+    return `Fill ${n}`;
+  }
+
+  /** Show another fill. Not a document edit: the brief and every fill stay as they are. */
+  function switchFill(index) {
+    if (!reference || index === fillIndex || !(index >= 0 && index < reference.fills.length) || dragAction || boundaryPointer !== null) {
+      syncFillUI();
+      return false;
+    }
+    let compiled, state;
+    try {
+      compiled = compileAuthoredReference(reference, reference.fills[index].name);
+      state = host.prepareCompiled(compiled);
+    } catch (error) {
+      syncFillUI();
+      host.setStatus(`Could not show that fill. ${error.message}`);
+      return false;
+    }
+    fillIndex = index;
+    selectedIds = [];
+    draftPolygon = [];
+    draftRun = [];
+    hoverWorld = null;
+    boundary.clearSelection();
+    compileAndRender(`Showing ${fill().name}.`, compiled, state);
+    return true;
+  }
+
+  function newFill() {
+    if (!reference) return false;
+    const name = freeFillName();
+    return edit(() => {
+      reference.fills.push(createAuthoredFill(name));
+      fillIndex = reference.fills.length - 1;
+      selectedIds = [];
+      draftPolygon = [];
+      draftRun = [];
+    }, `Added ${name}.`);
+  }
+
+  function duplicateFill() {
+    if (!reference) return false;
+    const source = fill(), stem = `${source.name} copy`;
+    const names = new Set(reference.fills.map(each => each.name));
+    let name = stem, n = 2;
+    while (names.has(name)) name = `${stem} ${n++}`;
+    return edit(() => {
+      reference.fills.push({ ...structuredClone(source), name });
+      fillIndex = reference.fills.length - 1;
+      selectedIds = [];
+      draftPolygon = [];
+      draftRun = [];
+    }, `Duplicated ${source.name} as ${name}.`);
+  }
+
+  function renameFill() {
+    if (!reference) return false;
+    const name = $('author-fill-name').value.trim();
+    if (name === fill().name) return true;
+    return edit(() => { fill().name = name; }, `Renamed the fill to ${name}.`);
+  }
+
+  function deleteFill() {
+    if (!reference) return false;
+    if (reference.fills.length < 2) {
+      host.setStatus('Edit refused. A reference needs at least one fill.');
+      return false;
+    }
+    const name = fill().name;
+    return edit(() => {
+      reference.fills.splice(fillIndex, 1);
+      fillIndex = Math.min(fillIndex, reference.fills.length - 1);
+      selectedIds = [];
+      draftPolygon = [];
+      draftRun = [];
+    }, `Deleted ${name}.`);
+  }
+
+  /** Switch between Brief and Fill, landing on the tool last used in that mode. */
+  function setMode(next) {
+    if (!reference || dragAction || boundaryPointer !== null || modeOf(tool, mode) === next) return;
+    setTool(lastTool[next]);
   }
 
   function commitPolygon() {
@@ -855,7 +1022,7 @@ export function createAuthorController(host) {
     }
     const id = nextId('poly');
     edit(() => {
-      reference.polygons.push({ id, kind: $('author-poly-kind').value, points: draftPolygon });
+      fill().polygons.push({ id, kind: $('author-poly-kind').value, points: draftPolygon });
       draftPolygon = [];
       selectedIds = [id];
     }, 'Added polygon.');
@@ -887,7 +1054,7 @@ export function createAuthorController(host) {
       return false;
     }
     edit(() => {
-      (reference.runs ??= []).push(run);
+      (fill().runs ??= []).push(run);
       draftRun = [];
       selectedIds = [id];
     }, 'Added run.');
@@ -901,7 +1068,7 @@ export function createAuthorController(host) {
 
   /** An emptied optional list leaves the document as an older one without it. */
   function dropEmptyRuns() {
-    if (reference.runs && !reference.runs.length) delete reference.runs;
+    if (fill().runs && !fill().runs.length) delete fill().runs;
   }
 
   function selectAll() {
@@ -922,7 +1089,7 @@ export function createAuthorController(host) {
       const members = new Map(entries().map(({ id, item }) => [id, item]));
       for (const sel of selected) sel.list.splice(sel.list.indexOf(sel.item), 1);
       const remaining = new Map(entries().map(({ id, item }) => [item, id]));
-      setGroups((reference.groups ?? [])
+      setGroups((fill().groups ?? [])
         .map(group => group.map(id => remaining.get(members.get(id))).filter(id => id !== undefined))
         .filter(group => group.length >= 2));
       dropEmptyRuns();
@@ -933,14 +1100,14 @@ export function createAuthorController(host) {
   function groupSelected() {
     if (!canGroup()) return false;
     const existing = selectedGroups();
-    return edit(() => setGroups([...(reference.groups ?? []).filter(group => !existing.includes(group)), [...selectedIds]]),
+    return edit(() => setGroups([...(fill().groups ?? []).filter(group => !existing.includes(group)), [...selectedIds]]),
       `Grouped ${selectedIds.length} objects.`);
   }
 
   function ungroupSelected() {
     const groups = selectedGroups();
     if (!groups.length) return false;
-    return edit(() => setGroups(reference.groups.filter(group => !groups.includes(group))), 'Ungrouped selected objects.');
+    return edit(() => setGroups(fill().groups.filter(group => !groups.includes(group))), 'Ungrouped selected objects.');
   }
 
   function copySelected(cut = false) {
@@ -956,7 +1123,7 @@ export function createAuthorController(host) {
 
   function appendCopy({ id, kind, item }, cellOffset, worldOffset) {
     const lists = { generated: 'elements', loot: 'loot', core: 'coreElements', placeable: 'placeables', polygon: 'polygons', run: 'runs' };
-    const list = reference[lists[kind]] ??= [];
+    const list = fill()[lists[kind]] ??= [];
     const copy = structuredClone(item);
     if (typeof id === 'string') copy.id = nextId(kind);
     else if (kind === 'loot') delete copy.id;
@@ -975,7 +1142,7 @@ export function createAuthorController(host) {
       for (const entry of clipboard.items) {
         ids.set(entry.id, appendCopy(entry, nextOffset, nextOffset * reference.brief.cellSize));
       }
-      setGroups([...(reference.groups ?? []), ...clipboard.groups.map(group => group.map(id => ids.get(id)))]);
+      setGroups([...(fill().groups ?? []), ...clipboard.groups.map(group => group.map(id => ids.get(id)))]);
       selectedIds = [...ids.values()];
     }, clipboard.items.length === 1 ? 'Pasted one object.' : `Pasted ${clipboard.items.length} objects.`);
     if (pasted) {
@@ -1211,12 +1378,23 @@ export function createAuthorController(host) {
     });
   }
   noteInput($('author-notes'), text => { reference.notes = text; });
+  noteInput($('author-fill-note'), text => { fill().note = text; });
   noteInput($('author-item-note'), text => {
     const sel = findSelected();
     if (!sel) return;
     if (text) sel.item.note = text;
     else delete sel.item.note;
   });
+  for (const button of modeButtons) button.addEventListener('click', () => { setMode(button.dataset.authorMode); canvas.focus(); });
+  for (const choice of ['strong', 'weak']) $(`author-hint-${choice}`).addEventListener('click', () => { hintChoice = choice; syncBoundaryControls(); });
+  $('author-toggle-hint-strength').addEventListener('click', boundary.toggleHintStrength);
+  $('author-merge-portal').addEventListener('click', boundary.mergeTouching);
+  $('author-fill-select').addEventListener('change', event => switchFill(Number(event.target.value)));
+  $('author-fill-new').addEventListener('click', newFill);
+  $('author-fill-duplicate').addEventListener('click', duplicateFill);
+  $('author-fill-delete').addEventListener('click', deleteFill);
+  $('author-fill-rename').addEventListener('click', renameFill);
+  $('author-fill-name').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); renameFill(); } });
   $('author-rotate-tool').addEventListener('click', rotateTool);
   $('author-poly-snap').addEventListener('change', host.draw);
   $('author-poly-finish').addEventListener('click', commitPolygon);
@@ -1295,7 +1473,7 @@ export function createAuthorController(host) {
     standInState: () => ({ selected: new Set(selectedIds), hidden: !!dragAction && !dragAction.marquee }),
     /** Record exactly the document that was written, so a save taken mid-drag leaves the drag unsaved. */
     markSaved(saved = reference) { savedReference = JSON.stringify(saved); },
-    debugState: () => reference ? { reference, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length, draftRunCount: draftRun.length } : null,
+    debugState: () => reference ? { reference, fill: structuredClone(fill()), fillName: fill().name, mode, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length, draftRunCount: draftRun.length } : null,
     /**
      * The committed document. While objects are dragged, `reference` holds unchecked preview geometry,
      * so a save then writes the snapshot from before the drag, which was validated (review 1473).
@@ -1303,6 +1481,8 @@ export function createAuthorController(host) {
     getDownloadPayload: () => reference ? {
       filename: `authored-${reference.brief.type}-${reference.brief.seed}.json`,
       data: dragAction?.before?.reference ?? reference,
+      /** The fill whose portal check is the live one, so Save records a broken promise there. */
+      fillName: (dragAction?.before?.reference ?? reference).fills[dragAction?.before?.fillIndex ?? fillIndex].name,
       draggingUnsaved: !!dragAction?.before,
     } : null,
     openMenu(event, point, world) {
@@ -1332,6 +1512,7 @@ export function createAuthorController(host) {
         () => selectBoundaryRun(run),
       ]);
       showMenu(event, [...(hit ? objectActions(vertex, edge) : []), ...runActions,
+        ...(keepRun && boundary.canMergeSelected() ? [['Merge with touching portal', boundary.mergeTouching]] : []),
         ...(!hit && clipboard && tool === 'select' ? [['Paste', pasteObjects]] : []),
         ...(!hit ? [['Fit region', host.fitView]] : [])]);
     },
@@ -1350,7 +1531,7 @@ export function createAuthorController(host) {
         const id = nextId('placeable');
         const cell = { x: Math.floor(world.x / cellSize), y: Math.floor(world.y / cellSize) };
         edit(() => {
-          reference.placeables.push({ id, placeableId: toolPlaceableId, params: structuredClone(toolParams), cell });
+          fill().placeables.push({ id, placeableId: toolPlaceableId, params: structuredClone(toolParams), cell });
           selectedIds = [id];
         }, `Placed ${toolPlaceableId}.`);
         return true;
@@ -1358,9 +1539,9 @@ export function createAuthorController(host) {
       if (tool === 'loot') {
         const site = lootSite(world, event.altKey);
         edit(() => {
-          reference.loot ??= [];
-          reference.loot.push(site);
-          selectedIds = [reference.loot.length];
+          fill().loot ??= [];
+          fill().loot.push(site);
+          selectedIds = [fill().loot.length];
         }, 'Placed loot.');
         return true;
       }
@@ -1407,7 +1588,6 @@ export function createAuthorController(host) {
         dragAction = {
           marquee: true, startWorld: world, endWorld: world, shift: event.shiftKey,
           pointerId: event.pointerId, startScreen: point,
-          run: event.shiftKey ? undefined : boundary.runsAt(point)[0],
         };
       }
       canvas.setPointerCapture(event.pointerId);
@@ -1449,16 +1629,12 @@ export function createAuthorController(host) {
         return;
       }
       if (dragAction?.pointerId !== event.pointerId) return;
-      const { before, items, marquee, startWorld, endWorld, shift, startScreen, run } = dragAction;
+      const { before, items, marquee, startWorld, endWorld, shift, startScreen } = dragAction;
       dragAction = null;
       if (marquee) {
         if (!cancelled) {
           const endScreen = host.project(endWorld);
           const dragged = Math.hypot(endScreen.x - startScreen.x, endScreen.y - startScreen.y) >= 4;
-          if (!dragged && run) {
-            selectBoundaryRun(run);
-            return;
-          }
           const ids = new Set(shift ? selectedIds : []);
           if (dragged) {
             const left = Math.min(startWorld.x, endWorld.x), top = Math.min(startWorld.y, endWorld.y);
@@ -1482,7 +1658,7 @@ export function createAuthorController(host) {
       try {
         assertSaveable();
       } catch (error) {
-        ({ reference, selectedIds } = before);
+        ({ reference, fillIndex, selectedIds } = before);
         syncInspector();
         host.setStatus(`Edit refused. ${error.message}`);
         host.draw();
@@ -1514,6 +1690,8 @@ export function createAuthorController(host) {
           return true;
         }
         if (event.code === 'KeyY') { restoreHistory(redo, undo, 'Redid edit.'); return true; }
+        // Objects belong to the fill: select-all, clipboard and groups work only in Fill mode.
+        if (mode === 'brief') return false;
         if (event.code === 'KeyA' && !event.shiftKey && event.target === canvas) return selectAll();
         if (event.code === 'KeyD' && findSelected()) return duplicateSelected();
         if (event.code === 'KeyX' && !event.shiftKey) return copySelected(true);
@@ -1527,8 +1705,8 @@ export function createAuthorController(host) {
       if (event.code === 'Escape') {
         if (draftPolygon.length) cancelPolygon();
         else if (draftRun.length) cancelRun();
-        else if (tool !== 'select') setTool('select');
-        else select(null);
+        else if (tool !== (mode === 'brief' ? 'footprint' : 'select')) setTool(mode === 'brief' ? 'footprint' : 'select');
+        else if (mode === 'fill') select(null);
         return true;
       }
       if (draftPolygon.length) {
@@ -1551,7 +1729,7 @@ export function createAuthorController(host) {
       if (event.code === 'KeyR' && !event.repeat) return tool === 'placeable' ? rotateTool() : rotateSelected();
       const nextTool = {
         KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon', KeyF: 'run',
-        KeyW: 'footprint', KeyB: 'outline', KeyO: 'portal', KeyT: 'passable', KeyI: 'hint', KeyL: 'loot', KeyH: 'hand',
+        KeyW: 'footprint', KeyB: 'outline', KeyO: 'portal', KeyT: 'passable', KeyI: 'hint', KeyL: 'loot', KeyH: 'hand', KeyQ: 'relinquish',
       }[event.code];
       if (nextTool && !event.altKey) { setTool(nextTool); return true; }
       return false;
@@ -1560,9 +1738,9 @@ export function createAuthorController(host) {
       if (!reference) return;
       const cellSize = host.getCellSize();
 
-      boundary.render(ctx);
+      boundary.render(ctx, { dimRelinquished: mode === 'brief' });
       const movingLoot = new Set(dragAction?.items?.filter(({ entry }) => entry.kind === 'loot').map(({ entry }) => entry.id));
-      for (const [i, site] of (reference.loot ?? []).entries()) {
+      for (const [i, site] of (fill().loot ?? []).entries()) {
         drawLoot(site, selectedIds.includes(i + 1), movingLoot.has(i + 1) ? 0.85 : 1);
       }
       if (tool === 'loot' && hoverWorld) {
@@ -1598,7 +1776,7 @@ export function createAuthorController(host) {
         ctx.save();
         ctx.strokeStyle = '#f2ca55';
         ctx.lineWidth = 2;
-        for (const run of reference.runs ?? []) {
+        for (const run of fill().runs ?? []) {
           if (!selectedIds.includes(run.id)) continue;
           ctx.beginPath();
           run.points.forEach((p, i) => {
@@ -1611,7 +1789,7 @@ export function createAuthorController(host) {
       }
 
       // Raw authored polygon outlines so users see their un-decomposed shape.
-      for (const poly of reference.polygons) {
+      for (const poly of fill().polygons) {
         const isSel = selectedIds.includes(poly.id);
         ctx.save();
         ctx.beginPath();

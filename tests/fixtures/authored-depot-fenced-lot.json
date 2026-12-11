@@ -1,5 +1,5 @@
 {
-  "version": "authored-region-1",
+  "version": "authored-region-2",
   "brief": {
     "id": "depot-fenced-lot",
     "seed": 4217,
@@ -3490,110 +3490,109 @@
   },
   "bodyProfile": "cell",
   "notes": "Depot fenced lot (#1697 proof region): a fenced yard with one gate and one breach, a storage shed inside, and the loot in the yard behind the fence.",
-  "placeables": [],
-  "polygons": [
+  "fills": [
     {
-      "id": "storage-shed",
-      "kind": "container",
-      "note": "Shed against the north fence; cover for whoever holds the yard.",
-      "points": [
+      "name": "Fill 1",
+      "note": "",
+      "placeables": [],
+      "polygons": [
         {
-          "x": 360,
-          "y": 240
-        },
-        {
-          "x": 480,
-          "y": 240
-        },
-        {
-          "x": 480,
-          "y": 320
-        },
-        {
-          "x": 360,
-          "y": 320
+          "id": "storage-shed",
+          "kind": "container",
+          "note": "Shed against the north fence; cover for whoever holds the yard.",
+          "points": [
+            {
+              "x": 360,
+              "y": 240
+            },
+            {
+              "x": 480,
+              "y": 240
+            },
+            {
+              "x": 480,
+              "y": 320
+            },
+            {
+              "x": 360,
+              "y": 320
+            }
+          ],
+          "appearance": {
+            "material": "dustyStucco",
+            "wear": "weathered",
+            "theme": "depot"
+          }
         }
       ],
-      "pieces": [
+      "runs": [
         {
-          "name": "doorway",
-          "at": 160,
-          "span": 40
+          "id": "lot-fence",
+          "kind": "chain-link",
+          "thickness": 0.25,
+          "points": [
+            {
+              "x": 7,
+              "y": 5
+            },
+            {
+              "x": 17,
+              "y": 5
+            },
+            {
+              "x": 17,
+              "y": 13
+            },
+            {
+              "x": 7,
+              "y": 13
+            },
+            {
+              "x": 7,
+              "y": 5
+            }
+          ],
+          "gaps": [
+            {
+              "at": 22,
+              "span": 2,
+              "piece": "gate"
+            },
+            {
+              "at": 13,
+              "span": 2,
+              "piece": "broken"
+            }
+          ],
+          "pieces": [
+            {
+              "name": "broken",
+              "at": 4,
+              "span": 2
+            },
+            {
+              "name": "post",
+              "at": 0
+            }
+          ],
+          "appearance": {
+            "material": "oxidizedMetal",
+            "wear": "weathered",
+            "theme": "depot"
+          },
+          "note": "Perimeter fence: the south gate is the front way in; the east breach is the back way."
         }
       ],
-      "appearance": {
-        "material": "dustyStucco",
-        "wear": "weathered",
-        "theme": "depot"
-      }
-    }
-  ],
-  "runs": [
-    {
-      "id": "lot-fence",
-      "kind": "chain-link",
-      "thickness": 0.25,
-      "points": [
+      "loot": [
         {
-          "x": 7,
-          "y": 5
-        },
-        {
-          "x": 17,
-          "y": 5
-        },
-        {
-          "x": 17,
-          "y": 13
-        },
-        {
-          "x": 7,
-          "y": 13
-        },
-        {
-          "x": 7,
-          "y": 5
+          "x": 560,
+          "y": 400,
+          "table": "supply",
+          "id": "yard-loot",
+          "labels": [
+            "yard"
+          ]
         }
-      ],
-      "gaps": [
-        {
-          "at": 22,
-          "span": 2,
-          "piece": "gate"
-        },
-        {
-          "at": 13,
-          "span": 2,
-          "piece": "broken"
-        }
-      ],
-      "pieces": [
-        {
-          "name": "broken",
-          "at": 4,
-          "span": 2
-        },
-        {
-          "name": "post",
-          "at": 0
-        }
-      ],
-      "appearance": {
-        "material": "oxidizedMetal",
-        "wear": "weathered",
-        "theme": "depot"
-      },
-      "note": "Perimeter fence: the south gate is the front way in; the east breach is the back way."
-    }
-  ],
-  "loot": [
-    {
-      "x": 560,
-      "y": 400,
-      "table": "supply",
-      "id": "yard-loot",
-      "labels": [
-        "yard"
       ]
     }
   ]

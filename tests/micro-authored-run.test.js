@@ -10,13 +10,13 @@ import { builtMapCollision, builtMapFrame, stampBuiltMap } from '../map/micro/ad
 import { createGenerationContext } from '../shared/map/context.ts';
 import { canOccupy } from '../shared/movement.ts';
 
-// #1697: authored runs, polygon pieces and appearance names in `authored-region-1`.
+// #1697: authored runs and appearance names in `authored-region-2`. Polygons lost their pieces in #1733.
 
 function depotDoc() {
   const doc = createAuthoredReference(regionExample({ type: 'depot', width: 24, height: 18, seed: 4217 }), 'fenced lot');
   // An L along the lot's north and east sides: 8 cells east, then 6 south. Cells 2–3 are a gate,
   // 10–11 a breach; a `broken` piece at 5 is surface damage on solid fence.
-  doc.runs = [{
+  doc.fills[0].runs = [{
     id: 'lot-fence',
     kind: 'ruin-wall',
     points: [{ x: 4, y: 4 }, { x: 12, y: 4 }, { x: 12, y: 10 }],
@@ -25,10 +25,9 @@ function depotDoc() {
     pieces: [{ name: 'broken', at: 5, span: 1 }],
     appearance: { material: 'oxidizedMetal', wear: 'weathered', theme: 'depot' },
   }];
-  doc.polygons.push({
+  doc.fills[0].polygons.push({
     id: 'shed', kind: 'container',
     points: [{ x: 200, y: 280 }, { x: 320, y: 280 }, { x: 320, y: 360 }, { x: 200, y: 360 }],
-    pieces: [{ name: 'doorway', at: 40, span: 40 }],
     appearance: { material: 'dustyStucco' },
   });
   return doc;
@@ -80,7 +79,7 @@ test('the outline record carries gaps and named pieces in world units, and place
   });
   const [shed] = result.elements.find(e => e.label === 'shed').template.appearance.outlines;
   assert.equal(shed.closed, true);
-  assert.deepEqual(shed.pieces, [{ name: 'doorway', at: 40, span: 40 }]);
+  assert.equal(shed.pieces, undefined, 'polygons carry no pieces');
 
   const context = createGenerationContext(1);
   const built = { cellSize: cs, regions: [result], pairs: [] };
@@ -90,11 +89,10 @@ test('the outline record carries gaps and named pieces in world units, and place
   assert.deepEqual(placed.pieces, outline.pieces, 'along-path distances do not move');
 });
 
-test('older documents without runs, piece lists or appearance compile exactly as before', () => {
+test('documents without runs or appearance compile plain', () => {
   const doc = depotDoc();
-  delete doc.runs;
-  delete doc.polygons[0].pieces;
-  delete doc.polygons[0].appearance;
+  delete doc.fills[0].runs;
+  delete doc.fills[0].polygons[0].appearance;
   const { result } = compileAuthoredReference(doc);
   const shed = result.elements.find(e => e.label === 'shed');
   assert.equal(shed.template.appearance, undefined);
@@ -104,21 +102,21 @@ test('older documents without runs, piece lists or appearance compile exactly as
 
 test('run geometry errors refuse the document; unknown names only warn', () => {
   const bad = depotDoc();
-  bad.runs[0].points = [{ x: 4, y: 4 }, { x: 6, y: 6 }];
-  bad.runs[0].gaps = [{ at: 0, span: 1 }, { at: 0, span: 2 }];
+  bad.fills[0].runs[0].points = [{ x: 4, y: 4 }, { x: 6, y: 6 }];
+  bad.fills[0].runs[0].gaps = [{ at: 0, span: 1 }, { at: 0, span: 2 }];
   const errors = authoredReferenceErrors(bad);
   assert.ok(errors.some(e => e.includes('horizontal or vertical')));
   assert.ok(errors.some(e => e.includes('overlaps another gap')));
   const past = depotDoc();
-  past.runs[0].gaps = [{ at: 13, span: 2 }];
-  past.runs[0].pieces = [{ name: 'post', at: 20 }];
+  past.fills[0].runs[0].gaps = [{ at: 13, span: 2 }];
+  past.fills[0].runs[0].pieces = [{ name: 'post', at: 20 }];
   assert.ok(authoredReferenceErrors(past).some(e => e.includes('gap 0')));
   assert.ok(authoredReferenceErrors(past).some(e => e.includes('piece 0')));
 
   const named = depotDoc();
-  named.runs[0].gaps[0].piece = 'portcullis';
-  named.runs[0].appearance.material = 'chartreuse';
-  named.polygons[0].appearance.theme = 'carnival';
+  named.fills[0].runs[0].gaps[0].piece = 'portcullis';
+  named.fills[0].runs[0].appearance.material = 'chartreuse';
+  named.fills[0].polygons[0].appearance.theme = 'carnival';
   assert.deepEqual(authoredReferenceErrors(named), []);
   const { warnings } = compileAuthoredReference(named);
   assert.ok(warnings.some(w => w.includes('unknown piece name "portcullis"')));
@@ -128,8 +126,8 @@ test('run geometry errors refuse the document; unknown names only warn', () => {
 
 test('review 1468: appearance cannot overwrite the outline, paths may not overlap, straight vertices are not corners', () => {
   const hostile = depotDoc();
-  hostile.runs[0].appearance = { material: 'oxidizedMetal', points: null, id: 'other', closed: true };
-  hostile.polygons[0].appearance = { material: 'dustyStucco', points: null, closed: false };
+  hostile.fills[0].runs[0].appearance = { material: 'oxidizedMetal', points: null, id: 'other', closed: true };
+  hostile.fills[0].polygons[0].appearance = { material: 'dustyStucco', points: null, closed: false };
   assert.deepEqual(authoredReferenceErrors(hostile), []);
   const { result } = compileAuthoredReference(hostile);
   const [fence] = result.elements.find(e => e.label === 'lot-fence').template.appearance.outlines;
@@ -143,15 +141,15 @@ test('review 1468: appearance cannot overwrite the outline, paths may not overla
   builtMapCollision({ cellSize: hostile.brief.cellSize, regions: [result], pairs: [] });
 
   const back = depotDoc();
-  back.runs[0].points = [{ x: 2, y: 2 }, { x: 6, y: 2 }, { x: 2, y: 2 }];
-  back.runs[0].gaps = [{ at: 1, span: 2 }];
-  back.runs[0].pieces = [];
+  back.fills[0].runs[0].points = [{ x: 2, y: 2 }, { x: 6, y: 2 }, { x: 2, y: 2 }];
+  back.fills[0].runs[0].gaps = [{ at: 1, span: 2 }];
+  back.fills[0].runs[0].pieces = [];
   assert.ok(authoredReferenceErrors(back).some(e => e.includes('may not overlap itself')));
 
   const straight = depotDoc();
-  straight.runs[0].points = [{ x: 2, y: 2 }, { x: 4, y: 2 }, { x: 6, y: 2 }];
-  straight.runs[0].gaps = [];
-  straight.runs[0].pieces = [];
+  straight.fills[0].runs[0].points = [{ x: 2, y: 2 }, { x: 4, y: 2 }, { x: 6, y: 2 }];
+  straight.fills[0].runs[0].gaps = [];
+  straight.fills[0].runs[0].pieces = [];
   const cs = straight.brief.cellSize;
   const parts = compileAuthoredReference(straight).result.elements.find(e => e.label === 'lot-fence').template.parts;
   assert.equal(parts.length, 1, 'one collider for the straight solid stretch');
@@ -190,21 +188,11 @@ test('the depot fenced lot (#1697 proof region): openings are the only way into 
 
 test('review 1469: an oversized run is refused by its length before any per-cell scan', () => {
   const huge = depotDoc();
-  huge.runs[0].points = [{ x: 0, y: 0 }, { x: 2 ** 40, y: 0 }];
-  huge.runs[0].gaps = [];
-  huge.runs[0].pieces = [];
+  huge.fills[0].runs[0].points = [{ x: 0, y: 0 }, { x: 2 ** 40, y: 0 }];
+  huge.fills[0].runs[0].gaps = [];
+  huge.fills[0].runs[0].pieces = [];
   const started = performance.now();
   const errors = authoredReferenceErrors(huge);
   assert.ok(errors.some(e => e.includes('the limit is 512')), errors.join(' '));
   assert.ok(performance.now() - started < 1000, 'refused without walking a trillion edges');
-});
-
-test('polygon pieces are bounded by the closed perimeter, last-to-first edge included (review 1471)', () => {
-  // The shed is 120 × 80: 400 round, of which the closing west edge is the last 80.
-  const onClosingEdge = depotDoc();
-  onClosingEdge.polygons[0].pieces = [{ name: 'doorway', at: 360, span: 40 }];
-  assert.deepEqual(authoredReferenceErrors(onClosingEdge), []);
-  const past = depotDoc();
-  past.polygons[0].pieces = [{ name: 'doorway', at: 380, span: 40 }];
-  assert.ok(authoredReferenceErrors(past).some(e => /^Polygon\[\d+\] piece 0 /.test(e)), 'a piece past the seam is refused');
 });
