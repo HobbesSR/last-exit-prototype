@@ -1639,6 +1639,7 @@ export function createAuthorController(host) {
 
   return {
     isActive: () => !!reference,
+    exitRunEdit() { runEditor.exit(false); },
     isPointerEditing: () => !!dragAction || boundaryPointer !== null || runEditor.isDragging(),
     enter,
     getBodyProfile: () => reference?.bodyProfile ?? reference?.brief.bodyProfile ?? 'live',
@@ -1885,8 +1886,9 @@ export function createAuthorController(host) {
         || (tool === 'run' && draftRun.length >= 2 && commitRun())
         || (tool === 'select' && findSelected()?.kind === 'run' && toggleRunEdit());
     },
-    onKeyDown(event) {
+    onKeyDown(event, { modifierLetters = false } = {}) {
       if (!reference) return false;
+      const letterModifier = modifierLetters ? event.altKey : !event.altKey;
       if (!menu.hidden && event.code === 'Escape') { closeMenu(true); return true; }
       if (!menu.hidden || dragAction || boundaryPointer !== null || runEditor.isDragging()) return false;
       if (event.ctrlKey || event.metaKey) {
@@ -1911,16 +1913,17 @@ export function createAuthorController(host) {
       }
       const deleteKey = event.key === 'Delete' || ['Delete', 'NumpadDelete', 'Backspace'].includes(event.code);
       if (runEditor.isActive()) {
-        if (event.code === 'Escape' || (event.code === 'KeyE' && !event.altKey)) return runEditor.exit();
+        if (event.code === 'Escape' || (event.code === 'KeyE' && letterModifier)) return runEditor.exit();
         // Delete removes the gap or piece under the pointer, never the run being edited.
         if (deleteKey) return runEditor.deleteHovered();
-      } else if (event.code === 'KeyE' && !event.altKey && !event.repeat && findSelected()?.kind === 'run') return toggleRunEdit();
+      } else if (event.code === 'KeyE' && letterModifier && !event.repeat && findSelected()?.kind === 'run') return toggleRunEdit();
       if (boundary.keyDown(event, deleteKey)) return true;
       if (event.code === 'Escape') {
         if (draftPolygon.length) cancelPolygon();
         else if (draftRun.length) cancelRun();
         else if (tool !== (mode === 'brief' ? 'footprint' : 'select')) setTool(mode === 'brief' ? 'footprint' : 'select');
-        else if (mode === 'fill') select(null);
+        else if (mode === 'fill' && selectedIds.length) select(null);
+        else return false;
         return true;
       }
       if (draftPolygon.length) {
@@ -1940,12 +1943,12 @@ export function createAuthorController(host) {
         }
       }
       if (deleteKey && selectedIds.length) return deleteSelected();
-      if (event.code === 'KeyR' && !event.repeat) return tool === 'placeable' || tool === 'loot' ? rotateTool() : rotateSelected();
+      if (event.code === 'KeyR' && letterModifier && !event.repeat) return tool === 'placeable' || tool === 'loot' ? rotateTool() : rotateSelected();
       const nextTool = {
         KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon', KeyF: 'run',
         KeyW: 'footprint', KeyB: 'outline', KeyO: 'portal', KeyT: 'passable', KeyI: 'hint', KeyL: 'loot', KeyH: 'hand', KeyQ: 'relinquish',
       }[event.code];
-      if (nextTool && !event.altKey) { setTool(nextTool); return true; }
+      if (nextTool && letterModifier) { setTool(nextTool); return true; }
       return false;
     },
     /** Draw the editor's overlay. Returns what the draw shows that the reference doesn't: the draft's points. */

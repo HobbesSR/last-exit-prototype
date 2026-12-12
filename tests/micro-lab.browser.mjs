@@ -181,6 +181,41 @@ try {
   const exitedWalk = await page.evaluate(() => window.microLabDebug());
   assert.equal(exitedWalk.avatar, null, 'Escape exits editor walk mode');
   assert.deepEqual(exitedWalk.authored.reference, depotReference, 'walking and exiting preserve the authored reference');
+
+  // Interface-toggle walk experiment (#1750): walk with canvas focus, keep editing tools active, move letter shortcuts behind Alt.
+  assert.equal(await page.locator('#walk-interface-toggle').isChecked(), false, 'modal walk mode is the default');
+  await page.locator('#walk-interface-toggle').check();
+  await page.locator('#walk-mode').click();
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.editor-objects').evaluate(el => el.inert), false, 'editing panes stay interactive in interface-toggle walk');
+  const walkStart = (await page.evaluate(() => window.microLabDebug())).avatar;
+  assert.ok(walkStart, 'interface-toggle walk spawns the walker');
+  await page.locator('#preview').focus();
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(250);
+  await page.keyboard.up('KeyD');
+  const walkedRight = (await page.evaluate(() => window.microLabDebug())).avatar;
+  assert.ok(walkedRight.x > walkStart.x, 'walking runs while walk mode is on and canvas has focus');
+  await page.keyboard.press('KeyF');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.tool, 'select', 'plain tool letter does not switch tool while walking');
+  await page.keyboard.press('Alt+KeyF');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.tool, 'run', 'Alt+letter switches tool while walking');
+  await page.keyboard.press('Alt+KeyA');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.tool, 'select', 'Alt+A returns to select while walking');
+  await page.locator('#author-items button').first().click();
+  const afterSelect = await page.evaluate(() => window.microLabDebug());
+  assert.equal(afterSelect.authored.selectedIds.length, 1, 'objects can be selected while the walker stands in the region');
+  assert.ok(afterSelect.avatar, 'selecting an object keeps the walker in the region');
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Escape');
+  const afterFirstEsc = await page.evaluate(() => window.microLabDebug());
+  assert.equal(afterFirstEsc.authored.selectedIds.length, 0, 'first Escape clears selection in interface-toggle walk');
+  assert.ok(afterFirstEsc.avatar, 'walker remains until nothing is left to cancel');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'false', 'second Escape exits interface-toggle walk');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).avatar, null);
+  await page.locator('#walk-interface-toggle').uncheck();
+
   await page.goto(`${base}/dev/micro`);
   await page.waitForFunction(() => window.microLabDebug?.().result, null, { timeout: 15000 });
 
