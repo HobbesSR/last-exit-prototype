@@ -11,7 +11,7 @@ import { perimeterHints } from './hints.ts';
 import { validatePortalReach } from './portals.ts';
 import { bounds } from '../../shared/shape.ts';
 import { convexPieces } from '../../shared/shape-construction.ts';
-import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS, type SiteKind } from '../kernel/contract.ts';
+import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS, containerFootprint, type SiteKind } from '../kernel/contract.ts';
 import type { Placeable } from './placeables/placeable.ts';
 import type { BuildingAllocation, BuildingDesign } from './building/design.ts';
 import type { BuildingRealization } from './building/realize.ts';
@@ -163,7 +163,7 @@ export function prepareFillHandoff(brief: RegionBrief, relinquished: readonly Ce
   const reach = (candidate: RegionBrief) => validatePortalReach({ ...candidate, blockers: content.walls });
   const failedBefore = new Set(reach(brief).failures.map(failure => failure.portal));
   const siteOn = (cells: readonly Cell[]) => content.sites.find(site => {
-    const footprint = 'table' in site && site.kind ? CONTAINER_FOOTPRINTS[site.kind] : { hx: 0, hy: 0 };
+    const footprint = 'table' in site && site.kind ? containerFootprint(site.kind, site.turn) : { hx: 0, hy: 0 };
     return cells.some(c => site.x + footprint.hx >= c.x * size && site.x - footprint.hx < (c.x + 1) * size
       && site.y + footprint.hy >= c.y * size && site.y - footprint.hy < (c.y + 1) * size);
   });
@@ -484,6 +484,9 @@ function fillErrors(entry: unknown, owned: ReadonlySet<string> | null): string[]
         }
         if (site.kind !== undefined && (typeof site.kind !== 'string' || !Object.hasOwn(CONTAINER_FOOTPRINTS, site.kind))) {
           errors.push(`${label} has invalid container kind ${String(site.kind)}.`);
+        }
+        if (site.turn !== undefined && (site.kind === undefined || ![1, 2, 3].includes(site.turn as number))) {
+          errors.push(`${label} turn must be 1, 2 or 3 on a container; leave it out for no turn.`);
         }
       });
     }

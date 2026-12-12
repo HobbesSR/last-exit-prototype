@@ -651,22 +651,58 @@ try {
   await pickTool('loot');
   await page.locator('#author-loot-palette [data-kind=gun-case]').click();
   const lootBefore = (await page.evaluate(() => window.microLabDebug())).authored.fill.loot.length;
+  // R in the Loot tool turns the container it places, and R on a selected container turns it again (#1798).
+  await page.locator('#preview').focus();
+  await page.keyboard.press('KeyR');
   await clickWorld(8 * 40, 8 * 40);
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.at(-1).kind, 'gun-case');
-  await page.locator('#author-sel-loot-kind').selectOption('');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.at(-1).turn, 1);
+  await page.keyboard.press('KeyR');
+  await page.keyboard.press('KeyR');
+  await page.keyboard.press('KeyR');
   await pickTool('select');
+  await page.locator('#preview').focus();
+  await page.keyboard.press('KeyR');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.at(-1).turn, 2, 'R turns the selected container');
+  await page.keyboard.press('KeyR');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.at(-1).turn, 3);
+  assert.equal(await page.locator('#author-sel-loot-turn').textContent(), 'Turned 270\u00b0 \u00b7 R turns it');
+  // The turn survives Save JSON and reopening (review 1576).
+  const turnedSave = page.waitForEvent('download');
+  await page.keyboard.press('Control+s');
+  const turnedDoc = JSON.parse(await readFile(await (await turnedSave).path(), 'utf8'));
+  assert.equal(turnedDoc.fills[0].loot.at(-1).turn, 3, 'the saved container keeps its turn');
+  await page.locator('#status').evaluate(status => { status.textContent = ''; });
+  await page.locator('#import').setInputFiles({ name: 'turned.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(turnedDoc)) });
+  await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Opened'));
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, turnedDoc, 'the turned container reopens as saved');
+  // Reselect it and turn it once more: a fourth quarter turn wraps to 0, which is written as absent.
+  const turnedSite = turnedDoc.fills[0].loot.at(-1);
+  await pickTool('select');
+  await clickWorld(turnedSite.x, turnedSite.y);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.selectedIds.length, 1);
+  await page.locator('#preview').focus();
+  await page.keyboard.press('KeyR');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.at(-1).turn, undefined, 'a full turn leaves no turn');
+  assert.equal(await page.locator('#author-sel-loot-turn').textContent(), 'Turned 0\u00b0 \u00b7 R turns it');
+  await page.locator('#author-sel-loot-kind').selectOption('');
   const otherLoot = (await page.evaluate(() => window.microLabDebug())).authored.fill.loot.slice(0, -1);
   await page.locator('#author-sel-loot-table').fill('custom-loot');
   await clickWorld(6 * 40 + 20, 6 * 40 + 20);
   const lootAfterEdit = (await page.evaluate(() => window.microLabDebug())).authored.fill.loot;
   const editedLoot = lootAfterEdit.at(-1);
   assert.equal(editedLoot.kind, undefined);
+  assert.equal(editedLoot.turn, undefined, 'loose loot has no turn');
   assert.equal(editedLoot.table, 'custom-loot');
   assert.deepEqual(lootAfterEdit.slice(0, -1), otherLoot);
+  // Undo the table, the kind and the wrap: the reopened container is back at turn 3. Then remove it.
   await page.locator('#preview').focus();
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.at(-1), turnedSite, 'undo restores the turned container');
+  await clickWorld(turnedSite.x, turnedSite.y);
+  await page.keyboard.press('Delete');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.length, lootBefore);
 
   // Paint a cell out of the footprint and restore it through history.

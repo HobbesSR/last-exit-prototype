@@ -3,7 +3,7 @@ import type { MapCheck, ToolMap } from "../core.ts";
 import type { MapViews } from "../../macro/src/chain/map.ts";
 import { CHAIN_TILE_SIZE } from "../../macro/src/chain/library.ts";
 import type { PlacedSlot, SetPieceInstance } from "../../macro/src/chain/types.ts";
-import { CONTAINER_FOOTPRINTS, type RegionBrief } from "../../kernel/contract.ts";
+import { containerFootprint, type RegionBrief } from "../../kernel/contract.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
 import type { RegionElement } from "../../micro/types.ts";
 import type { RegionNotablePoint } from "../../micro/sdk.ts";
@@ -584,7 +584,7 @@ export function createLayers(state: LayerContext): Layer[] {
           for (const loot of region.loot) {
             const cx = loot.x / cellSize, cy = loot.y / cellSize;
             if (loot.kind !== undefined) {
-              const body = CONTAINER_FOOTPRINTS[loot.kind];
+              const body = containerFootprint(loot.kind, loot.turn);
               const hx = Math.max(0.28, body.hx / cellSize), hy = Math.max(0.16, body.hy / cellSize);
               g.fillStyle = CONTAINER_COLOURS[loot.kind];
               g.fillRect(cx - hx, cy - hy, 2 * hx, 2 * hy);

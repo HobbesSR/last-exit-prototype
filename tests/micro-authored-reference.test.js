@@ -114,10 +114,13 @@ test('authoredReferenceErrors rejects malformed documents and invalid item paylo
   assert.ok(authoredReferenceErrors({ ...valid, bodyProfile: 'wide' }).some(e => e.includes('bodyProfile')));
   assert.ok(authoredReferenceErrors(withFill(valid, { loot: [null] })).some(e => e.includes('Loot[0]')));
   assert.ok(authoredReferenceErrors(withFill(valid, { loot: [{ x: 100, y: 100, table: 'general', kind: 'bad-case' }] })).some(e => e.includes('container kind')));
+  for (const loot of [{ kind: 'gun-case', turn: 4 }, { kind: 'gun-case', turn: 0 }, { kind: 'gun-case', turn: 1.5 }, { turn: 1 }]) {
+    assert.ok(authoredReferenceErrors(withFill(valid, { loot: [{ x: 100, y: 100, table: 'general', ...loot }] })).some(e => e.includes('turn')), JSON.stringify(loot));
+  }
   assert.ok(authoredReferenceErrors(withFill(valid, { coreElements: [null] })).some(e => e.includes('CoreElement[0]')));
   assert.ok(authoredReferenceErrors(withFill(valid, { coreElements: [{ x: 100, y: 100, kind: 'bad-site' }] })).some(e => e.includes('CoreElement[0]')));
   assert.deepEqual(authoredReferenceErrors(withFill(valid, {
-    loot: [{ x: 100, y: 100, table: 'general', kind: 'gun-case' }],
+    loot: [{ x: 100, y: 100, table: 'general', kind: 'gun-case' }, { x: 200, y: 100, table: 'general', kind: 'starred-case', turn: 3 }],
     coreElements: [{ x: 120, y: 120, kind: 'spawn' }, { x: 160, y: 120, kind: 'starter-tool' }],
   })), []);
 });

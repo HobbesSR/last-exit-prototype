@@ -23,11 +23,14 @@ export const CONTAINER_BODIES: Readonly<Record<ContainerKind, { hx: number; hy: 
   'starred-case': { hx: 32, hy: 22, mass: ACTOR_MASS / 2, friction: 0.4, linearDamping: 12, angularDamping: 12 },
 };
 
-/** A container's body spec at its authored place: a dynamic box in the prop collision group. */
+/**
+ * A container's body spec at its authored place: a dynamic box in the prop collision group, at its turn's angle. The box
+ * keeps its local extents; only the angle turns (20.8, #1798).
+ */
 export function containerBody(container: Container): BodySpec {
   const profile = CONTAINER_BODIES[container.kind];
   if (!profile) throw new RangeError(`tick-match: container ${container.id} has an unknown kind ${String(container.kind)}`);
-  return { id: `container:${container.id}`, kind: 'prop', shape: { kind: 'box', hx: profile.hx, hy: profile.hy }, x: container.x, y: container.y, angle: 0,
+  return { id: `container:${container.id}`, kind: 'prop', shape: { kind: 'box', hx: profile.hx, hy: profile.hy }, x: container.x, y: container.y, angle: (container.turn ?? 0) * (Math.PI / 2),
     mass: profile.mass, friction: profile.friction, linearDamping: profile.linearDamping, angularDamping: profile.angularDamping };
 }
 

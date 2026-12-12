@@ -1,5 +1,5 @@
 import { crc32, deflateSync } from "node:zlib";
-import { CONTAINER_FOOTPRINTS } from "../kernel/contract.ts";
+import { containerFootprint } from "../kernel/contract.ts";
 import type { BuiltRegion } from "../micro/types.ts";
 import { CONTAINER_COLOURS, INK, NAKED_LOOT, PARTS, PART_FILL, PORTAL_LINE, SITE_COLOURS, colour, elementPartOutlines, hex, rgb, type Part, type Rgb } from "./drawing.ts";
 
@@ -111,7 +111,7 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   for (const result of results) for (const site of result.loot) {
     const cx = site.x / cellSize, cy = site.y / cellSize;
     if (site.kind !== undefined) {
-      const body = CONTAINER_FOOTPRINTS[site.kind];
+      const body = containerFootprint(site.kind, site.turn);
       const hx = Math.max(0.28, body.hx / cellSize), hy = Math.max(0.16, body.hy / cellSize);
       add(rgb(INK), [rect(cx - hx - px, cy - hy - px, 2 * (hx + px), 2 * (hy + px))]);
       key(add(rgb(CONTAINER_COLOURS[site.kind]), [rect(cx - hx, cy - hy, 2 * hx, 2 * hy)]), site.kind, CONTAINER_COLOURS[site.kind]);
