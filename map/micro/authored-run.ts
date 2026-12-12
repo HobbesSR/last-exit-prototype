@@ -59,10 +59,14 @@ const isWholeCell = (cell: unknown): cell is Cell => Boolean(cell && typeof cell
   && Number.isSafeInteger((cell as Cell).x) && Number.isSafeInteger((cell as Cell).y));
 
 /** One straight stretch of a run: consecutive legs in the same direction coalesced (review 1468). */
-interface Leg { start: Cell; sx: number; sy: number; from: number; length: number }
+export interface Leg { start: Cell; sx: number; sy: number; from: number; length: number }
 
-/** The path's straight stretches. Redundant vertices inside a straight line are not corners. */
-function straightLegs(points: readonly Cell[]): Leg[] {
+/**
+ * The path's straight stretches, each with its distance in cells from the first point. Redundant
+ * vertices inside a straight line are not corners. The compiler and the Region Editor's run-edit
+ * mode (#1736) both walk a run through this one traversal (review 1582).
+ */
+export function straightLegs(points: readonly Cell[]): Leg[] {
   const legs: Leg[] = [];
   let from = 0;
   for (let i = 1; i < points.length; i++) {

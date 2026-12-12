@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { straightLegs } from '../map/micro/authored-run.ts';
 import {
   cyclePart, draggedGap, movedGap, namePart, nearestAlong, newGap, nextPieceName, partAt, pointAlong, removePart, setGap,
 } from '../public/region-editor-run-edit.js';
@@ -13,7 +14,7 @@ const sample = () => ({
 });
 
 test('positions along the path round the corner', () => {
-  const { points } = sample();
+  const points = straightLegs(sample().points);
   assert.deepEqual(pointAlong(points, 0), { x: 2, y: 2 });
   assert.deepEqual(pointAlong(points, 4), { x: 6, y: 2 });
   assert.deepEqual(pointAlong(points, 5.5), { x: 6, y: 3.5 });

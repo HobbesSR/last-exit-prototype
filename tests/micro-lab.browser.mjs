@@ -1439,6 +1439,26 @@ try {
   edited = await editedRun();
   assert.equal(edited.gaps.length, 2, 'undo restores the gap');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, 'run-1', 'undo keeps run-edit mode');
+  // Two gaps that touch share a spot for their ends; dragging along the run takes the end that can move that way (review 1582).
+  await runDrag([6, 2], [6, 3]);
+  assert.deepEqual((await editedRun()).gaps, [{ at: 5, span: 2, piece: 'doorway' }, { at: 2, span: 3, piece: 'gate' }], 'a gap grows up to its neighbour');
+  await runDrag([6, 3], [6, 4]);
+  assert.deepEqual((await editedRun()).gaps, [{ at: 6, span: 1, piece: 'doorway' }, { at: 2, span: 3, piece: 'gate' }], 'the later gap\'s start drags forward off the shared spot');
+  // Delete hit-tests the live run: after an undo under a still pointer, it acts on what is there now (review 1582).
+  await runDrag([2.4, 2], [3.6, 2]);
+  assert.equal((await editedRun()).gaps.length, 3);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Delete');
+  edited = await editedRun();
+  assert.equal(edited.gaps.length, 2, 'the undone gap is not deleted again');
+  assert.equal(edited.pieces, undefined, 'Delete removes the piece now under the pointer');
+  await page.keyboard.press('Control+z');
+  await page.mouse.move(0, 0);
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator('#status').textContent(), /Point at a gap or a named piece/, 'nothing is under a pointer that left the canvas');
+  edited = await editedRun();
+  assert.deepEqual(edited.pieces, [{ name: 'broken', at: 1 }]);
+  assert.equal(edited.gaps.length, 2);
   await page.screenshot({ path: 'test-results/micro-lab-author-run-edit.png' });
   await page.keyboard.press('Escape');
   editState = await page.evaluate(() => window.microLabDebug());
@@ -1457,6 +1477,13 @@ try {
   await page.locator('#author-items').getByRole('button', { name: /ruin-wall run/ }).click();
   await page.getByRole('button', { name: 'Edit gaps and pieces in place (E)' }).click();
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, 'run-1', 'the reopened run enters run-edit mode from the inspector');
+  await page.keyboard.press('Control+d');
+  editState = (await page.evaluate(() => window.microLabDebug())).authored;
+  assert.deepEqual([editState.runEditId, editState.selectedIds], [null, ['run-2']], 'Duplicate selects the copy and leaves run-edit mode (review 1582)');
+  await page.keyboard.press('Control+z');
+  await page.locator('#author-items').getByRole('button', { name: /ruin-wall run/ }).click();
+  await page.keyboard.press('KeyE');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, 'run-1', 'E enters run-edit mode');
   await page.keyboard.press('KeyE');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, null, 'E leaves run-edit mode');
 

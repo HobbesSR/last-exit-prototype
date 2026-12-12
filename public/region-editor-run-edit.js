@@ -1,5 +1,5 @@
 import { PIECE_NAMES, isAppearanceName } from '../shared/appearance-names.ts';
-import { runLength } from '../map/micro/authored-run.ts';
+import { runLength, straightLegs } from '../map/micro/authored-run.ts';
 
 /*
  * Run-edit mode for the Region Editor (#1736): one selected run's posts, pieces, gaps and named
@@ -9,6 +9,8 @@ import { runLength } from '../map/micro/authored-run.ts';
  * check apply as they do to the inspector's fields.
  *
  * The helpers below take and change plain run objects in cells, so they are tested without a canvas.
+ * Positions along a run read the compiler's own traversal, `straightLegs`, computed once per use and
+ * passed in (review 1582).
  */
 
 /** Pointer travel, in screen pixels, that turns a press into a drag. */
@@ -16,33 +18,19 @@ const DRAG_PIXELS = 4;
 /** How near a gap's end, in screen pixels, grabs it. */
 const HANDLE_PIXELS = 8;
 
-/** The run's legs, each with its distance from the first point. */
-function legs(points) {
-  const out = [];
-  let from = 0;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i];
-    const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-    out.push({ a, sx: Math.sign(b.x - a.x), sy: Math.sign(b.y - a.y), from, length });
-    from += length;
-  }
-  return out;
-}
-
-/** The point at `d` cells along the path, in cells. */
-export function pointAlong(points, d) {
-  const all = legs(points);
-  const leg = all.find(each => d <= each.from + each.length) ?? all[all.length - 1];
+/** The point at `d` cells along a run's `straightLegs`, in cells. */
+export function pointAlong(legs, d) {
+  const leg = legs.find(each => d <= each.from + each.length) ?? legs[legs.length - 1];
   const t = Math.max(0, Math.min(leg.length, d - leg.from));
-  return { x: leg.a.x + leg.sx * t, y: leg.a.y + leg.sy * t };
+  return { x: leg.start.x + leg.sx * t, y: leg.start.y + leg.sy * t };
 }
 
-/** The nearest place on the path to `p` (in cells): its distance along the path, and how far off it `p` is. */
-export function nearestAlong(points, p) {
+/** The nearest place on a run's `straightLegs` to `p` (in cells): its distance along the path, and how far off it `p` is. */
+export function nearestAlong(legs, p) {
   let best = { d: 0, off: Infinity };
-  for (const leg of legs(points)) {
-    const t = Math.max(0, Math.min(leg.length, (p.x - leg.a.x) * leg.sx + (p.y - leg.a.y) * leg.sy));
-    const off = Math.hypot(p.x - (leg.a.x + leg.sx * t), p.y - (leg.a.y + leg.sy * t));
+  for (const leg of legs) {
+    const t = Math.max(0, Math.min(leg.length, (p.x - leg.start.x) * leg.sx + (p.y - leg.start.y) * leg.sy));
+    const off = Math.hypot(p.x - (leg.start.x + leg.sx * t), p.y - (leg.start.y + leg.sy * t));
     if (off < best.off) best = { d: leg.from + t, off };
   }
   return best;
@@ -165,34 +153,56 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
   let id = null;
   let hover = null;
   let press = null;
+  /** Where the pointer last was over the canvas, in world units; null once it leaves. */
+  let pointerWorld = null;
 
   const run = () => (id === null ? undefined : getRun(id));
   const cellScreen = () => {
     const cellSize = getCellSize(), a = project({ x: 0, y: 0 }), b = project({ x: cellSize, y: 0 });
     return Math.abs(b.x - a.x);
   };
-  const screenAt = (points, d) => {
-    const p = pointAlong(points, d), cellSize = getCellSize();
+  const screenAt = (legs, d) => {
+    const p = pointAlong(legs, d), cellSize = getCellSize();
     return project({ x: p.x * cellSize, y: p.y * cellSize });
   };
+  const along = (legs, world) => {
+    const cellSize = getCellSize();
+    return nearestAlong(legs, { x: world.x / cellSize, y: world.y / cellSize });
+  };
 
-  /** What is under a screen point: a cell of the run (`part`), with the gap end (`handle`) it grabs, or nothing. */
-  function hitTest(point, world) {
+  /**
+   * What is under the pointer: the cell of the run it is on (`part`), and the gap ends within reach
+   * (`handles`), nearest first. Two gaps that touch put two ends on one spot; both stay candidates,
+   * and the drag's direction picks between them (review 1582).
+   */
+  function hitTest(world) {
     const live = run();
-    if (!live) return null;
-    const length = runLength(live.points);
+    if (!live || !world) return null;
+    const legs = straightLegs(live.points), point = project(world);
+    const length = runLength(live.points), perCell = cellScreen();
+    const reachable = [];
     for (const [index, gap] of (live.gaps ?? []).entries()) {
       for (const [end, d] of [['start', gap.at], ['end', gap.at + gap.span]]) {
-        const q = screenAt(live.points, d);
-        if (Math.hypot(q.x - point.x, q.y - point.y) <= HANDLE_PIXELS) return { handle: end, index, d, part: { kind: 'gap', index, cell: gap.at } };
+        const q = screenAt(legs, d), distance = Math.hypot(q.x - point.x, q.y - point.y);
+        if (distance <= HANDLE_PIXELS) reachable.push({ end, index, distance });
       }
     }
-    const cellSize = getCellSize(), perCell = cellScreen();
-    const near = nearestAlong(live.points, { x: world.x / cellSize, y: world.y / cellSize });
-    const reach = Math.max(10, (live.thickness * perCell) / 2 + 6);
-    if (near.off * perCell > reach) return null;
-    const cell = Math.max(0, Math.min(length - 1, Math.floor(near.d)));
-    return { part: partAt(live, cell), d: near.d };
+    const nearest = Math.min(...reachable.map(handle => handle.distance));
+    const handles = reachable.filter(handle => handle.distance <= nearest + 0.5).map(({ end, index }) => ({ end, index }));
+    const near = along(legs, world);
+    const onRun = near.off * perCell <= Math.max(10, (live.thickness * perCell) / 2 + 6);
+    if (!onRun && !handles.length) return null;
+    // The cell under the pointer; off the wall but on a handle, the handle's gap.
+    const part = onRun ? partAt(live, Math.max(0, Math.min(length - 1, Math.floor(near.d))))
+      : { kind: 'gap', index: handles[0].index, cell: live.gaps[handles[0].index].at };
+    return { part, handles, d: near.d };
+  }
+
+  /** The handle a drag takes: the only one, or between touching gaps the one that can move that way. */
+  function chosenHandle(handles, delta) {
+    if (handles.length < 2) return handles[0];
+    const wanted = delta > 0 ? 'start' : 'end';
+    return handles.find(handle => handle.end === wanted) ?? handles[0];
   }
 
   const describe = part => part.kind === 'gap' ? `gap ${part.index + 1}` : `cell ${part.cell}`;
@@ -226,26 +236,28 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
     },
     /** True when the press landed on the run; false lets the editor treat it as a normal press. */
     pointerDown(event, point, world) {
-      const hit = hitTest(point, world);
+      pointerWorld = world;
+      const hit = hitTest(world);
       if (!hit) return false;
-      press = { hit, startScreen: point, startD: hit.d, moved: false, preview: null, pointerId: event.pointerId };
+      press = { hit, handle: null, startScreen: point, startD: hit.d, moved: false, preview: null, pointerId: event.pointerId };
       return true;
     },
     pointerMove(event, point, world) {
       const live = run();
       if (!live) return false;
+      pointerWorld = world;
       if (!press || press.pointerId !== event.pointerId) {
-        const next = hitTest(point, world);
+        const next = hitTest(world);
         const changed = JSON.stringify(next && { ...next, d: undefined }) !== JSON.stringify(hover && { ...hover, d: undefined });
         hover = next;
         return changed;
       }
       if (!press.moved && Math.hypot(point.x - press.startScreen.x, point.y - press.startScreen.y) < DRAG_PIXELS) return false;
-      press.moved = true;
-      const cellSize = getCellSize();
-      const d = nearestAlong(live.points, { x: world.x / cellSize, y: world.y / cellSize }).d;
+      const d = along(straightLegs(live.points), world).d;
       const { hit } = press;
-      if (hit.handle) press.preview = { index: hit.index, ...draggedGap(live, hit.index, hit.handle, d) };
+      if (!press.moved) press.handle = chosenHandle(hit.handles, d - press.startD) ?? null;
+      press.moved = true;
+      if (press.handle) press.preview = { index: press.handle.index, ...draggedGap(live, press.handle.index, press.handle.end, d) };
       else if (hit.part.kind === 'gap') press.preview = { index: hit.part.index, ...movedGap(live, hit.part.index, d - press.startD) };
       else {
         const length = runLength(live.points);
@@ -259,7 +271,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
       press = null;
       if (cancelled) { draw(); return true; }
       if (!moved) {
-        // A click on a gap's end, which on a short gap is most of it, cycles that gap.
+        // A click acts on the cell under it; on a gap's end off the wall, on that gap.
         const { part } = hit, after = nextPieceName(partName(run(), part));
         commit(target => cyclePart(target, partAt(target, part.cell)),
           after ? `Named ${describe(part)} ${after}.` : `Cleared the piece on ${describe(part)}.`);
@@ -277,8 +289,8 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
       return true;
     },
     /** Menu commands for the part under the pointer: name it from the shared list, clear it, remove it, or open a gap. */
-    menuActions(point, world) {
-      const hit = hitTest(point, world);
+    menuActions(world) {
+      const hit = hitTest(world);
       const actions = [];
       if (hit?.part) {
         const { part } = hit, live = run(), current = partName(live, part);
@@ -295,20 +307,27 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
     },
     /** Delete or Backspace removes the gap or named piece under the pointer; the run itself stays. */
     deleteHovered() {
-      const part = hover?.part;
+      // Hit-test the live run afresh: an undo or redo since the pointer last moved may have changed it (review 1582).
+      const part = hitTest(pointerWorld)?.part;
       if (!part || part.kind === 'solid') {
         setStatus('Point at a gap or a named piece to remove it. Esc returns to normal editing.');
         return true;
       }
-      const cell = part.kind === 'gap' ? run().gaps[part.index].at : part.cell;
-      commit(target => removePart(target, partAt(target, cell)), part.kind === 'gap' ? 'Removed gap.' : 'Removed piece.');
+      commit(target => removePart(target, partAt(target, part.cell)), part.kind === 'gap' ? 'Removed gap.' : 'Removed piece.');
       return true;
+    },
+    /** The pointer left the canvas: nothing is under it any more. */
+    pointerLeave() {
+      pointerWorld = null;
+      const had = !!hover;
+      hover = null;
+      return had;
     },
     render(ctx) {
       const live = run();
       if (!live) return null;
       const { a: sx, d: sy } = ctx.getTransform();
-      const length = runLength(live.points), perCell = cellScreen();
+      const legs = straightLegs(live.points), length = runLength(live.points), perCell = cellScreen();
       const width = Math.max(6, live.thickness * perCell);
       const gaps = live.gaps ?? [];
       const preview = press?.preview;
@@ -322,8 +341,8 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
       ctx.lineCap = 'butt';
       let posts = 0;
       for (let cell = 0; cell < length; cell++) {
-        const p = screenAt(live.points, cell), q = screenAt(live.points, cell + 1);
-        const hovered = !hover?.handle && hover?.part?.cell === cell && !press?.moved;
+        const p = screenAt(legs, cell), q = screenAt(legs, cell + 1);
+        const hovered = !hover?.handles.length && hover?.part.cell === cell && !press?.moved;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(q.x, q.y);
@@ -342,7 +361,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
       // A post at every cell boundary with wall on either side marks each piece.
       for (let d = 0; d <= length; d++) {
         if (open(d) && (d === 0 || open(d - 1))) continue;
-        const p = screenAt(live.points, d);
+        const p = screenAt(legs, d);
         ctx.beginPath();
         ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
         ctx.fillStyle = '#0b1515';
@@ -356,7 +375,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const label = (name, from, to) => {
-        const mid = screenAt(live.points, (from + to) / 2);
+        const mid = screenAt(legs, (from + to) / 2);
         const text = isAppearanceName('piece', name) ? name : `${name} ?`;
         const w = ctx.measureText(text).width + 8;
         ctx.fillStyle = '#0b1515e6';
@@ -368,8 +387,8 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
       shown.forEach((gap, i) => {
         const dragged = preview && (preview.index === i || (preview.index < 0 && i === shown.length - 1));
         for (const [end, d] of [['start', gap.at], ['end', gap.at + gap.span]]) {
-          const p = screenAt(live.points, d);
-          const hot = (hover?.handle === end && hover.index === i) || (press?.hit.handle === end && press.hit.index === i);
+          const p = screenAt(legs, d);
+          const hot = [press?.handle, ...(press ? [] : hover?.handles ?? [])].some(handle => handle?.end === end && handle.index === i);
           ctx.fillStyle = gap.span < 1 ? '#ff6b6b' : hot ? '#ffffff' : '#f2ca55';
           ctx.strokeStyle = '#0b1515';
           ctx.lineWidth = 1;
@@ -379,7 +398,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
         const name = i < gaps.length ? gaps[i].piece : undefined;
         if (name && gap.span > 0) label(name, gap.at, gap.at + gap.span);
         if (dragged && gap.span < 1) {
-          const p = screenAt(live.points, gap.at);
+          const p = screenAt(legs, gap.at);
           ctx.fillStyle = '#ff6b6b';
           ctx.fillText('remove', p.x, p.y + width / 2 + 12);
         }

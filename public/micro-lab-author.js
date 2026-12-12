@@ -357,8 +357,6 @@ export function createAuthorController(host) {
     if (!from.length || dragAction || boundaryPointer !== null || runEditor.isDragging()) return false;
     to.push(snapshot());
     ({ reference, fillIndex, selectedIds } = from.pop());
-    // An undo that removes the run being edited, or selects something else, ends run-edit mode.
-    if (!runEditor.isActive() || selectedIds.length !== 1 || selectedIds[0] !== runEditor.id()) runEditor.exit(false);
     boundary.reset();
     syncBoundaryControls();
     $('author-notes').value = reference.notes;
@@ -716,7 +714,17 @@ export function createAuthorController(host) {
     }
   }
 
+  /**
+   * Run-edit mode edits the one selected run. Any change that leaves another selection, or removes
+   * the run, ends it: duplicate, paste, undo or anything else that sets `selectedIds` (review 1582).
+   */
+  function reconcileRunEdit() {
+    const id = runEditor.id();
+    if (id === null || selectedIds.length !== 1 || selectedIds[0] !== id) runEditor.exit(false);
+  }
+
   function syncInspector(selectionOnly = false) {
+    reconcileRunEdit();
     const sel = findSelected();
     const groups = selectedGroups();
     const singleGroup = groups.length === 1 && groups[0].length === selectedIds.length;
@@ -1653,7 +1661,7 @@ export function createAuthorController(host) {
     openMenu(event, point, world) {
       if (dragAction || boundaryPointer !== null || runEditor.isDragging()) return;
       if (runEditor.isActive()) {
-        showMenu(event, runEditor.menuActions(point, world));
+        showMenu(event, runEditor.menuActions(world));
         return;
       }
       if (boundaryTools.has(tool)) {
@@ -1861,6 +1869,7 @@ export function createAuthorController(host) {
       compileAndRender(items.length === 1 ? `Moved ${items[0].entry.title}.` : `Moved ${items.length} objects.`);
     },
     onPointerLeave() {
+      runEditor.pointerLeave();
       hoverWorld = null;
       boundary.pointerLeave();
       if (reference) host.draw();
