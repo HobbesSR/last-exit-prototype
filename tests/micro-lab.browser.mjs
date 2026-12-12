@@ -1391,6 +1391,112 @@ try {
   assert.ok(reloaded.authored.warnings.some(text => text.includes('unknown colour name "glowOrange"')), 'the reloaded run still warns about its material');
   assert.deepEqual(reloaded.result.elements.find(element => element.label === 'run-1').template, runElement.template, 'the reloaded run compiles identically');
 
+  // Run-edit mode (#1736): add, resize and remove gaps and rename a piece on the canvas, never the
+  // parameter panel, then save and reopen. run-1 is 7 cells, (2,2) east to (6,2), south to (6,5).
+  const runPage = async (x, y) => {
+    const { view } = await page.evaluate(() => window.microLabDebug());
+    const box = await page.locator('#preview').boundingBox();
+    return { x: box.x + (view.offset.x + x * cell * view.scale) * box.width / view.width, y: box.y + (view.offset.y + y * cell * view.scale) * box.height / view.height };
+  };
+  const runDrag = async (from, to) => {
+    const a = await runPage(...from), b = await runPage(...to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+    await page.mouse.up();
+  };
+  const runClick = async (x, y, options) => { const p = await runPage(x, y); await page.mouse.click(p.x, p.y, options); };
+  const editedRun = async () => (await page.evaluate(() => window.microLabDebug())).authored.fill.runs[0];
+  await page.locator('#author-items').getByRole('button', { name: /ruin-wall run/ }).click();
+  const solidCell = await runPage(2.5, 2);
+  await page.mouse.dblclick(solidCell.x, solidCell.y);
+  let editState = await page.evaluate(() => window.microLabDebug());
+  assert.equal(editState.authored.runEditId, 'run-1', 'double-clicking a selected run enters run-edit mode');
+  assert.deepEqual({ ...editState.drawn.runEdit, posts: undefined }, { id: 'run-1', cells: 7, posts: undefined, gaps: 2, pieces: 3 }, 'run-edit mode draws the run\'s cells, gaps and pieces');
+  assert.ok(editState.drawn.runEdit.posts >= 5, 'posts mark the cell boundaries along the wall');
+  assert.deepEqual(editState.authored.fill.runs[0], authoredRun, 'entering edits nothing');
+  await runDrag([6, 4], [6, 5]);
+  assert.deepEqual((await editedRun()).gaps, [{ at: 3, span: 2, piece: 'gate' }, { at: 5, span: 2, piece: 'broken' }], 'dragging a gap end resizes it');
+  await runDrag([5, 2], [6, 3]);
+  assert.deepEqual((await editedRun()).gaps, [{ at: 5, span: 2, piece: 'broken' }], 'dragging a gap shut removes it');
+  await runDrag([4.4, 2], [5.6, 2]);
+  assert.deepEqual((await editedRun()).gaps, [{ at: 5, span: 2, piece: 'broken' }, { at: 2, span: 2 }], 'dragging along the wall opens a gap');
+  await runClick(4.5, 2);
+  await runClick(3.25, 2);
+  await runClick(3.25, 2);
+  let edited = await editedRun();
+  assert.deepEqual(edited.gaps[1], { at: 2, span: 2, piece: 'gate' }, 'clicking a gap names it');
+  assert.deepEqual(edited.pieces, [{ name: 'broken', at: 1 }], 'clicking a named piece cycles its name, the unknown one to the first');
+  await runClick(6, 4.5, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Name gap 1 doorway', exact: true }).click();
+  assert.equal((await editedRun()).gaps[0].piece, 'doorway', 'the menu names a gap from the shared list');
+  const overGap = await runPage(4.5, 2);
+  await page.mouse.move(overGap.x, overGap.y);
+  await page.keyboard.press('Delete');
+  edited = await editedRun();
+  assert.deepEqual(edited.gaps, [{ at: 5, span: 2, piece: 'doorway' }], 'Delete removes the gap under the pointer, not the run');
+  await page.keyboard.press('Control+z');
+  edited = await editedRun();
+  assert.equal(edited.gaps.length, 2, 'undo restores the gap');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, 'run-1', 'undo keeps run-edit mode');
+  // Two gaps that touch share a spot for their ends; dragging along the run takes the end that can move that way (review 1582).
+  await runDrag([6, 2], [6, 3]);
+  assert.deepEqual((await editedRun()).gaps, [{ at: 5, span: 2, piece: 'doorway' }, { at: 2, span: 3, piece: 'gate' }], 'a gap grows up to its neighbour');
+  await runDrag([6, 3], [6, 4]);
+  assert.deepEqual((await editedRun()).gaps, [{ at: 6, span: 1, piece: 'doorway' }, { at: 2, span: 3, piece: 'gate' }], 'the later gap\'s start drags forward off the shared spot');
+  // Delete hit-tests the live run: after an undo under a still pointer, it acts on what is there now (review 1582).
+  await runDrag([2.4, 2], [3.6, 2]);
+  assert.equal((await editedRun()).gaps.length, 3);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Delete');
+  edited = await editedRun();
+  assert.equal(edited.gaps.length, 2, 'the undone gap is not deleted again');
+  assert.equal(edited.pieces, undefined, 'Delete removes the piece now under the pointer');
+  await page.keyboard.press('Control+z');
+  await page.mouse.move(0, 0);
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator('#status').textContent(), /Point at a gap or a named piece/, 'nothing is under a pointer that left the canvas');
+  // Leaving and re-entering takes the pointer where it is now: hover a gap, leave, move onto solid wall,
+  // re-enter and press Delete without moving (review 1584).
+  const overGate = await runPage(4.5, 2), overWall = await runPage(2.5, 2);
+  await page.mouse.move(overGate.x, overGate.y);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(overWall.x, overWall.y);
+  await page.keyboard.press('KeyE');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, 'run-1');
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator('#status').textContent(), /Point at a gap or a named piece/, 'Delete on re-entry reads the wall under the pointer, not the gap hovered before');
+  edited = await editedRun();
+  assert.deepEqual(edited.pieces, [{ name: 'broken', at: 1 }]);
+  assert.equal(edited.gaps.length, 2);
+  await page.screenshot({ path: 'test-results/micro-lab-author-run-edit.png' });
+  await page.keyboard.press('Escape');
+  editState = await page.evaluate(() => window.microLabDebug());
+  assert.equal(editState.authored.runEditId, null, 'Escape returns to normal editing');
+  assert.equal(editState.drawn.runEdit, null);
+  assert.deepEqual(editState.authored.selectedIds, ['run-1'], 'the run stays selected');
+  const editDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  const editExport = JSON.parse(await readFile(await (await editDownload).path(), 'utf8'));
+  assert.deepEqual(editExport.fills[0].runs, [edited], 'the edited run saves in the run format');
+  await page.locator('#import').setInputFiles({ name: 'authored-run-edit.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(editExport)) });
+  await page.waitForFunction(() => document.getElementById('status').textContent.includes('warning(s) in Region checks') || document.getElementById('status').textContent.startsWith('Opened'));
+  editState = await page.evaluate(() => window.microLabDebug());
+  assert.deepEqual(editState.authored.reference, editExport, 'the edited run reopens losslessly');
+  assert.equal(editState.result.elements.find(element => element.label === 'run-1').template.parts.length, 2, 'reopened, it compiles one collider per solid stretch');
+  await page.locator('#author-items').getByRole('button', { name: /ruin-wall run/ }).click();
+  await page.getByRole('button', { name: 'Edit gaps and pieces in place (E)' }).click();
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, 'run-1', 'the reopened run enters run-edit mode from the inspector');
+  await page.keyboard.press('Control+d');
+  editState = (await page.evaluate(() => window.microLabDebug())).authored;
+  assert.deepEqual([editState.runEditId, editState.selectedIds], [null, ['run-2']], 'Duplicate selects the copy and leaves run-edit mode (review 1582)');
+  await page.keyboard.press('Control+z');
+  await page.locator('#author-items').getByRole('button', { name: /ruin-wall run/ }).click();
+  await page.keyboard.press('KeyE');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, 'run-1', 'E enters run-edit mode');
+  await page.keyboard.press('KeyE');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, null, 'E leaves run-edit mode');
+
   const charger = { kind: 'charger', x: 120, y: 120 };
   const withCharger = { ...blank, fills: [{ ...blank.fills[0], coreElements: [charger] }] };
   await page.locator('#import').setInputFiles({ name: 'with-charger.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(withCharger)) });

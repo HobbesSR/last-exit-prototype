@@ -11,6 +11,7 @@ import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
 import { filterPlaceableCatalog, lootFootprint, pickableIds, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
+import { createRunEditor } from './region-editor-run-edit.js';
 import { PLACEMENT_RULES, loadPreventedRules, placementIssues, placementRefusal, savePreventedRules } from './region-editor-placement.js';
 import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
 import { bounds, outline, rect, transform } from '/shared/shape.ts';
@@ -228,6 +229,7 @@ export function createAuthorController(host) {
     placeable: 'Click to place \u00b7 R rotates \u00b7 A selects',
     polygon: 'Click to add vertices \u00b7 Enter or click first point to close \u00b7 Esc cancels',
     run: 'Click grid vertices to lay a wall or fence \u00b7 Enter or double-click finishes \u00b7 Esc cancels',
+    runEdit: 'Editing a run in place \u00b7 drag a gap end to resize it or a gap to move it \u00b7 drag along the wall to open a gap \u00b7 click a cell or gap to cycle its piece \u00b7 right-click to name or remove \u00b7 Esc returns',
     hand: 'Drag to pan \u00b7 Scroll to zoom \u00b7 A selects',
   };
   let reference = null, savedReference = null;
@@ -270,6 +272,15 @@ export function createAuthorController(host) {
     setStatus: host.setStatus,
     canvas,
     failingPortals: host.failingPortals,
+  });
+  /** Run-edit mode (#1736): one selected run's gaps and pieces, edited on the canvas. */
+  const runEditor = createRunEditor({
+    getRun: id => fill()?.runs?.find(run => run.id === id),
+    getCellSize: host.getCellSize,
+    project: host.project,
+    editRun: (id, change, message) => editItem(id, change, message),
+    draw: () => { syncToolUI(); host.draw(); },
+    setStatus: host.setStatus,
   });
   let toolPlaceableId = defaultPlaceable;
   let toolParams = structuredClone(PLACEABLES[defaultPlaceable].examples[0]);
@@ -343,7 +354,7 @@ export function createAuthorController(host) {
   }
 
   function restoreHistory(from, to, message) {
-    if (!from.length || dragAction || boundaryPointer !== null) return false;
+    if (!from.length || dragAction || boundaryPointer !== null || runEditor.isDragging()) return false;
     to.push(snapshot());
     ({ reference, fillIndex, selectedIds } = from.pop());
     boundary.reset();
@@ -661,7 +672,9 @@ export function createAuthorController(host) {
     $('author-brief-tools').hidden = mode !== 'brief';
     $('author-fill-tools').hidden = mode !== 'fill';
     $('author-placement-rules').hidden = !reference || mode !== 'fill';
-    $('author-hint').textContent = reference ? toolHints[tool] : '';
+    $('author-hint').textContent = reference ? toolHints[runEditor.isActive() ? 'runEdit' : tool] : '';
+    $('author-run-edit').textContent = runEditor.isActive() ? 'Finish editing in place (Esc)' : 'Edit gaps and pieces in place (E)';
+    canvas.classList.toggle('run-editing', runEditor.isActive());
     $('author-placeable-controls').hidden = tool !== 'placeable';
     $('author-poly-controls').hidden = tool !== 'polygon';
     $('author-run-controls').hidden = tool !== 'run';
@@ -701,7 +714,17 @@ export function createAuthorController(host) {
     }
   }
 
+  /**
+   * Run-edit mode edits the one selected run. Any change that leaves another selection, or removes
+   * the run, ends it: duplicate, paste, undo or anything else that sets `selectedIds` (review 1582).
+   */
+  function reconcileRunEdit() {
+    const id = runEditor.id();
+    if (id === null || selectedIds.length !== 1 || selectedIds[0] !== id) runEditor.exit(false);
+  }
+
   function syncInspector(selectionOnly = false) {
+    reconcileRunEdit();
     const sel = findSelected();
     const groups = selectedGroups();
     const singleGroup = groups.length === 1 && groups[0].length === selectedIds.length;
@@ -811,7 +834,7 @@ export function createAuthorController(host) {
 
   /** Edit one run or polygon by id, so a stale row never writes to a replaced reference; bad edits are refused. */
   function editItem(id, change, message) {
-    edit(() => {
+    return edit(() => {
       const entry = entries().find(candidate => candidate.id === id);
       if (!entry) throw new Error('That item is gone.');
       change(entry.item);
@@ -922,6 +945,7 @@ export function createAuthorController(host) {
 
   function setSelection(ids) {
     ids = [...new Set(ids.flatMap(id => groupFor(id) ?? [id]))];
+    if (ids.length !== 1 || ids[0] !== runEditor.id()) runEditor.exit(false);
     const clearedRun = boundary.clearSelection();
     if (!clearedRun && ids.length === selectedIds.length && ids.every(id => selectedIds.includes(id))) return;
     selectedIds = ids;
@@ -981,6 +1005,7 @@ export function createAuthorController(host) {
   }
 
   function enter(document, compiled, state, isNew = false) {
+    runEditor.exit(false);
     reference = structuredClone(document);
     fillIndex = 0;
     // A record of an earlier save; the live check replaces it, and Save writes it afresh (#1738).
@@ -1013,7 +1038,8 @@ export function createAuthorController(host) {
   function setTool(nextTool) {
     if (!reference) return;
     setInspectorTab('tool');
-    if (tool === nextTool || dragAction || boundaryPointer !== null) return;
+    if (tool === nextTool || dragAction || boundaryPointer !== null || runEditor.isDragging()) return;
+    runEditor.exit(false);
     if (tool === 'polygon') draftPolygon = [];
     if (tool === 'run') draftRun = [];
     refusal = null;
@@ -1051,6 +1077,7 @@ export function createAuthorController(host) {
       host.setStatus(`Could not show that fill. ${error.message}`);
       return false;
     }
+    runEditor.exit(false);
     fillIndex = index;
     selectedIds = [];
     draftPolygon = [];
@@ -1167,6 +1194,17 @@ export function createAuthorController(host) {
       host.draw();
     }
     return true;
+  }
+
+  /** Enter run-edit mode on the one selected run, or leave it (#1736). */
+  function toggleRunEdit() {
+    if (runEditor.isActive()) return runEditor.exit();
+    const sel = findSelected();
+    if (sel?.kind !== 'run' || dragAction || boundaryPointer !== null) return false;
+    const pointerOnCanvas = hoverWorld;
+    if (tool !== 'select') setTool('select');
+    // setTool clears the hover point, so read where the pointer is first.
+    return runEditor.enter(sel.id, pointerOnCanvas);
   }
 
   function cancelRun() {
@@ -1521,6 +1559,7 @@ export function createAuthorController(host) {
   $('author-poly-finish').addEventListener('click', commitPolygon);
   $('author-poly-cancel').addEventListener('click', cancelPolygon);
   $('author-run-finish').addEventListener('click', commitRun);
+  $('author-run-edit').addEventListener('click', () => { toggleRunEdit(); canvas.focus(); });
   $('author-run-cancel').addEventListener('click', cancelRun);
   $('author-finish-outline').addEventListener('click', boundary.finishOutline);
   $('author-cancel-outline').addEventListener('click', boundary.cancelOutline);
@@ -1600,7 +1639,7 @@ export function createAuthorController(host) {
 
   return {
     isActive: () => !!reference,
-    isPointerEditing: () => !!dragAction || boundaryPointer !== null,
+    isPointerEditing: () => !!dragAction || boundaryPointer !== null || runEditor.isDragging(),
     enter,
     getBodyProfile: () => reference?.bodyProfile ?? reference?.brief.bodyProfile ?? 'live',
     getWarnings: () => warnings,
@@ -1609,7 +1648,7 @@ export function createAuthorController(host) {
     standInState: () => ({ selected: new Set(selectedIds), hidden: !!dragAction && !dragAction.marquee }),
     /** Record exactly the document that was written, so a save taken mid-drag leaves the drag unsaved. */
     markSaved(saved = reference) { savedReference = JSON.stringify(saved); },
-    debugState: () => reference ? { reference, fill: structuredClone(fill()), fillName: fill().name, mode, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length, draftRunCount: draftRun.length, preventedRules: { ...prevented }, placementIssues: Object.fromEntries(placementFlags) } : null,
+    debugState: () => reference ? { reference, fill: structuredClone(fill()), fillName: fill().name, mode, tool, selectedId: findSelected()?.id ?? null, selectedIds, warnings, draftCount: draftPolygon.length, draftRunCount: draftRun.length, runEditId: runEditor.id(), preventedRules: { ...prevented }, placementIssues: Object.fromEntries(placementFlags) } : null,
     /**
      * The committed document. While objects are dragged, `reference` holds unchecked preview geometry,
      * so a save then writes the snapshot from before the drag, which was validated (review 1473).
@@ -1622,7 +1661,11 @@ export function createAuthorController(host) {
       draggingUnsaved: !!dragAction?.before,
     } : null,
     openMenu(event, point, world) {
-      if (dragAction || boundaryPointer !== null) return;
+      if (dragAction || boundaryPointer !== null || runEditor.isDragging()) return;
+      if (runEditor.isActive()) {
+        showMenu(event, runEditor.menuActions(world));
+        return;
+      }
       if (boundaryTools.has(tool)) {
         showMenu(event, [
           ...boundary.contextActions(world),
@@ -1657,6 +1700,14 @@ export function createAuthorController(host) {
       if (dragAction || boundaryPointer !== null) return true;
       pointerWorld = world;
       refusal = null;
+      if (runEditor.isActive()) {
+        // A press on the run edits it; a press anywhere else leaves run-edit mode and acts as usual.
+        if (runEditor.pointerDown(event, point, world)) {
+          canvas.setPointerCapture(event.pointerId);
+          return true;
+        }
+        runEditor.exit();
+      }
       if (boundaryTools.has(tool)) {
         if (boundary.pointerDown(event, world)) {
           boundaryPointer = event.pointerId;
@@ -1737,6 +1788,12 @@ export function createAuthorController(host) {
         boundary.pointerMove(event, world);
         return;
       }
+      // The hover point follows the pointer in run-edit mode too, so it is current whenever the mode starts or ends.
+      hoverWorld = world;
+      if (runEditor.isActive()) {
+        if (runEditor.pointerMove(event, host.project(world), world)) host.draw();
+        return;
+      }
       hoverWorld = world;
       hoverAlt = event.altKey;
       const cellSize = host.getCellSize(), snap = $('author-poly-snap').value;
@@ -1771,6 +1828,7 @@ export function createAuthorController(host) {
         boundary.pointerUp(event, world, cancelled);
         return;
       }
+      if (runEditor.pointerUp(event, cancelled)) return;
       if (dragAction?.pointerId !== event.pointerId) return;
       if (world) pointerWorld = world;
       const { before, items, marquee, startWorld, endWorld, shift, startScreen } = dragAction;
@@ -1815,18 +1873,22 @@ export function createAuthorController(host) {
       compileAndRender(items.length === 1 ? `Moved ${items[0].entry.title}.` : `Moved ${items.length} objects.`);
     },
     onPointerLeave() {
+      runEditor.pointerLeave();
       hoverWorld = null;
       boundary.pointerLeave();
       if (reference) host.draw();
     },
     onDoubleClick() {
+      // Inside run-edit mode each click of a double-click has already acted.
+      if (runEditor.isActive()) return true;
       return (tool === 'polygon' && draftPolygon.length >= 3 && commitPolygon())
-        || (tool === 'run' && draftRun.length >= 2 && commitRun());
+        || (tool === 'run' && draftRun.length >= 2 && commitRun())
+        || (tool === 'select' && findSelected()?.kind === 'run' && toggleRunEdit());
     },
     onKeyDown(event) {
       if (!reference) return false;
       if (!menu.hidden && event.code === 'Escape') { closeMenu(true); return true; }
-      if (!menu.hidden || dragAction || boundaryPointer !== null) return false;
+      if (!menu.hidden || dragAction || boundaryPointer !== null || runEditor.isDragging()) return false;
       if (event.ctrlKey || event.metaKey) {
         if (event.altKey) return false;
         if (event.code === 'KeyZ') {
@@ -1848,6 +1910,11 @@ export function createAuthorController(host) {
         return false;
       }
       const deleteKey = event.key === 'Delete' || ['Delete', 'NumpadDelete', 'Backspace'].includes(event.code);
+      if (runEditor.isActive()) {
+        if (event.code === 'Escape' || (event.code === 'KeyE' && !event.altKey)) return runEditor.exit();
+        // Delete removes the gap or piece under the pointer, never the run being edited.
+        if (deleteKey) return runEditor.deleteHovered();
+      } else if (event.code === 'KeyE' && !event.altKey && !event.repeat && findSelected()?.kind === 'run') return toggleRunEdit();
       if (boundary.keyDown(event, deleteKey)) return true;
       if (event.code === 'Escape') {
         if (draftPolygon.length) cancelPolygon();
@@ -2147,10 +2214,12 @@ export function createAuthorController(host) {
         });
         ctx.restore();
       }
+      // Run-edit mode draws over everything else, which it dims.
+      const runEdit = runEditor.render(ctx);
       // Why a placement is or was refused, beside the pointer.
       const note = blocked && hoverWorld ? { world: hoverWorld, text: blocked } : refusal;
       if (note) drawCursorNote(ctx, host.project(note.world), note.text);
-      return { draftPoints: tool === 'polygon' ? draftPolygon.length : 0, placementFlags: flagged, placementNote: note?.text ?? null };
+      return { draftPoints: tool === 'polygon' ? draftPolygon.length : 0, placementFlags: flagged, placementNote: note?.text ?? null, runEdit };
     },
   };
 }
