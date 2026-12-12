@@ -134,6 +134,13 @@ export interface LootSite extends Site {
   turn?: QuarterTurn;
 }
 
+/** An executed transfer of cells, in the same grid as the original brief. */
+export interface RelinquishedPatch {
+  cells: Cell[];
+  from: { id: string; type: RegionTypeId };
+  to: { id: string; type: RegionTypeId };
+}
+
 /**
  * What a strategy returns. Geometry is the game's (`Element`), so macro can read the rest,
  * such as core element sites for the report, without the engine. The manifest counts what landed.
@@ -145,6 +152,13 @@ export interface RegionResult<Element = unknown> {
   coreElements: CoreElementSite[];
   loot: LootSite[];
   manifest: Record<string, number>;
+  /** Presentation metadata ordered from parent handoffs toward the final owners. */
+  relinquished?: RelinquishedPatch[];
+}
+
+/** The generated content a map or a builder replay can compare across presentation revisions. */
+export function regionResultContent<Element>({ relinquished: _paint, ...result }: RegionResult<Element>) {
+  return result;
 }
 
 /** A shared portal, named alike in both regions' briefs, with `a` the lesser region id. */

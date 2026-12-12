@@ -3,7 +3,9 @@ import type { MapCheck, ToolMap } from "../core.ts";
 import type { MapViews } from "../../macro/src/chain/map.ts";
 import { CHAIN_TILE_SIZE } from "../../macro/src/chain/library.ts";
 import type { PlacedSlot, SetPieceInstance } from "../../macro/src/chain/types.ts";
-import { containerFootprint, type RegionBrief } from "../../kernel/contract.ts";
+import { containerFootprint, type RegionBrief, type RelinquishedPatch } from "../../kernel/contract.ts";
+// @ts-expect-error The browser serves public modules at the web root.
+import { paintRelinquishedCell } from "/relinquished-cell-paint.js";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
 import type { RegionElement } from "../../micro/types.ts";
 import type { RegionNotablePoint } from "../../micro/sdk.ts";
@@ -183,6 +185,23 @@ function routePath(points: Array<{ x: number; y: number }>): Path2D {
 /** Build one registry reading current app state through the supplied getters. */
 export function createLayers(state: LayerContext): Layer[] {
   const standInCache = new WeakMap<object, { elements: RegionElement[]; shadowAnchors: ReturnType<typeof standInShadowAnchors> }>();
+  const relinquishedCache = new WeakMap<object, Map<string, { x: number; y: number; patches: RelinquishedPatch[] }>>();
+  function relinquishedCells(v: Views): Map<string, { x: number; y: number; patches: RelinquishedPatch[] }> {
+    let cells = relinquishedCache.get(v.built);
+    if (cells) return cells;
+    cells = new Map();
+    for (const region of v.built.regions) for (const patch of region.relinquished ?? []) for (const cell of patch.cells) {
+      const key = `${cell.x},${cell.y}`;
+      let entry = cells.get(key);
+      if (!entry) {
+        entry = { ...cell, patches: [] };
+        cells.set(key, entry);
+      }
+      entry.patches.push(patch);
+    }
+    relinquishedCache.set(v.built, cells);
+    return cells;
+  }
   /** Regions any defect or broken promise names. */
   function defectRegions(): Set<string> {
     const named = new Set<string>();
@@ -541,6 +560,25 @@ export function createLayers(state: LayerContext): Layer[] {
     partLayer("pipes", "Pipe runs", "pipe run"),
     partLayer("doors", "Doors", "door, closed"),
     { ...partLayer("roofs", "Roofs", "roof"), on: false, opacity: 0.6 },
+    {
+      id: "relinquished", pass: "marks", label: "Relinquished cells", stage: "built", on: true, opacity: 1,
+      legend: () => [["relinquished cell", "#b58cff"]],
+      paint: (g, v) => {
+        const { cellSize } = v.built;
+        g.save();
+        g.scale(1 / cellSize, 1 / cellSize);
+        for (const { x, y } of relinquishedCells(v).values()) {
+          paintRelinquishedCell(g, x * cellSize, y * cellSize, cellSize);
+        }
+        g.restore();
+      },
+      inspect: (v, { x, y }) => {
+        const entry = relinquishedCells(v).get(`${x},${y}`);
+        if (!entry) return [];
+        return ["", "Relinquished:", ...entry.patches.map(({ from, to }) =>
+          `${from.id} (${from.type}) → ${to.id} (${to.type})`)];
+      },
+    },
     {
       // The micro lab's stand-in drawing (#1705, #1695 E4): outline records as paths with direction,
       // joints, gaps, named-piece anchors and run shadow anchors, with unknown names flagged.

@@ -12,6 +12,7 @@ import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import type { LootTableName } from '../shared/simulation/loot-tables.ts';
 import { MAX_ARENA_SEED, isArenaSeed } from '../shared/simulation/rules.ts';
 import { firstDifference } from './micro/difference.ts';
+import { regionResultContent } from './kernel/contract.ts';
 import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 import type { ChainMap, ChainParams } from './macro/src/chain/types.ts';
@@ -101,9 +102,10 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
   if (reasons.length) return reasons;
   fresh ??= generate(map.layout.seed, liveChainParams(content, liveZoneSize(map.layout.params)), undefined, DEFAULT_CELL_SIZE);
   // An optional param stated at its off value is the recipe that leaves it out (#1678): compare the
-  // layouts with such params dropped, and everything else, results included, as stored.
+  // layouts with such params dropped. Compare the generated content of each result.
   const plain = (layout: ChainMap['layout']) => ({ ...layout, params: withoutOffParams(layout.params) });
-  const differs = firstDifference(plain(fresh.layout), plain(map.layout), 'layout') ?? firstDifference(fresh.results, map.results, 'results');
+  const differs = firstDifference(plain(fresh.layout), plain(map.layout), 'layout') ??
+    firstDifference(fresh.results.map(regionResultContent), map.results.map(regionResultContent), 'results');
   return differs ? [`the map isn't the one its seed generates (${differs.replace(' rebuilt, ', ' from the seed, ').replace(/ stored$/, ' here')})`] : [];
 }
 

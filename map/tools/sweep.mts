@@ -16,6 +16,7 @@
  * A map whose report has defects is refused outright, whether checking or capturing, so a
  * recapture cannot pin one as one hash among many (#822).
  */
+import { regionResultContent } from '../kernel/contract.ts';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
@@ -142,9 +143,9 @@ function viewContent(map: ToolMap): Record<View, unknown> {
   const views = mapViews(map, GAME_ENGINES.compose);
   return {
     layout: map.layout,
-    results: { build: map.build, cellSize: map.cellSize, results: map.results },
+    results: { build: map.build, cellSize: map.cellSize, results: map.results.map(regionResultContent) },
     declaredGrid: views.declaredGrid, resolved: views.resolved, regions: views.regions, proof: views.proof,
-    zones: views.zones, briefs: views.briefs, built: views.built, report: views.report,
+    zones: views.zones, briefs: views.briefs, built: { ...views.built, regions: views.built.regions.map(regionResultContent) }, report: views.report,
   };
 }
 

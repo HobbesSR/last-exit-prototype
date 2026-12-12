@@ -108,7 +108,12 @@ test('nested element and observer labels use each absolute child ID exactly once
   assert.equal(grandchild.depth, 2);
   assert.deepEqual(validateBriefPartition(root.input, executionLeaves(root).map(r => r.brief)), []);
   const labels = ['root-el', `${child.input.id}/child-el`, `${grandchild.input.id}/el`];
-  assert.deepEqual(flattenDelegationResult(root).elements.map(element => element.label), labels);
+  const flattened = flattenDelegationResult(root);
+  assert.deepEqual(flattened.elements.map(element => element.label), labels);
+  assert.deepEqual(flattened.relinquished, [
+    { cells: child.input.cells, from: { id: root.input.id, type: 'parent' }, to: { id: child.input.id, type: 'child' } },
+    { cells: grandchild.input.cells, from: { id: child.input.id, type: 'child' }, to: { id: grandchild.input.id, type: 'grandchild' } },
+  ]);
   assert.deepEqual(observed, labels);
 });
 
@@ -152,6 +157,7 @@ test('receiver refusal retains proper-subset cells; terminal empty bypasses rece
   const refused = executeDelegation(brief(), registry);
   assert.deepEqual(refused.preparation.rejected, [{ key: 'awkward', reason: 'Receiving builder for awkward: requires a courtyard' }]);
   assert.equal(refused.children.length, 0);
+  assert.equal(flattenDelegationResult(refused).relinquished, undefined);
   assert.equal(receivingCalls, 1);
   const terminal = executeDelegation(brief(), registry, { maxDepth: 0 });
   assert.equal(terminal.children[0].actualBuilder, 'empty');
@@ -175,7 +181,11 @@ test('whole-region empty handoff discards prior child output and observer events
   assert.deepEqual(result.retained.brief.coreElements, { spawn: 1 });
   assert.equal(result.children.length, 1);
   assert.equal(executionLeaves(result).length, 1);
-  assert.deepEqual(flattenDelegationResult(result).elements, []);
+  const flattened = flattenDelegationResult(result);
+  assert.deepEqual(flattened.elements, []);
+  assert.deepEqual(flattened.relinquished, [
+    { cells: result.input.cells, from: { id: 'root', type: 'parent' }, to: { id: 'root', type: 'empty' } },
+  ]);
   assert.deepEqual(observed, []);
 });
 

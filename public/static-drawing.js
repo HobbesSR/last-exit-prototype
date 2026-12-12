@@ -3,6 +3,7 @@ import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG } from '/share
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
 import { mix, groundShadowAlpha } from './palette.js';
+import { recordRelinquishedGround } from './relinquished-cell-paint.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_PASSES } from './tile-cache.js';
 import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
@@ -185,6 +186,9 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     if (item.mark) { recordMark(cache, art, item.mark, ink); continue; }
     const b = item.bounds;
     recordAppearanceOps(cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h), item.ops);
+  }
+  if (map.appearance?.relinquished) {
+    for (const run of playableAreaRects(map.appearance.relinquished)) recordRelinquishedGround(ground, run);
   }
   // Door and window markings lie on the ground too, reaching past the roof's overhang (56.2).
   for (const d of map.decals || []) {

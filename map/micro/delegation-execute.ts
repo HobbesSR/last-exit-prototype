@@ -249,6 +249,7 @@ export function flattenDelegationPartition(partition: DelegationPartitionExecuti
 
 function flattenExecution(input: RegionBrief, roots: readonly { node: DelegationExecutionNode; prefix: string }[]): BuiltRegion {
   const elements: BuiltRegion['elements'] = [], coreElements: BuiltRegion['coreElements'] = [], loot: BuiltRegion['loot'] = [];
+  const relinquished: NonNullable<BuiltRegion['relinquished']> = [];
   const additive = ['structures', 'obstacles', 'gates', 'attempted', 'rejected'];
   const counts: Record<string, number> = Object.fromEntries(additive.map(k => [k, 0]));
   function gather(at: DelegationExecutionNode, prefix: string): void {
@@ -256,10 +257,27 @@ function flattenExecution(input: RegionBrief, roots: readonly { node: Delegation
     coreElements.push(...structuredClone(at.retained.coreElements));
     loot.push(...structuredClone(at.retained.loot));
     for (const key of additive) if (Number.isFinite(at.retained.manifest[key])) counts[key]! += at.retained.manifest[key]!;
-    if (at.actualBuilder !== 'empty') for (const child of at.children ?? []) gather(child, child.input.id);
+    const from = { id: at.input.id, type: at.requestedBuilder };
+    if (at.actualBuilder === 'empty') {
+      // A terminal fallback owns the whole input and supersedes any earlier dispatch.
+      if (at.fallbackKind === 'complete-region' || at.fallbackKind === 'builder-empty')
+        recordTransfer(from, at.input, at.actualBuilder);
+      return;
+    }
+    if (at.retained.relinquished) relinquished.push(...structuredClone(at.retained.relinquished));
+    for (const child of at.children ?? []) {
+      // A builder that runs and then falls back records its subsequent transfer to empty.
+      const recipient = child.fallbackKind === 'depth-limit' ? child.actualBuilder : child.requestedBuilder;
+      recordTransfer(from, child.input, recipient);
+      gather(child, child.input.id);
+    }
+  }
+  function recordTransfer(from: { id: string; type: string }, to: RegionBrief, type: string): void {
+    relinquished.push({ cells: structuredClone(to.cells), from, to: { id: to.id, type } });
   }
   for (const { node, prefix } of roots) gather(node, prefix);
   return { version: 'region-2', brief: structuredClone(input), elements, coreElements, loot,
+    ...(relinquished.length ? { relinquished } : {}),
     manifest: { cells: input.cells.length, structures: counts.structures!, obstacles: counts.obstacles!,
       gates: counts.gates!, loot: loot.length, coreElements: coreElements.length,
       ...(counts.attempted ? { attempted: counts.attempted } : {}),

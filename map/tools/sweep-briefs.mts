@@ -23,6 +23,7 @@ import { diagnoseRegion } from '../micro/diagnose.ts';
 import { REGION_TYPES, REGION_TYPES_VERSION } from '../micro/region-types.ts';
 import { SHARED_MANIFEST } from '../micro/result.ts';
 import { GAME_ENGINES } from '../engines.ts';
+import { regionResultContent } from '../kernel/contract.ts';
 import { compareSweep, contentHash, defaultJobs, runPool, sweepMap, sweepUnits, unitKey, unitSeed } from './sweep.mts';
 import type { SweepBaseline, SweepEntry, SweepUnit } from './sweep.mts';
 
@@ -87,7 +88,7 @@ function captureMap({ unit, regions }: CaptureUnit): CaptureReply {
   const byType = new Map<string, RegionRecord[]>();
   briefs.forEach((brief, i) => {
     const result = map.results[i]!;
-    byType.set(brief.type, [...byType.get(brief.type) ?? [], { brief, hash: contentHash(result), manifest: result.manifest }]);
+    byType.set(brief.type, [...byType.get(brief.type) ?? [], { brief, hash: contentHash(regionResultContent(result)), manifest: result.manifest }]);
   });
   for (const [type, records] of byType) {
     const file = regionFile(regions, type, key);
@@ -116,7 +117,7 @@ function replayMap({ type, key, regions, reach }: ReplayUnit): ReplayReply {
       seen.total += count;
       if (count) seen.regions += 1;
     }
-    const moved = contentHash(result) !== hash;
+    const moved = contentHash(regionResultContent(result)) !== hash;
     if (moved) {
       const changed = [...new Set([...Object.keys(manifest), ...Object.keys(result.manifest)])]
         .filter((feature) => manifest[feature] !== result.manifest[feature]);
