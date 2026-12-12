@@ -313,23 +313,25 @@ function sample(
   // A piece's sides must fit pieces already placed beside it (51.3, #856) and the map's outside (#1752).
   const oriented = orientedDesigns(library);
   const sideSteps: readonly (readonly [Side, number, number])[] = [["E", 1, 0], ["W", -1, 0], ["S", 0, 1], ["N", 0, -1]];
-  const outsideSides = mask.map((cell) => sideSteps.filter(([, dx, dy]) => !slotAt.has(`${cell.x + dx},${cell.y + dy}`)).map(([side]) => side));
+  const adjacent = mask.map(({ x, y }) => sideSteps.map(([side, dx, dy]) => ({ side, slot: slotAt.get(`${x + dx},${y + dy}`) })));
+  const outsideSides = adjacent.map((sides) => sides.filter(({ slot }) => slot === undefined).map(({ side }) => side));
   const fitsMaskEdge = (j: number, design: OrientedDesign): boolean => outsideSides[j]!.every((side) => fitsOutsideSide(design, side));
   const fitsPlacedNeighbours = (j: number, id: string, orientation: Orientation): boolean => {
-    const here = oriented(id, orientation), { x, y } = mask[j]!;
+    const here = oriented(id, orientation);
     if (!fitsMaskEdge(j, here)) return false;
-    for (const [, dx, dy] of sideSteps) {
-      const n = slotAt.get(`${x + dx},${y + dy}`), there = n === undefined ? undefined : assigned[n];
-      if (!there) continue;
-      const other = oriented(there.design, there.orientation);
-      if (!(dx === 1 ? fitsEast(here, other) : dx === -1 ? fitsEast(other, here)
-        : dy === 1 ? fitsSouth(here, other) : fitsSouth(other, here))) return false;
+    for (const { side, slot } of adjacent[j]!) {
+      const there = slot === undefined ? undefined : assigned[slot];
+      if (there && !fitsOn(side, here, oriented(there.design, there.orientation))) return false;
     }
     return true;
   };
 
   const picks = (params.mode ?? "game") === "game" ? pickSetPieces(library, pieces, plan, columns, rows, random) : [];
-  const candidatesOf = picks.map(({ setPieceClass, piece, filter }, nth) => {
+  const turnsFor = (piece: ChainSetPiece, k: number, design: ChainTileDesign): readonly Orientation[] => {
+    const fixed = piece.tiles[k]!.orientation;
+    return (fixed === undefined ? design.orientations : [fixed]) as readonly Orientation[];
+  };
+  const remaining = picks.map(({ setPieceClass, piece, filter }, nth) => {
     const width = Math.max(...piece.tiles.map((s) => s.dx)) + 1;
     // The members of each slot's tile set eligible in that slot's zone, and allowing the
     // slot's orientation where it fixes one.
@@ -338,63 +340,64 @@ function sample(
       return tileSets.get(tileSetId)!.members.map((id) => designs.get(id)!).filter((tile) =>
         eligibleIn(tile, zone) && (orientation === undefined || tile.orientations.includes(orientation)));
     };
+    const fitsSlot = (k: number, j: number): boolean => !assigned[j] && eligible(k, j).some((design) =>
+      turnsFor(piece, k, design).some((turn) => fitsPlacedNeighbours(j, design.id, turn)));
     const anchors: number[][] = [];
     for (const anchor of mask) {
       if (!filter(anchor, width)) continue;
       const covered = piece.tiles.map((s) => slotAt.get(`${anchor.x + s.dx},${anchor.y + s.dy}`));
       if (covered.every((j, k) => j !== undefined &&
         (!piece.eligibleTiers || piece.eligibleTiers.includes(zones.get(mask[j]!.zoneId)!.tier)) &&
-        eligible(k, j).length > 0))
+        fitsSlot(k, j)))
         anchors.push(covered as number[]);
     }
-    return { nth, setPieceClass, piece, eligible, anchors };
+    return { nth, setPieceClass, piece, eligible, fitsSlot, anchors };
   });
-  type Candidate = typeof candidatesOf[number];
-  const remaining: Candidate[] = [...candidatesOf];
-  const turnsFor = (piece: ChainSetPiece, k: number, j: number, design: ChainTileDesign): Orientation[] => {
-    const allowed = (piece.tiles[k]!.orientation !== undefined ? [piece.tiles[k]!.orientation] : design.orientations) as Orientation[];
-    return allowed.filter((orientation) => fitsPlacedNeighbours(j, design.id, orientation));
-  };
-  const validPlacementsFor = (c: Candidate): number[][] =>
-    c.anchors.filter((covered) => covered.every((j, k) => !assigned[j] && c.eligible(k, j).some((d) => turnsFor(c.piece, k, j, d).length > 0)));
+  const affected = new Uint8Array(mask.length);
   // Place the most constrained set piece next (minimum valid anchors, breaking ties largest-first)
   // so tight edge and narrow-band picks aren't crowded out before placing (#1752).
   while (remaining.length) {
     let bestIdx = 0;
-    let bestPlacements = validPlacementsFor(remaining[0]!);
-    if (bestPlacements.length > 0) {
-      for (let idx = 1; idx < remaining.length; idx++) {
-        const candidatePlacements = validPlacementsFor(remaining[idx]!);
-        if (candidatePlacements.length < bestPlacements.length) {
-          bestIdx = idx;
-          bestPlacements = candidatePlacements;
-          if (bestPlacements.length === 0) break;
-        }
-      }
+    for (let idx = 1; idx < remaining.length && remaining[bestIdx]!.anchors.length > 0; idx++) {
+      if (remaining[idx]!.anchors.length < remaining[bestIdx]!.anchors.length) bestIdx = idx;
     }
     const chosen = remaining.splice(bestIdx, 1)[0]!;
-    if (!bestPlacements.length) {
+    if (!chosen.anchors.length) {
       trace?.({ type: "set-piece-failed", setPiece: chosen.piece.id, reason: "no eligible placement" });
       return `set piece ${chosen.piece.id}`;
     }
-    const covered = random.pick(bestPlacements);
+    const covered = random.pick(chosen.anchors);
     for (const [k, s] of chosen.piece.tiles.entries()) {
-      const choices = chosen.eligible(k, covered[k]!).filter((design) => turnsFor(chosen.piece, k, covered[k]!, design).length > 0);
+      const slot = covered[k]!;
+      const fittingTurns = (design: ChainTileDesign): Orientation[] => turnsFor(chosen.piece, k, design)
+        .filter((turn) => fitsPlacedNeighbours(slot, design.id, turn));
+      const choices = chosen.eligible(k, slot).filter((design) => fittingTurns(design).length > 0);
       // A slot whose own piece's earlier members left it no fit fails here, as the solve would.
       if (!choices.length) {
         trace?.({ type: "set-piece-failed", setPiece: chosen.piece.id, reason: "earlier members left no fitting design" });
         return `set piece ${chosen.piece.id}`;
       }
       const design = random.pick(choices);
-      const orientation = (s.orientation ?? random.pick(turnsFor(chosen.piece, k, covered[k]!, design))) as Orientation;
-      assigned[covered[k]!] = { design: design.id, orientation };
+      const orientation = (s.orientation ?? random.pick(fittingTurns(design))) as Orientation;
+      assigned[slot] = { design: design.id, orientation };
       trace?.({ type: "set-piece-slot", instance: `${chosen.piece.id}#${chosen.nth}`, setPiece: chosen.piece.id,
-        setPieceClass: chosen.setPieceClass.id, slot: covered[k]!, design: design.id, orientation });
+        setPieceClass: chosen.setPieceClass.id, slot, design: design.id, orientation });
     }
     instances.push({
       id: `${chosen.piece.id}#${chosen.nth}`, setPiece: chosen.piece.id, setPieceClass: chosen.setPieceClass.id,
       slots: covered.map((j) => ({ col: mask[j]!.col, row: mask[j]!.row })),
     });
+    // Assignments only remove options. Recheck anchors in their original order, and only
+    // where the new piece occupied a slot or added a neighbour constraint to it.
+    affected.fill(0);
+    for (const slot of covered) {
+      affected[slot] = 1;
+      for (const neighbour of adjacent[slot]!) if (neighbour.slot !== undefined) affected[neighbour.slot] = 1;
+    }
+    for (const candidate of remaining) {
+      candidate.anchors = candidate.anchors.filter((anchor) =>
+        anchor.every((slot, k) => !affected[slot] || candidate.fitsSlot(k, slot)));
+    }
   }
 
   // Each attempt gets fresh options: the solver numbers them on first use.
