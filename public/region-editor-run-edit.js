@@ -217,10 +217,14 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
     isActive: () => !!run(),
     id: () => (run() ? id : null),
     isDragging: () => !!press?.moved,
-    enter(runId) {
+    /** `world` is where the pointer is over the canvas now, or null when it is off it. */
+    enter(runId, world = null) {
       if (!getRun(runId)) return false;
       id = runId;
-      hover = press = null;
+      press = null;
+      // The pointer is taken as it is now, never as it was in an earlier visit to the mode (review 1584).
+      pointerWorld = world;
+      hover = hitTest(world);
       setStatus(`Editing ${runId} in place. Esc returns to normal editing.`);
       draw();
       return true;
@@ -229,7 +233,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
       if (id === null) return false;
       const was = id;
       id = null;
-      hover = press = null;
+      hover = press = pointerWorld = null;
       if (status) setStatus(`Finished editing ${was}.`);
       draw();
       return true;

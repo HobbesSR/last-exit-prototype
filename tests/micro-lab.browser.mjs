@@ -1456,6 +1456,16 @@ try {
   await page.mouse.move(0, 0);
   await page.keyboard.press('Delete');
   assert.match(await page.locator('#status').textContent(), /Point at a gap or a named piece/, 'nothing is under a pointer that left the canvas');
+  // Leaving and re-entering takes the pointer where it is now: hover a gap, leave, move onto solid wall,
+  // re-enter and press Delete without moving (review 1584).
+  const overGate = await runPage(4.5, 2), overWall = await runPage(2.5, 2);
+  await page.mouse.move(overGate.x, overGate.y);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(overWall.x, overWall.y);
+  await page.keyboard.press('KeyE');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.runEditId, 'run-1');
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator('#status').textContent(), /Point at a gap or a named piece/, 'Delete on re-entry reads the wall under the pointer, not the gap hovered before');
   edited = await editedRun();
   assert.deepEqual(edited.pieces, [{ name: 'broken', at: 1 }]);
   assert.equal(edited.gaps.length, 2);

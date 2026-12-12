@@ -1201,8 +1201,10 @@ export function createAuthorController(host) {
     if (runEditor.isActive()) return runEditor.exit();
     const sel = findSelected();
     if (sel?.kind !== 'run' || dragAction || boundaryPointer !== null) return false;
+    const pointerOnCanvas = hoverWorld;
     if (tool !== 'select') setTool('select');
-    return runEditor.enter(sel.id);
+    // setTool clears the hover point, so read where the pointer is first.
+    return runEditor.enter(sel.id, pointerOnCanvas);
   }
 
   function cancelRun() {
@@ -1786,6 +1788,8 @@ export function createAuthorController(host) {
         boundary.pointerMove(event, world);
         return;
       }
+      // The hover point follows the pointer in run-edit mode too, so it is current whenever the mode starts or ends.
+      hoverWorld = world;
       if (runEditor.isActive()) {
         if (runEditor.pointerMove(event, host.project(world), world)) host.draw();
         return;
