@@ -54,8 +54,8 @@ export const REGION_TYPES: RegionTypeRegistry = Object.freeze({
 });
 
 /**
- * Names what `REGION_TYPES` builds. A change to what any of its strategies builds bumps it,
- * so a saved map's results are never rebuilt by other strategies without saying so (51.12 "Saving").
+ * Names the content `REGION_TYPES` builds. Changes to strategy content bump it (51.12 "Saving").
+ * Result metadata used solely for presentation is exempt (20.1).
  */
 export const REGION_TYPES_VERSION = 'types-71';
 

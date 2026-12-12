@@ -17,9 +17,10 @@ function patternFor(ctx) {
     tileContext.strokeStyle = cssHex(STROKE);
     tileContext.lineWidth = WIDTH;
     tileContext.beginPath();
-    tileContext.moveTo(-1, 9); tileContext.lineTo(9, -1);
-    tileContext.moveTo(-1, 1); tileContext.lineTo(1, -1);
-    tileContext.moveTo(7, 9); tileContext.lineTo(9, 7);
+    const bleed = 1, tileEnd = PITCH + bleed;
+    tileContext.moveTo(-bleed, tileEnd); tileContext.lineTo(tileEnd, -bleed);
+    tileContext.moveTo(-bleed, bleed); tileContext.lineTo(bleed, -bleed);
+    tileContext.moveTo(PITCH - bleed, tileEnd); tileContext.lineTo(tileEnd, PITCH - bleed);
     tileContext.stroke();
   }
 
