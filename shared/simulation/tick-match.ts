@@ -5,7 +5,7 @@ import { MOVEMENT_SPEED } from '../movement.ts';
 import { mapExits } from '../map/world.ts';
 import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec, QueryGroup } from '../physics/types.ts';
-import { seeThrough } from '../sight.ts';
+import { obstacleQueryGroup } from '../obstacle-types.ts';
 import { MAX_SHIELD } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { CONTESTANT_HP, HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
@@ -294,9 +294,11 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   // The new tick numbers new items from the largest ID it holds (`Ids::from_state`).
   if (s.itemSerial !== undefined && s.itemSerial !== top + 1) refuse(`the next item ID ${s.itemSerial} is not one past the largest held, ${top}`);
 
+  // An obstacle's query group comes from its type's shots and throws (`obstacle-types.ts`); most are `obstacle`.
   const seeThroughGroups = new Map<string, QueryGroup>();
-  for (const o of s.map.obstacles) if (seeThrough(o.kind)) {
-    seeThroughGroups.set(`obstacle:${o.id}`, o.kind === 'chain-link' ? 'chainLink' : 'seeThrough');
+  for (const o of s.map.obstacles) {
+    const group = obstacleQueryGroup(o.kind);
+    if (group !== 'obstacle') seeThroughGroups.set(`obstacle:${o.id}`, group);
   }
   const geometryGroup = (id: string): QueryGroup =>
     id.startsWith('boundary:') ? 'boundary'

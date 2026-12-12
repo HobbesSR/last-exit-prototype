@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
-import { seeThrough } from '../shared/sight.ts';
+import { passesSight } from '../shared/obstacle-types.ts';
 import { cellsOf } from './helpers/cells.js';
 import { SIZE, THOROUGH, brief, built, MASKS, SEEDS, DENSE, blockers, kind, boxOf, gapBetween, assertParkPromise, assertClumpSpacing,
   assertParkKinds, assertPiecesAtSizes, casesAt, FAST_CASES, SIZE_CASES } from './helpers/park-fixtures.js';
@@ -19,8 +19,8 @@ test('a park is its own type, with trees and hedge fronts and no buildings', () 
 test('a tree is round, and a hedge blocks bodies but not sight', () => {
   const result = built('field', 1, DENSE);
   for (const tree of result.elements.filter(kind('tree'))) assert.equal(tree.template.parts[0].shape.kind, 'circle');
-  assert.equal(seeThrough('hedge'), true);
-  assert.equal(seeThrough('tree'), false);
+  assert.equal(passesSight('hedge'), true);
+  assert.equal(passesSight('tree'), false);
 });
 
 // Every mask's dense park at two seeds; tests/slow/micro-park-promise.test.js its sixteen cases.

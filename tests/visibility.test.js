@@ -4,6 +4,7 @@
 import { generatedMap } from './helpers/room-harness.js';
 import { canOccupy } from '../shared/movement.ts';
 import { lineClear, reachClear, VISION } from '../shared/sight.ts';
+import { passesSight } from '../shared/obstacle-types.ts';
 import { FOG_LIT, initCoreSight } from '../shared/sight-core.ts';
 import { outline, shapeOf } from '../shared/shape.ts';
 import { voidEdges } from '../shared/playable-area.ts';
@@ -20,8 +21,8 @@ const { visibilityPolygon, fogPoints } = await initCoreSight();
 // The maps are the stored room arena, a chain map as live rooms play (#920 retired the street generator
 // these cases once sampled seeds of); variety comes from the origins and gate states instead.
 const pts = o => outline(shapeOf(o));
-// Sight and shots pass these kinds (29); chain maps grow hedges, which the street maps never had.
-const seeThrough = o => o.kind === 'window' || o.kind === 'pipe' || o.kind === 'hedge';
+// Sight passes these types (`shared/obstacle-types.ts`, 20.8); chain maps grow hedges, which the street maps never had.
+const seeThrough = o => passesSight(o.kind);
 const edgesOf = o => { const p = pts(o); return p.map((a, i) => ({ a, b: p[(i + 1) % p.length] })); };
 const gateShape = g => ({ x: g.x - (g.w ?? 26) / 2, y: g.y - (g.h ?? 54) / 2, w: g.w ?? 26, h: g.h ?? 54 });
 function hitRay(o, dx, dy, e) {

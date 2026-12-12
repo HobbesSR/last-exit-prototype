@@ -2,7 +2,7 @@ import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
 import { bounds, circle, polygon, rect } from '../shape.ts';
 import { segmentShapeDistance } from '../shape-queries.ts';
 import type { Shape } from '../shape.ts';
-import { seeThrough } from '../sight.ts';
+import { passesShots } from '../obstacle-types.ts';
 import { bucketBox, eachCellIn, Visited } from '../buckets.ts';
 import type { BodyDefinition } from '../physics/types.ts';
 import { bodyShape } from '../physics/presentation-geometry.ts';
@@ -68,7 +68,7 @@ function staticIndex(map: CollisionMap, passSeeThrough: boolean): ShapeIndex {
   let cached = cache.get(map);
   if (!cached) {
     const passable = passSeeThrough
-      ? new Set(map.obstacles.filter(o => seeThrough(o.kind)).map(o => `obstacle:${o.id}`)) : new Set<string>();
+      ? new Set(map.obstacles.filter(o => passesShots(o.kind)).map(o => `obstacle:${o.id}`)) : new Set<string>();
     cached = shapeIndex(buildPhysicsGeometry(map).filter(body => !passable.has(body.id)).map(shapeOfBody));
     cache.set(map, cached);
   }
@@ -83,7 +83,7 @@ export async function prepareSweptGeometry(map: CollisionMap, geometry: readonly
   const passable = new Set<string>();
   for (let i = 0; i < map.obstacles.length; i++) {
     const obstacle = map.obstacles[i]!;
-    if (seeThrough(obstacle.kind)) passable.add(`obstacle:${obstacle.id}`);
+    if (passesShots(obstacle.kind)) passable.add(`obstacle:${obstacle.id}`);
     if (i % 128 === 127) await yieldControl();
   }
   for (let i = 0; i < geometry.length; i++) {
@@ -122,7 +122,7 @@ function gateIndex(gates: readonly Gate[]): ShapeIndex {
  */
 export function sweptUpload(map: CollisionMap): { statics: readonly Shape[]; shots: boolean[]; gates: readonly Shape[] } {
   const statics = staticIndex(map, false).shapes, obstacles = map.obstacles;
-  return { statics, shots: statics.map((_, i) => i >= obstacles.length || !seeThrough(obstacles[i]!.kind)), gates: gateIndex(map.gates).shapes };
+  return { statics, shots: statics.map((_, i) => i >= obstacles.length || !passesShots(obstacles[i]!.kind)), gates: gateIndex(map.gates).shapes };
 }
 
 /** Build complete gate sweep buckets while the match is private. */

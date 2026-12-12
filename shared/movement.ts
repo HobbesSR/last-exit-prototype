@@ -9,7 +9,7 @@ import { BUCKET, bucketBox, cellsAlong, flatGrid } from './buckets.ts';
 import { gateIndex, gateShape, gatesNear } from './gate-index.ts';
 import { insideMap, occupiedCell, playableAreaOf, playableCells } from './playable-area.ts';
 import { obstacleCache, PREPARATION_CHUNK } from './obstacle-cache.ts';
-import { seeThrough } from './sight.ts';
+import { passesShots } from './obstacle-types.ts';
 
 // Geometry is described once in `shape.ts` and consumed here. This module owns collision: whether a body
 // may occupy a place, the movement sweep and sliding a body. Sight casting is `sight.ts`, where the gates
@@ -63,7 +63,7 @@ function nearbyShapes(map: CollisionMap, x: World, y: World, radius: World): Set
 /**
  * The map's collision data as flat arrays for the Rust core (`rust/core/src/collision.rs`, #1233), which
  * answers `canOccupy` from them: `width, height, cellSize, cols, rows` and the playable cells; then each
- * collider as `kind` (0 rect, 1 circle, 2 polygon), `seeThrough`, its bounds `x, y, w, h` and its shape's
+ * collider as `kind` (0 rect, 1 circle, 2 polygon), whether shots pass it (`passesShots`), its bounds `x, y, w, h` and its shape's
  * `x, y` with `r`, `w, h` or `n` and `n` points; with offsets per collider and the colliders' cells.
  */
 export function collisionTables(map: CollisionMap): { constants: Float64Array; occupied: Uint8Array; colliders: Float64Array; offsets: Uint32Array; grid: Int32Array } {
@@ -76,7 +76,7 @@ export function collisionTables(map: CollisionMap): { constants: Float64Array; o
     const { shape, box } = c;
     let w = offsets[i];
     words[w++] = shape.kind === 'rect' ? 0 : shape.kind === 'circle' ? 1 : 2;
-    words[w++] = seeThrough(c.kind) ? 1 : 0;
+    words[w++] = passesShots(c.kind) ? 1 : 0;
     words[w++] = box.x; words[w++] = box.y; words[w++] = box.w; words[w++] = box.h; words[w++] = shape.x; words[w++] = shape.y;
     if (shape.kind === 'rect') { words[w++] = shape.w; words[w] = shape.h; }
     else if (shape.kind === 'circle') words[w] = shape.r;
@@ -100,7 +100,7 @@ export function canOccupy(map: CollisionMap, x: World, y: World, radius: World =
   count('calls.canOccupy');
   if (!insideMap(map, x, y, radius)) return false;
   for (const o of nearbyShapes(map, x, y, radius)) {
-    if (projectile && seeThrough(o.kind)) continue;
+    if (projectile && passesShots(o.kind)) continue;
     if (!nearBounds(o.box, x, y, radius)) continue;
     const hit = diskPenetration(x, y, radius, o.shape, o.prepared);
     if (hit && hit.depth > 0.01) return false;
