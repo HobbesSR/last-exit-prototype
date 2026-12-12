@@ -35,7 +35,7 @@ export function buildCore() {
 
 /** A fresh Windows host without the Visual Studio C++ Build Tools or the Windows SDK fails here with a page of Cargo output; say what to do. */
 function missingLinkerHint(stderr) {
-  if (!/linker `link\.exe` not found|LNK1181/.test(stderr)) return '';
+  if (!/linker `link\.exe` not found|LNK1181[^\n]*'(?:kernel32|advapi32|ntdll|ws2_32|userenv|bcrypt|ucrt|msvcrt)\.lib'/i.test(stderr)) return '';
   return '\nThe MSVC linker or the Windows SDK is missing (VS Code provides neither). Install the Visual Studio C++ Build Tools with\n'
     + '  powershell -NoProfile -ExecutionPolicy Bypass -File .\\tools\\setup-windows.ps1\n'
     + 'or see Quick Start in README.md.\n';

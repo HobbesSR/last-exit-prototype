@@ -23,7 +23,9 @@ $minNode = [version]'24.15.0'
 $installerDir = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
 $vswhere = Join-Path $installerDir 'vswhere.exe'
 # What Cargo's host link needs: the MSVC x64 toolset (link.exe) and a Windows SDK (kernel32.lib and the rest).
-$vsAdd = @('--add', 'Microsoft.VisualStudio.Workload.VCTools', '--add', 'Microsoft.VisualStudio.Component.Windows11SDK.22621', '--includeRecommended')
+# Components, not a workload: the workload's ID differs by product (VCTools for Build Tools, NativeDesktop for
+# Community), and the component IDs are the same in all of them.
+$vsAdd = @('--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '--add', 'Microsoft.VisualStudio.Component.Windows11SDK.22621')
 
 function Update-SessionPath {
   # A fresh install edits the registry's PATH, not this process's copy.
@@ -64,35 +66,39 @@ function Test-WindowsSdk {
   return [bool](Get-ChildItem $lib -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'um\x64\kernel32.lib') } | Select-Object -First 1)
 }
 
+function Test-Winget {
+  return [bool](Get-Command winget -ErrorAction SilentlyContinue)
+}
+
+function Invoke-Winget([string]$id, [string[]]$more = @()) {
+  if (-not (Test-Winget)) {
+    Write-Host 'winget was not found. Install "App Installer" from the Microsoft Store, or install the missing items by hand (see README.md), then run this again.'
+    exit 1
+  }
+  & winget install --id $id --exact --accept-package-agreements --accept-source-agreements @more
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host "winget could not install $id (exit $LASTEXITCODE). Fix that, then run this again."
+    exit 1
+  }
+}
+
 function Install-NativeBuildTools {
   $existing = Get-VsInstallPath
   if ($existing) {
     # A registered installation lacks the pieces: winget would be asked to install a product that is already
     # there and may do nothing. Add the pieces to that instance through the Visual Studio Installer instead.
-    Write-Host "Adding the C++ workload and Windows SDK to the Visual Studio installation at $existing ..."
+    Write-Host "Adding the MSVC toolset and Windows SDK to the Visual Studio installation at $existing ..."
     $setup = Join-Path $installerDir 'setup.exe'
     $arguments = @('modify', '--installPath', "`"$existing`"") + $vsAdd + @('--passive', '--norestart')
     $process = Start-Process -FilePath $setup -ArgumentList $arguments -Verb RunAs -Wait -PassThru
     # 3010 means success with a restart pending.
     if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) {
       Write-Host "The Visual Studio Installer exited with $($process.ExitCode)."
-      Write-Host 'Open Visual Studio Installer, choose Modify on that installation, tick "Desktop development with C++" and the Windows SDK, install, then run this again.'
+      Write-Host 'Open Visual Studio Installer, choose Modify on that installation, tick "Desktop development with C++" (it includes both), install, then run this again.'
       exit 1
     }
   } else {
-    & winget install --id Microsoft.VisualStudio.2022.BuildTools --exact --accept-package-agreements --accept-source-agreements --override ((@('--wait', '--passive') + $vsAdd) -join ' ')
-    if ($LASTEXITCODE -ne 0) {
-      Write-Host "winget could not install Microsoft.VisualStudio.2022.BuildTools (exit $LASTEXITCODE). Fix that, then run this again."
-      exit 1
-    }
-  }
-}
-
-function Install-WithWinget([string]$id) {
-  & winget install --id $id --exact --accept-package-agreements --accept-source-agreements
-  if ($LASTEXITCODE -ne 0) {
-    Write-Host "winget could not install $id (exit $LASTEXITCODE). Fix that, then run this again."
-    exit 1
+    Invoke-Winget 'Microsoft.VisualStudio.2022.BuildTools' @('--override', ((@('--wait', '--passive') + $vsAdd) -join ' '))
   }
 }
 
@@ -108,16 +114,20 @@ $steps = @(
     }
     Test = { (Test-Msvc) -and (Test-WindowsSdk) }
     Install = { Install-NativeBuildTools }
+    # Only a machine with no Visual Studio at all goes through winget; an existing one is modified directly.
+    NeedsWinget = { -not (Get-VsInstallPath) }
   },
   @{
     Name = "Node.js $minNode or newer"
     Test = { Test-Node }
-    Install = { Install-WithWinget 'OpenJS.NodeJS.LTS' }
+    Install = { Invoke-Winget 'OpenJS.NodeJS.LTS' }
+    NeedsWinget = { $true }
   },
   @{
     Name = 'Rust (rustup)'
     Test = { Test-Rustup }
-    Install = { Install-WithWinget 'Rustlang.Rustup' }
+    Install = { Invoke-Winget 'Rustlang.Rustup' }
+    NeedsWinget = { $true }
   }
 )
 
@@ -138,7 +148,8 @@ if ($CheckOnly) {
 }
 
 if ($missing.Count -gt 0) {
-  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+  # Fail before asking or installing anything when a step that needs winget cannot have it.
+  if (-not (Test-Winget) -and @($missing | Where-Object { & $_.NeedsWinget }).Count -gt 0) {
     Write-Host 'winget was not found. Install "App Installer" from the Microsoft Store, or install the missing items by hand (see README.md), then run this again.'
     exit 1
   }
