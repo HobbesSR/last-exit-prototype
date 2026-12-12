@@ -53,7 +53,7 @@ export interface DelegationExecutionNode {
 }
 export interface ExecutionOptions { maxDepth?: number; observe?: BuildingObserver }
 type DelegationExecutionOptions = ExecutionOptions & {
-  /** Snapshot recovery can execute the recorded algorithm. */
+  /** Explicit selection for snapshot recovery and content experiments. */
   algorithmVersion?: DelegationAlgorithmVersion;
 };
 /** Initial decomposition has child owners only, with no retained builder invocation. */
@@ -195,7 +195,8 @@ function executeOwnedDelegation(input: RegionBrief, registry: ExecutionRegistry,
   options: DelegationExecutionOptions, checkedCells: boolean): DelegationExecutionNode {
   const maxDepth = options.maxDepth ?? 3;
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 0) throw new Error('Maximum delegation depth must be a nonnegative integer.');
-  const { algorithmVersion = DELEGATION_ALGORITHM_VERSION } = options;
+  // The seam-hint algorithm changes generated maps. Adopt it with the content batch (#1656).
+  const { algorithmVersion = LEGACY_DELEGATION_ALGORITHM_VERSION } = options;
   if (algorithmVersion !== LEGACY_DELEGATION_ALGORITHM_VERSION && algorithmVersion !== DELEGATION_ALGORITHM_VERSION)
     throw new Error(`Unsupported delegation algorithm version ${algorithmVersion}.`);
   const { dispatch, registryVersions } = executionDispatcher(registry, maxDepth, algorithmVersion);

@@ -14,7 +14,7 @@ const built = (input, label = input.type) => ({ version: 'region-2', brief: inpu
   manifest: { cells: input.cells.length, structures: 1, obstacles: 0, gates: 0, loot: 1, coreElements: 0, attempted: 2 } });
 const entry = (build, receiving) => ({ version: 'test-1', build, ...(receiving ? { receiving } : {}) });
 
-test('version-1 snapshots recover a delegation with nonportal seam edges', () => {
+test('default execution and version-1 snapshot recovery keep the pinned seam interface', () => {
   const registry = {
     parent: entry((_input, context) => {
       context.delegate([offer('edge', cells(10, 0, 2, 6), 'empty')]);
@@ -22,22 +22,13 @@ test('version-1 snapshots recover a delegation with nonportal seam edges', () =>
     }),
   };
   const current = executeDelegation(brief(), registry);
-  assert.ok(current.preparation.retained.hints.length > 0);
-  assert.ok(current.children[0].input.hints.length > 0);
-  assert.equal(current.children[0].builderVersion, 'builder-delegation-2');
+  const withHints = executeDelegation(brief(), registry, { algorithmVersion: 'builder-delegation-2' });
+  assert.ok(withHints.preparation.retained.hints.length > 0);
+  assert.ok(withHints.children[0].input.hints.length > 0);
+  assert.equal(withHints.children[0].builderVersion, 'builder-delegation-2');
 
-  // Version 1 used the same crossing and ownership, but did not add seam hints.
-  // This input has no inherited hints, so removing them recreates its old shape.
   const full = JSON.parse(JSON.stringify(saveDelegationSnapshot(current)));
-  full.algorithmVersion = 'builder-delegation-1';
-  function makeVersionOne(node) {
-    node.version = 'builder-delegation-1';
-    if (node.actualBuilder === 'empty') node.builderVersion = 'builder-delegation-1';
-    delete node.input.hints;
-    delete node.retained.brief.hints;
-    for (const child of node.children ?? []) makeVersionOne(child);
-  }
-  makeVersionOne(full.generation);
+  assert.equal(full.algorithmVersion, 'builder-delegation-1');
   assert.equal(full.generation.decisions.acceptedKeys[0], 'edge');
   assert.equal(full.generation.children.length, 1);
   assert.ok(full.generation.children[0].input.portals.length > 0);
@@ -54,6 +45,11 @@ test('version-1 snapshots recover a delegation with nonportal seam edges', () =>
   omit(omitted.generation);
   assert.deepEqual(readDelegationSnapshot(omitted, registry), recovered);
   assert.deepEqual(delegationSnapshotResult(omitted, registry), flattenDelegationResult(recovered));
+
+  const fullWithHints = saveDelegationSnapshot(withHints);
+  const omittedWithHints = structuredClone(fullWithHints);
+  omit(omittedWithHints.generation);
+  assert.deepEqual(readDelegationSnapshot(omittedWithHints, registry), readDelegationSnapshot(fullWithHints));
 });
 
 test('executes prepared children and flattens original ownership, labels and additive counts', () => {
@@ -72,7 +68,7 @@ test('executes prepared children and flattens original ownership, labels and add
     }),
   };
   const root = executeDelegation(brief(), registry, { observe: e => observed.push(e.label) });
-  assert.equal(root.version, 'builder-delegation-2');
+  assert.equal(root.version, 'builder-delegation-1');
   assert.equal(root.maxDepth, 3);
   assert.deepEqual(root.registryVersions, { parent: 'test-1', child: 'test-1' });
   assert.deepEqual(root.children.map(c => c.input.id), root.preparation.children.map(c => c.brief.id));
