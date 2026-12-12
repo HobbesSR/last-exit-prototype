@@ -12,6 +12,7 @@
     "predev": "node tools/build-core.mjs",
     "dev": "node --env-file-if-exists=.env.local tools/dev.mjs --dev-tools=all",
     "core:build": "node tools/build-core.mjs",
+    "setup:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-windows.ps1",
     "edge": "cargo run --release --manifest-path rust/Cargo.toml -p last-exit-edge --",
     "predev:lan": "node tools/build-core.mjs",
     "dev:lan": "node --env-file-if-exists=.env.local tools/dev.mjs --lan --dev-tools=all",

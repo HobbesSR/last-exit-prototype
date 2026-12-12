@@ -27,10 +27,18 @@ export function buildCore() {
   const result = spawnSync('cargo', ['build', '--locked', '--release', '-p', 'last-exit-core', '--target', 'wasm32-unknown-unknown'],
     { cwd: path.join(root, 'rust'), stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8' });
   if (result.error) throw new Error(`cannot run cargo (${result.error.message}); install the toolchain rust/rust-toolchain.toml names`);
-  if (result.status !== 0) throw new Error(`building the core failed:\n${result.stderr}`);
+  if (result.status !== 0) throw new Error(`building the core failed:\n${result.stderr}${missingLinkerHint(result.stderr)}`);
   embed();
   built = true;
   return CORE_WASM;
+}
+
+/** A fresh Windows host without the Visual Studio C++ Build Tools or the Windows SDK fails here with a page of Cargo output; say what to do. */
+function missingLinkerHint(stderr) {
+  if (!/linker `link\.exe` not found|LNK1181[^\n]*'(?:kernel32|advapi32|ntdll|ws2_32|userenv|bcrypt|ucrt|msvcrt)\.lib'/i.test(stderr)) return '';
+  return '\nThe MSVC linker or the Windows SDK is missing (VS Code provides neither). Install the Visual Studio C++ Build Tools with\n'
+    + '  powershell -NoProfile -ExecutionPolicy Bypass -File .\\tools\\setup-windows.ps1\n'
+    + 'or see Quick Start in README.md.\n';
 }
 
 /** Rewrite CORE_EMBEDDED only when the bytes changed, through a rename, so a concurrent reader sees a whole file. */

@@ -18,6 +18,14 @@ The prototype supports local and LAN play, match replays, and browser labs for b
 
 Install **Node.js 24.15.0 or newer** and **Rust via `rustup`**. The development command builds the Rust core and network edge using the [pinned toolchain](rust/rust-toolchain.toml).
 
+On Windows, Rust also needs the **Visual Studio C++ Build Tools** (the "Desktop development with C++" workload, or at least its MSVC x64/x86 toolset and a Windows SDK; VS Code is not enough). Without them the first build fails with ``linker `link.exe` not found``. On a fresh machine, run the setup script first. It checks Node, rustup and those tools, installs or repairs what is missing with `winget` and the Visual Studio Installer after asking, then runs the two `npm ci` commands below and builds the core once. It does not start the game.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\setup-windows.ps1
+```
+
+`npm run setup:windows` runs the same script for anyone who already has npm. Otherwise, install the prerequisites yourself and run:
+
 ```powershell
 npm ci
 npm --prefix map/macro ci
