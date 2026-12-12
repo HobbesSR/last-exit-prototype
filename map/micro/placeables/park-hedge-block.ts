@@ -15,6 +15,7 @@ export interface ParkHedgeBlockParams {
 
 export const PARK_HEDGE_BLOCK = Object.freeze<Placeable<ParkHedgeBlockParams>>({
   id: 'park-hedge-block', version: 'park-hedge-block-1', summary: 'Hedge filling a box of whole cells.',
+  picker: false, // line-defined or strategy-internal: hidden until #1753 retires it (20.8)
   params: [
     { name: 'w', summary: 'Width in cells.', kind: 'int', min: 1, max: 512 },
     { name: 'h', summary: 'Height in cells.', kind: 'int', min: 1, max: 512 },

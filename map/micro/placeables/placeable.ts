@@ -27,6 +27,11 @@ export interface Placeable<P, D = undefined> {
   check?(params: P): string[];
   /** Parameters for previews and the version test. */
   examples: readonly P[];
+  /**
+   * `false` hides it from authoring tools' pickers (20.8, #1800): a strategy-internal or line-defined piece that
+   * #1753 retires. A reference that already places one still opens, compiles and edits.
+   */
+  picker?: false;
   /** Optional 90-degree clockwise parameter rotation for authoring tools. */
   rotate?(params: P): P;
   build(params: P, cellSize: number): Placed<D> | Refusal;

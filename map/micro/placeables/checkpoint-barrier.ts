@@ -15,6 +15,7 @@ export interface CheckpointBarrierParams {
 export const CHECKPOINT_BARRIER = Object.freeze<Placeable<CheckpointBarrierParams>>({
   id: 'checkpoint-barrier', version: 'checkpoint-barrier-1',
   summary: 'A thin ruin wall across a checkpoint crossing.',
+  picker: false, // line-defined or strategy-internal: hidden until #1753 retires it (20.8)
   params: [
     { name: 'w', summary: 'Width in cells.', kind: 'number', min: 0.05, max: 1000 },
     { name: 'h', summary: 'Height in cells.', kind: 'number', min: 0.05, max: 1000 },

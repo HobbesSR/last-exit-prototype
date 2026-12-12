@@ -55,7 +55,8 @@ test('the depot lot stand-in leaves its gate and breach clear of the wall line a
   const { result } = compileAuthoredReference(doc);
   const { ctx, strokes } = recordingContext();
   const drawn = drawStandIns(ctx, result.elements, 1);
-  assert.equal(drawn.walls, 4, 'three stretches of the fence (a run that returns to its start), one for the shed');
+  // The shed is a house placeable (#1800), which draws as a building and emits no outline record.
+  assert.equal(drawn.walls, 3, 'three stretches of the fence (a run that returns to its start)');
 
   const fence = outlineRecords(result.elements).map(record => record.outline).find(outline => outline.gaps?.length);
   assert.equal(fence.gaps.length, 2);

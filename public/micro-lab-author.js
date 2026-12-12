@@ -10,7 +10,7 @@ import {
 import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
-import { filterPlaceableCatalog, lootFootprint, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
+import { filterPlaceableCatalog, lootFootprint, pickableIds, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
 import { PLACEMENT_RULES, loadPreventedRules, placementIssues, placementRefusal, savePreventedRules } from './region-editor-placement.js';
 import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
 import { bounds, outline, rect, transform } from '/shared/shape.ts';
@@ -199,7 +199,7 @@ function renderParamFields(container, placeable, params, onChange) {
 
 export function createAuthorController(host) {
   const { $ } = host;
-  const placeableIds = Object.keys(PLACEABLES).sort();
+  const placeableIds = pickableIds(PLACEABLES);
   const defaultPlaceable = PLACEABLES['cover-piece'] ? 'cover-piece' : placeableIds[0];
 
   const canvas = $('preview'), menu = $('author-context-menu');
@@ -707,7 +707,7 @@ export function createAuthorController(host) {
     const singleGroup = groups.length === 1 && groups[0].length === selectedIds.length;
     $('author-selected-controls').hidden = !selectedIds.length;
     syncBoundaryControls();
-    $('author-selected-title').textContent = sel?.title ?? (singleGroup
+    $('author-selected-title').textContent = sel?.kind === 'generated' ? `Imported \u00b7 ${sel.title}` : sel?.title ?? (singleGroup
       ? `Group · ${selectedIds.length} objects` : `${selectedIds.length} objects selected`);
     $('author-group-selected').hidden = !canGroup();
     $('author-ungroup-selected').hidden = !groups.length;
@@ -782,6 +782,13 @@ export function createAuthorController(host) {
       const title = document.createElement('span');
       title.textContent = entry.title;
       btn.append(thumbnail(selectionShapes(entry), entry.kind === 'loot' ? lootColor(entry.item.kind) : '#8cd4a5'), title);
+      // A generated template brought in whole is not a way to place a concept: it says so (20.8, #1800).
+      if (entry.kind === 'generated') {
+        const tag = document.createElement('small');
+        tag.className = 'author-imported';
+        tag.textContent = 'Imported';
+        btn.append(tag);
+      }
       if (typeof entry.id === 'string') {
         const id = document.createElement('small');
         id.textContent = entry.id;
@@ -856,7 +863,7 @@ export function createAuthorController(host) {
     ]);
   }
 
-  /** Pieces and appearance names for a selected run or polygon. */
+  /** Pieces and appearance names for a selected run or polygon; the names sit in the collapsed Appearance section (20.8). */
   function renderDressing(sel) {
     const { id, item, kind } = sel;
     const pieces = item.pieces ?? [];
@@ -901,7 +908,7 @@ export function createAuthorController(host) {
         nameField('Wear', 'wear', appearance.wear, setName('wear')),
         nameField('Theme', 'theme', appearance.theme, setName('theme')),
       );
-      return [rowsHeading('Appearance names'), row];
+      return [row];
     });
   }
 

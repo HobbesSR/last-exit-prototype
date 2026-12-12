@@ -10,6 +10,7 @@ export interface PlantPipeRunParams { length: number; gap: number; aisle: number
 
 export const PLANT_PIPE_RUN = Object.freeze<Placeable<PlantPipeRunParams>>({
   id: 'plant-pipe-run', version: 'plant-pipe-run-1', summary: 'A pipe between machines with a doorway gap.',
+  picker: false, // line-defined or strategy-internal: hidden until #1753 retires it (20.8)
   params: [
     { name: 'length', summary: 'Distance between machines in cells.', kind: 'int', min: 1, max: 512 },
     { name: 'gap', summary: 'Gap start in cells.', kind: 'int', min: 0, max: 512 },

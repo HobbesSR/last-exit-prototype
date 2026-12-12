@@ -85,7 +85,7 @@ try {
     sourceRadii[role] = (await page.evaluate(() => window.microLabDebug())).walkerRadius;
   }
   const authoredSnapshot = (await page.evaluate(() => window.microLabDebug())).result;
-  assert.ok(authoredSnapshot.manifest.authoredPolygons > 0, 'compiled snapshot identifies authored geometry');
+  assert.ok(authoredSnapshot.manifest.authoredPlaceables > 0, 'compiled snapshot identifies authored geometry (the shed house, #1800)');
   assert.equal(authoredSnapshot.bodyProfile, depotReference.bodyProfile, 'compiled snapshot retains the authored body profile');
   await page.locator('#status').evaluate(status => { status.textContent = ''; });
   await page.locator('#import').setInputFiles({
@@ -133,6 +133,28 @@ try {
         }
         assert.ok((await page.evaluate(({ axis }) => window.microLabDebug().avatar[axis], { axis })) < limit, `${surface} ${role} crosses ${name}`);
       }
+      // The shed is a house whose door opens (#1800, review 1575): its gate spans x 380-460 at y 350-360. From the yard
+      // the shut door stops the walker; E opens it, and the walker crosses the threshold into the shed (y 250-350).
+      // The first role finds it shut; a door it opened stays open for the next role on this surface.
+      await placeWalker(420, 420);
+      await page.locator('#preview').focus();
+      await page.keyboard.down('KeyW');
+      await page.waitForTimeout(800);
+      await page.keyboard.up('KeyW');
+      const atDoor = (await page.evaluate(() => window.microLabDebug())).avatar;
+      if (role === 'contestant') {
+        assert.ok(atDoor.y > 360 && atDoor.y < 410, `${surface} contestant walks up to the shut shed door and stops, at ${atDoor.y}`);
+        await page.keyboard.press('KeyE');
+        assert.equal(await page.locator('#status').textContent(), 'Opened nearby gate.', `${surface} contestant opens the shed door`);
+      }
+      await page.keyboard.down('KeyW');
+      try {
+        await page.waitForFunction(() => window.microLabDebug().avatar.y < 320, null, { timeout: 5000 });
+      } finally {
+        await page.keyboard.up('KeyW');
+      }
+      const inside = (await page.evaluate(() => window.microLabDebug())).avatar;
+      assert.ok(inside.y < 320 && inside.x > 370 && inside.x < 470, `${surface} ${role} enters the shed through its door, at ${inside.x}, ${inside.y}`);
       await placeWalker(400, 580);
       await page.locator('#preview').focus();
       await page.keyboard.down('KeyW');
@@ -869,8 +891,8 @@ try {
     assert.deepEqual(snap.authored.warnings, [], `${name} reference compiles without warnings`);
     assert.deepEqual(snap.authored.reference, refData, `${name} reference imports losslessly`);
     if (name === 'depot-lot') {
-      // The fence run and the shed polygon each show their outline, gaps and named pieces; nothing is flagged.
-      assert.deepEqual({ ...snap.drawn.standIns, anchors: undefined }, { outlines: 2, walls: 4, arrows: 8, joints: 9, gaps: 2, pieces: 4, flagged: 0, anchors: undefined });
+      // The fence run shows its outline, gaps and named pieces; the shed is a house (#1800), drawn as a building. Nothing is flagged.
+      assert.deepEqual({ ...snap.drawn.standIns, anchors: undefined }, { outlines: 1, walls: 3, arrows: 4, joints: 5, gaps: 2, pieces: 4, flagged: 0, anchors: undefined });
       assert.deepEqual(snap.drawn.standIns.anchors.map(a => a.name).sort(), ['broken', 'broken', 'gate', 'post']);
     }
 
@@ -889,7 +911,14 @@ try {
     assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, refData, `${name} reference survives reimport losslessly`);
 
     if (name === 'depot-lot') {
-      // A save taken while a vertex drag is in progress writes the committed shed, not the preview (review 1473).
+      // The shed is a placeable house, so this step adds a dressed polygon pad in the yard (#1800).
+      const padLot = structuredClone(refData);
+      padLot.fills[0].polygons.push({ id: 'yard-pad', kind: 'container', note: 'A container pad in the yard.',
+        points: [{ x: 520, y: 240 }, { x: 600, y: 240 }, { x: 600, y: 320 }, { x: 520, y: 320 }],
+        appearance: { material: 'dustyStucco', wear: 'weathered', theme: 'depot' } });
+      await page.locator('#import').setInputFiles({ name: 'pad-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(padLot)) });
+      await page.waitForFunction(() => window.microLabDebug().authored?.fill.polygons.length === 1);
+      // A save taken while a vertex drag is in progress writes the committed polygon, not the preview (review 1473).
       const { view: lotView } = await page.evaluate(() => window.microLabDebug());
       const lotBox = await page.locator('#preview').boundingBox();
       const screen = ({ x, y }) => [
@@ -897,14 +926,18 @@ try {
         lotBox.y + (lotView.offset.y + y * lotView.scale) * lotBox.height / lotView.height,
       ];
       const shed = () => page.evaluate(() => window.microLabDebug().authored.fill.polygons[0]);
-      await page.mouse.click(...screen({ x: 420, y: 280 }));
-      assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.selectedIds, ['storage-shed']);
+      await page.mouse.click(...screen({ x: 560, y: 280 }));
+      assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.selectedIds, ['yard-pad']);
       assert.equal(await page.getByLabel('Piece 1 at', { exact: true }).count(), 0, 'a polygon has no pieces to edit');
+      // Appearance names sit in a collapsed section (20.8, #1800).
+      assert.equal(await page.locator('#author-sel-appearance-section').evaluate(d => d.open), false, 'Appearance starts collapsed');
+      assert.equal(await page.getByLabel('Material', { exact: true }).isVisible(), false);
+      await page.locator('#author-sel-appearance-section summary').click();
       assert.equal(await page.getByLabel('Material', { exact: true }).inputValue(), 'dustyStucco', 'a polygon keeps its appearance names');
       const dressed = await shed();
-      await page.mouse.move(...screen({ x: 480, y: 320 }));
+      await page.mouse.move(...screen({ x: 600, y: 320 }));
       await page.mouse.down();
-      await page.mouse.move(...screen({ x: 440, y: 320 }), { steps: 4 });
+      await page.mouse.move(...screen({ x: 560, y: 320 }), { steps: 4 });
       assert.notDeepEqual(await shed(), dressed, 'the drag previews the shortened shed');
       const savedLot = page.waitForEvent('download');
       await page.keyboard.press('Control+s');
@@ -919,6 +952,9 @@ try {
       await page.locator('#import').setInputFiles({ name: 'dressed-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(savedDoc)) });
       await page.waitForFunction(() => document.getElementById('status').textContent === 'Opened depot region.');
       assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, savedDoc, 'what the editor saves, it opens');
+      // The shed is a building whose door opens (#1800): the compiled house carries its door as a gate.
+      assert.ok((await page.evaluate(() => window.microLabDebug())).result.elements.find(e => e.label === 'storage-shed')
+        .template.parts.some(p => p.part === 'gate'), 'the shed has a door');
     }
 
     await page.screenshot({ path: `test-results/micro-lab-authored-${name}.png` });
@@ -1314,6 +1350,7 @@ try {
   await page.getByRole('button', { name: 'Add piece', exact: true }).click();
   await runEdit('Piece 1 name', 'mystery');
   await runEdit('Piece 1 at', '1');
+  if (!await page.locator('#author-sel-appearance-section').evaluate(d => d.open)) await page.locator('#author-sel-appearance-section summary').click();
   await runEdit('Material', 'glowOrange');
   await runEdit('Wear', 'weathered');
   await runEdit('Theme', 'depot');

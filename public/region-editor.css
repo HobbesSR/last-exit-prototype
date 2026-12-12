@@ -852,6 +852,22 @@ body.region-editor-page {
   white-space: nowrap;
 }
 
+.region-editor .author-items small.author-imported {
+  border: 1px solid #50625b;
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: .68rem;
+  text-transform: uppercase;
+}
+
+/* Appearance names are dressing, kept apart from shape: collapsed until the author opens them (20.8). */
+#author-sel-appearance-section summary {
+  cursor: pointer;
+  color: #a9c6ba;
+  font-size: .78rem;
+  margin-block: .3rem;
+}
+
 .region-editor #preview.tool-draw {
   cursor: crosshair;
 }

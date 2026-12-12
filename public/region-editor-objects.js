@@ -16,14 +16,8 @@ export const PLACEABLE_CATALOG_META = Object.freeze({
   'container-row': { family: 'Cover', tags: ['cover', 'line', 'container', 'depot'] },
   'rubble-debris': { family: 'Cover', tags: ['cover', 'ruins', 'squeeze'] },
   'fallen-slab': { family: 'Cover', tags: ['cover', 'ruins', 'slab'] },
-  'wall-run': { family: 'Wall & Barrier', tags: ['wall', 'line', 'perimeter'] },
-  'checkpoint-barrier': { family: 'Wall & Barrier', tags: ['wall', 'ruins', 'checkpoint'] },
-  'ruin-room-span': { family: 'Wall & Barrier', tags: ['wall', 'ruins'] },
   'park-tree': { family: 'Park', tags: ['park', 'cover', 'soft-cover'] },
-  'park-hedge-block': { family: 'Park', tags: ['park', 'hedge', 'line'] },
-  'park-hedge-pocket': { family: 'Park', tags: ['park', 'hedge', 'enclosure'] },
   'plant-machine': { family: 'Industrial', tags: ['plant', 'machine'] },
-  'plant-pipe-run': { family: 'Industrial', tags: ['plant', 'line', 'doorway'] },
 });
 
 export function placeableSizeCategory(w, h) {
@@ -33,9 +27,12 @@ export function placeableSizeCategory(w, h) {
   return 'medium';
 }
 
-/** Build picker catalog entries for every placeable using its default example footprint. */
+/** Placeable ids an author picks from: every registered one its descriptor doesn't hide (`picker: false`, 20.8). */
+export const pickableIds = placeables => Object.keys(placeables).filter(id => placeables[id].picker !== false).sort();
+
+/** Build picker catalog entries for every pickable placeable using its default example footprint. */
 export function placeableCatalog(placeables, buildPlaceableFn, cellSize = 40) {
-  return Object.keys(placeables).sort().map(id => {
+  return pickableIds(placeables).map(id => {
     const placeable = placeables[id];
     const meta = PLACEABLE_CATALOG_META[id] ?? { family: 'General', tags: [] };
     let body = { w: 1, h: 1 };
