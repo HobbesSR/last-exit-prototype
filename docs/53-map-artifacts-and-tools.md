@@ -169,7 +169,9 @@ Library schema 3 and module schema 1 are retained for the optional hint value
   and found value.
 - Region results are stored as the game's own `region-2` data, less their
   briefs, which are derived from the Layout on read. Macro can't read the
-  game's geometry, so it doesn't pack it.
+  game's geometry, so it doesn't pack it. Optional `relinquished` records
+  preserve executed cell handoffs for the Map Lab (#1748). Older saves
+  without them still load and can be compared to the live recipe.
 - `decodeChainMap` rebuilds a map deep-equal to the generated one. A save of
   the Layout alone rebuilds its results with the game's engines, refused by
   name if their version isn't the one the save records.

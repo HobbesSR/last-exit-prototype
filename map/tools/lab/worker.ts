@@ -6,7 +6,7 @@
  */
 import { checkMap, generate, readMap, tracePlacement } from "../core.ts";
 import type { ToolMap, PlacementRecording } from "../core.ts";
-import type { BuiltMap, RegionBrief } from "../../kernel/contract.ts";
+import { regionResultContent, type BuiltMap, type RegionBrief, type RegionResult } from "../../kernel/contract.ts";
 import { buildRegion } from "../../micro/region-types.ts";
 import { planBlock } from "../../micro/strategies/block.ts";
 import { firstDifference } from "../../micro/difference.ts";
@@ -22,7 +22,7 @@ export type LabRequest =
   | { kind: "generate"; seed: string; params: object; library: unknown }
   | { kind: "read"; saved: Uint8Array }
   | { kind: "diagnose"; map: ToolMap }
-  | { kind: "drill"; brief: RegionBrief; stored: unknown }
+  | { kind: "drill"; brief: RegionBrief; stored: RegionResult<RegionElement> }
   | { kind: "sketch"; brief: RegionBrief; mode: "sketch" | "crossing" }
   | { kind: "routes"; built: BuiltMap<RegionElement>; from: Vec2; to: Vec2; method: RouteMethod };
 
@@ -39,10 +39,10 @@ export type LabReply =
  * Rebuild a region with an observer, as the map built it (53 "Region drill-down"). The
  * traces describe the rebuild, so they're only the stored region's when the two are equal.
  */
-function drill(brief: RegionBrief, stored: unknown): Omit<Extract<LabReply, { kind: "drill" }>, "ms"> {
+function drill(brief: RegionBrief, stored: RegionResult<RegionElement>): Omit<Extract<LabReply, { kind: "drill" }>, "ms"> {
   const traces: BuildingTrace[] = [];
   const rebuilt = buildRegion(brief, undefined, (trace) => traces.push(trace));
-  return { kind: "drill", id: brief.id, traces, lots: brief.type === "block" ? planBlock(brief).lots : [], difference: firstDifference(rebuilt, stored) };
+  return { kind: "drill", id: brief.id, traces, lots: brief.type === "block" ? planBlock(brief).lots : [], difference: firstDifference(regionResultContent(rebuilt), regionResultContent(stored)) };
 }
 
 function answer(request: LabRequest): LabReply {

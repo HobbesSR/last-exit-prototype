@@ -3,6 +3,7 @@ import { LIMITS, checkedMargins, checkedRegionCells } from '/map/micro/limits.ts
 import { applyClearConstraints, withClearMargins } from '/map/kernel/margins.ts';
 import { MIN_PORTAL_LENGTH } from '/map/kernel/scale.ts';
 import { hintStrength, perimeterHints } from '/map/micro/hints.ts';
+import { paintRelinquishedCell } from './relinquished-cell-paint.js';
 
 const key = ({ x, y }) => `${x},${y}`;
 const cellAt = (world, size) => ({ x: Math.floor(world.x / size), y: Math.floor(world.y / size) });
@@ -16,25 +17,6 @@ const runTypes = [
 /** What a run is called to the author: a hint says its strength. */
 const runLabel = (field, run) => field === 'hints' && run
   ? `${hintStrength(run)} hint` : runTypes.find(type => type.field === field)?.label;
-
-/** The relinquished-cell hatch, one tile cached per colour. */
-let hatch = null;
-function hatchPattern(ctx) {
-  if (!hatch) {
-    const tile = document.createElement('canvas');
-    tile.width = tile.height = 8;
-    const t = tile.getContext('2d');
-    t.strokeStyle = '#d7b8ff';
-    t.lineWidth = 1.2;
-    t.beginPath();
-    t.moveTo(-1, 9); t.lineTo(9, -1);
-    t.moveTo(-1, 1); t.lineTo(1, -1);
-    t.moveTo(7, 9); t.lineTo(9, 7);
-    t.stroke();
-    hatch = tile;
-  }
-  return ctx.createPattern(hatch, 'repeat');
-}
 
 function side(owned, axis, x, y) {
   const before = owned.has(axis === 'h' ? `${x},${y - 1}` : `${x - 1},${y}`);
@@ -413,8 +395,8 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
         ctx.save();
         ctx.globalAlpha = dimRelinquished ? 0.45 : 1;
         for (const cell of relinquished) {
-          ctx.fillStyle = '#b58cff40'; ctx.fillRect(...cellBox(cell));
-          ctx.fillStyle = hatchPattern(ctx); ctx.fillRect(...cellBox(cell));
+          const [x, y, width] = cellBox(cell);
+          paintRelinquishedCell(ctx, x, y, width);
         }
         ctx.restore();
       }
