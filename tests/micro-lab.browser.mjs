@@ -133,6 +133,28 @@ try {
         }
         assert.ok((await page.evaluate(({ axis }) => window.microLabDebug().avatar[axis], { axis })) < limit, `${surface} ${role} crosses ${name}`);
       }
+      // The shed is a house whose door opens (#1800, review 1575): its gate spans x 380-460 at y 350-360. From the yard
+      // the shut door stops the walker; E opens it, and the walker crosses the threshold into the shed (y 250-350).
+      // The first role finds it shut; a door it opened stays open for the next role on this surface.
+      await placeWalker(420, 420);
+      await page.locator('#preview').focus();
+      await page.keyboard.down('KeyW');
+      await page.waitForTimeout(800);
+      await page.keyboard.up('KeyW');
+      const atDoor = (await page.evaluate(() => window.microLabDebug())).avatar;
+      if (role === 'contestant') {
+        assert.ok(atDoor.y > 360 && atDoor.y < 410, `${surface} contestant walks up to the shut shed door and stops, at ${atDoor.y}`);
+        await page.keyboard.press('KeyE');
+        assert.equal(await page.locator('#status').textContent(), 'Opened nearby gate.', `${surface} contestant opens the shed door`);
+      }
+      await page.keyboard.down('KeyW');
+      try {
+        await page.waitForFunction(() => window.microLabDebug().avatar.y < 320, null, { timeout: 5000 });
+      } finally {
+        await page.keyboard.up('KeyW');
+      }
+      const inside = (await page.evaluate(() => window.microLabDebug())).avatar;
+      assert.ok(inside.y < 320 && inside.x > 370 && inside.x < 470, `${surface} ${role} enters the shed through its door, at ${inside.x}, ${inside.y}`);
       await placeWalker(400, 580);
       await page.locator('#preview').focus();
       await page.keyboard.down('KeyW');
