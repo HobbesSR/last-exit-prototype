@@ -33,11 +33,12 @@ export function buildCore() {
   return CORE_WASM;
 }
 
-/** A fresh Windows host without the Visual Studio C++ Build Tools fails here with a page of Cargo output; say what to do. */
+/** A fresh Windows host without the Visual Studio C++ Build Tools or the Windows SDK fails here with a page of Cargo output; say what to do. */
 function missingLinkerHint(stderr) {
-  if (!/linker `link\.exe` not found/.test(stderr)) return '';
-  return '\nThe MSVC linker is missing. Install the Visual Studio C++ Build Tools (VS Code does not provide them) with\n'
-    + '`npm run setup:windows`, or see Quick Start in README.md.\n';
+  if (!/linker `link\.exe` not found|LNK1181/.test(stderr)) return '';
+  return '\nThe MSVC linker or the Windows SDK is missing (VS Code provides neither). Install the Visual Studio C++ Build Tools with\n'
+    + '  powershell -NoProfile -ExecutionPolicy Bypass -File .\\tools\\setup-windows.ps1\n'
+    + 'or see Quick Start in README.md.\n';
 }
 
 /** Rewrite CORE_EMBEDDED only when the bytes changed, through a rename, so a concurrent reader sees a whole file. */

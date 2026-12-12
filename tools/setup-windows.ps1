@@ -1,9 +1,14 @@
-# Windows first-time setup: checks the three host prerequisites, installs what is missing through winget, then
-# installs the npm dependencies and builds the Rust core once to prove the toolchain works.
+# Windows first-time setup: checks the host prerequisites, installs or repairs what is missing through winget
+# and the Visual Studio Installer, then installs the npm dependencies and builds the Rust core once to prove the
+# toolchain works. It does not start the game; run npm run dev afterward.
 #
-#   npm run setup:windows              check, ask, install, build
-#   npm run setup:windows -- -Yes      do not ask before installing
-#   npm run setup:windows -- -CheckOnly   report what is missing and change nothing
+# Run it directly, because a machine without Node cannot run npm scripts (that is what this installs):
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\setup-windows.ps1
+#   ... -Yes          do not ask before installing
+#   ... -CheckOnly    report what is missing and change nothing (exit 1 when something is)
+#
+# `npm run setup:windows` is the same script, for anyone who already has npm.
 #
 # Safe to run again: each step is skipped when already satisfied. Keep this file ASCII: Windows PowerShell 5.1
 # reads a file without a byte-order mark as the system code page. The prerequisites are listed in README.md.
@@ -15,6 +20,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $minNode = [version]'24.15.0'
+$installerDir = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+$vswhere = Join-Path $installerDir 'vswhere.exe'
+# What Cargo's host link needs: the MSVC x64 toolset (link.exe) and a Windows SDK (kernel32.lib and the rest).
+$vsAdd = @('--add', 'Microsoft.VisualStudio.Workload.VCTools', '--add', 'Microsoft.VisualStudio.Component.Windows11SDK.22621', '--includeRecommended')
 
 function Update-SessionPath {
   # A fresh install edits the registry's PATH, not this process's copy.
@@ -34,41 +43,93 @@ function Test-Rustup {
   return [bool](Get-Command rustup -ErrorAction SilentlyContinue)
 }
 
-function Test-CppBuildTools {
+function Get-VsInstallPath {
+  # Any registered Visual Studio or Build Tools instance, with or without the C++ parts; $null when none.
+  if (-not (Test-Path $vswhere)) { return $null }
+  $path = & $vswhere -products '*' -latest -property installationPath
+  if ($path) { return @($path)[0] }
+  return $null
+}
+
+function Test-Msvc {
   # The MSVC linker (link.exe) Cargo needs to build the core's build scripts. VS Code does not provide it.
-  $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
   if (-not (Test-Path $vswhere)) { return $false }
-  $found = & $vswhere -products '*' -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-  return [bool]$found
+  return [bool](& $vswhere -products '*' -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+}
+
+function Test-WindowsSdk {
+  # The import libraries the linker reads. Checking the file itself also covers an SDK that was not installed by Visual Studio.
+  $lib = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Lib'
+  if (-not (Test-Path $lib)) { return $false }
+  return [bool](Get-ChildItem $lib -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'um\x64\kernel32.lib') } | Select-Object -First 1)
+}
+
+function Install-NativeBuildTools {
+  $existing = Get-VsInstallPath
+  if ($existing) {
+    # A registered installation lacks the pieces: winget would be asked to install a product that is already
+    # there and may do nothing. Add the pieces to that instance through the Visual Studio Installer instead.
+    Write-Host "Adding the C++ workload and Windows SDK to the Visual Studio installation at $existing ..."
+    $setup = Join-Path $installerDir 'setup.exe'
+    $arguments = @('modify', '--installPath', "`"$existing`"") + $vsAdd + @('--passive', '--norestart')
+    $process = Start-Process -FilePath $setup -ArgumentList $arguments -Verb RunAs -Wait -PassThru
+    # 3010 means success with a restart pending.
+    if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) {
+      Write-Host "The Visual Studio Installer exited with $($process.ExitCode)."
+      Write-Host 'Open Visual Studio Installer, choose Modify on that installation, tick "Desktop development with C++" and the Windows SDK, install, then run this again.'
+      exit 1
+    }
+  } else {
+    & winget install --id Microsoft.VisualStudio.2022.BuildTools --exact --accept-package-agreements --accept-source-agreements --override ((@('--wait', '--passive') + $vsAdd) -join ' ')
+    if ($LASTEXITCODE -ne 0) {
+      Write-Host "winget could not install Microsoft.VisualStudio.2022.BuildTools (exit $LASTEXITCODE). Fix that, then run this again."
+      exit 1
+    }
+  }
+}
+
+function Install-WithWinget([string]$id) {
+  & winget install --id $id --exact --accept-package-agreements --accept-source-agreements
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host "winget could not install $id (exit $LASTEXITCODE). Fix that, then run this again."
+    exit 1
+  }
 }
 
 # Order matters: rustup's installer looks for the C++ tools, so they go first.
 $steps = @(
   @{
-    Name = 'Visual Studio C++ Build Tools (MSVC linker, several GB)'
-    Test = { Test-CppBuildTools }
-    Id = 'Microsoft.VisualStudio.2022.BuildTools'
-    Extra = @('--override', '--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended')
+    Name = 'Visual Studio C++ Build Tools and Windows SDK (several GB)'
+    Detail = {
+      $parts = @()
+      if (-not (Test-Msvc)) { $parts += 'MSVC C++ toolset (link.exe)' }
+      if (-not (Test-WindowsSdk)) { $parts += 'Windows SDK' }
+      $parts -join ', '
+    }
+    Test = { (Test-Msvc) -and (Test-WindowsSdk) }
+    Install = { Install-NativeBuildTools }
   },
   @{
     Name = "Node.js $minNode or newer"
     Test = { Test-Node }
-    Id = 'OpenJS.NodeJS.LTS'
-    Extra = @()
+    Install = { Install-WithWinget 'OpenJS.NodeJS.LTS' }
   },
   @{
     Name = 'Rust (rustup)'
     Test = { Test-Rustup }
-    Id = 'Rustlang.Rustup'
-    Extra = @()
+    Install = { Install-WithWinget 'Rustlang.Rustup' }
   }
 )
 
 $missing = @($steps | Where-Object { -not (& $_.Test) })
 
 foreach ($step in $steps) {
-  $state = if ($missing -contains $step) { 'missing' } else { 'ok' }
-  Write-Host ("{0,-8} {1}" -f $state, $step.Name)
+  if ($missing -contains $step) {
+    $detail = if ($step.Detail) { ' (lacks: ' + (& $step.Detail) + ')' } else { '' }
+    Write-Host ("{0,-8} {1}{2}" -f 'missing', $step.Name, $detail)
+  } else {
+    Write-Host ("{0,-8} {1}" -f 'ok', $step.Name)
+  }
 }
 
 if ($CheckOnly) {
@@ -82,16 +143,12 @@ if ($missing.Count -gt 0) {
     exit 1
   }
   if (-not $Yes) {
-    $answer = Read-Host "Install the $($missing.Count) missing item(s) with winget? Windows may ask for administrator approval. [y/N]"
+    $answer = Read-Host "Install or repair the $($missing.Count) missing item(s)? Windows may ask for administrator approval. [y/N]"
     if ($answer -notmatch '^(y|yes)$') { Write-Host 'Nothing installed.'; exit 1 }
   }
   foreach ($step in $missing) {
     Write-Host "Installing $($step.Name) ..."
-    & winget install --id $step.Id --exact --accept-package-agreements --accept-source-agreements @($step.Extra)
-    if ($LASTEXITCODE -ne 0) {
-      Write-Host "winget could not install $($step.Id) (exit $LASTEXITCODE). Fix that, then run this again."
-      exit 1
-    }
+    & $step.Install
   }
   Update-SessionPath
   $still = @($missing | Where-Object { -not (& $_.Test) })
