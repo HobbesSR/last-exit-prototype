@@ -71,7 +71,7 @@ test('explosive-barrel placeable stamps into map.physicsProps, draws in map tool
   const entry = catalog.find(item => item.id === 'explosive-barrel');
   assert.ok(entry, 'explosive-barrel appears in Region Editor catalog');
   assert.equal(entry.family, 'Hazard');
-  assert.equal(defaultContent().explosiveBarrel, undefined, 'switched off in default content');
+  assert.deepEqual(defaultContent().explosiveBarrel, contentById('content-explosive-barrel-1').explosiveBarrel, 'adopted in the default content (#1788)');
 });
 
 test('explosive barrel carries profile and fuse through projection and wire codec, and draws distinctly from crates', async () => {
@@ -254,7 +254,7 @@ test('B-14: contestant bot shoots an intact barrel to blast a visible gladiator,
   }
 });
 
-test('opt-in explosiveBarrels parameter places barrels in depot, plant, checkpoint, and compound within documented caps and reach', () => {
+test('depot, plant, checkpoint and compound place explosive barrels by default within documented caps and reach (#1847, #1656)', () => {
   const cellSize = 40;
   const makeGrid = (w, h) => {
     const cells = [];
@@ -268,7 +268,7 @@ test('opt-in explosiveBarrels parameter places barrels in depot, plant, checkpoi
   };
   const small = makeGrid(22, 22);
   const large = makeGrid(34, 34); // 1,156 cells: exercises upper-bound caps
-  const makeBrief = (grid, type, parameters) => ({
+  const makeBrief = (grid, type) => ({
     id: `test-${type}`,
     type,
     seed: 1847,
@@ -276,7 +276,6 @@ test('opt-in explosiveBarrels parameter places barrels in depot, plant, checkpoi
     cells: grid.cells,
     zones: [{ tier: 2, bonus: 0, cells: grid.cells }],
     portals: grid.portals,
-    ...(parameters ? { parameters } : {}),
   });
   const barrelParts = region => region.elements.flatMap(el =>
     el.template.parts.filter(p => p.part === 'prop' && p.profile === 'explosive-barrel'),
@@ -288,12 +287,7 @@ test('opt-in explosiveBarrels parameter places barrels in depot, plant, checkpoi
   const caps = { depot: 4, plant: 4, checkpoint: 2, compound: 2 };
   for (const [type, maxCap] of Object.entries(caps)) {
     const build = REGION_TYPES[type];
-    const base = build(makeBrief(small, type));
-    const explicitOff = build(makeBrief(small, type, { explosiveBarrels: false }));
-    assert.equal(barrelParts(base).length, 0, `${type}: default emits no explosive barrels`);
-    assert.deepEqual(explicitOff.elements, base.elements, `${type}: explosiveBarrels: false matches default`);
-
-    const briefOn = makeBrief(small, type, { explosiveBarrels: true });
+    const briefOn = makeBrief(small, type);
     const on = build(briefOn);
     const props = barrelParts(on);
     assert.ok(props.length >= 1 && props.length <= maxCap, `${type}: places 1..${maxCap} barrels (got ${props.length})`);
@@ -308,7 +302,7 @@ test('opt-in explosiveBarrels parameter places barrels in depot, plant, checkpoi
     );
 
     // Large brief (1,156 cells) respects the documented upper cap.
-    const largeOn = build(makeBrief(large, type, { explosiveBarrels: true }));
+    const largeOn = build(makeBrief(large, type));
     const largeProps = barrelParts(largeOn);
     assert.ok(
       largeProps.length >= 1 && largeProps.length <= maxCap,

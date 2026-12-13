@@ -76,9 +76,14 @@ function obstacle(label: string, box: Box, size: number, kind: ObstacleKind, app
   return { label, x, y, template: { w, h, parts: [{ part: 'obstacle', kind, shape: rect(0, 0, w, h), appearance }] } };
 }
 
+/**
+ * The checkpoint's layout (#1662, adopted in #1656): a gated line across the region's narrowest
+ * full cut, with the post beside the gate. `keepClear` is what later passes must leave standing
+ * clear: the portal thresholds, the gate lane and the post with its doorstep.
+ */
 export function buildCheckpointCrossing(brief: RegionBrief, appearance: BuildingAppearance, observe?: BuildingObserver) {
   if (brief.portals.length >= 2 && brief.portals.some(portal => portal.length < MIN_PORTAL_LENGTH)) {
-    return { elements: [], manifest: { ...NO_CROSSING, posts: 0 } };
+    return { elements: [], keepClear: [], manifest: { ...NO_CROSSING, posts: 0 } };
   }
   const fill = createFillMask(brief), access = createAccessMask(brief), size = brief.cellSize;
   const thresholds = portalApproaches(brief, 'Checkpoint crossing');
@@ -156,10 +161,10 @@ export function buildCheckpointCrossing(brief: RegionBrief, appearance: Building
     // Keep supplies grouped by the crossing rather than scattering cover across both yards.
     const supplies = centre + (post.low ? 3.25 : -4.75);
     addDressing('checkpoint-crossing-supplies', boxAt(axis, at - 2.5, supplies, 1, 1.5), 'crate', { material: 'oxidizedMetal' });
-    return { elements, manifest: { crossingGate: 1, crossingNeck: Number(cut.neck), barriers: rails.length, posts: 1 } };
+    return { elements, keepClear: reserved, manifest: { crossingGate: 1, crossingNeck: Number(cut.neck), barriers: rails.length, posts: 1 } };
   }
 
   const { x, y, w, h } = fill.bounds;
-  const posts = Number(!!addPost({ x: (x + w / 2) / size, y: (y + h / 2) / size }, thresholds));
-  return { elements, manifest: { ...NO_CROSSING, posts } };
+  const post = addPost({ x: (x + w / 2) / size, y: (y + h / 2) / size }, thresholds);
+  return { elements, keepClear: [...thresholds, ...post?.footprint ?? []], manifest: { ...NO_CROSSING, posts: Number(!!post) } };
 }

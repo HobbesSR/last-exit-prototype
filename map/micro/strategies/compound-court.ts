@@ -9,7 +9,6 @@ import { COVER_PIECE, type CoverPieceName } from '../placeables/cover-piece.ts';
 import { EXPLOSIVE_BARREL } from '../placeables/explosive-barrel.ts';
 import { demandShapes, expectPlaced, placedElements } from '../placeables/placeable.ts';
 import type { RegionBrief, RegionElement } from '../types.ts';
-import { wantsExplosiveBarrels } from './infill.ts';
 
 interface Box { x: number; y: number; w: number; h: number }
 
@@ -71,7 +70,7 @@ export function buildCompoundCourt(brief: RegionBrief, ring: Box, observe?: Buil
       if (placed) break;
     }
   }
-  if (wantsExplosiveBarrels(brief)) {
+  { // Up to two explosive barrels in the court (#1847, adopted in #1656).
     const barrel = expectPlaced(EXPLOSIVE_BARREL.build({}, size));
     const placedBarrels: Box[] = [];
     const barrelSites: Box[] = [];

@@ -32,7 +32,7 @@ const library = { type: 'object', description: "a library for the generation cha
 const diagnose = { type: 'boolean', description: "also run the game's per-region portal check, about a minute a game map" };
 const experiments = {
   type: 'object',
-  description: "the Map Lab World tab's experiment toggles, each off when omitted: skeleton (kruskal, wilson or prim), skeletonExtraOpen (0, 0.15 or 0.3; 0.15 with a skeleton), checkpointEnds (boolean)",
+  description: "the Map Lab World tab's experiment toggles, each off when omitted: skeleton (kruskal, wilson or prim), skeletonExtraOpen (0, 0.15 or 0.3; 0.15 with a skeleton)",
 };
 const tools = [
   {
@@ -65,7 +65,7 @@ const tools = [
         region: { type: 'string', description: "with map: the region id, as map_generate's picture or the Map Lab names it" },
         seed: { type: 'integer', description: "the first seed built; the example's 4217, or the brief's own, when omitted" },
         count: { type: 'integer', minimum: 1, maximum: MAX_REGION_COUNT, description: 'consecutive seeds to build, 1 when omitted' },
-        parameters: { type: 'object', description: "brief parameters laid over the brief's own, such as a brief-level experiment ({ checkpointSketch: true })" },
+        parameters: { type: 'object', description: "brief parameters laid over the brief's own, such as a brief-level experiment's switch" },
         picture: { type: 'boolean', description: 'also return a PNG of each run' },
       },
     },

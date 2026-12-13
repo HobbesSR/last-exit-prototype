@@ -6,7 +6,7 @@ import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import { arena } from './helpers/arena.js';
-import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
+import { collectBrowserErrors, serveWithBrowser, takeTool } from './helpers/browser.js';
 import { readArchive } from './helpers/recordings.js';
 
 const content = { ...structuredClone(contentById(CONTENT_ID)),
@@ -59,6 +59,7 @@ try {
 
   await page.waitForFunction(() => window.arenaDebug().caseHint && document.getElementById('interact-label').textContent === 'OPEN', null, { timeout: 8000 });
   await page.keyboard.press('e');
+  await takeTool(page);
   const tool = page.locator('#equipment-slots .tool-slot');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.getAttribute('aria-label')?.includes('Explosive grenade'));
   assert.equal(await tool.locator('.slot-number').textContent(), 'Q');
@@ -66,10 +67,14 @@ try {
   assert.equal(await tool.evaluate(el => el.classList.contains('cooldown-ready') && !el.classList.contains('cooling')), true);
   assert.equal(await page.locator('#skill-cd').textContent(), 'READY');
 
-  // Walk left to pick up the extra loose grenade and stack 2 + 1 = 3.
+  // Walk left until the extra loose grenade (x 425) is within reach, take it with E and stack 2 + 1 = 3.
+  // The case pickup's TAKE can linger, so the wait also needs the runner to have reached the grenade.
   await page.keyboard.down('a');
-  await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot .slot-count')?.textContent === '3', null, { timeout: 5000 });
+  await page.waitForFunction(() => window.arenaDebug().me.x < 465
+    && document.getElementById('interact-label').textContent === 'TAKE', null, { timeout: 5000 });
   await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot .slot-count')?.textContent === '3', null, { timeout: 5000 });
 
   // Aim dynamically at Target's viewport position and throw unit 1 (3 -> 2).
   const aim = await page.evaluate(id => {

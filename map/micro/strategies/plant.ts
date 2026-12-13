@@ -20,7 +20,7 @@ import type { Shape } from '../../../shared/shape.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
+import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
 const MIN_SIDE = 10;
@@ -263,7 +263,7 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   const keptCrates = crateStage.flush(), infillCrates = keptCrates ? keptCrates.filter(Boolean).length : sitedCrates;
 
   let explosiveBarrels = 0;
-  if (wantsExplosiveBarrels(brief)) {
+  { // Explosive barrels in the yards (#1847, adopted in #1656).
     const barrelStage = phase();
     const sitedBarrels = placeExplosiveBarrels({
       brief,

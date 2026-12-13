@@ -12,9 +12,12 @@ import { hunterClearance, portalStands } from './portals.ts';
 import { delegationSeed } from './random.ts';
 import type { Shape } from '../../shared/shape.ts';
 
-export const LEGACY_DELEGATION_ALGORITHM_VERSION = 'builder-delegation-1';
+/**
+ * Weak hints on delegated seams (#1795), adopted in #1656. `builder-delegation-1`, which left a
+ * delegated seam's other runs unhinted, was retired with it; a snapshot that names it is refused.
+ */
 export const DELEGATION_ALGORITHM_VERSION = 'builder-delegation-2';
-export type DelegationAlgorithmVersion = typeof LEGACY_DELEGATION_ALGORITHM_VERSION | typeof DELEGATION_ALGORITHM_VERSION;
+export type DelegationAlgorithmVersion = typeof DELEGATION_ALGORITHM_VERSION;
 
 export interface PatchOffer {
   /** Stable builder-authored identity. Use patchFootprintKey for automatic offers. */
@@ -349,7 +352,6 @@ export function prepareCanonicalDelegation(parent: RegionBrief, offers: readonly
       b.portals.push({ ...portal });
       crossings.push({ a: seam.a, b: seam.b, portal });
 
-      if (algorithmVersion === LEGACY_DELEGATION_ALGORITHM_VERSION) continue;
       const hints: Hint[] = [];
       for (const run of seam.runs) {
         if (run !== portalRun) {

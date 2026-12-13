@@ -5,6 +5,7 @@ import diamond36x18 from '../../content/diamond-36x18.json' with { type: 'json' 
 import commonPrimitives from '../../content/common-primitives@8.json' with { type: 'json' };
 import commonSetPieces from '../../content/common-set-pieces@8.json' with { type: 'json' };
 import districtSetPieces from '../../content/district-set-pieces@7.json' with { type: 'json' };
+import { checkpointEndsLibrary } from './checkpoint-ends.ts';
 import { resolveLibrary } from './library.ts';
 import type { ChainLibrary } from './library.ts';
 import { DEFAULT_CHAIN_PARAMS } from './placement.ts';
@@ -15,9 +16,15 @@ const MODULES = {
   'district-set-pieces@7': districtSetPieces,
 };
 
-/** The bundled libraries, one per zone size the diamond is authored for (55), default first. */
-export const CHAIN_LIBRARIES: readonly ChainLibrary[] = Object.freeze(
+/** The authored libraries as their modules resolve, before the bundled variants below apply. */
+export const AUTHORED_CHAIN_LIBRARIES: readonly ChainLibrary[] = Object.freeze(
   [diamond12x6, diamond24x12, diamond36x18].map((top) => resolveLibrary(top, MODULES)));
+
+/**
+ * The bundled libraries, one per zone size the diamond is authored for (55), default first. Their
+ * checkpoint lanes guarantee crossings at their ends only (#1664, adopted in #1656).
+ */
+export const CHAIN_LIBRARIES: readonly ChainLibrary[] = Object.freeze(AUTHORED_CHAIN_LIBRARIES.map(checkpointEndsLibrary));
 
 /** The bundled library for the default zone size, which live matches use. */
 export const CHAIN_LIBRARY: ChainLibrary = CHAIN_LIBRARIES[0]!;

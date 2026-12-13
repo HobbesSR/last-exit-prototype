@@ -26,7 +26,7 @@ export function validateBodyTemplates(content: MatchContent, map: Omit<GameMap, 
     || profile.loot.mass < 1e-6 || profile.prop.mass < 1e-6 || profile.loot.dropSpeed > 60
     || profile.dropReserve !== undefined && (!Number.isInteger(profile.dropReserve) || profile.dropReserve < 0 || profile.dropReserve > 96)) throw new RangeError('invalid world physics profile');
   const ids = new Set<string>();
-  if ((map.physicsProps?.length ?? 0) > 64) throw new RangeError('physics prop authoring capacity');
+  // No fixed count: builders bound their props by region area (20.8), and each placement is checked below.
   // Conservative circumscribed footprint admits rotating crates and barrels without intersecting static geometry.
   for (const prop of map.physicsProps ?? []) {
     if (typeof prop.id !== 'string' || !prop.id || ids.has(prop.id)

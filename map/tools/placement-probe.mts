@@ -6,11 +6,10 @@
  * Optional: --lookahead CELLS (0 turns the lookahead off; the default is `LOOKAHEAD_CELLS`).
  * `playground` is a 36 x 18 playground over the 12 x 6 library, as `tests/wfc-large`. Size
  * 24 and 36 use #688's parameters (42.37). Time a comparison under the bench lock (31, 42.39).
- * `--checkpoint-lanes` reports lane placements and refusals. `--checkpoint-ends` also applies the experimental library.
+ * `--checkpoint-lanes` reports lane placements and refusals.
  */
 import { performance } from 'node:perf_hooks';
 import { bundledLibrary, chainParams } from './core.ts';
-import { checkpointEndsLibrary } from '../macro/src/chain/checkpoint-ends.ts';
 import { PLACEMENT_STALL_LIMIT, placer } from '../macro/src/chain/placement.ts';
 import type { PlacementAttempt } from '../macro/src/chain/placement.ts';
 import type { PlacementTraceEvent } from '../macro/src/chain/placement-trace.ts';
@@ -33,9 +32,8 @@ if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from > to) throw
 const larger = (width: number) => ({ zoneWidth: width, zoneHeight: width / 2, exitCount: 2, contestantCount: 8, hunterCount: 3 });
 const params = size === '12' ? chainParams({}) : size === 'playground' ? chainParams({ ...larger(36), mode: 'playground' }) : chainParams(larger(Number(size)));
 const bundled = bundledLibrary(size === 'playground' ? chainParams({}) : params);
-const checkpointEnds = process.argv.includes('--checkpoint-ends');
-const trackLanes = checkpointEnds || process.argv.includes('--checkpoint-lanes');
-const library = checkpointEnds ? checkpointEndsLibrary(bundled) : bundled;
+const trackLanes = process.argv.includes('--checkpoint-lanes');
+const library = bundled;
 
 interface Row {
   seed: string; placed: boolean; attempts: number; refusals: number; mostStall: number;

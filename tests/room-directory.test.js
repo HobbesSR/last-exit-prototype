@@ -125,12 +125,14 @@ test('rooms that reuse a generated map each hold their own copy of it', async ()
     // and makes its obstacles read-only.
     const bare = game => { const { physicsProps, ...rest } = wholeMap(game);
       return { ...rest, items: rest.items.map(({ ammo: _ammo, ...item }) => ({ ...item, id: itemLabel(game, item.id) })) }; };
-    const games = [first, second, pooled].map(room => room.game), maps = games.map(game => game.map), inline = readArena().map;
+    // The arena's own props (region-placed barrels since types-72) are compared with generation below, whole.
+    const arena = readArena().map, { physicsProps: _props, ...inline } = arena;
+    const games = [first, second, pooled].map(room => room.game), maps = games.map(game => game.map);
     assert.deepEqual(bare(games[0]), inline, 'the map inline generation would have made');
     assert.equal(new Set(maps).size, 3);
     maps[0].spawns[0].x += 1; // the obstacles are read-only in a match, so the spawns are what one room can change
     assert.deepEqual(bare(games[1]), inline); assert.deepEqual(bare(games[2]), inline);
     assert.deepEqual(bare((await h.created(9)).game), inline, 'nor what later rooms are given');
-    assert.deepEqual(generatedMap(), inline);
+    assert.deepEqual(generatedMap(), arena);
   } finally { await h.service.close(); }
 });

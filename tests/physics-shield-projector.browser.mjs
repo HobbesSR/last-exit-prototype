@@ -6,7 +6,7 @@ import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import { arena } from './helpers/arena.js';
-import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
+import { collectBrowserErrors, serveWithBrowser, takeTool } from './helpers/browser.js';
 import { readArchive } from './helpers/recordings.js';
 
 const content = { ...structuredClone(contentById(CONTENT_ID)),
@@ -51,6 +51,7 @@ try {
     });
   assert.equal(await battery.locator('i.filled').count(), 2);
   await page.keyboard.press('e');
+  await takeTool(page);
   await state('charging');
   await state('active');
   assert.match(await page.locator('#projector-status').textContent(), /^ACTIVE /);

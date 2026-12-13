@@ -41,7 +41,8 @@ for (const name of ['field', 'ell']) test(`${name} exterior house has clear bypa
   assert.equal(houses.length, 1);
   const house = houses[0], trace = traces.find(t => t.label === 'compound-outbuilding');
   assert.ok(trace);
-  const old = result.elements.filter(e => /^compound-(room|gate|keep|court)/.test(e.label));
+  // The court's barrels (#1847, adopted in #1656) come last and are not part of the baseline.
+  const old = result.elements.filter(e => /^compound-(room|gate|keep|court)/.test(e.label) && !e.label.startsWith('compound-court-barrel-'));
   assert.equal(createHash('sha256').update(JSON.stringify(old)).digest('hex'), oldHashes[name], 'ring and court retain their baseline geometry');
   const ring = compoundBox(result), x = house.x / SIZE, y = house.y / SIZE, w = house.template.w / SIZE, h = house.template.h / SIZE;
   assert.ok(x + w + 2 <= ring.x || ring.x + ring.w + 2 <= x || y + h + 2 <= ring.y || ring.y + ring.h + 2 <= y);

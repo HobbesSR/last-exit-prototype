@@ -6,7 +6,7 @@ import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import { arena } from './helpers/arena.js';
-import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
+import { collectBrowserErrors, serveWithBrowser, takeTool } from './helpers/browser.js';
 import { readArchive } from './helpers/recordings.js';
 
 const content = { ...structuredClone(contentById(CONTENT_ID)),
@@ -48,6 +48,7 @@ try {
   await start.click();
   await page.waitForFunction(() => window.arenaDebug().caseHint && document.getElementById('interact-label').textContent === 'OPEN', null, { timeout: 8000 });
   await page.keyboard.press('e');
+  await takeTool(page);
   const tool = page.locator('#equipment-slots .tool-slot');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.getAttribute('aria-label')?.includes('Dash'));
   assert.match(await tool.getAttribute('aria-label'), /Dash/);

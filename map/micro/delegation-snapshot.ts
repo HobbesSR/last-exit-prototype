@@ -1,4 +1,4 @@
-import { canonicalDelegationBrief, DELEGATION_ALGORITHM_VERSION, LEGACY_DELEGATION_ALGORITHM_VERSION,
+import { canonicalDelegationBrief, DELEGATION_ALGORITHM_VERSION,
   prepareCanonicalDelegation, validateBriefPartition } from './delegation.ts';
 import type { DelegationAlgorithmVersion, PatchOffer, PatchRejection } from './delegation.ts';
 import { executeDelegation, flattenDelegationResult } from './delegation-execute.ts';
@@ -101,7 +101,7 @@ export function readDelegationSnapshot(snapshot: DelegationSnapshot, registry?: 
   if (!snapshot || snapshot.version !== DELEGATION_SNAPSHOT_VERSION)
     throw new Error(`Unsupported delegation snapshot version ${snapshot?.version}. Expected ${DELEGATION_SNAPSHOT_VERSION}.`);
   const { algorithmVersion } = snapshot;
-  if (algorithmVersion !== LEGACY_DELEGATION_ALGORITHM_VERSION && algorithmVersion !== DELEGATION_ALGORITHM_VERSION)
+  if (algorithmVersion !== DELEGATION_ALGORITHM_VERSION)
     throw new Error(`Unsupported delegation algorithm version ${algorithmVersion}.`);
   json(snapshot);
   const root = snapshot.generation;

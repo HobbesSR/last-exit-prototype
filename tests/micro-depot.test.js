@@ -32,9 +32,11 @@ test('every piece keeps an aisle from the next and from the region\'s edge, all 
         assert.ok(access.has(x, y), `${name} ${seed}: ${result.elements[i].label} has a complete local bypass`);
       for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++)
         assert.ok(mask.has(x, y) && !reserved.has(`${x},${y}`), `${name} ${seed}: ${result.elements[i].label} footprint`);
-      for (const other of boxes.slice(i + 1)) {
+      for (const [j, other] of boxes.slice(i + 1).entries()) {
         const gap = Math.max(other.x - (box.x + box.w), box.x - (other.x + other.w), other.y - (box.y + box.h), box.y - (other.y + other.h));
-        assert.ok(gap >= 2, `${name} ${seed}: aisle ${gap}`);
+        // A barrel is a loose one-cell prop sited a cell clear of everything (#1847, adopted in #1656), not part of the aisle plan.
+        const barrel = [result.elements[i], result.elements[i + 1 + j]].some(e => e.label.startsWith('depot-explosive-barrel-'));
+        assert.ok(gap >= (barrel ? 1 : 2), `${name} ${seed}: aisle ${gap}`);
       }
     }
     // Rows and warehouses share one long axis.
@@ -130,7 +132,8 @@ test('a depot checks its parameters, and a region with no contained 10 × 10 goe
   assert.throws(() => buildRegion(brief('field', 1, cells, portals, { roomCells: 7.5 })), /roomCells/);
   assert.throws(() => buildRegion(brief('field', 1, cells, portals, { density: 2 })), /density/);
   const empty = buildRegion(brief('field', 1, cells, portals, { density: 0 }));
-  assert.equal(empty.elements.length, 0);
+  // Density sets the yard's warehouses and rows; barrels are placed apart from it (#1847, adopted in #1656).
+  assert.deepEqual(empty.elements.filter(e => !e.label.startsWith('depot-explosive-barrel-')), []);
   const thin = buildRegion(brief('thin', 1, cellsOf(40, 9), [{ id: 'west', axis: 'v', x: 0, y: 0, length: 2 }]));
   assert.equal(thin.manifest.rows, undefined);
   assert.equal(thin.elements.length, 0);

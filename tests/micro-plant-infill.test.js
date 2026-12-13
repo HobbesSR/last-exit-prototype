@@ -18,7 +18,9 @@ const portals = [{ id: 'west', axis: 'v', x: 0, y: 9, length: 3 },
 const brief = (owned = cells, density = 0.8, shed = 1) => ({ id: 'plant-infill', seed: 7, type: 'plant', cellSize: SIZE,
   cells: owned, zones: [{ tier: 3, bonus: 0, cells: owned }], portals, parameters: { density, shed } });
 const crates = result => result.elements.filter(e => e.label.startsWith('plant-infill-crate-'));
-const primary = result => result.elements.filter(e => !e.label.startsWith('plant-infill-crate-'));
+// Barrels (#1847, adopted in #1656) come after the crates, so the primary pieces are neither.
+const barrel = e => e.label.startsWith('plant-explosive-barrel-');
+const primary = result => result.elements.filter(e => !e.label.startsWith('plant-infill-crate-') && !barrel(e));
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const cellBox = element => ({ x: element.x / SIZE, y: element.y / SIZE,
   w: element.template.w / SIZE, h: element.template.h / SIZE });
@@ -62,8 +64,9 @@ test('crates occupy only machine-roll slots and keep lattice aisles, shed and pi
       const extents = other.label.startsWith('plant-pipe-') ? elementShapes(other).map(bounds)
         .map(extent => ({ x: extent.x / SIZE, y: extent.y / SIZE, w: extent.w / SIZE, h: extent.h / SIZE }))
         : [cellBox(other)];
+      // A barrel keeps a cell from the crates before it.
       for (const e of extents) {
-        assert.ok(gap(b, e) >= 2, `${crate.label} clears ${other.label}`);
+        assert.ok(gap(b, e) >= (barrel(other) ? 1 : 2), `${crate.label} clears ${other.label}`);
       }
     }
   }
@@ -111,7 +114,7 @@ test('plant infill retains primary-accessible side lobes across narrow necks', (
 
 test('density zero keeps the optional shed but adds no crates, and small regions retain fallback', () => {
   const empty = buildRegion(brief(cells, 0, 0));
-  assert.equal(empty.elements.length, 0);
+  assert.deepEqual(empty.elements.filter(e => !barrel(e)), []);
   assert.equal(empty.manifest.infillCrates, 0);
   const traces = [];
   const shed = buildRegion({ ...brief(cellsOf(40, 30), 0, 1), seed: 1, portals: [] }, undefined, trace => traces.push(trace));

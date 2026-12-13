@@ -8,17 +8,6 @@ import type { SitingCanvas } from '../canvas.ts';
 import type { AddressedArea } from '../addressed.ts';
 import type { Cell, RegionBrief, RegionElement } from '../types.ts';
 
-/** Opt-in brief parameter enabling experimental explosive barrel placement (20.8, 31.3, #1847). */
-export const EXPLOSIVE_BARRELS_PARAMETER = 'explosiveBarrels';
-
-/** Whether the brief opts into experimental explosive barrel placement; off by default. */
-export function wantsExplosiveBarrels(brief: RegionBrief): boolean {
-  const value = brief.parameters?.[EXPLOSIVE_BARRELS_PARAMETER];
-  if (value === undefined || value === false) return false;
-  if (value === true) return true;
-  throw new TypeError(`Region ${brief.id}: ${EXPLOSIVE_BARRELS_PARAMETER} must be true or false.`);
-}
-
 /** Area-scaled barrel quota bounded to `[min, max]`, independent of `LOOT_DENSITY`. */
 export function areaBarrelCount(cells: number, perBarrel: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(cells / perBarrel)));
@@ -68,8 +57,9 @@ export function infillCrates({ brief, canvas, chance, channels, label, site, acc
 }
 
 /**
- * Opt-in post-infill explosive barrel pass (#1847, 31.3). Does nothing when `explosiveBarrels` is
- * absent or false, preserving default region output byte-for-byte.
+ * The post-infill explosive barrel pass (#1847, adopted in #1656; 20.8): up to `maxCount` barrels,
+ * at least `minSpacing` cells apart, in seeded cell order. Siting and any route proof belong to
+ * the builder, as with `infillCrates`.
  */
 export function placeExplosiveBarrels({
   brief,
@@ -94,7 +84,7 @@ export function placeExplosiveBarrels({
   drawAt?: (cell: Cell) => Cell;
   commitError?: (label: string) => string;
 }): number {
-  if (!wantsExplosiveBarrels(brief) || maxCount <= 0) return 0;
+  if (maxCount <= 0) return 0;
   let count = 0;
   const placed: Cell[] = [];
   let ledger = canvas.addressed;

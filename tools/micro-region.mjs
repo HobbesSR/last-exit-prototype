@@ -9,7 +9,7 @@ import { mapLabState } from '../map/tools/lab-state.ts';
 import { labLink } from '../map/tools/dev-origin.mts';
 import { options } from './options.mjs';
 
-const args = options(process.argv.slice(2), ['type', 'seed', 'shape', 'width', 'height', 'brief', 'state', 'parameters', 'validate', 'out', 'batch', 'png', 'svg'], argument => `Unknown option ${argument}. Use --type=depot --seed=42 --shape=rectangle --width=24 --height=18 --out=region.json, --png=region.png, --svg=region.svg, --brief=brief.json, --state=map-lab-state.json (a Map Lab state with a region), --parameters='{"checkpointSketch":true}', --batch=20, or --validate=region.json.`);
+const args = options(process.argv.slice(2), ['type', 'seed', 'shape', 'width', 'height', 'brief', 'state', 'parameters', 'validate', 'out', 'batch', 'png', 'svg'], argument => `Unknown option ${argument}. Use --type=depot --seed=42 --shape=rectangle --width=24 --height=18 --out=region.json, --png=region.png, --svg=region.svg, --brief=brief.json, --state=map-lab-state.json (a Map Lab state with a region), --parameters='{"density":0}', --batch=20, or --validate=region.json.`);
 if ((args.has('png') || args.has('svg')) && args.has('validate')) throw new Error('--png and --svg draw a built region, not a validation.');
 if (args.has('svg') && (args.has('batch') || args.has('state') || args.has('parameters')))
   throw new Error('--svg draws one built example or brief; with --batch, --state or --parameters, draw --png, one a seed.');
@@ -27,8 +27,7 @@ if (args.has('validate')) {
   if (args.has('state')) {
     const state = mapLabState(JSON.parse(await readFile(args.get('state'), 'utf8')));
     if (state.region === undefined) throw new Error('--state needs a Map Lab state with a region, as Copy link or MCP map_generate gives one.');
-    const preview = state.preview && { [state.preview === 'sketch' ? 'checkpointSketch' : 'checkpointCrossing']: true };
-    source = { map: { seed: state.seed, params: state.params, experiments: state.experiments }, region: state.region, ...(preview && !args.has('parameters') ? { parameters: preview } : {}) };
+    source = { map: { seed: state.seed, params: state.params, experiments: state.experiments }, region: state.region };
   } else if (args.has('brief')) source = { brief: JSON.parse(await readFile(args.get('brief'), 'utf8')) };
   else source = { type: args.get('type') ?? 'depot', shape: args.get('shape') ?? 'rectangle', ...number('width'), ...number('height') };
   const { pictures, state, ...result } = regionBuild({

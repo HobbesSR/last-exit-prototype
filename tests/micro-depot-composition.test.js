@@ -74,7 +74,7 @@ test('eligible small fill can place yard pieces even when no warehouse and zero 
   assert.equal(result.manifest.warehouses, 0);
   assert.ok(result.manifest.rows > 0, 'minimum-sized fill reached the yard pass');
   const empty = buildRegion({ ...input, parameters: { ...input.parameters, density: 0 } });
-  assert.equal(empty.elements.length, 0);
+  assert.deepEqual(empty.elements.filter(e => !e.label.startsWith('depot-explosive-barrel-')), []);
   assert.equal(empty.manifest.warehouses, 0);
 });
 

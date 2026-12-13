@@ -13,8 +13,8 @@ import { elementShapes } from '../micro/geometry.ts';
 import { validatePortalReach } from '../micro/portals.ts';
 import type { BuiltRegion, RegionBrief } from '../micro/types.ts';
 import { assertObject, bundledLibrary, chainParams, generate } from './core.ts';
-import { REGION_PREVIEWS, experimentLibrary, mapExperiments, stateOf } from './lab-state.ts';
-import type { MapExperiments, MapLabState, RegionPreview } from './lab-state.ts';
+import { experimentLibrary, mapExperiments, stateOf } from './lab-state.ts';
+import type { MapExperiments, MapLabState } from './lab-state.ts';
 import { picture, pictureFacts, picturePng, siteCounts } from './picture.ts';
 
 export const MAX_REGION_COUNT = 100;
@@ -37,7 +37,7 @@ export interface RegionBuildRequest {
   seed?: number;
   /** Consecutive seeds to build from `seed`. */
   count?: number;
-  /** Brief parameters laid over the brief's own: a brief-level experiment such as `checkpointSketch`. */
+  /** Brief parameters laid over the brief's own, such as a brief-level experiment's switch. */
   parameters?: RegionBrief['parameters'];
   picture?: boolean;
 }
@@ -78,9 +78,6 @@ const integer = (value: unknown, name: string, min: number, max: number): number
   return n;
 };
 
-/** Brief parameter overrides that a Map Lab region preview stands for, by preview. */
-const PREVIEW_PARAMETERS: Record<RegionPreview, string> = { sketch: 'checkpointSketch', crossing: 'checkpointCrossing' };
-
 export function regionBuild(request: RegionBuildRequest): RegionBuildResult {
   const r = assertObject(request, 'the request') as RegionBuildRequest;
   const sources = (['type', 'brief', 'map'] as const).filter((key) => r[key] !== undefined);
@@ -115,16 +112,12 @@ export function regionBuild(request: RegionBuildRequest): RegionBuildResult {
     brief = stored.brief;
     context = map.results;
     // The link opens the stored map, so it shows the first build only when that is the map's own.
-    // The Map Lab offers its previews on checkpoints alone, so only there do they stand for the parameters.
-    const preview = brief.type === 'checkpoint'
-      ? REGION_PREVIEWS.find((name) => Object.keys(parameters).length === 1 && parameters[PREVIEW_PARAMETERS[name]] === true)
-      : undefined;
     const unshown = [
-      ...(Object.keys(parameters).length && !preview ? ['parameters other than one Map Lab preview'] : []),
+      ...(Object.keys(parameters).length ? ['brief parameters'] : []),
       ...(r.seed !== undefined && Number(r.seed) !== brief.seed ? ['seeds other than the brief\'s own'] : []),
       ...(count > 1 ? ['seeds after the first'] : []),
     ];
-    state = stateOf(map.layout.seed, params, experiments, { region: r.region, ...(preview ? { preview } : {}) });
+    state = stateOf(map.layout.seed, params, experiments, { region: r.region });
     if (unshown.length) stateNote = `the Map Lab link opens the map's own region, so it doesn't show ${unshown.join(' or ')}`;
   }
   const first = r.seed === undefined ? brief.seed : integer(r.seed, 'seed', Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER - count);

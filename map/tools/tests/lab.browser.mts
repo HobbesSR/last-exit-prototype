@@ -6,7 +6,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { CHAIN_LIBRARY, chainParams, checkMap, generate, generateMacro } from "../core.ts";
-import { checkpointEndsLibrary } from "../../macro/src/chain/checkpoint-ends.ts";
 import { experimentLibrary, mapLabFragment, mapLabLink, mapLabStateFromFragment, stateOf } from "../lab-state.ts";
 import { libraryFingerprint } from "../../macro/src/coding.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
@@ -71,7 +70,6 @@ try {
   // A game map from the chain's library, on load.
   await page.goto(base, { waitUntil: "domcontentloaded" });
   const first = await shown("last-exit-001");
-  assert.equal(await page.locator("#checkpointEnds").isChecked(), false, "checkpoint lane ends are opt-in");
   const reference = generate("last-exit-001");
   const referenceCheck = checkMap(reference);
   assert.equal(first.params.mode, "game");
@@ -89,6 +87,8 @@ try {
       for (const part of element.template.parts)
         if (part.part === "obstacle") expectedParts[obstaclePart[part.kind]]++;
         else if (part.part === "gate") expectedParts.doors++;
+        // Props (explosive barrels, placed since types-72) are drawn as cover (map/tools/drawing.ts).
+        else if (part.part === "prop") expectedParts.cover++;
     }
   assert.deepEqual(first.parts, expectedParts);
   assert.ok(Object.entries(expectedParts).filter(([kind]) => kind !== "pipes").every(([, n]) => n > 0),
@@ -2198,21 +2198,16 @@ try {
   assert.deepEqual(await page.evaluate(() => (window as any).chainLab.snapshot().library), CHAIN_LIBRARY);
   await page.locator("#worldTab").click();
   await page.locator("#librarySource").selectOption("draft");
-  await page.locator("#checkpointEnds").check();
   const drafted = await generateIn("from-draft");
-  const endsLibrary = checkpointEndsLibrary(CHAIN_LIBRARY);
-  const endsMap = generate("from-draft", undefined, endsLibrary);
+  const endsMap = generate("from-draft", undefined, CHAIN_LIBRARY);
   assert.equal(drafted.regions, endsMap.results.length);
-  assert.notDeepEqual(endsLibrary, CHAIN_LIBRARY, "the experiment transforms the draft library");
-  const endsSave = await save("#saveJson", "checkpoint-ends.json");
-  assert.equal(await readFile(endsSave, "utf8"), chainMapToJson(endsMap), "the save retains the experimental library");
+  const endsSave = await save("#saveJson", "from-draft.json");
+  assert.equal(await readFile(endsSave, "utf8"), chainMapToJson(endsMap), "the save retains the draft library");
   await page.locator("#solveTab").click();
   await page.locator("#solveRecord").click();
   await page.waitForFunction(() => !(document.getElementById("solveRecord") as HTMLButtonElement).disabled, null, { timeout: 60000 });
-  assert.match(await page.locator("#solveRecipe").innerText(), /checkpoint-ends/);
-  assert.ok((await snapshot()).placement.events > 0, "Placement records with the experimental recipe");
+  assert.ok((await snapshot()).placement.events > 0, "Placement records with the draft recipe");
   await page.locator("#worldTab").click();
-  await page.locator("#checkpointEnds").uncheck();
   // A draft the game can't build is refused before generating.
   await page.locator("#chainTab").click();
   await page.locator("#chainSection").selectOption("classes");
@@ -2297,104 +2292,49 @@ try {
   assert.ok(blockDrill.drill.drawn.graph.nodes > 0);
   assert.match(blockDrill.inspector, /5 lots/);
   await drillPage.screenshot({ path: `${OUT}/drill-block.png` });
-  // A separate checkpoint rebuild previews experimental geometry without changing the map or drill.
+  // The checkpoint builds as the adopted controlled crossing (#1662, #1656): two rails with a gate between them.
   const checkpointMap = generate("sweep-12");
   await drillPage.locator("#load").setInputFiles({ name: "checkpoint.json", mimeType: "application/json",
     buffer: Buffer.from(chainMapToJson(checkpointMap)) });
   await drillShown("sweep-12");
   const checkpointBrief = mapViews(checkpointMap).briefs.find(brief => brief.type === "checkpoint")!;
   const checkpointDrill = await drillInto(checkpointBrief);
-  assert.equal(checkpointBrief.type, "checkpoint");
   assert.equal(checkpointDrill.drill.difference, null);
-  assert.equal(checkpointDrill.sketch, null);
-  const rebuildingStatus = await drillPage.evaluate(() => {
-    (document.getElementById("checkpointSketch") as HTMLInputElement).click();
-    return document.getElementById("sketchStatus")!.textContent;
-  });
-  assert.equal(rebuildingStatus, "Sketch preview: rebuilding…");
-  await drillPage.waitForFunction(() => {
-    const preview = (window as any).mapLab.snapshot().sketch;
-    return preview && !preview.pending;
-  });
-  const preview = await drillSnapshot();
-  const expectedSketch = buildRegion({ ...checkpointBrief, parameters: { ...checkpointBrief.parameters, checkpointSketch: true } });
-  assert.equal(preview.sketch.error, "");
-  assert.deepEqual(preview.sketch.elements, expectedSketch.elements.map(({ label, x, y }) => ({ label, x, y })));
-  const storedCheckpoint = checkpointMap.results.find(result => result.brief.id === checkpointBrief.id)!;
-  assert.notDeepEqual(preview.sketch.elements, storedCheckpoint.elements.map(({ label, x, y }) => ({ label, x, y })),
-    "the authored checkpoint preview moves experimental geometry");
-  assert.deepEqual(preview.drill, checkpointDrill.drill);
-  assert.match(await drillPage.locator("#sketchStatus").innerText(), /Magenta outlines/);
-  await drillPage.locator("#checkpointCrossing").check();
-  assert.equal(await drillPage.locator("#checkpointSketch").isChecked(), false);
-  await drillPage.waitForFunction(() => {
-    const preview = (window as any).mapLab.snapshot().sketch;
-    return preview?.mode === "crossing" && !preview.pending;
-  });
-  const crossing = await drillSnapshot();
-  const expectedCrossing = buildRegion({ ...checkpointBrief, parameters: { ...checkpointBrief.parameters, checkpointSketch: false, checkpointCrossing: true } });
-  assert.equal(crossing.sketch.error, "");
-  assert.deepEqual(crossing.sketch.elements, expectedCrossing.elements.map(({ label, x, y }) => ({ label, x, y })));
-  assert.deepEqual({ ...crossing.drill, drawn: checkpointDrill.drill.drawn }, checkpointDrill.drill);
-  assert.equal(crossing.drill.drawn.allocation, undefined, "the stored post trace is hidden during the crossing comparison");
-  assert.notDeepEqual(crossing.parts, checkpointDrill.parts, "the crossing replaces the selected region in the built layers");
-  assert.match(await drillPage.locator("#sketchStatus").innerText(), /in place of the selected checkpoint/);
-  await drillPage.locator("#checkpointCrossing").uncheck();
-  assert.equal((await drillSnapshot()).sketch, null);
-  assert.deepEqual((await drillSnapshot()).parts, checkpointDrill.parts);
-  await drillPage.locator("#checkpointSketch").check();
-  const otherBrief = mapViews(checkpointMap).briefs.find(brief => brief.type !== "checkpoint")!;
-  await drillInto(otherBrief);
-  assert.equal((await drillSnapshot()).sketch, null);
-  assert.equal(await drillPage.locator("#checkpointSketch").isDisabled(), true);
-  assert.equal(await drillPage.locator("#checkpointCrossing").isDisabled(), true);
-  assert.equal(await drillPage.locator("#checkpointSketch").isChecked(), false);
-  await drillInto(checkpointBrief);
-  assert.equal(await drillPage.locator("#checkpointSketch").isDisabled(), false);
-  assert.equal(await drillPage.locator("#checkpointSketch").isChecked(), false);
-  assert.equal((await drillSnapshot()).sketch, null);
   await drillPage.locator("#load").setInputFiles(endsSave);
   await drillShown("from-draft");
   const endsBrief = mapViews(endsMap).briefs.find(brief => brief.type === "checkpoint")!;
   assert.ok(endsBrief.portals.length > 1 && endsBrief.portals.every(portal => portal.axis === "v"));
-  await drillInto(endsBrief);
-  await drillPage.locator("#checkpointCrossing").check();
-  await drillPage.waitForFunction(() => {
-    const crossing = (window as any).mapLab.snapshot().sketch;
-    return crossing?.mode === "crossing" && !crossing.pending;
-  });
-  const endsCrossing = (await drillSnapshot()).sketch;
-  assert.equal(endsCrossing.error, "");
-  assert.equal(endsCrossing.elements.filter(({ label }: { label: string }) => label.startsWith("checkpoint-crossing-line-")).length, 2);
+  const endsDrill = await drillInto(endsBrief);
+  assert.equal(endsDrill.drill.difference, null);
+  const endsCheckpoint = endsMap.results.find(result => result.brief.id === endsBrief.id)!;
+  assert.equal(endsCheckpoint.elements.filter(({ label }) => label.startsWith("checkpoint-crossing-line-")).length, 2);
   await drillPage.close();
 
-  // A state link (22.8 rule 3, #1674) opens its seed with its toggles, selects and frames its region,
-  // and switches on its preview; Copy link gives the same state back. The CLI and MCP make the link.
-  const linked = stateOf("sweep-12", {}, { skeleton: "prim", checkpointEnds: true }, {});
+  // A state link (22.8 rule 3, #1674) opens its seed with its toggles, and selects and frames its
+  // region; Copy link gives the same state back. The CLI and MCP make the link.
+  const linked = stateOf("sweep-12", {}, { skeleton: "prim" }, {});
   const linkedMap = generate("sweep-12", undefined, experimentLibrary(CHAIN_LIBRARY, linked.experiments));
   const linkedBrief = linkedMap.results.find((result) => result.brief.type === "checkpoint")!.brief;
   // A field a newer lab wrote is kept through the browser round trip (22.8 rule 2).
-  const focused = { ...linked, region: linkedBrief.id, preview: "crossing" as const, later: { kept: true } };
+  const focused = { ...linked, region: linkedBrief.id, later: { kept: true } };
   const statePage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   collectBrowserErrors(statePage, errors);
   await statePage.goto(await mapLabLink(focused, gameUrl), { waitUntil: "domcontentloaded" });
   await statePage.waitForFunction(() => {
     const lab = (window as any).mapLab?.snapshot();
-    return lab && !lab.busy && lab.seed === "sweep-12" && lab.sketch && !lab.sketch.pending && lab.drill && !lab.drill.pending;
+    return lab && !lab.busy && lab.seed === "sweep-12" && lab.drill && !lab.drill.pending;
   }, null, { timeout: 60000 });
   const stateView = await statePage.evaluate(() => (window as any).mapLab.snapshot());
   assert.equal(stateView.error, "");
   assert.equal(stateView.regions, linkedMap.results.length, "the link's toggles build the same map as the core");
   assert.equal(await statePage.locator("#skeleton").inputValue(), "prim");
-  assert.equal(await statePage.locator("#checkpointEnds").isChecked(), true);
   assert.equal(stateView.drill.id, linkedBrief.id, "the link's region is selected");
   assert.equal(stateView.drill.difference, null);
-  assert.equal(stateView.sketch.mode, "crossing");
   assert.notEqual(stateView.zoom, "100%", "the link frames its region rather than the whole map");
   assert.deepEqual(stateView.state, focused, "the lab's own state is the link's");
   // A recipe edited but not generated is not the shown map, so Copy link still describes the map (review 1443).
   await statePage.locator("#seed").fill("edited-not-generated");
-  await statePage.locator("#checkpointEnds").uncheck();
+  await statePage.locator("#skeleton").selectOption("off");
   const copyLink = async () => {
     const before = await statePage.locator("#linkNote").textContent();
     await openActionMenu(statePage, "copyLink");

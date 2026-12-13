@@ -1,6 +1,6 @@
 import { cellKey, compareCells } from '../kernel/cell.ts';
 import type { RegionBrief } from '../kernel/contract.ts';
-import { canonicalDelegationBrief, canonicalPreparedDelegationBrief, DELEGATION_ALGORITHM_VERSION, LEGACY_DELEGATION_ALGORITHM_VERSION,
+import { canonicalDelegationBrief, canonicalPreparedDelegationBrief, DELEGATION_ALGORITHM_VERSION,
   prepareCanonicalDelegation, prepareCanonicalInitialPartition } from './delegation.ts';
 import type { DelegationAlgorithmVersion, PatchOffer, PatchPreparationPolicy, PreparedDelegation } from './delegation.ts';
 import type { BuildingObserver, BuildingTrace } from './building/trace.ts';
@@ -195,9 +195,8 @@ function executeOwnedDelegation(input: RegionBrief, registry: ExecutionRegistry,
   options: DelegationExecutionOptions, checkedCells: boolean): DelegationExecutionNode {
   const maxDepth = options.maxDepth ?? 3;
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 0) throw new Error('Maximum delegation depth must be a nonnegative integer.');
-  // The seam-hint algorithm changes generated maps. Adopt it with the content batch (#1656).
-  const { algorithmVersion = LEGACY_DELEGATION_ALGORITHM_VERSION } = options;
-  if (algorithmVersion !== LEGACY_DELEGATION_ALGORITHM_VERSION && algorithmVersion !== DELEGATION_ALGORITHM_VERSION)
+  const { algorithmVersion = DELEGATION_ALGORITHM_VERSION } = options;
+  if (algorithmVersion !== DELEGATION_ALGORITHM_VERSION)
     throw new Error(`Unsupported delegation algorithm version ${algorithmVersion}.`);
   const { dispatch, registryVersions } = executionDispatcher(registry, maxDepth, algorithmVersion);
   const canonicalInput = checkedCells ? canonicalPreparedDelegationBrief(input) : canonicalDelegationBrief(input);
