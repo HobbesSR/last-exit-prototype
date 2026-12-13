@@ -12,7 +12,7 @@ const { ART_BINDINGS, compileCatalog } = await import('../public/art-catalog.js'
 const { resolveParams, paramNameProblems, extractParams, polygonSkinWith } = await import('../public/art-params.js');
 const { readPolygonSkin, drawPolygon, polygonBounds } = await import('../public/polygon-drawer.js');
 const { recordPoint, PointImages, pointBindingSize } = await import('../public/point-drawer.js');
-const { themeColors } = await import('../public/palette.js');
+const { themeColors, groundShadowTiers } = await import('../public/palette.js');
 const { readRunSkin, recordRun } = await import('../public/run-drawer.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { artParamsText } = await import('../tools/lib/art-params-text.js');
@@ -96,7 +96,7 @@ test('every override draws: run thickness, spacing and repeat; polygon band dept
     const img = () => ({ texture: { key: '' }, setTexture(k) { this.texture = { key: k }; return this; }, setOrigin() { return this; }, setScale() { return this; }, setPosition() { return this; }, setRotation() { return this; }, setVisible() { return this; }, setTint() { return this; }, setAlpha() { return this; } });
     const scene = { textures: { exists: k => keys.has(k), addCanvas: k => keys.add(k) }, add: { image: (x, y, k) => { const o = img().setTexture(k); drawn.push(o); return o; } } };
     const layer = { add() {}, setVisible() {} };
-    new PointImages(scene, layer, layer, catalog).draw(mineOverride, null, null, 0, 0, 0, { ink: themeColors('signature') }, { color: 0, alpha: 0.22 });
+    new PointImages(scene, layer, layer, catalog).draw(mineOverride, null, null, 0, 0, 0, { ink: themeColors('signature') }, { color: 0, tiers: groundShadowTiers('signature') });
     assert.match(drawn[1].texture.key, /:40x40$/, 'dynamic footprint-fitted PointImages draws at overridden 40x40 size');
   } finally { globalThis.document = prevDoc; }
 });
