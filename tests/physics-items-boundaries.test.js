@@ -7,6 +7,7 @@ import { contentById } from '../shared/simulation/content.ts';
 import { createMatch } from '../server/match.js';
 import { createReplayTimeline } from '../public/replay-timeline.js';
 import { openArea } from './helpers/arena.js';
+import { validateBodyTemplates } from '../shared/simulation/body-templates.ts';
 
 const parts = () => ({ map: { seed: 445, width: 800, height: 400,
   playableArea: openArea(800, 400, 100),
@@ -61,3 +62,14 @@ test('invalid tiny physical profiles are refused before item/body admission', as
 
 // Forty pickup/drop cycles that conserve the objective and grow no bodies are the core's
 // (`item_tests.rs`: `forty_transfers_between_actors_conserve_units_rounds_charge_and_identity`).
+
+// Region builders place barrels by area, so a large map can hold more than the 64 props hand authoring once
+// capped (#1656): the count is not refused, and each placement is still checked.
+test('a map may author more than 64 physics props, and each placement is still validated', () => {
+  const props = Array.from({ length: 65 }, (_, i) => ({ id: `crate-${i}`, profile: 'crate', x: 150 + (i % 13) * 80, y: 150 + Math.floor(i / 13) * 80 }));
+  const map = { ...parts().map, width: 1400, height: 800, playableArea: openArea(1400, 800, 100), physicsProps: props };
+  const content = contentById('content-20');
+  assert.doesNotThrow(() => validateBodyTemplates(content, map));
+  assert.throws(() => validateBodyTemplates(content, { ...map, physicsProps: [...props, { id: 'overlap', profile: 'crate', x: 150, y: 150 }] }),
+    /invalid physics prop placement/);
+});

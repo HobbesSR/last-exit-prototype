@@ -12,7 +12,7 @@ import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { buildCheckpointCrossing } from './checkpoint-crossing.ts';
 
 /**
- * Authored minimal appearance descriptors for checkpoint guard posts and chicane barriers (11.1 §5.5, 54).
+ * Authored minimal appearance descriptors for checkpoint guard posts and barriers (11.1 §5.5, 54).
  * Three visual decay tiers for the security post:
  * - `CHECKPOINT_POST_INTACT`: Civic transit/security post in old advert blue roof paint, cool concrete floor, oxidized metal walls, sodium amber rim and signage.
  * - `CHECKPOINT_POST_WEATHERED`: Slate shadow roof, weathered coral rim, drainage stains and faded notice panel.
@@ -87,6 +87,7 @@ export const CHECKPOINT_POST_PRESETS: readonly [BuildingAppearance, BuildingAppe
 
 export const CHECKPOINT_POST_APPEARANCE: BuildingAppearance = CHECKPOINT_POST_WEATHERED;
 
+/** The deleted chicane's barrier finish (#1656), kept as the art witness's checkpoint barrier sample. */
 export const CHECKPOINT_BARRIER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'dirtyCream',
   weathered: true,

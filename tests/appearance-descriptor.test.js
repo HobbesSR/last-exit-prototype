@@ -710,7 +710,7 @@ test('remaining region catalogue strategies adopt architectural appearance kits 
   assert.notEqual(resStyled.fill, resUnstyled.fill, 'styled tree resolves distinct authored fill from unstyled tree');
   assert.ok(resStyled.trunkTop > 0, 'styled tree resolves non-zero trunkTop highlight');
 
-  // 2. Checkpoint strategy: tiered guard post and perimeter chicane barriers
+  // 2. Checkpoint strategy: tiered guard post and crossing rails
   const cpBrief = chainBrief({
     type: 'checkpoint',
     cells: cellsOf(24, 18),
