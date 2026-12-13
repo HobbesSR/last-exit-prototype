@@ -108,11 +108,13 @@ in context and are re-read every turn, so:
 - For review discovery and routine PR status checks, use `list_pull_requests`,
   which defaults to open PRs. Query a known PR by number. Use `merged` or `closed`
   when the task specifically calls for that history, and reserve `all` for a
-  report that needs every state.
-- To check whether work on an issue landed, read the issue and search fresh
-  `forgejo/main`, for example with `git log forgejo/main --fixed-strings --grep="#1750"`.
-  Inspect matches for exact issue references and verify any identified PR by
-  number. The search only finds commits that mention the issue number.
+  report that needs every state. To find PRs that mention something, pass
+  `query` (`"#1750"` matches that reference exactly) rather than scanning pages.
+- To check whether work on an issue landed, read the issue: the summary from
+  `get_issue_details` names its linked PRs, whether each merged, and which close
+  it. Then confirm on fresh `forgejo/main`, for example with
+  `git log forgejo/main --fixed-strings --grep="#1750"`, inspecting matches for
+  exact issue references.
 - Delegate a read expected over about 8K characters, when you need only a summary
   (a long thread, a PR's reviews, a scan across many issues), to a read-only
   subagent ([32](32-delegation.md)). Ask it for quoted text on decisions and to say
