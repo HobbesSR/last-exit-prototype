@@ -770,9 +770,9 @@ try {
         assert.equal(fogCheck.cloakedVisible, false, `${themeId}: unrevealed cloaked actor hidden in fog`);
         assert.equal(fogCheck.occludedVisible, false, `${themeId}: wall-occluded actor hidden in fog`);
         assert.equal(fogCheck.indoorVisible, false, `${themeId}: roof-concealed actor hidden in fog`);
-        assert.equal(fogCheck.selfShadowVisible, true, `${themeId}: visible self draws centred ground shadow`);
-        assert.equal(fogCheck.allyShadowVisible, true, `${themeId}: visible ally draws centred ground shadow`);
-        assert.equal(fogCheck.wardenShadowVisible, true, `${themeId}: visible warden draws centred ground shadow`);
+        assert.equal(fogCheck.selfShadowVisible, false, `${themeId}: actors cast no ground shadow (#1721)`);
+        assert.equal(fogCheck.allyShadowVisible, false, `${themeId}: actors cast no ground shadow (#1721)`);
+        assert.equal(fogCheck.wardenShadowVisible, false, `${themeId}: actors cast no ground shadow (#1721)`);
         assert.equal(fogCheck.cloakedShadowVisible, false, `${themeId}: unrevealed cloaked actor casts no shadow in fog`);
         assert.equal(fogCheck.occludedShadowVisible, false, `${themeId}: wall-occluded actor casts no shadow in fog`);
         assert.equal(fogCheck.indoorShadowVisible, false, `${themeId}: roof-concealed actor casts no shadow in fog`);
@@ -941,7 +941,6 @@ try {
         const anyShadow = pool => pool.shadows.some(sh => sh.visible);
         const anyActorShadow = [...s.actors.values()].some(a => a.shadow?.visible);
         const worldOrder = {
-          actorShadow: s.world.getIndex(s.actorShadowLayer),
           pickupShadow: s.world.getIndex(s.pickupImages.shadowLayer),
           pickup: s.world.getIndex(s.pickupImages.layer),
           trap: s.world.getIndex(s.trapImages.layer),
@@ -973,36 +972,30 @@ try {
       assert.ok(lodInfo.gateKeys.length > 0, `${lod.id}: gates drawn via PointImages`);
       assert.ok(lodInfo.pickupKeys.length > 0, `${lod.id}: items drawn via PointImages`);
       assert.ok(lodInfo.propKeys.length > 0, `${lod.id}: props drawn via PointImages`);
-      assert.ok(lodInfo.worldOrder.actorShadow < lodInfo.worldOrder.pickupShadow, `${lod.id}: actor shadows sit beneath pickup shadows`);
       assert.ok(lodInfo.worldOrder.pickup < lodInfo.worldOrder.foreground, `${lod.id}: pickups sit beneath foreground shots/pips`);
-      assert.ok(lodInfo.worldOrder.actorShadow < lodInfo.worldOrder.foreground, `${lod.id}: actor shadows sit beneath foreground shots/effects`);
+      assert.equal(lodInfo.actorShadowsVisible, false, `${lod.id}: actors cast no ground shadow (#1721)`);
+      assert.equal(lodInfo.pickupShadowsVisible, false, `${lod.id}: badged pickups cast no dark halo by default (#1721)`);
       if (lod.zoom < LOD_LOW_ZOOM) {
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD gates use E6 two-colour markers`);
         assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD items use E6 two-colour markers`);
         assert.ok(lodInfo.propKeys.every(k => k.startsWith('lod:')), `${lod.id}: low LOD props use E6 markers`);
-        assert.equal(lodInfo.pickupShadowsVisible, false, `${lod.id}: low LOD items omit shadows`);
         assert.equal(lodInfo.propShadowsVisible, false, `${lod.id}: low LOD props omit shadows`);
-        assert.equal(lodInfo.actorShadowsVisible, false, `${lod.id}: low LOD actors omit shadows`);
       } else if (lod.zoom < LOD_MEDIUM_ZOOM) {
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD gates use medium-resolution SVG textures`);
         assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD items use medium-resolution SVG textures`);
         assert.ok(lodInfo.propKeys.every(k => k.startsWith('point:') && k.endsWith(':med')), `${lod.id}: medium LOD props use medium-resolution SVG textures`);
-        assert.equal(lodInfo.pickupShadowsVisible, false, `${lod.id}: medium LOD items omit shadows`);
         assert.equal(lodInfo.propShadowsVisible, false, `${lod.id}: medium LOD props omit shadows`);
-        assert.equal(lodInfo.actorShadowsVisible, false, `${lod.id}: medium LOD actors omit shadows`);
       } else {
         assert.ok(lodInfo.gateKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD gates use full-resolution SVG textures`);
         assert.ok(lodInfo.pickupKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD items use full-resolution SVG textures`);
         assert.ok(lodInfo.propKeys.every(k => k.startsWith('point:') && !k.endsWith(':med')), `${lod.id}: high LOD props use full-resolution SVG textures`);
-        assert.equal(lodInfo.pickupShadowsVisible, true, `${lod.id}: high LOD items cast ground-sitting shadows`);
         assert.equal(lodInfo.propShadowsVisible, true, `${lod.id}: high LOD props cast ground-sitting shadows`);
-        assert.equal(lodInfo.actorShadowsVisible, true, `${lod.id}: high LOD actors cast ground-sitting shadows`);
       }
     }
   }
 
-  // 3b. Ground shadows across a tile seam (#1695 A7). The slab's outlined box (y 758..882) scales 1.10 about its centre,
-  //     so its south band covers y 882..888.2. Sample just inside the band and just beyond it, either side of x = 1024.
+  // 3b. Ground shadows across a tile seam (#1695 A7, #1721). The slab's outlined box (y 758..882) casts a uniform
+  //     `prop`-tier halo past its south edge. Sample inside the halo and just beyond it, either side of x = 1024.
   {
     const seam = await page.evaluate(async ({ playZoom }) => {
       const f = window.witness;
@@ -1120,7 +1113,6 @@ try {
     s.tileCache.setGroup('roof:shop-room', true, 0.45);
     s.roofs.get('shop-room').alpha = 0.45;
     const actorBefore = s.actors.get('self').container;
-    const shadowTintBefore = s.actors.get('self').shadow.tintTopLeft;
     const rememberedBefore = s.gateMemory.size;
     const keysBefore = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size, pickup: s.pickupImages.keys.size, prop: s.propImages.keys.size };
     s.setPalette('neonAftermath');
@@ -1133,12 +1125,9 @@ try {
       alphaAfterRestyle,
       overheadAlphaAfterRestyle,
       sameActorContainer: s.actors.get('self').container === actorBefore,
-      shadowTintAfter: s.actors.get('self').shadow.tintTopLeft,
-      expectedShadowTint: s.colors.groundShadow,
       rememberedBefore,
       rememberedAfter: s.gateMemory.size,
       occludedStillHidden: !s.actors.get('occluded-actor').container.visible,
-      occludedShadowStillHidden: !s.actors.get('occluded-actor').shadow.visible,
       keysBefore,
       keysAfterReset,
       keysAfterFrame,
@@ -1148,10 +1137,8 @@ try {
   assert.equal(restyleState.alphaAfterRestyle, 0.45, 'palette restyle preserves in-progress roof fade alpha');
   assert.equal(restyleState.overheadAlphaAfterRestyle, 0.45, 'palette restyle preserves overhead group alpha');
   assert.equal(restyleState.sameActorContainer, true, 'palette restyle retains actor containers');
-  assert.equal(restyleState.shadowTintAfter, restyleState.expectedShadowTint, 'palette restyle sets actor shadow ground tint from theme groundShadow');
   assert.ok(restyleState.rememberedBefore > 0 && restyleState.rememberedAfter === restyleState.rememberedBefore, 'palette restyle retains gate memory');
   assert.equal(restyleState.occludedStillHidden, true, 'palette restyle never exposes a withheld actor');
-  assert.equal(restyleState.occludedShadowStillHidden, true, 'palette restyle never exposes a withheld actor shadow');
   assert.deepEqual(restyleState.keysAfterReset, { gate: 0, trap: 0, sensor: 0, pickup: 0, prop: 0 }, 'palette restyle drops cached PointImages textures');
   assert.ok(restyleState.keysAfterFrame.gate <= restyleState.keysBefore.gate, 'palette restyle does not accumulate gate texture variants');
   assert.ok(restyleState.keysAfterFrame.trap <= restyleState.keysBefore.trap, 'palette restyle does not accumulate trap texture variants');

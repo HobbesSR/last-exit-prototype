@@ -2,11 +2,11 @@ import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/play
 import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
-import { mix, groundShadowAlpha } from './palette.js';
+import { mix, groundShadowTiers } from './palette.js';
 import { recordRelinquishedGround } from './relinquished-cell-paint.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
-import { SHADOW_PASSES } from './tile-cache.js';
-import { buildingShadow, obstacleShadow, fillShadow } from './ground-shadow.js';
+import { SHADOW_FLOOR } from './tile-cache.js';
+import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowPad } from './ground-shadow.js';
 import { ART_BINDINGS, decalBinding, runAccent, runBinding } from './art-catalog.js';
 import { recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
@@ -207,7 +207,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const { claimed, thickness } = claimRunColliders(outline, map.obstacles);
     for (const o of claimed) {
       runDrawn.add(o);
-      shadows.set(o, { scale: binding.shadow.scale, footprint: true });
+      shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: true });
     }
     runs.push({ outline, binding, thickness, sample: [...claimed][0] });
   }
@@ -219,19 +219,19 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     if (run) {
       const binding = runBinding(run.kind, o.appearance?.theme ?? defaultRunTheme(o.kind, run.kind));
       colliderRuns.set(o, { ...run, binding });
-      shadows.set(o, { scale: binding.shadow.scale, footprint: true });
+      shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: true });
       continue;
     }
     const binding = obstaclePolygonBinding(o);
     if (binding) {
       const polygon = { key: o, points: outline(shapeOf(o)), binding };
       polygons.set(o, polygon);
-      shadows.set(o, binding.shadow);
+      shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: false });
       joined.push(polygon);
     } else if (o.kind === 'window') joined.push({ key: o, points: outline(shapeOf(o)) });
   }
   const obstacleEdges = polygonExposure(joined);
-  recordGroundShadows(cache, map, ink, groundShadowAlpha(palette), buildingsById, roofMembers, shadows);
+  recordGroundShadows(cache, map, ink, groundShadowTiers(palette), buildingsById, roofMembers, shadows);
   for (const run of runs) {
     const { binding, sample } = run;
     const resolved = sample && resolveObstacleAppearance(sample, map.appearance, artOpts);
@@ -371,14 +371,15 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
 }
 
 /**
- * Every ground-sitting shadow (#1695 A2–A4, B3; 29.4 "Drawing planes"): each building's footprint, with every
- * floor erased from it so no building shadows a floor, then each free-standing obstacle's silhouette. The
- * tile cache draws them opaque and applies the palette's shadow alpha once per tile, so overlaps don't stack.
- * Each shadow's record box is its own scaled bound, so a tile it reaches draws it (A7).
+ * Every ground-sitting shadow (#1695 A2–A4, B2–B3; #1721; 29.4 "Drawing planes"): each building's roof extent
+ * in the `roof` tier with every floor erased, then each free-standing obstacle's un-dilated silhouette in its
+ * height tier (`wall` or `prop`). The tile cache merges each tier, widens and softens once, and keeps the darker
+ * value across tiers so overlaps never stack. Each shadow's record box is padded by its tier's halo reach (A7).
  */
-function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers, shadows) {
-  cache.shadowAlpha = alpha;
-  const shadowBox = (b, pass) => cache.recordShadow(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, pass);
+function recordGroundShadows(cache, map, ink, tiers, buildingsById, roofMembers, shadows) {
+  cache.shadowColor = ink.groundShadow;
+  cache.shadowTiers = tiers;
+  const shadowBox = (b, tier) => cache.recordShadow(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, tier);
   // What each building shows from outside: its declared roofs' eaves cell by cell, so a recess keeps its gap, or
   // its walls plus the plain roof's overhang. A declared roof with no cells shows the walls.
   const eaves = new Map();
@@ -387,20 +388,24 @@ function recordGroundShadows(cache, map, ink, alpha, buildingsById, roofMembers,
     for (const c of roof.cells) rects.push(...roofCellEave(roof, c, roofCellBorders(roof, c, map), overhang).rects);
     eaves.set(roof.buildingId, rects);
   }
+  const roofPad = shadowPad(tiers.roof);
   for (const building of map.buildings || []) {
     let rects = eaves.get(building.id);
     if (!rects) {
       const o = roofOverhang(building, roofMembers.get(building.id) || [building]);
       rects = [{ x: building.x - o.w, y: building.y - o.n, w: building.w + o.w + o.e, h: building.h + o.n + o.s }];
     } else if (!rects.length) rects = [building];
-    const shadow = buildingShadow(building, rects);
-    fillShadow(shadowBox(shadow.bounds, SHADOW_PASSES.footprint), shadow, ink.groundShadow);
-    shadowBox(building, SHADOW_PASSES.floor).fillStyle(0xffffff).fillRect(building.x, building.y, building.w, building.h);
+    const shadow = buildingShadow(building, rects, roofPad);
+    fillShadow(shadowBox(shadow.bounds, 'roof'), shadow, ink.groundShadow);
+    shadowBox(building, SHADOW_FLOOR).fillStyle(0xffffff).fillRect(building.x, building.y, building.w, building.h);
   }
   for (const o of map.obstacles) {
     const layer = shadows.get(o);
-    const shadow = obstacleShadow(o, buildingsById, layer?.scale, layer?.footprint);
-    if (shadow) fillShadow(shadowBox(shadow.bounds, SHADOW_PASSES.object), shadow, ink.groundShadow);
+    const tier = layer ? layer.tier : obstacleShadowTier(o);
+    if (!tier) continue;
+    const pad = shadowPad(tiers[tier]);
+    const shadow = obstacleShadow(o, buildingsById, pad, layer?.footprint);
+    if (shadow) fillShadow(shadowBox(shadow.bounds, tier), shadow, ink.groundShadow);
   }
 }
 
