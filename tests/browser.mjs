@@ -129,6 +129,7 @@ try {
   };
   await ready(page, page.url(), tab => arrangeRifle(tab, 'browser-rifle'));
   // Contestants have no innate skill, so the ability key shows no skill readout.
+  assert.equal(await page.evaluate(() => window.arenaDebug().me.inventory[4]), null, 'ability slot starts empty');
   await page.keyboard.press('KeyQ');
   assert.equal(await page.locator('#skill').isVisible(), false, 'contestants have no innate skill');
   const before = await page.evaluate(() => window.arenaDebug().me.x);
