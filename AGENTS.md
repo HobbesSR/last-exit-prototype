@@ -68,6 +68,9 @@ Top-level agents follow [34](docs/34-forgejo-workflow.md). In-session workers
 follow [32](docs/32-delegation.md).
 
 - Use the `forgejo` remote and MCP tools. Only the human pushes to GitHub.
+- Pass `state: "open"` when listing PRs for review or routine status checks. For
+  a known PR, query it by number. Include closed or merged PRs only when the
+  task requires that history ([34.2](docs/34.2-reviewing.md)).
 - Work only in your own worktree on a `<agent>/<feature>` branch from fresh
   `forgejo/main`. Only humans merge.
 - Review callers, dependencies and missing changes around the diff. Rerun author
