@@ -182,10 +182,21 @@ try {
   assert.equal(exitedWalk.avatar, null, 'Escape exits editor walk mode');
   assert.deepEqual(exitedWalk.authored.reference, depotReference, 'walking and exiting preserve the authored reference');
 
-  // M toggles walk mode, focuses the canvas immediately, and keeps #walk-mode in a fixed position.
+  // M toggles walk mode, focuses the canvas immediately, closes any open context menu, and keeps #walk-mode in a fixed position.
   const walkBtnXBefore = await page.locator('#walk-mode').evaluate(el => el.getBoundingClientRect().x);
+  const box = await page.locator('#preview').boundingBox();
+  const lootSite = exitedWalk.authored.fill.loot[0];
+  await page.locator('#preview').click({
+    position: {
+      x: (exitedWalk.view.offset.x + lootSite.x * exitedWalk.view.scale) * box.width / exitedWalk.view.width,
+      y: (exitedWalk.view.offset.y + lootSite.y * exitedWalk.view.scale) * box.height / exitedWalk.view.height,
+    },
+    button: 'right',
+  });
+  assert.equal(await page.locator('#author-context-menu').isVisible(), true, 'right-click opens the canvas context menu');
   await page.keyboard.press('KeyM');
   assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'true', 'M enters walk mode');
+  assert.equal(await page.locator('#author-context-menu').isHidden(), true, 'M dismisses the context menu on entering walk mode');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'preview', 'entering walk mode focuses the canvas');
   const walkBtnXAfter = await page.locator('#walk-mode').evaluate(el => el.getBoundingClientRect().x);
   assert.equal(Math.round(walkBtnXAfter), Math.round(walkBtnXBefore), '#walk-mode stays in a fixed position when walk controls open');

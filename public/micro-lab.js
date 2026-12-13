@@ -367,7 +367,7 @@ function setEditorWalk(active, focus = true) {
   if (editorWalk === active) return;
   if (active && (drag || author.isPointerEditing())) return;
   clearHeldKeys();
-  if (active) author?.exitRunEdit();
+  if (active) author?.enterWalkMode();
   editorWalk = active;
   syncEditorWalkUi();
   if (active) {

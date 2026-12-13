@@ -1668,7 +1668,7 @@ export function createAuthorController(host) {
 
   return {
     isActive: () => !!reference,
-    exitRunEdit() { runEditor.exit(false); },
+    enterWalkMode() { closeMenu(); runEditor.exit(false); },
     isPointerEditing: () => !!dragAction || boundaryPointer !== null || runEditor.isDragging(),
     enter,
     getBodyProfile: () => reference?.bodyProfile ?? reference?.brief.bodyProfile ?? 'live',
