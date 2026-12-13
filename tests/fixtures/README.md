@@ -26,7 +26,28 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1625-content-19` adopts the December 5 playtest rules and closes the physics
+Current checkpoint `1671-combined-cut` closes the physics recapture batch (#1671) in one PR with the match-content
+batch (#1788) and the region-types batch (#1656), as Corey decided on 2026-12-13
+([31.3](../../docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)). It moves the content pin to `content-20`
+(manual tool pickup and the explosive barrel's rules) and regenerates both 12 × 6 arenas with `chain-live-9` and
+`types-72` (the controlled checkpoint crossing, end-only checkpoint lanes, weak delegated-seam hints and region-placed
+explosive barrels). It carries the batch's decided changes: void holes blocking sight (#1606, whose skipped seed 4217
+bot match is re-enabled), unarmed starts (#1677) and builder-sited starter tools (#1679). The unmodified live-map,
+large-brief and witness tests passed before capture, and the scripted scene's 20 labels held on the refreshed seed 4217
+arena (the script asserts each). Every trace moves, as a new arena moves them; continuity is for the combined result
+only (Corey: "missing the interim is fine for me").
+`node tools/fixture-bot-escapes.mjs` reports seed 9 spending all three exits at ticks 2,895, 2,907 and 3,038 (5
+eliminated), and seed 4217 one escape through exit 0 at tick 3,939 (7 eliminated). With `--seeds=1-16` on fresh
+12 × 6 maps, pre-PR `main` (`74f07af8`) had 25 escapes and no match without one; this cut has 26 escapes and five
+matches without one (seeds 8, 10, 11, 13 and 16). Rerun without the barrel rules
+(`content-manual-tool-pickup-1`), seeds 10, 11 and 13 escape again, so the barrels account for three of those five;
+seeds 8 and 16 stay without an escape.
+The captured arenas' serialized SHA-256 is `86cf5dfb612d95c280967d5cd62f10f5e5e9ccea2144df4a72afe0aee05d6430`.
+Scripted JSON SHA-256 `3b53b834a428f435fcbae223e98110cb2955bf6d8a8ada1eef7eeb9d80e16a44`.
+Gzip SHA-256 `eabd7bebfd246f509c12c923638319f5f52d508fecb1e882e29945bf730c3f2a`.
+Captured with `node tools/capture-physics-fixture.mjs --checkpoint=1671-combined-cut --refresh-arenas`.
+
+Previous checkpoint `1625-content-19` adopts the December 5 playtest rules and closes the physics
 recapture batch (#1583). Both 12 × 6 arenas were regenerated with `chain-live-7` and `content-19`,
 which supplies the current loot catalogue and the starter tool pickups. Both traces use the 7,200-tick
 live size limit. The recapture includes shield consumable removal (#1602), contestant bot projector
