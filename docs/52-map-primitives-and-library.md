@@ -161,6 +161,141 @@ with a don't-care value. This is Corey's model (verbatim in 17, 2026-09-27).
   - A fence blocks movement but is passable, because hunters can break fences
     (17).
 
+## Barrier line (direction, 2026-12-13)
+
+**Direction** (Corey, 2026-12-12 and 2026-12-13, [17.2.12](17.2.12-region-design-notes.md);
+tracker [#1825](/corey/astra_test/issues/1825)). A map-wide line bifurcates the map, arrival side from
+departure side. It need not be straight. **It binds contestants only:** hunters may go around it, so the
+transit network is not a gap. Contestants can cross only at a barrier crossing, which a `checkpoint`
+marks with contiguous segments. It is opt-in, never a default.
+
+**What it is for (Corey, 2026-12-13).** Regions that impede progress and can be overcome in different ways:
+battery charges, consumable keys, cooperative interactions between contestants, crossing a hazardous or
+exposed choke, or an open choke far out of the way. A `barrier` region is therefore the family of gated
+crossings, not only the `checkpoint`. Most of those mechanics are not built (locked doors and what keys
+unlock are open in [17.8](17.8-loot-rework.md#still-open) and [14](14-match-rules.md#live-chain-maps)). The
+line's guarantee is what lets macro reason about all of them at once.
+
+**Why macro must know (Corey, 2026-12-13).** Placement proves reachability from guarantees only
+([51.3](51.3-placement.md)), and a hint guarantees nothing. If a region the line passes through leaves
+passable ground on the far side, a guaranteed path can join portals across the line, and macro cannot tell
+the crossing is the only one. A builder that merely closes its own hints is sealed physically, but the
+proof never sees it. So the seal must be a guarantee macro derives and the builder owes.
+
+**The mechanism (Corey's second answer, 2026-12-13): derived, not authored.** Tile authoring gains no new
+value. Three parts:
+
+1. **A flag on region types: `barrier`.** A type with it (`checkpoint`) may have portals on both sides of
+   the line. No other type may.
+2. **A placement relation.** A tile is refused if it would make a region without the flag have guaranteed
+   portals on both sides of the line.
+3. **A brief derivation.** When regions are generated, the brief promotes perimeter segments to a
+   guaranteed-impassable type from where the region's guaranteed segments fall relative to the line. The
+   builder owes it, as it owes the portal promise.
+
+### The rules, reasoned out
+
+These are the agent's reading of that direction. They are proposals for #1825 until Corey adopts them.
+Assumptions: the line is a set of cell seams (a staircase) running boundary to boundary, so every cell is
+on side A or side B; a region is a maximal group of one class (51.5); and a portal is a guaranteed run
+that lies wholly on one side, so a placement that puts a run across the line's end is refused.
+
+- **Seams on the line.** A seam on the line between two *different* regions is never a guarantee of
+  passage, whatever the tiles state. A tile stating `passable` against it is refused. It is promoted to
+  impassable on each owner that can close edges. Placement refuses a seam where neither owner can seal, a filled region counting as one that does.
+  The crossing is never a seam between regions: it lies inside a `barrier` region.
+- **Order of resolution (a decision for #1825, reviewed in #1838).** An *explicit* guarantee is one a tile
+  states as `passable`, on either side of the segment. A *default* is an `any` meeting `any`, or unstated
+  meeting either, that [51.4](51.4-resolution.md#passability-286-849-922) would resolve passable. The line
+  beats defaults and never beats explicit guarantees:
+  1. Reserve the explicit guarantees. A region with explicit guarantees on both sides of the line is refused
+     unless it has the `barrier` flag, and an explicit `passable` on a seam on the line is refused.
+  2. Derive each straddler's side from where its explicit guarantees fall (the deterministic rule below when
+     it has none).
+  3. Apply the line to the eligible defaults on each shared edge, for both owners: a default on a
+     straddler's far side, or on a seam on the line, becomes impassable. One shared segment gets one
+     result, and a neighbour that relied on that default loses it.
+  4. Form emergent portals (#893) from the runs that remain, and run reachability on them.
+
+  Example: a sealing, non-barrier straddler has an explicit portal on side A, and two contiguous
+  `any`/`any` segments on side B against another region. Those two would form a portal under 51.4. They are
+  defaults, so step 3 makes them impassable and the tile is placed. If either segment were an explicit
+  `passable` instead, step 1 refuses the tile. The tile and the Map Lab tab (#1840) must agree on this case.
+  Where the line crosses the shared perimeter of two regions rather than running along it, both regions are
+  cut and each is a straddler, and each shared segment lies wholly on one side.
+- **A region the line passes through (same class on both sides).** It is a *straddler*.
+  - Without the flag, its explicitly `passable` segments may lie on one side only, else the tile is
+    refused. Every non-portal segment on the other side is promoted to impassable, including a
+    default that would have resolved passable (the order above). The region then has portals on one side
+    only and a sealed pocket on the other.
+  - With the flag, it keeps portals on both sides and nothing is promoted. Its builder owes that every
+    route between the two sides passes through the marked crossing. The proof treats the region as two
+    nodes joined only by that crossing.
+  - If it states no explicit portal, the side to keep is chosen by a deterministic rule with no random
+    draw, so ID and RNG order are untouched. Which rule is a decision.
+- **Opting in (Corey, 2026-12-13).** Every region type, `barrier` or not, must opt in to receiving
+  guaranteed-impassable segments. The capability is `sealsPerimeter`, false by default, and a builder sets
+  it when it adopts the SDK's hint-wall helpers (#287). A tile that would put the line through a region of
+  a type that has not opted in is refused. `barrier` implies it. `open` builds no geometry and must keep
+  all its ground passable, so it never opts in, never straddles, and may touch the line only where the
+  other owner of the seam seals.
+- **A crossing exists by proof, not by a rule.** Arrival is on one side and departure on the other. The
+  existing arrival-to-departure reachability proof therefore finds a route only through a `barrier`
+  region. A layout with none is refused already.
+- **Every crossing counts as passable, and the means is not verified (Corey, 2026-12-13).** A crossing may
+  be free, or gated by a resource (battery charges, consumable keys), by cooperation between contestants,
+  or by a hazard or exposure. The reachability proof assumes every barrier can be surpassed by some means
+  technically available to every contestant on its near side, provided the line truly bifurcates the map.
+  It does not check the tools. Other systems carry that promise, and the hope is that each can make it a
+  guarantee, though it may not be verifiable. So a crossing's kind is metadata for those systems, and the
+  proof counts every marked crossing as an ordinary edge.
+- **One owner.** One pure function in macro decides each region's sides and promotions. Placement, the
+  proof and the brief derivation all call it, so they cannot disagree (the sight rule's lesson,
+  [29](29-geometry-and-drawing.md)).
+- **The checks.** With the marked crossing segments removed, no guaranteed path joins portals on opposite
+  sides of the line. A physical check of each built `barrier` region sits beside it, as the portal promise
+  has one.
+
+### Costs and decisions for #1825
+
+- **Promotion changes portals during the solve.** Demoting a far-side `any` default makes the guarantee
+  graph depend on the line, so the solver's reachability pruning must use the same function, or a layout
+  can pass placement and fail the proof.
+- **Content must offer capable classes.** The line can only pass through classes whose builders seal, so a
+  library needs enough of them at the line, and `open` and the glue regions of #1828 stay off it.
+- **A fourth perimeter type.** [51.4](51.4-resolution.md#perimeter-segment-types-1752) gives a brief three
+  (portal, strong hint, weak hint), and Corey's 2026-12-10 answer was that nothing else is needed. This
+  adds `impassable`, derived, and only in a map that has a line.
+- **Contract reopened, narrowly.** This is an explicit exception to the rejected impassable requirement
+  ([16](16-deferred.md)), owed only on derived segments and only where the line is.
+- **Versions.** The brief change, new region-type flags and library classes bump the macro and region
+  versions and need a recapture ([31.3](31.3-content-batches-and-recaptures.md),
+  [53](53-map-artifacts-and-tools.md)).
+- **A lab tab.** A tab in the Map Lab ([53.1.1](53.1.1-map-lab.md)) mocks the line and the rules above
+  before they enter placement ([#1840](/corey/astra_test/issues/1840)).
+- **One main line, and others.** Each map is meant to have a jittery line running down around its middle,
+  so that everyone must find a way around one generally impassable wall of stuff. Other lines may be placed
+  to shape navigation further, and not every line must bifurcate the map (Corey, 2026-12-13). The
+  near-side assumption above covers only a line that truly bifurcates, since a contestant can walk
+  around the end of any other. The rules apply per line, each cell having a side of each line. **A tile
+  that would put two lines through one region is refused.** **A line that does not bifurcate carries no
+  prescriptions** (Corey, 2026-12-13): contestants can always walk around it, so its barrier needs no
+  guarantee. A region the line enters but does not cut is not affected either: the line ends at that
+  region's perimeter, and the region sees no line. Only a region the line cuts through, or a seam on a
+  bifurcating line, falls under the rules above.
+- **Filled regions are the escape hatch ([#1612](/corey/astra_test/issues/1612)).** The refusals above can
+  leave the solver with nothing to place. A filled region has no portals, no builder and no opt-in, and its
+  borders act like the arena's outside, so it is always a barrier: the line may run through or along it, even
+  two lines through it, and a seam on the line with a filled owner counts as sealed. Corey's direction is to
+  fall back on it instead of walking the rules back. A region the line would make unplaceable becomes
+  filled when it states no explicit `passable` stretch and holds no core element (the #1612 conditions),
+  within its cap on the filled share, so demoting its `any` defaults and filling it agree. A region with an
+  explicit `passable` stretch is not fillable, because a guarantee stays a guarantee, and is refused. Where
+  the decision is made in the solve, the cap and the version are #1612 and #1629. The wall of stuff is then
+  filled regions and sealing regions, and the crossings are the gaps.
+- **Open:** how the line is drawn and kept consistent across regions; the side-choice rule; what "up to
+  the first portals on the other side" bounds when a pocket holds portals of its own.
+
 ## Cell classes are region types
 
 - **Declared once.** Every class is declared once in the library's

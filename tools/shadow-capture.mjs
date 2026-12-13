@@ -65,11 +65,14 @@ const before = new Map(changed.map(([status, file]) => {
 const VARIANTS = {
   // Building shadows from the walls' footprint instead of the eaves (review 1477's comparison).
   walls: { file: 'public/static-drawing.js', from: 'let rects = eaves.get(building.id);', to: 'let rects = [building];' },
+  // Badged pickups with `prop`-tier contact halo (#1721 comparison against default no-halo).
+  'pickup-shadows': { file: 'public/art-catalog.js', from: "'pickup.badge': { asset: 'pickup-badge', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: null },",
+    to: "'pickup.badge': { asset: 'pickup-badge', drawer: 'point', plane: 'ground-object', fit: 'footprint', shadow: { tier: 'prop' } }," },
 };
 const variantFiles = name => {
   const v = VARIANTS[name];
   if (!v) throw new Error(`no variant ${name}`);
-  const body = execFileSync('git', ['show', `HEAD:${v.file}`], { encoding: 'utf8' });
+  const body = dirty ? readFileSync(v.file, 'utf8') : execFileSync('git', ['show', `HEAD:${v.file}`], { encoding: 'utf8' });
   if (!body.includes(v.from)) throw new Error(`variant ${name} no longer applies to ${v.file}`);
   return new Map([[`/${v.file.slice('public/'.length)}`, body.replace(v.from, v.to)]]);
 };
@@ -98,6 +101,11 @@ function scene() {
   if (polygonReview) obstacles.push({ id: 'polygon-bright', kind: 'building', x: 610, y: 360, points: [{ x: -35, y: 10 }, { x: 25, y: -20 }, { x: 35, y: 2 }, { x: -25, y: 32 }] });
   // A crate beside where the loot case sits, so the static and dynamic shadows overlap.
   obstacles.push({ id: 'crate-overlap', kind: 'crate', color: 1, x: 680, y: 313, w: 44, h: 44 });
+  // Touching props (same tier, no stacking) and a prop flush against a ruin wall (cross-tier, no stacking, #1721).
+  obstacles.push({ id: 'crate-touch-a', kind: 'crate', color: 0, x: 100, y: 428, w: 44, h: 44 });
+  obstacles.push({ id: 'crate-touch-b', kind: 'crate', color: 1, x: 144, y: 428, w: 44, h: 44 });
+  obstacles.push({ id: 'wall-against', kind: 'ruin-wall', x: 250, y: 424, w: 100, h: 18 });
+  obstacles.push({ id: 'crate-against-wall', kind: 'crate', color: 2, x: 278, y: 442, w: 44, h: 44 });
   // A long fence and an angled wall piece.
   for (let i = 0; i < 10; i++) obstacles.push({ id: `fence-${i}`, kind: 'fence', x: 60 + i * 40, y: 520, w: 40, h: 14 });
   for (let i = 0; i < 4; i++) obstacles.push({ id: `fence-v${i}`, kind: 'fence', x: 46, y: 520 + i * 40, w: 14, h: 40 });
@@ -322,7 +330,14 @@ try {
     await page.goto(`${base}/shadow-capture-fixture`);
     await page.evaluate(async ({ data, viewport, alpha }) => {
       const { makeArenaScene } = await import('/arena-scene.js');
-      if (alpha !== undefined) { const { THEMES } = await import('/palette.js'); for (const theme of Object.values(THEMES)) theme.groundShadowAlpha = alpha; }
+      if (alpha !== undefined) {
+        const { THEMES } = await import('/palette.js');
+        for (const theme of Object.values(THEMES)) {
+          if (theme.groundShadowTiers) {
+            theme.groundShadowTiers = Object.fromEntries(Object.entries(theme.groundShadowTiers).map(([k, v]) => [k, { ...v, alpha }]));
+          } else theme.groundShadowAlpha = alpha;
+        }
+      }
       const { initCoreSight } = await import('/shared/sight-core.ts');
       const f = window.capture = { ...data, palette: 'signature', wear: true, fog: false, camera: { x: 0, y: 0, zoom: 1 }, scene: null };
       const self = () => f.state.players[0];

@@ -1,7 +1,7 @@
 import { part, boundsOf, shapesOf, drawShapes, nodesOf } from './svg-art.js';
 import { resolveArtRole } from './appearance.js';
 import { resolveParams } from './art-params.js';
-import { SHADOW_PASSES } from './tile-cache.js';
+import { shadowPad, shadowCanvasGraphics } from './ground-shadow.js';
 import { count } from '/shared/profiler.ts';
 
 // The Point drawer (#1695 E1, B1; 29.4.1 "SVG art"): one picture at a point, fitted to a footprint. Statics compile
@@ -96,9 +96,6 @@ function shadowItems(art, target, angle = 0) {
 const shadowLayout = (entry, w, h, layout) => part(entry.art, 'silhouette')
   ? fitPoint(entry.art, { x: -w / 2, y: -h / 2, w, h }, { only: 'silhouette' }).items : layout.items;
 
-/** Scale a fitted layout's point maps about `c` by `s`: the centred shadow, p' = c + s·(p − c) (#1695 A2). */
-const scaleItems = (items, c, s) => items.map(item => ({ ...item, map: p => { const q = item.map(p); return { x: c.x + s * (q.x - c.x), y: c.y + s * (q.y - c.y) }; } }));
-
 const unionBox = (a, b) => {
   const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
@@ -125,11 +122,11 @@ export function recordPoint(cache, entry, binding, at, context, box = null, para
       : cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad);
   drawShapes(g, items, { color });
   if (group !== null || binding.plane !== 'ground-object' || !binding.shadow) return bounds;
-  const c = { x: target.x + target.w / 2, y: target.y + target.h / 2 }, s = binding.shadow.scale;
-  const shadow = scaleItems(shadowItems(entry.art, target, angle), c, s);
-  const shadowBounds = { x: c.x + s * (bounds.x - c.x), y: c.y + s * (bounds.y - c.y), w: bounds.w * s, h: bounds.h * s };
-  drawShapes(cache.recordShadow(shadowBounds.x - pad, shadowBounds.y - pad, shadowBounds.x + shadowBounds.w + pad, shadowBounds.y + shadowBounds.h + pad, SHADOW_PASSES.object),
-    shadow, { color, silhouette: context.ink?.groundShadow ?? 0, strokeScale: s });
+  const tier = binding.shadow.tier;
+  const spad = shadowPad(cache.shadowTiers?.[tier]);
+  const shadowBounds = { x: bounds.x - spad, y: bounds.y - spad, w: bounds.w + spad * 2, h: bounds.h + spad * 2 };
+  drawShapes(cache.recordShadow(shadowBounds.x - pad, shadowBounds.y - pad, shadowBounds.x + shadowBounds.w + pad, shadowBounds.y + shadowBounds.h + pad, tier),
+    shadowItems(entry.art, target, angle), { color, silhouette: context.ink?.groundShadow ?? 0 });
   return unionBox(bounds, shadowBounds);
 }
 
@@ -278,17 +275,18 @@ export class PointImages {
     this.placements = new Map();
   }
   begin() { this.used = 0; this.bobUsed = 0; this.anyShadows = false; }
-  texture(entry, w, h, context, lod = 'high', back = null) {
-    const { key } = pointKey(entry, w, h, context, lod, back);
-    const known = this.placements.get(key);
+  texture(entry, w, h, context, lod = 'high', back = null, shadowTier = null, shadowSpec = null) {
+    const { key: baseKey } = pointKey(entry, w, h, context, lod, back);
+    const cacheKey = shadowTier && lod === 'high' ? `${baseKey}:sh-${shadowTier}` : baseKey;
+    const known = this.placements.get(cacheKey);
     if (known) return known;
     const t = pointTexture(entry, w, h, context, lod, back);
     if (t.lod === 'low') {
       const cw = Math.max(2, Math.ceil(t.w)), ch = Math.max(2, Math.ceil(t.h));
       const atlas = getLowAtlas(this.scene.textures, this);
       if (atlas && packLowAtlas(atlas, t.key, cw, ch, entry, context)) {
-        const placement = { key: LOW_ATLAS_KEY, frame: t.key, cw, ch, originX: 0.5, originY: 0.5, scale: 1, hasShadow: false };
-        this.placements.set(key, placement);
+        const placement = { key: LOW_ATLAS_KEY, frame: t.key, cw, ch, originX: 0.5, originY: 0.5, scale: 1, shadowKey: null };
+        this.placements.set(cacheKey, placement);
         return placement;
       }
       if (!this.scene.textures.exists(t.key)) {
@@ -298,50 +296,72 @@ export class PointImages {
         this.scene.textures.addCanvas(t.key, canvas);
         this.keys.add(t.key);
       }
-      const placement = { key: t.key, frame: undefined, originX: 0.5, originY: 0.5, scale: 1, hasShadow: false };
-      this.placements.set(key, placement);
+      const placement = { key: t.key, frame: undefined, originX: 0.5, originY: 0.5, scale: 1, shadowKey: null };
+      this.placements.set(cacheKey, placement);
       return placement;
     }
     const texels = t.lod === 'med' ? POINT_MED_TEXELS : POINT_TEXELS;
-    const withShadow = t.lod === 'high';
+    const b = t.layout.bounds;
+    const color = role => resolveArtRole(role, context);
     if (!this.scene.textures.exists(t.key)) {
-      // The picture, and its silhouette in white for the shadow. A white silhouette tinted by multiplication keeps the
-      // shadow colour exact at anti-aliased edges; `setTintFill` on the picture mixes the picture's own edge colour
-      // back in there, which showed as a light fringe round every case shadow (#1698 captures).
-      const b = t.layout.bounds;
-      const passes = withShadow ? [[t.key, null], [`${t.key}:silhouette`, 0xffffff]] : [[t.key, null]];
-      const color = role => resolveArtRole(role, context);
-      for (const [k, silhouette] of passes) {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.ceil(b.w * texels) + 2); canvas.height = Math.max(1, Math.ceil(b.h * texels) + 2);
-        const ctx = canvas.getContext('2d');
-        ctx.setTransform(texels, 0, 0, texels, (1 - b.x * texels), (1 - b.y * texels));
-        const g = canvasGraphics(ctx);
-        if (silhouette === null) {
-          if (t.backLayout) drawShapes(g, t.backLayout.items, { color });
-          drawShapes(g, t.layout.items, { color });
-        } else if (t.backLayout) {
-          drawShapes(g, shadowLayout(back, t.w, t.h, t.backLayout), { color, silhouette });
-        } else {
-          drawShapes(g, shadowLayout(entry, t.w, t.h, t.layout), { color, silhouette });
-        }
-        this.scene.textures.addCanvas(k, canvas);
-        this.keys.add(k);
-      }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.ceil(b.w * texels) + 2); canvas.height = Math.max(1, Math.ceil(b.h * texels) + 2);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(texels, 0, 0, texels, (1 - b.x * texels), (1 - b.y * texels));
+      const g = canvasGraphics(ctx);
+      if (t.backLayout) drawShapes(g, t.backLayout.items, { color });
+      drawShapes(g, t.layout.items, { color });
+      this.scene.textures.addCanvas(t.key, canvas);
+      this.keys.add(t.key);
     }
-    const b = t.layout.bounds, tw = Math.ceil(b.w * texels) + 2, th = Math.ceil(b.h * texels) + 2;
+    let shadowKey = null, shadowOriginX = 0.5, shadowOriginY = 0.5;
+    if (t.lod === 'high' && shadowTier && shadowSpec) {
+      // Uniformly dilated + softened white halo texture, tinted by multiplication at draw time (#1721).
+      shadowKey = `${t.key}:shadow:${shadowTier}`;
+      const spad = Math.ceil(shadowPad(shadowSpec) * texels) + 2;
+      const sw = Math.max(1, Math.ceil(b.w * texels) + spad * 2);
+      const sh = Math.max(1, Math.ceil(b.h * texels) + spad * 2);
+      if (!this.scene.textures.exists(shadowKey)) {
+        const mask = document.createElement('canvas');
+        mask.width = sw; mask.height = sh;
+        const mctx = mask.getContext('2d');
+        mctx.setTransform(texels, 0, 0, texels, spad - b.x * texels, spad - b.y * texels);
+        const sg = shadowCanvasGraphics(mctx, shadowSpec.width, '#ffffff');
+        const items = t.backLayout ? shadowLayout(back, t.w, t.h, t.backLayout) : shadowLayout(entry, t.w, t.h, t.layout);
+        drawShapes(sg, items, { color, silhouette: 0xffffff });
+        const blurPx = shadowSpec.softness * texels;
+        let out = mask;
+        if (blurPx > 0.25) {
+          out = document.createElement('canvas');
+          out.width = sw; out.height = sh;
+          const octx = out.getContext('2d');
+          octx.filter = `blur(${blurPx.toFixed(2)}px)`;
+          octx.drawImage(mask, 0, 0);
+        }
+        this.scene.textures.addCanvas(shadowKey, out);
+        this.keys.add(shadowKey);
+      }
+      shadowOriginX = (spad - b.x * texels) / sw;
+      shadowOriginY = (spad - b.y * texels) / sh;
+    }
+    const tw = Math.ceil(b.w * texels) + 2, th = Math.ceil(b.h * texels) + 2;
     // The anchor (the footprint's centre, 0,0 in the layout) as a fraction of the texture.
-    const placement = { key: t.key, frame: undefined, originX: (1 - b.x * texels) / tw, originY: (1 - b.y * texels) / th, scale: 1 / texels, hasShadow: withShadow };
-    this.placements.set(key, placement);
+    const placement = {
+      key: t.key, frame: undefined, originX: (1 - b.x * texels) / tw, originY: (1 - b.y * texels) / th,
+      scale: 1 / texels, shadowKey, shadowOriginX, shadowOriginY,
+    };
+    this.placements.set(cacheKey, placement);
     return placement;
   }
-  /** Draw one point: `binding`, box size `w`×`h` (footprint when omitted), pose, role context and `shadow` (`{ color, alpha }`). */
+  /** Draw one point: `binding`, box size `w`×`h` (footprint when omitted), pose, role context and `shadow` (`{ color, tiers }`). */
   draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high', tint = 0xffffff, alpha = 1, under = null } = {}) {
     count('calls.pointDraw');
     const entry = this.catalog.get(binding.asset);
     const back = under ? this.catalog.get(under.asset) : null;
     if (w == null || h == null) { const size = pointBindingSize(entry, binding); w ??= size.w; h ??= size.h; }
-    const t = this.texture(entry, w, h, context, lod, back);
+    const shadowTier = (binding.shadow ?? under?.shadow)?.tier ?? null;
+    const shadowSpec = shadowTier && shadow?.tiers ? shadow.tiers[shadowTier] : null;
+    const t = this.texture(entry, w, h, context, lod, back, shadowTier, shadowSpec);
     if (t.key === LOW_ATLAS_KEY && angle === 0 && this.scene.add.blitter) {
       if (!this.blitter) {
         this.blitter = this.scene.add.blitter(0, 0, LOW_ATLAS_KEY);
@@ -375,18 +395,16 @@ export class PointImages {
         skey: null, sox: null, soy: null, sscale: null, sx: null, sy: null, sangle: null, scolor: null, salpha: null, svis: null,
       };
     }
-    const shadowSpec = binding.shadow ?? under?.shadow;
-    const scale = t.hasShadow && shadow && shadowSpec ? shadowSpec.scale : 0;
-    if (scale > 0) {
+    if (t.shadowKey && shadowSpec) {
       this.anyShadows = true;
-      const skey = `${t.key}:silhouette`, ss = scale * t.scale;
+      const skey = t.shadowKey, ss = t.scale;
       if (s.skey !== skey) { cast.setTexture(skey); s.skey = skey; }
-      if (s.sox !== t.originX || s.soy !== t.originY) { cast.setOrigin(t.originX, t.originY); s.sox = t.originX; s.soy = t.originY; }
+      if (s.sox !== t.shadowOriginX || s.soy !== t.shadowOriginY) { cast.setOrigin(t.shadowOriginX, t.shadowOriginY); s.sox = t.shadowOriginX; s.soy = t.shadowOriginY; }
       if (s.sscale !== ss) { cast.setScale(ss); s.sscale = ss; }
       if (s.sx !== x || s.sy !== y) { cast.setPosition(x, y); s.sx = x; s.sy = y; }
       if (s.sangle !== angle) { cast.setRotation(angle); s.sangle = angle; }
       if (s.scolor !== shadow.color) { cast.setTint(shadow.color); s.scolor = shadow.color; }
-      if (s.salpha !== shadow.alpha) { cast.setAlpha(shadow.alpha); s.salpha = shadow.alpha; }
+      if (s.salpha !== shadowSpec.alpha) { cast.setAlpha(shadowSpec.alpha); s.salpha = shadowSpec.alpha; }
       if (!s.svis) { cast.setVisible(true); s.svis = true; }
     } else if (s.svis !== false) {
       cast.setVisible(false); s.svis = false;

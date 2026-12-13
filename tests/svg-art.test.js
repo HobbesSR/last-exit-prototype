@@ -10,7 +10,8 @@ const { compileSvgArt, compileSvg, part, boundsOf, rolesOf, unroledShapes, SvgAr
 const { ART_ASSETS, ART_BINDINGS, ASSET_FIELDS, BINDING_FIELDS, PLANES, DRAWERS, compileCatalog, containerBinding, gateBinding, pickupBinding } = await import('../public/art-catalog.js');
 const { fitPoint, recordPoint, pointKey, pointTexture } = await import('../public/point-drawer.js');
 const { artRoleKnown, resolveArtRole } = await import('../public/appearance.js');
-const { TileCache, SHADOW_PASSES } = await import('../public/tile-cache.js');
+const { TileCache } = await import('../public/tile-cache.js');
+const { SHADOW_TIERS, shadowPad } = await import('../public/ground-shadow.js');
 const { themeColors, THEMES } = await import('../public/palette.js');
 
 const served = path => readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8');
@@ -101,10 +102,20 @@ test('the catalog: assets hold geometry, roles and origin; bindings hold drawer,
     assert.deepEqual(Object.keys(binding).filter(k => !BINDING_FIELDS.includes(k)), [], `${id}: binding fields only`);
     assert.ok(Object.hasOwn(ART_ASSETS, binding.asset), `${id}: names an asset`);
     assert.ok(DRAWERS.includes(binding.drawer) && PLANES.includes(binding.plane), `${id}: a known drawer and plane`);
-    // Only ground objects cast (A4); layered overlay parts defer casting to their base binding.
+    // Only ground objects cast (A4); layered overlays and opt-out families (open doors, mines, badged pickups) cast nothing (#1721).
     if (binding.plane !== 'ground-object') assert.equal(binding.shadow, null, `${id}: a ${binding.plane} casts nothing`);
     else if (binding.overlay) assert.equal(binding.shadow, null, `${id}: an overlay casts nothing`);
-    else assert.ok(binding.shadow?.scale > 1, `${id}: a ground object's shadow scale`);
+    else assert.ok(binding.shadow === null || SHADOW_TIERS.includes(binding.shadow?.tier), `${id}: a ground object's shadow is null or a named height tier`);
+  }
+  // #1721 family defaults: open doors, mines, barrel overlay and badged pickups cast nothing; walls/ruins use `wall`; props/containers/traps/sensors use `prop`.
+  for (const id of ['gate.door.open', 'trap.mine', 'trap.turret.barrel', 'pickup.badge', 'pickup.pistol']) {
+    assert.equal(ART_BINDINGS[id].shadow, null, `${id}: casts no ground shadow`);
+  }
+  for (const id of ['wall.building', 'wall.ruin', 'run.ruin']) {
+    assert.equal(ART_BINDINGS[id].shadow?.tier, 'wall', `${id}: wall tier`);
+  }
+  for (const id of ['container.closed', 'prop.circle', 'prop.box', 'trap.spider', 'trap.turret.base', 'sensor.node', 'run.plain', 'run.depot', 'run.hedge', 'run.pipe', 'polygon.plain']) {
+    assert.equal(ART_BINDINGS[id].shadow?.tier, 'prop', `${id}: prop tier`);
   }
   for (const variant of ['gun-case', 'starred-case', 'ammo-canister']) for (const opened of [false, true]) assert.ok(containerBinding(variant, opened), `${variant} ${opened}`);
   assert.equal(containerBinding('starred-case', false).asset, 'case-starred-closed');
@@ -179,18 +190,19 @@ test('the charger pad records on the ground layer with no shadow; its record bou
   assert.deepEqual([...new Set(fills)], [0x273947, 0xffe98a]);
 });
 
-test('a static ground object records its centred shadow from its own picture, scaled about its anchor', () => {
+test('a static ground object records its un-dilated silhouette in its height tier with halo-padded bounds', () => {
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
   const ink = themeColors('signature');
   const binding = ART_BINDINGS['container.closed'];
   const bounds = recordPoint(cache, catalog.get('case-closed'), binding, { x: 300, y: 300 }, { ink, variant: 'gun-case' });
-  assert.deepEqual(cache.shadowPass, [SHADOW_PASSES.object]);
+  assert.deepEqual(cache.shadowTier, ['prop']);
   const pts = cache.shadows[0].filter((_, i, a) => i % 2 === 1 && a[i - 1] === 'fillPoints').flatMap(([p]) => p);
   const xs = pts.map(p => p.x);
-  assert.ok(near(Math.min(...xs), 300 - 26 * 1.1) && near(Math.max(...xs), 300 + 26 * 1.1), 'the hull at 1.10 about the centre');
-  assert.ok(bounds.w >= 52 * 1.1, 'the record bound includes the shadow');
+  assert.ok(near(Math.min(...xs), 300 - 26) && near(Math.max(...xs), 300 + 26), 'recorded un-dilated; the tile cache widens the tier');
+  const pad = shadowPad(cache.shadowTiers.prop);
+  assert.ok(bounds.w >= 52 + pad * 2, 'the record bound includes the tier halo reach');
   const colours = cache.shadows[0].filter((_, i, a) => i % 2 === 1 && (a[i - 1] === 'fillStyle' || a[i - 1] === 'lineStyle')).map(args => args.length === 2 ? args[0] : args[1]);
-  assert.deepEqual([...new Set(colours)], [ink.groundShadow], 'drawn opaque in the shadow colour; the tile applies the alpha');
+  assert.deepEqual([...new Set(colours)], [ink.groundShadow], 'drawn opaque in the shadow colour; the tile applies tier blur and alpha');
 });
 
 test('gates, traps and sensors: bindings, fitted doors, dynamic state roles and E6 LOD keys', () => {

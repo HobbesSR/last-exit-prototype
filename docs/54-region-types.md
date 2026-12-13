@@ -142,6 +142,32 @@ counts.
 up top to bottom, with every stage, every core element class, and the
 contestant-only asymmetry (P-04).
 
+## Direction from the 2026-12-12 notes
+
+**Direction, not implemented** (Corey, 2026-12-12 and 2026-12-13; his words are in
+[17.2.12](17.2.12-region-design-notes.md); tracker [#1837](/corey/astra_test/issues/1837)). The
+entries in 54.1 to 54.4 describe what is built today. Where they differ from this table, the
+table is the direction and the entry is the stand-in it replaces. Loot below follows
+[17.8](17.8-loot-rework.md#region-loot-direction-corey-2026-12-12); new pieces are in
+[20.8](20.8-placeables.md#direction-from-the-region-notes).
+
+| Type | Direction | Issue |
+| --- | --- | --- |
+| `open` | A special, safe connective region: no geometry, common-tier loot only. Its tiles match any perimeter (`any`). Ground aesthetics may vary. | [#1828](/corey/astra_test/issues/1828) |
+| `cover` | Open plus arena-generic ambient geometry, with sparse common loot beside it. Tiles are easy to match, generous with `any`, and need not state perimeter segments. Placement tries cover before open. Other glue regions of the same kind (easy-to-match tiles between larger structures) are expected. | [#1828](/corey/astra_test/issues/1828) |
+| `rubble` | Cover-like, with piles of irregular polygon rubble as static geometry and several skin strategies. Squeezes are no longer the purpose. | [#1829](/corey/astra_test/issues/1829) |
+| `ruins` | Demolished buildings: full layouts with intact and partial roofs, working, broken or absent doors, rubble, and squeezes. Lower-tier loot in rooms, an occasional star crate. | [#1830](/corey/astra_test/issues/1830) |
+| `hall` | Becomes an enclosed parking garage or covered car park with derelict vehicles. Until then, reduced low-tier loot with no weapons, tools or batteries. | [#1831](/corey/astra_test/issues/1831) |
+| `checkpoint` | Funnels into one barrier crossing: see-through concrete chicane, chain-link, impassable geometry from the choke to the region's top and bottom, loot only in the guard post. It holds the crossing of the map-wide contestant barrier line, which makes it the `barrier`-flagged type ([52](52-map-primitives-and-library.md#barrier-line-direction-2026-12-13)). | [#1825](/corey/astra_test/issues/1825) |
+| `park` | Deprecated: out of place in a derelict city. Its navigational geometry may convert into something else. | [#1828](/corey/astra_test/issues/1828) |
+| `hut` | Small: at most three clustered huts, then leftover cells go to a sub-region generator. Doorways may have no interactable door. Low-tier loot. | [#1836](/corey/astra_test/issues/1836) |
+| `depot` | A compound: loading or parking area, possibly fenced, shipping containers, stacked boxes or racks, small offices, forklifts and vehicles. Good loot, including weapons, tools and batteries. | [#1833](/corey/astra_test/issues/1833) |
+| `plant` | Labyrinthine, with an automatically placed charging station, an extra charger beside the map's `charging` regions (Corey, 2026-12-13). Little, basic loot; star crates only sometimes, in choice spots. | [#1834](/corey/astra_test/issues/1834) |
+| `compound` | Large buildings with rich internal connectivity and few entrances, not always square, possibly with hallways. Loot inside rooms, an even spread of rarities. | [#1835](/corey/astra_test/issues/1835) |
+| `block` | A grid of square blocks at a standard size, with perimeter rooms (some reaching deep, storefront layouts, awnings) and unreachable interiors. Loot like compound. | [#1835](/corey/astra_test/issues/1835) |
+| `market` | Retired. Replaced by `shipyard`: rows of shipping containers, often with a perimeter fence. Removed from macro entirely, with new tiles, set pieces and a new builder. | [#1832](/corey/astra_test/issues/1832) |
+| `landmark` | A pure routing region: it chooses or partitions into other region types and builds nothing. The gas station, collapsed parking and ruined restaurant designs are deferred. | [#1836](/corey/astra_test/issues/1836) |
+
 ## Reading guide
 
 Load the shared rules above, then the part that holds the type being changed.

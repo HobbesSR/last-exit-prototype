@@ -26,6 +26,7 @@ try {
     const { drawContainers } = await import('/frame-drawing.js');
     const { PointImages } = await import('/point-drawer.js');
     const { ART_ASSETS, compileCatalog } = await import('/art-catalog.js');
+    const { DEFAULT_THEME, groundShadowTiers } = await import('/palette.js');
     const texts = Object.fromEntries(await Promise.all(Object.entries(ART_ASSETS).map(async ([id, a]) => [id, await (await fetch(a.svg)).text()])));
     const catalog = compileCatalog(id => texts[id]);
     // A stand-in scene: textures are the canvases the drawer rasterised; images record their pose.
@@ -39,7 +40,8 @@ try {
     const body = (id, variant, opened, x, y, angle) => [id, { id, kind: 'prop', shape: variant === 'gun-case' ? { kind: 'box', hx: 18, hy: 8 } : { kind: 'box', hx: 26, hy: 12 },
       x, y, angle, owner: { kind: 'container', containerId: id, variant, opened } }];
     const view = { nearView: (x, y, margin) => x > -margin && x < 640 + margin && y > -margin && y < 360 + margin, lowLod: false };
-    const shadow = { color: 0x05080b, alpha: 0.22 };
+    const tiers = groundShadowTiers(DEFAULT_THEME);
+    const shadow = { color: 0x05080b, tiers };
     const draw = bodies => { drawContainers(images, new Map(bodies), view, shadow, {}); return images.images.filter(i => i.visible); };
     const closedGun = body(1, 'gun-case', false, 40, 40, 0.3), openGun = body(2, 'gun-case', true, 100, 40, 0.3);
     const closedStar = body(3, 'starred-case', false, 40, 90, -0.4), openStar = body(4, 'starred-case', true, 100, 90, -0.4);
@@ -48,7 +50,10 @@ try {
     const looks = Object.fromEntries(['closedGun', 'openGun', 'closedStar', 'openStar'].map((name, i) => {
       const c = canvases.get(keys[i]); return [name, `${c.width}x${c.height}:` + Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).join(',')];
     }));
-    const casts = images.shadows.filter(i => i.visible).map(i => ({ tint: i.tint, alpha: i.alpha, scale: +(i.scale / placed[0].scale).toFixed(3) }));
+    const casts = images.shadows.filter(i => i.visible).map((i, idx) => ({
+      tint: i.tint, alpha: i.alpha, scale: +(i.scale / placed[idx].scale).toFixed(3),
+      haloKey: i.texture.key === `${keys[idx]}:shadow:prop`,
+    }));
     const drawn = placed.length;
     // Off camera, nothing is drawn; the same case drawn again reuses its texture.
     const offscreen = draw([body(5, 'gun-case', false, 5000, 5000, 0)]).length;
@@ -97,7 +102,7 @@ try {
       tool([hook], player, { weapon: true }),
       tool([{ ...gun, x: 25 }, { ...hook, x: 10 }], holding('dash'), { weapon: true, tool: true }),
       tool([{ ...gun, x: 10 }, { ...hook, x: 25 }], holding('dash'), { weapon: true, tool: true })];
-    return { looks, drawn, offscreen, reused, casts, hud, weapons, tools };
+    return { looks, drawn, offscreen, reused, casts, propAlpha: tiers.prop.alpha, hud, weapons, tools };
   });
   assert.deepEqual(result.weapons, ['TAKE firearm', 'SWAP firearm', null, null, null, null, null, null], 'firearm hints respect content, range, visibility, role and inventory');
   assert.deepEqual(result.tools, ['TAKE tool', 'SWAP tool', null, 'TAKE tool', null, null, 'SWAP tool', 'SWAP firearm'],
@@ -105,7 +110,8 @@ try {
   assert.equal(result.drawn, 4, 'all four draw');
   assert.equal(result.offscreen, 0, 'an off-camera container is skipped');
   assert.ok(result.reused, 'drawing a case again reuses its texture');
-  assert.deepEqual(result.casts, Array(4).fill({ tint: 0x05080b, alpha: 0.22, scale: 1.1 }), 'each case casts its own picture, tinted flat and scaled 1.10 about its centre');
+  assert.deepEqual(result.casts, Array(4).fill({ tint: 0x05080b, alpha: result.propAlpha, scale: 1, haloKey: true }),
+    'each case casts its prop-tier halo texture (:shadow:prop), tinted flat at prop alpha and drawn at 1:1 sprite scale');
   const kinds = Object.values(result.looks);
   assert.equal(new Set(kinds).size, 4, 'closed and opened, gun and starred, all look different');
   assert.deepEqual(result.hud, { behindWall: null, seenBeside: 7, wallGone: 8, openedIgnored: null },

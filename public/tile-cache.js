@@ -1,4 +1,6 @@
 import { count } from '/shared/profiler.ts';
+import { DEFAULT_THEME, groundShadowTiers, css } from './palette.js';
+import { SHADOW_TIERS, shadowPad, shadowCanvasGraphics } from './ground-shadow.js';
 
 // Static drawings are recorded once and rasterised into cached tile textures, so a frame blits a few
 // quads instead of re-tessellating every shape. Phaser's Graphics replays and re-triangulates its
@@ -21,9 +23,8 @@ const STATIC_DRAWS = ['fillStyle', 'lineStyle', 'fillPoints', 'strokePoints', 'f
 // The base plane is drawn in three layers: ground, then the ground-sitting shadows, then the objects standing
 // on it (29.4 "Drawing planes"). Within a layer drawings replay in the order they were recorded.
 const GROUND = 0, OBJECT = 1;
-// The shadow layer's passes, in order: building footprints, then every floor erased from them (a building's
-// shadow lies under its floor, #1695 B3), then the shadows of free-standing objects, which may fall on a floor.
-export const SHADOW_PASSES = Object.freeze({ footprint: 0, floor: 1, object: 2 });
+// Floor eraser marker for building shadows: erases every building's interior floor from the `roof` tier (#1695 B3, #1721).
+export const SHADOW_FLOOR = 'floor';
 const SHADOW_TEXTURE = 'tile-cache-shadow';
 
 /**
@@ -37,15 +38,16 @@ export class TileCache {
     this.scene = scene; this.world = world; this.layers = layers;
     this.scratch = scene.make.graphics({ x: 0, y: 0, add: false });
     this.groups = new Map();
-    // Shadows are drawn opaque and composited once per tile at this alpha, so overlapping shadows don't stack (B2).
-    this.shadowAlpha = 0.08;
+    // Shadows merge per height tier (uniform dilation + blur) and take max alpha across tiers (#1695 B2, #1721).
+    this.shadowColor = 0x05080b;
+    this.shadowTiers = groundShadowTiers(DEFAULT_THEME);
     this.reset();
   }
   /** Destroy every texture and forget every drawing and group. */
   reset() {
     for (const cache of [this.tiles, this.overheadTiles]) for (const tile of cache?.values() || []) tile.texture?.destroy();
     this.drawings = []; this.drawingsByCell = new Map(); this.tiles = new Map(); this.layerOf = [];
-    this.shadows = []; this.shadowsByCell = new Map(); this.shadowPass = [];
+    this.shadows = []; this.shadowsByCell = new Map(); this.shadowTier = [];
     this.overheadDrawings = []; this.overheadByCell = new Map(); this.overheadTiles = new Map(); this.groups.clear();
   }
   /**
@@ -66,11 +68,12 @@ export class TileCache {
     return this.index(this.drawings, this.drawingsByCell, left, top, right, bottom, null);
   }
   /**
-   * A recorder for a ground-sitting shadow in one of `SHADOW_PASSES`. Draw it opaque, in its final colour:
-   * the tile applies `shadowAlpha` once. A `floor` drawing erases the footprints beneath it.
+   * A recorder for a ground-sitting shadow in a named height tier (`roof`, `wall`, `prop`), or `SHADOW_FLOOR`
+   * to erase a building's interior floor from the `roof` tier. Record un-dilated silhouettes; the tile cache
+   * merges each tier, widens and softens once, and keeps the darker value across tiers (#1721).
    */
-  recordShadow(left, top, right, bottom, pass) {
-    this.shadowPass[this.shadows.length] = pass;
+  recordShadow(left, top, right, bottom, tier) {
+    this.shadowTier[this.shadows.length] = tier;
     return this.index(this.shadows, this.shadowsByCell, left, top, right, bottom, null);
   }
   /** Index a new drawing by the cells its box touches and return its recorder. */
@@ -153,13 +156,10 @@ export class TileCache {
       replay(drawings, sorted.filter(id => this.layerOf[id] === GROUND));
       if (shadowIds.size) {
         tile.texture.draw(g, ox, oy); g.clear();
-        const shade = this.shadowTexture(width, height), shadowSorted = [...shadowIds].sort((a, b) => a - b);
-        for (const pass of [SHADOW_PASSES.footprint, SHADOW_PASSES.floor, SHADOW_PASSES.object]) {
-          replay(this.shadows, shadowSorted.filter(id => this.shadowPass[id] === pass));
-          if (pass === SHADOW_PASSES.floor) shade.erase(g, ox, oy); else shade.draw(g, ox, oy);
-          g.clear();
+        const shadowSorted = [...shadowIds].sort((a, b) => a - b);
+        if (this.rasteriseShadows(width, height, resolution, ox, oy, shadowSorted)) {
+          tile.texture.draw(SHADOW_TEXTURE, 0, 0);
         }
-        tile.texture.draw(SHADOW_TEXTURE, 0, 0, this.shadowAlpha);
       }
       replay(drawings, sorted.filter(id => this.layerOf[id] !== GROUND));
     }
@@ -167,15 +167,110 @@ export class TileCache {
     g.clear();
     count('work.tileRasterise');
   }
-  /** The scratch texture a tile's shadows are drawn into, cleared and sized to the tile. */
-  shadowTexture(width, height) {
-    const textures = this.scene.textures;
-    let shade = textures.get(SHADOW_TEXTURE);
-    if (!textures.exists(SHADOW_TEXTURE) || shade.width !== width || shade.height !== height) {
-      if (textures.exists(SHADOW_TEXTURE)) textures.remove(SHADOW_TEXTURE);
-      shade = textures.addDynamicTexture(SHADOW_TEXTURE, width, height);
+  /** Reusable offscreen 2D canvas for static tile shadow rasterisation. */
+  ensureShadowCanvas(prop, w, h, readFreq = false) {
+    let entry = this[prop];
+    if (!entry) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      entry = this[prop] = { canvas, ctx: canvas.getContext('2d', readFreq ? { willReadFrequently: true } : undefined) };
+    } else if (entry.canvas.width !== w || entry.canvas.height !== h) {
+      entry.canvas.width = w; entry.canvas.height = h;
     }
-    return shade.clear();
+    return entry;
+  }
+  /** The scratch CanvasTexture a tile's merged tiered halos are uploaded through, sized to the tile. */
+  shadowCanvasTexture(width, height) {
+    const textures = this.scene.textures;
+    let shade = textures.exists(SHADOW_TEXTURE) ? textures.get(SHADOW_TEXTURE) : null;
+    if (!shade || shade.width !== width || shade.height !== height) {
+      if (shade) textures.remove(SHADOW_TEXTURE);
+      shade = textures.createCanvas(SHADOW_TEXTURE, width, height);
+    }
+    return shade;
+  }
+  /**
+   * Rasterise a tile's tiered ground shadows onto `SHADOW_TEXTURE`: merge silhouettes within each tier,
+   * dilate uniformly by the tier's `width` and soften by `softness` on a seam-padded canvas, erase building
+   * floors from `roof`, and take max opacity across tiers so halos never stack (#1695 B2, #1721).
+   */
+  rasteriseShadows(width, height, resolution, ox, oy, shadowSorted) {
+    if (!this.shadowTiers) return false;
+    const byTier = { roof: [], wall: [], prop: [] }, floors = [];
+    for (const id of shadowSorted) {
+      const tier = this.shadowTier[id];
+      if (tier === SHADOW_FLOOR) floors.push(id);
+      else if (byTier[tier]) byTier[tier].push(id);
+    }
+    const activeTiers = SHADOW_TIERS.filter(t => byTier[t].length > 0 && this.shadowTiers[t]);
+    if (!activeTiers.length) return false;
+    const maxPadWorld = Math.max(...activeTiers.map(t => shadowPad(this.shadowTiers[t])));
+    const padPx = Math.ceil(maxPadWorld * resolution);
+    const sw = width + padPx * 2, sh = height + padPx * 2;
+    const replayInto = (ctx, ids, dilate, color, tx, ty) => {
+      ctx.save();
+      ctx.setTransform(resolution, 0, 0, resolution, tx, ty);
+      const sg = shadowCanvasGraphics(ctx, dilate, color);
+      for (const id of ids) {
+        const calls = this.shadows[id];
+        for (let i = 0; i < calls.length; i += 2) sg[calls[i]]?.(...calls[i + 1]);
+      }
+      ctx.restore();
+    };
+    const shade = this.shadowCanvasTexture(width, height);
+    const outCtx = shade.getContext();
+    outCtx.setTransform(1, 0, 0, 1, 0, 0);
+    outCtx.filter = 'none'; outCtx.globalAlpha = 1; outCtx.globalCompositeOperation = 'source-over';
+    const mask = this.ensureShadowCanvas('_shadowMask', sw, sh);
+    if (activeTiers.length === 1) {
+      const tier = activeTiers[0], spec = this.shadowTiers[tier];
+      mask.ctx.setTransform(1, 0, 0, 1, 0, 0); mask.ctx.clearRect(0, 0, sw, sh);
+      replayInto(mask.ctx, byTier[tier], spec.width, css(this.shadowColor), ox + padPx, oy + padPx);
+      outCtx.clearRect(0, 0, width, height);
+      const blurPx = spec.softness * resolution;
+      outCtx.filter = blurPx > 0.25 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+      outCtx.globalAlpha = spec.alpha;
+      outCtx.drawImage(mask.canvas, -padPx, -padPx);
+      outCtx.filter = 'none'; outCtx.globalAlpha = 1;
+      if (tier === 'roof' && floors.length) {
+        outCtx.globalCompositeOperation = 'destination-out';
+        replayInto(outCtx, floors, 0, '#000000', ox, oy);
+        outCtx.globalCompositeOperation = 'source-over';
+      }
+    } else {
+      const combined = this.ensureShadowCanvas('_shadowCombined', width, height, true);
+      const tierBuf = this.ensureShadowCanvas('_shadowTier', width, height);
+      combined.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      combined.ctx.globalCompositeOperation = 'source-over';
+      combined.ctx.fillStyle = '#ffffff'; combined.ctx.fillRect(0, 0, width, height);
+      for (const tier of activeTiers) {
+        const spec = this.shadowTiers[tier];
+        mask.ctx.setTransform(1, 0, 0, 1, 0, 0); mask.ctx.clearRect(0, 0, sw, sh);
+        replayInto(mask.ctx, byTier[tier], spec.width, '#000000', ox + padPx, oy + padPx);
+        tierBuf.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        tierBuf.ctx.filter = 'none'; tierBuf.ctx.globalAlpha = 1; tierBuf.ctx.globalCompositeOperation = 'source-over';
+        tierBuf.ctx.fillStyle = '#ffffff'; tierBuf.ctx.fillRect(0, 0, width, height);
+        const blurPx = spec.softness * resolution;
+        tierBuf.ctx.filter = blurPx > 0.25 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+        tierBuf.ctx.globalAlpha = spec.alpha;
+        tierBuf.ctx.drawImage(mask.canvas, -padPx, -padPx);
+        tierBuf.ctx.filter = 'none'; tierBuf.ctx.globalAlpha = 1;
+        if (tier === 'roof' && floors.length) replayInto(tierBuf.ctx, floors, 0, '#ffffff', ox, oy);
+        combined.ctx.globalCompositeOperation = 'darken';
+        combined.ctx.drawImage(tierBuf.canvas, 0, 0);
+      }
+      combined.ctx.globalCompositeOperation = 'source-over';
+      const img = combined.ctx.getImageData(0, 0, width, height), d = img.data;
+      const sr = (this.shadowColor >> 16) & 255, sg = (this.shadowColor >> 8) & 255, sb = this.shadowColor & 255;
+      for (let i = 0; i < d.length; i += 4) {
+        const a = 255 - d[i];
+        if (a) { d[i] = sr; d[i + 1] = sg; d[i + 2] = sb; d[i + 3] = a; }
+        else { d[i + 3] = 0; }
+      }
+      outCtx.putImageData(img, 0, 0);
+    }
+    shade.refresh();
+    return true;
   }
   /**
    * Show the tiles the camera can see, rasterise what they lack within a frame budget, and release
