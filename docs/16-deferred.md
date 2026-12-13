@@ -50,7 +50,9 @@ Deferred within map generation, by Corey's answers in [17](17-open-questions.md)
   need a fence broken is decided then.
 - **An impassable directive** to builders: at most an architectural suggestion,
   "if at all" (2026-09-28). On 2026-10-08 the suggestion was accepted as a
-  not-passable hint with no obligation (52); a *requirement* stays out.
+  not-passable hint with no obligation (52); a *requirement* stays out. On 2026-12-12 Corey
+  proposed a map-wide barrier line that needs a guaranteed seal; on 2026-12-13 he doubted a
+  tile-level guarantee is needed. That is open ([52](52-map-primitives-and-library.md#barrier-line-direction-2026-12-13), #1825).
 - **Ceilings and sealed runs**, from macro or between a region's children:
   "we'll add that in later if we need it, let's keep in simple" (2026-09-29).
   Obligations are passability only.

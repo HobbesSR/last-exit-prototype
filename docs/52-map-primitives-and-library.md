@@ -161,6 +161,46 @@ with a don't-care value. This is Corey's model (verbatim in 17, 2026-09-27).
   - A fence blocks movement but is passable, because hunters can break fences
     (17).
 
+## Barrier line (direction, 2026-12-13)
+
+**Direction, open mechanism** (Corey, 2026-12-12 and 2026-12-13, [17.2.12](17.2.12-region-design-notes.md);
+decision [#1825](/corey/astra_test/issues/1825)). A map-wide line bifurcates the map, arrival side from
+departure side. It need not be straight, and it can only be crossed at a barrier crossing, which a
+`checkpoint` marks with contiguous segments. This is explicit, new direction. It does not reopen the
+rejected impassable *requirement* ([16](16-deferred.md)): what the line asks stays opt-in and is never a
+default. Corey's first thought was a "guaranteed not passable" segment value on tiles. On 2026-12-13 he
+doubted it is needed, since only the region builder cares, and a builder could treat every hint as sealed.
+He asked for reasoning. That reasoning, from the current contract:
+
+- **A tile-level trait is not needed.** Since #1752 every non-portal perimeter segment is already a weak
+  or strong hint, so the vocabulary can say "this stretch wants closing" ([51.4](51.4-resolution.md#perimeter-segment-types-1752)).
+  No new passability value should enter tile authoring.
+- **A builder that closes every non-portal edge of its own region seals it alone.** For a `checkpoint`
+  that treats all hints as closed, nothing in macro is needed. Its portals are the crossing.
+- **"No portals on both sides" does not seal a straddling region.** Unguaranteed edges are clear by
+  default (42.34: 80% of unguaranteed boundary stays open), so ground on the far side of the line still
+  touches neighbours on that side. The far-side edges need closing too, and a region type that builds
+  nothing (`open`) cannot do it.
+- **Hints are soft elsewhere.** A neighbour on the line that ignores a hint leaves the seam open. The line
+  needs at least one closing side on every seam it follows, or none.
+
+Candidate mechanisms, to choose in #1825:
+
+1. **The line as its own region.** A full-height strip of a `barrier` class. Its tiles require the class on
+   their north and south sides, mark both flanks as strong hints, and carry the crossing as passable
+   segments. Its builder closes every non-portal edge. Other regions sit on either side and straddle
+   nothing. This needs no new contract. It needs placement to end a strip at the map edge and to guarantee
+   a crossing.
+2. **Line through region interiors.** Any region type declares it can seal a stretch of the line, and
+   macro hands each straddled region the stretch as a derived brief input. This adds a second builder
+   obligation beside the portal promise, which the honour-system answers of 2026-09-27 and 2026-09-28 resisted.
+3. **A seam rule.** Line seams resolve to a strong hint whatever the tiles state, `passable` across them is
+   refused, and one capable side must close each. This is the most macro work.
+
+Option 1 keeps the portal promise as the only contract. Open question for Corey: hunters use the transit
+network ([54.4](54.4-core-element-classes.md#transit)), so the line does not stop hunters unless transit
+sites are placed with it in mind.
+
 ## Cell classes are region types
 
 - **Declared once.** Every class is declared once in the library's
