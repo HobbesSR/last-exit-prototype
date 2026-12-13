@@ -204,6 +204,11 @@ that lies wholly on one side, so a placement that puts a run across the line's e
   passage, whatever the tiles state. A tile stating `passable` against it is refused. It is promoted to
   impassable on each owner that can close edges. Placement refuses a seam where neither owner can seal, a filled region counting as one that does.
   The crossing is never a seam between regions: it lies inside a `barrier` region.
+- **Order of resolution, and where the line crosses a shared perimeter.** Guarantees resolve first, then each
+  region's side is derived from where they fall, and only the remaining non-portal segments are promoted.
+  A promotion that would contradict a guarantee refuses the tile, so a guarantee never loses to the line.
+  Where the line crosses the shared perimeter of two regions rather than running along it, both regions are
+  cut and each is a straddler, and each shared segment lies wholly on one side.
 - **A region the line passes through (same class on both sides).** It is a *straddler*.
   - Without the flag, its explicitly `passable` segments may lie on one side only, else the tile is
     refused. Every non-portal segment on the other side is promoted to impassable, including an
