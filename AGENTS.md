@@ -71,6 +71,10 @@ follow [32](docs/32-delegation.md).
 - Pass `state: "open"` when listing PRs for review or routine status checks. For
   a known PR, query it by number. Include closed or merged PRs only when the
   task requires that history ([34.2](docs/34.2-reviewing.md)).
+- For issue-completion status, read the issue and check fresh `forgejo/main`
+  with `git log forgejo/main --fixed-strings --grep="#<issue-id>"`. Inspect
+  matching commits for exact issue references. The log search only finds
+  commits that mention the issue number ([34.2](docs/34.2-reviewing.md)).
 - Work only in your own worktree on a `<agent>/<feature>` branch from fresh
   `forgejo/main`. Only humans merge.
 - Review callers, dependencies and missing changes around the diff. Rerun author
