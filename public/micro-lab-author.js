@@ -1637,6 +1637,30 @@ export function createAuthorController(host) {
   $('author-ungroup-selected').addEventListener('click', ungroupSelected);
   syncToolUI();
 
+  function drawLootSite(ctx, site, selected, alpha, refused = false) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawWorldShape(ctx, lootFootprint(site), host.project);
+    ctx.fillStyle = (refused ? REFUSED_COLOR : lootColor(site.kind)) + '55';
+    ctx.strokeStyle = refused ? REFUSED_COLOR : selected ? '#fff3bb' : lootColor(site.kind);
+    ctx.lineWidth = selected ? 2.5 : 1.5;
+    ctx.fill();
+    ctx.stroke();
+    // The anchor is the site's own point, with its table, as distinct from the footprint it reserves.
+    const anchor = host.project(site);
+    ctx.beginPath();
+    ctx.moveTo(anchor.x - 5, anchor.y);
+    ctx.lineTo(anchor.x + 5, anchor.y);
+    ctx.moveTo(anchor.x, anchor.y - 5);
+    ctx.lineTo(anchor.x, anchor.y + 5);
+    ctx.stroke();
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = selected ? '#fff3bb' : lootColor(site.kind);
+    ctx.fillText(site.table, anchor.x + 7, anchor.y - 7);
+    ctx.restore();
+  }
+
   return {
     isActive: () => !!reference,
     exitRunEdit() { runEditor.exit(false); },
@@ -1951,6 +1975,10 @@ export function createAuthorController(host) {
       if (nextTool && letterModifier) { setTool(nextTool); return true; }
       return false;
     },
+    drawLoot(ctx) {
+      if (!reference) return;
+      for (const site of fill().loot ?? []) drawLootSite(ctx, site, false, 1);
+    },
     /** Draw the editor's overlay. Returns what the draw shows that the reference doesn't: the draft's points. */
     drawOverlay(ctx) {
       if (!reference) return { draftPoints: 0 };
@@ -1960,34 +1988,10 @@ export function createAuthorController(host) {
       const blocked = tool === 'placeable' || tool === 'loot' ? previewRefusal() : null;
       const movingLoot = new Set(dragAction?.items?.filter(({ entry }) => entry.kind === 'loot').map(({ entry }) => entry.id));
       for (const [i, site] of (fill().loot ?? []).entries()) {
-        drawLoot(site, selectedIds.includes(i + 1), movingLoot.has(i + 1) ? 0.85 : 1);
+        drawLootSite(ctx, site, selectedIds.includes(i + 1), movingLoot.has(i + 1) ? 0.85 : 1);
       }
       if (tool === 'loot' && hoverWorld) {
-        drawLoot(lootSite(hoverWorld, hoverAlt), false, 0.5, blocked);
-      }
-
-      function drawLoot(site, selected, alpha, refused = false) {
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        drawWorldShape(ctx, lootFootprint(site), host.project);
-        ctx.fillStyle = (refused ? REFUSED_COLOR : lootColor(site.kind)) + '55';
-        ctx.strokeStyle = refused ? REFUSED_COLOR : selected ? '#fff3bb' : lootColor(site.kind);
-        ctx.lineWidth = selected ? 2.5 : 1.5;
-        ctx.fill();
-        ctx.stroke();
-        // The anchor is the site's own point, with its table, as distinct from the footprint it reserves.
-        const anchor = host.project(site);
-        ctx.beginPath();
-        ctx.moveTo(anchor.x - 5, anchor.y);
-        ctx.lineTo(anchor.x + 5, anchor.y);
-        ctx.moveTo(anchor.x, anchor.y - 5);
-        ctx.lineTo(anchor.x, anchor.y + 5);
-        ctx.stroke();
-        ctx.font = '11px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillStyle = selected ? '#fff3bb' : lootColor(site.kind);
-        ctx.fillText(site.table, anchor.x + 7, anchor.y - 7);
-        ctx.restore();
+        drawLootSite(ctx, lootSite(hoverWorld, hoverAlt), false, 0.5, blocked);
       }
 
       // While dragged, runs follow the pointer as raw paths; the compiled stand-ins return on drop.
