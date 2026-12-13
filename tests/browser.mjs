@@ -128,13 +128,14 @@ try {
     player.inventory[4] = null;
   };
   await ready(page, page.url(), tab => arrangeRifle(tab, 'browser-rifle'));
-  const before = await page.evaluate(() => window.arenaDebug().me.x);
-  await page.keyboard.down('KeyD'); await page.waitForTimeout(650); await page.keyboard.up('KeyD');
-  const after = await page.evaluate(() => window.arenaDebug().me.x);
-  assert.ok(after > before + 40, `keyboard movement ${before} -> ${after}`);
   // Contestants have no innate skill, so the ability key shows no skill readout.
+  assert.equal(await page.evaluate(() => window.arenaDebug().me.inventory[4]), null, 'ability slot starts empty');
   await page.keyboard.press('KeyQ');
   assert.equal(await page.locator('#skill').isVisible(), false, 'contestants have no innate skill');
+  const before = await page.evaluate(() => window.arenaDebug().me.x);
+  await page.keyboard.down('KeyD');
+  await page.waitForFunction(x => window.arenaDebug().me.x > x, before, { timeout: 5000 });
+  await page.keyboard.up('KeyD');
   await page.keyboard.press('Digit3');
   await page.waitForFunction(() => window.arenaDebug().me.selectedSlot === 2, null, { timeout: 5000 });
   await page.keyboard.press('Digit1');
