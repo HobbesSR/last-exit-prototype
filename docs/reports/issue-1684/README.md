@@ -1,5 +1,7 @@
-﻿# Can two examples teach a checkpoint builder? (#1684)
+# Can two examples teach a checkpoint builder? (#1684)
 
+GPT-6.1 Terra proposed the placement rules and later suggested the neck
+correction. I applied the rules offline to build the three initial layouts.
 All three first passes forced the crossing through one gate. All three also
 put an opaque screen between the post centre and gate centre. A single
 sentence and the first neck layout got a one-cell correction from the
@@ -85,9 +87,10 @@ from the [fixture tests](../../../tests/micro-authored-reference.test.js).
 - `validatePortalReach` with thorough search passed open. With
   `findRegionRoute` at clearance radii 27 and 37, every portal pair
   connected and the east portal reached the post centre with doors open.
-- Add a 20×120 blocker centred on the gate. At both radii every east-to-west
-  and east-to-north route disappeared. West-to-north remained on both holed
-  layouts. This tests local control within the brief.
+- Add a 20×120 blocker centred on the gate. At both radii the blocker cut
+  the east-to-west route in all six layouts. Only the reference hole and
+  [hole.json](hole.json) have a north portal. In both, the blocker also cut
+  the east-to-north route while leaving west connected to north.
 - Intersect the post-centre to gate-centre segment with compiled obstacle
   shapes using `segmentShapeDistance`. The reference neck crosses only a
   window. The reference hole hits the building wall, so this stricter
