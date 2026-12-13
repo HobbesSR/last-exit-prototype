@@ -196,6 +196,25 @@ export function obstacleAppearance(choice: AuthoredAppearanceChoice | undefined)
 }
 
 /**
+ * One solid interval of a straight run, in cells along its directed leg. Editor paths
+ * straddle the grid line. Builders can keep the full thickness on its low or high
+ * coordinate side, e.g. inside an owned room. Ends may extend through a corner joint.
+ */
+export function runStretch({ start, sx, sy }: Pick<Leg, 'start' | 'sx' | 'sy'>,
+  from: number, to: number, thickness: number, cellSize: number,
+  alignment: 'centre' | 'low' | 'high' = 'centre') {
+  const offset = alignment === 'centre' ? thickness / 2 : 0;
+  const x = sx ? start.x + sx * (sx > 0 ? from : to) : start.x - offset;
+  const y = sy ? start.y + sy * (sy > 0 ? from : to) : start.y - offset;
+  const w = sx ? to - from : thickness, h = sy ? to - from : thickness;
+  // Subtract in world units to keep far-edge positions exact for fractional cell sizes.
+  const shift = alignment === 'low' ? thickness * cellSize : 0;
+  const shape = rect(x * cellSize - (sx ? 0 : shift), y * cellSize - (sy ? 0 : shift),
+    w * cellSize, h * cellSize);
+  return { shape, maxX: (x + w) * cellSize - (sx ? 0 : shift), maxY: (y + h) * cellSize - (sy ? 0 : shift) };
+}
+
+/**
  * Compile one run to a region element: one collider per colinear solid stretch, and an outline
  * record in world units carrying the gaps and named pieces for drawing.
  */
@@ -221,14 +240,10 @@ export function compileRun(run: AuthoredRun, cellSize: number): RegionElement {
       while (j < length && solid(start + j)) j++;
       const from = i - (i === 0 && joinBefore ? half : 0);
       const to = j + (j === length && joinAfter ? half : 0);
-      const u0 = Math.min(from, to), u1 = Math.max(from, to);
-      // Along the leg from `a`; across, centred on the grid line.
-      const x0 = sx ? a.x + sx * (sx > 0 ? u0 : u1) : a.x - half;
-      const y0 = sy ? a.y + sy * (sy > 0 ? u0 : u1) : a.y - half;
-      const w = sx ? u1 - u0 : run.thickness, h = sy ? u1 - u0 : run.thickness;
-      parts.push({ part: 'obstacle', shape: rect(x0 * cellSize, y0 * cellSize, w * cellSize, h * cellSize), kind: run.kind, ...(appearance ? { appearance } : {}) });
-      maxX = Math.max(maxX, (x0 + w) * cellSize);
-      maxY = Math.max(maxY, (y0 + h) * cellSize);
+      const stretch = runStretch({ start: a, sx, sy }, from, to, run.thickness, cellSize);
+      parts.push({ part: 'obstacle', shape: stretch.shape, kind: run.kind, ...(appearance ? { appearance } : {}) });
+      maxX = Math.max(maxX, stretch.maxX);
+      maxY = Math.max(maxY, stretch.maxY);
       i = j;
     }
   }

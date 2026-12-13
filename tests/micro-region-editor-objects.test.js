@@ -97,7 +97,7 @@ test('rotation turns outline paths with their colliders and keeps along-path dis
 test('placeable catalog assigns family, tags, and size tier for every pickable placeable', () => {
   const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
   // Line-defined and strategy-internal placeables are hidden until #1753 retires them (20.8, #1800).
-  const hidden = ['checkpoint-barrier', 'park-hedge-block', 'park-hedge-pocket', 'plant-pipe-run', 'ruin-room-span', 'wall-run'];
+  const hidden = ['checkpoint-barrier', 'park-hedge-block', 'park-hedge-pocket', 'plant-pipe-run', 'wall-run'];
   assert.deepEqual(Object.keys(PLACEABLES).filter(id => PLACEABLES[id].picker === false).sort(), hidden);
   assert.deepEqual(catalog.map(entry => entry.id), pickableIds(PLACEABLES));
   assert.deepEqual(pickableIds(PLACEABLES), Object.keys(PLACEABLES).filter(id => !hidden.includes(id)).sort());

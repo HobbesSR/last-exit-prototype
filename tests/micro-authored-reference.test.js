@@ -470,7 +470,6 @@ test('rotatePlaceableParams rotates built obstacle geometry 90 degrees clockwise
   expectRotatedGeometry(PLACEABLES['container-row'], { length: 4, alongX: true });
   expectRotatedGeometry(PLACEABLES['wall-run'], { length: 4, turned: false, side: 'start', thickness: 0.25, inset: 0.1, kind: 'building' });
   expectRotatedGeometry(PLACEABLES['market-stall'], { length: 4, alongX: true, flipped: false, roofed: true });
-  expectRotatedGeometry(PLACEABLES['ruin-room-span'], { side: 'north' });
   expectRotatedGeometry(PLACEABLES['checkpoint-barrier'], { w: 0.5, h: 3 });
   expectRotatedGeometry(PLACEABLES['plant-machine'], { w: 2, h: 3, chamfered: true });
   expectRotatedGeometry(PLACEABLES['park-hedge-block'], { w: 5, h: 1 });

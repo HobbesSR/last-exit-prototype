@@ -1,7 +1,7 @@
 import { compareCells } from '../../kernel/cell.ts';
 import { polygon, rect } from '../../../shared/shape.ts';
 import { FALLEN_SLAB } from '../placeables/fallen-slab.ts';
-import { RUIN_ROOM_SPAN } from '../placeables/ruin-room-span.ts';
+import { runStretch } from '../authored-run.ts';
 import { expectPlaced } from '../placeables/placeable.ts';
 import { unfilledRegion, fraction, liveCord, portalApproaches } from './scatter.ts';
 import { draw, rng } from '../random.ts';
@@ -202,12 +202,10 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
         const label = `ruins-${side}-${cx}-${cy}`;
         if (draw(brief.seed, cx, cy, CHANNEL.span + s) >= decay) {
           const wallApp = selectRuinWallAppearance(rng(brief.seed, `${brief.id}:ruin-wall:${cx}:${cy}:${side}`).next());
-          const span = expectPlaced(RUIN_ROOM_SPAN.build({ side, appearance: wallApp }, size));
-          const local = (span.elements[0]!.template.parts[0] as { shape: Shape }).shape;
-          if (local.kind !== 'rect') throw new Error('A ruin room span must be a rectangle.');
-          // Keep the old arithmetic order in the absolute-shape record, including fractional cell sizes.
-          const shape = rect(side === 'east' ? (cx + 1) * size - local.w : cx * size,
-            side === 'south' ? (cy + 1) * size - local.h : cy * size, local.w, local.h);
+          // Each cell can decay or be refused by the cord independently, even at a corner.
+          const start = { x: side === 'east' ? cx + 1 : cx, y: side === 'south' ? cy + 1 : cy };
+          const inward = side === 'east' || side === 'south' ? 'low' : 'high';
+          const { shape } = runStretch({ start, sx: across ? 1 : 0, sy: across ? 0 : 1 }, 0, 1, WALL, size, inward);
           lay(`${label}-wall`, shape, wallApp);
         } else if (draw(brief.seed, cx, cy, CHANNEL.debris + s) < .5)
           lay(`${label}-debris`, slab(cx, cy, size, draw(brief.seed, cx, cy, CHANNEL.angle + s), draw(brief.seed, cx, cy, CHANNEL.size + s)), FALLEN_SLAB_APPEARANCE);
