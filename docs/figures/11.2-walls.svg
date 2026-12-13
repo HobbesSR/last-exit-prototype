@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="712" viewBox="0 0 900 712">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="838" viewBox="0 0 900 838">
   <title>Last Exit · Walls and runs · Depot receiving office</title>
-  <desc>Three bays from left to right contain a window, an open door and a shut door. Compare the same frontage in gray and violet. Below, compare crossing trim, vanishing glass and a rail crossing a gap with their corrections.</desc>
+  <desc>Three bays from left to right contain a window, an open door and a shut door. Compare the same frontage in gray, in violet and at distant zoom. Below, compare crossing trim, vanishing glass and a rail crossing a gap with their corrections.</desc>
   <defs>
     <filter id="gray" color-interpolation-filters="sRGB">
       <feColorMatrix type="saturate" values="0"/>
@@ -19,34 +19,45 @@
       <use xlink:href="#jambs"/>
     </g>
     <g id="closed">
-      <rect x="-48" y="-6" width="96" height="12" fill="#c38a55" stroke="#573635"/>
-      <path fill="#86543e" d="M-38-4h5v8h-5zM-26-2h46v4h-46z"/>
-      <path fill="#f5d397" d="M27-2h14v4H27z"/>
+      <rect x="-48" y="-6" width="96" height="12" fill="#f1d39b" stroke="#573635"/>
+      <path fill="#86543e" d="M-38-4h5v8h-5z"/>
+      <path fill="#573635" d="M23-3h17v6H23z"/>
       <use xlink:href="#jambs"/>
     </g>
     <g id="floor">
       <rect x="-380" y="-88" width="760" height="176" fill="#49535a"/>
-      <rect x="-360" y="-88" width="720" height="88" fill="#9a9389"/>
+      <path fill="#9a9389" d="M-360-88H320V-44H360V0H-360Z"/>
       <path fill="none" stroke="#837e79" stroke-width="1.2" d="M-360-40H360M-145-88V0M145-88V0M-290-88V0M290-88V0"/>
       <path fill="#b79c65" opacity=".58" d="M-336 15h250v3h-250zM86 15h250v3H86z"/>
       <path stroke="#38414a" stroke-width="1.5" fill="none" d="M-180 73l21-13 12 2 20-18m-32 16 1-11 6-6"/>
     </g>
     <!-- One path per continuous masonry silhouette. The left and right returns turn without a seam. -->
-    <g id="masonry" fill="#af7966" stroke="#492f35" stroke-linejoin="round">
+    <g id="masonry" stroke="#492f35" stroke-linejoin="round">
       <path d="M-366-86H-354V-6H-288V6H-366Z"/>
       <rect x="-192" y="-6" width="144" height="12"/>
       <rect x="48" y="-6" width="144" height="12"/>
-      <path d="M288-6H354V-86H366V6H288Z"/>
+      <path d="M288-6H354V-38H314V-86H326V-50H366V6H288Z"/>
     </g>
-    <g id="frontage">
-      <use xlink:href="#floor"/>
-      <use xlink:href="#masonry"/>
-      <path stroke="#d29c7d" stroke-width="2" fill="none" d="M-360-74V0H-299M-179 0H-62M62 0H179M299 0H360V-74"/>
+    <g id="bays">
       <use xlink:href="#pane" x="-240"/>
       <use xlink:href="#open"/>
       <use xlink:href="#closed" x="240"/>
       <circle cy="46" r="30" fill="#c1c1c1" stroke="#33383a"/>
     </g>
+    <g id="frontage">
+      <use xlink:href="#floor"/>
+      <use xlink:href="#masonry"/>
+      <use xlink:href="#bays"/>
+    </g>
+    <g id="brick" fill="#af7966">
+      <use xlink:href="#frontage"/>
+    </g>
+    <g id="outside">
+      <use xlink:href="#brick"/>
+      <path stroke="#d29c7d" stroke-width="2" fill="none" d="M-360-74V0H-299M-179 0H-62M62 0H179M299 0H360V-44H320V-74"/>
+    </g>
+    <!-- At 0.2×, keep the wall path and merge its face into the contour. -->
+    <use id="distant" xlink:href="#frontage" fill="#492f35" stroke-width="5"/>
     <g id="post" fill="#a58c70" stroke="#403737">
       <rect x="-6" y="-8" width="12" height="16" rx="1"/>
       <path fill="#d7b98c" stroke="none" d="M-3-4h6v4h-6z"/>
@@ -62,53 +73,64 @@
       <path fill="#c69a49" d="M-60 10h35v4h-35zM25 10h35v4H25z"/>
     </g>
   </defs>
-  <rect width="900" height="712" fill="#18232e"/>
+  <rect width="900" height="838" fill="#18232e"/>
   <g font-family="Arial, sans-serif" fill="#f3eee2">
     <g font-weight="bold" font-size="16" letter-spacing="1.4">
       <text x="24" y="34">LAST EXIT   /   02    WALLS AND RUNS</text>
       <text x="876" y="34" text-anchor="end" fill="#abd1cd">DEPOT   /   RECEIVING OFFICE</text>
     </g>
-    <use xlink:href="#frontage" transform="translate(450 157) scale(1.12)" stroke-width="2.679"/>
+    <use xlink:href="#outside" transform="translate(450 157) scale(1.12)" stroke-width="2.679"/>
     <g font-size="16" text-anchor="middle">
-      <text x="181" y="282">Window   ·   sight only</text>
-      <text x="450" y="282">Open   ·   sight and passage</text>
-      <text x="719" y="282">Shut   ·   both blocked</text>
+      <text x="181" y="282">Window   ·   sight, shots, throws pass</text>
+      <text x="450" y="282">Open   ·   all pass</text>
+      <text x="719" y="282">Shut   ·   all blocked</text>
     </g>
     <g font-size="15" fill="#abd1cd">
       <text x="24" y="316">1.12×    /    3 px pen</text>
       <text x="876" y="316" text-anchor="end">12 wall    ·    96 opening    ·    60 body    (world units)</text>
     </g>
-    <use xlink:href="#frontage" transform="translate(214 402) scale(.5)" stroke-width="4" filter="url(#gray)"/>
-    <use xlink:href="#frontage" transform="translate(686 402) scale(.5)" stroke-width="4"/>
+    <use xlink:href="#brick" transform="translate(214 402) scale(.5)" stroke-width="4" filter="url(#gray)"/>
+    <use xlink:href="#brick" transform="translate(686 402) scale(.5)" stroke-width="4"/>
     <rect x="496" y="358" width="380" height="88" fill="#772ee0" opacity=".32"/>
     <g font-size="15">
       <text x="24" y="471">0.5×   /   2 px pen   ·   value check</text>
       <text x="496" y="471">0.5×   /   2 px pen   ·   violet wash</text>
     </g>
-    <g font-size="17" font-weight="bold">
-      <text x="24" y="520">01   Threshold</text>
-      <text x="314" y="520">02   Glass</text>
-      <text x="604" y="520">03   Fence opening</text>
-    </g>
-    <path fill="#69747c" d="M24 538h272v84H24zM314 538h272v84H314zM604 538h272v84H604z"/>
-    <g stroke-width="3">
-      <use xlink:href="#threshold" x="92" y="580"/>
-      <path fill="#c69a49" d="M67 590h50v4H67z"/>
-      <use xlink:href="#threshold" x="228" y="580"/>
-      <use xlink:href="#pane" x="382" y="580" opacity=".19"/>
-      <use xlink:href="#pane" x="518" y="580"/>
-      <use xlink:href="#rail" x="672" y="580"/>
-      <path stroke="#403737" stroke-width="4" d="M651 580h42"/>
-      <use xlink:href="#rail" x="808" y="580"/>
-    </g>
-    <g text-anchor="middle" font-size="14" font-weight="bold">
-      <g fill="#efab94">
-        <text x="92" y="650">Trim bridges</text><text x="382" y="650">Faint pane</text><text x="672" y="650">Rail crosses</text>
-      </g>
-      <g fill="#abd1cd">
-        <text x="228" y="650">Trim ends</text><text x="518" y="650">Solid sill</text><text x="808" y="650">Capped ends</text>
+    <g id="distance-proof">
+      <use xlink:href="#distant" transform="translate(100 548) scale(.2)"/>
+      <use xlink:href="#distant" transform="translate(648 548) scale(.6)"/>
+      <g font-size="15">
+        <text x="197" y="544">0.2×   /   1 px pen</text>
+        <text x="197" y="566" fill="#abd1cd">Solid wall ink</text>
+        <text x="648" y="618" text-anchor="middle">3× detail   /   same distant drawing</text>
       </g>
     </g>
-    <text x="24" y="688" font-size="14" fill="#bdc8cf">Detail studies   /   Compare the line crossing each span. Only the glass should close it.</text>
+    <g id="opening-details" transform="translate(0 126)">
+      <g font-size="17" font-weight="bold">
+        <text x="24" y="520">01   Threshold</text>
+        <text x="314" y="520">02   Glass</text>
+        <text x="604" y="520">03   Fence opening</text>
+      </g>
+      <path fill="#69747c" d="M24 538h272v84H24zM314 538h272v84H314zM604 538h272v84H604z"/>
+      <g stroke-width="3">
+        <use xlink:href="#threshold" x="92" y="580"/>
+        <path fill="#c69a49" d="M67 590h50v4H67z"/>
+        <use xlink:href="#threshold" x="228" y="580"/>
+        <use xlink:href="#pane" x="382" y="580" opacity=".19"/>
+        <use xlink:href="#pane" x="518" y="580"/>
+        <use xlink:href="#rail" x="672" y="580"/>
+        <path stroke="#403737" stroke-width="4" d="M651 580h42"/>
+        <use xlink:href="#rail" x="808" y="580"/>
+      </g>
+      <g text-anchor="middle" font-size="14" font-weight="bold">
+        <g fill="#efab94">
+          <text x="92" y="650">Trim bridges</text><text x="382" y="650">Faint pane</text><text x="672" y="650">Rail crosses</text>
+        </g>
+        <g fill="#abd1cd">
+          <text x="228" y="650">Trim ends</text><text x="518" y="650">Solid sill</text><text x="808" y="650">Capped ends</text>
+        </g>
+      </g>
+      <text x="24" y="688" font-size="14" fill="#bdc8cf">Detail studies   /   Compare the line crossing each span. Only the glass should close it.</text>
+    </g>
   </g>
 </svg>
