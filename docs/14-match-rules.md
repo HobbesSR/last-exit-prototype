@@ -160,9 +160,11 @@ Provisional authored tuning, independent of item art/quality:
 | Ordinary ground loot | Circle radius 6 | 0.2 | 5 / 5 per second | Initial outward drop speed 60; zero friction/restitution |
 | Inert crate | Rotating box half extents 24 by 12 | 2 | 2 / 2 per second | Friction 0.4; zero restitution |
 
-`GameMap.physicsProps` explicitly authors at most 64 unique `crate` placements;
-there is no procedural placement or art inference. Circumscribed placement must
-clear world geometry and other crates. Actors push crates; ordinary contact has
+`GameMap.physicsProps` lists unique `crate` and `explosive-barrel` placements. Region builders
+place the barrels (since `types-72`, [20.8](20.8-placeables.md)) and bound their count by region
+area, so the map sets no fixed count: a hand-authored cap of 64 refused every room above 12 × 6
+once barrels were adopted, at 73 to 85 barrels a map. There is no art inference. Circumscribed
+placement must clear world geometry and other props. Actors push crates; ordinary contact has
 no damage, destruction, chain reaction, or sight occlusion. Their navigation
 integration is P8. Loot collides only with static world geometry, never actors,
 solid props or other loot, and never blocks placement or gate closing. Sleep

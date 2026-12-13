@@ -87,6 +87,8 @@ try {
       for (const part of element.template.parts)
         if (part.part === "obstacle") expectedParts[obstaclePart[part.kind]]++;
         else if (part.part === "gate") expectedParts.doors++;
+        // Props (explosive barrels, placed since types-72) are drawn as cover (map/tools/drawing.ts).
+        else if (part.part === "prop") expectedParts.cover++;
     }
   assert.deepEqual(first.parts, expectedParts);
   assert.ok(Object.entries(expectedParts).filter(([kind]) => kind !== "pipes").every(([, n]) => n > 0),
