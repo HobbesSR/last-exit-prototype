@@ -65,6 +65,12 @@ Deferred within map generation, by Corey's answers in [17](17-open-questions.md)
   novel rather than stronger, weighted only by distance from the map's horizontal centre
   line. Leave room for it, but it waits until the "bread and butter" loot set has been
   authored ([17.8](17.8-loot-rework.md), #1431).
+- **Exit stages 6.2 and 6.3:** the circular exit room with a sliding arc door, and the powering
+  station at its back ([17.8](17.8-loot-rework.md#answers-corey-2026-11-28) LR11). Stage 6.1's three
+  single-slot exits are the shipped form (#1538). Corey, 2026-12-03: "6.2 could probably actually
+  wait a bit" ([#1431](/corey/astra_test/issues/1431#issuecomment-22513)). Until the powering station,
+  escape and the spent charge happen together, so exit stealing (LR11, [18](18-bot-intelligence.md)
+  B-05) cannot occur. #1431 closed on 2026-12-13 with both stages deferred here.
 - **Ground layers:** a deferred engine capability. Builders will replace what the ground is,
   separately from laying passable decals, in a stack of layers that avoids drawing gross ground
   changes over actual ground where that saves rendering cost. No bespoke placeholder tag exists;
