@@ -229,6 +229,32 @@ try {
   assert.equal((await page.evaluate(() => window.microLabDebug())).collision.openGates, 1, 'unrelated edit preserves open walk doors');
   await page.keyboard.press('Control+KeyZ');
   assert.equal((await page.evaluate(() => window.microLabDebug())).collision.openGates, 1, 'undo preserves open walk doors');
+  // Adding a footprint cell beyond the west edge shifts the collision origin; open doors and walker position must follow.
+  const beforeOriginShift = await page.evaluate(() => window.microLabDebug());
+  const minCellX = Math.min(...beforeOriginShift.authored.reference.brief.cells.map(c => c.x));
+  const westCell = beforeOriginShift.authored.reference.brief.cells.find(c => c.x === minCellX);
+  const westCellSize = beforeOriginShift.authored.reference.brief.cellSize;
+  await page.locator('[data-author-mode=brief]').click();
+  await page.locator('[data-author-tool=footprint]').click();
+  await page.locator('#preview').click({
+    position: {
+      x: (beforeOriginShift.view.offset.x + (minCellX - 0.5) * westCellSize * beforeOriginShift.view.scale) * box.width / beforeOriginShift.view.width,
+      y: (beforeOriginShift.view.offset.y + (westCell.y + 0.5) * westCellSize * beforeOriginShift.view.scale) * box.height / beforeOriginShift.view.height,
+    },
+  });
+  const afterOriginShift = await page.evaluate(() => window.microLabDebug());
+  assert.notEqual(afterOriginShift.view.origin.x, beforeOriginShift.view.origin.x, 'west footprint edit shifts collision origin');
+  assert.equal(afterOriginShift.collision.openGates, 1, 'origin-shifting footprint edit preserves open walk doors');
+  assert.ok(
+    Math.hypot(
+      (afterOriginShift.avatar.x - afterOriginShift.view.origin.x) - (beforeOriginShift.avatar.x - beforeOriginShift.view.origin.x),
+      (afterOriginShift.avatar.y - afterOriginShift.view.origin.y) - (beforeOriginShift.avatar.y - beforeOriginShift.view.origin.y),
+    ) < 1e-6,
+    'origin-shifting footprint edit preserves walker position relative to the region',
+  );
+  await page.keyboard.press('Control+KeyZ');
+  await page.locator('[data-author-mode=fill]').click();
+  await page.locator('#author-items button').first().click();
   await page.locator('#preview').focus();
   await page.keyboard.press('Escape');
   const afterFirstEsc = await page.evaluate(() => window.microLabDebug());

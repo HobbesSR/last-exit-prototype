@@ -84,12 +84,19 @@ function buildRegionState(built, found) {
   };
 }
 function applyBuiltState(state) {
+  const previousOrigin = editorWalk ? origin : null;
   const previousGates = editorWalk ? collision?.gates : null;
   ({ result, traces, promise, promiseFailures, portalRoutes, origin, collision } = state);
   if (editorWalk) {
+    if (avatar && previousOrigin) {
+      avatar.x += origin.x - previousOrigin.x;
+      avatar.y += origin.y - previousOrigin.y;
+    }
     editGates = collision.gates;
     collision.gates = editGates.map(gate => {
-      const prior = previousGates?.find(each => Math.hypot(each.x - gate.x, each.y - gate.y) < 1 && Math.abs(each.w - gate.w) < 1 && Math.abs(each.h - gate.h) < 1);
+      const prior = previousOrigin && previousGates?.find(each =>
+        Math.hypot((each.x - previousOrigin.x) - (gate.x - origin.x), (each.y - previousOrigin.y) - (gate.y - origin.y)) < 1
+        && Math.abs(each.w - gate.w) < 1 && Math.abs(each.h - gate.h) < 1);
       return prior ? { ...gate, open: prior.open } : { ...gate };
     });
   }
