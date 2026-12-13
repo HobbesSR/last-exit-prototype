@@ -9,6 +9,7 @@ import { PLACEABLES, buildPlaceable } from '../map/micro/placeables/index.ts';
 import { REGION_TYPES } from '../map/micro/region-types.ts';
 import { elementShapes } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
+import { rect } from '../shared/shape.ts';
 import { elementPartOutlines } from '../map/tools/drawing.ts';
 import { placeableCatalog } from '../public/region-editor-objects.js';
 import { physicsBodyFields } from '../shared/simulation/projection-contract.ts';
@@ -253,47 +254,66 @@ test('B-14: contestant bot shoots an intact barrel to blast a visible gladiator,
   }
 });
 
-test('opt-in explosiveBarrels parameter places barrels in depot, plant, checkpoint, and compound without changing default output', () => {
+test('opt-in explosiveBarrels parameter places barrels in depot, plant, checkpoint, and compound within documented caps and reach', () => {
   const cellSize = 40;
-  const w = 22, h = 22;
-  const cells = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cells.push({ x, y });
-  const portals = [
-    { id: 'p-west', axis: 'v', x: 0, y: 9, length: 4, neighbor: 'w' },
-    { id: 'p-east', axis: 'v', x: w, y: 9, length: 4, neighbor: 'e' },
-  ];
-  const makeBrief = (type, parameters) => ({
+  const makeGrid = (w, h) => {
+    const cells = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cells.push({ x, y });
+    const mid = Math.floor(h / 2) - 2;
+    const portals = [
+      { id: 'p-west', axis: 'v', x: 0, y: mid, length: 4, neighbor: 'w' },
+      { id: 'p-east', axis: 'v', x: w, y: mid, length: 4, neighbor: 'e' },
+    ];
+    return { cells, portals };
+  };
+  const small = makeGrid(22, 22);
+  const large = makeGrid(34, 34); // 1,156 cells: exercises upper-bound caps
+  const makeBrief = (grid, type, parameters) => ({
     id: `test-${type}`,
     type,
     seed: 1847,
     cellSize,
-    cells,
-    zones: [{ tier: 2, bonus: 0, cells }],
-    portals,
+    cells: grid.cells,
+    zones: [{ tier: 2, bonus: 0, cells: grid.cells }],
+    portals: grid.portals,
     ...(parameters ? { parameters } : {}),
   });
   const barrelParts = region => region.elements.flatMap(el =>
     el.template.parts.filter(p => p.part === 'prop' && p.profile === 'explosive-barrel'),
   );
+  const barrelFootprints = region => region.elements
+    .filter(el => el.template.parts.some(p => p.part === 'prop' && p.profile === 'explosive-barrel'))
+    .map(el => rect(el.x, el.y, el.template.w, el.template.h));
 
-  for (const type of ['depot', 'plant', 'checkpoint', 'compound']) {
+  const caps = { depot: 4, plant: 4, checkpoint: 2, compound: 2 };
+  for (const [type, maxCap] of Object.entries(caps)) {
     const build = REGION_TYPES[type];
-    const base = build(makeBrief(type));
-    const explicitOff = build(makeBrief(type, { explosiveBarrels: false }));
+    const base = build(makeBrief(small, type));
+    const explicitOff = build(makeBrief(small, type, { explosiveBarrels: false }));
     assert.equal(barrelParts(base).length, 0, `${type}: default emits no explosive barrels`);
     assert.deepEqual(explicitOff.elements, base.elements, `${type}: explosiveBarrels: false matches default`);
 
-    const on = build(makeBrief(type, { explosiveBarrels: true }));
+    const briefOn = makeBrief(small, type, { explosiveBarrels: true });
+    const on = build(briefOn);
     const props = barrelParts(on);
-    assert.ok(props.length >= 1, `${type}: explosiveBarrels: true places at least one barrel (got ${props.length})`);
+    assert.ok(props.length >= 1 && props.length <= maxCap, `${type}: places 1..${maxCap} barrels (got ${props.length})`);
 
-    // Portal reach remains valid with barrels placed.
-    const briefOn = makeBrief(type, { explosiveBarrels: true });
-    const reach = validatePortalReach({
-      ...briefOn,
-      blockers: on.elements.flatMap(el => elementShapes(el, true)),
-    });
-    assert.equal(reach.valid, true, `${type}: portal reach holds with explosive barrels`);
+    // Static portal reach AND reach treating initial barrel footprints as blockers both hold.
+    const staticBlockers = on.elements.flatMap(el => elementShapes(el, true));
+    assert.equal(validatePortalReach({ ...briefOn, blockers: staticBlockers }).valid, true, `${type}: static portal reach holds`);
+    assert.equal(
+      validatePortalReach({ ...briefOn, blockers: [...staticBlockers, ...barrelFootprints(on)] }).valid,
+      true,
+      `${type}: portal reach holds with initial barrel footprints included`,
+    );
+
+    // Large brief (1,156 cells) respects the documented upper cap.
+    const largeOn = build(makeBrief(large, type, { explosiveBarrels: true }));
+    const largeProps = barrelParts(largeOn);
+    assert.ok(
+      largeProps.length >= 1 && largeProps.length <= maxCap,
+      `${type}: large brief stays within cap 1..${maxCap} (got ${largeProps.length})`,
+    );
 
     // Barrels stamp cleanly into map.physicsProps.
     const ctx = createGenerationContext(1847);

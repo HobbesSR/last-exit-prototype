@@ -19,6 +19,11 @@ export function wantsExplosiveBarrels(brief: RegionBrief): boolean {
   throw new TypeError(`Region ${brief.id}: ${EXPLOSIVE_BARRELS_PARAMETER} must be true or false.`);
 }
 
+/** Area-scaled barrel quota bounded to `[min, max]`, independent of `LOOT_DENSITY`. */
+export function areaBarrelCount(cells: number, perBarrel: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(cells / perBarrel)));
+}
+
 type Channels = { infill: number; infillLength: number; infillOffset: number };
 
 /**

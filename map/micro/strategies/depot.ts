@@ -16,7 +16,7 @@ import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
+import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
 import { hunterBlockFits, floodHunterYard } from '../yard.ts';
 
@@ -222,7 +222,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
       canvas: barrels.canvas,
       channel: CHANNEL.barrel,
       label: 'depot-explosive-barrel',
-      maxCount: areaLootCount(brief.cells.length, 250, 1, 4),
+      maxCount: areaBarrelCount(brief.cells.length, 250, 1, 4),
       drawAt: cell => alongX ? cell : { x: cell.y, y: cell.x },
       site: cell => {
         const { u, v } = alongX ? { u: cell.x, v: cell.y } : { u: cell.y, v: cell.x };

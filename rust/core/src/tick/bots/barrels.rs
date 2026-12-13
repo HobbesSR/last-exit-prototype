@@ -185,19 +185,9 @@ pub(super) fn target_barrel(
         if self_dist >= range || self_dist <= self_clearance || !ctx.visible_point(pos, bpos) {
             continue;
         }
-        if ally_in_line(ctx, id, enemy, pos, bpos) {
-            continue;
-        }
-        let ally_in_blast = ctx.settings.roster.iter().any(|&(other, ..)| {
-            other != id
-                && other != enemy
-                && other.kind == ActorKind::Contestant
-                && ctx.view.state.actors[&other].presence == Presence::Active
-                && ctx
-                    .point(other)
-                    .is_some_and(|p| distance(p, bpos) <= rules.blast_radius + ctx.radius(other))
-        });
-        if ally_in_blast {
+        if ally_in_line(ctx, id, enemy, pos, bpos)
+            || contestant_in_blast(ctx, id, enemy, bpos, rules.blast_radius)
+        {
             continue;
         }
         if best.is_none_or(|(best_dist, _)| enemy_dist < best_dist) {
@@ -463,5 +453,90 @@ mod tests {
             "intact barrel should not cause the bot to flee away from its exit, got {:?}",
             inputs[0].movement
         );
+    }
+
+    #[test]
+    fn wounded_contestant_with_medkit_flees_ignited_barrel_instead_of_channelling() {
+        let mut rules = barrel_rules();
+        rules.items.kit_channel = true;
+        let (inputs, _) = plan(
+            &rules,
+            &[(contestant(0), false, true)],
+            false,
+            700,
+            |scenario| {
+                let mut actor = armed_contestant();
+                actor.vitals.health.current = 40.0;
+                actor.inventory.slots[1] = Some(CarriedItem {
+                    id: ItemId(11),
+                    lineage: ItemId(11),
+                    equipment: Equipment {
+                        kind: EquipmentKind::Stack {
+                            kind: Utility::Medkit,
+                            count: 1,
+                        },
+                        quality: 1,
+                    },
+                });
+                place(scenario, contestant(0), [300.0, 200.0], actor);
+                scenario.state.exits.push(Extraction {
+                    position: [600.0, 200.0],
+                    slots: 1,
+                });
+                add_barrel(scenario, 1, [350.0, 200.0], Some(10));
+            },
+            |_| {},
+        );
+        assert!(
+            inputs[0].movement[0] < -0.5,
+            "wounded contestant with ready medkit should flee (-x) from lit barrel, got {:?}",
+            inputs[0].movement
+        );
+        assert_eq!(
+            inputs[0].utility_slot, None,
+            "bot should not start a channelled medkit beside a lit barrel"
+        );
+    }
+
+    #[test]
+    fn fleeing_ignited_barrel_suppresses_untargeted_interact_beside_charger_or_exit() {
+        let rules = barrel_rules();
+        let (inputs, _) = plan(
+            &rules,
+            &[(contestant(0), false, true)],
+            false,
+            700,
+            |scenario| {
+                let mut actor = armed_contestant();
+                actor.inventory.slots[1] = Some(CarriedItem {
+                    id: ItemId(12),
+                    lineage: ItemId(12),
+                    equipment: Equipment {
+                        kind: EquipmentKind::Cell {
+                            charge: 1,
+                            capacity: 3,
+                        },
+                        quality: 1,
+                    },
+                });
+                place(scenario, contestant(0), [300.0, 200.0], actor);
+                scenario.state.exits.push(Extraction {
+                    position: [280.0, 200.0],
+                    slots: 1,
+                });
+                add_barrel(scenario, 1, [350.0, 200.0], Some(10));
+            },
+            |_| {},
+        );
+        assert!(
+            inputs[0].movement[0] < -0.5,
+            "contestant should flee (-x) from lit barrel beside exit, got {:?}",
+            inputs[0].movement
+        );
+        assert!(
+            !inputs[0].interact,
+            "fleeing a lit barrel should not send untargeted interact beside an exit"
+        );
+        assert_eq!(inputs[0].target, None);
     }
 }

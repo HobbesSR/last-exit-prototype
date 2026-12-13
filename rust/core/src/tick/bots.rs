@@ -635,7 +635,8 @@ fn intent(
         })
         .flatten();
     let threatened = threat.is_some();
-    if contestant && actor.channel.is_some() && barrels::flee(ctx, id, pos, [0.0, 0.0]).is_none() {
+    let barrel_danger = barrels::flee(ctx, id, pos, [0.0, 0.0]).is_some();
+    if contestant && actor.channel.is_some() && !barrel_danger {
         // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
         // it without E, and pressing again could pick another target. Firing and aiming do not interrupt it, so with a
         // threat in sight the bot finishes the channel and fires at the threat (B-04, Corey 2026-12-03).
@@ -762,7 +763,8 @@ fn intent(
         }
     }
 
-    let mut equipment = objectives::EquipmentIntent::new(ctx, id, inventory, threatened);
+    let mut equipment =
+        objectives::EquipmentIntent::new(ctx, id, inventory, threatened || barrel_danger);
     let mut exploring = false;
     let mut loot = None;
     let mut nomination = None;
@@ -1096,7 +1098,10 @@ fn intent(
     }
     input.transit = transit;
     let length = hypot(dx, dy).max(9.0);
-    input.movement = if equipment.kit_start {
+    if fleeing_barrel && equipment.kit_start {
+        input.utility_slot = None;
+    }
+    input.movement = if equipment.kit_start && !fleeing_barrel {
         [0.0, 0.0]
     } else {
         [dx / length, dy / length]
@@ -1171,10 +1176,10 @@ fn intent(
         .filter(|(_, g)| !g.open && distance(pos, g.position) < 85.0)
         .min_by(|a, b| distance(pos, a.1.position).total_cmp(&distance(pos, b.1.position)))
         .map(|(&gate, _)| gate);
-    // With a threat in sight, an untargeted E could start a channel: the core prefers one over a gate, and checks reach
-    // from where the bot ends the tick, which may be in reach though it starts outside. So E then names what it is
-    // for, a nominated item or case or a closed gate, or is not pressed (B-04).
-    input.interact = if threatened {
+    // With a threat in sight or while escaping a lit barrel, an untargeted E could start a channel: the core prefers
+    // one over a gate, and checks reach from where the bot ends the tick, which may be in reach though it starts
+    // outside. So E then names what it is for, a nominated item or case or a closed gate, or is not pressed (B-04, B-14).
+    input.interact = if threatened || fleeing_barrel {
         if input.target.is_none() {
             input.target = closed_gate.map(Target::Gate);
         }
@@ -1227,6 +1232,26 @@ fn ally_in_line(ctx: &Context<'_>, id: ActorId, enemy: ActorId, pos: Point, at: 
         let (nx, ny) = (at[0] - pos[0], at[1] - pos[1]);
         let t = ((other[0] - pos[0]) * nx + (other[1] - pos[1]) * ny) / (nx * nx + ny * ny);
         t > 0.0 && t < 1.0 && hypot(other[0] - pos[0] - t * nx, other[1] - pos[1] - t * ny) < 28.0
+    })
+}
+
+/// Whether another active contestant (excluding `id` and `enemy`) stands inside a blast of `radius`
+/// centred at `origin` (shared by B-10 throwables and B-14 explosive barrels).
+fn contestant_in_blast(
+    ctx: &Context<'_>,
+    id: ActorId,
+    enemy: ActorId,
+    origin: Point,
+    radius: f64,
+) -> bool {
+    ctx.settings.roster.iter().any(|&(other, ..)| {
+        other != id
+            && other != enemy
+            && other.kind == ActorKind::Contestant
+            && ctx.view.state.actors[&other].presence == Presence::Active
+            && ctx
+                .point(other)
+                .is_some_and(|p| distance(p, origin) <= radius + ctx.radius(other))
     })
 }
 

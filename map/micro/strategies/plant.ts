@@ -20,7 +20,7 @@ import type { Shape } from '../../../shared/shape.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
+import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
 const MIN_SIDE = 10;
@@ -270,7 +270,7 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
       canvas: barrelStage.canvas,
       channel: CHANNEL.barrel,
       label: 'plant-explosive-barrel',
-      maxCount: areaLootCount(brief.cells.length, 250, 1, 4),
+      maxCount: areaBarrelCount(brief.cells.length, 250, 1, 4),
       site: cell => {
         const box = { x: cell.x, y: cell.y, w: 1, h: 1 };
         const shape = rect(box.x * size, box.y * size, size, size);

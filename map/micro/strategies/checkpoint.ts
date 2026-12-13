@@ -10,7 +10,7 @@ import { capsule, createAccessMask, createFillMask, createRegionMask, elementSha
 import { hunterClearance, portalStands, validatePortalReach } from '../portals.ts';
 import { boxesAgainstHints } from '../hints.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import { infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
+import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
 import { createBuilderCanvas } from '../canvas.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { rect } from '../../../shared/shape.ts';
@@ -395,7 +395,7 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     canvas,
     channel: CHANNEL.barrel,
     label: 'checkpoint-explosive-barrel',
-    maxCount: areaLootCount(brief.cells.length, 300, 1, 2),
+    maxCount: areaBarrelCount(brief.cells.length, 300, 1, 2),
     site: cell => {
       const box = { x: cell.x, y: cell.y, w: 1, h: 1 };
       const shape = footprint(box);
