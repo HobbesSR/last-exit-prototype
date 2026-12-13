@@ -20,7 +20,7 @@ import type { Shape } from '../../../shared/shape.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { infillCrates as placeInfillCrates } from './infill.ts';
+import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
 const MIN_SIDE = 10;
@@ -71,7 +71,7 @@ export const PLANT_SHED_APPEARANCE: BuildingAppearance = Object.freeze<BuildingA
 /** Per-cell draw channels, so no choice shifts another. */
 const CHANNEL = { phaseX: 1, phaseY: 2, machine: 3, width: 4, height: 5, jitterX: 6, jitterY: 7, chamfer: 8,
   loot: 9, shed: 10, shedOrder: 11, shedSize: 12, design: 13,
-  infill: 20, infillLength: 21, infillOffset: 22 };
+  infill: 20, infillLength: 21, infillOffset: 22, barrel: 23 };
 /** A pipe run's draws, keyed by the slot it leaves, one set for each direction. */
 const RUN_CHANNEL = { across: { joined: 14, row: 15, gap: 16 }, down: { joined: 17, row: 18, gap: 19 } };
 
@@ -262,11 +262,35 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   });
   const keptCrates = crateStage.flush(), infillCrates = keptCrates ? keptCrates.filter(Boolean).length : sitedCrates;
 
+  let explosiveBarrels = 0;
+  if (wantsExplosiveBarrels(brief)) {
+    const barrelStage = phase();
+    const sitedBarrels = placeExplosiveBarrels({
+      brief,
+      canvas: barrelStage.canvas,
+      channel: CHANNEL.barrel,
+      label: 'plant-explosive-barrel',
+      maxCount: areaBarrelCount(brief.cells.length, 250, 1, 4),
+      site: cell => {
+        const box = { x: cell.x, y: cell.y, w: 1, h: 1 };
+        const shape = rect(box.x * size, box.y * size, size, size);
+        return barrelStage.canvas.fits(shape) && (routed || boundary.fits(box))
+          && barrelStage.canvas.spaced(shape, size)
+          && accessMask.contains(rect((cell.x - AISLE) * size, (cell.y - AISLE) * size,
+            (1 + 2 * AISLE) * size, (1 + 2 * AISLE) * size));
+      },
+      ...routed ? {} : { commitError },
+    });
+    const keptBarrels = barrelStage.flush();
+    explosiveBarrels = keptBarrels ? keptBarrels.filter(Boolean).length : sitedBarrels;
+  }
+
   const elements = [...canvas.elements];
   const loot = placeExplicitLoot(brief, elements, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 400, 1, 3) },
     { id: 'supply', table: 'general', labels: ['battery', 'consumable'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 2, 6) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ]);
-  return builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates });
+  return builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates,
+    ...(explosiveBarrels ? { explosiveBarrels } : {}) });
 }

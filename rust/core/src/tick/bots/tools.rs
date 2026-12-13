@@ -237,15 +237,7 @@ fn grenade(
     if reach - advance <= radius + ctx.radius(id) {
         return false;
     }
-    !ctx.settings.roster.iter().any(|&(other, ..)| {
-        other != id
-            && other != enemy
-            && other.kind == ActorKind::Contestant
-            && ctx.view.state.actors[&other].presence == Presence::Active
-            && ctx
-                .point(other)
-                .is_some_and(|p| distance(p, landing) <= radius + ctx.radius(other))
-    })
+    !contestant_in_blast(ctx, id, enemy, landing, radius)
 }
 
 #[cfg(test)]
