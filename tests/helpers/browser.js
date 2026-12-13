@@ -59,6 +59,15 @@ export function collectBrowserErrors(page, errors, { consoleErrors = false } = {
   });
 }
 
+/**
+ * Take the tool a just-opened case dropped: shipped content takes tools only with E or Hand (14.1, #1741),
+ * so wait for the HUD to offer TAKE, then press E.
+ */
+export async function takeTool(page, timeout = 8000) {
+  await page.waitForFunction(() => document.getElementById('interact-label').textContent === 'TAKE', null, { timeout });
+  await page.keyboard.press('e');
+}
+
 /** Assert that the shared dev nav and its active group/sub-tab fit inside their nav bounds and viewport. */
 export async function assertDevNavFits(page, expectedGroup, expectedSub = null) {
   const nav = await page.evaluate((sub) => {

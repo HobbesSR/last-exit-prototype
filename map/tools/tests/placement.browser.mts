@@ -38,20 +38,21 @@ try {
   assert.equal(synthetic.drawn, 6);
   assert.deepEqual(synthetic.colours, [true, true, true, true, true, true], 'derived seam colours are rendered');
   assert.equal(synthetic.sameRegion, false);
-  await page.locator('#seed').fill('sweep-66');
+  // A seed whose bundled-library placement needs several attempts (sweep-66 placed first time from types-72, #1656).
+  await page.locator('#seed').fill('sweep-64');
   await page.locator('#librarySource').selectOption('bundled');
   await page.locator('#solveTab').click();
-  assert.equal(await page.locator('#solveSeed').inputValue(), 'sweep-66');
+  assert.equal(await page.locator('#solveSeed').inputValue(), 'sweep-64');
   assert.equal(await page.locator('#solveRecord').innerText(), 'Record placement');
   await page.locator('#solveRecord').click();
   await page.waitForFunction(() => (document.querySelector('#solveCancel') as HTMLButtonElement).disabled, null, { timeout: 60000 });
   const snapshot = () => page.evaluate(() => (window as any).mapLab.snapshot().placement);
   const initial = await snapshot();
-  const trace = tracePlacement('sweep-66');
+  const trace = tracePlacement('sweep-64');
   assert.equal(initial.seed, trace.seed, await page.locator('#solveStatus').innerText());
   assert.equal(initial.events, trace.events.length);
   assert.ok(initial.events > 0 && !trace.truncated);
-  assert.match(await page.locator('#solveRecipe').innerText(), /sweep-66.*bundled/);
+  assert.match(await page.locator('#solveRecipe').innerText(), /sweep-64.*bundled/);
   const attempts = [...new Set(trace.events.map(event => event.attempt))];
   assert.ok(attempts.length > 1, 'fixture exercises attempt selection');
   assert.equal(initial.attempt, 0, 'recording opens on the first attempt');
@@ -66,14 +67,14 @@ try {
   const placedEvents = trace.events.filter(event => event.attempt === placedEnd.attempt);
   assert.match(await page.locator('#solveAttemptStatus').innerText(), /set.piece.*fail/i);
   assert.match(await page.locator('#solveAttemptStatus').innerText(), /no fill/i);
-  assert.match(await page.locator('#solveAttemptStatus').innerText(), /sweep-66/);
+  assert.match(await page.locator('#solveAttemptStatus').innerText(), /sweep-64/);
   await page.locator('#solveSpeed').selectOption('120');
   await page.locator('#solveStep').evaluate((input: HTMLInputElement, n: number) => { input.value = String(n); input.dispatchEvent(new Event('input', { bubbles: true })); }, Math.max(0, firstAttempt.length - 2));
   await page.locator('#solvePlay').click();
   await page.waitForFunction(() => (window as any).mapLab.snapshot().placement.attempt === 1, null, { timeout: 5000 });
   await page.locator('#solvePlay').click();
   assert.equal((await snapshot()).attempt, 1, 'play continues into the next attempt');
-  assert.match(await page.locator('#solveAttemptStatus').innerText(), /sweep-66/);
+  assert.match(await page.locator('#solveAttemptStatus').innerText(), /sweep-64/);
   await page.locator('#solveAttempt').selectOption('0');
   await page.locator('#solveStep').evaluate((input: HTMLInputElement, n: number) => { input.value = String(n); input.dispatchEvent(new Event('input', { bubbles: true })); }, firstAttempt.length - 1);
   await page.locator('#solveNext').click();
@@ -93,7 +94,7 @@ try {
   assert.equal(result.index, placedEvents.length - 1);
   assert.deepEqual(result.event, placedEnd);
   assert.equal(result.collapsed, trace.layout.slots.length);
-  assert.match(await page.locator('#solveAttemptStatus').innerText(), /sweep-66/);
+  assert.match(await page.locator('#solveAttemptStatus').innerText(), /sweep-64/);
   const resultStart = placedEvents.find(event => event.type === 'attempt-start');
   assert.ok(resultStart && resultStart.type === 'attempt-start');
   const layoutByCoord = new Map(trace.layout.slots.map(slot => [`${slot.col},${slot.row}`, slot]));
@@ -148,10 +149,10 @@ try {
   await page.locator('#solveAttempt').selectOption('0');
   assert.equal((await snapshot()).attempt, 0, 'failed attempt remains selectable');
   assert.equal(await page.locator('#solveMapSummary').innerText(), metadata);
-  assert.match(await page.locator('#solveRecipe').innerText(), /sweep-66/);
+  assert.match(await page.locator('#solveRecipe').innerText(), /sweep-64/);
   assert.match(await page.locator('#solveAttemptStatus').innerText(), /set.piece.*fail/i);
-  assert.match(await page.locator('#solveAttemptStatus').innerText(), /sweep-66/);
-  assert.match(await page.locator('#solveAttempt').locator('option').first().innerText(), /sweep-66/);
+  assert.match(await page.locator('#solveAttemptStatus').innerText(), /sweep-64/);
+  assert.match(await page.locator('#solveAttempt').locator('option').first().innerText(), /sweep-64/);
   for (const attempt of attempts) {
     await page.locator('#solveAttempt').selectOption(String(attempt));
     const events = trace.events.filter(event => event.attempt === attempt);
