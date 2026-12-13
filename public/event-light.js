@@ -3,34 +3,16 @@
 // drawn in a dynamic layer beneath actors and items. Never rebuilds static tiles, never reads
 // simulation state beyond the projection, and never consumes RNG or allocates IDs.
 
-import { L, T } from './palette.js';
+import { drawGlow, effectRemaining, sampleTrack } from './effect-drawer.js';
+import { EVENT_LIGHT_TINTS, SHOT_LIGHT as SHOT, FLAME_LIGHT as FLAME, GLOW } from './effect-recipes.js';
+
+export { EVENT_LIGHT_TINTS };
 
 /**
  * Bounds for the dynamic light layer. `max` caps the glows drawn per frame; `peak` is the strongest
  * additive alpha of a glow's core; `radius` caps how far one event can light.
  */
 export const EVENT_LIGHT = Object.freeze({ max: 12, peak: 0.18, radius: 240, minRadius: 72 });
-
-/** Effect kinds that light their surroundings, by theatrical swatch. Pickups (`loot`, `upgrade`) don't. */
-export const EVENT_LIGHT_TINTS = Object.freeze({
-  shock: T.crimsonRose,
-  slash: T.crimsonRose,
-  rail: T.electricTurquoise,
-  scan: T.electricTurquoise,
-  charge: T.cobaltBlue,
-  grapple: T.ultraviolet,
-  'stun-pulse': T.ultraviolet,
-  dash: T.electricTurquoise,
-  explosion: T.hotOrange,
-  flash: L.dirtyCream,
-  concussion: T.electricTurquoise,
-});
-
-/** Effects live 12 ticks (`effect()` in shared/simulation/loot.ts); glows fade over the same span. */
-const EFFECT_LIFE = 12;
-const SHOT = Object.freeze({ tint: T.hotOrange, radius: 44, strength: 0.4 });
-// The jet the renderer draws is 240 long with a 0.64 rad half-angle; the glow covers about that footprint.
-const FLAME = Object.freeze({ tint: T.hotOrange, radius: 130, reach: 120, strength: 0.65 });
 
 const order = (a, b) => b.strength - a.strength || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
 
@@ -55,8 +37,8 @@ export function resolveEventLights(frame, { lighting = true, lit = () => true, i
   for (const e of frame.effects || []) {
     const tint = EVENT_LIGHT_TINTS[e.kind];
     if (tint === undefined) continue;
-    const radius = Math.min(EVENT_LIGHT.radius, Math.max(EVENT_LIGHT.minRadius, (e.radius || 0) * 1.5));
-    add(`fx:${e.id}`, e.x, e.y, radius, tint, Math.min(1, Math.max(0, e.life - alpha) / EFFECT_LIFE));
+    const radius = Math.min(EVENT_LIGHT.radius, Math.max(EVENT_LIGHT.minRadius, (e.radius || 0) * GLOW.radiusScale));
+    add(`fx:${e.id}`, e.x, e.y, radius, tint, sampleTrack(GLOW.alpha, effectRemaining(e.life, alpha)));
   }
   for (const b of frame.projectiles || []) {
     if (b.tool === 'throwing-star') continue;
@@ -73,29 +55,13 @@ export function resolveEventLights(frame, { lighting = true, lit = () => true, i
   return lights.length > max ? lights.slice(0, max) : lights;
 }
 
-/**
- * A glow is `STEPS` stacked flat discs, so added light falls off about linearly from the centre and
- * no single edge is strong enough to read as a zone or hazard boundary. No outline is drawn.
- */
-const STEPS = 4;
-
-/** A unit 24-gon: a soft glow needs no finer outline than this. */
-const SIDES = 24;
-const UNIT = Array.from({ length: SIDES }, (_, i) => [Math.cos(i * 2 * Math.PI / SIDES), Math.sin(i * 2 * Math.PI / SIDES)]);
-const scratch = UNIT.map(() => ({ x: 0, y: 0 }));
-
 /** Draw glows additively (the layer's blend mode is ADD). */
 export function drawEventLights(g, lights) {
   g.clear();
-  for (const light of lights) {
-    g.fillStyle(light.tint, light.strength / STEPS);
-    for (let i = 0; i < STEPS; i++) {
-      const r = light.radius * (STEPS - i) / STEPS;
-      for (let k = 0; k < SIDES; k++) { scratch[k].x = light.x + UNIT[k][0] * r; scratch[k].y = light.y + UNIT[k][1] * r; }
-      g.fillPoints(scratch, true);
-    }
-  }
+  for (const light of lights) drawGlow(g, light);
 }
+
+const STEPS = GLOW.steps;
 
 /** The light `drawEventLights` adds at a point, as an [r, g, b] lift, summed over glows. */
 export function eventLightAt(lights, x, y) {

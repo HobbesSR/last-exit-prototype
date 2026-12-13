@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
+const { drawEffects, drawShots, drawTethers, drawHookFlights } = await import('../public/frame-drawing.js');
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
@@ -35,6 +36,30 @@ function depotLot() {
   stampBuiltMap(context, { cellSize: doc.brief.cellSize, regions: [result], pairs: [] }, { x: 0, y: 0 });
   return { map: context.map, outline: context.map.appearance.outlines.find(o => o.id === 'lot-fence') };
 }
+
+test('Effect redraws a sought frame from its lifetime and omits hidden sources and anchors', () => {
+  const { g, calls } = recorder();
+  const view = { alpha: 0.5, fogged: true, lit: x => x > 0, nearView: () => true };
+  const burst = { kind: 'explosion', x: 5, y: 6, radius: 48, life: 8 };
+  const render = life => {
+    calls.length = 0;
+    drawEffects(g, [{ ...burst, life }], view);
+    return calls.slice();
+  };
+  const first = render(8);
+  assert.deepEqual(first.at(-1), ['strokeCircle', [5, 6, 33]]);
+  assert.deepEqual(first.at(-2), ['lineStyle', [2, 0xffe08a, 0.625]]);
+  assert.notDeepEqual(render(2), first);
+  assert.deepEqual(render(8), first);
+  calls.length = 0;
+  const hidden = { ...burst, x: -5, kind: 'prop' };
+  const bodies = new Map([[1, burst], [2, hidden]]);
+  drawEffects(g, [{ ...burst, x: -5 }], view);
+  drawShots(g, [hidden], view);
+  drawTethers(g, [{ a: 1, b: 2 }], bodies, view);
+  drawHookFlights(g, [{ a: 1, ...hidden }], bodies, view);
+  assert.deepEqual(calls, []);
+});
 
 test('a polygon skin reads its fill role and its edge profile as bands and lines by depth', () => {
   const skin = readPolygonSkin(asset('polygon-plain'));

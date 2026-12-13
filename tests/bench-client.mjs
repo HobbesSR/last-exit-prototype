@@ -63,6 +63,25 @@ try {
     const { info, game } = await builtMatch();
     workload = arrangeCrowd(game, info.me.id, { location: args.get('location'), ai: args.get('actors') !== 'idle' });
   }
+  if (args.get('location') === 'effects' && !spectator) {
+    const { info, game } = await builtMatch();
+    const player = game.players.find(p => p.id === info.me.id);
+    const match = server.rooms.get(info.room).match;
+    const project = match.project.bind(match);
+    const kinds = ['explosion', 'dash', 'flash', 'concussion', 'stun-pulse', 'scan'];
+    workload = { location: 'effects', count: 36, kinds };
+    // Decorate only the benchmark player's outgoing view. The core's admission
+    // list would filter synthetic effects added before projection.
+    match.project = (frame, id) => {
+      const view = project(frame, id);
+      if (id !== info.me.id) return view;
+      const effects = Array.from({ length: workload.count }, (_, i) => ({
+        id: 1000000 + i, kind: kinds[i % kinds.length], life: 12 - (frame.tick + i) % 12,
+        x: player.x + (i % 6 - 2.5) * 24, y: player.y + (Math.floor(i / 6) - 2.5) * 24, radius: 42,
+      }));
+      return { ...view, effects };
+    };
+  }
   if (args.get('location') === 'dense' && !spectator) {
     const { info, game } = await builtMatch();
     const player = game.players.find(p => p.id === info.me.id);
@@ -98,6 +117,9 @@ try {
   const elapsedSeconds = (performance.now() - measuredAt) / 1000, cpu = process.cpuUsage(cpuStarted);
   const cpuMs = (cpu.user + cpu.system) / 1000, contention = lock.contention();
   const find = name => series.find(s => s.name === name);
+  if (workload?.location === 'effects' && !(find('work.eventLights')?.mean > 0)) {
+    throw new Error('Effects benchmark did not render any event lights');
+  }
   const delta = find('render.delta'), gap = find('net.stateGap'), bytes = find('net.stateBytes');
   const crowd = workload && await page.evaluate(() => {
     const d = window.arenaDebug();
@@ -122,7 +144,7 @@ try {
     console.log('\nrender.frame is inclusive: camera, vision, cover, world and actors are counted inside it.');
     console.log('Headless Chrome may fall back to software GL, so treat GPU-bound draw cost as a ceiling.');
     if (physics) console.log('Physics workload:', JSON.stringify({ content: contentId, ...physics }));
-    if (workload) console.log('Crowd workload:', JSON.stringify({ ...workload, ...crowd }));
+    if (workload) console.log(workload.location === 'effects' ? 'Effects workload:' : 'Crowd workload:', JSON.stringify({ ...workload, ...crowd }));
     if (tiles) console.log('Tile builds:', JSON.stringify(tiles));
     if (serverProfile) console.log('Server profile:\n' + format(serverProfile.series));
   }
