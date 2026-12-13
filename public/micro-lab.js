@@ -406,7 +406,7 @@ $('edit-region')?.addEventListener('click', () => {
 });
 $('generate')?.addEventListener('click', generate);
 $('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
-$('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); } });
+$('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
 for (const id of ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins']) $(id)?.addEventListener('change', draw);
 for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id)?.addEventListener('change', generate);
 

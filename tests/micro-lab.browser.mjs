@@ -223,6 +223,9 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'preview', 'entering walk mode focuses the canvas');
   const walkBtnXAfter = await page.locator('#walk-mode').evaluate(el => el.getBoundingClientRect().x);
   assert.equal(Math.round(walkBtnXAfter), Math.round(walkBtnXBefore), '#walk-mode stays in a fixed position when walk controls open');
+  await page.locator('#role').selectOption('gladiator');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'preview', 'changing Walk as focuses the canvas');
+  await page.locator('#role').selectOption('contestant');
   await page.keyboard.press('KeyM');
   assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'false', 'M exits walk mode');
 
