@@ -216,6 +216,16 @@ try {
   assert.equal((await page.evaluate(() => window.microLabDebug())).avatar, null);
   await page.locator('#walk-interface-toggle').uncheck();
 
+  // M toggles walk mode, focuses the canvas immediately, and keeps #walk-mode in a fixed position.
+  const walkBtnXBefore = await page.locator('#walk-mode').evaluate(el => el.getBoundingClientRect().x);
+  await page.keyboard.press('KeyM');
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'true', 'M enters walk mode');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'preview', 'entering walk mode focuses the canvas');
+  const walkBtnXAfter = await page.locator('#walk-mode').evaluate(el => el.getBoundingClientRect().x);
+  assert.equal(Math.round(walkBtnXAfter), Math.round(walkBtnXBefore), '#walk-mode stays in a fixed position when walk controls open');
+  await page.keyboard.press('KeyM');
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'false', 'M exits walk mode');
+
   await page.goto(`${base}/dev/micro`);
   await page.waitForFunction(() => window.microLabDebug?.().result, null, { timeout: 15000 });
 

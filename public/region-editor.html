@@ -70,6 +70,7 @@
               <button type="button" data-author-tool="passable" title="Draw or select internal passable edges (T)">Passable</button>
               <button type="button" data-author-tool="hint" title="Draw or select hints (I)">Hint</button>
             </div>
+            <span class="toolbar-divider"></span>
             <div class="tool-group" data-edit-only>
               <button type="button" class="tool-button" data-author-tool="hand" aria-label="Pan canvas" title="Pan canvas (H)">✥</button>
             </div>
@@ -78,18 +79,14 @@
               <button id="author-undo" type="button" aria-label="Undo" title="Undo">↶</button>
               <button id="author-redo" type="button" aria-label="Redo" title="Redo">↷</button>
             </div>
-            <span class="toolbar-spacer"></span>
+            <span class="toolbar-divider"></span>
             <label class="snap-control" data-edit-only>Snap<select id="author-poly-snap" aria-label="Canvas snap"><option value="cell">Cell</option><option value="half">Half-cell</option><option value="quarter">Quarter-cell</option><option value="free">Free (Alt)</option></select></label>
-            <button id="walk-mode" type="button" aria-pressed="false" aria-controls="editor-walk-controls" disabled>Walk mode</button>
+            <span class="toolbar-spacer"></span>
             <div class="walk-controls" id="editor-walk-controls" hidden>
               <label>Walk as<select id="role" aria-label="Walk as"><option value="contestant">Contestant</option><option value="gladiator">Hunter</option></select></label>
               <button id="reset" type="button">Reset walker</button>
             </div>
-            <div class="view-controls" aria-label="Zoom controls">
-              <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
-              <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
-              <button id="fit-view" type="button">Fit</button><output id="zoom-level">100%</output>
-            </div>
+            <button id="walk-mode" type="button" aria-pressed="false" aria-controls="editor-walk-controls" title="Walk mode (M)" disabled>Walk mode</button>
           </div>
           <div class="editor-canvas-stage">
             <div class="canvas-wrap">
@@ -105,6 +102,11 @@
                   <button id="portal-warning-details" type="button" aria-label="Show all in Region checks" title="Show all in Region checks">Show all</button>
                 </div>
                 <div id="author-context-menu" role="menu" aria-label="Canvas actions" hidden>
+                </div>
+                <div class="view-controls" aria-label="Zoom controls">
+                  <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+                  <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+                  <button id="fit-view" type="button">Fit</button><output id="zoom-level">100%</output>
                 </div>
               </div>
             </div>

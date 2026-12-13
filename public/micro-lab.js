@@ -287,6 +287,10 @@ addEventListener('keydown', event => {
   if (editing && (event.ctrlKey || event.metaKey) && event.code === 'KeyS' && author?.isActive()) {
     event.preventDefault(); saveDocument(); return;
   }
+  if (editing && author?.isActive() && !event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat
+    && !event.target.closest?.('input:not([type="checkbox"]), select, textarea, [contenteditable]') && event.code === 'KeyM') {
+    setEditorWalk(!editorWalk); event.preventDefault(); return;
+  }
   if (editorWalk && editPaused() && event.code === 'Escape') {
     if (event.defaultPrevented) return;
     setEditorWalk(false); event.preventDefault(); return;
@@ -343,6 +347,7 @@ const author = editing ? createAuthorController({
 
 function syncEditorWalkUi() {
   const paused = editPaused();
+  document.body.classList.toggle('is-walking', editorWalk);
   $('walk-mode').setAttribute('aria-pressed', String(editorWalk));
   $('editor-walk-controls').hidden = $('walk-note').hidden = !editorWalk;
   $('author-hint').hidden = editorWalk && paused;
@@ -399,7 +404,7 @@ $('edit-region')?.addEventListener('click', () => {
   sendToEditor(importedReference ? { document: importedReference } : { result, bodyProfile: specOf(result).bodyProfile ?? 'live' });
 });
 $('generate')?.addEventListener('click', generate);
-$('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); } });
+$('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
 $('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); } });
 for (const id of ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins']) $(id)?.addEventListener('change', draw);
 for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id)?.addEventListener('change', generate);
