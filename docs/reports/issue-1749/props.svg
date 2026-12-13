@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="680" viewBox="0 0 900 680">
+  <title>Last Exit · Loose props · Depot transit box</title>
+  <desc>At outdoor zoom a contestant approaches a doorway beside a box and bandage. Compare three sizes under one pen, then follow one box through three zooms. Three pairs show edge, volume and contact corrections.</desc>
+  <defs>
+    <!-- Instances set stroke-width in local units to compensate for their scale. -->
+    <rect id="footprint" x="-16" y="-12" width="32" height="24" rx="1.5"/>
+    <g id="body">
+      <use xlink:href="#footprint" fill="#4f8c92" stroke="#1f383e"/>
+    </g>
+    <g id="enamel">
+      <path fill="#71a3a8" d="M-10-8 H8 L12-4 V3 L7 8 H-6 Q-13 8-13 2 V-5Z"/>
+      <path fill="#d1ded0" d="M-10-6l2-2h5l-1 1h-4l-2 2zM11-2l1 1v3l-2 2 1-3z"/>
+      <path fill="#4f8c92" d="M7 4l2-2 2 1-1 2H7zM5 5h1v1H5z"/>
+    </g>
+    <g id="hardware" fill="#1f383e">
+      <path d="M-11-11h5v3h-5zM6-11h5v3H6zM-4 8h8v4h-8z"/>
+      <path fill="#b0a497" d="M-2.5 9h5v1.5h-5z"/>
+    </g>
+    <path id="stock-paint" fill="#cfc5af" d="M-10-5H1L-1-3H1v2h-11z"/>
+    <g id="box">
+      <use xlink:href="#body"/>
+      <use xlink:href="#enamel"/>
+      <use xlink:href="#stock-paint"/>
+      <use xlink:href="#hardware"/>
+    </g>
+    <!-- Board-only approximation. Contact lies beneath the body. -->
+    <rect id="contact" x="-18.25" y="-14.25" width="36.5" height="28.5" rx="3" fill="#14242d" opacity=".28"/>
+    <g id="seated">
+      <use xlink:href="#contact"/>
+      <use xlink:href="#box"/>
+    </g>
+    <g id="contestant" stroke="#592f33" stroke-width="2.679">
+      <circle r="30" fill="#c9775f"/>
+      <path fill="#e79773" stroke="none" d="M-24-4Q-20-25 1-24Q24-22 23 1Q14 13 2 10T-24-4"/>
+      <path fill="#854646" stroke="none" d="M-24-12l6-6 10 32-5 8zM24-12l-6-6-10 32 5 8z"/>
+      <circle r="16" fill="#774946" stroke-width="1.4"/>
+      <path fill="#ad6e54" stroke="none" d="M-12-4Q-6-18 7-11Q14-6 11 3L-9 5Z"/>
+    </g>
+    <g id="bandage">
+      <circle r="12" fill="#295458" stroke="#b4eee4" stroke-width="2.679"/>
+      <g transform="rotate(-45)">
+        <rect x="-9" y="-3.5" width="18" height="7" rx="3.5" fill="#f1ece4"/>
+        <rect x="-3" y="-3" width="6" height="6" fill="#cc976b"/>
+      </g>
+    </g>
+    <g id="wall" stroke="#393338" stroke-width="2.679">
+      <rect width="150" height="12" fill="#a18478"/>
+      <path d="M0 4h150" stroke="#c6aaa0" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="900" height="680" fill="#18232e"/>
+  <g font-family="Arial, sans-serif" fill="#f3eee2">
+    <g font-size="16" letter-spacing="1.5" font-weight="bold">
+      <text x="24" y="34">LAST EXIT   /   01    LOOSE PROPS</text>
+      <text x="876" y="34" text-anchor="end" fill="#abd1cd">DEPOT   /   TRANSIT BOX</text>
+    </g>
+    <g id="study">
+      <rect x="24" y="54" width="378" height="198" fill="#7c8088"/>
+      <path stroke="#646d76" stroke-width="2" d="M24 201H402M335 201V54"/>
+      <!-- Fourfold inspection of the 32 px example, including the pen. -->
+      <use xlink:href="#seated" transform="translate(213 151) scale(4)" stroke-width="3"/>
+    </g>
+    <g id="doorway" transform="translate(650 121) scale(1.12)">
+      <rect x="-200" y="-60" width="400" height="176.8" fill="#49535a"/>
+      <rect x="-200" y="-60" width="400" height="66" fill="#9a9389"/>
+      <path stroke="#858079" stroke-width="1" d="M-200-23H200M-76-60V0M24-60V0M124-60V0"/>
+      <use xlink:href="#wall" x="-198"/>
+      <use xlink:href="#wall" x="48"/>
+      <path stroke="#363f47" fill="none" stroke-width="1.6" d="M-174 80l22-9 6-9 16-3m-16 3-2-12"/>
+      <use xlink:href="#seated" x="-74" y="36" stroke-width="2.679"/>
+      <use xlink:href="#contestant" y="63"/>
+      <use xlink:href="#bandage" x="79" y="40"/>
+      <path d="M-48-30v-9M-48-34H48M48-30v-9" stroke="#333943" fill="none"/>
+      <text y="-40" text-anchor="middle" fill="#222c34" font-size="13" font-weight="bold">96</text>
+    </g>
+    <g font-size="15">
+      <text x="24" y="275">Inspection   /   4× enlargement</text>
+      <text x="426" y="275">Outside   /   1.12×     ·     32 box    60 body    24 pickup    (units)</text>
+    </g>
+    <g font-size="17" font-weight="bold">
+      <text x="24" y="316">Same view   /   3 px pen</text>
+      <text x="466" y="316">Same box   /   camera pulls back</text>
+    </g>
+    <path fill="#7c8088" d="M24 330h410v90H24zM466 330h410v90H466z"/>
+    <g id="fixed-pen">
+      <use xlink:href="#box" transform="translate(105 375) scale(2)" stroke-width="1.5"/>
+      <use xlink:href="#box" x="242" y="375" stroke-width="3"/>
+      <use xlink:href="#body" transform="translate(369 375) scale(.5)" stroke-width="6"/>
+    </g>
+    <g id="zoom">
+      <use xlink:href="#box" transform="translate(538 375) scale(1.288)" stroke-width="2.329"/>
+      <use xlink:href="#box" transform="translate(679 375) scale(1.12)" stroke-width="2.679"/>
+      <use xlink:href="#body" transform="translate(810 375) scale(.5)" stroke-width="4"/>
+    </g>
+    <g text-anchor="middle" font-size="15">
+      <text x="105" y="443">64 px</text><text x="242" y="443">32 px</text><text x="369" y="443">16 px</text>
+      <text x="538" y="443">Inside · 3 px</text><text x="679" y="443">Outside · 3 px</text><text x="810" y="443">0.5× · 2 px</text>
+    </g>
+    <g font-size="17" font-weight="bold">
+      <text x="24" y="484">01   Edge weight</text>
+      <text x="314" y="484">02   Lid volume</text>
+      <text x="604" y="484">03   Ground contact</text>
+    </g>
+    <path fill="#7c8088" d="M24 500h272v100H24zM314 500h272v100H314zM604 500h272v100H604z"/>
+    <g id="edge-pair">
+      <use xlink:href="#box" x="92" y="550" stroke-width=".65"/>
+      <use xlink:href="#box" x="228" y="550" stroke-width="3"/>
+    </g>
+    <g id="volume-pair" stroke-width="3">
+      <g transform="translate(382 550) scale(2)">
+        <use xlink:href="#body"/>
+        <rect x="-13" y="-9" width="26" height="18" stroke="#9ac4bf" fill="#32535c"/>
+        <rect x="-10" y="-6" width="20" height="12" fill="#4f8c92"/>
+        <use xlink:href="#stock-paint"/>
+        <use xlink:href="#hardware"/>
+      </g>
+      <use xlink:href="#box" transform="translate(518 550) scale(2)"/>
+    </g>
+    <g id="contact-pair" stroke-width="3">
+      <g transform="translate(672 550) scale(2)">
+        <rect x="-21" y="-17" width="42" height="34" rx="6" fill="#15242d" opacity=".25"/>
+        <rect x="-19" y="-15" width="38" height="30" rx="4" fill="#15242d" opacity=".3"/>
+        <use xlink:href="#box"/>
+      </g>
+      <use xlink:href="#seated" transform="translate(808 550) scale(2)"/>
+    </g>
+    <g text-anchor="middle" font-size="14" font-weight="bold">
+      <g fill="#efab94">
+        <text x="92" y="625">Hairline</text><text x="382" y="625">Recess</text><text x="672" y="625">Wide halo</text>
+      </g>
+      <g fill="#abd1cd">
+        <text x="228" y="625">Firm edge</text><text x="518" y="625">Raised lid</text><text x="808" y="625">Tight contact</text>
+      </g>
+    </g>
+    <g font-size="14" fill="#bdc8cf">
+      <text x="24" y="659">Native size   /   32 px</text>
+      <text x="314" y="659">2× detail   /   compare face values</text>
+      <text x="604" y="659">2× detail   /   compare the footprint</text>
+    </g>
+  </g>
+</svg>
