@@ -1,4 +1,4 @@
-import { createAuthorController } from './micro-lab-author.js';
+import { createAuthorController, drawLootSite } from './micro-lab-author.js';
 import { drawStandIns } from '/map/tools/standins.ts';
 import { PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
 import { bindNewRegionDialog } from './region-editor-new.js';
@@ -19,7 +19,7 @@ import { modalOpen } from '/interface/modal.js';
 
 const $ = id => document.getElementById(id);
 const editing = document.body.hasAttribute('data-region-editor');
-const editorPath = '/dev/micro/editor', transferKey = 'last-exit-editor-transfer';
+const editorPath = '/dev/micro/editor', transferKey = 'last-exit-editor-transfer', walkToggleKey = 'last-exit-editor-walk-toggle';
 const canvas = $('preview'), ctx = canvas.getContext('2d');
 let surface = { width: canvas.width, height: canvas.height };
 const title = name => name.charAt(0).toUpperCase() + name.slice(1);
@@ -41,8 +41,14 @@ let zoom = 1, pan = { x: 0, y: 0 }, drag = null;
  * map built it and walked at the game's own scale, until a control makes a new example.
  */
 let imported = null;
-let importedReference = null, editorWalk = false, editGates = null;
-const walking = () => !editing || editorWalk;
+function loadWalkInterfaceToggle() {
+  if (!editing) return false;
+  try { return localStorage.getItem(walkToggleKey) === 'true'; } catch { return false; }
+}
+let importedReference = null, editorWalk = false, editGates = null, walkInterfaceToggle = loadWalkInterfaceToggle();
+if ($('walk-interface-toggle')) $('walk-interface-toggle').checked = walkInterfaceToggle;
+const walkActive = () => !editing || editorWalk;
+const editPaused = () => !editing || (editorWalk && !walkInterfaceToggle);
 const regionType = () => $('builder').value.slice('region:'.length);
 /** The lab walks its own examples at cell proportions, and an imported brief at its own. */
 const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getBodyProfile() : (imported ? r.bodyProfile ?? r.brief.bodyProfile : 'cell') });
@@ -78,7 +84,22 @@ function buildRegionState(built, found) {
   };
 }
 function applyBuiltState(state) {
+  const previousOrigin = editorWalk ? origin : null;
+  const previousGates = editorWalk ? collision?.gates : null;
   ({ result, traces, promise, promiseFailures, portalRoutes, origin, collision } = state);
+  if (editorWalk) {
+    if (avatar && previousOrigin) {
+      avatar.x += origin.x - previousOrigin.x;
+      avatar.y += origin.y - previousOrigin.y;
+    }
+    editGates = collision.gates;
+    collision.gates = editGates.map(gate => {
+      const prior = previousOrigin && previousGates?.find(each =>
+        Math.hypot((each.x - previousOrigin.x) - (gate.x - origin.x), (each.y - previousOrigin.y) - (gate.y - origin.y)) < 1
+        && Math.abs(each.w - gate.w) < 1 && Math.abs(each.h - gate.h) < 1);
+      return prior ? { ...gate, open: prior.open } : { ...gate };
+    });
+  }
 }
 function buildBriefState(brief) {
   const found = [], built = buildRegion(brief, undefined, trace => found.push(trace));
@@ -156,7 +177,8 @@ function draw() {
   if ($('routes')?.checked) for (const route of portalRoutes) { ctx.strokeStyle = route.role === 'hunter' ? '#e9ad59' : '#72d8d2'; ctx.lineWidth = Math.max(2, route.radius * scale / 4); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); }
   drawParts();
   for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? '#6abf87' : '#d66955'; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
-  if (walking()) for (const loot of result.loot) { const p = project(loot); ctx.fillStyle = '#f2ca55'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff1ae'; ctx.lineWidth = 1; ctx.stroke(); }
+  if (!editing) for (const loot of result.loot) drawLootSite(ctx, loot, project);
+  else if (editPaused()) author.drawLoot(ctx);
   for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
   const failing = new Set(promiseFailures.map(failure => failure.portal));
   for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), failing.has(portal.id) ? FAILED_PORTAL : '#e9f7c4', failing.has(portal.id) ? 6 : 4);
@@ -167,10 +189,10 @@ function draw() {
   if ($('design-graph')?.checked) drawn.graph = inWorld(drawDesignGraph);
   // Stand-ins read the compiled outline records only, so the walk view and the editor share one drawing.
   if (editing || $('standins')?.checked) {
-    const state = walking() ? {} : author.standInState();
+    const state = editPaused() ? {} : author.standInState();
     if (!state.hidden) drawn.standIns = inWorldDraw(px => drawStandIns(ctx, result.elements, px, { selected: state.selected }));
   }
-  if (!walking()) Object.assign(drawn, author.drawOverlay(ctx));
+  if (!editPaused()) Object.assign(drawn, author.drawOverlay(ctx));
   if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? '#ed7770' : '#8ee1e0'; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
 }
 /** Ring each hunter stand that failed the portal promise, at the hunter's clearance. */
@@ -235,13 +257,14 @@ canvas.addEventListener('pointerdown', event => {
   if (!result || (event.button !== 0 && event.button !== 1)) return;
   const point = canvasPoint(event);
   if (event.button === 1) event.preventDefault();
-  if (event.button === 0 && !spaceHeld && event.shiftKey && walking() && avatar) {
+  const placeWalker = editPaused() ? event.shiftKey : (event.altKey && event.shiftKey);
+  if (event.button === 0 && !spaceHeld && placeWalker && walkActive() && avatar) {
     const x = (point.x - offset.x) / scale + origin.x, y = (point.y - offset.y) / scale + origin.y;
     if (canOccupy(collision, x, y, walkerRadius())) { avatar.x = x; avatar.y = y; $('status').textContent = 'Walker placed on clear ground.'; draw(); }
     else $('status').textContent = 'The walker does not fit there.';
     return;
   }
-  if (event.button === 0 && !spaceHeld && !walking() && author.onPointerDown(event, point, worldPoint(point))) return;
+  if (event.button === 0 && !spaceHeld && !editPaused() && author.onPointerDown(event, point, worldPoint(point))) return;
   if (spaceHeld) usedSpaceToPan = true;
   drag = { point, pan: { ...pan }, pointerId: event.pointerId };
   canvas.classList.add('is-panning');
@@ -250,17 +273,17 @@ canvas.addEventListener('pointerdown', event => {
 canvas.addEventListener('pointermove', event => {
   const point = canvasPoint(event);
   if (drag?.pointerId === event.pointerId) { pan = { x: drag.pan.x + point.x - drag.point.x, y: drag.pan.y + point.y - drag.point.y }; draw(); return; }
-  if (result && !walking()) author.onPointerMove(event, worldPoint(point));
+  if (result && !editPaused()) author.onPointerMove(event, worldPoint(point));
 });
 function finishPointer(event) {
   if (drag?.pointerId === event.pointerId) { drag = null; canvas.classList.remove('is-panning'); }
-  if (!walking()) author.onPointerUp(event, event.type !== 'pointerup', result && worldPoint(canvasPoint(event)));
+  if (!editPaused()) author.onPointerUp(event, event.type !== 'pointerup', result && worldPoint(canvasPoint(event)));
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, finishPointer);
-canvas.addEventListener('pointerleave', () => { if (!walking()) author.onPointerLeave(); });
-canvas.addEventListener('dblclick', event => { if (!walking() && author.onDoubleClick()) event.preventDefault(); });
+canvas.addEventListener('pointerleave', () => { if (!editPaused()) author.onPointerLeave(); });
+canvas.addEventListener('dblclick', event => { if (!editPaused() && author.onDoubleClick()) event.preventDefault(); });
 canvas.addEventListener('contextmenu', event => {
-  if (walking() || !author.isActive()) return;
+  if (editPaused() || !author.isActive()) return;
   event.preventDefault();
   const point = canvasPoint(event);
   author.openMenu(event, point, worldPoint(point));
@@ -270,27 +293,34 @@ function toggleGate() {
   const status = toggleNearbyGate(collision, avatar, walkerRadius());
   if (status) { $('status').textContent = status; draw(); }
 }
-walkWithKeys(keys, () => walking() && avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
+walkWithKeys(keys, () => walkActive() && (!editing || !walkInterfaceToggle || document.activeElement === canvas) && avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
 addEventListener('keydown', event => {
   // A modal (the notices among them) has the keyboard: no shortcut, edit or walk under it.
   if (modalOpen() || editing && document.querySelector('dialog[open]')) return;
   if (editing && (event.ctrlKey || event.metaKey) && event.code === 'KeyS' && author?.isActive()) {
     event.preventDefault(); saveDocument(); return;
   }
-  if (editorWalk && event.code === 'Escape') {
+  if (editing && author?.isActive() && !event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat
+    && !event.target.closest?.('input:not([type="checkbox"]), select, textarea, [contenteditable]') && event.code === 'KeyM') {
+    setEditorWalk(!editorWalk); event.preventDefault(); return;
+  }
+  if (editorWalk && editPaused() && event.code === 'Escape') {
     if (event.defaultPrevented) return;
     setEditorWalk(false); event.preventDefault(); return;
   }
-  if (!walking() && author.isActive() && !event.target.closest?.('input, select, textarea, [contenteditable]')) {
+  if (!editPaused() && author.isActive() && !event.target.closest?.('input, select, textarea, [contenteditable]')) {
     if (event.code === 'Space' && !event.altKey && !event.ctrlKey && !event.metaKey) {
       spaceHeld = true;
       // A control keeps its ordinary Space activation unless a canvas pan takes over.
       if (event.target === canvas || usedSpaceToPan) event.preventDefault();
       return;
     }
-    if (author.onKeyDown(event)) { event.preventDefault(); return; }
+    if (author.onKeyDown(event, { modifierLetters: editorWalk && walkInterfaceToggle })) { event.preventDefault(); return; }
+    if (editorWalk && event.code === 'Escape' && !event.defaultPrevented) {
+      setEditorWalk(false); event.preventDefault(); return;
+    }
   }
-  if (!walking() || document.activeElement !== canvas || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!walkActive() || document.activeElement !== canvas || event.altKey || event.ctrlKey || event.metaKey) return;
   if (MOVEMENT_KEYS.includes(event.code)) { keys.add(event.code); event.preventDefault(); }
   if (event.code === 'KeyE' && !event.repeat) toggleGate();
 });
@@ -328,19 +358,29 @@ const author = editing ? createAuthorController({
   },
 }) : null;
 
+function syncEditorWalkUi() {
+  const paused = editPaused();
+  document.body.classList.toggle('is-walking', editorWalk);
+  $('walk-mode').setAttribute('aria-pressed', String(editorWalk));
+  $('editor-walk-controls').hidden = $('walk-note').hidden = !editorWalk;
+  $('author-hint').hidden = editorWalk && paused;
+  $('walk-note').textContent = walkInterfaceToggle
+    ? 'Focus canvas: WASD/arrows move, E doors, Alt+Shift-click places walker; Alt+letter switches tools, Esc exits.'
+    : 'WASD or arrows to move, E to operate doors, Shift-click to place the walker and Esc to return to editing.';
+  $('pan-note').textContent = editorWalk && paused ? 'Drag to pan' : 'Space + drag to pan';
+  canvas.setAttribute('aria-label', editorWalk ? 'Region walking canvas' : 'Region editing canvas');
+  if (editorWalk) canvas.setAttribute('aria-describedby', 'walk-note');
+  else canvas.removeAttribute('aria-describedby');
+  for (const controls of document.querySelectorAll('[data-edit-only]')) controls.inert = editorWalk && paused;
+}
+
 function setEditorWalk(active, focus = true) {
   if (editorWalk === active) return;
   if (active && (drag || author.isPointerEditing())) return;
   clearHeldKeys();
+  if (active) author?.exitRunEdit();
   editorWalk = active;
-  $('walk-mode').setAttribute('aria-pressed', String(active));
-  $('editor-walk-controls').hidden = $('walk-note').hidden = !active;
-  $('author-hint').hidden = active;
-  $('pan-note').textContent = active ? 'Drag to pan' : 'Space + drag to pan';
-  canvas.setAttribute('aria-label', active ? 'Region walking canvas' : 'Region editing canvas');
-  if (active) canvas.setAttribute('aria-describedby', 'walk-note');
-  else canvas.removeAttribute('aria-describedby');
-  for (const controls of document.querySelectorAll('[data-edit-only]')) controls.inert = active;
+  syncEditorWalkUi();
   if (active) {
     editGates = collision.gates;
     collision.gates = editGates.map(gate => ({ ...gate }));
@@ -353,6 +393,16 @@ function setEditorWalk(active, focus = true) {
   draw();
 }
 $('walk-mode')?.addEventListener('click', () => setEditorWalk(!editorWalk));
+$('walk-interface-toggle')?.addEventListener('change', event => {
+  walkInterfaceToggle = event.target.checked;
+  try { localStorage.setItem(walkToggleKey, String(walkInterfaceToggle)); } catch { /* Storage may be unavailable. */ }
+  if (editorWalk) {
+    clearHeldKeys();
+    if (!walkInterfaceToggle) author?.exitRunEdit();
+    syncEditorWalkUi();
+    draw();
+  }
+});
 
 function sendToEditor(document) {
   try {
@@ -367,8 +417,8 @@ $('edit-region')?.addEventListener('click', () => {
   sendToEditor(importedReference ? { document: importedReference } : { result, bodyProfile: specOf(result).bodyProfile ?? 'live' });
 });
 $('generate')?.addEventListener('click', generate);
-$('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); } });
-$('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); } });
+$('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
+$('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
 for (const id of ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins']) $(id)?.addEventListener('change', draw);
 for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id)?.addEventListener('change', generate);
 
@@ -399,7 +449,7 @@ if (editing) addEventListener('beforeunload', event => {
   event.preventDefault();
   event.returnValue = true;
 });
-window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, promiseFailures, portalRoutes, drawn, portalWarning: editing ? !$('portal-warning').hidden : null, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
+window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, promiseFailures, portalRoutes, drawn, portalWarning: editing ? !$('portal-warning').hidden : null, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length, openGates: collision.gates.filter(g => g.open).length } });
 
 function prepareAuthoredReference(reference) {
   const errors = authoredReferenceErrors(reference);

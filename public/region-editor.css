@@ -173,24 +173,48 @@ body.region-editor-page {
   font: inherit;
 }
 
-.editor-toolbar .view-controls {
+.editor-canvas-stage .view-controls {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 3px;
-  padding: 0;
-  border: 0;
+  padding: 4px 6px;
+  border: 1px solid #354a47;
+  border-radius: 7px;
+  background: #142121e6;
 }
 
-.region-editor .editor-toolbar .view-controls button {
-  height: 27px;
-  min-width: 28px;
+.editor-canvas-stage .view-controls button {
+  height: 25px;
+  min-width: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #b8c8c2;
+  cursor: pointer;
+  font-size: .85rem;
+  line-height: 1;
 }
 
-.editor-toolbar .view-controls output {
+.editor-canvas-stage .view-controls button:hover {
+  background: #263b38;
+  color: #eff8f1;
+}
+
+.editor-canvas-stage .view-controls output {
   min-width: 38px;
   text-align: center;
   font-size: .7rem;
   color: #91a69e;
+}
+
+.region-editor-page.is-walking #preview:focus {
+  outline: 2px solid #b8ec76;
+  outline-offset: -2px;
 }
 
 .editor-canvas-stage {

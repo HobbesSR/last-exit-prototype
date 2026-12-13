@@ -37,7 +37,7 @@ function snapWorld(world, cellSize, mode, altKey) {
   return { x: Math.round(world.x / step) * step, y: Math.round(world.y / step) * step };
 }
 
-function drawWorldShape(ctx, shape, project) {
+export function drawWorldShape(ctx, shape, project) {
   if (shape.kind === 'circle') {
     const center = project(shape), edge = project({ x: shape.x + shape.r, y: shape.y });
     ctx.beginPath();
@@ -52,6 +52,38 @@ function drawWorldShape(ctx, shape, project) {
     i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
   });
   ctx.closePath();
+}
+
+export const lootColor = kind => ({
+  'gun-case': '#f0b668', 'starred-case': '#e4a5ed', 'ammo-canister': '#86d5ba',
+})[kind] ?? '#f2ca55';
+
+export function drawLootSite(ctx, site, project, { selected = false, alpha = 1, refused = false } = {}) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  drawWorldShape(ctx, lootFootprint(site), project);
+  const color = lootColor(site.kind);
+  ctx.fillStyle = (refused ? '#ff6b6b' : color) + '55';
+  ctx.strokeStyle = refused ? '#ff6b6b' : selected ? '#fff3bb' : color;
+  ctx.lineWidth = selected ? 2.5 : 1.5;
+  ctx.fill();
+  ctx.stroke();
+  // The anchor is the site's own point, with its table, as distinct from the footprint it reserves.
+  const anchor = project(site);
+  ctx.beginPath();
+  ctx.moveTo(anchor.x - 5, anchor.y);
+  ctx.lineTo(anchor.x + 5, anchor.y);
+  ctx.moveTo(anchor.x, anchor.y - 5);
+  ctx.lineTo(anchor.x, anchor.y + 5);
+  ctx.stroke();
+  const label = site.table ?? (site.tier != null ? `tier ${site.tier}` : '');
+  if (label) {
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = selected ? '#fff3bb' : color;
+    ctx.fillText(label, anchor.x + 7, anchor.y - 7);
+  }
+  ctx.restore();
 }
 
 /** Which vocabulary each appearance input draws from, and the datalist that offers it. */
@@ -524,9 +556,6 @@ export function createAuthorController(host) {
   }
 
   const lootNames = { 'gun-case': 'Gun case', 'starred-case': 'Starred case', 'ammo-canister': 'Ammo canister' };
-  const lootColor = kind => ({
-    'gun-case': '#f0b668', 'starred-case': '#e4a5ed', 'ammo-canister': '#86d5ba',
-  })[kind] ?? '#f2ca55';
   function lootSite(world, altKey) {
     const cellSize = host.getCellSize(), snap = $('author-poly-snap').value;
     const position = snap === 'cell' && !altKey
@@ -1639,6 +1668,7 @@ export function createAuthorController(host) {
 
   return {
     isActive: () => !!reference,
+    exitRunEdit() { runEditor.exit(false); },
     isPointerEditing: () => !!dragAction || boundaryPointer !== null || runEditor.isDragging(),
     enter,
     getBodyProfile: () => reference?.bodyProfile ?? reference?.brief.bodyProfile ?? 'live',
@@ -1885,8 +1915,9 @@ export function createAuthorController(host) {
         || (tool === 'run' && draftRun.length >= 2 && commitRun())
         || (tool === 'select' && findSelected()?.kind === 'run' && toggleRunEdit());
     },
-    onKeyDown(event) {
+    onKeyDown(event, { modifierLetters = false } = {}) {
       if (!reference) return false;
+      const letterModifier = modifierLetters ? event.altKey : !event.altKey;
       if (!menu.hidden && event.code === 'Escape') { closeMenu(true); return true; }
       if (!menu.hidden || dragAction || boundaryPointer !== null || runEditor.isDragging()) return false;
       if (event.ctrlKey || event.metaKey) {
@@ -1911,16 +1942,17 @@ export function createAuthorController(host) {
       }
       const deleteKey = event.key === 'Delete' || ['Delete', 'NumpadDelete', 'Backspace'].includes(event.code);
       if (runEditor.isActive()) {
-        if (event.code === 'Escape' || (event.code === 'KeyE' && !event.altKey)) return runEditor.exit();
+        if (event.code === 'Escape' || (event.code === 'KeyE' && letterModifier)) return runEditor.exit();
         // Delete removes the gap or piece under the pointer, never the run being edited.
         if (deleteKey) return runEditor.deleteHovered();
-      } else if (event.code === 'KeyE' && !event.altKey && !event.repeat && findSelected()?.kind === 'run') return toggleRunEdit();
+      } else if (event.code === 'KeyE' && letterModifier && !event.repeat && findSelected()?.kind === 'run') return toggleRunEdit();
       if (boundary.keyDown(event, deleteKey)) return true;
       if (event.code === 'Escape') {
         if (draftPolygon.length) cancelPolygon();
         else if (draftRun.length) cancelRun();
         else if (tool !== (mode === 'brief' ? 'footprint' : 'select')) setTool(mode === 'brief' ? 'footprint' : 'select');
-        else if (mode === 'fill') select(null);
+        else if (mode === 'fill' && selectedIds.length) select(null);
+        else return false;
         return true;
       }
       if (draftPolygon.length) {
@@ -1940,13 +1972,17 @@ export function createAuthorController(host) {
         }
       }
       if (deleteKey && selectedIds.length) return deleteSelected();
-      if (event.code === 'KeyR' && !event.repeat) return tool === 'placeable' || tool === 'loot' ? rotateTool() : rotateSelected();
+      if (event.code === 'KeyR' && letterModifier && !event.repeat) return tool === 'placeable' || tool === 'loot' ? rotateTool() : rotateSelected();
       const nextTool = {
         KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon', KeyF: 'run',
         KeyW: 'footprint', KeyB: 'outline', KeyO: 'portal', KeyT: 'passable', KeyI: 'hint', KeyL: 'loot', KeyH: 'hand', KeyQ: 'relinquish',
       }[event.code];
-      if (nextTool && !event.altKey) { setTool(nextTool); return true; }
+      if (nextTool && letterModifier) { setTool(nextTool); return true; }
       return false;
+    },
+    drawLoot(ctx) {
+      if (!reference) return;
+      for (const site of fill().loot ?? []) drawLootSite(ctx, site, host.project);
     },
     /** Draw the editor's overlay. Returns what the draw shows that the reference doesn't: the draft's points. */
     drawOverlay(ctx) {
@@ -1957,34 +1993,10 @@ export function createAuthorController(host) {
       const blocked = tool === 'placeable' || tool === 'loot' ? previewRefusal() : null;
       const movingLoot = new Set(dragAction?.items?.filter(({ entry }) => entry.kind === 'loot').map(({ entry }) => entry.id));
       for (const [i, site] of (fill().loot ?? []).entries()) {
-        drawLoot(site, selectedIds.includes(i + 1), movingLoot.has(i + 1) ? 0.85 : 1);
+        drawLootSite(ctx, site, host.project, { selected: selectedIds.includes(i + 1), alpha: movingLoot.has(i + 1) ? 0.85 : 1 });
       }
       if (tool === 'loot' && hoverWorld) {
-        drawLoot(lootSite(hoverWorld, hoverAlt), false, 0.5, blocked);
-      }
-
-      function drawLoot(site, selected, alpha, refused = false) {
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        drawWorldShape(ctx, lootFootprint(site), host.project);
-        ctx.fillStyle = (refused ? REFUSED_COLOR : lootColor(site.kind)) + '55';
-        ctx.strokeStyle = refused ? REFUSED_COLOR : selected ? '#fff3bb' : lootColor(site.kind);
-        ctx.lineWidth = selected ? 2.5 : 1.5;
-        ctx.fill();
-        ctx.stroke();
-        // The anchor is the site's own point, with its table, as distinct from the footprint it reserves.
-        const anchor = host.project(site);
-        ctx.beginPath();
-        ctx.moveTo(anchor.x - 5, anchor.y);
-        ctx.lineTo(anchor.x + 5, anchor.y);
-        ctx.moveTo(anchor.x, anchor.y - 5);
-        ctx.lineTo(anchor.x, anchor.y + 5);
-        ctx.stroke();
-        ctx.font = '11px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillStyle = selected ? '#fff3bb' : lootColor(site.kind);
-        ctx.fillText(site.table, anchor.x + 7, anchor.y - 7);
-        ctx.restore();
+        drawLootSite(ctx, lootSite(hoverWorld, hoverAlt), host.project, { alpha: 0.5, refused: !!blocked });
       }
 
       // While dragged, runs follow the pointer as raw paths; the compiled stand-ins return on drop.

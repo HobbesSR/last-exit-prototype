@@ -102,7 +102,7 @@ try {
     name: 'authored-depot-fenced-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(depotReference)),
   });
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Loaded'));
-  async function placeWalker(x, y) {
+  async function placeWalker(x, y, modifiers = ['Shift']) {
     const { view } = await page.evaluate(() => window.microLabDebug());
     const box = await page.locator('#preview').boundingBox();
     await page.locator('#preview').click({
@@ -110,7 +110,7 @@ try {
         x: (view.offset.x + (x - view.origin.x) * view.scale) * box.width / view.width,
         y: (view.offset.y + (y - view.origin.y) * view.scale) * box.height / view.height,
       },
-      modifiers: ['Shift'],
+      modifiers,
     });
     const avatar = (await page.evaluate(() => window.microLabDebug())).avatar;
     assert.ok(Math.abs(avatar.x - x) < 2 && Math.abs(avatar.y - y) < 2, `walker placed at ${x}, ${y}, got ${JSON.stringify(avatar)}: ${await page.locator('#status').textContent()}`);
@@ -181,6 +181,105 @@ try {
   const exitedWalk = await page.evaluate(() => window.microLabDebug());
   assert.equal(exitedWalk.avatar, null, 'Escape exits editor walk mode');
   assert.deepEqual(exitedWalk.authored.reference, depotReference, 'walking and exiting preserve the authored reference');
+
+  // Interface-toggle walk experiment (#1750): walk with canvas focus, keep editing tools active, move letter shortcuts behind Alt.
+  assert.equal(await page.locator('#walk-interface-toggle').isChecked(), false, 'modal walk mode is the default');
+  await page.locator('#walk-interface-toggle').check();
+  await page.locator('#walk-mode').click();
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.editor-objects').evaluate(el => el.inert), false, 'editing panes stay interactive in interface-toggle walk');
+  const walkStart = (await page.evaluate(() => window.microLabDebug())).avatar;
+  assert.ok(walkStart, 'interface-toggle walk spawns the walker');
+  await page.locator('#preview').focus();
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(250);
+  await page.keyboard.up('KeyD');
+  const walkedRight = (await page.evaluate(() => window.microLabDebug())).avatar;
+  assert.ok(walkedRight.x > walkStart.x, 'walking runs while walk mode is on and canvas has focus');
+  await page.keyboard.press('KeyF');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.tool, 'select', 'plain tool letter does not switch tool while walking');
+  await page.keyboard.press('Alt+KeyF');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.tool, 'run', 'Alt+letter switches tool while walking');
+  await page.keyboard.press('Alt+KeyA');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.tool, 'select', 'Alt+A returns to select while walking');
+  await page.locator('#author-items button').first().click();
+  const afterSelect = await page.evaluate(() => window.microLabDebug());
+  assert.equal(afterSelect.authored.selectedIds.length, 1, 'objects can be selected while the walker stands in the region');
+  assert.ok(afterSelect.avatar, 'selecting an object keeps the walker in the region');
+  // Shift-click on the canvas extends selection rather than placing the walker, while Alt+Shift-click places it.
+  const secondLoot = afterSelect.authored.fill.loot[0];
+  const box = await page.locator('#preview').boundingBox();
+  await page.locator('#preview').click({
+    position: {
+      x: (afterSelect.view.offset.x + secondLoot.x * afterSelect.view.scale) * box.width / afterSelect.view.width,
+      y: (afterSelect.view.offset.y + secondLoot.y * afterSelect.view.scale) * box.height / afterSelect.view.height,
+    },
+    modifiers: ['Shift'],
+  });
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.selectedIds.length, 2, 'Shift-click on canvas extends selection in interface-toggle walk');
+  // Open the shed door, commit an unrelated edit, and verify the door stays open until Walk mode ends.
+  await placeWalker(420, 420, ['Alt', 'Shift']);
+  await page.locator('#preview').focus();
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyE');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).collision.openGates, 1, 'door opens in interface-toggle walk');
+  await page.keyboard.press('Delete');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).collision.openGates, 1, 'unrelated edit preserves open walk doors');
+  await page.keyboard.press('Control+KeyZ');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).collision.openGates, 1, 'undo preserves open walk doors');
+  // Adding a footprint cell beyond the west edge shifts the collision origin; open doors and walker position must follow.
+  const beforeOriginShift = await page.evaluate(() => window.microLabDebug());
+  const minCellX = Math.min(...beforeOriginShift.authored.reference.brief.cells.map(c => c.x));
+  const westCell = beforeOriginShift.authored.reference.brief.cells.find(c => c.x === minCellX);
+  const westCellSize = beforeOriginShift.authored.reference.brief.cellSize;
+  await page.locator('[data-author-mode=brief]').click();
+  await page.locator('[data-author-tool=footprint]').click();
+  await page.locator('#preview').click({
+    position: {
+      x: (beforeOriginShift.view.offset.x + (minCellX - 0.5) * westCellSize * beforeOriginShift.view.scale) * box.width / beforeOriginShift.view.width,
+      y: (beforeOriginShift.view.offset.y + (westCell.y + 0.5) * westCellSize * beforeOriginShift.view.scale) * box.height / beforeOriginShift.view.height,
+    },
+  });
+  const afterOriginShift = await page.evaluate(() => window.microLabDebug());
+  assert.notEqual(afterOriginShift.view.origin.x, beforeOriginShift.view.origin.x, 'west footprint edit shifts collision origin');
+  assert.equal(afterOriginShift.collision.openGates, 1, 'origin-shifting footprint edit preserves open walk doors');
+  assert.ok(
+    Math.hypot(
+      (afterOriginShift.avatar.x - afterOriginShift.view.origin.x) - (beforeOriginShift.avatar.x - beforeOriginShift.view.origin.x),
+      (afterOriginShift.avatar.y - afterOriginShift.view.origin.y) - (beforeOriginShift.avatar.y - beforeOriginShift.view.origin.y),
+    ) < 1e-6,
+    'origin-shifting footprint edit preserves walker position relative to the region',
+  );
+  await page.keyboard.press('Control+KeyZ');
+  await page.locator('[data-author-mode=fill]').click();
+  await page.locator('#author-items button').first().click();
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Escape');
+  const afterFirstEsc = await page.evaluate(() => window.microLabDebug());
+  assert.equal(afterFirstEsc.authored.selectedIds.length, 0, 'first Escape clears selection in interface-toggle walk');
+  assert.ok(afterFirstEsc.avatar, 'walker remains until nothing is left to cancel');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'false', 'second Escape exits interface-toggle walk');
+  const afterExit = await page.evaluate(() => window.microLabDebug());
+  assert.equal(afterExit.avatar, null);
+  assert.equal(afterExit.collision.openGates, 0, 'exiting interface-toggle walk restores compiled gates');
+  await page.locator('#walk-interface-toggle').uncheck();
+
+  // M toggles walk mode, focuses the canvas immediately, and keeps #walk-mode in a fixed position.
+  const walkBtnXBefore = await page.locator('#walk-mode').evaluate(el => el.getBoundingClientRect().x);
+  await page.keyboard.press('KeyM');
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'true', 'M enters walk mode');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'preview', 'entering walk mode focuses the canvas');
+  const walkBtnXAfter = await page.locator('#walk-mode').evaluate(el => el.getBoundingClientRect().x);
+  assert.equal(Math.round(walkBtnXAfter), Math.round(walkBtnXBefore), '#walk-mode stays in a fixed position when walk controls open');
+  await page.locator('#role').selectOption('gladiator');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'preview', 'changing Walk as focuses the canvas');
+  await page.locator('#role').selectOption('contestant');
+  await page.keyboard.press('KeyM');
+  assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'false', 'M exits walk mode');
+
   await page.goto(`${base}/dev/micro`);
   await page.waitForFunction(() => window.microLabDebug?.().result, null, { timeout: 15000 });
 
@@ -212,7 +311,9 @@ try {
     expected.graph.edges += trace.design.connections.length;
     expected.graph.warnings += trace.design.connections.filter(c => !placed.has(c.id)).length;
   }
-  assert.deepEqual(hut.drawn, expected);
+  const { standIns, ...drawnWithoutStandIns } = hut.drawn;
+  assert.deepEqual(drawnWithoutStandIns, expected);
+  assert.equal(standIns.outlines, 0, 'generated hut has no outline records to mark');
   assert.equal(Object.hasOwn(hut.result, 'buildings') || JSON.stringify(hut.result).includes('"design"'), false, 'designs are not stored (M30)');
   // The primary house's summary and warning count match the trace in memory.
   const firstHut = hut.buildings[0];
