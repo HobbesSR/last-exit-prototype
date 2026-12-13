@@ -192,7 +192,11 @@ export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLi
     const shape = body.shape;
     if (!nearView(body.x, body.y, bodyRadius(shape))) continue;
     const propLight = sampleSpatialLight(fields, body.x, body.y, artOpts);
-    const { fill: propFill, stroke: propStroke } = resolvePropAppearance(0x8fa9a0, 0xdce8d7, propLight, artOpts);
+    const isBarrel = body.owner?.kind === 'prop' && body.owner.profile === 'explosive-barrel';
+    const fuse = isBarrel ? body.owner.fuse : undefined;
+    const baseFill = isBarrel ? (fuse != null && (fuse & 2) ? 0xffd95c : 0xc94230) : 0x8fa9a0;
+    const baseStroke = isBarrel ? (fuse != null ? 0xffe896 : 0xff9a5c) : 0xdce8d7;
+    const { fill: propFill, stroke: propStroke } = resolvePropAppearance(baseFill, baseStroke, propLight, artOpts);
     const propLift = eventLights.length ? eventLightAt(eventLights, body.x, body.y) : [0, 0, 0];
     const fill = liftByEventLight(propFill, propLift), stroke = liftByEventLight(propStroke, propLift);
     if (shape.kind === 'circle' || shape.kind === 'box') {
@@ -201,6 +205,11 @@ export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLi
       const prefix = shape.kind === 'circle' ? 'prop.circle' : 'prop.box';
       propImages.draw(ART_BINDINGS[prefix], w, h, body.x, body.y, body.angle ?? 0, {}, shadow, { lod, tint: fill, alpha: 0.9 });
       propImages.draw(ART_BINDINGS[`${prefix}.rim`], w, h, body.x, body.y, body.angle ?? 0, {}, shadow, { lod, tint: stroke, alpha: 0.95 });
+      if (fuse != null && shape.kind === 'circle') {
+        const pulse = 1 + (fuse & 2 ? 0.35 : 0.15);
+        g.lineStyle(2, 0xff873e, 0.85);
+        g.strokeCircle(body.x, body.y, shape.radius * pulse);
+      }
     } else {
       g.fillStyle(fill, 0.9); g.lineStyle(2, stroke, 0.95);
       const points = outline(bodyShape(body));

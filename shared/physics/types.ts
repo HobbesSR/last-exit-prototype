@@ -42,7 +42,7 @@ export type PhysicsSnapshot = {
 
 /** Match-scoped numeric presentation relations (wire v4 / recording schema 20). */
 export type PhysicsBodyOwner = { kind: 'actor'; playerIdx: PlayerIdx }
-  | { kind: 'item'; itemId: ItemId } | { kind: 'prop'; propId: PropId }
+  | { kind: 'item'; itemId: ItemId } | { kind: 'prop'; propId: PropId; profile?: 'explosive-barrel'; fuse?: number }
   /** A loot container (#1468): `containerId` is its core number (map order), `variant` how it looks, `opened` whether it has been opened. Never its roll. */
   | { kind: 'container'; containerId: number; variant: 'gun-case' | 'starred-case' | 'ammo-canister'; opened: boolean };
 /** Engine-free display and correction values. Observed actors omit optional motion and sleep state. */

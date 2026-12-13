@@ -109,6 +109,8 @@ export class TickFrames {
   readonly #gates: { open: boolean; locked: boolean }[];
   #gateList: GateState[] | null = null;
   readonly #opened: boolean[];
+  readonly #propProfiles: readonly ('crate' | 'explosive-barrel')[];
+  readonly #barrelFuses = new Map<number, number | null>();
   #slots: number;
   /** Replaced, never edited, when an exit's slots change, so frames may share it. */
   #exitSlots: readonly number[];
@@ -148,8 +150,10 @@ export class TickFrames {
   constructor(s: Game, match: TickMatch, extraPropShapes: readonly BodyShape[] = []) {
     this.s = s; this.match = match;
     const ctx = this.ctx = contextOf(s, match), t = templatesOf(s);
+    const authored = authoredProps(s);
+    this.#propProfiles = authored.map(p => p.profile);
     this.#shapes = { actor: { contestant: frozenShape(t.actor.contestant.shape), gladiator: frozenShape(t.actor.gladiator.shape) },
-      loot: frozenShape(t.loot.shape), props: [...authoredProps(s).map(p => p.spec.shape), ...extraPropShapes].map(frozenShape),
+      loot: frozenShape(t.loot.shape), props: [...authored.map(p => p.spec.shape), ...extraPropShapes].map(frozenShape),
       containers: (s.map.containers ?? []).map(c => frozenShape({ kind: 'box', hx: CONTAINER_BODIES[c.kind].hx, hy: CONTAINER_BODIES[c.kind].hy } as BodyShape)) };
     const snap = match.snapshot(), at = poseMap(snap.poses);
     this.#tick = snap.tick;
@@ -179,6 +183,7 @@ export class TickFrames {
     for (const e of snap.state.gates) this.#gates[e.id] = { open: e.gate.open, locked: e.gate.locked };
     this.#opened = ctx.ids.containerIds.map(() => false);
     for (const e of snap.state.containers ?? []) this.#opened[e.id] = e.container.opened;
+    for (const e of snap.state.barrels ?? []) this.#barrelFuses.set(e.id, e.barrel.fuse);
     this.#slots = totalSlots(snap.state.exits, s.slots);
     this.#exitSlots = Object.freeze(snap.state.exits.map(exit => exit.slots));
     this.#hazardX = snap.state.hazardX ?? s.hazardX;
@@ -223,6 +228,10 @@ export class TickFrames {
       if (this.#opened[e.id] !== e.container.opened) this.#dirty.add(`container:${e.id}`);
       this.#opened[e.id] = e.container.opened;
     }
+    for (const e of c.barrels ?? []) {
+      if (this.#barrelFuses.get(e.id) !== e.barrel.fuse) this.#dirty.add(`prop:${e.id}`);
+      this.#barrelFuses.set(e.id, e.barrel.fuse);
+    }
     for (const e of c.traps) this.#traps[e.id] = e.trap;
     if (c.exits.length) { this.#slots = totalSlots(c.exits, this.#slots); this.#exitSlots = Object.freeze(c.exits.map(exit => exit.slots)); }
     if (c.hazardX !== null) this.#hazardX = c.hazardX;
@@ -230,6 +239,7 @@ export class TickFrames {
       if (gone.kind === 'item') { const item = groundItem(ground, gone.id as ItemId); if (item) removeItem(ground, item); }
       else if (gone.kind === 'projectile') this.#projectiles.delete(gone.id);
       else if (gone.kind === 'hook') this.hooks.delete(gone.id);
+      else if (gone.kind === 'prop') this.#barrelFuses.delete(gone.id);
     }
     // A body that moved with its record unchanged keeps the record and takes the pose. A pose that changed only its
     // rotation, motion or sleep leaves the published record alone.
@@ -516,7 +526,10 @@ export class TickFrames {
       case 'prop': {
         const shape = this.#shapes.props[body.id];
         if (!shape) throw new RangeError(`tick-frame: prop ${body.id} is not authored`);
-        return { kind: 'prop', shape, owner: { kind: 'prop', propId: body.id + 1 as PropId } };
+        const profile = this.#propProfiles[body.id];
+        const fuse = this.#barrelFuses.get(body.id) ?? null;
+        return { kind: 'prop', shape, owner: { kind: 'prop', propId: body.id + 1 as PropId,
+          ...(profile === 'explosive-barrel' ? { profile, ...(fuse !== null ? { fuse } : {}) } : {}) } };
       }
       case 'container': {
         const shape = this.#shapes.containers[body.id], kind = this.s.map.containers?.[body.id]?.kind;

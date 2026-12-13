@@ -1,7 +1,7 @@
 import { transform } from '../shape.ts';
 import type { Shape } from '../shape.ts';
 import type { BaseGenerationContext } from './context.ts';
-import type { Box, Cell, Building, BuildingAppearance, BuildingId, Decal, ElementAppearance, GateId, NodeId, ObstacleAppearance, ObstacleKind, Vec2, World } from '../types.ts';
+import type { Box, Cell, Building, BuildingAppearance, BuildingId, Decal, ElementAppearance, GateId, NodeId, ObstacleAppearance, ObstacleKind, PhysicsPropProfile, Vec2, World } from '../types.ts';
 
 /**
  * A placeable element: one named assembly of geometry — a building, a cover cluster, a checkpoint —
@@ -19,6 +19,8 @@ export type ElementPart =
   | { part: 'gate'; x: World; y: World; w: World; h: World }
   /** A candidate loot position, offered to the objectives stage rather than filled here. */
   | { part: 'spot'; x: World; y: World }
+  /** A dynamic physics prop stamped into `map.physicsProps` (e.g. an explosive barrel, #1739). */
+  | { part: 'prop'; profile: PhysicsPropProfile; x: World; y: World; angle?: number | undefined }
   /** Ground the element claims beyond its own geometry, which region placement keeps clear (`map/micro/canvas.ts`). Stamping emits nothing for it. */
   | { part: 'reserve'; x: World; y: World; w: World; h: World };
 
@@ -165,5 +167,6 @@ export function placeElement(context: BaseGenerationContext, template: ElementTe
     }
     else if (part.part === 'gate') map.gates.push({ id: nextId('door-') as GateId, x: x + part.x, y: y + part.y, w: part.w, h: part.h, open: false, locked: !!placement.locked, kind: 'door', ...owner });
     else if (part.part === 'spot') spots.push({ x: x + part.x, y: y + part.y, nodeId: placement.nodeId, ...owner });
+    else if (part.part === 'prop') (map.physicsProps ??= []).push({ id: nextId('prop-'), x: x + part.x, y: y + part.y, profile: part.profile, ...(part.angle !== undefined ? { angle: part.angle } : {}) });
   }
 }

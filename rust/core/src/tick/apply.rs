@@ -4,7 +4,7 @@ use super::input::{Carried, Inbound};
 use super::inventory::{ToolKind, Utility};
 use super::solve::{Bodies, BodySpec, Contact};
 use super::state::{
-    ActorId, ActorKind, Aggression, BodyId, ChannelTarget, ContainerId, Deadlines, Entity,
+    ActorId, ActorKind, Aggression, Barrel, BodyId, ChannelTarget, ContainerId, Deadlines, Entity,
     GroundItem, Hook, HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId, State,
     Status, Tick, Trap, TrapId, WeaponKind, Window,
 };
@@ -79,6 +79,16 @@ pub enum Lifecycle {
         id: TrapId,
         trap: Trap,
     },
+    UpdateBarrel {
+        prop: u32,
+        barrel: Barrel,
+    },
+    IgniteBarrel {
+        prop: u32,
+        fuse: u32,
+        igniter: Option<ActorId>,
+    },
+    RemoveBarrel(u32),
     Warp {
         body: BodyId,
         to: Point,
@@ -316,6 +326,11 @@ pub enum Fact {
     MineExploded {
         trap: TrapId,
     },
+    BarrelExploded {
+        prop: u32,
+        at: EventPoint,
+        radius: u32,
+    },
     SpiderGrappled {
         trap: TrapId,
         target: ActorId,
@@ -370,6 +385,7 @@ impl Fact {
             | Self::HookAttached { owner, .. }
             | Self::HookReleased { owner, .. } => Entity::Actor(owner),
             Self::MineExploded { trap } | Self::SpiderGrappled { trap, .. } => Entity::Trap(trap),
+            Self::BarrelExploded { prop, .. } => Entity::Prop(prop),
             Self::Contact(contact) => Entity::from(contact.a),
             Self::Finished => Entity::Match,
         }
@@ -844,6 +860,27 @@ pub(super) fn sync(
             }
             Lifecycle::UpdateTrap { id, trap } => {
                 *state.traps.get_mut(&id).expect("resolved trap") = trap;
+            }
+            Lifecycle::UpdateBarrel { prop, barrel } => {
+                if let Some(current) = state.barrels.get_mut(&prop) {
+                    *current = barrel;
+                }
+            }
+            Lifecycle::IgniteBarrel {
+                prop,
+                fuse,
+                igniter,
+            } => {
+                if let Some(current) = state.barrels.get_mut(&prop) {
+                    current.fuse = Some(current.fuse.map_or(fuse, |rem| rem.min(fuse)));
+                    if current.igniter.is_none() {
+                        current.igniter = igniter;
+                    }
+                }
+            }
+            Lifecycle::RemoveBarrel(prop) => {
+                state.barrels.remove(&prop);
+                removed.insert(BodyId::Prop(prop));
             }
             Lifecycle::Warp { body, to, angle } => {
                 let old = warps.insert(body, (to, angle));

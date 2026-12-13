@@ -15,7 +15,7 @@ import { checkContainerIds, containerBody } from './containers.ts';
 import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
-import type { Actor, ActorEntry, ContainerEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
+import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
@@ -165,6 +165,15 @@ function tuningOf(s: Game): Tuning {
         bloodLifetime: c.bleed.bloodTicks, flight: c.bleed.flight,
         weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0] } : null,
       deathBlood: c.deathBlood ?? null,
+      explosiveBarrel: c.explosiveBarrel ? {
+        radius: c.explosiveBarrel.radius,
+        fuseTicks: c.explosiveBarrel.fuseTicks,
+        chainFuseTicks: c.explosiveBarrel.chainFuseTicks,
+        blastRadius: c.explosiveBarrel.blastRadius,
+        damage: c.explosiveBarrel.damage,
+        impulse: c.explosiveBarrel.impulse,
+        actorImpulseLimit: c.explosiveBarrel.actorImpulseLimit,
+      } : null,
       hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },
     items: {
@@ -335,7 +344,11 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
 
   const containers: ContainerEntry[] = mapContainers.map((c, id) => ({ id, container: { kind: c.kind, opened: false,
     roll: { key: c.id, weights: siteWeights(s.map, c), labels: [...c.labels] } } }));
+  const barrels: BarrelEntry[] = s.content.explosiveBarrel
+    ? props.flatMap((p, id) => ('profile' in p && p.profile === 'explosive-barrel') ? [{ id, barrel: { fuse: null, igniter: null } }] : [])
+    : [];
   const state: State = { actors, items, projectiles: [], hooks: [], gates, traps, stations, ...(containers.length ? { containers } : {}),
+    ...(barrels.length ? { barrels } : {}),
     exits: mapExits(s.map).map(exit => ({ position: pointOf(exit), slots: s.content.exitSlots })), sensors: s.map.sensors.map(pointOf), hazardX: s.hazardX };
 
   // --- Floors ------------------------------------------------------------

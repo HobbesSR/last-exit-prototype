@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::apply::{Event, Fact, Lifecycle, Synced};
 use super::solve::{Bodies, Solved};
 use super::{
-    Actor, ActorId, Blood, BloodId, BodyId, Container, ContainerId, Entity, Extraction, Gate,
+    Actor, ActorId, Barrel, Blood, BloodId, BodyId, Container, ContainerId, Entity, Extraction, Gate,
     GateId, GroundItem, Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick, Trap,
     TrapId,
 };
@@ -55,6 +55,8 @@ pub struct Changes {
     pub traps: BTreeMap<TrapId, Trap>,
     /// Containers that opened in the tick.
     pub containers: BTreeMap<ContainerId, Container>,
+    /// Explosive barrels whose fuse changed in the tick.
+    pub barrels: BTreeMap<u32, Barrel>,
     /// The whole exit list when any exit's remaining slots changed, otherwise empty (exits are never removed).
     pub exits: Vec<Extraction>,
     /// Present when the wall moved.
@@ -91,6 +93,7 @@ impl Snapshot {
         state.gates.extend(changes.gates.clone());
         state.traps.extend(changes.traps.clone());
         state.containers.extend(changes.containers.clone());
+        state.barrels.extend(changes.barrels.clone());
         if !changes.exits.is_empty() {
             state.exits = changes.exits.clone();
         }
@@ -115,6 +118,9 @@ impl Snapshot {
                 }
                 Entity::Blood(id) => {
                     state.blood.remove(&id);
+                }
+                Entity::Prop(id) => {
+                    state.barrels.remove(&id);
                 }
                 other => unreachable!("{other:?} is never removed"),
             }
@@ -162,6 +168,7 @@ pub(super) struct Touched {
     gates: BTreeSet<GateId>,
     traps: BTreeSet<TrapId>,
     containers: BTreeSet<ContainerId>,
+    barrels: BTreeSet<u32>,
 }
 
 impl Touched {
@@ -176,6 +183,11 @@ impl Touched {
                 }
                 Lifecycle::UpdateTrap { id, .. } => {
                     self.traps.insert(id);
+                }
+                Lifecycle::UpdateBarrel { prop, .. }
+                | Lifecycle::IgniteBarrel { prop, .. }
+                | Lifecycle::RemoveBarrel(prop) => {
+                    self.barrels.insert(prop);
                 }
                 _ => {}
             }
@@ -274,6 +286,7 @@ pub(super) fn changes(
         &mut removed,
         Entity::Container,
     );
+    let barrels = named(&touched.barrels, &state.barrels, &mut removed, Entity::Prop);
     removed.extend(lost.iter().map(|&id| Entity::Blood(id)));
     removed.sort_unstable();
 
@@ -321,6 +334,7 @@ pub(super) fn changes(
         gates,
         traps,
         containers,
+        barrels,
         exits: if state.exits != before.exits {
             state.exits.clone()
         } else {
@@ -375,6 +389,10 @@ fn check_complete(before: &State, after: &State, changes: &Changes, tick: Tick) 
             &mut removed,
             Entity::Container,
         ) != changes.containers,
+    );
+    full(
+        "barrels",
+        changed(&before.barrels, &after.barrels, &mut removed, Entity::Prop) != changes.barrels,
     );
     full("stations", before.stations != after.stations);
     full("sensors", before.sensors != after.sensors);

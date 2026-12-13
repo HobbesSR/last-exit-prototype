@@ -153,6 +153,8 @@ export interface Station { kind: 'charging' | 'transit'; position: Point }
 export interface StationEntry { id: number; station: Station }
 export interface Extraction { position: Point; slots: number }
 
+export interface BarrelEntry { id: number; barrel: { fuse: Tick | null; igniter: number | null } }
+
 export interface State {
   actors: ActorEntry[];
   items: GroundEntry[];
@@ -163,6 +165,8 @@ export interface State {
   stations: StationEntry[];
   /** Loot containers by core number (map order); their positions are their bodies'. Absent when the match has none. */
   containers?: ContainerEntry[];
+  /** Explosive barrels by prop ID; their positions are their bodies'. Absent when the match has none (#1739). */
+  barrels?: BarrelEntry[];
   /** Every exit with its remaining slots. Empty for a match without one (the waiting yard). */
   exits: Extraction[];
   sensors: Point[];
@@ -259,6 +263,7 @@ export type Fact =
   | { kind: 'stunPulse'; actor: number; cell: number }
   | { kind: 'dashed'; actor: number }
   | { kind: 'throwableDetonated'; actor: number; tool: ToolKind; at: Point }
+  | { kind: 'barrelExploded'; prop: number; at: Point; radius: number }
   | { kind: 'containerOpened'; actor: number; container: number }
   | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
   | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean }
@@ -287,6 +292,8 @@ export interface Changes {
   traps: TrapEntry[];
   /** Containers that opened in the tick. Absent when none did. */
   containers?: ContainerEntry[];
+  /** Explosive barrels whose fuse changed in the tick. Absent when none did. */
+  barrels?: BarrelEntry[];
   /** The whole exit list when any exit's slots changed, otherwise empty. */
   exits: Extraction[];
   /** Present when the wall moved. */
@@ -388,6 +395,8 @@ export interface Tuning {
       flight: { flightTicks: Tick; nearDistance: number; farDistance: number; arcRadians: number } } | null;
     /** Radial burst of blood splatters on actor elimination (#1621). Absent: none. */
     deathBlood?: { lifetime: Tick; count: number; flightTicks: Tick; nearDistance: number; farDistance: number; minFullness: number; maxFullness: number } | null;
+    /** Explosive barrel tuning (#1739). Absent: barrel mechanics are off. */
+    explosiveBarrel?: { radius: number; fuseTicks: Tick; chainFuseTicks: Tick; blastRadius: number; damage: number; impulse: number; actorImpulseLimit: number } | null;
   };
   items: {
     dedicatedToolSlot?: boolean;
@@ -653,6 +662,16 @@ function putChannelTarget(w: Writer, t: ChannelTarget): void {
 function putExits(w: Writer, exits: readonly Extraction[]): void { w.u32(exits.length); for (const x of exits) { w.point(x.position); w.u32(x.slots); } }
 function putTable<T>(w: Writer, rows: readonly T[], put: (row: T) => void): void { w.u32(rows.length); for (const row of rows) put(row); }
 
+const BARREL_STRIDE = 5;
+function putBarrel(w: Writer, e: BarrelEntry): void {
+  w.u32(e.id);
+  w.option(1, e.barrel.fuse, f => w.u32(f));
+  w.option(1, e.barrel.igniter, a => w.actor(a));
+}
+function getBarrel(r: Reader): BarrelEntry {
+  return { id: r.u32(), barrel: { fuse: r.option(1, () => r.u32()), igniter: r.option(1, () => r.actor()) } };
+}
+
 /** The state tables, in the order the module documentation gives. */
 export function putState(w: Writer, s: State): void {
   putTable(w, s.actors, e => putActor(w, e));
@@ -663,6 +682,7 @@ export function putState(w: Writer, s: State): void {
   putTable(w, s.traps, e => putTrap(w, e));
   putTable(w, s.stations, e => putStation(w, e));
   putTable(w, s.containers ?? [], e => putContainer(w, e));
+  putTable(w, s.barrels ?? [], e => putBarrel(w, e));
   putExits(w, s.exits);
   w.u32(s.sensors.length);
   for (const p of s.sensors) w.point(p);
@@ -777,6 +797,12 @@ function putTuning(w: Writer, t: Tuning): void {
     w.u32(d.count);
     w.u32(d.flightTicks);
     w.raw(d.nearDistance, d.farDistance, d.minFullness, d.maxFullness);
+  });
+  w.option(7, t.rules.explosiveBarrel ?? null, b => {
+    w.raw(b.radius);
+    w.u32(b.fuseTicks);
+    w.u32(b.chainFuseTicks);
+    w.raw(b.blastRadius, b.damage, b.impulse, b.actorImpulseLimit);
   });
   const hz = t.hazards;
   w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);
@@ -1124,12 +1150,14 @@ export function getState(r: Reader): State {
   const projectiles = getTable(r, PROJECTILE_STRIDE, () => getProjectile(r)), hooks = getTable(r, HOOK_STRIDE, () => getHook(r));
   const gates = getTable(r, GATE_STRIDE, () => getGate(r)), traps = getTable(r, TRAP_STRIDE, () => getTrap(r));
   const stations = getTable(r, STATION_STRIDE, () => getStation(r)), containers = getTable(r, CONTAINER_MIN_STRIDE, () => getContainer(r));
+  const barrels = getTable(r, BARREL_STRIDE, () => getBarrel(r));
   const exits = getExits(r);
   const count = r.count(2), sensors: Point[] = [];
   for (let i = 0; i < count; i++) sensors.push(r.point());
-  // Absent, not empty, for a match with no containers, so a snapshot of one is what it was before containers.
+  // Absent, not empty, for a match with no containers/barrels, so a snapshot of one is what it was before.
   const hazardX = r.option(1, () => r.finite()), blood = getTable(r, BLOOD_STRIDE, () => getBlood(r)), bloodThrown = r.u32();
-  return { actors, items, projectiles, hooks, gates, traps, stations, ...(containers.length ? { containers } : {}), exits, sensors, hazardX,
+  return { actors, items, projectiles, hooks, gates, traps, stations, ...(containers.length ? { containers } : {}),
+    ...(barrels.length ? { barrels } : {}), exits, sensors, hazardX,
     ...(blood.length ? { blood } : {}), ...(bloodThrown ? { bloodThrown } : {}) };
 }
 export function decodeSnapshot(words: ArrayLike<number>): Snapshot {
@@ -1206,6 +1234,7 @@ function getFact(r: Reader): Fact {
       case 35: return { kind: 'stunPulse', actor: r.actor(), cell: r.u32() };
       case 36: return { kind: 'dashed', actor: r.actor() };
       case 37: return { kind: 'throwableDetonated', actor: r.actor(), tool: r.pick(TOOL_KINDS), at: r.point() };
+      case 38: return { kind: 'barrelExploded', prop: r.u32(), at: r.point(), radius: r.u32() };
       default: return r.fail('unknown fact tag');
     }
   });
@@ -1216,6 +1245,7 @@ function getChanges(r: Reader): Changes {
   const projectiles = getTable(r, PROJECTILE_STRIDE, () => getProjectile(r)), hooks = getTable(r, HOOK_STRIDE, () => getHook(r));
   const gates = getTable(r, GATE_STRIDE, () => getGate(r)), traps = getTable(r, TRAP_STRIDE, () => getTrap(r));
   const containers = getTable(r, CONTAINER_MIN_STRIDE, () => getContainer(r));
+  const barrels = getTable(r, BARREL_STRIDE, () => getBarrel(r));
   const exits = getExits(r), hazardX = r.option(1, () => r.finite()), blood = getTable(r, BLOOD_STRIDE, () => getBlood(r));
   let count = r.count(2);
   const removed: Entity[] = [];
@@ -1224,7 +1254,8 @@ function getChanges(r: Reader): Changes {
   count = r.count(EVENT_STRIDE);
   const events: GameEvent[] = [];
   for (let i = 0; i < count; i++) events.push(getEvent(r));
-  return { actors, items, projectiles, hooks, gates, traps, ...(containers.length ? { containers } : {}), exits, hazardX,
+  return { actors, items, projectiles, hooks, gates, traps, ...(containers.length ? { containers } : {}),
+    ...(barrels.length ? { barrels } : {}), exits, hazardX,
     ...(blood.length ? { blood } : {}), removed, poses, events };
 }
 
@@ -1471,11 +1502,13 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
   let projectiles = upsert(s.projectiles, changes.projectiles, e => e.id);
   let hooks = upsert(s.hooks, changes.hooks, e => e.id);
   let blood = upsert(expireBlood(s.blood ?? [], tick), changes.blood ?? [], e => e.id);
+  let barrels = upsert(s.barrels ?? [], changes.barrels ?? [], e => e.id);
   for (const gone of changes.removed) {
     if (gone.kind === 'item') items = items.filter(e => e.id !== gone.id);
     else if (gone.kind === 'projectile') projectiles = projectiles.filter(e => e.id !== gone.id);
     else if (gone.kind === 'hook') hooks = hooks.filter(e => e.id !== gone.id);
     else if (gone.kind === 'blood') blood = blood.filter(e => e.id !== gone.id);
+    else if (gone.kind === 'prop') barrels = barrels.filter(e => e.id !== gone.id);
     else throw new RangeError(`tick-codec: ${gone.kind} is never removed`);
   }
   const containers = upsert(s.containers ?? [], changes.containers ?? [], e => e.id);
@@ -1483,6 +1516,7 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
   const state: State = { actors: upsert(s.actors, changes.actors, e => e.word), items, projectiles, hooks,
     gates: upsert(s.gates, changes.gates, e => e.id), traps: upsert(s.traps, changes.traps, e => e.id), stations: s.stations,
     ...(containers.length ? { containers } : {}),
+    ...(barrels.length ? { barrels } : {}),
     exits: changes.exits.length ? changes.exits : s.exits, sensors: s.sensors, hazardX: changes.hazardX ?? s.hazardX,
     ...(blood.length ? { blood } : {}), ...(thrown ? { bloodThrown: thrown } : {}) };
   const poses = new Map(snapshot.poses.map(p => [bodyKey(p.body), p] as const));

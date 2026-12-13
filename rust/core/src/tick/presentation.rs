@@ -208,6 +208,9 @@ impl Presentation {
                 (EffectKind::Rail, actor(id), RAIL)
             }
             Fact::MineExploded { trap } => (EffectKind::Shock, state.traps[&trap].position, blast),
+            Fact::BarrelExploded { at, radius, .. } => {
+                (EffectKind::Explosion, at.position(), f64::from(radius))
+            }
             Fact::SpiderGrappled { at, .. } => (EffectKind::Grapple, at.position(), GRAPPLE),
             Fact::StunPulse { actor: id, .. } => (
                 EffectKind::StunPulse,

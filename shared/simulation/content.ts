@@ -225,6 +225,24 @@ SHIPPED['content-19'] = {
 };
 // Opt-in manual tool pickup: E or Hand takes a tool or swaps out the held one (#1741, batched for the next content set).
 SHIPPED['content-manual-tool-pickup-1'] = { ...SHIPPED['content-19']!, id: 'content-manual-tool-pickup-1', manualToolPickup: true };
+// Opt-in explosive barrel placeable mechanics (#1739, batched for the next content set).
+SHIPPED['content-explosive-barrel-1'] = {
+  ...SHIPPED['content-19']!,
+  id: 'content-explosive-barrel-1',
+  explosiveBarrel: {
+    radius: 14,
+    mass: 2.5,
+    friction: 0.4,
+    linearDamping: 2.5,
+    angularDamping: 2.5,
+    fuseTicks: 18,
+    chainFuseTicks: 6,
+    blastRadius: 160,
+    damage: 75,
+    impulse: 400,
+    actorImpulseLimit: 600,
+  },
+};
 
 /** Return an independent, deeply frozen copy of a shipped content set. */
 export function contentById(id: string): MatchContent {

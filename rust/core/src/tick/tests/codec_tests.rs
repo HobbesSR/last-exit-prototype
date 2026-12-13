@@ -363,9 +363,9 @@ fn state_round_trip(state: &State) -> State {
 fn every_row_has_its_documented_stride() {
     let state = rich_state();
     let base = encoded(|w| put_state(w, &State::default())).len();
-    // An empty state is nine empty sections (the exit list is the ninth), an empty sensor section,
+    // An empty state is ten empty sections (barrels ninth, exit list tenth), an empty sensor section,
     // the hazard wall's option (present, x), an empty blood section and the count of drops thrown.
-    assert_eq!(base, 9 + 1 + 2 + 1 + 1);
+    assert_eq!(base, 10 + 1 + 2 + 1 + 1);
     let mut one = State::default();
     one.actors.insert(A, state.actors[&A].clone());
     assert_eq!(encoded(|w| put_state(w, &one)).len() - base, ACTOR_STRIDE);
@@ -677,6 +677,7 @@ fn changes_round_trip_every_field() {
         gates: state.gates.clone(),
         traps: state.traps.clone(),
         containers: state.containers.clone(),
+        barrels: state.barrels.clone(),
         exits: state.exits.clone(),
         hazard_x: Some(-80.0),
         blood: state.blood.clone(),

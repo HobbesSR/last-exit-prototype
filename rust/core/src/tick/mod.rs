@@ -3,6 +3,7 @@
 
 mod admission;
 mod apply;
+mod barrels;
 mod blood;
 mod bots;
 mod catalogue;
@@ -48,7 +49,7 @@ pub use catalogue::{
     ConsumableDefinition, ItemCatalogue, ItemDefinition, ItemTuning, ThrowableTuning,
     WeaponDefinition, WeaponTuning,
 };
-pub use combat::{BleedRules, Combat, CombatIntent, CombatRules};
+pub use combat::{BleedRules, Combat, CombatIntent, CombatRules, ExplosiveBarrelRules};
 pub use discovery::{
     DISCOVERY_INTERVAL, DISCOVERY_RADIUS, Discovery, DiscoverySample, DoorMemory, GateObservation,
     Memory, RememberedItem,

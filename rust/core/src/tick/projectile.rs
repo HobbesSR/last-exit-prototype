@@ -2,8 +2,8 @@
 
 use crate::math::hypot;
 
-use super::combat::{Blast, extend, hit, resolve_blast};
-use super::sweep::first_actor_contact;
+use super::combat::{Blast, ExplosiveBarrelRules, extend, hit, resolve_blast};
+use super::sweep::{first_actor_contact, first_barrel_contact};
 use super::{
     ActorId, BodyId, DamageKind, Effects, Entity, Fact, ItemCatalogue, Lifecycle, Presence,
     Projectile, ProjectileId, ResolveView, SpawnKey, Status, ThrowableTuning, ToolKind, actor_word,
@@ -39,6 +39,7 @@ fn persistent_contest(id: ProjectileId) -> u64 {
 fn sweep_grenade<C, P>(
     view: &ResolveView<'_>,
     catalogue: &ItemCatalogue,
+    barrel_rules: Option<ExplosiveBarrelRules>,
     effects: &mut Effects<C, P>,
     mut projectile: Projectile,
     tool: ToolKind,
@@ -101,7 +102,7 @@ fn sweep_grenade<C, P>(
                 impulse: tuning.impulse,
                 actor_impulse_limit: tuning.actor_impulse_limit,
             },
-            |effects, actor| {
+            |effects, actor, _falloff| {
                 if tuning.damage > 0.0 {
                     hit(
                         effects,
@@ -109,6 +110,22 @@ fn sweep_grenade<C, P>(
                         actor,
                         &[(DamageKind::Direct, tuning.damage)],
                     );
+                }
+            },
+            |effects, prop| {
+                if tuning.damage > 0.0
+                    && let Some(rules) = barrel_rules
+                    && view.start.state.barrels.contains_key(&prop)
+                {
+                    let igniter = match projectile.source {
+                        Entity::Actor(actor) => Some(actor),
+                        _ => None,
+                    };
+                    effects.lifecycle.push(Lifecycle::IgniteBarrel {
+                        prop,
+                        fuse: rules.chain_fuse_ticks,
+                        igniter,
+                    });
                 }
             },
         );
@@ -120,6 +137,7 @@ fn sweep_grenade<C, P>(
 fn sweep<C, P>(
     view: &ResolveView<'_>,
     catalogue: &ItemCatalogue,
+    barrel_rules: Option<ExplosiveBarrelRules>,
     effects: &mut Effects<C, P>,
     mut projectile: Projectile,
     contest: u64,
@@ -127,7 +145,7 @@ fn sweep<C, P>(
     if let Some(tool) = projectile.tool
         && tool != ToolKind::ThrowingStar
     {
-        return sweep_grenade(view, catalogue, effects, projectile, tool);
+        return sweep_grenade(view, catalogue, barrel_rules, effects, projectile, tool);
     }
     let tick = view.start.tick;
     if tick >= projectile.expires_at {
@@ -150,7 +168,21 @@ fn sweep<C, P>(
         Entity::Actor(actor) => Some(actor),
         _ => None,
     };
-    if let Some((target, _)) = first_actor_contact(view, owner, from, to, wall, contest) {
+    let actor_hit = first_actor_contact(view, owner, from, to, wall, contest);
+    let barrel_ceiling = actor_hit.map_or(wall, |(_, toi)| toi);
+    if let Some(rules) = barrel_rules
+        && !view.start.state.barrels.is_empty()
+        && let Some((prop, _)) =
+            first_barrel_contact(view, from, to, barrel_ceiling, rules.radius)
+    {
+        effects.lifecycle.push(Lifecycle::IgniteBarrel {
+            prop,
+            fuse: rules.fuse_ticks,
+            igniter: owner,
+        });
+        return None;
+    }
+    if let Some((target, _)) = actor_hit {
         hit(
             effects,
             projectile.source,
@@ -172,10 +204,18 @@ fn sweep<C, P>(
 pub(super) fn resolve_into<C, P>(
     view: &ResolveView<'_>,
     catalogue: &ItemCatalogue,
+    barrel_rules: Option<ExplosiveBarrelRules>,
     effects: &mut Effects<C, P>,
 ) {
     for (&id, &projectile) in &view.start.state.projectiles {
-        match sweep(view, catalogue, effects, projectile, persistent_contest(id)) {
+        match sweep(
+            view,
+            catalogue,
+            barrel_rules,
+            effects,
+            projectile,
+            persistent_contest(id),
+        ) {
             Some(projectile) => effects
                 .lifecycle
                 .push(Lifecycle::UpdateProjectile { id, projectile }),
@@ -186,6 +226,7 @@ pub(super) fn resolve_into<C, P>(
         if let Some(projectile) = sweep(
             view,
             catalogue,
+            barrel_rules,
             effects,
             projectile,
             provisional_contest(actor, ordinal),

@@ -3,7 +3,7 @@
 use crate::grid::Grid;
 use crate::math::{atan2, cos, hypot, js_round, sin};
 
-use super::combat::{Blast, extend, hit, resolve_blast};
+use super::combat::{Blast, ExplosiveBarrelRules, extend, hit, resolve_blast};
 use super::*;
 
 const WALL_INTERVAL: Tick = 5;
@@ -158,7 +158,12 @@ impl Default for HazardRules {
 }
 
 impl HazardRules {
-    pub(super) fn resolve_into<C, P>(&self, view: &ResolveView<'_>, effects: &mut Effects<C, P>) {
+    pub(super) fn resolve_into<C, P>(
+        &self,
+        view: &ResolveView<'_>,
+        barrel_rules: Option<ExplosiveBarrelRules>,
+        effects: &mut Effects<C, P>,
+    ) {
         let start = view.start;
         let wall_due = start.tick.is_multiple_of(WALL_INTERVAL);
         let area_due = start.tick.is_multiple_of(AREA_INTERVAL);
@@ -198,7 +203,9 @@ impl HazardRules {
             trap.kind = match previous.kind {
                 TrapKind::Mine { spent: true } => continue,
                 TrapKind::Mine { spent: false } => TrapKind::Mine {
-                    spent: self.mine.resolve(&targets, id, trap.position, effects),
+                    spent: self
+                        .mine
+                        .resolve(&targets, id, trap.position, barrel_rules, effects),
                 },
                 TrapKind::Turret { .. } => self.turret.resolve(&targets, id, &mut trap, effects),
                 TrapKind::Flame { offset, .. } => {
@@ -257,6 +264,7 @@ impl MineTuning {
         targets: &Targets<'_, '_>,
         id: TrapId,
         origin: Point,
+        barrel_rules: Option<ExplosiveBarrelRules>,
         effects: &mut Effects<C, P>,
     ) -> bool {
         let triggered = targets.actors.iter().any(|&(actor, at)| {
@@ -283,13 +291,24 @@ impl MineTuning {
                 impulse: self.world_impulse,
                 actor_impulse_limit: self.actor_impulse_limit,
             },
-            |effects, actor| {
+            |effects, actor, _falloff| {
                 hit(
                     effects,
                     Entity::Trap(id),
                     actor,
                     &[(DamageKind::Direct, self.damage)],
                 );
+            },
+            |effects, prop| {
+                if let Some(rules) = barrel_rules
+                    && targets.start.state.barrels.contains_key(&prop)
+                {
+                    effects.lifecycle.push(Lifecycle::IgniteBarrel {
+                        prop,
+                        fuse: rules.chain_fuse_ticks,
+                        igniter: None,
+                    });
+                }
             },
         );
         true

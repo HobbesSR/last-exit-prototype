@@ -1220,6 +1220,24 @@ fn get_table<K: Ord, V>(
     Ok(table)
 }
 
+const BARREL_STRIDE: usize = 5;
+
+fn put_barrel(w: &mut Vec<f64>, id: u32, barrel: &Barrel) {
+    w.int(id);
+    put_option(w, 1, barrel.fuse, |w, fuse| w.int(fuse));
+    put_option(w, 1, barrel.igniter, |w, actor| w.actor(actor));
+}
+
+fn get_barrel(r: &mut Reader) -> Result<(u32, Barrel)> {
+    Ok((
+        r.u32()?,
+        Barrel {
+            fuse: r.option(1, |r| r.u32())?,
+            igniter: r.option(1, |r| r.actor())?,
+        },
+    ))
+}
+
 /// The state tables, in the order the module documentation gives.
 pub fn put_state(w: &mut Vec<f64>, state: &State) {
     put_table(w, &state.actors, put_actor);
@@ -1230,6 +1248,7 @@ pub fn put_state(w: &mut Vec<f64>, state: &State) {
     put_table(w, &state.traps, put_trap);
     put_table(w, &state.stations, put_station);
     put_table(w, &state.containers, put_container);
+    put_table(w, &state.barrels, put_barrel);
     put_exits(w, &state.exits);
     w.size(state.sensors.len());
     for &sensor in &state.sensors {
@@ -1249,6 +1268,7 @@ pub fn get_state(r: &mut Reader) -> Result<State> {
     let traps = get_table(r, TRAP_STRIDE, get_trap)?;
     let stations = get_table(r, STATION_STRIDE, get_station)?;
     let containers = get_table(r, CONTAINER_MIN_STRIDE, get_container)?;
+    let barrels = get_table(r, BARREL_STRIDE, get_barrel)?;
     let exits = get_exits(r)?;
     let count = r.count(2)?;
     let sensors = (0..count).map(|_| r.point()).collect::<Result<Vec<_>>>()?;
@@ -1261,6 +1281,7 @@ pub fn get_state(r: &mut Reader) -> Result<State> {
         traps,
         stations,
         containers,
+        barrels,
         exits,
         sensors,
         hazard_x: r.option(1, |r| r.finite())?,
@@ -1593,6 +1614,12 @@ fn put_fact(w: &mut Vec<f64>, fact: Fact) {
             put_pick(w, &TOOLS, &tool);
             w.point(at.position());
         }
+        Fact::BarrelExploded { prop, at, radius } => {
+            w.int(38u32);
+            w.int(prop);
+            w.point(at.position());
+            w.int(radius);
+        }
         Fact::Finished => w.int(32u32),
     }
     w.pad_to(start + 1 + FACT_PAYLOAD);
@@ -1736,6 +1763,11 @@ fn get_fact(r: &mut Reader) -> Result<Fact> {
                 tool: r.pick(&TOOLS)?,
                 at: r.point()?.into(),
             },
+            38 => Fact::BarrelExploded {
+                prop: r.u32()?,
+                at: r.point()?.into(),
+                radius: r.u32()?,
+            },
             _ => return r.fail("unknown fact tag"),
         })
     })
@@ -1763,6 +1795,7 @@ pub fn put_changes(w: &mut Vec<f64>, changes: &Changes) {
     put_table(w, &changes.gates, put_gate);
     put_table(w, &changes.traps, put_trap);
     put_table(w, &changes.containers, put_container);
+    put_table(w, &changes.barrels, put_barrel);
     put_exits(w, &changes.exits);
     put_option(w, 1, changes.hazard_x, |w, x| w.push(x));
     put_table(w, &changes.blood, put_blood);
@@ -1785,6 +1818,7 @@ pub fn get_changes(r: &mut Reader) -> Result<Changes> {
     let gates = get_table(r, GATE_STRIDE, get_gate)?;
     let traps = get_table(r, TRAP_STRIDE, get_trap)?;
     let containers = get_table(r, CONTAINER_MIN_STRIDE, get_container)?;
+    let barrels = get_table(r, BARREL_STRIDE, get_barrel)?;
     let exits = get_exits(r)?;
     let hazard_x = r.option(1, |r| r.finite())?;
     let blood = get_table(r, BLOOD_STRIDE, get_blood)?;
@@ -1803,6 +1837,7 @@ pub fn get_changes(r: &mut Reader) -> Result<Changes> {
         gates,
         traps,
         containers,
+        barrels,
         exits,
         hazard_x,
         blood,
@@ -2773,6 +2808,17 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
             death.max_fullness,
         ]);
     });
+    put_option(w, 7, combat.rules.explosive_barrel, |w, barrel| {
+        w.push(barrel.radius);
+        w.int(barrel.fuse_ticks);
+        w.int(barrel.chain_fuse_ticks);
+        w.extend([
+            barrel.blast_radius,
+            barrel.damage,
+            barrel.impulse,
+            barrel.actor_impulse_limit,
+        ]);
+    });
     let hz = &combat.hazards;
     w.extend([
         hz.mine.trigger,
@@ -2929,6 +2975,26 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
             return r.fail("invalid death blood");
         }
         Ok(death)
+    })?;
+    rules.explosive_barrel = r.option(7, |r| {
+        let barrel = ExplosiveBarrelRules {
+            radius: r.finite()?,
+            fuse_ticks: r.u32()?,
+            chain_fuse_ticks: r.u32()?,
+            blast_radius: r.finite()?,
+            damage: r.finite()?,
+            impulse: r.finite()?,
+            actor_impulse_limit: r.finite()?,
+        };
+        if barrel.radius <= 0.0
+            || barrel.blast_radius < 0.0
+            || barrel.damage < 0.0
+            || barrel.impulse < 0.0
+            || barrel.actor_impulse_limit < 0.0
+        {
+            return r.fail("invalid explosive barrel rules");
+        }
+        Ok(barrel)
     })?;
     let items = ItemRules {
         kit_channel,

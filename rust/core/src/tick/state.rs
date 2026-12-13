@@ -364,6 +364,14 @@ pub struct Blood {
     pub until: Tick,
 }
 
+/// An explosive barrel prop's fuse state (#1739). Keyed by prop ID (`BodyId::Prop(id)`).
+/// `fuse: None` is intact; `Some(ticks)` counts down to detonation.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Barrel {
+    pub fuse: Option<u32>,
+    pub igniter: Option<ActorId>,
+}
+
 /// Geometry belongs to the map and physics. These tables hold discrete match state.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
@@ -375,6 +383,8 @@ pub struct State {
     pub traps: BTreeMap<TrapId, Trap>,
     pub stations: BTreeMap<StationId, Station>,
     pub containers: BTreeMap<ContainerId, Container>,
+    /// Explosive barrel props keyed by their `BodyId::Prop` numeric ID (#1739). Empty when none exist.
+    pub barrels: BTreeMap<u32, Barrel>,
     pub exits: Vec<Extraction>,
     pub sensors: Vec<Point>,
     /// The advancing wall's x, or none for a match without a wall.

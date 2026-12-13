@@ -275,6 +275,24 @@ export interface MatchContent {
   /** Gladiators remember and investigate seen blood, then search locally (#1633). */
   bloodSearch?: boolean | undefined;
   /**
+   * Explosive barrel tuning (#1739). Dynamic pushable barrel props ignite on shots, melee/hunter
+   * attacks, or other explosions, then detonate with wall-blocked linear-falloff damage & impulse
+   * and chain-ignite nearby barrels. Absent: explosive barrel mechanics are off.
+   */
+  explosiveBarrel?: {
+    radius: World;
+    mass: number;
+    friction: number;
+    linearDamping: number;
+    angularDamping: number;
+    fuseTicks: Tick;
+    chainFuseTicks: Tick;
+    blastRadius: World;
+    damage: number;
+    impulse: number;
+    actorImpulseLimit: number;
+  } | undefined;
+  /**
    * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool, which a contestant's unmodified maximum health
    * caps. Every `intervalTicks` the pool drains `share` of what is pending into health, never less than `floor` and never
    * more than is left (17.8 "Bleed drain", #1570). `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Each drained
@@ -749,9 +767,11 @@ export interface PlayableArea {
   rows: Array<{ y: number; runs: Array<[number, number]> }>;
 }
 
+export type PhysicsPropProfile = 'crate' | 'explosive-barrel';
+
 export interface GameMap<I extends ItemKey = ItemLabel> {
-  /** Explicit inert crate authoring, never inferred from map art. */
-  physicsProps?: Array<Vec2 & { id: string; profile: 'crate'; angle?: number }> | undefined;
+  /** Explicit dynamic prop authoring (crates, explosive barrels), never inferred from map art. */
+  physicsProps?: Array<Vec2 & { id: string; profile: PhysicsPropProfile; angle?: number }> | undefined;
   motorSurfaces?: MotorSurface[] | undefined;
   seed: number;
   generator?: string | undefined;
