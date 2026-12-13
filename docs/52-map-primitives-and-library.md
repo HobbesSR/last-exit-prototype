@@ -169,6 +169,13 @@ departure side. It need not be straight. **It binds contestants only:** hunters 
 transit network is not a gap. Contestants can cross only at a barrier crossing, which a `checkpoint`
 marks with contiguous segments. It is opt-in, never a default.
 
+**What it is for (Corey, 2026-12-13).** Regions that impede progress and can be overcome in different ways:
+battery charges, consumable keys, cooperative interactions between contestants, crossing a hazardous or
+exposed choke, or an open choke far out of the way. A `barrier` region is therefore the family of gated
+crossings, not only the `checkpoint`. Most of those mechanics are not built (locked doors and what keys
+unlock are open in [17.8](17.8-loot-rework.md#still-open) and [14](14-match-rules.md#live-chain-maps)). The
+line's guarantee is what lets macro reason about all of them at once.
+
 **Why macro must know (Corey, 2026-12-13).** Placement proves reachability from guarantees only
 ([51.3](51.3-placement.md)), and a hint guarantees nothing. If a region the line passes through leaves
 passable ground on the far side, a guaranteed path can join portals across the line, and macro cannot tell
@@ -207,13 +214,20 @@ that lies wholly on one side, so a placement that puts a run across the line's e
     nodes joined only by that crossing.
   - If it states no explicit portal, the side to keep is chosen by a deterministic rule with no random
     draw, so ID and RNG order are untouched. Which rule is a decision.
-- **Who may straddle.** Promotion is only honest if the builder can close edges. A second type capability,
-  `sealsPerimeter`, defaults to false and is set as each builder adopts the SDK's hint-wall helpers
-  (#287). `open` builds no geometry and must keep all its ground passable, so it can never straddle. It may
-  touch the line only where the other owner of the seam seals.
-- **The crossing exists by proof, not by a rule.** Arrival is on one side and departure on the other. The
+- **Opting in (Corey, 2026-12-13).** Every region type, `barrier` or not, must opt in to receiving
+  guaranteed-impassable segments. The capability is `sealsPerimeter`, false by default, and a builder sets
+  it when it adopts the SDK's hint-wall helpers (#287). A tile that would put the line through a region of
+  a type that has not opted in is refused. `barrier` implies it. `open` builds no geometry and must keep
+  all its ground passable, so it never opts in, never straddles, and may touch the line only where the
+  other owner of the seam seals.
+- **A crossing exists by proof, not by a rule.** Arrival is on one side and departure on the other. The
   existing arrival-to-departure reachability proof therefore finds a route only through a `barrier`
   region. A layout with none is refused already.
+- **Crossings have kinds.** A marked crossing may be free, or gated by a resource (battery charges,
+  consumable keys), by cooperation between contestants, or by a hazard or exposure. The proof then counts
+  a gated crossing as a conditional edge. Every contestant must still be able to finish, so a map needs
+  at least one free crossing, or a gated one whose requirement is obtainable on the near side. How a
+  crossing declares its kind, and what the proof does with it, is the largest open question for #1825.
 - **One owner.** One pure function in macro decides each region's sides and promotions. Placement, the
   proof and the brief derivation all call it, so they cannot disagree (the sight rule's lesson,
   [29](29-geometry-and-drawing.md)).
@@ -236,6 +250,8 @@ that lies wholly on one side, so a placement that puts a run across the line's e
 - **Versions.** The brief change, new region-type flags and library classes bump the macro and region
   versions and need a recapture ([31.3](31.3-content-batches-and-recaptures.md),
   [53](53-map-artifacts-and-tools.md)).
+- **A lab tab.** A tab in the Map Lab ([53.1.1](53.1.1-map-lab.md)) mocks the line and the rules above
+  before they enter placement ([#1840](/corey/astra_test/issues/1840)).
 - **Open:** how the line is drawn and kept consistent across regions; the side-choice rule; what "up to
   the first portals on the other side" bounds when a pocket holds portals of its own.
 
