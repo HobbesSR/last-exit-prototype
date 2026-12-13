@@ -58,7 +58,7 @@ test('every live state message of a room decodes to what JSON gives, in a fracti
 });
 
 const shapes = [{ kind: 'circle', radius: 12.25 }, { kind: 'box', hx: 8, hy: 0.1 }, { kind: 'convex', vertices: [{ x: 0, y: 0 }, { x: 4.5, y: -3 }, { x: 0.1, y: 7 }] }];
-const owners = [{ kind: 'actor', playerIdx: 2 }, { kind: 'item', itemId: 41 }, { kind: 'prop', propId: 0 }];
+const owners = [{ kind: 'actor', playerIdx: 2 }, { kind: 'item', itemId: 41 }, { kind: 'prop', propId: 0, profile: 'explosive-barrel', fuse: 12 }];
 const body = (shape, owner, extra = {}) => ({ id: 7, kind: owner.kind === 'actor' ? 'actor' : 'prop', shape, x: 40 * Math.fround(1.3), y: -80, angle: Math.fround(0.5),
   vx: 40 * Math.fround(-2.7), vy: 0, omega: Math.fround(0.25), sleeping: false, generation: 33, owner, ...extra });
 

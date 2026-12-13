@@ -18,6 +18,7 @@ export const PLACEABLE_CATALOG_META = Object.freeze({
   'fallen-slab': { family: 'Cover', tags: ['cover', 'ruins', 'slab'] },
   'park-tree': { family: 'Park', tags: ['park', 'cover', 'soft-cover'] },
   'plant-machine': { family: 'Industrial', tags: ['plant', 'machine'] },
+  'explosive-barrel': { family: 'Hazard', tags: ['hazard', 'explosive', 'barrel', 'prop'] },
 });
 
 export function placeableSizeCategory(w, h) {
@@ -124,6 +125,7 @@ export function rotateRegionElement(element, quarterTurns = 1, cellSize = 40) {
     if (part.part === 'gate') return { ...part, ...point(part.x, part.y), w: turns % 2 ? part.h : part.w, h: turns % 2 ? part.w : part.h };
     if (part.part === 'reserve') return { ...part, ...box(part.x, part.y, part.w, part.h) };
     if (part.part === 'spot') return { ...part, ...point(part.x, part.y) };
+    if (part.part === 'prop') return { ...part, ...point(part.x, part.y), ...(part.angle !== undefined ? { angle: part.angle + turns * Math.PI / 2 } : {}) };
     return null;
   });
   if (parts.some(part => !part)) return null;

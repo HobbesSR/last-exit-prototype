@@ -15,6 +15,7 @@ import { PLANT_MACHINE } from './plant-machine.ts';
 import { PLANT_PIPE_RUN } from './plant-pipe-run.ts';
 import { MARKET_STALL } from './market-stall.ts';
 import { LANDMARK_SITE } from './landmark-site.ts';
+import { EXPLOSIVE_BARREL } from './explosive-barrel.ts';
 import { placeableErrors } from './placeable.ts';
 import type { Placeable, Placed, Refusal } from './placeable.ts';
 
@@ -41,6 +42,7 @@ export const PLACEABLES: Readonly<Record<string, Placeable<any, unknown>>> = Obj
   [PLANT_PIPE_RUN.id]: PLANT_PIPE_RUN,
   [MARKET_STALL.id]: MARKET_STALL,
   [LANDMARK_SITE.id]: LANDMARK_SITE,
+  [EXPLOSIVE_BARREL.id]: EXPLOSIVE_BARREL,
 });
 
 

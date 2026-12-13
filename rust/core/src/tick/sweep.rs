@@ -95,6 +95,34 @@ pub(super) fn first_actor_contact(
     first.map(|(id, toi, _)| (id, toi))
 }
 
+/// Return the first explosive barrel hit strictly before `ceiling_toi` (geometry or actor contact).
+pub(super) fn first_barrel_contact(
+    view: &ResolveView<'_>,
+    from: Point,
+    to: Point,
+    ceiling_toi: f64,
+    barrel_radius: f64,
+) -> Option<(u32, f64)> {
+    let mut first: Option<(u32, f64)> = None;
+    for &prop in view.start.state.barrels.keys() {
+        let Some(path) = view.solved.path(BodyId::Prop(prop)) else {
+            continue;
+        };
+        let Some(toi) = path_contact(from, to, &path, barrel_radius) else {
+            continue;
+        };
+        if toi + 1e-12 >= ceiling_toi {
+            continue;
+        }
+        if first.is_none_or(|(best_prop, best_toi)| {
+            toi < best_toi || (toi == best_toi && prop < best_prop)
+        }) {
+            first = Some((prop, toi));
+        }
+    }
+    first
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

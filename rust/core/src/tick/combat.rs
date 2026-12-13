@@ -24,6 +24,18 @@ pub struct BleedRules {
     pub blood: BloodRules,
 }
 
+/// Explosive barrel tuning (#1739). Absent: barrel detonation mechanics are off.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExplosiveBarrelRules {
+    pub radius: f64,
+    pub fuse_ticks: u32,
+    pub chain_fuse_ticks: u32,
+    pub blast_radius: f64,
+    pub damage: f64,
+    pub impulse: f64,
+    pub actor_impulse_limit: f64,
+}
+
 pub struct CombatRules {
     /// Warden, Specter, Striker and Hook, in `Kit` order.
     pub melee_damage: [f64; 4],
@@ -34,6 +46,7 @@ pub struct CombatRules {
     pub hearing: Option<Hearing>,
     pub bleed: Option<BleedRules>,
     pub death_blood: Option<DeathBloodRules>,
+    pub explosive_barrel: Option<ExplosiveBarrelRules>,
 }
 
 impl Default for CombatRules {
@@ -46,6 +59,7 @@ impl Default for CombatRules {
             hearing: None,
             bleed: None,
             death_blood: None,
+            explosive_barrel: None,
         }
     }
 }
@@ -229,8 +243,15 @@ impl Combat {
             &self.items,
             effects,
         );
-        projectile::resolve_into(view, &self.items.catalogue, effects);
-        self.hazards.resolve_into(view, effects);
+        barrels::resolve_into(view, self.rules.explosive_barrel, effects);
+        projectile::resolve_into(
+            view,
+            &self.items.catalogue,
+            self.rules.explosive_barrel,
+            effects,
+        );
+        self.hazards
+            .resolve_into(view, self.rules.explosive_barrel, effects);
         for intent in intents {
             match *intent {
                 CombatIntent::Movement(_)
@@ -254,7 +275,9 @@ impl Combat {
                         .push((actor, Status::Cloak, StatusEffect::Clear));
                 }
                 CombatIntent::Melee(actor, kit) => self.melee(view, effects, actor, kit),
-                CombatIntent::Warden(actor) => warden(view, effects, actor),
+                CombatIntent::Warden(actor) => {
+                    warden(view, effects, actor, self.rules.explosive_barrel)
+                }
                 CombatIntent::Specter(actor) => specter(view, effects, actor),
             }
         }
@@ -312,6 +335,27 @@ impl Combat {
             let parts = [(DamageKind::Direct, damage), (DamageKind::Bleed, bleed)];
             hit(effects, Entity::Actor(caster), target, &parts);
         }
+        if let Some(barrel_rules) = self.rules.explosive_barrel
+            && !view.start.state.barrels.is_empty()
+        {
+            for &prop in view.start.state.barrels.keys() {
+                let Some(position) = view.solved.position(BodyId::Prop(prop)) else {
+                    continue;
+                };
+                let [dx, dy] = [position[0] - origin[0], position[1] - origin[1]];
+                let distance = hypot(dx, dy);
+                if distance < MELEE_REACH + barrel_rules.radius
+                    && cos(atan2(dy, dx) - actor.aim) > MELEE_ARC_COSINE
+                    && rewind.line_clear(origin, position)
+                {
+                    effects.lifecycle.push(Lifecycle::IgniteBarrel {
+                        prop,
+                        fuse: barrel_rules.fuse_ticks,
+                        igniter: Some(Entity::Actor(caster)),
+                    });
+                }
+            }
+        }
     }
 }
 
@@ -325,7 +369,12 @@ fn opponents<'a>(view: &'a ResolveView<'_>, caster: ActorId) -> impl Iterator<It
         })
 }
 
-fn warden<C, P>(view: &ResolveView<'_>, effects: &mut Effects<C, P>, caster: ActorId) {
+fn warden<C, P>(
+    view: &ResolveView<'_>,
+    effects: &mut Effects<C, P>,
+    caster: ActorId,
+    barrel_rules: Option<ExplosiveBarrelRules>,
+) {
     let Some(origin) = view.solved.position(BodyId::Actor(caster)) else {
         return;
     };
@@ -344,6 +393,23 @@ fn warden<C, P>(view: &ResolveView<'_>, effects: &mut Effects<C, P>, caster: Act
                 &[(DamageKind::Direct, damage)],
             );
             extend(effects, target, Status::Stun, view.start.tick, WARDEN_STUN);
+        }
+    }
+    if let Some(rules) = barrel_rules
+        && !view.start.state.barrels.is_empty()
+    {
+        for &prop in view.start.state.barrels.keys() {
+            if let Some(position) = view.solved.position(BodyId::Prop(prop))
+                && hypot(position[0] - origin[0], position[1] - origin[1])
+                    < WARDEN_REACH + rules.radius
+                && rewind.line_clear(origin, position)
+            {
+                effects.lifecycle.push(Lifecycle::IgniteBarrel {
+                    prop,
+                    fuse: rules.fuse_ticks,
+                    igniter: Some(Entity::Actor(caster)),
+                });
+            }
         }
     }
 }
@@ -419,7 +485,8 @@ pub(super) fn resolve_blast<C, P>(
     sight: &Rewound<'_>,
     effects: &mut Effects<C, P>,
     blast: Blast,
-    mut on_actor: impl FnMut(&mut Effects<C, P>, ActorId),
+    mut on_actor: impl FnMut(&mut Effects<C, P>, ActorId, f64),
+    mut on_prop: impl FnMut(&mut Effects<C, P>, u32),
 ) {
     if blast.radius <= 0.0 {
         return;
@@ -435,13 +502,20 @@ pub(super) fn resolve_blast<C, P>(
         if outside || !sight.line_clear(blast.origin, at) {
             continue;
         }
-        let mut magnitude = blast.impulse * (1.0 - range / blast.radius);
-        if let BodyId::Actor(actor) = body {
-            if !state.active(actor) {
-                continue;
+        let falloff = (1.0 - range / blast.radius).max(0.0);
+        let mut magnitude = blast.impulse * falloff;
+        match body {
+            BodyId::Actor(actor) => {
+                if !state.active(actor) {
+                    continue;
+                }
+                on_actor(effects, actor, falloff);
+                magnitude = magnitude.min(blast.actor_impulse_limit);
             }
-            on_actor(effects, actor);
-            magnitude = magnitude.min(blast.actor_impulse_limit);
+            BodyId::Prop(prop) => {
+                on_prop(effects, prop);
+            }
+            _ => {}
         }
         if magnitude > 0.0 {
             let [dx, dy] = if range == 0.0 {

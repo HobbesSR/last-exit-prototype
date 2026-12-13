@@ -1,9 +1,16 @@
 import { canOccupy } from '../movement.ts';
-import type { Game, MatchContent, GameMap } from '../types.ts';
+import type { Game, MatchContent, GameMap, PhysicsPropProfile } from '../types.ts';
+import { EXPLOSIVE_BARREL_BODY } from '../physics/types.ts';
 import type { BodySpec } from '../physics/types.ts';
 import { hypot } from '../math.ts';
 
 const order = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+
+function propRadius(content: MatchContent, profile: PhysicsPropProfile): number {
+  return profile === 'explosive-barrel'
+    ? (content.explosiveBarrel?.radius ?? EXPLOSIVE_BARREL_BODY.radius)
+    : hypot(content.worldPhysics.prop.hx, content.worldPhysics.prop.hy);
+}
 
 /** Reject authoring before allocating a solver. All numbers are match-pinned tuning. */
 export function validateBodyTemplates(content: MatchContent, map: Omit<GameMap, 'items' | 'traps'>): void {
@@ -20,12 +27,15 @@ export function validateBodyTemplates(content: MatchContent, map: Omit<GameMap, 
     || profile.dropReserve !== undefined && (!Number.isInteger(profile.dropReserve) || profile.dropReserve < 0 || profile.dropReserve > 96)) throw new RangeError('invalid world physics profile');
   const ids = new Set<string>();
   if ((map.physicsProps?.length ?? 0) > 64) throw new RangeError('physics prop authoring capacity');
-  // Conservative circumscribed footprint admits rotating crates without intersecting static geometry.
-  const radius = hypot(profile.prop.hx, profile.prop.hy);
+  // Conservative circumscribed footprint admits rotating crates and barrels without intersecting static geometry.
   for (const prop of map.physicsProps ?? []) {
-    if (typeof prop.id !== 'string' || !prop.id || ids.has(prop.id) || prop.profile !== 'crate' || ![prop.x, prop.y, prop.angle ?? 0].every(Number.isFinite)
-      || !canOccupy(map, prop.x, prop.y, radius)
-      || (map.physicsProps ?? []).some(other => other !== prop && hypot(other.x - prop.x, other.y - prop.y) < radius * 2))
+    if (typeof prop.id !== 'string' || !prop.id || ids.has(prop.id)
+      || (prop.profile !== 'crate' && prop.profile !== 'explosive-barrel')
+      || ![prop.x, prop.y, prop.angle ?? 0].every(Number.isFinite))
+      throw new RangeError('invalid physics prop placement');
+    const radius = propRadius(content, prop.profile);
+    if (!canOccupy(map, prop.x, prop.y, radius)
+      || (map.physicsProps ?? []).some(other => other !== prop && hypot(other.x - prop.x, other.y - prop.y) < radius + propRadius(content, other.profile)))
       throw new RangeError('invalid physics prop placement');
     ids.add(prop.id);
   }
@@ -33,13 +43,21 @@ export function validateBodyTemplates(content: MatchContent, map: Omit<GameMap, 
     && (!Number.isFinite(surface.drag) || surface.drag < 0 || surface.drag > 1)) throw new RangeError('invalid floor drag');
 }
 
-/** The authored props' body specs in ID order, each with its authored label: what the match's setup admits. */
-export function authoredProps(s: Game): Array<{ label: string; spec: BodySpec }> {
+/** The authored props' body specs in ID order, each with its authored label and profile: what the match's setup admits. */
+export function authoredProps(s: Game): Array<{ label: string; profile: PhysicsPropProfile; spec: BodySpec }> {
   const profile = s.content.worldPhysics;
-  return [...s.map.physicsProps ?? []].sort((a, b) => order(a.id, b.id)).map(prop => ({ label: prop.id,
-    spec: { id: `prop:${prop.id}`, kind: 'prop', shape: { kind: 'box', hx: profile.prop.hx, hy: profile.prop.hy },
-      x: prop.x, y: prop.y, angle: prop.angle ?? 0, mass: profile.prop.mass, friction: profile.prop.friction,
-      linearDamping: profile.prop.linearDamping, angularDamping: profile.prop.angularDamping } }));
+  const barrel = s.content.explosiveBarrel ?? EXPLOSIVE_BARREL_BODY;
+  return [...s.map.physicsProps ?? []].sort((a, b) => order(a.id, b.id)).map(prop => ({
+    label: prop.id,
+    profile: prop.profile,
+    spec: prop.profile === 'explosive-barrel'
+      ? { id: `prop:${prop.id}`, kind: 'prop', shape: { kind: 'circle', radius: barrel.radius },
+        x: prop.x, y: prop.y, angle: prop.angle ?? 0, mass: barrel.mass, friction: barrel.friction,
+        linearDamping: barrel.linearDamping, angularDamping: barrel.angularDamping }
+      : { id: `prop:${prop.id}`, kind: 'prop', shape: { kind: 'box', hx: profile.prop.hx, hy: profile.prop.hy },
+        x: prop.x, y: prop.y, angle: prop.angle ?? 0, mass: profile.prop.mass, friction: profile.prop.friction,
+        linearDamping: profile.prop.linearDamping, angularDamping: profile.prop.angularDamping },
+  }));
 }
 
 /** Every actor body's mass, contestant or gladiator: what heavier and lighter bodies are judged against. */

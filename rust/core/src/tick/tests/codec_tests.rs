@@ -336,6 +336,14 @@ fn rich_state() -> State {
             },
         );
     }
+    state.barrels.insert(0, Barrel::default());
+    state.barrels.insert(
+        1,
+        Barrel {
+            fuse: Some(12),
+            igniter: Some(Entity::Actor(A)),
+        },
+    );
     state.exits = vec![
         Extraction {
             position: [50.0, 60.0],
@@ -363,9 +371,9 @@ fn state_round_trip(state: &State) -> State {
 fn every_row_has_its_documented_stride() {
     let state = rich_state();
     let base = encoded(|w| put_state(w, &State::default())).len();
-    // An empty state is nine empty sections (the exit list is the ninth), an empty sensor section,
+    // An empty state is ten empty sections (barrels ninth, exit list tenth), an empty sensor section,
     // the hazard wall's option (present, x), an empty blood section and the count of drops thrown.
-    assert_eq!(base, 9 + 1 + 2 + 1 + 1);
+    assert_eq!(base, 10 + 1 + 2 + 1 + 1);
     let mut one = State::default();
     one.actors.insert(A, state.actors[&A].clone());
     assert_eq!(encoded(|w| put_state(w, &one)).len() - base, ACTOR_STRIDE);
@@ -379,6 +387,18 @@ fn every_row_has_its_documented_stride() {
             s.items.insert(ItemId(1), pending_item());
         }),
         ITEM_STRIDE
+    );
+    assert_eq!(
+        size(|s| {
+            s.barrels.insert(
+                0,
+                Barrel {
+                    fuse: Some(12),
+                    igniter: Some(Entity::Actor(A)),
+                },
+            );
+        }),
+        BARREL_STRIDE
     );
     for (name, stride, row) in [
         (
@@ -555,6 +575,11 @@ fn every_fact() -> Vec<Fact> {
             target: A,
         },
         Fact::MineExploded { trap: TrapId(1) },
+        Fact::BarrelExploded {
+            prop: 2,
+            at: spot,
+            radius: 160,
+        },
         Fact::SpiderGrappled {
             trap: TrapId(4),
             target: A,
@@ -677,6 +702,7 @@ fn changes_round_trip_every_field() {
         gates: state.gates.clone(),
         traps: state.traps.clone(),
         containers: state.containers.clone(),
+        barrels: state.barrels.clone(),
         exits: state.exits.clone(),
         hazard_x: Some(-80.0),
         blood: state.blood.clone(),
@@ -1143,6 +1169,15 @@ fn sample_setup() -> Setup {
             far_distance: 56.0,
             min_fullness: 0.4,
             max_fullness: 1.0,
+        }),
+        explosive_barrel: Some(ExplosiveBarrelRules {
+            radius: 14.0,
+            fuse_ticks: 18,
+            chain_fuse_ticks: 6,
+            blast_radius: 160.0,
+            damage: 75.0,
+            impulse: 400.0,
+            actor_impulse_limit: 600.0,
         }),
         ..CombatRules::default()
     };

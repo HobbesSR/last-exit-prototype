@@ -459,6 +459,11 @@ function fillErrors(entry: unknown, owned: ReadonlySet<string> | null): string[]
             if (!isFinitePoint(part) || !Number.isFinite(part.w) || !Number.isFinite(part.h)) errors.push(`${label} has an invalid ${part.part}.`);
           } else if (part.part === 'spot') {
             if (!isFinitePoint(part)) errors.push(`${label} has an invalid spot.`);
+          } else if (part.part === 'prop') {
+            if (!isFinitePoint(part) || (part.profile !== 'crate' && part.profile !== 'explosive-barrel')
+              || (part.angle !== undefined && !Number.isFinite(part.angle))) {
+              errors.push(`${label} has an invalid prop.`);
+            }
           } else {
             errors.push(`${label} has an invalid part kind.`);
           }

@@ -38,6 +38,7 @@ const PINNED = {
   'plant-machine': ['plant-machine-1', '8975ce930b7a04e3'],
   'plant-pipe-run': ['plant-pipe-run-1', '3c4eed0ac5a59880'],
   'landmark-site': ['landmark-site-1', '61d8cac793f1e2d9'],
+  'explosive-barrel': ['explosive-barrel-1', '907f9d69d632ed40'],
 };
 
 const digest = placeable => createHash('sha256').update(JSON.stringify(placeable.examples.map(params => {
@@ -77,7 +78,7 @@ test('every example is valid and builds inside its demanded body', () => {
     assert.ok(!('refused' in result), `${name} builds`);
     const { w, h } = result.demand.body, inside = (x, y) => x >= -EPS && y >= -EPS && x <= w * SIZE + EPS && y <= h * SIZE + EPS;
     for (const element of result.elements) for (const part of element.template.parts) {
-      const box = part.part === 'obstacle' ? bounds(part.shape) : { x: part.x, y: part.y, w: part.part === 'spot' ? 0 : part.w, h: part.part === 'spot' ? 0 : part.h };
+      const box = part.part === 'obstacle' ? bounds(part.shape) : { x: part.x, y: part.y, w: part.part === 'spot' || part.part === 'prop' ? 0 : part.w, h: part.part === 'spot' || part.part === 'prop' ? 0 : part.h };
       const x = element.x + box.x, y = element.y + box.y;
       if (part.part === 'gate') assert.ok(inside(x, y), `${name}: a gate's centre is in the body`);
       else assert.ok(inside(x, y) && inside(x + box.w, y + box.h), `${name}: a ${part.part} is in the body`);

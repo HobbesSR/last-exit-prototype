@@ -14,7 +14,8 @@ import { filterPlaceableCatalog, lootFootprint, pickableIds, placeableCatalog, r
 import { createRunEditor } from './region-editor-run-edit.js';
 import { PLACEMENT_RULES, loadPreventedRules, placementIssues, placementRefusal, savePreventedRules } from './region-editor-placement.js';
 import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
-import { bounds, outline, rect, transform } from '/shared/shape.ts';
+import { bounds, circle, outline, rect, transform } from '/shared/shape.ts';
+import { EXPLOSIVE_BARREL_BODY } from '/shared/physics/types.ts';
 import { convexPieces } from '/shared/shape-construction.ts';
 import { contains } from '/shared/shape-queries.ts';
 
@@ -1458,6 +1459,7 @@ export function createAuthorController(host) {
     const shapes = template.parts.flatMap(part => {
       if (part.part === 'obstacle') return [transform(part.shape, x, y)];
       if (part.part === 'gate') return [rect(x + part.x - part.w / 2, y + part.y - part.h / 2, part.w, part.h)];
+      if (part.part === 'prop') return [circle(x + part.x, y + part.y, EXPLOSIVE_BARREL_BODY.radius)];
       return [];
     });
     return shapes.length ? shapes : [rect(x, y, template.w, template.h)];
@@ -2148,6 +2150,10 @@ export function createAuthorController(host) {
                 if (part.part === 'obstacle') {
                   drawWorldShape(ctx, transform(part.shape, cell.x * cellSize + el.x, cell.y * cellSize + el.y), host.project);
                   ctx.fillStyle = blocked ? REFUSED_COLOR : '#b8ec76';
+                  ctx.fill();
+                } else if (part.part === 'prop') {
+                  drawWorldShape(ctx, circle(cell.x * cellSize + el.x + part.x, cell.y * cellSize + el.y + part.y, EXPLOSIVE_BARREL_BODY.radius), host.project);
+                  ctx.fillStyle = blocked ? REFUSED_COLOR : '#e86a42';
                   ctx.fill();
                 }
               }
