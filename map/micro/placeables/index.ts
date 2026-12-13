@@ -7,7 +7,6 @@ import { COMPOUND_RING } from './compound-ring.ts';
 import { CHECKPOINT_BARRIER } from './checkpoint-barrier.ts';
 import { FALLEN_SLAB } from './fallen-slab.ts';
 import { HALL_PILLAR } from './hall-pillar.ts';
-import { RUIN_ROOM_SPAN } from './ruin-room-span.ts';
 import { RUBBLE_DEBRIS } from './rubble-debris.ts';
 import { PARK_TREE } from './park-tree.ts';
 import { PARK_HEDGE_POCKET } from './park-hedge-pocket.ts';
@@ -34,7 +33,6 @@ export const PLACEABLES: Readonly<Record<string, Placeable<any, unknown>>> = Obj
   [CHECKPOINT_BARRIER.id]: CHECKPOINT_BARRIER,
   [FALLEN_SLAB.id]: FALLEN_SLAB,
   [HALL_PILLAR.id]: HALL_PILLAR,
-  [RUIN_ROOM_SPAN.id]: RUIN_ROOM_SPAN,
   [RUBBLE_DEBRIS.id]: RUBBLE_DEBRIS,
   [PARK_TREE.id]: PARK_TREE,
   [PARK_HEDGE_POCKET.id]: PARK_HEDGE_POCKET,

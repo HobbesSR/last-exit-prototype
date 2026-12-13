@@ -31,7 +31,6 @@ const PINNED = {
   'checkpoint-barrier': ['checkpoint-barrier-1', 'de6b024a4cea7410'],
   'fallen-slab': ['fallen-slab-1', '714ae94d6dcc1fbb'],
   'hall-pillar': ['hall-pillar-1', 'f16b2fc1db46654b'],
-  'ruin-room-span': ['ruin-room-span-1', '05cc9a34bef0eb9a'],
   'rubble-debris': ['rubble-debris-1', '209ff412b34fdc6a'],
   'park-tree': ['park-tree-1', '92d74038005d8c5a'],
   'park-hedge-pocket': ['park-hedge-pocket-1', '5c0b909aa757d1ce'],
