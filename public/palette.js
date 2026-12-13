@@ -34,11 +34,18 @@ export function contrast(a, b) {
 // roof), never which swatch fills them, so a palette is swapped without touching a draw call.
 // Objectives, items, actors, traps and hazards keep their own colors: their meanings are #587's.
 
-// Ground-sitting shadows (#1695 A3, B5): a flat near-black silhouette (the `groundShadow` role) at a low alpha,
-// composited once per tile. The Zombs reference is ~8% on bright grass; our grounds are dark, so each theme
-// carries its own `groundShadowAlpha`, settled by paired captures (29.4 "Reviewing an art change").
+// Ground-sitting shadows (#1695 A3, B5; #1721): uniform-width soft contact halos in the `groundShadow` role,
+// parameterised by height tier (`prop`, `wall`, `roof`). Each theme maps every tier to `{ width, softness, alpha }`,
+// settled by paired captures (29.4 "Reviewing an art change").
 const GROUND_SHADOW = 0x05080b;
-const NIGHT_SHADOW_ALPHA = 0.22;
+const makeShadowTiers = (propAlpha, wallAlpha, roofAlpha) => Object.freeze({
+  prop: Object.freeze({ width: 2.5, softness: 2.0, alpha: propAlpha }),
+  wall: Object.freeze({ width: 4.5, softness: 3.0, alpha: wallAlpha }),
+  roof: Object.freeze({ width: 7.0, softness: 4.5, alpha: roofAlpha }),
+});
+const PROTOTYPE_SHADOW_TIERS = makeShadowTiers(0.22, 0.24, 0.26);
+const NIGHT_SHADOW_TIERS = makeShadowTiers(0.24, 0.26, 0.28);
+const DEEP_NIGHT_SHADOW_TIERS = makeShadowTiers(0.28, 0.30, 0.34);
 
 /** The colors the arena was drawn in before 11.1; retained as an explicit global comparison theme (41.2 step 6). */
 const PROTOTYPE = {
@@ -88,49 +95,55 @@ function night({ background = U.structuralVoid, ground, floor, wall, outline = U
  * scene identities after it are his suggestions, each with roles assigned from its six swatches here.
  */
 export const THEMES = Object.freeze({
-  prototype: { label: 'Prototype (comparison)', colors: PROTOTYPE, groundShadowAlpha: NIGHT_SHADOW_ALPHA },
+  prototype: { label: 'Prototype (comparison)', colors: PROTOTYPE, groundShadowTiers: PROTOTYPE_SHADOW_TIERS },
   signature: {
     label: 'Signature night',
     // Cool slate asphalt, weathered coral and brick, cobalt illumination, hot amber highlights.
     colors: night({ ground: mix(U.nightAsphalt, U.structuralVoid, 0.45),
       floor: U.weatheredBrick, wall: L.weatheredCoral, crates: [L.oldSignRed, L.storefrontTeal, L.awningsYellow],
       roof: mix(U.slateShadow, T.cobaltBlue, 0.3), roofRim: T.hotOrange, shadeTint: T.deepStageBlue }),
-    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
+    groundShadowTiers: NIGHT_SHADOW_TIERS,
   },
   neonAftermath: {
     label: 'Neon Aftermath',
     colors: night({ ground: mix(U.nightAsphalt, U.structuralVoid, 0.45),
       floor: mix(U.nightAsphalt, L.storefrontTeal, 0.35), wall: U.coolConcrete, crates: [L.storefrontTeal, mix(G.broadcastPink, U.nightAsphalt, 0.2), T.hotOrange],
       roof: mix(U.nightAsphalt, T.cobaltBlue, 0.4), roofRim: T.hotOrange, shadeTint: mix(T.cobaltBlue, U.structuralVoid, 0.5) }),
-    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
+    groundShadowTiers: NIGHT_SHADOW_TIERS,
   },
   sodiumGraveyard: {
     label: 'Sodium Graveyard',
     colors: night({ ground: mix(U.structuralVoid, U.weatheredBrick, 0.2),
       floor: U.weatheredBrick, wall: mix(U.oxidizedMetal, L.awningsYellow, 0.6), fence: U.oxidizedMetal, crates: [L.awningsYellow, mix(T.electricTurquoise, U.structuralVoid, 0.3), U.oxidizedMetal],
       roof: mix(U.structuralVoid, U.oxidizedMetal, 0.4), roofRim: T.electricTurquoise, shadeTint: U.structuralVoid }),
-    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
+    groundShadowTiers: DEEP_NIGHT_SHADOW_TIERS,
   },
   deadMall: {
     label: 'Dead Mall District',
     colors: night({ ground: mix(U.slateShadow, U.structuralVoid, 0.6),
       floor: mix(L.weatheredCoral, U.slateShadow, 0.45), wall: L.dirtyCream, crates: [L.weatheredCoral, L.motelTurquoise, mix(L.fadedViolet, L.dirtyCream, 0.3)], vegetation: L.fadedMint,
       roof: mix(U.slateShadow, L.fadedViolet, 0.5), roofRim: L.motelTurquoise, shadeTint: mix(L.fadedViolet, U.structuralVoid, 0.55) }),
-    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
+    groundShadowTiers: NIGHT_SHADOW_TIERS,
   },
   broadcastLockdown: {
     label: 'Broadcast Lockdown',
     colors: night({ ground: mix(U.structuralVoid, T.deepStageBlue, 0.15),
       floor: mix(U.coolConcrete, T.deepStageBlue, 0.25), wall: U.coolConcrete, crates: [T.crimsonRose, mix(T.deepStageBlue, U.coolConcrete, 0.6), mix(G.prizeGold, U.structuralVoid, 0.3)],
       roof: mix(U.structuralVoid, T.deepStageBlue, 0.6), roofRim: G.signalCyan, shadeTint: T.deepStageBlue }),
-    groundShadowAlpha: NIGHT_SHADOW_ALPHA,
+    groundShadowTiers: DEEP_NIGHT_SHADOW_TIERS,
   },
 });
 
 export const DEFAULT_THEME = 'signature';
 /** A theme's colors by id, or the default's for an id that names none. */
 export const themeColors = id => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES[DEFAULT_THEME]).colors;
-/** The alpha a theme's ground shadows are composited at, by id, or the default theme's. */
-export const groundShadowAlpha = id => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES[DEFAULT_THEME]).groundShadowAlpha;
+/** A theme's ground shadow tier table (`{ prop, wall, roof }`), or the default theme's. */
+export const groundShadowTiers = id => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES[DEFAULT_THEME]).groundShadowTiers;
+/** Resolve one ground shadow tier name (`prop`, `wall`, `roof`) to `{ width, softness, alpha }` in theme `id`. */
+export function groundShadowTier(id, tier) {
+  const tiers = groundShadowTiers(id);
+  if (!Object.hasOwn(tiers, tier)) throw new Error(`Unknown ground shadow tier "${tier}"`);
+  return tiers[tier];
+}
 /** `#rrggbb` for CSS and Phaser's string APIs. */
 export const css = c => `#${c.toString(16).padStart(6, '0')}`;

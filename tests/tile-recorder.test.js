@@ -6,9 +6,10 @@ import { readFileSync } from 'node:fs';
 // The browser modules import `/shared/...` by served path; point that at the repository for Node.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
-const { TileCache } = await import('../public/tile-cache.js');
+const { TileCache, SHADOW_FLOOR } = await import('../public/tile-cache.js');
 const { drawObstacle } = await import('../public/static-drawing.js');
-const { themeColors } = await import('../public/palette.js');
+const { themeColors, groundShadowTiers, groundShadowTier } = await import('../public/palette.js');
+const { SHADOW_TIERS, shadowPad, obstacleShadowTier } = await import('../public/ground-shadow.js');
 const { compileCatalog } = await import('../public/art-catalog.js');
 const art = compileCatalog((_id, svg) => readFileSync(new URL(svg.slice(1), new URL('../public/', import.meta.url)), 'utf8'));
 
@@ -24,30 +25,45 @@ for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim reco
   assert.deepEqual(calls.slice(rim), ['beginPath', 'arc', 'strokePath']);
 });
 
-// Ground-sitting shadows (#1695 slice 1): who casts, from what, and in which pass. Centred, with no offset.
-test('static shadows: buildings cast from their roof extent, free-standing objects from themselves', async () => {
+// Ground-sitting shadows (#1695 slice 1, #1721): who casts, from what, and in which named height tier.
+test('static shadows: buildings cast in roof tier, free-standing objects in wall or prop tier, un-dilated', async () => {
   const { recordStatic } = await import('../public/static-drawing.js');
-  const { SHADOW_PASSES } = await import('../public/tile-cache.js');
   const { arena } = await import('./helpers/arena.js');
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
   const { map } = arena({ cols: 4, rows: 3, buildings: [{ id: 'b', x: 100, y: 100, w: 200, h: 100 }], obstacles: [
     { id: 'wall', kind: 'building', buildingId: 'b', x: 100, y: 100, w: 200, h: 18 },
     { id: 'pane', kind: 'window', x: 400, y: 100, w: 40, h: 10 },
+    { id: 'tree', kind: 'tree', x: 450, y: 200, r: 20 },
     { id: 'crate', kind: 'crate', color: 0, x: 500, y: 300, w: 40, h: 40 },
   ] });
   recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art }, new Map(), () => {});
-  const passes = cache.shadowPass.slice();
-  assert.deepEqual(passes, [SHADOW_PASSES.footprint, SHADOW_PASSES.floor, SHADOW_PASSES.object], 'the wall piece and the window cast nothing');
+  const tiers = cache.shadowTier.slice();
+  assert.deepEqual(tiers, ['roof', SHADOW_FLOOR, 'wall', 'prop'], 'the building wall piece and the window cast nothing');
   const fill = calls => calls.find((_, i) => i > 0 && ['fillRect', 'fillRoundedRect'].includes(calls[i - 1]));
-  // The roof overhangs 12 on every side; that extent scales by 1.05 about the building's centre (200, 150).
-  const [fx, fy] = fill(cache.shadows[0]);
-  assert.deepEqual([fx, fy], [200 - 224 * 1.05 / 2, 150 - 124 * 1.05 / 2]);
-  // The crate's outlined box (2 proud) scales by 1.10 about the crate's own centre (520, 320).
-  const [x, y, w, h] = fill(cache.shadows[2]);
+  // The roof overhangs 12 on every side; recorded un-dilated so the tile cache widens the merged tier uniformly.
+  const [fx, fy, fw, fh] = fill(cache.shadows[0]);
+  assert.deepEqual([fx, fy, fw, fh], [88, 88, 224, 124]);
+  // The crate's outlined box (2 proud) is recorded un-dilated about its centre (520, 320).
+  const [x, y, w, h] = fill(cache.shadows[3]);
   assert.deepEqual([x + w / 2, y + h / 2], [520, 320], 'centred: no drop offset');
-  assert.ok(Math.abs(w - 44 * 1.1) < 1e-9 && Math.abs(h - 44 * 1.1) < 1e-9);
+  assert.deepEqual([w, h], [44, 44], 'un-dilated outlined box; tile cache dilates uniformly by tier');
   assert.notEqual(cache.layerOf[0], cache.layerOf.at(-1), 'the ground fill and the last obstacle lie in different layers');
-  assert.equal(cache.shadowAlpha, 0.22);
+  assert.deepEqual(cache.shadowTiers, groundShadowTiers('signature'));
+});
+
+test('shadow tier table: every tier resolves to width, softness and alpha; unknown tier throws', () => {
+  for (const tier of SHADOW_TIERS) {
+    const spec = groundShadowTier('signature', tier);
+    assert.ok(spec.width > 0 && spec.softness > 0 && spec.alpha > 0 && spec.alpha <= 1, `${tier}: valid spec`);
+    assert.ok(shadowPad(spec) >= spec.width + spec.softness * 2, `${tier}: pad covers dilation + blur tail`);
+  }
+  assert.ok(groundShadowTier('signature', 'roof').width > groundShadowTier('signature', 'wall').width);
+  assert.ok(groundShadowTier('signature', 'wall').width > groundShadowTier('signature', 'prop').width);
+  assert.throws(() => groundShadowTier('signature', 'bogus'), /Unknown ground shadow tier/);
+  assert.equal(obstacleShadowTier({ kind: 'tree' }), 'wall');
+  assert.equal(obstacleShadowTier({ kind: 'rock' }), 'wall');
+  assert.equal(obstacleShadowTier({ kind: 'crate' }), 'prop');
+  assert.equal(obstacleShadowTier({ kind: 'window' }), null);
 });
 
 // A declared roof casts its eave cell by cell (review 1477): a recess wider than two overhangs stays unshadowed.

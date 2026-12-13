@@ -9,7 +9,7 @@ import { observe, start, stop, count, frame as endProfileFrame } from '/shared/p
 import { noteFrame } from '/diagnostics.js';
 import { PREDICTION_LIMITS } from '/physics-prediction-limits.js';
 import { reloadProgress } from './ui.js';
-import { DEFAULT_THEME, themeColors, groundShadowAlpha, css } from './palette.js';
+import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js';
 import { sampleSpatialLight, getCanonicalFields, actorBaseTint, resolveActorTint } from './appearance.js';
 import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
@@ -77,11 +77,10 @@ export function makeArenaScene(api) {
       const trapShadowLayer = this.add.container(0, 0), trapLayer = this.add.container(0, 0);
       this.trapImages = new PointImages(this, trapShadowLayer, trapLayer, this.art);
       this.foreground = this.add.graphics();
-      this.actorShadowLayer = this.add.container(0, 0);
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, this.actorShadowLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -140,7 +139,7 @@ export function makeArenaScene(api) {
       this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
-      this.actors.forEach(a => { a.shadow?.destroy(); a.container.destroy(); }); this.actors.clear(); this.reloadTrackers.clear();
+      this.actors.forEach(a => { a.container.destroy(); }); this.actors.clear(); this.reloadTrackers.clear();
       this.pickupImages.reset(); this.propImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
       // that subject at every viewport/zoom; its authoritative position is bounded.
@@ -157,7 +156,6 @@ export function makeArenaScene(api) {
       this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       // A role may resolve through the theme, so a restyle drops dynamic point textures too; they rebuild as drawn.
       this.pickupImages.reset(); this.propImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
-      this.actors.forEach(a => a.shadow?.setTint(this.colors.groundShadow));
       const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
     }
     /**
@@ -172,26 +170,8 @@ export function makeArenaScene(api) {
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.coveredBuildingIds = recorded.coveredBuildingIds; this.buildingsById = recorded.buildingsById;
     }
-    actorShadowTexture(role) {
-      const key = `${role}-shadow`;
-      if (this.textures.exists(key)) return key;
-      const src = this.textures.get(role)?.getSourceImage();
-      if (!src) return role;
-      const w = src.width || 80, h = src.height || 80;
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(src, 0, 0, w, h);
-      ctx.globalCompositeOperation = 'source-in';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, w, h);
-      this.textures.addCanvas(key, canvas);
-      return key;
-    }
     makeActor(p) {
       const size = p.role === 'gladiator' ? 65 : 43;
-      const shadow = this.add.image(p.x, p.y, this.actorShadowTexture(p.role)).setDisplaySize(size * 1.10, size * 1.10).setTint(this.colors.groundShadow).setAlpha(groundShadowAlpha(this.paletteId));
-      this.actorShadowLayer.add(shadow);
       const sprite = this.add.image(0, 0, p.role).setDisplaySize(size, size);
       const identity = this.add.image(0, 0, `${p.role}-identity`).setDisplaySize(size, size);
       const visor = this.add.image(0, 0, `${p.role}-visor`).setDisplaySize(size, size);
@@ -200,7 +180,7 @@ export function makeArenaScene(api) {
       const ring = this.add.graphics(), bar = this.add.graphics(), geometry = this.add.graphics().setVisible(false);
       const name = this.add.text(0, -35, p.id === api.playerId() && !api.replay() ? 'YOU' : p.name, { fontFamily: 'Arial', fontSize: LABEL_FONT_PX, fontStyle: 'bold', color: '#f8fce9', stroke: '#294a3e', strokeThickness: 8 }).setOrigin(0.5).setScale(this.nameScale);
       const container = this.add.container(p.x, p.y, [ring, sprite, identity, visor, bar, name, geometry]); this.world.add(container); this.world.bringToTop(this.overheadLayer);
-      const actor = { sprite, identity, visor, ring, bar, name, geometry, container, shadow, size, baseTint }; this.actors.set(p.id, actor); return actor;
+      const actor = { sprite, identity, visor, ring, bar, name, geometry, container, size, baseTint }; this.actors.set(p.id, actor); return actor;
     }
     /** The active player nearest a pointer, within a fixed screen distance of it, or null. */
     playerAt(pointer) {
@@ -348,12 +328,6 @@ export function makeArenaScene(api) {
         else { actor.container.x = p.x; actor.container.y = p.y; }
         const rot = controlled ? api.aim() : p.heading;
         const alpha = p.cloak ? 0.45 : 1;
-        const showActorShadow = actor.container.visible && !this.view.lowLod && !this.view.medLod;
-        actor.shadow?.setVisible(showActorShadow);
-        if (showActorShadow && actor.shadow) {
-          actor.shadow.setPosition(actor.container.x, actor.container.y).setRotation(rot)
-            .setDisplaySize(actor.size * 1.10 * this.marker, actor.size * 1.10 * this.marker).setAlpha(groundShadowAlpha(this.paletteId) * alpha);
-        }
         actor.sprite.setRotation(rot); actor.sprite.setAlpha(alpha);
         actor.identity.setRotation(rot); actor.identity.setAlpha(alpha);
         actor.visor.setRotation(rot); actor.visor.setAlpha(alpha);
@@ -418,7 +392,7 @@ export function makeArenaScene(api) {
           actor.ring.lineStyle(7, 0x344b4f); actor.ring.lineBetween(Math.cos(angle) * 15, Math.sin(angle) * 15, Math.cos(angle) * 34, Math.sin(angle) * 34);
         }
       }
-      for (const [id, actor] of this.actors) if (!ids.has(id)) { actor.shadow?.destroy(); actor.container.destroy(); this.actors.delete(id); }
+      for (const [id, actor] of this.actors) if (!ids.has(id)) { actor.container.destroy(); this.actors.delete(id); }
     }
     update(now, delta) {
       const rawDelta = noteFrame();
@@ -513,7 +487,7 @@ export function makeArenaScene(api) {
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
-      const shadow = { color: this.colors.groundShadow, alpha: groundShadowAlpha(this.paletteId) };
+      const shadow = { color: this.colors.groundShadow, tiers: groundShadowTiers(this.paletteId) };
       start('render.props'); drawProps(g, this.propImages, bodies, state.items || [], canonicalFields, artOpts, eventLights, view, shadow); stop('render.props');
       start('render.cases'); drawContainers(this.caseImages, bodies, view, shadow, this.colors); stop('render.cases');
       start('render.gates'); drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors); stop('render.gates');
