@@ -1,13 +1,14 @@
 import { bloodAge, bloodFlight, bloodLanded, bloodStep } from '../shared/blood.ts';
 import { bloodTuning } from '../shared/runtime-tuning.ts';
+import { drawEffect, sampleColour } from './effect-drawer.js';
+import { BLOOD_STOPS, DROP, SPLAT } from './effect-recipes.js';
+
+export { BLOOD_STOPS };
 
 // Blood (#1558 step 4; 13 F-23; 17.8 "Blood colour and age"; 29.4). A landed decal is an opaque splat on the ground
 // plane whose colour follows its age through Corey's five stops. Its shape never changes with age. Age is rounded to
 // `steps` steps, so aging redraws a decal only when it crosses one; a decal is also drawn when it first appears and
 // whenever the layer is rebuilt. Blood in flight is a drop drawn each frame, like a shot.
-
-/** Corey's colours by normalized age, fresh to old (17.8). Decided, though he expects to tune them. */
-export const BLOOD_STOPS = Object.freeze([[0, 0xbd173f], [0.25, 0x9d2034], [0.5, 0x7d252d], [0.75, 0x5d2729], [1, 0x402322]]);
 
 /** How many steps a decal's age is rounded to by default (17.8, 29.4). */
 export const BLOOD_AGE_STEPS = bloodTuning.ageSteps;
@@ -18,18 +19,9 @@ const TEXTURE_SIZE = 32;
 const SPLAT_REACH = 13;
 /** A decal's displayed size at full scale: its paint reaches exactly the drop's `radius`, which the core keeps clear. */
 const decalSize = radius => radius * TEXTURE_SIZE / SPLAT_REACH;
-/** A drop's radius in flight. */
-const DROP_RADIUS = 2.5;
 
-/** The colour at normalized age `t`, interpolated in RGB between the two stops around it. */
 export function bloodColour(t) {
-  const age = Math.min(1, Math.max(0, t));
-  let i = 1;
-  while (i < BLOOD_STOPS.length - 1 && BLOOD_STOPS[i][0] < age) i++;
-  const [t0, c0] = BLOOD_STOPS[i - 1], [t1, c1] = BLOOD_STOPS[i];
-  const f = t1 > t0 ? (age - t0) / (t1 - t0) : 0;
-  const channel = shift => Math.round(((c0 >> shift) & 0xff) + (((c1 >> shift) & 0xff) - ((c0 >> shift) & 0xff)) * f);
-  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+  return sampleColour(BLOOD_STOPS, t);
 }
 
 /** The colour a decal is drawn in at `tick`: its age rounded to one of `steps` steps. */
@@ -48,11 +40,7 @@ function variety(id) {
 function ensureTexture(scene) {
   if (scene.textures.exists(TEXTURE)) return;
   const g = scene.make.graphics({ x: 0, y: 0, add: false }), c = TEXTURE_SIZE / 2;
-  g.fillStyle(0xffffff, 1);
-  g.fillCircle(c, c, 8.5);
-  g.fillCircle(c + 8, c - 4, 4);
-  g.fillCircle(c - 7, c + 6, 3.5);
-  g.fillCircle(c + 3, c + 10, 2.5);
+  drawEffect(g, SPLAT, { x: c, y: c });
   g.generateTexture(TEXTURE, TEXTURE_SIZE, TEXTURE_SIZE);
   g.destroy();
 }
@@ -117,7 +105,6 @@ export function projectBloodFlights(blood, tick) {
 export function drawBloodInFlight(g, flights, { lit, nearView }) {
   for (const drop of flights) {
     if (!nearView(drop.x, drop.y) || !lit(drop.x, drop.y)) continue;
-    g.fillStyle(BLOOD_STOPS[0][1], 1);
-    g.fillCircle(drop.x, drop.y, DROP_RADIUS);
+    drawEffect(g, DROP, drop);
   }
 }

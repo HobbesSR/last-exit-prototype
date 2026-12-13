@@ -1,4 +1,4 @@
-import { KEPT_EVENTS } from './rules.ts';
+import { EFFECT_LIFE, KEPT_EVENTS } from './rules.ts';
 import { playerIndex } from './relations.ts';
 import type { EffectKind, EventParticipant, Game, GameEventPayload, Player, Vec2, World } from '../types.ts';
 
@@ -9,4 +9,4 @@ import type { EffectKind, EventParticipant, Game, GameEventPayload, Player, Vec2
 export type Stage = Pick<Game, 'tick' | 'serial' | 'effects' | 'events'>;
 export function participant(s: Pick<Game, 'players'>, p: Player): EventParticipant { return { playerIdx: playerIndex(s, p), name: p.name }; }
 export function event(s: Pick<Stage, 'tick' | 'serial' | 'events'>, payload: GameEventPayload): void { s.events.push({ id: s.serial++, tick: s.tick, ...payload }); s.events = s.events.slice(-KEPT_EVENTS); }
-export function effect(s: Pick<Stage, 'serial' | 'effects'>, p: Vec2, kind: EffectKind, radius: World = 60): void { s.effects.push({ id: s.serial++, x: p.x, y: p.y, kind, radius, life: 12 }); }
+export function effect(s: Pick<Stage, 'serial' | 'effects'>, p: Vec2, kind: EffectKind, radius: World = 60): void { s.effects.push({ id: s.serial++, x: p.x, y: p.y, kind, radius, life: EFFECT_LIFE }); }

@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
+const { drawEffects, drawShots, drawTethers, drawHookFlights } = await import('../public/frame-drawing.js');
+const { resolveEventLights } = await import('../public/event-light.js');
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
@@ -35,6 +37,67 @@ function depotLot() {
   stampBuiltMap(context, { cellSize: doc.brief.cellSize, regions: [result], pairs: [] }, { x: 0, y: 0 });
   return { map: context.map, outline: context.map.appearance.outlines.find(o => o.id === 'lot-fence') };
 }
+
+test('Effect redraws a sought frame from its lifetime and omits hidden sources and anchors', () => {
+  const { g, calls } = recorder();
+  const view = { alpha: 0.5, fogged: true, lit: x => x > 0, nearView: () => true };
+  const burst = { kind: 'explosion', x: 5, y: 6, radius: 48, life: 8 };
+  const render = life => {
+    calls.length = 0;
+    drawEffects(g, [{ ...burst, life }], view);
+    return calls.slice();
+  };
+  const first = render(8);
+  assert.deepEqual(first.at(-1), ['strokeCircle', [5, 6, 33]]);
+  assert.deepEqual(first.at(-2), ['lineStyle', [2, 0xffe08a, 0.625]]);
+  assert.notDeepEqual(render(2), first);
+  assert.deepEqual(render(8), first);
+  calls.length = 0;
+  const hidden = { ...burst, x: -5, kind: 'prop' };
+  const bodies = new Map([[1, burst], [2, hidden]]);
+  drawEffects(g, [{ ...burst, x: -5 }], view);
+  drawShots(g, [hidden], view);
+  drawTethers(g, [{ a: 1, b: 2 }], bodies, view);
+  drawHookFlights(g, [{ a: 1, ...hidden }], bodies, view);
+  assert.deepEqual(calls, []);
+});
+
+test('visible tethers, hook flights and shots draw their geometry', () => {
+  const { g, calls } = recorder();
+  const view = { fogged: true, lit: () => true, nearView: () => true };
+  const bodies = new Map([[1, { x: 5, y: 6 }], [2, { kind: 'prop', x: 15, y: 16 }]]);
+  drawTethers(g, [{ a: 1, b: 2 }], bodies, view);
+  assert.deepEqual(calls.filter(([method]) => method === 'lineBetween'), [['lineBetween', [5, 6, 15, 16]]]);
+  calls.length = 0;
+  drawHookFlights(g, [{ a: 1, x: 25, y: 26 }], bodies, view);
+  assert.deepEqual(calls.filter(([method]) => method === 'lineBetween'), [['lineBetween', [5, 6, 25, 26]]]);
+  assert.deepEqual(calls.filter(([method]) => method === 'fillCircle'), [['fillCircle', [25, 26, 4]]]);
+  calls.length = 0;
+  drawShots(g, [{ x: 25, y: 26, dx: 10, dy: 20 }], view);
+  assert.deepEqual(calls.filter(([method]) => method === 'lineBetween'), [['lineBetween', [25, 26, 18, 12]]]);
+});
+
+test('inherited names use the unknown effect and shot fallbacks and produce no event glow', () => {
+  const { g, calls } = recorder();
+  const view = { lit: () => true, alpha: 0 };
+  const effect = kind => {
+    calls.length = 0;
+    drawEffects(g, [{ kind, x: 5, y: 6, radius: 20, life: 8 }], view);
+    return calls.slice();
+  };
+  const fallback = effect('unknown');
+  assert.ok(fallback.some(([method]) => method === 'strokeCircle'));
+  assert.deepEqual(effect('constructor'), fallback);
+  const shot = tool => {
+    calls.length = 0;
+    drawShots(g, [{ tool, x: 5, y: 6, dx: 10, dy: 20 }], view);
+    return calls.slice();
+  };
+  const tracer = shot('unknown');
+  assert.ok(tracer.some(([method]) => method === 'lineBetween'));
+  assert.deepEqual(shot('constructor'), tracer);
+  assert.deepEqual(resolveEventLights({ effects: [{ id: 1, kind: 'constructor', x: 5, y: 6, life: 8 }] }), []);
+});
 
 test('a polygon skin reads its fill role and its edge profile as bands and lines by depth', () => {
   const skin = readPolygonSkin(asset('polygon-plain'));

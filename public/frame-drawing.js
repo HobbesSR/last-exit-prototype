@@ -11,12 +11,12 @@ import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from '
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { weaponTier } from './weapon-tiers.js';
 import { ART_BINDINGS, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
+import { drawEffect, effectRemaining } from './effect-drawer.js';
+import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB, FLAME, WARNING } from './effect-recipes.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
 
-// Heard gunfire's ring and edge arrow (#684).
-const HEARD = 0xffba62;
 const TIERED_TILE = 0x192a37;
 
 /**
@@ -164,13 +164,12 @@ export function drawTethers(g, tethers, bodies, { fogged, lit, nearView }) {
     // Seeing a prop's edge does not expose its hidden center anchor. Omit that tether rather
     // than drawing a line into shadow; actor anchors retain their cloak/reveal policy above.
     if (fogged && (a.kind === 'prop' && !lit(a.x, a.y) || b.kind === 'prop' && !lit(b.x, b.y))) continue;
-    g.lineStyle(3, 0xd6dfbd, 0.85); g.lineBetween(a.x, a.y, b.x, b.y);
+    drawEffect(g, ROPE, b, { source: a });
   }
 }
 
 export function drawHookFlight(g, caster, flight) {
-  g.lineStyle(3, 0xd6dfbd, 0.85); g.lineBetween(caster.x, caster.y, flight.x, flight.y);
-  g.fillStyle(0xe9f5d4, 0.95); g.fillCircle(flight.x, flight.y, 4);
+  drawEffect(g, HOOK, flight, { source: caster });
 }
 
 export function drawHookFlights(g, flights, bodies, { fogged, lit, nearView }) {
@@ -316,8 +315,7 @@ export function drawSensors(fixed, images, sensors, view, shadow, ink) {
   images.begin();
   for (const sensor of sensors) {
     if (!nearView(sensor.x, sensor.y, 200)) continue;
-    fixed.fillStyle(0xf2df82, 0.08); fixed.fillCircle(sensor.x, sensor.y, 180); fixed.lineStyle(1, 0xe6d174, 0.5); fixed.strokeCircle(sensor.x, sensor.y, 180);
-    fixed.lineStyle(2, 0xe6d174, 0.5); fixed.lineBetween(sensor.x, sensor.y, sensor.x + Math.cos(now / 1200) * 174, sensor.y + Math.sin(now / 1200) * 174);
+    drawEffect(fixed, SENSOR, sensor, { now });
     images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, 0, { ink }, shadow, { lod });
   }
   images.end();
@@ -342,7 +340,7 @@ export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
   }
 }
 
-/** Traps: mine, spider, turret and flame on the Point drawer (#1699); web rings and flame cones stay until #1703. */
+/** Traps: mine, spider, turret and flame on the Point drawer (#1699); web rings and flame cones use Effect. */
 export function drawTraps(webG, flameG, images, traps, view, shadow, ink) {
   const { nearView, lit, lowLod, now } = view, lod = frameLod(view);
   const blink = Math.floor(now / 400) % 2 !== 0;
@@ -359,13 +357,7 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink) {
       const spiderInView = nearView(trap.x, trap.y, 30);
       if (!ringInView && !spiderInView) continue;
       if (ringInView) {
-        webG.lineStyle(1, 0xc5aecf, 0.25); webG.strokeCircle(trap.homeX, trap.homeY, 240);
-        if (!lowLod) {
-          for (let i = 0; i < 8; i++) {
-            const a = i * Math.PI / 4;
-            webG.lineBetween(trap.homeX, trap.homeY, trap.homeX + Math.cos(a) * 240, trap.homeY + Math.sin(a) * 240);
-          }
-        }
+        drawEffect(webG, WEB, { x: trap.homeX, y: trap.homeY }, { radius: 240, lowLod });
       }
       if (spiderInView) {
         images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
@@ -375,8 +367,7 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink) {
       images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind }, shadow, { lod });
       if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
       if (trap.kind === 'flame' && (trap.warning || trap.firing)) {
-        flameG.fillStyle(trap.firing ? 0xff873e : 0xffd36c, trap.firing ? 0.65 : 0.18);
-        flameG.fillTriangle(trap.x, trap.y, trap.x + Math.cos(heading - 0.64) * 240, trap.y + Math.sin(heading - 0.64) * 240, trap.x + Math.cos(heading + 0.64) * 240, trap.y + Math.sin(heading + 0.64) * 240);
+        drawEffect(flameG, trap.firing ? FLAME : WARNING, trap, { angle: heading, radius: 240 });
       }
     }
   }
@@ -391,71 +382,14 @@ export function projectShots(projectiles, alpha) {
 export function drawShots(g, shots, { lit }) {
   for (const b of shots) {
     if (!lit(b.x, b.y)) continue;
-    if (b.tool === 'throwing-star') {
-      const spin = (b.x + b.y) * 0.08;
-      const r = 6;
-      g.lineStyle(2, 0xd8f8ff);
-      for (let k = 0; k < 2; k++) {
-        const a = spin + k * Math.PI / 2;
-        g.lineBetween(b.x - Math.cos(a) * r, b.y - Math.sin(a) * r, b.x + Math.cos(a) * r, b.y + Math.sin(a) * r);
-      }
-      continue;
-    }
-    if (b.tool === 'explosive-grenade' || b.tool === 'flashbang' || b.tool === 'concussion-grenade') {
-      const rim = b.tool === 'explosive-grenade' ? 0xff873e : b.tool === 'flashbang' ? 0xffe98a : 0x96dcf4;
-      g.fillStyle(0x232c33); g.fillCircle(b.x, b.y, 4.5);
-      g.lineStyle(2, rim); g.strokeCircle(b.x, b.y, 4.5);
-      continue;
-    }
-    g.lineStyle(3, 0xffffd8); g.lineBetween(b.x, b.y, b.x - b.dx * 0.7, b.y - b.dy * 0.7);
+    drawEffect(g, SHOTS[b.tool] ?? SHOTS.tracer, b);
   }
 }
 
 export function drawEffects(g, effects, { lit, alpha }) {
   for (const e of effects) {
     if (!lit(e.x, e.y)) continue;
-    const a = Math.max(0, e.life - alpha) / 12;
-    if (e.kind === 'stun-pulse') {
-      g.fillStyle(0xe4bdff, a * 0.19);
-      g.fillCircle(e.x, e.y, e.radius);
-      g.lineStyle(3, 0xe4bdff, a);
-      g.strokeCircle(e.x, e.y, e.radius);
-      continue;
-    }
-    if (e.kind === 'dash') {
-      g.fillStyle(0x96dcf4, a * 0.16);
-      g.fillCircle(e.x, e.y, e.radius * (1 - a * 0.35));
-      g.lineStyle(3, 0x96dcf4, a);
-      g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.35));
-      continue;
-    }
-    if (e.kind === 'explosion') {
-      g.fillStyle(0xff873e, a * 0.28);
-      g.fillCircle(e.x, e.y, e.radius);
-      g.lineStyle(3, 0xff777e, a);
-      g.strokeCircle(e.x, e.y, e.radius);
-      g.lineStyle(2, 0xffe08a, a);
-      g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.5));
-      continue;
-    }
-    if (e.kind === 'flash') {
-      g.fillStyle(0xfff8d6, a * 0.35);
-      g.fillCircle(e.x, e.y, e.radius);
-      g.lineStyle(3, 0xffe98a, a);
-      g.strokeCircle(e.x, e.y, e.radius);
-      continue;
-    }
-    if (e.kind === 'concussion') {
-      g.fillStyle(0x96dcf4, a * 0.18);
-      g.fillCircle(e.x, e.y, e.radius);
-      g.lineStyle(3, 0x77dddd, a);
-      g.strokeCircle(e.x, e.y, e.radius);
-      g.lineStyle(2, 0xd8f8ff, a);
-      g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.4));
-      continue;
-    }
-    g.lineStyle(3, ['shock', 'slash'].includes(e.kind) ? 0xff777e : ['scan', 'rail'].includes(e.kind) ? 0x96dcf4 : 0xeafdc1, a); g.strokeCircle(e.x, e.y, e.radius * (1 - a * 0.7));
-    if (e.kind === 'smoke') { g.fillStyle(0xeaf4de, a * 0.45); g.fillCircle(e.x, e.y, e.radius * (1 - a * 0.6)); }
+    drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, { remaining: effectRemaining(e.life, alpha), radius: e.radius });
   }
 }
 
@@ -475,13 +409,10 @@ export function drawHeardCues(g, cues, tick, { cx, cy, zoom, halfWidth, halfHeig
     const fade = Math.max(0, Math.min(1, (cue.until - tick) / Math.max(1, cue.until - cue.tick)));
     const dx = cue.x - cx, dy = cue.y - cy, edge = Math.max(Math.abs(dx) / (halfWidth - 40 / zoom), Math.abs(dy) / (halfHeight - 40 / zoom));
     if (edge <= 1) {
-      g.lineStyle(3 / zoom, HEARD, 0.85 * fade); g.strokeCircle(cue.x, cue.y, 96);
-      g.lineStyle(2 / zoom, HEARD, 0.5 * fade); g.strokeCircle(cue.x, cue.y, 96 * (1.6 - 0.6 * fade));
+      drawEffect(g, HEARD_RING, cue, { remaining: fade, radius: 96, zoom });
       continue;
     }
-    const angle = Math.atan2(dy, dx), size = 18 / zoom, tipX = cx + dx / edge, tipY = cy + dy / edge;
-    g.fillStyle(HEARD, 0.35 + 0.6 * fade);
-    g.fillTriangle(tipX, tipY, tipX - Math.cos(angle - 0.5) * size, tipY - Math.sin(angle - 0.5) * size,
-      tipX - Math.cos(angle + 0.5) * size, tipY - Math.sin(angle + 0.5) * size);
+    const tip = { x: cx + dx / edge, y: cy + dy / edge };
+    drawEffect(g, HEARD_ARROW, tip, { remaining: fade, radius: 1 / zoom, angle: Math.atan2(dy, dx) + Math.PI });
   }
 }
