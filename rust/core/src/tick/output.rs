@@ -16,9 +16,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::apply::{Event, Fact, Lifecycle, Synced};
 use super::solve::{Bodies, Solved};
 use super::{
-    Actor, ActorId, Barrel, Blood, BloodId, BodyId, Container, ContainerId, Entity, Extraction, Gate,
-    GateId, GroundItem, Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick, Trap,
-    TrapId,
+    Actor, ActorId, Barrel, Blood, BloodId, BodyId, Container, ContainerId, Entity, Extraction,
+    Gate, GateId, GroundItem, Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick,
+    Trap, TrapId,
 };
 
 /// A body that moved without the solver, so a viewer must not interpolate across it.

@@ -168,8 +168,7 @@ fn sweep<C, P>(
     let barrel_ceiling = actor_hit.map_or(wall, |(_, toi)| toi);
     if let Some(rules) = barrel_rules
         && !view.start.state.barrels.is_empty()
-        && let Some((prop, _)) =
-            first_barrel_contact(view, from, to, barrel_ceiling, rules.radius)
+        && let Some((prop, _)) = first_barrel_contact(view, from, to, barrel_ceiling, rules.radius)
     {
         effects.lifecycle.push(Lifecycle::IgniteBarrel {
             prop,

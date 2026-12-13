@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::physics::{BodyParams, KIND_PROP, PROP_GROUP, QUERY_SOLID_PROP, SHAPE_BOX, SHAPE_CIRCLE};
+use crate::physics::{
+    BodyParams, KIND_PROP, PROP_GROUP, QUERY_SOLID_PROP, SHAPE_BOX, SHAPE_CIRCLE,
+};
 use crate::sight::{GateSet, SightIndex};
 
 fn barrel_rules() -> ExplosiveBarrelRules {
@@ -155,14 +157,7 @@ fn shot_ignites_barrel_then_wall_blocked_falloff_blast_damages_pushes_and_remove
             120.0,
             &combat.items.catalogue,
         );
-        if ignited_tick.is_none()
-            && game
-                .state()
-                .barrels
-                .get(&0)
-                .and_then(|b| b.fuse)
-                .is_some()
-        {
+        if ignited_tick.is_none() && game.state().barrels.get(&0).and_then(|b| b.fuse).is_some() {
             ignited_tick = Some(done.tick);
             assert_eq!(game.state().barrels[&0].fuse, Some(18));
             assert_eq!(game.state().barrels[&0].igniter, Some(Entity::Actor(A)));
@@ -189,7 +184,11 @@ fn shot_ignites_barrel_then_wall_blocked_falloff_blast_damages_pushes_and_remove
 
     let ignited_tick = ignited_tick.expect("shot ignited barrel");
     let exploded_tick = exploded_tick.expect("barrel detonated");
-    assert_eq!(exploded_tick - ignited_tick, 18, "detonates after fuse_ticks");
+    assert_eq!(
+        exploded_tick - ignited_tick,
+        18,
+        "detonates after fuse_ticks"
+    );
     assert!(!game.state().barrels.contains_key(&0));
     assert!(game.position(BodyId::Prop(0)).is_none());
     let effect_radius = explosion_effect.expect("explosion effect emitted");
