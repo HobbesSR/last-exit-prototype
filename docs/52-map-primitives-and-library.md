@@ -259,9 +259,11 @@ that lies wholly on one side, so a placement that puts a run across the line's e
   to shape navigation further, and not every line must bifurcate the map (Corey, 2026-12-13). The
   near-side assumption above covers only a line that truly bifurcates, since a contestant can walk
   around the end of any other. The rules apply per line, each cell having a side of each line. **A tile
-  that would put two lines through one region is refused.** Which of the rules above apply to a line that
-  does not bifurcate is open: with no far side, only "a seam on the line is never a guarantee of passage"
-  is clearly needed.
+  that would put two lines through one region is refused.** **A line that does not bifurcate carries no
+  prescriptions** (Corey, 2026-12-13): contestants can always walk around it, so its barrier needs no
+  guarantee. A region the line enters but does not cut is not affected either: the line ends at that
+  region's perimeter, and the region sees no line. Only a region the line cuts through, or a seam on a
+  bifurcating line, falls under the rules above.
 - **Filled regions are the escape hatch ([#1612](/corey/astra_test/issues/1612)).** The refusals above can
   leave the solver with nothing to place. A filled region has no portals, no builder and no opt-in, and its
   borders act like the arena's outside, so it is always a barrier: the line may run through or along it, even
