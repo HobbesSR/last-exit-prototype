@@ -20,6 +20,7 @@ it restates something in another numbered file; if it does, link the number inst
 | A map generation decision: the chain, the library model, artifacts or tools | The relevant 5x file. The micro half stays in 19 and 20 |
 | An answer about map generation | The relevant record under [17.2](17.2-map-questions.md), verbatim; retain its M-number where one exists |
 | A measurement | [42](42-performance-history.md), with its workload and limits |
+| Authored illustrations and diagrams for a numbered document | Store in `docs/figures/` as `<document-number>-<subject>.<extension>` and link from the owning document. Keep editable sources beside any exports and revise the figure with the rule it illustrates. |
 | Raw measurement data supporting a durable finding in 42 or a child | `docs/reports/`, linked from the owning numbered document; retain source/configuration provenance and distinguish historical results from new runs. Transient outputs stay in `test-results/` |
 | What to build next: the order *between* efforts and the reason for each, one line per effort with its tracker issue | [41](41-roadmap.md). Sequencing inside an effort lives on its tracker |
 | The state of an issue or effort: open, assigned, blocked, awaiting an answer, swept so far | Its Forgejo issue or tracker, not a numbered document |
