@@ -202,7 +202,7 @@ that lies wholly on one side, so a placement that puts a run across the line's e
 
 - **Seams on the line.** A seam on the line between two *different* regions is never a guarantee of
   passage, whatever the tiles state. A tile stating `passable` against it is refused. It is promoted to
-  impassable on each owner that can close edges. Placement refuses a seam where neither owner can.
+  impassable on each owner that can close edges. Placement refuses a seam where neither owner can seal, a filled region counting as one that does.
   The crossing is never a seam between regions: it lies inside a `barrier` region.
 - **A region the line passes through (same class on both sides).** It is a *straddler*.
   - Without the flag, its explicitly `passable` segments may lie on one side only, else the tile is
@@ -254,8 +254,24 @@ that lies wholly on one side, so a placement that puts a run across the line's e
   [53](53-map-artifacts-and-tools.md)).
 - **A lab tab.** A tab in the Map Lab ([53.1.1](53.1.1-map-lab.md)) mocks the line and the rules above
   before they enter placement ([#1840](/corey/astra_test/issues/1840)).
-- **Several lines.** Corey expects lines may also be placed strategically to shape navigation, so a map
-  may carry more than one. The rules above then hold per line, each cell having a side of each line.
+- **One main line, and others.** Each map is meant to have a jittery line running down around its middle,
+  so that everyone must find a way around one generally impassable wall of stuff. Other lines may be placed
+  to shape navigation further, and not every line must bifurcate the map (Corey, 2026-12-13). The
+  near-side assumption above covers only a line that truly bifurcates, since a contestant can walk
+  around the end of any other. The rules apply per line, each cell having a side of each line. **A tile
+  that would put two lines through one region is refused.** Which of the rules above apply to a line that
+  does not bifurcate is open: with no far side, only "a seam on the line is never a guarantee of passage"
+  is clearly needed.
+- **Filled regions are the escape hatch ([#1612](/corey/astra_test/issues/1612)).** The refusals above can
+  leave the solver with nothing to place. A filled region has no portals, no builder and no opt-in, and its
+  borders act like the arena's outside, so it is always a barrier: the line may run through or along it, even
+  two lines through it, and a seam on the line with a filled owner counts as sealed. Corey's direction is to
+  fall back on it instead of walking the rules back. A region the line would make unplaceable becomes
+  filled when it states no explicit `passable` stretch and holds no core element (the #1612 conditions),
+  within its cap on the filled share, so demoting its `any` defaults and filling it agree. A region with an
+  explicit `passable` stretch is not fillable, because a guarantee stays a guarantee, and is refused. Where
+  the decision is made in the solve, the cap and the version are #1612 and #1629. The wall of stuff is then
+  filled regions and sealing regions, and the crossings are the gaps.
 - **Open:** how the line is drawn and kept consistent across regions; the side-choice rule; what "up to
   the first portals on the other side" bounds when a pocket holds portals of its own.
 
