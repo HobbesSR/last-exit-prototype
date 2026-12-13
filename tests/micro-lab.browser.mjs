@@ -260,7 +260,9 @@ try {
     expected.graph.edges += trace.design.connections.length;
     expected.graph.warnings += trace.design.connections.filter(c => !placed.has(c.id)).length;
   }
-  assert.deepEqual(hut.drawn, expected);
+  const { standIns, ...drawnWithoutStandIns } = hut.drawn;
+  assert.deepEqual(drawnWithoutStandIns, expected);
+  assert.equal(standIns.outlines, 0, 'generated hut has no outline records to mark');
   assert.equal(Object.hasOwn(hut.result, 'buildings') || JSON.stringify(hut.result).includes('"design"'), false, 'designs are not stored (M30)');
   // The primary house's summary and warning count match the trace in memory.
   const firstHut = hut.buildings[0];
