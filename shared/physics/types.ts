@@ -40,6 +40,15 @@ export type PhysicsSnapshot = {
     forces: Array<{ id: string; value: Point }>; impulses: Array<{ id: string; value: Point }> };
 };
 
+/** Default dynamic body parameters for an explosive barrel prop (#1739), shared by solver, content, editor and map tools. */
+export const EXPLOSIVE_BARREL_BODY = Object.freeze({
+  radius: 14,
+  mass: 2.5,
+  friction: 0.4,
+  linearDamping: 2.5,
+  angularDamping: 2.5,
+});
+
 /** Match-scoped numeric presentation relations (wire v4 / recording schema 20). */
 export type PhysicsBodyOwner = { kind: 'actor'; playerIdx: PlayerIdx }
   | { kind: 'item'; itemId: ItemId } | { kind: 'prop'; propId: PropId; profile?: 'explosive-barrel'; fuse?: number }

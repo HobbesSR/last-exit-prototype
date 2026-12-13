@@ -1,7 +1,8 @@
 import { elementShapes } from "../micro/geometry.ts";
 import type { RegionElement } from "../micro/types.ts";
 import type { LootContainerKind } from "../kernel/contract.ts";
-import { outline } from "../../shared/shape.ts";
+import { circle, outline } from "../../shared/shape.ts";
+import { EXPLOSIVE_BARREL_BODY } from "../../shared/physics/types.ts";
 import { ROOF_CELL_SIZE } from "../../shared/map/element.ts";
 import type { ObstacleKind } from "../../shared/types.ts";
 
@@ -49,6 +50,11 @@ export function elementPartOutlines(element: RegionElement, cellSize: number, vi
     const source = drawn[i]!, part = source.part === "obstacle" ? OBSTACLE_PART[source.kind] : "doors";
     visit(part, [outline(shape).map((p) => ({ x: p.x / cellSize, y: p.y / cellSize }))]);
   });
+  for (const part of element.template.parts) {
+    if (part.part !== "prop") continue;
+    const shape = circle(element.x + part.x, element.y + part.y, EXPLOSIVE_BARREL_BODY.radius);
+    visit("cover", [outline(shape).map((p) => ({ x: p.x / cellSize, y: p.y / cellSize }))]);
+  }
   const rect = (x: number, y: number, w: number, h: number) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
   if (element.template.roofs?.length) {
     for (const roof of element.template.roofs) {

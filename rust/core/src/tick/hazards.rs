@@ -306,7 +306,7 @@ impl MineTuning {
                     effects.lifecycle.push(Lifecycle::IgniteBarrel {
                         prop,
                         fuse: rules.chain_fuse_ticks,
-                        igniter: None,
+                        igniter: Some(Entity::Trap(id)),
                     });
                 }
             },

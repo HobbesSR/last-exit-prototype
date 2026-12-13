@@ -44,13 +44,14 @@
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
 //! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; its position is its body's |
+//! | Barrel | [`BARREL_STRIDE`] 6 | prop id, fuse option (2), igniter entity option (3); its position is its `BodyId::Prop` body's |
 //! | Exit | [`EXTRACTION_WORDS`] 3 | position, slots. The exits are a section of these |
 //! | Blood | [`BLOOD_STRIDE`] 9 | id, from, at, thrown, landed, until, radius (`blood.rs`) |
 //!
 //! # State tables
 //!
 //! The one table encoding, shared by setup, the change list and the snapshot: actors, ground
-//! items, projectiles, hooks, gates, traps, stations and containers (each a section), the exit list,
+//! items, projectiles, hooks, gates, traps, stations, containers and barrels (each a section), the exit list,
 //! the sensors (a section of points), the `hazard_x` option, the blood (a section) and the count of drops thrown. A snapshot's tables therefore decode as a
 //! valid setup's tables.
 //!
@@ -70,7 +71,7 @@
 //! - the **bounds** option: present, `min x, min y, max x, max y` (5), then entry x (1);
 //! - the **tuning**: motor, hook, boost duration and cooldown, item catalogue, melee and
 //!   respawn rules, optional hearing grid and cue lifetime, optional reserve capacities, drop
-//!   capacities, transit rules and trap rules. The catalogue is a count followed by definitions:
+//!   capacities, transit rules, optional bleed, death-blood and explosive-barrel rules (7 words when present), and trap rules. The catalogue is a count followed by definitions:
 //!   ID (length-prefixed UTF-8 bytes), tier, a section of UTF-8 labels, kind and kind-specific
 //!   tuning. Weapon tuning includes bloom, spread (count and offsets), capacity, hearing range and
 //!   an optional magazine. Batteries carry their capacity in whole charges and consumables carry effect amount.
@@ -91,7 +92,7 @@
 //! | Value | Words |
 //! | --- | --- |
 //! | Snapshot | tick, state tables, poses (a section of [`POSE_STRIDE`] 9: body, position, angle, velocity, spin, sleeping flag) |
-//! | Changes | actors, items, projectiles, hooks, gates, traps, containers (sections of the state rows), exits (a section, empty when no exit changed), `hazard_x` option (present, value), blood written in the tick (a section: drops thrown, and drops landing with their settled place; a decal leaves at its `until` tick, unlisted, and a drop lost at touchdown is a removed entity), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
+//! | Changes | actors, items, projectiles, hooks, gates, traps, containers, barrels (sections of the state rows), exits (a section, empty when no exit changed), `hazard_x` option (present, value), blood written in the tick (a section: drops thrown, and drops landing with their settled place; a decal leaves at its `until` tick, unlisted, and a drop lost at touchdown is a removed entity), removed (a section of entities), poses, events (a section of [`EVENT_STRIDE`] 9) |
 //! | Event | id, tick, fact tag, fact payload ([`FACT_PAYLOAD`] 6) |
 //! | Inbound | [`INBOUND_STRIDE`] 32: tag (Command 0, Observation 1, Carried 2), payload (31) |
 //! | Command payload | actor, source, tick, seq, input ([`INPUT_WORDS`] 27) |
@@ -120,7 +121,8 @@
 //! 26 HookAttached (owner, target); 27 HookReleased (owner, reason); 28 MineExploded (trap);
 //! 29 SpiderGrappled (trap, target, at x, y); 30 Heard (listener, at x, y, until); 31 Contact
 //! (substep, body a, body b, kind); 32 Finished; 33 ContainerOpened (actor, container); 34 ShieldCracked (actor, cell);
-//! 35 StunPulse (actor, cell); 36 Dashed (actor).
+//! 35 StunPulse (actor, cell); 36 Dashed (actor); 37 ThrowableDetonated (actor, tool, at x, y);
+//! 38 BarrelExploded (prop, at x, y, radius).
 //! A rejection's reason tags are: SkillCooldown 0,
 //! HookCapacity 1, Drop 2, DropAmmo 3 (family), Reload 4, SelectSlot 5, MoveSlot 6, Pickup 7
 //! (item), Swap 8 (item), Interaction 9 (present, target tag, value), GateLocked 10,
@@ -1220,12 +1222,12 @@ fn get_table<K: Ord, V>(
     Ok(table)
 }
 
-const BARREL_STRIDE: usize = 5;
+pub const BARREL_STRIDE: usize = 6;
 
 fn put_barrel(w: &mut Vec<f64>, id: u32, barrel: &Barrel) {
     w.int(id);
     put_option(w, 1, barrel.fuse, |w, fuse| w.int(fuse));
-    put_option(w, 1, barrel.igniter, |w, actor| w.actor(actor));
+    put_option(w, 2, barrel.igniter, |w, entity| w.entity(entity));
 }
 
 fn get_barrel(r: &mut Reader) -> Result<(u32, Barrel)> {
@@ -1233,7 +1235,7 @@ fn get_barrel(r: &mut Reader) -> Result<(u32, Barrel)> {
         r.u32()?,
         Barrel {
             fuse: r.option(1, |r| r.u32())?,
-            igniter: r.option(1, |r| r.actor())?,
+            igniter: r.option(2, |r| r.entity())?,
         },
     ))
 }

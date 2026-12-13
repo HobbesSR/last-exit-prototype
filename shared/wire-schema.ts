@@ -183,7 +183,7 @@ export const STATE_SCHEMA: Schema = Object.freeze({
     Vertex: { fields: [{ name: 'x', type: 'exact' }, { name: 'y', type: 'exact' }] },
     OwnerActor: { fields: [{ name: 'playerIdx', type: 'uint' }] },
     OwnerItem: { fields: [{ name: 'itemId', type: 'uint' }] },
-    OwnerProp: { fields: [{ name: 'propId', type: 'uint' }] },
+    OwnerProp: { fields: [{ name: 'propId', type: 'uint' }, { name: 'profile', type: oneOf(['explosive-barrel']), optional: true }, { name: 'fuse', type: 'uint', optional: true }] },
     OwnerContainer: { fields: [{ name: 'containerId', type: 'uint' }, { name: 'variant', type: oneOf(['gun-case', 'starred-case', 'ammo-canister']) }, { name: 'opened', type: 'bool' }] },
     Tether: { fields: [{ name: 'id', type: 'uint' }, { name: 'a', type: 'uint' }, { name: 'b', type: 'uint' }] },
     HookFlight: HOOK_FLIGHT, ...FAST_RECORDS,

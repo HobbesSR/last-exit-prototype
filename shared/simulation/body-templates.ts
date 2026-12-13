@@ -1,15 +1,14 @@
 import { canOccupy } from '../movement.ts';
 import type { Game, MatchContent, GameMap, PhysicsPropProfile } from '../types.ts';
+import { EXPLOSIVE_BARREL_BODY } from '../physics/types.ts';
 import type { BodySpec } from '../physics/types.ts';
 import { hypot } from '../math.ts';
 
 const order = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
-const DEFAULT_BARREL_BODY = Object.freeze({ radius: 14, mass: 2.5, friction: 0.4, linearDamping: 2.5, angularDamping: 2.5 });
-
 function propRadius(content: MatchContent, profile: PhysicsPropProfile): number {
   return profile === 'explosive-barrel'
-    ? (content.explosiveBarrel?.radius ?? DEFAULT_BARREL_BODY.radius)
+    ? (content.explosiveBarrel?.radius ?? EXPLOSIVE_BARREL_BODY.radius)
     : hypot(content.worldPhysics.prop.hx, content.worldPhysics.prop.hy);
 }
 
@@ -47,7 +46,7 @@ export function validateBodyTemplates(content: MatchContent, map: Omit<GameMap, 
 /** The authored props' body specs in ID order, each with its authored label and profile: what the match's setup admits. */
 export function authoredProps(s: Game): Array<{ label: string; profile: PhysicsPropProfile; spec: BodySpec }> {
   const profile = s.content.worldPhysics;
-  const barrel = s.content.explosiveBarrel ?? DEFAULT_BARREL_BODY;
+  const barrel = s.content.explosiveBarrel ?? EXPLOSIVE_BARREL_BODY;
   return [...s.map.physicsProps ?? []].sort((a, b) => order(a.id, b.id)).map(prop => ({
     label: prop.id,
     profile: prop.profile,

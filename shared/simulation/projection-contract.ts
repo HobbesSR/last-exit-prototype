@@ -97,7 +97,9 @@ export function physicsBodyFields(body: PhysicsBodyView, full = true, wire: Wire
   const owner = body.owner.kind === 'actor' ? { kind: 'actor' as const, playerIdx: body.owner.playerIdx }
     : body.owner.kind === 'item' ? { kind: 'item' as const, itemId: body.owner.itemId }
     : body.owner.kind === 'container' ? { kind: 'container' as const, containerId: body.owner.containerId, variant: body.owner.variant, opened: body.owner.opened }
-    : { kind: 'prop' as const, propId: body.owner.propId };
+    : { kind: 'prop' as const, propId: body.owner.propId,
+      ...(body.owner.profile !== undefined ? { profile: body.owner.profile } : {}),
+      ...(body.owner.fuse !== undefined ? { fuse: body.owner.fuse } : {}) };
   const result: PhysicsBodyView = { id, kind, shape: physicsShapeFields(shape), x, y, angle,
     // Velocity for bodies the viewer predicts; angular velocity and sleep had no reader (#1131 stage 3, 17.4 #17).
     ...(full ? { vx, vy } : {}), generation, owner,

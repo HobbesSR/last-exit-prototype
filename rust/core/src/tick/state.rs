@@ -369,7 +369,7 @@ pub struct Blood {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Barrel {
     pub fuse: Option<u32>,
-    pub igniter: Option<ActorId>,
+    pub igniter: Option<Entity>,
 }
 
 /// Geometry belongs to the map and physics. These tables hold discrete match state.

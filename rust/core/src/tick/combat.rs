@@ -351,7 +351,7 @@ impl Combat {
                     effects.lifecycle.push(Lifecycle::IgniteBarrel {
                         prop,
                         fuse: barrel_rules.fuse_ticks,
-                        igniter: Some(caster),
+                        igniter: Some(Entity::Actor(caster)),
                     });
                 }
             }
@@ -400,13 +400,14 @@ fn warden<C, P>(
     {
         for &prop in view.start.state.barrels.keys() {
             if let Some(position) = view.solved.position(BodyId::Prop(prop))
-                && hypot(position[0] - origin[0], position[1] - origin[1]) < WARDEN_REACH
+                && hypot(position[0] - origin[0], position[1] - origin[1])
+                    < WARDEN_REACH + rules.radius
                 && rewind.line_clear(origin, position)
             {
                 effects.lifecycle.push(Lifecycle::IgniteBarrel {
                     prop,
                     fuse: rules.fuse_ticks,
-                    igniter: Some(caster),
+                    igniter: Some(Entity::Actor(caster)),
                 });
             }
         }

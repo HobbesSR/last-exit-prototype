@@ -117,14 +117,10 @@ fn sweep_grenade<C, P>(
                     && let Some(rules) = barrel_rules
                     && view.start.state.barrels.contains_key(&prop)
                 {
-                    let igniter = match projectile.source {
-                        Entity::Actor(actor) => Some(actor),
-                        _ => None,
-                    };
                     effects.lifecycle.push(Lifecycle::IgniteBarrel {
                         prop,
                         fuse: rules.chain_fuse_ticks,
-                        igniter,
+                        igniter: Some(projectile.source),
                     });
                 }
             },
@@ -178,7 +174,7 @@ fn sweep<C, P>(
         effects.lifecycle.push(Lifecycle::IgniteBarrel {
             prop,
             fuse: rules.fuse_ticks,
-            igniter: owner,
+            igniter: Some(projectile.source),
         });
         return None;
     }

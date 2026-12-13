@@ -49,7 +49,7 @@ pub(super) fn resolve_into<C, P>(
             at: origin.into(),
             radius: rules.blast_radius.round().max(0.0) as u32,
         });
-        let source = barrel.igniter.map_or(Entity::Prop(prop), Entity::Actor);
+        let source = barrel.igniter.unwrap_or(Entity::Prop(prop));
         resolve_blast(
             view.start.state,
             &view.solved,

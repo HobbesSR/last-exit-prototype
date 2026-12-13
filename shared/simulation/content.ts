@@ -1,4 +1,5 @@
 import type { MapSize, MatchContent, Tick } from '../types.ts';
+import { EXPLOSIVE_BARREL_BODY } from '../physics/types.ts';
 import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } from './item-catalogue.ts';
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
@@ -230,11 +231,7 @@ SHIPPED['content-explosive-barrel-1'] = {
   ...SHIPPED['content-19']!,
   id: 'content-explosive-barrel-1',
   explosiveBarrel: {
-    radius: 14,
-    mass: 2.5,
-    friction: 0.4,
-    linearDamping: 2.5,
-    angularDamping: 2.5,
+    ...EXPLOSIVE_BARREL_BODY,
     fuseTicks: 18,
     chainFuseTicks: 6,
     blastRadius: 160,

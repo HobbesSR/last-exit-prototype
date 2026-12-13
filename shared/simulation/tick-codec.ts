@@ -153,7 +153,7 @@ export interface Station { kind: 'charging' | 'transit'; position: Point }
 export interface StationEntry { id: number; station: Station }
 export interface Extraction { position: Point; slots: number }
 
-export interface BarrelEntry { id: number; barrel: { fuse: Tick | null; igniter: number | null } }
+export interface BarrelEntry { id: number; barrel: { fuse: Tick | null; igniter: Entity | null } }
 
 export interface State {
   actors: ActorEntry[];
@@ -662,14 +662,14 @@ function putChannelTarget(w: Writer, t: ChannelTarget): void {
 function putExits(w: Writer, exits: readonly Extraction[]): void { w.u32(exits.length); for (const x of exits) { w.point(x.position); w.u32(x.slots); } }
 function putTable<T>(w: Writer, rows: readonly T[], put: (row: T) => void): void { w.u32(rows.length); for (const row of rows) put(row); }
 
-const BARREL_STRIDE = 5;
+const BARREL_STRIDE = 6;
 function putBarrel(w: Writer, e: BarrelEntry): void {
   w.u32(e.id);
   w.option(1, e.barrel.fuse, f => w.u32(f));
-  w.option(1, e.barrel.igniter, a => w.actor(a));
+  w.option(2, e.barrel.igniter, ent => w.entity(ent));
 }
 function getBarrel(r: Reader): BarrelEntry {
-  return { id: r.u32(), barrel: { fuse: r.option(1, () => r.u32()), igniter: r.option(1, () => r.actor()) } };
+  return { id: r.u32(), barrel: { fuse: r.option(1, () => r.u32()), igniter: r.option(2, () => r.entity()) } };
 }
 
 /** The state tables, in the order the module documentation gives. */

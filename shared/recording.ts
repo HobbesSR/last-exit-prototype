@@ -41,8 +41,9 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * Schema 44 (#1614) adds cumulative `reloadsCompleted` to inventory state and player records.
  * Schema 45 (#1566) adds the match's effective content to the replay setup (`setup.content`).
  * Schema 46 (#1798) adds an optional quarter `turn` to the map's loot containers, the angle their bodies start at.
+ * Schema 47 (#1739) adds explosive barrel state (`barrels`), `BarrelExploded` facts, and optional `profile`/`fuse` on prop owners.
  */
-export const SCHEMA = 46;
+export const SCHEMA = 47;
 /** The first schema whose replay setup carries the match's effective content values (26, #1566). */
 export const CONTENT_SETUP_SCHEMA = 45;
 /** The opt-in tick's spent-queue archive format (26). */

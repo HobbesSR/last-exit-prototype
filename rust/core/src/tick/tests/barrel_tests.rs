@@ -165,7 +165,7 @@ fn shot_ignites_barrel_then_wall_blocked_falloff_blast_damages_pushes_and_remove
         {
             ignited_tick = Some(done.tick);
             assert_eq!(game.state().barrels[&0].fuse, Some(18));
-            assert_eq!(game.state().barrels[&0].igniter, Some(A));
+            assert_eq!(game.state().barrels[&0].igniter, Some(Entity::Actor(A)));
         }
         if done
             .changes
@@ -274,7 +274,7 @@ fn barrel_explosion_chains_to_nearby_barrel_with_stagger_and_pushes_it() {
         0,
         Barrel {
             fuse: Some(1),
-            igniter: Some(A),
+            igniter: Some(Entity::Actor(A)),
         },
     );
     scenario.body(BodyId::Prop(0), barrel_body([200.0, 0.0]));
@@ -295,7 +295,7 @@ fn barrel_explosion_chains_to_nearby_barrel_with_stagger_and_pushes_it() {
     );
     assert!(!game.state().barrels.contains_key(&0));
     assert_eq!(game.state().barrels[&1].fuse, Some(6));
-    assert_eq!(game.state().barrels[&1].igniter, Some(A));
+    assert_eq!(game.state().barrels[&1].igniter, Some(Entity::Actor(A)));
 
     // Tick 2: barrel 1 is pushed east by barrel 0's blast impulse while counting down.
     game.step(&combat).expect("tick 2");

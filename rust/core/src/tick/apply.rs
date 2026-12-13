@@ -86,7 +86,7 @@ pub enum Lifecycle {
     IgniteBarrel {
         prop: u32,
         fuse: u32,
-        igniter: Option<ActorId>,
+        igniter: Option<Entity>,
     },
     RemoveBarrel(u32),
     Warp {

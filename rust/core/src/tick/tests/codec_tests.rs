@@ -336,6 +336,14 @@ fn rich_state() -> State {
             },
         );
     }
+    state.barrels.insert(0, Barrel::default());
+    state.barrels.insert(
+        1,
+        Barrel {
+            fuse: Some(12),
+            igniter: Some(Entity::Actor(A)),
+        },
+    );
     state.exits = vec![
         Extraction {
             position: [50.0, 60.0],
@@ -379,6 +387,18 @@ fn every_row_has_its_documented_stride() {
             s.items.insert(ItemId(1), pending_item());
         }),
         ITEM_STRIDE
+    );
+    assert_eq!(
+        size(|s| {
+            s.barrels.insert(
+                0,
+                Barrel {
+                    fuse: Some(12),
+                    igniter: Some(Entity::Actor(A)),
+                },
+            );
+        }),
+        BARREL_STRIDE
     );
     for (name, stride, row) in [
         (
@@ -555,6 +575,11 @@ fn every_fact() -> Vec<Fact> {
             target: A,
         },
         Fact::MineExploded { trap: TrapId(1) },
+        Fact::BarrelExploded {
+            prop: 2,
+            at: spot,
+            radius: 160,
+        },
         Fact::SpiderGrappled {
             trap: TrapId(4),
             target: A,
@@ -1144,6 +1169,15 @@ fn sample_setup() -> Setup {
             far_distance: 56.0,
             min_fullness: 0.4,
             max_fullness: 1.0,
+        }),
+        explosive_barrel: Some(ExplosiveBarrelRules {
+            radius: 14.0,
+            fuse_ticks: 18,
+            chain_fuse_ticks: 6,
+            blast_radius: 160.0,
+            damage: 75.0,
+            impulse: 400.0,
+            actor_impulse_limit: 600.0,
         }),
         ..CombatRules::default()
     };
