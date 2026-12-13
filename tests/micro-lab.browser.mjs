@@ -102,7 +102,7 @@ try {
     name: 'authored-depot-fenced-lot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(depotReference)),
   });
   await page.waitForFunction(() => document.getElementById('status').textContent.startsWith('Loaded'));
-  async function placeWalker(x, y) {
+  async function placeWalker(x, y, modifiers = ['Shift']) {
     const { view } = await page.evaluate(() => window.microLabDebug());
     const box = await page.locator('#preview').boundingBox();
     await page.locator('#preview').click({
@@ -110,7 +110,7 @@ try {
         x: (view.offset.x + (x - view.origin.x) * view.scale) * box.width / view.width,
         y: (view.offset.y + (y - view.origin.y) * view.scale) * box.height / view.height,
       },
-      modifiers: ['Shift'],
+      modifiers,
     });
     const avatar = (await page.evaluate(() => window.microLabDebug())).avatar;
     assert.ok(Math.abs(avatar.x - x) < 2 && Math.abs(avatar.y - y) < 2, `walker placed at ${x}, ${y}, got ${JSON.stringify(avatar)}: ${await page.locator('#status').textContent()}`);
@@ -206,6 +206,29 @@ try {
   const afterSelect = await page.evaluate(() => window.microLabDebug());
   assert.equal(afterSelect.authored.selectedIds.length, 1, 'objects can be selected while the walker stands in the region');
   assert.ok(afterSelect.avatar, 'selecting an object keeps the walker in the region');
+  // Shift-click on the canvas extends selection rather than placing the walker, while Alt+Shift-click places it.
+  const secondLoot = afterSelect.authored.fill.loot[0];
+  const box = await page.locator('#preview').boundingBox();
+  await page.locator('#preview').click({
+    position: {
+      x: (afterSelect.view.offset.x + secondLoot.x * afterSelect.view.scale) * box.width / afterSelect.view.width,
+      y: (afterSelect.view.offset.y + secondLoot.y * afterSelect.view.scale) * box.height / afterSelect.view.height,
+    },
+    modifiers: ['Shift'],
+  });
+  assert.equal((await page.evaluate(() => window.microLabDebug())).authored.selectedIds.length, 2, 'Shift-click on canvas extends selection in interface-toggle walk');
+  // Open the shed door, commit an unrelated edit, and verify the door stays open until Walk mode ends.
+  await placeWalker(420, 420, ['Alt', 'Shift']);
+  await page.locator('#preview').focus();
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyE');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).collision.openGates, 1, 'door opens in interface-toggle walk');
+  await page.keyboard.press('Delete');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).collision.openGates, 1, 'unrelated edit preserves open walk doors');
+  await page.keyboard.press('Control+KeyZ');
+  assert.equal((await page.evaluate(() => window.microLabDebug())).collision.openGates, 1, 'undo preserves open walk doors');
   await page.locator('#preview').focus();
   await page.keyboard.press('Escape');
   const afterFirstEsc = await page.evaluate(() => window.microLabDebug());
@@ -213,7 +236,9 @@ try {
   assert.ok(afterFirstEsc.avatar, 'walker remains until nothing is left to cancel');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#walk-mode').getAttribute('aria-pressed'), 'false', 'second Escape exits interface-toggle walk');
-  assert.equal((await page.evaluate(() => window.microLabDebug())).avatar, null);
+  const afterExit = await page.evaluate(() => window.microLabDebug());
+  assert.equal(afterExit.avatar, null);
+  assert.equal(afterExit.collision.openGates, 0, 'exiting interface-toggle walk restores compiled gates');
   await page.locator('#walk-interface-toggle').uncheck();
 
   // M toggles walk mode, focuses the canvas immediately, and keeps #walk-mode in a fixed position.

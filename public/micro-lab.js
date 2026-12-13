@@ -84,10 +84,14 @@ function buildRegionState(built, found) {
   };
 }
 function applyBuiltState(state) {
+  const previousGates = editorWalk ? collision?.gates : null;
   ({ result, traces, promise, promiseFailures, portalRoutes, origin, collision } = state);
   if (editorWalk) {
     editGates = collision.gates;
-    collision.gates = editGates.map(gate => ({ ...gate }));
+    collision.gates = editGates.map(gate => {
+      const prior = previousGates?.find(each => Math.hypot(each.x - gate.x, each.y - gate.y) < 1 && Math.abs(each.w - gate.w) < 1 && Math.abs(each.h - gate.h) < 1);
+      return prior ? { ...gate, open: prior.open } : { ...gate };
+    });
   }
 }
 function buildBriefState(brief) {
@@ -246,7 +250,8 @@ canvas.addEventListener('pointerdown', event => {
   if (!result || (event.button !== 0 && event.button !== 1)) return;
   const point = canvasPoint(event);
   if (event.button === 1) event.preventDefault();
-  if (event.button === 0 && !spaceHeld && event.shiftKey && walkActive() && avatar) {
+  const placeWalker = editPaused() ? event.shiftKey : (event.altKey && event.shiftKey);
+  if (event.button === 0 && !spaceHeld && placeWalker && walkActive() && avatar) {
     const x = (point.x - offset.x) / scale + origin.x, y = (point.y - offset.y) / scale + origin.y;
     if (canOccupy(collision, x, y, walkerRadius())) { avatar.x = x; avatar.y = y; $('status').textContent = 'Walker placed on clear ground.'; draw(); }
     else $('status').textContent = 'The walker does not fit there.';
@@ -353,7 +358,7 @@ function syncEditorWalkUi() {
   $('editor-walk-controls').hidden = $('walk-note').hidden = !editorWalk;
   $('author-hint').hidden = editorWalk && paused;
   $('walk-note').textContent = walkInterfaceToggle
-    ? 'Focus canvas: WASD/arrows move, E doors, Shift-click places walker; Alt+letter switches tools, Esc exits.'
+    ? 'Focus canvas: WASD/arrows move, E doors, Alt+Shift-click places walker; Alt+letter switches tools, Esc exits.'
     : 'WASD or arrows to move, E to operate doors, Shift-click to place the walker and Esc to return to editing.';
   $('pan-note').textContent = editorWalk && paused ? 'Drag to pan' : 'Space + drag to pan';
   canvas.setAttribute('aria-label', editorWalk ? 'Region walking canvas' : 'Region editing canvas');
@@ -437,7 +442,7 @@ if (editing) addEventListener('beforeunload', event => {
   event.preventDefault();
   event.returnValue = true;
 });
-window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, promiseFailures, portalRoutes, drawn, portalWarning: editing ? !$('portal-warning').hidden : null, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length } });
+window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, promiseFailures, portalRoutes, drawn, portalWarning: editing ? !$('portal-warning').hidden : null, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length, openGates: collision.gates.filter(g => g.open).length } });
 
 function prepareAuthoredReference(reference) {
   const errors = authoredReferenceErrors(reference);
