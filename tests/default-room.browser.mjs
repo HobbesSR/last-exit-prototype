@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
+import { itemId } from './helpers/item-identity.js';
 import { PHYSICS_VERSION } from '../shared/simulation.ts';
 import { CONTENT_ID } from '../shared/simulation/content.ts';
 
@@ -16,6 +17,14 @@ try {
   const start = page.getByRole('button', { name: 'Start match', exact: true });
   await start.waitFor({ state: 'visible', timeout: 60000 });
   const room = new URL(page.url()).searchParams.get('room');
+  // Contestants start unarmed (#1680); arrange a tier-1 weapon in slot 0 to exercise slot, tier and drop behavior.
+  const roomHandle = server.rooms.get(room);
+  await roomHandle.ready;
+  const { me: waitingMe } = await page.evaluate(() => window.arenaDebug());
+  const id = itemId(roomHandle.game, 'default-room-pistol');
+  roomHandle.game.players.find(p => p.id === waitingMe.id).inventory[0] = {
+    kind: 'weapon', weaponType: 'pistol', ammo: 7, instanceId: id, lineageId: id,
+  };
   await start.click();
   await page.waitForFunction(() => window.arenaDebug().phase === 'live' && window.arenaDebug().me?.id, null, { timeout: 120000 });
   const live = await page.evaluate(() => window.arenaDebug());
