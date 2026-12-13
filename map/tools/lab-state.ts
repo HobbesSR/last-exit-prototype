@@ -5,7 +5,6 @@
  * experiment toggles are applied here, once, so the lab, CLI and MCP build the same map.
  */
 import { jsonFragment, jsonFromFragment } from '../micro/brief-link.ts';
-import { checkpointEndsLibrary } from '../macro/src/chain/checkpoint-ends.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
@@ -19,9 +18,6 @@ export const SKELETON_ALGORITHMS: readonly SkeletonAlgorithm[] = ['kruskal', 'wi
 export const SKELETON_EXTRA_OPEN = [0, 0.15, 0.3] as const;
 /** The default Extra open share, as the lab's menu selects it. */
 const DEFAULT_EXTRA_OPEN = 0.15;
-/** Region previews that rebuild the focused region with a brief parameter (53.1, #1631 and #1662); checkpoints only. */
-export const REGION_PREVIEWS = ['sketch', 'crossing'] as const;
-export type RegionPreview = typeof REGION_PREVIEWS[number];
 
 /** The World tab's library-level experiment toggles; each is off when omitted. */
 export interface MapExperiments {
@@ -29,8 +25,6 @@ export interface MapExperiments {
   skeleton?: SkeletonAlgorithm;
   /** With `skeleton`, the share of other seams also forced open. */
   skeletonExtraOpen?: number;
-  /** Checkpoint lane ends (#1664, 42.91). */
-  checkpointEnds?: boolean;
 }
 
 export interface MapLabState {
@@ -41,8 +35,6 @@ export interface MapLabState {
   experiments: MapExperiments;
   /** A region id to select and frame once the map is built. */
   region?: string;
-  /** With `region`, a preview to switch on for it. */
-  preview?: RegionPreview;
   /** Fields a newer lab wrote are kept and ignored (22.8 rule 2). */
   [unknown: string]: unknown;
 }
@@ -52,10 +44,12 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 /** Checked experiment toggles; anything unknown or out of range is refused with a reason. */
 export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const known = ['skeleton', 'skeletonExtraOpen', 'checkpointEnds'];
-  const unknown = Object.keys(value).filter((key) => !known.includes(key));
+  // Checkpoint lane ends became the bundled library's own in #1656, so an older link's toggle is ignored.
+  const { checkpointEnds: _adopted, ...toggles } = value;
+  const known = ['skeleton', 'skeletonExtraOpen'];
+  const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
-  const { skeleton, skeletonExtraOpen, checkpointEnds } = value;
+  const { skeleton, skeletonExtraOpen } = toggles;
   const result: MapExperiments = {};
   if (skeleton !== undefined && skeleton !== 'off') {
     if (!SKELETON_ALGORITHMS.includes(skeleton as SkeletonAlgorithm)) throw new Error(`experiments.skeleton must be off or one of ${SKELETON_ALGORITHMS.join(', ')}`);
@@ -66,10 +60,6 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
     if (!SKELETON_EXTRA_OPEN.includes(skeletonExtraOpen as never)) throw new Error(`experiments.skeletonExtraOpen must be one of ${SKELETON_EXTRA_OPEN.join(', ')}`);
     result.skeletonExtraOpen = skeletonExtraOpen as number;
   } else if (result.skeleton !== undefined) result.skeletonExtraOpen = DEFAULT_EXTRA_OPEN;
-  if (checkpointEnds !== undefined) {
-    if (typeof checkpointEnds !== 'boolean') throw new Error('experiments.checkpointEnds must be true or false');
-    if (checkpointEnds) result.checkpointEnds = true;
-  }
   return result;
 }
 
@@ -78,11 +68,10 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
  * source. Without a skeleton the library's own is cleared, since "off" is stated (review 721).
  */
 export function experimentLibrary({ connectivitySkeleton: _, ...library }: ChainLibrary, experiments: MapExperiments = {}): ChainLibrary {
-  const toggled: ChainLibrary = {
+  return {
     ...library,
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
-  return experiments.checkpointEnds ? checkpointEndsLibrary(toggled) : toggled;
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */
@@ -92,12 +81,10 @@ export function mapLabState(value: unknown): MapLabState {
   if (value.version !== MAP_LAB_STATE_VERSION) throw new Error(`this Map Lab reads state version ${MAP_LAB_STATE_VERSION}, not ${JSON.stringify(value.version)}`);
   if (typeof value.seed !== 'string' && typeof value.seed !== 'number') throw new Error('a Map Lab state needs a seed');
   if (value.region !== undefined && typeof value.region !== 'string') throw new Error('region must be a region id');
-  if (value.preview !== undefined) {
-    if (!REGION_PREVIEWS.includes(value.preview as RegionPreview)) throw new Error(`preview must be one of ${REGION_PREVIEWS.join(', ')}`);
-    if (value.region === undefined) throw new Error('preview goes with a region');
-  }
+  // The checkpoint previews (`preview`) retired when #1656 adopted the crossing; an older link's is ignored.
+  const { preview: _retired, ...rest } = value;
   return {
-    ...value,
+    ...rest,
     tool: 'map',
     version: MAP_LAB_STATE_VERSION,
     seed: String(value.seed),
@@ -107,7 +94,7 @@ export function mapLabState(value: unknown): MapLabState {
 }
 
 /** The state of a map built from these inputs, as the faces describe it. */
-export function stateOf(seed: unknown, params: object = {}, experiments: MapExperiments = {}, focus: { region?: string; preview?: RegionPreview } = {}): MapLabState {
+export function stateOf(seed: unknown, params: object = {}, experiments: MapExperiments = {}, focus: { region?: string } = {}): MapLabState {
   return mapLabState({ tool: 'map', version: MAP_LAB_STATE_VERSION, seed, params, experiments, ...focus });
 }
 

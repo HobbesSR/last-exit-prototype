@@ -95,15 +95,17 @@ test('a focused picture keeps a neighbour that crosses the frame with every corn
 });
 
 test('a Map Lab state round-trips through its link, keeps what it does not know, and refuses what it cannot open', async () => {
-  const state = { ...stateOf('lab', SMALL, { skeleton: 'wilson', checkpointEnds: true }, { region: 'park@0,0', preview: 'sketch' }), later: { kept: true } };
-  assert.deepEqual(state.experiments, { skeleton: 'wilson', skeletonExtraOpen: 0.15, checkpointEnds: true }, "a skeleton takes the lab's default share");
+  const state = { ...stateOf('lab', SMALL, { skeleton: 'wilson' }, { region: 'park@0,0' }), later: { kept: true } };
+  assert.deepEqual(state.experiments, { skeleton: 'wilson', skeletonExtraOpen: 0.15 }, "a skeleton takes the lab's default share");
+  // An older link's lane-ends toggle and checkpoint preview were adopted or retired by #1656, so they are dropped.
+  const older = mapLabState({ ...state, experiments: { ...state.experiments, checkpointEnds: true }, preview: 'crossing' });
+  assert.deepEqual(older, state);
   assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(state)), state);
   assert.equal(await mapLabStateFromFragment('#brief=abc'), null);
   assert.throws(() => mapLabState({ ...state, version: 2 }), /reads state version 1, not 2/);
   assert.throws(() => mapLabState({ ...state, tool: 'art' }), /has tool "map"/);
   assert.throws(() => stateOf('lab', {}, { lanes: true }), /unknown experiment lanes/);
   assert.throws(() => stateOf('lab', {}, { skeletonExtraOpen: 0.3 }), /goes with a skeleton/);
-  assert.throws(() => stateOf('lab', {}, {}, { preview: 'sketch' }), /preview goes with a region/);
   // The toggles are the World tab's: a stated "off" clears a library's own skeleton.
   const toggled = experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, { skeleton: 'prim', skeletonExtraOpen: 0.3 });
   assert.deepEqual(toggled.connectivitySkeleton, { algorithm: 'prim', extraOpenShare: 0.3, shortcutPriority: true });
@@ -124,11 +126,9 @@ test('region_build builds a type over consecutive seeds, a brief, or a map regio
   assert.deepEqual(fromMap.state, stateOf('mcp', SMALL, {}, { region: stored.brief.id }));
   assert.equal(fromMap.stateNote, undefined);
   assert.match(regionBuild({ map: { seed: 'mcp', params: SMALL }, region: stored.brief.id, count: 2 }).stateNote, /seeds after the first/);
-  // A checkpoint preview's parameter on another type is no preview the lab can open (review 1443).
-  const sketched = regionBuild({ map: { seed: 'mcp', params: SMALL }, region: stored.brief.id, parameters: { checkpointSketch: true } });
-  assert.notEqual(stored.brief.type, 'checkpoint');
-  assert.equal(sketched.state.preview, undefined);
-  assert.match(sketched.stateNote, /parameters other than one Map Lab preview/);
+  // Brief parameters are not part of a map's state, so the link can't show them (review 1443).
+  const parameterised = regionBuild({ map: { seed: 'mcp', params: SMALL }, region: stored.brief.id, parameters: { tier: 2 } });
+  assert.match(parameterised.stateNote, /brief parameters/);
   assert.throws(() => regionBuild({ type: 'cover', brief: stored.brief }), /exactly one of type/);
   assert.throws(() => regionBuild({ map: { seed: 'mcp', params: SMALL }, region: 'nowhere' }), /no region nowhere/);
   assert.throws(() => regionBuild({ type: 'cover', count: 101 }), /count must be a whole number from 1 to 100/);

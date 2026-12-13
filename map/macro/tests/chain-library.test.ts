@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { CHAIN_LIBRARY_VERSION, resolveLibrary, validateLibrary } from "../src/chain/library.ts";
 import type { ChainLibrary } from "../src/chain/library.ts";
-import { CHAIN_LIBRARIES } from "../src/chain/bundled-library.ts";
+import { AUTHORED_CHAIN_LIBRARIES, CHAIN_LIBRARIES } from "../src/chain/bundled-library.ts";
 import { checkpointEndsLibrary } from "../src/chain/checkpoint-ends.ts";
 import { setPieceSeamProblems } from "../src/chain/placement.ts";
 
@@ -24,10 +24,12 @@ test("fixture is valid and the chain has its own version", () => {
   refusal({ ...copy(), version: 2 } as unknown as ChainLibrary, /unsupported version 2/);
 });
 
-test("the checkpoint ends experiment hints both long sides and preserves the original library", () => {
+test("bundled checkpoint lanes hint both long sides and keep the authored fill catalogue (#1664, #1656)", () => {
   assert.equal(checkpointEndsLibrary(FIXTURE), FIXTURE);
-  for (const library of CHAIN_LIBRARIES) {
-    const experiment = checkpointEndsLibrary(library);
+  for (const [n, library] of AUTHORED_CHAIN_LIBRARIES.entries()) {
+    const experiment = CHAIN_LIBRARIES[n]!;
+    assert.deepEqual(experiment, checkpointEndsLibrary(library), "the bundled library is the authored one with lane ends");
+    assert.equal(experiment.name, library.name);
     const lane = experiment.setPieces.find(piece => piece.id === "checkpoint-lane")!;
     const originalLane = library.setPieces.find(piece => piece.id === lane.id)!;
     const byTile = new Map(experiment.tiles.map(tile => [tile.id, tile]));

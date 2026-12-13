@@ -51,7 +51,8 @@ test('depot density zero stays empty, while infill respects margins, routes and 
   const portals = [{ id: 'west', axis: 'v', x: 0, y: 7, length: 3 },
     { id: 'east', axis: 'v', x: 24, y: 11, length: 3 }];
   const empty = buildRegion(brief(cells, 0, portals));
-  assert.equal(empty.elements.length, 0);
+  // Barrels are placed apart from density (#1847, adopted in #1656); nothing else stands.
+  assert.deepEqual(empty.elements.filter(e => !e.label.startsWith('depot-explosive-barrel-')), []);
   assert.equal(empty.manifest.infillCrates, 0);
 
   const input = brief(cells, 0.65, portals), result = buildRegion(input);
@@ -66,7 +67,8 @@ test('depot density zero stays empty, while infill respects margins, routes and 
     for (const other of result.elements) if (other !== element) {
       const o = box(other);
       const gap = Math.max(o.x - b.x - b.w, b.x - o.x - o.w, o.y - b.y - b.h, b.y - o.y - o.h);
-      assert.ok(gap >= 2, `${element.label} spacing from ${other.label}`);
+      // Barrels come after the crates and keep a cell from them (#1847).
+      assert.ok(gap >= (other.label.startsWith('depot-explosive-barrel-') ? 1 : 2), `${element.label} spacing from ${other.label}`);
     }
   }
   const shapes = result.elements.flatMap(e => elementShapes(e, true));

@@ -28,7 +28,7 @@ import type { Part } from "./parts.ts";
 import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
 import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment } from "../lab-state.ts";
-import type { MapExperiments, MapLabState, RegionPreview } from "../lab-state.ts";
+import type { MapExperiments, MapLabState } from "../lab-state.ts";
 
 import { colour, createLayers, css } from "./layers.ts";
 import type { BuiltParts, Drill, Layer, Probe, Rgb, Rgba, Views } from "./layers.ts";
@@ -75,7 +75,6 @@ let fitZoom = 1;
  * Its links to the micro tools carry its brief.
  */
 let drill: Drill | null = null;
-let sketch: { id: string; mode: "sketch" | "crossing"; replacement: BuiltParts | null; pending: boolean; error: string; paths: Record<Part, Path2D>; count: Record<Part, number>; elements: Array<{ label: string; x: number; y: number }> } | null = null;
 /** What each drill-down and route layer last drew, for the browser test. */
 let drawnTraces: Record<string, object> = {};
 /** Why a room with the map's seed wouldn't play the map, from the worker (53 "Play in the game"). */
@@ -94,7 +93,6 @@ const WORKER_URL = new URL("./worker.ts", import.meta.url);
 let mapWorker: Worker | null = null;
 let diagnoseWorker: Worker | null = null;
 let drillWorker: Worker | null = null;
-let sketchWorker: Worker | null = null;
 let routesWorker: Worker | null = null;
 
 /** One request on a worker of its own, so a newer request or a cancel can terminate it. */
@@ -143,13 +141,12 @@ function recipeParams(): ChainParams {
   return chainParams(raw);
 }
 
-/** The experiment toggles as the World tab's controls set them (#883, #1664). */
+/** The experiment toggles as the World tab's controls set them (#883). */
 function chosenExperiments(): MapExperiments {
   const skeleton = select("skeleton").value;
   return mapExperiments({
     skeleton,
     ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
-    checkpointEnds: input("checkpointEnds").checked,
   });
 }
 
@@ -160,7 +157,6 @@ function fillExperiments(experiments: MapExperiments): void {
   // The menu's values are written as authored ("0.30"), so match by number.
   const share = [...select("skeletonExtraOpen").options].find((option) => Number(option.value) === (experiments.skeletonExtraOpen ?? 0.15));
   if (share) select("skeletonExtraOpen").value = share.value;
-  input("checkpointEnds").checked = experiments.checkpointEnds === true;
 }
 
 /**
@@ -234,7 +230,6 @@ function useRoomRecipe(): void {
   fillParams(liveChainParams());
   select("librarySource").value = "bundled";
   select("skeleton").value = "off";
-  input("checkpointEnds").checked = false;
   select("skeletonExtraOpen").disabled = true;
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
@@ -266,7 +261,7 @@ function generateMap(opened: Partial<MapLabState> = {}): void {
   let request: LabRequest, state: Shared;
   try {
     request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary() };
-    const { region: _region, preview: _preview, ...kept } = opened;
+    const { region: _region, ...kept } = opened;
     state = select("librarySource").value === "bundled"
       ? { state: mapLabState({ ...kept, tool: "map", version: MAP_LAB_STATE_VERSION, seed: request.seed, params: request.params, experiments: chosenExperiments() }) }
       : { why: "the map was generated from the Chain Library tab's draft, which a link doesn't carry" };
@@ -317,14 +312,6 @@ function show(next: ToolMap): void {
   drillWorker?.terminate();
   drillWorker = null;
   drill = null;
-  sketchWorker?.terminate();
-  sketchWorker = null;
-  sketch = null;
-  input("checkpointSketch").checked = false;
-  input("checkpointSketch").disabled = true;
-  input("checkpointCrossing").checked = false;
-  input("checkpointCrossing").disabled = true;
-  $("sketchStatus").textContent = "";
   routesWorker?.terminate();
   routesWorker = null;
   routes = null;
@@ -351,17 +338,17 @@ function show(next: ToolMap): void {
   setStatus(`${map.layout.seed}: ${views.regions.regions.length} regions, ${check.valid ? "no defects" : `${check.defects.length} defects`}, generated in ${(lastMs / 1000).toFixed(2)} s`);
   const focus = pendingFocus;
   pendingFocus = null;
-  if (focus) focusRegion(focus.region, focus.preview);
+  if (focus) focusRegion(focus.region);
 }
 
-/** A region and preview a link asked for, applied when its map is shown. */
-let pendingFocus: { region: string; preview?: RegionPreview } | null = null;
+/** A region a link asked for, applied when its map is shown. */
+let pendingFocus: { region: string } | null = null;
 
 /**
  * Select a region as a click inside it does, frame it with the ground around it as the CLI and MCP
- * pictures frame it, and switch on a preview for it (22.8 rule 3).
+ * pictures frame it (22.8 rule 3).
  */
-function focusRegion(id: string, preview?: RegionPreview): void {
+function focusRegion(id: string): void {
   const at = briefOf.get(id);
   if (!views || !at) return setStatus(`the link's region ${id} isn't in this map`, true);
   selected = { ...at.anchor };
@@ -372,27 +359,21 @@ function focusRegion(id: string, preview?: RegionPreview): void {
   const zoom = Math.max(0.1, Math.min(80, Math.min(box.width / w, box.height / h)));
   camera = { zoom, x: box.width / 2 - ((x0 + x1) / 2) * zoom, y: box.height / 2 - ((y0 + y1) / 2) * zoom };
   fitted = false;
-  input("checkpointSketch").checked = preview === "sketch";
-  input("checkpointCrossing").checked = preview === "crossing";
   updateNotablePoints();
   startDrill();
-  startSketch();
-  if (preview && !input(preview === "sketch" ? "checkpointSketch" : "checkpointCrossing").checked)
-    setStatus(`the link's ${preview} preview is for checkpoints; region ${id} is a ${at.brief.type}`, true);
   renderInspector();
   draw();
 }
 
 /**
  * The state that reopens this view (22.8 rule 2): the shown map's own, with the selected region
- * and its preview added.
+ * added.
  */
 function labState(): MapLabState {
   if ("why" in shared) throw new Error(shared.why);
   const region = views && selected ? probe(views, selected).region : undefined;
-  const preview: RegionPreview | undefined = input("checkpointCrossing").checked ? "crossing" : input("checkpointSketch").checked ? "sketch" : undefined;
-  const { region: _region, preview: _preview, ...state } = shared.state;
-  return mapLabState({ ...state, ...(region ? { region: region.id, ...(preview ? { preview } : {}) } : {}) });
+  const { region: _region, ...state } = shared.state;
+  return mapLabState({ ...state, ...(region ? { region: region.id } : {}) });
 }
 
 /**
@@ -412,7 +393,7 @@ async function openFromLink(): Promise<void> {
   input("seed").value = state.seed;
   select("librarySource").value = "bundled";
   fillExperiments(state.experiments);
-  pendingFocus = state.region === undefined ? null : { region: state.region, ...(state.preview ? { preview: state.preview } : {}) };
+  pendingFocus = state.region === undefined ? null : { region: state.region };
   generateMap(state);
 }
 
@@ -447,43 +428,6 @@ function startDrill(): void {
   });
   renderInspector();
 }
-
-/** Preview a separate rebuild without changing the stored drill or map. */
-function startSketch(): void {
-  const region = views && selected ? probe(views, selected).region : undefined;
-  const brief = region && briefOf.get(region.id)?.brief;
-  const sketchInput = input("checkpointSketch"), crossingInput = input("checkpointCrossing");
-  sketchInput.disabled = crossingInput.disabled = brief?.type !== "checkpoint";
-  if (brief?.type !== "checkpoint") sketchInput.checked = crossingInput.checked = false;
-  const mode: "sketch" | "crossing" | null = crossingInput.checked ? "crossing" : sketchInput.checked ? "sketch" : null;
-  if (sketch && brief?.id === sketch.id && sketch.mode === mode) return;
-  sketchWorker?.terminate();
-  sketchWorker = null;
-  sketch = null;
-  $("sketchStatus").textContent = "";
-  if (!brief || !mode || !views) return;
-  const pending = { id: brief.id, mode, replacement: null as BuiltParts | null, pending: true, error: "", paths: partPaths(), count: noParts(), elements: [] as Array<{ label: string; x: number; y: number }> };
-  sketch = pending;
-  const title = mode === "sketch" ? "Sketch" : "Crossing";
-  $("sketchStatus").textContent = `${title} preview: rebuilding…`;
-  sketchWorker = ask(null, { kind: "sketch", brief, mode }, (reply) => {
-    if (sketch !== pending) return;
-    sketchWorker = null;
-    pending.pending = false;
-    if (reply.kind === "error") pending.error = reply.message;
-    else if (reply.kind === "sketch") {
-      pending.elements = reply.elements.map(({ label, x, y }) => ({ label, x, y }));
-      for (const element of reply.elements)
-        addElementParts(element, brief.cellSize, pending.paths, (part) => pending.count[part]++);
-      if (mode === "crossing" && views) pending.replacement = buildParts(views, { id: brief.id, elements: reply.elements });
-    }
-    $("sketchStatus").textContent = pending.error ? `${title} preview failed: ${pending.error}` :
-      `${title} preview: ${pending.elements.length} elements. ${PARTS.map((part) => `${part} ${pending.count[part]}`).join(", ")}. ${mode === "sketch" ? "Magenta outlines show experimental geometry." : "Built parts show the crossing in place of the selected checkpoint."}`;
-    draw();
-  });
-}
-input("checkpointSketch").onchange = () => { if (input("checkpointSketch").checked) input("checkpointCrossing").checked = false; startSketch(); draw(); };
-input("checkpointCrossing").onchange = () => { if (input("checkpointCrossing").checked) input("checkpointSketch").checked = false; startSketch(); draw(); };
 
 const noParts = (): Record<Part, number> => Object.fromEntries(PARTS.map((part) => [part, 0])) as Record<Part, number>;
 
@@ -521,7 +465,7 @@ const LAYERS = createLayers({
   get drill() { return drill; },
   get notablePoints() { return notablePoints; },
   get routes() { return routes; },
-  get parts() { return sketch?.replacement ?? parts; },
+  get parts() { return parts; },
   get slotAt() { return slotAt; },
   get briefOf() { return briefOf; },
   get regionAt() { return regionAt; },
@@ -644,7 +588,7 @@ function draw(): void {
     ctx.globalAlpha = 1;
     ctx.setTransform(...transform);
   };
-  const shown = LAYERS.filter((layer) => layer.on && layer.opacity > 0 && !(sketch?.replacement && layer.stage === "results"));
+  const shown = LAYERS.filter((layer) => layer.on && layer.opacity > 0);
   for (const pass of ["areas", "marks"])
     for (const layer of shown)
       if (layer.pass === pass)
@@ -653,11 +597,6 @@ function draw(): void {
           if (cells) g.drawImage(cells.canvas, 0, 0);
           layer.paint?.(g, v, px);
         });
-  if (sketch?.mode === "sketch" && !sketch.pending && !sketch.error) {
-    ctx.strokeStyle = "#ff50dc";
-    ctx.lineWidth = 2 * px;
-    for (const part of PARTS) ctx.stroke(sketch.paths[part]);
-  }
   if (selected) {
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 2 * px;
@@ -1021,7 +960,6 @@ canvas.onpointerup = (event) => {
   selected = cellAt(event);
   updateNotablePoints();
   startDrill();
-  startSketch();
   renderInspector();
   draw();
 };
@@ -1053,7 +991,7 @@ window.mapLab = Object.freeze({
     components: views?.proof.components.length ?? 0,
     briefs: views?.briefs.length ?? 0,
     builtRegions: views?.built.regions.length ?? 0,
-    parts: sketch?.replacement?.count ?? parts?.count ?? null,
+    parts: parts?.count ?? null,
     loot: views ? (() => {
       const all = views.built.regions.flatMap((r) => r.loot);
       const gunCases = all.filter((l) => l.kind === "gun-case").length;
@@ -1079,7 +1017,6 @@ window.mapLab = Object.freeze({
       buildings: drill.traces.map((trace) => trace.label), lots: drill.lots.map((lot) => ({ id: lot.id, type: lot.type })),
       drawn: { ...drawnTraces }, fragment: drill.fragment,
     },
-    sketch: sketch && { id: sketch.id, mode: sketch.mode, pending: sketch.pending, error: sketch.error, elements: sketch.elements, count: sketch.count },
     routes: routes && {
       from: routes.from, to: routes.to, pending: routes.pending, error: routes.error, method: routes.measure?.method ?? null,
       contestant: routes.measure && { length: routes.measure.contestant.length, points: routes.measure.contestant.points.length },
@@ -1103,7 +1040,6 @@ window.mapLab = Object.freeze({
     selected = { x, y };
     updateNotablePoints();
     startDrill();
-    startSketch();
     renderInspector();
     draw();
   },

@@ -47,8 +47,18 @@ test('defaultContent excludes the removed ordinary shield consumable (#1602)', (
   assert.ok(current.itemIds.includes('shield-projector'));
 });
 
-test('content-19 adopts the playtest rules together as the default (#1625)', () => {
+test('content-20 adopts manual tool pickup and the explosive barrel rules over content-19 (#1788)', () => {
   const content = defaultContent();
+  assert.equal(content.id, 'content-20');
+  assert.equal(content.manualToolPickup, true);
+  assert.deepEqual(content.explosiveBarrel, contentById('content-explosive-barrel-1').explosiveBarrel);
+  const { id: _, manualToolPickup: __, explosiveBarrel: ___, ...rest } = content;
+  const { id: _a, explosiveBarrel: _b, ...nineteen } = contentById('content-19');
+  assert.deepEqual(rest, nineteen, 'nothing else moves');
+});
+
+test('content-19 adopts the playtest rules together (#1625)', () => {
+  const content = contentById('content-19');
   assert.equal(content.id, 'content-19');
   assert.equal(content.hazardCloseLeadTicks, 30 * 20);
   assert.deepEqual(content.bleed, contentById('content-bleed-2').bleed);

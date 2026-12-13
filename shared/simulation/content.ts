@@ -27,6 +27,8 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * format change. It identifies balance, where `VERSION` identifies rules: two matches can run the
  * same rules over different numbers, and a reader looking at an old recording needs to tell which.
  *
+ * `content-20` (#1788, Corey 2026-12-13) adopts the batch over `content-19`: manual tool pickup (E or Hand takes or
+ * swaps a tool, #1741) and the explosive barrel's rules (#1739), which pair with region barrel placement (#1656).
  * `content-19` (#1625) adopts the playtest batch: size-based match and hazard timing, slower bleed,
  * manual firearm pickup, auto-reload on empty fire, and death blood with gladiator investigation.
  * `content-18` (#1590) adopts stage 8's `content-tools-5`: the Q-slot grappling hook, shield projector with 1-, 2- and 3-charge
@@ -46,7 +48,7 @@ import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, STAGE_5_WEAPON_IDS } fr
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-19';
+export const CONTENT_ID = 'content-20';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -239,6 +241,12 @@ SHIPPED['content-explosive-barrel-1'] = {
     impulse: 400,
     actorImpulseLimit: 600,
   },
+};
+// Adopts both experiments above (#1788).
+SHIPPED['content-20'] = {
+  ...SHIPPED['content-explosive-barrel-1']!,
+  id: 'content-20',
+  manualToolPickup: true,
 };
 
 /** Return an independent, deeply frozen copy of a shipped content set. */

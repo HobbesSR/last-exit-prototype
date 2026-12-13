@@ -30,6 +30,12 @@ const gapBetween = (a, b) => Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y 
  * clear of all but what they join, on every mask at each of `seeds`. The fast tier runs two seeds
  * and `tests/slow/micro-plant-promise.test.js` all eight (31, #759).
  */
+/**
+ * The aisle two pieces keep, in cells: two, except that a barrel is a loose one-cell prop sited a
+ * cell clear of everything (#1847, adopted in #1656), not part of the aisle plan.
+ */
+const aisle = (...labels) => labels.some(label => label.startsWith('plant-explosive-barrel-')) ? 1 : 2;
+
 export function assertPlantSpacing(seeds) {
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of seeds)
     for (const parameters of [{ density: 1, shed: 0 }, { density: 1, shed: 1 }]) {
@@ -40,7 +46,7 @@ export function assertPlantSpacing(seeds) {
       for (const [i, { label, box }] of solid.entries()) {
         for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++)
           assert.ok(mask.has(x, y) && !reserved.has(`${x},${y}`), `${name} ${seed}: ${label} footprint`);
-        for (const other of solid.slice(i + 1)) assert.ok(gapBetween(box, other.box) >= 2, `${name} ${seed}: ${label} and ${other.label}`);
+        for (const other of solid.slice(i + 1)) assert.ok(gapBetween(box, other.box) >= aisle(label, other.label), `${name} ${seed}: ${label} and ${other.label}`);
       }
       const cellsOfShape = shape => { const b = bounds(shape); return { x: b.x / SIZE, y: b.y / SIZE, w: b.w / SIZE, h: b.h / SIZE }; };
       const pipes = result.elements.filter(kind('pipe')).map(pipe => {
@@ -52,10 +58,10 @@ export function assertPlantSpacing(seeds) {
         // Each run joins exactly two machines, and keeps clear of every other piece, and of every run that shares neither.
         assert.equal(joins.length, 2, `${name} ${seed}: ${pipe.label} joins two machines`);
         assert.ok(joins.every(j => j.label.startsWith('plant-machine')));
-        const others = [...solid.filter(s => !joins.includes(s)).map(s => s.box),
-          ...pipes.filter(p => p.pipe !== pipe && !p.joins.some(j => joins.includes(j))).flatMap(p => p.stubs)];
+        const others = [...solid.filter(s => !joins.includes(s)).map(s => ({ box: s.box, gap: aisle(s.label) })),
+          ...pipes.filter(p => p.pipe !== pipe && !p.joins.some(j => joins.includes(j))).flatMap(p => p.stubs.map(box => ({ box, gap: 2 })))];
         for (const s of stubs) for (const other of others)
-          assert.ok(gapBetween(s, other) >= 2, `${name} ${seed}: ${pipe.label} keeps clear`);
+          assert.ok(gapBetween(s, other.box) >= other.gap, `${name} ${seed}: ${pipe.label} keeps clear`);
       }
     }
 }

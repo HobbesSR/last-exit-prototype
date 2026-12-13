@@ -118,7 +118,8 @@ test('a container hook equips in the Q slot, reels toward a wall and cancels on 
 
   input({ interact: true });
   assert.equal(stateOf(s).items[0]?.tool, 'grappling-hook');
-  for (let i = 0; i < 8 && !current().inventory[4]; i++) input({ x: 1, aim: 0 });
+  // Tools are taken with E or Hand since content-20 (#1741): walk to the spilled hook, pressing E as it comes in reach.
+  for (let i = 0; i < 16 && !current().inventory[4]; i++) input({ x: 1, aim: 0, interact: i % 2 === 1 });
   assert.equal(current().inventory[4]?.tool, 'grappling-hook');
   input({ skill: true, aim: 0 });
   assert.ok(snapshot(s).hookFlights?.length);

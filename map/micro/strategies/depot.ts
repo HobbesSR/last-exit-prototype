@@ -16,7 +16,7 @@ import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
+import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
 import { hunterBlockFits, floodHunterYard } from '../yard.ts';
 
@@ -215,7 +215,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   const infillCrates = crates.flush().filter(Boolean).length;
 
   let explosiveBarrels = 0;
-  if (wantsExplosiveBarrels(brief)) {
+  { // Explosive barrels along the lanes (#1847, adopted in #1656).
     const barrels = coordinator.stage();
     placeExplosiveBarrels({
       brief,

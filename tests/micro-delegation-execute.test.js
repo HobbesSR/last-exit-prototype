@@ -14,7 +14,7 @@ const built = (input, label = input.type) => ({ version: 'region-2', brief: inpu
   manifest: { cells: input.cells.length, structures: 1, obstacles: 0, gates: 0, loot: 1, coreElements: 0, attempted: 2 } });
 const entry = (build, receiving) => ({ version: 'test-1', build, ...(receiving ? { receiving } : {}) });
 
-test('default execution and version-1 snapshot recovery keep the pinned seam interface', () => {
+test('default execution hints delegated seams, and snapshots recover it; version 1 is refused (#1795, #1656)', () => {
   const registry = {
     parent: entry((_input, context) => {
       context.delegate([offer('edge', cells(10, 0, 2, 6), 'empty')]);
@@ -22,34 +22,28 @@ test('default execution and version-1 snapshot recovery keep the pinned seam int
     }),
   };
   const current = executeDelegation(brief(), registry);
-  const withHints = executeDelegation(brief(), registry, { algorithmVersion: 'builder-delegation-2' });
-  assert.ok(withHints.preparation.retained.hints.length > 0);
-  assert.ok(withHints.children[0].input.hints.length > 0);
-  assert.equal(withHints.children[0].builderVersion, 'builder-delegation-2');
+  assert.ok(current.preparation.retained.hints.length > 0);
+  assert.ok(current.children[0].input.hints.length > 0);
+  assert.equal(current.children[0].builderVersion, 'builder-delegation-2');
+  assert.throws(() => executeDelegation(brief(), registry, { algorithmVersion: 'builder-delegation-1' }), /Unsupported delegation algorithm version/);
 
   const full = JSON.parse(JSON.stringify(saveDelegationSnapshot(current)));
-  assert.equal(full.algorithmVersion, 'builder-delegation-1');
+  assert.equal(full.algorithmVersion, 'builder-delegation-2');
   assert.equal(full.generation.decisions.acceptedKeys[0], 'edge');
   assert.equal(full.generation.children.length, 1);
   assert.ok(full.generation.children[0].input.portals.length > 0);
   const recovered = readDelegationSnapshot(full);
-  assert.equal(recovered.version, 'builder-delegation-1');
-  assert.equal(recovered.preparation.retained.hints, undefined);
-  assert.equal(recovered.children[0].input.hints, undefined);
-  assert.equal(recovered.children[0].builderVersion, 'builder-delegation-1');
-  const omitted = structuredClone(full);
+  assert.equal(recovered.version, 'builder-delegation-2');
+  assert.deepEqual(recovered.children[0].input.hints, current.children[0].input.hints);
   function omit(node) {
     delete node.retained;
     for (const child of node.children ?? []) omit(child);
   }
+  const omitted = structuredClone(full);
   omit(omitted.generation);
   assert.deepEqual(readDelegationSnapshot(omitted, registry), recovered);
   assert.deepEqual(delegationSnapshotResult(omitted, registry), flattenDelegationResult(recovered));
-
-  const fullWithHints = saveDelegationSnapshot(withHints);
-  const omittedWithHints = structuredClone(fullWithHints);
-  omit(omittedWithHints.generation);
-  assert.deepEqual(readDelegationSnapshot(omittedWithHints, registry), readDelegationSnapshot(fullWithHints));
+  assert.throws(() => readDelegationSnapshot({ ...full, algorithmVersion: 'builder-delegation-1' }), /Unsupported delegation algorithm version/);
 });
 
 test('executes prepared children and flattens original ownership, labels and additive counts', () => {
@@ -68,7 +62,7 @@ test('executes prepared children and flattens original ownership, labels and add
     }),
   };
   const root = executeDelegation(brief(), registry, { observe: e => observed.push(e.label) });
-  assert.equal(root.version, 'builder-delegation-1');
+  assert.equal(root.version, 'builder-delegation-2');
   assert.equal(root.maxDepth, 3);
   assert.deepEqual(root.registryVersions, { parent: 'test-1', child: 'test-1' });
   assert.deepEqual(root.children.map(c => c.input.id), root.preparation.children.map(c => c.brief.id));

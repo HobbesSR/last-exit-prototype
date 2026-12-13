@@ -113,7 +113,8 @@ test('a plant checks its parameters, and a region with no contained 10 × 10 goe
   assert.throws(() => buildRegion(brief('field', 1, cells, portals, { density: 2 })), /density/);
   assert.throws(() => buildRegion(brief('field', 1, cells, portals, { shed: -1 })), /shed/);
   const empty = buildRegion(brief('field', 1, cells, portals, { density: 0, shed: 0 }));
-  assert.equal(empty.elements.length, 0);
+  // Barrels are placed apart from density (#1847, adopted in #1656); nothing else stands.
+  assert.deepEqual(empty.elements.filter(e => !e.label.startsWith('plant-explosive-barrel-')), []);
   const thin = buildRegion(brief('thin', 1, cellsOf(40, 9), [{ id: 'west', axis: 'v', x: 0, y: 0, length: 2 }]));
   assert.equal(thin.manifest.machines, undefined);
   assert.equal(thin.elements.length, 0);

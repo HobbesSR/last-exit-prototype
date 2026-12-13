@@ -4,7 +4,12 @@ import type { ChainLibrary, ChainTileDesign, ChainTileSet } from './library.ts';
 const LANE_ID = 'checkpoint-lane';
 const HINT = 'not-passable-hint';
 
-/** #1664 opt-in set-piece variant. Keep the original library and fill catalogue intact. */
+/**
+ * Checkpoint lanes guarantee crossings at their ends only (#1664, adopted in #1656): every outer
+ * north and south segment of a `checkpoint-lane` set piece becomes `not-passable-hint`, through
+ * end-only variants of its tile designs that never fill elsewhere. The bundled libraries apply it
+ * as they resolve (`bundled-library.ts`); the fill catalogue and other set pieces are untouched.
+ */
 export function checkpointEndsLibrary(library: ChainLibrary): ChainLibrary {
   const lane = library.setPieces.find(piece => piece.id === LANE_ID);
   if (!lane) return library;
@@ -45,7 +50,6 @@ export function checkpointEndsLibrary(library: ChainLibrary): ChainLibrary {
   if (!variantSets.size) return library;
   return {
     ...library,
-    name: `${library.name}-checkpoint-ends`,
     tiles: [...library.tiles, ...variants.values()],
     tileSets: [...library.tileSets, ...variantSets.values()],
     setPieces: library.setPieces.map(piece => piece === lane ? { ...lane, tiles: slots } : piece),

@@ -18,7 +18,6 @@ import {
 import {
   buildCheckpoint,
   CHECKPOINT_POST_PRESETS,
-  CHECKPOINT_BARRIER_APPEARANCE,
 } from '../map/micro/strategies/checkpoint.ts';
 import { buildRuins, RUINS_BUILDING_PRESETS } from '../map/micro/strategies/ruins.ts';
 import { buildRubble } from '../map/micro/strategies/rubble.ts';
@@ -724,11 +723,12 @@ test('remaining region catalogue strategies adopt architectural appearance kits 
   const cpRegion = buildCheckpoint(cpBrief);
   const cpPost = cpRegion.elements.find(e => e.label === 'checkpoint-post-1');
   assert.ok(cpPost?.template.appearance?.building, 'checkpoint guard post carries tiered building appearance');
-  const cpBarriers = cpRegion.elements.filter(e => e.label.startsWith('checkpoint-barrier'));
-  assert.ok(cpBarriers.length > 0, 'checkpoint emits chicane barriers');
-  for (const b of cpBarriers) {
+  // The adopted crossing's rails (#1662, #1656) carry their own obstacle appearance.
+  const cpRails = cpRegion.elements.filter(e => e.label.startsWith('checkpoint-crossing-line-'));
+  assert.equal(cpRails.length, 2, 'checkpoint emits its crossing rails');
+  for (const b of cpRails) {
     const obsPart = b.template.parts.find(p => p.part === 'obstacle');
-    assert.deepEqual(obsPart?.appearance, CHECKPOINT_BARRIER_APPEARANCE, 'checkpoint barrier carries appearance');
+    assert.ok(obsPart?.appearance?.material, 'checkpoint rail carries appearance');
   }
 
   // 3. Ruins & Rubble strategies: fractured masonry, fallen slabs, debris
