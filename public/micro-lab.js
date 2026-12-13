@@ -19,7 +19,7 @@ import { modalOpen } from '/interface/modal.js';
 
 const $ = id => document.getElementById(id);
 const editing = document.body.hasAttribute('data-region-editor');
-const editorPath = '/dev/micro/editor', transferKey = 'last-exit-editor-transfer', walkToggleKey = 'last-exit-editor-walk-toggle';
+const editorPath = '/dev/micro/editor', transferKey = 'last-exit-editor-transfer';
 const canvas = $('preview'), ctx = canvas.getContext('2d');
 let surface = { width: canvas.width, height: canvas.height };
 const title = name => name.charAt(0).toUpperCase() + name.slice(1);
@@ -41,14 +41,9 @@ let zoom = 1, pan = { x: 0, y: 0 }, drag = null;
  * map built it and walked at the game's own scale, until a control makes a new example.
  */
 let imported = null;
-function loadWalkInterfaceToggle() {
-  if (!editing) return false;
-  try { return localStorage.getItem(walkToggleKey) === 'true'; } catch { return false; }
-}
-let importedReference = null, editorWalk = false, editGates = null, walkInterfaceToggle = loadWalkInterfaceToggle();
-if ($('walk-interface-toggle')) $('walk-interface-toggle').checked = walkInterfaceToggle;
+let importedReference = null, editorWalk = false, editGates = null;
 const walkActive = () => !editing || editorWalk;
-const editPaused = () => !editing || (editorWalk && !walkInterfaceToggle);
+const editPaused = () => !editing || editorWalk;
 const regionType = () => $('builder').value.slice('region:'.length);
 /** The lab walks its own examples at cell proportions, and an imported brief at its own. */
 const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getBodyProfile() : (imported ? r.bodyProfile ?? r.brief.bodyProfile : 'cell') });
@@ -257,7 +252,7 @@ canvas.addEventListener('pointerdown', event => {
   if (!result || (event.button !== 0 && event.button !== 1)) return;
   const point = canvasPoint(event);
   if (event.button === 1) event.preventDefault();
-  const placeWalker = editPaused() ? event.shiftKey : (event.altKey && event.shiftKey);
+  const placeWalker = event.shiftKey;
   if (event.button === 0 && !spaceHeld && placeWalker && walkActive() && avatar) {
     const x = (point.x - offset.x) / scale + origin.x, y = (point.y - offset.y) / scale + origin.y;
     if (canOccupy(collision, x, y, walkerRadius())) { avatar.x = x; avatar.y = y; $('status').textContent = 'Walker placed on clear ground.'; draw(); }
@@ -293,7 +288,7 @@ function toggleGate() {
   const status = toggleNearbyGate(collision, avatar, walkerRadius());
   if (status) { $('status').textContent = status; draw(); }
 }
-walkWithKeys(keys, () => walkActive() && (!editing || !walkInterfaceToggle || document.activeElement === canvas) && avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
+walkWithKeys(keys, () => walkActive() && avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
 addEventListener('keydown', event => {
   // A modal (the notices among them) has the keyboard: no shortcut, edit or walk under it.
   if (modalOpen() || editing && document.querySelector('dialog[open]')) return;
@@ -315,10 +310,7 @@ addEventListener('keydown', event => {
       if (event.target === canvas || usedSpaceToPan) event.preventDefault();
       return;
     }
-    if (author.onKeyDown(event, { modifierLetters: editorWalk && walkInterfaceToggle })) { event.preventDefault(); return; }
-    if (editorWalk && event.code === 'Escape' && !event.defaultPrevented) {
-      setEditorWalk(false); event.preventDefault(); return;
-    }
+    if (author.onKeyDown(event)) { event.preventDefault(); return; }
   }
   if (!walkActive() || document.activeElement !== canvas || event.altKey || event.ctrlKey || event.metaKey) return;
   if (MOVEMENT_KEYS.includes(event.code)) { keys.add(event.code); event.preventDefault(); }
@@ -359,26 +351,23 @@ const author = editing ? createAuthorController({
 }) : null;
 
 function syncEditorWalkUi() {
-  const paused = editPaused();
   document.body.classList.toggle('is-walking', editorWalk);
   $('walk-mode').setAttribute('aria-pressed', String(editorWalk));
   $('editor-walk-controls').hidden = $('walk-note').hidden = !editorWalk;
-  $('author-hint').hidden = editorWalk && paused;
-  $('walk-note').textContent = walkInterfaceToggle
-    ? 'Focus canvas: WASD/arrows move, E doors, Alt+Shift-click places walker; Alt+letter switches tools, Esc exits.'
-    : 'WASD or arrows to move, E to operate doors, Shift-click to place the walker and Esc to return to editing.';
-  $('pan-note').textContent = editorWalk && paused ? 'Drag to pan' : 'Space + drag to pan';
+  $('author-hint').hidden = editorWalk;
+  $('walk-note').textContent = 'WASD or arrows to move, E to operate doors, Shift-click to place the walker and Esc to return to editing.';
+  $('pan-note').textContent = editorWalk ? 'Drag to pan' : 'Space + drag to pan';
   canvas.setAttribute('aria-label', editorWalk ? 'Region walking canvas' : 'Region editing canvas');
   if (editorWalk) canvas.setAttribute('aria-describedby', 'walk-note');
   else canvas.removeAttribute('aria-describedby');
-  for (const controls of document.querySelectorAll('[data-edit-only]')) controls.inert = editorWalk && paused;
+  for (const controls of document.querySelectorAll('[data-edit-only]')) controls.inert = editorWalk;
 }
 
 function setEditorWalk(active, focus = true) {
   if (editorWalk === active) return;
   if (active && (drag || author.isPointerEditing())) return;
   clearHeldKeys();
-  if (active) author?.exitRunEdit();
+  if (active) author?.enterWalkMode();
   editorWalk = active;
   syncEditorWalkUi();
   if (active) {
@@ -393,16 +382,6 @@ function setEditorWalk(active, focus = true) {
   draw();
 }
 $('walk-mode')?.addEventListener('click', () => setEditorWalk(!editorWalk));
-$('walk-interface-toggle')?.addEventListener('change', event => {
-  walkInterfaceToggle = event.target.checked;
-  try { localStorage.setItem(walkToggleKey, String(walkInterfaceToggle)); } catch { /* Storage may be unavailable. */ }
-  if (editorWalk) {
-    clearHeldKeys();
-    if (!walkInterfaceToggle) author?.exitRunEdit();
-    syncEditorWalkUi();
-    draw();
-  }
-});
 
 function sendToEditor(document) {
   try {
