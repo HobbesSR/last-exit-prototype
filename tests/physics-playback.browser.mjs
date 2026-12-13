@@ -37,16 +37,20 @@ try {
       const original = scene.dynamic[method].bind(scene.dynamic);
       scene.dynamic[method] = (...args) => { calls.push([method, args]); return original(...args); };
     }
+    for (const [poolName, pool] of [['propDraw', scene.propImages], ['pickupDraw', scene.pickupImages]]) {
+      const original = pool.draw.bind(pool);
+      pool.draw = (...args) => { calls.push([poolName, [args[0]?.asset, ...args.slice(1, 6)]]); return original(...args); };
+    }
     scene.update(performance.now(), 16);
     return { calls, actorX: scene.actors.get('self').container.x,
       predictionLoaded: performance.getEntriesByType('resource').some(entry => /physics-prediction\.js|physics\/prediction-core\.ts/i.test(entry.name)) };
   });
-  assert.ok(result.calls.some(([method, args]) => method === 'fillCircle' && args[0] === 550 && args[1] === 400), 'visible circle uses recorded pose');
-  assert.ok(result.calls.some(([method, args]) => method === 'fillPoints' && args.length), 'rotated box uses recorded shape');
+  assert.ok(result.calls.some(([method, args]) => method === 'propDraw' && args[0] === 'prop-circle-fill' && args[3] === 550 && args[4] === 400), 'visible circle uses recorded pose');
+  assert.ok(result.calls.some(([method, args]) => method === 'propDraw' && args[0] === 'prop-box-fill' && args[1] === 36 && args[2] === 24 && args[3] === 600 && args[4] === 400 && args[5] === 0.5), 'rotated box uses recorded shape');
   assert.ok(result.calls.some(([method, args]) => method === 'lineBetween' && args[0] === 550 && args[2] === 600), 'authorized rope uses endpoint poses');
   assert.ok(!result.calls.some(([method, args]) => method === 'lineBetween' && args[0] === 550 && args[2] === 575), 'cloaked nearby actor does not reveal its tether');
   assert.equal(result.actorX, 520, 'actor art uses the authoritative body position');
-  assert.ok(result.calls.some(([method, args]) => (method === 'fillRect' || method === 'fillRoundedRect') && args[0] >= 638 && args[0] <= 650 && args[1] >= 388 && args[1] <= 400), 'item art uses its linked body position');
+  assert.ok(result.calls.some(([method, args]) => method === 'pickupDraw' && args[3] === 650 && args[4] === 400), 'item art uses its linked body position');
   assert.ok(!result.calls.some(([, args]) => args.includes(4000) || args.includes(2500)), 'hidden body and rope are withheld');
   assert.equal(result.predictionLoaded, false);
   const edge = await page.evaluate(() => {
@@ -55,15 +59,15 @@ try {
     state.bodies.push({ id: 'edge-circle', kind: 'prop', x: 715, y: 400, angle: 0, shape: { kind: 'circle', radius: 25 } });
     state.bodies.push({ id: 'occluded-circle', kind: 'prop', x: 750, y: 400, angle: 0, shape: { kind: 'circle', radius: 10 } });
     state.tethers.push({ id: 'edge-rope', a: 'circle', b: 'edge-circle' });
-    const calls = [], graphics = scene.dynamic, original = graphics.fillCircle.bind(graphics);
-    const lines = [], originalLine = graphics.lineBetween.bind(graphics);
+    const calls = [], propImages = scene.propImages, original = propImages.draw.bind(propImages);
+    const lines = [], graphics = scene.dynamic, originalLine = graphics.lineBetween.bind(graphics);
     graphics.lineBetween = (...args) => { lines.push(args); return originalLine(...args); };
-    graphics.fillCircle = (...args) => { calls.push(args); return original(...args); };
+    propImages.draw = (...args) => { calls.push([args[0]?.asset, ...args.slice(1, 6)]); return original(...args); };
     scene.update(performance.now(), 16);
     return { calls, lines };
   });
-  assert.ok(edge.calls.some(args => args[0] === 715 && args[1] === 400), 'visible prop edge draws when its center is behind a sight wall');
-  assert.ok(!edge.calls.some(args => args[0] === 750 && args[1] === 400), 'wholly occluded prop stays hidden');
+  assert.ok(edge.calls.some(args => args[0] === 'prop-circle-fill' && args[3] === 715 && args[4] === 400), 'visible prop edge draws when its center is behind a sight wall');
+  assert.ok(!edge.calls.some(args => args[3] === 750 && args[4] === 400), 'wholly occluded prop stays hidden');
   assert.ok(!edge.lines.some(args => args[2] === 715 && args[3] === 400), 'visible prop edge does not reveal its hidden tether anchor');
   const revealed = await page.evaluate(() => {
     window.fixture.player.role = 'gladiator';
