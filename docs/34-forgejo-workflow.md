@@ -105,8 +105,8 @@ The Forgejo tools return compact text; `get_issue_details` takes `part` and comm
 `get_pull_request_diff` takes `stat`, `file` and `offset`/`limit`. Tool results stay
 in context and are re-read every turn, so:
 
-- For review discovery and routine PR status checks, pass `state: "open"` to
-  `list_pull_requests`. Query a known PR by number. Use `merged` or `closed`
+- For review discovery and routine PR status checks, use `list_pull_requests`,
+  which defaults to open PRs. Query a known PR by number. Use `merged` or `closed`
   when the task specifically calls for that history, and reserve `all` for a
   report that needs every state.
 - To check whether work on an issue landed, read the issue and search fresh
