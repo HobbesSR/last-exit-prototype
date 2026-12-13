@@ -204,15 +204,29 @@ that lies wholly on one side, so a placement that puts a run across the line's e
   passage, whatever the tiles state. A tile stating `passable` against it is refused. It is promoted to
   impassable on each owner that can close edges. Placement refuses a seam where neither owner can seal, a filled region counting as one that does.
   The crossing is never a seam between regions: it lies inside a `barrier` region.
-- **Order of resolution, and where the line crosses a shared perimeter.** Guarantees resolve first, then each
-  region's side is derived from where they fall, and only the remaining non-portal segments are promoted.
-  A promotion that would contradict a guarantee refuses the tile, so a guarantee never loses to the line.
+- **Order of resolution (a decision for #1825, reviewed in #1838).** An *explicit* guarantee is one a tile
+  states as `passable`, on either side of the segment. A *default* is an `any` meeting `any`, or unstated
+  meeting either, that [51.4](51.4-resolution.md#passability-286-849-922) would resolve passable. The line
+  beats defaults and never beats explicit guarantees:
+  1. Reserve the explicit guarantees. A region with explicit guarantees on both sides of the line is refused
+     unless it has the `barrier` flag, and an explicit `passable` on a seam on the line is refused.
+  2. Derive each straddler's side from where its explicit guarantees fall (the deterministic rule below when
+     it has none).
+  3. Apply the line to the eligible defaults on each shared edge, for both owners: a default on a
+     straddler's far side, or on a seam on the line, becomes impassable. One shared segment gets one
+     result, and a neighbour that relied on that default loses it.
+  4. Form emergent portals (#893) from the runs that remain, and run reachability on them.
+
+  Example: a sealing, non-barrier straddler has an explicit portal on side A, and two contiguous
+  `any`/`any` segments on side B against another region. Those two would form a portal under 51.4. They are
+  defaults, so step 3 makes them impassable and the tile is placed. If either segment were an explicit
+  `passable` instead, step 1 refuses the tile. The tile and the Map Lab tab (#1840) must agree on this case.
   Where the line crosses the shared perimeter of two regions rather than running along it, both regions are
   cut and each is a straddler, and each shared segment lies wholly on one side.
 - **A region the line passes through (same class on both sides).** It is a *straddler*.
   - Without the flag, its explicitly `passable` segments may lie on one side only, else the tile is
-    refused. Every non-portal segment on the other side is promoted to impassable, including an
-    `any` meeting `any` default that would have resolved passable. The region then has portals on one side
+    refused. Every non-portal segment on the other side is promoted to impassable, including a
+    default that would have resolved passable (the order above). The region then has portals on one side
     only and a sealed pocket on the other.
   - With the flag, it keeps portals on both sides and nothing is promoted. Its builder owes that every
     route between the two sides passes through the marked crossing. The proof treats the region as two
