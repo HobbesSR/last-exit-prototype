@@ -223,11 +223,13 @@ that lies wholly on one side, so a placement that puts a run across the line's e
 - **A crossing exists by proof, not by a rule.** Arrival is on one side and departure on the other. The
   existing arrival-to-departure reachability proof therefore finds a route only through a `barrier`
   region. A layout with none is refused already.
-- **Crossings have kinds.** A marked crossing may be free, or gated by a resource (battery charges,
-  consumable keys), by cooperation between contestants, or by a hazard or exposure. The proof then counts
-  a gated crossing as a conditional edge. Every contestant must still be able to finish, so a map needs
-  at least one free crossing, or a gated one whose requirement is obtainable on the near side. How a
-  crossing declares its kind, and what the proof does with it, is the largest open question for #1825.
+- **Every crossing counts as passable, and the means is not verified (Corey, 2026-12-13).** A crossing may
+  be free, or gated by a resource (battery charges, consumable keys), by cooperation between contestants,
+  or by a hazard or exposure. The reachability proof assumes every barrier can be surpassed by some means
+  technically available to every contestant on its near side, provided the line truly bifurcates the map.
+  It does not check the tools. Other systems carry that promise, and the hope is that each can make it a
+  guarantee, though it may not be verifiable. So a crossing's kind is metadata for those systems, and the
+  proof counts every marked crossing as an ordinary edge.
 - **One owner.** One pure function in macro decides each region's sides and promotions. Placement, the
   proof and the brief derivation all call it, so they cannot disagree (the sight rule's lesson,
   [29](29-geometry-and-drawing.md)).
@@ -252,6 +254,8 @@ that lies wholly on one side, so a placement that puts a run across the line's e
   [53](53-map-artifacts-and-tools.md)).
 - **A lab tab.** A tab in the Map Lab ([53.1.1](53.1.1-map-lab.md)) mocks the line and the rules above
   before they enter placement ([#1840](/corey/astra_test/issues/1840)).
+- **Several lines.** Corey expects lines may also be placed strategically to shape navigation, so a map
+  may carry more than one. The rules above then hold per line, each cell having a side of each line.
 - **Open:** how the line is drawn and kept consistent across regions; the side-choice rule; what "up to
   the first portals on the other side" bounds when a pocket holds portals of its own.
 
