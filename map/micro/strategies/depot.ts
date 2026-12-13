@@ -16,7 +16,7 @@ import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { infillCrates as placeInfillCrates } from './infill.ts';
+import { infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
 import { hunterBlockFits, floodHunterYard } from '../yard.ts';
 
@@ -66,7 +66,7 @@ const LANE = 1 + AISLE;
 
 /** Per-cell draw channels, so no choice shifts another. */
 const CHANNEL = { axis: 1, phase: 2, site: 3, row: 4, length: 5, loot: 6, design: 7,
-  infill: 8, infillLength: 9, infillOffset: 10 };
+  infill: 8, infillLength: 9, infillOffset: 10, barrel: 11 };
 
 /**
  * The `depot` region type (54): warehouses and container rows on industrial ground, with long
@@ -214,6 +214,27 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   });
   const infillCrates = crates.flush().filter(Boolean).length;
 
+  let explosiveBarrels = 0;
+  if (wantsExplosiveBarrels(brief)) {
+    const barrels = coordinator.stage();
+    placeExplosiveBarrels({
+      brief,
+      canvas: barrels.canvas,
+      channel: CHANNEL.barrel,
+      label: 'depot-explosive-barrel',
+      maxCount: areaLootCount(brief.cells.length, 250, 1, 4),
+      drawAt: cell => alongX ? cell : { x: cell.y, y: cell.x },
+      site: cell => {
+        const { u, v } = alongX ? { u: cell.x, v: cell.y } : { u: cell.y, v: cell.x };
+        const box = boxAt(u, v, 1, 1);
+        return barrels.canvas.fits(box) && barrels.canvas.spaced(box, size)
+          && barrels.canvas.access.contains(boxAt(u - AISLE, v - AISLE, 1 + 2 * AISLE, 1 + 2 * AISLE));
+      },
+      commitError: label => `Depot placement ${label} failed its canvas commit.`,
+    });
+    explosiveBarrels = barrels.flush().filter(Boolean).length;
+  }
+
   const elements = [...canvas.elements];
   const loot = placeExplicitLoot(brief, elements, [
     ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, count: 1 }] : []),
@@ -222,5 +243,6 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['structure-centre', 'hallway-end', 'alcove'] },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ]);
-  return builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates });
+  return builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates,
+    ...(explosiveBarrels ? { explosiveBarrels } : {}) });
 }

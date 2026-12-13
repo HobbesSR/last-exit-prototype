@@ -6,6 +6,9 @@ import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { placeElement } from '../shared/map/element.ts';
 import { PLACEABLES, buildPlaceable } from '../map/micro/placeables/index.ts';
+import { REGION_TYPES } from '../map/micro/region-types.ts';
+import { elementShapes } from '../map/micro/geometry.ts';
+import { validatePortalReach } from '../map/micro/portals.ts';
 import { elementPartOutlines } from '../map/tools/drawing.ts';
 import { placeableCatalog } from '../public/region-editor-objects.js';
 import { physicsBodyFields } from '../shared/simulation/projection-contract.ts';
@@ -185,5 +188,117 @@ test('explosive barrel carries profile and fuse through projection and wire code
   } finally {
     match.dispose();
     disposePhysics(s);
+  }
+});
+
+test('B-14: contestant bot shoots an intact barrel to blast a visible gladiator, and bots flee an ignited barrel', async () => {
+  const content = {
+    ...structuredClone(contentById('content-explosive-barrel-1')),
+    roster: { contestants: ['Runner'], gladiators: ['Hunter'] },
+  };
+  // Contestant at (140, 300), barrel at (390, 340) (253 units away > 172 blast clearance),
+  // gladiator at (430, 300) (~57 units from barrel < 160 * 0.85).
+  const map = arena({
+    width: 800,
+    height: 600,
+    props: [{ id: 'barrel-b14', profile: 'explosive-barrel', x: 390, y: 340 }],
+    spawns: [{ x: 140, y: 300 }],
+  });
+  const s = await createGame(1847, map, content);
+  s.players[0].bot = true;
+  s.players[1].bot = true;
+  s.players[0].x = 140; s.players[0].y = 300;
+  s.players[1].x = 430; s.players[1].y = 300;
+  s.players[1].kit = 'warden';
+  s.players[0].inventory[0] = { instanceId: 1, id: 'rifle', kind: 'weapon', weapon: 'rifle', quality: 1, ammo: 12, count: 1 };
+  s.itemSerial = 2;
+  const { setup, ids } = matchSetup(s);
+  setup.hazardWall = null;
+  setup.state.exits = [];
+  const match = new TickMatch(s, setup, ids, 0);
+  const session = { s, match, boundary: new TickBoundary(s, match), frames: new TickFrames(s, match) };
+
+  try {
+    let ignitedAtTick = null;
+    let hunterDistAtIgnition = null;
+    let maxHunterDistDuringFuse = 0;
+    let sawExplosion = false;
+    for (let tick = 1; tick <= 45; tick++) {
+      stepTick(session);
+      const frame = session.frames.frame();
+      const barrel = frame.bodies.find(b => b.owner.kind === 'prop' && b.owner.profile === 'explosive-barrel');
+      const hunter = frame.bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === 1);
+      if (barrel && hunter && barrel.owner.fuse != null) {
+        const d = Math.hypot(hunter.x - barrel.x, hunter.y - barrel.y);
+        if (ignitedAtTick === null) {
+          ignitedAtTick = tick;
+          hunterDistAtIgnition = d;
+        }
+        if (d > maxHunterDistDuringFuse) maxHunterDistDuringFuse = d;
+      }
+      if (frame.effects.some(e => e.kind === 'explosion' && e.radius === 160)) {
+        sawExplosion = true;
+        break;
+      }
+    }
+    assert.ok(ignitedAtTick !== null, 'contestant bot should shoot and ignite the intact barrel');
+    assert.ok(sawExplosion, 'ignited barrel should detonate');
+    assert.ok(
+      maxHunterDistDuringFuse > hunterDistAtIgnition + 20,
+      `gladiator bot should move away from ignited barrel during fuse (${hunterDistAtIgnition.toFixed(1)} -> ${maxHunterDistDuringFuse.toFixed(1)})`,
+    );
+  } finally {
+    match.dispose();
+    disposePhysics(s);
+  }
+});
+
+test('opt-in explosiveBarrels parameter places barrels in depot, plant, checkpoint, and compound without changing default output', () => {
+  const cellSize = 40;
+  const w = 22, h = 22;
+  const cells = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cells.push({ x, y });
+  const portals = [
+    { id: 'p-west', axis: 'v', x: 0, y: 9, length: 4, neighbor: 'w' },
+    { id: 'p-east', axis: 'v', x: w, y: 9, length: 4, neighbor: 'e' },
+  ];
+  const makeBrief = (type, parameters) => ({
+    id: `test-${type}`,
+    type,
+    seed: 1847,
+    cellSize,
+    cells,
+    zones: [{ tier: 2, bonus: 0, cells }],
+    portals,
+    ...(parameters ? { parameters } : {}),
+  });
+  const barrelParts = region => region.elements.flatMap(el =>
+    el.template.parts.filter(p => p.part === 'prop' && p.profile === 'explosive-barrel'),
+  );
+
+  for (const type of ['depot', 'plant', 'checkpoint', 'compound']) {
+    const build = REGION_TYPES[type];
+    const base = build(makeBrief(type));
+    const explicitOff = build(makeBrief(type, { explosiveBarrels: false }));
+    assert.equal(barrelParts(base).length, 0, `${type}: default emits no explosive barrels`);
+    assert.deepEqual(explicitOff.elements, base.elements, `${type}: explosiveBarrels: false matches default`);
+
+    const on = build(makeBrief(type, { explosiveBarrels: true }));
+    const props = barrelParts(on);
+    assert.ok(props.length >= 1, `${type}: explosiveBarrels: true places at least one barrel (got ${props.length})`);
+
+    // Portal reach remains valid with barrels placed.
+    const briefOn = makeBrief(type, { explosiveBarrels: true });
+    const reach = validatePortalReach({
+      ...briefOn,
+      blockers: on.elements.flatMap(el => elementShapes(el, true)),
+    });
+    assert.equal(reach.valid, true, `${type}: portal reach holds with explosive barrels`);
+
+    // Barrels stamp cleanly into map.physicsProps.
+    const ctx = createGenerationContext(1847);
+    for (const el of on.elements) placeElement(ctx, el.template, el.x, el.y, { nodeId: type });
+    const stamped = (ctx.map.physicsProps ?? []).filter(p => p.profile === 'explosive-barrel');
+    assert.equal(stamped.length, props.length, `${type}: every barrel stamps into map.physicsProps`);
   }
 });

@@ -10,6 +10,7 @@ use crate::{
 
 use super::*;
 
+mod barrels;
 mod containers;
 mod dynamic;
 mod hunting;
@@ -634,16 +635,28 @@ fn intent(
         })
         .flatten();
     let threatened = threat.is_some();
-    if contestant && actor.channel.is_some() {
+    if contestant && actor.channel.is_some() && barrels::flee(ctx, id, pos, [0.0, 0.0]).is_none() {
         // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
         // it without E, and pressing again could pick another target. Firing and aiming do not interrupt it, so with a
         // threat in sight the bot finishes the channel and fires at the threat (B-04, Corey 2026-12-03).
         let mut input = Input::default();
         if let Some((enemy, at)) = threat {
-            input.aim = Some(atan2(at[1] - pos[1], at[0] - pos[0]));
-            input.attack = !ally_in_line(ctx, id, enemy, pos, at)
-                && distance(pos, at) < attack_range(ctx, actor, actor.inventory.selected)
-                && ctx.line(pos, at);
+            if let Some(bpos) = barrels::target_barrel(
+                ctx,
+                id,
+                actor,
+                pos,
+                actor.inventory.selected,
+                Some((enemy, at, distance(pos, at))),
+            ) {
+                input.aim = Some(atan2(bpos[1] - pos[1], bpos[0] - pos[0]));
+                input.attack = true;
+            } else {
+                input.aim = Some(atan2(at[1] - pos[1], at[0] - pos[0]));
+                input.attack = !ally_in_line(ctx, id, enemy, pos, at)
+                    && distance(pos, at) < attack_range(ctx, actor, actor.inventory.selected)
+                    && ctx.line(pos, at);
+            }
         }
         bot.trace = Some(BotTrace {
             tick,
@@ -1013,6 +1026,12 @@ fn intent(
             fled = true;
         }
     }
+    let mut fleeing_barrel = false;
+    if let Some([bx, by]) = barrels::flee(ctx, id, pos, [dx, dy]) {
+        (dx, dy) = (bx, by);
+        fled = true;
+        fleeing_barrel = true;
+    }
     let outcome = bot.detour.waypoint(
         ctx,
         id,
@@ -1050,7 +1069,7 @@ fn intent(
     } else {
         55.0
     };
-    if !threatened && channel_in_reach(charger_reach, 55.0) {
+    if !threatened && !fleeing_barrel && channel_in_reach(charger_reach, 55.0) {
         input.interact = true;
         bot.trace = Some(BotTrace {
             tick,
@@ -1115,6 +1134,19 @@ fn intent(
             },
             &mut input,
         );
+        if !input.skill
+            && let Some(bpos) = barrels::target_barrel(
+                ctx,
+                id,
+                actor,
+                pos,
+                input.slot.unwrap_or(actor.inventory.selected),
+                nearest,
+            )
+        {
+            input.aim = Some(atan2(bpos[1] - pos[1], bpos[0] - pos[0]));
+            input.attack = true;
+        }
     }
     if nomination.is_some() {
         let extracting = equipment.cell.is_some_and(|charge| charge >= 1)

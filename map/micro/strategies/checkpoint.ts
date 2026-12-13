@@ -10,7 +10,7 @@ import { capsule, createAccessMask, createFillMask, createRegionMask, elementSha
 import { hunterClearance, portalStands, validatePortalReach } from '../portals.ts';
 import { boxesAgainstHints } from '../hints.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import { infillCrates as placeInfillCrates } from './infill.ts';
+import { infillCrates as placeInfillCrates, placeExplosiveBarrels, wantsExplosiveBarrels } from './infill.ts';
 import { createBuilderCanvas } from '../canvas.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { rect } from '../../../shared/shape.ts';
@@ -132,7 +132,7 @@ const INFILL_CHANCE = 0.35;
 
 /** Per-cell draw channels, so no choice shifts another. */
 const CHANNEL = { start: 1, side: 2, long: 3, short: 4, tie: 5, loot: 6, design: 7,
-  infill: 8, infillLength: 9, infillOffset: 10 };
+  infill: 8, infillLength: 9, infillOffset: 10, barrel: 11 };
 
 type Box = { x: number; y: number; w: number; h: number };
 type Point = { x: number; y: number };
@@ -390,8 +390,31 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     commitError: label => `Checkpoint placement ${label} failed its canvas commit.`,
   });
 
+  const explosiveBarrels = wantsExplosiveBarrels(brief) ? placeExplosiveBarrels({
+    brief,
+    canvas,
+    channel: CHANNEL.barrel,
+    label: 'checkpoint-explosive-barrel',
+    maxCount: areaLootCount(brief.cells.length, 300, 1, 2),
+    site: cell => {
+      const box = { x: cell.x, y: cell.y, w: 1, h: 1 };
+      const shape = footprint(box);
+      return accessMask.contains(rect((cell.x - AISLE) * size, (cell.y - AISLE) * size,
+        (1 + 2 * AISLE) * size, (1 + 2 * AISLE) * size))
+        && canvas.fits(shape) && canvas.spaced(shape, size) && !onLine(box);
+    },
+    accept: element => {
+      elements.push(element);
+      if (holds(blockers())) return true;
+      elements.pop();
+      return false;
+    },
+    commitError: label => `Checkpoint placement ${label} failed its canvas commit.`,
+  }) : 0;
+
   const placed = [...canvas.elements];
   return builtRegion(brief, placed, checkpointLoot(brief, placed), [], { barriers: barriers.length, posts, designed, infillCrates,
+    ...(explosiveBarrels ? { explosiveBarrels } : {}),
     ...(plan && { sketchNeckTarget: Number(!!plan.neckTarget) }) });
 }
 
