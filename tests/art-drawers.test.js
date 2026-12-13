@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { drawEffects, drawShots, drawTethers, drawHookFlights } = await import('../public/frame-drawing.js');
+const { resolveEventLights } = await import('../public/event-light.js');
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
@@ -59,6 +60,43 @@ test('Effect redraws a sought frame from its lifetime and omits hidden sources a
   drawTethers(g, [{ a: 1, b: 2 }], bodies, view);
   drawHookFlights(g, [{ a: 1, ...hidden }], bodies, view);
   assert.deepEqual(calls, []);
+});
+
+test('visible tethers, hook flights and shots draw their geometry', () => {
+  const { g, calls } = recorder();
+  const view = { fogged: true, lit: () => true, nearView: () => true };
+  const bodies = new Map([[1, { x: 5, y: 6 }], [2, { kind: 'prop', x: 15, y: 16 }]]);
+  drawTethers(g, [{ a: 1, b: 2 }], bodies, view);
+  assert.deepEqual(calls.filter(([method]) => method === 'lineBetween'), [['lineBetween', [5, 6, 15, 16]]]);
+  calls.length = 0;
+  drawHookFlights(g, [{ a: 1, x: 25, y: 26 }], bodies, view);
+  assert.deepEqual(calls.filter(([method]) => method === 'lineBetween'), [['lineBetween', [5, 6, 25, 26]]]);
+  assert.deepEqual(calls.filter(([method]) => method === 'fillCircle'), [['fillCircle', [25, 26, 4]]]);
+  calls.length = 0;
+  drawShots(g, [{ x: 25, y: 26, dx: 10, dy: 20 }], view);
+  assert.deepEqual(calls.filter(([method]) => method === 'lineBetween'), [['lineBetween', [25, 26, 18, 12]]]);
+});
+
+test('inherited names use the unknown effect and shot fallbacks and produce no event glow', () => {
+  const { g, calls } = recorder();
+  const view = { lit: () => true, alpha: 0 };
+  const effect = kind => {
+    calls.length = 0;
+    drawEffects(g, [{ kind, x: 5, y: 6, radius: 20, life: 8 }], view);
+    return calls.slice();
+  };
+  const fallback = effect('unknown');
+  assert.ok(fallback.some(([method]) => method === 'strokeCircle'));
+  assert.deepEqual(effect('constructor'), fallback);
+  const shot = tool => {
+    calls.length = 0;
+    drawShots(g, [{ tool, x: 5, y: 6, dx: 10, dy: 20 }], view);
+    return calls.slice();
+  };
+  const tracer = shot('unknown');
+  assert.ok(tracer.some(([method]) => method === 'lineBetween'));
+  assert.deepEqual(shot('constructor'), tracer);
+  assert.deepEqual(resolveEventLights({ effects: [{ id: 1, kind: 'constructor', x: 5, y: 6, life: 8 }] }), []);
 });
 
 test('a polygon skin reads its fill role and its edge profile as bands and lines by depth', () => {

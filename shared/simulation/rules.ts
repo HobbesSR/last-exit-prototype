@@ -27,6 +27,8 @@ export const INTERPOLATION_DELAY_TICKS = 2;
  * fast frames, which hold events longer, draws this many too (24.5.1 "Events"; fast-state.ts).
  */
 export const KEPT_EVENTS = 6;
+/** Lifetime in ticks of a presentation effect, matching EFFECT_LIFE in rust/core/src/tick/presentation.rs. */
+export const EFFECT_LIFE = 12;
 
 // Standalone defaults for callers without a match. A live match reads its own pinned content
 // instead; these are detached copies of the shipped set (22.7), so editing one changes neither the

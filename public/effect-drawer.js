@@ -1,8 +1,8 @@
+import { EFFECT_LIFE } from '../shared/simulation/rules.ts';
 import { mix } from './palette.js';
 import { GLOW } from './effect-recipes.js';
 
-// Simulation events start with twelve ticks left (shared/simulation/event-records.ts).
-export const effectRemaining = (life, alpha) => Math.min(1, Math.max(0, life - alpha) / 12);
+export const effectRemaining = (life, alpha) => Math.min(1, Math.max(0, life - alpha) / EFFECT_LIFE);
 
 export function sampleTrack(track, remaining) {
   return Array.isArray(track) ? track[1] + (track[0] - track[1]) * remaining : track;

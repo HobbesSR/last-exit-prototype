@@ -12,6 +12,7 @@ import { listen } from './helpers/listen.js';
 import { spawnEdge } from './helpers/edge.js';
 import { acquireMachineLock } from './helpers/machine-lock.js';
 import { format } from '../shared/profiler.ts';
+import { EFFECT_LIFE } from '../shared/simulation/rules.ts';
 import { HZ } from '../shared/simulation.ts';
 import { canOccupy } from '../shared/movement.ts';
 import path from 'node:path';
@@ -76,7 +77,7 @@ try {
       const view = project(frame, id);
       if (id !== info.me.id) return view;
       const effects = Array.from({ length: workload.count }, (_, i) => ({
-        id: 1000000 + i, kind: kinds[i % kinds.length], life: 12 - (frame.tick + i) % 12,
+        id: 1000000 + i, kind: kinds[i % kinds.length], life: EFFECT_LIFE - (frame.tick + i) % EFFECT_LIFE,
         x: player.x + (i % 6 - 2.5) * 24, y: player.y + (Math.floor(i / 6) - 2.5) * 24, radius: 42,
       }));
       return { ...view, effects };

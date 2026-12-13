@@ -20,6 +20,7 @@ const wave = [ring('wave', 3, fade, [0.3, 1])];
 const signal = [ring('signal', 3, fade, [0.3, 1])];
 
 export const EFFECTS = {
+  __proto__: null,
   shock: impact, slash: impact, scan: wave, rail: wave,
   loot: signal, upgrade: signal, charge: signal, grapple: signal,
   smoke: [...signal, disc('smoke', [0.45, 0], [0.4, 1])],
@@ -33,6 +34,7 @@ export const EFFECTS = {
 
 const grenade = role => [disc('shell', 1, 4.5), ring(role, 2, 1, 4.5)];
 export const SHOTS = {
+  __proto__: null,
   'throwing-star': [{ shape: 'spokes', colour: colour('star'), width: 2, count: 2, diameter: true, scale: 6, spin: 0.08 }],
   'explosive-grenade': grenade('blast'),
   flashbang: grenade('flare'),
@@ -68,6 +70,7 @@ export const SPLAT = [
 ];
 
 export const EVENT_LIGHT_TINTS = Object.freeze({
+  __proto__: null,
   shock: T.crimsonRose, slash: T.crimsonRose, rail: T.electricTurquoise, scan: T.electricTurquoise,
   charge: T.cobaltBlue, grapple: T.ultraviolet, 'stun-pulse': T.ultraviolet, dash: T.electricTurquoise,
   explosion: T.hotOrange, flash: L.dirtyCream, concussion: T.electricTurquoise,
