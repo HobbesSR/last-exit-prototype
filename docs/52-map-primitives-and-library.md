@@ -295,6 +295,11 @@ that lies wholly on one side, so a placement that puts a run across the line's e
   filled regions and sealing regions, and the crossings are the gaps.
 - **Open:** how the line is drawn and kept consistent across regions; the side-choice rule; what "up to
   the first portals on the other side" bounds when a pocket holds portals of its own.
+- **Open: hunters through a gated crossing.** "Hunters may go around" covers the map, not the inside of a
+  `barrier` region. That region has portals on both sides, and the portal promise still owes a hunter route
+  joining every portal ([54](54-region-types.md#navigation-structure)). A crossing gated by keys, charges,
+  cooperation or a hazard must therefore still let a hunter through, for example by breaking it as hunters
+  break fences, unless the promise is relaxed for the crossing. Not yet decided.
 
 ## Cell classes are region types
 
