@@ -143,5 +143,5 @@ imposes severe CPU tessellation and draw overhead on Phaser Graphics. A level of
 - **Medium LOD (`LOD_LOW_ZOOM <= zoom < LOD_MEDIUM_ZOOM` / 0.2 to 0.5):** Loose pickups
   show the authored icon over its badge at reduced texture resolution.
 - **High LOD (`zoom >= LOD_MEDIUM_ZOOM` / 0.5):** The [pickup drawer](../public/frame-drawing.js)
-  adds charge, count and tier marks where applicable. Pickups follow their bodies and use
-  the badge for contact by default ([29.4.1](29.4.1-svg-asset-strategy.md#svg-art)).
+  adds charge, count and tier marks where applicable. Pickups follow their bodies. By default
+  they cast no shadow. The solid badge separates each icon from the ground ([29.4.1](29.4.1-svg-asset-strategy.md#svg-art)).
