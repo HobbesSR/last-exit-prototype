@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="1654" viewBox="0 0 900 1654">
   <title>Last Exit · Buildings and roofs · Parcel depot</title>
-  <desc>A two-piece roof steps around the rear yard. Outside, two worn ochre ends mark the right bay. With the group revealed, that bay is open and the left bay is glazed. Compare approaches in gray and violet, distant outlines, a false roof joint and a buried door marking. A three-frame fade keeps the neighboring shop covered. Compare pavement paint with a projecting hood, then check four district palettes.</desc>
+  <desc>A two-piece roof steps around the rear yard. Outside, a shallow stone landing marks the right bay. With the group revealed, that bay is open and the left bay is glazed. Compare approaches in gray and violet, distant outlines, a false roof joint and a rejected split marking. A three-frame fade keeps the neighboring shop covered. Compare the landing alone and with an optional projecting hood, then check four district palettes.</desc>
   <defs>
     <filter id="gray" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
     <clipPath id="outside"><rect x="24" y="58" width="416" height="416"/></clipPath>
@@ -15,8 +15,15 @@
       <path fill="#515a61" d="M311 305L319 289L364 297L358 339L310 327Z"/>
     </g>
     <path id="footprint" d="M0 0H192V48H288V192H0Z"/>
-    <path id="eave" d="M-12-12H204V36H300V204H-12Z"/>
-    <g id="door-paint" fill="#edbe69">
+    <path id="eave" d="M-6-12H198Q204-12 204-6V36H294Q300 36 300 42V198Q300 204 294 204H-6Q-12 204-12 198V-6Q-12-12-6-12Z"/>
+    <g id="landing">
+      <path fill="#978d7f" d="M0 0H96V30Q96 36 90 36H6Q0 36 0 30Z"/>
+      <path fill="#c9bea8" d="M0 0H96V26Q96 31 91 31H5Q0 31 0 26Z"/>
+      <path fill="#b7ac98" d="M12 0H84V27H12Z"/>
+      <path fill="#ded4bc" d="M5 27H91Q91 30 88 30H8Q5 30 5 27Z"/>
+      <path fill="none" stroke="#525455" d="M0 0V30Q0 36 6 36H90Q96 36 96 30V0"/>
+    </g>
+    <g id="rejected-fragments" fill="#edbe69">
       <path d="M0 0H12V15H24L22 20H18V24H0ZM84 0H96V24H69V19L73 15H84Z"/>
       <path fill="#b89860" d="M24 15H29V20H24ZM64 19H67V24H64Z"/>
     </g>
@@ -30,13 +37,12 @@
       <path fill="#92897f" d="M12 12H180V48H12ZM12 48H48V180H12Z"/>
       <path fill="none" stroke="#897f76" stroke-width="1" d="M12 48H180M12 96H276M12 144H276M48 12V180M96 12V180M144 12V180M192 60V180M240 60V180"/>
       <path fill="#b3a999" d="M168 164H264V192H168Z"/>
-      <path fill="#898987" d="M168 192H264V216H168Z"/>
       <path fill="#d1dfd8" opacity=".32" d="M24 192H120V216H24Z"/>
       <path fill="#d1dfd8" opacity=".28" d="M42 192H102V210H42Z"/>
-      <use xlink:href="#door-paint" x="168" y="192"/>
+      <use xlink:href="#landing" x="168" y="192"/>
     </g>
     <g id="walls" stroke="#482f30" stroke-linejoin="round">
-      <path d="M24 192H0V0H192V48H288V192H264V180H276V60H180V12H12V180H24Z"/>
+      <path d="M24 192H2Q0 192 0 190V2Q0 0 2 0H190Q192 0 192 2V48H286Q288 48 288 50V190Q288 192 286 192H264V180H276V60H180V12H12V180H24Z"/>
       <path d="M120 180H168V192H120Z"/>
       <rect x="24" y="180" width="96" height="12" fill="#70a5ab" stroke="#234652"/>
       <g fill="#986950">
@@ -60,7 +66,7 @@
     <!-- The two fills touch. Only their combined perimeter receives ink. -->
     <g id="roof-group" color="#7db1ad">
       <use xlink:href="#eave" fill="#345e64" stroke="#1f383e" stroke-linejoin="round"/>
-      <path id="lip" fill="currentColor" d="M-8-8H200V40H296V200H-8Z"/>
+      <path id="lip" fill="currentColor" d="M-5-8H197Q200-8 200-5V40H293Q296 40 296 43V197Q296 200 293 200H-5Q-8 200-8 197V-5Q-8-8-5-8Z"/>
       <use xlink:href="#footprint" fill="#4f8c92"/>
       <path id="sorting-hall" fill="#4f8c92" d="M0 0H192V192H0Z"/>
       <path id="dispatch-wing" fill="#4f8c92" d="M192 48H288V192H192Z"/>
@@ -71,7 +77,7 @@
       <path transform="translate(2 2)" fill="#405c60" d="M10 9H46V12H10ZM10 14H46V17H10ZM10 19H46V22H10ZM10 24H46V27H10Z"/>
     </g>
     <g id="parcel-sign">
-      <path fill="#a35147" d="M0 0H164V59H0Z"/>
+      <path fill="#a35147" d="M3 0H161Q164 0 164 3V56Q164 59 161 59H3Q0 59 0 56V3Q0 0 3 0Z"/>
       <path fill="#c9775f" d="M0 4H164V55H0Z"/>
       <path fill="#d9c9a8" fill-rule="evenodd" d="M15 12H55V47H15ZM21 18V41H49V18H39V29L35 26L31 29V18ZM63 12H150L144 20H63ZM63 25H137L131 33H63ZM63 38H124L118 46H63Z"/>
       <path fill="#a85d4f" d="M102 55L109 40H116L113 48H129L124 55ZM0 4H15L10 10H0Z"/>
@@ -96,7 +102,6 @@
     <g id="bay-test">
       <rect width="180" height="132" fill="#737981"/>
       <path fill="#383f44" opacity=".36" d="M0 0H180V90H0Z"/>
-      <rect x="36.24" y="68" width="107.52" height="26.88" fill="#898987"/>
     </g>
     <g id="bay-edge">
       <path fill="#4f8c92" d="M0 0H180V68H0Z"/>
@@ -113,7 +118,7 @@
         d="M-12-12H204V36H300V84H444V252H276V204H-12Z"/>
       <use xlink:href="#floor-art"/>
       <use xlink:href="#walls" fill="#ae7968"/>
-      <path fill="none" stroke="#352f42" d="M300 84H444V252H276V204"/>
+      <path fill="none" stroke="#352f42" d="M300 84H438Q444 84 444 90V246Q444 252 438 252H282Q276 252 276 246V204"/>
       <path fill="#896f7e" d="M288 96H432V240H288Z"/>
       <path stroke="#99808e" stroke-width="2" d="M292 112H428M292 136H428M292 160H428M292 184H428M292 208H428M292 232H428"/>
       <path fill="#634f62" d="M288 84H300V88H288ZM276 192H280V204H276Z"/>
@@ -129,8 +134,8 @@
       <path fill="#d1dfd8" opacity=".32" d="M24 192H120V216H24Z"/>
     </g>
     <g id="hood">
-      <path fill="#8b5145" stroke="#502f30" stroke-linejoin="round" d="M168 184H264V210L258 216H174L168 210Z"/>
-      <path fill="#c9775f" d="M171 187H261V207L257 211H175L171 207Z"/>
+      <path fill="#8b5145" stroke="#502f30" stroke-linejoin="round" d="M171 184H261Q264 184 264 187V210Q264 216 258 216H174Q168 216 168 210V187Q168 184 171 184Z"/>
+      <path fill="#c9775f" d="M171 187H261V207Q261 211 257 211H175Q171 211 171 207Z"/>
       <path fill="#d9c9a8" d="M179 187H188V211H179ZM244 187H253V211H244Z"/>
     </g>
     <g id="palette-roof">
@@ -212,19 +217,19 @@
     <use xlink:href="#joint-test" transform="translate(262 814) scale(.5)"/>
     <g transform="translate(485 799)">
       <use xlink:href="#bay-test"/>
-      <use xlink:href="#door-paint" transform="translate(36.24 54.56) scale(1.12)"/>
+      <use xlink:href="#rejected-fragments" transform="translate(36.24 68) scale(1.12)"/>
       <use xlink:href="#bay-edge"/>
     </g>
     <g transform="translate(696 799)">
       <use xlink:href="#bay-test"/>
-      <use xlink:href="#door-paint" transform="translate(36.24 68) scale(1.12)"/>
+      <use xlink:href="#landing" stroke-width="2.67857" transform="translate(36.24 68) scale(1.12)"/>
       <use xlink:href="#bay-edge"/>
     </g>
     <g text-anchor="middle" font-weight="bold" font-size="14">
       <text x="114" y="956" fill="#ffab88">Double rim</text>
       <text x="334" y="956" fill="#abd1cd">Continuous field</text>
-      <text x="575" y="956" fill="#ffab88">Short mark · 12 units</text>
-      <text x="786" y="956" fill="#abd1cd">Current reach · 24 units</text>
+      <text x="575" y="956" fill="#ffab88">Avoid · split marks</text>
+      <text x="786" y="956" fill="#abd1cd">Continuous landing</text>
     </g>
     <g font-size="17" font-weight="bold">
       <text x="24" y="1001">03  Two touching groups / 0.5×</text>
@@ -254,17 +259,18 @@
     </g>
     <g transform="translate(71.04 1104) scale(1.12)" clip-path="url(#cue-crop)" stroke-width="2.67857">
       <use xlink:href="#cue-base"/>
-      <use xlink:href="#door-paint" x="168" y="192"/>
+      <use xlink:href="#landing" x="168" y="192"/>
       <use xlink:href="#covered"/>
     </g>
     <g transform="translate(507.04 1104) scale(1.12)" clip-path="url(#cue-crop)" stroke-width="2.67857">
       <use xlink:href="#cue-base"/>
+      <use xlink:href="#landing" x="168" y="192"/>
       <use xlink:href="#covered"/>
       <use xlink:href="#hood"/>
     </g>
     <g font-size="15" text-anchor="middle">
-      <text x="232" y="1420">Pavement · stays with the door</text>
-      <text x="668" y="1420">Projecting hood · fades with the roof</text>
+      <text x="232" y="1420">Landing alone · ground</text>
+      <text x="668" y="1420">Same landing + optional hood</text>
     </g>
     <g transform="translate(48 1496) scale(.5)" stroke-width="4">
       <rect x="-48" y="-36" width="390" height="264" fill="#3b454d"/>
