@@ -10,6 +10,7 @@ import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts'
 import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { weaponTier } from './weapon-tiers.js';
+import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.js';
 import { ART_BINDINGS, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 import { drawEffect, effectRemaining } from './effect-drawer.js';
 import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB, FLAME, WARNING } from './effect-recipes.js';
@@ -186,6 +187,7 @@ export function drawHookFlights(g, flights, bodies, { fogged, lit, nearView }) {
 export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLights, view, shadow) {
   const { nearView } = view, lod = frameLod(view);
   const drawnItems = new Set(items.map(item => item.id));
+  const zoom = view.zoom ?? 1;
   propImages.begin();
   for (const body of bodies.values()) {
     if (body.kind !== 'prop' || body.owner?.kind === 'container' || (body.owner?.kind === 'item' && drawnItems.has(body.owner.itemId)) || (body.itemId != null && drawnItems.has(body.itemId))) continue;
@@ -204,14 +206,16 @@ export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLi
       const h = shape.kind === 'circle' ? shape.radius * 2 : shape.hy * 2;
       const prefix = shape.kind === 'circle' ? 'prop.circle' : 'prop.box';
       propImages.draw(ART_BINDINGS[prefix], w, h, body.x, body.y, body.angle ?? 0, {}, shadow, { lod, tint: fill, alpha: 0.9 });
-      propImages.draw(ART_BINDINGS[`${prefix}.rim`], w, h, body.x, body.y, body.angle ?? 0, {}, shadow, { lod, tint: stroke, alpha: 0.95 });
+      const rimWidth = lod === 'low' ? undefined : cachedPenWidth(zoom, Math.min(w, h));
+      propImages.draw(ART_BINDINGS[`${prefix}.rim`], w, h, body.x, body.y, body.angle ?? 0, { rimWidth }, shadow, { lod, tint: stroke, alpha: 0.95 });
       if (fuse != null && shape.kind === 'circle') {
         const pulse = 1 + (fuse & 2 ? 0.35 : 0.15);
         g.lineStyle(2, 0xff873e, 0.85);
         g.strokeCircle(body.x, body.y, shape.radius * pulse);
       }
     } else {
-      g.fillStyle(fill, 0.9); g.lineStyle(2, stroke, 0.95);
+      const width = lod === 'low' ? 2 : silhouetteWidth(zoom, minimumSpan(shape.vertices));
+      g.fillStyle(fill, 0.9); g.lineStyle(width, stroke, 0.95);
       const points = outline(bodyShape(body));
       g.fillPoints(points, true); g.strokePoints(points, true);
     }

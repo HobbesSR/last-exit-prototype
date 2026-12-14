@@ -10,6 +10,7 @@ import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowP
 import { ART_BINDINGS, decalBinding, runAccent, runBinding } from './art-catalog.js';
 import { recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
+import { minimumSpan } from './silhouette-pen.js';
 import { polygonExposure } from './polygon-exposure.js';
 import { claimRunColliders, defaultRunTheme, obstacleRun } from '../shared/run-geometry.ts';
 import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
@@ -43,6 +44,21 @@ const rectSide = ['N', 'E', 'S', 'W'];
 function recordPolygon(record, points, skin, color, exposed, options) {
   const b = polygonBounds(points, skin, options);
   drawPolygon(record(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1), points, skin, color, exposed, options);
+}
+
+// Walls retain the same exposed spans at every scale. The face and the
+// centered outline are chosen together when a tile is built (11.2).
+function recordWall(cache, points, skin, color, exposed, accent) {
+  const thickness = minimumSpan(points);
+  const outline = skin.bands.find(b => b.id === 'outline' || b.id === 'ruin-edge');
+  const details = skin.bands.filter(b => b !== outline);
+  const bounds = polygonBounds(points, skin, { accent });
+  cache.recordWall(bounds, thickness, (g, width, merged, detailed) => {
+    const contour = { ...outline, width, d: 0 };
+    const bands = detailed && !merged ? [...details, contour] : [contour];
+    const fill = merged ? { ...skin.fill, role: contour.role } : skin.fill;
+    drawPolygon(g, points, { ...skin, fill, bands }, color, exposed, { accent: merged ? null : accent });
+  });
 }
 
 function recordMark(cache, art, mark, ink, group = null) {
@@ -259,8 +275,10 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       };
       const focal = resolved?.focalRim;
       const accent = focal && !o.points?.length && !o.r ? { edge: rectSide.indexOf(focal.side), alpha: focal.alpha } : null;
-      recordPolygon(objects, polygon.points, skinFor(art, polygon.binding), role => resolveArtRole(role, { ink, surface }),
-        obstacleEdges.get(o), { accent });
+      const skin = skinFor(art, polygon.binding);
+      const color = role => resolveArtRole(role, { ink, surface });
+      if (wall(o)) recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), accent);
+      else recordPolygon(objects, polygon.points, skin, color, obstacleEdges.get(o), { accent });
       continue;
     }
     const box = bounds(shapeOf(o));
