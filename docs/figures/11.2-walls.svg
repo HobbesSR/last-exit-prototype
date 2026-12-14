@@ -8,7 +8,6 @@
     <g id="pane">
       <rect x="-48" y="-6" width="96" height="12" fill="#70a5ab" stroke="#234652"/>
       <path fill="#c5ded6" d="M-29 4l7-8h6l-7 8zM-19 4l7-8h3l-7 8zM17 4l7-8h6l-7 8z"/>
-      <path fill="#234652" d="M-2-6h4V6h-4z"/>
     </g>
     <g id="jambs" fill="#997056" stroke="#482f30">
       <rect x="-54" y="-9" width="6" height="18"/>

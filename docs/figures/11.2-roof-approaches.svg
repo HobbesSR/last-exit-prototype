@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1060" height="1332" viewBox="0 0 1060 1332">
+  <title>Last Exit · Six street approaches</title>
+  <desc>Six covered buildings at 1.12×. Find each exterior door before opening the key in 11.2.</desc>
+  <defs>
+    <g id="landing">
+      <path fill="#965737" d="M0 0H96V19Q96 24 91 24H5Q0 24 0 19Z"/>
+      <path fill="#d8924d" d="M0 0H96V17Q96 21 92 21H4Q0 21 0 17Z"/>
+      <rect x="9" y="2" width="78" height="17" rx="2" fill="#edbd76"/>
+      <path fill="#b87640" d="M18 6H21V19H18ZM26 6H29V19H26ZM34 6H37V19H34ZM42 6H45V19H42ZM50 6H53V19H50ZM58 6H61V19H58ZM66 6H69V19H66ZM74 6H77V19H74Z"/>
+      <path fill="#f3cf91" d="M7 18H89V21H7Z"/>
+      <path fill="none" stroke="#523b32" d="M0 0V19Q0 24 5 24H91Q96 24 96 19V0"/>
+    </g>
+    <g id="parcel-sign">
+      <path fill="#a35147" d="M3 0H161Q164 0 164 3V56Q164 59 161 59H3Q0 59 0 56V3Q0 0 3 0Z"/>
+      <path fill="#c9775f" d="M0 4H164V55H0Z"/>
+      <path fill="#d9c9a8" fill-rule="evenodd" d="M15 12H55V47H15ZM21 18V41H49V18H39V29L35 26L31 29V18ZM63 12H150L144 20H63ZM63 25H137L131 33H63ZM63 38H124L118 46H63Z"/>
+      <path fill="#a85d4f" d="M102 55L109 40H116L113 48H129L124 55ZM0 4H15L10 10H0Z"/>
+      <path fill="#497c80" d="M138 59L142 51H151V46H164V59ZM153 40H158V44H153Z"/>
+    </g>
+    <g id="louver">
+      <rect width="60" height="40" rx="4" fill="#36575c" stroke="#233e44"/>
+      <rect x="6" y="6" width="48" height="28" rx="2" fill="#88a6a2"/>
+      <path transform="translate(2 2)" fill="#405c60" d="M10 9H46V12H10ZM10 14H46V17H10ZM10 19H46V22H10ZM10 24H46V27H10Z"/>
+    </g>
+    <g id="street-glass" stroke-linejoin="round">
+      <path fill="#70b4bf" stroke="#234652" d="M0 0H96V9Q96 14 91 14H5Q0 14 0 9Z"/>
+      <path fill="#dbefdf" d="M9 12L17 2H24L16 12ZM20 12L28 2H31L23 12ZM65 12L73 2H80L72 12Z"/>
+    </g>
+    <path id="plan-A" d="M0 0H480V288H96V192H0Z"/>
+    <path id="plan-B" d="M0 0H288V192H144V336H0Z"/>
+    <path id="plan-C" d="M0 0H288V192H0Z"/>
+    <path id="plan-D" d="M0 0H384V288H0Z"/>
+    <path id="plan-E" d="M0 0H384V288H0Z"/>
+    <path id="plan-F" d="M0 0H288V288H0Z"/>
+    <pattern id="ribs" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path stroke="#e6eee0" stroke-opacity=".13" stroke-width="2" d="M0 16H24"/>
+    </pattern>
+    <g id="weathering">
+      <path fill="#29333d" opacity=".21" d="M0 0H67L60-9H37V-23H26V-42H15V-60H0Z"/>
+      <path fill="#99664c" d="M0 0H32V-6H16V-19H9V-31H0ZM19-17H24V-11H19Z"/>
+    </g>
+  </defs>
+  <rect width="1060" height="1332" fill="#17232e"/>
+  <g font-family="Arial, sans-serif" font-weight="bold" font-size="16" letter-spacing="1.4" fill="#f3eee2">
+    <text x="24" y="34">LAST EXIT / 03 STREET APPROACHES</text>
+    <text x="1036" y="34" text-anchor="end" fill="#abd1cd">FIND EVERY EXTERIOR DOOR / 1.12×</text>
+    <path fill="#737981" d="M24 46H1036V491H24ZM24 501H1036V898H24ZM24 905H1036V1322H24Z"/>
+    <g id="sample-A" transform="translate(59 102) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#landing" transform="translate(168 0) rotate(180)"/>
+      <use xlink:href="#landing" transform="translate(480 192) rotate(-90)"/>
+      <path d="M-2.5 -12.5H482.5Q492.5 -12.5 492.5 -2.5V290.5Q492.5 300.5 482.5 300.5H93.5Q83.5 300.5 83.5 290.5V204.5H-2.5Q-12.5 204.5 -12.5 194.5V-2.5Q-12.5 -12.5 -2.5 -12.5Z" fill="#202a37" opacity=".32"/>
+      <path d="M0 -6H480Q486 -6 486 0V288Q486 294 480 294H96Q90 294 90 288V198H0Q-6 198 -6 192V0Q-6 -6 0 -6Z" fill="#344f58" stroke="#1f333e"/>
+      <path d="M0 -3H480Q483 -3 483 0V288Q483 291 480 291H96Q93 291 93 288V195H0Q-3 195 -3 192V0Q-3 -3 0 -3Z" fill="#df9279"/>
+      <use xlink:href="#plan-A" fill="#aa5951"/>
+      <use xlink:href="#plan-A" fill="url(#ribs)"/>
+      <use xlink:href="#weathering" transform="translate(96 288) scale(1 1)"/>
+      <rect x="24" y="18" width="168" height="26" fill="#713e40"/><path fill="#d4ab84" d="M30 24H186V30H30ZM30 34H142V38H30Z"/>
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="66" y="465">A</text>
+    <g id="sample-B" transform="translate(672 91) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#landing" transform="translate(192 0) rotate(180)"/>
+      <path d="M-2.5 -12.5H290.5Q300.5 -12.5 300.5 -2.5V194.5Q300.5 204.5 290.5 204.5H156.5V338.5Q156.5 348.5 146.5 348.5H-2.5Q-12.5 348.5 -12.5 338.5V-2.5Q-12.5 -12.5 -2.5 -12.5Z" fill="#202a37" opacity=".32"/>
+      <path d="M0 -6H288Q294 -6 294 0V192Q294 198 288 198H150V336Q150 342 144 342H0Q-6 342 -6 336V0Q-6 -6 0 -6Z" fill="#344f58" stroke="#1f333e"/>
+      <path d="M0 -3H288Q291 -3 291 0V192Q291 195 288 195H147V336Q147 339 144 339H0Q-3 339 -3 336V0Q-3 -3 0 -3Z" fill="#91c4b6"/>
+      <use xlink:href="#plan-B" fill="#56928f"/>
+      <use xlink:href="#plan-B" fill="url(#ribs)"/>
+      <use xlink:href="#weathering" transform="translate(0 336) scale(1 1)"/>
+      <rect x="16" y="14" width="176" height="22" fill="#35666b"/><path fill="#c9b77a" d="M21 28H187V32H21Z"/>
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="869" y="465">B</text>
+    <g id="sample-C" transform="translate(88 550) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#landing" transform="translate(264 0) rotate(180)"/>
+      <path d="M-2.5 -12.5H290.5Q300.5 -12.5 300.5 -2.5V194.5Q300.5 204.5 290.5 204.5H-2.5Q-12.5 204.5 -12.5 194.5V-2.5Q-12.5 -12.5 -2.5 -12.5Z" fill="#202a37" opacity=".32"/>
+      <use xlink:href="#street-glass" transform="translate(288 144) rotate(-90)"/>
+      <use xlink:href="#street-glass" transform="translate(0 48) rotate(90)"/>
+      <path d="M0 -6H288Q294 -6 294 0V192Q294 198 288 198H0Q-6 198 -6 192V0Q-6 -6 0 -6Z" fill="#344f58" stroke="#1f333e"/>
+      <path d="M0 -3H288Q291 -3 291 0V192Q291 195 288 195H0Q-3 195 -3 192V0Q-3 -3 0 -3Z" fill="#91a8b5"/>
+      <use xlink:href="#plan-C" fill="#5b6879"/>
+      <use xlink:href="#plan-C" fill="url(#ribs)"/>
+
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="88" y="887">C</text>
+    <g id="sample-D" transform="translate(518 530) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#landing" transform="translate(0 24) rotate(90)"/>
+      <use xlink:href="#landing" transform="translate(384 120) rotate(-90)"/>
+      <use xlink:href="#landing" transform="translate(384 264) rotate(-90)"/>
+      <path d="M-2.5 -12.5H386.5Q396.5 -12.5 396.5 -2.5V290.5Q396.5 300.5 386.5 300.5H-2.5Q-12.5 300.5 -12.5 290.5V-2.5Q-12.5 -12.5 -2.5 -12.5Z" fill="#202a37" opacity=".32"/>
+      <use xlink:href="#street-glass" transform="translate(240 288)"/>
+      <path d="M0 -6H384Q390 -6 390 0V288Q390 294 384 294H0Q-6 294 -6 288V0Q-6 -6 0 -6Z" fill="#344f58" stroke="#1f333e"/>
+      <path d="M0 -3H384Q387 -3 387 0V288Q387 291 384 291H0Q-3 291 -3 288V0Q-3 -3 0 -3Z" fill="#7db1ad"/>
+      <use xlink:href="#plan-D" fill="#4f8c92"/>
+      <use xlink:href="#plan-D" fill="url(#ribs)"/>
+      <use xlink:href="#weathering" transform="translate(384 288) scale(-1 1)"/>
+      <use xlink:href="#parcel-sign" x="28" y="6"/>
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="483" y="887">D</text>
+    <g id="sample-E" transform="translate(75 956) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#landing" transform="translate(0 96) rotate(90)"/>
+      <use xlink:href="#landing" transform="translate(384 192) rotate(-90)"/>
+      <path d="M-2.5 -12.5H386.5Q396.5 -12.5 396.5 -2.5V290.5Q396.5 300.5 386.5 300.5H-2.5Q-12.5 300.5 -12.5 290.5V-2.5Q-12.5 -12.5 -2.5 -12.5Z" fill="#202a37" opacity=".32"/>
+      <use xlink:href="#street-glass" transform="translate(360 0) rotate(180)"/>
+      <path d="M0 -6H384Q390 -6 390 0V288Q390 294 384 294H0Q-6 294 -6 288V0Q-6 -6 0 -6Z" fill="#344f58" stroke="#1f333e"/>
+      <path d="M0 -3H384Q387 -3 387 0V288Q387 291 384 291H0Q-3 291 -3 288V0Q-3 -3 0 -3Z" fill="#7db1ad"/>
+      <use xlink:href="#plan-E" fill="#4f8c92"/>
+      <use xlink:href="#plan-E" fill="url(#ribs)"/>
+      <use xlink:href="#weathering" transform="translate(0 288) scale(1 1)"/>
+      <use xlink:href="#parcel-sign" x="28" y="6"/>
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="41" y="1301">E</text>
+    <g id="sample-F" transform="translate(637 956) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#landing" transform="translate(264 0) rotate(180)"/>
+      <path d="M-2.5 -12.5H290.5Q300.5 -12.5 300.5 -2.5V290.5Q300.5 300.5 290.5 300.5H-2.5Q-12.5 300.5 -12.5 290.5V-2.5Q-12.5 -12.5 -2.5 -12.5Z" fill="#202a37" opacity=".32"/>
+      <use xlink:href="#street-glass" transform="translate(288 192) rotate(-90)"/>
+      <use xlink:href="#street-glass" transform="translate(120 0) rotate(180)"/>
+      <use xlink:href="#street-glass" transform="translate(24 288)"/>
+      <path d="M0 -6H288Q294 -6 294 0V288Q294 294 288 294H0Q-6 294 -6 288V0Q-6 -6 0 -6Z" fill="#344f58" stroke="#1f333e"/>
+      <path d="M0 -3H288Q291 -3 291 0V288Q291 291 288 291H0Q-3 291 -3 288V0Q-3 -3 0 -3Z" fill="#91a8b5"/>
+      <use xlink:href="#plan-F" fill="#5b6879"/>
+      <use xlink:href="#plan-F" fill="url(#ribs)"/>
+
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="603" y="1301">F</text>
+  </g>
+</svg>
