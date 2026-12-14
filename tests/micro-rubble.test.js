@@ -4,7 +4,7 @@ import { buildRegion } from '../map/micro/region-types.ts';
 import { createRegionMask, elementShapes, shapesOverlap, travelClear } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
-import { circle } from '../shared/shape.ts';
+import { circle, convex } from '../shared/shape.ts';
 
 function brief(seed, irregular = false, parameters) {
   const cells = [];
@@ -96,6 +96,7 @@ test('opt-in rubble piles keep local convex geometry and the portal cord on a cu
   for (const element of region.elements) {
     const local = element.template.parts[0].shape;
     assert.equal(local.kind, 'polygon');
+    assert.ok(convex(local.points));
     assert.ok(local.points.every(p => p.x >= 0 && p.x <= element.template.w && p.y >= 0 && p.y <= element.template.h));
   }
   assert.ok(shapes.every(shape => mask.contains(shape)));
