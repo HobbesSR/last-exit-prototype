@@ -1,3 +1,4 @@
+import { cachedPenWidth, silhouetteWidth } from './silhouette-pen.js';
 import { count } from '/shared/profiler.ts';
 import { DEFAULT_THEME, groundShadowTiers, css } from './palette.js';
 import { SHADOW_TIERS, shadowPad, shadowCanvasGraphics } from './ground-shadow.js';
@@ -62,6 +63,13 @@ export class TileCache {
     if (group === null) this.layerOf[drawings.length] = OBJECT;
     return this.index(drawings, byCell, left, top, right, bottom, group);
   }
+  /** Keep zoom-sensitive walls in object order and in the same spatial index.
+   * SEAM covers a one-pixel pen at the coarsest tile resolution. */
+  recordWall(bounds, thickness, draw) {
+    this.layerOf[this.drawings.length] = OBJECT;
+    this.index(this.drawings, this.drawingsByCell, bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h,
+      null, { thickness, draw });
+  }
   /** A recorder for a drawing on the ground layer: beneath every shadow and object (29.4 "Drawing planes"). */
   recordGround(left, top, right, bottom) {
     this.layerOf[this.drawings.length] = GROUND;
@@ -77,9 +85,9 @@ export class TileCache {
     return this.index(this.shadows, this.shadowsByCell, left, top, right, bottom, null);
   }
   /** Index a new drawing by the cells its box touches and return its recorder. */
-  index(drawings, byCell, left, top, right, bottom, group) {
-    const id = drawings.length, calls = [];
-    drawings.push(calls);
+  index(drawings, byCell, left, top, right, bottom, group, wall = null) {
+    const id = drawings.length;
+    drawings.push(wall ? { wall } : []);
     for (let cy = Math.floor((top - SEAM) / CELL); cy <= Math.floor((bottom + SEAM) / CELL); cy++) for (let cx = Math.floor((left - SEAM) / CELL); cx <= Math.floor((right + SEAM) / CELL); cx++) {
       const key = `${cx},${cy}`;
       if (!byCell.has(key)) byCell.set(key, group === null ? [] : new Map());
@@ -89,6 +97,8 @@ export class TileCache {
         byCell.get(key).get(group).push(id);
       }
     }
+    if (wall) return;
+    const calls = drawings[id];
     const recorder = {};
     for (const method of STATIC_DRAWS) recorder[method] = (...args) => { calls.push(method, args); return recorder; };
     return recorder;
@@ -110,7 +120,7 @@ export class TileCache {
     for (const texture of group.textures) texture.setVisible(visible && texture.overheadShown).setAlpha(alpha);
   }
   /** Rasterise the drawings that touch a tile, in the order they were recorded. */
-  rasterise(tile, resolution) {
+  rasterise(tile, resolution, walls) {
     const cells = 1 << tile.level, span = CELL * cells, tileLeft = tile.tx * span, tileTop = tile.ty * span;
     const overhead = tile.group !== null;
     const drawings = overhead ? this.overheadDrawings : this.drawings;
@@ -159,7 +169,24 @@ export class TileCache {
       tile.texture.setCrop(x, y, right - x, bottom - y);
     }
     const g = this.scratch.clear().setScale(resolution), ox = 1 - pixelLeft, oy = 1 - pixelTop;
-    const replay = (list, chosen) => { for (const id of chosen) { const calls = list[id]; for (let i = 0; i < calls.length; i += 2) g[calls[i]](...calls[i + 1]); } };
+    tile.walls = null;
+    const replay = (list, chosen) => {
+      for (const id of chosen) {
+        const calls = list[id];
+        if (calls.wall) {
+          const { thickness, draw } = calls.wall;
+          const range = tile.walls ??= {
+            width: walls.width, detailed: walls.detailed, mergedMax: 0, faceMin: Infinity,
+          };
+          const merged = thickness < walls.cutoff;
+          if (merged) range.mergedMax = Math.max(range.mergedMax, thickness);
+          else range.faceMin = Math.min(range.faceMin, thickness);
+          draw(g, walls.width, merged, walls.detailed);
+        } else {
+          for (let i = 0; i < calls.length; i += 2) g[calls[i]](...calls[i + 1]);
+        }
+      }
+    };
     const sorted = [...ids].sort((a, b) => a - b);
     tile.texture.clear().setScale(texel);
     if (overhead) replay(drawings, sorted);
@@ -314,6 +341,13 @@ export class TileCache {
       }
     }
     const centre = { x: (view.x + view.width / 2) / span, y: (view.y + view.height / 2) / span };
+    // A face can cross four pixels without crossing a resolution bucket.
+    // Each tile remembers the nearest wall on either side of that cutoff.
+    const walls = {
+      width: cachedPenWidth(Math.max(zoom, MIN_RESOLUTION)),
+      cutoff: silhouetteWidth(zoom) + 4 / zoom,
+      detailed: zoom > 0.5,
+    };
     const queue = [];
     for (let ty = wanted.top; ty <= wanted.bottom; ty++) for (let tx = wanted.left; tx <= wanted.right; tx++) {
       const key = `${level}:${tx}:${ty}`;
@@ -322,7 +356,10 @@ export class TileCache {
       const visible = within(tile, shown);
       tile.texture?.setVisible(visible);
       // A visible hole first, then a visible tile at a stale resolution, then prefetch.
-      if (!tile.empty && tile.resolution !== resolution) queue.push({ tile, visible, rank: visible ? tile.texture ? 1 : 0 : 2, distance: Math.hypot(tx + 0.5 - centre.x, ty + 0.5 - centre.y) });
+      const prior = tile.walls;
+      const staleWall = prior && (prior.width !== walls.width || prior.detailed !== walls.detailed ||
+        walls.cutoff <= prior.mergedMax || walls.cutoff > prior.faceMin);
+      if (!tile.empty && (tile.resolution !== resolution || staleWall)) queue.push({ tile, visible, rank: visible ? tile.texture ? 1 : 0 : 2, distance: Math.hypot(tx + 0.5 - centre.x, ty + 0.5 - centre.y) });
       // Only materialise overhead groups that actually have art in this tile.
       const groups = new Set(), cells = 1 << level;
       for (let cy = ty * cells; cy < (ty + 1) * cells; cy++) for (let cx = tx * cells; cx < (tx + 1) * cells; cx++)
@@ -342,7 +379,7 @@ export class TileCache {
     const started = performance.now();
     for (const [index, { tile, visible }] of queue.entries()) {
       if (index && performance.now() - started > BUILD_MS) break;
-      this.rasterise(tile, resolution);
+      this.rasterise(tile, resolution, walls);
       if (tile.group === null) tile.texture?.setVisible(visible);
       else {
         const group = this.groups.get(tile.group);

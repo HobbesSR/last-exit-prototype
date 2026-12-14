@@ -25,6 +25,22 @@ for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim reco
   assert.deepEqual(calls.slice(rim), ['beginPath', 'arc', 'strokePath']);
 });
 
+test('a wall face changes at four pixels within a single tile resolution and pen bucket', () => {
+  const graphics = { clear() { return this; }, setScale() { return this; } };
+  const texture = {
+    ...graphics, setOrigin() { return this; }, setVisible() {}, draw() {}, destroy() {},
+  };
+  const cache = new TileCache({
+    make: { graphics: () => graphics }, add: { renderTexture: () => texture },
+  }, { addAt() {} }, {});
+  const builds = [];
+  cache.recordWall({ x: 200, y: 200, w: 100, h: 14 }, 14, (_, width, merged) => builds.push([width, merged]));
+  for (const zoom of [0.4, 0.399, 0.398, 0.4]) {
+    cache.update({ width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
+  }
+  assert.deepEqual(builds, [[4, false], [4, true], [4, false]]);
+});
+
 // Ground-sitting shadows (#1695 slice 1, #1721): who casts, from what, and in which named height tier.
 test('static shadows: buildings cast in roof tier, free-standing objects in wall or prop tier, un-dilated', async () => {
   const { recordStatic } = await import('../public/static-drawing.js');

@@ -40,9 +40,9 @@ function fitRules(art) {
  * Lay out the art against a target box `{ x, y, w, h }` (in the target's units, for example a body's own frame).
  * Returns `{ items, bounds }`: drawable shapes each with its own point map, and the fitted bounds including
  * half of each stroke (A7). When `angle` is non-zero, points rotate about `target`'s centre before computing
- * bounds. Strokes keep their authored width (B1: never stretch a stroke).
+ * bounds. Only the designated #rim stroke may take a camera pen before measuring bounds.
  */
-export function fitPoint(art, target, { only = null, angle = 0 } = {}) {
+export function fitPoint(art, target, { only = null, angle = 0, rimWidth = null } = {}) {
   const F = footprintOf(art), sx = target.w / F.w, sy = target.h / F.h;
   const stretch = p => ({ x: target.x + (p.x - F.x) * sx, y: target.y + (p.y - F.y) * sy });
   const rules = fitRules(art), holderBounds = new Map();
@@ -71,7 +71,11 @@ export function fitPoint(art, target, { only = null, angle = 0 } = {}) {
   const source = only ? part(art, only) : art.root;
   const items = shapesOf(source, only ? new Set() : PARAMETERS).map(item => ({ ...item, map: mapFor(item.node) }));
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const { shape, map } of items) {
+  for (const item of items) {
+    if (rimWidth != null && item.node.id === 'rim' && item.shape.stroke) {
+      item.shape = { ...item.shape, stroke: { ...item.shape.stroke, width: rimWidth } };
+    }
+    const { shape, map } = item;
     const pad = shape.stroke ? shape.stroke.width / 2 : 0;
     for (const s of shape.subpaths) for (const q of s.points) {
       const p = map(q);
@@ -148,7 +152,7 @@ export const POINT_MED_TEXELS = 1;
 
 /**
  * The texture key and layout for a fitted dynamic point (B1). The key names every input that changes its pixels:
- * the asset, the resolved roles, the LOD tier and the exact footprint size, quantised to 1/4 unit. Exact sizes are
+ * the asset, the resolved roles, the optional rim pen, the LOD tier and the footprint size quantised to 1/4 unit. Sizes are
  * the cache policy (#1698: the long door at two widths; footprints come from content, so a match holds a handful).
  */
 function rolesKey(entry, context) {
@@ -172,8 +176,9 @@ export function pointKey(entry, w, h, context, lod = 'high', back = null) {
   const colours = rolesKey(entry, context);
   const id = back ? `${back.id}+${entry.id}` : entry.id;
   const fullColours = back ? `${rolesKey(back, context)}+${colours}` : colours;
+  const pen = context.rimWidth == null ? '' : `:rim-${context.rimWidth}`;
   const suffix = lod === 'med' ? ':med' : '';
-  return { key: `point:${id}:${fullColours}:${qw}x${qh}${suffix}`, w: qw, h: qh, lod };
+  return { key: `point:${id}:${fullColours}:${qw}x${qh}${pen}${suffix}`, w: qw, h: qh, lod };
 }
 
 const bindingSizes = new WeakMap();
@@ -192,7 +197,7 @@ export function pointBindingSize(entry, binding) {
 export function pointTexture(entry, w, h, context, lod = 'high', back = null) {
   const k = pointKey(entry, w, h, context, lod, back);
   if (k.lod === 'low') return { ...k, layout: null, backLayout: null };
-  const layout = fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h });
+  const layout = fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }, { rimWidth: context.rimWidth });
   const backLayout = back ? fitPoint(back.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }) : null;
   if (!backLayout) return { ...k, layout, backLayout: null };
   const a = backLayout.bounds, b = layout.bounds;

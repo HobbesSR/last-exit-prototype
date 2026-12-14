@@ -10,6 +10,7 @@ const { compileSvgArt, compileSvg, part, boundsOf, rolesOf, unroledShapes, SvgAr
 const { ART_ASSETS, ART_BINDINGS, ASSET_FIELDS, BINDING_FIELDS, PLANES, DRAWERS, compileCatalog, containerBinding, gateBinding, pickupBinding } = await import('../public/art-catalog.js');
 const { fitPoint, recordPoint, pointKey, pointTexture } = await import('../public/point-drawer.js');
 const { artRoleKnown, resolveArtRole } = await import('../public/appearance.js');
+const { cachedPenWidth, minimumSpan } = await import('../public/silhouette-pen.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { SHADOW_TIERS, shadowPad } = await import('../public/ground-shadow.js');
 const { themeColors, THEMES } = await import('../public/palette.js');
@@ -160,6 +161,27 @@ test('point fit: stretch scales, pin keeps size and moves the centre, pin-<edge>
     assert.ok(near(latch.x + 2, 13 * hx / 26), 'and its centre moves as a stretched point');
     assert.ok(near(handle.y, -hy - 2) && near(handle.w, 10.4), 'the pinned handle stays 2 above the north edge');
   }
+});
+
+test('a fitted prop rim reserves its screen pen without changing the shared SVG or the low marker', () => {
+  for (const id of ['prop-circle-rim', 'prop-box-rim']) {
+    const entry = catalog.get(id);
+    const widths = new Set();
+    for (const [zoom, pixels] of [[1.12, 3], [1.288, 3], [0.5, 2], [0.2, 1]]) {
+      const rimWidth = cachedPenWidth(zoom, 16);
+      assert.ok(Math.abs(rimWidth * zoom - pixels) < 0.02);
+      const t = pointTexture(entry, 16, 16, { rimWidth });
+      widths.add(t.key);
+      assert.equal(t.layout.items[0].shape.stroke.width, rimWidth);
+      assert.ok(Math.abs(t.layout.bounds.w - 16 - rimWidth) < 1e-6);
+    }
+    assert.equal(widths.size, 4);
+    assert.equal(part(entry.art, 'rim').shape.stroke.width, 2);
+    assert.equal(pointKey(entry, 16, 16, {}, 'low').key, pointKey(entry, 16, 16, { rimWidth: 5 }, 'low').key);
+  }
+  assert.equal(cachedPenWidth(0.5, 12), 4);
+  assert.equal(cachedPenWidth(0.5, 11.9), 2);
+  assert.equal(minimumSpan([{ x: 0, y: 0 }, { x: 60, y: 80 }, { x: 52, y: 86 }, { x: -8, y: 6 }]), 10);
 });
 
 test('the long door at two real widths: hinges and handle keep their size, strokes keep their width, and exact-size textures are cheap', () => {
