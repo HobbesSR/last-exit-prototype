@@ -1,0 +1,388 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="1460" viewBox="0 0 900 1460">
+  <title>Last Exit · Pickups and weapons · Platform 08</title>
+  <desc>Four loose pickups on a station platform and the same symbols in inventory. Enlarged masters, cell and medkit comparisons, independent tier and charge marks, and a scale ladder down to two-color markers.</desc>
+  <defs>
+    <filter id="gray" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
+    <clipPath id="platform"><rect x="24" y="60" width="558" height="258"/></clipPath>
+    <!-- Icon coordinates span -12 to 12. All internal marks are fills. -->
+    <g id="cell" transform="rotate(22) scale(.90)">
+      <path fill="#e8f6ef" d="M-2.6-10.5H2.6V-7H-2.6Z"/>
+      <path fill="#9ddfe0" d="M-4-8H4L6-6V7L4 9H-4L-6 7V-6Z"/>
+      <path fill="#327d89" d="M-4-5H4V5H-4Z"/>
+      <path fill="#f3f1c8" d="M0-4.5H3L1 .1H3.6L-2 6L-.7 1.5H-3.5Z"/>
+      <path fill="#e8f6ef" d="M-3 6.5H3V8H-3Z"/>
+    </g>
+    <g id="medkit" transform="scale(.90)">
+      <path fill="#f1ece4" fill-rule="evenodd" d="M-5-4V-7L-3-9H3L5-7V-4ZM-2.5-4H2.5V-6.8H-2.5Z"/>
+      <rect x="-10" y="-5" width="20" height="13" rx="2.5" fill="#f1ece4"/>
+      <path fill="#e0525f" d="M-1.7-3H1.7V0H5V3H1.7V6H-1.7V3H-5V0H-1.7Z"/>
+      <path fill="#192a37" d="M-10 0H-7V2H-10ZM7 0H10V2H7Z"/>
+    </g>
+    <g id="pistol" transform="translate(.65 .45) rotate(-30) scale(.84)">
+      <path fill="#c5c3a7" d="M-8-7H8L10-5V-1H0L-2 1L-3 8H-9L-7 0H-9V-5Z"/>
+      <path fill="#596c69" d="M-5.5 0H-2.5L-4 6H-7Z"/>
+      <path fill="#edf0dd" d="M-6-7H8L10-5H-7Z"/>
+      <path fill="#192a37" d="M-3-3H6V-1H-4Z"/>
+    </g>
+    <g id="rifle" transform="rotate(-42) scale(.80)">
+      <path fill="#c5c3a7" d="M-13-3L-7-2L-5-4H7L8-2H13V1H6L4 3H2L4 7H0L-2 3H-5L-7 1L-12 4H-13Z"/>
+      <path fill="#596c69" d="M-11-1L-7 0L-11 2ZM-4 0H4L2 2H-3Z"/>
+      <path fill="#edf0dd" d="M-4-4H7L8-2H-5Z"/>
+    </g>
+    <rect id="plate" x="-12" y="-12" width="24" height="24" rx="5" stroke="currentColor"/>
+    <g id="empty"><circle r="2" fill="none" stroke="#ffe98a" stroke-width="1"/></g>
+    <circle id="full" r="2" fill="#ffe98a"/>
+    <g id="charge-0" transform="translate(0 15)">
+      <use xlink:href="#empty" x="-6"/>
+      <use xlink:href="#empty"/>
+      <use xlink:href="#empty" x="6"/>
+    </g>
+    <g id="charge-2" transform="translate(0 15)">
+      <use xlink:href="#full" x="-6"/>
+      <use xlink:href="#full"/>
+      <use xlink:href="#empty" x="6"/>
+    </g>
+    <g id="charge-3" transform="translate(0 15)">
+      <use xlink:href="#full" x="-6"/>
+      <use xlink:href="#full"/>
+      <use xlink:href="#full" x="6"/>
+    </g>
+    <g id="tier-2" transform="translate(0 15)">
+      <rect x="-5" width="10" height="5" fill="#192a37"/>
+      <path fill="white" d="M-3 1H-1V4H-3ZM1 1H3V4H1Z"/>
+    </g>
+    <g id="tier-4" transform="translate(0 15)">
+      <rect x="-9" width="18" height="5" fill="#192a37"/>
+      <path fill="white" d="M-7 1H-5V4H-7ZM-3 1H-1V4H-3ZM1 1H3V4H1ZM5 1H7V4H5Z"/>
+    </g>
+    <!-- Same-size cases are deliberately hard to tell apart. -->
+    <g id="small-labels">
+      <use xlink:href="#plate" x="-29" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#plate" x="29" fill="#28473f" color="#ff8b97"/>
+      <rect x="-37" y="-7" width="16" height="14" rx="2" fill="#9ddfe0"/>
+      <rect x="21" y="-7" width="16" height="14" rx="2" fill="#f1ece4"/>
+      <path fill="#327d89" d="M-30-3H-27L-29 0H-27L-31 4L-30 1H-32Z"/>
+      <path fill="#e0525f" d="M28-3H30V-1H32V1H30V3H28V1H26V-1H28Z"/>
+    </g>
+    <g id="pair">
+      <use xlink:href="#plate" x="-29" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell" x="-29"/>
+      <use xlink:href="#plate" x="29" fill="#28473f" color="#ff8b97"/>
+      <use xlink:href="#medkit" x="29"/>
+    </g>
+    <g id="asphalt">
+      <rect width="272" height="101" fill="#535c65"/>
+      <path fill="#3c4852" d="M0 33L74 20L107 42L166 45L179 91L0 93Z"/>
+      <path fill="#b79b66" d="M0 82L83 0H98L15 82ZM37 101L138 0H153L52 101ZM92 101L193 0H208L107 101Z"/>
+      <path fill="#535c65" d="M67 40L91 23L93 32L76 48ZM144 34L179 27L184 38L155 40ZM84 85L100 79L99 94H70Z"/>
+      <path fill="none" stroke="#303942" stroke-width="2" d="M86 0L107 23L102 43L129 69L132 85L154 101M127 67L158 51L179 55L205 36L235 34L258 18"/>
+      <path fill="#818382" d="M190 66L217 58L214 67L202 72ZM82 14L90 12L96 17L90 19Z"/>
+    </g>
+    <clipPath id="patch"><rect width="136" height="101"/></clipPath>
+    <g id="trial">
+      <use xlink:href="#asphalt" clip-path="url(#patch)"/>
+      <g transform="translate(136 0)" clip-path="url(#patch)"><use xlink:href="#asphalt"/></g>
+      <use xlink:href="#small-labels" transform="translate(68 50) scale(1.12)" stroke-width="2.67857"/>
+      <use xlink:href="#pair" transform="translate(204 50) scale(1.12)" stroke-width="2.67857"/>
+      <path stroke="#17232e" stroke-width="4" d="M136 0V101"/>
+    </g>
+    <pattern id="paving" width="108" height="108" patternUnits="userSpaceOnUse">
+      <rect width="108" height="108" fill="#747981"/>
+      <path fill="none" stroke="#626970" stroke-width="2" d="M0 108V0H108"/>
+    </pattern>
+    <g id="station">
+      <rect width="558" height="258" fill="url(#paving)"/>
+      <path fill="#555f69" d="M0 142L132 135L183 213H0ZM304 0H517L487 66L332 58Z"/>
+      <path fill="#464e59" d="M0 198H558V258H0Z"/>
+      <path fill="#aa9d84" d="M0 194H558V201H0Z"/>
+      <path fill="#d5af65" d="M0 174H398L390 180H0ZM414 174H558V180H410ZM36 218H108V223H36ZM142 218H214V223H142ZM457 218H529V223H457Z"/>
+      <path fill="none" stroke="#424b53" stroke-width="2" d="M144 0L158 43L192 78L199 104L254 132L262 165L291 194M207 109L221 91L260 84M361 194L366 178L414 156L452 159L481 134"/>
+      <path fill="#898989" d="M220 114L237 118L234 130ZM387 160L416 145L424 150L392 162Z"/>
+      <path fill="#384551" opacity=".55" d="M0 0H127V122H0ZM427 0H558V92H427Z"/>
+      <g fill="#ac7967" stroke="#482f30" stroke-width="3" stroke-linejoin="round">
+        <path d="M-4 94H99V-4H113V108H-4Z"/>
+        <path d="M443-4H457V63H562V77H443Z"/>
+      </g>
+      <path fill="#437b9f" stroke="#203f53" stroke-width="3" d="M11 94H85V108H11Z"/>
+      <g transform="translate(43 20)">
+        <rect x="-4" y="-4" width="45" height="45" rx="6" fill="#34434c" opacity=".6"/>
+        <rect width="36" height="36" rx="3" fill="#345e64" stroke="#1f383e" stroke-width="3"/>
+        <path fill="#579395" d="M4 4H32V32H4Z"/>
+        <path fill="#d4ac72" d="M7 4H14V21L12 19L7 24Z"/>
+        <path fill="#243c42" d="M21 1H29V7H21ZM21 29H29V35H21Z"/>
+      </g>
+      <circle cx="277" cy="92" r="38" fill="#34434c" opacity=".45"/>
+      <circle cx="277" cy="92" r="33.6" fill="#c2c1bf" stroke="#373c40" stroke-width="3"/>
+      <text x="488" y="47" fill="#c3b599" font-size="39" font-weight="bold">08</text>
+    </g>
+    <rect id="slot" width="64" height="52" rx="5" stroke="#718f98" fill="#1c3039"/>
+    <rect id="marker" x="-12" y="-12" width="24" height="24"/>
+    <rect id="core" x="-7.2" y="-7.2" width="14.4" height="14.4"/>
+  </defs>
+  <rect width="900" height="1460" fill="#17232e"/>
+  <g font-family="Arial, sans-serif" fill="#f3eee2">
+    <g font-size="16" font-weight="bold" letter-spacing="1.4">
+      <text x="24" y="35">LAST EXIT / 04 PICKUPS AND WEAPONS</text>
+      <text x="876" y="35" text-anchor="end" fill="#abd1cd">PLATFORM 08</text>
+    </g>
+    <g clip-path="url(#platform)">
+      <g transform="translate(24 60)">
+        <use xlink:href="#station"/>
+        <g transform="translate(163 63) scale(1.12)" stroke-width="2.678571">
+          <use xlink:href="#plate" fill="#192a37" color="#4873ec"/>
+          <use xlink:href="#pistol"/>
+          <use xlink:href="#tier-2"/>
+        </g>
+        <g transform="translate(393 109) scale(1.12)" stroke-width="2.678571">
+          <use xlink:href="#plate" fill="#192a37" color="#ff8e60"/>
+          <use xlink:href="#rifle"/>
+          <use xlink:href="#tier-4"/>
+        </g>
+        <g transform="translate(197 152) scale(1.12)" stroke-width="2.678571">
+          <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+          <use xlink:href="#cell"/>
+          <use xlink:href="#charge-2"/>
+        </g>
+        <g transform="translate(477 141) scale(1.12)" stroke-width="2.678571">
+          <use xlink:href="#plate" fill="#28473f" color="#ff8b97"/>
+          <use xlink:href="#medkit"/>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(615 63)">
+      <use xlink:href="#slot"/>
+      <use xlink:href="#pistol" transform="translate(32 20) scale(1.125)"/>
+      <path fill="#4873ec" d="M3 1H61V4H3Z"/>
+      <path fill="white" d="M5 44H8V48H5ZM10 44H13V48H10Z"/>
+      <text x="5" y="11" font-size="9" fill="#abd1cd">1</text>
+      <text x="59" y="48" font-size="10" text-anchor="end" fill="#fff" font-weight="bold">9</text>
+    </g>
+    <text x="697" y="84" font-size="16" fill="#f3eee2" font-weight="bold">Pistol</text>
+    <text x="697" y="105" font-size="15" fill="#abd1cd">Tier 2</text>
+    <g transform="translate(615 130)">
+      <use xlink:href="#slot"/>
+      <use xlink:href="#rifle" transform="translate(32 20) scale(1.125)"/>
+      <path fill="#ff8e60" d="M3 1H61V4H3Z"/>
+      <path fill="white" d="M5 44H8V48H5ZM10 44H13V48H10ZM15 44H18V48H15ZM20 44H23V48H20Z"/>
+      <text x="5" y="11" font-size="9" fill="#abd1cd">2</text>
+      <text x="59" y="48" font-size="10" text-anchor="end" fill="#fff" font-weight="bold">17</text>
+    </g>
+    <text x="697" y="151" font-size="16" fill="#f3eee2" font-weight="bold">Rifle</text>
+    <text x="697" y="172" font-size="15" fill="#abd1cd">Tier 4</text>
+    <g transform="translate(615 197)">
+      <use xlink:href="#slot"/>
+      <use xlink:href="#cell" transform="translate(32 20) scale(1.125)"/>
+      <g stroke="#ffe98a" fill="#ffe98a"><circle cx="7" cy="46" r="2"/><circle cx="14" cy="46" r="2"/><circle cx="21" cy="46" r="2" fill="none"/></g>
+      <text x="5" y="11" font-size="9" fill="#abd1cd">3</text>
+      <text x="59" y="48" font-size="10" text-anchor="end" fill="#fff" font-weight="bold">2</text>
+    </g>
+    <text x="697" y="218" font-size="16" fill="#f3eee2" font-weight="bold">Power cell</text>
+    <text x="697" y="239" font-size="15" fill="#abd1cd">2 of 3 charged</text>
+    <g transform="translate(615 264)">
+      <use xlink:href="#slot"/>
+      <use xlink:href="#medkit" transform="translate(32 20) scale(1.125)"/>
+      <text x="5" y="11" font-size="9" fill="#abd1cd">4</text>
+      <text x="59" y="48" font-size="10" text-anchor="end" fill="#fff" font-weight="bold">1</text>
+    </g>
+    <text x="697" y="285" font-size="16" fill="#f3eee2" font-weight="bold">Medkit</text>
+    <text x="697" y="306" font-size="15" fill="#abd1cd">Count 1</text>
+    <text x="24" y="342" font-size="15" fill="#abd1cd">Ground · 1.12× / 26.88 px badge · Ø60 body</text>
+    <text x="615" y="342" font-size="15" fill="#abd1cd">Inventory · 27 px art / 64 × 52 slot</text>
+    <text x="24" y="390" font-size="17" fill="#f3eee2" font-weight="bold">01   Shape before color</text>
+    <text x="876" y="390" font-size="15" text-anchor="end" fill="#abd1cd">5× drawing · same masters as above</text>
+    <rect x="24" y="408" width="192" height="172" fill="#48535e"/>
+    <g transform="translate(120 493) scale(5.6)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#192a37" color="#4873ec"/>
+      <use xlink:href="#pistol"/>
+    </g>
+    <text x="120" y="605" font-size="16" text-anchor="middle" fill="#f3eee2" font-weight="bold">Pistol</text>
+    <text x="120" y="626" font-size="15" text-anchor="middle" fill="#abd1cd">Compact diagonal</text>
+    <rect x="244" y="408" width="192" height="172" fill="#48535e"/>
+    <g transform="translate(340 493) scale(5.6)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#192a37" color="#ff8e60"/>
+      <use xlink:href="#rifle"/>
+    </g>
+    <text x="340" y="605" font-size="16" text-anchor="middle" fill="#f3eee2" font-weight="bold">Rifle</text>
+    <text x="340" y="626" font-size="15" text-anchor="middle" fill="#abd1cd">Long diagonal</text>
+    <rect x="464" y="408" width="192" height="172" fill="#48535e"/>
+    <g transform="translate(560 493) scale(5.6)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell"/>
+    </g>
+    <text x="560" y="605" font-size="16" text-anchor="middle" fill="#f3eee2" font-weight="bold">Power cell</text>
+    <text x="560" y="626" font-size="15" text-anchor="middle" fill="#abd1cd">Tilted · narrow</text>
+    <rect x="684" y="408" width="192" height="172" fill="#48535e"/>
+    <g transform="translate(780 493) scale(5.6)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#28473f" color="#ff8b97"/>
+      <use xlink:href="#medkit"/>
+    </g>
+    <text x="780" y="605" font-size="16" text-anchor="middle" fill="#f3eee2" font-weight="bold">Medkit</text>
+    <text x="780" y="626" font-size="15" text-anchor="middle" fill="#abd1cd">Upright · wide</text>
+    <text x="24" y="678" font-size="17" fill="#f3eee2" font-weight="bold">02   Cell or medkit?</text>
+    <text x="876" y="678" font-size="15" text-anchor="end" fill="#abd1cd">1.12× · compare each pair left to right</text>
+    <text x="160" y="708" font-size="15" text-anchor="middle" fill="#f3eee2">Pavement</text>
+    <g transform="translate(24 721)">
+      <use xlink:href="#trial"/>
+    </g>
+    <text x="92" y="845" font-size="14" text-anchor="middle" fill="#ffab88" font-weight="bold">Tiny labels</text>
+    <text x="228" y="845" font-size="14" text-anchor="middle" fill="#abd1cd" font-weight="bold">Distinct shapes</text>
+    <text x="450" y="708" font-size="15" text-anchor="middle" fill="#f3eee2">Violet wash</text>
+    <g transform="translate(314 721)">
+      <use xlink:href="#trial"/>
+      <rect width="272" height="101" fill="#743ac1" opacity=".38"/>
+    </g>
+    <text x="382" y="845" font-size="14" text-anchor="middle" fill="#ffab88" font-weight="bold">Tiny labels</text>
+    <text x="518" y="845" font-size="14" text-anchor="middle" fill="#abd1cd" font-weight="bold">Distinct shapes</text>
+    <text x="740" y="708" font-size="15" text-anchor="middle" fill="#f3eee2">Grayscale</text>
+    <g transform="translate(604 721)" filter="url(#gray)">
+      <use xlink:href="#trial"/>
+    </g>
+    <text x="672" y="845" font-size="14" text-anchor="middle" fill="#ffab88" font-weight="bold">Tiny labels</text>
+    <text x="808" y="845" font-size="14" text-anchor="middle" fill="#abd1cd" font-weight="bold">Distinct shapes</text>
+    <text x="24" y="896" font-size="17" fill="#f3eee2" font-weight="bold">03   Keep state off the item</text>
+    <text x="876" y="896" font-size="15" text-anchor="end" fill="#abd1cd">3× drawing · one icon per kind</text>
+    <rect x="24" y="916" width="410" height="151" fill="#505b65"/>
+    <rect x="446" y="916" width="430" height="151" fill="#505b65"/>
+    <g transform="translate(95 979) scale(3.36)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell"/>
+      <use xlink:href="#charge-0"/>
+    </g>
+    <text x="95" y="1091" font-size="15" text-anchor="middle" fill="#abd1cd">0 / 3</text>
+    <g transform="translate(229 979) scale(3.36)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell"/>
+      <use xlink:href="#charge-2"/>
+    </g>
+    <text x="229" y="1091" font-size="15" text-anchor="middle" fill="#abd1cd">2 / 3</text>
+    <g transform="translate(363 979) scale(3.36)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell"/>
+      <use xlink:href="#charge-3"/>
+    </g>
+    <text x="363" y="1091" font-size="15" text-anchor="middle" fill="#abd1cd">3 / 3</text>
+    <g transform="translate(550 979) scale(3.36)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#192a37" color="#4873ec"/>
+      <use xlink:href="#rifle"/>
+      <use xlink:href="#tier-2"/>
+    </g>
+    <text x="550" y="1091" font-size="15" text-anchor="middle" fill="#abd1cd">Tier 2</text>
+    <g transform="translate(770 979) scale(3.36)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#192a37" color="#ff8e60"/>
+      <use xlink:href="#rifle"/>
+      <use xlink:href="#tier-4"/>
+    </g>
+    <text x="770" y="1091" font-size="15" text-anchor="middle" fill="#abd1cd">Tier 4</text>
+    <text x="24" y="1144" font-size="17" fill="#f3eee2" font-weight="bold">04   Follow the same four drops</text>
+    <text x="876" y="1144" font-size="15" text-anchor="end" fill="#abd1cd">Native scale · full art through 0.2×</text>
+    <text x="24" y="1192" font-size="15" fill="#f3eee2" font-weight="bold">Inside</text>
+    <text x="150" y="1192" font-size="15" text-anchor="end" fill="#abd1cd">1.288×</text>
+    <rect x="176" y="1164" width="424" height="51" fill="#414d58"/>
+    <g transform="translate(229 1187) scale(1.288)" stroke-width="2.329193">
+      <use xlink:href="#plate" fill="#192a37" color="#4873ec"/>
+      <use xlink:href="#pistol"/>
+      <use xlink:href="#tier-2"/>
+    </g>
+    <g transform="translate(335 1187) scale(1.288)" stroke-width="2.329193">
+      <use xlink:href="#plate" fill="#192a37" color="#ff8e60"/>
+      <use xlink:href="#rifle"/>
+      <use xlink:href="#tier-4"/>
+    </g>
+    <g transform="translate(441 1187) scale(1.288)" stroke-width="2.329193">
+      <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell"/>
+      <use xlink:href="#charge-2"/>
+    </g>
+    <g transform="translate(547 1187) scale(1.288)" stroke-width="2.329193">
+      <use xlink:href="#plate" fill="#28473f" color="#ff8b97"/>
+      <use xlink:href="#medkit"/>
+    </g>
+    <text x="627" y="1192" font-size="15" fill="#abd1cd">3 px pen · state visible</text>
+    <text x="24" y="1245" font-size="15" fill="#f3eee2" font-weight="bold">Outside</text>
+    <text x="150" y="1245" font-size="15" text-anchor="end" fill="#abd1cd">1.12×</text>
+    <rect x="176" y="1217" width="424" height="51" fill="#414d58"/>
+    <g transform="translate(229 1240) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#192a37" color="#4873ec"/>
+      <use xlink:href="#pistol"/>
+      <use xlink:href="#tier-2"/>
+    </g>
+    <g transform="translate(335 1240) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#192a37" color="#ff8e60"/>
+      <use xlink:href="#rifle"/>
+      <use xlink:href="#tier-4"/>
+    </g>
+    <g transform="translate(441 1240) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell"/>
+      <use xlink:href="#charge-2"/>
+    </g>
+    <g transform="translate(547 1240) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#plate" fill="#28473f" color="#ff8b97"/>
+      <use xlink:href="#medkit"/>
+    </g>
+    <text x="627" y="1245" font-size="15" fill="#abd1cd">3 px pen · state visible</text>
+    <text x="24" y="1298" font-size="15" fill="#f3eee2" font-weight="bold">High</text>
+    <text x="150" y="1298" font-size="15" text-anchor="end" fill="#abd1cd">0.5×</text>
+    <rect x="176" y="1270" width="424" height="51" fill="#414d58"/>
+    <g transform="translate(229 1293) scale(0.5)" stroke-width="4">
+      <use xlink:href="#plate" fill="#192a37" color="#4873ec"/>
+      <use xlink:href="#pistol"/>
+      <use xlink:href="#tier-2"/>
+    </g>
+    <g transform="translate(335 1293) scale(0.5)" stroke-width="4">
+      <use xlink:href="#plate" fill="#192a37" color="#ff8e60"/>
+      <use xlink:href="#rifle"/>
+      <use xlink:href="#tier-4"/>
+    </g>
+    <g transform="translate(441 1293) scale(0.5)" stroke-width="4">
+      <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell"/>
+      <use xlink:href="#charge-2"/>
+    </g>
+    <g transform="translate(547 1293) scale(0.5)" stroke-width="4">
+      <use xlink:href="#plate" fill="#28473f" color="#ff8b97"/>
+      <use xlink:href="#medkit"/>
+    </g>
+    <text x="627" y="1298" font-size="15" fill="#abd1cd">2 px pen · last pips</text>
+    <text x="24" y="1351" font-size="15" fill="#f3eee2" font-weight="bold">Medium</text>
+    <text x="150" y="1351" font-size="15" text-anchor="end" fill="#abd1cd">0.2×</text>
+    <rect x="176" y="1323" width="424" height="51" fill="#414d58"/>
+    <g transform="translate(229 1346) scale(0.2)" stroke-width="5">
+      <use xlink:href="#plate" fill="#192a37" color="#4873ec"/>
+      <use xlink:href="#pistol"/>
+    </g>
+    <g transform="translate(335 1346) scale(0.2)" stroke-width="5">
+      <use xlink:href="#plate" fill="#192a37" color="#ff8e60"/>
+      <use xlink:href="#rifle"/>
+    </g>
+    <g transform="translate(441 1346) scale(0.2)" stroke-width="5">
+      <use xlink:href="#plate" fill="#28473f" color="#ffe98a"/>
+      <use xlink:href="#cell"/>
+    </g>
+    <g transform="translate(547 1346) scale(0.2)" stroke-width="5">
+      <use xlink:href="#plate" fill="#28473f" color="#ff8b97"/>
+      <use xlink:href="#medkit"/>
+    </g>
+    <text x="627" y="1351" font-size="15" fill="#abd1cd">1 px pen · no pips</text>
+    <text x="24" y="1404" font-size="15" fill="#f3eee2" font-weight="bold">Low</text>
+    <text x="150" y="1404" font-size="15" text-anchor="end" fill="#abd1cd">0.16×</text>
+    <rect x="176" y="1376" width="424" height="51" fill="#414d58"/>
+    <g transform="translate(229 1399) scale(0.16)" stroke-width="0">
+      <use xlink:href="#marker" fill="#4873ec"/>
+      <use xlink:href="#core" fill="#8bd9f0"/>
+    </g>
+    <g transform="translate(335 1399) scale(0.16)" stroke-width="0">
+      <use xlink:href="#marker" fill="#ff8e60"/>
+      <use xlink:href="#core" fill="#8bd9f0"/>
+    </g>
+    <g transform="translate(441 1399) scale(0.16)" stroke-width="0">
+      <use xlink:href="#marker" fill="#ffe98a"/>
+      <use xlink:href="#core" fill="#28473f"/>
+    </g>
+    <g transform="translate(547 1399) scale(0.16)" stroke-width="0">
+      <use xlink:href="#marker" fill="#ff8b97"/>
+      <use xlink:href="#core" fill="#28473f"/>
+    </g>
+    <text x="627" y="1404" font-size="15" fill="#abd1cd">Two-color marker</text>
+  </g>
+</svg>
