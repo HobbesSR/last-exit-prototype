@@ -4,7 +4,7 @@ import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAY
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
 import { count } from '/shared/profiler.ts';
-import { pointIsLit, seesActor, roofRevealed, canopyRevealed, stepRoofAlpha, openingDistance, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
+import { pointIsLit, seesActor, roofRevealed, canopyRevealed, stepRoofAlpha, openingDistance, createShapeVisibility, CANOPY_REVEAL_RADIUS, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
 import { outline } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from './appearance.js';
@@ -93,15 +93,21 @@ export function fadeRoofs(map, { roofs, roofMembers, coveredBuildingIds }, eye, 
 }
 
 /**
- * Step every tree canopy's fade. A canopy is revealed when the view is unfogged or the eye is
- * under or near its crown, and fades between covered and revealed at the same rate as roofs.
+ * Step the shared canopy layer's fade and eye-centred reveal cutout. Unfogged views reveal every
+ * canopy; fogged views keep the shared `'canopy'` group opaque and open an eye-centred cutout when
+ * the eye is under or near any tree's crown.
  */
-export function fadeCanopies(canopies, eye, fadeMs, view) {
-  for (const canopy of canopies || []) {
-    const revealed = !view.fogged || !!eye && canopyRevealed(canopy, eye);
-    canopy.group.alpha = stepRoofAlpha(canopy.group.alpha, revealed, fadeMs);
-    canopy.group.visible = canopy.group.alpha > 0 && view.nearView(canopy.x, canopy.y);
+export function fadeCanopies(canopies, canopyGroup, canopyReveal, revealBlend, eye, fadeMs, view) {
+  if (!canopyGroup) return 0;
+  canopyGroup.alpha = stepRoofAlpha(canopyGroup.alpha, !view.fogged, fadeMs);
+  canopyGroup.visible = canopyGroup.alpha > 0;
+  const nearTree = view.fogged && !!eye && (canopies || []).some(t => canopyRevealed(t, eye));
+  const nextBlend = 1 - stepRoofAlpha(1 - revealBlend, nearTree, fadeMs);
+  canopyReveal.clear();
+  if (canopyGroup.visible && nextBlend > 0 && eye) {
+    canopyReveal.fillStyle(0xffffff).fillCircle(eye.x, eye.y, CANOPY_REVEAL_RADIUS * nextBlend);
   }
+  return nextBlend;
 }
 
 /**

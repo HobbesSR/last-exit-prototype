@@ -19,7 +19,7 @@ try {
       // The roof ends exactly at a tile boundary: seam indexing also visits an empty cropped tile.
       buildings: [{ id: 'house', x: 100, y: 100, w: 412, h: 200 }], obstacles: [
         { id: 'tree', kind: 'tree', x: 450, y: 400, r: 40 },
-        { id: 'second', kind: 'tree', x: 620, y: 400, r: 40 },
+        { id: 'second', kind: 'tree', x: 574, y: 400, r: 40 },
       ] };
     const player = { id: 'self', name: 'Tester', role: 'contestant', x: 750, y: 400, heading: 0, status: 'active', hp: 100, maxHp: 100 };
     const under = { id: 'under', name: 'Under', role: 'contestant', x: 512, y: 400, heading: 0, status: 'active', hp: 100, maxHp: 100 };
@@ -30,7 +30,7 @@ try {
     window.fixture = { map, player, state };
     window.fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 900, height: 700, audio: { noAudio: true }, render: { preserveDrawingBuffer: true }, scene: makeArenaScene(api) });
   });
-  await page.waitForFunction(() => window.fixture.scene?.tileCache?.groups.size && window.fixture.scene.tileCache.groups.get('canopy:tree')?.textures.size);
+  await page.waitForFunction(() => window.fixture.scene?.tileCache?.groups.size && window.fixture.scene.tileCache.groups.get('canopy')?.textures.size);
   await page.waitForTimeout(300);
   // Checks below use actual cached textures, not the Graphics command list.
   const initial = await page.evaluate(() => {
@@ -38,7 +38,7 @@ try {
     return { groups: [...s.tileCache.groups].map(([id, g]) => ({ id, layer: g.layer, textures: [...g.textures].map(t => t.type) })),
       roof: s.roofs.get('house').visible };
   });
-  const canopy = initial.groups.find(g => g.id === 'canopy:tree');
+  const canopy = initial.groups.find(g => g.id === 'canopy');
   assert.ok(canopy?.textures.length > 0, 'the canopy has cached textures');
   assert.ok(canopy.textures.every(t => t === 'RenderTexture'));
   assert.equal(initial.roof, true, 'outside roof remains visible');
@@ -46,7 +46,7 @@ try {
   await page.evaluate(() => {
     const f = window.fixture, s = f.scene;
     s.scene.pause();
-    f.textures = [...s.tileCache.groups.get('canopy:tree').textures];
+    f.textures = [...s.tileCache.groups.get('canopy').textures];
     f.rasterisations = 0;
     const rasterise = s.tileCache.rasterise.bind(s.tileCache);
     s.tileCache.rasterise = (...args) => { f.rasterisations++; return rasterise(...args); };
@@ -61,23 +61,17 @@ try {
   // blend against its endpoints, including the pixels where both tile gutters land.
   const sample = () => page.evaluate(() => [-4, -1, 0, 1, 4].map(dx => window.fixture.pixel(512 + dx, 400)));
   const covered = await sample();
-  await page.evaluate(() => {
-    window.fixture.scene.tileCache.setGroup('canopy:tree', true, 0);
-    window.fixture.scene.tileCache.setGroup('canopy:second', true, 0);
-  });
+  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 0));
   await page.waitForTimeout(60);
   const uncovered = await sample();
   assert.notDeepEqual(covered, uncovered, 'crown extends past trunk and occludes an actor beneath it');
-  await page.evaluate(() => {
-    window.fixture.scene.tileCache.setGroup('canopy:tree', true, 0.4);
-    window.fixture.scene.tileCache.setGroup('canopy:second', true, 0.4);
-  });
+  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 0.4));
   await page.waitForTimeout(60);
   const faded = await sample();
   assert.notDeepEqual(faded, covered, 'group alpha changes the rendered crown');
   assert.notDeepEqual(faded, uncovered, 'intermediate alpha retains overhead art');
   const retained = await page.evaluate(() => {
-    const f = window.fixture, g = f.scene.tileCache.groups.get('canopy:tree');
+    const f = window.fixture, g = f.scene.tileCache.groups.get('canopy');
     return { same: f.textures.every(t => g.textures.has(t)), alpha: [...g.textures].map(t => t.alpha), rasterisations: f.rasterisations };
   });
   assert.equal(retained.same, true, 'alpha changes reuse textures');
@@ -96,30 +90,36 @@ try {
   });
   assert.equal(roofAlpha, true, 'roof groups also reuse textures for alpha changes');
   // A palette restyle (11.1, #582) re-records the art but keeps a group part way through its fade.
-  await page.evaluate(() => {
+  await page.evaluate(() => window.fixture.scene.setPalette('signature'));
+  // The scene is paused. Advance its budgeted rebuild until both sides of the seam are ready.
+  await page.waitForFunction(() => {
     const s = window.fixture.scene;
-    s.setPalette('signature');
-    for (let i = 0; i < 20; i++) s.tileCache.update(s.cameras.main);
+    s.tileCache.update(s.cameras.main);
+    return s.tileCache.groups.get('canopy').textures.size === 2;
   });
   await page.waitForTimeout(60);
-  assert.equal(await page.evaluate(() => window.fixture.scene.tileCache.groups.get('canopy:tree').alpha), 0.4, 'a restyle keeps the fade');
+  assert.equal(await page.evaluate(() => window.fixture.scene.tileCache.groups.get('canopy').alpha), 0.4, 'a restyle keeps the fade');
   assert.deepEqual(await sample(), faded, 'and draws the same crown at the same alpha');
-  // Canopy fade: each tree stays opaque outside, fades when stepping near/under it, and leaves other trees opaque.
+  // Canopy reveal: solid away from trees, then opens an eye-centred cutout across overlapping crowns when near/under.
   await page.evaluate(() => { const f = window.fixture; f.player.x = 750; f.player.y = 400; });
-  const canopyFrames = (n = 60, id = 'canopy:tree') => page.evaluate(async ([n, id]) => {
+  const canopyFrames = (n = 60) => page.evaluate(async n => {
     const s = window.fixture.scene; s.cutTo();
     for (let i = 0; i < n; i++) { s.update(performance.now(), 16); await new Promise(r => setTimeout(r, 20)); }
-    const g = s.tileCache.groups.get(id);
-    return { alpha: g.alpha, visible: g.visible };
-  }, [n, id]);
-  assert.equal((await canopyFrames()).alpha, 1, 'a canopy away from the viewer stays opaque');
-  await page.evaluate(() => { const f = window.fixture; f.player.x = 450; f.player.y = 400; });
+    const g = s.tileCache.groups.get('canopy');
+    return { alpha: g.alpha, visible: g.visible, blend: s.canopyRevealBlend };
+  }, n);
+  const canopyFar = await canopyFrames();
+  assert.equal(canopyFar.alpha, 1, 'canopy stays opaque away from trees');
+  assert.equal(canopyFar.blend, 0, 'eye-centred reveal stays closed away from trees');
+  await page.evaluate(() => { const f = window.fixture; f.player.x = 460; f.player.y = 400; });
   const canopyCrossing = await canopyFrames(4);
-  assert.ok(canopyCrossing.alpha < 1 && canopyCrossing.alpha > 0, `stepping under a canopy starts a fade (${canopyCrossing.alpha})`);
+  assert.ok(canopyCrossing.blend < 1 && canopyCrossing.blend > 0, `stepping under overlapping crowns opens the reveal (${canopyCrossing.blend})`);
   const canopyNear = await canopyFrames();
-  assert.equal(canopyNear.alpha, 0, 'under the canopy the fade completes to revealed');
-  assert.equal(canopyNear.visible, false, 'a canopy fully faded stops being drawn');
-  assert.equal((await canopyFrames(1, 'canopy:second')).alpha, 1, 'an unrelated tree canopy stays opaque');
+  assert.equal(canopyNear.blend, 1, 'under the canopy the reveal completes');
+  const revealedSample = await sample();
+  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 0));
+  await page.waitForTimeout(60);
+  assert.deepEqual(revealedSample, await sample(), 'eye-centred reveal uncovers the overlapping crowns cleanly');
   // Roof fade and inside zoom: the viewer walks to the door, then in, then out again.
   const frames = (n = 60, id = 'house') => page.evaluate(async ([n, id]) => { const s = window.fixture.scene; s.cutTo(); for (let i = 0; i < n; i++) { s.update(performance.now(), 16); await new Promise(r => setTimeout(r, 20)); } const g = s.roofs.get(id);
     return { alpha: g.alpha, visible: g.visible, zoom: s.cameras.main.zoom, textures: [...g.textures].map(t => t.alpha) }; }, [n, id]);

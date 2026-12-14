@@ -459,6 +459,8 @@ export const INSIDE_ZOOM = 1.15;
 export const CANOPY_RADIUS_SCALE = 1.9;
 /** How near a tree canopy's edge the viewer must be for the canopy to reveal. */
 export const CANOPY_REVEAL_RANGE = 16;
+/** Radius of the eye-centered reveal cutout over the shared canopy layer. */
+export const CANOPY_REVEAL_RADIUS = 96;
 
 type Side = 'n' | 'e' | 's' | 'w';
 type RoofBox = Pick<Building, 'id' | 'x' | 'y' | 'w' | 'h'>;
