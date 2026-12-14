@@ -85,6 +85,23 @@ test('a 1.5-cell rubble gap passes a contestant body and refuses a hunter body',
   assert.equal(travelClear(mask, shapes, a, b, clearance.hunter), false);
 });
 
+test('opt-in rubble piles keep local convex geometry and the portal cord on a cut-out', () => {
+  const input = brief(9, true, { density: 1 });
+  const original = buildRegion(input);
+  assert.deepEqual(buildRegion({ ...input, parameters: { density: 1, rubblePiles: false } }).elements, original.elements);
+  const region = buildRegion({ ...input, parameters: { density: 1, rubblePiles: true } });
+  const shapes = blockers(region), mask = createRegionMask(input);
+  assert.ok(shapes.length > 0);
+  assert.equal(region.manifest.rubblePiles, shapes.length);
+  for (const element of region.elements) {
+    const local = element.template.parts[0].shape;
+    assert.equal(local.kind, 'polygon');
+    assert.ok(local.points.every(p => p.x >= 0 && p.x <= element.template.w && p.y >= 0 && p.y <= element.template.h));
+  }
+  assert.ok(shapes.every(shape => mask.contains(shape)));
+  assert.deepEqual(validatePortalReach({ ...input, blockers: shapes }, { search: 'thorough' }).errors, []);
+});
+
 test('undersized rubble falls back to open, and one portal carries no route obligation', () => {
   const small = brief(1);
   small.cells = small.cells.filter(c => c.x < 2 && c.y < 3);

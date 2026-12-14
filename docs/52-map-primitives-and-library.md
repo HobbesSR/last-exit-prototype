@@ -434,9 +434,13 @@ from `CELL_SCALE` and `MIN_PORTAL_LENGTH`. They were the SDK's values. mapgen's 
 0.55 and 0.90 until C0, and Corey chose the SDK's values with a recaptured
 sweep baseline (17 M5).
 
-The game's `live` profile (12 and 23 world units, 40 world units per cell) is
-the live match's, stays in `shared/map/navigation.ts`, and changes only with
-the live game.
+The [region examples](../map/micro/region-examples.ts) use 40 units per
+cell. The [game chain](../map/engines.ts) uses 48 by default. At that scale
+a two-cell door spans 96 units. The SDK's [live metrics](../map/micro/metrics.ts)
+use the retained 12 and 23 radii and [navigation](../shared/map/navigation.ts)
+pads those to 14 and 25. Check actual passage against the smaller movement
+discs in [14](14-match-rules.md#character-profile-439). A 1.5-cell gap
+admits both moving bodies at the game scale ([42.98](42.98-region-geometry.md)).
 
 ## Coordinates
 
