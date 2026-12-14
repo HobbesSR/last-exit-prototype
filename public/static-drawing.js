@@ -268,7 +268,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   }
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
   const crownPad = map.obstacles.reduce((pad, o) => o.kind === 'tree' && o.r ? Math.max(pad, o.r * 1.9 + 8) : pad, 8);
-  cache.group('canopy', 'canopy', { x: -crownPad, y: -crownPad, w: map.width + crownPad * 2, h: map.height + crownPad * 2 }, priorGroups.get('canopy'));
+  cache.group('canopy', 'canopy', { x: -crownPad, y: -crownPad, w: map.width + crownPad * 2, h: map.height + crownPad * 2 },
+    priorGroups.get('canopy') ?? { visible: true, alpha: 0.38 });
   for (const o of map.obstacles) if (o.kind === 'tree' && o.r) {
     // The simulation still sees the original trunk circle. The wider crown is presentation only.
     const radius = o.r * 1.9;

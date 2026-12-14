@@ -17,8 +17,11 @@ try {
     const map = { seed: 1, width: 5000, height: 3000, hazards: [], gaps: [], stations: [], sensors: [], gates: [],
       playableArea: { cellSize: 40, rows: Array.from({ length: 75 }, (_, y) => ({ y, runs: [[0, 125]] })) },
       // The roof ends exactly at a tile boundary: seam indexing also visits an empty cropped tile.
-      buildings: [{ id: 'house', x: 100, y: 100, w: 412, h: 200 }], obstacles: [{ id: 'tree', kind: 'tree', x: 450, y: 400, r: 32 }] };
-    const player = { id: 'self', name: 'Tester', role: 'contestant', x: 500, y: 400, heading: 0, status: 'active', hp: 100, maxHp: 100 };
+      buildings: [{ id: 'house', x: 100, y: 100, w: 412, h: 200 }], obstacles: [
+        { id: 'tree', kind: 'tree', x: 450, y: 400, r: 40 },
+        { id: 'second', kind: 'tree', x: 574, y: 400, r: 40 },
+      ] };
+    const player = { id: 'self', name: 'Tester', role: 'contestant', x: 512, y: 400, heading: 0, status: 'active', hp: 100, maxHp: 100 };
     const state = { tick: 1, players: [player], gates: [], items: [], traps: [], projectiles: [], effects: [] };
     const { initCoreSight } = await import('/shared/sight-core.ts');
     const api = { sight: await initCoreSight(), map: () => window.fixture.map, state: () => state, self: () => player, playerId: () => player.id, directed: () => false,
@@ -53,14 +56,17 @@ try {
       return [...rgba];
     };
   });
-  const covered = await page.evaluate(() => window.fixture.pixel());
+  // The contestant stands in two crowns at the x=512 tile seam. Compare the actual
+  // blend against its endpoints, including the pixels where both tile gutters land.
+  const sample = () => page.evaluate(() => [-4, -1, 0, 1, 4].map(dx => window.fixture.pixel(512 + dx, 400)));
+  const covered = await sample();
   await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 0));
   await page.waitForTimeout(60);
-  const uncovered = await page.evaluate(() => window.fixture.pixel());
+  const uncovered = await sample();
   assert.notDeepEqual(covered, uncovered, 'crown extends past trunk and occludes an actor beneath it');
   await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 0.4));
   await page.waitForTimeout(60);
-  const faded = await page.evaluate(() => window.fixture.pixel());
+  const faded = await sample();
   assert.notDeepEqual(faded, covered, 'group alpha changes the rendered crown');
   assert.notDeepEqual(faded, uncovered, 'intermediate alpha retains overhead art');
   const retained = await page.evaluate(() => {
@@ -70,6 +76,16 @@ try {
   assert.equal(retained.same, true, 'alpha changes reuse textures');
   assert.ok(retained.alpha.every(a => a === 0.4));
   assert.equal(retained.rasterisations, 0, 'fading does not rasterise');
+  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 1));
+  await page.waitForTimeout(60);
+  const opaque = await sample();
+  for (const [i, pixel] of covered.entries()) {
+    for (let channel = 0; channel < 3; channel++) {
+      const expected = 0.62 * uncovered[i][channel] + 0.38 * opaque[i][channel];
+      assert.ok(Math.abs(pixel[channel] - expected) <= 2, 'one canopy fade across the tile seam');
+    }
+  }
+  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 0.4));
   const roofAlpha = await page.evaluate(() => {
     const s = window.fixture.scene, group = s.roofs.get('house'), textures = [...group.textures];
     s.tileCache.setGroup('roof:house', true, 0.5);
@@ -77,10 +93,16 @@ try {
   });
   assert.equal(roofAlpha, true, 'roof groups also reuse textures for alpha changes');
   // A palette restyle (11.1, #582) re-records the art but keeps a group part way through its fade.
-  await page.evaluate(() => { const s = window.fixture.scene; s.setPalette('signature'); s.update(performance.now(), 16); });
+  await page.evaluate(() => window.fixture.scene.setPalette('signature'));
+  // The scene is paused. Advance its budgeted rebuild until both sides of the seam are ready.
+  await page.waitForFunction(() => {
+    const s = window.fixture.scene;
+    s.update(performance.now(), 16);
+    return s.tileCache.groups.get('canopy').textures.size === 2;
+  });
   await page.waitForTimeout(60);
   assert.equal(await page.evaluate(() => window.fixture.scene.tileCache.groups.get('canopy').alpha), 0.4, 'a restyle keeps the fade');
-  assert.deepEqual(await page.evaluate(() => window.fixture.pixel()), faded, 'and draws the same crown at the same alpha');
+  assert.deepEqual(await sample(), faded, 'and draws the same crown at the same alpha');
   // Roof fade and inside zoom: the viewer walks to the door, then in, then out again.
   const frames = (n = 60, id = 'house') => page.evaluate(async ([n, id]) => { const s = window.fixture.scene; s.cutTo(); for (let i = 0; i < n; i++) { s.update(performance.now(), 16); await new Promise(r => setTimeout(r, 20)); } const g = s.roofs.get(id);
     return { alpha: g.alpha, visible: g.visible, zoom: s.cameras.main.zoom, textures: [...g.textures].map(t => t.alpha) }; }, [n, id]);
@@ -274,7 +296,7 @@ try {
   });
   assert.ok(compoundOverheadCount > 0, 'compound roof overhead textures are built and visible');
   await page.screenshot({ path: 'test-results/overhead-compound.png' });
-  // Restore original map with canopy around (500, 400) for texture lifecycle cleanup checks
+  // Restore a single canopy near the contestant for texture lifecycle cleanup checks
   await page.evaluate(() => {
     const f = window.fixture;
     f.map = {

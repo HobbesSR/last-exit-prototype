@@ -1,7 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-46 -46 96 96" width="96" height="96">
-  <!-- Tree canopy on the overhead plane (#1702): 1.9x trunk radius footprint with layered foliage. -->
+  <!-- Opaque foliage. The shared overhead tiles fade the combined crowns once. -->
   <rect id="footprint" x="-40" y="-40" width="80" height="80" fill="none"/>
-  <circle id="shade" data-role="canopy.shade" cx="3" cy="5" r="40" fill="#244b39" fill-opacity="0.5"/>
-  <circle id="mid" data-role="canopy.mid" cx="-3" cy="-3" r="34.4" fill="#3f7747" fill-opacity="0.42"/>
-  <ellipse id="light" data-role="canopy.light" cx="-14" cy="-16" rx="18" ry="13" fill="#78a962" fill-opacity="0.25"/>
+  <path id="shade" data-role="canopy.shade" fill="#244b39"
+    d="M-40 2 Q-40-14-27-21 L-28-25 Q-18-39-5-36 L0-40 Q17-40 24-27
+       L29-26 Q40-16 37-5 L40-1 Q40 11 29 19 L29 25 Q20 37 8 35
+       L3 40 Q-13 40-19 30 L-24 31 Q-38 23-35 10 Z"/>
+  <path id="mid" data-role="canopy.mid" fill="#3f7747"
+    d="M-33-2 Q-34-14-22-19 L-21-26 Q-12-33-2-29 L5-34 Q20-32 21-20
+       L28-17 Q36-7 27 2 L31 8 Q26 22 11 21 L6 29 Q-7 33-15 22
+       L-23 24 Q-32 17-27 8 Z"/>
+  <path id="light" data-role="canopy.light" fill="#78a962"
+    d="M-23-7 Q-13-12-12-20 L-3-17 Q7-27 17-14 L12-9 Q22 1 10 9
+       L4 6 Q-5 17-19 9 L-16 2 Z M-24-12 L-26-18 L-19-16 Z
+       M-24 15 L-16 14 L-19 19 Z M20 4 L24-3 L26 3 Z M1-27 L8-24 L1-20 Z"/>
 </svg>

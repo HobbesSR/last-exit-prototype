@@ -147,6 +147,17 @@ export class TileCache {
       }
       else this.world.addAt(tile.texture, 0);
     }
+    if (overhead) {
+      // The rounded allocation can survive a resolution change even when the clipped
+      // bounds move. Keep the gutter for filtering, but blend each visible pixel once.
+      tile.texture.setPosition((pixelLeft - 1) * texel, (pixelTop - 1) * texel);
+      // An exposed roof rim extends past its group bounds. Only trim shared tile edges.
+      const x = box.x < tileLeft ? 1 : 0;
+      const y = box.y < tileTop ? 1 : 0;
+      const right = box.x + box.w > tileLeft + span ? rawWidth - 1 : width;
+      const bottom = box.y + box.h > tileTop + span ? rawHeight - 1 : height;
+      tile.texture.setCrop(x, y, right - x, bottom - y);
+    }
     const g = this.scratch.clear().setScale(resolution), ox = 1 - pixelLeft, oy = 1 - pixelTop;
     const replay = (list, chosen) => { for (const id of chosen) { const calls = list[id]; for (let i = 0; i < calls.length; i += 2) g[calls[i]](...calls[i + 1]); } };
     const sorted = [...ids].sort((a, b) => a - b);
