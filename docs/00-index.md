@@ -97,6 +97,7 @@ holds, in its parent; the numbers in brackets are those children.
 | [54-region-types.md](54-region-types.md) | The region type catalogue: shared rules, portal counts, the table; entries (54.1–54.4) |
 | [55-zone-plans.md](55-zone-plans.md) | Zone plans, starting with the diamond: grid, mask, tiers, sizes, anchors, authorship |
 | [56-buildings.md](56-buildings.md) | The building library: designs, realization in cells, walls from runs, build order (56.1 roofs, 56.2 ground decals, 56.3 library layers) |
+| [57-ground-and-terrain-themes.md](57-ground-and-terrain-themes.md) | Proposed globally owned Ground System and terrain themes: smooth bleeding curves, builder ground prescriptions, and thematic generic prop slots |
 
 ## References
 
