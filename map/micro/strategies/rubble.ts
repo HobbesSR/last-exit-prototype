@@ -1,4 +1,7 @@
-import { rect } from '../../../shared/shape.ts';
+import { CELL_SCALE } from '../../kernel/scale.ts';
+import { latticeSlots } from './lattice.ts';
+import type { SitingCanvas } from '../canvas.ts';
+import { polygon, rect, transform } from '../../../shared/shape.ts';
 import { RUBBLE_DEBRIS } from '../placeables/rubble-debris.ts';
 import { expectPlaced } from '../placeables/placeable.ts';
 import { unfilledRegion, fraction, portalApproaches } from './scatter.ts';
@@ -53,6 +56,8 @@ const DEFAULT_SQUEEZE_SHARE = 0.8;
  * cord refuses it.
  */
 export function buildRubble(brief: RegionBrief): BuiltRegion {
+  const piles = brief.parameters?.rubblePiles ?? false;
+  if (typeof piles !== 'boolean') throw new TypeError('rubblePiles must be true or false.');
   const density = fraction(brief, 'Rubble', 'density', DEFAULT_DENSITY);
   const squeezeShare = fraction(brief, 'Rubble', 'squeezeShare', DEFAULT_SQUEEZE_SHARE);
   const mask = createFillMask(brief);
@@ -69,26 +74,7 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
   const canvas = parcels.coordinator;
   // Debris is sited on a draft and the cord proved once for as much as stands together (#787).
   const staged = canvas.stage();
-  const sited: { shape: Shape; squeeze: boolean }[] = [];
-  // A half-cell square at every other cell leaves exactly 1.5 cells between
-  // neighbors. The narrow variant leaves 1.9 cells, above hunter clearance.
-  for (const cell of mask.cells) {
-    if ((cell.x & 1) || (cell.y & 1) || draw(brief.seed, cell.x, cell.y, 1) >= density) continue;
-    const squeeze = draw(brief.seed, cell.x, cell.y, 2) < squeezeShare;
-    const debrisApp = selectRubbleDebrisAppearance(rng(brief.seed, `${brief.id}:rubble:${cell.x}:${cell.y}`).next());
-    const built = expectPlaced(RUBBLE_DEBRIS.build({ squeeze, appearance: debrisApp }, brief.cellSize));
-    const local = (built.elements[0]!.template.parts[0] as { shape: Shape }).shape;
-    if (local.kind !== 'rect') throw new Error('Rubble debris must be a rectangle.');
-    // Preserve the centre-first arithmetic of the legacy absolute-shape record.
-    const shape = rect((cell.x + .5) * brief.cellSize - local.w / 2,
-      (cell.y + .5) * brief.cellSize - local.h / 2, local.w, local.h);
-    if (!staged.canvas.fits(shape)) continue;
-    const label = `rubble-${cell.x}-${cell.y}`;
-    // A legacy world-absolute record: its template box is not its intent, so the debris is.
-    if (!staged.canvas.commit({ elements: [{ label, x: 0, y: 0, template: { w: mask.bounds.w, h: mask.bounds.h,
-      parts: [{ part: 'obstacle', shape, kind: 'ruin-wall', appearance: debrisApp }] } }], areas: [shape], extents: [shape] })) continue;
-    sited.push({ shape, squeeze });
-  }
+  const sited = piles ? sitePiles(brief, staged.canvas, density) : siteDebris(brief, staged.canvas, density, squeezeShare);
   // A piece the cord refuses would leave a portal without a cord: it is passed over, and
   // per-cell draws keep the rest unchanged.
   const kept = staged.flush();
@@ -101,5 +87,65 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
     ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['weapon', 'consumable'], spots: ['alcove'], minEnclosure: 2, count: areaLootCount(brief.cells.length, 160, 1, 3) },
       { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove'], minEnclosure: 2 }])
     : [];
-  return builtRegion(brief, elements, loot, [], { squeezeDebris, hintWalls: walls.shapes.length });
+  const counts: Record<string, number> = piles ? { rubblePiles: debris.length } : { squeezeDebris };
+  return builtRegion(brief, elements, loot, [], { ...counts, hintWalls: walls.shapes.length });
+}
+
+function siteDebris(brief: RegionBrief, canvas: SitingCanvas, density: number, squeezeShare: number) {
+  const sited: { shape: Shape; squeeze: boolean }[] = [];
+  // A half-cell square at every other cell leaves exactly 1.5 cells between
+  // neighbors. The narrow variant leaves 1.9 cells, above hunter clearance.
+  for (const cell of canvas.fill.cells) {
+    if ((cell.x & 1) || (cell.y & 1) || draw(brief.seed, cell.x, cell.y, 1) >= density) continue;
+    const squeeze = draw(brief.seed, cell.x, cell.y, 2) < squeezeShare;
+    const debrisApp = selectRubbleDebrisAppearance(rng(brief.seed, `${brief.id}:rubble:${cell.x}:${cell.y}`).next());
+    const built = expectPlaced(RUBBLE_DEBRIS.build({ squeeze, appearance: debrisApp }, brief.cellSize));
+    const local = (built.elements[0]!.template.parts[0] as { shape: Shape }).shape;
+    if (local.kind !== 'rect') throw new Error('Rubble debris must be a rectangle.');
+    // Preserve the centre-first arithmetic of the legacy absolute-shape record.
+    const shape = rect((cell.x + .5) * brief.cellSize - local.w / 2,
+      (cell.y + .5) * brief.cellSize - local.h / 2, local.w, local.h);
+    if (!canvas.fits(shape)) continue;
+    const label = `rubble-${cell.x}-${cell.y}`;
+    // A legacy world-absolute record: its template box is not its intent, so the debris is.
+    if (!canvas.commit({ elements: [{ label, x: 0, y: 0, template: { w: canvas.fill.bounds.w, h: canvas.fill.bounds.h,
+      parts: [{ part: 'obstacle', shape, kind: 'ruin-wall', appearance: debrisApp }] } }], areas: [shape], extents: [shape] })) continue;
+    sited.push({ shape, squeeze });
+  }
+  return sited;
+}
+
+// Trial the same mass range as cover's crates and two-cell containers. A cluster
+// can be tight internally, but its neighbours leave a full doorway between them.
+function sitePiles(brief: RegionBrief, canvas: SitingCanvas, density: number) {
+  const size = brief.cellSize, band = 3;
+  const slots = latticeSlots(brief, canvas.fill, band + CELL_SCALE.doorway, { x: 801, y: 802 });
+  const sited: { shape: Shape; squeeze: boolean }[] = [];
+  for (const slot of slots) {
+    const random = rng(brief.seed, `${brief.id}:piles:${slot.x}:${slot.y}`);
+    if (random.next() >= density) continue;
+    const count = random.int(1, 3);
+    for (let i = 0; i < count; i++) {
+      const long = random.int(7, 15) / 8, short = random.int(5, 7) / 8;
+      const [w, h] = random.next() < 0.5 ? [long, short] : [short, long];
+      const x = (slot.x + random.int(0, (band - w) * 8) / 8) * size;
+      const y = (slot.y + random.int(0, (band - h) * 8) / 8) * size;
+      // Clip two opposite corners deeply and the others lightly. The cuts
+      // sum to less than an edge, keeping a single convex sight and collision hull.
+      const deep = () => random.int(3, 5) / 8;
+      const shallow = () => random.int(1, 2) / 8;
+      const [a, b] = random.next() < 0.5 ? [deep, shallow] : [shallow, deep];
+      const point = (u: number, v: number) => ({ x: u * w * size, y: v * h * size });
+      const local = polygon(0, 0, [point(a(), 0), point(1 - b(), 0), point(1, b()), point(1, 1 - a()),
+        point(1 - a(), 1), point(b(), 1), point(0, 1 - b()), point(0, a())]);
+      const appearance = selectRubbleDebrisAppearance(random.next());
+      const label = `rubble-pile-${slot.x}-${slot.y}-${i}`;
+      const shape = transform(local, x, y);
+      if (!canvas.spaced(shape) || !canvas.commit({ elements: [{ label, x, y, template: {
+        w: w * size, h: h * size, parts: [{ part: 'obstacle', shape: local, kind: 'ruin-wall', appearance }],
+      } }] })) continue;
+      sited.push({ shape, squeeze: false });
+    }
+  }
+  return sited;
 }
