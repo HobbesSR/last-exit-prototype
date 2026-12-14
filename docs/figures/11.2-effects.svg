@@ -1,0 +1,437 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="3816" viewBox="0 0 900 3816">
+  <title>Last Exit · 06 Effects · The furnace lane</title>
+  <desc>Dormant fittings in a depot, then proposed flame warning, firing and release over a depot floor. A false light cue and repair, geometry check, grayscale and crowded views, an eight-second timing loop and three samples of an explosion.</desc>
+  <defs>
+    <filter id="mono" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
+    <radialGradient id="work-light">
+      <stop stop-color="#ffcf77" stop-opacity=".49"/>
+      <stop offset="1" stop-color="#ffad57" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cold-light">
+      <stop stop-color="#4be2f4" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#50c7f1" stop-opacity="0"/>
+    </radialGradient>
+    <g id="runner-cloth">
+      <g fill="#d7b286" stroke="#101a24">
+        <circle cx="11" cy="-12" r="5.2"/>
+        <circle cx="12" cy="11" r="5.2"/>
+        <circle r="14.5" fill="#475c60"/>
+      </g>
+    </g>
+    <circle id="runner-id" fill="currentColor" r="12.9"/>
+    <g id="runner-face">
+      <path fill="#172631" opacity=".3" d="M-8-10A12.9 12.9 0 0 0 4 12Q-12 7-8-10Z"/>
+      <path fill="#fff" opacity=".55" d="M-5-9Q1-13 6-8L4-6Q0-9-5-7Z"/>
+      <path fill="#132634" d="M6-10Q16 0 6 10Q10 0 6-10Z"/>
+      <path fill="#fff4d3" d="M9-5Q14 0 9 5Z"/>
+    </g>
+    <g id="runner">
+      <use xlink:href="#runner-cloth"/>
+      <use xlink:href="#runner-id"/>
+      <use xlink:href="#runner-face"/>
+    </g>
+    <g id="drain" stroke="#243440">
+      <rect width="55" height="14" rx="2" fill="#55646a"/>
+      <path d="M6 4v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6" stroke-width="3"/>
+    </g>
+    <g id="bumper">
+      <rect x="-4" y="-1" width="38" height="134" rx="5" fill="#142435" opacity=".45"/>
+      <rect width="30" height="128" rx="3" fill="#84949c" stroke="#142435"/>
+      <path d="M3 4H26V124H3Z" fill="#53626c"/>
+      <path d="M4 6H25V19H4ZM4 109H25V122H4Z" fill="#db9950"/>
+      <path d="M15 6L6 19H14L23 6ZM15 109L6 122H14L23 109Z" fill="#414951"/>
+      <path d="M4 31H24M4 97H24" stroke="#303f48"/>
+    </g>
+    <g id="soot" fill="#212f3b">
+      <path opacity=".44" d="M-50-13L-28-15-35-26-11-20Q4-34 22-19L45-20 34-10 57-6 32 2 46 16 11 15Q-5 29-18 16L-40 19-29 5-58 4-33-3Z"/>
+      <path opacity=".6" d="M-34-9L-14-9Q-3-20 15-11L31-13 21-4 34 4 13 3Q5 17-12 10L-24 13-19 3-40 1-23-3Z"/>
+      <path d="M-54-19l12-1-6 4ZM-19 25l10-3-5 5ZM40 6l15 4-10 1Z"/>
+    </g>
+    <!-- The origin is the emitter. The open lane runs along positive x. -->
+    <g id="bay">
+      <rect x="-66" y="-176" width="416" height="352" fill="#475968"/>
+      <path d="M-66-176H233V176H-66Z" fill="#60717b"/>
+      <path d="M-66-48H98V48H-66ZM98 48H233V176H98Z" fill="#596b76"/>
+      <path d="M-66-48H233M-66 48H233M98-176V176M233-176V176" fill="none" stroke="#394956" stroke-width="1.5"/>
+      <path d="M-66-46H233M-66 50H233M100-176V176" fill="none" stroke="#839099" stroke-width="1"/>
+      <path d="M98 85l13 8-3 12 16 3 12 18m-28-21-8 9M25-48l-8-9 4-10-11-7" fill="none" stroke="#384854" stroke-width="1.5"/>
+      <path d="M247-175V-112M247-80V-16M247 16V80M247 112V175" stroke="#ced0b9" opacity=".62" stroke-width="5"/>
+      <path d="M264 104V66H254L270 46 286 66H276V104Z" fill="#a5b3b5" opacity=".55"/>
+      <text x="259" y="-74" font-size="26" font-weight="bold" fill="#9caeb2">06</text>
+      <path d="M-66-176H-28V176H-66Z" fill="#273746"/>
+      <use xlink:href="#bumper" x="-56" y="-145"/>
+      <use xlink:href="#bumper" x="-56" y="17"/>
+      <use xlink:href="#drain" x="19" y="107"/>
+      <use xlink:href="#drain" x="19" y="-121"/>
+      <use xlink:href="#soot" transform="translate(135 -74) rotate(-14)"/>
+      <ellipse cx="285" cy="125" rx="154" ry="148" fill="url(#cold-light)"/>
+    </g>
+    <g id="spill">
+      <ellipse cx="82" cy="-106" rx="141" ry="97" fill="url(#work-light)"/>
+    </g>
+    <g id="false-spill">
+      <path d="M-27-141L158-142Q182-94 158-36L-27-132Z" fill="#ffd36c" fill-opacity=".28" stroke="#152532"/>
+      <path d="M-23-138L156-139Q176-94 156-40L-23-134Z" fill="none" stroke="#ffd36c"/>
+    </g>
+    <!-- A pair of opposing cuts ties the flush floor fittings to their lit state. -->
+    <path id="mouth" d="M-8-13H8L0-6ZM-8 13H8L0 6Z" fill="currentColor"/>
+    <g id="socket">
+      <path d="M-10-16H10L16-10V10L10 16H-10L-16 10V-10Z" fill="#65737a" stroke="#303f49"/>
+      <rect x="-11" y="-9" width="22" height="18" rx="3" fill="#364550"/>
+      <path d="M-9-4H9V4H-9Z" fill="#53626b"/>
+      <use xlink:href="#mouth"/>
+    </g>
+    <g id="idle" color="#b2b4a8"><use xlink:href="#socket"/></g>
+    <g id="emitter" color="#ffe38b">
+      <use xlink:href="#socket"/>
+      <path d="M-11-3H11V3H-11Z" fill="#f78537"/>
+    </g>
+    <g id="cover">
+      <rect x="-16" y="-16" width="32" height="32" rx="3" fill="#65737a" stroke="#303f49"/>
+      <path d="M-10-8H10M-10-3H10M-10 2H10M-10 7H10" stroke="#374853" stroke-width="3"/>
+    </g>
+    <g id="grille">
+      <rect x="-50" y="-16" width="100" height="32" rx="3" fill="#65737a" stroke="#303f49"/>
+      <rect x="-44" y="-10" width="88" height="20" rx="2" fill="#364550"/>
+      <path d="M-38 0H38" stroke="#68767b" stroke-width="16" stroke-dasharray="4 5"/>
+    </g>
+    <g id="slot">
+      <use xlink:href="#grille"/>
+      <rect x="-11" y="-10" width="22" height="20" fill="#364550"/>
+      <use xlink:href="#mouth"/>
+    </g>
+    <g id="slot-live">
+      <use xlink:href="#slot" color="#fff5bd"/>
+      <path d="M-44 0H-12M12 0H44" stroke="#ff8a49" stroke-width="16" stroke-dasharray="5 4"/>
+      <path d="M-44-12H-13M13-12H44M-44 12H-13M13 12H44" stroke="#ffe281" stroke-width="3"/>
+    </g>
+    <g id="study-floor">
+      <rect width="762" height="260" fill="#495966"/>
+      <path d="M0 0H248V260H0ZM541 0H762V260H541Z" fill="#687680"/>
+      <path d="M0 0H121V124H0ZM541 124H658V260H541Z" fill="#61717a"/>
+      <path d="M0 124H248M121 0V260M541 124H762M658 0V260M248 0V260M541 0V260" stroke="#394956" stroke-width="2"/>
+      <path d="M0 126H248M123 0V260M541 126H762M660 0V260" stroke="#89949a" stroke-width="1"/>
+      <path d="M260 0V260M529 0V260" stroke="#adae9f" stroke-width="4"/>
+      <path d="M395 0V260" stroke="#b0b5ac" stroke-width="5" stroke-dasharray="38 30" opacity=".6"/>
+      <path d="M370 129L395 100 420 129H402V155H388V129Z" fill="#b4beb8" opacity=".68"/>
+      <path d="M121 124L136 139 132 148 153 154 174 181M132 148L115 167M657 124L636 104 640 93 617 75" fill="none" stroke="#374955" stroke-width="2"/>
+      <use xlink:href="#soot" transform="translate(346 211) rotate(-26)"/>
+      <use xlink:href="#soot" transform="translate(702 53) rotate(31) scale(.7)"/>
+      <use xlink:href="#bumper" x="12" y="17"/>
+      <use xlink:href="#bumper" x="719" y="107"/>
+      <use xlink:href="#bumper" transform="translate(78 242) rotate(-90)"/>
+      <use xlink:href="#bumper" transform="translate(513 33) rotate(-90)"/>
+      <use xlink:href="#cover" x="181" y="62"/>
+      <use xlink:href="#cover" x="590" y="188"/>
+      <use xlink:href="#cover" x="454" y="210"/>
+      <use xlink:href="#grille" x="181" y="189"/>
+      <use xlink:href="#grille" x="342" y="52"/>
+      <use xlink:href="#idle" x="310" y="145"/>
+      <use xlink:href="#slot" x="607" y="78" color="#b2b4a8"/>
+      <text x="63" y="106" font-size="26" font-weight="bold" fill="#a2acae">06</text>
+      <ellipse cx="181" cy="74" rx="144" ry="130" fill="url(#cold-light)"/>
+      <ellipse cx="564" cy="164" rx="174" ry="133" fill="url(#work-light)" opacity=".62"/>
+      <use xlink:href="#runner" transform="translate(435 152) rotate(-111)" color="#4ce5ab"/>
+    </g>
+    <g id="yard-sample">
+      <rect width="246" height="120" fill="#495966"/>
+      <path d="M0 0H97V120H0Z" fill="#687680"/>
+      <path d="M97 0V120" stroke="#394956" stroke-width="2"/>
+      <path d="M108 0V120" stroke="#adae9f" stroke-width="4"/>
+      <use xlink:href="#cover" x="46" y="59"/>
+    </g>
+    <clipPath id="yard-window"><rect x="24" y="58" width="852" height="290" rx="4"/></clipPath>
+    <clipPath id="gray-window"><rect x="24" y="655" width="852" height="146" rx="4"/></clipPath>
+    <path id="sector" d="M0 0L192-144A240 240 0 0 1 192 144Z"/>
+    <g id="warning-core" color="#ffd36c">
+      <use xlink:href="#sector" fill="currentColor" fill-opacity=".18" stroke="#152230"/>
+      <path d="M7 0L191-138A236 236 0 0 1 191 138Z" fill="none" stroke="currentColor" stroke-width="2.6"/>
+    </g>
+    <path id="tooth" fill="#ffe9a9" d="M231-9V9L217 0Z"/>
+    <g id="warning">
+      <use xlink:href="#warning-core"/>
+      <use xlink:href="#tooth" transform="rotate(-30)"/>
+      <use xlink:href="#tooth" transform="rotate(-15)"/>
+      <use xlink:href="#tooth" transform="rotate(0)"/>
+      <use xlink:href="#tooth" transform="rotate(15)"/>
+      <use xlink:href="#tooth" transform="rotate(30)"/>
+    </g>
+    <g id="hot-core">
+      <use xlink:href="#sector" fill="#ff873e" fill-opacity=".65" stroke="#152230"/>
+      <path fill="#ff7038" d="M7 0L191-138A236 236 0 0 1 191 138ZM22 0L189 123A226 226 0 0 0 189-123Z" fill-rule="evenodd"/>
+      <path fill="#ffbe48" d="M9 0Q37-20 65-19L115-61Q109-48 91-31Q116-43 135-39L177-52Q153-26 115-18Q150-21 197 2Q153-5 120 10Q149 11 176 38L133 29Q111 27 95 21Q119 42 126 66L83 36Q69 22 56 22Z"/>
+      <path fill="#fff1b7" d="M10 0L87-25 68-9Q104-14 139 0L86 6 94 17Q70 7 54 13Z"/>
+    </g>
+    <g id="firing">
+      <use xlink:href="#hot-core"/>
+      <path fill="#ffdc72" d="M136-74Q144-86 172-91Q158-73 136-74ZM180-23Q199-37 214-32L200-23ZM167 65L195 69Q185 53 167 65ZM98 54Q114 54 130 80Q113 74 98 54Z"/>
+      <path fill="#fff4cc" d="M153-9l18 4-22 2ZM114 18l21 3-12 3ZM139-53l13-8-4 7Z"/>
+    </g>
+    <path id="embers" fill="#ffbc63" d="M39-4Q53-11 72-6L53-2ZM89 7L104 13 88 14ZM135-21L149-24 141-18ZM158 23L174 25 166 28Z"/>
+    <g id="release" opacity=".5"><use xlink:href="#embers"/></g>
+    <g id="heat"><circle cx="120" r="130" fill="url(#work-light)"/></g>
+    <g id="floor">
+      <use xlink:href="#bay"/>
+      <use xlink:href="#spill"/>
+      <use xlink:href="#emitter"/>
+    </g>
+    <g id="crossing">
+      <use xlink:href="#runner" transform="translate(224 -36) rotate(-60)" color="#4ce5ab"/>
+    </g>
+    <g id="ready">
+      <use xlink:href="#floor"/>
+      <use xlink:href="#warning"/>
+      <use xlink:href="#crossing"/>
+    </g>
+    <g id="live">
+      <use xlink:href="#bay"/>
+      <use xlink:href="#spill"/>
+      <use xlink:href="#heat"/>
+      <use xlink:href="#emitter"/>
+      <use xlink:href="#firing"/>
+      <use xlink:href="#crossing"/>
+    </g>
+    <g id="cool">
+      <use xlink:href="#bay"/>
+      <use xlink:href="#spill"/>
+      <use xlink:href="#idle"/>
+      <use xlink:href="#release"/>
+      <use xlink:href="#crossing"/>
+    </g>
+    <g id="false">
+      <use xlink:href="#bay"/>
+      <use xlink:href="#false-spill"/>
+      <use xlink:href="#emitter"/>
+      <use xlink:href="#warning"/>
+      <use xlink:href="#crossing"/>
+    </g>
+    <g id="chord">
+      <use xlink:href="#floor"/>
+      <path d="M0 0L192.503-143.327V143.327Z" fill="#ffd36c" opacity=".18"/>
+      <use xlink:href="#sector" stroke="#fff5ce" stroke-dasharray="5 5" fill="none" stroke-width="1.5"/>
+      <path d="M192.5-9V9M192.5 0H240M240-9V9" stroke="#fff5ce" stroke-width="2"/>
+      <text x="216" y="-15" text-anchor="middle" font-size="13" font-weight="bold">47.5</text>
+    </g>
+    <!-- The clock starts at phase 80. The sector cuts out at 4 s. -->
+    <g id="clock">
+      <use xlink:href="#bay"/>
+      <use xlink:href="#spill"/>
+      <use xlink:href="#heat" opacity="0">
+        <animate attributeName="opacity" calcMode="discrete" values="0;1;0;0" keyTimes="0;.25;.5;1" dur="8s" repeatCount="indefinite"/>
+      </use>
+      <use xlink:href="#idle"/>
+      <use xlink:href="#emitter">
+        <animate attributeName="opacity" calcMode="discrete" values="1;0;1" keyTimes="0;.5;1" dur="8s" repeatCount="indefinite"/>
+      </use>
+      <use xlink:href="#warning">
+        <animate attributeName="opacity" calcMode="discrete" values="1;0;0" keyTimes="0;.25;1" dur="8s" repeatCount="indefinite"/>
+      </use>
+      <g opacity="0">
+        <animate attributeName="opacity" calcMode="discrete" values="0;1;0;0" keyTimes="0;.25;.5;1" dur="8s" repeatCount="indefinite"/>
+        <use xlink:href="#firing"/>
+      </g>
+      <g opacity="0">
+        <animate attributeName="opacity" calcMode="discrete" values="0;1;0" keyTimes="0;.5;1" dur="8s" repeatCount="indefinite"/>
+        <use xlink:href="#embers">
+          <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.5;.525;1" dur="8s" repeatCount="indefinite"/>
+        </use>
+      </g>
+      <use xlink:href="#crossing"/>
+    </g>
+    <g id="small-marker">
+      <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4" opacity=".8"/>
+      <use xlink:href="#runner" transform="rotate(-60) scale(.8)" stroke-width="2.5" color="#4ce5ab"/>
+      <rect x="-16" y="19" width="32" height="4" fill="#142432"/>
+      <rect x="-15" y="20" width="28" height="2" fill="#c5f16f"/>
+      <text y="-26" text-anchor="middle" font-size="10" font-weight="bold" stroke="#184437" stroke-width="3" paint-order="stroke">Mica</text>
+    </g>
+    <g id="low-bay">
+      <rect x="-60" y="-164" width="380" height="328" fill="#526472"/>
+      <path d="M233-164H320V164H233Z" fill="#394d5d"/>
+      <path d="M-58-144H-28V-17H-58ZM-58 17H-28V144H-58Z" stroke="#142435" fill="#859196"/>
+      <circle r="16" fill="#ed9955" stroke="#132231"/>
+    </g>
+    <g id="small-warning">
+      <use xlink:href="#sector" fill="#ffd36c" fill-opacity=".18" stroke="#152230"/>
+      <path d="M12 0L190-134A233 233 0 0 1 190 134Z" fill="none" stroke="#ffd36c" stroke-width="5"/>
+    </g>
+    <g id="four-bays">
+      <use xlink:href="#low-bay"/>
+      <use xlink:href="#low-bay" x="380"/>
+      <use xlink:href="#low-bay" x="760"/>
+      <use xlink:href="#low-bay" x="1140"/>
+      <use xlink:href="#small-warning"/>
+      <use xlink:href="#hot-core" x="380"/>
+      <use xlink:href="#small-warning" x="760"/>
+      <use xlink:href="#hot-core" x="1140"/>
+    </g>
+    <clipPath id="half"><rect x="-60" y="-163" width="265" height="326"/></clipPath>
+    <g id="west">
+      <g clip-path="url(#half)">
+        <use xlink:href="#bay"/>
+        <use xlink:href="#spill"/>
+      </g>
+    </g>
+    <g id="crossfire">
+      <use xlink:href="#west"/>
+      <use xlink:href="#west" transform="translate(410 0) scale(-1 1)"/>
+      <use xlink:href="#heat" transform="translate(410 0) scale(-1 1)"/>
+      <use xlink:href="#emitter"/>
+      <use xlink:href="#emitter" transform="translate(410 0) scale(-1 1)"/>
+      <use xlink:href="#warning"/>
+      <use xlink:href="#firing" transform="translate(410 0) scale(-1 1)"/>
+      <use xlink:href="#crossing"/>
+    </g>
+    <clipPath id="crop-58-0"><rect x="24" y="58" width="420" height="350" rx="4"/></clipPath>
+    <clipPath id="crop-58-1"><rect x="456" y="58" width="420" height="350" rx="4"/></clipPath>
+    <clipPath id="crop-494-0"><rect x="24" y="494" width="420" height="384" rx="4"/></clipPath>
+    <clipPath id="crop-494-1"><rect x="456" y="494" width="420" height="384" rx="4"/></clipPath>
+    <clipPath id="crop-968-0"><rect x="24" y="968" width="420" height="346" rx="4"/></clipPath>
+    <clipPath id="crop-968-1"><rect x="456" y="968" width="420" height="346" rx="4"/></clipPath>
+    <clipPath id="crop-1405-0"><rect x="24" y="1405" width="420" height="350" rx="4"/></clipPath>
+    <clipPath id="crop-1405-1"><rect x="456" y="1405" width="420" height="350" rx="4"/></clipPath>
+    <!-- Same 60-unit sample as tools/effect-capture.mjs. Isolate the three recipe layers. -->
+    <g id="blast-floor">
+      <rect x="-138" y="-80" width="276" height="160" rx="4" fill="#485965"/>
+      <path d="M-138-26H138M-38-80V80" stroke="#324553" stroke-width="2"/>
+      <path d="M78-80V-30M78 2V62" stroke="#96a6a3" stroke-width="5"/>
+      <use xlink:href="#soot" transform="translate(-58 -26) rotate(-18)"/>
+    </g>
+    <circle id="blast-wash" r="60" fill="#ff873e" fill-opacity=".28"/>
+    <circle id="blast-edge" r="60" fill="none" stroke="#ff777e" stroke-width="3"/>
+    <circle id="blast-front" r="30" fill="none" stroke="#ffe08a" stroke-width="2"/>
+  </defs>
+  <rect width="900" height="3816" fill="#17232e"/>
+  <g font-family="Arial, sans-serif" stroke-linejoin="round" fill="#f3eee2">
+    <text x="24" y="35" font-size="17" font-weight="bold">LAST EXIT   /   06  EFFECTS</text>
+    <text x="876" y="35" font-size="15" fill="#abd1cd" text-anchor="end">THE FURNACE LANE    /    DEPOT 06</text>
+    <g clip-path="url(#yard-window)">
+      <use xlink:href="#study-floor" transform="translate(24 58) scale(1.12)" stroke-width="2.678571"/>
+    </g>
+    <text x="24" y="374" font-size="15" fill="#abd1cd">Follow the arrow first. Then look for the fittings that can change state.</text>
+    <text x="876" y="374" text-anchor="end" font-size="15" fill="#abd1cd">Outside   /   1.12×</text>
+    <text x="24" y="420" font-size="20" font-weight="bold">How quiet is too quiet?</text>
+    <text x="876" y="420" text-anchor="end" font-size="15" fill="#abd1cd">Ordinary cover on the left   /   dormant plate on the right</text>
+    <g transform="translate(24 440) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#yard-sample"/>
+      <circle cx="171" cy="59" r="28" fill="#ffb448" opacity=".23"/>
+      <circle cx="171" cy="59" r="24" fill="none" stroke="#ffda79"/>
+      <use xlink:href="#emitter" x="171" y="59"/>
+    </g>
+    <g transform="translate(312 440) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#yard-sample"/>
+      <use xlink:href="#socket" x="171" y="59" color="#5f6c76" opacity=".36"/>
+    </g>
+    <g transform="translate(600 440) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#yard-sample"/>
+      <use xlink:href="#idle" x="171" y="59"/>
+    </g>
+    <g font-size="15" fill="#abd1cd">
+      <text x="24" y="598">Too loud   /   already calling for action</text>
+      <text x="312" y="598">Too faint   /   the clue disappears</text>
+      <text x="600" y="598">Trial   /   two facing cuts in worn metal</text>
+    </g>
+    <text x="24" y="639" font-size="20" font-weight="bold">Find the pair again</text>
+    <text x="876" y="639" font-size="15" text-anchor="end" fill="#abd1cd">Same street   /   grayscale crop</text>
+    <g clip-path="url(#gray-window)" filter="url(#mono)">
+      <use xlink:href="#study-floor" transform="translate(24 600) scale(1.12)" stroke-width="2.678571"/>
+    </g>
+    <g transform="translate(24 824) scale(1.12)" stroke-width="2.678571">
+      <rect width="760.72" height="82" fill="#495966"/>
+      <use xlink:href="#idle" x="55" y="41"/>
+      <use xlink:href="#slot" x="166" y="41" color="#b2b4a8"/>
+      <path d="M263 41H329M321 34L329 41 321 48" stroke="#93a9ae" fill="none"/>
+      <use xlink:href="#emitter" x="400" y="41"/>
+      <use xlink:href="#slot-live" x="511" y="41"/>
+      <path d="M594 8H733V74H594Z" fill="#d65065" fill-opacity=".68"/>
+      <path d="M733 8V74" stroke="#ffaaa1" stroke-width="4"/>
+    </g>
+    <g font-size="15" fill="#abd1cd">
+      <text x="24" y="940">Dormant   /   plate and grate</text>
+      <text x="451" y="940">Triggered fittings</text>
+      <text x="690" y="940">Already active   /   wall</text>
+    </g>
+    <text x="24" y="986" font-size="20" font-weight="bold">When the warning begins</text>
+    <g transform="translate(0 946)">
+    <g clip-path="url(#crop-58-0)">
+      <use xlink:href="#ready" transform="translate(87 233) scale(1.12)" stroke-width="2.678571"/>
+    </g>
+    <text x="24" y="432" font-size="15" fill="#abd1cd">01   /   Warning     ·     2 s     ·     1.12×</text>
+    <g clip-path="url(#crop-58-1)">
+      <use xlink:href="#live" transform="translate(519 233) scale(1.12)" stroke-width="2.678571"/>
+    </g>
+    <text x="456" y="432" font-size="15" fill="#abd1cd">02   /   Firing     ·     2 s     ·     1.12×</text>
+    <text x="24" y="476" font-size="20" font-weight="bold">Where does the heat stop?</text>
+    <text x="876" y="476" font-size="15" fill="#abd1cd" text-anchor="end">Same crossing   /   inside crop   ·   1.288×</text>
+    <g clip-path="url(#crop-494-0)">
+      <use xlink:href="#live" transform="translate(69 686) scale(1.288)" stroke-width="2.329193"/>
+    </g>
+    <text x="24" y="902" font-size="15" fill="#abd1cd">Last firing frame    /    hold the whole edge</text>
+    <g clip-path="url(#crop-494-1)">
+      <use xlink:href="#cool" transform="translate(501 686) scale(1.288)" stroke-width="2.329193"/>
+    </g>
+    <text x="456" y="902" font-size="15" fill="#abd1cd">100 ms after cutoff    /    only the flecks fade</text>
+    <text x="24" y="950" font-size="20" font-weight="bold">One light too many</text>
+    <text x="876" y="950" font-size="15" fill="#abd1cd" text-anchor="end">Outside   /   1.12×   ·   grayscale</text>
+    <g clip-path="url(#crop-968-0)" filter="url(#mono)">
+      <use xlink:href="#false" transform="translate(87 1141) scale(1.12)" stroke-width="2.678571"/>
+    </g>
+    <text x="24" y="1338" font-size="15" fill="#abd1cd">Avoid    /    a second wedge over the soot</text>
+    <g clip-path="url(#crop-968-1)" filter="url(#mono)">
+      <use xlink:href="#ready" transform="translate(519 1141) scale(1.12)" stroke-width="2.678571"/>
+    </g>
+    <text x="456" y="1338" font-size="15" fill="#abd1cd">Prefer    /    feather the lamp, keep one boundary</text>
+    <text x="24" y="1387" font-size="20" font-weight="bold">Check the reach and the rhythm</text>
+    <text x="876" y="1387" font-size="15" fill="#abd1cd" text-anchor="end">Open floor   /   1.12×</text>
+    <g clip-path="url(#crop-1405-0)">
+      <use xlink:href="#chord" transform="translate(87 1580) scale(1.12)" stroke-width="2.678571"/>
+    </g>
+    <text x="24" y="1779" font-size="15" fill="#abd1cd">Diagram    /    current fill and radial reach</text>
+    <g clip-path="url(#crop-1405-1)">
+      <use xlink:href="#clock" transform="translate(519 1580) scale(1.12)" stroke-width="2.678571"/>
+    </g>
+    <text x="456" y="1779" font-size="15" fill="#abd1cd">Timing trial    /    2 s warning, 2 s fire, 4 s idle</text>
+    <text x="24" y="1828" font-size="20" font-weight="bold">When the fields cross</text>
+    <use xlink:href="#crossfire" transform="translate(91 2030) scale(1.12)" stroke-width="2.678571"/>
+    <text x="652" y="1960" font-size="16" font-weight="bold">1.12×   /   Two sources</text>
+    <text x="652" y="1995" font-size="15" fill="#abd1cd">Draw the left warning</text>
+    <text x="652" y="2017" font-size="15" fill="#abd1cd">first. Keep both flanks.</text>
+    <text x="652" y="2060" font-size="15" fill="#abd1cd">Lay the active fire over it.</text>
+    <text x="652" y="2082" font-size="15" fill="#abd1cd">Keep the actor on top.</text>
+    <text x="24" y="2260" font-size="20" font-weight="bold">Four bays, one crossing</text>
+    <text x="876" y="2260" font-size="15" fill="#abd1cd" text-anchor="end">Directed   /   marker held at 0.8×</text>
+    <use xlink:href="#four-bays" transform="translate(100 2362) scale(.5)" stroke-width="4"/>
+    <use xlink:href="#small-marker" x="212" y="2344"/>
+    <g filter="url(#mono)">
+      <use xlink:href="#four-bays" transform="translate(82 2552) scale(.2)" stroke-width="5"/>
+      <use xlink:href="#small-marker" x="126.8" y="2544.8"/>
+    </g>
+    <text x="70" y="2471" font-size="15" fill="#abd1cd">0.5×    /    Hold the open center of the warning and the bright core of the fire.</text>
+    <text x="412" y="2542" font-size="16" font-weight="bold">0.2×    /    The ring crosses the arc.</text>
+    <text x="412" y="2569" font-size="15" fill="#abd1cd">Read both flanks. The marker hides the tip.</text>
+    <text x="24" y="2630" font-size="20" font-weight="bold">Current recipe   /   explosion</text>
+    <text x="876" y="2630" font-size="15" fill="#abd1cd" text-anchor="end">Capture radius 60   /   1 unit = 1 px   ·   glow off</text>
+    <g transform="translate(162 2730)">
+      <use xlink:href="#blast-floor"/>
+      <use xlink:href="#blast-wash" opacity="1"/>
+      <use xlink:href="#blast-edge" opacity="1"/>
+      <use xlink:href="#blast-front"/>
+      <text y="105" text-anchor="middle" font-size="15" fill="#abd1cd">12 ticks left    /    inner radius 30</text>
+    </g>
+    <g transform="translate(450 2730)">
+      <use xlink:href="#blast-floor"/>
+      <use xlink:href="#blast-wash" opacity="0.5"/>
+      <use xlink:href="#blast-edge" opacity="0.5"/>
+      <circle r="45" fill="none" stroke="#ffe08a" stroke-width="2" opacity="0.5"/>
+      <text y="105" text-anchor="middle" font-size="15" fill="#abd1cd">6 ticks left    /    inner radius 45</text>
+    </g>
+    <g transform="translate(738 2730)">
+      <use xlink:href="#blast-floor"/>
+      <use xlink:href="#blast-wash" opacity="0.16667"/>
+      <use xlink:href="#blast-edge" opacity="0.16667"/>
+      <circle r="55" fill="none" stroke="#ffe08a" stroke-width="2" opacity="0.16667"/>
+      <text y="105" text-anchor="middle" font-size="15" fill="#abd1cd">2 ticks left    /    inner radius 55</text>
+    </g>
+    </g>
+  </g>
+</svg>

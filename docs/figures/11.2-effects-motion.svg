@@ -1,0 +1,353 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="2120" viewBox="0 0 900 2120">
+  <title>Last Exit · 06 Effects · What moves with what?</title>
+  <desc>Moving flame study, a barrel changing from prop to burst, pulse and personal stun, two endpoints and a moving boundary. Paired corrections and reduced views. The top scene loops over four seconds.</desc>
+  <defs>
+    <filter id="mono" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
+    <radialGradient id="work-light">
+      <stop stop-color="#ffcf77" stop-opacity=".49"/>
+      <stop offset="1" stop-color="#ffad57" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cold-light">
+      <stop stop-color="#4be2f4" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#50c7f1" stop-opacity="0"/>
+    </radialGradient>
+    <g id="runner-cloth">
+      <g fill="#d7b286" stroke="#101a24">
+        <circle cx="11" cy="-12" r="5.2"/>
+        <circle cx="12" cy="11" r="5.2"/>
+        <circle r="14.5" fill="#475c60"/>
+      </g>
+    </g>
+    <circle id="runner-id" fill="currentColor" r="12.9"/>
+    <g id="runner-face">
+      <path fill="#172631" opacity=".3" d="M-8-10A12.9 12.9 0 0 0 4 12Q-12 7-8-10Z"/>
+      <path fill="#fff" opacity=".55" d="M-5-9Q1-13 6-8L4-6Q0-9-5-7Z"/>
+      <path fill="#132634" d="M6-10Q16 0 6 10Q10 0 6-10Z"/>
+      <path fill="#fff4d3" d="M9-5Q14 0 9 5Z"/>
+    </g>
+    <g id="runner">
+      <use xlink:href="#runner-cloth"/>
+      <use xlink:href="#runner-id"/>
+      <use xlink:href="#runner-face"/>
+    </g>
+    <g id="drain" stroke="#243440">
+      <rect width="55" height="14" rx="2" fill="#55646a"/>
+      <path d="M6 4v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6" stroke-width="3"/>
+    </g>
+    <g id="bumper">
+      <rect x="-4" y="-1" width="38" height="134" rx="5" fill="#142435" opacity=".45"/>
+      <rect width="30" height="128" rx="3" fill="#84949c" stroke="#142435"/>
+      <path d="M3 4H26V124H3Z" fill="#53626c"/>
+      <path d="M4 6H25V19H4ZM4 109H25V122H4Z" fill="#db9950"/>
+      <path d="M15 6L6 19H14L23 6ZM15 109L6 122H14L23 109Z" fill="#414951"/>
+      <path d="M4 31H24M4 97H24" stroke="#303f48"/>
+    </g>
+    <g id="soot" fill="#212f3b">
+      <path opacity=".44" d="M-50-13L-28-15-35-26-11-20Q4-34 22-19L45-20 34-10 57-6 32 2 46 16 11 15Q-5 29-18 16L-40 19-29 5-58 4-33-3Z"/>
+      <path opacity=".6" d="M-34-9L-14-9Q-3-20 15-11L31-13 21-4 34 4 13 3Q5 17-12 10L-24 13-19 3-40 1-23-3Z"/>
+      <path d="M-54-19l12-1-6 4ZM-19 25l10-3-5 5ZM40 6l15 4-10 1Z"/>
+    </g>
+    <g id="deck">
+      <rect width="800" height="300" fill="#455665"/>
+      <path d="M0 0H800V47H0ZM0 220H800V300H0Z" fill="#5a6970"/>
+      <path d="M0 47H800M0 220H800M116 0V47M330 0V47M548 0V47M230 220V300M455 220V300M660 220V300" stroke="#293d4a" stroke-width="2"/>
+      <path d="M0 52H800M0 215H800" stroke="#98a398" stroke-width="3"/>
+      <path d="M12 133H780" stroke="#b7beac" stroke-opacity=".46" stroke-dasharray="50 28" stroke-width="5"/>
+      <path d="M78 53L91 68 89 81 105 87 137 118M89 81L67 93M531 213L520 189 526 182 512 176" stroke="#263946" fill="none" stroke-width="2"/>
+      <path d="M600 113H638V99L672 133 638 167V153H600L620 133Z" fill="#c6cbb9" opacity=".52"/>
+      <use xlink:href="#drain" x="55" y="23"/>
+      <use xlink:href="#drain" x="552" y="231"/>
+      <use xlink:href="#soot" transform="translate(357 99) rotate(28)"/>
+      <ellipse cx="72" cy="5" rx="245" ry="171" fill="url(#cold-light)"/>
+      <ellipse cx="648" cy="236" rx="210" ry="162" fill="url(#work-light)"/>
+    </g>
+    <g id="street">
+      <use xlink:href="#deck"/>
+      <use xlink:href="#bumper" transform="translate(155 36) rotate(-90)"/>
+      <use xlink:href="#bumper" transform="translate(335 36) rotate(-90)"/>
+      <use xlink:href="#bumper" transform="translate(362 258) rotate(-90)"/>
+      <text x="560" y="34" fill="#b7c2be" font-weight="bold" font-size="22" letter-spacing="3">INBOUND</text>
+    </g>
+    <!-- One open silhouette. The pale shape always touches the source. -->
+    <g id="plume">
+      <path fill="#fc6536" stroke="#381f29" d="M20-4Q48-5 58-15L56-9Q83-11 103-25L96-16Q119-17 146-39L138-26Q164-32 183-26L171-21Q191-19 204-8L193-7Q216-3 220 9Q206 6 202 12Q194 23 173 20L185 31Q166 28 156 35Q128 40 111 22L115 30Q93 25 83 15L85 20Q69 11 51 9L55 14Q38 5 20 4Z"/>
+      <path fill="#ffad38" d="M23 0Q72-5 89-13L84-6Q119-8 140-23L131-12Q146-17 168-19L153-11Q187-12 195 1L184 0Q177 14 156 11L164 20Q131 26 111 12L118 21Q92 11 74 9Z"/>
+      <path fill="#fff5af" d="M20-2Q55 1 96-6L89-1Q119-4 143 2L119 4 131 10Q103 5 81 5L91 10Q46 3 20 3Z"/>
+    </g>
+    <path id="flicks" fill="#ffd463" d="M86-23Q94-29 107-31Q98-22 86-23ZM161 40L180 36Q174 46 161 40ZM205-23L217-16 207-16ZM226 4L235 9 225 10Z"/>
+    <g id="carrier">
+      <rect x="9" y="-5" width="18" height="10" rx="3" fill="#a9c1c3" stroke="#142434"/>
+      <path d="M20-4H24V4H20Z" fill="#f6944f"/>
+      <use xlink:href="#runner" color="#4ce5ab"/>
+    </g>
+    <g id="stream">
+      <use xlink:href="#plume"/>
+      <use xlink:href="#flicks"/>
+      <use xlink:href="#carrier"/>
+    </g>
+    <g id="moving">
+      <use xlink:href="#street"/>
+      <g transform="translate(192 145)">
+        <animateTransform attributeName="transform" type="translate" values="192 145;274 134;312 148;192 145" keyTimes="0;.38;.65;1" dur="4s" repeatCount="indefinite"/>
+        <g transform="rotate(-12)">
+          <animateTransform attributeName="transform" type="rotate" values="-12;13;-9;-12" keyTimes="0;.38;.65;1" dur="4s" repeatCount="indefinite"/>
+          <g>
+            <animate attributeName="opacity" values="1;0;1;1" calcMode="discrete" keyTimes="0;.65;.88;1" dur="4s" repeatCount="indefinite"/>
+            <use xlink:href="#plume">
+              <animateTransform attributeName="transform" type="scale" values="1 1;1 .9;1 1.08;1 .96;1 1" dur=".6s" repeatCount="indefinite"/>
+            </use>
+            <!-- Move the pale streaks outwards without moving the source or lengthening the silhouette. -->
+            <path fill="#fff5af" d="M0-5Q14-12 34-9L19-5ZM-18 6L2 8 14 14Z">
+              <animateTransform attributeName="transform" type="translate" values="65 0;151 0" dur=".45s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" values="0;1;0" dur=".45s" repeatCount="indefinite"/>
+            </path>
+            <use xlink:href="#flicks">
+              <animateTransform attributeName="transform" type="translate" values="-5 0;7 0" dur=".4s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" values="0;1;0" dur=".4s" repeatCount="indefinite"/>
+            </use>
+          </g>
+          <use xlink:href="#carrier"/>
+        </g>
+      </g>
+      <use xlink:href="#runner" transform="translate(574 96) rotate(155)" color="#c1a4ff"/>
+    </g>
+    <g id="barrel">
+      <circle cy="2" r="17" fill="#1d2935" opacity=".45"/>
+      <circle r="14" fill="currentColor" stroke="#162532"/>
+      <circle r="10" fill="none" stroke="#ffcb87" stroke-width="2"/>
+      <circle cx="5" cy="-4" r="3.2" fill="#432c32"/>
+    </g>
+    <g id="lit-barrel" color="#ffd95c">
+      <use xlink:href="#barrel"/>
+      <path d="M-20-7L-27-11M-16-14L-21-21M-8-18L-9-26M20 7L27 11M16 14L21 21M8 18L9 26" stroke="#ffe998" stroke-linecap="round"/>
+    </g>
+    <!-- A pressure front breaks into broad uneven plates. The spokes share no regular step. -->
+    <g id="burst-core">
+      <path fill="#f86539" stroke="#462934" d="M-53-7Q-63-28-38-28L-48-49-20-38Q-1-64 14-40L30-56 27-32Q60-37 51-14L71-7 45 1Q53 27 27 23L38 48 13 33Q1 55-15 36L-39 47-34 25Q-62 24-50 6L-80-4Z"/>
+      <path fill="#ffad38" d="M-46-6Q-32-8-33-18L-18-16-25-29-6-22Q1-36 11-20L20-26 20-15 42-20 27-5 41 3 19 9 24 21 5 16-4 29-13 16-30 25-23 8-44 8-31 1Z"/>
+      <path fill="#fff5af" d="M-24-5L-8-5-12-16 2-9 10-17 10-6 23-9 14 1 20 10 4 8-8 16-7 6-24 8-16 0Z"/>
+    </g>
+    <g id="blast">
+      <circle r="160" fill="#ff7839" opacity=".20"/>
+      <path d="M-155-33A159 159 0 0 1-64-145M-31-156A159 159 0 0 1 141-73M153-43A159 159 0 0 1 61 147M19 158A159 159 0 0 1-149 55" stroke="#ffbb75" fill="none"/>
+      <path d="M-70 20Q-85-31-40-61L-56-39Q-70-20-70 20ZM13-74Q63-66 72-28L52-48ZM68 9Q74 57 26 69L46 53ZM-14 70Q-45 70-60 42L-31 60Z" fill="#ffc35b"/>
+      <path d="M-60-13L-103-27-80-14ZM44-39L78-69 63-44ZM50 29L100 48 65 42ZM-44 42L-76 73-62 48ZM-6-54L-20-86-7-71Z" fill="#ff8742"/>
+      <use xlink:href="#burst-core"/>
+    </g>
+    <!-- Twin notches repeat on the event and the affected player's side tabs. -->
+    <path id="notch" d="M-13-27L-9-29-5-24 0-29 5-24 9-29 13-27 5-17 0-22-5-17Z" fill="#f3dbff" stroke="#332644" stroke-width="1.6"/>
+    <g id="pulse">
+      <circle r="30" fill="#ae78f8" fill-opacity=".25" stroke="#322444"/>
+      <path d="M-16-23A28 28 0 0 0-16 23M16-23A28 28 0 0 1 16 23" stroke="#e3bbff" stroke-width="4" fill="none"/>
+      <use xlink:href="#notch"/>
+      <use xlink:href="#notch" transform="rotate(180)"/>
+    </g>
+    <g id="self">
+      <circle r="25" stroke="#f8ffd0" stroke-width="2" fill="none" opacity=".8"/>
+      <use xlink:href="#runner" color="#4ce5ab"/>
+      <rect x="-18" y="29" width="36" height="4" fill="#254939"/>
+      <rect x="-18" y="29" width="29" height="4" fill="#c5f16f"/>
+      <text y="-32" fill="#fffce9" text-anchor="middle" stroke="#1e3936" stroke-width="3" font-size="10" font-weight="bold" paint-order="stroke">YOU</text>
+    </g>
+    <g id="stunned">
+      <use xlink:href="#self"/>
+      <use xlink:href="#notch" transform="rotate(-90) translate(0 -15)"/>
+      <use xlink:href="#notch" transform="rotate(90) translate(0 -15)"/>
+    </g>
+    <g id="marker" transform="scale(1.6)">
+      <circle r="31" stroke="#c5f16f" stroke-width="3" fill="none"/>
+      <use xlink:href="#runner" color="#4ce5ab" stroke-width="2.5"/>
+      <rect x="-19" y="24" width="38" height="5" fill="#152231"/>
+      <rect x="-18" y="25" width="30" height="3" fill="#c5f16f"/>
+    </g>
+    <g id="traffic-floor">
+      <rect width="1710" height="440" fill="#55646d"/>
+      <path d="M0 80H1710V354H0Z" fill="#394957"/>
+      <path d="M0 85H1710M0 350H1710" stroke="#a5aca7" stroke-width="6"/>
+      <path d="M0 216H1710" stroke="#bec3aa" opacity=".55" stroke-width="6" stroke-dasharray="64 42"/>
+      <path d="M0 0H190V440H0Z" fill="#d65065" opacity=".68"/>
+      <path d="M190 0V440" stroke="#ffaaa1" stroke-width="6"/>
+      <use xlink:href="#bumper" transform="translate(580 65) rotate(-90)"/>
+      <use xlink:href="#bumper" transform="translate(733 65) rotate(-90)"/>
+      <use xlink:href="#bumper" transform="translate(868 410) rotate(-90)"/>
+      <use xlink:href="#bumper" transform="translate(1021 410) rotate(-90)"/>
+    </g>
+    <g id="traffic">
+      <use xlink:href="#traffic-floor"/>
+      <use xlink:href="#blast" x="318" y="174"/>
+      <use xlink:href="#plume" transform="translate(1140 242) rotate(-11)"/>
+      <use xlink:href="#lit-barrel" x="1530" y="157"/>
+    </g>
+    <g id="distant">
+      <use xlink:href="#traffic-floor"/>
+      <g transform="translate(318 174)">
+        <circle r="159" fill="#ff7839" fill-opacity=".2" stroke="#ffbb75" stroke-dasharray="190 60"/>
+        <use xlink:href="#burst-core"/>
+      </g>
+      <g transform="translate(1140 242) rotate(-11)">
+        <path d="M20-4L106-18 147-38 139-27Q186-36 220 8L175 31Q147 40 102 18L72 13 20 4Z" fill="#fc6536" stroke="#381f29"/>
+        <path d="M28 0L139-14 174 3 130 10Z" fill="#fff5af"/>
+      </g>
+      <circle cx="1530" cy="157" r="14" fill="#ffd95c" stroke="#162532"/>
+      <path d="M1502 137L1511 148M1549 166L1558 177" stroke="#ffe998" stroke-width="9"/>
+    </g>
+    <clipPath id="clip-24-58"><rect x="24" y="58" width="852" height="290" rx="4"/></clipPath>
+    <clipPath id="clip-24-436"><rect x="24" y="436" width="420" height="155" rx="4"/></clipPath>
+    <clipPath id="clip-456-436"><rect x="456" y="436" width="420" height="155" rx="4"/></clipPath>
+    <clipPath id="clip-24-681"><rect x="24" y="681" width="276" height="175" rx="4"/></clipPath>
+    <clipPath id="clip-312-681"><rect x="312" y="681" width="276" height="175" rx="4"/></clipPath>
+    <clipPath id="clip-600-681"><rect x="600" y="681" width="276" height="175" rx="4"/></clipPath>
+    <clipPath id="clip-24-946"><rect x="24" y="946" width="276" height="146" rx="4"/></clipPath>
+    <clipPath id="clip-312-946"><rect x="312" y="946" width="276" height="146" rx="4"/></clipPath>
+    <clipPath id="clip-600-946"><rect x="600" y="946" width="276" height="146" rx="4"/></clipPath>
+    <clipPath id="clip-24-1180"><rect x="24" y="1180" width="420" height="156" rx="4"/></clipPath>
+    <clipPath id="clip-456-1180"><rect x="456" y="1180" width="420" height="156" rx="4"/></clipPath>
+    <clipPath id="clip-24-1424"><rect x="24" y="1424" width="852" height="216" rx="4"/></clipPath>
+    <clipPath id="clip-24-1690"><rect x="24" y="1690" width="342" height="87" rx="4"/></clipPath>
+    <clipPath id="clip-24-1862"><rect x="24" y="1862" width="420" height="182" rx="4"/></clipPath>
+    <clipPath id="clip-456-1862"><rect x="456" y="1862" width="420" height="182" rx="4"/></clipPath>
+  </defs>
+  <rect width="900" height="2120" fill="#17232e"/>
+  <g font-family="Arial, sans-serif" fill="#f3eee2" stroke-linejoin="round">
+    <text x="24" y="36" font-size="19" font-weight="bold">LAST EXIT   /   06   EFFECTS</text>
+    <text x="876" y="36" font-size="15" fill="#abd1cd" text-anchor="end">WHAT MOVES WITH WHAT?    /    1.12×</text>
+    <g clip-path="url(#clip-24-58)">
+      <g transform="translate(24 58) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#moving"/>
+      </g>
+    </g>
+    <text x="24" y="371" font-size="15" fill="#abd1cd">Player flame study   /   move, turn and release   ·   four-second illustration loop</text>
+    <text x="24" y="418" font-size="19" font-weight="bold">Carry the source through a turn</text>
+    <text x="876" y="418" font-size="15" fill="#abd1cd" text-anchor="end">Future roster study   /   proposed</text>
+    <g clip-path="url(#clip-24-436)">
+      <g transform="translate(24 436) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-124 -66)"/>
+        <use xlink:href="#plume" transform="translate(85 50)" opacity=".55"/>
+        <use xlink:href="#stream" transform="translate(100 87) rotate(-14)"/>
+      </g>
+    </g>
+    <text x="24" y="614" font-size="15" fill="#abd1cd">Avoid    /    old flame still fills the last heading</text>
+    <g clip-path="url(#clip-456-436)">
+      <g transform="translate(456 436) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-124 -66)"/>
+        <use xlink:href="#stream" transform="translate(100 87) rotate(-14)"/>
+      </g>
+    </g>
+    <text x="456" y="614" font-size="15" fill="#abd1cd">Prefer    /    one clear root at the hands</text>
+    <text x="24" y="661" font-size="19" font-weight="bold">From a live fuse to a burst</text>
+    <text x="876" y="661" font-size="15" fill="#abd1cd" text-anchor="end">Fuse follows the prop   /   burst stays on the floor</text>
+    <g clip-path="url(#clip-24-681)">
+      <g transform="translate(24 681) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-120 -57)"/>
+        <use xlink:href="#barrel" transform="translate(78 74)" color="#c94230"/>
+        <use xlink:href="#runner" transform="translate(171 56) rotate(158)" color="#4ce5ab"/>
+      </g>
+    </g>
+    <text x="24" y="879" font-size="15" fill="#abd1cd">Rest    /    capped drum</text>
+    <g clip-path="url(#clip-312-681)">
+      <g transform="translate(312 681) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-120 -57)"/>
+        <use xlink:href="#lit-barrel" transform="translate(118 83)"/>
+        <use xlink:href="#runner" transform="translate(171 56) rotate(158)" color="#4ce5ab"/>
+      </g>
+    </g>
+    <text x="312" y="879" font-size="15" fill="#abd1cd">Live fuse    /    broken rays</text>
+    <g clip-path="url(#clip-600-681)">
+      <g transform="translate(600 681) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-120 -57)"/>
+        <use xlink:href="#blast" transform="translate(118 83)"/>
+        <use xlink:href="#runner" transform="translate(171 56) rotate(158)" color="#4ce5ab"/>
+      </g>
+    </g>
+    <text x="600" y="879" font-size="15" fill="#abd1cd">Burst    /    cropped at the edges</text>
+    <text x="24" y="927" font-size="19" font-weight="bold">Separate the pulse from the stun</text>
+    <text x="876" y="927" font-size="15" fill="#abd1cd" text-anchor="end">Event position   /   affected player   /   clear</text>
+    <g clip-path="url(#clip-24-946)">
+      <g transform="translate(24 946) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-246 -72)"/>
+        <use xlink:href="#pulse" transform="translate(110 67)"/>
+        <use xlink:href="#runner" transform="translate(110 67)" color="#c1a4ff"/>
+        <use xlink:href="#self" transform="translate(140 67)"/>
+      </g>
+    </g>
+    <text x="24" y="1115" font-size="15" fill="#abd1cd">Pulse    /    30-unit radius</text>
+    <g clip-path="url(#clip-312-946)">
+      <g transform="translate(312 946) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-246 -72)"/>
+        <use xlink:href="#runner" transform="translate(65 48) rotate(-23)" color="#c1a4ff"/>
+        <use xlink:href="#stunned" transform="translate(175 80)"/>
+      </g>
+    </g>
+    <text x="312" y="1115" font-size="15" fill="#abd1cd">Stunned    /    personal cue</text>
+    <g clip-path="url(#clip-600-946)">
+      <g transform="translate(600 946) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-246 -72)"/>
+        <use xlink:href="#runner" transform="translate(65 48) rotate(-23)" color="#c1a4ff"/>
+        <use xlink:href="#self" transform="translate(175 80)"/>
+      </g>
+    </g>
+    <text x="600" y="1115" font-size="15" fill="#abd1cd">Clear    /    remove both marks</text>
+    <text x="24" y="1162" font-size="19" font-weight="bold">Follow the ends of a line</text>
+    <text x="876" y="1162" font-size="15" fill="#abd1cd" text-anchor="end">Two anchors   /   one moving point</text>
+    <g clip-path="url(#clip-24-1180)">
+      <g transform="translate(24 1180) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-124 -66)"/>
+  <path d="M56 58L286 91" fill="none" stroke="#d6dfbd" stroke-width="3" opacity=".85"/>
+        <use xlink:href="#runner" transform="translate(56 58) rotate(8)" color="#4ce5ab"/>
+        <use xlink:href="#barrel" transform="translate(286 91)" color="#c94230"/>
+      </g>
+    </g>
+    <text x="24" y="1359" font-size="15" fill="#abd1cd">Tether    /    tuck the ends under both silhouettes</text>
+    <g clip-path="url(#clip-456-1180)">
+      <g transform="translate(456 1180) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-124 -66)"/>
+  <path d="M224 83L254 87" stroke="#ffffd8" stroke-width="3"/>
+        <use xlink:href="#runner" transform="translate(56 58) rotate(8)" color="#4ce5ab"/>
+        <use xlink:href="#barrel" transform="translate(286 91)" color="#c94230"/>
+      </g>
+    </g>
+    <text x="456" y="1359" font-size="15" fill="#abd1cd">Tracer    /    keep a short tail and open air</text>
+    <text x="24" y="1404" font-size="19" font-weight="bold">Keep a route through the noise</text>
+    <text x="876" y="1404" font-size="15" fill="#abd1cd" text-anchor="end">Same street   /   directed and grayscale</text>
+    <g clip-path="url(#clip-24-1424)">
+      <g transform="translate(24 1424) scale(0.5)" stroke-width="4.00000">
+        <use xlink:href="#traffic"/>
+        <use xlink:href="#marker" transform="translate(432 177)"/>
+        <use xlink:href="#marker" transform="translate(1140 242)"/>
+      </g>
+    </g>
+    <text x="24" y="1663" font-size="15" fill="#abd1cd">0.5×    /    advancing wall, burst, moving fire, two marked actors and a second fuse</text>
+    <g clip-path="url(#clip-24-1690)" filter="url(#mono)">
+      <g transform="translate(24 1690) scale(0.2)" stroke-width="5.00000">
+        <use xlink:href="#distant"/>
+        <use xlink:href="#marker" transform="translate(432 177) scale(2.5)"/>
+        <use xlink:href="#marker" transform="translate(1140 242) scale(2.5)"/>
+      </g>
+    </g>
+    <text x="24" y="1800" font-size="15" fill="#abd1cd">0.2×    /    keep the wall continuous</text>
+    <text x="394" y="1711" font-size="17" font-weight="bold">Read the broad shapes first.</text>
+    <text x="394" y="1739" font-size="15" fill="#abd1cd">The burst spreads out. The stream points one way.</text>
+    <text x="394" y="1763" font-size="15" fill="#abd1cd">At this scale the actor covers the root of the flame.</text>
+    <text x="24" y="1842" font-size="19" font-weight="bold">Cover the captions. What just happened?</text>
+    <text x="876" y="1842" font-size="15" fill="#abd1cd" text-anchor="end">Same positions   /   grayscale</text>
+    <g clip-path="url(#clip-24-1862)" filter="url(#mono)">
+      <g transform="translate(24 1862) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-53 -48)"/>
+  <g stroke-width="4" fill-opacity=".22"><circle cx="69" cy="85" r="63" stroke="#ffbe75" fill="#ff7738"/><circle cx="212" cy="85" r="30" stroke="#e4bdff" fill="#b273de"/><circle cx="310" cy="85" r="33" stroke="#e4bdff" fill="#b273de"/></g>
+        <use xlink:href="#runner" transform="translate(212 85) rotate(155)" color="#c1a4ff"/>
+        <use xlink:href="#self" transform="translate(310 85)"/>
+      </g>
+    </g>
+    <text x="24" y="2067" font-size="15" fill="#abd1cd">Avoid    /    three halos compete for the same read</text>
+    <g clip-path="url(#clip-456-1862)" filter="url(#mono)">
+      <g transform="translate(456 1862) scale(1.12)" stroke-width="2.67857">
+        <use xlink:href="#deck" transform="translate(-53 -48)"/>
+        <use xlink:href="#blast" transform="translate(69 85)"/>
+        <use xlink:href="#pulse" transform="translate(212 85)"/>
+        <use xlink:href="#runner" transform="translate(212 85) rotate(155)" color="#c1a4ff"/>
+        <use xlink:href="#stunned" transform="translate(310 85)"/>
+      </g>
+    </g>
+    <text x="456" y="2067" font-size="15" fill="#abd1cd">Prefer    /    impact, pulse, ongoing stun</text>
+  </g>
+</svg>
