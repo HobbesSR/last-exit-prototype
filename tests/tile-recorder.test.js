@@ -25,7 +25,7 @@ for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim reco
   assert.deepEqual(calls.slice(rim), ['beginPath', 'arc', 'strokePath']);
 });
 
-test('a wall face changes at four pixels within a single tile resolution and pen bucket', () => {
+test('wall tiles track the four-pixel face cutoff, detail and quantized stroke independently', () => {
   const graphics = { clear() { return this; }, setScale() { return this; } };
   const texture = {
     ...graphics, setOrigin() { return this; }, setVisible() {}, draw() {}, destroy() {},
@@ -34,11 +34,25 @@ test('a wall face changes at four pixels within a single tile resolution and pen
     make: { graphics: () => graphics }, add: { renderTexture: () => texture },
   }, { addAt() {} }, {});
   const builds = [];
-  cache.recordWall({ x: 200, y: 200, w: 100, h: 14 }, 14, (_, width, merged) => builds.push([width, merged]));
-  for (const zoom of [0.4, 0.399, 0.398, 0.4]) {
-    cache.update({ width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
-  }
-  assert.deepEqual(builds, [[4, false], [4, true], [4, false]]);
+  cache.recordWall({ x: 200, y: 200, w: 100, h: 14 }, 14, (_, width, merged, detailed) => {
+    builds.push([width, merged, detailed]);
+  });
+  const update = zoom => cache.update({ width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
+  for (const zoom of [0.4, 0.399, 0.398, 0.4]) update(zoom);
+  assert.deepEqual(builds.splice(0), [[4, false, false], [4, true, false], [4, false, false]]);
+
+  for (const zoom of [0.5, 0.501, 0.55]) update(zoom);
+  assert.deepEqual(builds.splice(0), [[4, false, false], [4, false, true]]);
+
+  // Same 19/16 resolution, different quarter-texel steps.
+  update(1.13);
+  update(1.18);
+  assert.deepEqual(builds.splice(0), [[52 / 19, false, true], [48 / 19, false, true]]);
+
+  // At arena zoom a small change in world width stays in the same tile step.
+  update(0.19);
+  update(0.2);
+  assert.deepEqual(builds, [[5, true, false]]);
 });
 
 // Ground-sitting shadows (#1695 slice 1, #1721): who casts, from what, and in which named height tier.

@@ -1,4 +1,4 @@
-import { cachedPenWidth, silhouetteWidth } from './silhouette-pen.js';
+import { silhouetteWidth } from './silhouette-pen.js';
 import { count } from '/shared/profiler.ts';
 import { DEFAULT_THEME, groundShadowTiers, css } from './palette.js';
 import { SHADOW_TIERS, shadowPad, shadowCanvasGraphics } from './ground-shadow.js';
@@ -343,8 +343,11 @@ export class TileCache {
     const centre = { x: (view.x + view.width / 2) / span, y: (view.y + view.height / 2) / span };
     // A face can cross four pixels without crossing a resolution bucket.
     // Each tile remembers the nearest wall on either side of that cutoff.
+    // Round the stroke to a quarter tile texel. Keep the face decision at exact zoom.
+    const stepsPerUnit = 4 * resolution;
+    const pen = silhouetteWidth(Math.max(zoom, MIN_RESOLUTION));
     const walls = {
-      width: cachedPenWidth(Math.max(zoom, MIN_RESOLUTION)),
+      width: Math.round(pen * stepsPerUnit) / stepsPerUnit,
       cutoff: silhouetteWidth(zoom) + 4 / zoom,
       detailed: zoom > 0.5,
     };
