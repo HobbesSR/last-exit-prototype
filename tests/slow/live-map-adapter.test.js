@@ -19,9 +19,8 @@ test('the adapter is deterministic, content-sized, and is the default match map'
   // The match generates its own map, a second generation from the seed: equal, so deterministic and the default.
   const match = await createMatch(1);
   try {
-    // The physics world states its props list, empty on a map that authors none.
-    const { physicsProps, ...map } = match.map();
-    assert.deepEqual(physicsProps, []);
+    const map = match.map();
+    assert.ok(map.physicsProps.length > 0);
     assert.deepEqual(map.gates.map(g => g.gateIdx), map.gates.map((_, i) => i));
     const artifactItems = map.items.map(item => ({ ...item, id: itemLabel(match.diagnosticState, item.id),
       ...(item.instanceId !== undefined ? { instanceId: itemLabel(match.diagnosticState, item.instanceId) } : {}),

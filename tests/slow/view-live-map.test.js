@@ -15,6 +15,7 @@ const SHARED_ID_FIELDS = [
   ['items', /^item-(\d+)$/],
   ['sensors', /^sensor-(\d+)$/],
   ['traps', /^trap-(\d+)$/],
+  ['physicsProps', /^prop-(\d+)$/],
 ];
 
 test('live map: roofs have unique ids, take no shared serials, and declare multi-room groups', () => {
