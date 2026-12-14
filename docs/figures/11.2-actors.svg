@@ -281,67 +281,67 @@
     <g id="directed-roster">
       <g transform="translate(0 0)">
         <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#runner" transform="translate(0 0) rotate(-25) scale(0.8)" stroke-width="2.500000" color="#48c774"/>
+        <use xlink:href="#runner" transform="translate(0 0) rotate(-25) scale(0.8)" color="#48c774"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#c5f16f"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">Mica</text>
       </g>
       <g transform="translate(76 0)">
         <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#runner" transform="translate(0 0) rotate(50) scale(0.8)" stroke-width="2.500000" color="#3a86ff"/>
+        <use xlink:href="#runner" transform="translate(0 0) rotate(50) scale(0.8)" color="#3a86ff"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#c5f16f"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">Juno</text>
       </g>
       <g transform="translate(152 0)">
         <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#runner" transform="translate(0 0) rotate(15) scale(0.8)" stroke-width="2.500000" color="#8ac926"/>
+        <use xlink:href="#runner" transform="translate(0 0) rotate(15) scale(0.8)" color="#8ac926"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#c5f16f"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">Patch</text>
       </g>
       <g transform="translate(228 0)">
         <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#runner" transform="translate(0 0) rotate(-100) scale(0.8)" stroke-width="2.500000" color="#48c774"/>
+        <use xlink:href="#runner" transform="translate(0 0) rotate(-100) scale(0.8)" color="#48c774"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#c5f16f"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">Pip</text>
       </g>
       <g transform="translate(304 0)">
         <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#runner" transform="translate(0 0) rotate(180) scale(0.8)" stroke-width="2.500000" color="#3a86ff"/>
+        <use xlink:href="#runner" transform="translate(0 0) rotate(180) scale(0.8)" color="#3a86ff"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#c5f16f"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">Nova</text>
       </g>
       <g transform="translate(380 0)">
         <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#runner" transform="translate(0 0) rotate(-55) scale(0.8)" stroke-width="2.500000" color="#8ac926"/>
+        <use xlink:href="#runner" transform="translate(0 0) rotate(-55) scale(0.8)" color="#8ac926"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#c5f16f"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">Rook</text>
       </g>
       <g transform="translate(456 0)">
         <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#runner" transform="translate(0 0) rotate(95) scale(0.8)" stroke-width="2.500000" color="#48c774"/>
+        <use xlink:href="#runner" transform="translate(0 0) rotate(95) scale(0.8)" color="#48c774"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#c5f16f"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">Echo</text>
       </g>
       <g transform="translate(532 0)">
         <circle r="24.8" fill="none" stroke="#c5f16f" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#runner" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#3a86ff"/>
+        <use xlink:href="#runner" transform="translate(0 0) rotate(0) scale(0.8)" color="#3a86ff"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#c5f16f"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">Sol</text>
       </g>
       <g transform="translate(608 0)">
         <circle r="33.6" fill="none" stroke="#ff7d8a" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#warden" transform="translate(0 0) rotate(30) scale(0.8)" stroke-width="2.500000"/>
+        <use xlink:href="#warden" transform="translate(0 0) rotate(30) scale(0.8)"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#ff8185"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">IRONCLAD</text>
       </g>
       <g transform="translate(684 0)">
         <circle r="33.6" fill="none" stroke="#ff7d8a" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#specter" transform="translate(0 0) rotate(170) scale(0.8)" stroke-width="2.500000"/>
+        <use xlink:href="#specter" transform="translate(0 0) rotate(170) scale(0.8)"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#ff8185"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">VESPER</text>
       </g>
       <g transform="translate(760 0)">
         <circle r="33.6" fill="none" stroke="#ff7d8a" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#striker" transform="translate(0 0) rotate(-55) scale(0.8)" stroke-width="2.500000"/>
+        <use xlink:href="#striker" transform="translate(0 0) rotate(-55) scale(0.8)"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#ff8185"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">BLAZE</text>
       </g>
@@ -360,30 +360,30 @@
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">VESPER</text>
       </g>
     </g>
-    <g id="far-pair">
+    <g id="far-pair" stroke-width="1.25">
       <g transform="translate(0 0)">
         <circle r="33.6" fill="none" stroke="#ff7d8a" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#warden" transform="translate(0 0) rotate(30) scale(0.8)" stroke-width="2.500000"/>
+        <use xlink:href="#warden" transform="translate(0 0) rotate(30) scale(0.8)"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#ff8185"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">IRONCLAD</text>
       </g>
       <g transform="translate(32 0)">
         <circle r="33.6" fill="none" stroke="#ff7d8a" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#specter" transform="translate(0 0) rotate(170) scale(0.8)" stroke-width="2.500000"/>
+        <use xlink:href="#specter" transform="translate(0 0) rotate(170) scale(0.8)"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#ff8185"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">VESPER</text>
       </g>
     </g>
-    <g id="low-pair">
+    <g id="low-pair" stroke-width="1.25">
       <g transform="translate(0 0)">
         <circle r="33.6" fill="none" stroke="#ff7d8a" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#warden" transform="translate(0 0) rotate(30) scale(0.8)" stroke-width="2.500000"/>
+        <use xlink:href="#warden" transform="translate(0 0) rotate(30) scale(0.8)"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#ff8185"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">IRONCLAD</text>
       </g>
       <g transform="translate(25.6 0)">
         <circle r="33.6" fill="none" stroke="#ff7d8a" stroke-width="2.4000000000000004" opacity=".8"/>
-        <use xlink:href="#specter" transform="translate(0 0) rotate(170) scale(0.8)" stroke-width="2.500000"/>
+        <use xlink:href="#specter" transform="translate(0 0) rotate(170) scale(0.8)"/>
         <use xlink:href="#bar" transform="translate(0 0) rotate(0) scale(0.8)" stroke-width="2.500000" color="#ff8185"/>
         <text y="-28" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="bold" fill="#f8fce9" stroke="#294a3e" stroke-width="3.33" paint-order="stroke">VESPER</text>
       </g>
@@ -526,11 +526,11 @@
       <text x="35" y="1358" font-size="13" fill="#abd1cd" text-anchor="start">1.12×   /   player</text>
       <use xlink:href="#street-roster" x="68" y="1408"/>
       <rect x="24" y="1459" width="852" height="116" fill="#283846"/>
-      <text x="35" y="1477" font-size="13" fill="#abd1cd" text-anchor="start">0.5×   /   directed</text>
-      <use xlink:href="#directed-roster" x="68" y="1527"/>
+      <text x="35" y="1477" font-size="13" fill="#abd1cd" text-anchor="start">0.5×   /   directed, 2 px pen</text>
+      <use xlink:href="#directed-roster" x="68" y="1527" stroke-width="2.5"/>
       <rect x="24" y="1578" width="852" height="116" fill="#283846"/>
-      <text x="35" y="1596" font-size="13" fill="#abd1cd" text-anchor="start">0.2×   /   same marker scale</text>
-      <use xlink:href="#directed-roster" x="68" y="1646"/>
+      <text x="35" y="1596" font-size="13" fill="#abd1cd" text-anchor="start">0.2×   /   same marker scale, 1 px pen</text>
+      <use xlink:href="#directed-roster" x="68" y="1646" stroke-width="1.25"/>
       <rect x="24" y="1700" width="852" height="106" fill="#21303d"/>
       <text x="38" y="1732" font-size="16" fill="#f3eee2" text-anchor="start">Same pair, 160 units apart</text>
       <text x="38" y="1756" font-size="15" fill="#abd1cd" text-anchor="start">The world shrinks.</text>

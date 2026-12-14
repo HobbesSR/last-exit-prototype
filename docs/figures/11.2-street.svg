@@ -1,0 +1,302 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="2030" viewBox="0 0 900 2030">
+  <title>Last Exit · Street study · Receiving bay 08</title>
+  <desc>Compare two treatments of the same open bay at outdoor scale. A contestant approaches a break in the wall. A painted curb and a lit circle compete with the opening and the medkit in the second view. Below, compare a warm apron and a cool shopfront at directed scale, then check both in gray. Compare two crown opacities above the same contestant and two enamels on four ground samples. A stepped roof anchors an intersection before and after a strike.</desc>
+  <defs>
+    <filter id="gray" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
+    <clipPath id="frame"><rect width="750" height="240"/></clipPath>
+    <radialGradient id="amber">
+      <stop stop-color="#ffbc51" stop-opacity=".54"/>
+      <stop offset="1" stop-color="#ff9944" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cobalt" x2=".95" y2=".32">
+      <stop stop-color="#305ec4" stop-opacity="0"/>
+      <stop offset="1" stop-color="#285dd5" stop-opacity=".64"/>
+    </linearGradient>
+    <!-- Local instances of the family masters keep this board editable offline. -->
+    <rect id="footprint" x="-16" y="-12" width="32" height="24" rx="1.5"/>
+    <g id="body">
+      <use xlink:href="#footprint" fill="#4f8c92" stroke="#1f383e"/>
+    </g>
+    <g id="enamel">
+      <path fill="#71a3a8" d="M-13-4 L-9-8 H9 L13-4 V4 L9 8 H-9 L-13 4Z"/>
+      <path fill="#8ab2b3" d="M-13-2 L-10-5 H10 L13-2 V2 L10 5 H-10 L-13 2Z"/>
+      <path fill="#4f8c92" d="M7 4l2-2 2 1-1 2H7zM5 5h1v1H5z"/>
+    </g>
+    <g id="hardware" fill="#1f383e">
+      <path d="M-11-11h5v3h-5zM6-11h5v3H6zM-4 8h8v4h-8z"/>
+      <path fill="#b0a497" d="M-2.5 9h5v1.5h-5z"/>
+    </g>
+    <path id="stock-paint" fill="#cfc5af" d="M-6-2H6L4 0H6v2H-6z"/>
+    <g id="box">
+      <use xlink:href="#body"/>
+      <use xlink:href="#enamel"/>
+      <use xlink:href="#stock-paint"/>
+      <use xlink:href="#hardware"/>
+    </g>
+    <!-- Board-only approximation. Contact lies beneath the body. -->
+    <rect id="contact" x="-18.25" y="-14.25" width="36.5" height="28.5" rx="3" fill="#14242d" opacity=".28"/>
+    <g id="medkit" transform="scale(.90)">
+      <path fill="#f1ece4" fill-rule="evenodd" d="M-5-4V-7L-3-9H3L5-7V-4ZM-2.5-4H2.5V-6.8H-2.5Z"/>
+      <rect x="-10" y="-5" width="20" height="13" rx="2.5" fill="#f1ece4"/>
+      <path fill="#e0525f" d="M-1.7-3H1.7V0H5V3H1.7V6H-1.7V3H-5V0H-1.7Z"/>
+      <path fill="#192a37" d="M-10 0H-7V2H-10ZM7 0H10V2H7Z"/>
+    </g>
+    <rect id="plate" x="-12" y="-12" width="24" height="24" rx="5" stroke="currentColor"/>
+    <g id="runner-cloth">
+      <g fill="#d7b286" stroke="#101a24">
+        <circle cx="11" cy="-12" r="5.2"/>
+        <circle cx="12" cy="11" r="5.2"/>
+        <circle r="14.5" fill="#475c60"/>
+      </g>
+    </g>
+    <circle id="runner-id" fill="currentColor" r="12.9"/>
+    <g id="runner-face">
+      <path fill="#172631" opacity=".3" d="M-8-10A12.9 12.9 0 0 0 4 12Q-12 7-8-10Z"/>
+      <path fill="#fff" opacity=".55" d="M-5-9Q1-13 6-8L4-6Q0-9-5-7Z"/>
+      <path fill="#132634" d="M6-10Q16 0 6 10Q10 0 6-10Z"/>
+      <path fill="#fff4d3" d="M9-5Q14 0 9 5Z"/>
+    </g>
+    <g id="runner">
+      <use xlink:href="#runner-cloth"/>
+      <use xlink:href="#runner-id"/>
+      <use xlink:href="#runner-face"/>
+    </g>
+    <g id="drain" stroke="#243440">
+      <rect width="55" height="14" rx="2" fill="#55646a"/>
+      <path d="M6 4v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6m6-6v6" stroke-width="3"/>
+    </g>
+    <path id="mouth" d="M-8-13H8L0-6ZM-8 13H8L0 6Z" fill="currentColor"/>
+    <g id="socket">
+      <path d="M-10-16H10L16-10V10L10 16H-10L-16 10V-10Z" fill="#65737a" stroke="#303f49"/>
+      <rect x="-11" y="-9" width="22" height="18" rx="3" fill="#364550"/>
+      <path d="M-9-4H9V4H-9Z" fill="#53626b"/>
+      <use xlink:href="#mouth"/>
+    </g>
+    <g id="idle" color="#b2b4a8"><use xlink:href="#socket"/></g>
+
+    <g id="slab">
+      <rect width="750" height="240" fill="#49535a"/>
+      <path d="M0 0H750V134H438L421 120H339L322 134H0Z" fill="#79828a"/>
+      <path d="M0 130H320M440 130H750" stroke="#959b9a" stroke-width="6"/>
+      <path d="M82 72V133M178 72V133M274 72V133M486 72V133M582 72V133M678 72V133" fill="none" stroke="#626e77" stroke-width="2"/>
+      <path d="M0 0H750V62H0Z" fill="#635f5e"/>
+      <path d="M0 23H750M0 47H750M96 0V23M216 23V47M456 0V23M600 23V47" stroke="#756e67" stroke-width="2" fill="none"/>
+      <path fill="#968979" d="M332 60H428V72H332Z"/>
+      <path fill="#414a52" d="M0 151H193L209 168V234H51L40 222H0Z"/>
+      <path d="M0 151H193L209 168V202M160 234H51L40 222H0" fill="none" stroke="#343f46" stroke-width="2"/>
+      <path d="M0 215H34M84 215H121M152 215H198M525 215H665M694 215H750" stroke="#9f905f" stroke-width="6"/>
+      <path fill="#858571" fill-rule="evenodd" d="M75 164H94L99 169V194L94 199H75L70 194V169ZM78 171V192H91V171ZM109 164H128L133 169V178L129 181L133 185V194L128 199H109L104 194V185L108 181L104 178V169ZM112 171V178H125V171ZM112 185V192H125V185Z"/>
+      <path d="M74 185L91 182M119 169L135 165" stroke="#414a52" stroke-width="3"/>
+      <path d="M576 134L582 121L579 111L590 98M582 121L596 118L605 107" fill="none" stroke="#515f68" stroke-width="2"/>
+      <path d="M556 135L572 130L575 125L582 128L590 120L595 129L606 126L616 135L601 141L589 138L564 141Z" fill="#465d4d"/>
+      <path d="M569 134L560 123Q570 123 577 130L574 115Q584 118 583 131L591 122L590 134L603 127L598 135Z" fill="#7d905f"/>
+      <path fill="#718356" d="M594 120Q595 108 607 110L594 120ZM561 137L547 134L554 131ZM613 139L624 137L621 142Z"/>
+      <use xlink:href="#drain" x="12" y="108"/>
+      <use xlink:href="#drain" x="680" y="108"/>
+    </g>
+    <g id="front">
+      <path d="M-8 66H332M428 66H758" stroke="#17212b" stroke-width="25" opacity=".32"/>
+      <path d="M-8 60H332V72H-8ZM428 60H758V72H428Z" fill="#f2b48e" stroke="#241f28" stroke-linejoin="round"/>
+      <path d="M0 63H327M433 63H750" stroke="#ffd3ab" stroke-width="2"/>
+      <rect x="98" y="60" width="96" height="12" fill="#437b9f" stroke="#172838"/>
+      <path d="M481 62V70M505 62V70M529 62V70" stroke="#633f39" stroke-width="2"/>
+      <path d="M332 57V75M428 57V75" stroke="#302830" stroke-width="6"/>
+    </g>
+    <g id="warm">
+      <use xlink:href="#slab"/>
+      <path fill="url(#cobalt)" d="M378 0H750V240H582Z"/>
+      <ellipse cx="244" cy="60" rx="260" ry="183" fill="url(#amber)"/>
+      <use xlink:href="#front"/>
+    </g>
+    <g id="cool">
+      <use xlink:href="#slab"/>
+      <path fill="url(#cobalt)" d="M0 0H750V240H78Z"/>
+      <path fill="#d94bc6" opacity=".34" d="M0 0H210L123 172H0Z"/>
+      <ellipse cx="682" cy="61" rx="154" ry="126" fill="url(#amber)"/>
+      <use xlink:href="#front"/>
+    </g>
+    <g id="objects">
+      <g transform="translate(262 204) rotate(-9)">
+        <use xlink:href="#contact"/>
+        <use xlink:href="#box"/>
+      </g>
+      <use xlink:href="#idle" x="504" y="104"/>
+      <g transform="translate(442 172)">
+        <use xlink:href="#plate" fill="#28473f" color="#ff8b97"/>
+        <use xlink:href="#medkit"/>
+      </g>
+    </g>
+    <g id="player">
+      <use xlink:href="#objects"/>
+      <use xlink:href="#runner" transform="translate(353 171) rotate(-74)" color="#91d969"/>
+    </g>
+    <g id="competing">
+      <use xlink:href="#warm"/>
+      <path d="M0 132H750" stroke="#252f37" stroke-width="12"/>
+      <path d="M0 132H750" stroke="#ced4bc" stroke-width="6"/>
+      <circle cx="504" cy="104" r="51" fill="#ffc654" fill-opacity=".31" stroke="#ffd87e" stroke-width="3"/>
+      <use xlink:href="#player"/>
+    </g>
+    <g id="directed">
+      <use xlink:href="#objects"/>
+      <g transform="translate(353 171) rotate(-74) scale(1.6)">
+        <circle r="30" stroke="#8ce4fd" stroke-width="3" fill="none"/>
+        <use xlink:href="#runner" stroke-width="2.5" color="#91d969"/>
+      </g>
+    </g>
+    <g id="sodium" clip-path="url(#frame)" stroke-width="4">
+      <use xlink:href="#warm"/>
+      <use xlink:href="#directed"/>
+    </g>
+    <g id="neon" clip-path="url(#frame)" stroke-width="4">
+      <use xlink:href="#cool"/>
+      <use xlink:href="#directed"/>
+    </g>
+    <g id="tree-base">
+      <rect width="360" height="178" fill="#49535a"/>
+      <path d="M0 0H360V35H0Z" fill="#78828a"/>
+      <path d="M48 0V35M144 0V35M240 0V35M336 0V35" stroke="#626e77" stroke-width="2"/>
+      <path d="M0 35H360" stroke="#939b97" stroke-width="4"/>
+      <path d="M12 36L38 31L49 22L52 30L65 26L92 35L77 38L64 45L47 41L24 43Z" fill="#3c544b"/>
+      <path d="M34 36L25 28L41 32L46 19L50 34L58 25L55 36L69 31L61 39Z" fill="#758659"/>
+      <circle cx="152" cy="95" r="43" fill="#1a2930" opacity=".4"/>
+      <circle cx="152" cy="95" r="40" fill="#99664c" stroke="#2b2124"/>
+      <path d="M126 92L132 73L158 65L178 83L170 106L158 120L133 113Z" fill="#b88761"/>
+      <path d="M142 87L150 77L161 81L154 88L161 98L153 106L141 99Z" fill="#875b48"/>
+      <use xlink:href="#runner" transform="translate(222 95) rotate(-100)" color="#91d969"/>
+    </g>
+    <g id="crown" transform="translate(152 95)" stroke-linejoin="round">
+      <path d="M-73 6Q-80-22-49-41L-51-48Q-31-75-7-67L1-75Q34-75 46-50L53-49Q75-32 69-9L76-3Q74 24 53 36L53 48Q37 69 14 64L5 75Q-23 76-36 56L-46 58Q-70 42-65 19Z" fill="#315540" stroke="#172f29"/>
+      <path d="M-57-2Q-60-25-35-32L-34-46Q-13-59 2-49L14-58Q38-51 39-33L52-27Q62-8 48 6L55 16Q46 40 22 37L13 52Q-10 58-24 39L-40 41Q-52 26-46 16Z" fill="#557b4e"/>
+      <path d="M-36-8Q-20-17-19-29L-3-24Q14-42 32-19L23-12Q41 5 20 21L9 15Q-3 33-28 19L-23 8Z" fill="#8a9e62"/>
+      <path d="M-39-18L-42-28L-30-24ZM-42 27L-28 25L-32 34ZM36 5L44-7L47 3ZM5-46L15-40L3-34Z" fill="#9bb973"/>
+    </g>
+    <g id="pale-box">
+      <use xlink:href="#footprint" fill="#a0c7c2" stroke="#1f383e"/>
+      <path fill="#b9d8cd" d="M-13-4L-9-8H9L13-4V4L9 8H-9L-13 4Z"/>
+      <path fill="#568084" d="M-6-2H6L4 0H6V2H-6Z"/>
+      <use xlink:href="#hardware"/>
+    </g>
+    <g id="move-test" stroke-width="2.678571">
+      <rect width="204" height="68" fill="#62769d"/>
+      <rect width="204" height="68" x="210" fill="#3d5786"/>
+      <rect width="204" height="68" x="420" fill="#b09671"/>
+      <rect width="204" height="68" x="630" fill="#5d5b57"/>
+      <g id="variants">
+        <use xlink:href="#box" transform="translate(54 34) scale(1.12)"/>
+        <use xlink:href="#pale-box" transform="translate(150 34) scale(1.12)"/>
+      </g>
+      <use xlink:href="#variants" x="210"/>
+      <use xlink:href="#variants" x="420"/>
+      <use xlink:href="#variants" x="630"/>
+    </g>
+    <!-- Block studies in world units. All three panels share the street grid. -->
+    <g id="grid">
+      <rect width="1300" height="820" fill="#414c57"/>
+      <path d="M0 0H540V285H0ZM740 0H1300V285H740ZM0 476H540V820H0ZM740 476H1300V820H740Z" fill="#717c84"/>
+      <path d="M0 380H495M780 380H1300M640 0V230M640 530V820" stroke="#9d926d" stroke-width="10" stroke-dasharray="60 32"/>
+    </g>
+    <g id="unit">
+      <rect x="-16" y="-16" width="472" height="232" rx="16" fill="#29333d" opacity=".55"/>
+      <rect width="440" height="200" rx="6" fill="#735958" stroke="#231f26"/>
+      <path d="M14 14H426V186H14Z" fill="#4a5059"/>
+      <path d="M30 39H411M30 85H411M30 131H411" stroke="#575c62" stroke-width="5"/>
+      <path d="M58 166H244V186H58Z" fill="#a87c62"/>
+    </g>
+    <g id="row">
+      <use xlink:href="#unit" x="46" y="35"/>
+      <use xlink:href="#unit" x="796" y="35"/>
+      <use xlink:href="#unit" transform="translate(486 731) rotate(180)"/>
+    </g>
+    <g id="terminal">
+      <path d="M790 521H1042V590H1252V774H790Z" fill="none" stroke="#242e37" opacity=".58" stroke-width="32" stroke-linejoin="round"/>
+      <path d="M790 521H1042V590H1252V774H790Z" fill="#ba8167" stroke="#241f29" stroke-linejoin="round"/>
+      <path d="M804 535H1028V604H1238V760H804Z" fill="#486b72"/>
+      <path d="M825 741V555H1006V741M1040 625V741M1090 625V741M1140 625V741M1190 625V741" stroke="#577d7d" stroke-width="12" fill="none"/>
+      <path d="M790 521H1042V552H822V674H790Z" fill="#efb862"/>
+      <path d="M843 579H976V605H843ZM843 623H943V649H843ZM843 667H910V693H843Z" fill="#d4c5a4"/>
+    </g>
+    <g id="block" stroke-width="5">
+      <use xlink:href="#grid"/>
+      <use xlink:href="#row"/>
+      <use xlink:href="#terminal"/>
+    </g>
+    <g id="strike">
+      <path fill="#362e36" opacity=".72" d="M1009 715L1046 696L1009 649L1066 665L1072 621L1102 652L1150 622L1144 663L1218 676L1159 701L1193 740L1136 728L1116 751L1087 722Z"/>
+      <path fill="#2c333b" d="M1068 681L1101 661L1147 681L1135 709L1091 719Z"/>
+      <path stroke="#b99576" stroke-width="9" d="M1020 632L1043 646M1168 645L1180 636M1045 730L1067 718"/>
+    </g>
+  </defs>
+  <rect width="900" height="2030" fill="#17232e"/>
+  <g font-family="Arial, sans-serif" fill="#f3eee2">
+    <text x="30" y="35" font-size="18" font-weight="bold" letter-spacing="1.4">RECEIVING   /   08</text>
+    <text x="870" y="35" font-size="15" text-anchor="end" fill="#abd1cd">Street study    ·    outside 1.12×</text>
+    <g transform="translate(30 54) scale(1.12)" clip-path="url(#frame)" stroke-width="2.678571">
+      <use xlink:href="#warm"/>
+      <use xlink:href="#player"/>
+    </g>
+    <text x="30" y="350" font-size="16">Find the way in. Then look for a fitting with two teeth.</text>
+    <g transform="translate(30 382) scale(1.12)" clip-path="url(#frame)" stroke-width="2.678571">
+      <use xlink:href="#competing"/>
+    </g>
+    <text x="30" y="678" font-size="16">A hard curb closes the approach. A pool of light puts the idle fitting on alert.</text>
+    <path d="M30 706H870" stroke="#425565"/>
+    <text x="30" y="742" font-size="17" font-weight="bold" letter-spacing="1.2">CHANGE THE DISTRICT</text>
+    <text x="870" y="742" text-anchor="end" font-size="15" fill="#abd1cd">Directed 0.5×    ·    same geometry</text>
+    <text x="30" y="778" font-size="15" fill="#abd1cd">Sodium Graveyard</text>
+    <text x="495" y="778" font-size="15" fill="#abd1cd">Neon Aftermath</text>
+    <use xlink:href="#sodium" transform="translate(30 793) scale(.5)"/>
+    <use xlink:href="#neon" transform="translate(495 793) scale(.5)"/>
+    <g filter="url(#gray)">
+      <use xlink:href="#sodium" transform="translate(30 929) scale(.5)"/>
+      <use xlink:href="#neon" transform="translate(495 929) scale(.5)"/>
+    </g>
+    <text x="30" y="1086" font-size="16">In gray, trace the wall from the pane to the gap. Which edge stops you?</text>
+    <text x="30" y="1114" font-size="15" fill="#abd1cd">Check the small case beside the runner. The cross should survive both washes.</text>
+    <path d="M30 1142H870" stroke="#425565"/>
+    <text x="30" y="1176" font-size="17" font-weight="bold" letter-spacing="1.2">AT THE TREE LINE</text>
+    <text x="870" y="1176" text-anchor="end" font-size="15" fill="#abd1cd">Outside 1.12×    ·    same contact</text>
+    <g transform="translate(30 1198) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#tree-base"/>
+      <use xlink:href="#crown"/>
+    </g>
+    <g transform="translate(467 1198) scale(1.12)" stroke-width="2.678571">
+      <use xlink:href="#tree-base"/>
+      <use xlink:href="#crown" opacity=".38"/>
+    </g>
+    <text x="30" y="1428" font-size="15">Solid foliage swallows the near hand.</text>
+    <text x="467" y="1428" font-size="15">Let the trunk set the limit.</text>
+    <path d="M30 1454H870" stroke="#425565"/>
+    <text x="30" y="1486" font-size="17" font-weight="bold" letter-spacing="1.2">MOVE THE BOX</text>
+    <text x="870" y="1486" text-anchor="end" font-size="15" fill="#abd1cd">Teal and pale enamel    ·    outside 1.12×</text>
+    <g font-size="14" fill="#abd1cd" text-anchor="middle">
+      <text x="135" y="1517">Neon   /   apron</text>
+      <text x="345" y="1517">Neon   /   road</text>
+      <text x="555" y="1517">Sodium   /   apron</text>
+      <text x="765" y="1517">Sodium   /   road</text>
+    </g>
+    <use xlink:href="#move-test" x="33" y="1530"/>
+    <text x="30" y="1628" font-size="15">Compare the broad face just inside the rim. The first paving sample swallows the teal.</text>
+    <path d="M30 1654H870" stroke="#425565"/>
+    <text x="30" y="1690" font-size="17" font-weight="bold" letter-spacing="1.2">FIND YOUR WAY BACK</text>
+    <text x="870" y="1690" text-anchor="end" font-size="15" fill="#abd1cd">Distant 0.2×    ·    roof masses only</text>
+    <g font-size="15" fill="#abd1cd">
+      <text x="30" y="1722">Four equal corners</text>
+      <text x="320" y="1722">One stepped terminal</text>
+      <text x="610" y="1722">After the strike   /   gray</text>
+    </g>
+    <g transform="translate(30 1740) scale(.2)" stroke-width="5">
+      <use xlink:href="#grid"/>
+      <use xlink:href="#row"/>
+      <use xlink:href="#unit" transform="translate(1236 731) rotate(180)"/>
+    </g>
+    <use xlink:href="#block" transform="translate(320 1740) scale(.2)"/>
+    <g transform="translate(610 1740) scale(.2)" filter="url(#gray)">
+      <use xlink:href="#block"/>
+      <use xlink:href="#strike"/>
+    </g>
+    <text x="30" y="1940" font-size="16">Lose the lettering, then the color. Can you still call out the same corner?</text>
+    <text x="30" y="1971" font-size="15" fill="#abd1cd">Keep the scar inside the roof. The long return and the step survive.</text>
+    <text x="30" y="1996" font-size="15" fill="#abd1cd">The road stays open on both sides of the terminal.</text>
+  </g>
+</svg>
