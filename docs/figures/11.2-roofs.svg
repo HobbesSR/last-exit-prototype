@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="978" viewBox="0 0 900 978">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="1654" viewBox="0 0 900 1654">
   <title>Last Exit · Buildings and roofs · Parcel depot</title>
-  <desc>A two-piece roof steps around the rear yard. Outside, two worn ochre ends mark the right bay. With the group revealed, that bay is open and the left bay is glazed. Compare approaches in gray and violet, distant outlines, a false roof joint and a buried door marking.</desc>
+  <desc>A two-piece roof steps around the rear yard. Outside, two worn ochre ends mark the right bay. With the group revealed, that bay is open and the left bay is glazed. Compare approaches in gray and violet, distant outlines, a false roof joint and a buried door marking. A three-frame fade keeps the neighboring shop covered. Compare pavement paint with a projecting hood, then check four district palettes.</desc>
   <defs>
     <filter id="gray" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
     <clipPath id="outside"><rect x="24" y="58" width="416" height="416"/></clipPath>
@@ -23,6 +23,9 @@
     <g id="ground">
       <use xlink:href="#street"/>
       <use xlink:href="#eave" fill="#202a37" stroke="#202a37" stroke-width="13" stroke-linejoin="round" opacity=".32"/>
+      <use xlink:href="#floor-art"/>
+    </g>
+    <g id="floor-art">
       <use xlink:href="#footprint" fill="#a3998c"/>
       <path fill="#92897f" d="M12 12H180V48H12ZM12 48H48V180H12Z"/>
       <path fill="none" stroke="#897f76" stroke-width="1" d="M12 48H180M12 96H276M12 144H276M48 12V180M96 12V180M144 12V180M192 60V180M240 60V180"/>
@@ -55,17 +58,17 @@
     </g>
     <circle id="body" r="30" fill="#c2c1bf" stroke="#373c40"/>
     <!-- The two fills touch. Only their combined perimeter receives ink. -->
-    <g id="roof-group">
+    <g id="roof-group" color="#7db1ad">
       <use xlink:href="#eave" fill="#345e64" stroke="#1f383e" stroke-linejoin="round"/>
-      <path fill="#7db1ad" d="M-8-8H200V40H296V200H-8Z"/>
+      <path id="lip" fill="currentColor" d="M-8-8H200V40H296V200H-8Z"/>
       <use xlink:href="#footprint" fill="#4f8c92"/>
       <path id="sorting-hall" fill="#4f8c92" d="M0 0H192V192H0Z"/>
       <path id="dispatch-wing" fill="#4f8c92" d="M192 48H288V192H192Z"/>
     </g>
     <g id="louver">
-      <rect width="56" height="36" rx="4" fill="#36575c" stroke="#233e44"/>
-      <rect x="4" y="4" width="48" height="28" rx="2" fill="#88a6a2"/>
-      <path fill="#405c60" d="M10 9H46V12H10ZM10 14H46V17H10ZM10 19H46V22H10ZM10 24H46V27H10Z"/>
+      <rect width="60" height="40" rx="4" fill="#36575c" stroke="#233e44"/>
+      <rect x="6" y="6" width="48" height="28" rx="2" fill="#88a6a2"/>
+      <path transform="translate(2 2)" fill="#405c60" d="M10 9H46V12H10ZM10 14H46V17H10ZM10 19H46V22H10ZM10 24H46V27H10Z"/>
     </g>
     <g id="parcel-sign">
       <path fill="#a35147" d="M0 0H164V59H0Z"/>
@@ -79,8 +82,8 @@
       <path fill="none" stroke="#639a9c" stroke-width="2" d="M4 16H188M4 40H188M4 64H284M4 88H284M4 112H284M4 136H284M4 160H284M4 184H284"/>
       <path fill="#40777d" d="M0 122H12L18 130V153H30V176H53L59 192H0ZM210 48H288V88H281V72H267V57H210Z"/>
       <path fill="#99664c" d="M0 159H8V173H18V181H34V192H0ZM21 163H28V170H21Z"/>
-      <use xlink:href="#parcel-sign" x="14" y="61"/>
-      <use xlink:href="#louver" x="216" y="120"/>
+      <use xlink:href="#parcel-sign" x="14" y="6"/>
+      <use xlink:href="#louver" x="70" y="70"/>
     </g>
     <clipPath id="approach"><rect x="-36" y="-30" width="360" height="330"/></clipPath>
     <g id="proof" clip-path="url(#approach)" stroke-width="4">
@@ -101,8 +104,41 @@
       <path fill="#345e64" d="M0 77H180V81.44H0Z"/>
       <path stroke="#1f383e" stroke-width="3" d="M0 81.44H180"/>
     </g>
+    <!-- One halo for both buildings. The shop touches only the lower part of the wing. -->
+    <clipPath id="block-crop"><rect x="-36" y="-32" width="544" height="318"/></clipPath>
+    <clipPath id="hall-cut"><path d="M-20-20H310V84H288V192H276V220H-20Z"/></clipPath>
+    <g id="block" clip-path="url(#block-crop)" stroke-width="4">
+      <use xlink:href="#street"/>
+      <path fill="#202a37" stroke="#202a37" stroke-width="13" stroke-linejoin="round" opacity=".32"
+        d="M-12-12H204V36H300V84H444V252H276V204H-12Z"/>
+      <use xlink:href="#floor-art"/>
+      <use xlink:href="#walls" fill="#ae7968"/>
+      <path fill="none" stroke="#352f42" d="M300 84H444V252H276V204"/>
+      <path fill="#896f7e" d="M288 96H432V240H288Z"/>
+      <path stroke="#99808e" stroke-width="2" d="M292 112H428M292 136H428M292 160H428M292 184H428M292 208H428M292 232H428"/>
+      <path fill="#634f62" d="M288 84H300V88H288ZM276 192H280V204H276Z"/>
+      <path stroke="#352f42" d="M288 84H300M276 192V204"/>
+      <use xlink:href="#body" x="216" y="232"/>
+    </g>
+    <g id="touching-hall" clip-path="url(#hall-cut)" stroke-width="4">
+      <use xlink:href="#covered"/>
+    </g>
+    <clipPath id="cue-crop"><rect x="-42" y="142" width="371.43" height="120"/></clipPath>
+    <g id="cue-base">
+      <use xlink:href="#street"/>
+      <path fill="#d1dfd8" opacity=".32" d="M24 192H120V216H24Z"/>
+    </g>
+    <g id="hood">
+      <path fill="#8b5145" stroke="#502f30" stroke-linejoin="round" d="M168 184H264V210L258 216H174L168 210Z"/>
+      <path fill="#c9775f" d="M171 187H261V207L257 211H175L171 207Z"/>
+      <path fill="#d9c9a8" d="M179 187H188V211H179ZM244 187H253V211H244Z"/>
+    </g>
+    <g id="palette-roof">
+      <use xlink:href="#eave" stroke="#19212e" stroke-linejoin="round"/>
+      <use xlink:href="#lip" fill="currentColor"/>
+    </g>
   </defs>
-  <rect width="900" height="978" fill="#17232e"/>
+  <rect width="900" height="1654" fill="#17232e"/>
   <g font-family="Arial, sans-serif" fill="#f3eee2">
     <g font-weight="bold" font-size="16" letter-spacing="1.4">
       <text x="24" y="34">LAST EXIT / 03 BUILDINGS AND ROOFS</text>
@@ -125,7 +161,7 @@
       <text x="44" y="78">Roof group</text>
       <text x="357" y="106">Eave</text>
       <text x="777" y="93">Wall</text>
-      <path fill="none" stroke="#f9f4e9" stroke-width="1.4" d="M128 74H170V120M350 102H330L298 124M769 89H747L722 113"/>
+      <path fill="none" stroke="#f9f4e9" stroke-width="1.4" d="M128 74H170V104M350 102H330L298 124M769 89H747L722 113"/>
     </g>
     <g font-size="16" font-weight="bold">
       <text x="24" y="500">Outside · covered / 1.12×</text>
@@ -146,7 +182,7 @@
     </g>
     <g transform="translate(503 564) scale(.5)" filter="url(#gray)" clip-path="url(#approach)" stroke-width="4">
       <use xlink:href="#ground"/>
-      <use xlink:href="#roof-group"/>
+      <use xlink:href="#covered"/>
     </g>
     <g transform="translate(782 566) scale(.2)" stroke-width="5">
       <rect x="-180" y="-85" width="650" height="360" fill="#737981"/>
@@ -187,8 +223,76 @@
     <g text-anchor="middle" font-weight="bold" font-size="14">
       <text x="114" y="956" fill="#ffab88">Double rim</text>
       <text x="334" y="956" fill="#abd1cd">Continuous field</text>
-      <text x="575" y="956" fill="#ffab88">Paint buried</text>
-      <text x="786" y="956" fill="#abd1cd">Ends visible</text>
+      <text x="575" y="956" fill="#ffab88">Short mark · 12 units</text>
+      <text x="786" y="956" fill="#abd1cd">Current reach · 24 units</text>
     </g>
+    <g font-size="17" font-weight="bold">
+      <text x="24" y="1001">03  Two touching groups / 0.5×</text>
+      <text x="24" y="1246">04  Find the door / 1.12×</text>
+      <text x="24" y="1460">05  District colors / 0.5×</text>
+    </g>
+    <g font-size="15" fill="#abd1cd">
+      <text x="876" y="1001" text-anchor="end">The shop stays covered</text>
+      <text x="876" y="1246" text-anchor="end">Same frontage · same 96-unit opening</text>
+      <text x="876" y="1460" text-anchor="end">Base theme roles · fixed sign</text>
+    </g>
+    <g transform="translate(42 1034) scale(.5)">
+      <use xlink:href="#block"/>
+      <use xlink:href="#touching-hall" opacity="1"/>
+    </g>
+    <g transform="translate(332 1034) scale(.5)">
+      <use xlink:href="#block"/>
+      <use xlink:href="#touching-hall" opacity="0.5"/>
+    </g>
+    <g transform="translate(622 1034) scale(.5)">
+      <use xlink:href="#block"/>
+    </g>
+    <g font-size="15" text-anchor="middle">
+      <text x="160" y="1200">Start · 100% roof</text>
+      <text x="450" y="1200">150 ms · 50% roof</text>
+      <text x="740" y="1200">300 ms · hall revealed</text>
+    </g>
+    <g transform="translate(71.04 1104) scale(1.12)" clip-path="url(#cue-crop)" stroke-width="2.67857">
+      <use xlink:href="#cue-base"/>
+      <use xlink:href="#door-paint" x="168" y="192"/>
+      <use xlink:href="#covered"/>
+    </g>
+    <g transform="translate(507.04 1104) scale(1.12)" clip-path="url(#cue-crop)" stroke-width="2.67857">
+      <use xlink:href="#cue-base"/>
+      <use xlink:href="#covered"/>
+      <use xlink:href="#hood"/>
+    </g>
+    <g font-size="15" text-anchor="middle">
+      <text x="232" y="1420">Pavement · stays with the door</text>
+      <text x="668" y="1420">Projecting hood · fades with the roof</text>
+    </g>
+    <g transform="translate(48 1496) scale(.5)" stroke-width="4">
+      <rect x="-48" y="-36" width="390" height="264" fill="#3b454d"/>
+      <use xlink:href="#palette-roof" fill="#354764" color="#e87c42"/>
+      <use xlink:href="#footprint" fill="#3f5784"/>
+      <use xlink:href="#parcel-sign" x="14" y="6"/>
+    </g>
+    <text x="121" y="1633" font-size="15" text-anchor="middle">Neon Aftermath</text>
+    <g transform="translate(267 1496) scale(.5)" stroke-width="4">
+      <rect x="-48" y="-36" width="390" height="264" fill="#393b42"/>
+      <use xlink:href="#palette-roof" fill="#423e40" color="#19bdd3"/>
+      <use xlink:href="#footprint" fill="#564743"/>
+      <use xlink:href="#parcel-sign" x="14" y="6"/>
+    </g>
+    <text x="340" y="1633" font-size="15" text-anchor="middle">Sodium Graveyard</text>
+    <g transform="translate(486 1496) scale(.5)" stroke-width="4">
+      <rect x="-48" y="-36" width="390" height="264" fill="#3d454f"/>
+      <use xlink:href="#palette-roof" fill="#4c4f5d" color="#69aaa3"/>
+      <use xlink:href="#footprint" fill="#696678"/>
+      <use xlink:href="#parcel-sign" x="14" y="6"/>
+    </g>
+    <text x="559" y="1633" font-size="15" text-anchor="middle">Dead Mall</text>
+    <g transform="translate(705 1496) scale(.5)" stroke-width="4">
+      <rect x="-48" y="-36" width="390" height="264" fill="#283447"/>
+      <use xlink:href="#palette-roof" fill="#273654" color="#36d6e7"/>
+      <use xlink:href="#footprint" fill="#263866"/>
+      <use xlink:href="#parcel-sign" x="14" y="6"/>
+    </g>
+    <text x="778" y="1633" font-size="15" text-anchor="middle">Broadcast Lockdown</text>
   </g>
 </svg>

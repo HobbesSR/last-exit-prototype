@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1060" height="1332" viewBox="0 0 1060 1332">
+  <title>Last Exit · Six street approaches</title>
+  <desc>Six covered buildings at 1.12×. Find each exterior door before opening the key in 11.2.</desc>
+  <defs>
+    <g id="door-paint" fill="#edbe69">
+      <path d="M0 0H12V15H24L22 20H18V24H0ZM84 0H96V24H69V19L73 15H84Z"/>
+      <path fill="#b89860" d="M24 15H29V20H24ZM64 19H67V24H64Z"/>
+    </g>
+    <g id="parcel-sign">
+      <path fill="#a35147" d="M0 0H164V59H0Z"/>
+      <path fill="#c9775f" d="M0 4H164V55H0Z"/>
+      <path fill="#d9c9a8" fill-rule="evenodd" d="M15 12H55V47H15ZM21 18V41H49V18H39V29L35 26L31 29V18ZM63 12H150L144 20H63ZM63 25H137L131 33H63ZM63 38H124L118 46H63Z"/>
+      <path fill="#a85d4f" d="M102 55L109 40H116L113 48H129L124 55ZM0 4H15L10 10H0Z"/>
+      <path fill="#497c80" d="M138 59L142 51H151V46H164V59ZM153 40H158V44H153Z"/>
+    </g>
+    <g id="louver">
+      <rect width="60" height="40" rx="4" fill="#36575c" stroke="#233e44"/>
+      <rect x="6" y="6" width="48" height="28" rx="2" fill="#88a6a2"/>
+      <path transform="translate(2 2)" fill="#405c60" d="M10 9H46V12H10ZM10 14H46V17H10ZM10 19H46V22H10ZM10 24H46V27H10Z"/>
+    </g>
+    <g id="glass-spill">
+      <rect width="96" height="24" fill="#d1dfd8" opacity=".32"/>
+      <rect x="18" width="60" height="18" fill="#d1dfd8" opacity=".28"/>
+    </g>
+    <path id="plan-A" d="M0 0H480V288H96V192H0Z"/>
+    <path id="plan-B" d="M0 0H288V192H144V336H0Z"/>
+    <path id="plan-C" d="M0 0H288V192H0Z"/>
+    <path id="plan-D" d="M0 0H384V288H0Z"/>
+    <path id="plan-E" d="M0 0H384V288H0Z"/>
+    <path id="plan-F" d="M0 0H288V288H0Z"/>
+    <pattern id="ribs" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path stroke="#e6eee0" stroke-opacity=".13" stroke-width="2" d="M0 16H24"/>
+    </pattern>
+    <g id="weathering">
+      <path fill="#29333d" opacity=".21" d="M0 0H67L60-9H37V-23H26V-42H15V-60H0Z"/>
+      <path fill="#99664c" d="M0 0H32V-6H16V-19H9V-31H0ZM19-17H24V-11H19Z"/>
+    </g>
+  </defs>
+  <rect width="1060" height="1332" fill="#17232e"/>
+  <g font-family="Arial, sans-serif" font-weight="bold" font-size="16" letter-spacing="1.4" fill="#f3eee2">
+    <text x="24" y="34">LAST EXIT / 03 STREET APPROACHES</text>
+    <text x="1036" y="34" text-anchor="end" fill="#abd1cd">FIND EVERY EXTERIOR DOOR / 1.12×</text>
+    <path fill="#737981" d="M24 46H1036V482H24ZM24 492H1036V898H24ZM24 908H1036V1314H24Z"/>
+    <g id="sample-A" transform="translate(66 102) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#plan-A" fill="#202a37" stroke="#202a37" stroke-width="37" opacity=".32"/>
+      <use xlink:href="#door-paint" transform="translate(168 0) rotate(180)"/>
+      <use xlink:href="#door-paint" transform="translate(480 192) rotate(-90)"/>
+      <use xlink:href="#plan-A" stroke="#1f333e" stroke-width="26.67857"/>
+      <use xlink:href="#plan-A" stroke="#344f58" stroke-width="21.32143"/>
+      <use xlink:href="#plan-A" stroke="#df9279" stroke-width="16"/>
+      <use xlink:href="#plan-A" fill="#aa5951"/>
+      <use xlink:href="#plan-A" fill="url(#ribs)"/>
+      <use xlink:href="#weathering" transform="translate(96 288) scale(1 1)"/>
+      <rect x="24" y="18" width="168" height="26" fill="#713e40"/><path fill="#d4ab84" d="M30 24H186V30H30ZM30 34H142V38H30Z"/>
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="66" y="465">A</text>
+    <g id="sample-B" transform="translate(664 83) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#plan-B" fill="#202a37" stroke="#202a37" stroke-width="37" opacity=".32"/>
+      <use xlink:href="#door-paint" transform="translate(192 0) rotate(180)"/>
+      <use xlink:href="#plan-B" stroke="#1f333e" stroke-width="26.67857"/>
+      <use xlink:href="#plan-B" stroke="#344f58" stroke-width="21.32143"/>
+      <use xlink:href="#plan-B" stroke="#91c4b6" stroke-width="16"/>
+      <use xlink:href="#plan-B" fill="#56928f"/>
+      <use xlink:href="#plan-B" fill="url(#ribs)"/>
+      <use xlink:href="#weathering" transform="translate(0 336) scale(1 1)"/>
+      <rect x="16" y="14" width="176" height="22" fill="#35666b"/><path fill="#c9b77a" d="M21 28H187V32H21Z"/>
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="869" y="465">B</text>
+    <g id="sample-C" transform="translate(88 550) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#plan-C" fill="#202a37" stroke="#202a37" stroke-width="37" opacity=".32"/>
+      <use xlink:href="#door-paint" transform="translate(264 0) rotate(180)"/>
+      <use xlink:href="#glass-spill" transform="translate(288 144) rotate(-90)"/>
+      <use xlink:href="#glass-spill" transform="translate(0 48) rotate(90)"/>
+      <use xlink:href="#plan-C" stroke="#1f333e" stroke-width="26.67857"/>
+      <use xlink:href="#plan-C" stroke="#344f58" stroke-width="21.32143"/>
+      <use xlink:href="#plan-C" stroke="#91a8b5" stroke-width="16"/>
+      <use xlink:href="#plan-C" fill="#5b6879"/>
+      <use xlink:href="#plan-C" fill="url(#ribs)"/>
+
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="88" y="887">C</text>
+    <g id="sample-D" transform="translate(518 530) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#plan-D" fill="#202a37" stroke="#202a37" stroke-width="37" opacity=".32"/>
+      <use xlink:href="#door-paint" transform="translate(0 24) rotate(90)"/>
+      <use xlink:href="#door-paint" transform="translate(384 120) rotate(-90)"/>
+      <use xlink:href="#door-paint" transform="translate(384 264) rotate(-90)"/>
+      <use xlink:href="#glass-spill" transform="translate(240 288)"/>
+      <use xlink:href="#plan-D" stroke="#1f333e" stroke-width="26.67857"/>
+      <use xlink:href="#plan-D" stroke="#344f58" stroke-width="21.32143"/>
+      <use xlink:href="#plan-D" stroke="#7db1ad" stroke-width="16"/>
+      <use xlink:href="#plan-D" fill="#4f8c92"/>
+      <use xlink:href="#plan-D" fill="url(#ribs)"/>
+      <use xlink:href="#weathering" transform="translate(384 288) scale(-1 1)"/>
+      <use xlink:href="#parcel-sign" x="28" y="6"/>
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="483" y="887">D</text>
+    <g id="sample-E" transform="translate(75 946) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#plan-E" fill="#202a37" stroke="#202a37" stroke-width="37" opacity=".32"/>
+      <use xlink:href="#door-paint" transform="translate(0 96) rotate(90)"/>
+      <use xlink:href="#door-paint" transform="translate(384 192) rotate(-90)"/>
+      <use xlink:href="#glass-spill" transform="translate(360 0) rotate(180)"/>
+      <use xlink:href="#plan-E" stroke="#1f333e" stroke-width="26.67857"/>
+      <use xlink:href="#plan-E" stroke="#344f58" stroke-width="21.32143"/>
+      <use xlink:href="#plan-E" stroke="#7db1ad" stroke-width="16"/>
+      <use xlink:href="#plan-E" fill="#4f8c92"/>
+      <use xlink:href="#plan-E" fill="url(#ribs)"/>
+      <use xlink:href="#weathering" transform="translate(0 288) scale(1 1)"/>
+      <use xlink:href="#parcel-sign" x="28" y="6"/>
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="48" y="1301">E</text>
+    <g id="sample-F" transform="translate(637 946) scale(1.12)" stroke-width="2.67857">
+      <use xlink:href="#plan-F" fill="#202a37" stroke="#202a37" stroke-width="37" opacity=".32"/>
+      <use xlink:href="#door-paint" transform="translate(264 0) rotate(180)"/>
+      <use xlink:href="#glass-spill" transform="translate(288 192) rotate(-90)"/>
+      <use xlink:href="#glass-spill" transform="translate(120 0) rotate(180)"/>
+      <use xlink:href="#glass-spill" transform="translate(24 288)"/>
+      <use xlink:href="#plan-F" stroke="#1f333e" stroke-width="26.67857"/>
+      <use xlink:href="#plan-F" stroke="#344f58" stroke-width="21.32143"/>
+      <use xlink:href="#plan-F" stroke="#91a8b5" stroke-width="16"/>
+      <use xlink:href="#plan-F" fill="#5b6879"/>
+      <use xlink:href="#plan-F" fill="url(#ribs)"/>
+
+      <use xlink:href="#louver" x="70" y="70"/>
+    </g>
+    <text x="603" y="1301">F</text>
+  </g>
+</svg>
