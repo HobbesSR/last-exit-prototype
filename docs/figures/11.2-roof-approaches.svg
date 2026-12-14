@@ -46,9 +46,9 @@
     <text x="1036" y="34" text-anchor="end" fill="#abd1cd">FIND EVERY EXTERIOR DOOR / 1.12×</text>
     <path fill="#737981" d="M24 46H1036V491H24ZM24 501H1036V898H24ZM24 905H1036V1322H24Z"/>
     <g id="sample-A" transform="translate(59 102) scale(1.12)" stroke-width="2.67857">
-      <path d="M-7.5 -18.5H487.5Q498.5 -18.5 498.5 -7.5V295.5Q498.5 306.5 487.5 306.5H88.5Q77.5 306.5 77.5 295.5V210.5H-7.5Q-18.5 210.5 -18.5 199.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <use xlink:href="#landing" transform="translate(168 0) rotate(180)"/>
       <use xlink:href="#landing" transform="translate(480 192) rotate(-90)"/>
+      <path d="M-7.5 -18.5H487.5Q498.5 -18.5 498.5 -7.5V295.5Q498.5 306.5 487.5 306.5H88.5Q77.5 306.5 77.5 295.5V210.5H-7.5Q-18.5 210.5 -18.5 199.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <path d="M-6 -12H486Q492 -12 492 -6V294Q492 300 486 300H90Q84 300 84 294V204H-6Q-12 204 -12 198V-6Q-12 -12 -6 -12Z" fill="#344f58" stroke="#1f333e"/>
       <path d="M-5 -8H485Q488 -8 488 -5V293Q488 296 485 296H91Q88 296 88 293V200H-5Q-8 200 -8 197V-5Q-8 -8 -5 -8Z" fill="#df9279"/>
       <use xlink:href="#plan-A" fill="#aa5951"/>
@@ -59,8 +59,8 @@
     </g>
     <text x="66" y="465">A</text>
     <g id="sample-B" transform="translate(672 91) scale(1.12)" stroke-width="2.67857">
-      <path d="M-7.5 -18.5H295.5Q306.5 -18.5 306.5 -7.5V199.5Q306.5 210.5 295.5 210.5H162.5V343.5Q162.5 354.5 151.5 354.5H-7.5Q-18.5 354.5 -18.5 343.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <use xlink:href="#landing" transform="translate(192 0) rotate(180)"/>
+      <path d="M-7.5 -18.5H295.5Q306.5 -18.5 306.5 -7.5V199.5Q306.5 210.5 295.5 210.5H162.5V343.5Q162.5 354.5 151.5 354.5H-7.5Q-18.5 354.5 -18.5 343.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <path d="M-6 -12H294Q300 -12 300 -6V198Q300 204 294 204H156V342Q156 348 150 348H-6Q-12 348 -12 342V-6Q-12 -12 -6 -12Z" fill="#344f58" stroke="#1f333e"/>
       <path d="M-5 -8H293Q296 -8 296 -5V197Q296 200 293 200H152V341Q152 344 149 344H-5Q-8 344 -8 341V-5Q-8 -8 -5 -8Z" fill="#91c4b6"/>
       <use xlink:href="#plan-B" fill="#56928f"/>
@@ -71,10 +71,10 @@
     </g>
     <text x="869" y="465">B</text>
     <g id="sample-C" transform="translate(88 550) scale(1.12)" stroke-width="2.67857">
-      <path d="M-7.5 -18.5H295.5Q306.5 -18.5 306.5 -7.5V199.5Q306.5 210.5 295.5 210.5H-7.5Q-18.5 210.5 -18.5 199.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <use xlink:href="#landing" transform="translate(264 0) rotate(180)"/>
       <use xlink:href="#glass-spill" transform="translate(288 144) rotate(-90)"/>
       <use xlink:href="#glass-spill" transform="translate(0 48) rotate(90)"/>
+      <path d="M-7.5 -18.5H295.5Q306.5 -18.5 306.5 -7.5V199.5Q306.5 210.5 295.5 210.5H-7.5Q-18.5 210.5 -18.5 199.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <path d="M-6 -12H294Q300 -12 300 -6V198Q300 204 294 204H-6Q-12 204 -12 198V-6Q-12 -12 -6 -12Z" fill="#344f58" stroke="#1f333e"/>
       <path d="M-5 -8H293Q296 -8 296 -5V197Q296 200 293 200H-5Q-8 200 -8 197V-5Q-8 -8 -5 -8Z" fill="#91a8b5"/>
       <use xlink:href="#plan-C" fill="#5b6879"/>
@@ -84,11 +84,11 @@
     </g>
     <text x="88" y="887">C</text>
     <g id="sample-D" transform="translate(518 530) scale(1.12)" stroke-width="2.67857">
-      <path d="M-7.5 -18.5H391.5Q402.5 -18.5 402.5 -7.5V295.5Q402.5 306.5 391.5 306.5H-7.5Q-18.5 306.5 -18.5 295.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <use xlink:href="#landing" transform="translate(0 24) rotate(90)"/>
       <use xlink:href="#landing" transform="translate(384 120) rotate(-90)"/>
       <use xlink:href="#landing" transform="translate(384 264) rotate(-90)"/>
       <use xlink:href="#glass-spill" transform="translate(240 288)"/>
+      <path d="M-7.5 -18.5H391.5Q402.5 -18.5 402.5 -7.5V295.5Q402.5 306.5 391.5 306.5H-7.5Q-18.5 306.5 -18.5 295.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <path d="M-6 -12H390Q396 -12 396 -6V294Q396 300 390 300H-6Q-12 300 -12 294V-6Q-12 -12 -6 -12Z" fill="#344f58" stroke="#1f333e"/>
       <path d="M-5 -8H389Q392 -8 392 -5V293Q392 296 389 296H-5Q-8 296 -8 293V-5Q-8 -8 -5 -8Z" fill="#7db1ad"/>
       <use xlink:href="#plan-D" fill="#4f8c92"/>
@@ -99,10 +99,10 @@
     </g>
     <text x="483" y="887">D</text>
     <g id="sample-E" transform="translate(75 956) scale(1.12)" stroke-width="2.67857">
-      <path d="M-7.5 -18.5H391.5Q402.5 -18.5 402.5 -7.5V295.5Q402.5 306.5 391.5 306.5H-7.5Q-18.5 306.5 -18.5 295.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <use xlink:href="#landing" transform="translate(0 96) rotate(90)"/>
       <use xlink:href="#landing" transform="translate(384 192) rotate(-90)"/>
       <use xlink:href="#glass-spill" transform="translate(360 0) rotate(180)"/>
+      <path d="M-7.5 -18.5H391.5Q402.5 -18.5 402.5 -7.5V295.5Q402.5 306.5 391.5 306.5H-7.5Q-18.5 306.5 -18.5 295.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <path d="M-6 -12H390Q396 -12 396 -6V294Q396 300 390 300H-6Q-12 300 -12 294V-6Q-12 -12 -6 -12Z" fill="#344f58" stroke="#1f333e"/>
       <path d="M-5 -8H389Q392 -8 392 -5V293Q392 296 389 296H-5Q-8 296 -8 293V-5Q-8 -8 -5 -8Z" fill="#7db1ad"/>
       <use xlink:href="#plan-E" fill="#4f8c92"/>
@@ -113,11 +113,11 @@
     </g>
     <text x="41" y="1301">E</text>
     <g id="sample-F" transform="translate(637 956) scale(1.12)" stroke-width="2.67857">
-      <path d="M-7.5 -18.5H295.5Q306.5 -18.5 306.5 -7.5V295.5Q306.5 306.5 295.5 306.5H-7.5Q-18.5 306.5 -18.5 295.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <use xlink:href="#landing" transform="translate(264 0) rotate(180)"/>
       <use xlink:href="#glass-spill" transform="translate(288 192) rotate(-90)"/>
       <use xlink:href="#glass-spill" transform="translate(120 0) rotate(180)"/>
       <use xlink:href="#glass-spill" transform="translate(24 288)"/>
+      <path d="M-7.5 -18.5H295.5Q306.5 -18.5 306.5 -7.5V295.5Q306.5 306.5 295.5 306.5H-7.5Q-18.5 306.5 -18.5 295.5V-7.5Q-18.5 -18.5 -7.5 -18.5Z" fill="#202a37" opacity=".32"/>
       <path d="M-6 -12H294Q300 -12 300 -6V294Q300 300 294 300H-6Q-12 300 -12 294V-6Q-12 -12 -6 -12Z" fill="#344f58" stroke="#1f333e"/>
       <path d="M-5 -8H293Q296 -8 296 -5V293Q296 296 293 296H-5Q-8 296 -8 293V-5Q-8 -8 -5 -8Z" fill="#91a8b5"/>
       <use xlink:href="#plan-F" fill="#5b6879"/>
