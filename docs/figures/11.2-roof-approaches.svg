@@ -25,7 +25,6 @@
     <g id="street-glass" stroke-linejoin="round">
       <path fill="#70b4bf" stroke="#234652" d="M0 0H96V9Q96 14 91 14H5Q0 14 0 9Z"/>
       <path fill="#dbefdf" d="M9 12L17 2H24L16 12ZM20 12L28 2H31L23 12ZM65 12L73 2H80L72 12Z"/>
-      <path fill="#234652" d="M46 0H50V14H46Z"/>
     </g>
     <path id="plan-A" d="M0 0H480V288H96V192H0Z"/>
     <path id="plan-B" d="M0 0H288V192H144V336H0Z"/>

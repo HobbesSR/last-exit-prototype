@@ -48,7 +48,6 @@
       <path d="M24 192H2Q0 192 0 190V2Q0 0 2 0H190Q192 0 192 2V48H286Q288 48 288 50V190Q288 192 286 192H264V180H276V60H180V12H12V180H24Z"/>
       <path d="M120 180H168V192H120Z"/>
       <rect x="24" y="180" width="96" height="12" fill="#437b9f" stroke="#203f53"/>
-      <path fill="#203f53" stroke="none" d="M70 180H74V192H70Z"/>
       <g fill="#986950">
         <rect x="162" y="177" width="6" height="18"/>
         <rect x="264" y="177" width="6" height="18"/>
@@ -89,7 +88,6 @@
     <g id="street-glass" stroke-linejoin="round">
       <use xlink:href="#glass-edge"/>
       <path fill="#dbefdf" d="M9 12L17 2H24L16 12ZM20 12L28 2H31L23 12ZM65 12L73 2H80L72 12Z"/>
-      <path fill="#234652" d="M46 0H50V14H46Z"/>
     </g>
     <g id="covered">
       <use xlink:href="#street-glass" x="24" y="192"/>
@@ -168,7 +166,6 @@
       <use xlink:href="#projecting-pane"/>
       <path fill="#53929e" d="M26 182H118V189H26Z"/>
       <path fill="#c5ded6" d="M32 210L52 182H60L40 210ZM44 210L64 182H68L48 210ZM83 210L103 182H111L91 210Z"/>
-      <path fill="#234652" d="M70 180H74V212H70Z"/>
     </g>
     <g id="flush-room">
       <use xlink:href="#street"/>
@@ -178,7 +175,6 @@
       <path fill="none" stroke="#d69c7e" stroke-width="1.4" d="M21 188H4V4H188V52H284V188H269M125 188H158"/>
       <path fill="#70a5ab" stroke="#234652" d="M24 180H120V192H24Z"/>
       <path fill="#c5ded6" d="M42 190L49 182H55L48 190ZM53 190L60 182H63L56 190ZM88 190L95 182H101L94 190Z"/>
-      <path fill="#234652" d="M70 180H74V192H70Z"/>
     </g>
     <g id="old-room">
       <use xlink:href="#flush-room"/>
