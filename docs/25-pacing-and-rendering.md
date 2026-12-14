@@ -138,9 +138,10 @@ imposes severe CPU tessellation and draw overhead on Phaser Graphics. A level of
   strokes, and inner glyphs into bounding rectangles: open gates and doors draw as stroked
   outlines while closed ones draw as solid fills, preserving passage affordance at low zoom.
   Sensors omit sub-pixel center dots while retaining range circles and sweeps; spider traps omit
-  spoke line segments and leg strokes; and items render as single solid colored rects without
-  sinusoidal vertical bobbing, drop shadow ellipses, or inner icon tessellation.
-- **Medium LOD (`LOD_LOW_ZOOM <= zoom < LOD_MEDIUM_ZOOM` / 0.2 to 0.5):** Items render as a
-  simplified base box and kind badge without sinusoidal bobbing or drop shadows.
-- **High LOD (`zoom >= LOD_MEDIUM_ZOOM` / 0.5):** Full detail with floating sinusoidal animation,
-  drop shadow ellipses, and kind-specific glyphs.
+  spoke line segments and leg strokes. Loose pickups use nested squares with tier outside
+  kind for weapons and kind outside badge fill for other items.
+- **Medium LOD (`LOD_LOW_ZOOM <= zoom < LOD_MEDIUM_ZOOM` / 0.2 to 0.5):** Loose pickups
+  show the authored icon over its badge at reduced texture resolution.
+- **High LOD (`zoom >= LOD_MEDIUM_ZOOM` / 0.5):** The [pickup drawer](../public/frame-drawing.js)
+  adds charge, count and tier marks where applicable. Pickups follow their bodies. By default
+  they cast no shadow. The solid badge separates each icon from the ground ([29.4.1](29.4.1-svg-asset-strategy.md#svg-art)).

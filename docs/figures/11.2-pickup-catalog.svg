@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="634" viewBox="0 0 900 634">
+  <title>Last Exit · Ground pickup catalog · One-color test</title>
+  <desc>Twenty existing ground icons stripped of badge, palette and state. Compare each 12-pixel canvas with the same geometry enlarged four times. The last icon is the fallback. A shield trial separates two circular tool symbols.</desc>
+  <defs>
+    <!-- Geometry snapshot from public/assets/art/pickup-*.svg at 71814427. -->
+    <g id="catalog-pistol">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M10 21 H47 L50 23 H54 V30 H47 V32 H35 L33 35 L37 50 H25 L22 35 H17 L13 31 H10 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M14 24 H44 V29 H14 Z" fill="currentColor" />
+        <path d="M26 37 H32 L34 47 H28 Z" fill="currentColor" />
+        <path d="M36 32 V38 H30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M15 21 V18 H19 V21 M43 21 V18 H46 V21" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M35 24 V29 M38 24 V29 M41 24 V29" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M48 26 H53" fill="none" stroke="currentColor" stroke-width="2" />
+      </g>
+    </g>
+    <g id="catalog-smg">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M5 22h18l4-3h18l4 5h8v8h-9l-3 4h-9l-1 13H24l3-13h-8l-4 7H6l5-11H5z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M19 25h25v6H19z M30 37h4l-1 9h-5z" fill="currentColor" />
+        <path d="M28 19v-3h13v3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+        <path d="M48 27h6" fill="none" stroke="currentColor" stroke-width="2" />
+      </g>
+    </g>
+    <g id="catalog-rifle">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M4 25 H15 L19 21 H39 L42 24 H53 V26 H60 V30 H53 V32 H41 L38 35 H34 L36 45 H29 L25 35 H19 L15 41 H7 L11 32 H4 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M15 25 H38 V31 H15 Z" fill="currentColor" />
+        <path d="M28 35 H33 L34 42 H31 Z" fill="currentColor" />
+        <path d="M20 21 V18 H32 V21" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M43 26 H52" fill="none" stroke="currentColor" stroke-width="2" />
+      </g>
+    </g>
+    <g id="catalog-shotgun">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M3 25 H16 L19 22 H45 V24 H61 V30 H45 V31 H29 L25 35 H18 L12 42 H4 L9 31 H3 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M17 25 H40 V29 H17 Z" fill="currentColor" />
+        <path d="M39 31 H55 V37 H39 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M43 32 V36 M47 32 V36 M51 32 V36" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M29 31 V37 H23" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M46 26 H59" fill="none" stroke="currentColor" stroke-width="2" />
+      </g>
+    </g>
+    <g id="catalog-ammo-pistol">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M32 8 C37 12 40 17 40 23 H24 C24 17 27 12 32 8 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M24 23 H40 V48 H24 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M21 48 H43 V55 H21 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M28 27 V44" fill="none" stroke="currentColor" stroke-width="2" />
+      </g>
+    </g>
+    <g id="catalog-ammo-automatic">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M16 9 C19 12 21 16 21 21 H11 C11 16 13 12 16 9 Z M32 9 C35 12 37 16 37 21 H27 C27 16 29 12 32 9 Z M48 9 C51 12 53 16 53 21 H43 C43 16 45 12 48 9 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M11 21 H21 V48 H11 Z M27 21 H37 V48 H27 Z M43 21 H53 V48 H43 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M9 48 H23 V55 H9 Z M25 48 H39 V55 H25 Z M41 48 H55 V55 H41 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M14 25 V44 M30 25 V44 M46 25 V44" fill="none" stroke="currentColor" stroke-width="1.5" />
+      </g>
+    </g>
+    <g id="catalog-ammo-shotgun">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M23 8 H41 C43 8 44 9 44 11 V41 H20 V11 C20 9 21 8 23 8 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M18 41 H46 V55 H18 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M20 47 H44" fill="none" stroke="currentColor" stroke-width="2.5" />
+        <path d="M25 12 V37" fill="none" stroke="currentColor" stroke-width="2" />
+        <path d="M20 18 H44 M20 32 H44" fill="none" stroke="currentColor" stroke-width="2" />
+      </g>
+    </g>
+    <g id="catalog-medkit">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M25 17 V11 H39 V17" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M14 17 H50 C52 17 53 18 53 20 V49 C53 51 52 52 50 52 H14 C12 52 11 51 11 49 V20 C11 18 12 17 14 17 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M28 23 H36 V30 H43 V38 H36 V45 H28 V38 H21 V30 H28 Z" fill="currentColor" />
+        <path d="M15 21 H49" fill="none" stroke="currentColor" stroke-width="2" />
+      </g>
+    </g>
+    <g id="catalog-bandage">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <g transform="rotate(-45 32 32)">
+          <rect x="6" y="22" width="52" height="20" rx="10" fill="currentColor" stroke="currentColor" stroke-width="3" />
+          <rect x="23" y="24" width="18" height="16" rx="2" fill="currentColor" stroke="currentColor" stroke-width="2" />
+          <circle cx="13" cy="29" r="1.5" fill="currentColor" />
+          <circle cx="13" cy="35" r="1.5" fill="currentColor" />
+          <circle cx="51" cy="29" r="1.5" fill="currentColor" />
+          <circle cx="51" cy="35" r="1.5" fill="currentColor" />
+          <path d="M12 25 H52" fill="none" stroke="currentColor" stroke-width="2" />
+        </g>
+      </g>
+    </g>
+    <g id="catalog-cell">
+      <g transform="translate(-12 -12) scale(0.375)">
+        <path d="M25 9 H39 V14 H45 L49 19 V49 L45 54 H19 L15 49 V19 L19 14 H25 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+        <path d="M21 21 H43 V46 H21 Z" fill="currentColor" />
+        <path d="M35 23 L26 35 H32 L29 44 L39 31 H33 Z" fill="currentColor" />
+        <path d="M22 50 H42" fill="none" stroke="currentColor" stroke-width="2" />
+        <path d="M27 14 H37" fill="none" stroke="currentColor" stroke-width="2" />
+      </g>
+    </g>
+    <g id="catalog-dash">
+      <circle cx="0" cy="0" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+      <line x1="-4" y1="0" x2="4" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <polyline points="1,-3 4,0 1,3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="catalog-stun-pulse">
+      <circle cx="0" cy="0" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+      <polyline points="1,-4 -2,0 2,0 -1,4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="catalog-shield-projector">
+      <circle cx="0" cy="0" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+      <line x1="-4" y1="0" x2="4" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="0" y1="-4" x2="0" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </g>
+    <g id="catalog-concussion-grenade">
+      <circle cx="0" cy="0" r="6" fill="none" stroke="currentColor" stroke-width="2" />
+      <circle cx="0" cy="0" r="2.5" fill="none" stroke="currentColor" stroke-width="2" />
+    </g>
+    <g id="catalog-explosive-grenade">
+      <circle cx="0" cy="1" r="6" fill="none" stroke="currentColor" stroke-width="2" />
+      <line x1="-2" y1="-7" x2="2" y2="-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="0" y1="-7" x2="0" y2="-5" stroke="currentColor" stroke-width="2" />
+      <line x1="-3" y1="1" x2="3" y2="1" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="0" y1="-2" x2="0" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </g>
+    <g id="catalog-flashbang">
+      <rect x="-4" y="-6" width="8" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+      <line x1="-7" y1="-2" x2="-5" y2="-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="5" y1="-2" x2="7" y2="-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="-7" y1="2" x2="-5" y2="2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="5" y1="2" x2="7" y2="2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </g>
+    <g id="catalog-grappling-hook">
+      <line x1="0" y1="-8" x2="0" y2="5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <polyline points="-6,0 -4,5 4,5 6,0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <g id="catalog-throwing-star">
+      <line x1="0" y1="-7" x2="0" y2="7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="-7" y1="0" x2="7" y2="0" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="-4" y1="-4" x2="4" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      <line x1="4" y1="-4" x2="-4" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </g>
+    <g id="catalog-access">
+      <circle cx="-2" cy="-2" r="4" fill="none" stroke="currentColor" stroke-width="2" />
+      <line x1="1" y1="1" x2="6" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </g>
+    <g id="catalog-unknown">
+      <polygon points="-7,-5 7,-5 0,8" fill="currentColor" />
+    </g>
+    <path id="shield-trial" fill="currentColor" fill-rule="evenodd"
+      d="M-9-7L0-10L9-7V0Q9 5 0 10Q-9 5-9 0ZM-4-4L0-5.5L4-4V0Q4 2 0 5Q-4 2-4 0Z"/>
+  </defs>
+  <rect width="900" height="634" fill="#17232e"/>
+  <g font-family="Arial, sans-serif" fill="#f3eee2" color="#f3eee2">
+    <text x="24" y="33" font-size="16" font-weight="bold" letter-spacing="1.4">LAST EXIT / 04 GROUND CATALOG</text>
+    <text x="876" y="33" text-anchor="end" font-size="15" fill="#abd1cd">One ink · no plate or state</text>
+    <text x="24" y="66" font-size="12" letter-spacing="1.5" fill="#abd1cd">WEAPONS</text>
+    <rect x="24" y="78" width="336" height="42" fill="#364550"/>
+    <text x="368" y="66" font-size="12" letter-spacing="1.5" fill="#abd1cd">AMMO</text>
+    <rect x="368" y="78" width="250" height="42" fill="#364550"/>
+    <text x="626" y="66" font-size="12" letter-spacing="1.5" fill="#abd1cd">SUPPLIES</text>
+    <rect x="626" y="78" width="250" height="42" fill="#364550"/>
+    <use xlink:href="#catalog-pistol" transform="translate(63 99) scale(.5)"/>
+    <use xlink:href="#catalog-pistol" transform="translate(63 157) scale(2)"/>
+    <text x="63" y="203" text-anchor="middle" font-size="14">Pistol</text>
+    <use xlink:href="#catalog-smg" transform="translate(149 99) scale(.5)"/>
+    <use xlink:href="#catalog-smg" transform="translate(149 157) scale(2)"/>
+    <text x="149" y="203" text-anchor="middle" font-size="14">SMG</text>
+    <use xlink:href="#catalog-rifle" transform="translate(235 99) scale(.5)"/>
+    <use xlink:href="#catalog-rifle" transform="translate(235 157) scale(2)"/>
+    <text x="235" y="203" text-anchor="middle" font-size="14">Rifle</text>
+    <use xlink:href="#catalog-shotgun" transform="translate(321 99) scale(.5)"/>
+    <use xlink:href="#catalog-shotgun" transform="translate(321 157) scale(2)"/>
+    <text x="321" y="203" text-anchor="middle" font-size="14">Shotgun</text>
+    <use xlink:href="#catalog-ammo-pistol" transform="translate(407 99) scale(.5)"/>
+    <use xlink:href="#catalog-ammo-pistol" transform="translate(407 157) scale(2)"/>
+    <text x="407" y="203" text-anchor="middle" font-size="14">Pistol</text>
+    <use xlink:href="#catalog-ammo-automatic" transform="translate(493 99) scale(.5)"/>
+    <use xlink:href="#catalog-ammo-automatic" transform="translate(493 157) scale(2)"/>
+    <text x="493" y="203" text-anchor="middle" font-size="14">Automatic</text>
+    <use xlink:href="#catalog-ammo-shotgun" transform="translate(579 99) scale(.5)"/>
+    <use xlink:href="#catalog-ammo-shotgun" transform="translate(579 157) scale(2)"/>
+    <text x="579" y="203" text-anchor="middle" font-size="14">Shotgun</text>
+    <use xlink:href="#catalog-medkit" transform="translate(665 99) scale(.5)"/>
+    <use xlink:href="#catalog-medkit" transform="translate(665 157) scale(2)"/>
+    <text x="665" y="203" text-anchor="middle" font-size="14">Medkit</text>
+    <use xlink:href="#catalog-bandage" transform="translate(751 99) scale(.5)"/>
+    <use xlink:href="#catalog-bandage" transform="translate(751 157) scale(2)"/>
+    <text x="751" y="203" text-anchor="middle" font-size="14">Bandage</text>
+    <use xlink:href="#catalog-cell" transform="translate(837 99) scale(.5)"/>
+    <use xlink:href="#catalog-cell" transform="translate(837 157) scale(2)"/>
+    <text x="837" y="203" text-anchor="middle" font-size="14">Cell</text>
+    <text x="24" y="254" font-size="12" letter-spacing="1.5" fill="#abd1cd">TOOLS</text>
+    <rect x="24" y="266" width="680" height="42" fill="#364550"/>
+    <text x="712" y="254" font-size="12" letter-spacing="1.5" fill="#abd1cd">OTHER</text>
+    <rect x="712" y="266" width="164" height="42" fill="#364550"/>
+    <use xlink:href="#catalog-dash" transform="translate(63 287) scale(.5)"/>
+    <use xlink:href="#catalog-dash" transform="translate(63 345) scale(2)"/>
+    <text x="63" y="391" text-anchor="middle" font-size="14">Dash</text>
+    <use xlink:href="#catalog-stun-pulse" transform="translate(149 287) scale(.5)"/>
+    <use xlink:href="#catalog-stun-pulse" transform="translate(149 345) scale(2)"/>
+    <text x="149" y="391" text-anchor="middle" font-size="14">Pulse</text>
+    <use xlink:href="#catalog-shield-projector" transform="translate(235 287) scale(.5)"/>
+    <use xlink:href="#catalog-shield-projector" transform="translate(235 345) scale(2)"/>
+    <text x="235" y="391" text-anchor="middle" font-size="14">Shield</text>
+    <use xlink:href="#catalog-concussion-grenade" transform="translate(321 287) scale(.5)"/>
+    <use xlink:href="#catalog-concussion-grenade" transform="translate(321 345) scale(2)"/>
+    <text x="321" y="391" text-anchor="middle" font-size="14">Concussion</text>
+    <use xlink:href="#catalog-explosive-grenade" transform="translate(407 287) scale(.5)"/>
+    <use xlink:href="#catalog-explosive-grenade" transform="translate(407 345) scale(2)"/>
+    <text x="407" y="391" text-anchor="middle" font-size="14">Explosive</text>
+    <use xlink:href="#catalog-flashbang" transform="translate(493 287) scale(.5)"/>
+    <use xlink:href="#catalog-flashbang" transform="translate(493 345) scale(2)"/>
+    <text x="493" y="391" text-anchor="middle" font-size="14">Flashbang</text>
+    <use xlink:href="#catalog-grappling-hook" transform="translate(579 287) scale(.5)"/>
+    <use xlink:href="#catalog-grappling-hook" transform="translate(579 345) scale(2)"/>
+    <text x="579" y="391" text-anchor="middle" font-size="14">Grapple</text>
+    <use xlink:href="#catalog-throwing-star" transform="translate(665 287) scale(.5)"/>
+    <use xlink:href="#catalog-throwing-star" transform="translate(665 345) scale(2)"/>
+    <text x="665" y="391" text-anchor="middle" font-size="14">Star</text>
+    <use xlink:href="#catalog-access" transform="translate(751 287) scale(.5)"/>
+    <use xlink:href="#catalog-access" transform="translate(751 345) scale(2)"/>
+    <text x="751" y="391" text-anchor="middle" font-size="14">Access</text>
+    <use xlink:href="#catalog-unknown" transform="translate(837 287) scale(.5)"/>
+    <use xlink:href="#catalog-unknown" transform="translate(837 345) scale(2)"/>
+    <text x="837" y="391" text-anchor="middle" font-size="14">Unknown</text>
+    <text x="24" y="428" font-size="15" fill="#abd1cd">Gray strip · 0.5× / 12 px canvas</text>
+    <text x="876" y="428" text-anchor="end" font-size="15" fill="#abd1cd">Below · 4× enlargement of each silhouette</text>
+    <text x="24" y="480" font-size="17" font-weight="bold">Shield and explosive · same ink, same size</text>
+    <text x="876" y="480" font-size="15" text-anchor="end" fill="#abd1cd">Change only the shield</text>
+    <g transform="translate(24 494)">
+      <rect width="204" height="92" fill="#364550"/>
+      <use xlink:href="#catalog-shield-projector" transform="translate(75 46) scale(1.12)"/>
+      <use xlink:href="#catalog-explosive-grenade" transform="translate(129 46) scale(1.12)"/>
+      <text x="102" y="117" text-anchor="middle" font-size="15" fill="#ffab88">1.12× · Catalog</text>
+    </g>
+    <g transform="translate(240 494)">
+      <rect width="204" height="92" fill="#364550"/>
+      <use xlink:href="#shield-trial" transform="translate(75 46) scale(1.12)"/>
+      <use xlink:href="#catalog-explosive-grenade" transform="translate(129 46) scale(1.12)"/>
+      <text x="102" y="117" text-anchor="middle" font-size="15" fill="#abd1cd">1.12× · Shield trial</text>
+    </g>
+    <g transform="translate(456 494)">
+      <rect width="204" height="92" fill="#364550"/>
+      <use xlink:href="#catalog-shield-projector" transform="translate(75 46) scale(.5)"/>
+      <use xlink:href="#catalog-explosive-grenade" transform="translate(129 46) scale(.5)"/>
+      <text x="102" y="117" text-anchor="middle" font-size="15" fill="#ffab88">0.5× · Catalog</text>
+    </g>
+    <g transform="translate(672 494)">
+      <rect width="204" height="92" fill="#364550"/>
+      <use xlink:href="#shield-trial" transform="translate(75 46) scale(.5)"/>
+      <use xlink:href="#catalog-explosive-grenade" transform="translate(129 46) scale(.5)"/>
+      <text x="102" y="117" text-anchor="middle" font-size="15" fill="#abd1cd">0.5× · Shield trial</text>
+    </g>
+  </g>
+</svg>
