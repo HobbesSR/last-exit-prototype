@@ -294,7 +294,7 @@
     <text x="70" y="2471" font-size="15" fill="#abd1cd">0.5×    /    Hold the open center of the warning and the bright core of the fire.</text>
     <text x="412" y="2542" font-size="16" font-weight="bold">0.2×    /    The ring crosses the arc.</text>
     <text x="412" y="2569" font-size="15" fill="#abd1cd">Read both flanks. The marker hides the tip.</text>
-    <text x="24" y="2630" font-size="20" font-weight="bold">A blast fades off the pavement</text>
+    <text x="24" y="2630" font-size="20" font-weight="bold">Current recipe   /   explosion</text>
     <text x="876" y="2630" font-size="15" fill="#abd1cd" text-anchor="end">Explosion   /   1 unit = 1 px   ·   glow off</text>
     <g transform="translate(162 2730)">
       <use xlink:href="#blast-floor"/>
