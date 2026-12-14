@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="2642" viewBox="0 0 900 2642">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="2870" viewBox="0 0 900 2870">
   <title>Last Exit · 06 Effects · The furnace lane</title>
-  <desc>Proposed flame warning, firing and release over a depot floor. A false light cue and repair, geometry check, grayscale and crowded views, then an eight-second timing loop.</desc>
+  <desc>Proposed flame warning, firing and release over a depot floor. A false light cue and repair, geometry check, grayscale and crowded views, an eight-second timing loop and three samples of an explosion.</desc>
   <defs>
     <filter id="mono" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
     <radialGradient id="work-light">
@@ -211,8 +211,8 @@
       <use xlink:href="#heat" transform="translate(410 0) scale(-1 1)"/>
       <use xlink:href="#emitter"/>
       <use xlink:href="#emitter" transform="translate(410 0) scale(-1 1)"/>
-      <use xlink:href="#firing" transform="translate(410 0) scale(-1 1)"/>
       <use xlink:href="#warning"/>
+      <use xlink:href="#firing" transform="translate(410 0) scale(-1 1)"/>
       <use xlink:href="#crossing"/>
     </g>
     <clipPath id="crop-58-0"><rect x="24" y="58" width="420" height="350" rx="4"/></clipPath>
@@ -223,8 +223,18 @@
     <clipPath id="crop-968-1"><rect x="456" y="968" width="420" height="346" rx="4"/></clipPath>
     <clipPath id="crop-1405-0"><rect x="24" y="1405" width="420" height="350" rx="4"/></clipPath>
     <clipPath id="crop-1405-1"><rect x="456" y="1405" width="420" height="350" rx="4"/></clipPath>
+    <!-- Same 60-unit sample as tools/effect-capture.mjs. Isolate the three recipe layers. -->
+    <g id="blast-floor">
+      <rect x="-138" y="-80" width="276" height="160" rx="4" fill="#485965"/>
+      <path d="M-138-26H138M-38-80V80" stroke="#324553" stroke-width="2"/>
+      <path d="M78-80V-30M78 2V62" stroke="#96a6a3" stroke-width="5"/>
+      <use xlink:href="#soot" transform="translate(-58 -26) rotate(-18)"/>
+    </g>
+    <circle id="blast-wash" r="60" fill="#ff873e" fill-opacity=".28"/>
+    <circle id="blast-edge" r="60" fill="none" stroke="#ff777e" stroke-width="3"/>
+    <circle id="blast-front" r="30" fill="none" stroke="#ffe08a" stroke-width="2"/>
   </defs>
-  <rect width="900" height="2642" fill="#17232e"/>
+  <rect width="900" height="2870" fill="#17232e"/>
   <g font-family="Arial, sans-serif" stroke-linejoin="round" fill="#f3eee2">
     <text x="24" y="35" font-size="17" font-weight="bold">LAST EXIT   /   06  EFFECTS</text>
     <text x="876" y="35" font-size="15" fill="#abd1cd" text-anchor="end">THE FURNACE LANE    /    DEPOT 06</text>
@@ -261,7 +271,7 @@
     <g clip-path="url(#crop-1405-0)">
       <use xlink:href="#chord" transform="translate(87 1580) scale(1.12)" stroke-width="2.678571"/>
     </g>
-    <text x="24" y="1779" font-size="15" fill="#abd1cd">Current fill    /    dashed guide shows radial reach</text>
+    <text x="24" y="1779" font-size="15" fill="#abd1cd">Diagram    /    current fill and radial reach</text>
     <g clip-path="url(#crop-1405-1)">
       <use xlink:href="#clock" transform="translate(519 1580) scale(1.12)" stroke-width="2.678571"/>
     </g>
@@ -269,10 +279,10 @@
     <text x="24" y="1828" font-size="20" font-weight="bold">When the fields cross</text>
     <use xlink:href="#crossfire" transform="translate(91 2030) scale(1.12)" stroke-width="2.678571"/>
     <text x="652" y="1960" font-size="16" font-weight="bold">1.12×   /   Two sources</text>
-    <text x="652" y="1995" font-size="15" fill="#abd1cd">Trace the empty wedge</text>
-    <text x="652" y="2017" font-size="15" fill="#abd1cd">back to the left.</text>
-    <text x="652" y="2060" font-size="15" fill="#abd1cd">The bright core comes</text>
-    <text x="652" y="2082" font-size="15" fill="#abd1cd">from the right.</text>
+    <text x="652" y="1995" font-size="15" fill="#abd1cd">Draw the left warning</text>
+    <text x="652" y="2017" font-size="15" fill="#abd1cd">first. Keep both flanks.</text>
+    <text x="652" y="2060" font-size="15" fill="#abd1cd">Lay the active fire over it.</text>
+    <text x="652" y="2082" font-size="15" fill="#abd1cd">Keep the actor on top.</text>
     <text x="24" y="2260" font-size="20" font-weight="bold">Four bays, one crossing</text>
     <text x="876" y="2260" font-size="15" fill="#abd1cd" text-anchor="end">Directed   /   marker held at 0.8×</text>
     <use xlink:href="#four-bays" transform="translate(100 2362) scale(.5)" stroke-width="4"/>
@@ -284,5 +294,28 @@
     <text x="70" y="2471" font-size="15" fill="#abd1cd">0.5×    /    Hold the open center of the warning and the bright core of the fire.</text>
     <text x="412" y="2542" font-size="16" font-weight="bold">0.2×    /    The ring crosses the arc.</text>
     <text x="412" y="2569" font-size="15" fill="#abd1cd">Read both flanks. The marker hides the tip.</text>
+    <text x="24" y="2630" font-size="20" font-weight="bold">A blast fades off the pavement</text>
+    <text x="876" y="2630" font-size="15" fill="#abd1cd" text-anchor="end">Explosion   /   1 unit = 1 px   ·   glow off</text>
+    <g transform="translate(162 2730)">
+      <use xlink:href="#blast-floor"/>
+      <use xlink:href="#blast-wash" opacity="1"/>
+      <use xlink:href="#blast-edge" opacity="1"/>
+      <use xlink:href="#blast-front"/>
+      <text y="105" text-anchor="middle" font-size="15" fill="#abd1cd">12 ticks left    /    inner radius 30</text>
+    </g>
+    <g transform="translate(450 2730)">
+      <use xlink:href="#blast-floor"/>
+      <use xlink:href="#blast-wash" opacity="0.5"/>
+      <use xlink:href="#blast-edge" opacity="0.5"/>
+      <circle r="45" fill="none" stroke="#ffe08a" stroke-width="2" opacity="0.5"/>
+      <text y="105" text-anchor="middle" font-size="15" fill="#abd1cd">6 ticks left    /    inner radius 45</text>
+    </g>
+    <g transform="translate(738 2730)">
+      <use xlink:href="#blast-floor"/>
+      <use xlink:href="#blast-wash" opacity="0.16667"/>
+      <use xlink:href="#blast-edge" opacity="0.16667"/>
+      <circle r="55" fill="none" stroke="#ffe08a" stroke-width="2" opacity="0.16667"/>
+      <text y="105" text-anchor="middle" font-size="15" fill="#abd1cd">2 ticks left    /    inner radius 55</text>
+    </g>
   </g>
 </svg>
