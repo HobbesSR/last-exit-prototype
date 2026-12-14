@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="1654" viewBox="0 0 900 1654">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="2148" viewBox="0 0 900 2148">
   <title>Last Exit · Buildings and roofs · Parcel depot</title>
-  <desc>A two-piece roof steps around the rear yard. Outside, a shallow ribbed landing marks the right bay. With the group revealed, that bay is open and the left bay is glazed. Compare approaches in gray and violet, distant outlines, a false roof joint and a rejected split marking. A three-frame fade keeps the neighboring shop covered. Compare the bare eave shadow with the merged shadow of the eave and projecting awning, then check four district palettes.</desc>
+  <desc>A two-piece roof steps around the rear yard. Outside, a shallow ribbed landing marks the right bay. With the group revealed, that bay is open and the left bay is glazed. Compare approaches in gray and violet, distant outlines, a false roof joint and a rejected split marking. A three-frame fade keeps the neighboring shop covered. Compare the bare eave shadow with the merged shadow of the eave and projecting awning, then check four district palettes. Compare flush and projecting windows under the eave, revealed and at body contact.</desc>
   <defs>
     <filter id="gray" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
     <clipPath id="outside"><rect x="24" y="58" width="416" height="416"/></clipPath>
@@ -152,8 +152,25 @@
       <use xlink:href="#eave" stroke="#19212e" stroke-linejoin="round"/>
       <use xlink:href="#lip" fill="currentColor"/>
     </g>
+    <!-- Window trial. The boundary stays at y=192 in every view. -->
+    <clipPath id="window-crop"><rect x="-20" y="144" width="184" height="116"/></clipPath>
+    <path id="projecting-pane" fill="#70a5ab" stroke="#234652"
+      d="M24 180H120V205Q120 212 113 212H31Q24 212 24 205Z"/>
+    <g id="slab-detail">
+      <use xlink:href="#projecting-pane"/>
+      <path fill="#53929e" d="M26 182H118V189H26Z"/>
+      <path fill="#c5ded6" d="M32 210L52 182H60L40 210ZM44 210L64 182H68L48 210ZM83 210L103 182H111L91 210Z"/>
+      <path fill="#234652" d="M70 180H74V212H70Z"/>
+    </g>
+    <g id="window-distant">
+      <rect x="-36" y="-36" width="360" height="312" fill="#737981"/>
+      <use xlink:href="#opening-decals"/>
+      <use xlink:href="#roof-shadow"/>
+      <use xlink:href="#footprint" fill="#a3998c"/>
+      <use xlink:href="#walls" fill="#482f30"/>
+    </g>
   </defs>
-  <rect width="900" height="1654" fill="#17232e"/>
+  <rect width="900" height="2148" fill="#17232e"/>
   <g font-family="Arial, sans-serif" fill="#f3eee2">
     <g font-weight="bold" font-size="16" letter-spacing="1.4">
       <text x="24" y="34">LAST EXIT / 03 BUILDINGS AND ROOFS</text>
@@ -310,5 +327,69 @@
       <use xlink:href="#parcel-sign" x="14" y="6"/>
     </g>
     <text x="778" y="1633" font-size="15" text-anchor="middle">Broadcast Lockdown</text>
+    <g font-size="17" font-weight="bold">
+      <text x="24" y="1680">06  Window projection / 1.12×</text>
+      <text x="876" y="1680" text-anchor="end" fill="#abd1cd">Trial · same wall and body</text>
+    </g>
+    <g font-size="15" text-anchor="middle">
+      <text x="262" y="1712">Covered</text>
+      <text x="517" y="1712">Revealed</text>
+      <text x="772" y="1712">Body at wall</text>
+    </g>
+    <g font-size="15">
+      <text x="24" y="1785" font-weight="bold">Flush pane</text>
+      <text x="24" y="1807" fill="#abd1cd">12 units</text>
+      <text x="24" y="1931" font-weight="bold">Projecting</text>
+      <text x="24" y="1953" fill="#abd1cd">12 + 20 units</text>
+    </g>
+    <g transform="translate(181.36 1565.72) scale(1.12)" clip-path="url(#window-crop)" stroke-width="2.67857">
+      <use xlink:href="#close-room"/>
+      <use xlink:href="#covered"/>
+    </g>
+    <g transform="translate(436.36 1565.72) scale(1.12)" clip-path="url(#window-crop)" stroke-width="2.67857">
+      <use xlink:href="#close-room"/>
+    </g>
+    <g transform="translate(691.36 1565.72) scale(1.12)" clip-path="url(#window-crop)" stroke-width="2.67857">
+      <use xlink:href="#close-room"/>
+      <use xlink:href="#body" x="72" y="222"/>
+    </g>
+    <g transform="translate(181.36 1711.72) scale(1.12)" clip-path="url(#window-crop)" stroke-width="2.67857">
+      <use xlink:href="#close-room"/>
+      <use xlink:href="#slab-detail"/>
+      <use xlink:href="#covered"/>
+    </g>
+    <g transform="translate(436.36 1711.72) scale(1.12)" clip-path="url(#window-crop)" stroke-width="2.67857">
+      <use xlink:href="#close-room"/>
+      <use xlink:href="#slab-detail"/>
+    </g>
+    <g transform="translate(691.36 1711.72) scale(1.12)" clip-path="url(#window-crop)" stroke-width="2.67857">
+      <use xlink:href="#close-room"/>
+      <use xlink:href="#slab-detail"/>
+      <use xlink:href="#body" x="72" y="222"/>
+    </g>
+    <g font-size="15">
+      <text x="24" y="2068" font-weight="bold">Distant</text>
+      <text x="24" y="2090" fill="#abd1cd">0.2× · 1 px</text>
+    </g>
+    <g transform="translate(206.2 2045.2) scale(.2)" stroke-width="5">
+      <use xlink:href="#window-distant"/>
+      <use xlink:href="#roof-group"/>
+    </g>
+    <text x="235" y="2125" font-size="15" text-anchor="middle">Flush · covered</text>
+    <g transform="translate(394.2 2045.2) scale(.2)" stroke-width="5">
+      <use xlink:href="#window-distant"/>
+      <use xlink:href="#projecting-pane"/>
+      <use xlink:href="#roof-group"/>
+    </g>
+    <text x="423" y="2125" font-size="15" text-anchor="middle">Slab · covered</text>
+    <g transform="translate(582.2 2045.2) scale(.2)" stroke-width="5">
+      <use xlink:href="#window-distant"/>
+    </g>
+    <text x="611" y="2125" font-size="15" text-anchor="middle">Flush · revealed</text>
+    <g transform="translate(770.2 2045.2) scale(.2)" stroke-width="5">
+      <use xlink:href="#window-distant"/>
+      <use xlink:href="#projecting-pane"/>
+    </g>
+    <text x="799" y="2125" font-size="15" text-anchor="middle">Slab · revealed</text>
   </g>
 </svg>
