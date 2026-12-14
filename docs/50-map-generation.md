@@ -1,11 +1,11 @@
 # 50. Map generation
 
-Status: accepted direction, 2026-09-29. Updated: 2026-10-03.
+Status: accepted direction, 2026-09-29. Updated: 2026-12-13.
 
 The 5x files are map generation. 50 is the overview and who owns what. 51 is
 the generation chain, 52 the primitives and the library, 53 artifacts,
-determinism and tools, 54 the region type catalogue, 55 zone plans, and 56
-buildings. Micro generation was documented before this area
+determinism and tools, 54 the region type catalogue, 55 zone plans, 56
+buildings, and 57 the proposed ground system and terrain themes. Micro generation was documented before this area
 existed, so its files keep their numbers: 19 (decomposition design) and 20
 (bounded micro generation).
 
@@ -151,6 +151,7 @@ The completed migration ledger is retained in
 | Artifacts, saving, determinism, compatibility, the sweep | 53 |
 | The Map Lab, CLI and MCP | [53.1](53.1-map-lab-and-tools.md) |
 | A building: its design, spaces, walls and openings | [56](56-buildings.md), then the part of 54 that holds the type that builds it |
+| Ground system and terrain themes (proposed) | [57](57-ground-and-terrain-themes.md), with verbatim direction in [17.2.13](17.2.13-ground-and-terrain-themes-direction.md) |
 | A region type, a builder, a decomposer, the SDK | 54 (the catalogue, a working draft) and the one of 54.1–54.4 that holds the type, 19 (design), then the relevant part of [20](20-micro-generation.md); [22.2](22.2-map-generation.md) for map ownership |
 | Macro/micro briefs and passability | [51.7](51.7-briefs.md), [20.1](20.1-region-contract.md), and [17.2.4](17.2.4-contract-questions.md) for M1–M5 |
 | Open questions, and your verbatim answers | [17.2](17.2-map-questions.md) routes by topic and M-number; [17.2.7](17.2.7-zone-plans.md) holds the zone-plan answers |
