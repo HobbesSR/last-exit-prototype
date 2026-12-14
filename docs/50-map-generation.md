@@ -1,6 +1,6 @@
 # 50. Map generation
 
-Status: accepted direction, 2026-09-29. Updated: 2026-10-03.
+Status: accepted direction, 2026-09-29. Updated: 2026-12-13.
 
 The 5x files are map generation. 50 is the overview and who owns what. 51 is
 the generation chain, 52 the primitives and the library, 53 artifacts,
