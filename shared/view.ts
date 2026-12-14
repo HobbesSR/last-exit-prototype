@@ -455,6 +455,10 @@ export const ROOF_FADE_MS = 300;
 export const ROOF_OVERHANG = 12;
 /** Extra camera zoom while the viewer stands inside a building. */
 export const INSIDE_ZOOM = 1.15;
+/** A tree canopy's visual radius as a multiple of its trunk obstacle radius. */
+export const CANOPY_RADIUS_SCALE = 1.9;
+/** How near a tree canopy's edge the viewer must be for the canopy to reveal. */
+export const CANOPY_REVEAL_RANGE = 16;
 
 type Side = 'n' | 'e' | 's' | 'w';
 type RoofBox = Pick<Building, 'id' | 'x' | 'y' | 'w' | 'h'>;
@@ -518,6 +522,12 @@ export function roofOverhang(building: RoofBox, group: readonly RoofBox[]): Reco
 /** A roof is revealed for a viewer inside its group or within reach of one of its openings, else covered. */
 export function roofRevealed(inside: boolean, openingDistance: number): boolean {
   return inside || openingDistance <= ROOF_REVEAL_RANGE;
+}
+
+/** A tree canopy is revealed when the viewer is under or near its crown, else covered. */
+export function canopyRevealed(tree: { x: number; y: number; r?: number | undefined }, eye: Vec2): boolean {
+  if (!tree.r) return false;
+  return hypot(eye.x - tree.x, eye.y - tree.y) <= tree.r * CANOPY_RADIUS_SCALE + CANOPY_REVEAL_RANGE;
 }
 
 /**
