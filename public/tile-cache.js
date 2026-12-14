@@ -142,6 +142,8 @@ export class TileCache {
       tile.texture = this.scene.add.renderTexture((pixelLeft - 1) * texel, (pixelTop - 1) * texel, width, height).setOrigin(0, 0);
       if (overhead) {
         const group = this.groups.get(tile.group);
+        // Keep the gutter for filtering, but blend each canopy pixel only once at shared edges.
+        if (group.layer === 'canopy') tile.texture.setCrop(1, 1, rawWidth - 2, rawHeight - 2);
         this.layers[group.layer].add(tile.texture);
         group.textures.add(tile.texture);
       }
