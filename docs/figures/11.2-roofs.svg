@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="1654" viewBox="0 0 900 1654">
   <title>Last Exit · Buildings and roofs · Parcel depot</title>
-  <desc>A two-piece roof steps around the rear yard. Outside, a shallow stone landing marks the right bay. With the group revealed, that bay is open and the left bay is glazed. Compare approaches in gray and violet, distant outlines, a false roof joint and a rejected split marking. A three-frame fade keeps the neighboring shop covered. Compare the landing alone and with an optional projecting hood, then check four district palettes.</desc>
+  <desc>A two-piece roof steps around the rear yard. Outside, a shallow ribbed landing marks the right bay. With the group revealed, that bay is open and the left bay is glazed. Compare approaches in gray and violet, distant outlines, a false roof joint and a rejected split marking. A three-frame fade keeps the neighboring shop covered. Compare the landing alone and with an optional projecting hood, then check four district palettes.</desc>
   <defs>
     <filter id="gray" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>
     <clipPath id="outside"><rect x="24" y="58" width="416" height="416"/></clipPath>
@@ -17,11 +17,12 @@
     <path id="footprint" d="M0 0H192V48H288V192H0Z"/>
     <path id="eave" d="M-6-12H198Q204-12 204-6V36H294Q300 36 300 42V198Q300 204 294 204H-6Q-12 204-12 198V-6Q-12-12-6-12Z"/>
     <g id="landing">
-      <path fill="#978d7f" d="M0 0H96V30Q96 36 90 36H6Q0 36 0 30Z"/>
-      <path fill="#c9bea8" d="M0 0H96V26Q96 31 91 31H5Q0 31 0 26Z"/>
-      <path fill="#b7ac98" d="M12 0H84V27H12Z"/>
-      <path fill="#ded4bc" d="M5 27H91Q91 30 88 30H8Q5 30 5 27Z"/>
-      <path fill="none" stroke="#525455" d="M0 0V30Q0 36 6 36H90Q96 36 96 30V0"/>
+      <path fill="#965737" d="M0 0H96V19Q96 24 91 24H5Q0 24 0 19Z"/>
+      <path fill="#d8924d" d="M0 0H96V17Q96 21 92 21H4Q0 21 0 17Z"/>
+      <rect x="9" y="2" width="78" height="17" rx="2" fill="#edbd76"/>
+      <path fill="#b87640" d="M18 6H21V19H18ZM26 6H29V19H26ZM34 6H37V19H34ZM42 6H45V19H42ZM50 6H53V19H50ZM58 6H61V19H58ZM66 6H69V19H66ZM74 6H77V19H74Z"/>
+      <path fill="#f3cf91" d="M7 18H89V21H7Z"/>
+      <path fill="none" stroke="#523b32" d="M0 0V19Q0 24 5 24H91Q96 24 96 19V0"/>
     </g>
     <g id="rejected-fragments" fill="#edbe69">
       <path d="M0 0H12V15H24L22 20H18V24H0ZM84 0H96V24H69V19L73 15H84Z"/>
@@ -133,7 +134,7 @@
       <use xlink:href="#street"/>
       <path fill="#d1dfd8" opacity=".32" d="M24 192H120V216H24Z"/>
     </g>
-    <g id="hood">
+    <g id="hood" transform="translate(0 12)">
       <path fill="#8b5145" stroke="#502f30" stroke-linejoin="round" d="M171 184H261Q264 184 264 187V210Q264 216 258 216H174Q168 216 168 210V187Q168 184 171 184Z"/>
       <path fill="#c9775f" d="M171 187H261V207Q261 211 257 211H175Q171 211 171 207Z"/>
       <path fill="#d9c9a8" d="M179 187H188V211H179ZM244 187H253V211H244Z"/>
@@ -270,7 +271,7 @@
     </g>
     <g font-size="15" text-anchor="middle">
       <text x="232" y="1420">Landing alone · ground</text>
-      <text x="668" y="1420">Same landing + optional hood</text>
+      <text x="668" y="1420">Same landing + optional awning</text>
     </g>
     <g transform="translate(48 1496) scale(.5)" stroke-width="4">
       <rect x="-48" y="-36" width="390" height="264" fill="#3b454d"/>

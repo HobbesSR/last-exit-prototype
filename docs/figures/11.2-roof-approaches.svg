@@ -3,11 +3,12 @@
   <desc>Six covered buildings at 1.12×. Find each exterior door before opening the key in 11.2.</desc>
   <defs>
     <g id="landing">
-      <path fill="#978d7f" d="M0 0H96V30Q96 36 90 36H6Q0 36 0 30Z"/>
-      <path fill="#c9bea8" d="M0 0H96V26Q96 31 91 31H5Q0 31 0 26Z"/>
-      <path fill="#b7ac98" d="M12 0H84V27H12Z"/>
-      <path fill="#ded4bc" d="M5 27H91Q91 30 88 30H8Q5 30 5 27Z"/>
-      <path fill="none" stroke="#525455" d="M0 0V30Q0 36 6 36H90Q96 36 96 30V0"/>
+      <path fill="#965737" d="M0 0H96V19Q96 24 91 24H5Q0 24 0 19Z"/>
+      <path fill="#d8924d" d="M0 0H96V17Q96 21 92 21H4Q0 21 0 17Z"/>
+      <rect x="9" y="2" width="78" height="17" rx="2" fill="#edbd76"/>
+      <path fill="#b87640" d="M18 6H21V19H18ZM26 6H29V19H26ZM34 6H37V19H34ZM42 6H45V19H42ZM50 6H53V19H50ZM58 6H61V19H58ZM66 6H69V19H66ZM74 6H77V19H74Z"/>
+      <path fill="#f3cf91" d="M7 18H89V21H7Z"/>
+      <path fill="none" stroke="#523b32" d="M0 0V19Q0 24 5 24H91Q96 24 96 19V0"/>
     </g>
     <g id="parcel-sign">
       <path fill="#a35147" d="M3 0H161Q164 0 164 3V56Q164 59 161 59H3Q0 59 0 56V3Q0 0 3 0Z"/>
