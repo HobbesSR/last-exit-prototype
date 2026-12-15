@@ -18,6 +18,7 @@ import { ART_ASSETS, compileCatalog } from './art-catalog.js';
 import { PointImages } from './point-drawer.js';
 import { coverFrame, fadeCovers } from './covers.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
+import { actorCostume, actorPenTier, loadActorArt } from './actor-art.js';
 import {
   FrameView, visibleBodies, openableCase, pickupHint, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
@@ -37,12 +38,7 @@ export function makeArenaScene(api) {
   return class ArenaScene extends Phaser.Scene {
     constructor() { super('arena'); }
     preload() {
-      this.load.svg('contestant', '/assets/contestant-body.svg', { width: 80, height: 80 });
-      this.load.svg('contestant-identity', '/assets/contestant-identity.svg', { width: 80, height: 80 });
-      this.load.svg('contestant-visor', '/assets/contestant-visor.svg', { width: 80, height: 80 });
-      this.load.svg('gladiator', '/assets/warden-body.svg', { width: 100, height: 100 });
-      this.load.svg('gladiator-identity', '/assets/warden-identity.svg', { width: 100, height: 100 });
-      this.load.svg('gladiator-visor', '/assets/warden-visor.svg', { width: 100, height: 100 });
+      loadActorArt(this.load);
       // Catalog art is read as text and compiled, never loaded as a texture (#1698; 29.4.1 "SVG art").
       for (const [id, { svg }] of Object.entries(ART_ASSETS)) this.load.text(`art:${id}`, svg);
     }
@@ -173,15 +169,20 @@ export function makeArenaScene(api) {
     }
     makeActor(p) {
       const size = p.role === 'gladiator' ? 65 : 43;
-      const sprite = this.add.image(0, 0, p.role).setDisplaySize(size, size);
-      const identity = this.add.image(0, 0, `${p.role}-identity`).setDisplaySize(size, size);
-      const visor = this.add.image(0, 0, `${p.role}-visor`).setDisplaySize(size, size);
+      const costume = actorCostume(p);
+      const sprite = this.add.image(0, 0, `actor-${costume}-cloth-near`).setDisplaySize(size, size);
+      const identity = this.add.image(0, 0, `actor-${costume}-identity`).setDisplaySize(size, size);
+      const visor = this.add.image(0, 0, `actor-${costume}-face`).setDisplaySize(size, size);
+      const arms = p.role === 'gladiator' ? [-1, 1].map(side => ({ side,
+        sleeve: this.add.image(0, 0, 'actor-sleeve-near').setOrigin(7 / 24, .5).setDisplaySize(24, 16),
+        forearm: this.add.image(0, 0, 'actor-forearm-near').setOrigin(6 / 24, .5).setDisplaySize(24, 16),
+      })) : [];
       const baseTint = actorBaseTint(p, api.playerId(), api.kits?.());
       identity.setTint(baseTint);
       const ring = this.add.graphics(), bar = this.add.graphics(), geometry = this.add.graphics().setVisible(false);
       const name = this.add.text(0, -35, p.id === api.playerId() && !api.replay() ? 'YOU' : p.name, { fontFamily: 'Arial', fontSize: LABEL_FONT_PX, fontStyle: 'bold', color: '#f8fce9', stroke: '#294a3e', strokeThickness: 8 }).setOrigin(0.5).setScale(this.nameScale);
-      const container = this.add.container(p.x, p.y, [ring, sprite, identity, visor, bar, name, geometry]); this.world.add(container); this.world.bringToTop(this.overheadLayer);
-      const actor = { sprite, identity, visor, ring, bar, name, geometry, container, size, baseTint }; this.actors.set(p.id, actor); return actor;
+      const container = this.add.container(p.x, p.y, [ring, ...arms.flatMap(arm => [arm.sleeve, arm.forearm]), sprite, identity, visor, bar, name, geometry]); this.world.add(container); this.world.bringToTop(this.overheadLayer);
+      const actor = { sprite, identity, visor, arms, ring, bar, name, geometry, container, size, baseTint, costume, role: p.role, tier: 'near', lastX: p.x, lastY: p.y, stride: 0 }; this.actors.set(p.id, actor); return actor;
     }
     /** The active player nearest a pointer, within a fixed screen distance of it, or null. */
     playerAt(pointer) {
@@ -314,7 +315,14 @@ export function makeArenaScene(api) {
       for (const rawPlayer of state.players) {
         const body = actorBodies.byActor(rawPlayer.playerIdx ?? rawPlayer.id);
         const p = body ? { ...rawPlayer, x: body.x, y: body.y } : rawPlayer;
-        ids.add(p.id); const actor = this.actors.get(p.id) || this.makeActor(p); const own = p.id === api.playerId();
+        ids.add(p.id);
+        let actor = this.actors.get(p.id);
+        if (actor && actor.role !== p.role) {
+          actor.container.destroy();
+          actor = null;
+        }
+        actor ||= this.makeActor(p);
+        const own = p.id === api.playerId();
         // Own marks the viewer's player in any view; only a live one is steered by local aim and eye.
         const controlled = own && !api.directed();
         // Ordinary dynamic actors, including allies, are occluded. Reveals remain an explicit exception.
@@ -329,17 +337,47 @@ export function makeArenaScene(api) {
         else { actor.container.x = p.x; actor.container.y = p.y; }
         const rot = controlled ? api.aim() : p.heading;
         const alpha = p.cloak ? 0.45 : 1;
+        const costume = actorCostume(p);
+        const tier = actorPenTier(this.cameras.main.zoom);
+        if (costume !== actor.costume || tier !== actor.tier) {
+          actor.costume = costume; actor.tier = tier;
+          actor.sprite.setTexture(`actor-${costume}-cloth-${tier}`);
+          actor.identity.setTexture(`actor-${costume}-identity`);
+          actor.visor.setTexture(`actor-${costume}-face`);
+          for (const arm of actor.arms) {
+            arm.sleeve.setTexture(`actor-sleeve-${tier}`);
+            arm.forearm.setTexture(`actor-forearm-${tier}`);
+          }
+        }
         actor.sprite.setRotation(rot); actor.sprite.setAlpha(alpha);
         actor.identity.setRotation(rot); actor.identity.setAlpha(alpha);
         actor.visor.setRotation(rot); actor.visor.setAlpha(alpha);
+        const distance = Math.hypot(p.x - actor.lastX, p.y - actor.lastY);
+        actor.lastX = p.x; actor.lastY = p.y;
+        if (distance < 40) actor.stride += distance / 18;
+        const swing = Math.sin(actor.stride) * 17.5;
+        for (const arm of actor.arms) {
+          const side = arm.side;
+          const upper = rot + side * (32.5 + side * swing) * Math.PI / 180;
+          const elbow = upper - side * (54.5 + side * swing) * Math.PI / 180;
+          // Tuck the shoulders so a turning arm clears the upright health bar.
+          const shoulderX = -2 * Math.cos(rot) - side * 11 * Math.sin(rot);
+          const shoulderY = -2 * Math.sin(rot) + side * 11 * Math.cos(rot);
+          arm.sleeve.setPosition(shoulderX, shoulderY).setRotation(upper).setFlipY(side > 0).setAlpha(alpha);
+          arm.forearm.setPosition(shoulderX + 9 * Math.cos(upper), shoulderY + 9 * Math.sin(upper))
+            .setRotation(elbow).setFlipY(side > 0).setAlpha(alpha);
+        }
         const baseTint = actorBaseTint(p, api.playerId(), api.kits?.());
         if (actor.baseTint !== baseTint) { actor.baseTint = baseTint; actor.identity.setTint(baseTint); }
         if (p.status === 'active' && shown) {
           if (artOpts.lighting && canonicalFields.length > 0) {
             const lightSample = sampleSpatialLight(canonicalFields, actor.container.x, actor.container.y, artOpts);
-            actor.sprite.setTint(resolveActorTint(0xffffff, lightSample, artOpts));
+            const tint = resolveActorTint(0xffffff, lightSample, artOpts);
+            actor.sprite.setTint(tint);
+            for (const arm of actor.arms) { arm.sleeve.setTint(tint); arm.forearm.setTint(tint); }
           } else {
             actor.sprite.setTint(0xffffff);
+            for (const arm of actor.arms) { arm.sleeve.setTint(0xffffff); arm.forearm.setTint(0xffffff); }
           }
         }
         // Markers hold their apparent size as the camera pulls back; names hold a fixed pixel height
