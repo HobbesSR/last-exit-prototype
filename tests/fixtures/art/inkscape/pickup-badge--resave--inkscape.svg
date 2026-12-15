@@ -30,7 +30,7 @@
      height="24"
      fill="none" />
   <rect
-     id="plate"
+     id="rim"
      data-role="pickup.badge.fill"
      data-stroke-role="pickup.badge.border"
      x="-12"

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
-const { drawEffects, drawShots, drawTethers, drawHookFlights } = await import('../public/frame-drawing.js');
+const { drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
@@ -508,4 +508,22 @@ test('slice 6 resized roof vent respects recesses using resolved footprint, and 
   const rotatedShadowBounds = recordPoint(shadowCache, fullCatalog.get(boxBinding.asset), boxBinding,
     { x: 200, y: 200 }, { ink: themeColors('signature'), variant: 0 }, { x: 180, y: 190, w: 40, h: 20 }, null, { angle: Math.PI / 2 });
   assert.ok(rotatedShadowBounds.h > rotatedShadowBounds.w, 'rotated ground-object shadow + draw union reflects rotated aspect');
+});
+
+
+test('pickup badge pen and charge row clear each other at the high-detail zoom boundary', () => {
+  const badge = fitPoint(asset('pickup-badge'), { x: -12, y: -12, w: 24, h: 24 }, { rimWidth: 4 });
+  assert.equal(badge.items.find(item => item.node.id === 'rim').shape.stroke.width, 4);
+  const images = { begin() {}, draw() {}, end() {} };
+  const item = { id: 'cell', kind: 'cell', x: 0, y: 0, capacity: 3, charge: 2 };
+  const draw = zoom => {
+    const { g, calls } = recorder();
+    drawItems(g, images, [item], new Map(), { zoom, lowLod: false, medLod: zoom < 0.5, nearView: () => true, lit: () => true }, null, {});
+    return calls;
+  };
+  for (const [zoom, y] of [[1.12, 17], [0.5, 19]]) {
+    const marks = draw(zoom).filter(([method]) => method === 'fillCircle' || method === 'strokeCircle');
+    assert.deepEqual(marks.map(([, args]) => args.slice(0, 2)), [[-6, y], [0, y], [6, y]]);
+  }
+  assert.equal(draw(0.49).filter(([method]) => method === 'fillCircle' || method === 'strokeCircle').length, 0);
 });

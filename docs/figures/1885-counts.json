@@ -1,0 +1,366 @@
+{
+  "1.12": {
+    "placements": 240,
+    "images": 240,
+    "atlasEntries": 0,
+    "textureKeys": 4,
+    "foregroundPerFrame": {
+      "fillRect": 360,
+      "fillCircle": 120,
+      "strokeCircle": 60
+    },
+    "webglDrawsPerFrame": {
+      "drawArrays": 5,
+      "drawElements": 0
+    },
+    "frameIntervalMedianMs": 16.600000023841858,
+    "frameIntervalP95Ms": 17.299999952316284,
+    "measured": [
+      {
+        "name": "render.draw",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 149,
+        "calls": 1,
+        "mean": 3.2362416058578747,
+        "p50": 3.199999988079071,
+        "p95": 3.800000011920929,
+        "max": 4
+      },
+      {
+        "name": "render.frame",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.4333333349227905,
+        "p50": 0.40000003576278687,
+        "p95": 0.5999999642372131,
+        "max": 1.0999999642372131
+      },
+      {
+        "name": "render.items",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.3106666672229767,
+        "p50": 0.30000001192092896,
+        "p95": 0.40000003576278687,
+        "max": 0.800000011920929
+      }
+    ]
+  },
+  "0.51": {
+    "placements": 240,
+    "images": 240,
+    "atlasEntries": 0,
+    "textureKeys": 4,
+    "foregroundPerFrame": {
+      "fillRect": 360,
+      "fillCircle": 120,
+      "strokeCircle": 60
+    },
+    "webglDrawsPerFrame": {
+      "drawArrays": 6,
+      "drawElements": 0
+    },
+    "frameIntervalMedianMs": 16.69999998807907,
+    "frameIntervalP95Ms": 17.5,
+    "measured": [
+      {
+        "name": "render.draw",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 149,
+        "calls": 1,
+        "mean": 3.191275170185422,
+        "p50": 3.100000023841858,
+        "p95": 3.700000047683716,
+        "max": 5
+      },
+      {
+        "name": "render.frame",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.40399999539057413,
+        "p50": 0.3999999761581421,
+        "p95": 0.6000000238418579,
+        "max": 0.7000000476837158
+      },
+      {
+        "name": "render.items",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.280666667620341,
+        "p50": 0.30000001192092896,
+        "p95": 0.3999999761581421,
+        "max": 0.5
+      }
+    ]
+  },
+  "0.5": {
+    "placements": 240,
+    "images": 240,
+    "atlasEntries": 0,
+    "textureKeys": 4,
+    "foregroundPerFrame": {
+      "fillRect": 360,
+      "fillCircle": 120,
+      "strokeCircle": 60
+    },
+    "webglDrawsPerFrame": {
+      "drawArrays": 6,
+      "drawElements": 0
+    },
+    "frameIntervalMedianMs": 16.69999998807907,
+    "frameIntervalP95Ms": 17.30000001192093,
+    "measured": [
+      {
+        "name": "render.draw",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 149,
+        "calls": 1,
+        "mean": 3.1872483259879503,
+        "p50": 3.100000023841858,
+        "p95": 3.800000011920929,
+        "max": 4
+      },
+      {
+        "name": "render.frame",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.3893333327770233,
+        "p50": 0.3999999761581421,
+        "p95": 0.5,
+        "max": 0.5999999642372131
+      },
+      {
+        "name": "render.items",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.2753333294391632,
+        "p50": 0.2999999523162842,
+        "p95": 0.40000003576278687,
+        "max": 0.5
+      }
+    ]
+  },
+  "0.49": {
+    "placements": 240,
+    "images": 240,
+    "atlasEntries": 0,
+    "textureKeys": 4,
+    "foregroundPerFrame": {
+      "fillRect": 0,
+      "fillCircle": 0,
+      "strokeCircle": 0
+    },
+    "webglDrawsPerFrame": {
+      "drawArrays": 2,
+      "drawElements": 0
+    },
+    "frameIntervalMedianMs": 16.69999998807907,
+    "frameIntervalP95Ms": 16.900000035762787,
+    "measured": [
+      {
+        "name": "render.frame",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.31799999992052713,
+        "p50": 0.30000001192092896,
+        "p95": 0.40000003576278687,
+        "max": 0.6000000238418579
+      },
+      {
+        "name": "render.draw",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 149,
+        "calls": 1,
+        "mean": 0.2832214804303726,
+        "p50": 0.30000001192092896,
+        "p95": 0.40000003576278687,
+        "max": 0.800000011920929
+      },
+      {
+        "name": "render.items",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.21533332784970602,
+        "p50": 0.19999998807907104,
+        "p95": 0.30000001192092896,
+        "max": 0.40000003576278687
+      }
+    ]
+  },
+  "0.21": {
+    "placements": 240,
+    "images": 240,
+    "atlasEntries": 0,
+    "textureKeys": 4,
+    "foregroundPerFrame": {
+      "fillRect": 0,
+      "fillCircle": 0,
+      "strokeCircle": 0
+    },
+    "webglDrawsPerFrame": {
+      "drawArrays": 2,
+      "drawElements": 0
+    },
+    "frameIntervalMedianMs": 16.600000023841858,
+    "frameIntervalP95Ms": 16.900000035762787,
+    "measured": [
+      {
+        "name": "render.frame",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.3440000021457672,
+        "p50": 0.30000001192092896,
+        "p95": 0.5,
+        "max": 0.5
+      },
+      {
+        "name": "render.draw",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 149,
+        "calls": 1,
+        "mean": 0.27785234563302674,
+        "p50": 0.30000001192092896,
+        "p95": 0.40000003576278687,
+        "max": 0.5
+      },
+      {
+        "name": "render.items",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.23200000484784444,
+        "p50": 0.20000004768371582,
+        "p95": 0.30000001192092896,
+        "max": 0.40000003576278687
+      }
+    ]
+  },
+  "0.2": {
+    "placements": 240,
+    "images": 240,
+    "atlasEntries": 0,
+    "textureKeys": 4,
+    "foregroundPerFrame": {
+      "fillRect": 0,
+      "fillCircle": 0,
+      "strokeCircle": 0
+    },
+    "webglDrawsPerFrame": {
+      "drawArrays": 2,
+      "drawElements": 0
+    },
+    "frameIntervalMedianMs": 16.69999998807907,
+    "frameIntervalP95Ms": 16.80000001192093,
+    "measured": [
+      {
+        "name": "render.frame",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.33799999992052715,
+        "p50": 0.30000001192092896,
+        "p95": 0.40000003576278687,
+        "max": 0.6000000238418579
+      },
+      {
+        "name": "render.draw",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 149,
+        "calls": 1,
+        "mean": 0.26577181704092345,
+        "p50": 0.30000001192092896,
+        "p95": 0.3999999761581421,
+        "max": 0.5
+      },
+      {
+        "name": "render.items",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.21799999753634136,
+        "p50": 0.19999998807907104,
+        "p95": 0.30000001192092896,
+        "max": 0.40000003576278687
+      }
+    ]
+  },
+  "0.19": {
+    "placements": 240,
+    "images": 0,
+    "atlasEntries": 240,
+    "textureKeys": 0,
+    "foregroundPerFrame": {
+      "fillRect": 0,
+      "fillCircle": 0,
+      "strokeCircle": 0
+    },
+    "webglDrawsPerFrame": {
+      "drawArrays": 2,
+      "drawElements": 0
+    },
+    "frameIntervalMedianMs": 16.69999998807907,
+    "frameIntervalP95Ms": 16.80000001192093,
+    "measured": [
+      {
+        "name": "render.frame",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.2873333334922791,
+        "p50": 0.30000001192092896,
+        "p95": 0.3999999761581421,
+        "max": 0.5
+      },
+      {
+        "name": "render.draw",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 149,
+        "calls": 1,
+        "mean": 0.16778523169907947,
+        "p50": 0.19999998807907104,
+        "p95": 0.30000001192092896,
+        "max": 0.30000001192092896
+      },
+      {
+        "name": "render.items",
+        "unit": "ms",
+        "scope": "frame",
+        "samples": 150,
+        "calls": 1,
+        "mean": 0.13333333412806192,
+        "p50": 0.10000002384185791,
+        "p95": 0.20000004768371582,
+        "max": 0.2999999523162842
+      }
+    ]
+  }
+}
