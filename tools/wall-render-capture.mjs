@@ -5,7 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
-const [label = 'current', revision] = process.argv.slice(2);
+// --pipe changes the two runs and the long collider, retaining the wall control.
+const pipe = process.argv.includes('--pipe');
+const [label = 'current', revision] = process.argv.slice(2).filter(arg => arg !== '--pipe');
 await mkdir('test-results', { recursive: true });
 const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
 const errors = [];
@@ -17,7 +19,9 @@ try {
     body: '<body style="margin:0"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>',
   }));
   if (revision) {
-    for (const file of ['static-drawing.js', 'assets/art/run-ruin.svg']) {
+    const files = pipe ? ['static-drawing.js', 'art-catalog.js', 'run-drawer.js', 'assets/art/run-pipe.svg']
+      : ['static-drawing.js', 'assets/art/run-ruin.svg'];
+    for (const file of files) {
       const body = execFileSync('git', ['show', `${revision}:public/${file}`]);
       await page.route(`**/${file}*`, route => route.fulfill({
         contentType: file.endsWith('.js') ? 'application/javascript' : 'image/svg+xml', body,
@@ -25,7 +29,7 @@ try {
     }
   }
   await page.goto(`${base}/wall-fixture`);
-  await page.evaluate(async () => {
+  await page.evaluate(async pipe => {
     const { makeArenaScene } = await import('/arena-scene.js');
     const { initCoreSight } = await import('/shared/sight-core.ts');
     const map = {
@@ -36,12 +40,12 @@ try {
         { kind: 'building', x: 2412, w: 45 }, { kind: 'building', x: 2521, w: 104 },
         { kind: 'ruin-wall', x: 2689, w: 71 },
       ].map((o, i) => ({ ...o, id: `w${i}`, h: 12, y: 1544 })).concat([
-        { id: 'long-run-collider', kind: 'ruin-wall', x: 500, y: 992, w: 4000, h: 16 },
+        { id: 'long-run-collider', kind: pipe ? 'pipe' : 'ruin-wall', x: 500, y: 992, w: 4000, h: 16 },
         { id: 'long-polygon', kind: 'building', x: 500, y: 1060, w: 4000, h: 16 },
       ]),
       appearance: {
-        outlines: [{ id: 'run', runKind: 'ruin', points: [{ x: 2250, y: 1450 }, { x: 2350, y: 1450 }, { x: 2400, y: 1400 }], gaps: [{ at: 55, span: 30 }] },
-          { id: 'long-run', runKind: 'ruin', points: [{ x: 500, y: 1000 }, { x: 4500, y: 1000 }], gaps: [] }],
+        outlines: [{ id: 'run', runKind: pipe ? 'pipe' : 'ruin', points: [{ x: 2250, y: 1450 }, { x: 2350, y: 1450 }, { x: 2400, y: 1400 }], gaps: [{ at: 55, span: 30 }] },
+          { id: 'long-run', runKind: pipe ? 'pipe' : 'ruin', points: [{ x: 500, y: 1000 }, { x: 4500, y: 1000 }], gaps: [] }],
         lighting: { fields: [{ id: 'cool', bounds: { x: 2600, y: 1200, w: 400, h: 520 }, tint: 'cobaltBlue', intensity: .42, falloff: 50 }] },
         marks: [{ id: 'patch', kind: 'patch-repair', bounds: { x: 2260, y: 1489, w: 85, h: 30 } }],
       },
@@ -63,10 +67,10 @@ try {
       onFrame() {}, onReady(scene) { fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => -1.57 });
     fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 1920, height: 1080, audio: { noAudio: true },
       render: { preserveDrawingBuffer: true }, scene });
-  });
+  }, pipe);
   await page.waitForFunction(() => window.fixture.scene?.propImages?.used > 0);
-  assert.ok(await page.evaluate(() => window.fixture.scene.tileCache.drawings.filter(d => d.wall?.thickness === 16).length >= 2),
-    'the ruin run and polygon must both record a 16-unit face');
+  assert.ok(await page.evaluate(() => window.fixture.scene.tileCache.drawings.filter(d => d.wall?.thickness === 16).length) >= (pipe && revision ? 1 : 2),
+    'expected a 16-unit polygon and, for camera-aware skins, a 16-unit run');
   console.log('drawings', await page.evaluate(() => {
     const { drawings, shadows } = window.fixture.scene.tileCache;
     return { base: drawings.length, zoomSensitive: drawings.filter(drawing => drawing.wall).length, shadows: shadows.length };

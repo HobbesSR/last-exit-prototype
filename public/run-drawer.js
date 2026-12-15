@@ -147,12 +147,12 @@ export function recordRun(cache, outline, skin, color, thickness = null, params 
     if (!cache.wallCache) return cache.record(x0, y0, x1, y1);
     // Keep the authored roles until the tile knows its screen pen. Decorative
     // strokes and fills on alternate skins retain their original paint.
+    const contour = cache.contourRole ?? 'surface.accent';
     const items = [];
     cache.wallCache.recordWall({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, thickness, (g, pen, thinFace) => {
       drawShapes(g, items, {
-        color,
-        fillColor: role => color(thinFace && role === 'surface' ? 'surface.accent' : role),
-        strokeWidth: stroke => stroke.role === 'surface.accent' ? pen : stroke.width,
+        color: role => color(thinFace && (role === 'surface' || role === 'surface.accent') ? contour : role),
+        strokeWidth: stroke => stroke.role === contour ? pen : stroke.width,
       });
     });
     return items;

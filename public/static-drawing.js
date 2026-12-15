@@ -207,8 +207,8 @@ function recordRunArt(record, art, { outline, binding, thickness, kind = outline
     accent: resolved[runAccent(kind)] };
   const role = name => resolveArtRole(name, { ink, material: outline.material, materialFallback, surface });
   const params = resolveParams(entry, binding);
-  const solid = kind === 'ruin' || kind === 'hedge';
-  recordRun({ record, wallCache: solid ? wallCache : null }, outline, skin, role, thickness, params);
+  const solid = kind === 'ruin' || kind === 'hedge' || kind === 'pipe';
+  recordRun({ record, wallCache: solid ? wallCache : null, contourRole: entry.lod.outer }, outline, skin, role, thickness, params);
 }
 
 /**
