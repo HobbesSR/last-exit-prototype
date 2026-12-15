@@ -1014,6 +1014,17 @@
         "focal-rim.width": 3
       }
     },
+    "rubble.low": {
+      "asset": "wall-ruin",
+      "drawer": "polygon",
+      "overrides": {},
+      "params": {
+        "ruin-edge.depth": 1,
+        "ruin-edge.width": 2,
+        "focal-rim.depth": 1,
+        "focal-rim.width": 3
+      }
+    },
     "wall.ruin": {
       "asset": "wall-ruin",
       "drawer": "polygon",

@@ -33,6 +33,7 @@ export const OBSTACLE_TYPES: Readonly<Record<ObstacleKind, ObstacleType>> = Obje
   // An opening in a wall. Roof reveal treats it as a way into a roofed building (`buildingOpenings`, `view.ts`).
   'window': type('high', 'pass', 'pass', 'pass'),
   'pipe': type('low', 'pass', 'pass', 'pass'),
+  'low-rubble': type('low', 'pass', 'pass', 'pass'),
   'hedge': type('low', 'pass', 'pass', 'pass'),
   // Mesh: eyes and bullets pass, grenades bounce (#1715).
   'chain-link': type('high', 'pass', 'pass', 'block'),

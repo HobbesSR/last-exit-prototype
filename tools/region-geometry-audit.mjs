@@ -7,6 +7,7 @@ import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from '../map/micro/adapter.ts';
 import { lineClear } from '../shared/sight.ts';
+import { passesSight } from '../shared/obstacle-types.ts';
 import { sweptClear } from '../shared/movement.ts';
 import { composeRegions } from '../map/micro/compose.ts';
 import {
@@ -127,6 +128,9 @@ function worldDetour(map, origin, start, end, radius) {
 function measure(region, totals, yard = false, stamped = null) {
   const { brief, loot } = region;
   const blockers = solids(region);
+  const sightBlockers = region.elements.flatMap(element => elementShapes({ ...element, template: {
+    ...element.template, parts: element.template.parts.filter(part => part.part === 'obstacle' && !passesSight(part.kind)),
+  } }));
   const access = createAccessMask(brief), fill = createFillMask(brief);
   assert.ok(blockers.every(shape => fill.contains(shape)));
   const reach = validatePortalReach({ ...brief, blockers }, { search: 'thorough' });
@@ -184,7 +188,7 @@ function measure(region, totals, yard = false, stamped = null) {
       for (const [dx, dy] of [[6, 0], [0, 6]]) {
         if (x + dx >= width || y + dy >= height) continue;
         const b = { x: a.x + dx * cellSize, y: a.y + dy * cellSize };
-        if (blockers.some(shape => segmentShapeDistance(a, b, shape) === 0)) totals.intercepts++;
+        if (sightBlockers.some(shape => segmentShapeDistance(a, b, shape) === 0)) totals.intercepts++;
         totals.probes++;
       }
     }
@@ -283,6 +287,44 @@ if (shells) {
 </svg>\n`);
 }
 
+// Sample the fill area on a fixed 3-unit grid. The union includes perimeter hints;
+// the bare-cell measure considers only piles and measures from each cell centre.
+function rubbleCoverage(regions) {
+  const radii = [0, contestant.bodyRadius, gladiator.bodyRadius];
+  const covered = radii.map(() => 0);
+  let samples = 0, cells = 0, bareCells = 0, lowPiles = 0, tallPiles = 0;
+  for (const region of regions) {
+    const shapes = solids(region).map(shape => ({ shape, box: bounds(shape) }));
+    const piles = region.elements.filter(element => element.label.startsWith('rubble-'));
+    for (const pile of piles) {
+      for (const part of pile.template.parts.filter(part => part.part === 'obstacle')) {
+        if (passesSight(part.kind)) lowPiles++;
+        else tallPiles++;
+      }
+    }
+    const pileShapes = piles.flatMap(element => elementShapes(element));
+    for (const { x, y } of createFillMask(region.brief).cells) {
+      cells++;
+      const centre = { x: (x + .5) * cellSize, y: (y + .5) * cellSize };
+      if (!pileShapes.some(shape => segmentShapeDistance(centre, centre, shape) <= 2.5 * cellSize)) bareCells++;
+      const maxRadius = Math.max(...radii);
+      const candidates = shapes.filter(({ box }) => box.x <= (x + 1) * cellSize + maxRadius &&
+        box.x + box.w >= x * cellSize - maxRadius && box.y <= (y + 1) * cellSize + maxRadius &&
+        box.y + box.h >= y * cellSize - maxRadius);
+      for (let sy = 0; sy < 16; sy++) for (let sx = 0; sx < 16; sx++) {
+        const point = { x: x * cellSize + (sx + .5) * 3, y: y * cellSize + (sy + .5) * 3 };
+        let nearest = Infinity;
+        for (const { shape } of candidates) nearest = Math.min(nearest, segmentShapeDistance(point, point, shape));
+        radii.forEach((radius, i) => { if (nearest <= radius) covered[i]++; });
+        samples++;
+      }
+    }
+  }
+  const percent = (n, total) => Number((100 * n / total).toFixed(2));
+  return { samples, radii, blockedPercent: covered.map(n => percent(n, samples)),
+    cells, bareCells, barePercent: percent(bareCells, cells), lowPiles, tallPiles };
+}
+
 // Hold the actual layout fixed, including hints and margins. Check delegated lots separately.
 const chain = generate(seed, liveChainParams());
 for (const enabled of [false, true]) {
@@ -324,6 +366,7 @@ for (const enabled of [false, true]) {
     }
   }
   console.log(name, liveTotals);
+  if (!shells && !freight) console.log(name, 'rubble coverage', rubbleCoverage(sample));
   console.log(name, { [family]: sample.length, seams: seams.length, screened, occupied: occupied.length,
     ...(shells || freight ? {} : {
       pileFields: sample.filter(r => r.manifest.rubblePiles).length,

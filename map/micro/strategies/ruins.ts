@@ -1,4 +1,5 @@
 import { compareCells } from '../../kernel/cell.ts';
+import { lowPile, pileHull } from './pile.ts';
 import { polygon, rect } from '../../../shared/shape.ts';
 import { OUTSIDE } from '../building/design.ts';
 import { HOUSE, type HouseParams } from '../placeables/house.ts';
@@ -12,7 +13,7 @@ import { commitPerimeterWalls, perimeterWalls } from '../perimeter-reach.ts';
 import { commitEach, mergeAssemblies, type CanvasAssembly } from '../canvas.ts';
 import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
-import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
+import type { Box, BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { BuiltRegion, RegionBrief, RegionElement, RegionMask } from '../types.ts';
 import { builtRegion } from '../result.ts';
@@ -158,6 +159,38 @@ function* shellPlots(mask: RegionMask, access: RegionMask, seed: number) {
   }
 }
 
+function cornerReturn(elements: RegionElement[]): CanvasAssembly | null {
+  if (elements.length !== 2) return null;
+  const shapes = elements.flatMap(element => elementShapes(element));
+  const top = shapes.find(s => s.kind === 'rect' && s.w > s.h);
+  const side = shapes.find(s => s.kind === 'rect' && s.h > s.w);
+  if (top?.kind !== 'rect' || side?.kind !== 'rect') return null;
+  if (top.y + top.h !== side.y && side.y + side.h !== top.y) return null;
+  if (top.x !== side.x && top.x + top.w !== side.x + side.w) return null;
+  return { elements, areas: disjoint(shapes), extents: shapes };
+}
+
+// Spill inward from one missing exterior span, never into the bypass or
+// beyond a jamb. Reserve both ends so the pile cannot complete a wall.
+function collapse(seed: number, x: number, y: number, size: number, lost: Box[]): CanvasAssembly | null {
+  if (!lost.length) return null;
+  const random = rng(seed, `ruins:collapse:${x}:${y}`);
+  if (random.next() >= .65) return null;
+  const wall = lost[random.int(0, lost.length - 1)]!;
+  const horizontal = wall.w > wall.h;
+  const span = Math.max(wall.w, wall.h);
+  const length = Math.min(span * random.int(4, 5) / 8, size * 1.75);
+  const depth = size * random.int(4, 6) / 8;
+  const along = (span - length) * random.int(1, 3) / 4;
+  const box = {
+    x: x * size + wall.x + (horizontal ? along : wall.x === 0 ? 0 : wall.w - depth),
+    y: y * size + wall.y + (horizontal ? wall.y === 0 ? 0 : wall.h - depth : along),
+    w: horizontal ? length : depth, h: horizontal ? depth : length,
+  };
+  const pile = lowPile(`ruins-house-${x}-${y}-debris`, box, pileHull(random, box.w, box.h));
+  return { elements: [pile] };
+}
+
 /** Recheck the two jambs after damage and on each subset the portal cord tries. */
 function supportedPane(pane: Shape, walls: readonly Shape[]): boolean {
   if (pane.kind !== 'rect') return false;
@@ -216,8 +249,10 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
 
   // A room's laid spans and their shapes, committed together once all rooms are sited: spans meet at its corners.
   let room: RegionElement[] = [], roomShapes: Shape[] = [];
-  const sited: { elements: RegionElement[]; shapes: Shape[] }[] = [];
-  const corners: CanvasAssembly[] = [];
+  const sited: {
+    elements: RegionElement[]; shapes: Shape[];
+    corner?: CanvasAssembly | null; pile?: CanvasAssembly | null;
+  }[] = [];
   const reserved: { x: number; y: number; w: number; h: number }[] = [];
   let rooms = 0;
   const lay = (label: string, shape: Shape, appearance: ObstacleAppearance) => {
@@ -240,6 +275,7 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
     const masonry: { element: RegionElement; shape: Shape }[] = [];
     const panes: typeof masonry = [];
     const corner: RegionElement[] = [];
+    const lost: Box[] = [];
     const damage = rng(brief.seed, `ruins:damage:${x}:${y}`);
     const fromEast = damage.next() < .5, fromSouth = damage.next() < .5;
     const finish = rng(brief.seed, `ruins:finish:${x}:${y}`);
@@ -256,6 +292,7 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
       const distance = ((fromEast ? 1 - u : u) + (fromSouth ? 1 - v : v)) / 2;
       const broken = distance < (interior ? decay * decay : decay);
       if (broken) {
+        if (!interior && part.kind !== 'window' && Math.max(wall.w, wall.h) >= 1.5 * size) lost.push(wall);
         // Only two-room houses with short jambs wholly inside the broken
         // corner cell can leave an L. Deeper damage takes the corner too.
         const dx = fromEast ? template.w - wall.x : wall.x + wall.w;
@@ -281,12 +318,9 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
     // commitWhile favours earlier sections. Decide both jambs before the
     // pane so opening a cord through the glass never costs a supporting wall.
     if (masonry.length) {
-      if (corner.length === 2) {
-        const shapes = corner.flatMap(element => elementShapes(element));
-        corners.push({ elements: corner, areas: shapes, extents: shapes });
-      }
       const sections = [...masonry, ...panes];
-      sited.push({ elements: sections.map(s => s.element), shapes: sections.map(s => s.shape) });
+      sited.push({ elements: sections.map(s => s.element), shapes: sections.map(s => s.shape),
+        corner: cornerReturn(corner), pile: collapse(brief.seed, x, y, size, lost) });
     }
   } else for (const slot of [...mask.cells].sort(compareCells)) {
     if (!onLattice(slot.x, phase.x) || !onLattice(slot.y, phase.y)) continue;
@@ -349,11 +383,17 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
     return { elements, areas: disjoint(shapes), extents: shapes };
   };
   const all = mergeAssemblies(sited.map(r => assembly(r.elements, r.shapes)));
-  if (sited.length && !canvas.commit(all)) for (const r of sited)
-    canvas.commitWhile(r.elements.length, kept => kept.some(Boolean)
+  if (sited.length && !canvas.commit(all)) for (const r of sited) {
+    const kept = canvas.commitWhile(r.elements.length, kept => kept.some(Boolean)
       ? assembly(r.elements.filter((_, i) => kept[i]), r.shapes.filter((_, i) => kept[i])) : null);
-  // Keep each L together and give the main walls and supported glazing priority.
-  if (corners.length) commitEach(canvas, corners);
+    // Masonry comes first and a pane alone can never be supported.
+    if (!kept.some(Boolean)) r.corner = r.pile = null;
+  }
+  // Main walls and supported glazing first, then intact Ls, then loose stone.
+  if (shells) {
+    commitEach(canvas, sited.flatMap(r => r.corner ?? []));
+    commitEach(canvas, sited.flatMap(r => r.pile ?? []));
+  }
   const laid = canvas.elements, pieces = laid.flatMap(e => elementShapes(e));
   const walls = laid.filter(e => e.label.endsWith('-wall')).length, debris = laid.filter(e => e.label.endsWith('-debris')).length;
 

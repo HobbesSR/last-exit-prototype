@@ -69,10 +69,10 @@ test('a body pushed at a window stays behind it, whichever role it is', async ()
   }
 });
 
-test('a pipe run, like a window, passes sight and bullets but blocks movement and hands', async () => {
-  const spot = { x: 1800, y: Y }, pipe = { id: 'pipe-test', kind: 'pipe', x: spot.x - 60, y: spot.y - 6, w: 120, h: 12 };
+for (const kind of ['pipe', 'low-rubble']) test(`${kind} passes sight and bullets but blocks movement and hands`, async () => {
+  const spot = { x: 1800, y: Y }, obstacle = { id: 'passage-test', kind, x: spot.x - 60, y: spot.y - 6, w: 120, h: 12 };
   const north = { x: spot.x, y: spot.y - 50 }, south = { x: spot.x, y: spot.y + 50 };
-  const { map } = openField(LENGTH, { obstacles: [pipe] });
+  const { map } = openField(LENGTH, { obstacles: [obstacle] });
   assert.equal(lineClear(map, north, south), true);
   assert.equal(reachClear(map, north, south), false);
   assert.equal(canOccupy(map, spot.x, spot.y, 2, false, true), true);
@@ -80,7 +80,7 @@ test('a pipe run, like a window, passes sight and bullets but blocks movement an
   for (const role of ['contestant', 'gladiator']) {
     await dispose(await stage(structuredClone(map), [{ role, bot: false, ...north }]), ({ s, players: [p] }) => {
       hold(s, p, { y: 1 }, 20);
-      assert.ok(now(s, p).y < spot.y - 6, `${role} stays behind the pipe: ${now(s, p).y}`);
+      assert.ok(now(s, p).y < spot.y - 6, `${role} stays behind ${kind}: ${now(s, p).y}`);
       assert.ok(now(s, p).y > north.y, `${role} reached it`);
     });
   }

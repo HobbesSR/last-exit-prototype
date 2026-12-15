@@ -550,6 +550,7 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
     : obstacle.kind === 'window' ? ink.glass
     : obstacle.kind === 'pipe' ? ink.pipe
     : obstacle.kind === 'hedge' ? ink.hedge
+    : obstacle.kind === 'low-rubble' ? ink.rockMid
     : obstacle.kind === 'ruin-wall' ? ink.ruin
     : obstacle.kind === 'tree' ? ink.trunk
     : obstacle.kind === 'rock' ? ink.rock

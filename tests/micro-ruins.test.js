@@ -71,8 +71,28 @@ test('a breached two-room corner keeps its original jambs together until deep de
   const [top, side] = corner.sort((a, b) => a.y - b.y);
   assert.equal(top.y + top.h, side.y);
   assert.equal(top.x + top.w, side.x + side.w);
+  const panes = breached.elements.filter(e => e.template.parts[0].kind === 'window').flatMap(e => elementShapes(e));
+  assert.equal(panes.length, 1);
+  assert.ok(panes.every(p => p.y !== top.y || p.x + p.w !== top.x));
   assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(breached) }, { search: 'thorough' }).errors, []);
   assert.deepEqual(returns(build(.5)), []);
+});
+
+test('loose stone occupies only part of a lost wall inside the original house line', () => {
+  const input = { ...regionExample({ type: 'ruins', width: 10, height: 8, seed: 3 }), cellSize: 48 };
+  const build = decay => buildRegion({ ...input, parameters: { ruinShells: true, density: 1, decay } });
+  const intact = build(0), breached = build(.35);
+  assert.equal(intact.manifest.debris, 0);
+  assert.equal(breached.manifest.debris, 1);
+  const pile = breached.elements.find(e => e.template.parts[0].kind === 'low-rubble');
+  const wall = intact.elements.find(e => e.label === 'ruins-house-2-4-0-wall');
+  assert.ok(!breached.elements.some(e => e.label === wall.label));
+  const [run] = elementShapes(wall);
+  assert.equal(pile.y, run.y);
+  assert.ok(pile.x > run.x && pile.x + pile.template.w < run.x + run.w);
+  assert.ok(pile.template.h > run.h && pile.template.h < input.cellSize);
+  assert.ok(shapesOverlap(elementShapes(pile)[0], run));
+  assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(breached) }, { search: 'thorough' }).errors, []);
 });
 
 test('roofless house bays retain supported panes and leave the yard above a cutout reachable', () => {

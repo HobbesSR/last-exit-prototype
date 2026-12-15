@@ -83,11 +83,12 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
 });
 
 // The obstacle-type table's three query groups end to end (#1799), each outcome stated here rather than read from the
-// table: a hedge passes shots and thrown tools, a crate stops both, and chain-link (below) passes shots only.
+// table: hedges and low rubble pass shots and thrown tools, a crate stops both, and chain-link (below) passes shots only.
 for (const [kind, expected] of [
   ['hedge', [[1, [530, 120]], [2, [530, 120]], [3, [530, 120]]]],
+  ['low-rubble', [[1, [530, 120]], [2, [530, 120]], [3, [530, 120]]]],
   ['crate', [[2, [495.74, 120]]]],
-]) test(`the live tick: a ${kind} ${kind === 'hedge' ? 'passes' : 'stops'} shots and thrown tools`, async () => {
+]) test(`the live tick: a ${kind} ${kind === 'crate' ? 'stops' : 'passes'} shots and thrown tools`, async () => {
   const s = await game([{ id: 'fence', kind, x: 500, y: 80, w: 10, h: 100 }]);
   let match;
   try {

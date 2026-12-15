@@ -6,7 +6,7 @@ import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser
 const folder = 'test-results/integrated-geometry';
 const viewport = { width: 1920, height: 1080 };
 const clip = { x: 320, y: 144, width: 1280, height: 792 };
-const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2736]];
+const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2736], ['breach', 6450, 5650], ['field', 8568, 1056]];
 const views = {
   default: joins,
   trial: [...joins, ['service', 12240, 2304], ['park', 9360, 4992], ['works', 13224, 4704]],
@@ -43,6 +43,10 @@ try {
         render: { preserveDrawingBuffer: true }, scene });
     }, { map, viewport });
     await page.waitForFunction(() => window.fixture.scene?.ready);
+    console.log(name, await page.evaluate(() => {
+      const { drawings, shadows } = window.fixture.scene.tileCache;
+      return { baseDrawings: drawings.length, zoomSensitive: drawings.filter(d => d.wall).length, shadows: shadows.length };
+    }));
     for (const [view, x, y] of cameras) {
       await page.evaluate(({ x, y }) => Object.assign(window.fixture.camera, { x, y }), { x, y });
       await page.waitForFunction(() => {
