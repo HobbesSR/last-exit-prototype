@@ -528,8 +528,13 @@ export function makeArenaScene(api) {
       // An empty additive layer still costs Phaser a blend switch and batch flush each frame.
       this.eventLight.setVisible(eventLights.length > 0);
       count('work.eventLights', eventLights.length);
+      start('render.bodySelection');
       const playersById = new Map(state.players.map(player => [player.playerIdx ?? player.id, player]));
       const bodies = visibleBodies(state, playersById, viewer, view);
+      stop('render.bodySelection');
+      count('work.projectedBodies', state.bodies?.length ?? 0);
+      count('work.visibleBodies', bodies.size);
+      count('work.sightTriangles', view.sight?.points.length ?? 0);
       // The open hint follows this draw's visibility (#1468): a case the drawn player could open among the cases shown,
       // never the admitted bodies. The HUD hears only when it changes.
       const hintCase = !api.directed() && self ? openableCase([...bodies.values()], self) : undefined;

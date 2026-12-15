@@ -7,6 +7,8 @@
 // --software-gl disables the GPU, so WebGL runs on SwiftShader, one of the drawing paths #549 compared.
 import { chromium } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
+import { createMapGenerator } from '../server/map-generator.js';
+import { roomSize } from '../server/protocol.js';
 import { createArenaServer } from '../server/index.js';
 import { listen } from './helpers/listen.js';
 import { spawnEdge } from './helpers/edge.js';
@@ -26,10 +28,36 @@ const seconds = Number(args.get('seconds') ?? 12);
 const [viewportWidth, viewportHeight] = (args.get('viewport') ?? '1440x1000').split('x').map(Number);
 const deviceScaleFactor = Number(args.get('dpr') ?? 1);
 const contentId = args.get('content') ?? defaultContent().id;
+const seed = args.get('seed') ?? 4217;
+
+// Isolate steady-state rendering from long lobby waits on large maps. Use the same
+// worker and packed representation as the room directory, before any client joins.
+async function prebuildMap() {
+  const size = roomSize({ size: args.get('size') });
+  if (!size || !Number.isSafeInteger(Number(seed))) throw new Error('Prebuild needs an authored size and integer seed');
+  const generator = createMapGenerator(contentById(contentId));
+  try {
+    const packed = await generator.generate(Number(seed), size);
+    return (requestedSeed, requestedSize) => {
+      if (requestedSeed !== Number(seed) || requestedSize.zoneWidth !== size.zoneWidth || requestedSize.zoneHeight !== size.zoneHeight) {
+        throw new Error('Room differs from prebuilt map');
+      }
+      return packed;
+    };
+  } finally {
+    await generator.close();
+  }
+}
+
 const lock = await acquireMachineLock('bench');
 buildCore();
 await mkdir('test-results', { recursive: true });
-const server = await createArenaServer({ replayDir: path.resolve('test-results/replays'), roomThreads: false, strictProtocol: true,
+const generateMap = args.has('prebuild') ? await prebuildMap().catch(error => {
+  lock.release();
+  throw error;
+}) : undefined;
+const server = await createArenaServer({ generateMap,
+  replayDir: path.resolve('test-results/replays'), roomThreads: false, strictProtocol: true,
   content: () => contentById(contentId),
   ...(args.has('server-profile') ? { profile: true, profileSummary: false } : {}) });
 const base = await listen(server);
@@ -37,7 +65,7 @@ const edge = await spawnEdge(server);
 const browser = await chromium.launch({ channel: 'chrome', headless: !args.has('headed'), args: args.has('software-gl') ? ['--disable-gpu'] : [] });
 try {
   const page = await browser.newPage({ viewport: { width: viewportWidth, height: viewportHeight }, deviceScaleFactor });
-  await page.goto(`${base}/?profile=1&seed=${args.get('seed') ?? 4217}${args.has('size') ? `&size=${args.get('size')}` : ''}`);
+  await page.goto(`${base}/?profile=1&seed=${seed}${args.has('size') ? `&size=${args.get('size')}` : ''}`);
   const spectator = args.has('spectator') || args.get('mode') === 'spectator';
   // Install before the match starts so the initial tiles are included even when frame profiling resets.
   const tileBuild = args.has('tile-build') ? await page.evaluateHandle(async () => {
