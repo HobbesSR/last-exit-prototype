@@ -4,16 +4,16 @@
    width="60"
    height="20"
    version="1.1"
-   id="svg1"
+   id="svg4"
    sodipodi:docname="run-pipe.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs1" />
+     id="defs4" />
   <sodipodi:namedview
-     id="namedview1"
+     id="namedview4"
      pagecolor="#ffffff"
      bordercolor="#000000"
      borderopacity="0.25"
@@ -41,6 +41,24 @@
        fill="#706c64"
        id="rect1" />
     <line
+       data-stroke-role="surface.outline"
+       x1="0"
+       y1="-5"
+       x2="40"
+       y2="-5"
+       stroke="#383630"
+       stroke-width="2"
+       id="line1" />
+    <line
+       data-stroke-role="surface.outline"
+       x1="0"
+       y1="5"
+       x2="40"
+       y2="5"
+       stroke="#383630"
+       stroke-width="2"
+       id="line2" />
+    <line
        data-stroke-role="surface.accent"
        x1="0"
        y1="-4"
@@ -49,6 +67,18 @@
        stroke="#a8a296"
        stroke-width="2"
        stroke-opacity="0.6"
-       id="line1" />
+       id="line3" />
+  </g>
+  <g
+     id="cap">
+    <line
+       data-stroke-role="surface.outline"
+       x1="0"
+       y1="-5"
+       x2="0"
+       y2="5"
+       stroke="#383630"
+       stroke-width="2"
+       id="line4" />
   </g>
 </svg>
