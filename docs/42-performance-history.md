@@ -102,7 +102,7 @@ are below.
 
 | Child | Load for |
 | --- | --- |
-| [42.98](42.98-region-geometry.md) | Common-scale region silhouettes, live body clearance and polygon rubble trial (#1890) |
+| [42.98](42.98-region-geometry.md) | Region silhouettes, rubble, ruins, freight and combined crossing checks (#1890) |
 | [42.35](42.35-seam-pitch-probe.md) | Macro-only portal-pitch and hinted cap clipping probe: connectivity and hunter turning limits (#761) |
 | [42.42](42.42-connectivity-skeleton-experiment.md) | Pre-fill connectivity skeleton: spanning trees, sealed pocket prevention, built detour (#883) |
 
