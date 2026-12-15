@@ -75,6 +75,27 @@ function recordPolygon(record, points, skin, color, exposed, options) {
   drawPolygon(record(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1), points, skin, color, exposed, options);
 }
 
+// Short, inset material breaks follow rectangular wall bodies. Their world-space
+// phase carries through adjacent members and tile boundaries without making a jamb.
+function wallMaterialBreaks(g, points, color) {
+  if (points.length !== 4) return;
+  const edges = points.map((p, i) => {
+    const q = points[(i + 1) % points.length];
+    return { x: q.x - p.x, y: q.y - p.y, length: Math.hypot(q.x - p.x, q.y - p.y) };
+  });
+  const index = edges[0].length >= edges[1].length ? 0 : 1;
+  const long = edges[index], across = edges[(index + 1) % 4];
+  if (long.length < 48 || across.length < 8 || Math.abs(long.x * across.x + long.y * across.y) > 1e-6) return;
+  const u = { x: long.x / long.length, y: long.y / long.length };
+  const start = points[index], phase = start.x * u.x + start.y * u.y;
+  g.lineStyle(1, color('surface.accent'), 0.3);
+  for (let distance = Math.ceil((phase + 8) / 64) * 64 - phase; distance < long.length - 8; distance += 64) {
+    const x = start.x + u.x * distance + across.x * 0.35;
+    const y = start.y + u.y * distance + across.y * 0.35;
+    g.lineBetween(x, y, x + across.x * 0.3, y + across.y * 0.3);
+  }
+}
+
 // Walls retain the same exposed spans at every scale. The face and the
 // centered outline are chosen together when a tile is built (11.2).
 function recordWall(cache, points, skin, color, exposed, accent, faces = null) {
@@ -87,7 +108,10 @@ function recordWall(cache, points, skin, color, exposed, accent, faces = null) {
     const bands = detailed && !merged ? [...details, contour] : [contour];
     const fill = merged ? { ...skin.fill, role: contour.role } : skin.fill;
     drawPolygon(g, points, { ...skin, fill, bands }, color, exposed, { accent: merged ? null : accent });
-    if (detailed && !merged) faces?.(g);
+    if (detailed && !merged) {
+      if (faces) faces(g);
+      else wallMaterialBreaks(g, points, color);
+    }
   });
 }
 
@@ -159,7 +183,7 @@ function buildingRoofVentBox(building, ventSize) {
 
 const reportedPieces = new WeakMap();
 
-function recordRunArt(record, art, { outline, binding, thickness, kind = outline.runKind }, ink, resolved, materialFallback) {
+function recordRunArt(record, art, { outline, binding, thickness, kind = outline.runKind }, ink, resolved, materialFallback, wallCache = null) {
   const entry = art.get(binding.asset), skin = skinOf(entry, readRunSkin);
   let reported = reportedPieces.get(skin);
   if (!reported) reportedPieces.set(skin, reported = new Set());
@@ -167,9 +191,30 @@ function recordRunArt(record, art, { outline, binding, thickness, kind = outline
     reported.add(name);
     console.warn(`${skin.file}: missing Run piece "${name}"; drawing the default stretch or gap.`);
   }
-  const surface = resolved && { fill: resolved.fill, outline: resolved.outline, accent: resolved[runAccent(kind)] };
+  const surface = resolved && { fill: resolved.fill, outline: resolved.outline,
+    accent: kind === 'ruin' ? resolved.outline : resolved[runAccent(kind)] };
   const role = name => resolveArtRole(name, { ink, material: outline.material, materialFallback, surface });
-  recordRun({ record }, outline, skin, role, thickness, resolveParams(entry, binding));
+  const params = resolveParams(entry, binding);
+  if (!wallCache || kind !== 'ruin') {
+    recordRun({ record }, outline, skin, role, thickness, params);
+    return;
+  }
+  // Ruin runs have a solid rail and end caps. Retain their draw commands per
+  // leg, then set the same camera pen and thin-face fill used by polygon walls.
+  const wallRecord = (left, top, right, bottom) => {
+    const calls = [];
+    const recorder = new Proxy({}, { get: (_, method) => (...args) => { calls.push([method, args]); return recorder; } });
+    wallCache.recordWall({ x: left, y: top, w: right - left, h: bottom - top }, thickness ?? params.thickness ?? skin.thickness,
+      (g, width, merged) => {
+        for (const [method, args] of calls) {
+          if (method === 'lineStyle') g.lineStyle(width, role('surface.accent'), args[2]);
+          else if (method === 'fillStyle' && merged) g.fillStyle(role('surface.accent'), args[1]);
+          else g[method](...args);
+        }
+      });
+    return recorder;
+  };
+  recordRun({ record: wallRecord }, outline, skin, role, thickness, params);
 }
 
 /**
@@ -281,14 +326,14 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   for (const run of runs) {
     const { binding, sample } = run;
     const resolved = sample && resolveObstacleAppearance(sample, map.appearance, artOpts);
-    recordRunArt(binding.plane === 'ground' ? ground : objects, art, run, ink, resolved);
+    recordRunArt(binding.plane === 'ground' ? ground : objects, art, run, ink, resolved, undefined, cache);
   }
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
     const run = colliderRuns.get(o);
     if (run) {
       const resolved = resolveObstacleAppearance(o, map.appearance, artOpts);
-      recordRunArt(objects, art, run, ink, resolved, resolved.fill);
+      recordRunArt(objects, art, run, ink, resolved, resolved.fill, cache);
       if (resolved.focalRim && !o.points?.length) {
         drawFocalRim(objects(o.x - 2, o.y - 2, o.x + o.w + 2, o.y + o.h + 2), o, resolved.focalRim);
       }
@@ -300,7 +345,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       const surface = {
         fill: resolved?.fill ?? (o.kind === 'building' ? ink.wall : o.kind === 'ruin-wall' ? ink.ruin : obstacleFill(o, ink)),
         outline: resolved?.outline ?? ink.outline,
-        accent: o.kind === 'ruin-wall' ? resolved?.ruinEdge ?? ink.ruinEdge : resolved?.wallLine ?? ink.wallLine,
+        accent: o.kind === 'ruin-wall' ? resolved?.outline ?? ink.outline : resolved?.wallLine ?? ink.wallLine,
         focal: resolved?.focalRim?.color,
       };
       const focal = resolved?.focalRim;
