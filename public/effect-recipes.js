@@ -15,24 +15,24 @@ const ring = (role, width, alpha, scale = 1) => ({ shape: 'ring', colour: colour
 const line = (role, width, alpha) => ({ shape: 'line', colour: colour(role), width, alpha });
 const cone = (role, alpha, spread) => ({ shape: 'cone', colour: colour(role), alpha, spread });
 const fade = [1, 0];
-const impact = [ring('impact', 3, fade, [0.3, 1])];
-const wave = [ring('wave', 3, fade, [0.3, 1])];
-const signal = [ring('signal', 3, fade, [0.3, 1])];
+const impact = [{ ...ring('impact', 3, fade, [0.3, 1]), pen: true }];
+const wave = [{ ...ring('wave', 3, fade, [0.3, 1]), pen: true }];
+const signal = [{ ...ring('signal', 3, fade, [0.3, 1]), pen: true }];
 
 export const EFFECTS = {
   __proto__: null,
   shock: impact, slash: impact, scan: wave, rail: wave,
   loot: signal, upgrade: signal, charge: signal, grapple: signal,
   smoke: [...signal, disc('smoke', [0.45, 0], [0.4, 1])],
-  'stun-pulse': [disc('pulse', [0.19, 0]), ring('pulse', 3, fade)],
-  dash: [disc('wave', [0.16, 0], [0.65, 1]), ring('wave', 3, fade, [0.65, 1])],
+  'stun-pulse': [disc('pulse', [0.19, 0]), { ...ring('pulse', 3, fade), pen: true }],
+  dash: [disc('wave', [0.16, 0], [0.65, 1]), { ...ring('wave', 3, fade, [0.65, 1]), pen: true }],
   explosion: [
     disc('blast', [0.32, 0], [0.8, 0.18]),
-    { shape: 'fragments', colour: colour('impact'), width: 3, alpha: fade, scale: [0.72, 1] },
+    { shape: 'fragments', colour: colour('impact'), width: 3, alpha: fade, scale: [0.72, 1], pen: true },
     { ...ring('spark', 2, fade, [0.5, 1]), detail: true },
   ],
-  flash: [disc('flash', [0.35, 0]), ring('flare', 3, fade)],
-  concussion: [disc('wave', [0.18, 0]), ring('pressure', 3, fade), { ...ring('crest', 2, fade, [0.6, 1]), detail: true }],
+  flash: [disc('flash', [0.35, 0]), { ...ring('flare', 3, fade), pen: true }],
+  concussion: [disc('wave', [0.18, 0]), { ...ring('pressure', 3, fade), pen: true }, { ...ring('crest', 2, fade, [0.6, 1]), detail: true }],
   fallback: signal,
 };
 
@@ -43,7 +43,7 @@ export const SHOTS = {
   'explosive-grenade': grenade('blast'),
   flashbang: grenade('flare'),
   'concussion-grenade': grenade('wave'),
-  tracer: [{ ...line('tracer', 3, 1), trail: 0.7 }, { ...disc('spark', 1, 2.6), detail: true }],
+  tracer: [{ ...line('tracer', 3, 1), trail: 0.7, pen: true }, { ...disc('spark', 1, 2.6), detail: true }],
 };
 
 export const ROPE = [line('rope', 3, 0.85)];

@@ -34,7 +34,7 @@ export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle 
     const colour = sampleColour(layer.colour, 1 - remaining);
     const alpha = sampleTrack(layer.alpha ?? 1, remaining);
     const size = radius * sampleTrack(layer.scale ?? 1, remaining);
-    if (layer.width) g.lineStyle(pen && layer.width === 3 ? pen : layer.width / zoom, colour, alpha);
+    if (layer.width) g.lineStyle(pen && layer.pen ? pen : layer.width / zoom, colour, alpha);
     else g.fillStyle(colour, alpha);
     switch (layer.shape) {
       case 'disc':
