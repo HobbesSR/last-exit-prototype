@@ -1,7 +1,7 @@
 import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
-import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
+import { roofGroups, buildingRoofBorders, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
-import { shapeOf, outline, bounds } from '/shared/shape.ts';
+import { shapeOf, outline, bounds, clipPolygonToRect } from '/shared/shape.ts';
 import { mix, groundShadowTiers } from './palette.js';
 import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_FLOOR } from './tile-cache.js';
@@ -47,8 +47,6 @@ const rectSide = ['N', 'E', 'S', 'W'];
 // Family 03 renderer proposal. Authored roof records and the shared contract remain intact.
 const VISUAL_ROOF_OVERHANG = 6;
 const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, VISUAL_ROOF_OVERHANG);
-const visualRoofSides = (building, members) => Object.fromEntries(
-  Object.entries(roofOverhang(building, members)).map(([side, reach]) => [side, Math.min(reach, VISUAL_ROOF_OVERHANG)]));
 
 function recordRoofPolygon(cache, key, points, skin, color, exposed) {
   const box = polygonBounds(points, skin);
@@ -127,24 +125,22 @@ function recordWall(cache, points, skin, color, exposed, accent, faces = null) {
   });
 }
 
-function recordMark(cache, art, mark, ink, group = null) {
+function recordMark(cache, art, mark, ink, group = null, clip = null) {
   const binding = ART_BINDINGS[mark.binding];
   const entry = art.get(binding.asset);
   const box = mark.box;
-  recordPoint(cache, entry, binding, { x: box.x + box.w / 2, y: box.y + box.h / 2 },
-    { ...mark.context, ink }, box, null, { group, angle: mark.angle ?? 0 });
+  return recordPoint(cache, entry, binding, { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+    { ...mark.context, ink }, box, null, { group, angle: mark.angle ?? 0, clip });
 }
 
-function recordMarks(cache, art, marks, ink, fallbackBounds, group = null) {
+function recordFloorMarks(cache, art, marks, ink, fallbackBounds) {
   const ops = [];
   for (const item of marks) {
-    if (item.binding) recordMark(cache, art, item, ink, group);
+    if (item.binding) recordMark(cache, art, item, ink);
     else ops.push(item);
   }
   if (ops.length) {
-    const g = group !== null
-      ? cache.record(fallbackBounds.x, fallbackBounds.y, fallbackBounds.x + fallbackBounds.w, fallbackBounds.y + fallbackBounds.h, group)
-      : cache.recordGround(fallbackBounds.x, fallbackBounds.y, fallbackBounds.x + fallbackBounds.w, fallbackBounds.y + fallbackBounds.h);
+    const g = cache.recordGround(fallbackBounds.x, fallbackBounds.y, fallbackBounds.x + fallbackBounds.w, fallbackBounds.y + fallbackBounds.h);
     recordAppearanceOps(g, ops);
   }
 }
@@ -157,6 +153,16 @@ const edgeExposure = (border, start, len, reverse) => {
     : border.exposed.map(s => [(s.start - start) / len, (s.end - start) / len]);
 };
 
+function roofExposure({ x, y, w, h }, b) {
+  return [edgeExposure(b.n, x, w, false), edgeExposure(b.e, y, h, false),
+    edgeExposure(b.s, x, w, true), edgeExposure(b.w, y, h, true)];
+}
+
+function cellBox(roof, cell) {
+  return { x: roof.origin.x + cell.x * roof.cellSize, y: roof.origin.y + cell.y * roof.cellSize,
+    w: roof.cellSize, h: roof.cellSize };
+}
+
 function roofCellsCover(roof, cellSet, x, y, w, h) {
   const c0 = Math.floor((x - roof.origin.x + 1e-6) / roof.cellSize);
   const c1 = Math.floor((x + w - roof.origin.x - 1e-6) / roof.cellSize);
@@ -166,13 +172,43 @@ function roofCellsCover(roof, cellSet, x, y, w, h) {
   return true;
 }
 
+// Work in fitted world coordinates once, before the overhead cache records the mark.
+// Keep signs whole. Cut wear fills at the deck and drop unsupported hairlines rather
+// than stroking a new outline along every clipped cell boundary.
+function clipRoofMark(roof, cells, sign, { bounds: { x, y, w, h }, items }) {
+  if (roofCellsCover(roof, cells, x, y, w, h)) return items;
+  if (sign) return [];
+  const boxes = roof.cells.map(c => cellBox(roof, c)).filter(b =>
+    b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y);
+  const result = [];
+  for (const { shape, map } of items) {
+    const paths = shape.subpaths.map(path => ({ ...path, points: path.points.map(map) }));
+    if (shape.fill) {
+      const subpaths = [];
+      for (const path of paths) for (const box of boxes) {
+        const points = clipPolygonToRect(path.points, box);
+        if (points.length >= 3) subpaths.push({ points, closed: true });
+      }
+      if (subpaths.length) result.push({ shape: { fill: shape.fill, subpaths } });
+    }
+    if (shape.stroke) {
+      const pad = shape.stroke.width / 2;
+      const subpaths = paths.filter(({ points }) => {
+        const box = bounds({ kind: 'polygon', x: 0, y: 0, points });
+        return roofCellsCover(roof, cells, box.x - pad, box.y - pad, box.w + 2 * pad, box.h + 2 * pad);
+      });
+      if (subpaths.length) result.push({ shape: { stroke: shape.stroke, subpaths } });
+    }
+  }
+  return result;
+}
+
 const VENT_INSET = 10;
 const VENT_OFFSET = 70;
 
-function declaredRoofVentBox(roof, ventSize) {
+function declaredRoofVentBox(roof, ventSize, cellSet) {
   const { w, h } = ventSize;
   if (roof.bounds.w < VENT_OFFSET + w + VENT_INSET || roof.bounds.h < VENT_OFFSET + h + VENT_INSET || !roof.cells.length) return null;
-  const cellSet = new Set(roof.cells.map(c => `${c.x},${c.y}`));
   const px = roof.bounds.x + VENT_OFFSET, py = roof.bounds.y + VENT_OFFSET;
   if (roofCellsCover(roof, cellSet, px, py, w, h)) return { x: px, y: py, w, h };
   for (const c of roof.cells) {
@@ -249,7 +285,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       const floor = boxOutline({ x: x + 18, y: y + 18, w: w - 36, h: h - 36 });
       recordPolygon(ground, floor, groundSkin(art, 'floor'), role => resolveArtRole(role, { ink, surface: { fill: resolved.floorFill } }));
     }
-    if (resolved.floorMarks.length) recordMarks(cache, art, resolved.floorMarks, ink, { x, y, w, h });
+    if (resolved.floorMarks.length) recordFloorMarks(cache, art, resolved.floorMarks, ink, { x, y, w, h });
   }
   // Static ground-plane material, commercial markings, neglect, competition scars and static washes (29.4).
   const groundAppearance = resolveGroundAppearance(map.appearance, artOpts);
@@ -315,7 +351,12 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     } else if (o.kind === 'window') joined.push({ key: o, points: outline(shapeOf(o)) });
   }
   const obstacleEdges = polygonExposure(joined);
-  recordGroundShadows(cache, map, ink, groundShadowTiers(palette), buildingsById, roofMembers, shadows);
+  const coveredBuildingIds = new Set(map.roofs?.map(r => r.buildingId).filter(Boolean));
+  const plainBorders = new Map();
+  for (const building of map.buildings || []) {
+    if (!coveredBuildingIds.has(building.id)) plainBorders.set(building, buildingRoofBorders(building, map));
+  }
+  recordGroundShadows(cache, map, ink, groundShadowTiers(palette), buildingsById, plainBorders, shadows);
   for (const run of runs) {
     const { binding, sample } = run;
     const resolved = sample && resolveObstacleAppearance(sample, map.appearance, artOpts);
@@ -393,11 +434,15 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const ventParams = resolveParams(ventEntry, ventBinding), ventSize = pointSize(ventEntry, ventParams);
   const ventEvery = ventParams['spacing.every'] ?? 1;
   const showVent = id => appearanceHash(id, 'roof-vent') % ventEvery === 0;
-  const recordRoofDetails = (key, resolved, bounds, box) => {
-    const { roofMarks } = resolved;
-    if (roofMarks.length) recordMarks(cache, art, roofMarks, ink, bounds, key);
+  const recordRoofDetails = (key, resolved, box, roof = null, cells = null) => {
+    let sign;
+    for (const mark of resolved.roofMarks) {
+      const isSign = mark.binding === 'roof.sign';
+      const clip = roof ? layout => clipRoofMark(roof, cells, isSign, layout) : null;
+      const drawn = recordMark(cache, art, mark, ink, key, clip);
+      if (drawn && isSign) sign = mark.box;
+    }
     if (!box) return;
-    const sign = roofMarks.find(mark => mark.binding === 'roof.sign')?.box;
     if (sign && box.x < sign.x + sign.w && box.x + box.w > sign.x
       && box.y < sign.y + sign.h && box.y + box.h > sign.y) return;
     recordPoint(cache, ventEntry, ventBinding, { x: box.x + box.w / 2, y: box.y + box.h / 2 },
@@ -407,8 +452,6 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     ink,
     surface: { fill: resolved.roofFill, eave: resolved.roofEave, rim: resolved.roofRim, ridge: resolved.roofRidge, vent: resolved.roofVent },
   });
-  // Buildings a declared roof covers; the frame's fade step skips them as well.
-  const coveredBuildingIds = new Set(map.roofs?.map(r => r.buildingId).filter(Boolean));
   // Each declared roof's appearance, and whether it is its building's primary roof (the one carrying marks).
   for (const { roof, resolved, primary } of resolveDeclaredRoofs(map, artOpts)) {
     const key = `roof:${roof.id}`;
@@ -421,31 +464,32 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
     const skin = roofSkin(overhang), role = roofColorRole(resolved);
     for (const c of roof.cells) {
-      const cx0 = roof.origin.x + c.x * roof.cellSize, cy0 = roof.origin.y + c.y * roof.cellSize, cs = roof.cellSize;
-      const b = roofCellBorders(roof, c, map);
-      const exposed = [edgeExposure(b.n, cx0, cs, false), edgeExposure(b.e, cy0, cs, false), edgeExposure(b.s, cx0, cs, true), edgeExposure(b.w, cy0, cs, true)];
-      recordRoofPolygon(cache, key, boxOutline({ x: cx0, y: cy0, w: cs, h: cs }), skin, role, exposed);
+      const box = cellBox(roof, c);
+      recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)));
     }
     if (primary && roof.cells.length) {
-      const vent = overhang > 0 && showVent(roof.buildingId || roof.id)
-        ? declaredRoofVentBox(roof, ventSize) : null;
-      recordRoofDetails(key, resolved, { x: left, y: top, w: width, h: height }, vent);
+      const wantsVent = overhang > 0 && showVent(roof.buildingId || roof.id);
+      if (!wantsVent && !resolved.roofMarks.length) continue;
+      const cells = new Set(roof.cells.map(c => `${c.x},${c.y}`));
+      const vent = wantsVent ? declaredRoofVentBox(roof, ventSize, cells) : null;
+      recordRoofDetails(key, resolved, vent, roof, cells);
     }
   }
   for (const building of map.buildings || []) {
     if (coveredBuildingIds.has(building.id)) continue;
     const resolved = resolveBuildingAppearance(building, map.appearance, artOpts);
-    const key = `roof:${building.id}`, o = visualRoofSides(building, roofMembers.get(building.id) || [building]);
-    // The roof overhangs its walls, except along an edge it shares with another room of its group.
-    const left = building.x - o.w, top = building.y - o.n, width = building.w + o.w + o.e, height = building.h + o.n + o.s;
+    const key = `roof:${building.id}`, borders = plainBorders.get(building);
+    const reach = side => side.exposed.length ? VISUAL_ROOF_OVERHANG : 0;
+    const left = building.x - reach(borders.w), top = building.y - reach(borders.n);
+    const width = building.w + reach(borders.w) + reach(borders.e), height = building.h + reach(borders.n) + reach(borders.s);
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
     roofs.set(building.id, group);
     covers.push(roofCover(group, { x: building.x + building.w / 2, y: building.y + building.h / 2 },
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
-    const exposed = [o.n > 0, o.e > 0, o.s > 0, o.w > 0];
+    const exposed = roofExposure(building, borders);
     recordRoofPolygon(cache, key, boxOutline(building), roofSkin(VISUAL_ROOF_OVERHANG), roofColorRole(resolved), exposed);
     const vent = showVent(building.id) ? buildingRoofVentBox(building, ventSize) : null;
-    recordRoofDetails(key, resolved, { x: left, y: top, w: width, h: height }, vent);
+    recordRoofDetails(key, resolved, vent);
   }
   for (const d of map.decals || []) {
     if (d.marks !== 'window') continue;
@@ -523,7 +567,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
  * height tier (`wall` or `prop`). The tile cache merges each tier, widens and softens once, and keeps the darker
  * value across tiers so overlaps never stack. Each shadow's record box is padded by its tier's halo reach (A7).
  */
-function recordGroundShadows(cache, map, ink, tiers, buildingsById, roofMembers, shadows) {
+function recordGroundShadows(cache, map, ink, tiers, buildingsById, plainBorders, shadows) {
   cache.shadowColor = ink.groundShadow;
   cache.shadowTiers = tiers;
   const shadowBox = (b, tier) => cache.recordShadow(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, tier);
@@ -532,15 +576,18 @@ function recordGroundShadows(cache, map, ink, tiers, buildingsById, roofMembers,
   const eaves = new Map();
   for (const roof of map.roofs || []) if (roof.buildingId) {
     const overhang = visualOverhang(roof), rects = eaves.get(roof.buildingId) ?? [];
-    for (const c of roof.cells) rects.push(...roofCellEave(roof, c, roofCellBorders(roof, c, map), overhang).rects);
+    for (const c of roof.cells) rects.push(...roofEaveRects(cellBox(roof, c), roofCellBorders(roof, c, map), overhang));
     eaves.set(roof.buildingId, rects);
   }
   const roofPad = shadowPad(tiers.roof);
   for (const building of map.buildings || []) {
     let rects = eaves.get(building.id);
     if (!rects) {
-      const o = visualRoofSides(building, roofMembers.get(building.id) || [building]);
-      rects = [{ x: building.x - o.w, y: building.y - o.n, w: building.w + o.w + o.e, h: building.h + o.n + o.s }];
+      const borders = plainBorders.get(building);
+      const reach = VISUAL_ROOF_OVERHANG;
+      rects = borders.abutsN || borders.abutsE || borders.abutsS || borders.abutsW
+        ? roofEaveRects(building, borders, reach)
+        : [{ x: building.x - reach, y: building.y - reach, w: building.w + 2 * reach, h: building.h + 2 * reach }];
     } else if (!rects.length) rects = [building];
     const shadow = buildingShadow(building, rects, roofPad);
     fillShadow(shadowBox(shadow.bounds, 'roof'), shadow, ink.groundShadow);
@@ -556,20 +603,17 @@ function recordGroundShadows(cache, map, ink, tiers, buildingsById, roofMembers,
   }
 }
 
-/**
- * One declared roof cell's eave silhouette: the cell, the overhang along each exposed edge `b`
- * (`roofCellBorders`) and the corners two exposed edges meet at. The building's ground shadow is cast from it.
- */
-function roofCellEave(roof, c, b, overhang) {
-  const cx0 = roof.origin.x + c.x * roof.cellSize, cy0 = roof.origin.y + c.y * roof.cellSize;
-  const cx1 = cx0 + roof.cellSize, cy1 = cy0 + roof.cellSize;
+// Mirror the polygon's exposed intervals and mitred corners in the ground shadow.
+function roofEaveRects(box, b, overhang) {
+  const { x: cx0, y: cy0 } = box;
+  const cx1 = cx0 + box.w, cy1 = cy0 + box.h;
   const corners = {
-    nw: b.w.exposed.some(s => s.start <= cy0 + 1) && b.n.exposed.some(s => s.start <= cx0 + 1),
-    ne: b.e.exposed.some(s => s.start <= cy0 + 1) && b.n.exposed.some(s => s.end >= cx1 - 1),
-    sw: b.w.exposed.some(s => s.end >= cy1 - 1) && b.s.exposed.some(s => s.start <= cx0 + 1),
-    se: b.e.exposed.some(s => s.end >= cy1 - 1) && b.s.exposed.some(s => s.end >= cx1 - 1),
+    nw: b.w.exposed.some(s => s.start <= cy0 + 1e-6) && b.n.exposed.some(s => s.start <= cx0 + 1e-6),
+    ne: b.e.exposed.some(s => s.start <= cy0 + 1e-6) && b.n.exposed.some(s => s.end >= cx1 - 1e-6),
+    sw: b.w.exposed.some(s => s.end >= cy1 - 1e-6) && b.s.exposed.some(s => s.start <= cx0 + 1e-6),
+    se: b.e.exposed.some(s => s.end >= cy1 - 1e-6) && b.s.exposed.some(s => s.end >= cx1 - 1e-6),
   };
-  const rects = [{ x: cx0, y: cy0, w: roof.cellSize, h: roof.cellSize }];
+  const rects = [box];
   for (const seg of b.w.exposed) rects.push({ x: cx0 - overhang, y: seg.start, w: overhang, h: seg.end - seg.start });
   for (const seg of b.e.exposed) rects.push({ x: cx1, y: seg.start, w: overhang, h: seg.end - seg.start });
   for (const seg of b.n.exposed) rects.push({ x: seg.start, y: cy0 - overhang, w: seg.end - seg.start, h: overhang });
@@ -578,7 +622,7 @@ function roofCellEave(roof, c, b, overhang) {
   if (corners.ne) rects.push({ x: cx1, y: cy0 - overhang, w: overhang, h: overhang });
   if (corners.sw) rects.push({ x: cx0 - overhang, y: cy1, w: overhang, h: overhang });
   if (corners.se) rects.push({ x: cx1, y: cy1, w: overhang, h: overhang });
-  return { rects, corners };
+  return rects;
 }
 
 /** One obstacle in `ink`, styled by its appearance when it or the map carries one. */

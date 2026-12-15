@@ -378,15 +378,22 @@ export function roofCellBorders(roof: Roof, cell: Cell, map: RoofMap): CellBorde
   const hasN = !!cellSet?.has(`${cell.x},${cell.y - 1}`);
   const hasS = !!cellSet?.has(`${cell.x},${cell.y + 1}`);
 
+  const x = roof.origin.x + cell.x * roof.cellSize;
+  const y = roof.origin.y + cell.y * roof.cellSize;
+  return physicalBorders(index, roof, x, y, x + roof.cellSize, y + roof.cellSize, hasW, hasE, hasN, hasS);
+}
+
+/** A plain building has one rectangular roof. Its neighbours may have any cell size or fade group. */
+export function buildingRoofBorders(building: Building, map: RoofMap): CellBorders {
+  return physicalBorders(getRoofIndex(map), building, building.x, building.y, building.x + building.w, building.y + building.h);
+}
+
+function physicalBorders(index: RoofIndex, roof: Roof | Building, cx0: number, cy0: number, cx1: number, cy1: number,
+  hasW = false, hasE = false, hasN = false, hasS = false): CellBorders {
   const rawW: BoundaryInterval[] = [];
   const rawE: BoundaryInterval[] = [];
   const rawN: BoundaryInterval[] = [];
   const rawS: BoundaryInterval[] = [];
-
-  const cx0 = roof.origin.x + cell.x * roof.cellSize;
-  const cy0 = roof.origin.y + cell.y * roof.cellSize;
-  const cx1 = cx0 + roof.cellSize;
-  const cy1 = cy0 + roof.cellSize;
 
   if (!hasW || !hasE || !hasN || !hasS) {
     const minBx = Math.floor((cx0 - ROOF_EDGE) / index.bucketSize);

@@ -630,7 +630,7 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
   };
   const { map } = arena({
     cols: 4, rows: 3,
-    buildings: [building],
+    buildings: [building, { id: 'plain', x: 300, y: 120, w: 80, h: 80 }],
     roofs: [
       { id: 'r-primary', buildingId: 'b-main', groupId: 'g1', overhang: 12, bounds: { x: 100, y: 100, w: 160, h: 120 }, origin: { x: 100, y: 100 }, cellSize: 40,
         cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 }] },
@@ -644,7 +644,7 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
   const shadowsBefore = cache.shadows.length;
   recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: true, art: fullCatalog }, new Map(), () => {});
   // Only the building footprint + floor erase sit in shadows; roofs themselves cast no ground shadow (A4).
-  assert.equal(cache.shadows.length - shadowsBefore, 2, 'only building footprint and floor erase in shadow cache');
+  assert.equal(cache.shadows.length - shadowsBefore, 4, 'one footprint and floor erase per building');
   assert.ok(cache.groups.has('roof:r-primary') && cache.groups.has('roof:r-annex') && cache.groups.has('roof:r-awning'));
   // The fallback vent position intersects the sign, so the primary roof draws 11 cells, the sign and crater.
   const countInGroup = g => [...cache.overheadByCell.values()].reduce((s, m) => {
@@ -655,12 +655,22 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
   assert.equal(countInGroup('roof:r-annex'), 1, 'non-primary roof carries no marks or vent');
   assert.equal(countInGroup('roof:r-awning'), 1, 'overhang-0 awning skips eave and vent');
   assert.deepEqual(map.roofs, authoredRoofs, 'visual eaves preserve authored 12 and zero overhang records');
+  const crater = cache.overheadDrawings[11];
+  const fragments = crater.flatMap((op, i) => op === 'fillPoints' ? [crater[i + 1][0]] : []);
+  assert.ok(fragments.length && fragments.some(points => points.some(p => p.y > 180)), 'retain wear below the elbow');
+  assert.ok(fragments.every(points => points.every(p => p.x <= 220) || points.every(p => p.y <= 180)),
+    'each rotated crater fragment stays on one side of the recess');
   // At x = 260 (abutting seam between r-primary cell (3,0) and r-annex cell (0,0)), no rim stroke lies on x = 260 + 6 or x = 260 - 6.
   const annexIds = [...cache.overheadByCell.values()].flatMap(m => m.get('roof:r-annex') || []);
   const annex = recorder();
   cache.overheadDrawings[annexIds[0]].wall.draw(annex.g, 3, false, true);
   const strokes = annex.calls.filter(([method]) => method === 'strokePoints').map(([, [pts]]) => pts);
   assert.ok(!strokes.some(pts => pts.some(p => Math.abs(p.x - 254) < 1e-6)), 'no west overhang rim along abutting east/west seam');
+  const plainId = [...cache.overheadByCell.values()].flatMap(m => m.get('roof:plain') || [])[0];
+  const plain = recorder();
+  cache.overheadDrawings[plainId].wall.draw(plain.g, 3, false, true);
+  const west = plain.calls.flatMap(([op, [points]]) => op === 'strokePoints' ? points.filter(p => p.x === 294) : []);
+  assert.equal(Math.min(...west.map(p => p.y)), 140, 'plain roof resumes its west rim exactly where the annex ends');
 });
 
 test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, wear:false strips marks, decals orient by side', () => {
