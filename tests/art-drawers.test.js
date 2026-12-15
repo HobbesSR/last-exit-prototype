@@ -592,7 +592,27 @@ test('Run rails meet at a non-right-angle corner and claim an aligned rotated co
 
 const fullCatalog = compileCatalog((_id, svg) => readFileSync(new URL(`../public${svg}`, import.meta.url), 'utf8'));
 
-test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders trims exposed edges only, primary roof gets vent and marks, no shadow cast', () => {
+function setVentSpacing(t, every) {
+  const binding = ART_BINDINGS['roof.vent'];
+  const original = binding.params;
+  binding.params = { ...original, 'spacing.every': every };
+  t.after(() => { binding.params = original; });
+}
+
+test('roof vent spacing thins eligible roofs by stable id', t => {
+  setVentSpacing(t, 3);
+  const buildings = ['building-1408', 'building-103'].map((id, i) =>
+    ({ id, x: 100 + 200 * i, y: 100, w: 160, h: 120 }));
+  const { map } = arena({ cols: 4, rows: 3, buildings });
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const count = id => new Set([...cache.overheadByCell.values()].flatMap(cell => cell.get('roof:' + id) || [])).size;
+  assert.equal(count('building-1408'), 2, 'roof and vent');
+  assert.equal(count('building-103'), 1, 'roof alone');
+});
+
+test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders trims exposed edges only, primary roof gets marks, no shadow cast', t => {
+  setVentSpacing(t, 1);
   const skin = readPolygonSkin(asset('roof'));
   assert.equal(skin.fill.role, 'roof.fill');
   assert.deepEqual(skin.bands.map(b => b.id), ['eave', 'eave-fill', 'rim']);
@@ -626,12 +646,12 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
   // Only the building footprint + floor erase sit in shadows; roofs themselves cast no ground shadow (A4).
   assert.equal(cache.shadows.length - shadowsBefore, 2, 'only building footprint and floor erase in shadow cache');
   assert.ok(cache.groups.has('roof:r-primary') && cache.groups.has('roof:r-annex') && cache.groups.has('roof:r-awning'));
-  // Primary roof draws 11 cells + 1 vent + 1 sign + 1 crater = 14 overhead drawings; annex draws 1 cell (no marks/vent); awning draws 1 cell.
+  // The fallback vent position intersects the sign, so the primary roof draws 11 cells, the sign and crater.
   const countInGroup = g => [...cache.overheadByCell.values()].reduce((s, m) => {
     for (const id of m.get(g) || []) s.add(id);
     return s;
   }, new Set()).size;
-  assert.equal(countInGroup('roof:r-primary'), 14, 'primary roof carries its cells, vent, sign and crater');
+  assert.equal(countInGroup('roof:r-primary'), 13, 'primary roof omits a vent overlapping its sign');
   assert.equal(countInGroup('roof:r-annex'), 1, 'non-primary roof carries no marks or vent');
   assert.equal(countInGroup('roof:r-awning'), 1, 'overhang-0 awning skips eave and vent');
   assert.deepEqual(map.roofs, authoredRoofs, 'visual eaves preserve authored 12 and zero overhang records');
@@ -680,7 +700,8 @@ test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, 
   assert.equal(decalBinding({ marks: 'door', theme: 'unknown' }).asset, 'decal-door-plain');
 });
 
-test('slice 6 resized roof vent respects recesses using resolved footprint, and fitPoint rotates geometry and shadow together', () => {
+test('slice 6 resized roof vent respects recesses using resolved footprint, and fitPoint rotates geometry and shadow together', t => {
+  setVentSpacing(t, 1);
   // Resize roof-vent SVG footprint & housing to 90x40 (keeping fullCatalog unmodified).
   const resizedCatalog = new Map(fullCatalog);
   const resizedVentSvg = readFileSync(new URL('../public/assets/art/roof-vent.svg', import.meta.url), 'utf8')

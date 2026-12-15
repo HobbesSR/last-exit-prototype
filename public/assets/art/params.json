@@ -1171,10 +1171,13 @@
     "roof.vent": {
       "asset": "roof-vent",
       "drawer": "point",
-      "overrides": {},
+      "overrides": {
+        "spacing.every": 3
+      },
       "params": {
         "footprint.width": 60,
-        "footprint.height": 40
+        "footprint.height": 40,
+        "spacing.every": 3
       }
     },
     "roof.sign": {

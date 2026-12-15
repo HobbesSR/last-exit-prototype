@@ -19,7 +19,7 @@ const bandName = (band, i) => band.id ?? `band${i + 1}`;
 export const DRAWER_PARAMS = Object.freeze({
   point: {
     extract: art => { const f = boundsOf(part(art, 'footprint')); return { 'footprint.width': f.w, 'footprint.height': f.h }; },
-    own: Object.freeze([]),
+    own: Object.freeze(['spacing.every']),
     // A body-fitted point takes its size from the body's box, so its footprint is only the art's reference.
     fixed: binding => binding.fit === 'body' ? { 'footprint.width': 'the body sets its size', 'footprint.height': 'the body sets its size' } : {},
   },
@@ -68,7 +68,8 @@ export const bindingId = binding => idOf.get(binding) ?? 'binding';
 export function paramNameProblems(entry, binding) {
   const spec = DRAWER_PARAMS[binding.drawer], known = Object.keys(extractParams(entry, binding.drawer)), fixed = spec.fixed(binding);
   return Object.keys(binding.params ?? {}).flatMap(name =>
-    fixed[name] ? [`params.${name} cannot be set: ${fixed[name]}`]
+    name === 'spacing.every' && binding.asset !== 'roof-vent' ? ['params.spacing.every applies only to roof vents']
+      : fixed[name] ? [`params.${name} cannot be set: ${fixed[name]}`]
       : known.includes(name) || spec.own.includes(name) ? [] : [`params.${name} is not a ${binding.drawer} parameter`]);
 }
 
@@ -77,6 +78,9 @@ export function paramValueProblems(params) {
   const out = [];
   for (const [name, value] of Object.entries(params)) {
     if (typeof value !== 'number' || !Number.isFinite(value)) { out.push(`params.${name} must be a finite number, not ${value}`); continue; }
+    if (name === 'spacing.every' && (!Number.isSafeInteger(value) || value < 1)) {
+      out.push(`params.spacing.every must be a positive integer, got ${value}`);
+    }
     const size = /(^|\.)(width|height|thickness|spacing|repeat)$/.test(name);
     if (size && !(value > 0)) out.push(`params.${name} must be positive, not ${value}`);
   }

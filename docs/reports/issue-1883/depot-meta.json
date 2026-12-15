@@ -1,0 +1,65 @@
+{
+  "ref": "3d2aa0dc",
+  "refCommit": "3d2aa0dca1c27aa82dba07fe2fa0adce850c2f65",
+  "headCommit": "3d2aa0dca1c27aa82dba07fe2fa0adce850c2f65",
+  "dirtyWorkingTree": true,
+  "servedFromRef": [
+    "/appearance.js",
+    "/static-drawing.js"
+  ],
+  "viewport": {
+    "width": 1200,
+    "height": 800
+  },
+  "deviceScaleFactor": 1,
+  "mapPath": "test-results/integrated-geometry/trial.json",
+  "building": "building-1408",
+  "playZoom": 1.12,
+  "polygonReview": false,
+  "runReview": false,
+  "roofReview": false,
+  "views": [
+    {
+      "id": "generated-east-covered",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5524,
+        "y": 5760
+      },
+      "images": [
+        "depot-before.png",
+        "depot-after.png"
+      ]
+    },
+    {
+      "id": "generated-east-midfade",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5436,
+        "y": 5760
+      },
+      "midFade": "roof:building-1408",
+      "images": [
+        "depot-midfade.png"
+      ]
+    }
+  ],
+  "palettes": [
+    "signature"
+  ],
+  "lighting": true,
+  "wear": true,
+  "alphas": [],
+  "variants": [],
+  "minimaps": []
+}

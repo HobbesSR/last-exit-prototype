@@ -1,0 +1,48 @@
+{
+  "ref": "3d2aa0dc",
+  "refCommit": "3d2aa0dca1c27aa82dba07fe2fa0adce850c2f65",
+  "headCommit": "3d2aa0dca1c27aa82dba07fe2fa0adce850c2f65",
+  "dirtyWorkingTree": true,
+  "servedFromRef": [
+    "/appearance.js",
+    "/static-drawing.js"
+  ],
+  "viewport": {
+    "width": 1200,
+    "height": 800
+  },
+  "deviceScaleFactor": 1,
+  "mapPath": "test-results/integrated-geometry/trial.json",
+  "building": "building-103",
+  "playZoom": 1.12,
+  "polygonReview": false,
+  "runReview": false,
+  "roofReview": false,
+  "views": [
+    {
+      "id": "generated-distant",
+      "camera": {
+        "x": 8448,
+        "y": 2976,
+        "zoom": 0.5
+      },
+      "fog": true,
+      "player": {
+        "x": 8448,
+        "y": 2780
+      },
+      "images": [
+        "hut-before.png",
+        "hut-after.png"
+      ]
+    }
+  ],
+  "palettes": [
+    "signature"
+  ],
+  "lighting": true,
+  "wear": true,
+  "alphas": [],
+  "variants": [],
+  "minimaps": []
+}

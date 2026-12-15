@@ -351,6 +351,7 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
   // Decorative marks on the ground and roof planes, strictly bounded inside their owning surfaces
   const floorMarks = [];
   const roofMarks = [];
+  let roofSign;
 
   if (desc?.interiorTrim) {
     const trimColor = applyLightSample(resolveSwatch(desc.interiorTrim, L.storefrontTeal), centerLight, 0.3);
@@ -393,13 +394,13 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const sh = Math.min(rs.h ?? 24, Math.max(12, building.h - 32));
     const sx = Math.max(building.x + 12, Math.min(building.x + building.w - sw - 12, building.x + (rs.dx ?? 26)));
     const sy = Math.max(building.y + 12, Math.min(building.y + building.h - sh - 12, building.y + (rs.dy ?? 18)));
-    roofMarks.push({
+    roofSign = {
       binding: 'roof.sign',
       layer: 'commercial-sign',
       box: { x: sx, y: sy, w: sw, h: sh },
       angle: 0,
       context: { surface: { fill: signColor, outline: backingColor, accent: resolveSwatch(rs.stripe, L.dirtyCream) } },
-    });
+    };
   }
 
   // Roof wear: faded panel & roof drain stain (11.1 §5.6, 41.2)
@@ -516,6 +517,7 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     });
   }
 
+  if (roofSign) roofMarks.push(roofSign);
   return {
     floorFill,
     roofFill,

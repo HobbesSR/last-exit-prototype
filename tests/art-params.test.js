@@ -44,6 +44,10 @@ test('values are checked at the one resolver: finite, sizes positive, a band fro
     [{ spacing: Infinity }, /params\.spacing must be a finite number, not Infinity/],
     [{ spacing: '80' }, /params\.spacing must be a finite number, not 80/],
   ]) assert.throws(() => resolveParams(plain, { ...run, params }, 'run.plain'), message, JSON.stringify(params));
+  const vent = ART_BINDINGS['roof.vent'];
+  for (const every of [0, 1.5]) {
+    assert.throws(() => resolveParams(catalog.get(vent.asset), { ...vent, params: { 'spacing.every': every } }), /positive integer/);
+  }
   const polygon = catalog.get('polygon-plain'), binding = ART_BINDINGS['polygon.plain'];
   assert.throws(() => resolveParams(polygon, { ...binding, params: { 'outline.from': 2 } }, 'polygon.plain'), /params\.outline\.from must lie before params\.outline\.to/);
   assert.throws(() => resolveParams(polygon, { ...binding, params: { 'highlight.width': 0 } }, 'polygon.plain'), /params\.highlight\.width must be positive/);
