@@ -1,6 +1,6 @@
 /** Paint one relinquished square with the Region Editor's purple hatch. */
 const BACKGROUND = 0xb58cff, STROKE = 0xd7b8ff;
-const PITCH = 8, WIDTH = 1.2, TINT = 0x40 / 0xff;
+const PITCH = 8, WIDTH = 1.2;
 const cssHex = color => '#' + color.toString(16).padStart(6, '0');
 
 let hatchTile = null;
@@ -39,16 +39,4 @@ export function paintRelinquishedCell(ctx, x, y, size) {
     ctx.fillRect(x, y, size, size);
   }
   ctx.restore();
-}
-
-/** Record the same diagonal pattern on Phaser's cached ground plane. */
-export function recordRelinquishedGround(record, { x, y, w, h }) {
-  const g = record(x, y, x + w, y + h);
-  g.fillStyle(BACKGROUND, TINT).fillRect(x, y, w, h);
-  g.lineStyle(WIDTH, STROKE, 0.65);
-  // Each line has a constant world x + y, so the pattern meets across row runs.
-  for (let d = PITCH - (x + y) % PITCH; d < w + h; d += PITCH) {
-    const left = Math.max(0, d - h), right = Math.min(w, d);
-    g.lineBetween(x + left, y + d - left, x + right, y + d - right);
-  }
 }
