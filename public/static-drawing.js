@@ -1,5 +1,6 @@
+import { windowSurface } from '/shared/view.ts';
 import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
-import { roofGroups, windowSurface, roofOverhang, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
+import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
 import { mix, groundShadowTiers } from './palette.js';
