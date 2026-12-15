@@ -18,3 +18,36 @@ one tile boundary in the [pan crop](hedge-after-pan.png). At four positions
 rasterisations including prefetch in both revisions and zero during each subsequent settled
 800 ms interval. The [tile counts](hedge-pan.json) are cache work, not a
 continuous frame-time benchmark.
+
+## Pipe runs
+
+The short pipe at upper left is a 10-unit authored path with a gap and a turn.
+At 1.12× compare [before](pipe-before-play.png) and [after](pipe-after-play.png).
+The caps make both ends of the opening legible. At 0.5× compare
+[before](pipe-before-half.png) and [after](pipe-after-half.png). Three pixels
+of face would remain, so both fill and highlight merge into the contour.
+The short path has no matching collider in this drawing fixture. The
+[long pipe](pipe-after-pan.png) above the actor follows a 4,000 × 16 collider
+across tile boundaries. Its light line distinguishes it from the wall below.
+Fences keep their open mesh and trim remains a walkable ground mark.
+
+The scene recorded 515 base drawings, 5 zoom-sensitive, before and 518 base
+drawings, 11 zoom-sensitive, after. Both recorded six shadows. Across four
+positions 512 units apart, tile rasterisations including prefetch were
+0, 4, 4, 4 on both revisions, with zero in each subsequent 800 ms interval.
+[Before counts](pipe-before-pan.json) and [after counts](pipe-after-pan.json)
+measure cache activity in this scene. The poses do not test movement through
+the gap or establish frame time.
+
+Reproduce at `520b37444466d3cf3d7c197a0b82c03cbf9c556f` after `npm ci`.
+The production browser scene uses the signature palette at 1920 × 1080, DPR 1.
+
+```sh
+node tools/wall-render-capture.mjs --pipe pipe-before 49105d68
+node tools/wall-render-capture.mjs --pipe pipe-after
+```
+
+From `test-results/`, drop `1881-` and rename the suffix `1.12-1515` to
+`play`, `0.5-1515` to `half` and `pan-1536` to `pan`. Keep both pan JSON
+files and the after pan PNG. The five retained PNGs and both JSON files
+matched byte for byte on replay.

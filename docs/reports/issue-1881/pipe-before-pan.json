@@ -1,0 +1,105 @@
+[
+  {
+    "x": 1024,
+    "tileSeamsInCapture": 1,
+    "rasterisationsDuringPanAndSettle": 0,
+    "rasterisationsAfterSettle": 0,
+    "tiles": []
+  },
+  {
+    "x": 1536,
+    "tileSeamsInCapture": 1,
+    "rasterisationsDuringPanAndSettle": 4,
+    "rasterisationsAfterSettle": 0,
+    "tiles": [
+      {
+        "x": 5,
+        "y": 2,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 5,
+        "y": 1,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 5,
+        "y": 3,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 5,
+        "y": 0,
+        "level": 0,
+        "group": null
+      }
+    ]
+  },
+  {
+    "x": 2048,
+    "tileSeamsInCapture": 1,
+    "rasterisationsDuringPanAndSettle": 4,
+    "rasterisationsAfterSettle": 0,
+    "tiles": [
+      {
+        "x": 6,
+        "y": 2,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 6,
+        "y": 1,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 6,
+        "y": 3,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 6,
+        "y": 0,
+        "level": 0,
+        "group": null
+      }
+    ]
+  },
+  {
+    "x": 2560,
+    "tileSeamsInCapture": 1,
+    "rasterisationsDuringPanAndSettle": 4,
+    "rasterisationsAfterSettle": 0,
+    "tiles": [
+      {
+        "x": 7,
+        "y": 2,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 7,
+        "y": 1,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 7,
+        "y": 3,
+        "level": 0,
+        "group": null
+      },
+      {
+        "x": 7,
+        "y": 0,
+        "level": 0,
+        "group": null
+      }
+    ]
+  }
+]
