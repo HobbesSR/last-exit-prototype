@@ -396,6 +396,25 @@ test('ruin camera pen changes only surface body and accent roles', () => {
   }
 });
 
+test('hedge camera pen and thin face use the outline while keeping the gap clear', () => {
+  const skin = readRunSkin(asset('run-hedge'));
+  const walls = [];
+  const cache = { wallCache: { recordWall(bounds, thickness, draw) { walls.push(draw); } } };
+  const outline = { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], gaps: [{ at: 40, span: 20 }] };
+  const colors = { surface: 1, 'surface.accent': 2 };
+  recordRun(cache, outline, skin, role => colors[role], 10);
+  for (const thinFace of [false, true]) {
+    const { g, calls } = recorder();
+    for (const draw of walls) draw(g, 3, thinFace);
+    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 3 && args[1] === 2));
+    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === (thinFace ? 2 : 1)));
+    for (const [method, args] of calls) if (method === 'fillPoints') {
+      const xs = args[0].map(point => point.x);
+      assert.ok(Math.max(...xs) <= 40 || Math.min(...xs) >= 60);
+    }
+  }
+});
+
 for (const theme of ['plain', 'depot']) test(`the depot lot in the ${theme} skin: both openings stay clear of rails, and posts stand at the corners and the gap edges`, () => {
   const { map, outline } = depotLot();
   const skin = readRunSkin(asset(`fence-${theme}`));

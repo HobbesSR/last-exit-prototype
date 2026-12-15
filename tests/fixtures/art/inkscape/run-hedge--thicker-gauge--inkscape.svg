@@ -48,7 +48,6 @@
        y2="-5"
        stroke="#30472d"
        stroke-width="2"
-       stroke-opacity="0.7"
        id="line1" />
     <line
        data-stroke-role="surface.accent"
@@ -58,7 +57,6 @@
        y2="5"
        stroke="#30472d"
        stroke-width="2"
-       stroke-opacity="0.7"
        id="line2" />
   </g>
   <g
@@ -71,7 +69,6 @@
        y2="5"
        stroke="#30472d"
        stroke-width="2"
-       stroke-opacity="0.7"
        id="line3" />
   </g>
 </svg>

@@ -179,8 +179,8 @@ export const ART_BINDINGS = Object.freeze({
 const RUN_SKINS = Object.freeze({
   fence: { skins: { plain: 'run.plain', depot: 'run.depot' } },
   pipe: { skins: { plain: 'run.pipe' }, accent: 'pipeEdge' },
-  hedge: { skins: { plain: 'run.hedge' }, accent: 'hedgeEdge' },
-  ruin: { skins: { plain: 'run.ruin' }, accent: 'ruinEdge' },
+  hedge: { skins: { plain: 'run.hedge' }, accent: 'outline' },
+  ruin: { skins: { plain: 'run.ruin' }, accent: 'outline' },
   trim: { skins: { plain: 'run.trim' } },
 });
 
