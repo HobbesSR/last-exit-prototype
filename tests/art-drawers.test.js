@@ -52,6 +52,14 @@ test('Effect redraws a sought frame from its lifetime and omits hidden sources a
   assert.deepEqual(first.at(-2), ['lineStyle', [2, 0xffe08a, 0.625]]);
   assert.notDeepEqual(render(2), first);
   assert.deepEqual(render(8), first);
+  assert.deepEqual(render(0), []);
+  calls.length = 0;
+  drawEffects(g, [burst], { ...view, zoom: 0.2 });
+  assert.equal(calls.filter(([method]) => method === 'lineBetween').length, 9);
+  assert.equal(calls.some(([method]) => method === 'strokeCircle'), false, 'drop the decorative ring');
+  calls.length = 0;
+  drawEffects(g, [burst], { ...view, nearView: () => false });
+  assert.deepEqual(calls, []);
   calls.length = 0;
   const hidden = { ...burst, x: -5, kind: 'prop' };
   const bodies = new Map([[1, burst], [2, hidden]]);
