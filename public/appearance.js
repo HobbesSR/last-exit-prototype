@@ -328,8 +328,8 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
   const baseFloor = desc?.floorMaterial ? resolveSwatch(desc.floorMaterial, ink.floor) : ink.floor;
   const baseRoof = desc?.roofPaint ? resolveSwatch(desc.roofPaint, ink.roof) : ink.roof;
   const baseRoofEave = desc?.roofPaint ? mix(baseRoof, ink.background, 0.42) : ink.roofEave;
-  const baseRoofRim = desc?.roofRim ? resolveSwatch(desc.roofRim, ink.roofRim) : ink.roofRim;
-  const baseRoofRidge = desc?.roofPaint ? mix(baseRoof, baseRoofRim, 0.32) : ink.roofRidge;
+  const baseRoofRim = mix(baseRoof, U.structuralVoid, 0.64);
+  const baseRoofRidge = mix(baseRoof, L.dirtyCream, 0.12);
 
   // 2. Wear / neglect transform on base material
   const weatheredRoof = art.wear && desc?.neglect
@@ -1074,14 +1074,15 @@ const FIXED_ROLES = Object.freeze({
   'mark.crater.core': c => c.mark?.core ?? mix(U.structuralVoid, 0x000000, 0.35),
   'mark.crater.streak': c => c.mark?.streak ?? U.structuralVoid,
   'decal.window': c => ({ hut: 0x9c8a62, depot: 0xc9d1d4, compound: 0x9a958a }[c.theme] ?? 0xb7bdb4),
-  'decal.door.hut.base': () => 0x6b5a44,
-  'decal.door.hut.inner': () => 0x87724f,
-  'decal.door.depot.base': () => 0xe6b357,
-  'decal.door.depot.stripe': () => 0x2b2a26,
-  'decal.door.compound.base': () => 0x8d8a80,
+  'decal.door.hut.base': () => 0x4f6c68,
+  'decal.door.hut.inner': () => 0x90b5a3,
+  'decal.door.depot.base': () => 0x9f7549,
+  'decal.door.depot.stripe': () => 0xedbd76,
+  'decal.door.compound.base': () => 0x96645a,
   'decal.door.compound.lip': () => 0x4e4b45,
-  'decal.door.compound.glint': () => 0xbfbab0,
-  'decal.door.plain': () => 0xa3a89e,
+  'decal.door.compound.glint': () => 0xd69e84,
+  'decal.door.plain': () => 0x637d7f,
+  'decal.door.plain.tread': () => 0xacc6c0,
 });
 const caseColours = c => CASE_COLOURS[c.variant] ?? CASE_COLOURS['gun-case'];
 const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal);

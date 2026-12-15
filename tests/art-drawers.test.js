@@ -386,7 +386,7 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
     cols: 4, rows: 3,
     buildings: [building],
     roofs: [
-      { id: 'r-primary', buildingId: 'b-main', groupId: 'g1', bounds: { x: 100, y: 100, w: 160, h: 120 }, origin: { x: 100, y: 100 }, cellSize: 40,
+      { id: 'r-primary', buildingId: 'b-main', groupId: 'g1', overhang: 12, bounds: { x: 100, y: 100, w: 160, h: 120 }, origin: { x: 100, y: 100 }, cellSize: 40,
         cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 }] },
       { id: 'r-annex', buildingId: 'b-main', groupId: 'g2', bounds: { x: 260, y: 100, w: 40, h: 40 }, origin: { x: 260, y: 100 }, cellSize: 40,
         cells: [{ x: 0, y: 0 }] },
@@ -394,6 +394,7 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
         cells: [{ x: 0, y: 0 }] },
     ],
   });
+  const authoredRoofs = structuredClone(map.roofs);
   const shadowsBefore = cache.shadows.length;
   recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: true, art: fullCatalog }, new Map(), () => {});
   // Only the building footprint + floor erase sit in shadows; roofs themselves cast no ground shadow (A4).
@@ -407,11 +408,13 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
   assert.equal(countInGroup('roof:r-primary'), 14, 'primary roof carries its cells, vent, sign and crater');
   assert.equal(countInGroup('roof:r-annex'), 1, 'non-primary roof carries no marks or vent');
   assert.equal(countInGroup('roof:r-awning'), 1, 'overhang-0 awning skips eave and vent');
-  // At x = 260 (abutting seam between r-primary cell (3,0) and r-annex cell (0,0)), no rim stroke lies on x = 260 + 12 or x = 260 - 12.
+  assert.deepEqual(map.roofs, authoredRoofs, 'visual eaves preserve authored 12 and zero overhang records');
+  // At x = 260 (abutting seam between r-primary cell (3,0) and r-annex cell (0,0)), no rim stroke lies on x = 260 + 6 or x = 260 - 6.
   const annexIds = [...cache.overheadByCell.values()].flatMap(m => m.get('roof:r-annex') || []);
-  const annexCalls = cache.overheadDrawings[annexIds[0]];
-  const strokes = annexCalls.filter((_, i) => i > 0 && annexCalls[i - 1] === 'strokePoints').map(([pts]) => pts);
-  assert.ok(!strokes.some(pts => pts.some(p => Math.abs(p.x - 248) < 1e-6)), 'no west overhang rim along abutting east/west seam');
+  const annex = recorder();
+  cache.overheadDrawings[annexIds[0]].wall.draw(annex.g, 3, false, true);
+  const strokes = annex.calls.filter(([method]) => method === 'strokePoints').map(([, [pts]]) => pts);
+  assert.ok(!strokes.some(pts => pts.some(p => Math.abs(p.x - 254) < 1e-6)), 'no west overhang rim along abutting east/west seam');
 });
 
 test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, wear:false strips marks, decals orient by side', () => {
@@ -508,4 +511,23 @@ test('slice 6 resized roof vent respects recesses using resolved footprint, and 
   const rotatedShadowBounds = recordPoint(shadowCache, fullCatalog.get(boxBinding.asset), boxBinding,
     { x: 200, y: 200 }, { ink: themeColors('signature'), variant: 0 }, { x: 180, y: 190, w: 40, h: 20 }, null, { angle: Math.PI / 2 });
   assert.ok(rotatedShadowBounds.h > rotatedShadowBounds.w, 'rotated ground-object shadow + draw union reflects rotated aspect');
+});
+
+
+test('exterior window reflections share the roof fade while the revealed pane stays flat', () => {
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const { map } = arena({ cols: 4, rows: 3,
+    buildings: [{ id: 'glass-room', x: 100, y: 100, w: 160, h: 120 }],
+    obstacles: [{ id: 'pane', kind: 'window', buildingId: 'glass-room', x: 120, y: 100, w: 80, h: 12 }],
+    decals: [{ marks: 'window', theme: 'plain', side: 'N', x: 120, y: 76, w: 80, h: 24 }],
+  });
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const ids = [...new Set([...cache.overheadByCell.values()].flatMap(m => m.get('roof:glass-room') || []))];
+  const pane = recorder();
+  cache.overheadDrawings[ids.at(-1)].wall.draw(pane.g, 3, false, true);
+  assert.equal(pane.calls.filter(([method]) => method === 'fillRect').length, 1, 'one unsplit exterior pane');
+  assert.equal(pane.calls.filter(([method]) => method === 'lineBetween').length, 1, 'one restrained reflection in the roof group');
+  const flatPane = cache.drawings.find(calls => Array.isArray(calls) && calls.some((args, i) =>
+    calls[i - 1] === 'fillRect' && args[0] === 120 && args[1] === 100 && args[2] === 80 && args[3] === 12));
+  assert.deepEqual(flatPane.filter((_, i) => i % 2 === 0), ['fillStyle', 'fillRect']);
 });

@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-26 -16 52 32" width="52" height="32">
-  <!-- Depot doorway decal (#1702): hazard stripes slanting outward across a yellow threshold. -->
+  <!-- One continuous ribbed landing. The unoutlined back meets the doorway. -->
   <rect id="footprint" x="-22" y="-12" width="44" height="24" fill="none"/>
-  <rect id="base" data-role="decal.door.depot.base" x="-22" y="-12" width="44" height="24" fill="#e6b357" fill-opacity="0.7"/>
-  <g id="stripes" data-role="decal.door.depot.stripe" fill="#2b2a26" fill-opacity="0.75">
-    <polygon points="-22,2 -16,12 -22,12"/>
-    <polygon points="-22,-12 -18.4,-12 -4,12 -10,12 -22,-8"/>
-    <polygon points="-12.4,-12 -6.4,-12 8,12 2,12"/>
-    <polygon points="-0.4,-12 5.6,-12 20,12 14,12"/>
-    <polygon points="11.6,-12 17.6,-12 22,-4.67 22,5.33"/>
+  <path id="base" data-role="decal.door.depot.base" d="M -22,-12 L 22,-12 L 22,9 Q 22,12 19,12 L -19,12 Q -22,12 -22,9 Z" fill="#c69b61"/>
+  <path id="stripes" data-role="decal.door.depot.stripe" d="M -20,-12 L 20,-12 L 20,8 Q 20,10 18,10 L -18,10 Q -20,10 -20,8 Z" fill="#edbd76" fill-opacity="0.72"/>
+  <g id="grooves" data-role="decal.door.depot.base" fill="#a77b43" fill-opacity="0.8">
+    <rect x="-17" y="-8" width="1.1" height="15"/>
+    <rect x="-12" y="-8" width="1.1" height="15"/>
+    <rect x="-7" y="-8" width="1.1" height="15"/>
+    <rect x="-2" y="-8" width="1.1" height="15"/>
+    <rect x="3" y="-8" width="1.1" height="15"/>
+    <rect x="8" y="-8" width="1.1" height="15"/>
+    <rect x="13" y="-8" width="1.1" height="15"/>
+    <rect x="18" y="-8" width="1.1" height="15"/>
   </g>
+  <path id="landing-edge" data-stroke-role="decal.door.depot.base" d="M -22,-12 L -22,9 Q -22,12 -19,12 L 19,12 Q 22,12 22,9 L 22,-12" fill="none" stroke="#805e3b" stroke-width="1.5"/>
 </svg>

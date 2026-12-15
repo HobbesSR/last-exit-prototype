@@ -487,8 +487,8 @@
           "eave-fill.from": -8,
           "eave-fill.to": 0,
           "rim.depth": -12,
-          "rim.width": 4,
-          "pattern.width": 2,
+          "rim.width": 3,
+          "pattern.width": 1,
           "pattern.phase": 16
         }
       }
@@ -1153,7 +1153,7 @@
       "drawer": "polygon",
       "overrides": {
         "pattern.repeat": 24,
-        "pattern.inset": 4
+        "pattern.inset": 0
       },
       "params": {
         "eave.from": -12,
@@ -1161,11 +1161,11 @@
         "eave-fill.from": -8,
         "eave-fill.to": 0,
         "rim.depth": -12,
-        "rim.width": 4,
-        "pattern.width": 2,
+        "rim.width": 3,
+        "pattern.width": 1,
         "pattern.phase": 16,
         "pattern.repeat": 24,
-        "pattern.inset": 4
+        "pattern.inset": 0
       }
     },
     "roof.vent": {

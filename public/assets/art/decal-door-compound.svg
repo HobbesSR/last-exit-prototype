@@ -1,7 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-26 -16 52 32" width="52" height="32">
-  <!-- Compound doorway decal (#1702): stone step with outer lip and inner highlight. -->
+  <!-- One continuous ribbed landing. The unoutlined back meets the doorway. -->
   <rect id="footprint" x="-22" y="-12" width="44" height="24" fill="none"/>
-  <rect id="stone" data-role="decal.door.compound.base" x="-22" y="-12" width="44" height="24" fill="#8d8a80" fill-opacity="0.85"/>
-  <rect id="lip" data-role="decal.door.compound.lip" x="-22" y="9" width="44" height="3" fill="#4e4b45" fill-opacity="0.85"/>
-  <rect id="glint" data-role="decal.door.compound.glint" x="-20" y="-10" width="40" height="2" fill="#bfbab0" fill-opacity="0.35"/>
+  <path id="stone" data-role="decal.door.compound.base" d="M -22,-12 L 22,-12 L 22,9 Q 22,12 19,12 L -19,12 Q -22,12 -22,9 Z" fill="#c69b61"/>
+  <path id="glint" data-role="decal.door.compound.glint" d="M -20,-12 L 20,-12 L 20,8 Q 20,10 18,10 L -18,10 Q -20,10 -20,8 Z" fill="#edbd76" fill-opacity="0.72"/>
+  <g id="grooves" data-role="decal.door.compound.base" fill="#a77b43" fill-opacity="0.8">
+    <rect x="-17" y="-8" width="1.1" height="15"/>
+    <rect x="-12" y="-8" width="1.1" height="15"/>
+    <rect x="-7" y="-8" width="1.1" height="15"/>
+    <rect x="-2" y="-8" width="1.1" height="15"/>
+    <rect x="3" y="-8" width="1.1" height="15"/>
+    <rect x="8" y="-8" width="1.1" height="15"/>
+    <rect x="13" y="-8" width="1.1" height="15"/>
+    <rect x="18" y="-8" width="1.1" height="15"/>
+  </g>
+  <path id="lip" data-stroke-role="decal.door.compound.lip" d="M -22,-12 L -22,9 Q -22,12 -19,12 L 19,12 Q 22,12 22,9 L 22,-12" fill="none" stroke="#805e3b" stroke-width="1.5"/>
 </svg>

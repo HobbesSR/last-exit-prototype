@@ -1332,11 +1332,10 @@ try {
   assert.ok(rgbDist(sliceFullExt.pixels.roofVegetation, sliceNoWearExt.pixels.roofVegetation) >= 20, 'roof vegetation visibly changes when wear is toggled');
   assert.ok(rgbDist(sliceFullInt.pixels.floorDrainStain, sliceNoWearInt.pixels.floorDrainStain) >= 20, 'interior floor neglect stain visibly changes when wear is toggled');
 
-  // Specular reflection highlight on glazed window obstacle (11.1 §6, 29.4):
-  // When inside shop-room, roof is revealed (roofAlpha === 0), revealing shop-window:
+  // Revealed glazing is one quiet flat pane (29.4). Its exterior reflection fades with the roof.
   const windowSheenInt = sliceFullInt.pixels.windowSheen;
   const windowBaseGlassInt = sliceFullInt.pixels.windowBaseGlass;
-  assert.ok(rgbDist(windowSheenInt, windowBaseGlassInt) >= 15, 'window specular reflection sheen visibly separates from base glass fill');
+  assert.deepEqual(windowSheenInt, windowBaseGlassInt, 'revealed window has a continuous flat glass fill');
 
   // Grayscale value contrast assertions for cosmetic wear and scar marks (41.2):
   const patchVsApronUnlit = lumContrast(sliceNoLightExt.pixels.asphaltPatch, sliceNoLightExt.pixels.slateApronClean);
@@ -2616,7 +2615,7 @@ try {
     compRoofAlphaInside: expandedKitsDemo.compRoofAlphaInside,
   };
 
-  // 6. Analyze WebGL pixel measurements for all special obstacle branches, glass alpha, and #587 comment 6317 screening candidates.
+  // 6. Analyze WebGL pixel measurements for all special obstacle branches, flat revealed glass, and #587 comment 6317 screening candidates.
   const branchSummary = [];
   for (const themeId of themeNames) {
     const colors = THEMES[themeId].colors;
@@ -2644,16 +2643,14 @@ try {
         });
       }
     }
-    // Verify translucent window glass alpha in WebGL:
-    // On `ground`, `street`, and `floor`, the window fill is `0.65` `ink.glass` blended over the surface,
-    // so the rendered interior pixel must differ from the bare surface AND differ from unblended `ink.glass`,
-    // and vary across the three underlying surfaces!
+    // Revealed glass keeps a continuous opaque dark fill over each underlying surface (29.4).
     const litGlassGround = themeMeasurements[themeId].lit.probes['window:ground'].fill;
     const litGlassStreet = themeMeasurements[themeId].lit.probes['window:street'].fill;
     const litGlassFloor = themeMeasurements[themeId].lit.probes['window:floor'].fill;
     assert.notEqual(litGlassGround, themeMeasurements[themeId].lit.surfaces.ground, `${themeId}: window glass changes ground pixel`);
-    assert.notEqual(litGlassGround, colors.glass, `${themeId}: window glass is alpha-blended, not opaque ink.glass`);
-    assert.ok(litGlassGround !== litGlassStreet || litGlassGround !== litGlassFloor, `${themeId}: translucent window glass transmits underlying surface differences`);
+    assert.notEqual(litGlassGround, colors.glass, `${themeId}: revealed glass uses the dark pane treatment`);
+    assert.equal(litGlassGround, litGlassStreet, `${themeId}: revealed pane stays flat across ground and street`);
+    assert.equal(litGlassGround, litGlassFloor, `${themeId}: revealed pane stays flat across ground and floor`);
   }
 
   // Evaluate the exact screening candidates from #587 comment 6317:

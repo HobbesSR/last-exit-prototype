@@ -1,0 +1,174 @@
+{
+  "ref": "HEAD",
+  "refCommit": "a3f6c44f8281e0ef40bb221a4ed8ef3ce07585a4",
+  "headCommit": "a3f6c44f8281e0ef40bb221a4ed8ef3ce07585a4",
+  "dirtyWorkingTree": true,
+  "viewport": {
+    "width": 1200,
+    "height": 800
+  },
+  "deviceScaleFactor": 1,
+  "building": "building-1408",
+  "views": [
+    {
+      "id": "generated-covered",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5352,
+        "y": 5516
+      }
+    },
+    {
+      "id": "generated-window-midfade",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5352,
+        "y": 5604
+      },
+      "midFade": "roof:building-1408"
+    },
+    {
+      "id": "generated-window-revealed",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5352,
+        "y": 5604
+      }
+    },
+    {
+      "id": "generated-east-covered",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5524,
+        "y": 5760
+      }
+    },
+    {
+      "id": "generated-east-midfade",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5436,
+        "y": 5760
+      },
+      "midFade": "roof:building-1408"
+    },
+    {
+      "id": "generated-east-revealed",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5436,
+        "y": 5760
+      }
+    },
+    {
+      "id": "generated-west-covered",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 4940,
+        "y": 5760
+      }
+    },
+    {
+      "id": "generated-west-midfade",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5028,
+        "y": 5760
+      },
+      "midFade": "roof:building-1408"
+    },
+    {
+      "id": "generated-west-revealed",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 5028,
+        "y": 5760
+      }
+    },
+    {
+      "id": "generated-distant",
+      "camera": {
+        "x": 5232,
+        "y": 5760,
+        "zoom": 0.5
+      },
+      "fog": true,
+      "player": {
+        "x": 5352,
+        "y": 5516
+      }
+    }
+  ],
+  "palettes": [
+    "signature"
+  ],
+  "map": "trial.json generated with tools/region-geometry-integrated.mjs",
+  "mapSha256": "40731772b1acfaf1c213e3f911971b94ed5bcb3f688230f3ca63fdf7a6091d62",
+  "roofAlphas": {
+    "generated-covered-signature-before.png": 1,
+    "generated-window-midfade-signature-before.png": 0.5733333333333341,
+    "generated-window-revealed-signature-before.png": 0,
+    "generated-east-covered-signature-before.png": 1,
+    "generated-east-midfade-signature-before.png": 0.5733333333333341,
+    "generated-east-revealed-signature-before.png": 0,
+    "generated-west-covered-signature-before.png": 1,
+    "generated-west-midfade-signature-before.png": 0.5733333333333341,
+    "generated-west-revealed-signature-before.png": 0,
+    "generated-distant-signature-before.png": 1,
+    "generated-covered-signature-after.png": 1,
+    "generated-window-midfade-signature-after.png": 0.5733333333333341,
+    "generated-window-revealed-signature-after.png": 0,
+    "generated-east-covered-signature-after.png": 1,
+    "generated-east-midfade-signature-after.png": 0.5733333333333341,
+    "generated-east-revealed-signature-after.png": 0,
+    "generated-west-covered-signature-after.png": 1,
+    "generated-west-midfade-signature-after.png": 0.5733333333333341,
+    "generated-west-revealed-signature-after.png": 0,
+    "generated-distant-signature-after.png": 1
+  }
+}
