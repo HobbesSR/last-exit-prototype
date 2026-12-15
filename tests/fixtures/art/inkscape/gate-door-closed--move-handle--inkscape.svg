@@ -30,7 +30,7 @@
      height="14"
      fill="none" />
   <rect
-     id="panel"
+     id="rim"
      data-role="gate.door.fill"
      data-stroke-role="gate.door.edge"
      x="-20"

@@ -32,6 +32,18 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 /** A recorder that keeps its calls as `[method, args]`. */
 const recorder = () => { const calls = []; const g = new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); return g; } }); return { g, calls }; };
 
+test('gate pen follows the short side in either orientation, then gives way to the marker', async () => {
+  const { drawGates } = await import('../public/frame-drawing.js');
+  const pens = [];
+  const images = { begin() {}, end() {}, draw(...args) { pens.push(args[6].rimWidth); } };
+  const door = { kind: 'door', x: 0, y: 0, w: 80, h: 14 };
+  const gates = [door, { ...door, w: 14, h: 80, open: true }, { ...door, h: 24 }];
+  const view = { nearView: () => true, zoom: 0.35, medLod: true };
+  drawGates(images, gates, view);
+  drawGates(images, [door], { ...view, zoom: 0.19, lowLod: true });
+  assert.deepEqual(pens, [17 / 6, 17 / 6, 4, undefined]);
+});
+
 function depotLot() {
   const doc = JSON.parse(readFileSync(new URL('./fixtures/authored-depot-fenced-lot.json', import.meta.url), 'utf8'));
   const { result } = compileAuthoredReference(doc);
