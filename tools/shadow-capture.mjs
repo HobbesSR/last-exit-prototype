@@ -6,6 +6,7 @@
 // --polygon-review selects material, seam and fogged void views and also captures the minimap.
 // --run-review selects matched views of the same authored run in both skins.
 // --roof-review checks a recessed roof and independently fading annex.
+// --window-review compares a bare wall with adjoining roofs and a shared window.
 // --map <saved-map.json> --building <id> compares north-window and east/west doorway approaches in a saved production map.
 //
 // The scene holds what the slice must show: isolated props on dark ground and on a bright sidewalk, a long
@@ -35,11 +36,12 @@ const ref = option('ref', 'forgejo/main');
 const polygonReview = args.includes('--polygon-review');
 const runReview = args.includes('--run-review');
 const roofReview = args.includes('--roof-review');
+const windowReview = args.includes('--window-review');
 const mapPath = option('map', null);
 const savedMap = mapPath && JSON.parse(await readFile(mapPath, 'utf8'));
 const selectedBuilding = savedMap?.buildings.find(b => b.id === option('building', 'building-1408'));
 if (savedMap && !selectedBuilding) throw new Error('Choose a building present in --map.');
-if ([polygonReview, runReview, roofReview].filter(Boolean).length > 1) throw new Error('Choose at most one of --polygon-review, --run-review, or --roof-review.');
+if ([polygonReview, runReview, roofReview, windowReview, mapPath].filter(Boolean).length > 1) throw new Error('Choose one review mode or a saved map.');
 const variants = option('variants', '').split(',').filter(Boolean);
 const outDir = path.resolve(option('out', 'test-results/shadow-capture'));
 const alphas = option('alphas', '').split(',').filter(Boolean).map(Number);
@@ -85,6 +87,30 @@ const variantFiles = name => {
 
 const VIEWPORT = { width: 1200, height: 800 };
 const PLAY = playerZoom(VIEWPORT.width, VIEWPORT.height);
+
+function windowMap() {
+  const buildings = [
+    { id: 'left', x: 940, y: 960, w: 200, h: 160 },
+    { id: 'right', x: 1140, y: 960, w: 200, h: 160 },
+  ];
+  const obstacles = [], decals = [];
+  // The first frontage stands alone. The other two meet at a glazed partition.
+  for (const [x, buildingId] of [[700, null], [940, 'left'], [1140, 'right']]) {
+    const wall = buildingId ? { buildingId } : {};
+    for (const [dx, w, kind] of [[0, 60, 'building'], [60, 80, 'window'], [140, 60, 'building']]) {
+      obstacles.push({ id: `front-${x + dx}`, ...wall, kind, x: x + dx, y: 960, w, h: 12 });
+    }
+    decals.push({ marks: 'window', theme: 'plain', side: 'N', x: x + 60, y: 936, w: 80, h: 24 });
+    if (buildingId) obstacles.push({ id: `back-${x}`, ...wall, kind: 'building', x, y: 1108, w: 200, h: 12 });
+  }
+  obstacles.push(
+    { id: 'west', buildingId: 'left', kind: 'building', x: 940, y: 972, w: 12, h: 136 },
+    { id: 'east', buildingId: 'right', kind: 'building', x: 1328, y: 972, w: 12, h: 136 },
+    { id: 'partition', buildingId: 'left', kind: 'window', x: 1128, y: 972, w: 12, h: 136 },
+  );
+  decals.push({ marks: 'window', theme: 'plain', side: 'E', x: 1140, y: 972, w: 24, h: 136 });
+  return arena({ cols: 12, rows: 12, buildings, obstacles, decals }).map;
+}
 
 function scene() {
   const obstacles = [], buildings = [];
@@ -299,7 +325,11 @@ const ROOF_VIEWS = [
   { id: 'wear-on', camera: { x: 420, y: 240, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: true },
   { id: 'wear-off', camera: { x: 420, y: 240, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: false },
 ];
-const VIEWS = savedMap ? (() => {
+const VIEWS = windowReview ? [
+  { id: 'frontage', camera: { x: 1020, y: 1000, zoom: 1.12 }, fog: true, player: { x: 1040, y: 850 } },
+  { id: 'frontage-reveal', camera: { x: 1020, y: 1000, zoom: 1.12 }, fog: true, player: { x: 1040, y: 948 } },
+  { id: 'frontage-reduced', camera: { x: 1020, y: 1000, zoom: 0.5 }, fog: true, player: { x: 1040, y: 850 } },
+] : savedMap ? (() => {
   const b = selectedBuilding, x = b.x + b.w / 2, y = b.y + b.h / 2;
   const windows = savedMap.decals.filter(d => d.marks === 'window' && d.side === 'N' && d.x >= b.x && d.x < b.x + b.w && d.y + d.h === b.y);
   const windowX = windows.length ? windows[0].x + windows[0].w / 2 : x;
@@ -347,6 +377,14 @@ const { browser, base, close } = await serveWithBrowser({ profileSummary: false,
 const shots = [], pageErrors = [];
 try {
   const data = scene();
+  if (windowReview) {
+    data.map = windowMap();
+    data.state.gates = [];
+    data.state.items = [];
+    data.state.traps = [];
+    data.state.players = data.state.players.slice(0, 1);
+    data.state.bodies = data.state.bodies.slice(0, 1);
+  }
   if (savedMap) { data.map = savedMap; data.state.gates = savedMap.gates; }
   const runs = [{ label: 'before', files: before }, { label: 'after', files: null },
     ...alphas.map(a => ({ label: `after-a${a}`, files: null, alpha: a })), ...variants.map(v => ({ label: `after-${v}`, files: variantFiles(v) }))];
@@ -478,7 +516,7 @@ try {
   // One contact sheet per palette: a row per view, a column per run, each capture at half size.
   const columns = [...new Set(shots.map(s => s.run))];
   const sheet = await browser.newPage({ viewport: { width: columns.length * 600 + 140, height: 400 }, deviceScaleFactor: 1 });
-  if (!savedMap && !polygonReview && !runReview && !roofReview) {
+  if (!savedMap && !windowReview && !polygonReview && !runReview && !roofReview) {
     for (const palette of palettes) for (const run of columns) {
       const srcPath = path.join(outDir, `pickups-low-lod-${palette}-${run}.png`);
       const dataUrl = `data:image/png;base64,${(await readFile(srcPath)).toString('base64')}`;
@@ -508,7 +546,7 @@ try {
 
 const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty,
   servedFromRef: [...before].filter(([, body]) => body !== null).map(([file]) => file), viewport: VIEWPORT, deviceScaleFactor: 1,
-  mapPath, building: selectedBuilding?.id, playZoom: PLAY, polygonReview, runReview, roofReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
+  mapPath, building: selectedBuilding?.id, playZoom: PLAY, polygonReview, runReview, roofReview, windowReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
   minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
 function runsForMeta() { return [...new Set(shots.map(s => s.run))].map(run => `minimap-${run}.png`); }
 await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));
