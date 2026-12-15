@@ -46,8 +46,8 @@ if (damaged.length) {
 }
 
 // Report bytes stay out of git (33, Figures and reports): under docs/reports/ only small text is
-// committed, and captures, traces and dumps are Forgejo attachments. Files committed before the
-// rule are listed in RETAINED and stay; the list only shrinks.
+// committed, and captures, traces and dumps are Forgejo attachments. Files committed or pushed
+// before the rule are listed in RETAINED and stay; no new capture joins the list.
 const RETAINED = 'docs/reports/retained-before-attachments.txt';
 const REPORT_TEXT = /\.(md|txt|json|csv|tsv|patch|mjs|mts|js|gitattributes)$/i;
 const retained = new Set(readFileSync(RETAINED, 'utf8').split('\n').filter(line => line && !line.startsWith('#')));
