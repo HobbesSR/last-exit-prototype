@@ -10,7 +10,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 const { drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
 const { drawEffect } = await import('../public/effect-drawer.js');
-const { EFFECTS, SHOTS } = await import('../public/effect-recipes.js');
+const { EFFECTS, SHOTS, ROPE, HOOK } = await import('../public/effect-recipes.js');
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
@@ -41,7 +41,7 @@ test('hook contact keeps the flight pen and loses the tip, release and missing e
     const view = { zoom, nearView: () => true };
     drawHookFlights(g, [flight], bodies, view);
     assert.equal(calls[0][1][0], pixels / zoom);
-    assert.deepEqual(calls.at(-1), ['fillCircle', [18, 8, 4 * (pixels / zoom / 3)]]);
+    assert.deepEqual(calls.at(-1), ['fillCircle', [18, 8, HOOK[1].scale * (pixels / zoom / ROPE[0].width)]]);
     calls.length = 0;
     drawTethers(g, [tether], bodies, view);
     assert.equal(calls[0][1][0], pixels / zoom);

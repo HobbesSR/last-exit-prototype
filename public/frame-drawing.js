@@ -149,7 +149,7 @@ export function drawHookFlights(g, flights, bodies, { fogged, lit, nearView, zoo
   if (!flights.length) return;
   const pen = silhouetteWidth(zoom);
   // Maintain the unit-zoom tip/line ratio, including at the one-pixel floor.
-  const options = { pen, radius: pen / 3, source: null };
+  const options = { pen, radius: pen / ROPE[0].width, source: null };
   for (const flight of flights) {
     const caster = bodies.get(flight.a);
     if (!caster || fogged && !lit(flight.x, flight.y) ||
