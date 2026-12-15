@@ -1,4 +1,4 @@
-﻿# Entrance and window review · #1884
+# Entrance and window review · #1884
 
 These captures use the production browser renderer at 1200 × 800, device scale 1,
 with the signature palette and the generated `trial.json` from
@@ -60,4 +60,6 @@ Capture commands, after `npm ci`:
 node tools/region-geometry-integrated.mjs
 node tools/shadow-capture.mjs --ref 3d2aa0dc --allow-dirty --palettes signature --map test-results/integrated-geometry/trial.json --building building-1408 --out test-results/1884-depot
 node tools/shadow-capture.mjs --ref 3d2aa0dc --allow-dirty --palettes signature --map test-results/integrated-geometry/trial.json --building building-103 --out test-results/1884-hut
+node -e "const m=require('./test-results/integrated-geometry/trial.json'); for(const g of m.gates) if(g.kind==='door' && g.buildingId==='building-1408') g.open=true; require('node:fs').writeFileSync('test-results/integrated-geometry/trial-open.json',JSON.stringify(m))"
+node tools/shadow-capture.mjs --ref 3d2aa0dc --allow-dirty --palettes signature --map test-results/integrated-geometry/trial-open.json --building building-1408 --out test-results/1884-depot-open
 ```
