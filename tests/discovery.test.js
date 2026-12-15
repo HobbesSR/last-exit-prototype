@@ -130,6 +130,25 @@ test('a roof hides its interior from line of sight outside, not from the view wi
   assert.ok(memory.discovered.has(outsideCell), 'cell outside building must be discovered');
 });
 
+test('a tree crown hides what is under it from line of sight outside its reach, and a new obstacle list rebuilds the core map', () => {
+  // The cell (2, 1) centre (480, 288) lies inside the crown of a tree beside it (crown 57, reveal 73), not in its trunk.
+  const playableArea = { cellSize: 192, rows: Array.from({ length: 5 }, (_, y) => ({ y, runs: [[0, 10]] })) };
+  const bare = { width: 1920, height: 960, playableArea, obstacles: [], gates: [], buildings: [] };
+  const eye = { x: 200, y: 288 }, cell = cellIndexAt(bare, 480, 288);
+  const open = createDiscovery();
+  discover(sight, open, bare, eye, undefined, true);
+  assert.ok(open.seen.has(cell), 'with no tree the cell is seen');
+  // The same playable area, so the cached core map is reused unless the obstacle list is part of its key.
+  const wooded = { ...bare, obstacles: [{ id: 'oak', kind: 'tree', x: 530, y: 288, r: 30, w: 60, h: 60 }] };
+  const shaded = createDiscovery();
+  discover(sight, shaded, wooded, eye, undefined, true);
+  assert.ok(shaded.discovered.has(cell), 'the view window still discovers the ground');
+  assert.equal(shaded.seen.has(cell), false, 'the crown hides it from line of sight outside its reach');
+  const under = createDiscovery();
+  discover(sight, under, wooded, { x: 470, y: 288 }, undefined, true);
+  assert.ok(under.seen.has(cell), 'from under the crown it is seen');
+});
+
 test('cells beyond DISCOVERY_RADIUS are not discovered', () => {
   const memory = createDiscovery();
   const eye = { x: 100, y: 100 };

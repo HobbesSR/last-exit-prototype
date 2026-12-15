@@ -1,5 +1,5 @@
 import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
-import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG, CANOPY_RADIUS_SCALE } from '/shared/view.ts';
+import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
 import { mix, groundShadowTiers } from './palette.js';
@@ -289,8 +289,9 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const covers = [];
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
   for (const [i, o] of map.obstacles.entries()) if (o.kind === 'tree' && o.r) {
-    // The simulation still sees the original trunk circle. The wider crown is presentation only.
-    const id = o.id ?? i, key = `canopy:${id}`, radius = o.r * CANOPY_RADIUS_SCALE;
+    // The trunk stays the collision and line-of-sight shape. The wider crown is a cover: drawn here,
+    // and concealing what lies beneath it in the core (15 "Covers").
+    const id = o.id ?? i, key = `canopy:${id}`, { radius } = crownReach(o.r);
     const crownBounds = recordPoint(cache, canopyEntry, canopyBinding, o, { ink },
       { x: o.x - radius, y: o.y - radius, w: radius * 2, h: radius * 2 }, null, { group: key });
     const group = cache.group(key, 'canopy',

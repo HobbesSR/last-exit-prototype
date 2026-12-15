@@ -442,8 +442,8 @@ export function coverTables(map: CoverMap): { roofs: Float64Array; buildings: Fl
   for (const b of map.buildings || []) if (!covered.has(b.id)) buildings.push(key(b), b.x, b.y, b.w, b.h);
   const crowns: number[] = [];
   for (const o of map.obstacles || []) if (o.kind === 'tree' && o.r) {
-    const radius = o.r * CANOPY_RADIUS_SCALE;
-    crowns.push(o.x, o.y, radius, radius + CANOPY_REVEAL_RANGE);
+    const { radius, reveal } = crownReach(o.r);
+    crowns.push(o.x, o.y, radius, reveal);
   }
   return { roofs: Float64Array.from(roofs), buildings: Float64Array.from(buildings), crowns: Float64Array.from(crowns), members };
 }
@@ -539,7 +539,16 @@ export function roofRevealed(inside: boolean, openingDistance: number): boolean 
 /** A tree canopy is revealed when the viewer is under or near its crown, else covered. */
 export function canopyRevealed(tree: { x: number; y: number; r?: number | undefined }, eye: Vec2): boolean {
   if (!tree.r) return false;
-  return hypot(eye.x - tree.x, eye.y - tree.y) <= tree.r * CANOPY_RADIUS_SCALE + CANOPY_REVEAL_RANGE;
+  return hypot(eye.x - tree.x, eye.y - tree.y) <= crownReach(tree.r).reveal;
+}
+
+/**
+ * A tree's crown as every cover reader uses it: its `radius` (drawn, and concealing what lies within)
+ * and its `reveal` reach from the centre, within which an eye thins the crown and sees beneath it.
+ */
+export function crownReach(trunkRadius: number): { radius: number; reveal: number } {
+  const radius = trunkRadius * CANOPY_RADIUS_SCALE;
+  return { radius, reveal: radius + CANOPY_REVEAL_RANGE };
 }
 
 /**
@@ -558,6 +567,7 @@ export function stepRoofAlpha(alpha: number, revealed: boolean, dtMs: number): n
  */
 export function stepCoverAlpha(alpha: number, revealed: boolean, dtMs: number, revealedAlpha = 0): number {
   const span = 1 - revealedAlpha;
+  if (!(span > 0)) return 1;
   const share = Math.min(1, Math.max(0, (alpha - revealedAlpha) / span));
   return revealedAlpha + span * stepRoofAlpha(share, revealed, dtMs);
 }

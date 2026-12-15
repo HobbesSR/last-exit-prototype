@@ -322,6 +322,7 @@ test('roofs are revealed or covered, never partly, and fade between them at a co
   assert.ok(Math.abs(half - (1 + CANOPY_REVEALED_ALPHA) / 2) < 1e-12, 'at the roof rate over the shorter span');
   for (const [alpha, revealed, dt] of [[1, true, 40], [0.5, false, 17], [0.2, true, 400], [0, false, 1e3]])
     assert.equal(stepCoverAlpha(alpha, revealed, dt), stepRoofAlpha(alpha, revealed, dt), 'a roof cover steps exactly as the roof fade');
+  assert.equal(stepCoverAlpha(0.5, true, ROOF_FADE_MS, 1), 1, 'a cover that reveals to opaque stays opaque, not NaN');
 });
 
 test('the nearest opening is the whole-map scan it replaced, and follows gates replaced or added', () => {

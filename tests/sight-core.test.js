@@ -56,3 +56,17 @@ test('one fog batch uses the current eye roof to choose radius and remembered ga
   assert.deepEqual([...outside.flags], [FOG_LIT, FOG_LIT | FOG_CONCEALED, FOG_LIT]);
   assert.deepEqual([...inside.flags], [0, FOG_LIT, 0], 'later batches leave the prior frame result valid');
 });
+
+test('a tree crown conceals through the fog query from beyond its reach, never as a roof', () => {
+  // Two trees, so a wrong stride or count across the FFI shows in the second: crowns of 76, reached within 92.
+  const tree = { id: 'oak', kind: 'tree', x: 200, y: 100, r: 40, w: 80, h: 80 };
+  const far = { id: 'elm', kind: 'tree', x: 900, y: 100, r: 40, w: 80, h: 80 };
+  const map = { width: 1200, height: 300, obstacles: [tree, far], buildings: [], gates: [] };
+  const under = [{ x: 200, y: 150 }, { x: 900, y: 150 }];
+  const concealed = eye => [...core.fogPoints(map, eye, under).flags].map(f => !!(f & FOG_CONCEALED));
+  assert.deepEqual(concealed({ x: 550, y: 100 }), [true, true], 'from between them, out of reach of both');
+  assert.deepEqual(concealed({ x: 292, y: 100 }), [false, true], 'at the first crown\'s reach, inclusive');
+  assert.deepEqual(concealed({ x: 293, y: 100 }), [true, true], 'just beyond it');
+  assert.deepEqual(concealed({ x: 900, y: 120 }), [true, false], 'under the second');
+  assert.equal(core.fogPoints(map, { x: 200, y: 150 }, under).roof, null, 'a crown never selects the indoor camera');
+});

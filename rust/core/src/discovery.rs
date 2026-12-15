@@ -94,7 +94,10 @@ impl Covers {
         list.iter().any(|&i| {
             let [x, y, radius, reveal] = self.crowns[i as usize];
             let (tx, ty, ex, ey) = (target[0] - x, target[1] - y, eye[0] - x, eye[1] - y);
-            tx * tx + ty * ty < radius * radius && ex * ex + ey * ey > reveal * reveal
+            // An eye that is not a number is never near, as `roof_at` gives it no roof.
+            let near =
+                eye[0].is_finite() && eye[1].is_finite() && ex * ex + ey * ey <= reveal * reveal;
+            tx * tx + ty * ty < radius * radius && !near
         })
     }
 
@@ -536,6 +539,10 @@ mod tests {
             "outside every crown"
         );
         assert_eq!(covers.roof_at(0.0, 0.0), None, "a crown is not a roof");
+        assert!(
+            covers.conceals([f64::NAN, 0.0], [0.0, 0.0]),
+            "from an eye that is not a number, as a roof does"
+        );
     }
 
     #[test]
