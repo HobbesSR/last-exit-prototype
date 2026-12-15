@@ -98,7 +98,7 @@
      stroke-width="3"
      stroke-linecap="round" />
   <circle
-     id="body"
+     id="rim"
      data-role="trap.spider.body"
      data-stroke-role="trap.outline"
      cx="0"

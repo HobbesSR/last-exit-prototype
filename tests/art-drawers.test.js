@@ -69,6 +69,33 @@ test('flame sectors reach the axis, rotate and keep active fire over warnings', 
   assert.ok(fields[1].points.some(p => Math.abs(p.x - 100) < 1e-6 && p.y === 240));
 });
 
+test('trap hardware uses the cached view pen and low LOD omits it', async () => {
+  const { drawTraps } = await import('../public/frame-drawing.js');
+  const { cachedPenWidth } = await import('../public/silhouette-pen.js');
+  const calls = [];
+  const images = { begin() {}, end() {}, draw(...args) { calls.push(args); } };
+  const g = recorder().g;
+  const traps = [
+    { kind: 'mine', x: 0, y: 0 },
+    { kind: 'spider', x: 0, y: 0, homeX: 0, homeY: 0 },
+    { kind: 'turret', x: 0, y: 0 },
+    { kind: 'flame', x: 0, y: 0 },
+  ];
+  const view = { zoom: 0.35, medLod: true, lit: () => true, nearView: () => true };
+  drawTraps(g, g, images, traps, view);
+  assert.equal(calls.length, 6);
+  assert.deepEqual(calls.map(call => call[6].rimWidth),
+    [28, 26, 38, 14, 38, 14].map(span => cachedPenWidth(view.zoom, span)));
+  calls.length = 0;
+  drawTraps(g, g, images, traps, { ...view, lowLod: true });
+  assert.equal(calls.length, 4);
+  for (const call of calls) assert.equal(call[6].rimWidth, undefined);
+  for (const name of ['trap-mine', 'trap-spider', 'trap-turret-base', 'trap-turret-barrel']) {
+    const layout = fitPoint(asset(name), { x: -20, y: -20, w: 40, h: 40 }, { rimWidth: 4 });
+    assert.equal(layout.items.find(item => item.node.id === 'rim').shape.stroke.width, 4);
+  }
+});
+
 test('Effect redraws a sought frame from its lifetime and omits hidden sources and anchors', () => {
   const { g, calls } = recorder();
   const view = { alpha: 0.5, fogged: true, lit: x => x > 0, nearView: () => true };
