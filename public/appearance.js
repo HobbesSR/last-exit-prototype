@@ -669,7 +669,7 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
       }
     }
 
-    const seamColor = mix(fillOps[0].color, U.structuralVoid, 0.35);
+    const seamColor = mix(fillOps[0].color, U.dirtySidewalk, 0.22);
 
     items.push({
       layer: 'paving',

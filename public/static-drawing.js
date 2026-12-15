@@ -336,6 +336,11 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       continue;
     }
     const box = bounds(shapeOf(o));
+    if (o.kind === 'tree' && o.r) {
+      // Use the same quantised tile pen as masonry. Trunks have no wall face cutoff.
+      cache.recordWall(box, Infinity, (g, width) => drawObstacle(g, o, ink, map.appearance, artOpts, width));
+      continue;
+    }
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
   // Every cover's fade group, roofs and crowns alike (15 "Covers"); `fadeCovers` steps them each frame.
@@ -538,7 +543,7 @@ function drawFocalRim(g, o, focalRim) {
   else if (focalRim.side === 'E') g.lineBetween(o.x + o.w - 1, o.y + 2, o.x + o.w - 1, o.y + o.h - 2);
 }
 
-export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
+export function drawObstacle(g, o, ink, mapAppearance, artOpts, pen = 3) {
   if (obstaclePolygonBinding(o)) throw new Error('Draw polygon obstacles with the Polygon drawer');
   const resolved = obstacleAppearance(o, mapAppearance, artOpts);
   if (o.kind === 'window') {
@@ -564,7 +569,8 @@ export function drawObstacle(g, o, ink, mapAppearance, artOpts) {
     if (o.kind === 'tree') {
       const trunkFill = resolved ? resolved.fill : ink.trunk;
       const trunkTop = resolved ? (resolved.trunkTop ?? mix(trunkFill, 0xffffff, 0.25)) : ink.trunkTop;
-      g.fillStyle(trunkFill); g.fillCircle(o.x, o.y, o.r);
+      g.fillStyle(mix(trunkFill, 0x29333d, 0.55)); g.fillCircle(o.x, o.y, o.r);
+      g.fillStyle(trunkFill); g.fillCircle(o.x, o.y, Math.max(0, o.r - pen));
       g.fillStyle(trunkTop); g.fillCircle(o.x - o.r * 0.18, o.y - o.r * 0.2, o.r * 0.54);
       drawFocalRim(g, o, resolved?.focalRim);
     } else {
