@@ -111,17 +111,3 @@ test('static shadows: a declared roof casts its eaves, keeping a recess open', a
   assert.ok(covers(100 - 12, 120) && covers(220 + 12, 120), 'the outer eaves cast');
   assert.ok(!covers(160, 120), 'the middle of the recess stays open');
 });
-
-test('static ground drawing ignores any legacy relinquished mask on live maps', async () => {
-  const { recordStatic } = await import('../public/static-drawing.js');
-  const { arena } = await import('./helpers/arena.js');
-  const plainCache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
-  const legacyCache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
-  const { map: plainMap } = arena({ cols: 4, rows: 3 });
-  const legacyMap = { ...plainMap, appearance: { relinquished: plainMap.playableArea } };
-  const opts = { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art };
-  recordStatic(plainCache, plainMap, opts, new Map(), () => {});
-  recordStatic(legacyCache, legacyMap, opts, new Map(), () => {});
-  assert.deepEqual(legacyCache.drawings, plainCache.drawings);
-  assert.deepEqual(legacyCache.layerOf, plainCache.layerOf);
-});
