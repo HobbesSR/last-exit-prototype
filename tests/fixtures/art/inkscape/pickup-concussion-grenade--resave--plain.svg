@@ -9,7 +9,6 @@
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <!-- Concussion grenade tool pickup (#1699): 24x24 point icon. -->
   <rect
      id="footprint"
      x="-12"
@@ -21,17 +20,15 @@
      id="outer"
      data-stroke-role="pickup.tool"
      cx="0"
-     cy="0"
+     cy="1"
      r="6"
      fill="none"
      stroke="#8eddeb"
-     stroke-width="2" />
-  <circle
-     id="inner"
+     stroke-width="2.5" />
+  <path
+     id="fuse"
      data-stroke-role="pickup.tool"
-     cx="0"
-     cy="0"
-     r="2.5"
+     d="M-2 -6 V-8 H2 V-6"
      fill="none"
      stroke="#8eddeb"
      stroke-width="2" />

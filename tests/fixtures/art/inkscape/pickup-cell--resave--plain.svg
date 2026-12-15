@@ -9,7 +9,6 @@
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <!-- Energy cell ground pickup (#1699): 24x24 point icon. -->
   <rect
      id="footprint"
      x="-12"
@@ -18,40 +17,34 @@
      height="24"
      fill="none" />
   <g
-     transform="translate(-12 -12) scale(0.375)"
+     transform="rotate(22)"
      id="g1">
     <path
        id="body"
        data-role="pickup.cell.body"
        data-stroke-role="pickup.outline"
-       d="M25 9 H39 V14 H45 L49 19 V49 L45 54 H19 L15 49 V19 L19 14 H25 Z"
+       d="M-4 -8 H4 L5 -6 V6 L4 8 H-4 L-5 6 V-6 Z"
        fill="#9ddfe0"
        stroke="#192a37"
-       stroke-width="3"
-       stroke-linejoin="round" />
+       stroke-width="1" />
     <path
        id="well"
        data-role="pickup.cell.well"
-       d="M21 21 H43 V46 H21 Z"
+       d="M-3 -5 H3 V5 H-3 Z"
        fill="#327d89" />
     <path
        id="bolt"
        data-role="pickup.cell.bolt"
-       d="M35 23 L26 35 H32 L29 44 L39 31 H33 Z"
+       d="M1 -4 L-2 1 H0 L-1 4 L3 -1 H1 Z"
        fill="#f3f1c8" />
-    <path
-       id="base-trim"
-       data-stroke-role="pickup.cell.trim"
-       d="M22 50 H42"
-       fill="none"
-       stroke="#e8f6ef"
-       stroke-width="2" />
-    <path
+    <line
        id="cap-trim"
        data-stroke-role="pickup.cell.trim"
-       d="M27 14 H37"
-       fill="none"
+       x1="-3"
+       y1="-7"
+       x2="3"
+       y2="-7"
        stroke="#e8f6ef"
-       stroke-width="2" />
+       stroke-width="1" />
   </g>
 </svg>

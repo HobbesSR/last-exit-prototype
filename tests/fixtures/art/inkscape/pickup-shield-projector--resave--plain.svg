@@ -9,7 +9,6 @@
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <!-- Shield projector tool pickup (#1699): 24x24 point icon. -->
   <rect
      id="footprint"
      x="-12"
@@ -17,33 +16,11 @@
      width="24"
      height="24"
      fill="none" />
-  <circle
-     id="ring"
+  <path
+     id="shield"
      data-stroke-role="pickup.tool"
-     cx="0"
-     cy="0"
-     r="7"
+     d="M-7 -6 L0 -8 L7 -6 V0 C7 4 4 7 0 9 C-4 7 -7 4 -7 0 Z"
      fill="none"
      stroke="#8eddeb"
-     stroke-width="2" />
-  <line
-     id="cross-h"
-     data-stroke-role="pickup.tool"
-     x1="-4"
-     y1="0"
-     x2="4"
-     y2="0"
-     stroke="#8eddeb"
-     stroke-width="2"
-     stroke-linecap="round" />
-  <line
-     id="cross-v"
-     data-stroke-role="pickup.tool"
-     x1="0"
-     y1="-4"
-     x2="0"
-     y2="4"
-     stroke="#8eddeb"
-     stroke-width="2"
-     stroke-linecap="round" />
+     stroke-width="2.5" />
 </svg>

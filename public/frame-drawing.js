@@ -249,7 +249,10 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
   const { nearView, lit } = view, lod = frameLod(view);
   const drawShadow = lod !== 'low' ? shadow : null;
   const drawOpts = lod !== 'low' ? { lod, under: ART_BINDINGS['pickup.badge'] } : { lod };
-  const context = { ink, kind: '', tier: null };
+  const zoom = view.zoom ?? 1;
+  const rimWidth = lod === 'low' ? undefined : cachedPenWidth(zoom, 24);
+  const rowY = lod === 'high' ? Math.ceil(14.5 + rimWidth / 2 + 1 / zoom) : 0;
+  const context = { ink, kind: '', tier: null, rimWidth };
   const bindingOpts = { weaponType: undefined, ammoFamily: undefined };
   pickupImages.begin();
   for (const item of items) {
@@ -273,15 +276,15 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
       for (let i = 0; i < item.count; i++) {
         const x = ix + (i - (item.count - 1) / 2) * 5;
         foreground.fillStyle(PICKUP_KIND_COLOURS.tool);
-        foreground.fillCircle(x, iy + 15, 1.8);
+        foreground.fillCircle(x, iy + rowY, 1.8);
       }
     }
     if (cellPips) {
       for (let i = 0; i < item.capacity; i++) {
         const x = ix + (i - (item.capacity - 1) / 2) * 6;
         foreground.lineStyle(1, PICKUP_KIND_COLOURS.cell);
-        if (i < item.charge) { foreground.fillStyle(PICKUP_KIND_COLOURS.cell); foreground.fillCircle(x, iy + 15, 2); }
-        else foreground.strokeCircle(x, iy + 15, 2);
+        if (i < item.charge) { foreground.fillStyle(PICKUP_KIND_COLOURS.cell); foreground.fillCircle(x, iy + rowY, 2); }
+        else foreground.strokeCircle(x, iy + rowY, 2);
       }
     }
     if (tier) drawTierPips(foreground, tier.tier, ix, iy + 15);
