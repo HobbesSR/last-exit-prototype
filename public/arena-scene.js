@@ -75,10 +75,11 @@ export function makeArenaScene(api) {
       const trapShadowLayer = this.add.container(0, 0), trapLayer = this.add.container(0, 0);
       this.trapImages = new PointImages(this, trapShadowLayer, trapLayer, this.art);
       this.foreground = this.add.graphics();
+      this.actorRoles = this.add.graphics();
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground, this.actorRoles]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.covers = []; this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -311,6 +312,9 @@ export function makeArenaScene(api) {
     }
     /** Place, show and mark every player's sprite, making and destroying them as players come and go. */
     drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts) {
+      this.actorRoles.clear();
+      const directed = api.directed();
+      const followedId = directed ? api.follow()?.id : null;
       const tier = actorPenTier(this.cameras.main.zoom, this.marker);
       const actorGeometry = api.geometryOverlay?.();
       const ids = new Set();
@@ -326,7 +330,7 @@ export function makeArenaScene(api) {
         actor ||= this.makeActor(p, tier);
         const own = p.id === api.playerId();
         // Own marks the viewer's player in any view; only a live one is steered by local aim and eye.
-        const controlled = own && !api.directed();
+        const controlled = own && !directed;
         // Ordinary dynamic actors, including allies, are occluded. Reveals remain an explicit exception.
         // The player whose sight this is always sees themselves, cloaked or not. In a fogged directed
         // view that is the followed player, not the viewer's own, who is shown only if in their sight.
@@ -399,11 +403,12 @@ export function makeArenaScene(api) {
         } else if (actor.geometry.visible) { actor.geometry.clear(); actor.geometry.setVisible(false); }
         actor.ring.clear(); actor.bar.clear();
         if (own) { actor.ring.lineStyle(2, 0xf8ffd0, 0.8); actor.ring.strokeCircle(0, 0, p.role === 'gladiator' ? 34 : 25); }
-        // A directed view carries no fog to separate the roster by, so role reads from a ring instead.
-        if (api.directed()) {
-          const followed = p.id === api.follow()?.id;
-          actor.ring.lineStyle(followed ? 5 : 3, p.role === 'gladiator' ? 0xff7d8a : 0xc5f16f, followed ? 1 : 0.8);
-          actor.ring.strokeCircle(0, 0, p.role === 'gladiator' ? 42 : 31);
+        // Role rings sit behind the whole roster so a neighbour's ring cannot cut across a costume.
+        if (directed && actor.container.visible) {
+          const followed = p.id === followedId;
+          const gladiator = p.role === 'gladiator';
+          this.actorRoles.lineStyle((followed ? 5 : 3) * this.marker, gladiator ? 0xff7d8a : 0xc5f16f, followed ? 1 : 0.8);
+          this.actorRoles.strokeCircle(actor.container.x, actor.container.y, (gladiator ? 42 : 31) * this.marker);
         }
         if (p.revealed) { actor.ring.lineStyle(2, 0xff7769); actor.ring.strokeCircle(0, 0, 29); }
         if (p.shield) { actor.ring.lineStyle(2, 0x98ddff, 0.7); actor.ring.strokeCircle(0, 0, 23); }
@@ -454,6 +459,7 @@ export function makeArenaScene(api) {
       api.onFrame(delta);
       const state = api.state(), map = api.map(), rawSelf = api.self();
       if (!state || !map) {
+        this.actorRoles.clear();
         for (const pool of [this.propImages, this.caseImages, this.pickupImages, this.gateImages, this.sensorImages, this.trapImages]) { pool.begin(); pool.end(); }
         stop('render.frame'); endProfileFrame(); return;
       }
