@@ -4,7 +4,7 @@ import { contains, overlaps, prepare, type Prepared } from './shape-queries.ts';
 import type { Shape } from './shape.ts';
 import type { VisibilityPoint } from './sight.ts';
 import { bloodLanded, bloodRemains } from './blood.ts';
-import type { BloodDrop, Building, Cell, CollisionMap, GameMap, Gate, GateId, ObservedGate, PlayableArea, Player, Roof, Tick, Vec2, ViewBounds, World } from './types.ts';
+import type { BloodDrop, Building, Cell, CollisionMap, Decal, GameMap, Gate, GateId, ObservedGate, PlayableArea, Player, Roof, Tick, Vec2, ViewBounds, World } from './types.ts';
 import { hypot } from './math.ts';
 
 /** A gate as last seen, kept per client so an unobserved gate is drawn stale rather than current. */
@@ -214,7 +214,7 @@ export function buildingAt(map: RoofMap, point: Vec2): Building | null {
 }
 
 interface PhysicalBox {
-  roofId?: string | undefined;
+  owner: Roof | Building;
   x0: number;
   y0: number;
   x1: number;
@@ -262,7 +262,7 @@ function getRoofIndex(map: RoofMap): RoofIndex {
         set.add(`${c.x},${c.y}`);
         const x0 = roof.origin.x + c.x * roof.cellSize;
         const y0 = roof.origin.y + c.y * roof.cellSize;
-        const box: PhysicalBox = { roofId: roof.id, x0, y0, x1: x0 + roof.cellSize, y1: y0 + roof.cellSize };
+        const box: PhysicalBox = { owner: roof, x0, y0, x1: x0 + roof.cellSize, y1: y0 + roof.cellSize };
         bucketOver(obstacleBuckets, box.x0, box.y0, box.x1, box.y1, box);
       }
       roofCellSets.set(roof, set);
@@ -271,7 +271,7 @@ function getRoofIndex(map: RoofMap): RoofIndex {
     // A building no roof declares is its own roof.
     for (const b of map.buildings || []) {
       if (coveredBuildingIds.has(b.id)) continue;
-      const box: PhysicalBox = { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
+      const box: PhysicalBox = { owner: b, x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
       bucketOver(obstacleBuckets, box.x0, box.y0, box.x1, box.y1, box);
     }
 
@@ -279,6 +279,36 @@ function getRoofIndex(map: RoofMap): RoofIndex {
     roofIndexCache.set(map, index);
   }
   return index;
+}
+
+/** A reflection needs one continuous exterior edge. A partial or shared edge keeps
+ * only the wall glass. A decal away from roofs retains its ground-plane artwork. */
+export function windowSurface(map: RoofMap, d: Decal): Roof | Building | 'ground' | 'shared' {
+  const horizontal = d.side === 'N' || d.side === 'S';
+  const positive = d.side === 'E' || d.side === 'S';
+  const edge = horizontal ? (positive ? d.y : d.y + d.h) : (positive ? d.x : d.x + d.w);
+  const start = horizontal ? d.x : d.y;
+  const end = start + (horizontal ? d.w : d.h);
+  const { obstacleBuckets, bucketSize } = getRoofIndex(map);
+  const spans: BoundaryInterval[] = [];
+  let host: Roof | Building | undefined;
+  for (let i = Math.floor(start / bucketSize); i <= Math.floor(end / bucketSize); i++) {
+    for (let j = Math.floor((edge - ROOF_EDGE) / bucketSize); j <= Math.floor((edge + ROOF_EDGE) / bucketSize); j++) {
+      const key = horizontal ? `${i},${j}` : `${j},${i}`;
+      for (const box of obstacleBuckets.get(key) ?? []) {
+        const lo = horizontal ? box.x0 : box.y0, hi = horizontal ? box.x1 : box.y1;
+        if (hi <= start || lo >= end) continue;
+        const near = horizontal ? box.y0 : box.x0, far = horizontal ? box.y1 : box.x1;
+        if (Math.abs(edge - (positive ? near : far)) <= ROOF_EDGE || (near < edge - ROOF_EDGE && far > edge + ROOF_EDGE)) return 'shared';
+        if (Math.abs(edge - (positive ? far : near)) >= 1) continue;
+        if (host && host !== box.owner) return 'shared';
+        host = box.owner;
+        spans.push({ start: lo, end: hi });
+      }
+    }
+  }
+  if (!host) return 'ground';
+  return computeEdge(start, end, false, spans).exposed.length ? 'shared' : host;
 }
 
 export interface BoundaryInterval {
@@ -400,7 +430,7 @@ export function roofCellBorders(roof: Roof, cell: Cell, map: RoofMap): CellBorde
         const list = index.obstacleBuckets.get(`${bx},${by}`);
         if (!list) continue;
         for (const b of list) {
-          if (b.roofId === roof.id || visited.has(b)) continue;
+          if (b.owner === roof || visited.has(b)) continue;
           visited.add(b);
 
           if (!hasW && Math.abs(b.x1 - cx0) <= ROOF_EDGE) {

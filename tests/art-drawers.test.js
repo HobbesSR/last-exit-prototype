@@ -771,10 +771,29 @@ test('exterior window reflections share the roof fade while the revealed pane st
   recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
   const ids = [...new Set([...cache.overheadByCell.values()].flatMap(m => m.get('roof:glass-room') || []))];
   const pane = recorder();
-  cache.overheadDrawings[ids.at(-1)].wall.draw(pane.g, 3, false, true);
+  // The roof paints across the inner side of the glass.
+  cache.overheadDrawings[ids[0]].wall.draw(pane.g, 3, false, true);
   assert.equal(pane.calls.filter(([method]) => method === 'fillRect').length, 1, 'one unsplit exterior pane');
   assert.equal(pane.calls.filter(([method]) => method === 'lineBetween').length, 1, 'one restrained reflection in the roof group');
   const flatPane = cache.drawings.find(calls => Array.isArray(calls) && calls.some((args, i) =>
     calls[i - 1] === 'fillRect' && args[0] === 120 && args[1] === 100 && args[2] === 80 && args[3] === 12));
   assert.deepEqual(flatPane.filter((_, i) => i % 2 === 0), ['fillStyle', 'fillRect']);
+});
+
+test('window decals on an uncovered wall, a shared edge and an exposed multi-cell edge', () => {
+  const room = { id: 'room', x: 120, y: 120, w: 120, h: 40 };
+  const roof = { id: 'top', buildingId: room.id, origin: { x: 120, y: 120 }, bounds: room, cellSize: 40,
+    cells: [0, 1, 2].map(x => ({ x, y: 0 })) };
+  const record = decals => {
+    const { map } = arena({ cols: 3, rows: 3, roofs: [roof], decals,
+      buildings: [room, { id: 'neighbor', x: 200, y: 160, w: 80, h: 80 }] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return [cache.drawings.length, cache.overheadDrawings.length];
+  };
+  const [ground, overhead] = record([]);
+  const decal = { marks: 'window', theme: 'plain', side: 'S', x: 140, y: 160, w: 60, h: 24 };
+  assert.deepEqual(record([decal]), [ground, overhead + 1], 'ends flush at the neighbor and spans two cells');
+  assert.deepEqual(record([{ ...decal, x: 160 }]), [ground, overhead], 'partial abutment cannot project onto a neighbor');
+  assert.deepEqual(record([{ ...decal, x: 320 }]), [ground + 1, overhead], 'one ground spill away from roofs');
 });

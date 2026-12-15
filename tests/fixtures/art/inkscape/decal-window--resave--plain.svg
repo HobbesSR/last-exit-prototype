@@ -9,7 +9,7 @@
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <!-- Window ground decal (#1702): soft light spill outward from y = -12 toward y = +12. -->
+  <!-- Roofless wall. Keep the reflected light tight to the sill at y=-12. -->
   <rect
      id="footprint"
      x="-22"
@@ -17,22 +17,19 @@
      width="44"
      height="24"
      fill="none" />
-  <rect
+  <path
      id="spill"
+     data-role="decal.window"
+     d="M -22,-12 H 22 L 19,-4 H -19 Z"
+     fill="#b7bdb4"
+     fill-opacity="0.18" />
+  <rect
+     id="beam"
      data-role="decal.window"
      x="-22"
      y="-12"
      width="44"
-     height="24"
+     height="3"
      fill="#b7bdb4"
-     fill-opacity="0.22" />
-  <rect
-     id="beam"
-     data-role="decal.window"
-     x="-15.4"
-     y="-12"
-     width="30.8"
-     height="16.8"
-     fill="#b7bdb4"
-     fill-opacity="0.2" />
+     fill-opacity="0.42" />
 </svg>

@@ -1,5 +1,5 @@
 import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
-import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
+import { roofGroups, windowSurface, roofOverhang, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
 import { mix, groundShadowTiers } from './palette.js';
@@ -49,6 +49,35 @@ const VISUAL_ROOF_OVERHANG = 6;
 const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, VISUAL_ROOF_OVERHANG);
 const visualRoofSides = (building, members) => Object.fromEntries(
   Object.entries(roofOverhang(building, members)).map(([side, reach]) => [side, Math.min(reach, VISUAL_ROOF_OVERHANG)]));
+
+// Paint into the host tile first so its eave occludes the inner glass, even mid-fade.
+function recordExteriorPanes(cache, key, group, decals, reach, ink) {
+  if (!decals) return;
+  for (const d of decals) {
+    const along = d.side === 'N' || d.side === 'S';
+    const edge = d.side === 'S' ? d.y : d.side === 'N' ? d.y + d.h : d.side === 'E' ? d.x : d.x + d.w;
+    const sign = d.side === 'S' || d.side === 'E' ? 1 : -1;
+    const length = along ? d.w : d.h;
+    const outside = edge + sign * (reach + 1);
+    const pane = along ? { x: d.x, y: outside - 4, w: length, h: 8 }
+      : { x: outside - 4, y: d.y, w: 8, h: length };
+    const pad = 8;
+    const right = Math.max(group.bounds.x + group.bounds.w, pane.x + pane.w + pad);
+    const bottom = Math.max(group.bounds.y + group.bounds.h, pane.y + pane.h + pad);
+    group.bounds.x = Math.min(group.bounds.x, pane.x - pad);
+    group.bounds.y = Math.min(group.bounds.y, pane.y - pad);
+    group.bounds.w = right - group.bounds.x; group.bounds.h = bottom - group.bounds.y;
+    cache.recordWall(pane, Infinity, (g, width, merged, detailed) => {
+      g.fillStyle(mix(ink.glass, ink.background, 0.2)); g.fillRect(pane.x, pane.y, pane.w, pane.h);
+      g.lineStyle(width, mix(ink.glass, ink.background, 0.7)); g.strokeRect(pane.x, pane.y, pane.w, pane.h);
+      if (detailed) {
+        g.lineStyle(1, 0xffffff, 0.28);
+        if (along) g.lineBetween(pane.x + length * 0.2, pane.y + 6, pane.x + length * 0.34, pane.y + 2);
+        else g.lineBetween(pane.x + 2, pane.y + length * 0.34, pane.x + 6, pane.y + length * 0.2);
+      }
+    }, key);
+  }
+}
 
 function recordRoofPolygon(cache, key, points, skin, color, exposed) {
   const box = polygonBounds(points, skin);
@@ -272,9 +301,18 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const b = item.bounds;
     recordAppearanceOps(cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h), item.ops);
   }
-  // One ground landing locates each exterior door. Window records locate their overhead panes below.
+  // Save only exterior panes for the overhead pass, after roof groups exist.
+  const exteriorPanes = new Map();
   for (const d of map.decals || []) {
-    if (d.marks === 'window') continue;
+    if (d.marks === 'window') {
+      const surface = windowSurface(map, d);
+      if (surface === 'shared') continue;
+      if (surface !== 'ground') {
+        if (!exteriorPanes.has(surface.id)) exteriorPanes.set(surface.id, []);
+        exteriorPanes.get(surface.id).push(d);
+        continue;
+      }
+    }
     const binding = decalBinding(d), entry = art.get(binding.asset);
     const along = d.side === 'N' || d.side === 'S', length = along ? d.w : d.h, depth = Math.min(24, along ? d.h : d.w);
     const cx = along ? d.x + d.w / 2 : d.side === 'E' ? d.x + depth / 2 : d.x + d.w - depth / 2;
@@ -416,6 +454,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const left = roof.bounds.x - overhang, top = roof.bounds.y - overhang;
     const width = roof.bounds.w + overhang * 2, height = roof.bounds.h + overhang * 2;
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
+    recordExteriorPanes(cache, key, group, exteriorPanes.get(roof.id), overhang, ink);
     roofs.set(roof.id, group);
     covers.push(roofCover(group, { x: roof.bounds.x + roof.bounds.w / 2, y: roof.bounds.y + roof.bounds.h / 2 },
       roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
@@ -439,6 +478,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     // The roof overhangs its walls, except along an edge it shares with another room of its group.
     const left = building.x - o.w, top = building.y - o.n, width = building.w + o.w + o.e, height = building.h + o.n + o.s;
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
+    recordExteriorPanes(cache, key, group, exteriorPanes.get(building.id), VISUAL_ROOF_OVERHANG, ink);
     roofs.set(building.id, group);
     covers.push(roofCover(group, { x: building.x + building.w / 2, y: building.y + building.h / 2 },
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
@@ -446,43 +486,6 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     recordRoofPolygon(cache, key, boxOutline(building), roofSkin(VISUAL_ROOF_OVERHANG), roofColorRole(resolved), exposed);
     const vent = showVent(building.id) ? buildingRoofVentBox(building, ventSize) : null;
     recordRoofDetails(key, resolved, { x: left, y: top, w: width, h: height }, vent);
-  }
-  for (const d of map.decals || []) {
-    if (d.marks !== 'window') continue;
-    const along = d.side === 'N' || d.side === 'S';
-    const edge = d.side === 'S' ? d.y : d.side === 'N' ? d.y + d.h : d.side === 'E' ? d.x : d.x + d.w;
-    const centre = along ? d.x + d.w / 2 : d.y + d.h / 2;
-    const host = (map.roofs || []).find(roof => roof.cells.some(cell => {
-      const x = roof.origin.x + cell.x * roof.cellSize, y = roof.origin.y + cell.y * roof.cellSize;
-      return along ? centre >= x && centre <= x + roof.cellSize && Math.abs(edge - (d.side === 'S' ? y + roof.cellSize : y)) < 1
-        : centre >= y && centre <= y + roof.cellSize && Math.abs(edge - (d.side === 'E' ? x + roof.cellSize : x)) < 1;
-    })) ?? (map.buildings || []).find(b => along
-      ? centre >= b.x && centre <= b.x + b.w && Math.abs(edge - (d.side === 'S' ? b.y + b.h : b.y)) < 1
-      : centre >= b.y && centre <= b.y + b.h && Math.abs(edge - (d.side === 'E' ? b.x + b.w : b.x)) < 1);
-    const key = host && `roof:${host.id}`, group = key && cache.groups.get(key);
-    if (!group) continue;
-    const reach = visualOverhang(host);
-    const sign = d.side === 'S' || d.side === 'E' ? 1 : -1;
-    const length = along ? d.w : d.h;
-    const outside = edge + sign * (reach + 1);
-    const pane = along ? { x: d.x, y: outside - 4, w: length, h: 8 }
-      : { x: outside - 4, y: d.y, w: 8, h: length };
-    const pad = 8;
-    // roofCover retains the group by reference, so its bounds include this pane too.
-    const right = Math.max(group.bounds.x + group.bounds.w, pane.x + pane.w + pad);
-    const bottom = Math.max(group.bounds.y + group.bounds.h, pane.y + pane.h + pad);
-    group.bounds.x = Math.min(group.bounds.x, pane.x - pad);
-    group.bounds.y = Math.min(group.bounds.y, pane.y - pad);
-    group.bounds.w = right - group.bounds.x; group.bounds.h = bottom - group.bounds.y;
-    cache.recordWall(pane, Infinity, (g, width, merged, detailed) => {
-      g.fillStyle(mix(ink.glass, ink.background, 0.2)); g.fillRect(pane.x, pane.y, pane.w, pane.h);
-      g.lineStyle(width, mix(ink.glass, ink.background, 0.7)); g.strokeRect(pane.x, pane.y, pane.w, pane.h);
-      if (detailed) {
-        g.lineStyle(1, 0xffffff, 0.28);
-        if (along) g.lineBetween(pane.x + length * 0.2, pane.y + 6, pane.x + length * 0.34, pane.y + 2);
-        else g.lineBetween(pane.x + 2, pane.y + length * 0.34, pane.x + 6, pane.y + length * 0.2);
-      }
-    }, key);
   }
   for (const gap of map.gaps) {
     g = cache.record(gap.x - 30, gap.y - 10, gap.x - 15, gap.y + 10);
