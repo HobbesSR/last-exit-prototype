@@ -29,9 +29,19 @@ At 0.35× all 32 placements remain, with zero prop shadows. The dark bars in the
 ## Interpolated motion and repeated placements
 
 The current tool writes to `test-results/issue-1880/`. Run
-`node tools/prop-contact-capture.mjs` in the report revision. For the baseline,
-use the same capture script with the production files from `70e63393` and
-set `PROP_CAPTURE_OUTPUT` to `test-results/issue-1880/before`.
+`node tools/prop-contact-capture.mjs` in the report revision. To reproduce the baseline, run these PowerShell commands from the report
+revision. Use a new sibling directory for the baseline worktree.
+
+```powershell
+git worktree add --detach ../prop-capture-baseline 70e63393
+Copy-Item tools/prop-contact-capture.mjs ../prop-capture-baseline/tools/prop-contact-capture.mjs
+Push-Location ../prop-capture-baseline
+npm ci
+$env:PROP_CAPTURE_OUTPUT = 'test-results/issue-1880/before'
+node tools/prop-contact-capture.mjs
+Remove-Item Env:PROP_CAPTURE_OUTPUT
+Pop-Location
+```
 The older image names above refer to the retained historical study.
 
 The fixture renders at 1920 x 1080, DPR 1, signature palette, centered at
