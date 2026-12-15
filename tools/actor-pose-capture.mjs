@@ -126,6 +126,49 @@ try {
     await page.screenshot({ path: `test-results/1886-${label}-gate-${y}.png`, clip: { x: 568, y: 320, width: 752, height: 440 } });
   }
   if (!revision) {
+    // Advance the production stride with small displayed-position changes, including a turn.
+    // Capture a gate traversal and then a crowded overlap beneath the canopy.
+    await page.evaluate(() => {
+      const f = window.fixture;
+      const hunter = f.state.players.find(p => p.id === 'warden');
+      Object.assign(hunter, { x: 2489, y: 1500, heading: Math.PI / 2, kit: 'warden', cloak: false });
+      f.follow = hunter; f.zoom = 1.12; f.state.tick++;
+    });
+    await page.waitForTimeout(100);
+    const strides = [];
+    for (let step = 0; step <= 24; step++) {
+      await page.evaluate(step => {
+        const f = window.fixture;
+        const hunter = f.state.players.find(p => p.id === 'warden');
+        hunter.y = 1500 + step * 4;
+        hunter.heading = Math.PI / 2 + step * Math.PI / 12;
+        f.state.tick++;
+      }, step);
+      await page.waitForTimeout(40);
+      const pose = await page.evaluate(() => {
+        const actor = window.fixture.scene.actors.get('warden');
+        return { stride: actor.stride, rotation: actor.sprite.rotation,
+          arms: actor.arms.map(arm => [arm.sleeve.rotation, arm.forearm.rotation]) };
+      });
+      strides.push(pose.stride);
+      if ([0, 6, 12, 18, 24].includes(step)) {
+        console.log('motion', step, pose);
+        await page.screenshot({ path: `test-results/1886-${label}-motion-${step}.png`, clip: { x: 568, y: 320, width: 752, height: 440 } });
+      }
+    }
+    assert.ok(strides.at(-1) > strides[0] + 5, 'displayed movement must advance stride');
+    for (const zoom of [1.12, .5, .2]) {
+      await page.evaluate(zoom => {
+        const f = window.fixture;
+        const hunter = f.state.players.find(p => p.id === 'warden');
+        Object.assign(hunter, { x: 2650, y: 1430, heading: 0 });
+        const other = f.state.players.find(p => p.id === 'specter');
+        Object.assign(other, { x: 2665, y: 1430, heading: Math.PI, status: 'active' });
+        f.zoom = zoom; f.state.tick++;
+      }, zoom);
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: `test-results/1886-${label}-canopy-${zoom}.png`, clip: { x: 568, y: 320, width: 752, height: 440 } });
+    }
     for (const [role, size, arms] of [['contestant', 43, 0], ['gladiator', 65, 2]]) {
       await page.evaluate(role => {
         const f = window.fixture;
