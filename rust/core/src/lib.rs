@@ -308,22 +308,25 @@ pub struct FogQuery {
     output: Vec<f64>,
 }
 
-/// Builds a fog query from the discovery roof and fallback building rows.
+/// Builds a fog query from the cover rows: roofs, fallback buildings and tree crowns.
 ///
 /// # Safety
-/// The pointers hold `roof_words` and `building_count * 5` doubles.
+/// The pointers hold `roof_words`, `building_count * 5` and `crown_count * 4` doubles.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn fog_query_new(
     roofs: *const f64,
     roof_words: usize,
     buildings: *const f64,
     building_count: usize,
+    crowns: *const f64,
+    crown_count: usize,
 ) -> *mut FogQuery {
     // SAFETY: the caller's contract.
     let covers = unsafe {
         discovery::Covers::new(
             items(roofs, roof_words),
             items(buildings, building_count * 5),
+            items(crowns, crown_count * 4),
         )
     };
     Box::into_raw(Box::new(FogQuery {
@@ -396,7 +399,9 @@ pub unsafe extern "C" fn fog_query_run(
         f64::from(tests),
     ]);
     for point in points.as_chunks::<2>().0 {
-        let concealed = query.covers.conceals_from(eye_roof, [point[0], point[1]]);
+        let concealed = query
+            .covers
+            .conceals_from([eye_x, eye_y], eye_roof, [point[0], point[1]]);
         let lit = discovery::lit_point(polygon, eye_x, eye_y, point[0], point[1]);
         let flags = u32::from(concealed) | (u32::from(lit) << 1);
         query.output.push(f64::from(flags));
@@ -548,8 +553,8 @@ pub unsafe extern "C" fn reach_clear(
 /// Builds a discovery map (`discovery::DiscoveryMap::new`). The core copies every buffer.
 ///
 /// # Safety
-/// The pointers hold 6, `cell_count`, `landmark_count * 3`, `roof_words` and
-/// `building_count * 5` items.
+/// The pointers hold 6, `cell_count`, `landmark_count * 3`, `roof_words`,
+/// `building_count * 5` and `crown_count * 4` items.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn discovery_map_new(
@@ -562,6 +567,8 @@ pub unsafe extern "C" fn discovery_map_new(
     roof_words: usize,
     buildings: *const f64,
     building_count: usize,
+    crowns: *const f64,
+    crown_count: usize,
 ) -> *mut discovery::DiscoveryMap {
     // SAFETY: the caller's contract.
     let map = unsafe {
@@ -571,6 +578,7 @@ pub unsafe extern "C" fn discovery_map_new(
             items(landmarks, landmark_count * 3),
             items(roofs, roof_words),
             items(buildings, building_count * 5),
+            items(crowns, crown_count * 4),
         )
     };
     Box::into_raw(Box::new(map))

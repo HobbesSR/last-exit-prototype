@@ -152,8 +152,8 @@ least hit over its active spans.
 
 `visibilityPolygon` sweeps rays in ascending angle over an active set of segments, keeping each
 vertex's angle so the core can classify a point with a binary search over the drawn boundary.
-The [batched fog query](27-rust-path.md#the-state-flip) supplies the polygon, roof concealment
-and illumination together. The world renderer and minimap share those results and the viewport
+The [batched fog query](27-rust-path.md#the-state-flip) supplies the polygon, cover concealment
+([15](15-information-rules.md#covers): roofs and tree crowns) and illumination together. The world renderer and minimap share those results and the viewport
 and actor policy in `shared/view.ts` (see [15](15-information-rules.md)).
 
 ## What the physics system added, and what it still lacks

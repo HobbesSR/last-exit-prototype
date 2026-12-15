@@ -66,7 +66,9 @@ impl Approach {
                     },
                 )
                 .0
-                && ctx.covers.is_none_or(|covers| !covers.conceals(point, case.at))
+                && ctx
+                    .covers
+                    .is_none_or(|covers| !covers.conceals(point, case.at))
         };
         if self.stand.is_some_and(can_stand) {
             return self.stand;

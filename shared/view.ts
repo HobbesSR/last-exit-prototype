@@ -11,6 +11,8 @@ import { hypot } from './math.ts';
 export type RememberedGate = Gate & { lastSeenTick: Tick };
 /** The map fields roof concealment reads. */
 export type RoofMap = Pick<GameMap, 'buildings'> & { roofs?: Roof[] | undefined; playableArea?: PlayableArea | undefined };
+/** What the cover tables read: the roofs and buildings, and the obstacles whose trees carry crowns. */
+export type CoverMap = RoofMap & { obstacles?: GameMap['obstacles'] | undefined };
 
 // Bound camera coverage on very large displays so potential visibility stays finite.
 // Physical screen pixels never grant an unbounded view of the arena.
@@ -420,8 +422,9 @@ export function roofCellBorders(roof: Roof, cell: Cell, map: RoofMap): CellBorde
  * revealing it, one rule for the renderer, minimap, discovery and bots (`Covers` in the core). Roof
  * rows carry id, bounds, grid origin, cell size and the cell coordinates; buildings with no authored
  * roof carry id and bounds. Equal IDs share a row key. Only a roof also selects the indoor camera.
+ * Crown rows carry a tree's centre, its crown radius and its reveal reach, as `canopyRevealed` draws it.
  */
-export function coverTables(map: RoofMap): { roofs: Float64Array; buildings: Float64Array; members: (Roof | Building)[] } {
+export function coverTables(map: CoverMap): { roofs: Float64Array; buildings: Float64Array; crowns: Float64Array; members: (Roof | Building)[] } {
   const ids = new Map<string, number>(), members: (Roof | Building)[] = [];
   const key = (member: Roof | Building) => {
     const existing = ids.get(member.id);
@@ -437,7 +440,12 @@ export function coverTables(map: RoofMap): { roofs: Float64Array; buildings: Flo
     for (const c of r.cells) roofs.push(c.x, c.y);
   }
   for (const b of map.buildings || []) if (!covered.has(b.id)) buildings.push(key(b), b.x, b.y, b.w, b.h);
-  return { roofs: Float64Array.from(roofs), buildings: Float64Array.from(buildings), members };
+  const crowns: number[] = [];
+  for (const o of map.obstacles || []) if (o.kind === 'tree' && o.r) {
+    const radius = o.r * CANOPY_RADIUS_SCALE;
+    crowns.push(o.x, o.y, radius, radius + CANOPY_REVEAL_RANGE);
+  }
+  return { roofs: Float64Array.from(roofs), buildings: Float64Array.from(buildings), crowns: Float64Array.from(crowns), members };
 }
 
 // ---------------------------------------------------------------------------

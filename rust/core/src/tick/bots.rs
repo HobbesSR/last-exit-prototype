@@ -1578,6 +1578,7 @@ mod tests {
                 &[],
                 &[],
                 &[],
+                &[],
             ),
             SightIndex::new(&[], &empty_grid, &[], &[0], &empty_grid),
             GateSet::new(&[], &[0], &[], &empty_grid),

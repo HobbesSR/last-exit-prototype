@@ -94,7 +94,7 @@ export function isFeatureDiscovered(memory: DiscoveryMemory | null | undefined, 
 
 /**
  * What discovery uploads to the core for a map, once (`rust/core/src/discovery.rs`): the grid and the rule's
- * constants, which cells' centres are playable ground, the landmarks with their cells, and the roofs.
+ * constants, which cells' centres are playable ground, the landmarks with their cells, and the covers.
  */
 export function discoveryTables(map: DiscoveryMap): DiscoveryTables {
   const { cols, rows } = discoveryGrid(map), inside = new Uint8Array(cols * rows);
@@ -104,8 +104,8 @@ export function discoveryTables(map: DiscoveryMap): DiscoveryTables {
   }
   const constants = Float64Array.of(cols, rows, DISCOVERY_CELL_SIZE, DISCOVERY_VIEW.halfWidth, DISCOVERY_VIEW.halfHeight, BEACON_RADIUS);
   const beacons = Float64Array.from(landmarks(map).flatMap(l => [l.x, l.y, cellIndexAt(map, l.x, l.y)]));
-  const { roofs, buildings } = coverTables(map);
-  return { constants, inside, landmarks: beacons, roofs, buildings };
+  const { roofs, buildings, crowns } = coverTables(map);
+  return { constants, inside, landmarks: beacons, roofs, buildings, crowns };
 }
 
 /** The input header's words: `rust/core/src/discovery.rs`'s `HEADER`. */

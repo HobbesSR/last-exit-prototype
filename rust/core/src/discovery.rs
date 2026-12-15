@@ -46,6 +46,10 @@ pub struct Covers {
     buildings: Vec<(u32, [f64; 4])>,
     roof_buckets: BTreeMap<(i64, i64), Vec<u32>>,
     building_buckets: BTreeMap<(i64, i64), Vec<u32>>,
+    /// Per tree crown `x, y, radius, reveal`: what lies within `radius` of the centre is concealed
+    /// from an eye farther than `reveal` from it, the reach at which the crown is drawn thinned.
+    crowns: Vec<[f64; 4]>,
+    crown_buckets: BTreeMap<(i64, i64), Vec<u32>>,
 }
 
 fn bucket(v: f64) -> i64 {
@@ -63,20 +67,41 @@ fn bucket_over(buckets: &mut BTreeMap<(i64, i64), Vec<u32>>, b: [f64; 4], item: 
 
 impl Covers {
     /// Whether a cover hides `target` from an eye at `eye`: a roof or fallback building conceals its
-    /// contents from eyes outside the same roof.
+    /// contents from eyes outside the same roof, and a tree crown from eyes not under or near it.
     pub fn conceals(&self, eye: [f64; 2], target: [f64; 2]) -> bool {
-        self.conceals_from(self.roof_at(eye[0], eye[1]), target)
+        self.conceals_from(eye, self.roof_at(eye[0], eye[1]), target)
     }
 
     /// `conceals` for an eye whose roof (`roof_at`) the caller already has.
-    pub fn conceals_from(&self, eye_roof: Option<u32>, target: [f64; 2]) -> bool {
+    pub fn conceals_from(&self, eye: [f64; 2], eye_roof: Option<u32>, target: [f64; 2]) -> bool {
         self.roof_at(target[0], target[1])
             .is_some_and(|roof| eye_roof != Some(roof))
+            || self.crown_conceals(eye, target)
+    }
+
+    /// Whether the target is under a tree crown the eye is not under or near. A crown never selects
+    /// the indoor camera case, and each of several overlapping crowns conceals on its own.
+    fn crown_conceals(&self, eye: [f64; 2], target: [f64; 2]) -> bool {
+        if !target[0].is_finite() || !target[1].is_finite() {
+            return false;
+        }
+        let Some(list) = self
+            .crown_buckets
+            .get(&(bucket(target[0]), bucket(target[1])))
+        else {
+            return false;
+        };
+        list.iter().any(|&i| {
+            let [x, y, radius, reveal] = self.crowns[i as usize];
+            let (tx, ty, ex, ey) = (target[0] - x, target[1] - y, eye[0] - x, eye[1] - y);
+            tx * tx + ty * ty < radius * radius && ex * ex + ey * ey > reveal * reveal
+        })
     }
 
     /// `roofs`: per roof `id, x, y, w, h, originX, originY, cellSize, cellCount`, then the cells'
-    /// `x, y`. `buildings`: `id, x, y, w, h` per building no roof declares.
-    pub fn new(roof_words: &[f64], building_words: &[f64]) -> Covers {
+    /// `x, y`. `buildings`: `id, x, y, w, h` per building no roof declares. `crowns`: `x, y, radius,
+    /// reveal` per tree crown.
+    pub fn new(roof_words: &[f64], building_words: &[f64], crown_words: &[f64]) -> Covers {
         let mut roofs = Vec::new();
         let mut roof_buckets = BTreeMap::new();
         let mut at = 0;
@@ -117,11 +142,23 @@ impl Covers {
             );
             buildings.push((w[0] as u32, b));
         }
+        let mut crowns = Vec::new();
+        let mut crown_buckets = BTreeMap::new();
+        for &[x, y, radius, reveal] in crown_words.as_chunks::<4>().0 {
+            bucket_over(
+                &mut crown_buckets,
+                [x - radius, y - radius, x + radius, y + radius],
+                crowns.len() as u32,
+            );
+            crowns.push([x, y, radius, reveal]);
+        }
         Covers {
             roofs,
             buildings,
             roof_buckets,
             building_buckets,
+            crowns,
+            crown_buckets,
         }
     }
 
@@ -252,6 +289,7 @@ impl DiscoveryMap {
         landmarks: &[f64],
         roofs: &[f64],
         buildings: &[f64],
+        crowns: &[f64],
     ) -> DiscoveryMap {
         DiscoveryMap {
             cols: constants[0],
@@ -262,7 +300,7 @@ impl DiscoveryMap {
             beacon: constants[5],
             inside: inside.to_vec(),
             landmarks: landmarks.as_chunks::<3>().0.to_vec(),
-            covers: Arc::new(Covers::new(roofs, buildings)),
+            covers: Arc::new(Covers::new(roofs, buildings, crowns)),
             input: Vec::new(),
             output: Vec::new(),
         }
@@ -354,7 +392,7 @@ impl DiscoveryMap {
                     return false;
                 }
                 let eye = *eye_roof.get_or_insert_with(|| covers.roof_at(ex, ey));
-                if covers.conceals_from(eye, [x, y]) {
+                if covers.conceals_from([ex, ey], eye, [x, y]) {
                     return false;
                 }
                 if !built {
@@ -435,7 +473,7 @@ mod tests {
 
     fn open_map(cols: usize, rows: usize) -> DiscoveryMap {
         let constants = [cols as f64, rows as f64, 192.0, 1200.0, 800.0, 4000.0];
-        DiscoveryMap::new(&constants, &vec![1; cols * rows], &[], &[], &[])
+        DiscoveryMap::new(&constants, &vec![1; cols * rows], &[], &[], &[], &[])
     }
 
     #[test]
@@ -458,6 +496,7 @@ mod tests {
                 7.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 50.0, 1.0, 0.0, 0.0,
             ],
             &[3.0, 400.0, 400.0, 50.0, 50.0],
+            &[],
         );
         assert_eq!(roofs.roof_at(120.0, 120.0), Some(7));
         assert_eq!(
@@ -468,6 +507,35 @@ mod tests {
         assert_eq!(roofs.roof_at(100.0, 120.0), None, "the bounds are open");
         assert_eq!(roofs.roof_at(420.0, 420.0), Some(3));
         assert_eq!(roofs.roof_at(f64::NAN, 420.0), None);
+    }
+
+    #[test]
+    fn a_crown_conceals_what_is_under_it_from_eyes_not_under_or_near_it() {
+        // Two overlapping crowns, radius 76 at x 0 and x 120, revealed within 92 of their centres.
+        let covers = Covers::new(&[], &[], &[0.0, 0.0, 76.0, 92.0, 120.0, 0.0, 76.0, 92.0]);
+        assert!(covers.conceals([300.0, 0.0], [0.0, 0.0]), "from outside");
+        assert!(!covers.conceals([10.0, 0.0], [0.0, 0.0]), "from under it");
+        assert!(
+            !covers.conceals([-92.0, 0.0], [0.0, 0.0]),
+            "from the edge of its reach"
+        );
+        assert!(
+            covers.conceals([-93.0, 0.0], [0.0, 0.0]),
+            "from just past it"
+        );
+        assert!(
+            covers.conceals([-30.0, 0.0], [60.0, 0.0]),
+            "under both, the crown the eye is not near still conceals"
+        );
+        assert!(
+            !covers.conceals([60.0, 10.0], [60.0, 0.0]),
+            "near both, neither conceals"
+        );
+        assert!(
+            !covers.conceals([300.0, 0.0], [300.0, 10.0]),
+            "outside every crown"
+        );
+        assert_eq!(covers.roof_at(0.0, 0.0), None, "a crown is not a roof");
     }
 
     #[test]

@@ -239,6 +239,7 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
         &[],
         &[],
         buildings,
+        &[],
     );
     let roofs = map.covers();
     let grid = [0; 5];

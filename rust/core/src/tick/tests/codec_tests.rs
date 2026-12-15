@@ -1616,6 +1616,7 @@ fn live_match_retains_roofs_without_discovery() {
             7.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 50.0, 1.0, 0.0, 0.0,
         ],
         &[3.0, 400.0, 400.0, 100.0, 100.0],
+        &[],
     );
     let live = LiveMatch::new(
         &sample_setup().encode(),
