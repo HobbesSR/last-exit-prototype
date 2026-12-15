@@ -1,4 +1,4 @@
-﻿# Actor movement review
+# Actor movement review
 
 Captured from the production Phaser scene in a working tree based on `3d2aa0dc`,
 with `node tools/actor-pose-capture.mjs motion` after `npm ci`. The viewport is
