@@ -46,7 +46,7 @@ export const SHOTS = {
   tracer: [{ shape: 'wake', colour: colour('tracer'), trail: 0.7, pen: true }],
 };
 
-export const ROPE = [line('rope', 3, 0.85)];
+export const ROPE = [{ ...line('rope', 3, 0.85), pen: true }];
 export const HOOK = [...ROPE, disc('tip', 0.95, 4)];
 export const HEARD_RING = [ring('heard', 3, [0.85, 0]), ring('heard', 2, [0.5, 0], [1, 1.6])];
 export const HEARD_ARROW = [{ ...cone('heard', [0.95, 0.35], 0.5), scale: 18 }];

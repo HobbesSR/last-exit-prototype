@@ -10,7 +10,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 const { drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
 const { drawEffect } = await import('../public/effect-drawer.js');
-const { EFFECTS, SHOTS } = await import('../public/effect-recipes.js');
+const { EFFECTS, SHOTS, ROPE, HOOK } = await import('../public/effect-recipes.js');
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
@@ -31,6 +31,33 @@ const asset = name => compileSvg(readFileSync(new URL(`../public/assets/art/${na
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 /** A recorder that keeps its calls as `[method, args]`. */
 const recorder = () => { const calls = []; const g = new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); return g; } }); return { g, calls }; };
+
+test('hook contact keeps the flight pen and loses the tip, release and missing ends leave no geometry', () => {
+  const { g, calls } = recorder();
+  const bodies = new Map([[1, { x: 1, y: 2 }], [2, { x: 20, y: 8 }]]);
+  const flight = { a: 1, x: 18, y: 8 };
+  const tether = { a: 1, b: 2 };
+  for (const [zoom, pixels] of [[1.12, 3], [0.5, 2], [0.2, 1]]) {
+    const view = { zoom, nearView: () => true };
+    drawHookFlights(g, [flight], bodies, view);
+    assert.equal(calls[0][1][0], pixels / zoom);
+    assert.deepEqual(calls.at(-1), ['fillCircle', [18, 8, HOOK[1].scale * (pixels / zoom / ROPE[0].width)]]);
+    calls.length = 0;
+    drawTethers(g, [tether], bodies, view);
+    assert.equal(calls[0][1][0], pixels / zoom);
+    assert.equal(calls.at(-1)[0], 'lineBetween');
+    calls.length = 0;
+    drawTethers(g, [], bodies, view);
+    drawHookFlights(g, [], bodies, view);
+    for (const missing of [1, 2]) {
+      const visible = new Map(bodies);
+      visible.delete(missing);
+      drawTethers(g, [tether], visible, view);
+      if (missing === 1) drawHookFlights(g, [flight], visible, view);
+    }
+    assert.deepEqual(calls, []);
+  }
+});
 
 test('gate pen follows the short side in either orientation, then gives way to the marker', async () => {
   const { drawGates } = await import('../public/frame-drawing.js');

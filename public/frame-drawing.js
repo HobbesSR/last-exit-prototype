@@ -126,28 +126,36 @@ export function pickupHint(items, itemBodies, me, view, manual) {
   return nearest;
 }
 
-export function drawTethers(g, tethers, bodies, { fogged, lit, nearView }) {
+export function drawTethers(g, tethers, bodies, { fogged, lit, nearView, zoom = 1 }) {
+  if (!tethers.length) return;
+  const options = { pen: silhouetteWidth(zoom), source: null };
   for (const tether of tethers) {
     const a = bodies.get(tether.a), b = bodies.get(tether.b);
     if (!a || !b || !nearView((a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(a.x - b.x, a.y - b.y) / 2)) continue;
     // Seeing a prop's edge does not expose its hidden center anchor. Omit that tether rather
     // than drawing a line into shadow; actor anchors retain their cloak/reveal policy above.
     if (fogged && (a.kind === 'prop' && !lit(a.x, a.y) || b.kind === 'prop' && !lit(b.x, b.y))) continue;
-    drawEffect(g, ROPE, b, { source: a });
+    options.source = a;
+    drawEffect(g, ROPE, b, options);
   }
 }
 
-export function drawHookFlight(g, caster, flight) {
-  drawEffect(g, HOOK, flight, { source: caster });
+export function drawHookFlight(g, caster, flight, options = {}) {
+  options.source = caster;
+  drawEffect(g, HOOK, flight, options);
 }
 
-export function drawHookFlights(g, flights, bodies, { fogged, lit, nearView }) {
+export function drawHookFlights(g, flights, bodies, { fogged, lit, nearView, zoom = 1 }) {
+  if (!flights.length) return;
+  const pen = silhouetteWidth(zoom);
+  // Maintain the unit-zoom tip/line ratio, including at the one-pixel floor.
+  const options = { pen, radius: pen / ROPE[0].width, source: null };
   for (const flight of flights) {
     const caster = bodies.get(flight.a);
     if (!caster || fogged && !lit(flight.x, flight.y) ||
       !nearView((caster.x + flight.x) / 2, (caster.y + flight.y) / 2,
         Math.hypot(caster.x - flight.x, caster.y - flight.y) / 2)) continue;
-    drawHookFlight(g, caster, flight);
+    drawHookFlight(g, caster, flight, options);
   }
 }
 
