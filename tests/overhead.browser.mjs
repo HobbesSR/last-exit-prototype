@@ -58,21 +58,15 @@ try {
       return [...rgba];
     };
   });
-  // The contestant stands in two crowns at the x=512 tile seam. Compare the actual
-  // blend against its endpoints, including the pixels where both tile gutters land.
+  // A contestant stands under the first crown at the x=512 tile seam (the second crown starts at 544).
+  // Compare the actual blend against its endpoints, including the pixels where both tile gutters land.
   const sample = () => page.evaluate(() => [-4, -1, 0, 1, 4].map(dx => window.fixture.pixel(512 + dx, 400)));
   const covered = await sample();
-  await page.evaluate(() => {
-    window.fixture.scene.tileCache.setGroup('canopy:tree', true, 0);
-    window.fixture.scene.tileCache.setGroup('canopy:second', true, 0);
-  });
+  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy:tree', true, 0));
   await page.waitForTimeout(60);
   const uncovered = await sample();
   assert.notDeepEqual(covered, uncovered, 'crown extends past trunk and occludes an actor beneath it');
-  await page.evaluate(() => {
-    window.fixture.scene.tileCache.setGroup('canopy:tree', true, 0.4);
-    window.fixture.scene.tileCache.setGroup('canopy:second', true, 0.4);
-  });
+  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy:tree', true, 0.4));
   await page.waitForTimeout(60);
   const faded = await sample();
   assert.notDeepEqual(faded, covered, 'group alpha changes the rendered crown');
