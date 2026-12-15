@@ -10,6 +10,7 @@ import { count } from '/shared/profiler.ts';
 //
 // Schema: `#footprint` (read, never drawn) is the box the art fits. `data-fit` on a part says how:
 // - `stretch` (the default): its points scale with the footprint.
+// - `edges`: anchor each vertex to its nearest pair of edges, scaling uniformly with the shorter fit.
 // - `pin`: it keeps its size, and its centre moves as a stretched point would.
 // - `pin-<n|s|e|w|ne|nw|se|sw>`: it keeps its size and its distance from those footprint edges.
 // `#silhouette`, when present, is the shadow's shape (read, never drawn); otherwise the drawn parts cast.
@@ -52,7 +53,16 @@ export function fitPoint(art, target, { only = null, angle = 0, rimWidth = null 
     const { fit, holder } = rules.get(node);
     let base;
     if (fit === 'stretch') base = stretch;
-    else {
+    else if (fit === 'edges') {
+      // Stretch across the centre seam, keeping corner radii and end fittings in proportion.
+      const scale = Math.min(sx, sy);
+      const dx = (target.w - F.w * scale) / 2, dy = (target.h - F.h * scale) / 2;
+      const mx = F.x + F.w / 2, my = F.y + F.h / 2;
+      base = p => ({
+        x: cx + (p.x - mx) * scale + Math.sign(p.x - mx) * dx,
+        y: cy + (p.y - my) * scale + Math.sign(p.y - my) * dy,
+      });
+    } else {
       if (!fit.startsWith('pin')) throw new Error(`${art.file}#${holder.id ?? holder.tag}: unknown data-fit "${fit}"`);
       const anchor = fit === 'pin' ? '' : fit.slice(4);
       if (!/^(|c|n|s|e|w|ne|nw|se|sw)$/.test(anchor)) throw new Error(`${art.file}#${holder.id ?? holder.tag}: unknown data-fit "${fit}"`);
@@ -197,8 +207,10 @@ export function pointBindingSize(entry, binding) {
 export function pointTexture(entry, w, h, context, lod = 'high', back = null) {
   const k = pointKey(entry, w, h, context, lod, back);
   if (k.lod === 'low') return { ...k, layout: null, backLayout: null };
-  const layout = fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }, { rimWidth: context.rimWidth });
-  const backLayout = back ? fitPoint(back.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }) : null;
+  const target = { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h };
+  const only = lod === 'med' || Math.min(k.w, k.h) < 16 ? entry.lod?.compact : null;
+  const layout = fitPoint(entry.art, target, { only, rimWidth: context.rimWidth });
+  const backLayout = back ? fitPoint(back.art, target, { rimWidth: context.rimWidth }) : null;
   if (!backLayout) return { ...k, layout, backLayout: null };
   const a = backLayout.bounds, b = layout.bounds;
   const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);

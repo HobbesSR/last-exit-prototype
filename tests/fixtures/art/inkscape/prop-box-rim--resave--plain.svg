@@ -19,6 +19,8 @@
      fill="none" />
   <rect
      id="rim"
+     data-fit="edges"
+     rx="1.5"
      data-stroke-role="prop.tint"
      x="-16"
      y="-12"

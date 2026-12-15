@@ -163,6 +163,24 @@ test('point fit: stretch scales, pin keeps size and moves the centre, pin-<edge>
   }
 });
 
+test('fitted prop lids keep equal corner cuts and reduce to the body alone', () => {
+  const box = catalog.get('prop-box-fill');
+  for (const [w, h] of [[105, 16], [24, 80], [32, 24]]) {
+    const { items, bounds } = pointTexture(box, w, h, {}).layout;
+    assert.ok(near(bounds.w, w) && near(bounds.h, h));
+    const lid = items.find(item => item.node.id === 'pressing');
+    const [, a, b] = lid.shape.subpaths[0].points.map(lid.map);
+    assert.ok(near(b.x - a.x, b.y - a.y), 'the clipped corner stays diagonal');
+  }
+  for (const entry of [box, catalog.get('prop-circle-fill')]) {
+    assert.ok(part(entry.art, 'silhouette').shape.fill, 'the hidden caster needs a fill');
+    for (const [size, lod] of [[14, 'high'], [32, 'med']]) {
+      const { items } = pointTexture(entry, size, size, {}, lod).layout;
+      assert.deepEqual(items.map(item => item.node.id), ['body']);
+    }
+  }
+});
+
 test('a fitted prop rim reserves its screen pen without changing the shared SVG or the low marker', () => {
   for (const id of ['prop-circle-rim', 'prop-box-rim']) {
     const entry = catalog.get(id);
