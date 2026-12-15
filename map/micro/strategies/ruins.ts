@@ -1,5 +1,7 @@
 import { compareCells } from '../../kernel/cell.ts';
 import { polygon, rect } from '../../../shared/shape.ts';
+import { OUTSIDE } from '../building/design.ts';
+import { HOUSE, type HouseParams } from '../placeables/house.ts';
 import { FALLEN_SLAB } from '../placeables/fallen-slab.ts';
 import { runStretch } from '../authored-run.ts';
 import { expectPlaced } from '../placeables/placeable.ts';
@@ -12,7 +14,7 @@ import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
-import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
+import type { BuiltRegion, RegionBrief, RegionElement, RegionMask } from '../types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
@@ -113,11 +115,61 @@ const CHANNEL = { slot: 1, width: 2, height: 3, door: 4, doorAt: 5, loot: 6, pha
 const SIDES = ['north', 'east', 'south', 'west'] as const;
 type Side = typeof SIDES[number];
 
+/** Try the small hut plans in both orientations. Reserve the same two-cell alleys even
+ * beside a plot skipped by density, so a change of density never moves another house. */
+function* shellPlots(mask: RegionMask, seed: number) {
+  const occupied = new Set<string>();
+  const order = rng(seed, 'ruins:plots').shuffle([...mask.cells].sort(compareCells));
+  const fits = (x: number, y: number, w: number, h: number) => {
+    for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++)
+      if (!mask.has(i, j) || occupied.has(`${i},${j}`)) return false;
+    return true;
+  };
+  for (const { x, y } of order) {
+    if (!fits(x, y, 3, 3)) continue;
+    const random = rng(seed, `ruins:plot:${x}:${y}`);
+    const boxes = random.shuffle([[6, 4], [4, 6]] as const);
+    for (const [w, h] of [...boxes, [4, 4] as const, [3, 3] as const]) {
+      if (!fits(x, y, w, h)) continue;
+      // A shell spanning a strip between two voids can seal the yard behind it.
+      // Keep a bypass on each axis. The other side may still follow the boundary.
+      if (!fits(x - 1, y, 1, h) && !fits(x + w, y, 1, h)) continue;
+      if (!fits(x, y - 1, w, 1) && !fits(x, y + h, w, 1)) continue;
+      const sides = random.shuffle<HouseParams['door']>(['N', 'E', 'S', 'W']);
+      const door = sides.find(side => {
+        if (side === 'N') return fits(x, y - 2, w, 2);
+        if (side === 'S') return fits(x, y + h, w, 2);
+        if (side === 'W') return fits(x - 2, y, 2, h);
+        return fits(x + w, y, 2, h);
+      });
+      if (!door) continue;
+      for (let i = x - 2; i < x + w + 2; i++) for (let j = y - 2; j < y + h + 2; j++)
+        occupied.add(`${i},${j}`);
+      yield { x, y, w, h, door, spaces: w * h === 24 ? 2 : 1 };
+      break;
+    }
+  }
+}
+
+/** Recheck the two jambs after damage and on each subset the portal cord tries. */
+function supportedPane(pane: Shape, pieces: readonly Shape[]): boolean {
+  if (pane.kind !== 'rect') return false;
+  const horizontal = pane.w > pane.h;
+  const ends = horizontal ? [pane.x, pane.x + pane.w] : [pane.y, pane.y + pane.h];
+  return ends.every((end, index) => pieces.some(piece => {
+    if (piece.kind !== 'rect' || piece === pane) return false;
+    return horizontal
+      ? piece.y === pane.y && piece.h === pane.h && piece.x + (index ? 0 : piece.w) === end
+      : piece.x === pane.x && piece.w === pane.w && piece.y + (index ? 0 : piece.h) === end;
+  }));
+}
+
 /**
  * The `ruins` region type (54): roofless rooms with broken walls, and their fallen spans as
  * rotated debris. It has no decomposer.
  *
- * Room slots lie on a lattice `PERIOD` cells apart, at a seeded phase. A slot is taken with
+ * With ruinShells, use the shared house plans and breach a corner (20.3.3).
+ * By default, room slots lie on a lattice `PERIOD` cells apart, at a seeded phase. A slot is taken with
  * chance `density` by a room of 3 or 4 cells a side, wholly on owned cells. Its walls are
  * laid a cell at a time along the inside of its box. One side, where the cells beyond are
  * owned, has a doorway two cells wide, so nothing inside is sealed off. Every other span
@@ -137,10 +189,11 @@ type Side = typeof SIDES[number];
  * allows. Each needs a fully owned two-cell
  * bypass ring; room interiors and door approaches remain clear.
  *
- * Loot rolls each cell's chance and takes the cell's tier, wherever a loot disc stands clear
- * of every piece. Ruins site no core elements; any the brief lists are left for the report.
+ * Place explicit loot against final geometry. Ruins site no core elements.
  */
 export function buildRuins(brief: RegionBrief): BuiltRegion {
+  const shells = brief.parameters?.ruinShells ?? false;
+  if (typeof shells !== 'boolean') throw new TypeError('ruinShells must be true or false.');
   const density = fraction(brief, 'Ruins', 'density', DEFAULT_DENSITY);
   const decay = fraction(brief, 'Ruins', 'decay', DEFAULT_DECAY);
   const mask = createFillMask(brief), size = brief.cellSize;
@@ -167,7 +220,41 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
     return true;
   };
 
-  for (const slot of [...mask.cells].sort(compareCells)) {
+  if (shells) for (const plot of shellPlots(mask, brief.seed)) {
+    const { x, y, w, h, door, spaces } = plot;
+    reserved.push({ x, y, w, h });
+    if (draw(brief.seed, x, y, CHANNEL.slot) >= density) continue;
+    const house = HOUSE.build({ w, h, door, spaces, seed: brief.seed }, size);
+    if ('refused' in house) continue;
+    rooms += spaces;
+    const elements: RegionElement[] = [], shapes: Shape[] = [];
+    const damage = rng(brief.seed, `ruins:damage:${x}:${y}`);
+    const fromEast = damage.next() < .5, fromSouth = damage.next() < .5;
+    const finish = rng(brief.seed, `ruins:finish:${x}:${y}`);
+    // Advance one breach from a seeded corner. Rank sections by their midpoint
+    // in the normalized footprint so a long facade and a short return age together.
+    const { template } = house.elements[0]!;
+    for (const [index, part] of template.parts.entries()) {
+      if (part.part !== 'obstacle') continue;
+      const { a, b } = house.details.realization.owners![index]!;
+      const interior = a !== OUTSIDE && b !== OUTSIDE;
+      const wall = part.shape;
+      if (wall.kind !== 'rect') throw new Error('Expected a rectangular house run.');
+      const u = (wall.x + wall.w / 2) / template.w, v = (wall.y + wall.h / 2) / template.h;
+      const distance = ((fromEast ? 1 - u : u) + (fromSouth ? 1 - v : v)) / 2;
+      if (distance < (interior ? decay * decay : decay)) continue;
+      const obstacle = part.kind === 'window' ? part : {
+        ...part, kind: 'ruin-wall' as const, appearance: selectRuinWallAppearance(finish.next()),
+      };
+      const element = { label: `ruins-house-${x}-${y}-${index}-wall`, x: x * size, y: y * size,
+        template: { w: template.w, h: template.h, parts: [obstacle] } };
+      const [shape] = elementShapes(element);
+      if (!canvas.fits(shape!)) continue;
+      elements.push(element);
+      shapes.push(shape!);
+    }
+    if (elements.length) sited.push({ elements, shapes });
+  } else for (const slot of [...mask.cells].sort(compareCells)) {
     if (!onLattice(slot.x, phase.x) || !onLattice(slot.y, phase.y)) continue;
     const w = 3 + Math.floor(draw(brief.seed, slot.x, slot.y, CHANNEL.width) * 2);
     const h = 3 + Math.floor(draw(brief.seed, slot.x, slot.y, CHANNEL.height) * 2);
@@ -213,10 +300,18 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
     }
     if (room.length) sited.push({ elements: room, shapes: roomShapes });
   }
-  // These legacy world-absolute records' template boxes are not their intent; their shapes are.
-  // The room's box is not either, as the cord may run through a fallen span.
-  const assembly = (elements: readonly RegionElement[], shapes: readonly Shape[]): CanvasAssembly =>
-    ({ elements, areas: disjoint(shapes), extents: shapes });
+  // Only surviving sections occupy ground. The cord can pass through a breach.
+  const assembly = (elements: readonly RegionElement[], shapes: readonly Shape[]): CanvasAssembly => {
+    if (shells) {
+      const keep = elements.map((element, i) => {
+        const part = element.template.parts[0]!;
+        return part.part !== 'obstacle' || part.kind !== 'window' || supportedPane(shapes[i]!, shapes);
+      });
+      elements = elements.filter((_, i) => keep[i]);
+      shapes = shapes.filter((_, i) => keep[i]);
+    }
+    return { elements, areas: disjoint(shapes), extents: shapes };
+  };
   const all = mergeAssemblies(sited.map(r => assembly(r.elements, r.shapes)));
   if (sited.length && !canvas.commit(all)) for (const r of sited)
     canvas.commitWhile(r.elements.length, kept => kept.some(Boolean)

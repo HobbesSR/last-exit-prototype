@@ -1,10 +1,12 @@
 import { lootShape, lootReachable, lootRoofMap } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { regionExample } from '../map/micro/region-examples.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
-import { createAccessMask, createRegionMask, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
+import { createAccessMask, createRegionMask, elementShapes, findRegionRoutes, shapesOverlap } from '../map/micro/geometry.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
 import { circle } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
 import { briefOf, SIZE, SMALL_MASKS } from './helpers/region-masks.js';
@@ -33,6 +35,30 @@ test('ruins are deterministic and independent of the order of the brief\'s cells
     assert.ok(result.manifest.rooms > 0, `seed ${seed} stood a room`);
     assert.deepEqual(buildRegion(brief('field', seed, [...cells].reverse(), portals)).elements, result.elements);
   }
+});
+
+test('roofless house bays retain supported panes and leave the yard above a cutout reachable', () => {
+  const input = { ...regionExample({ type: 'ruins', shape: 'hole', seed: 4222 }), cellSize: 48,
+    parameters: { ruinShells: true } };
+  const result = buildRegion(input), shapes = blockers(result);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: shapes }, { search: 'thorough' }).errors, []);
+  assert.equal(result.manifest.gates, 0);
+  assert.equal(result.manifest.structures, 0);
+  assert.ok(result.elements.some(e => e.template.w === 288 && e.template.h === 192));
+  const panes = result.elements.filter(e => e.template.parts[0].kind === 'window').flatMap(e => elementShapes(e));
+  assert.ok(panes.length);
+  for (const pane of panes) {
+    assert.deepEqual([pane.w, pane.h].sort((a, b) => a - b), [12, 96]);
+    const horizontal = pane.w > pane.h;
+    const aligned = shapes.filter(s => horizontal ? s.y === pane.y && s.h === pane.h : s.x === pane.x && s.w === pane.w);
+    assert.ok(aligned.some(s => horizontal ? s.x + s.w === pane.x : s.y + s.h === pane.y));
+    assert.ok(aligned.some(s => horizontal ? s.x === pane.x + pane.w : s.y === pane.y + pane.h));
+  }
+  // Two plots once bridged the strip between the north boundary and the hole.
+  const start = portalStands(input)[0].points[0];
+  const target = { x: 12.5 * input.cellSize, y: 1.5 * input.cellSize };
+  const radius = defaultContent().actorPhysics.geometry.gladiator.bodyRadius;
+  assert.ok(findRegionRoutes(createAccessMask(input), shapes, start, [target], radius)[0]);
 });
 
 test('density sets how many rooms stand, and decay turns walls to debris', () => {
