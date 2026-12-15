@@ -144,7 +144,18 @@ export function recordRun(cache, outline, skin, color, thickness = null, params 
   // at a corner stands over both legs' rails and the wire passes over both legs' post bodies.
   const layer = () => legs.map(leg => {
     const x0 = Math.min(leg.a.x, leg.b.x) - pad, y0 = Math.min(leg.a.y, leg.b.y) - pad, x1 = Math.max(leg.a.x, leg.b.x) + pad, y1 = Math.max(leg.a.y, leg.b.y) + pad;
-    return cache.record(x0, y0, x1, y1);
+    if (!cache.wallCache) return cache.record(x0, y0, x1, y1);
+    // Keep the authored roles until the tile knows its screen pen. Decorative
+    // strokes and fills on alternate skins retain their original paint.
+    const items = [];
+    cache.wallCache.recordWall({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, thickness, (g, pen, thinFace) => {
+      drawShapes(g, items, {
+        color,
+        fillColor: role => color(thinFace && role === 'surface' ? 'surface.accent' : role),
+        strokeWidth: stroke => stroke.role === 'surface.accent' ? pen : stroke.width,
+      });
+    });
+    return items;
   });
   const tops = [skin.postTop, skin.jointTop, skin.capTop].some(list => list.length);
   const rails = layer();
@@ -152,7 +163,11 @@ export function recordRun(cache, outline, skin, color, thickness = null, params 
   const postLayer = skin.post || skin.cap || skin.joint ? layer() : null;
   const wireLayer = skin.patternOver ? layer() : null, topLayer = tops ? layer() : null;
   const legAt = d => legs.findIndex(l => d >= l.from - 1e-6 && d <= l.from + l.length + 1e-6);
-  const draw = (recorders, index, items, map) => drawShapes(recorders[index], items.map(i => ({ ...i, map })), { color });
+  const draw = (recorders, index, items, map) => {
+    const mapped = items.map(item => ({ ...item, map }));
+    if (cache.wallCache) recorders[index].push(...mapped);
+    else drawShapes(recorders[index], mapped, { color });
+  };
   // Shapes clipped to x in [lo, hi]; a filled shape stays closed, a line becomes its pieces.
   const clipped = (items, lo, hi) => items.flatMap(({ shape }) => {
     const closed = !!shape.fill;

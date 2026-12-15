@@ -401,11 +401,12 @@ export function shapesOf(node, skip = new Set(), path = []) {
 
 /**
  * Draw shapes into a recorder or Graphics. `color(role)` resolves each role, `map(p)` places each point (an item's
- * own `map` wins), and
+ * own `map` wins). For visible paint, `fillColor(role)` can override the fill resolver and
+ * `strokeWidth(stroke)` can replace the scaled width for role-sensitive runs.
  * `strokeScale` scales stroke widths (1 keeps the authored width in world units). `alpha` multiplies every
  * shape's own alpha. `silhouette` fills every shape, filled or stroked, in one colour, for a shadow.
  */
-export function drawShapes(g, items, { color, map = p => p, alpha = 1, strokeScale: widthScale = 1, silhouette = null }) {
+export function drawShapes(g, items, { color, fillColor = color, strokeWidth, map = p => p, alpha = 1, strokeScale: widthScale = 1, silhouette = null }) {
   for (const { shape, map: own } of items) {
     const place = own ?? map;
     if (silhouette !== null) {
@@ -414,11 +415,12 @@ export function drawShapes(g, items, { color, map = p => p, alpha = 1, strokeSca
       continue;
     }
     if (shape.fill) {
-      g.fillStyle(color(shape.fill.role), shape.fill.alpha * alpha);
+      g.fillStyle(fillColor(shape.fill.role), shape.fill.alpha * alpha);
       for (const s of shape.subpaths) if (s.points.length > 2) g.fillPoints(s.points.map(place), true);
     }
     if (shape.stroke) {
-      g.lineStyle(shape.stroke.width * widthScale, color(shape.stroke.role), shape.stroke.alpha * alpha);
+      const width = strokeWidth ? strokeWidth(shape.stroke) : shape.stroke.width * widthScale;
+      g.lineStyle(width, color(shape.stroke.role), shape.stroke.alpha * alpha);
       for (const s of shape.subpaths) g.strokePoints(s.points.map(place), s.closed);
     }
   }

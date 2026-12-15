@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
+const zoomArg = process.argv.indexOf('--zoom');
+const zoom = zoomArg < 0 ? 1.12 : Number(process.argv[zoomArg + 1]);
+if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('--zoom must be a positive number');
 const folder = 'test-results/integrated-geometry';
 const viewport = { width: 1920, height: 1080 };
 const clip = { x: 320, y: 144, width: 1280, height: 792 };
@@ -28,11 +31,11 @@ try {
   for (const [name, cameras] of Object.entries(views)) {
     const map = JSON.parse(await readFile(`${folder}/${name}.json`, 'utf8'));
     await page.goto(`${base}/geometry-fixture`);
-    await page.evaluate(async ({ map, viewport }) => {
+    await page.evaluate(async ({ map, viewport, zoom }) => {
       const { makeArenaScene } = await import('/arena-scene.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
       const state = { tick: 1, players: [], gates: map.gates, items: [], traps: [], projectiles: [], effects: [] };
-      const fixture = window.fixture = { camera: { x: 0, y: 0, zoom: 1.12 } };
+      const fixture = window.fixture = { camera: { x: 0, y: 0, zoom } };
       const scene = makeArenaScene({
         sight: await initCoreSight(), map: () => map, state: () => state, self: () => null, playerId: () => 'self',
         palette: () => 'signature', directed: () => true, follow: () => null, replay: () => false,
@@ -41,7 +44,7 @@ try {
       });
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, ...viewport, audio: { noAudio: true },
         render: { preserveDrawingBuffer: true }, scene });
-    }, { map, viewport });
+    }, { map, viewport, zoom });
     await page.waitForFunction(() => window.fixture.scene?.ready);
     console.log(name, await page.evaluate(() => {
       const { drawings, shadows } = window.fixture.scene.tileCache;
