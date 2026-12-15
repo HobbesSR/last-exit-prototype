@@ -144,7 +144,7 @@ about 2 s.
 
 It also keeps report bytes out of git ([33](33-maintenance.md#figures-and-reports)). Under `docs/reports/` it fails any
 file that isn't text (Markdown, plain text, JSON, CSV, patches, scripts), and any text file over 100 KB. The files committed
-before the rule are listed in `docs/reports/retained-before-attachments.txt` and pass. Captures, traces and dumps are
+or pushed before the rule are listed in `docs/reports/retained-before-attachments.txt` and pass. Captures, traces and dumps are
 attached on Forgejo with `attach_files` instead.
 
 Line endings are LF in every working copy: the root `.gitattributes` sets `* text=auto eol=lf`, whatever a host's

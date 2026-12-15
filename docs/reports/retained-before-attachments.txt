@@ -1,5 +1,6 @@
-# Report files committed before captures became Forgejo attachments (33, Figures and reports).
-# tests/check.mjs lets these stay; remove a line if its file goes, never add one.
+# Report files committed before captures became Forgejo attachments (33, Figures and reports),
+# including those already pushed in PRs #1949, #1950 and #1951 when the rule landed (2026-12-15).
+# tests/check.mjs lets these stay; remove a line if its file goes, never add a new capture.
 docs/reports/issue-1086/cold-tick-profile.json.gz
 docs/reports/issue-1086/summary.json.gz
 docs/reports/issue-1087/summary.json.gz
@@ -199,6 +200,59 @@ docs/reports/issue-1881/hedge-after-pan.png
 docs/reports/issue-1881/hedge-after-play.png
 docs/reports/issue-1881/hedge-before-half.png
 docs/reports/issue-1881/hedge-before-play.png
+docs/reports/issue-1881/pipe-after-half.png
+docs/reports/issue-1881/pipe-after-pan.png
+docs/reports/issue-1881/pipe-after-play.png
+docs/reports/issue-1881/pipe-before-half.png
+docs/reports/issue-1881/pipe-before-play.png
+docs/reports/issue-1882/broadcastLockdown-bright-0.2.png
+docs/reports/issue-1882/broadcastLockdown-bright-0.5.png
+docs/reports/issue-1882/broadcastLockdown-bright-1.12.png
+docs/reports/issue-1882/broadcastLockdown-quiet-0.2.png
+docs/reports/issue-1882/broadcastLockdown-quiet-0.5.png
+docs/reports/issue-1882/broadcastLockdown-quiet-1.12.png
+docs/reports/issue-1882/charger-comparison-0.2.png
+docs/reports/issue-1882/charger-comparison-0.5.png
+docs/reports/issue-1882/charger-comparison-1.12.png
+docs/reports/issue-1882/deadMall-bright-0.2.png
+docs/reports/issue-1882/deadMall-bright-0.5.png
+docs/reports/issue-1882/deadMall-bright-1.12.png
+docs/reports/issue-1882/deadMall-quiet-0.2.png
+docs/reports/issue-1882/deadMall-quiet-0.5.png
+docs/reports/issue-1882/deadMall-quiet-1.12.png
+docs/reports/issue-1882/neonAftermath-bright-0.2.png
+docs/reports/issue-1882/neonAftermath-bright-0.5.png
+docs/reports/issue-1882/neonAftermath-bright-1.12.png
+docs/reports/issue-1882/neonAftermath-quiet-0.2.png
+docs/reports/issue-1882/neonAftermath-quiet-0.5.png
+docs/reports/issue-1882/neonAftermath-quiet-1.12.png
+docs/reports/issue-1882/pan-0.2--400.png
+docs/reports/issue-1882/pan-0.2-400.png
+docs/reports/issue-1882/pan-0.5--400.png
+docs/reports/issue-1882/pan-0.5-400.png
+docs/reports/issue-1882/sheet-bright-0.2.png
+docs/reports/issue-1882/sheet-bright-0.5.png
+docs/reports/issue-1882/sheet-bright-1.12.png
+docs/reports/issue-1882/sheet-quiet-0.2.png
+docs/reports/issue-1882/sheet-quiet-0.5.png
+docs/reports/issue-1882/sheet-quiet-1.12.png
+docs/reports/issue-1882/signature-bright-0.2.png
+docs/reports/issue-1882/signature-bright-0.5.png
+docs/reports/issue-1882/signature-bright-1.12.png
+docs/reports/issue-1882/signature-control-bright-0.2.png
+docs/reports/issue-1882/signature-control-bright-0.5.png
+docs/reports/issue-1882/signature-control-bright-1.12.png
+docs/reports/issue-1882/signature-pavement-bright-1.12.png
+docs/reports/issue-1882/signature-quiet-0.2.png
+docs/reports/issue-1882/signature-quiet-0.5.png
+docs/reports/issue-1882/signature-quiet-1.12.png
+docs/reports/issue-1882/signature-wash-bright-1.12.png
+docs/reports/issue-1882/sodiumGraveyard-bright-0.2.png
+docs/reports/issue-1882/sodiumGraveyard-bright-0.5.png
+docs/reports/issue-1882/sodiumGraveyard-bright-1.12.png
+docs/reports/issue-1882/sodiumGraveyard-quiet-0.2.png
+docs/reports/issue-1882/sodiumGraveyard-quiet-0.5.png
+docs/reports/issue-1882/sodiumGraveyard-quiet-1.12.png
 docs/reports/issue-1883/depot-after.png
 docs/reports/issue-1883/depot-before.png
 docs/reports/issue-1883/depot-midfade.png
@@ -211,6 +265,17 @@ docs/reports/issue-1884/depot-east-revealed.png
 docs/reports/issue-1884/depot-open-reduced.png
 docs/reports/issue-1884/depot-reduced.png
 docs/reports/issue-1884/depot-west-covered.png
+docs/reports/issue-1884/frontage-reduced-signature-after.png
+docs/reports/issue-1884/frontage-reduced-signature-before.png
+docs/reports/issue-1884/frontage-reveal-signature-after.png
+docs/reports/issue-1884/frontage-reveal-signature-before.png
+docs/reports/issue-1884/frontage-signature-after.png
+docs/reports/issue-1884/frontage-signature-before.png
+docs/reports/issue-1884/generated-covered-signature-after.png
+docs/reports/issue-1884/generated-covered-signature-before.png
+docs/reports/issue-1884/generated-distant-signature-after.png
+docs/reports/issue-1884/generated-window-midfade-signature-after.png
+docs/reports/issue-1884/generated-window-revealed-signature-after.png
 docs/reports/issue-1884/hut-east-covered.png
 docs/reports/issue-1884/hut-east-revealed.png
 docs/reports/issue-1884/hut-reduced.png

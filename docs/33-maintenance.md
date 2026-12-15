@@ -103,8 +103,11 @@ deleted. On 2026-12-15, `docs/reports/` held 131 MiB of a 172 MiB pack:
 
 `npm run check` enforces this ([31](31-verification.md)): under `docs/reports/`, it
 fails any file that isn't text, and any text file over 100 KB. The exception is a
-file listed in `docs/reports/retained-before-attachments.txt`, the files committed
-before the rule. That list only shrinks.
+file listed in `docs/reports/retained-before-attachments.txt`: the files committed
+before the rule, and those already pushed in pull requests open when it landed.
+Once a file is pushed, its bytes enter history at merge whatever a later commit
+does, so such a file is listed rather than removed (Corey, 2026-12-15). No new
+capture joins the list.
 
 <a id="ownership-and-retained-evidence"></a>
 Moved to [Ownership and retained evidence](42-performance-history.md#ownership-and-retained-evidence).
