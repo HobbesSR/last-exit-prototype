@@ -468,6 +468,7 @@ test('rotatePlaceableParams rotates built obstacle geometry 90 degrees clockwise
   assert.ok(Math.abs((4 * 40 - gateBefore.y) - gateAfter.x) < 1e-6 && Math.abs(gateBefore.x - gateAfter.y) < 1e-6, 'house gate rotates 90 deg CW');
 
   expectRotatedGeometry(PLACEABLES['container-row'], { length: 4, alongX: true });
+  expectRotatedGeometry(PLACEABLES['shipping-container'], { length: '10', alongX: true });
   expectRotatedGeometry(PLACEABLES['wall-run'], { length: 4, turned: false, side: 'start', thickness: 0.25, inset: 0.1, kind: 'building' });
   expectRotatedGeometry(PLACEABLES['market-stall'], { length: 4, alongX: true, flipped: false, roofed: true });
   expectRotatedGeometry(PLACEABLES['checkpoint-barrier'], { w: 0.5, h: 3 });

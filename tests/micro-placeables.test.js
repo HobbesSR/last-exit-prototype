@@ -147,6 +147,8 @@ test('parameters are checked against their specs, then the placeable\'s own rule
     ['house w must be a whole number from 3 to 12.', 'house door must be one of N, E, S, W.']);
   assert.deepEqual(placeableErrors(house, { w: 3, h: 4, door: 'S', spaces: 2, seed: 0 }), ['A house of 2 spaces needs at least 18 cells.']);
   assert.deepEqual(placeableErrors(PLACEABLES['container-row'], { length: 5, alongX: true }), ['container-row length must be a multiple of 2.']);
+  assert.deepEqual(placeableErrors(PLACEABLES['shipping-container'], { length: '15', alongX: true }),
+    ['shipping-container length must be one of 10, 20.']);
   assert.deepEqual(placeableErrors(PLACEABLES['cover-piece'], { piece: 'crate', turned: 'no', length: 2, offset: 0 }),
     ['cover-piece turned must be true or false.', 'cover-piece length must be a number from 0 to 1.']);
 });

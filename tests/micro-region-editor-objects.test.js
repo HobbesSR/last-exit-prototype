@@ -100,6 +100,7 @@ test('placeable catalog assigns family, tags, and size tier for every pickable p
   const hidden = ['checkpoint-barrier', 'park-hedge-block', 'park-hedge-pocket', 'plant-pipe-run', 'wall-run'];
   assert.deepEqual(Object.keys(PLACEABLES).filter(id => PLACEABLES[id].picker === false).sort(), hidden);
   assert.deepEqual(catalog.map(entry => entry.id), pickableIds(PLACEABLES));
+  assert.equal(catalog.find(entry => entry.id === 'container-row').label, 'industrial crate row');
   assert.deepEqual(pickableIds(PLACEABLES), Object.keys(PLACEABLES).filter(id => !hidden.includes(id)).sort());
   for (const entry of catalog) {
     assert.ok(entry.family.length > 0, `${entry.id} has a family`);

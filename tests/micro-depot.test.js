@@ -52,9 +52,11 @@ test('a sealed load can replace a crate row without resiting warehouses or cutti
   const input = brief('freight', 4217, cells, portals, { freightScale: true });
   const result = buildRegion(input);
   const original = buildRegion({ ...input, parameters: {} });
+  const explicitlyDisabled = buildRegion({ ...input, parameters: { freightScale: false } });
   const warehouses = region => region.elements.filter(e => e.label.startsWith('depot-warehouse-'));
   assert.ok(warehouses(result).length && result.manifest.rows);
   assert.deepEqual(warehouses(result), warehouses(original));
+  assert.deepEqual({ ...explicitlyDisabled, brief: original.brief }, original);
   const loads = result.elements.filter(e => e.label === 'depot-shipping-container');
   assert.equal(loads.length, 1);
   assert.equal(result.manifest.shippingContainers, 1);

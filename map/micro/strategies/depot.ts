@@ -9,7 +9,7 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { SitingCanvas } from '../canvas.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
-import { SHIPPING_CONTAINER, SHIPPING_CONTAINER_SHORT, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
+import { SHIPPING_CONTAINER, SHIPPING_LENGTHS, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
 import { CONTAINER_ROW } from '../placeables/container-row.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
@@ -62,6 +62,7 @@ const DEFAULT_DENSITY = 0.55;
 const MIN_ROOM = 6, MAX_ROOM = 16, DEFAULT_ROOM = 8;
 /** An industrial crate in a row is 2 cells long, and a row holds two or three. */
 const INDUSTRIAL_CRATE = 2, ROW_MIN = 2, ROW_MAX = 3;
+const SHORT_LOAD = Number(SHIPPING_LENGTHS[0]);
 /** Cells from one lane to the next: a row a cell across, and an aisle. */
 const LANE = 1 + AISLE;
 
@@ -184,7 +185,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
 
   // Trial: one short sealed load in a warehouse yard, at most 5% of the fill.
   // Only upgrade an accepted row roll. Keep the lane pitch and every warehouse site.
-  const allowFreight = freightScale && warehouses > 0 && cells.length * 0.05 >= SHIPPING_CONTAINER_SHORT * SHIPPING_CONTAINER_WIDTH;
+  const allowFreight = freightScale && warehouses > 0 && cells.length >= 20 * SHORT_LOAD * SHIPPING_CONTAINER_WIDTH;
   let freightIndex = -1;
   // Industrial crate rows packed along each lane, from its near end, around the warehouses. Each place
   // that fits a row is taken with chance `density`, and either way the next starts an aisle on.
@@ -198,10 +199,10 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
       let length = INDUSTRIAL_CRATE * (ROW_MIN + Math.floor(draw(brief.seed, u, v, CHANNEL.length) * (ROW_MAX - ROW_MIN + 1)));
       if (!clear(rowStage.canvas, u, v, length, 1)) { u++; continue; }
       if (draw(brief.seed, u, v, CHANNEL.row) < density) {
-        if (allowFreight && freightIndex < 0 && clear(rowStage.canvas, u, v, SHIPPING_CONTAINER_SHORT, SHIPPING_CONTAINER_WIDTH)) {
+        if (allowFreight && freightIndex < 0 && clear(rowStage.canvas, u, v, SHORT_LOAD, SHIPPING_CONTAINER_WIDTH)) {
           freightIndex = rows;
-          length = SHIPPING_CONTAINER_SHORT;
-          place(rowStage.canvas, 'depot-shipping-container', u, v, expectPlaced(SHIPPING_CONTAINER.build({ length, alongX }, size)));
+          length = SHORT_LOAD;
+          place(rowStage.canvas, 'depot-shipping-container', u, v, expectPlaced(SHIPPING_CONTAINER.build({ length: SHIPPING_LENGTHS[0], alongX }, size)));
         } else {
           place(rowStage.canvas, `depot-row-${rows + 1}`, u, v, expectPlaced(CONTAINER_ROW.build({ length, alongX }, size)));
           rows++;
@@ -213,7 +214,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     }
   }
   const kept = rowStage.flush();
-  const shippingContainers = kept[freightIndex] ? 1 : 0;
+  const shippingContainers = freightIndex >= 0 && kept[freightIndex] ? 1 : 0;
   rows = kept.filter(Boolean).length - shippingContainers;
 
   // Fill only untouched lane cells. Row sites that lost their density roll are deliberate
