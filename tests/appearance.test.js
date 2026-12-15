@@ -582,7 +582,7 @@ test('hedge and ruin-wall obstacles satisfy Tier 2 contrast separation across al
       const res = resolveObstacleAppearance(hedgeObs, null, { palette: themeId, lighting: false, wear: true });
       for (const sub of substrates) {
         const fillRatio = Number(contrast(res.fill, sub.hex).toFixed(2));
-        const edgeRatio = Number(contrast(res.hedgeEdge, sub.hex).toFixed(2));
+        const edgeRatio = Number(contrast(res.outline, sub.hex).toFixed(2));
         const bestRatio = Math.max(fillRatio, edgeRatio);
         // Prototype theme defines its own historical baseline (~1.08 on floor); all 5 night palettes satisfy Tier 2 (>= 1.50 fill or composite).
         if (themeId !== 'prototype') {
@@ -602,7 +602,7 @@ test('hedge and ruin-wall obstacles satisfy Tier 2 contrast separation across al
       const res = resolveObstacleAppearance(ruinObs, null, { palette: themeId, lighting: false, wear: true });
       for (const sub of substrates) {
         const fillRatio = Number(contrast(res.fill, sub.hex).toFixed(2));
-        const edgeRatio = Number(contrast(res.ruinEdge, sub.hex).toFixed(2));
+        const edgeRatio = Number(contrast(res.outline, sub.hex).toFixed(2));
         if (themeId !== 'prototype') {
           assert.ok(
             fillRatio >= 1.50 || (fillRatio >= 1.35 && edgeRatio >= 2.00),

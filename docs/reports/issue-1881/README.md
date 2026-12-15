@@ -13,7 +13,8 @@ its remaining face is 3 px. No gameplay geometry changed.
 
 In this scene, base drawings stayed at 518 and zoom-sensitive drawings rose
 from 5 to 11, with nine shadow records in both. The 4,000-unit hedge crosses
-one tile boundary in the [pan crop](hedge-after-pan.png). At four positions\n512 units apart, production cache instrumentation recorded 0, 4, 4, 4
+one tile boundary in the [pan crop](hedge-after-pan.png). At four positions
+512 units apart, production cache instrumentation recorded 0, 4, 4, 4
 rasterisations including prefetch in both revisions and zero during each subsequent settled
 800 ms interval. The [tile counts](hedge-pan.json) are cache work, not a
 continuous frame-time benchmark.

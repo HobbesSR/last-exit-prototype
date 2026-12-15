@@ -572,8 +572,6 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
   const fill = applyLightSample(baseFill, light, 0.32);
   const outline = ink.outline;
   const wallLine = mix(fill, outline, 0.55);
-  const hedgeEdge = mix(fill, 0xffffff, 0.4);
-  const ruinEdge = mix(fill, 0xffffff, 0.35);
   const trunkTop = mix(fill, 0xffffff, 0.25);
 
   // Directional focal rim:
@@ -590,8 +588,6 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
     fill,
     outline,
     wallLine,
-    hedgeEdge,
-    ruinEdge,
     pipeEdge: ink.pipeEdge,
     trunkTop,
     focalRim,
