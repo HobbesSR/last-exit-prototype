@@ -73,8 +73,8 @@ The two folders split by how a file is made (Corey, 2026-12-15):
 
 If a file came from a capture tool, it is a report. A capture becomes a figure
 only when a rule cites it as its standing example. Pull requests link their
-evidence at the commit (`/src/commit/<sha>/…`) so later moves don't break the
-links. #1940 moves the older captures still in `docs/figures/`.
+evidence at the commit (`/corey/astra_test/src/commit/<sha>/…`) so later moves
+don't break the links.
 
 <a id="ownership-and-retained-evidence"></a>
 Moved to [Ownership and retained evidence](42-performance-history.md#ownership-and-retained-evidence).

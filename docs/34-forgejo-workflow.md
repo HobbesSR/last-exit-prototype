@@ -87,8 +87,9 @@ from fresh `forgejo/main`.
    turns on a test, or makes existing tests slower, also states the cost to the
    test workflow (31, [A test's cost is part of the change](31-verification.md#test-cost)).
    A change to how something looks lists its open visual calls, with evidence
-   in `docs/reports/`, and adds them to the aggregate queue on merge
-   ([34.2](34.2-reviewing.md#visual-calls)).
+   in `docs/reports/`, and adds them to the aggregate queue when the PR opens
+   ([34.2](34.2-reviewing.md#visual-calls)). Keep its appearance in data
+   ([29.4](29.4-drawing.md#direction-for-the-art-passes)).
 6. Review others' pull requests under [34.2](34.2-reviewing.md): read widely
    around the diff, run only its two exceptions, and add design notes. Answer
    reviewers' design notes on your own PRs as 34.2 says.
