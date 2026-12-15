@@ -20,8 +20,8 @@ it restates something in another numbered file; if it does, link the number inst
 | A map generation decision: the chain, the library model, artifacts or tools | The relevant 5x file. The micro half stays in 19 and 20 |
 | An answer about map generation | The relevant record under [17.2](17.2-map-questions.md), verbatim; retain its M-number where one exists |
 | A measurement | [42](42-performance-history.md), with its workload and limits |
-| Authored illustrations and diagrams for a numbered document | Store in `docs/figures/` as `<document-number>-<subject>.<extension>` and link from the owning document. Keep editable sources beside any exports and revise the figure with the rule it illustrates. |
-| Raw measurement data supporting a durable finding in 42 or a child | `docs/reports/`, linked from the owning numbered document; retain source/configuration provenance and distinguish historical results from new runs. Transient outputs stay in `test-results/` |
+| An authored reference for a numbered document: an illustration, diagram, art bible sheet or worked example that a rule points to | Store in `docs/figures/` as `<document-number>-<subject>.<extension>` and link from the owning document. Keep editable sources beside any exports and revise the figure with the rule it illustrates. A tool's capture belongs here only when a rule cites it as its standing example; say so where it is cited. See [Figures and reports](#figures-and-reports) |
+| Generated output kept as evidence: tool captures (before and after, zoom sweeps, comparison sheets) and measurement data | `docs/reports/issue-<N>/`, with a README giving the command, revision and conditions that regenerate it. Link it from the owning numbered document or the pull request, and distinguish historical results from new runs. The capture tool lives in `tools/`. Transient outputs stay in `test-results/` |
 | What to build next: the order *between* efforts and the reason for each, one line per effort with its tracker issue | [41](41-roadmap.md). Sequencing inside an effort lives on its tracker |
 | The state of an issue or effort: open, assigned, blocked, awaiting an answer, swept so far | Its Forgejo issue or tracker, not a numbered document |
 | Work in progress or a session handoff | A comment on its Forgejo issue or pull request ([32](32-delegation.md)) |
@@ -58,6 +58,24 @@ The rules for keeping historical evidence with its provenance, and the retained
 witness-script table, are in [42](42-performance-history.md#ownership-and-retained-evidence). A measurement's
 home is [42](42-performance-history.md), as the placement table above says.
 
+### Figures and reports
+
+The two folders split by how a file is made (Corey, 2026-12-15):
+
+- **`docs/figures/` holds authored references.** Someone made or chose each one to
+  teach a rule, for example an art bible sheet, a diagram or a worked example. It
+  changes only when the rule changes.
+- **`docs/reports/` holds generated output.** A tool produced it, for example a
+  before-and-after capture, a zoom sweep, a crowd frame or a timing table. A
+  later run can replace it. Each `issue-<N>/` folder has a README naming the
+  tool, revision and conditions, so a reader can regenerate the files rather
+  than trust them.
+
+If a file came from a capture tool, it is a report. A capture becomes a figure
+only when a rule cites it as its standing example. Pull requests link their
+evidence at the commit (`/corey/astra_test/src/commit/<sha>/…`) so later moves
+don't break the links.
+
 <a id="ownership-and-retained-evidence"></a>
 Moved to [Ownership and retained evidence](42-performance-history.md#ownership-and-retained-evidence).
 
@@ -78,7 +96,7 @@ Moved to [Runnable tools and historical witnesses](42-performance-history.md#run
 - Do not record a measurement without its workload, machine and limitations.
 - Point-in-time reports do not belong here. A finished verification pass leaves its
   durable findings in [42](42-performance-history.md); its narrative stays in the
-  commit and the handoff. Raw evidence for those findings may be committed under
+  commit and the handoff. Generated evidence for those findings may be committed under
   `docs/reports/` as specified in the placement table; that directory is not a
   home for session narratives or transient test outputs.
 
