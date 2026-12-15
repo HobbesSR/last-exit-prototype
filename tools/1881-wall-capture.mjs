@@ -1,8 +1,8 @@
-﻿// Controlled wall, run and doorway captures through the production Phaser scene.
+// Controlled wall, run and doorway captures through the production Phaser scene.
 // Pass a label and optionally a base revision whose wall files should be served.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
 const [label = 'current', revision] = process.argv.slice(2);
@@ -35,9 +35,13 @@ try {
         { kind: 'building', x: 2240, w: 108 }, { kind: 'window', x: 2348, w: 64 },
         { kind: 'building', x: 2412, w: 45 }, { kind: 'building', x: 2521, w: 104 },
         { kind: 'ruin-wall', x: 2689, w: 71 },
-      ].map((o, i) => ({ ...o, id: `w${i}`, h: 12, y: 1544 })),
+      ].map((o, i) => ({ ...o, id: `w${i}`, h: 12, y: 1544 })).concat([
+        { id: 'long-run-collider', kind: 'ruin-wall', x: 500, y: 992, w: 4000, h: 16 },
+        { id: 'long-polygon', kind: 'building', x: 500, y: 1060, w: 4000, h: 16 },
+      ]),
       appearance: {
-        outlines: [{ id: 'run', runKind: 'ruin', points: [{ x: 2250, y: 1450 }, { x: 2350, y: 1450 }, { x: 2400, y: 1400 }], gaps: [{ at: 55, span: 30 }] }],
+        outlines: [{ id: 'run', runKind: 'ruin', points: [{ x: 2250, y: 1450 }, { x: 2350, y: 1450 }, { x: 2400, y: 1400 }], gaps: [{ at: 55, span: 30 }] },
+          { id: 'long-run', runKind: 'ruin', points: [{ x: 500, y: 1000 }, { x: 4500, y: 1000 }], gaps: [] }],
         lighting: { fields: [{ id: 'cool', bounds: { x: 2600, y: 1200, w: 400, h: 520 }, tint: 'cobaltBlue', intensity: .42, falloff: 50 }] },
         marks: [{ id: 'patch', kind: 'patch-repair', bounds: { x: 2260, y: 1489, w: 85, h: 30 } }],
       },
@@ -61,6 +65,8 @@ try {
       render: { preserveDrawingBuffer: true }, scene });
   });
   await page.waitForFunction(() => window.fixture.scene?.propImages?.used > 0);
+  assert.ok(await page.evaluate(() => window.fixture.scene.tileCache.drawings.filter(d => d.wall?.thickness === 16).length >= 2),
+    'the ruin run and polygon must both record a 16-unit face');
   console.log('drawings', await page.evaluate(() => {
     const { drawings, shadows } = window.fixture.scene.tileCache;
     return { base: drawings.length, zoomSensitive: drawings.filter(drawing => drawing.wall).length, shadows: shadows.length };
@@ -72,6 +78,54 @@ try {
       await page.screenshot({ path: `test-results/1881-${label}-${zoom}-${y}.png`, clip: { x: 568, y: 320, width: 752, height: 440 } });
     }
   }
+  // Both 16-unit faces reach four screen pixels after the pen at zoom 1/3.
+  // These views remain within one cache resolution and level.
+  for (const [name, zoom] of [['below', 1 / 3 - .001], ['at', 1 / 3], ['above', 1 / 3 + .001]]) {
+    await page.evaluate(({ zoom }) => { const f = window.fixture; f.zoom = zoom; f.player.x = 2500; f.player.y = 1030; f.state.tick++; }, { zoom });
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `test-results/1881-${label}-face-${name}.png`, clip: { x: 568, y: 450, width: 752, height: 180 } });
+  }
+  // Count actual tile rasterisations, including prefetch, rather than inferring them from tile positions.
+  await page.evaluate(() => {
+    const f = window.fixture, cache = f.scene.tileCache;
+    f.zoom = 1.12; f.player.x = 1024; f.player.y = 1030; f.state.tick++;
+    const rasterise = cache.rasterise;
+    f.builds = [];
+    cache.rasterise = function(tile, ...args) {
+      f.builds.push({ x: tile.tx, y: tile.ty, level: tile.level, group: tile.group });
+      return rasterise.call(this, tile, ...args);
+    };
+  });
+  await page.waitForTimeout(1800);
+  const pan = [];
+  for (const x of [1024, 1536, 2048, 2560]) {
+    await page.evaluate(x => { const f = window.fixture; f.builds.length = 0; f.player.x = x; f.state.tick++; }, x);
+    await page.waitForTimeout(1400);
+    const builds = await page.evaluate(() => window.fixture.builds.slice());
+    await page.evaluate(() => { window.fixture.builds.length = 0; });
+    await page.waitForTimeout(800);
+    const afterSettle = await page.evaluate(() => window.fixture.builds.length);
+    const left = x + (568 - 960) / 1.12, right = x + (1320 - 960) / 1.12;
+    const seams = Math.floor(right / 512) - Math.ceil(left / 512) + 1;
+    pan.push({ x, tileSeamsInCapture: seams, rasterisationsDuringPanAndSettle: builds.length, rasterisationsAfterSettle: afterSettle, tiles: builds });
+    await page.screenshot({ path: `test-results/1881-${label}-pan-${x}.png`, clip: { x: 568, y: 320, width: 752, height: 440 } });
+  }
+  await writeFile(`test-results/1881-${label}-pan.json`, JSON.stringify(pan, null, 2));
+  const faceImages = await Promise.all(['below', 'at', 'above'].map(async name =>
+    (await readFile(`test-results/1881-${label}-face-${name}.png`)).toString('base64')));
+  await page.setContent('<body style="margin:0;background:#20272d"><canvas width="752" height="600"></canvas></body>');
+  await page.evaluate(async images => {
+    const canvas = document.querySelector('canvas'), context = canvas.getContext('2d');
+    context.fillStyle = '#20272d'; context.fillRect(0, 0, 752, 600);
+    context.font = '12px sans-serif'; context.fillStyle = '#fff';
+    for (const [index, data] of images.entries()) {
+      const image = new Image(); image.src = `data:image/png;base64,${data}`; await image.decode();
+      const y = index * 200;
+      context.fillText(['below 4 px', 'at 4 px', 'above 4 px'][index], 8, y + 14);
+      context.drawImage(image, 0, y + 20);
+    }
+  }, faceImages);
+  await page.locator('canvas').screenshot({ path: `test-results/1881-${label}-face-strip.png` });
   assert.deepEqual(errors, []);
 } finally {
   await close();
