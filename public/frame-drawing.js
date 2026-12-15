@@ -4,7 +4,7 @@ import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAY
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
 import { count } from '/shared/profiler.ts';
-import { pointIsLit, seesActor, roofRevealed, canopyRevealed, stepRoofAlpha, stepCanopyAlpha, openingDistance, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
+import { pointIsLit, seesActor, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
 import { outline } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from './appearance.js';
@@ -56,52 +56,6 @@ export class FrameView {
     // zoom < LOD_MEDIUM_ZOOM: simplified item geometry without sinusoids or drop shadows.
     // zoom >= LOD_MEDIUM_ZOOM: full detail with floating animations, drop shadows and glyphs.
     this.lowLod = zoom < LOD_LOW_ZOOM; this.medLod = zoom < LOD_MEDIUM_ZOOM;
-  }
-}
-
-/**
- * Step every roof's fade. A roof is either revealed (inside its group, or at one of its openings) or
- * covered, and fades between the two at a constant rate. This is cosmetic: concealment is still
- * decided by the core. Every roof on the map steps, near the view or not, so this grows with
- * map size.
- */
-export function fadeRoofs(map, { roofs, roofMembers, coveredBuildingIds }, eye, inside, openings, fadeMs, view) {
-  const insideMembers = inside ? (roofMembers.get(inside.id) || [inside]) : [];
-  const insideGroupIds = new Set(insideMembers.map(m => 'groupId' in m ? m.groupId : m.id));
-  const insideIds = new Set(insideMembers.map(m => m.id));
-  if (map.roofs?.length) {
-    for (const roof of map.roofs) {
-      const roofObj = roofs.get(roof.id);
-      if (!roofObj) continue;
-      const isInside = insideGroupIds.has(roof.groupId) || insideIds.has(roof.id);
-      const members = roofMembers.get(roof.id) || [roof];
-      const revealed = !view.fogged || !!eye && roofRevealed(isInside, openingDistance(map, members, eye, openings));
-      roofObj.alpha = stepRoofAlpha(roofObj.alpha, revealed, fadeMs);
-      roofObj.visible = roofObj.alpha > 0 && view.nearView(roof.bounds.x + roof.bounds.w / 2, roof.bounds.y + roof.bounds.h / 2);
-    }
-  }
-  for (const building of map.buildings || []) {
-    if (coveredBuildingIds.has(building.id)) continue;
-    const roof = roofs.get(building.id);
-    if (!roof) continue;
-    const isInside = insideIds.has(building.id);
-    const members = roofMembers.get(building.id) || [building];
-    const revealed = !view.fogged || !!eye && roofRevealed(isInside, openingDistance(map, members, eye, openings));
-    roof.alpha = stepRoofAlpha(roof.alpha, revealed, fadeMs);
-    roof.visible = roof.alpha > 0 && view.nearView(building.x + building.w / 2, building.y + building.h / 2);
-  }
-}
-
-/**
- * Step every tree canopy's fade, each tree on its own. A canopy is revealed when the view is unfogged
- * or the eye is under or near its crown; revealed, it thins to `CANOPY_REVEALED_ALPHA` rather than
- * vanishing, at the roof rate. Like `fadeRoofs`, every tree steps, so this grows with the tree count.
- */
-export function fadeCanopies(canopies, eye, fadeMs, view) {
-  for (const canopy of canopies || []) {
-    const revealed = !view.fogged || !!eye && canopyRevealed(canopy, eye);
-    canopy.group.alpha = stepCanopyAlpha(canopy.group.alpha, revealed, fadeMs);
-    canopy.group.visible = view.nearView(canopy.x, canopy.y);
   }
 }
 

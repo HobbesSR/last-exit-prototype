@@ -66,11 +66,9 @@ impl Approach {
                     },
                 )
                 .0
-                && ctx.roofs.is_none_or(|roofs| {
-                    roofs
-                        .roof_at(case.at[0], case.at[1])
-                        .is_none_or(|roof| roofs.roof_at(point[0], point[1]) == Some(roof))
-                })
+                && ctx
+                    .covers
+                    .is_none_or(|covers| !covers.conceals(point, case.at))
         };
         if self.stand.is_some_and(can_stand) {
             return self.stand;

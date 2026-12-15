@@ -11,6 +11,8 @@ import { hypot } from './math.ts';
 export type RememberedGate = Gate & { lastSeenTick: Tick };
 /** The map fields roof concealment reads. */
 export type RoofMap = Pick<GameMap, 'buildings'> & { roofs?: Roof[] | undefined; playableArea?: PlayableArea | undefined };
+/** What the cover tables read: the roofs and buildings, and the obstacles whose trees carry crowns. */
+export type CoverMap = RoofMap & { obstacles?: GameMap['obstacles'] | undefined };
 
 // Bound camera coverage on very large displays so potential visibility stays finite.
 // Physical screen pixels never grant an unbounded view of the arena.
@@ -416,10 +418,13 @@ export function roofCellBorders(roof: Roof, cell: Cell, map: RoofMap): CellBorde
 }
 
 /**
- * Core roof tables. Roof rows carry id, bounds, grid origin, cell size and the cell coordinates;
- * buildings with no authored roof carry id and bounds. Equal IDs share a row key.
+ * The core's cover tables (15 "Covers"): every cover hides what is beneath it from eyes that are not
+ * revealing it, one rule for the renderer, minimap, discovery and bots (`Covers` in the core). Roof
+ * rows carry id, bounds, grid origin, cell size and the cell coordinates; buildings with no authored
+ * roof carry id and bounds. Equal IDs share a row key. Only a roof also selects the indoor camera.
+ * Crown rows carry a tree's centre, its crown radius and its reveal reach, as `canopyRevealed` draws it.
  */
-export function roofTables(map: RoofMap): { roofs: Float64Array; buildings: Float64Array; members: (Roof | Building)[] } {
+export function coverTables(map: CoverMap): { roofs: Float64Array; buildings: Float64Array; crowns: Float64Array; members: (Roof | Building)[] } {
   const ids = new Map<string, number>(), members: (Roof | Building)[] = [];
   const key = (member: Roof | Building) => {
     const existing = ids.get(member.id);
@@ -435,7 +440,12 @@ export function roofTables(map: RoofMap): { roofs: Float64Array; buildings: Floa
     for (const c of r.cells) roofs.push(c.x, c.y);
   }
   for (const b of map.buildings || []) if (!covered.has(b.id)) buildings.push(key(b), b.x, b.y, b.w, b.h);
-  return { roofs: Float64Array.from(roofs), buildings: Float64Array.from(buildings), members };
+  const crowns: number[] = [];
+  for (const o of map.obstacles || []) if (o.kind === 'tree' && o.r) {
+    const { radius, reveal } = crownReach(o.r);
+    crowns.push(o.x, o.y, radius, reveal);
+  }
+  return { roofs: Float64Array.from(roofs), buildings: Float64Array.from(buildings), crowns: Float64Array.from(crowns), members };
 }
 
 // ---------------------------------------------------------------------------
@@ -529,7 +539,16 @@ export function roofRevealed(inside: boolean, openingDistance: number): boolean 
 /** A tree canopy is revealed when the viewer is under or near its crown, else covered. */
 export function canopyRevealed(tree: { x: number; y: number; r?: number | undefined }, eye: Vec2): boolean {
   if (!tree.r) return false;
-  return hypot(eye.x - tree.x, eye.y - tree.y) <= tree.r * CANOPY_RADIUS_SCALE + CANOPY_REVEAL_RANGE;
+  return hypot(eye.x - tree.x, eye.y - tree.y) <= crownReach(tree.r).reveal;
+}
+
+/**
+ * A tree's crown as every cover reader uses it: its `radius` (drawn, and concealing what lies within)
+ * and its `reveal` reach from the centre, within which an eye thins the crown and sees beneath it.
+ */
+export function crownReach(trunkRadius: number): { radius: number; reveal: number } {
+  const radius = trunkRadius * CANOPY_RADIUS_SCALE;
+  return { radius, reveal: radius + CANOPY_REVEAL_RANGE };
 }
 
 /**
@@ -542,13 +561,15 @@ export function stepRoofAlpha(alpha: number, revealed: boolean, dtMs: number): n
 }
 
 /**
- * Moves a crown's opacity toward `CANOPY_REVEALED_ALPHA` (revealed) or 1 (covered). It is the roof fade
- * over a shorter span, so a full fade also takes `ROOF_FADE_MS` and reverses the same way mid-fade.
+ * Moves a cover's opacity toward `revealedAlpha` (revealed) or 1 (covered): the roof fade over the span
+ * between them, so a full fade takes `ROOF_FADE_MS` whatever the span and reverses the same way
+ * mid-fade. A roof reveals to 0 (exactly `stepRoofAlpha`), a crown to `CANOPY_REVEALED_ALPHA`.
  */
-export function stepCanopyAlpha(alpha: number, revealed: boolean, dtMs: number): number {
-  const span = 1 - CANOPY_REVEALED_ALPHA;
-  const share = Math.min(1, Math.max(0, (alpha - CANOPY_REVEALED_ALPHA) / span));
-  return CANOPY_REVEALED_ALPHA + span * stepRoofAlpha(share, revealed, dtMs);
+export function stepCoverAlpha(alpha: number, revealed: boolean, dtMs: number, revealedAlpha = 0): number {
+  const span = 1 - revealedAlpha;
+  if (!(span > 0)) return 1;
+  const share = Math.min(1, Math.max(0, (alpha - revealedAlpha) / span));
+  return revealedAlpha + span * stepRoofAlpha(share, revealed, dtMs);
 }
 
 type OpeningBox = { x: number; y: number; w: number; h: number };

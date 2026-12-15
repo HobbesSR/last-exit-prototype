@@ -542,7 +542,7 @@ mod tests {
             settings: &settings,
             lexical: &lexical,
             rules: &rules,
-            roofs: None,
+            covers: None,
             navigation: nav.as_ref(),
             entry_x: 0.0,
         };

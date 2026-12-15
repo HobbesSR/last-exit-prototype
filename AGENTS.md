@@ -21,7 +21,9 @@ for lead ownership, model routing and the worker brief.
 
 - Keep `behavior-physics-1.v8.gz`, the match physics characterization fixture,
   frozen through refactors. Separate intentional gameplay changes and their
-  expectation and version decisions from behavior-preserving extraction.
+  expectation and version decisions from behavior-preserving extraction by
+  commit: both may share a PR, but the extraction's commit reproduces the
+  fixture exactly before the gameplay commit changes it.
   See [31.3](docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture) and the
   [fixture README](tests/fixtures/README.md).
 - Preserve fixed-tick order, one-input-per-tick ordering and RNG/ID order unless the task

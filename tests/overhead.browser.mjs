@@ -65,7 +65,7 @@ try {
   await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy:tree', true, 0));
   await page.waitForTimeout(60);
   const uncovered = await sample();
-  assert.notDeepEqual(covered, uncovered, 'crown extends past trunk and occludes an actor beneath it');
+  assert.notDeepEqual(covered, uncovered, 'crown extends past trunk and covers the ground beneath it');
   await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy:tree', true, 0.4));
   await page.waitForTimeout(60);
   const faded = await sample();

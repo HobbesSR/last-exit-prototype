@@ -357,7 +357,7 @@ try {
         const diag = await import('/diagnostics.js').catch(() => null);
         f.origSceneUpdate ??= s.sys.sceneUpdate;
         f.origUpdate ??= s.update.bind(s);
-        // Pause Phaser's cached sceneUpdate callback so RAF never steps fadeRoofs behind our back.
+        // Pause Phaser's cached sceneUpdate callback so RAF never steps fadeCovers behind our back.
         s.sys.sceneUpdate = () => {};
         const roofAlphas = () => [...s.tileCache.groups].filter(([id]) => id.startsWith('roof:')).map(([id, g]) => [id, g.alpha, g.visible]);
         const targetPalette = view.restyle ? (palette === 'signature' ? 'prototype' : 'signature') : palette;

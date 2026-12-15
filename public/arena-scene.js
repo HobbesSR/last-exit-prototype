@@ -16,9 +16,10 @@ import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import { ART_ASSETS, compileCatalog } from './art-catalog.js';
 import { PointImages } from './point-drawer.js';
+import { coverFrame, fadeCovers } from './covers.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
 import {
-  FrameView, fadeRoofs, fadeCanopies, visibleBodies, openableCase, pickupHint, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
+  FrameView, visibleBodies, openableCase, pickupHint, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
 
@@ -81,7 +82,7 @@ export function makeArenaScene(api) {
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
       this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground]);
-      this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.canopies = []; this.insideBlend = 0;
+      this.roofs = new Map(); this.roofMembers = new Map(); this.covers = []; this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
       this.overheadLayer.add([this.overheadCanopies, this.overheadRoofs]); this.world.add(this.overheadLayer);
@@ -168,8 +169,7 @@ export function makeArenaScene(api) {
       const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, art: this.art },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
-      this.coveredBuildingIds = recorded.coveredBuildingIds; this.buildingsById = recorded.buildingsById;
-      this.canopies = recorded.canopies;
+      this.buildingsById = recorded.buildingsById; this.covers = recorded.covers;
     }
     makeActor(p) {
       const size = p.role === 'gladiator' ? 65 : 43;
@@ -455,7 +455,7 @@ export function makeArenaScene(api) {
       this.insideBlend = !directed && roof ? indoor : outdoor;
       if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
       view.setCamera(this.cameraView(), camera.width, camera.height);
-      start('render.roofs'); fadeRoofs(map, this, eye, roof, buildingOpenings(map), rawDelta ?? delta, view); fadeCanopies(this.canopies, eye, rawDelta ?? delta, view); stop('render.roofs');
+      start('render.roofs'); fadeCovers(this.covers, coverFrame(map, eye, roof, buildingOpenings(map), this.roofMembers), rawDelta ?? delta, view); stop('render.roofs');
       start('render.tiles'); this.tileCache.update(camera); stop('render.tiles');
       // Sub-pixel map labels become illegible smudge below LOD_LABEL_ZOOM.
       const showLabels = view.zoom >= LOD_LABEL_ZOOM;

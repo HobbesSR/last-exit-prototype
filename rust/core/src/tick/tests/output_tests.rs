@@ -291,6 +291,7 @@ fn discovery_parts(
         &[],
         &[],
         &[],
+        &[],
     );
     (
         map,

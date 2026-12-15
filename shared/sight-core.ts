@@ -1,4 +1,4 @@
-import { roofTables, type RoofMap } from './view.ts';
+import { coverTables, type CoverMap } from './view.ts';
 import { count } from './profiler.ts';
 import { initCore, type CoreExports } from './core.ts';
 import { gateTables, sightKey, sightTables, VISION, type SightCaster, type SightKey, type VisibilityPoint } from './sight.ts';
@@ -38,13 +38,13 @@ export interface FogCast {
   radius: World;
 }
 export interface FogResult {
-  roof: ReturnType<typeof roofTables>['members'][number] | null;
+  roof: ReturnType<typeof coverTables>['members'][number] | null;
   flags: Uint8Array;
   polygon: VisibilityPoint[];
 }
 export { FOG_CONCEALED, FOG_LIT } from './view.ts';
 
-export interface DiscoveryTables { constants: Float64Array; inside: Uint8Array; landmarks: Float64Array; roofs: Float64Array; buildings: Float64Array }
+export interface DiscoveryTables { constants: Float64Array; inside: Uint8Array; landmarks: Float64Array; roofs: Float64Array; buildings: Float64Array; crowns: Float64Array }
 
 /** A live handle, which is a pointer into WASM memory. */
 type Handle = number;
@@ -69,9 +69,9 @@ export interface CoreSight extends SightCaster {
   /** The map's discovery upload (built the first time the map is met), for the new tick's match setup (`shared/simulation/tick-match.ts`), which the core copies. */
   discoveryHandle<M extends DiscoveryMap>(map: M, tables: (map: M) => DiscoveryTables): Handle;
   /** Cast and classify all candidates together. The eye roof selects the camera case. */
-  fogFrame(map: RoofMap & CollisionMap, eye: Vec2, points: readonly Vec2[], outdoor: FogCast, indoor: FogCast): FogResult;
+  fogFrame(map: CoverMap & CollisionMap, eye: Vec2, points: readonly Vec2[], outdoor: FogCast, indoor: FogCast): FogResult;
   /** Classify a batch against roof geometry and an optional precomputed polygon. */
-  fogPoints(map: RoofMap, eye: Vec2, points: readonly Vec2[], polygon?: readonly VisibilityPoint[]): FogResult;
+  fogPoints(map: CoverMap, eye: Vec2, points: readonly Vec2[], polygon?: readonly VisibilityPoint[]): FogResult;
   /** `canOccupy` (`shared/movement.ts`) in the core, with the gates as they stand now. */
   canOccupy(map: CollisionMap, x: World, y: World, radius?: World, ignoreGates?: boolean, projectile?: boolean): boolean;
   /** `lineClear` (`shared/sight.ts`) in the core. */
@@ -206,29 +206,29 @@ export function coreSight(core: CoreExports): CoreSight {
   function discoveryMapFor<M extends DiscoveryMap>(map: M, tables: (map: M) => DiscoveryTables): Handle {
     const area = map.playableArea;
     if (!area) throw new RangeError('Map has no playableArea');
-    const source = [map.width, map.height, map.buildings, map.roofs, map.chargers, map.stations, map.exit, map.exits];
+    const source = [map.width, map.height, map.buildings, map.roofs, map.obstacles, map.chargers, map.stations, map.exit, map.exits];
     const cached = discoveryMaps.get(area);
     if (cached && cached.source.every((v, i) => v === source[i])) return cached.handle;
     supersede(cached, handle => core.discovery_map_free(handle));
-    const { constants, inside, landmarks, roofs, buildings } = tables(map);
-    const handle = withBuffers([constants, inside, landmarks, roofs, buildings], ([c, i, l, r, b]) =>
-      core.discovery_map_new(c, i, inside.length, l, landmarks.length / 3, r, roofs.length, b, buildings.length / 5) >>> 0);
+    const { constants, inside, landmarks, roofs, buildings, crowns } = tables(map);
+    const handle = withBuffers([constants, inside, landmarks, roofs, buildings, crowns], ([c, i, l, r, b, t]) =>
+      core.discovery_map_new(c, i, inside.length, l, landmarks.length / 3, r, roofs.length, b, buildings.length / 5, t, crowns.length / 4) >>> 0);
     const entry = { source, handle };
     discoveryMaps.set(area, entry);
     release.register(area, () => core.discovery_map_free(handle), entry);
     return handle;
   }
 
-  const fogMaps = new WeakMap<RoofMap, { handle: Handle; members: ReturnType<typeof roofTables>['members'] }>();
+  const fogMaps = new WeakMap<CoverMap, { handle: Handle; members: ReturnType<typeof coverTables>['members'] }>();
   let fogInput = 0, fogCapacity = 0;
 
-  function queryFog(map: RoofMap, eye: Vec2, points: readonly Vec2[], polygon: readonly VisibilityPoint[],
+  function queryFog(map: CoverMap, eye: Vec2, points: readonly Vec2[], polygon: readonly VisibilityPoint[],
     index = 0, outdoorGates = 0, indoorGates = 0, outdoorRadius = 0, indoorRadius = 0): FogResult {
     let query = fogMaps.get(map);
     if (!query) {
-      const { roofs, buildings, members } = roofTables(map);
-      const handle = withBuffers([roofs, buildings], ([r, b]) =>
-        core.fog_query_new(r, roofs.length, b, buildings.length / 5) >>> 0);
+      const { roofs, buildings, crowns, members } = coverTables(map);
+      const handle = withBuffers([roofs, buildings, crowns], ([r, b, t]) =>
+        core.fog_query_new(r, roofs.length, b, buildings.length / 5, t, crowns.length / 4) >>> 0);
       query = { handle, members };
       fogMaps.set(map, query);
       release.register(map, () => core.fog_query_free(handle));

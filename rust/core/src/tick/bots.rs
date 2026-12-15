@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use crate::{
     collision::{line_clear_with_gates, reach_clear_with_gates},
-    discovery::Roofs,
+    discovery::Covers,
     math::{atan2, cos, distance, hypot, sin},
     navigation::{Grid, Knowledge, RouteStatus, closest},
     runtime_navigation::RuntimeNavigation,
@@ -43,7 +43,7 @@ pub struct Settings {
 #[derive(Default)]
 pub(super) struct BotMap {
     pub entry_x: f64,
-    pub roofs: Option<Arc<Roofs>>,
+    pub covers: Option<Arc<Covers>>,
     pub navigation: Option<Rc<RuntimeNavigation>>,
 }
 
@@ -179,13 +179,13 @@ impl Planner {
         }
     }
 
-    pub fn new(settings: Settings, entry_x: f64, roofs: Option<Arc<Roofs>>) -> Self {
+    pub fn new(settings: Settings, entry_x: f64, covers: Option<Arc<Covers>>) -> Self {
         let mut lexical = settings.roster.clone();
         lexical.sort_by_key(|&(_, _, _, rank)| rank);
         Self {
             map: BotMap {
                 entry_x,
-                roofs,
+                covers,
                 navigation: None,
             },
             settings,
@@ -204,7 +204,7 @@ struct Context<'a> {
     settings: &'a Settings,
     lexical: &'a [ActorId],
     rules: &'a Combat,
-    roofs: Option<&'a Roofs>,
+    covers: Option<&'a Covers>,
     navigation: Option<&'a Rc<RuntimeNavigation>>,
     entry_x: f64,
 }
@@ -299,10 +299,7 @@ impl Context<'_> {
         if distance(a, b) >= 620.0 {
             return false;
         }
-        if let Some(roofs) = self.roofs
-            && let Some(roof) = roofs.roof_at(b[0], b[1])
-            && roofs.roof_at(a[0], a[1]) != Some(roof)
-        {
+        if self.covers.is_some_and(|covers| covers.conceals(a, b)) {
             return false;
         }
         self.line(a, b)
@@ -525,7 +522,7 @@ pub(super) fn collect(
             settings: &planner.settings,
             lexical: &planner.lexical,
             rules,
-            roofs: planner.map.roofs.as_deref(),
+            covers: planner.map.covers.as_deref(),
             navigation: planner.map.navigation.as_ref(),
             entry_x: planner.map.entry_x,
         };
@@ -1501,7 +1498,7 @@ mod tests {
             settings: &planner.settings,
             lexical: &ids,
             rules: &rules,
-            roofs: None,
+            covers: None,
             navigation: None,
             entry_x: 0.0,
         };
@@ -1578,6 +1575,7 @@ mod tests {
             crate::discovery::DiscoveryMap::new(
                 &[cols as f64, rows as f64, 192.0, 1200.0, 800.0, 4000.0],
                 &vec![1; cols * rows],
+                &[],
                 &[],
                 &[],
                 &[],

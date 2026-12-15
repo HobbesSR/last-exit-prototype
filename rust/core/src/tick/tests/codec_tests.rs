@@ -1616,6 +1616,7 @@ fn live_match_retains_roofs_without_discovery() {
             7.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 50.0, 1.0, 0.0, 0.0,
         ],
         &[3.0, 400.0, 400.0, 100.0, 100.0],
+        &[],
     );
     let live = LiveMatch::new(
         &sample_setup().encode(),
@@ -1627,7 +1628,7 @@ fn live_match_retains_roofs_without_discovery() {
     .expect("a valid setup starts without discovery");
     drop(roofs);
     assert_eq!(live.entry_x(), 123.5);
-    let retained = live.roofs().expect("roof tables are retained");
+    let retained = live.covers().expect("roof tables are retained");
     assert_eq!(retained.roof_at(120.0, 120.0), Some(7));
     assert_eq!(retained.roof_at(420.0, 420.0), Some(3));
     assert_eq!(retained.roof_at(300.0, 300.0), None);

@@ -41,11 +41,11 @@ export interface CoreExports {
   visibility_polygon(index: number, gates: number, x: number, y: number, radius: number): number;
   // Discovery (`rust/core/src/discovery.rs`), driven by `shared/discovery.ts` through `shared/sight-core.ts`.
   discovery_map_new(constants: number, inside: number, cellCount: number, landmarks: number, landmarkCount: number,
-    roofs: number, roofWords: number, buildings: number, buildingCount: number): number;
+    roofs: number, roofWords: number, buildings: number, buildingCount: number, crowns: number, crownCount: number): number;
   discovery_map_free(map: number): void;
   discovery_input(map: number, len: number): number;
   discovery_sample(map: number, index: number, gates: number): number;
-  fog_query_new(roofs: number, roofWords: number, buildings: number, buildingCount: number): number;
+  fog_query_new(roofs: number, roofWords: number, buildings: number, buildingCount: number, crowns: number, crownCount: number): number;
   fog_query_free(query: number): void;
   fog_query_run(query: number, index: number, outdoorGates: number, indoorGates: number, eyeX: number, eyeY: number,
     outdoorRadius: number, indoorRadius: number, xy: number, count: number, polygon: number, polygonCount: number): number;
