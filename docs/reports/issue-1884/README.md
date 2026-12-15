@@ -1,5 +1,49 @@
 # Entrance and window review · #1884
 
+## Second pass · glass below the roof
+
+Compare the north rim above the depot's sign and vent, toward the right.
+[Before](generated-covered-signature-before.png) the glass interrupts the rim.
+[After](generated-covered-signature-after.png) the eave covers the inner part
+of the pane. The street side catches a short glint. Follow it through the
+[fade at alpha 0.573](generated-window-midfade-signature-after.png) to
+[flat glass](generated-window-revealed-signature-after.png). At
+[0.5×](generated-distant-signature-after.png) the exposed sliver is subdued,
+especially against a blue roof. The projecting gold landing reads first.
+
+| Authored frontage | Before | After |
+| --- | --- | --- |
+| Covered, 1.12× | [Before](frontage-signature-before.png) | [After](frontage-signature-after.png) |
+| Left room revealed, 1.12× | [Before](frontage-reveal-signature-before.png) | [After](frontage-reveal-signature-after.png) |
+| Covered, 0.5× | [Before](frontage-reduced-signature-before.png) | [After](frontage-reduced-signature-after.png) |
+
+At far left a roofless wall gets a short wash of light against the sill.
+The two rooms have independent fades. Their glazed partition has no exterior
+face. Suppressing its extra reflection keeps the seam clear, even when one
+room is revealed. The recorder tests also exercise a partly obstructed span
+and a window crossing a cell boundary.
+
+The four authored decals move from three overhead pane recordings to two
+overhead plus one ground decal. The trial still has 30 exterior panes, each
+with one recording and the same padded bounds. The renderer checks nearby
+physical roof boxes once per decal at static recording time. It reuses the
+roof index and fade groups. These counts describe recorded art, not GPU calls.
+
+Reproduce on `153b4948db7ade714df5a902296d08109d2fd308` with `npm ci`,
+signature palette, 1200 × 800, DPR 1. Use the seed and SHA-256 below.
+Retained files have the tool's native names. On replay all five depot files
+and both reduced frontage files matched byte for byte. Four full-scale frontage
+frames differed by 7–12 pixels each. The first command generates
+the map, the second draws the controlled frontage and the third the depot.
+
+```sh
+node tools/region-geometry-integrated.mjs
+node tools/shadow-capture.mjs --ref 49105d68 --palettes signature --window-review --out test-results/front
+node tools/shadow-capture.mjs --ref 49105d68 --palettes signature --map test-results/integrated-geometry/trial.json --building building-1408 --out test-results/glass
+```
+
+## First pass · entrance placement at 3d2aa0dc
+
 These captures use the production browser renderer at 1200 × 800, device scale 1,
 with the signature palette and the generated `trial.json` from
 `node tools/region-geometry-integrated.mjs` (seed 4217). Source commit
@@ -43,11 +87,11 @@ dock. A human first read remains pending.
 The trial has 30 window decals, 15 hut and 15 depot. Applying the renderer's
 host lookup to each found one matching roof and no missing or multiple roof
 hosts. This is one generated seed and does not cover arbitrary authored maps.
-The ground pass skips every window decal. A hosted window contributes one
+At this revision the ground pass skipped every window decal. A hosted window contributes one
 `recordWall` operation to its roof group, whose bounds extend to the pane plus
 8 units on each side. The pane is 8 units deep and lies at visual overhang plus
 1 unit from the wall edge. The six-unit visual cap is unchanged. Hostless decals
-currently receive neither this pane nor the original ground spill.
+received neither this pane nor the original ground spill.
 The sampled depot contributes one pane recording to its roof's cached drawings.
 Its pane rectangle is (5304, 5605, 96, 8), extending the roof group's padded
 bounds from (5026, 5602, 412, 316) to (5026, 5597, 412, 321). This is a
