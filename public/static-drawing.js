@@ -204,10 +204,11 @@ function recordRunArt(record, art, { outline, binding, thickness, kind = outline
     console.warn(`${skin.file}: missing Run piece "${name}"; drawing the default stretch or gap.`);
   }
   const surface = resolved && { fill: resolved.fill, outline: resolved.outline,
-    accent: kind === 'ruin' ? resolved.outline : resolved[runAccent(kind)] };
+    accent: resolved[runAccent(kind)] };
   const role = name => resolveArtRole(name, { ink, material: outline.material, materialFallback, surface });
   const params = resolveParams(entry, binding);
-  recordRun({ record, wallCache: kind === 'ruin' ? wallCache : null }, outline, skin, role, thickness, params);
+  const solid = kind === 'ruin' || kind === 'hedge';
+  recordRun({ record, wallCache: solid ? wallCache : null }, outline, skin, role, thickness, params);
 }
 
 /**
