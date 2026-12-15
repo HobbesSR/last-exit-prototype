@@ -87,7 +87,7 @@ export const ART_ASSETS = Object.freeze({
   'decal-door-hut': { svg: '/assets/art/decal-door-hut.svg', roles: ['decal.door.hut.base', 'decal.door.hut.inner'], lod: { outer: 'decal.door.hut.base', inner: 'decal.door.hut.inner' } },
   'decal-door-depot': { svg: '/assets/art/decal-door-depot.svg', roles: ['decal.door.depot.base', 'decal.door.depot.stripe'], lod: { outer: 'decal.door.depot.base', inner: 'decal.door.depot.stripe' } },
   'decal-door-compound': { svg: '/assets/art/decal-door-compound.svg', roles: ['decal.door.compound.base', 'decal.door.compound.lip', 'decal.door.compound.glint'], lod: { outer: 'decal.door.compound.lip', inner: 'decal.door.compound.base' } },
-  'decal-door-plain': { svg: '/assets/art/decal-door-plain.svg', roles: ['decal.door.plain'], lod: { outer: 'decal.door.plain', inner: 'decal.door.plain' } },
+  'decal-door-plain': { svg: '/assets/art/decal-door-plain.svg', roles: ['decal.door.plain', 'decal.door.plain.tread'], lod: { outer: 'decal.door.plain', inner: 'decal.door.plain' } },
 });
 
 /**
@@ -157,7 +157,7 @@ export const ART_BINDINGS = Object.freeze({
   'run.ruin': { asset: 'run-ruin', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: { tier: 'wall' } },
   'run.trim': { asset: 'run-trim', drawer: 'run', plane: 'ground', fit: 'path', shadow: null },
   // Roofs, canopies, wear/scar marks, and door/window decals (#1702).
-  'roof': { asset: 'roof', drawer: 'polygon', plane: 'overhead', fit: 'outline', shadow: null, params: { 'pattern.repeat': 24, 'pattern.inset': 4 } },
+  'roof': { asset: 'roof', drawer: 'polygon', plane: 'overhead', fit: 'outline', shadow: null, params: { 'pattern.repeat': 24, 'pattern.inset': 0 } },
   'roof.vent': { asset: 'roof-vent', drawer: 'point', plane: 'overhead', fit: 'footprint', shadow: null },
   'roof.sign': { asset: 'roof-sign', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
   'canopy': { asset: 'tree-canopy', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },

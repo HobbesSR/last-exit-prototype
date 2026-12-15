@@ -4,11 +4,11 @@
    width="132"
    height="36"
    version="1.1"
-   id="svg1"
+   id="svg3"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs1" />
+     id="defs3" />
   <!-- Commercial rooftop sign (#1702): backing border, coloured face, and bottom accent stripe. -->
   <rect
      id="footprint"
@@ -36,13 +36,33 @@
      height="24"
      fill="#c9775f"
      fill-opacity="0.92" />
-  <rect
+  <g
      id="stripe"
      data-role="sign.stripe"
-     x="-52"
-     y="3"
-     width="104"
-     height="4"
      fill="#cfc5af"
-     fill-opacity="0.82" />
+     fill-opacity="0.82"
+     transform="translate(0,-1)">
+    <path
+       d="m -49,-8 h 18 V 8 h -18 z m 7,0 v 6 h 4 v -6 z"
+       fill-rule="evenodd"
+       id="path1" />
+    <rect
+       x="-22"
+       y="-7"
+       width="64"
+       height="3"
+       id="rect1" />
+    <rect
+       x="-22"
+       y="-1"
+       width="49"
+       height="3"
+       id="rect2" />
+    <rect
+       x="-22"
+       y="5"
+       width="34"
+       height="3"
+       id="rect3" />
+  </g>
 </svg>

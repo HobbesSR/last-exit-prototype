@@ -28,7 +28,7 @@
        fill="#323a4b" />
     <rect
        id="eave-fill"
-       data-role="roof.fill"
+       data-role="roof.ridge"
        x="0"
        y="-8"
        width="40"
@@ -42,7 +42,7 @@
        x2="40"
        y2="-12"
        stroke="#8091a8"
-       stroke-width="4" />
+       stroke-width="3" />
   </g>
   <line
      id="pattern"
@@ -52,5 +52,5 @@
      x2="40"
      y2="16"
      stroke="#748298"
-     stroke-width="2" />
+     stroke-width="1" />
 </svg>

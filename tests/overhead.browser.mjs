@@ -177,12 +177,15 @@ try {
   const eastOpaque = await frames(1, 'room-e');
   assert.equal(bothOpaque.alpha, 1);
   assert.equal(eastOpaque.alpha, 1);
-  // Assert no line stroke (128,145,168) or dark base seam at the shared wall (x=2040) between abutting roofs (#349)
+  // Assert continuous fill at the shared wall (x=2040) between abutting roofs (#349).
   // Declared roofs draw in the palette's colors under a restyle too, not in an unset (black) fill.
   await page.evaluate(() => { const s = window.fixture.scene; s.setPalette('signature'); s.update(performance.now(), 16); });
   await page.waitForTimeout(60);
   const { THEMES } = await import('../public/palette.js');
   const signatureRoof = THEMES.signature.colors.roof;
+  const { resolveBuildingAppearance } = await import('../public/appearance.js');
+  const { roofRim } = resolveBuildingAppearance({ x: 2000, y: 100, w: 40, h: 40 }, null, { palette: 'prototype' });
+  const perimeterRgb = [roofRim >> 16 & 255, roofRim >> 8 & 255, roofRim & 255];
   assert.deepEqual((await page.evaluate(() => window.fixture.pixel(2020, 120))).slice(0, 3), [signatureRoof >> 16 & 255, signatureRoof >> 8 & 255, signatureRoof & 255], 'a declared roof takes the palette roof color');
   await page.evaluate(() => { const s = window.fixture.scene; s.setPalette('prototype'); s.update(performance.now(), 16); });
   await page.waitForTimeout(60);
@@ -190,17 +193,17 @@ try {
   const seamPixel = await page.evaluate(() => window.fixture.pixel(2040, 120));
   const westOfSeam = await page.evaluate(() => window.fixture.pixel(2038, 120));
   const eastOfSeam = await page.evaluate(() => window.fixture.pixel(2042, 120));
-  const westOuterPixel = await page.evaluate(() => window.fixture.pixel(1988, 120));
+  const westOuterPixel = await page.evaluate(() => window.fixture.pixel(1994, 120));
   assert.deepEqual(westOfSeam.slice(0, 3), interiorPixel.slice(0, 3), 'west side of shared wall matches interior fill');
   assert.deepEqual(eastOfSeam.slice(0, 3), interiorPixel.slice(0, 3), 'east side of shared wall matches interior fill');
   // A seam pixel straddles two fills, so the GPU may round it a step or two off the fill (#818);
   // a stroke or dark base seam sits tens of steps away. Judge it against the fill this run drew.
   const assertFill = (pixel, claim) => {
     const off = Math.max(...interiorPixel.slice(0, 3).map((c, i) => Math.abs(pixel[i] - c)));
-    assert.ok(off <= 8, `${claim}: got rgb ${pixel.slice(0, 3)}, roof fill rgb ${interiorPixel.slice(0, 3)}, stroke rgb 128,145,168 (${off} steps off the fill)`);
+    assert.ok(off <= 8, `${claim}: got rgb ${pixel.slice(0, 3)}, roof fill rgb ${interiorPixel.slice(0, 3)}, stroke rgb ${perimeterRgb} (${off} steps off the fill)`);
   };
   assertFill(seamPixel, 'shared seam has continuous fill, no stroke or dark seam');
-  assert.deepEqual(westOuterPixel.slice(0, 3), [128, 145, 168], `outer exterior roof edge retains perimeter line stroke (got rgb ${westOuterPixel.slice(0,3)})`);
+  assert.deepEqual(westOuterPixel.slice(0, 3), perimeterRgb, `outer exterior roof edge retains perimeter line stroke (got rgb ${westOuterPixel.slice(0,3)})`);
   await page.screenshot({ path: 'test-results/overhead-abutting-roofs.png' });
 
   // Staggered abutting roofs: verify contacted portion has continuous fill while exposed portions retain overhang & strokes (#349)
@@ -222,13 +225,13 @@ try {
   const stagContactSeam = await page.evaluate(() => window.fixture.pixel(3040, 125));
   const stagWestSide = await page.evaluate(() => window.fixture.pixel(3038, 125));
   const stagEastSide = await page.evaluate(() => window.fixture.pixel(3042, 125));
-  const stagWestOuterStroke = await page.evaluate(() => window.fixture.pixel(2988, 120));
-  const stagEastExposedOverhang = await page.evaluate(() => window.fixture.pixel(3028, 145));
+  const stagWestOuterStroke = await page.evaluate(() => window.fixture.pixel(2994, 120));
+  const stagEastExposedOverhang = await page.evaluate(() => window.fixture.pixel(3034, 145));
   assert.deepEqual(stagWestSide.slice(0, 3), interiorPixel.slice(0, 3), 'west side of contacted staggered edge matches interior fill');
   assert.deepEqual(stagEastSide.slice(0, 3), interiorPixel.slice(0, 3), 'east side of contacted staggered edge matches interior fill');
   assertFill(stagContactSeam, 'contacted portion of staggered edge has continuous fill');
-  assert.deepEqual(stagWestOuterStroke.slice(0, 3), [128, 145, 168], 'outer west perimeter of stag-w retains stroke');
-  assert.deepEqual(stagEastExposedOverhang.slice(0, 3), [128, 145, 168], 'partially exposed west segment of stag-e retains overhang stroke');
+  assert.deepEqual(stagWestOuterStroke.slice(0, 3), perimeterRgb, 'outer west perimeter of stag-w retains stroke');
+  assert.deepEqual(stagEastExposedOverhang.slice(0, 3), perimeterRgb, 'partially exposed west segment of stag-e retains overhang stroke');
 
   // North/South staggered abutting roofs at distinct X/Y origins (#349 review)
   await page.evaluate(async () => {
@@ -249,13 +252,13 @@ try {
   const nsContactSeam = await page.evaluate(() => window.fixture.pixel(3030, 100));
   const nsNorthSide = await page.evaluate(() => window.fixture.pixel(3030, 98));
   const nsSouthSide = await page.evaluate(() => window.fixture.pixel(3030, 102));
-  const nsSouthExposedOverhang = await page.evaluate(() => window.fixture.pixel(3004, 88));
-  const nsNorthExposedOverhang = await page.evaluate(() => window.fixture.pixel(3056, 112));
+  const nsSouthExposedOverhang = await page.evaluate(() => window.fixture.pixel(3004, 94));
+  const nsNorthExposedOverhang = await page.evaluate(() => window.fixture.pixel(3056, 106));
   assert.deepEqual(nsNorthSide.slice(0, 3), interiorPixel.slice(0, 3), 'north side of contacted NS edge matches interior fill');
   assert.deepEqual(nsSouthSide.slice(0, 3), interiorPixel.slice(0, 3), 'south side of contacted NS edge matches interior fill');
   assertFill(nsContactSeam, 'contacted portion of NS edge has continuous fill');
-  assert.deepEqual(nsSouthExposedOverhang.slice(0, 3), [128, 145, 168], 'exposed north overhang of stag-s retains stroke');
-  assert.deepEqual(nsNorthExposedOverhang.slice(0, 3), [128, 145, 168], 'exposed south overhang of stag-n retains stroke');
+  assert.deepEqual(nsSouthExposedOverhang.slice(0, 3), perimeterRgb, 'exposed north overhang of stag-s retains stroke');
+  assert.deepEqual(nsNorthExposedOverhang.slice(0, 3), perimeterRgb, 'exposed south overhang of stag-n retains stroke');
 
   // Inside room-w fades room-w, while room-e in group-e stays opaque
   await page.evaluate(() => {

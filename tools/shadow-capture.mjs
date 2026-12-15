@@ -5,6 +5,8 @@
 //   node tools/shadow-capture.mjs --ref <commit> [--out test-results/shadow-capture] [--alphas 0.12,0.32] [--variants walls] [--polygon-review] [--run-review]
 // --polygon-review selects material, seam and fogged void views and also captures the minimap.
 // --run-review selects matched views of the same authored run in both skins.
+// --roof-review checks a recessed roof and independently fading annex.
+// --map <saved-map.json> --building <id> compares north-window and east/west doorway approaches in a saved production map.
 //
 // The scene holds what the slice must show: isolated props on dark ground and on a bright sidewalk, a long
 // fence, an angled wall piece, a compound with doorways round a courtyard, a building whose declared roof has a
@@ -33,6 +35,10 @@ const ref = option('ref', 'forgejo/main');
 const polygonReview = args.includes('--polygon-review');
 const runReview = args.includes('--run-review');
 const roofReview = args.includes('--roof-review');
+const mapPath = option('map', null);
+const savedMap = mapPath && JSON.parse(await readFile(mapPath, 'utf8'));
+const selectedBuilding = savedMap?.buildings.find(b => b.id === option('building', 'building-1408'));
+if (savedMap && !selectedBuilding) throw new Error('Choose a building present in --map.');
 if ([polygonReview, runReview, roofReview].filter(Boolean).length > 1) throw new Error('Choose at most one of --polygon-review, --run-review, or --roof-review.');
 const variants = option('variants', '').split(',').filter(Boolean);
 const outDir = path.resolve(option('out', 'test-results/shadow-capture'));
@@ -169,6 +175,14 @@ function scene() {
   const cells = [];
   for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) if (!(y >= 2 && x >= 3 && x <= 4)) cells.push({ x, y });
   const roofs = [{ id: 'depot-roof', buildingId: 'depot', groupId: 'depot', bounds: { x: 900, y: 120, w: 320, h: 160 }, origin: { x: 900, y: 120 }, cellSize: 40, cells }];
+  if (roofReview) {
+    wing('annex', 1220, 200, 160, 80, { s: [1260, 1320] });
+    buildings.at(-1).appearance = { roofPaint: 'fadedViolet' };
+    buildings.find(b => b.id === 'depot').appearance.roofPaint = 'storefrontTeal';
+    roofs.push({ id: 'annex-roof', buildingId: 'annex', groupId: 'annex', bounds: { x: 1220, y: 200, w: 160, h: 80 },
+      origin: { x: 1220, y: 200 }, cellSize: 40, overhang: 12,
+      cells: Array.from({ length: 8 }, (_, i) => ({ x: i % 4, y: Math.floor(i / 4) })) });
+  }
   // The charger's ground pad (#1698 Point pilot), beside the loot case.
   const chargers = [{ id: 'charger-1', x: 640, y: 440 }];
   // Gates, doors, traps and sensors (#1699 Point drawer families) on clear ground beside the pilot pad.
@@ -285,7 +299,25 @@ const ROOF_VIEWS = [
   { id: 'wear-on', camera: { x: 420, y: 240, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: true },
   { id: 'wear-off', camera: { x: 420, y: 240, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: false },
 ];
-const VIEWS = roofReview ? ROOF_VIEWS : runReview ? RUN_VIEWS : polygonReview ? [
+const VIEWS = savedMap ? (() => {
+  const b = selectedBuilding, x = b.x + b.w / 2, y = b.y + b.h / 2;
+  const windows = savedMap.decals.filter(d => d.marks === 'window' && d.side === 'N' && d.x >= b.x && d.x < b.x + b.w && d.y + d.h === b.y);
+  const windowX = windows.length ? windows[0].x + windows[0].w / 2 : x;
+  const camera = { x, y, zoom: 1.12 };
+  const midFade = `roof:${savedMap.roofs.find(r => r.buildingId === b.id)?.id ?? b.id}`;
+  return [
+    { id: 'generated-covered', camera, fog: true, player: { x: windowX, y: b.y - 100 } },
+    { id: 'generated-window-midfade', camera, fog: true, player: { x: windowX, y: b.y - 12 }, midFade },
+    { id: 'generated-window-revealed', camera, fog: true, player: { x: windowX, y: b.y - 12 } },
+    { id: 'generated-east-covered', camera, fog: true, player: { x: b.x + b.w + 100, y } },
+    { id: 'generated-east-midfade', camera, fog: true, player: { x: b.x + b.w + 12, y }, midFade },
+    { id: 'generated-east-revealed', camera, fog: true, player: { x: b.x + b.w + 12, y } },
+    { id: 'generated-west-covered', camera, fog: true, player: { x: b.x - 100, y } },
+    { id: 'generated-west-midfade', camera, fog: true, player: { x: b.x - 12, y }, midFade },
+    { id: 'generated-west-revealed', camera, fog: true, player: { x: b.x - 12, y } },
+    { id: 'generated-distant', camera: { x, y, zoom: 0.5 }, fog: true, player: { x: windowX, y: b.y - 100 } },
+  ];
+})() : roofReview ? ROOF_VIEWS : runReview ? RUN_VIEWS : polygonReview ? [
   { id: 'materials-play', camera: { x: 460, y: 270, zoom: PLAY } },
   { id: 'materials-distant', camera: { x: 460, y: 270, zoom: 0.62 } },
   { id: 'floors-play', camera: { x: 1040, y: 700, zoom: PLAY } },
@@ -311,10 +343,11 @@ const VIEWS = roofReview ? ROOF_VIEWS : runReview ? RUN_VIEWS : polygonReview ? 
   { id: 'distant', camera: { x: 768, y: 576, zoom: 0.62 } },
 ];
 
-const { browser, base, close } = await serveWithBrowser({ profileSummary: false });
+const { browser, base, close } = await serveWithBrowser({ profileSummary: false, edge: false });
 const shots = [], pageErrors = [];
 try {
   const data = scene();
+  if (savedMap) { data.map = savedMap; data.state.gates = savedMap.gates; }
   const runs = [{ label: 'before', files: before }, { label: 'after', files: null },
     ...alphas.map(a => ({ label: `after-a${a}`, files: null, alpha: a })), ...variants.map(v => ({ label: `after-${v}`, files: variantFiles(v) }))];
   for (const run of runs) {
@@ -417,7 +450,7 @@ try {
       }, { palette, view });
       if (!view.midFade && Object.values(roofs).some(r => r.alpha !== 0 && r.alpha !== 1)) throw new Error(`${view.id} ${palette} ${run.label}: roofs did not settle ${JSON.stringify(roofs)}`);
       if (view.midFade) {
-        const depot = Object.entries(roofs).find(([id]) => id.startsWith('roof:depot'))?.[1];
+        const depot = Object.entries(roofs).find(([id]) => id.startsWith(typeof view.midFade === 'string' && view.midFade !== 'keep' ? view.midFade : 'roof:depot'))?.[1];
         if (!depot || !(depot.alpha > 0.1 && depot.alpha < 0.9)) throw new Error(`${view.id} ${palette} ${run.label}: roof:depot did not hold mid-fade ${JSON.stringify(roofs)}`);
         if (view.midFade === 'keep' && lastMidFadeAlpha !== null && Math.abs(depot.alpha - lastMidFadeAlpha) > 1e-6) {
           throw new Error(`${view.id} ${palette} ${run.label}: roof:depot alpha drifted across restyle (${lastMidFadeAlpha} -> ${depot.alpha})`);
@@ -445,7 +478,7 @@ try {
   // One contact sheet per palette: a row per view, a column per run, each capture at half size.
   const columns = [...new Set(shots.map(s => s.run))];
   const sheet = await browser.newPage({ viewport: { width: columns.length * 600 + 140, height: 400 }, deviceScaleFactor: 1 });
-  if (!polygonReview && !runReview && !roofReview) {
+  if (!savedMap && !polygonReview && !runReview && !roofReview) {
     for (const palette of palettes) for (const run of columns) {
       const srcPath = path.join(outDir, `pickups-low-lod-${palette}-${run}.png`);
       const dataUrl = `data:image/png;base64,${(await readFile(srcPath)).toString('base64')}`;
@@ -475,7 +508,7 @@ try {
 
 const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty,
   servedFromRef: [...before].filter(([, body]) => body !== null).map(([file]) => file), viewport: VIEWPORT, deviceScaleFactor: 1,
-  playZoom: PLAY, polygonReview, runReview, roofReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
+  mapPath, building: selectedBuilding?.id, playZoom: PLAY, polygonReview, runReview, roofReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
   minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
 function runsForMeta() { return [...new Set(shots.map(s => s.run))].map(run => `minimap-${run}.png`); }
 await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));

@@ -65,10 +65,12 @@ export class TileCache {
   }
   /** Keep zoom-sensitive walls in object order and in the same spatial index.
    * SEAM covers a one-pixel pen at the coarsest tile resolution. */
-  recordWall(bounds, thickness, draw) {
-    this.layerOf[this.drawings.length] = OBJECT;
-    this.index(this.drawings, this.drawingsByCell, bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h,
-      null, { thickness, draw });
+  recordWall(bounds, thickness, draw, group = null) {
+    const drawings = group === null ? this.drawings : this.overheadDrawings;
+    const byCell = group === null ? this.drawingsByCell : this.overheadByCell;
+    if (group === null) this.layerOf[drawings.length] = OBJECT;
+    this.index(drawings, byCell, bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h,
+      group, { thickness, draw });
   }
   /** A recorder for a drawing on the ground layer: beneath every shadow and object (29.4 "Drawing planes"). */
   recordGround(left, top, right, bottom) {
@@ -374,7 +376,9 @@ export class TileCache {
         const groupState = this.groups.get(group);
         if (overheadTile.texture) overheadTile.texture.overheadShown = visible;
         overheadTile.texture?.setVisible(visible && groupState.visible).setAlpha(groupState.alpha);
-        if (groupState.visible && !overheadTile.empty && overheadTile.resolution !== resolution)
+        const overheadPen = overheadTile.walls;
+        const stalePen = overheadPen && (overheadPen.width !== walls.width || overheadPen.detailed !== walls.detailed);
+        if (groupState.visible && !overheadTile.empty && (overheadTile.resolution !== resolution || stalePen))
           queue.push({ tile: overheadTile, visible, rank: visible ? overheadTile.texture ? 1 : 0 : 2, distance: Math.hypot(tx + 0.5 - centre.x, ty + 0.5 - centre.y) });
       }
     }
