@@ -212,7 +212,7 @@ const frameLod = ({ lowLod, medLod }) => lowLod ? 'low' : medLod ? 'med' : 'high
  */
 export function drawContainers(images, bodies, view, shadow, ink) {
   const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
-  const context = { ink, variant: '' };
+  const context = { ink, variant: '', rimWidth: undefined };
   images.begin();
   for (const body of bodies.values()) {
     const owner = body.owner;
@@ -220,6 +220,7 @@ export function drawContainers(images, bodies, view, shadow, ink) {
     const { hx, hy } = body.shape;
     if (!nearView(body.x, body.y, hx + hy)) continue;
     context.variant = owner.variant;
+    context.rimWidth = lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, Math.min(hx, hy) * 2);
     images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, context, shadow, drawOpts);
   }
   images.end();
@@ -228,12 +229,13 @@ export function drawContainers(images, bodies, view, shadow, ink) {
 /** Doors and gates: what the view remembers when fogged, the truth otherwise (#1699). */
 export function drawGates(images, gates, view, shadow, ink) {
   const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
-  const context = { ink, stale: false };
+  const context = { ink, stale: false, rimWidth: undefined };
   images.begin();
   for (const gate of gates) {
     if (!nearView(gate.x, gate.y, 60)) continue;
     const binding = gateBinding(gate), box = gateShape(gate);
     context.stale = gate.stale;
+    context.rimWidth = lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, Math.min(box.w, box.h));
     if (gate.kind === 'door') {
       const vertical = box.h > box.w;
       images.draw(binding, vertical ? box.h : box.w, vertical ? box.w : box.h, gate.x, gate.y, vertical ? Math.PI / 2 : 0, context, shadow, drawOpts);
@@ -311,7 +313,8 @@ export function drawSensors(fixed, images, sensors, view, shadow, ink) {
   for (const sensor of sensors) {
     if (!nearView(sensor.x, sensor.y, 200)) continue;
     drawEffect(fixed, SENSOR, sensor, { now });
-    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, 0, { ink }, shadow, { lod });
+    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, 0,
+      { ink, rimWidth: lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, 22) }, shadow, { lod });
   }
   images.end();
 }
@@ -337,7 +340,9 @@ export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
 
 /** Draw visible warnings first, then only the admitted active fields. */
 export function drawTraps(webG, flameG, images, traps, view, shadow, ink, contentId) {
-  const { nearView, lit, lowLod, zoom } = view, lod = frameLod(view);
+  const { nearView, lit, lowLod } = view, zoom = view.zoom ?? 1, lod = frameLod(view);
+  // Measure the painted hulls, excluding legs and transparent rotation margins.
+  const pen = span => lod === 'low' ? undefined : cachedPenWidth(zoom, span);
   let field, active;
   images.begin();
   for (const trap of traps) {
@@ -345,7 +350,7 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
     const heading = trap.heading || 0;
     if (trap.kind === 'mine') {
       if (!nearView(trap.x, trap.y, 20)) continue;
-      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink }, shadow, { lod });
+      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, rimWidth: pen(28) }, shadow, { lod });
     } else if (trap.kind === 'spider') {
       // A roaming spider body can chase up to leash (360) from its home ring (240 radius).
       const ringInView = nearView(trap.homeX, trap.homeY, 240);
@@ -355,13 +360,13 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
         drawEffect(webG, WEB, { x: trap.homeX, y: trap.homeY }, { radius: 240, lowLod });
       }
       if (spiderInView) {
-        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
+        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(26) }, shadow, { lod });
       }
     } else {
       if (trap.kind === 'flame') field ??= flameField(contentId);
       if (!nearView(trap.x, trap.y, trap.kind === 'flame' ? field.range + 20 : 260)) continue;
-      images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind }, shadow, { lod });
-      if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
+      images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind, rimWidth: pen(38) }, shadow, { lod });
+      if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(14) }, shadow, { lod });
       if (trap.kind === 'flame' && (trap.warning || trap.firing)) {
         if (trap.firing) (active ??= []).push(trap);
         else drawFlameField(flameG, trap, field, zoom);
@@ -377,24 +382,54 @@ export function projectShots(projectiles, alpha) {
   return projectiles.map(b => ({ id: b.id, x: b.x + b.dx * alpha, y: b.y + b.dy * alpha, dx: b.dx, dy: b.dy, ...(b.tool ? { tool: b.tool } : {}) }));
 }
 
+// Every admitted source still draws its primary shape, in frame order.
+const impactRings = 2;
+const accented = new Set(Object.values(EFFECTS)
+  .filter(recipe => recipe.some(layer => layer.detail)));
+
 export function drawShots(g, shots, view) {
-  const { lit, nearView, zoom = 1 } = view, lowLod = frameLod(view) !== 'high';
+  if (!shots.length) return;
+  const { lit, nearView, zoom = 1 } = view;
+  const options = { lowLod: frameLod(view) !== 'high', pen: silhouetteWidth(zoom) };
   for (const b of shots) {
     if (!lit(b.x, b.y)) continue;
     if (nearView && !nearView(b.x, b.y, Math.max(8, Math.abs(b.dx), Math.abs(b.dy)))) continue;
-    drawEffect(g, SHOTS[b.tool] ?? SHOTS.tracer, b, { lowLod, pen: silhouetteWidth(zoom) });
+    drawEffect(g, SHOTS[b.tool] ?? SHOTS.tracer, b, options);
   }
 }
 
+function visibleEffect(e, view) {
+  return view.lit(e.x, e.y) && (!view.nearView || view.nearView(e.x, e.y, e.radius + 3));
+}
+
+// Events are appended in creation order. Find the newest visible accents
+// from the end, then paint normally so an old impact can't cover a new one.
+function firstAccent(effects, view) {
+  if (frameLod(view) !== 'high') return effects.length;
+  if (effects.length <= impactRings) return 0;
+  let rings = impactRings;
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const e = effects[i];
+    if (!accented.has(EFFECTS[e.kind]) || effectRemaining(e.life, view.alpha) <= 0) continue;
+    if (!visibleEffect(e, view)) continue;
+    rings--;
+    if (!rings) return i;
+  }
+  return 0;
+}
+
 export function drawEffects(g, effects, view) {
-  const { lit, nearView, alpha, zoom = 1 } = view, lowLod = frameLod(view) !== 'high';
-  for (const e of effects) {
-    if (!lit(e.x, e.y)) continue;
-    if (nearView && !nearView(e.x, e.y, e.radius + 3)) continue;
-    const remaining = effectRemaining(e.life, alpha);
-    if (remaining > 0) {
-      drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, { remaining, radius: e.radius, lowLod, pen: silhouetteWidth(zoom) });
-    }
+  if (!effects.length) return;
+  const first = firstAccent(effects, view);
+  const options = { remaining: 0, radius: 0, lowLod: false, pen: silhouetteWidth(view.zoom ?? 1) };
+  for (let i = 0; i < effects.length; i++) {
+    const e = effects[i];
+    if (!visibleEffect(e, view)) continue;
+    options.remaining = effectRemaining(e.life, view.alpha);
+    if (options.remaining <= 0) continue;
+    options.radius = e.radius;
+    options.lowLod = i < first;
+    drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, options);
   }
 }
 

@@ -30,7 +30,7 @@
      height="54"
      fill="none" />
   <rect
-     id="hull"
+     id="rim"
      data-role="gate.exit.body"
      data-stroke-role="gate.exit.edge"
      x="-13"

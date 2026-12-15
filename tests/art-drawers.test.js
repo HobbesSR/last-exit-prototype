@@ -32,6 +32,18 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 /** A recorder that keeps its calls as `[method, args]`. */
 const recorder = () => { const calls = []; const g = new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); return g; } }); return { g, calls }; };
 
+test('gate pen follows the short side in either orientation, then gives way to the marker', async () => {
+  const { drawGates } = await import('../public/frame-drawing.js');
+  const pens = [];
+  const images = { begin() {}, end() {}, draw(...args) { pens.push(args[6].rimWidth); } };
+  const door = { kind: 'door', x: 0, y: 0, w: 80, h: 14 };
+  const gates = [door, { ...door, w: 14, h: 80, open: true }, { ...door, h: 24 }];
+  const view = { nearView: () => true, zoom: 0.35, medLod: true };
+  drawGates(images, gates, view);
+  drawGates(images, [door], { ...view, zoom: 0.19, lowLod: true });
+  assert.deepEqual(pens, [17 / 6, 17 / 6, 4, undefined]);
+});
+
 function depotLot() {
   const doc = JSON.parse(readFileSync(new URL('./fixtures/authored-depot-fenced-lot.json', import.meta.url), 'utf8'));
   const { result } = compileAuthoredReference(doc);
@@ -39,6 +51,19 @@ function depotLot() {
   stampBuiltMap(context, { cellSize: doc.brief.cellSize, regions: [result], pairs: [] }, { x: 0, y: 0 });
   return { map: context.map, outline: context.map.appearance.outlines.find(o => o.id === 'lot-fence') };
 }
+
+test('case and sensor housings receive the camera pen above marker detail', async () => {
+  const { drawContainers, drawSensors } = await import('../public/frame-drawing.js');
+  const body = { owner: { kind: 'container' }, shape: { kind: 'box', hx: 20, hy: 8 }, x: 0, y: 0 };
+  for (const [zoom, expected] of [[0.3, [20 / 6, 4]], [0.19, [undefined, undefined]]]) {
+    const view = { nearView: () => true, now: 0, zoom, medLod: true, lowLod: zoom < 0.2 };
+    const { g, calls } = recorder();
+    drawContainers(g, [body], view);
+    drawSensors(recorder().g, g, [{ x: 0, y: 0 }], view);
+    const pens = calls.filter(([method]) => method === 'draw').map(([, args]) => args[6].rimWidth);
+    assert.deepEqual(pens, expected);
+  }
+});
 
 test('flame sectors reach the axis, rotate and keep active fire over warnings', async () => {
   const { drawTraps } = await import('../public/frame-drawing.js');
@@ -67,6 +92,33 @@ test('flame sectors reach the axis, rotate and keep active fire over warnings', 
   assert.deepEqual(coords(arc.at(-1)), [192, 144]);
   assert.deepEqual(coords(arc[(arc.length - 1) / 2]), [240, 0]);
   assert.ok(fields[1].points.some(p => Math.abs(p.x - 100) < 1e-6 && p.y === 240));
+});
+
+test('trap hardware uses the cached view pen and low LOD omits it', async () => {
+  const { drawTraps } = await import('../public/frame-drawing.js');
+  const { cachedPenWidth } = await import('../public/silhouette-pen.js');
+  const calls = [];
+  const images = { begin() {}, end() {}, draw(...args) { calls.push(args); } };
+  const g = recorder().g;
+  const traps = [
+    { kind: 'mine', x: 0, y: 0 },
+    { kind: 'spider', x: 0, y: 0, homeX: 0, homeY: 0 },
+    { kind: 'turret', x: 0, y: 0 },
+    { kind: 'flame', x: 0, y: 0 },
+  ];
+  const view = { zoom: 0.35, medLod: true, lit: () => true, nearView: () => true };
+  drawTraps(g, g, images, traps, view);
+  assert.equal(calls.length, 6);
+  assert.deepEqual(calls.map(call => call[6].rimWidth),
+    [28, 26, 38, 14, 38, 14].map(span => cachedPenWidth(view.zoom, span)));
+  calls.length = 0;
+  drawTraps(g, g, images, traps, { ...view, lowLod: true });
+  assert.equal(calls.length, 4);
+  for (const call of calls) assert.equal(call[6].rimWidth, undefined);
+  for (const name of ['trap-mine', 'trap-spider', 'trap-turret-base', 'trap-turret-barrel']) {
+    const layout = fitPoint(asset(name), { x: -20, y: -20, w: 40, h: 40 }, { rimWidth: 4 });
+    assert.equal(layout.items.find(item => item.node.id === 'rim').shape.stroke.width, 4);
+  }
 });
 
 test('Effect redraws a sought frame from its lifetime and omits hidden sources and anchors', () => {
@@ -101,6 +153,21 @@ test('Effect redraws a sought frame from its lifetime and omits hidden sources a
   assert.deepEqual(calls, []);
 });
 
+test('crowded effects keep primary marks and spend accents only on visible live sources', () => {
+  const { g, calls } = recorder();
+  const view = { alpha: 0, lit: x => x > 0, nearView: x => x < 100 };
+  const burst = { kind: 'explosion', y: 0, radius: 48, life: 8 };
+  const bursts = [1, 2, 3, -1, 100].map(x => ({ ...burst, x }));
+  bursts.push({ ...burst, x: 4, life: 0 });
+  const positions = shape => calls.filter(([method]) => method === shape).map(([, args]) => args[0]);
+  drawEffects(g, bursts, view);
+  assert.deepEqual(positions('fillCircle'), [1, 2, 3]);
+  assert.deepEqual(positions('strokeCircle'), [2, 3]);
+  calls.length = 0;
+  drawEffects(g, [bursts[0], { ...bursts[1], kind: 'concussion' }, bursts[2]], view);
+  assert.deepEqual(positions('strokeCircle'), [2, 2, 3]);
+});
+
 test('effect pen selection is explicit and independent of layer width', () => {
   const { g, calls } = recorder();
   const layers = [
@@ -117,7 +184,7 @@ test('effect pen selection is explicit and independent of layer width', () => {
   assert.equal(SHOTS.tracer[0].pen, true);
 });
 
-test('effect and shot detail follows the frame detail boundary', async () => {
+test('impact rings drop below half zoom while the tracer keeps its direction', async () => {
   const { FrameView } = await import('../public/frame-drawing.js');
   const { g, calls } = recorder();
   const view = new FrameView();
@@ -130,7 +197,7 @@ test('effect and shot detail follows the frame detail boundary', async () => {
     assert.equal(calls.some(([method]) => method === 'strokeCircle'), detail);
     calls.length = 0;
     drawShots(g, [shot], view);
-    assert.equal(calls.some(([method]) => method === 'fillCircle'), detail);
+    assert.equal(calls.filter(([method]) => method === 'fillTriangle').length, 1);
   }
 });
 
@@ -146,7 +213,12 @@ test('visible tethers, hook flights and shots draw their geometry', () => {
   assert.deepEqual(calls.filter(([method]) => method === 'fillCircle'), [['fillCircle', [25, 26, 4]]]);
   calls.length = 0;
   drawShots(g, [{ x: 25, y: 26, dx: 10, dy: 20 }], view);
-  assert.deepEqual(calls.filter(([method]) => method === 'lineBetween'), [['lineBetween', [25, 26, 18, 12]]]);
+  const [, [ax, ay, bx, by, tailX, tailY]] = calls.find(([method]) => method === 'fillTriangle');
+  assert.deepEqual([(ax + bx) / 2, (ay + by) / 2, tailX, tailY], [25, 26, 18, 12]);
+  assert.ok(near((ax - bx) * 10 + (ay - by) * 20, 0), 'head spans across the velocity');
+  calls.length = 0;
+  drawShots(g, [{ x: 25, y: 26, dx: 0, dy: 0 }], view);
+  assert.equal(calls.at(-1)[0], 'fillCircle');
 });
 
 test('inherited names use the unknown effect and shot fallbacks and produce no event glow', () => {
@@ -166,7 +238,7 @@ test('inherited names use the unknown effect and shot fallbacks and produce no e
     return calls.slice();
   };
   const tracer = shot('unknown');
-  assert.ok(tracer.some(([method]) => method === 'lineBetween'));
+  assert.ok(tracer.some(([method]) => method === 'fillTriangle'));
   assert.deepEqual(shot('constructor'), tracer);
   assert.deepEqual(resolveEventLights({ effects: [{ id: 1, kind: 'constructor', x: 5, y: 6, life: 8 }] }), []);
 });

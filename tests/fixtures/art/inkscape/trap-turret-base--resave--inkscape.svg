@@ -30,7 +30,7 @@
      height="38"
      fill="none" />
   <rect
-     id="plate"
+     id="rim"
      data-role="trap.hull"
      data-stroke-role="trap.outline"
      x="-19"

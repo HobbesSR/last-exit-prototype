@@ -9,7 +9,7 @@
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <!-- Unobserved closed arena exit gate (#1699): stale veil with unknown-state badge. -->
+  <!-- Unobserved arena exit gate (#1699): stale veil with unknown-state badge. -->
   <rect
      id="footprint"
      x="-13"
@@ -18,7 +18,7 @@
      height="54"
      fill="none" />
   <rect
-     id="hull"
+     id="rim"
      data-role="gate.exit.body"
      data-stroke-role="gate.exit.edge"
      x="-13"
@@ -40,21 +40,6 @@
      fill="none"
      stroke="#758583"
      stroke-width="2" />
-  <circle
-     id="keyhole-top"
-     data-role="gate.exit.edge"
-     cx="0"
-     cy="-3"
-     r="4"
-     fill="#758583" />
-  <rect
-     id="keyhole-slot"
-     data-role="gate.exit.edge"
-     x="-2"
-     y="0"
-     width="4"
-     height="9"
-     fill="#758583" />
   <rect
      id="veil"
      data-role="gate.exit.veil"
@@ -65,30 +50,19 @@
      rx="3"
      fill="#263c43"
      fill-opacity="0.65" />
-  <circle
-     id="badge-ring"
-     data-stroke-role="gate.exit.mark"
-     cx="0"
-     cy="0"
-     r="7"
-     fill="none"
-     stroke="#b2c4c9"
-     stroke-width="2" />
-  <line
+  <path
      id="badge-stem"
      data-stroke-role="gate.exit.mark"
-     x1="0"
-     y1="-4"
-     x2="0"
-     y2="1"
+     d="M -4 -5 C -4 -11 5 -11 5 -5 Q 5 -2 2 0 Q 0 1 0 3"
+     fill="none"
      stroke="#b2c4c9"
-     stroke-width="2"
+     stroke-width="2.6"
      stroke-linecap="round" />
   <circle
      id="badge-dot"
      data-role="gate.exit.mark"
      cx="0"
-     cy="5"
-     r="1.2"
+     cy="9"
+     r="1.7"
      fill="#b2c4c9" />
 </svg>

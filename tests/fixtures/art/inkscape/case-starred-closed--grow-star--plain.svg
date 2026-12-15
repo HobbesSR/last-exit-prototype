@@ -20,9 +20,13 @@
   <polygon
      id="hull"
      data-role="case.body"
+     points="-21.2,-12 21.2,-12 26,-7.2 26,7.2 21.2,12 -21.2,12 -26,7.2 -26,-7.2"
+     fill="#5a3f66" />
+  <polygon
+     id="rim"
      data-stroke-role="case.edge"
      points="-21.2,-12 21.2,-12 26,-7.2 26,7.2 21.2,12 -21.2,12 -26,7.2 -26,-7.2"
-     fill="#5a3f66"
+     fill="none"
      stroke="#f2d27a"
      stroke-width="2" />
   <polygon
@@ -30,16 +34,6 @@
      data-role="case.lid"
      points="-18.4,-8 18.4,-8 22,-4.4 22,4.4 18.4,8 -18.4,8 -22,4.4 -22,-4.4"
      fill="#74508a" />
-  <line
-     id="seam"
-     data-stroke-role="case.edge"
-     x1="0"
-     y1="-10"
-     x2="0"
-     y2="10"
-     stroke="#f2d27a"
-     stroke-width="1.5"
-     stroke-opacity="0.9" />
   <rect
      id="latch-w"
      data-fit="pin"

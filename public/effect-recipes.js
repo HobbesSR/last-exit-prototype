@@ -43,7 +43,7 @@ export const SHOTS = {
   'explosive-grenade': grenade('blast'),
   flashbang: grenade('flare'),
   'concussion-grenade': grenade('wave'),
-  tracer: [{ ...line('tracer', 3, 1), trail: 0.7, pen: true }, { ...disc('spark', 1, 2.6), detail: true }],
+  tracer: [{ shape: 'wake', colour: colour('tracer'), trail: 0.7, pen: true }],
 };
 
 export const ROPE = [line('rope', 3, 0.85)];
