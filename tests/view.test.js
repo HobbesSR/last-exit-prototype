@@ -1,7 +1,7 @@
 import { roofAtPoint, roofConcealsPoint, pointVisibility } from './helpers/fog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roofGroups, roofOverhang, roofCellBorders, roofRevealed, stepRoofAlpha, openingDistance, buildingOpenings, ROOF_REVEAL_RANGE, ROOF_FADE_MS, ROOF_OVERHANG, playerZoom, markerScale, labelScale, seesActor, revealsActor, viewBounds, viewRadius, observeGates, observeExits, POTENTIAL_RADIUS, MAX_VIEW_WIDTH, MAX_VIEW_HEIGHT, LABEL_SCREEN_PX, LABEL_FONT_PX, MARKER_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM } from '../shared/view.ts';
+import { roofGroups, roofOverhang, roofCellBorders, roofRevealed, canopyRevealed, stepRoofAlpha, openingDistance, buildingOpenings, ROOF_REVEAL_RANGE, ROOF_FADE_MS, ROOF_OVERHANG, CANOPY_RADIUS_SCALE, CANOPY_REVEAL_RANGE, playerZoom, markerScale, labelScale, seesActor, revealsActor, viewBounds, viewRadius, observeGates, observeExits, POTENTIAL_RADIUS, MAX_VIEW_WIDTH, MAX_VIEW_HEIGHT, LABEL_SCREEN_PX, LABEL_FONT_PX, MARKER_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM } from '../shared/view.ts';
 import { FOG_LIT, initCoreSight } from '../shared/sight-core.ts';
 import { readArena } from '../tools/room-arena.mjs';
 import { hypot } from '../shared/math.ts';
@@ -309,6 +309,12 @@ test('roofs are revealed or covered, never partly, and fade between them at a co
   assert.equal(openingDistance(map, group, { x: 100, y: 260 }), 50);
   assert.equal(openingDistance(map, group, { x: -30, y: 80 }), 30, 'windows count, and other buildings\' do not');
   assert.equal(openingDistance({ gates: [], obstacles: [] }, group, { x: 0, y: 0 }), Infinity);
+  const tree = { x: 100, y: 200, r: 20 };
+  const reach = tree.r * CANOPY_RADIUS_SCALE + CANOPY_REVEAL_RANGE;
+  assert.equal(canopyRevealed(tree, { x: 100, y: 200 }), true, 'under a tree reveals its canopy');
+  assert.equal(canopyRevealed(tree, { x: 100 + reach, y: 200 }), true, 'at the canopy reveal edge reveals');
+  assert.equal(canopyRevealed(tree, { x: 100 + reach + 1, y: 200 }), false, 'outside the canopy reveal edge stays covered');
+  assert.equal(canopyRevealed({ x: 100, y: 200 }, { x: 100, y: 200 }), false, 'a tree without radius does not reveal');
 });
 
 test('the nearest opening is the whole-map scan it replaced, and follows gates replaced or added', () => {

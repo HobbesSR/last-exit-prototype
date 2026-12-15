@@ -1,5 +1,5 @@
 import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
-import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG } from '/shared/view.ts';
+import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG, CANOPY_RADIUS_SCALE } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
 import { mix, groundShadowTiers } from './palette.js';
@@ -284,15 +284,17 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const box = bounds(shapeOf(o));
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
+  const canopies = [];
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
-  const crownPad = map.obstacles.reduce((pad, o) => o.kind === 'tree' && o.r ? Math.max(pad, o.r * 1.9 + 8) : pad, 8);
-  cache.group('canopy', 'canopy', { x: -crownPad, y: -crownPad, w: map.width + crownPad * 2, h: map.height + crownPad * 2 },
-    priorGroups.get('canopy') ?? { visible: true, alpha: 0.38 });
+  const crownPad = map.obstacles.reduce((pad, o) => o.kind === 'tree' && o.r ? Math.max(pad, o.r * CANOPY_RADIUS_SCALE + 8) : pad, 8);
+  const canopyGroup = cache.group('canopy', 'canopy',
+    { x: -crownPad, y: -crownPad, w: map.width + crownPad * 2, h: map.height + crownPad * 2 }, priorGroups.get('canopy'));
   for (const o of map.obstacles) if (o.kind === 'tree' && o.r) {
     // The simulation still sees the original trunk circle. The wider crown is presentation only.
-    const radius = o.r * 1.9;
+    const radius = o.r * CANOPY_RADIUS_SCALE;
     recordPoint(cache, canopyEntry, canopyBinding, o, { ink },
       { x: o.x - radius, y: o.y - radius, w: radius * 2, h: radius * 2 }, null, { group: 'canopy' });
+    canopies.push({ x: o.x, y: o.y, r: o.r });
   }
   // Roofs on the overhead plane via the Polygon drawer (fill, eave, rim, ridges) and Point drawer (vents, signs, marks).
   const roofEntry = art.get(ART_BINDINGS.roof.asset);
@@ -386,7 +388,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   if (map.exit) {
     label(map.entry?.x || 340, (map.entry?.y || map.height / 2) - 70, 'CONTESTANT ENTRY', '#b4d6cf', 12);
   }
-  return { roofs, roofMembers, coveredBuildingIds, buildingsById };
+  return { roofs, roofMembers, coveredBuildingIds, buildingsById, canopies, canopyGroup };
 }
 
 /**

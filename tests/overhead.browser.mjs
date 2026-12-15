@@ -21,15 +21,16 @@ try {
         { id: 'tree', kind: 'tree', x: 450, y: 400, r: 40 },
         { id: 'second', kind: 'tree', x: 574, y: 400, r: 40 },
       ] };
-    const player = { id: 'self', name: 'Tester', role: 'contestant', x: 512, y: 400, heading: 0, status: 'active', hp: 100, maxHp: 100 };
-    const state = { tick: 1, players: [player], gates: [], items: [], traps: [], projectiles: [], effects: [] };
+    const player = { id: 'self', name: 'Tester', role: 'contestant', x: 750, y: 400, heading: 0, status: 'active', hp: 100, maxHp: 100 };
+    const under = { id: 'under', name: 'Under', role: 'contestant', x: 512, y: 400, heading: 0, status: 'active', hp: 100, maxHp: 100 };
+    const state = { tick: 1, players: [player, under], gates: [], items: [], traps: [], projectiles: [], effects: [] };
     const { initCoreSight } = await import('/shared/sight-core.ts');
     const api = { sight: await initCoreSight(), map: () => window.fixture.map, state: () => state, self: () => player, playerId: () => player.id, directed: () => false,
       follow: () => null, replay: () => false, onFrame() {}, onReady(scene) { window.fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => 0 };
     window.fixture = { map, player, state };
     window.fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 900, height: 700, audio: { noAudio: true }, render: { preserveDrawingBuffer: true }, scene: makeArenaScene(api) });
   });
-  await page.waitForFunction(() => window.fixture.scene?.tileCache?.groups.size && window.fixture.scene.tileCache.groups.get('canopy').textures.size);
+  await page.waitForFunction(() => window.fixture.scene?.tileCache?.groups.size && window.fixture.scene.tileCache.groups.get('canopy')?.textures.size);
   await page.waitForTimeout(300);
   // Checks below use actual cached textures, not the Graphics command list.
   const initial = await page.evaluate(() => {
@@ -49,7 +50,7 @@ try {
     f.rasterisations = 0;
     const rasterise = s.tileCache.rasterise.bind(s.tileCache);
     s.tileCache.rasterise = (...args) => { f.rasterisations++; return rasterise(...args); };
-    f.pixel = (wx = f.player.x, wy = f.player.y) => {
+    f.pixel = (wx = 500, wy = 400) => {
       const c = s.cameras.main, gl = f.game.renderer.gl, rgba = new Uint8Array(4);
       const px = Math.round((wx - c.worldView.x) * c.zoom), py = Math.round((wy - c.worldView.y) * c.zoom);
       gl.readPixels(px, gl.drawingBufferHeight - py - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
@@ -76,16 +77,12 @@ try {
   assert.equal(retained.same, true, 'alpha changes reuse textures');
   assert.ok(retained.alpha.every(a => a === 0.4));
   assert.equal(retained.rasterisations, 0, 'fading does not rasterise');
-  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 1));
-  await page.waitForTimeout(60);
-  const opaque = await sample();
-  for (const [i, pixel] of covered.entries()) {
+  for (const [i, pixel] of faded.entries()) {
     for (let channel = 0; channel < 3; channel++) {
-      const expected = 0.62 * uncovered[i][channel] + 0.38 * opaque[i][channel];
+      const expected = 0.6 * uncovered[i][channel] + 0.4 * covered[i][channel];
       assert.ok(Math.abs(pixel[channel] - expected) <= 2, 'one canopy fade across the tile seam');
     }
   }
-  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 0.4));
   const roofAlpha = await page.evaluate(() => {
     const s = window.fixture.scene, group = s.roofs.get('house'), textures = [...group.textures];
     s.tileCache.setGroup('roof:house', true, 0.5);
@@ -97,12 +94,32 @@ try {
   // The scene is paused. Advance its budgeted rebuild until both sides of the seam are ready.
   await page.waitForFunction(() => {
     const s = window.fixture.scene;
-    s.update(performance.now(), 16);
+    s.tileCache.update(s.cameras.main);
     return s.tileCache.groups.get('canopy').textures.size === 2;
   });
   await page.waitForTimeout(60);
   assert.equal(await page.evaluate(() => window.fixture.scene.tileCache.groups.get('canopy').alpha), 0.4, 'a restyle keeps the fade');
   assert.deepEqual(await sample(), faded, 'and draws the same crown at the same alpha');
+  // Canopy reveal: solid away from trees, then opens an eye-centred cutout across overlapping crowns when near/under.
+  await page.evaluate(() => { const f = window.fixture; f.player.x = 750; f.player.y = 400; });
+  const canopyFrames = (n = 60) => page.evaluate(async n => {
+    const s = window.fixture.scene; s.cutTo();
+    for (let i = 0; i < n; i++) { s.update(performance.now(), 16); await new Promise(r => setTimeout(r, 20)); }
+    const g = s.tileCache.groups.get('canopy');
+    return { alpha: g.alpha, visible: g.visible, blend: s.canopyRevealBlend };
+  }, n);
+  const canopyFar = await canopyFrames();
+  assert.equal(canopyFar.alpha, 1, 'canopy stays opaque away from trees');
+  assert.equal(canopyFar.blend, 0, 'eye-centred reveal stays closed away from trees');
+  await page.evaluate(() => { const f = window.fixture; f.player.x = 460; f.player.y = 400; });
+  const canopyCrossing = await canopyFrames(4);
+  assert.ok(canopyCrossing.blend < 1 && canopyCrossing.blend > 0, `stepping under overlapping crowns opens the reveal (${canopyCrossing.blend})`);
+  const canopyNear = await canopyFrames();
+  assert.equal(canopyNear.blend, 1, 'under the canopy the reveal completes');
+  const revealedSample = await sample();
+  await page.evaluate(() => window.fixture.scene.tileCache.setGroup('canopy', true, 0));
+  await page.waitForTimeout(60);
+  assert.deepEqual(revealedSample, await sample(), 'eye-centred reveal uncovers the overlapping crowns cleanly');
   // Roof fade and inside zoom: the viewer walks to the door, then in, then out again.
   const frames = (n = 60, id = 'house') => page.evaluate(async ([n, id]) => { const s = window.fixture.scene; s.cutTo(); for (let i = 0; i < n; i++) { s.update(performance.now(), 16); await new Promise(r => setTimeout(r, 20)); } const g = s.roofs.get(id);
     return { alpha: g.alpha, visible: g.visible, zoom: s.cameras.main.zoom, textures: [...g.textures].map(t => t.alpha) }; }, [n, id]);
