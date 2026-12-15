@@ -1,6 +1,14 @@
 # District readability checkpoint
 
-Captured at `49105d68` from the production Phaser scene, Chrome 158.0.8127.108, 1920 × 1080, DPR 1, directed camera, fog off. Reproduce after `npm ci` with `node tools/region-geometry-integrated.mjs`, `node tools/district-readability-capture.mjs`, then `python tools/district-readability-sheets.py` with Pillow installed. The first command supplies the normalized seed 4217 trial (SHA-256 `159b84c63b1e651a6107c9ffc8ed27c2b2437978c01ae760163616c4fcfbc9b6`). Native files use `<theme>-<place>-<zoom>.png`. The sheet halves are resized to 450 × 250 and the right half is grayscale. Native 900 × 500 crops are alongside them. The actor and box use the same state in each theme, with local positions changed between settings. The bright position is (8076,1452), centered on a charging pad and its electric-turquoise field. The quiet position is (8500,2800), in a dense courtyard. Both retain generated district lighting. The bright actor and prop sit on the pad, close to its interactive icon.
+After `npm ci`, run this command from the repository root.
+
+```sh
+node tools/district-readability-capture.mjs
+```
+
+The capture builds the normalized seed 4217 trial in memory (SHA-256 `159b84c63b1e651a6107c9ffc8ed27c2b2437978c01ae760163616c4fcfbc9b6`). It writes the native crops, six colour/grayscale sheets, three charger pairs and `counts.json` to `test-results/issue-1882/`. The same Playwright browser renders the scene and assembles the sheets on a canvas. Find the regenerated sheets on PR #1951. The PNG links below point to the retained first capture from renderer revision `49105d68`.
+
+Both runs use the production Phaser scene, Chrome 158.0.8127.108, 1920 × 1080, DPR 1, directed camera, fog off. Native files use `<theme>-<place>-<zoom>.png`. The sheet halves are resized to 450 × 250 and the right half is grayscale. Native 900 × 500 crops are alongside them. The actor and box use the same state in each theme, with local positions changed between settings. The bright position is (8076,1452), centered on a charging pad and its electric-turquoise field. The quiet position is (8500,2800), in a dense courtyard. Both retain generated district lighting. The bright actor and prop sit on the pad, close to its interactive icon.
 
 | View | Color and grayscale comparison |
 | --- | --- |
@@ -16,7 +24,7 @@ For the signature courtyard, [0.5 left](pan-0.5--400.png), [center](signature-qu
 
 ## Charger graphic control
 
-The [native paired 1.12 view](charger-comparison-1.12.png), [0.5 view](charger-comparison-0.5.png) and [0.2 view](charger-comparison-0.2.png) place the original on the left and the control on the right. The capture removes only `charger-3380` from `map.chargers`, which suppresses its point image and label in `static-drawing.js`. It keeps the generated `charging-rig-pad` surface, commercial stripes, local electric-turquoise lighting field, district fields, geometry, actor and prop. The control therefore exposes the underlying generated pad rather than uniform pavement. The remaining square and circular treatment still lies behind both subjects. The matching samples above stay unchanged, and the actor and prop are easier to find without the bolt and label. This control isolates the point graphic's contribution, and the next pair isolates the lighting. The sheet script assembles the pairs. The capture records the control under `signature-control` in `counts.json`.
+The [native paired 1.12 view](charger-comparison-1.12.png), [0.5 view](charger-comparison-0.5.png) and [0.2 view](charger-comparison-0.2.png) place the original on the left and the control on the right. The capture removes only `charger-3380` from `map.chargers`, which suppresses its point image and label in `static-drawing.js`. It keeps the generated `charging-rig-pad` surface, commercial stripes, local electric-turquoise lighting field, district fields, geometry, actor and prop. The control therefore exposes the underlying generated pad rather than uniform pavement. The remaining square and circular treatment still lies behind both subjects. The matching samples above stay unchanged, and the actor and prop are easier to find without the bolt and label. This control isolates the point graphic's contribution, and the next pair isolates the lighting. The capture records the control under `signature-control` in `counts.json`.
 
 ## Light on bare concrete
 

@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { integratedGeometry } from './region-geometry-integrated.mjs';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
-const map = JSON.parse(await readFile('test-results/integrated-geometry/trial.json', 'utf8'));
-const output = 'docs/reports/issue-1882';
+const { trial: map } = integratedGeometry();
+const output = 'test-results/issue-1882';
 await mkdir(output, { recursive: true });
-const themes = ['signature', 'neonAftermath', 'sodiumGraveyard', 'deadMall', 'broadcastLockdown', 'signature-control', 'signature-wash', 'signature-pavement'];
+const palettes = ['signature', 'neonAftermath', 'sodiumGraveyard', 'deadMall', 'broadcastLockdown'];
+const themes = [...palettes, 'signature-control', 'signature-wash', 'signature-pavement'];
+const zooms = [1.12, 0.5, 0.2];
 const positions = { bright: [8076, 1452, -48], quiet: [8500, 2800, 0] };
 
 // Remove one layer at a time at the same camera. The district field stays active.
@@ -23,6 +26,42 @@ function controlMap(theme) {
   }
   return result;
 }
+
+async function writeSheet(page, name, rows, paired = false) {
+  const images = await Promise.all(rows.map(async ({ label, file }) => {
+    const png = await readFile(`${output}/${file}.png`);
+    return { label, url: `data:image/png;base64,${png.toString('base64')}` };
+  }));
+  const data = await page.evaluate(async ({ images, paired }) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = paired ? 1800 : 900;
+    canvas.height = paired ? 500 : images.length * 270;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'black';
+    ctx.font = '14px sans-serif';
+    ctx.imageSmoothingQuality = 'high';
+    for (const [index, { label, url }] of images.entries()) {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (paired) {
+        ctx.drawImage(image, index * 900, 0);
+        continue;
+      }
+      const top = index * 270;
+      ctx.fillText(label, 5, top + 15);
+      ctx.drawImage(image, 0, top + 20, 450, 250);
+      ctx.filter = 'grayscale(1)';
+      ctx.drawImage(image, 450, top + 20, 450, 250);
+      ctx.filter = 'none';
+    }
+    return canvas.toDataURL('image/png').split(',')[1];
+  }, { images, paired });
+  await writeFile(`${output}/${name}.png`, Buffer.from(data, 'base64'));
+}
+
 const { base, browser, close } = await serveWithBrowser({ profileSummary: false, edge: false });
 const errors = [];
 const counts = [];
@@ -48,7 +87,7 @@ try {
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 1920, height: 1080, audio: { noAudio: true }, render: { preserveDrawingBuffer: true }, scene });
     }, { map: sceneMap, theme: control ? 'signature' : theme });
     await page.waitForFunction(() => window.fixture.scene?.ready);
-    for (const [place, [x, y, shift]] of Object.entries(positions)) for (const zoom of [1.12, .5, .2]) {
+    for (const [place, [x, y, shift]] of Object.entries(positions)) for (const zoom of zooms) {
       if (control && place !== 'bright') continue;
       if (control && theme !== 'signature-control' && zoom !== 1.12) continue;
       await page.evaluate(({ x, y, zoom, shift }) => {
@@ -80,6 +119,17 @@ try {
         }
       }
     }
+  }
+  const sheet = await browser.newPage();
+  for (const zoom of zooms) {
+    for (const place of Object.keys(positions)) {
+      const rows = palettes.map(label => ({ label, file: `${label}-${place}-${zoom}` }));
+      await writeSheet(sheet, `sheet-${place}-${zoom}`, rows);
+    }
+    await writeSheet(sheet, `charger-comparison-${zoom}`, [
+      { file: `signature-bright-${zoom}` },
+      { file: `signature-control-bright-${zoom}` },
+    ], true);
   }
   await writeFile(`${output}/counts.json`, JSON.stringify({ chrome: browser.version(), counts }, null, 2) + '\n');
   assert.deepEqual(errors, []);
