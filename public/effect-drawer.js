@@ -47,6 +47,19 @@ export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle 
         if (source) g.lineBetween(source.x, source.y, x, y);
         else g.lineBetween(x, y, x - point.dx * layer.trail, y - point.dy * layer.trail);
         break;
+      case 'wake': {
+        // Keep the wide end at the moving point at every detail level.
+        const speed = Math.sqrt(point.dx * point.dx + point.dy * point.dy);
+        const half = (layer.pen && pen ? pen : 3) * 0.8;
+        if (speed * layer.trail < half) {
+          g.fillCircle(x, y, half);
+          break;
+        }
+        const nx = -point.dy * half / speed, ny = point.dx * half / speed;
+        g.fillTriangle(x + nx, y + ny, x - nx, y - ny,
+          x - point.dx * layer.trail, y - point.dy * layer.trail);
+        break;
+      }
       case 'cone':
         g.fillTriangle(x, y,
           x + Math.cos(angle - layer.spread) * size, y + Math.sin(angle - layer.spread) * size,
