@@ -380,24 +380,54 @@ export function projectShots(projectiles, alpha) {
   return projectiles.map(b => ({ id: b.id, x: b.x + b.dx * alpha, y: b.y + b.dy * alpha, dx: b.dx, dy: b.dy, ...(b.tool ? { tool: b.tool } : {}) }));
 }
 
+// Every admitted source still draws its primary shape, in frame order.
+const impactRings = 2;
+const accented = new Set(Object.values(EFFECTS)
+  .filter(recipe => recipe.some(layer => layer.detail)));
+
 export function drawShots(g, shots, view) {
-  const { lit, nearView, zoom = 1 } = view, lowLod = frameLod(view) !== 'high';
+  if (!shots.length) return;
+  const { lit, nearView, zoom = 1 } = view;
+  const options = { lowLod: frameLod(view) !== 'high', pen: silhouetteWidth(zoom) };
   for (const b of shots) {
     if (!lit(b.x, b.y)) continue;
     if (nearView && !nearView(b.x, b.y, Math.max(8, Math.abs(b.dx), Math.abs(b.dy)))) continue;
-    drawEffect(g, SHOTS[b.tool] ?? SHOTS.tracer, b, { lowLod, pen: silhouetteWidth(zoom) });
+    drawEffect(g, SHOTS[b.tool] ?? SHOTS.tracer, b, options);
   }
 }
 
+function visibleEffect(e, view) {
+  return view.lit(e.x, e.y) && (!view.nearView || view.nearView(e.x, e.y, e.radius + 3));
+}
+
+// Events are appended in creation order. Find the newest visible accents
+// from the end, then paint normally so an old impact can't cover a new one.
+function firstAccent(effects, view) {
+  if (frameLod(view) !== 'high') return effects.length;
+  if (effects.length <= impactRings) return 0;
+  let rings = impactRings;
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const e = effects[i];
+    if (!accented.has(EFFECTS[e.kind]) || effectRemaining(e.life, view.alpha) <= 0) continue;
+    if (!visibleEffect(e, view)) continue;
+    rings--;
+    if (!rings) return i;
+  }
+  return 0;
+}
+
 export function drawEffects(g, effects, view) {
-  const { lit, nearView, alpha, zoom = 1 } = view, lowLod = frameLod(view) !== 'high';
-  for (const e of effects) {
-    if (!lit(e.x, e.y)) continue;
-    if (nearView && !nearView(e.x, e.y, e.radius + 3)) continue;
-    const remaining = effectRemaining(e.life, alpha);
-    if (remaining > 0) {
-      drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, { remaining, radius: e.radius, lowLod, pen: silhouetteWidth(zoom) });
-    }
+  if (!effects.length) return;
+  const first = firstAccent(effects, view);
+  const options = { remaining: 0, radius: 0, lowLod: false, pen: silhouetteWidth(view.zoom ?? 1) };
+  for (let i = 0; i < effects.length; i++) {
+    const e = effects[i];
+    if (!visibleEffect(e, view)) continue;
+    options.remaining = effectRemaining(e.life, view.alpha);
+    if (options.remaining <= 0) continue;
+    options.radius = e.radius;
+    options.lowLod = i < first;
+    drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, options);
   }
 }
 

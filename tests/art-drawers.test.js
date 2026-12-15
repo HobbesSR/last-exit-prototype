@@ -126,6 +126,21 @@ test('Effect redraws a sought frame from its lifetime and omits hidden sources a
   assert.deepEqual(calls, []);
 });
 
+test('crowded effects keep primary marks and spend accents only on visible live sources', () => {
+  const { g, calls } = recorder();
+  const view = { alpha: 0, lit: x => x > 0, nearView: x => x < 100 };
+  const burst = { kind: 'explosion', y: 0, radius: 48, life: 8 };
+  const bursts = [1, 2, 3, -1, 100].map(x => ({ ...burst, x }));
+  bursts.push({ ...burst, x: 4, life: 0 });
+  const positions = shape => calls.filter(([method]) => method === shape).map(([, args]) => args[0]);
+  drawEffects(g, bursts, view);
+  assert.deepEqual(positions('fillCircle'), [1, 2, 3]);
+  assert.deepEqual(positions('strokeCircle'), [2, 3]);
+  calls.length = 0;
+  drawEffects(g, [bursts[0], { ...bursts[1], kind: 'concussion' }, bursts[2]], view);
+  assert.deepEqual(positions('strokeCircle'), [2, 2, 3]);
+});
+
 test('effect pen selection is explicit and independent of layer width', () => {
   const { g, calls } = recorder();
   const layers = [
@@ -142,7 +157,7 @@ test('effect pen selection is explicit and independent of layer width', () => {
   assert.equal(SHOTS.tracer[0].pen, true);
 });
 
-test('effect and shot detail follows the frame detail boundary', async () => {
+test('impact rings drop below half zoom while the tracer keeps its direction', async () => {
   const { FrameView } = await import('../public/frame-drawing.js');
   const { g, calls } = recorder();
   const view = new FrameView();
@@ -155,7 +170,7 @@ test('effect and shot detail follows the frame detail boundary', async () => {
     assert.equal(calls.some(([method]) => method === 'strokeCircle'), detail);
     calls.length = 0;
     drawShots(g, [shot], view);
-    assert.equal(calls.some(([method]) => method === 'fillCircle'), detail);
+    assert.equal(calls.filter(([method]) => method === 'fillTriangle').length, 1);
   }
 });
 
@@ -171,7 +186,12 @@ test('visible tethers, hook flights and shots draw their geometry', () => {
   assert.deepEqual(calls.filter(([method]) => method === 'fillCircle'), [['fillCircle', [25, 26, 4]]]);
   calls.length = 0;
   drawShots(g, [{ x: 25, y: 26, dx: 10, dy: 20 }], view);
-  assert.deepEqual(calls.filter(([method]) => method === 'lineBetween'), [['lineBetween', [25, 26, 18, 12]]]);
+  const [, [ax, ay, bx, by, tailX, tailY]] = calls.find(([method]) => method === 'fillTriangle');
+  assert.deepEqual([(ax + bx) / 2, (ay + by) / 2, tailX, tailY], [25, 26, 18, 12]);
+  assert.ok(near((ax - bx) * 10 + (ay - by) * 20, 0), 'head spans across the velocity');
+  calls.length = 0;
+  drawShots(g, [{ x: 25, y: 26, dx: 0, dy: 0 }], view);
+  assert.equal(calls.at(-1)[0], 'fillCircle');
 });
 
 test('inherited names use the unknown effect and shot fallbacks and produce no event glow', () => {
@@ -191,7 +211,7 @@ test('inherited names use the unknown effect and shot fallbacks and produce no e
     return calls.slice();
   };
   const tracer = shot('unknown');
-  assert.ok(tracer.some(([method]) => method === 'lineBetween'));
+  assert.ok(tracer.some(([method]) => method === 'fillTriangle'));
   assert.deepEqual(shot('constructor'), tracer);
   assert.deepEqual(resolveEventLights({ effects: [{ id: 1, kind: 'constructor', x: 5, y: 6, life: 8 }] }), []);
 });
