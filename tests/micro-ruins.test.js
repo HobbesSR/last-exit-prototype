@@ -59,6 +59,22 @@ test('a portal route through a shell drops the pane and keeps both jambs', () =>
   assert.deepEqual(jambs.map(s => [s.y, s.h]), [[1.25 * SIZE, SIZE / 4], [3.5 * SIZE, SIZE / 4]]);
 });
 
+test('a breached two-room corner keeps its original jambs together until deep decay', () => {
+  const input = { ...regionExample({ type: 'ruins', width: 10, height: 8, seed: 8 }), cellSize: 48 };
+  const build = decay => buildRegion({ ...input, parameters: { ruinShells: true, density: 1, decay } });
+  const intact = blockers(build(0)), breached = build(.35);
+  const returns = region => region.elements.filter(e => e.label.includes('-return-')).flatMap(e => elementShapes(e));
+  const corner = returns(breached);
+  assert.equal(corner.length, 2);
+  for (const arm of corner) assert.ok(intact.some(s =>
+    s.x === arm.x && s.y === arm.y && s.w === arm.w && s.h === arm.h));
+  const [top, side] = corner.sort((a, b) => a.y - b.y);
+  assert.equal(top.y + top.h, side.y);
+  assert.equal(top.x + top.w, side.x + side.w);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(breached) }, { search: 'thorough' }).errors, []);
+  assert.deepEqual(returns(build(.5)), []);
+});
+
 test('roofless house bays retain supported panes and leave the yard above a cutout reachable', () => {
   const input = { ...regionExample({ type: 'ruins', shape: 'hole', seed: 4222 }), cellSize: 48,
     parameters: { ruinShells: true } };
