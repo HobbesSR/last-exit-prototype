@@ -1,3 +1,4 @@
+import { ensureItemIdentity } from '../shared/item-instances.ts';
 import { canOccupy } from '../shared/movement.ts';
 
 // Benchmark-only arrangement: keep the observer still and compare identical actors with/without AI.
@@ -16,7 +17,14 @@ export function arrangeCrowd(game, playerId, { location, ai = true }) {
       const point = { x: target.x + Math.cos(angle) * radius, y: target.y + Math.sin(angle) * radius };
       if (!canOccupy(game.map, point.x, point.y, 25) || occupied.some(q => Math.hypot(q.x - point.x, q.y - point.y) < 65)) continue;
       Object.assign(p, point, { bot: ai, shield: 1000000, input: {}, path: [], inputTick: game.tick });
-      if (p.inventory) { p.inventory.fill(null); p.inventory[0] = { kind: 'weapon', weaponType: 'pistol', ammo: 192 }; p.selectedSlot = 0; p.weapon = 1; }
+      if (p.inventory) {
+        const item = { kind: 'weapon', weaponType: 'pistol', ammo: 192 };
+        ensureItemIdentity(game, item);
+        p.inventory.fill(null);
+        p.inventory[0] = item;
+        p.selectedSlot = 0;
+        p.weapon = 1;
+      }
       occupied.push(p); placed = true; break;
     }
     if (!placed) throw new Error('Unable to place crowd benchmark actors');
