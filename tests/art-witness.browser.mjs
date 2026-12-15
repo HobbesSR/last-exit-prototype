@@ -40,7 +40,7 @@ const fullPlayableArea = (width, height, cellSize = 40) => ({
 const VIEWPORT = { width: 1200, height: 800 };
 const PLAY_ZOOM = playerZoom(VIEWPORT.width, VIEWPORT.height); // 1.12
 const INDOOR_ZOOM = PLAY_ZOOM * INSIDE_ZOOM; // 1.288
-const FIXED_NOW = 600; // Deterministic timestamp: mine blink ON (Math.floor(600 / 400) % 2 === 1), fixed item bob and sensor sweep.
+const FIXED_NOW = 600; // Deterministic timestamp: fixed item bob and sensor sweep.
 
 // Build the controlled witness arena through `tests/helpers/arena.js` (#697, 31).
 // Every obstacle branch, decal, building/roof kind, module, hazard, gap, objective, gate, item,

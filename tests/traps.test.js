@@ -60,6 +60,20 @@ test('a flame trap exposes warning and firing states in committed frames', async
   } finally { disposePhysics(s); }
 });
 
+test('flame reaches 220 units on axis only with clear sight', async () => {
+  for (const cover of [false, true]) {
+    const { s, p } = await fixture('flame', { cover, extra: { x: at.x + 220, offset: 115 } });
+    try {
+      const life = () => now(s, p).hp + now(s, p).shield;
+      step(s);
+      const before = life();
+      for (let tick = 2; tick <= 5; tick++) step(s);
+      assert.equal(snapshot(s).traps[0].firing, true);
+      assert.equal(life() < before, !cover);
+    } finally { disposePhysics(s); }
+  }
+});
+
 test('spiders grapple either role, release targets beyond the leash, and keep target IDs private', async () => {
   const { s, p, g, trap } = await fixture('spider');
   try {
