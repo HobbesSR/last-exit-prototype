@@ -142,6 +142,11 @@ Python's default encoding on Windows cause it. It skips binaries, files whose at
 and `docs/reports/`, which retains evidence unchanged. The detector is `tools/lib/encoding-damage.mjs`. The scan adds
 about 2 s.
 
+It also keeps report bytes out of git ([33](33-maintenance.md#figures-and-reports)). Under `docs/reports/` it fails any
+file that isn't text (Markdown, plain text, JSON, CSV, patches, scripts), and any text file over 100 KB. The files committed
+before the rule are listed in `docs/reports/retained-before-attachments.txt` and pass. Captures, traces and dumps are
+attached on Forgejo with `attach_files` instead.
+
 Line endings are LF in every working copy: the root `.gitattributes` sets `* text=auto eol=lf`, whatever a host's
 `core.autocrlf`, and folders under `docs/reports/` that preserve raw bytes keep their own rules (#1179). An existing
 checkout picks this up as files are checked out again. To convert one at once, with nothing uncommitted,

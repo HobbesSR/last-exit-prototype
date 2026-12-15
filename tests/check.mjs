@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { stripTypeScriptTypes } from 'node:module';
 import { encodingDamage } from '../tools/lib/encoding-damage.mjs';
@@ -42,5 +42,23 @@ for (const entry of tracked.stdout.split('\n')) {
 }
 if (damaged.length) {
   console.error(`Encoding damage (#1179); rewrite these as UTF-8 without a byte-order mark:\n  ${damaged.join('\n  ')}`);
+  process.exit(1);
+}
+
+// Report bytes stay out of git (33, Figures and reports): under docs/reports/ only small text is
+// committed, and captures, traces and dumps are Forgejo attachments. Files committed before the
+// rule are listed in RETAINED and stay; the list only shrinks.
+const RETAINED = 'docs/reports/retained-before-attachments.txt';
+const REPORT_TEXT = /\.(md|txt|json|csv|tsv|patch|mjs|mts|js|gitattributes)$/i;
+const retained = new Set(readFileSync(RETAINED, 'utf8').split('\n').filter(line => line && !line.startsWith('#')));
+const committedBytes = [];
+for (const entry of tracked.stdout.split('\n')) {
+  const file = entry.split('\t')[1];
+  if (!file?.startsWith('docs/reports/') || retained.has(file)) continue;
+  const size = statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+  if (!REPORT_TEXT.test(file) || size > 100 * 1024) committedBytes.push(`${file} (${Math.ceil(size / 1024)} KB)`);
+}
+if (committedBytes.length) {
+  console.error(`Attach these with attach_files instead of committing them; commit the README and small text only (33, Figures and reports):\n  ${committedBytes.join('\n  ')}`);
   process.exit(1);
 }

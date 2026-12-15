@@ -21,7 +21,7 @@ it restates something in another numbered file; if it does, link the number inst
 | An answer about map generation | The relevant record under [17.2](17.2-map-questions.md), verbatim; retain its M-number where one exists |
 | A measurement | [42](42-performance-history.md), with its workload and limits |
 | An authored reference for a numbered document: an illustration, diagram, art bible sheet or worked example that a rule points to | Store in `docs/figures/` as `<document-number>-<subject>.<extension>` and link from the owning document. Keep editable sources beside any exports and revise the figure with the rule it illustrates. A tool's capture belongs here only when a rule cites it as its standing example; say so where it is cited. See [Figures and reports](#figures-and-reports) |
-| Generated output kept as evidence: tool captures (before and after, zoom sweeps, comparison sheets) and measurement data | The files themselves are Forgejo attachments, never committed: upload them with `attach_files` to the PR's queue comment, the PR or the issue. Commit only text to `docs/reports/issue-<N>/`: a README giving the command, revision and conditions that regenerate the files, links to the attachments, and small text results such as a summary or a timing table. Link the README from the owning numbered document or the pull request, and distinguish historical results from new runs. The capture tool lives in `tools/`. Transient outputs stay in `test-results/`. See [Figures and reports](#figures-and-reports) |
+| Generated output kept as evidence: tool captures (before and after, zoom sweeps, comparison sheets) and measurement data | The files themselves are Forgejo attachments, never committed: upload them with `attach_files` to a comment on the PR, or to its queue comment for a visual call, and link the README from that comment. Commit only text to `docs/reports/issue-<N>/`: a README giving the command, revision and conditions that regenerate the files, and small text results such as a summary or a timing table. The README holds no attachment links. Link the README from the owning numbered document or the pull request, and distinguish historical results from new runs. The capture tool lives in `tools/`. Transient outputs stay in `test-results/`. See [Figures and reports](#figures-and-reports) |
 | What to build next: the order *between* efforts and the reason for each, one line per effort with its tracker issue | [41](41-roadmap.md). Sequencing inside an effort lives on its tracker |
 | The state of an issue or effort: open, assigned, blocked, awaiting an answer, swept so far | Its Forgejo issue or tracker, not a numbered document |
 | Work in progress or a session handoff | A comment on its Forgejo issue or pull request ([32](32-delegation.md)) |
@@ -82,9 +82,12 @@ deleted. On 2026-12-15, `docs/reports/` held 131 MiB of a 172 MiB pack:
 
 - **Attach captures, traces and data dumps on Forgejo** with the `attach_files`
   tool. Forgejo stores them on the server, outside the repository, and shows
-  images where the reviewer and Corey already read: the queue comment, the PR or
-  the issue. The README links each attachment. Forgejo accepts common image,
-  archive and data types; zip an HTML page or anything else it refuses.
+  images where the reviewer and Corey already read: a comment on the PR, or its
+  entry in the visual queue. That comment links the README at the capture commit.
+  The README itself holds no attachment links, because the comment that carries
+  them only exists after the commit is pushed; a reader finds the attachments
+  through the issue's linked PR. Forgejo accepts common image, archive and data
+  types; zip an HTML page or anything else it refuses.
 - **Commit text only.** The README and small text results, such as a summary,
   a count table or a measurement that [42](42-performance-history.md) cites, go
   in `docs/reports/issue-<N>/`. A data file over about 100 KB is a dump: attach it
@@ -97,6 +100,11 @@ deleted. On 2026-12-15, `docs/reports/` held 131 MiB of a 172 MiB pack:
   nothing, because history keeps it, and breaks links to it. Reclaiming the
   space would mean rewriting history, which needs force-pushes that the hosts
   refuse.
+
+`npm run check` enforces this ([31](31-verification.md)): under `docs/reports/`, it
+fails any file that isn't text, and any text file over 100 KB. The exception is a
+file listed in `docs/reports/retained-before-attachments.txt`, the files committed
+before the rule. That list only shrinks.
 
 <a id="ownership-and-retained-evidence"></a>
 Moved to [Ownership and retained evidence](42-performance-history.md#ownership-and-retained-evidence).
