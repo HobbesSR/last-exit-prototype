@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -19 48 38" width="48" height="38">
+  <!-- Kinetic impact crater mark (#1702): pulverized halo, dark basin, core pit, and radial fractures. -->
   <rect id="footprint" x="-20" y="-15" width="40" height="30" fill="none"/>
   <polygon id="halo" data-role="mark.crater.halo" points="-20,-4 -15,-11 -6,-12 0,-15 7,-11 15,-10 20,-2 16,6 10,8 6,14 -3,12 -10,15 -16,9 -19,4" fill="#878888" fill-opacity="0.6"/>
   <polygon id="basin" data-role="mark.crater.basin" points="-13,-3 -9,-8 -2,-7 3,-10 10,-5 12,1 8,6 1,8 -6,7 -11,4" fill="#29333d" fill-opacity="0.88"/>
