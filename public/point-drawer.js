@@ -120,13 +120,17 @@ const unionBox = (a, b) => {
  * the anchor in world units and `box` the footprint to fit (the art's own size about `at` when omitted).
  * `context` is what its roles resolve against (`ink`, `material`, `variant`). A ground pad goes on the ground
  * layer; an overhead group (`options.group`) records into that group; a ground object also records its centred
- * shadow (A4). `options.angle` rotates the fitted art about `target`'s centre. Returns the record bound (A7).
+ * shadow (A4). `options.angle` rotates the fitted art about `target`'s centre. An optional `clip` filters fitted art before recording.
+ * Returns the record bound (A7), or null when clipped away.
  */
-export function recordPoint(cache, entry, binding, at, context, box = null, params = null, { group = null, angle = 0 } = {}) {
+export function recordPoint(cache, entry, binding, at, context, box = null, params = null, { group = null, angle = 0, clip = null } = {}) {
   // A footprint-fitted point is drawn at its binding's footprint size (the hybrid), else the SVG's.
   const F = pointSize(entry, params);
   const target = box ?? { x: at.x - F.w / 2, y: at.y - F.h / 2, w: F.w, h: F.h };
-  const { items, bounds } = fitPoint(entry.art, target, { angle });
+  const layout = fitPoint(entry.art, target, { angle });
+  const { bounds } = layout;
+  const items = clip ? clip(layout) : layout.items;
+  if (clip && !items.length) return null;
   const color = role => resolveArtRole(role, context);
   const pad = 1;
   const g = group !== null

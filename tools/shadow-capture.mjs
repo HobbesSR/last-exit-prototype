@@ -168,9 +168,9 @@ function scene() {
   const roofAppearance = roofReview ? {
     roofSign: { color: 'weatheredCoral', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 24, dy: 16, w: 120, h: 24 },
     neglect: {
-      fadedPanel: { dx: 180, dy: 20, w: 72, h: 36 },
+      fadedPanel: { dx: 150, dy: 65, w: 80, h: 60 },
       roofDrainStain: { dx: 24, dy: 70, w: 48, h: 28 },
-      scorchMark: { dx: 230, dy: 80, w: 54, h: 34 },
+      scorchMark: { dx: 265, dy: 60, w: 54, h: 34 },
       impactCrater: { dx: 40, dy: 105, w: 38, h: 28 },
       vegetationEdge: { dx: 12, dy: 142, w: 52, h: 14, along: 'S' },
       floorStain: { dx: 140, dy: 50, w: 54, h: 34 },
@@ -202,12 +202,10 @@ function scene() {
   for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) if (!(y >= 2 && x >= 3 && x <= 4)) cells.push({ x, y });
   const roofs = [{ id: 'depot-roof', buildingId: 'depot', groupId: 'depot', bounds: { x: 900, y: 120, w: 320, h: 160 }, origin: { x: 900, y: 120 }, cellSize: 40, cells }];
   if (roofReview) {
-    wing('annex', 1220, 200, 160, 80, { s: [1260, 1320] });
+    wing('annex', 1220, 220, 160, 100, { s: [1260, 1320] });
     buildings.at(-1).appearance = { roofPaint: 'fadedViolet' };
     buildings.find(b => b.id === 'depot').appearance.roofPaint = 'storefrontTeal';
-    roofs.push({ id: 'annex-roof', buildingId: 'annex', groupId: 'annex', bounds: { x: 1220, y: 200, w: 160, h: 80 },
-      origin: { x: 1220, y: 200 }, cellSize: 40, overhang: 12,
-      cells: Array.from({ length: 8 }, (_, i) => ({ x: i % 4, y: Math.floor(i / 4) })) });
+    // Keep the annex plain to exercise a partial shared side against a declared roof.
   }
   // The charger's ground pad (#1698 Point pilot), beside the loot case.
   const chargers = [{ id: 'charger-1', x: 640, y: 440 }];
@@ -321,6 +319,7 @@ const ROOF_VIEWS = [
   { id: 'roof-midfade', camera: { x: 950, y: 200, zoom: PLAY }, fog: true, player: { x: 960, y: 180 }, midFade: 'roof:depot', wear: true },
   { id: 'roof-midfade-restyle', camera: { x: 950, y: 200, zoom: PLAY }, fog: true, player: { x: 960, y: 180 }, midFade: 'keep', restyle: true, wear: true },
   { id: 'roof-revealed', camera: { x: 950, y: 200, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: true },
+  { id: 'roof-reduced', camera: { x: 950, y: 200, zoom: 0.5 }, fog: true, player: { x: 1040, y: 1000 }, wear: true },
   { id: 'roof-wear-off', camera: { x: 950, y: 200, zoom: PLAY }, fog: true, player: { x: 1040, y: 1000 }, wear: false },
   { id: 'wear-on', camera: { x: 420, y: 240, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: true },
   { id: 'wear-off', camera: { x: 420, y: 240, zoom: PLAY }, fog: false, player: { x: 1040, y: 1000 }, wear: false },
@@ -423,21 +422,50 @@ try {
     for (const palette of palettes) {
       let lastMidFadeAlpha = null;
       for (const view of VIEWS) {
-      const roofs = await page.evaluate(async ({ palette, view }) => {
+      const result = await page.evaluate(async ({ palette, view, roofReview }) => {
         const f = window.capture, s = f.scene;
         const diag = await import('/diagnostics.js').catch(() => null);
         f.origSceneUpdate ??= s.sys.sceneUpdate;
         f.origUpdate ??= s.update.bind(s);
         // Pause Phaser's cached sceneUpdate callback so RAF never steps fadeCovers behind our back.
         s.sys.sceneUpdate = () => {};
+        // Count completed overhead texture builds and group changes over each controlled view.
+        // Install on the instance so the reference and working-tree implementations are measured alike.
+        if (roofReview && !f.roofCost) {
+          f.roofCost = { current: null };
+          const cache = s.tileCache;
+          const rasterise = cache.rasterise;
+          cache.rasterise = function (tile, ...args) {
+            const result = rasterise.call(this, tile, ...args);
+            if (tile.group !== null && !tile.empty && f.roofCost.current) {
+              const counts = f.roofCost.current.rasterisations;
+              counts[tile.group] = (counts[tile.group] ?? 0) + 1;
+            }
+            return result;
+          };
+        }
+        if (roofReview) f.roofCost.current = { rasterisations: {}, groupChanges: {} };
+        const groupStates = () => new Map([...s.tileCache.groups].map(([id, g]) => [id, { alpha: g.alpha, visible: g.visible }]));
+        const countGroupChanges = before => {
+          if (!roofReview) return;
+          for (const [id, after] of groupStates()) {
+            const prior = before.get(id);
+            if (!prior || (prior.alpha === after.alpha && prior.visible === after.visible)) continue;
+            const change = f.roofCost.current.groupChanges[id] ??= { alpha: 0, visibility: 0 };
+            if (prior.alpha !== after.alpha) change.alpha++;
+            if (prior.visible !== after.visible) change.visibility++;
+          }
+        };
         const roofAlphas = () => [...s.tileCache.groups].filter(([id]) => id.startsWith('roof:')).map(([id, g]) => [id, g.alpha, g.visible]);
         const targetPalette = view.restyle ? (palette === 'signature' ? 'prototype' : 'signature') : palette;
         const targetWear = view.wear ?? true;
+        const preRestyleGroups = roofReview ? groupStates() : null;
         const preRestyle = Object.fromEntries(roofAlphas().map(([id, alpha]) => [id, alpha]));
         if (f.palette !== targetPalette || f.wear !== targetWear) {
           f.palette = targetPalette; f.wear = targetWear;
           s.setArtOptions({ palette: targetPalette, lighting: true, wear: targetWear });
         }
+        countGroupChanges(preRestyleGroups);
         const postRestyle = Object.fromEntries(roofAlphas().map(([id, alpha]) => [id, alpha]));
         if (view.midFade === 'keep') {
           for (const [id, pre] of Object.entries(preRestyle)) {
@@ -460,7 +488,8 @@ try {
         diag?.forgetTiming?.();
         const step = delta => {
           f.clock += delta; performance.now = () => f.clock;
-          try { if (delta === 0) diag?.forgetTiming?.(); f.origUpdate(600, delta); } finally { performance.now = realNow; }
+          const before = roofReview ? groupStates() : null;
+          try { if (delta === 0) diag?.forgetTiming?.(); f.origUpdate(600, delta); countGroupChanges(before); } finally { performance.now = realNow; }
         };
         if (view.midFade === 'keep') {
           step(0);
@@ -483,9 +512,21 @@ try {
           step(view.midFade ? 0 : 16);
           if ([...s.tileCache.tiles.values()].every(t => t.empty || t.resolution > 0)) break;
         }
+        let settled = null;
+        if (roofReview && !view.midFade) {
+          const measured = f.roofCost.current;
+          f.roofCost.current = { rasterisations: {}, groupChanges: {} };
+          for (let i = 0; i < 10; i++) step(16);
+          settled = f.roofCost.current;
+          f.roofCost.current = measured;
+        }
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return Object.fromEntries(roofAlphas().map(([id, alpha, visible]) => [id, { alpha, visible }]));
-      }, { palette, view });
+        const roofs = Object.fromEntries(roofAlphas().map(([id, alpha, visible]) => [id, { alpha, visible }]));
+        const cost = roofReview ? { ...f.roofCost.current, settled } : null;
+        if (roofReview) f.roofCost.current = null;
+        return { roofs, cost };
+      }, { palette, view, roofReview });
+      const { roofs, cost } = result;
       if (!view.midFade && Object.values(roofs).some(r => r.alpha !== 0 && r.alpha !== 1)) throw new Error(`${view.id} ${palette} ${run.label}: roofs did not settle ${JSON.stringify(roofs)}`);
       if (view.midFade) {
         const depot = Object.entries(roofs).find(([id]) => id.startsWith(typeof view.midFade === 'string' && view.midFade !== 'keep' ? view.midFade : 'roof:depot'))?.[1];
@@ -497,7 +538,7 @@ try {
       }
       const file = `${view.id}-${palette}-${run.label}.png`;
       await page.screenshot({ path: path.join(outDir, file) });
-      shots.push({ view: view.id, palette, run: run.label, file, roofs });
+      shots.push({ view: view.id, palette, run: run.label, file, roofs, cost });
     }
     }
     if (polygonReview) {
@@ -548,6 +589,7 @@ const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty,
   servedFromRef: [...before].filter(([, body]) => body !== null).map(([file]) => file), viewport: VIEWPORT, deviceScaleFactor: 1,
   mapPath, building: selectedBuilding?.id, playZoom: PLAY, polygonReview, runReview, roofReview, windowReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
   minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
+if (roofReview) meta.roofCost = Object.fromEntries(shots.map(s => [s.file, s.cost]));
 function runsForMeta() { return [...new Set(shots.map(s => s.run))].map(run => `minimap-${run}.png`); }
 await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));
 const runs = [...new Set(shots.map(s => s.run))];
