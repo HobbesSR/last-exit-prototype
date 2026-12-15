@@ -45,6 +45,32 @@ test('every piece keeps an aisle from the next and from the region\'s edge, all 
   }
 });
 
+test('a sealed load can replace a crate row without resiting warehouses or cutting the bypass', () => {
+  const cells = cellsOf(40, 28);
+  const portals = [{ id: 'west', axis: 'v', x: 0, y: 10, length: 2 },
+    { id: 'east', axis: 'v', x: 40, y: 10, length: 2 }];
+  const input = brief('freight', 4217, cells, portals, { freightScale: true });
+  const result = buildRegion(input);
+  const original = buildRegion({ ...input, parameters: {} });
+  const warehouses = region => region.elements.filter(e => e.label.startsWith('depot-warehouse-'));
+  assert.ok(warehouses(result).length && result.manifest.rows);
+  assert.deepEqual(warehouses(result), warehouses(original));
+  const loads = result.elements.filter(e => e.label === 'depot-shipping-container');
+  assert.equal(loads.length, 1);
+  assert.equal(result.manifest.shippingContainers, 1);
+  const box = cellBox(loads[0]), access = createAccessMask(input);
+  assert.deepEqual([box.w, box.h].sort((a, b) => a - b), [4, 10]);
+  assert.equal(loads[0].template.parts.length, 1);
+  assert.equal(loads[0].template.parts[0].kind, 'container');
+  for (let y = box.y - 2; y < box.y + box.h + 2; y++) for (let x = box.x - 2; x < box.x + box.w + 2; x++)
+    assert.ok(access.has(x, y));
+  assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
+  // This narrower yard has room for a load, but it would take more than 5% of the fill.
+  const small = brief('freight', 4217, cellsOf(32, 24), [portals[0], { ...portals[1], x: 32 }]);
+  assert.deepEqual(buildRegion({ ...small, parameters: { freightScale: true } }).elements, buildRegion(small).elements);
+  assert.throws(() => buildRegion({ ...input, parameters: { freightScale: 'true' } }), /freightScale/);
+});
+
 test('warehouses are roofed designs, a way through with every space reached, and shelves on the floor', () => {
   const [cells, portals] = MASKS.field;
   const designs = new Set();

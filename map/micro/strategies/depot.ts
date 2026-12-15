@@ -9,6 +9,7 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { SitingCanvas } from '../canvas.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
+import { SHIPPING_CONTAINER, SHIPPING_CONTAINER_SHORT, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
 import { CONTAINER_ROW } from '../placeables/container-row.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
@@ -59,8 +60,8 @@ const AISLE = CELL_SCALE.doorway;
 const DEFAULT_DENSITY = 0.55;
 /** A warehouse's long side in cells. Its short side is three quarters of that, at least 5. */
 const MIN_ROOM = 6, MAX_ROOM = 16, DEFAULT_ROOM = 8;
-/** A container in a row is 2 cells long, and a row holds two or three. */
-const CONTAINER = 2, ROW_MIN = 2, ROW_MAX = 3;
+/** An industrial crate in a row is 2 cells long, and a row holds two or three. */
+const INDUSTRIAL_CRATE = 2, ROW_MIN = 2, ROW_MAX = 3;
 /** Cells from one lane to the next: a row a cell across, and an aisle. */
 const LANE = 1 + AISLE;
 
@@ -69,7 +70,7 @@ const CHANNEL = { axis: 1, phase: 2, site: 3, row: 4, length: 5, loot: 6, design
   infill: 8, infillLength: 9, infillOffset: 10, barrel: 11 };
 
 /**
- * The `depot` region type (54): warehouses and container rows on industrial ground, with long
+ * The `depot` region type (54): warehouses and industrial crate rows on industrial ground, with long
  * sightlines down the aisles and hard corners at their ends. It has no decomposer.
  *
  * Everything lines up on lanes `LANE` cells apart along one axis, drawn from the seed.
@@ -77,7 +78,7 @@ const CHANNEL = { axis: 1, phase: 2, site: 3, row: 4, length: 5, loot: 6, design
  * about `density` of half the fill is spoken for. Each is a building design (56),
  * in a seeded order a floor with an office and a store, or a floor with an office, and one
  * room with a door at each end where neither fits (the `warehouse` placeable, 20.8). Shelf islands run down the
- * floor. Container rows follow, two or three containers end to end, packed along each lane
+ * floor. Crate rows follow, two or three industrial crates end to end, packed along each lane
  * around the warehouses. Each place that fits one is taken with chance `density`.
  * A final pass puts single-cell crates on still-unaddressed lane cells, with independent
  * per-cell rolls and the same piece spacing. Row sites rejected by density stay empty.
@@ -99,6 +100,8 @@ const CHANNEL = { axis: 1, phase: 2, site: 3, row: 4, length: 5, loot: 6, design
  * designs passed over with why. The manifest's `designed` counts warehouses of several spaces.
  */
 export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
+  const freightScale = brief.parameters?.freightScale;
+  if (freightScale !== undefined && typeof freightScale !== 'boolean') throw new TypeError('Depot freightScale must be true or false.');
   const density = fraction(brief, 'Depot', 'density', DEFAULT_DENSITY);
   const room = brief.parameters?.roomCells ?? DEFAULT_ROOM;
   if (typeof room !== 'number' || !Number.isInteger(room) || room < MIN_ROOM || room > MAX_ROOM)
@@ -179,7 +182,11 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     observe?.(trace);
   }
 
-  // Container rows packed along each lane, from its near end, around the warehouses. Each place
+  // Trial: one short sealed load in a warehouse yard, at most 5% of the fill.
+  // Only upgrade an accepted row roll. Keep the lane pitch and every warehouse site.
+  const allowFreight = freightScale && warehouses > 0 && cells.length * 0.05 >= SHIPPING_CONTAINER_SHORT * SHIPPING_CONTAINER_WIDTH;
+  let freightIndex = -1;
+  // Industrial crate rows packed along each lane, from its near end, around the warehouses. Each place
   // that fits a row is taken with chance `density`, and either way the next starts an aisle on.
   let rows = 0;
   const rowStage = coordinator.stage();
@@ -188,17 +195,26 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   for (const v of [...lanes.keys()].sort((a, b) => a - b)) {
     const us = lanes.get(v)!.sort((a, b) => a - b), last = us[us.length - 1]!;
     for (let u = us[0]!; u <= last;) {
-      const length = CONTAINER * (ROW_MIN + Math.floor(draw(brief.seed, u, v, CHANNEL.length) * (ROW_MAX - ROW_MIN + 1)));
+      let length = INDUSTRIAL_CRATE * (ROW_MIN + Math.floor(draw(brief.seed, u, v, CHANNEL.length) * (ROW_MAX - ROW_MIN + 1)));
       if (!clear(rowStage.canvas, u, v, length, 1)) { u++; continue; }
       if (draw(brief.seed, u, v, CHANNEL.row) < density) {
-        if (place(rowStage.canvas, `depot-row-${rows + 1}`, u, v, expectPlaced(CONTAINER_ROW.build({ length, alongX }, size)))) rows++;
+        if (allowFreight && freightIndex < 0 && clear(rowStage.canvas, u, v, SHIPPING_CONTAINER_SHORT, SHIPPING_CONTAINER_WIDTH)) {
+          freightIndex = rows;
+          length = SHIPPING_CONTAINER_SHORT;
+          place(rowStage.canvas, 'depot-shipping-container', u, v, expectPlaced(SHIPPING_CONTAINER.build({ length, alongX }, size)));
+        } else {
+          place(rowStage.canvas, `depot-row-${rows + 1}`, u, v, expectPlaced(CONTAINER_ROW.build({ length, alongX }, size)));
+          rows++;
+        }
       } else if (!rowStage.canvas.markEmpty([boxAt(u, v, length, 1)])) {
         throw new Error('Depot empty row site failed its canvas mark.');
       }
       u += length + AISLE;
     }
   }
-  rows = rowStage.flush().filter(Boolean).length;
+  const kept = rowStage.flush();
+  const shippingContainers = kept[freightIndex] ? 1 : 0;
+  rows = kept.filter(Boolean).length - shippingContainers;
 
   // Fill only untouched lane cells. Row sites that lost their density roll are deliberate
   // open spans, and accepted crates address their cells before the next candidate is tried.
@@ -244,5 +260,6 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ]);
   return builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates,
+    ...(shippingContainers ? { shippingContainers } : {}),
     ...(explosiveBarrels ? { explosiveBarrels } : {}) });
 }

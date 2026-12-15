@@ -1,3 +1,4 @@
+import { SHIPPING_CONTAINER } from './shipping-container.ts';
 import { CONTAINER_ROW } from './container-row.ts';
 import { COVER_PIECE } from './cover-piece.ts';
 import { HOUSE } from './house.ts';
@@ -27,6 +28,7 @@ import type { Placeable, Placed, Refusal } from './placeable.ts';
 export const PLACEABLES: Readonly<Record<string, Placeable<any, unknown>>> = Object.freeze({
   [WAREHOUSE.id]: WAREHOUSE,
   [CONTAINER_ROW.id]: CONTAINER_ROW,
+  [SHIPPING_CONTAINER.id]: SHIPPING_CONTAINER,
   [HOUSE.id]: HOUSE,
   [COVER_PIECE.id]: COVER_PIECE,
   [WALL_RUN.id]: WALL_RUN,

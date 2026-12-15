@@ -3,8 +3,8 @@ import type { ElementAppearance, ObstacleAppearance, ObstacleKind } from '../../
 import type { Placeable } from './placeable.ts';
 
 /*
- * `cover-piece`: one crate, barrier or container standing in its cells. `cover` clusters them on
- * open ground, and `coverNear` guards a site with a container.
+ * `cover-piece`: one crate, barrier or industrial crate standing in its cells. `cover` clusters them on
+ * open ground, and `coverNear` guards a site with an industrial crate (the stored `container` key).
  */
 
 /** Each piece's kind and footprint in cells, unturned. */
@@ -39,9 +39,9 @@ function drawn(piece: CoverPieceName, w: number, h: number, length: number, offs
 export const COVER_PIECE = Object.freeze<Placeable<CoverPieceParams>>({
   id: 'cover-piece',
   version: 'cover-piece-1',
-  summary: 'A crate, barrier or container: low cover standing inside its cells.',
+  summary: 'A crate, barrier or industrial crate (container) inside its cells.',
   params: [
-    { name: 'piece', summary: 'Which piece.', kind: 'enum', values: Object.keys(COVER_PIECES) },
+    { name: 'piece', summary: 'The container choice is a two-cell industrial crate.', kind: 'enum', values: Object.keys(COVER_PIECES) },
     { name: 'turned', summary: 'Footprint turned a quarter.', kind: 'boolean' },
     { name: 'length', summary: 'Share of the footprint a crate or barrier takes.', kind: 'number', min: 0, max: 1 },
     { name: 'offset', summary: 'Where a shorter piece stands along its footprint.', kind: 'number', min: 0, max: 1 },

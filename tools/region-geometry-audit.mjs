@@ -1,4 +1,4 @@
-// Matched scale study and rubblePiles / ruinShells experiments (42.98). Run from the repository root.
+// Matched scale study and region geometry experiments (42.98). Run from the repository root.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { generate } from '../map/chain.ts';
@@ -24,9 +24,10 @@ import { segmentShapeDistance } from '../shared/shape-queries.ts';
 const cellSize = DEFAULT_CELL_SIZE;
 const seed = 4217;
 const shells = process.argv.includes('--ruins');
-const family = shells ? 'ruins' : 'rubble';
-const option = shells ? 'ruinShells' : 'rubblePiles';
-const output = shells ? 'test-results/ruin-geometry' : 'test-results/region-geometry';
+const freight = process.argv.includes('--freight');
+const family = freight ? 'depot' : shells ? 'ruins' : 'rubble';
+const option = freight ? 'freightScale' : shells ? 'ruinShells' : 'rubblePiles';
+const output = freight ? 'test-results/freight-geometry' : shells ? 'test-results/ruin-geometry' : 'test-results/region-geometry';
 await mkdir(output, { recursive: true });
 const example = (type, shape = 'rectangle', offset = 0) =>
   ({ ...regionExample({ type, shape, seed: seed + offset }), cellSize });
@@ -48,23 +49,30 @@ function silhouettes(region) {
 
 function panel(region, index) {
   const label = region.brief.type + (region.brief.parameters?.[option] ? ' / trial' : '');
-  return `<g transform="translate(${16 + index % 4 * 312} ${65 + Math.floor(index / 4) * 256})">
+  const yard = freight && index < 2;
+  const column = yard ? index * 2 : (freight ? index - 2 : index) % 4;
+  const top = freight ? (yard ? 65 : 450) : 65 + Math.floor(index / 4) * 256;
+  return `<g transform="translate(${16 + column * 312} ${top})">
     <text y="16" fill="#e0e9eb">${label}</text>
     <g transform="translate(0 26) scale(0.25)" fill="#b1c5c7">
-      <rect width="1152" height="864" fill="url(#cells)"/>
+      <rect width="${yard ? 1920 : 1152}" height="${yard ? 1344 : 864}" fill="url(#cells)"/>
       ${silhouettes(region)}
     </g></g>`;
 }
 
-const regions = Object.keys(REGION_TYPES).map(type => buildRegion(example(type)));
-regions.splice(2, 0, buildRegion(trial(example(family))));
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1256" height="1350" font-family="sans-serif" font-size="16">
+const regions = freight ? [] : Object.keys(REGION_TYPES).map(type => buildRegion(example(type)));
+if (freight) {
+  const depot = { ...regionExample({ type: 'depot', width: 40, height: 28, seed }), cellSize };
+  regions.push(buildRegion(depot), buildRegion(trial(depot)),
+    ...['cover', 'compound', 'charging', 'transit'].map(type => buildRegion(example(type))));
+} else regions.splice(2, 0, buildRegion(trial(example(family))));
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1256" height="${freight ? 710 : 1350}" font-family="sans-serif" font-size="16">
   <defs><pattern id="cells" width="48" height="48" patternUnits="userSpaceOnUse">
     <rect width="48" height="48" fill="#263743" stroke="#43545e" stroke-width="2"/>
   </pattern></defs>
   <rect width="100%" height="100%" fill="#15232c"/>
   <g fill="#e0e9eb">
-    <text x="16" y="33" font-size="21">Last Exit   /   24 × 18 cells   /   seed ${seed}</text>
+    <text x="16" y="33" font-size="21">Last Exit   /   ${freight ? 'Freight' : '24 × 18 cells'}   /   seed ${seed}</text>
     <text x="460" y="32">Live bodies</text>
     <circle cx="570" cy="26" r="${contestant.bodyRadius / 4}"/><circle cx="592" cy="26" r="${gladiator.bodyRadius / 4}"/>
     <text x="635" y="32">Planning bodies</text>
@@ -101,7 +109,7 @@ function pinches(access, blockers, small, large) {
   return count;
 }
 
-function measure(region, totals) {
+function measure(region, totals, yard = false) {
   const { brief, loot } = region;
   const blockers = solids(region);
   const access = createAccessMask(brief), fill = createFillMask(brief);
@@ -114,7 +122,16 @@ function measure(region, totals) {
       for (let i = 1; i < points.length; i++) assert.ok(travelClear(access, blockers, points[i - 1], points[i], radius));
     }
   }
-  if (shells) {
+  if (freight) {
+    totals.loads += region.manifest.shippingContainers ?? 0;
+    totals.rows += region.manifest.rows ?? 0;
+    totals.warehouses += region.manifest.warehouses ?? 0;
+    for (const { points } of reach.routes) {
+      for (let i = 1; i < points.length; i++)
+        totals.routeLength += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    }
+  }
+  if (shells || freight) {
     // Probe the interiors as well as the required portal routes. Retry misses on a finer grid.
     const obstacles = blockers.map(shape => readied(shape));
     const radius = gladiator.bodyRadius;
@@ -130,8 +147,10 @@ function measure(region, totals) {
         console.log('Unreached', brief.id, brief.seed, brief.cells.length, x, y);
       }
     }
-    totals.rooms += region.manifest.rooms ?? 0;
-    totals.withRooms += Number(!!region.manifest.rooms);
+    if (shells) {
+      totals.rooms += region.manifest.rooms ?? 0;
+      totals.withRooms += Number(!!region.manifest.rooms);
+    }
   }
   const paths = findRegionRoutes(access, blockers, stands[0], loot, live.clearance.contestant);
   totals.lootMisses += paths.filter(path => !path).length;
@@ -142,11 +161,12 @@ function measure(region, totals) {
   totals.vertices += blockers.reduce((sum, shape) => sum + outline(shape).length, 0);
   // Probe six-cell sightlines between cell centres on each axis.
   // Count geometric interception only, independent of observer visibility.
-  if (brief.cells.length === 24 * 18) {
-    for (let y = 0; y < 18; y++) for (let x = 0; x < 24; x++) {
+  if (yard || brief.cells.length === 24 * 18) {
+    const width = yard ? 40 : 24, height = yard ? 28 : 18;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
       const a = { x: (x + 0.5) * cellSize, y: (y + 0.5) * cellSize };
       for (const [dx, dy] of [[6, 0], [0, 6]]) {
-        if (x + dx >= 24 || y + dy >= 18) continue;
+        if (x + dx >= width || y + dy >= height) continue;
         const b = { x: a.x + dx * cellSize, y: a.y + dy * cellSize };
         if (blockers.some(shape => segmentShapeDistance(a, b, shape) === 0)) totals.intercepts++;
         totals.probes++;
@@ -158,7 +178,9 @@ function measure(region, totals) {
 
 function totals() {
   return {
-    ...(shells ? { clear: 0, unreached: 0, rooms: 0, withRooms: 0 } : {}),
+    ...(shells || freight ? { clear: 0, unreached: 0 } : {}),
+    ...(freight ? { loads: 0, rows: 0, warehouses: 0, routeLength: 0 } : {}),
+    ...(shells ? { rooms: 0, withRooms: 0 } : {}),
     regions: 0, obstacles: 0, vertices: 0, loot: 0, lootMisses: 0,
     movementPinches: 0, cellPinches: 0, probes: 0, intercepts: 0,
   };
@@ -166,12 +188,42 @@ function totals() {
 const before = totals(), after = totals();
 for (const { id } of REGION_SHAPES) for (let i = 0; i < 6; i++) {
   const brief = example(family, id, i);
-  measure(buildRegion(brief), before);
+  const original = buildRegion(brief);
+  measure(original, before);
   const candidate = buildRegion(trial(brief));
   assert.deepEqual(candidate, buildRegion(trial(brief)));
+  if (freight) compareDepot(original, candidate);
   measure(candidate, after);
 }
 console.log({ before, after });
+
+function compareDepot(original, candidate) {
+  const warehouses = r => r.elements.filter(e => e.label.startsWith('depot-warehouse-'));
+  assert.deepEqual(warehouses(candidate), warehouses(original));
+  if (!candidate.manifest.shippingContainers) assert.deepEqual(candidate.elements, original.elements);
+}
+
+if (freight) {
+  const block = regionExample({ type: 'block', width: 48, height: 44, seed: 1 });
+  const small = totals();
+  for (const lot of planBlock(trial({ ...block, cellSize })).lots.filter(l => l.type === 'depot')) {
+    assert.equal(lot.parameters?.freightScale, undefined);
+    const candidate = buildRegion(lot);
+    compareDepot(candidate, buildRegion(trial(lot)));
+    measure(candidate, small);
+  }
+  assert.ok(small.regions);
+  console.log('Block depots', small);
+  const current = totals(), proposed = totals();
+  for (let i = 0; i < 12; i++) {
+    const brief = { ...regionExample({ type: 'depot', width: 40, height: 28, seed: seed + i }), cellSize };
+    const original = buildRegion(brief), candidate = buildRegion(trial(brief));
+    compareDepot(original, candidate);
+    measure(original, current, true);
+    measure(candidate, proposed, true);
+  }
+  console.log('Yards', { current, proposed });
+}
 
 if (shells) {
   const block = { ...regionExample({ type: 'block', width: 48, height: 44, seed: 1 }), cellSize };
@@ -241,10 +293,15 @@ for (const enabled of [false, true]) {
   const liveTotals = totals();
   for (const region of sample) {
     if (region.brief.portals.length) measure(region, liveTotals);
+    if (freight && enabled) {
+      compareDepot(chain.results.find(r => r.brief.id === region.brief.id), region);
+      for (const e of region.elements.filter(e => e.label === 'depot-shipping-container'))
+        console.log(region.brief.id, 'load centre', e.x + origin.x + e.template.w / 2, e.y + origin.y + e.template.h / 2);
+    }
   }
   console.log(name, liveTotals);
   console.log(name, { [family]: sample.length, seams: seams.length, occupied: occupied.length,
-    ...(shells ? {} : { pileFields: sample.filter(r => r.manifest.rubblePiles).length }),
+    ...(shells || freight ? {} : { pileFields: sample.filter(r => r.manifest.rubblePiles).length }),
     totalObstacles: map.obstacles.length, lootSites: sample.reduce((n, r) => n + r.loot.length, 0) });
   await writeFile(`${output}/${name}.json`, JSON.stringify(map));
 }

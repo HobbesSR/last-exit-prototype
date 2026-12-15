@@ -13,7 +13,8 @@ export const PLACEABLE_CATALOG_META = Object.freeze({
   'market-stall': { family: 'Building', tags: ['roofed', 'cover', 'market'] },
   'hall-pillar': { family: 'Building', tags: ['pillar', 'hall'] },
   'cover-piece': { family: 'Cover', tags: ['cover', 'crate', 'barrier', 'depot'] },
-  'container-row': { family: 'Cover', tags: ['cover', 'line', 'container', 'depot'] },
+  'container-row': { label: 'industrial crate row', family: 'Cover', tags: ['cover', 'line', 'crate', 'industrial', 'depot'] },
+  'shipping-container': { family: 'Industrial', tags: ['freight', 'sealed', 'container', 'depot', 'shipyard'] },
   'rubble-debris': { family: 'Cover', tags: ['cover', 'ruins', 'squeeze'] },
   'fallen-slab': { family: 'Cover', tags: ['cover', 'ruins', 'slab'] },
   'park-tree': { family: 'Park', tags: ['park', 'cover', 'soft-cover'] },
@@ -43,7 +44,7 @@ export function placeableCatalog(placeables, buildPlaceableFn, cellSize = 40) {
     } catch { /* fall back to 1x1 body */ }
     return {
       id,
-      label: id.replaceAll('-', ' '),
+      label: meta.label ?? id.replaceAll('-', ' '),
       summary: placeable.summary,
       family: meta.family,
       tags: [...meta.tags],

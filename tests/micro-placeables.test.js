@@ -24,6 +24,7 @@ const PINNED = {
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
   warehouse: ['warehouse-2', '909410dc06fd461f'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
+  'shipping-container': ['shipping-container-1', '4aa75c01eaf70ebe'],
   house: ['house-1', 'c41930e3e9dfa4d7'],
   'cover-piece': ['cover-piece-1', '86aac37c1290a2fa'],
   'wall-run': ['wall-run-1', 'b561356f4a5ad4c6'],
