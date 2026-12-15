@@ -702,8 +702,6 @@ export interface ElementAppearance {
 }
 
 export interface MapAppearance {
-  /** Grid mask of builder handoff ground, in world coordinates. */
-  relinquished?: PlayableArea | undefined;
   outlines?: OutlineAppearance[] | undefined;
   surfaces?: SurfaceAppearance[] | undefined;
   commercial?: CommercialMarkAppearance[] | undefined;

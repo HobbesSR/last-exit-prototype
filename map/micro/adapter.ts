@@ -41,12 +41,6 @@ function stamp(context: BaseGenerationContext, elements: readonly RegionElement[
  */
 export function stampBuiltMap(context: BaseGenerationContext, map: BuiltMap<RegionElement>, origin: Vec2): void {
   for (const region of map.regions) stamp(context, region.elements, region.loot, origin, region.brief.id as NodeId);
-  const size = map.cellSize;
-  const relinquished = new Map<string, Vec2>();
-  for (const region of map.regions) for (const patch of region.relinquished ?? []) {
-    for (const { x, y } of patch.cells) relinquished.set(`${x},${y}`, { x: x + origin.x / size, y: y + origin.y / size });
-  }
-  if (relinquished.size) (context.map.appearance ??= {}).relinquished = playableAreaFromCells(relinquished.values(), size);
   const fields = regionalLightingFields(map, origin);
   if (fields.length) {
     const appearance = (context.map.appearance ??= {}), lighting = (appearance.lighting ??= {});

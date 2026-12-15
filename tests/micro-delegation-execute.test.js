@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { executeDelegation, executionLeaves, flattenDelegationResult } from '../map/micro/delegation-execute.ts';
 import { validateBriefPartition } from '../map/micro/delegation.ts';
 import { saveDelegationSnapshot, readDelegationSnapshot, delegationSnapshotResult } from '../map/micro/delegation-snapshot.ts';
+import { composeRegions } from '../map/micro/compose.ts';
+import { stampBuiltMap } from '../map/micro/adapter.ts';
+import { createGenerationContext } from '../shared/map/context.ts';
 
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
 const brief = (owned = cells(0, 0, 12, 6), extra = {}) => ({ id: 'root', seed: 91, type: 'parent', cellSize: 40,
@@ -370,4 +373,16 @@ test('connected irregular whole-cell patch dispatches to built-in empty with its
   assert.equal(result.children[0].retained.elements.length, 0);
   assert.deepEqual(result.children[0].retained.brief, result.children[0].input);
   assert.deepEqual(validateBriefPartition(result.input, executionLeaves(result).map(r => r.brief)), []);
+});
+
+test('stampBuiltMap keeps region relinquished handoffs off live GameMap.appearance', () => {
+  const result = executeDelegation(brief(), {
+    parent: entry((_input, context) => { context.delegate([offer('edge', cells(10, 0, 2, 6))]); return built(context.brief); }),
+    child: entry(input => built(input)),
+  });
+  const flattened = flattenDelegationResult(result);
+  assert.equal(flattened.relinquished?.length, 1);
+  const context = createGenerationContext(1);
+  stampBuiltMap(context, composeRegions([flattened]), { x: 0, y: 0 });
+  assert.equal(context.map.appearance?.relinquished, undefined);
 });
