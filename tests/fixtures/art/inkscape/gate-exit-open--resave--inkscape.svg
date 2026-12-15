@@ -30,7 +30,7 @@
      height="58"
      fill="none" />
   <rect
-     id="frame"
+     id="rim"
      data-stroke-role="gate.exit.open"
      x="-15"
      y="-29"

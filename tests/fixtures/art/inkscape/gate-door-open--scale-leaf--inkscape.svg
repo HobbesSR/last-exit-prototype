@@ -29,20 +29,24 @@
      width="40"
      height="14"
      fill="none" />
-  <rect
+  <g
      id="leaf"
      data-fit="pin-w"
-     data-role="gate.door.fill"
-     data-stroke-role="gate.door.edge"
-     x="-20.549999"
-     y="-65.449997"
-     width="12.1"
-     height="75.900002"
-     rx="1.65"
-     fill="#a07952"
-     fill-opacity="0.35"
-     stroke="#e8bc74"
-     stroke-width="2.75" />
+     transform="matrix(1.1,0,0,1.1,1.45,2.75)">
+    <rect
+       id="rim"
+       data-role="gate.door.fill"
+       data-stroke-role="gate.door.edge"
+       x="-20"
+       y="-62"
+       width="11"
+       height="69"
+       rx="1.5"
+       fill="#a07952"
+       fill-opacity="0.35"
+       stroke="#e8bc74"
+       stroke-width="2.5" />
+  </g>
   <rect
      id="jamb-w"
      data-fit="pin-w"

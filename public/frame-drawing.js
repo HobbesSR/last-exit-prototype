@@ -228,7 +228,7 @@ export function drawContainers(images, bodies, view, shadow, ink) {
 /** Doors and gates: what the view remembers when fogged, the truth otherwise (#1699). */
 export function drawGates(images, gates, view, shadow, ink) {
   const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
-  const context = { ink, stale: false };
+  const context = { ink, stale: false, rimWidth: lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1) };
   images.begin();
   for (const gate of gates) {
     if (!nearView(gate.x, gate.y, 60)) continue;
