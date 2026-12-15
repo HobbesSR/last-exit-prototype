@@ -197,8 +197,10 @@ export function pointBindingSize(entry, binding) {
 export function pointTexture(entry, w, h, context, lod = 'high', back = null) {
   const k = pointKey(entry, w, h, context, lod, back);
   if (k.lod === 'low') return { ...k, layout: null, backLayout: null };
-  const layout = fitPoint(entry.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }, { rimWidth: context.rimWidth });
-  const backLayout = back ? fitPoint(back.art, { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h }, { rimWidth: context.rimWidth }) : null;
+  const target = { x: -k.w / 2, y: -k.h / 2, w: k.w, h: k.h };
+  const only = lod === 'med' || Math.min(k.w, k.h) < 16 ? entry.lod?.compact : null;
+  const layout = fitPoint(entry.art, target, { only, rimWidth: context.rimWidth });
+  const backLayout = back ? fitPoint(back.art, target, { rimWidth: context.rimWidth }) : null;
   if (!backLayout) return { ...k, layout, backLayout: null };
   const a = backLayout.bounds, b = layout.bounds;
   const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
