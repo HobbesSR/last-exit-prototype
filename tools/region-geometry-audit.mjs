@@ -6,6 +6,7 @@ import { DEFAULT_CELL_SIZE } from '../map/engines.ts';
 import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from '../map/micro/adapter.ts';
+import { lineClear } from '../shared/sight.ts';
 import { sweptClear } from '../shared/movement.ts';
 import { composeRegions } from '../map/micro/compose.ts';
 import {
@@ -109,7 +110,21 @@ function pinches(access, blockers, small, large) {
   return count;
 }
 
-function measure(region, totals, yard = false) {
+// A missed corner can open onto a neighbour. Check the stamped map separately
+// so an outside detour never counts toward a region's own portal promise.
+function worldDetour(map, origin, start, end, radius) {
+  const world = p => ({ x: p.x + origin.x, y: p.y + origin.y });
+  const reach = 30 * cellSize;
+  const bounds = {
+    x: Math.min(start.x, end.x) - reach, y: Math.min(start.y, end.y) - reach,
+    w: Math.abs(end.x - start.x) + 2 * reach, h: Math.abs(end.y - start.y) + 2 * reach,
+  };
+  const clear = (a, b) => sweptClear(map, world(a), world(b), radius);
+  const route = createRegionRouteSearch({ bounds, cellSize: 12 }, [], start, radius, clear);
+  return route(end);
+}
+
+function measure(region, totals, yard = false, stamped = null) {
   const { brief, loot } = region;
   const blockers = solids(region);
   const access = createAccessMask(brief), fill = createFillMask(brief);
@@ -131,7 +146,7 @@ function measure(region, totals, yard = false) {
         totals.routeLength += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
     }
   }
-  if (shells || freight) {
+  if (stands.length) {
     // Probe the interiors as well as the required portal routes. Retry misses on a finer grid.
     const obstacles = blockers.map(shape => readied(shape));
     const radius = gladiator.bodyRadius;
@@ -144,7 +159,8 @@ function measure(region, totals, yard = false) {
       totals.clear++;
       if (!route(p) && !fine(p)) {
         totals.unreached++;
-        console.log('Unreached', brief.id, brief.seed, brief.cells.length, x, y);
+        const detour = stamped && worldDetour(stamped.map, stamped.origin, p, stands[0], radius);
+        console.log('Unreached within region', brief.id, brief.seed, x, y, { stampedPath: !!detour });
       }
     }
     if (shells) {
@@ -178,7 +194,7 @@ function measure(region, totals, yard = false) {
 
 function totals() {
   return {
-    ...(shells || freight ? { clear: 0, unreached: 0 } : {}),
+    clear: 0, unreached: 0,
     ...(freight ? { loads: 0, rows: 0, warehouses: 0, routeLength: 0 } : {}),
     ...(shells ? { rooms: 0, withRooms: 0 } : {}),
     regions: 0, obstacles: 0, vertices: 0, loot: 0, lootMisses: 0,
@@ -280,8 +296,16 @@ for (const enabled of [false, true]) {
   const seams = built.pairs.filter(pair => ids.has(pair.a) !== ids.has(pair.b));
   const { origin } = builtMapFrame(built);
   const stands = new Map(sample.flatMap(r => portalStands(r.brief).map(s => [s.portal.id, s])));
+  let screened = 0;
   for (const { portal } of seams) {
     const { points, inward } = stands.get(portal);
+    // Use the same fixed line across each join, even if an endpoint is covered.
+    const first = points[0], last = points.at(-1);
+    const across = distance => ({
+      x: origin.x + (first.x + last.x) / 2 + inward.x * distance,
+      y: origin.y + (first.y + last.y) / 2 + inward.y * distance,
+    });
+    if (!lineClear(map, across(-3 * cellSize), across(3 * cellSize))) screened++;
     for (const { bodyRadius } of [contestant, gladiator]) {
       assert.ok(points.some(p => {
         const at = distance => ({ x: p.x + origin.x + inward.x * distance, y: p.y + origin.y + inward.y * distance });
@@ -292,7 +316,7 @@ for (const enabled of [false, true]) {
   const occupied = sample.filter(r => solids(r).length);
   const liveTotals = totals();
   for (const region of sample) {
-    if (region.brief.portals.length) measure(region, liveTotals);
+    if (region.brief.portals.length) measure(region, liveTotals, false, { map, origin });
     if (freight && enabled) {
       compareDepot(chain.results.find(r => r.brief.id === region.brief.id), region);
       for (const e of region.elements.filter(e => e.label === 'depot-shipping-container'))
@@ -300,8 +324,12 @@ for (const enabled of [false, true]) {
     }
   }
   console.log(name, liveTotals);
-  console.log(name, { [family]: sample.length, seams: seams.length, occupied: occupied.length,
-    ...(shells || freight ? {} : { pileFields: sample.filter(r => r.manifest.rubblePiles).length }),
+  console.log(name, { [family]: sample.length, seams: seams.length, screened, occupied: occupied.length,
+    ...(shells || freight ? {} : {
+      pileFields: sample.filter(r => r.manifest.rubblePiles).length,
+      piles: sample.reduce((n, r) => n + (r.manifest.rubblePiles ?? 0), 0),
+      infillFields: sample.filter(r => r.elements.some(e => e.label.startsWith('rubble-pile-infill-'))).length,
+    }),
     totalObstacles: map.obstacles.length, lootSites: sample.reduce((n, r) => n + r.loot.length, 0) });
   await writeFile(`${output}/${name}.json`, JSON.stringify(map));
 }

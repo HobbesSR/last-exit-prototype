@@ -11,8 +11,8 @@ import { commitPerimeterWalls, perimeterWalls } from '../perimeter-reach.ts';
 import { createProspectiveParcels } from '../prospective-parcels.ts';
 import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
 import type { Shape } from '../../../shared/shape.ts';
-import type { ObstacleAppearance } from '../../../shared/types.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
+import type { Box, ObstacleAppearance } from '../../../shared/types.ts';
+import type { BuiltRegion, RegionBrief, RegionRandom } from '../types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
@@ -119,7 +119,8 @@ function siteDebris(brief: RegionBrief, canvas: SitingCanvas, density: number, s
 // can be tight internally, but its neighbours leave a full doorway between them.
 function sitePiles(brief: RegionBrief, canvas: SitingCanvas, density: number) {
   const size = brief.cellSize, band = 3;
-  const slots = latticeSlots(brief, canvas.fill, band + CELL_SCALE.doorway, { x: 801, y: 802 });
+  const period = band + CELL_SCALE.doorway;
+  const slots = latticeSlots(brief, canvas.fill, period, { x: 801, y: 802 });
   const sited: { shape: Shape; squeeze: boolean }[] = [];
   for (const slot of slots) {
     const random = rng(brief.seed, `${brief.id}:piles:${slot.x}:${slot.y}`);
@@ -130,22 +131,46 @@ function sitePiles(brief: RegionBrief, canvas: SitingCanvas, density: number) {
       const [w, h] = random.next() < 0.5 ? [long, short] : [short, long];
       const x = (slot.x + random.int(0, (band - w) * 8) / 8) * size;
       const y = (slot.y + random.int(0, (band - h) * 8) / 8) * size;
-      // Clip two opposite corners deeply and the others lightly. The cuts
-      // sum to less than an edge, keeping a single convex sight and collision hull.
-      const deep = () => random.int(3, 5) / 8;
-      const shallow = () => random.int(1, 2) / 8;
-      const [a, b] = random.next() < 0.5 ? [deep, shallow] : [shallow, deep];
-      const point = (u: number, v: number) => ({ x: u * w * size, y: v * h * size });
-      const local = polygon(0, 0, [point(a(), 0), point(1 - b(), 0), point(1, b()), point(1, 1 - a()),
-        point(1 - a(), 1), point(b(), 1), point(0, 1 - b()), point(0, a())]);
-      const appearance = selectRubbleDebrisAppearance(random.next());
       const label = `rubble-pile-${slot.x}-${slot.y}-${i}`;
-      const shape = transform(local, x, y);
-      if (!canvas.spaced(shape) || !canvas.commit({ elements: [{ label, x, y, template: {
-        w: w * size, h: h * size, parts: [{ part: 'obstacle', shape: local, kind: 'ruin-wall', appearance }],
-      } }] })) continue;
-      sited.push({ shape, squeeze: false });
+      const shape = tryPile(canvas, random, label, { x, y, w: w * size, h: h * size }, 0);
+      if (shape) sited.push({ shape, squeeze: false });
     }
   }
+
+  // Thin strips can lie entirely between bands. Give sparse fields one
+  // compact piece per missing slot, without filling every missed cluster.
+  const infill = rng(brief.seed, `${brief.id}:pile-infill`);
+  const { fill } = canvas;
+  const slotsByArea = Math.ceil(fill.cells.length / (period * period));
+  const target = Math.floor(slotsByArea * density + infill.next());
+  if (sited.length >= target) return sited;
+  for (const { x, y } of infill.shuffle(fill.cells)) {
+    // Leave a cell to turn around the pile on every side, including at joins.
+    if (!fill.has(x - 1, y) || !fill.has(x + 1, y) || !fill.has(x, y - 1) || !fill.has(x, y + 1)) continue;
+    const random = rng(brief.seed, `${brief.id}:pile-infill:${x}:${y}`);
+    const short = random.int(5, 7) / 8, long = 7 / 8;
+    const [w, h] = random.next() < 0.5 ? [long, short] : [short, long];
+    const box = { x: (x + (1 - w) / 2) * size, y: (y + (1 - h) / 2) * size, w: w * size, h: h * size };
+    const shape = tryPile(canvas, random, `rubble-pile-infill-${x}-${y}`, box, CELL_SCALE.doorway * size);
+    if (shape) sited.push({ shape, squeeze: false });
+    if (sited.length >= target) break;
+  }
   return sited;
+}
+
+function tryPile(canvas: SitingCanvas, random: RegionRandom, label: string, box: Box, clearance: number): Shape | null {
+  const { x, y, w, h } = box;
+  // Clip two opposite corners deeply and the others lightly. The cuts
+  // sum to less than an edge, keeping a single convex sight and collision hull.
+  const deep = () => random.int(3, 5) / 8;
+  const shallow = () => random.int(1, 2) / 8;
+  const [a, b] = random.next() < 0.5 ? [deep, shallow] : [shallow, deep];
+  const point = (u: number, v: number) => ({ x: u * w, y: v * h });
+  const local = polygon(0, 0, [point(a(), 0), point(1 - b(), 0), point(1, b()), point(1, 1 - a()),
+    point(1 - a(), 1), point(b(), 1), point(0, 1 - b()), point(0, a())]);
+  const appearance = selectRubbleDebrisAppearance(random.next());
+  const shape = transform(local, x, y);
+  if (!canvas.spaced(shape, clearance)) return null;
+  const template = { w, h, parts: [{ part: 'obstacle' as const, shape: local, kind: 'ruin-wall' as const, appearance }] };
+  return canvas.commit({ elements: [{ label, x, y, template }] }) ? shape : null;
 }
