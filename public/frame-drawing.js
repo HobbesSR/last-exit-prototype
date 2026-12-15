@@ -181,7 +181,7 @@ export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLi
       const w = shape.kind === 'circle' ? shape.radius * 2 : shape.hx * 2;
       const h = shape.kind === 'circle' ? shape.radius * 2 : shape.hy * 2;
       const prefix = shape.kind === 'circle' ? 'prop.circle' : 'prop.box';
-      propImages.draw(ART_BINDINGS[prefix], w, h, body.x, body.y, body.angle ?? 0, {}, shadow, { lod, tint: fill, alpha: 0.9 });
+      propImages.draw(ART_BINDINGS[prefix], w, h, body.x, body.y, body.angle ?? 0, {}, shadow, { lod, tint: fill });
       const rimWidth = lod === 'low' ? undefined : cachedPenWidth(zoom, Math.min(w, h));
       propImages.draw(ART_BINDINGS[`${prefix}.rim`], w, h, body.x, body.y, body.angle ?? 0, { rimWidth }, shadow, { lod, tint: stroke, alpha: 0.95 });
       if (fuse != null && shape.kind === 'circle') {
@@ -202,7 +202,7 @@ export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLi
       }
     } else {
       const width = lod === 'low' ? 2 : silhouetteWidth(zoom, minimumSpan(shape.vertices));
-      g.fillStyle(fill, 0.9); g.lineStyle(width, stroke, 0.95);
+      g.fillStyle(fill, 1); g.lineStyle(width, stroke, 0.95);
       const points = outline(bodyShape(body));
       g.fillPoints(points, true); g.strokePoints(points, true);
     }

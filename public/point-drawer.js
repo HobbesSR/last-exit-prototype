@@ -237,6 +237,20 @@ const hexColor = c => `#${c.toString(16).padStart(6, '0')}`;
 
 function paintLowMarker(ctx, cw, ch, entry, context) {
   const outerHex = hexColor(resolveArtRole(entry.lod.outer, context));
+  if (entry.lod.shape === 'ellipse') {
+    const lineWidth = entry.lod.hollow ? Math.max(2, Math.min(cw, ch) * 0.18) : 0;
+    ctx.beginPath();
+    ctx.ellipse(cw / 2, ch / 2, (cw - lineWidth) / 2, (ch - lineWidth) / 2, 0, 0, Math.PI * 2);
+    if (lineWidth) {
+      ctx.strokeStyle = outerHex;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = outerHex;
+      ctx.fill();
+    }
+    return;
+  }
   if (entry.lod.hollow) {
     const lw = Math.max(2, Math.min(cw, ch) * 0.18);
     ctx.strokeStyle = outerHex;

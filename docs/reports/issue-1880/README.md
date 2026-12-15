@@ -25,3 +25,53 @@ A second controlled production-scene capture places 16 bodies in two matching ro
 The light face separates from both pavements, and the rim and one close contact halo follow the round and long bodies across the surface change. The catch and drum bung turn with their bodies. The long boxes remain readable at 0.5, though the existing wall and tree overlap some examples in this controlled clutter. The two poses sample the endpoints of the move. Both 1.12× and 0.5× use high detail. The pool recorded 32 image placements and 16 visible contact shadows per frame in each pose. The fill casts once and the rim is an overlay.
 
 At 0.35× all 32 placements remain, with zero prop shadows. The dark bars in the lower row belong to the wall. The narrow boxes keep their length and the drums lose their bungs. The drop in detail saves shadow work while retaining both fill and rim. GPU batching and intermediate motion were outside this check.
+
+## Interpolated motion and repeated placements
+
+The current tool writes to `test-results/issue-1880/`. Run
+`node tools/prop-contact-capture.mjs` in the report revision. For the baseline,
+use the same capture script with the production files from `70e63393` and
+set `PROP_CAPTURE_OUTPUT` to `test-results/issue-1880/before`.
+The older image names above refer to the retained historical study.
+
+The fixture renders at 1920 x 1080, DPR 1, signature palette, centered at
+(2500, 1500), with 920 x 450 native crops. The 32-body stress grid uses eight
+positions in four staggered rows. Crates, drums, long boxes and explosive
+barrels travel (106, 100) world units and turn 90 degrees over 24 source
+ticks. The production snapshot buffer supplies 48 consecutive rendered
+poses at half-tick intervals. Contact sheets include source ticks 0, 5.5,
+11.5, 17.5 and 23.5. This is a prescribed rendering path. The tight
+repetition deliberately permits overlaps with neighboring props and map
+clutter, so it does not establish that the paths are physically traversable.
+
+In the play and 0.5x captures, each round or rectangular cast follows its
+body through the turn and the pavement change. The cobalt tint stays in the
+field on the right, while neutral stamped faces and hardware turn with
+their props. Wall bars and repair marks stay on the map. The opaque fill
+keeps the light seam and clutter from showing through a solid prop. At
+0.35x the contact cast and fine fittings drop out. At 0.16x the baseline
+drums and barrels became boxes. The reduced circular fill and rim now
+preserve their footprint. The long box still reads as a narrow bar.
+
+The audit lineup includes the static plain polygon and rubble bindings and
+the dynamic round, explosive barrel, box, and free convex fallback. Shipped
+authored loose profiles use crates and explosive barrels. The free convex
+fallback still has no contact cast. Item-backed bodies and cases use their
+separate drawers, with pickups covered by #1885 and prop-adjacent coverage
+carried into #1889. The motion fixture uses an unlit explosive barrel fuse
+state. Existing live fuse presentation is a separate effect.
+
+| Zoom | Visible prop placements | Prop casts | Whole-frame WebGL draws, with and without props |
+| --- | ---: | ---: | ---: |
+| 1.12x | 64 | 32 | 2 / 2 |
+| 0.5x | 64 | 32 | 5 / 5 |
+| 0.35x | 64 | 0 | 3 / 3 |
+| 0.2x | 64 | 0 | 2 / 2 |
+| 0.16x | 64 | 0 | 2 / 2 |
+
+The script counts main-render `drawArrays` and `drawElements` submissions,
+with a warmed empty-prop control and the same terrain and camera. The
+submission counts held after the change. Submitted vertices increased when
+the props were present, so the equal draw counts show batching in this
+fixture. They do not measure GPU duration, tile bakes or driver memory.
+Broader timings and mixed-family scenes remain under #1889.
