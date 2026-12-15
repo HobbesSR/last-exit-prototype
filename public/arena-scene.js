@@ -81,14 +81,10 @@ export function makeArenaScene(api) {
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
       this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground]);
-      this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.canopies = []; this.canopyGroup = null; this.canopyRevealBlend = 0; this.insideBlend = 0;
+      this.roofs = new Map(); this.roofMembers = new Map(); this.coveredBuildingIds = new Set(); this.canopies = []; this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
       this.overheadLayer.add([this.overheadCanopies, this.overheadRoofs]); this.world.add(this.overheadLayer);
-      this.canopyReveal = this.make.graphics({ x: 0, y: 0, add: false });
-      this.canopyMask = this.canopyReveal.createGeometryMask();
-      this.canopyMask.invertAlpha = true;
-      this.overheadCanopies.setMask(this.canopyMask);
       this.tileCache = new TileCache(this, this.world, { canopy: this.overheadCanopies, roof: this.overheadRoofs });
       this.view = new FrameView();
       this.actors = new Map(); this.labels = []; this.eye = null; this.reloadTrackers = new Map();
@@ -140,7 +136,7 @@ export function makeArenaScene(api) {
     buildMap() {
       const map = api.map();
       if (!map?.obstacles) return;
-      this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0; this.canopyRevealBlend = 0; this.canopyReveal.clear();
+      this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => { a.container.destroy(); }); this.actors.clear(); this.reloadTrackers.clear();
@@ -173,7 +169,7 @@ export function makeArenaScene(api) {
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.coveredBuildingIds = recorded.coveredBuildingIds; this.buildingsById = recorded.buildingsById;
-      this.canopies = recorded.canopies; this.canopyGroup = recorded.canopyGroup;
+      this.canopies = recorded.canopies;
     }
     makeActor(p) {
       const size = p.role === 'gladiator' ? 65 : 43;
@@ -459,7 +455,7 @@ export function makeArenaScene(api) {
       this.insideBlend = !directed && roof ? indoor : outdoor;
       if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
       view.setCamera(this.cameraView(), camera.width, camera.height);
-      start('render.roofs'); fadeRoofs(map, this, eye, roof, buildingOpenings(map), rawDelta ?? delta, view); this.canopyRevealBlend = fadeCanopies(this.canopies, this.canopyGroup, this.canopyReveal, this.canopyRevealBlend, eye, rawDelta ?? delta, view); stop('render.roofs');
+      start('render.roofs'); fadeRoofs(map, this, eye, roof, buildingOpenings(map), rawDelta ?? delta, view); fadeCanopies(this.canopies, eye, rawDelta ?? delta, view); stop('render.roofs');
       start('render.tiles'); this.tileCache.update(camera); stop('render.tiles');
       // Sub-pixel map labels become illegible smudge below LOD_LABEL_ZOOM.
       const showLabels = view.zoom >= LOD_LABEL_ZOOM;

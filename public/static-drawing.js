@@ -286,15 +286,14 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   }
   const canopies = [];
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
-  const crownPad = map.obstacles.reduce((pad, o) => o.kind === 'tree' && o.r ? Math.max(pad, o.r * CANOPY_RADIUS_SCALE + 8) : pad, 8);
-  const canopyGroup = cache.group('canopy', 'canopy',
-    { x: -crownPad, y: -crownPad, w: map.width + crownPad * 2, h: map.height + crownPad * 2 }, priorGroups.get('canopy'));
-  for (const o of map.obstacles) if (o.kind === 'tree' && o.r) {
+  for (const [i, o] of map.obstacles.entries()) if (o.kind === 'tree' && o.r) {
     // The simulation still sees the original trunk circle. The wider crown is presentation only.
-    const radius = o.r * CANOPY_RADIUS_SCALE;
-    recordPoint(cache, canopyEntry, canopyBinding, o, { ink },
-      { x: o.x - radius, y: o.y - radius, w: radius * 2, h: radius * 2 }, null, { group: 'canopy' });
-    canopies.push({ x: o.x, y: o.y, r: o.r });
+    const id = o.id ?? i, key = `canopy:${id}`, radius = o.r * CANOPY_RADIUS_SCALE;
+    const crownBounds = recordPoint(cache, canopyEntry, canopyBinding, o, { ink },
+      { x: o.x - radius, y: o.y - radius, w: radius * 2, h: radius * 2 }, null, { group: key });
+    const group = cache.group(key, 'canopy',
+      { x: crownBounds.x - 1, y: crownBounds.y - 1, w: crownBounds.w + 2, h: crownBounds.h + 2 }, priorGroups.get(key));
+    canopies.push({ id, x: o.x, y: o.y, r: o.r, group });
   }
   // Roofs on the overhead plane via the Polygon drawer (fill, eave, rim, ridges) and Point drawer (vents, signs, marks).
   const roofEntry = art.get(ART_BINDINGS.roof.asset);
@@ -388,7 +387,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   if (map.exit) {
     label(map.entry?.x || 340, (map.entry?.y || map.height / 2) - 70, 'CONTESTANT ENTRY', '#b4d6cf', 12);
   }
-  return { roofs, roofMembers, coveredBuildingIds, buildingsById, canopies, canopyGroup };
+  return { roofs, roofMembers, coveredBuildingIds, buildingsById, canopies };
 }
 
 /**

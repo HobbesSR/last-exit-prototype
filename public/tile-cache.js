@@ -30,7 +30,7 @@ const SHADOW_TEXTURE = 'tile-cache-shadow';
 
 /**
  * A cache of baked static drawings. The base plane's tiles go beneath everything in `world`; each
- * overhead group (a roof, the tree canopy) has tiles of its own in its layer's container, so the group
+ * overhead group (a roof, a tree's canopy) has tiles of its own in its layer's container, so the group
  * owns its alpha and visibility. It knows nothing of maps: it is handed boxes and draw calls.
  */
 export class TileCache {
