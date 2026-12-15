@@ -22,8 +22,6 @@ const options = new Map([
 const { contestant, gladiator } = defaultContent().actorPhysics.geometry;
 const radii = [contestant.bodyRadius, gladiator.bodyRadius];
 
-await mkdir(output, { recursive: true });
-
 function rebuild(region) {
   const { brief } = region;
   const option = options.get(brief.type);
@@ -131,30 +129,38 @@ async function audit(name, built, map) {
   });
 }
 
-const strip = street();
-const context = createGenerationContext(seed);
-const { width, height, origin } = builtMapFrame(strip);
-Object.assign(context.map, { width, height, playableArea: builtPlayableArea(strip, origin) });
-stampBuiltMap(context, strip, origin);
-await audit('street', strip, context.map);
-
-const { results } = generate(seed, liveChainParams());
-const baseline = composeRegions(results);
-const candidate = composeRegions(results.map(rebuild));
-assert.deepEqual(candidate.pairs, baseline.pairs);
-const current = liveMapFromBuilt(seed, baseline);
-const trial = liveMapFromBuilt(seed, candidate);
-await audit('default', baseline, current);
-await audit('trial', candidate, trial);
-
-// Content IDs shift with obstacle count. Compare locations in world space.
-const positions = sites => new Set(sites.map(position));
-for (const key of ['chargers', 'stations', 'exits', 'spawns', 'hunterSpawns']) {
-  assert.deepEqual(positions(current[key]), positions(trial[key]), key);
+export function integratedGeometry() {
+  const { results } = generate(seed, liveChainParams());
+  const baseline = composeRegions(results);
+  const candidate = composeRegions(results.map(rebuild));
+  assert.deepEqual(candidate.pairs, baseline.pairs);
+  const current = liveMapFromBuilt(seed, baseline);
+  const trial = liveMapFromBuilt(seed, candidate);
+  return { baseline, candidate, current, trial };
 }
-for (const key of ['items', 'containers']) {
-  const before = positions(current[key]);
-  const after = positions(trial[key]);
-  console.log(key, { before: before.size, after: after.size, shared: before.intersection(after).size });
+
+if (import.meta.main) {
+  await mkdir(output, { recursive: true });
+  const strip = street();
+  const context = createGenerationContext(seed);
+  const { width, height, origin } = builtMapFrame(strip);
+  Object.assign(context.map, { width, height, playableArea: builtPlayableArea(strip, origin) });
+  stampBuiltMap(context, strip, origin);
+  await audit('street', strip, context.map);
+
+  const { baseline, candidate, current, trial } = integratedGeometry();
+  await audit('default', baseline, current);
+  await audit('trial', candidate, trial);
+
+  // Content IDs shift with obstacle count. Compare locations in world space.
+  const positions = sites => new Set(sites.map(position));
+  for (const key of ['chargers', 'stations', 'exits', 'spawns', 'hunterSpawns']) {
+    assert.deepEqual(positions(current[key]), positions(trial[key]), key);
+  }
+  for (const key of ['items', 'containers']) {
+    const before = positions(current[key]);
+    const after = positions(trial[key]);
+    console.log(key, { before: before.size, after: after.size, shared: before.intersection(after).size });
+  }
+  assert.deepEqual(covered, new Set(Object.keys(REGION_TYPES)));
 }
-assert.deepEqual(covered, new Set(Object.keys(REGION_TYPES)));

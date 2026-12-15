@@ -1,0 +1,321 @@
+{
+  "chrome": "158.0.8127.108",
+  "counts": [
+    {
+      "theme": "signature",
+      "place": "bright",
+      "zoom": 1.12,
+      "base": 30,
+      "overhead": 16,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature",
+      "place": "bright",
+      "zoom": 0.5,
+      "base": 70,
+      "overhead": 59,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature",
+      "place": "bright",
+      "zoom": 0.2,
+      "base": 48,
+      "overhead": 172,
+      "visibleGroups": 1
+    },
+    {
+      "theme": "signature",
+      "place": "quiet",
+      "zoom": 1.12,
+      "base": 35,
+      "overhead": 56,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature",
+      "place": "quiet",
+      "zoom": 0.5,
+      "base": 77,
+      "overhead": 108,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature",
+      "place": "quiet",
+      "zoom": 0.5,
+      "offset": -400,
+      "base": 77,
+      "overhead": 108,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature",
+      "place": "quiet",
+      "zoom": 0.5,
+      "offset": 400,
+      "base": 84,
+      "overhead": 116,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature",
+      "place": "quiet",
+      "zoom": 0.2,
+      "base": 40,
+      "overhead": 172,
+      "visibleGroups": 2
+    },
+    {
+      "theme": "signature",
+      "place": "quiet",
+      "zoom": 0.2,
+      "offset": -400,
+      "base": 40,
+      "overhead": 172,
+      "visibleGroups": 2
+    },
+    {
+      "theme": "signature",
+      "place": "quiet",
+      "zoom": 0.2,
+      "offset": 400,
+      "base": 40,
+      "overhead": 172,
+      "visibleGroups": 1
+    },
+    {
+      "theme": "neonAftermath",
+      "place": "bright",
+      "zoom": 1.12,
+      "base": 30,
+      "overhead": 16,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "neonAftermath",
+      "place": "bright",
+      "zoom": 0.5,
+      "base": 70,
+      "overhead": 59,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "neonAftermath",
+      "place": "bright",
+      "zoom": 0.2,
+      "base": 48,
+      "overhead": 172,
+      "visibleGroups": 1
+    },
+    {
+      "theme": "neonAftermath",
+      "place": "quiet",
+      "zoom": 1.12,
+      "base": 35,
+      "overhead": 56,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "neonAftermath",
+      "place": "quiet",
+      "zoom": 0.5,
+      "base": 77,
+      "overhead": 108,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "neonAftermath",
+      "place": "quiet",
+      "zoom": 0.2,
+      "base": 40,
+      "overhead": 172,
+      "visibleGroups": 2
+    },
+    {
+      "theme": "sodiumGraveyard",
+      "place": "bright",
+      "zoom": 1.12,
+      "base": 30,
+      "overhead": 16,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "sodiumGraveyard",
+      "place": "bright",
+      "zoom": 0.5,
+      "base": 70,
+      "overhead": 59,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "sodiumGraveyard",
+      "place": "bright",
+      "zoom": 0.2,
+      "base": 48,
+      "overhead": 172,
+      "visibleGroups": 1
+    },
+    {
+      "theme": "sodiumGraveyard",
+      "place": "quiet",
+      "zoom": 1.12,
+      "base": 35,
+      "overhead": 56,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "sodiumGraveyard",
+      "place": "quiet",
+      "zoom": 0.5,
+      "base": 77,
+      "overhead": 108,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "sodiumGraveyard",
+      "place": "quiet",
+      "zoom": 0.2,
+      "base": 40,
+      "overhead": 172,
+      "visibleGroups": 2
+    },
+    {
+      "theme": "deadMall",
+      "place": "bright",
+      "zoom": 1.12,
+      "base": 30,
+      "overhead": 16,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "deadMall",
+      "place": "bright",
+      "zoom": 0.5,
+      "base": 70,
+      "overhead": 59,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "deadMall",
+      "place": "bright",
+      "zoom": 0.2,
+      "base": 48,
+      "overhead": 172,
+      "visibleGroups": 1
+    },
+    {
+      "theme": "deadMall",
+      "place": "quiet",
+      "zoom": 1.12,
+      "base": 35,
+      "overhead": 56,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "deadMall",
+      "place": "quiet",
+      "zoom": 0.5,
+      "base": 77,
+      "overhead": 108,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "deadMall",
+      "place": "quiet",
+      "zoom": 0.2,
+      "base": 40,
+      "overhead": 172,
+      "visibleGroups": 2
+    },
+    {
+      "theme": "broadcastLockdown",
+      "place": "bright",
+      "zoom": 1.12,
+      "base": 30,
+      "overhead": 16,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "broadcastLockdown",
+      "place": "bright",
+      "zoom": 0.5,
+      "base": 70,
+      "overhead": 59,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "broadcastLockdown",
+      "place": "bright",
+      "zoom": 0.2,
+      "base": 48,
+      "overhead": 172,
+      "visibleGroups": 1
+    },
+    {
+      "theme": "broadcastLockdown",
+      "place": "quiet",
+      "zoom": 1.12,
+      "base": 35,
+      "overhead": 56,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "broadcastLockdown",
+      "place": "quiet",
+      "zoom": 0.5,
+      "base": 77,
+      "overhead": 108,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "broadcastLockdown",
+      "place": "quiet",
+      "zoom": 0.2,
+      "base": 40,
+      "overhead": 172,
+      "visibleGroups": 2
+    },
+    {
+      "theme": "signature-control",
+      "place": "bright",
+      "zoom": 1.12,
+      "base": 30,
+      "overhead": 16,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature-control",
+      "place": "bright",
+      "zoom": 0.5,
+      "base": 70,
+      "overhead": 59,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature-control",
+      "place": "bright",
+      "zoom": 0.2,
+      "base": 48,
+      "overhead": 172,
+      "visibleGroups": 1
+    },
+    {
+      "theme": "signature-wash",
+      "place": "bright",
+      "zoom": 1.12,
+      "base": 30,
+      "overhead": 16,
+      "visibleGroups": 0
+    },
+    {
+      "theme": "signature-pavement",
+      "place": "bright",
+      "zoom": 1.12,
+      "base": 30,
+      "overhead": 16,
+      "visibleGroups": 0
+    }
+  ]
+}
