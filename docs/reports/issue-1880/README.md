@@ -2,6 +2,8 @@
 
 Run `node tools/prop-contact-capture.mjs` after `npm ci`. It writes both scenes to `test-results/` and reports point-image placements and visible contact shadows. The audit scene corresponds to the first lineup below. The contact scene repeats the shapes on two surfaces.
 
+For `prop-audit-<zoom>` and `prop-contact-<zoom>`, replace 1.12, 0.5 and 0.35 with play, reduced and medium respectively. Drop `prop-` throughout and also drop `audit-` for play and reduced. Keep the `-turned` suffix where present.
+
 Captured at `3d2aa0dc` from the production Phaser arena at 1920 × 1080, DPR 1, signature palette, directed camera (2500, 1500), using a controlled scene. The images are native 752 × 440 crops. The top row contains a static generic polygon, low rubble and a free convex physics body. The lower row contains a tiny square, a rotated box, a large box, a drum, a long box, a repeated box in cobalt lighting and a large drum. The barrel is below the long box. The second view moves each physics body by (10, 20) and turns it by 90 degrees. Static scenery stays fixed.
 
 - [Play 1.12](play.png) and [moved and turned](play-turned.png)
