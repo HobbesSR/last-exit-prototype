@@ -1,4 +1,4 @@
-﻿# 1882 street material witness
+# 1882 street material witness
 
 The production arena renderer draws the same controlled witness before and after the material changes. The captures use `slice-full-exterior` from `tests/art-witness.browser.mjs`, at its native 1200 × 800 viewport. The before uses the branch base and the after uses this change. The no-wear capture uses the after art with wear disabled.
 
