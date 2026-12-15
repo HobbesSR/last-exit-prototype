@@ -9,7 +9,6 @@
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <!-- Vegetation encroachment tuft (#1702): base foliage cluster with shaded and sunlit lobes. -->
   <rect
      id="footprint"
      x="-15"
@@ -17,31 +16,28 @@
      width="30"
      height="16"
      fill="none" />
-  <ellipse
-     id="tuft-base"
+  <polygon
+     id="leaves"
      data-role="mark.veg.base"
-     cx="0"
-     cy="0"
-     rx="15"
-     ry="8"
+     points="-14,4 -8,2 -13,-5 -5,-1 -5,-8 0,-5 4,-8 5,-1 13,-5 9,2 15,4 5,5 0,3 -5,6"
      fill="#68735c"
      fill-opacity="0.78" />
-  <ellipse
-     id="tuft-shade"
-     data-role="mark.veg.shade"
-     cx="-3.3"
-     cy="0.8"
-     rx="9.3"
-     ry="5.6"
-     fill="#646d5f"
-     fill-opacity="0.82" />
-  <ellipse
-     id="tuft-light"
-     data-role="mark.veg.light"
-     cx="3.8"
-     cy="-1"
-     rx="8.2"
-     ry="5"
-     fill="#718067"
-     fill-opacity="0.85" />
+  <polyline
+     id="stems"
+     data-stroke-role="mark.veg.shade"
+     points="-10,2 -3,3 0,0 4,3 11,2"
+     fill="none"
+     stroke="#646d5f"
+     stroke-width="1.5"
+     stroke-opacity="0.75" />
+  <line
+     id="light"
+     data-stroke-role="mark.veg.light"
+     x1="0"
+     y1="1"
+     x2="4"
+     y2="-5"
+     stroke="#718067"
+     stroke-width="1.5"
+     stroke-opacity="0.85" />
 </svg>
