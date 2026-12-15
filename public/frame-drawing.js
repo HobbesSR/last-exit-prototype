@@ -212,7 +212,7 @@ const frameLod = ({ lowLod, medLod }) => lowLod ? 'low' : medLod ? 'med' : 'high
  */
 export function drawContainers(images, bodies, view, shadow, ink) {
   const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
-  const context = { ink, variant: '' };
+  const context = { ink, variant: '', rimWidth: undefined };
   images.begin();
   for (const body of bodies.values()) {
     const owner = body.owner;
@@ -220,6 +220,7 @@ export function drawContainers(images, bodies, view, shadow, ink) {
     const { hx, hy } = body.shape;
     if (!nearView(body.x, body.y, hx + hy)) continue;
     context.variant = owner.variant;
+    context.rimWidth = lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, Math.min(hx, hy) * 2);
     images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, context, shadow, drawOpts);
   }
   images.end();
@@ -311,7 +312,8 @@ export function drawSensors(fixed, images, sensors, view, shadow, ink) {
   for (const sensor of sensors) {
     if (!nearView(sensor.x, sensor.y, 200)) continue;
     drawEffect(fixed, SENSOR, sensor, { now });
-    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, 0, { ink }, shadow, { lod });
+    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, 0,
+      { ink, rimWidth: lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, 22) }, shadow, { lod });
   }
   images.end();
 }

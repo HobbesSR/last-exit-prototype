@@ -20,11 +20,17 @@
   <circle
      id="housing"
      data-role="sensor.body"
+     cx="0"
+     cy="0"
+     r="11"
+     fill="#355749" />
+  <circle
+     id="rim"
      data-stroke-role="sensor.ring"
      cx="0"
      cy="0"
      r="11"
-     fill="#355749"
+     fill="none"
      stroke="#e6d174"
      stroke-width="2" />
   <line

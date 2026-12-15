@@ -40,6 +40,19 @@ function depotLot() {
   return { map: context.map, outline: context.map.appearance.outlines.find(o => o.id === 'lot-fence') };
 }
 
+test('case and sensor housings receive the camera pen above marker detail', async () => {
+  const { drawContainers, drawSensors } = await import('../public/frame-drawing.js');
+  const body = { owner: { kind: 'container' }, shape: { kind: 'box', hx: 20, hy: 8 }, x: 0, y: 0 };
+  for (const [zoom, expected] of [[0.3, [20 / 6, 4]], [0.19, [undefined, undefined]]]) {
+    const view = { nearView: () => true, now: 0, zoom, medLod: true, lowLod: zoom < 0.2 };
+    const { g, calls } = recorder();
+    drawContainers(g, [body], view);
+    drawSensors(recorder().g, g, [{ x: 0, y: 0 }], view);
+    const pens = calls.filter(([method]) => method === 'draw').map(([, args]) => args[6].rimWidth);
+    assert.deepEqual(pens, expected);
+  }
+});
+
 test('flame sectors reach the axis, rotate and keep active fire over warnings', async () => {
   const { drawTraps } = await import('../public/frame-drawing.js');
   const warning = { kind: 'flame', x: 0, y: 0, heading: 0, warning: true };
