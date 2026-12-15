@@ -123,6 +123,7 @@ test('a thin field missed by the cluster lattice gets spaced interior infill at 
   assert.equal(region.manifest.rubblePiles, 1);
   const [pile] = region.elements;
   assert.match(pile.label, /^rubble-pile-infill-/);
+  assert.equal(pile.template.parts[0].kind, 'low-rubble');
   assert.ok(pile.x >= 40 && pile.y >= 40);
   assert.ok(pile.x + pile.template.w <= 5 * 40 && pile.y + pile.template.h <= 3 * 40);
   assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(region) }, { search: 'thorough' }).errors, []);
@@ -132,11 +133,11 @@ test('a thin field missed by the cluster lattice gets spaced interior infill at 
   }).elements);
   assert.equal(buildRegion({ ...input, parameters: { density: 0, rubblePiles: true } }).manifest.rubblePiles, 0);
 
-  // The first two shuffled candidates are adjacent on this longer strip.
+  // A cluster at one end no longer spends the other end's infill allowance.
   const strip = thinField(10);
   const pair = buildRegion({ ...strip, parameters }).elements;
   assert.equal(pair.length, 2);
-  for (const piece of pair) assert.match(piece.label, /^rubble-pile-infill-/);
+  assert.equal(pair.filter(piece => piece.label.startsWith('rubble-pile-infill-')).length, 1);
   const [left, right] = pair.sort((a, b) => a.x - b.x);
   assert.ok(right.x - left.x - left.template.w >= CELL_SCALE.doorway * strip.cellSize);
 });

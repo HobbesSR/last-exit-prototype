@@ -141,6 +141,7 @@ export const ART_BINDINGS = Object.freeze({
   // Generated convex obstacles (`points`), drawn from their own outline.
   'polygon.plain': { asset: 'polygon-plain', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { tier: 'prop' } },
   'wall.building': { asset: 'wall-building', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { tier: 'wall' } },
+  'rubble.low': { asset: 'wall-ruin', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { tier: 'prop' } },
   'wall.ruin': { asset: 'wall-ruin', drawer: 'polygon', plane: 'ground-object', fit: 'outline', shadow: { tier: 'wall' } },
   'floor': { asset: 'ground-surface', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null },
   'paving': { asset: 'ground-surface', drawer: 'polygon', plane: 'ground', fit: 'outline', shadow: null },

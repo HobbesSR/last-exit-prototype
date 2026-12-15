@@ -120,6 +120,27 @@ test('Rust knowledge search matches the JS information witness and sliced result
   }
 });
 
+test('packed low rubble keeps bot routes blocked like pipe for both roles', async () => {
+  const core = await initCore();
+  const maps = ['pipe', 'low-rubble'].map(kind => unpackMap(packRuntimeMap(field([
+    { ...box('barrier', 2200, 900, 40, 500), kind },
+  ], []), { deferContestant: false })));
+  assert.equal(maps[1].obstacles[0].kind, 'low-rubble');
+  const prepared = [];
+  try {
+    for (const map of maps) prepared.push(await prepareRuntimeNavigation(map));
+    for (const role of ['contestant', 'gladiator']) {
+      const known = knowledge(cells, {}, 0, 1);
+      const routes = maps.map((map, i) => compare(core, prepared[i].pointer, map, role, known, from, goal));
+      assert.equal(routes[1].status, 'complete');
+      assert.deepEqual(routes[1], routes[0]);
+      assert.ok(routes[1].points.length > 2, 'route detours around the obstacle');
+    }
+  } finally {
+    for (const item of prepared) item.release();
+  }
+});
+
 test('Rust corridor legs follow the JS cached portal corridor', async () => {
   const core = await initCore();
   for (const graph of [true, false]) {

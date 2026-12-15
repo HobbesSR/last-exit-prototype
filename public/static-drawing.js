@@ -33,14 +33,42 @@ function polygonSkinFor(entry, binding) {
 // The map's static drawing: terrain, structures, fixtures, canopies and roofs, drawn once per map or
 // restyle into recorders that a tile cache bakes (tile-cache.js). Nothing here runs per frame.
 
-const obstacleFill = (o, ink) => ink.crates[o.color || 0];
+const obstacleFill = (o, ink) => o.kind === 'low-rubble' ? ink.rockMid : ink.crates[o.color || 0];
 const boxOutline = box => outline({ ...box, kind: 'rect' });
 const skinFor = (art, binding) => polygonSkinFor(art.get(binding.asset), binding);
 const groundSkin = (art, id) => skinFor(art, ART_BINDINGS[id]);
 const wall = o => o.kind === 'building' || o.kind === 'ruin-wall';
 const wallBinding = o => ART_BINDINGS[o.kind === 'building' ? 'wall.building' : 'wall.ruin'];
-const obstaclePolygonBinding = o => wall(o) ? wallBinding(o) : o.points?.length ? ART_BINDINGS['polygon.plain'] : null;
+function obstaclePolygonBinding(o) {
+  if (o.kind === 'low-rubble') return ART_BINDINGS['rubble.low'];
+  if (wall(o)) return wallBinding(o);
+  return o.points?.length ? ART_BINDINGS['polygon.plain'] : null;
+}
 const rectSide = ['N', 'E', 'S', 'W'];
+
+// The trial's clipped eight-corner piles have three broken planes inside one
+// contour. Inset them towards the centre to keep the seam off the silhouette.
+function rubbleFaces(points, ink) {
+  if (points.length !== 8) return null;
+  const centre = {
+    x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
+    y: points.reduce((sum, p) => sum + p.y, 0) / points.length,
+  };
+  const inset = (i, amount) => ({
+    x: points[i].x + (centre.x - points[i].x) * amount,
+    y: points[i].y + (centre.y - points[i].y) * amount,
+  });
+  const light = [inset(7, .24), inset(0, .27), inset(1, .46), inset(3, .83), inset(6, .52)];
+  const chip = [inset(5, .39), inset(6, .28), inset(7, .64)];
+  const shade = [inset(2, .25), inset(3, .24), inset(4, .3), inset(5, .62)];
+  return g => {
+    g.fillStyle(ink.rockTop, .9);
+    g.fillPoints(light, true);
+    g.fillPoints(chip, true);
+    g.fillStyle(ink.rock, .86);
+    g.fillPoints(shade, true);
+  };
+}
 
 function recordPolygon(record, points, skin, color, exposed, options) {
   const b = polygonBounds(points, skin, options);
@@ -49,7 +77,7 @@ function recordPolygon(record, points, skin, color, exposed, options) {
 
 // Walls retain the same exposed spans at every scale. The face and the
 // centered outline are chosen together when a tile is built (11.2).
-function recordWall(cache, points, skin, color, exposed, accent) {
+function recordWall(cache, points, skin, color, exposed, accent, faces = null) {
   const thickness = minimumSpan(points);
   const outline = skin.bands.find(b => b.id === 'outline' || b.id === 'ruin-edge');
   const details = skin.bands.filter(b => b !== outline);
@@ -59,6 +87,7 @@ function recordWall(cache, points, skin, color, exposed, accent) {
     const bands = detailed && !merged ? [...details, contour] : [contour];
     const fill = merged ? { ...skin.fill, role: contour.role } : skin.fill;
     drawPolygon(g, points, { ...skin, fill, bands }, color, exposed, { accent: merged ? null : accent });
+    if (detailed && !merged) faces?.(g);
   });
 }
 
@@ -278,7 +307,9 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       const accent = focal && !o.points?.length && !o.r ? { edge: rectSide.indexOf(focal.side), alpha: focal.alpha } : null;
       const skin = skinFor(art, polygon.binding);
       const color = role => resolveArtRole(role, { ink, surface });
-      if (wall(o)) recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), accent);
+      if (o.kind === 'low-rubble') {
+        recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, rubbleFaces(polygon.points, ink));
+      } else if (wall(o)) recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), accent);
       else recordPolygon(objects, polygon.points, skin, color, obstacleEdges.get(o), { accent });
       continue;
     }
