@@ -3,7 +3,7 @@ import { roofGroups, roofOverhang, roofCellBorders, ROOF_OVERHANG, crownReach } 
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds } from '/shared/shape.ts';
 import { mix, groundShadowTiers } from './palette.js';
-import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
+import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_FLOOR } from './tile-cache.js';
 import { crownCover, roofCover } from './covers.js';
 import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowPad } from './ground-shadow.js';
@@ -390,6 +390,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   };
   const ventBinding = ART_BINDINGS['roof.vent'], ventEntry = art.get(ventBinding.asset);
   const ventParams = resolveParams(ventEntry, ventBinding), ventSize = pointSize(ventEntry, ventParams);
+  const ventEvery = ventParams['spacing.every'] ?? 1;
+  const showVent = id => appearanceHash(id, 'roof-vent') % ventEvery === 0;
   const recordRoofDetails = (key, resolved, bounds, box) => {
     const { roofMarks } = resolved;
     if (roofMarks.length) recordMarks(cache, art, roofMarks, ink, bounds, key);
@@ -424,7 +426,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       recordRoofPolygon(cache, key, boxOutline({ x: cx0, y: cy0, w: cs, h: cs }), skin, role, exposed);
     }
     if (primary && roof.cells.length) {
-      const vent = overhang > 0 && resolved.showVent ? declaredRoofVentBox(roof, ventSize) : null;
+      const vent = overhang > 0 && showVent(roof.buildingId || roof.id)
+        ? declaredRoofVentBox(roof, ventSize) : null;
       recordRoofDetails(key, resolved, { x: left, y: top, w: width, h: height }, vent);
     }
   }
@@ -440,7 +443,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
     const exposed = [o.n > 0, o.e > 0, o.s > 0, o.w > 0];
     recordRoofPolygon(cache, key, boxOutline(building), roofSkin(VISUAL_ROOF_OVERHANG), roofColorRole(resolved), exposed);
-    const vent = resolved.showVent ? buildingRoofVentBox(building, ventSize) : null;
+    const vent = showVent(building.id) ? buildingRoofVentBox(building, ventSize) : null;
     recordRoofDetails(key, resolved, { x: left, y: top, w: width, h: height }, vent);
   }
   for (const d of map.decals || []) {

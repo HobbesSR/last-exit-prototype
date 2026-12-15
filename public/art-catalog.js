@@ -158,7 +158,7 @@ export const ART_BINDINGS = Object.freeze({
   'run.trim': { asset: 'run-trim', drawer: 'run', plane: 'ground', fit: 'path', shadow: null },
   // Roofs, canopies, wear/scar marks, and door/window decals (#1702).
   'roof': { asset: 'roof', drawer: 'polygon', plane: 'overhead', fit: 'outline', shadow: null, params: { 'pattern.repeat': 24, 'pattern.inset': 0 } },
-  'roof.vent': { asset: 'roof-vent', drawer: 'point', plane: 'overhead', fit: 'footprint', shadow: null },
+  'roof.vent': { asset: 'roof-vent', drawer: 'point', plane: 'overhead', fit: 'footprint', shadow: null, params: { 'spacing.every': 3 } },
   'roof.sign': { asset: 'roof-sign', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
   'canopy': { asset: 'tree-canopy', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
   'mark.impact-crater': { asset: 'mark-impact-crater', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },

@@ -18,7 +18,6 @@ const { resolveParams, polygonSkinWith } = await import('../public/art-params.js
 const { fitPoint, recordPoint } = await import('../public/point-drawer.js');
 const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
 const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
-const { resolveBuildingAppearance } = await import('../public/appearance.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { ART_ASSETS, ART_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
 const { recordStatic } = await import('../public/static-drawing.js');
@@ -500,7 +499,27 @@ test('Run rails meet at a non-right-angle corner and claim an aligned rotated co
 
 const fullCatalog = compileCatalog((_id, svg) => readFileSync(new URL(`../public${svg}`, import.meta.url), 'utf8'));
 
-test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders trims exposed edges only, primary roof gets marks, no shadow cast', () => {
+function setVentSpacing(t, every) {
+  const binding = ART_BINDINGS['roof.vent'];
+  const original = binding.params;
+  binding.params = { ...original, 'spacing.every': every };
+  t.after(() => { binding.params = original; });
+}
+
+test('roof vent spacing thins eligible roofs by stable id', t => {
+  setVentSpacing(t, 3);
+  const buildings = ['building-1408', 'building-103'].map((id, i) =>
+    ({ id, x: 100 + 200 * i, y: 100, w: 160, h: 120 }));
+  const { map } = arena({ cols: 4, rows: 3, buildings });
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const count = id => new Set([...cache.overheadByCell.values()].flatMap(cell => cell.get('roof:' + id) || [])).size;
+  assert.equal(count('building-1408'), 2, 'roof and vent');
+  assert.equal(count('building-103'), 1, 'roof alone');
+});
+
+test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders trims exposed edges only, primary roof gets marks, no shadow cast', t => {
+  setVentSpacing(t, 1);
   const skin = readPolygonSkin(asset('roof'));
   assert.equal(skin.fill.role, 'roof.fill');
   assert.deepEqual(skin.bands.map(b => b.id), ['eave', 'eave-fill', 'rim']);
@@ -528,7 +547,6 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
         cells: [{ x: 0, y: 0 }] },
     ],
   });
-  assert.ok(resolveBuildingAppearance(building).showVent, 'the sign test must start with an eligible vent');
   const authoredRoofs = structuredClone(map.roofs);
   const shadowsBefore = cache.shadows.length;
   recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: true, art: fullCatalog }, new Map(), () => {});
@@ -589,17 +607,14 @@ test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, 
   assert.equal(decalBinding({ marks: 'door', theme: 'unknown' }).asset, 'decal-door-plain');
 });
 
-test('slice 6 resized roof vent respects recesses using resolved footprint, and fitPoint rotates geometry and shadow together', () => {
+test('slice 6 resized roof vent respects recesses using resolved footprint, and fitPoint rotates geometry and shadow together', t => {
+  setVentSpacing(t, 1);
   // Resize roof-vent SVG footprint & housing to 90x40 (keeping fullCatalog unmodified).
   const resizedCatalog = new Map(fullCatalog);
   const resizedVentSvg = readFileSync(new URL('../public/assets/art/roof-vent.svg', import.meta.url), 'utf8')
     .replaceAll('x="-30" y="-20" width="60" height="40"', 'x="-45" y="-20" width="90" height="40"');
   resizedCatalog.set('roof-vent', { ...fullCatalog.get('roof-vent'), art: compileSvg(resizedVentSvg, 'roof-vent.svg') });
 
-  // Keep the fit checks meaningful if the appearance recipe changes.
-  for (const id of ['r-no-fit3', 'b-fallback1', 'r-shift2']) {
-    assert.ok(resolveBuildingAppearance({ id, x: 0, y: 0, w: 200, h: 120 }).showVent, id);
-  }
   // Case A: 200x120 L-ish declared roof with recess at (2..3, 1..2): only row 0 has width >= 90, but 40px vent at +10 inset reaches y=50 (row 1 col 2 recess) -> must omit vent.
   const noFitCells = [
     { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 },
@@ -619,22 +634,22 @@ test('slice 6 resized roof vent respects recesses using resolved footprint, and 
 
   const { map: mapA } = arena({
     cols: 4, rows: 3,
-    buildings: [{ id: 'b-fallback1', x: 300, y: 100, w: 140, h: 120 }],
-    roofs: [{ id: 'r-no-fit3', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: noFitCells }],
+    buildings: [{ id: 'b-fallback', x: 300, y: 100, w: 140, h: 120 }],
+    roofs: [{ id: 'r-no-fit', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: noFitCells }],
   });
   const cacheA = new TileCache({ make: { graphics: () => ({}) } }, null, {});
   recordStatic(cacheA, mapA, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: resizedCatalog }, new Map(), () => {});
-  assert.equal(countGroup(cacheA, 'roof:r-no-fit3'), noFitCells.length, 'resized 90x40 vent omitted instead of entering (2,1) recess');
-  assert.equal(countGroup(cacheA, 'roof:b-fallback1'), 1, '140x120 fallback building omits resized 90x40 vent instead of overhanging');
+  assert.equal(countGroup(cacheA, 'roof:r-no-fit'), noFitCells.length, 'resized 90x40 vent omitted instead of entering (2,1) recess');
+  assert.equal(countGroup(cacheA, 'roof:b-fallback'), 1, '140x120 fallback building omits resized 90x40 vent instead of overhanging');
 
   const { map: mapB } = arena({
     cols: 4, rows: 3,
-    roofs: [{ id: 'r-shift2', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: shiftedCells }],
+    roofs: [{ id: 'r-shift', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: shiftedCells }],
   });
   const cacheB = new TileCache({ make: { graphics: () => ({}) } }, null, {});
   recordStatic(cacheB, mapB, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: resizedCatalog }, new Map(), () => {});
-  assert.equal(countGroup(cacheB, 'roof:r-shift2'), shiftedCells.length + 1, 'resized 90x40 vent places onto covered (10,10)..(100,50) span');
-  const ventIds = [...cacheB.overheadByCell.values()].flatMap(m => m.get('roof:r-shift2') || []);
+  assert.equal(countGroup(cacheB, 'roof:r-shift'), shiftedCells.length + 1, 'resized 90x40 vent places onto covered (10,10)..(100,50) span');
+  const ventIds = [...cacheB.overheadByCell.values()].flatMap(m => m.get('roof:r-shift') || []);
   const ventCalls = cacheB.overheadDrawings[ventIds[ventIds.length - 1]];
   const ventXs = ventCalls.filter(c => Array.isArray(c)).flat().map(p => p.x).filter(Number.isFinite);
   assert.ok(Math.min(...ventXs) >= 40 + 10 - 1 && Math.max(...ventXs) <= 40 + 10 + 90 + 1, 'vent draws inside resolved 90x40 box');

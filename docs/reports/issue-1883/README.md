@@ -1,4 +1,4 @@
-﻿# Roof fittings review · #1883
+# Roof fittings review · #1883
 
 Matched production renderer captures use the generated seed 4217 trial map from
 `tools/region-geometry-integrated.mjs`, SHA-256

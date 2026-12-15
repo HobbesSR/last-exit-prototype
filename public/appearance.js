@@ -525,7 +525,6 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     roofRim,
     roofRidge,
     roofVent: ink.roofVent,
-    showVent: appearanceHash(building.id, 'roof-vent') % 3 === 0,
     floorMarks,
     roofMarks,
     lightSample: centerLight,
