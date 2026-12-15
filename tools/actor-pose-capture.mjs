@@ -1,5 +1,5 @@
 // Actor roster, kit change and doorway captures through the production Phaser scene.
-// Pass a label and optionally a base revision whose wall files should be served.
+// Pass a label and optionally a base revision whose actor files should be served.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -10,14 +10,15 @@ await mkdir('test-results', { recursive: true });
 const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
 const errors = [];
 try {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: Number(process.env.CAPTURE_DPR ?? 1) });
   collectBrowserErrors(page, errors, { consoleErrors: true });
   await page.route('**/wall-fixture', route => route.fulfill({
     contentType: 'text/html',
     body: '<body style="margin:0"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>',
   }));
   if (revision) {
-    for (const file of ['arena-scene.js']) {
+    const files = execFileSync('git', ['ls-tree', '--name-only', `${revision}:public`, 'arena-scene.js', 'actor-art.js'], { encoding: 'utf8' });
+    for (const file of files.trim().split(/\r?\n/)) {
       const body = execFileSync('git', ['show', `${revision}:public/${file}`]);
       await page.route(`**/${file}*`, route => route.fulfill({
         contentType: file.endsWith('.js') ? 'application/javascript' : 'image/svg+xml', body,
@@ -67,10 +68,33 @@ try {
     const { drawings, shadows } = window.fixture.scene.tileCache;
     return { base: drawings.length, zoomSensitive: drawings.filter(drawing => drawing.wall).length, shadows: shadows.length };
   }));
-  for (const zoom of [1.12, .5, .2]) {
+  for (const zoom of [1.288, 1.12, .8, .5, .32, .2]) {
     for (const y of [1515]) {
       await page.evaluate(({ zoom, y }) => { window.fixture.zoom = zoom; window.fixture.player.y = y; window.fixture.state.tick++; }, { zoom, y });
       await page.waitForTimeout(600);
+      const cost = await page.evaluate(async () => {
+        const { scene, game } = window.fixture;
+        const textures = scene.textures.getTextureKeys().filter(key => key.startsWith('actor-'));
+        const bytes = textures.reduce((sum, key) => {
+          const { width, height } = scene.textures.get(key).source[0];
+          return sum + width * height * 4;
+        }, 0);
+        const gl = game.renderer.gl;
+        let draws = 0;
+        const original = { drawArrays: gl.drawArrays, drawElements: gl.drawElements };
+        try {
+          for (const [name, draw] of Object.entries(original)) {
+            gl[name] = (...args) => { draws++; draw.apply(gl, args); };
+          }
+          await new Promise(resolve => game.events.once('postrender', resolve));
+        } finally {
+          Object.assign(gl, original);
+        }
+        const actor = scene.actors.get('warden');
+        return { textures: textures.length, bytes, draws, tier: actor.tier, frame: actor.sprite.frame.name };
+      });
+      console.log(zoom, cost);
+      if (!revision) assert.equal(cost.frame, cost.tier);
       await page.screenshot({ path: `test-results/1886-${label}-${zoom}-${y}.png`, clip: { x: 568, y: 320, width: 752, height: 440 } });
     }
   }
