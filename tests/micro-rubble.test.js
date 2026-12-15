@@ -103,6 +103,30 @@ test('opt-in rubble piles keep local convex geometry and the portal cord on a cu
   assert.deepEqual(validatePortalReach({ ...input, blockers: shapes }, { search: 'thorough' }).errors, []);
 });
 
+test('a thin field missed by the cluster lattice gets one interior pile at full density', () => {
+  const cells = Array.from({ length: 6 * 4 }, (_, i) => ({ x: i % 6, y: Math.floor(i / 6) }));
+  const input = {
+    id: 'thin-rubble', seed: 0, type: 'rubble', cellSize: 40, cells,
+    zones: [{ tier: 2, bonus: 0, cells }],
+    portals: [
+      { id: 'west', axis: 'v', x: 0, y: 0, length: 2 },
+      { id: 'east', axis: 'v', x: 6, y: 0, length: 2 },
+    ],
+  };
+  const parameters = { density: 1, rubblePiles: true };
+  const region = buildRegion({ ...input, parameters });
+  assert.equal(region.manifest.rubblePiles, 1);
+  const [pile] = region.elements;
+  assert.ok(pile.x >= 40 && pile.y >= 40);
+  assert.ok(pile.x + pile.template.w <= 5 * 40 && pile.y + pile.template.h <= 3 * 40);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(region) }, { search: 'thorough' }).errors, []);
+  const reversed = [...cells].reverse();
+  assert.deepEqual(region.elements, buildRegion({
+    ...input, parameters, cells: reversed, zones: [{ ...input.zones[0], cells: reversed }],
+  }).elements);
+  assert.equal(buildRegion({ ...input, parameters: { density: 0, rubblePiles: true } }).manifest.rubblePiles, 0);
+});
+
 test('undersized rubble falls back to open, and one portal carries no route obligation', () => {
   const small = brief(1);
   small.cells = small.cells.filter(c => c.x < 2 && c.y < 3);
