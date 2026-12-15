@@ -95,9 +95,9 @@ delegated builder ([20.7](20.7-builder-delegation.md)).
   producers migrate to `'firm'` ground requests (preserving `curb` / `trim` edges) in
   Slice 4 ([#1866](/corey/astra_test/issues/1866)), while `MapAppearance.surfaces` stays
   as a legacy read path for older maps and recordings.
-- **`map.appearance.relinquished`:** Stays separate as a dev/editor handoff diagnostic
-  overlay ([29.4](29.4-drawing.md#drawing-planes)), drawn above resolved terrain and below
-  objects and shadows.
+- **Relinquished cells (`RegionResult.relinquished`):** Stay a Map Lab / Region
+  Editor diagnostic only ([53.1.1](53.1.1-map-lab.md)), not emitted on `GameMap.appearance`
+  or drawn in live maps.
 
 During Stage 6 (`Build`), any builder may attach declarative **`GroundRequest`** entries
 to its `RegionResult`:
