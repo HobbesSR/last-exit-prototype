@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
+import { buildRuins } from '../map/micro/strategies/ruins.ts';
 import { createAccessMask, createRegionMask, elementShapes, findRegionRoutes, shapesOverlap } from '../map/micro/geometry.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
@@ -17,6 +18,17 @@ const brief = briefOf('ruins');
 const MASKS = SMALL_MASKS;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const blockers = result => result.elements.flatMap(element => elementShapes(element));
+
+test('ruinShells rejects invalid values and false preserves default output', () => {
+  const [cells, portals] = MASKS.field;
+  const input = brief('field', 1, cells, portals);
+  assert.throws(() => buildRuins({ ...input, parameters: { ruinShells: 'true' } }), /ruinShells/);
+  const standard = buildRuins(input);
+  const disabled = buildRuins({ ...input, parameters: { ruinShells: false } });
+  assert.deepEqual(disabled.elements, standard.elements);
+  assert.deepEqual(disabled.manifest, standard.manifest);
+  assert.deepEqual(disabled.loot, standard.loot);
+});
 
 test('a ruins region keeps the portal promise over seeds, masks and parameters', () => {
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS)
@@ -37,6 +49,16 @@ test('ruins are deterministic and independent of the order of the brief\'s cells
   }
 });
 
+test('a portal route through a shell drops the pane and keeps both jambs', () => {
+  const portals = [0, 8].map(x => ({ id: `p${x}`, x, y: 1, axis: 'v', length: 2 }));
+  const input = brief('field', 1, cellsOf(8, 4), portals, { ruinShells: true, density: 1, decay: 0 });
+  const result = buildRuins(input), shapes = blockers(result);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: shapes }, { search: 'thorough' }).errors, []);
+  // The east window faces the west doorway. The strip above the house is too narrow.
+  const jambs = shapes.filter(s => s.x === 4.75 * SIZE && s.w === SIZE / 4);
+  assert.deepEqual(jambs.map(s => [s.y, s.h]), [[1.25 * SIZE, SIZE / 4], [3.5 * SIZE, SIZE / 4]]);
+});
+
 test('roofless house bays retain supported panes and leave the yard above a cutout reachable', () => {
   const input = { ...regionExample({ type: 'ruins', shape: 'hole', seed: 4222 }), cellSize: 48,
     parameters: { ruinShells: true } };
@@ -46,11 +68,12 @@ test('roofless house bays retain supported panes and leave the yard above a cuto
   assert.equal(result.manifest.structures, 0);
   assert.ok(result.elements.some(e => e.template.w === 288 && e.template.h === 192));
   const panes = result.elements.filter(e => e.template.parts[0].kind === 'window').flatMap(e => elementShapes(e));
+  const masonry = result.elements.filter(e => e.template.parts[0].kind === 'ruin-wall').flatMap(e => elementShapes(e));
   assert.ok(panes.length);
   for (const pane of panes) {
     assert.deepEqual([pane.w, pane.h].sort((a, b) => a - b), [12, 96]);
     const horizontal = pane.w > pane.h;
-    const aligned = shapes.filter(s => horizontal ? s.y === pane.y && s.h === pane.h : s.x === pane.x && s.w === pane.w);
+    const aligned = masonry.filter(s => horizontal ? s.y === pane.y && s.h === pane.h : s.x === pane.x && s.w === pane.w);
     assert.ok(aligned.some(s => horizontal ? s.x + s.w === pane.x : s.y + s.h === pane.y));
     assert.ok(aligned.some(s => horizontal ? s.x === pane.x + pane.w : s.y === pane.y + pane.h));
   }
