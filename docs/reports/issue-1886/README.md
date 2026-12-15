@@ -24,9 +24,8 @@ or an independent readability test. It does not measure frame time.
 The six roster zooms (1.288, 1.12, 0.8, 0.5, 0.32 and 0.2×) submitted 4, 4, 5, 7, 4 and 3 whole-frame WebGL draws,
 respectively, with 14 actor textures occupying 4,210,880 uncompressed RGBA
 bytes. These counts include the full fixture and exclude driver overhead.
-The review found no concrete arm or pose defect to change. Generated captures
-are stored here in accordance with [33](../../33-maintenance.md)
-and #1941. Appearance and clearance remain visual calls for review.
+The review found no concrete arm or pose defect to change. The earlier captures are retained here. New captures are attached on
+Forgejo under [33](../../33-maintenance.md). Appearance and clearance remain visual calls for review.
 
 ## Moving full roster
 
