@@ -8,7 +8,7 @@ import { regionExample } from '../map/micro/region-examples.ts';
 import { DEFAULT_CELL_SIZE } from '../map/engines.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from '../map/micro/adapter.ts';
 import { composeRegions } from '../map/micro/compose.ts';
-import { elementShapes } from '../map/micro/geometry.ts';
+import { createAccessMask, createRegionRouteSearch, elementShapes, travelClear } from '../map/micro/geometry.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { buildRegion, REGION_TYPES } from '../map/micro/region-types.ts';
 import { sweptClear } from '../shared/movement.ts';
@@ -47,6 +47,7 @@ function street() {
   }));
 }
 
+const position = ({ x, y }) => `${x},${y}`;
 const covered = new Set();
 async function audit(name, built, map) {
   const { origin } = builtMapFrame(built);
@@ -55,16 +56,43 @@ async function audit(name, built, map) {
   const types = new Map(built.regions.map(({ brief }) => [brief.id, brief.type]));
   const stands = new Map();
   const counts = {};
+  // Loot paths may use doorways. Keep the original gate state for portal checks.
+  const openMap = { ...map, gates: map.gates.map(gate => ({ ...gate, open: true })) };
+  const reached = new Set();
   let routes = 0;
   let witnesses = 0;
-  for (const { brief, elements, loot } of built.regions) {
+  for (const { brief, elements, loot, coreElements } of built.regions) {
     covered.add(brief.type);
     const stats = counts[brief.type] ??= { regions: 0, solids: 0, loot: 0 };
     const blockers = elements.flatMap(element => elementShapes(element));
     stats.regions++;
     stats.solids += blockers.length;
     stats.loot += loot.length;
-    for (const stand of portalStands(brief)) stands.set(stand.portal.id, stand);
+    const portals = portalStands(brief);
+    for (const stand of portals) {
+      const other = stands.get(stand.portal.id);
+      if (other) {
+        assert.deepEqual(stand.points, other.points, stand.portal.id);
+        assert.equal(stand.inward.x + other.inward.x, 0);
+        assert.equal(stand.inward.y + other.inward.y, 0);
+      } else {
+        stands.set(stand.portal.id, stand);
+      }
+    }
+    const targets = [...loot, ...coreElements.filter(site => site.kind === 'starter-tool')];
+    if (targets.length) {
+      const access = createAccessMask(brief);
+      const radius = contestant.bodyRadius;
+      // Constrain the path to this region, taking all collisions from the stamped map.
+      const clear = (a, b) => travelClear(access, [], a, b, radius)
+        && sweptClear(openMap, world(a), world(b), radius);
+      assert.ok(portals[0]?.points.length, `${brief.id} has loot but no portal stand`);
+      const route = createRegionRouteSearch(access, [], portals[0].points[0], radius, clear);
+      for (const site of targets) {
+        assert.ok(route(site), `${brief.id} loot at ${site.x},${site.y}`);
+        reached.add(position(world(site)));
+      }
+    }
     const reach = validatePortalReach({ ...brief, blockers }, { search: 'thorough' });
     assert.deepEqual(reach.errors, [], brief.id);
     routes += reach.routes.length;
@@ -78,6 +106,9 @@ async function audit(name, built, map) {
         }
       }
     }
+  }
+  for (const target of [...map.items, ...(map.containers ?? [])]) {
+    assert.ok(reached.has(position(target)), `Unverified live loot at ${position(target)}`);
   }
   let unlike = 0;
   for (const { portal, a, b } of built.pairs) {
@@ -94,7 +125,7 @@ async function audit(name, built, map) {
     }
   }
   console.log(name, counts, {
-    routes, witnesses, joins: built.pairs.length, unlike, obstacles: map.obstacles.length,
+    routes, witnesses, reachablePositions: reached.size, joins: built.pairs.length, unlike, obstacles: map.obstacles.length,
     buildings: map.buildings.length, gates: map.gates.length, containers: map.containers?.length ?? 0,
     items: map.items.length, chargers: map.chargers.length, stations: map.stations.length,
   });
@@ -117,7 +148,7 @@ await audit('default', baseline, current);
 await audit('trial', candidate, trial);
 
 // Content IDs shift with obstacle count. Compare locations in world space.
-const positions = sites => new Set(sites.map(({ x, y }) => `${x},${y}`));
+const positions = sites => new Set(sites.map(position));
 for (const key of ['chargers', 'stations', 'exits', 'spawns', 'hunterSpawns']) {
   assert.deepEqual(positions(current[key]), positions(trial[key]), key);
 }

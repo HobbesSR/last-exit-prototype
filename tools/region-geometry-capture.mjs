@@ -15,12 +15,13 @@ const views = {
 
 const { base, browser, close } = await serveWithBrowser({ profileSummary: false, edge: false });
 try {
-  const page = await browser.newPage({ viewport });
+  console.log('Chrome', browser.version());
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   const errors = [];
-  collectBrowserErrors(page, errors);
+  collectBrowserErrors(page, errors, { consoleErrors: true });
   await page.route('**/geometry-fixture', route => route.fulfill({
     contentType: 'text/html',
-    body: `<!doctype html><body style="margin:0">
+    body: `<!doctype html><link rel="icon" href="data:,"><body style="margin:0">
       <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script>
       <script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>`,
   }));
@@ -44,8 +45,20 @@ try {
     await page.waitForFunction(() => window.fixture.scene?.ready);
     for (const [view, x, y] of cameras) {
       await page.evaluate(({ x, y }) => Object.assign(window.fixture.camera, { x, y }), { x, y });
-      await page.waitForTimeout(1800);
-      await page.screenshot({ path: `${folder}/${name}-${view}.png`, clip });
+      await page.waitForFunction(() => {
+        const { scene, camera } = window.fixture;
+        const view = scene.cameraView();
+        if (view.x !== camera.x || view.y !== camera.y || view.zoom !== camera.zoom) return false;
+        // The unfogged director reveals every roof and crown, even off camera.
+        if (scene.covers.some(cover => cover.group.alpha !== cover.revealedAlpha)) return false;
+        const { tiles, overheadTiles, groups } = scene.tileCache;
+        const ready = tile => tile.empty || tile.resolution > 0;
+        // TileCache only queues overhead art for visible groups.
+        return tiles.size > 0 && [...tiles.values()].every(ready)
+          && [...overheadTiles.values()].every(tile => !groups.get(tile.group).visible || ready(tile));
+      });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await page.screenshot({ path: `${folder}/42.98-join-${name}-${view}.png`, clip });
     }
   }
   assert.deepEqual(errors, []);
