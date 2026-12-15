@@ -119,6 +119,9 @@ try {
     const { state, player, api } = window.fixture, scene = window.scene;
     api.presentation = () => ({ contentId: 'content-18' });
     player.role = 'contestant';
+    // The reveal check used a gladiator. Switching back replaces the actor and its bar.
+    // Install the recorder on the contestant before advancing the reload.
+    scene.update(performance.now(), 16);
     player.inventory = [{ kind: 'weapon', weaponType: 'pistol', ammo: 3 }];
     player.reload = { slot: 0, until: state.tick + 20 };
     state.players[1].cloak = 0;

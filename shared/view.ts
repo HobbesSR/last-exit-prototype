@@ -158,12 +158,28 @@ export function seesActor(lit: PointLit, viewer: Player | null | undefined, acto
   return lit(actor.x, actor.y);
 }
 
-/** Shape visibility has the same viewport/roof policy as points, with a visible edge sufficient.
- * The shape anchor keeps the existing prop center's roof-concealment meaning. */
-/** Prepare one frame's lit camera coverage lazily, once for all props. */
+interface SightRegion {
+  shape: Shape;
+  box: ReturnType<typeof shapeBounds>;
+  target?: Prepared;
+}
+
+function clipSightRegion(sight: Sight, a: Vec2, b: Vec2): SightRegion | null {
+  const { eye, bounds } = sight;
+  const clipped = clipPolygonToRect([eye, a, b], {
+    x: bounds.x - ENTITY_MARGIN, y: bounds.y - ENTITY_MARGIN,
+    w: bounds.width + 2 * ENTITY_MARGIN, h: bounds.height + 2 * ENTITY_MARGIN,
+  });
+  if (clipped.length < 3) return null;
+  const shape = polygon(eye.x, eye.y, clipped.map(p => ({ x: p.x - eye.x, y: p.y - eye.y })));
+  return { shape, box: shapeBounds(shape) };
+}
+
+/** One frame's coverage. As for points, the anchor must be unconcealed, but a visible edge suffices. */
 export function createShapeVisibility(sight: Sight | null | undefined,
   concealed: PointLit, lit: PointLit): (shape: Shape) => boolean {
-  let regions: { shape: Shape; target: Prepared; box: ReturnType<typeof shapeBounds> }[] | undefined;
+  // An absent entry is untested. Null means the camera clipped away the whole triangle.
+  let regions: (SightRegion | null)[] | undefined;
   return shape => {
     if (!sight || sight.points.length < 3) return false;
     const box = shapeBounds(shape), x = box.x + box.w / 2, y = box.y + box.h / 2;
@@ -172,21 +188,25 @@ export function createShapeVisibility(sight: Sight | null | undefined,
       || concealed(shape.x, shape.y)) return false;
     const target = prepare(shape);
     if (contains(shape, shape.x, shape.y, target) && lit(shape.x, shape.y)) return true;
-    if (!regions) {
-      regions = [];
-      const camera = { x: sight.bounds.x - ENTITY_MARGIN, y: sight.bounds.y - ENTITY_MARGIN,
-        w: sight.bounds.width + 2 * ENTITY_MARGIN, h: sight.bounds.height + 2 * ENTITY_MARGIN };
-      // Visibility polygons are star-shaped about their eye. Clipped fan triangles stay convex,
-      // so shared shape overlap handles circles exactly without duplicating intersection math.
-      for (let i = 0; i < sight.points.length; i++) {
-        const points = clipPolygonToRect([sight.eye, sight.points[i]!, sight.points[(i + 1) % sight.points.length]!], camera);
-        if (points.length < 3) continue;
-        const region = polygon(sight.eye.x, sight.eye.y, points.map(p => ({ x: p.x - sight.eye.x, y: p.y - sight.eye.y })));
-        regions.push({ shape: region, target: prepare(region), box: shapeBounds(region) });
-      }
-    }
+    // A frame can have thousands of rays but only a few bodies with unlit centres.
+    // Clipping only shrinks a fan triangle, so reject distant ones before allocating polygons.
+    const { eye, points } = sight;
+    regions ??= new Array(points.length);
     const extent = Math.max(box.w, box.h) / 2;
-    return regions.some(region => nearBounds(region.box, x, y, extent) && overlaps(shape, region.shape, target, region.target));
+    for (let i = 0; i < points.length; i++) {
+      let region = regions[i];
+      if (region === undefined) {
+        const a = points[i]!, b = points[(i + 1) % points.length]!;
+        if (x + extent < Math.min(eye.x, a.x, b.x) || x - extent > Math.max(eye.x, a.x, b.x)
+          || y + extent < Math.min(eye.y, a.y, b.y) || y - extent > Math.max(eye.y, a.y, b.y)) continue;
+        region = clipSightRegion(sight, a, b);
+        regions[i] = region;
+      }
+      if (!region || !nearBounds(region.box, x, y, extent)) continue;
+      region.target ??= prepare(region.shape);
+      if (overlaps(shape, region.shape, target, region.target)) return true;
+    }
+    return false;
   };
 }
 export function buildingAt(map: RoofMap, point: Vec2): Building | null {
