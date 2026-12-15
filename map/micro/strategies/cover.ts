@@ -18,7 +18,7 @@ import { builtRegion } from '../result.ts';
 
 /**
  * Authored minimal appearance descriptors for tactical cover pockets (`cover`, 11.1 §5.5, 54).
- * Crates, low masonry barriers, and steel containers carry distinct material and wear identities.
+ * Crates, low masonry barriers, and industrial crates carry distinct material and wear identities.
  */
 export const COVER_CRATE_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'awningsYellow',
@@ -140,7 +140,7 @@ function densityOf(brief: RegionBrief): number {
  * The `cover` region type (54): small cover scattered on open ground, with no decomposer.
  *
  * Slots lie on a lattice `PERIOD` cells apart. A slot is taken with chance `density`, by a
- * cluster of up to `CLUSTER` crates, barriers and the odd container, at jittered spots in it.
+ * cluster of up to `CLUSTER` crates, barriers and the odd industrial crate, at jittered spots in it.
  * Neighbouring slots keep an aisle between clusters. Candidate boxes stay owned and clear
  * of portal approaches. Up to `ROUTED_PORTAL_LIMIT` portals nothing else is reserved between them: clusters are
  * sited on a draft of a live cord (20.10), which commits as many pieces as keep a hunter cord
@@ -289,7 +289,7 @@ export function coverAround(brief: RegionBrief, sites: readonly ClearSite[], roo
 
 /**
  * Makes sure some cover stands within `within` of `site`'s clear disc: if none of `elements`
- * does, one container is added there, if the region has room. Like `buildCover`'s clusters,
+ * does, one industrial crate is added there, if the region has room. Like `buildCover`'s clusters,
  * it keeps `AISLE` clear cells from every other piece and leaves portal approaches clear. It never cuts `site`'s route from `root`,
  * and up to `ROUTED_PORTAL_LIMIT` portals it stands only where a live cord still joins every portal stand (20.10, #787).
  * The pick among places that qualify is seeded.

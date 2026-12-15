@@ -3,11 +3,11 @@ import { oriented } from './frame.ts';
 import type { Placeable } from './placeable.ts';
 
 /*
- * `container-row`: shipping containers end to end, each 2 cells long and a cell across. `depot`
+ * `container-row`: industrial crates end to end, each 2 cells long and a cell across. `depot`
  * packs its lanes with them.
  */
 
-/** A container's length in cells. */
+/** An industrial crate's length in cells. */
 const CONTAINER = 2;
 
 export interface ContainerRowParams {
@@ -20,9 +20,9 @@ export interface ContainerRowParams {
 export const CONTAINER_ROW = Object.freeze<Placeable<ContainerRowParams>>({
   id: 'container-row',
   version: 'container-row-1',
-  summary: 'Containers end to end, each a little inside its 2 by 1 cells.',
+  summary: 'Industrial crates end to end, each a little inside its 2 by 1 cells.',
   params: [
-    { name: 'length', summary: 'Length in cells, 2 a container.', kind: 'int', min: CONTAINER, max: 32 },
+    { name: 'length', summary: 'Length in cells, 2 per industrial crate.', kind: 'int', min: CONTAINER, max: 32 },
     { name: 'alongX', summary: 'Runs along x rather than y.', kind: 'boolean' },
   ],
   check: ({ length }: ContainerRowParams) => length % CONTAINER ? [`container-row length must be a multiple of ${CONTAINER}.`] : [],

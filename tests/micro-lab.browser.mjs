@@ -567,8 +567,14 @@ try {
   await page.locator('#author-rotate-tool').click();
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.placeables[0].params.turned, true, 'tool Rotate leaves selected item unchanged');
 
+  await page.locator('#author-placeable-id [data-kind=shipping-container]').click();
+  assert.deepEqual(await page.locator('#author-placeable-params select[name="length"] option').allTextContents(), ['10', '20']);
+  const crateRow = page.locator('#author-placeable-id [data-kind=container-row]');
+  assert.equal(await crateRow.textContent(), 'industrial crate row');
+  await crateRow.click();
+  assert.equal(await page.locator('#author-placeable-selected-name').textContent(), 'industrial crate row');
+
   // Invalid placeable edit is rejected before mutating the reference.
-  await page.locator('#author-placeable-id [data-kind=container-row]').click();
   await clickWorld(3 * 40 + 20, 3 * 40 + 20);
   await page.waitForFunction(() => window.microLabDebug().authored?.fill.placeables.length === 2);
   await page.locator('#author-selected-params input[name="length"]').fill('3');

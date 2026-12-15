@@ -10,7 +10,7 @@ import {
 import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
-import { filterPlaceableCatalog, lootFootprint, pickableIds, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
+import { filterPlaceableCatalog, lootFootprint, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
 import { createRunEditor } from './region-editor-run-edit.js';
 import { PLACEMENT_RULES, loadPreventedRules, placementIssues, placementRefusal, savePreventedRules } from './region-editor-placement.js';
 import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
@@ -233,8 +233,10 @@ function renderParamFields(container, placeable, params, onChange) {
 
 export function createAuthorController(host) {
   const { $ } = host;
-  const placeableIds = pickableIds(PLACEABLES);
-  const defaultPlaceable = PLACEABLES['cover-piece'] ? 'cover-piece' : placeableIds[0];
+  const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
+  const labels = new Map(catalog.map(entry => [entry.id, entry.label]));
+  const placeableLabel = id => labels.get(id) ?? id;
+  const defaultPlaceable = PLACEABLES['cover-piece'] ? 'cover-piece' : catalog[0].id;
 
   const canvas = $('preview'), menu = $('author-context-menu');
   const toolButtons = [...document.querySelectorAll('[data-author-tool]')];
@@ -281,7 +283,6 @@ export function createAuthorController(host) {
   /** The Loot tool's container turn, in quarter turns clockwise (#1798); a placed container keeps it. */
   let lootTurn = 0;
   let boundaryPointer = null;
-  const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
   const boundary = createBoundaryEditor({
     getBrief: () => reference?.brief,
     updateBrief: (brief, status) => edit(() => {
@@ -349,7 +350,7 @@ export function createAuthorController(host) {
       ...(f.elements ?? []).map(item => ({ id: item.id, kind: 'generated', item, position: item.element, title: item.element.label, list: f.elements })),
       ...(f.loot ?? []).map((item, i) => ({ id: i + 1, kind: 'loot', item, position: item, title: `Loot \u00b7 ${item.kind ?? item.table}`, list: f.loot })),
       ...(f.coreElements ?? []).map((item, i) => ({ id: -i - 1, kind: 'core', item, position: item, title: item.kind, list: f.coreElements })),
-      ...f.placeables.map(item => ({ id: item.id, kind: 'placeable', item, title: item.placeableId, list: f.placeables })),
+      ...f.placeables.map(item => ({ id: item.id, kind: 'placeable', item, title: placeableLabel(item.placeableId), list: f.placeables })),
       ...f.polygons.map(item => ({ id: item.id, kind: 'polygon', item, title: `${item.kind} polygon`, list: f.polygons })),
       ...(f.runs ?? []).map(item => ({ id: item.id, kind: 'run', item, title: `${item.kind} run`, list: f.runs })),
     ];
@@ -490,7 +491,7 @@ export function createAuthorController(host) {
       ? { kind: 'placeable', item: { placeableId: toolPlaceableId, params: toolParams, cell: { x: Math.floor(hoverWorld.x / cellSize), y: Math.floor(hoverWorld.y / cellSize) } } }
       : tool === 'loot' ? { kind: 'loot', item: lootSite(hoverWorld, hoverAlt) } : null;
     if (!candidate) return null;
-    const object = { id: '\u0000candidate', name: tool === 'loot' ? 'This loot' : `This ${toolPlaceableId}`, shapes: selectionShapes(candidate) };
+    const object = { id: '\u0000candidate', name: tool === 'loot' ? 'This loot' : `This ${placeableLabel(toolPlaceableId)}`, shapes: selectionShapes(candidate) };
     const issues = placementIssues([...shownObjects, object], placementContext(), new Set([object.id])).get(object.id);
     return issues?.find(issue => prevented[issue.rule])?.text ?? null;
   }
@@ -640,10 +641,10 @@ export function createAuthorController(host) {
   }
 
   function buildPalettes() {
-    $('author-placeable-id').replaceChildren(...placeableIds.map(id => {
+    $('author-placeable-id').replaceChildren(...catalog.map(({ id, label }) => {
       const params = PLACEABLES[id].examples[0];
       const shapes = selectionShapes({ kind: 'placeable', item: { placeableId: id, params, cell: { x: 0, y: 0 } } });
-      return paletteItem(id, id.replaceAll('-', ' '), thumbnail(shapes, '#b8ec76'), () => {
+      return paletteItem(id, label, thumbnail(shapes, '#b8ec76'), () => {
         toolPlaceableId = id;
         toolParams = structuredClone(params);
       });
@@ -721,7 +722,7 @@ export function createAuthorController(host) {
     canvas.classList.toggle('tool-hand', !!reference && tool === 'hand');
     if (tool === 'placeable') {
       const placeable = PLACEABLES[toolPlaceableId];
-      $('author-placeable-selected-name').textContent = toolPlaceableId;
+      $('author-placeable-selected-name').textContent = placeableLabel(toolPlaceableId);
       $('author-placeable-summary').textContent = placeable.summary;
       renderParamFields($('author-placeable-params'), placeable, toolParams, next => {
         const errors = placeableErrors(placeable, next);
@@ -1754,7 +1755,7 @@ export function createAuthorController(host) {
         edit(() => {
           fill().placeables.push({ id, placeableId: toolPlaceableId, params: structuredClone(toolParams), cell });
           selectedIds = [id];
-        }, `Placed ${toolPlaceableId}.`);
+        }, `Placed ${placeableLabel(toolPlaceableId)}.`);
         return true;
       }
       if (tool === 'loot') {
