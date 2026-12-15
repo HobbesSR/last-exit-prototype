@@ -9,7 +9,7 @@ import { unfilledRegion, fraction, liveCord, portalApproaches } from './scatter.
 import { draw, rng } from '../random.ts';
 import { createAccessMask, createFillMask, elementShapes } from '../geometry.ts';
 import { commitPerimeterWalls, perimeterWalls } from '../perimeter-reach.ts';
-import { mergeAssemblies, type CanvasAssembly } from '../canvas.ts';
+import { commitEach, mergeAssemblies, type CanvasAssembly } from '../canvas.ts';
 import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
@@ -217,6 +217,7 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   // A room's laid spans and their shapes, committed together once all rooms are sited: spans meet at its corners.
   let room: RegionElement[] = [], roomShapes: Shape[] = [];
   const sited: { elements: RegionElement[]; shapes: Shape[] }[] = [];
+  const corners: CanvasAssembly[] = [];
   const reserved: { x: number; y: number; w: number; h: number }[] = [];
   let rooms = 0;
   const lay = (label: string, shape: Shape, appearance: ObstacleAppearance) => {
@@ -238,6 +239,7 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
     rooms += spaces;
     const masonry: { element: RegionElement; shape: Shape }[] = [];
     const panes: typeof masonry = [];
+    const corner: RegionElement[] = [];
     const damage = rng(brief.seed, `ruins:damage:${x}:${y}`);
     const fromEast = damage.next() < .5, fromSouth = damage.next() < .5;
     const finish = rng(brief.seed, `ruins:finish:${x}:${y}`);
@@ -252,12 +254,25 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
       if (wall.kind !== 'rect') throw new Error('Expected a rectangular house run.');
       const u = (wall.x + wall.w / 2) / template.w, v = (wall.y + wall.h / 2) / template.h;
       const distance = ((fromEast ? 1 - u : u) + (fromSouth ? 1 - v : v)) / 2;
-      if (distance < (interior ? decay * decay : decay)) continue;
+      const broken = distance < (interior ? decay * decay : decay);
+      if (broken) {
+        // Only two-room houses with short jambs wholly inside the broken
+        // corner cell can leave an L. Deeper damage takes the corner too.
+        const dx = fromEast ? template.w - wall.x : wall.x + wall.w;
+        const dy = fromSouth ? template.h - wall.y : wall.y + wall.h;
+        if (spaces !== 2 || decay >= .5 || interior || part.kind === 'window' || dx > size || dy > size) continue;
+      }
       const obstacle = part.kind === 'window' ? part : {
-        ...part, kind: 'ruin-wall' as const, appearance: selectRuinWallAppearance(finish.next()),
+        ...part, kind: 'ruin-wall' as const,
+        appearance: broken ? RUIN_WALL_DAMAGED : selectRuinWallAppearance(finish.next()),
       };
-      const element = { label: `ruins-house-${x}-${y}-${index}-wall`, x: x * size, y: y * size,
+      const section = broken ? `return-${index}` : index;
+      const element = { label: `ruins-house-${x}-${y}-${section}-wall`, x: x * size, y: y * size,
         template: { w: template.w, h: template.h, parts: [obstacle] } };
+      if (broken) {
+        corner.push(element);
+        continue;
+      }
       const [shape] = elementShapes(element);
       if (!canvas.fits(shape!)) continue;
       const sections = part.kind === 'window' ? panes : masonry;
@@ -266,6 +281,10 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
     // commitWhile favours earlier sections. Decide both jambs before the
     // pane so opening a cord through the glass never costs a supporting wall.
     if (masonry.length) {
+      if (corner.length === 2) {
+        const shapes = corner.flatMap(element => elementShapes(element));
+        corners.push({ elements: corner, areas: shapes, extents: shapes });
+      }
       const sections = [...masonry, ...panes];
       sited.push({ elements: sections.map(s => s.element), shapes: sections.map(s => s.shape) });
     }
@@ -333,6 +352,8 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   if (sited.length && !canvas.commit(all)) for (const r of sited)
     canvas.commitWhile(r.elements.length, kept => kept.some(Boolean)
       ? assembly(r.elements.filter((_, i) => kept[i]), r.shapes.filter((_, i) => kept[i])) : null);
+  // Keep each L together and give the main walls and supported glazing priority.
+  if (corners.length) commitEach(canvas, corners);
   const laid = canvas.elements, pieces = laid.flatMap(e => elementShapes(e));
   const walls = laid.filter(e => e.label.endsWith('-wall')).length, debris = laid.filter(e => e.label.endsWith('-debris')).length;
 
