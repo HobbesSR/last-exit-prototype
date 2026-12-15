@@ -340,7 +340,9 @@ export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
 
 /** Draw visible warnings first, then only the admitted active fields. */
 export function drawTraps(webG, flameG, images, traps, view, shadow, ink, contentId) {
-  const { nearView, lit, lowLod, zoom } = view, lod = frameLod(view);
+  const { nearView, lit, lowLod } = view, zoom = view.zoom ?? 1, lod = frameLod(view);
+  // Measure the painted hulls, excluding legs and transparent rotation margins.
+  const pen = span => lod === 'low' ? undefined : cachedPenWidth(zoom, span);
   let field, active;
   images.begin();
   for (const trap of traps) {
@@ -348,7 +350,7 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
     const heading = trap.heading || 0;
     if (trap.kind === 'mine') {
       if (!nearView(trap.x, trap.y, 20)) continue;
-      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink }, shadow, { lod });
+      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, rimWidth: pen(28) }, shadow, { lod });
     } else if (trap.kind === 'spider') {
       // A roaming spider body can chase up to leash (360) from its home ring (240 radius).
       const ringInView = nearView(trap.homeX, trap.homeY, 240);
@@ -358,13 +360,13 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
         drawEffect(webG, WEB, { x: trap.homeX, y: trap.homeY }, { radius: 240, lowLod });
       }
       if (spiderInView) {
-        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
+        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(26) }, shadow, { lod });
       }
     } else {
       if (trap.kind === 'flame') field ??= flameField(contentId);
       if (!nearView(trap.x, trap.y, trap.kind === 'flame' ? field.range + 20 : 260)) continue;
-      images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind }, shadow, { lod });
-      if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
+      images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind, rimWidth: pen(38) }, shadow, { lod });
+      if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(14) }, shadow, { lod });
       if (trap.kind === 'flame' && (trap.warning || trap.firing)) {
         if (trap.firing) (active ??= []).push(trap);
         else drawFlameField(flameG, trap, field, zoom);

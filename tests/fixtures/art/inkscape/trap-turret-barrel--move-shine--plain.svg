@@ -18,7 +18,7 @@
      height="56"
      fill="none" />
   <polygon
-     id="barrel"
+     id="rim"
      data-role="trap.metal"
      data-stroke-role="trap.outline"
      points="-8,-7 8,-7 11,-4 28,-4 28,4 11,4 8,7 -8,7 -11,3 -11,-3"
