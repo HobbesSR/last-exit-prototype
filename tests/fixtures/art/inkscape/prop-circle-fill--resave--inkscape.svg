@@ -21,7 +21,7 @@
      inkscape:pageopacity="0.0"
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1" />
-  <!-- Loose circular physics prop fill (#1699): white base tinted at draw time by virtual/event lighting. -->
+  <!-- A rolled lip with an off-centre bung and a pair of stamped flats. -->
   <rect
      id="footprint"
      x="-16"
@@ -30,10 +30,54 @@
      height="32"
      fill="none" />
   <circle
+     id="silhouette"
+     cx="0"
+     cy="0"
+     r="16"
+     data-role="prop.tint"
+     fill="#ffffff"
+     opacity="0" />
+  <circle
      id="body"
      data-role="prop.tint"
      cx="0"
      cy="0"
      r="16"
+     fill="#ffffff" />
+  <circle
+     id="lip"
+     data-role="prop.shade"
+     cx="0"
+     cy="0"
+     r="16"
+     fill="#365162"
+     opacity=".6" />
+  <circle
+     id="lid"
+     data-role="prop.tint"
+     cx="0"
+     cy="0"
+     r="12.5"
+     fill="#ffffff" />
+  <path
+     id="press"
+     data-role="prop.shade"
+     d="M-9 -6 H9 L6 -9 H-6 Z M-9 6 H9 L6 9 H-6 Z"
+     fill="#365162"
+     opacity=".35" />
+  <circle
+     id="bung"
+     data-role="prop.shade"
+     cx="6.5"
+     cy="0"
+     r="3.25"
+     fill="#365162" />
+  <rect
+     id="slot"
+     data-role="prop.tint"
+     x="5"
+     y="-.75"
+     width="3"
+     height="1.5"
      fill="#ffffff" />
 </svg>

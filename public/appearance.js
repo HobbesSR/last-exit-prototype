@@ -1016,6 +1016,7 @@ const FIXED_ROLES = Object.freeze({
   'sensor.core': () => 0xffeaa0,
   // Dynamic props (#1699; white base tinted by resolvePropAppearance + event light).
   'prop.tint': () => 0xffffff,
+  'prop.shade': () => 0x365162,
   // Ground pickups (#1699; weapon tier & kind accents drive badge border and E6 LOD markers).
   'pickup.tier': c => c.tier?.rgb ?? PICKUP_KIND_COLOURS.weapon,
   'pickup.kind': c => PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon,

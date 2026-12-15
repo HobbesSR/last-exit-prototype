@@ -163,8 +163,8 @@ export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLi
     const propLight = sampleSpatialLight(fields, body.x, body.y, artOpts);
     const isBarrel = body.owner?.kind === 'prop' && body.owner.profile === 'explosive-barrel';
     const fuse = isBarrel ? body.owner.fuse : undefined;
-    const baseFill = isBarrel ? (fuse != null && (fuse & 2) ? 0xffd95c : 0xc94230) : 0x8fa9a0;
-    const baseStroke = isBarrel ? (fuse != null ? 0xffe896 : 0xff9a5c) : 0xdce8d7;
+    const baseFill = isBarrel ? (fuse != null && (fuse & 2) ? 0xffd95c : 0xc94230) : 0x94bcb6;
+    const baseStroke = isBarrel ? (fuse != null ? 0xffe896 : 0xff9a5c) : 0x20383e;
     const { fill: propFill, stroke: propStroke } = resolvePropAppearance(baseFill, baseStroke, propLight, artOpts);
     const propLift = eventLights.length ? eventLightAt(eventLights, body.x, body.y) : [0, 0, 0];
     const fill = liftByEventLight(propFill, propLift), stroke = liftByEventLight(propStroke, propLift);
