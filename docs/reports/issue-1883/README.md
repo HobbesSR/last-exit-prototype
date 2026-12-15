@@ -37,3 +37,35 @@ node tools/region-geometry-integrated.mjs
 node tools/shadow-capture.mjs --ref 3d2aa0dc --allow-dirty --palettes signature --map test-results/integrated-geometry/trial.json --building building-1408 --out test-results/issue-1883-depot
 node tools/shadow-capture.mjs --ref 3d2aa0dc --allow-dirty --palettes signature --map test-results/integrated-geometry/trial.json --building building-103 --out test-results/issue-1883-hut
 ```
+
+## Recess and partial contact · second pass
+
+[Four attached frames in order — covered before, covered after, entry and reduced](/corey/astra_test/issues/1939#issuecomment-27799).
+
+Run at `28fe513d5e3400d9709916f6df9a780e86c4b0c4` against
+`49105d685625f539141d5dfc4d599f278743974b` with the same controlled scene for both.
+
+```sh
+node tools/shadow-capture.mjs --ref 49105d68 --palettes signature --roof-review --out test-results/roof-review
+```
+
+At 1200 × 800, device scale 1, 1.12× play and 0.50× reduced, the depot's
+80 × 60 panel straddles a cut in its 40-unit grid. The candidate keeps the
+two supported arms of paint. The plain violet annex shares only 60 units of
+its west face with the depot. Its lip resumes below the contact and the
+annex stays covered while the depot fades. The rectangular floor visible
+through the cut belongs to the controlled scene.
+
+Both runs on the same Windows Chromium client gave these counts in
+`meta.json` under `roofCost`. The tool counts completed nonempty overhead
+rasterisations and per-step changes in group state. Exclude initial loading,
+where animation timing varies.
+
+| Step | Overhead rasterisations | Group changes |
+| --- | ---: | --- |
+| Entry to depot alpha 0.5733 | 0 | 16 depot alpha updates |
+| Restyle to prototype at that alpha | 12 (10 roof, 2 canopy) | 0 |
+| Ten additional 16 ms steps per settled view | 0 | 0 |
+
+These counts cover retained tiles and the controlled restyle. They measure
+neither recording time nor GPU time on a generated district.
