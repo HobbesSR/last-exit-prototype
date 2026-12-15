@@ -459,8 +459,8 @@ export const INSIDE_ZOOM = 1.15;
 export const CANOPY_RADIUS_SCALE = 1.9;
 /** How near a tree canopy's edge the viewer must be for the canopy to reveal. */
 export const CANOPY_REVEAL_RANGE = 16;
-/** Radius of the eye-centered reveal cutout over the shared canopy layer. */
-export const CANOPY_REVEAL_RADIUS = 96;
+/** A revealed crown's opacity: it thins so the viewer can see beneath it, but never disappears. */
+export const CANOPY_REVEALED_ALPHA = 0.38;
 
 type Side = 'n' | 'e' | 's' | 'w';
 type RoofBox = Pick<Building, 'id' | 'x' | 'y' | 'w' | 'h'>;
@@ -539,6 +539,16 @@ export function canopyRevealed(tree: { x: number; y: number; r?: number | undefi
 export function stepRoofAlpha(alpha: number, revealed: boolean, dtMs: number): number {
   const step = Math.max(0, dtMs) / ROOF_FADE_MS;
   return revealed ? Math.max(0, alpha - step) : Math.min(1, alpha + step);
+}
+
+/**
+ * Moves a crown's opacity toward `CANOPY_REVEALED_ALPHA` (revealed) or 1 (covered). It is the roof fade
+ * over a shorter span, so a full fade also takes `ROOF_FADE_MS` and reverses the same way mid-fade.
+ */
+export function stepCanopyAlpha(alpha: number, revealed: boolean, dtMs: number): number {
+  const span = 1 - CANOPY_REVEALED_ALPHA;
+  const share = Math.min(1, Math.max(0, (alpha - CANOPY_REVEALED_ALPHA) / span));
+  return CANOPY_REVEALED_ALPHA + span * stepRoofAlpha(share, revealed, dtMs);
 }
 
 type OpeningBox = { x: number; y: number; w: number; h: number };

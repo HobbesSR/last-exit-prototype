@@ -30,7 +30,8 @@ try {
     window.fixture = { map, player, state, near };
     window.fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 900, height: 700, audio: { noAudio: true }, render: { preserveDrawingBuffer: true }, scene: makeArenaScene(api) });
   });
-  await page.waitForFunction(() => window.fixture.scene?.tileCache?.groups.size);
+  // The static drawing is recorded (the map has no tree or roof, so no overhead group to wait on).
+  await page.waitForFunction(() => window.fixture.scene?.tileCache?.drawings.length);
   await page.waitForTimeout(300);
   await page.evaluate(() => {
     const f = window.fixture, s = f.scene;

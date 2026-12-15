@@ -439,9 +439,9 @@ test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, 
     },
   });
   const cacheOn = new TileCache({ make: { graphics: () => ({}) } }, null, {});
-  const prior = new Map([['canopy', { visible: true, alpha: 0.4 }]]);
+  const prior = new Map([['canopy:tree-1', { visible: true, alpha: 0.4 }]]);
   recordStatic(cacheOn, map, { ink: themeColors('signature'), palette: 'signature', lighting: true, wear: true, art: fullCatalog }, prior, () => {});
-  assert.equal(cacheOn.groups.get('canopy').alpha, 0.4, 'canopy preserves prior fade alpha');
+  assert.equal(cacheOn.groups.get('canopy:tree-1').alpha, 0.4, 'canopy preserves prior fade alpha');
   assert.equal(cacheOn.shadows.length, 1, 'only trunk casts a ground shadow; canopy casts none');
 
   const cacheOff = new TileCache({ make: { graphics: () => ({}) } }, null, {});
