@@ -1,0 +1,70 @@
+{
+  "headCommit": "3d2aa0dca1c27aa82dba07fe2fa0adce850c2f65",
+  "viewport": {
+    "width": 1200,
+    "height": 800
+  },
+  "deviceScaleFactor": 1,
+  "building": "building-103",
+  "lighting": true,
+  "wear": true,
+  "palettes": [
+    "signature"
+  ],
+  "retained": [
+    {
+      "image": "hut-east-covered.png",
+      "id": "generated-east-covered",
+      "camera": {
+        "x": 8448,
+        "y": 2976,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 8692,
+        "y": 2976
+      },
+      "roof": {
+        "alpha": 1,
+        "visible": true
+      }
+    },
+    {
+      "image": "hut-east-revealed.png",
+      "id": "generated-east-revealed",
+      "camera": {
+        "x": 8448,
+        "y": 2976,
+        "zoom": 1.12
+      },
+      "fog": true,
+      "player": {
+        "x": 8604,
+        "y": 2976
+      },
+      "roof": {
+        "alpha": 0,
+        "visible": false
+      }
+    },
+    {
+      "image": "hut-reduced.png",
+      "id": "generated-distant",
+      "camera": {
+        "x": 8448,
+        "y": 2976,
+        "zoom": 0.5
+      },
+      "fog": true,
+      "player": {
+        "x": 8448,
+        "y": 2780
+      },
+      "roof": {
+        "alpha": 1,
+        "visible": true
+      }
+    }
+  ]
+}
