@@ -495,7 +495,7 @@ export function makeArenaScene(api) {
       start('render.items'); drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors); stop('render.items');
       start('render.sensors'); drawSensors(fixed, this.sensorImages, map.sensors, view, shadow, this.colors); stop('render.sensors');
       start('render.exits'); drawExits(fixed, mapExits(map), this.spentExits, view); stop('render.exits');
-      start('render.traps'); drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors); stop('render.traps');
+      start('render.traps'); drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors, api.presentation?.()?.contentId); stop('render.traps');
       start('render.shots');
       drawShots(foreground, this.shots, view);
       drawBloodInFlight(foreground, this.bloodFlights, view);

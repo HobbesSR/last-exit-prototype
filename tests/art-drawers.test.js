@@ -38,6 +38,35 @@ function depotLot() {
   return { map: context.map, outline: context.map.appearance.outlines.find(o => o.id === 'lot-fence') };
 }
 
+test('flame sectors reach the axis, rotate and keep active fire over warnings', async () => {
+  const { drawTraps } = await import('../public/frame-drawing.js');
+  const warning = { kind: 'flame', x: 0, y: 0, heading: 0, warning: true };
+  const active = { ...warning, x: 100, heading: Math.PI / 2, firing: true };
+  const images = { begin() {}, draw() {}, end() {} };
+  const view = { zoom: 0.5, lit: x => x !== 1, nearView: (x, y, pad) => x < pad };
+  const capture = traps => {
+    const fields = [];
+    const g = {
+      fillStyle(color, alpha) { fields.push({ color, alpha }); },
+      fillPoints(points) { fields.at(-1).points = structuredClone(points); },
+      lineStyle(width) { assert.equal(width * view.zoom, 2); },
+      strokePoints() {},
+    };
+    drawTraps(g, g, images, traps, view);
+    return fields;
+  };
+  const fields = capture([active, warning, { ...active, x: 1 }, { ...active, x: 300 }, { ...warning, spent: true }]);
+  assert.deepEqual(fields, capture([warning, active]));
+  assert.equal(fields.length, 2);
+  assert.ok(fields[0].alpha < fields[1].alpha);
+  const coords = p => [Math.round(p.x), Math.round(p.y)];
+  const arc = fields[0].points.slice(1);
+  assert.deepEqual(coords(arc[0]), [192, -144]);
+  assert.deepEqual(coords(arc.at(-1)), [192, 144]);
+  assert.deepEqual(coords(arc[(arc.length - 1) / 2]), [240, 0]);
+  assert.ok(fields[1].points.some(p => Math.abs(p.x - 100) < 1e-6 && p.y === 240));
+});
+
 test('Effect redraws a sought frame from its lifetime and omits hidden sources and anchors', () => {
   const { g, calls } = recorder();
   const view = { alpha: 0.5, fogged: true, lit: x => x > 0, nearView: () => true };

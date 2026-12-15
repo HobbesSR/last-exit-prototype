@@ -261,7 +261,7 @@ test('gates, traps and sensors: bindings, fitted doors, dynamic state roles and 
     assert.ok(near(Math.max(...xs('handle')), w / 2 - 4), `handle stays pinned to east edge at w=${w}`);
   }
 
-  assert.notEqual(resolveArtRole('trap.mine.core', { blink: true }), resolveArtRole('trap.mine.core', { blink: false }));
+  assert.equal(resolveArtRole('trap.mine.core', { blink: true }), resolveArtRole('trap.mine.core', { blink: false }));
   assert.notEqual(resolveArtRole('trap.turret.ring', { trapKind: 'turret' }), resolveArtRole('trap.turret.ring', { trapKind: 'flame' }));
   assert.notEqual(resolveArtRole('gate.door.fill', { stale: false }), resolveArtRole('gate.door.fill', { stale: true }));
 

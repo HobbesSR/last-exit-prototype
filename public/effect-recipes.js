@@ -51,11 +51,9 @@ export const SENSOR = [
   { shape: 'spokes', colour: colour('beam'), alpha: 0.5, width: 2, count: 1, scale: 174, msPerRadian: 1200 },
 ];
 export const WEB = [
-  ring('web', 1, 0.25),
-  { shape: 'spokes', colour: colour('web'), alpha: 0.25, width: 1, count: 8, detail: true },
+  ring('web', 1, 0.15),
+  { shape: 'spokes', colour: colour('web'), alpha: 0.12, width: 1, count: 8, detail: true },
 ];
-export const FLAME = [cone('blast', 0.65, 0.64)];
-export const WARNING = [cone('warning', 0.18, 0.64)];
 
 export const BLOOD_STOPS = Object.freeze(colour([
   [0, 'fresh'], [0.25, 'drying'], [0.5, 'dried'], [0.75, 'faded'], [1, 'old'],

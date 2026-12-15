@@ -13,7 +13,8 @@ import { weaponTier } from './weapon-tiers.js';
 import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.js';
 import { ART_BINDINGS, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 import { drawEffect, effectRemaining } from './effect-drawer.js';
-import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB, FLAME, WARNING } from './effect-recipes.js';
+import { drawFlameField, flameField } from './flame-field.js';
+import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB } from './effect-recipes.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -323,17 +324,17 @@ export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
   }
 }
 
-/** Traps: mine, spider, turret and flame on the Point drawer (#1699); web rings and flame cones use Effect. */
-export function drawTraps(webG, flameG, images, traps, view, shadow, ink) {
-  const { nearView, lit, lowLod, now } = view, lod = frameLod(view);
-  const blink = Math.floor(now / 400) % 2 !== 0;
+/** Draw visible warnings first, then only the admitted active fields. */
+export function drawTraps(webG, flameG, images, traps, view, shadow, ink, contentId) {
+  const { nearView, lit, lowLod, zoom } = view, lod = frameLod(view);
+  let field, active;
   images.begin();
   for (const trap of traps) {
     if (trap.spent || !lit(trap.x, trap.y)) continue;
     const heading = trap.heading || 0;
     if (trap.kind === 'mine') {
       if (!nearView(trap.x, trap.y, 20)) continue;
-      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, blink }, shadow, { lod });
+      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink }, shadow, { lod });
     } else if (trap.kind === 'spider') {
       // A roaming spider body can chase up to leash (360) from its home ring (240 radius).
       const ringInView = nearView(trap.homeX, trap.homeY, 240);
@@ -346,15 +347,18 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink) {
         images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
       }
     } else {
-      if (!nearView(trap.x, trap.y, 260)) continue;
+      if (trap.kind === 'flame') field ??= flameField(contentId);
+      if (!nearView(trap.x, trap.y, trap.kind === 'flame' ? field.range + 20 : 260)) continue;
       images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind }, shadow, { lod });
       if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink }, shadow, { lod });
       if (trap.kind === 'flame' && (trap.warning || trap.firing)) {
-        drawEffect(flameG, trap.firing ? FLAME : WARNING, trap, { angle: heading, radius: 240 });
+        if (trap.firing) (active ??= []).push(trap);
+        else drawFlameField(flameG, trap, field, zoom);
       }
     }
   }
   images.end();
+  if (active) for (const trap of active) drawFlameField(flameG, trap, field, zoom);
 }
 
 /** Projectiles advanced by the frame's interpolation fraction. */
