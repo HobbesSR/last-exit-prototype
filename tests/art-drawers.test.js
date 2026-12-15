@@ -216,6 +216,25 @@ function drawnAlong(outline, cache) {
     .filter(([m]) => m === 'fillPoints' || m === 'strokePoints').map(([, [points]]) => points.map(along).filter(d => d !== null));
 }
 
+test('ruin camera pen changes only surface body and accent roles', () => {
+  const source = readFileSync(new URL('../public/assets/art/run-ruin.svg', import.meta.url), 'utf8')
+    .replace('</g>\n  <g id="cap">', '<line data-stroke-role="material.light" x1="0" y1="0" x2="40" y2="0" stroke="#fff" stroke-width="3"/><rect data-role="material.dark" x="0" y="-2" width="40" height="2" fill="#333"/></g>\n  <g id="cap">');
+  const skin = readRunSkin(compileSvg(source, 'themed-ruin.svg'));
+  const walls = [];
+  const cache = { wallCache: { recordWall(bounds, thickness, draw) { walls.push(draw); } } };
+  const outline = { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] };
+  const colors = { surface: 1, 'surface.accent': 2, 'material.light': 3, 'material.dark': 4 };
+  recordRun(cache, outline, skin, role => colors[role], 10);
+  for (const thinFace of [false, true]) {
+    const { g, calls } = recorder();
+    for (const draw of walls) draw(g, 7, thinFace);
+    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 7 && args[1] === 2));
+    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 3 && args[1] === 3));
+    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === (thinFace ? 2 : 1)));
+    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === 4));
+  }
+});
+
 for (const theme of ['plain', 'depot']) test(`the depot lot in the ${theme} skin: both openings stay clear of rails, and posts stand at the corners and the gap edges`, () => {
   const { map, outline } = depotLot();
   const skin = readRunSkin(asset(`fence-${theme}`));

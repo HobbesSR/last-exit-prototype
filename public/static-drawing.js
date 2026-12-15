@@ -195,26 +195,7 @@ function recordRunArt(record, art, { outline, binding, thickness, kind = outline
     accent: kind === 'ruin' ? resolved.outline : resolved[runAccent(kind)] };
   const role = name => resolveArtRole(name, { ink, material: outline.material, materialFallback, surface });
   const params = resolveParams(entry, binding);
-  if (!wallCache || kind !== 'ruin') {
-    recordRun({ record }, outline, skin, role, thickness, params);
-    return;
-  }
-  // Ruin runs have a solid rail and end caps. Retain their draw commands per
-  // leg, then set the same camera pen and thin-face fill used by polygon walls.
-  const wallRecord = (left, top, right, bottom) => {
-    const calls = [];
-    const recorder = new Proxy({}, { get: (_, method) => (...args) => { calls.push([method, args]); return recorder; } });
-    wallCache.recordWall({ x: left, y: top, w: right - left, h: bottom - top }, thickness ?? params.thickness ?? skin.thickness,
-      (g, width, merged) => {
-        for (const [method, args] of calls) {
-          if (method === 'lineStyle') g.lineStyle(width, role('surface.accent'), args[2]);
-          else if (method === 'fillStyle' && merged) g.fillStyle(role('surface.accent'), args[1]);
-          else g[method](...args);
-        }
-      });
-    return recorder;
-  };
-  recordRun({ record: wallRecord }, outline, skin, role, thickness, params);
+  recordRun({ record, wallCache: kind === 'ruin' ? wallCache : null }, outline, skin, role, thickness, params);
 }
 
 /**
