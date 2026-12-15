@@ -550,8 +550,8 @@ try {
 const meta = { ref, refCommit, headCommit, dirtyWorkingTree: dirty,
   servedFromRef: [...before].filter(([, body]) => body !== null).map(([file]) => file), viewport: VIEWPORT, deviceScaleFactor: 1,
   mapPath, building: selectedBuilding?.id, playZoom: PLAY, polygonReview, runReview, roofReview, views: VIEWS, palettes, lighting: true, wear: true, alphas, variants,
-  minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])),
-  ...(roofReview ? { roofCost: Object.fromEntries(shots.map(s => [s.file, s.cost])) } : {}) };
+  minimaps: polygonReview ? runsForMeta() : [], roofs: Object.fromEntries(shots.map(s => [s.file, s.roofs])) };
+if (roofReview) meta.roofCost = Object.fromEntries(shots.map(s => [s.file, s.cost]));
 function runsForMeta() { return [...new Set(shots.map(s => s.run))].map(run => `minimap-${run}.png`); }
 await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));
 const runs = [...new Set(shots.map(s => s.run))];
