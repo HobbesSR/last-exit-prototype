@@ -1,9 +1,9 @@
 // Opt-in capture and timing witness. Run from the repository root.
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { arena } from '../../../tests/helpers/arena.js';
-import { serveWithBrowser, collectBrowserErrors } from '../../../tests/helpers/browser.js';
-import { acquireMachineLock } from '../../../tests/helpers/machine-lock.js';
+import { arena } from '../tests/helpers/arena.js';
+import { serveWithBrowser, collectBrowserErrors } from '../tests/helpers/browser.js';
+import { acquireMachineLock } from '../tests/helpers/machine-lock.js';
 
 const out = 'test-results/1885';
 await mkdir(out, { recursive: true });

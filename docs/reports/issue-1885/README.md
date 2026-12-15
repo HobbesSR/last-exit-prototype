@@ -1,6 +1,6 @@
-﻿# Issue 1885 pickup witness
+# Issue 1885 pickup witness
 
-Run `node docs/reports/issue-1885/capture.mjs` after installing dependencies. The script uses the production Phaser renderer, a fixed street with painted stripes, and 240 placements alternating tier 1 pistol, tier 3 rifle, a two-of-three cell, and a medkit. The inventory includes an empty slot and an unknown-kind fallback. It writes native 1000 × 680 captures and measurement JSON to `test-results/1885/`. Copy the selected files to `docs/figures/29.4.1-pickup-*` to refresh this record. The one-ink sheet renders the live ground catalog at 12 px with labels hidden, followed by enlarged labeled references.
+Run `node tools/pickup-capture.mjs` after installing dependencies. The script uses the production Phaser renderer, a fixed street with painted stripes, and 240 placements alternating tier 1 pistol, tier 3 rifle, a two-of-three cell, and a medkit. The inventory includes an empty slot and an unknown-kind fallback. It writes native 1000 × 680 captures and measurement JSON to `test-results/1885/`. Copy the selected files to `docs/figures/29.4.1-pickup-*` to refresh this record. The one-ink sheet renders the live ground catalog at 12 px with labels hidden, followed by enlarged labeled references.
 
 - [One-ink catalog](../../figures/29.4.1-pickup-one-ink.png)
 - [Normal zoom](../../figures/29.4.1-pickup-zoom-1.12.png)
