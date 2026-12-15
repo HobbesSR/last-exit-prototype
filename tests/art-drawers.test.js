@@ -18,6 +18,7 @@ const { resolveParams, polygonSkinWith } = await import('../public/art-params.js
 const { fitPoint, recordPoint } = await import('../public/point-drawer.js');
 const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
 const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
+const { resolveBuildingAppearance } = await import('../public/appearance.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { ART_ASSETS, ART_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
 const { recordStatic } = await import('../public/static-drawing.js');
@@ -499,7 +500,7 @@ test('Run rails meet at a non-right-angle corner and claim an aligned rotated co
 
 const fullCatalog = compileCatalog((_id, svg) => readFileSync(new URL(`../public${svg}`, import.meta.url), 'utf8'));
 
-test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders trims exposed edges only, primary roof gets vent and marks, no shadow cast', () => {
+test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders trims exposed edges only, primary roof gets marks, no shadow cast', () => {
   const skin = readPolygonSkin(asset('roof'));
   assert.equal(skin.fill.role, 'roof.fill');
   assert.deepEqual(skin.bands.map(b => b.id), ['eave', 'eave-fill', 'rim']);
@@ -527,18 +528,19 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
         cells: [{ x: 0, y: 0 }] },
     ],
   });
+  assert.ok(resolveBuildingAppearance(building).showVent, 'the sign test must start with an eligible vent');
   const authoredRoofs = structuredClone(map.roofs);
   const shadowsBefore = cache.shadows.length;
   recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: true, art: fullCatalog }, new Map(), () => {});
   // Only the building footprint + floor erase sit in shadows; roofs themselves cast no ground shadow (A4).
   assert.equal(cache.shadows.length - shadowsBefore, 2, 'only building footprint and floor erase in shadow cache');
   assert.ok(cache.groups.has('roof:r-primary') && cache.groups.has('roof:r-annex') && cache.groups.has('roof:r-awning'));
-  // Primary roof draws 11 cells + 1 vent + 1 sign + 1 crater = 14 overhead drawings; annex draws 1 cell (no marks/vent); awning draws 1 cell.
+  // The fallback vent position intersects the sign, so the primary roof draws 11 cells, the sign and crater.
   const countInGroup = g => [...cache.overheadByCell.values()].reduce((s, m) => {
     for (const id of m.get(g) || []) s.add(id);
     return s;
   }, new Set()).size;
-  assert.equal(countInGroup('roof:r-primary'), 14, 'primary roof carries its cells, vent, sign and crater');
+  assert.equal(countInGroup('roof:r-primary'), 13, 'primary roof omits a vent overlapping its sign');
   assert.equal(countInGroup('roof:r-annex'), 1, 'non-primary roof carries no marks or vent');
   assert.equal(countInGroup('roof:r-awning'), 1, 'overhang-0 awning skips eave and vent');
   assert.deepEqual(map.roofs, authoredRoofs, 'visual eaves preserve authored 12 and zero overhang records');
@@ -594,6 +596,10 @@ test('slice 6 resized roof vent respects recesses using resolved footprint, and 
     .replaceAll('x="-30" y="-20" width="60" height="40"', 'x="-45" y="-20" width="90" height="40"');
   resizedCatalog.set('roof-vent', { ...fullCatalog.get('roof-vent'), art: compileSvg(resizedVentSvg, 'roof-vent.svg') });
 
+  // Keep the fit checks meaningful if the appearance recipe changes.
+  for (const id of ['r-no-fit3', 'b-fallback1', 'r-shift2']) {
+    assert.ok(resolveBuildingAppearance({ id, x: 0, y: 0, w: 200, h: 120 }).showVent, id);
+  }
   // Case A: 200x120 L-ish declared roof with recess at (2..3, 1..2): only row 0 has width >= 90, but 40px vent at +10 inset reaches y=50 (row 1 col 2 recess) -> must omit vent.
   const noFitCells = [
     { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 },
@@ -613,22 +619,22 @@ test('slice 6 resized roof vent respects recesses using resolved footprint, and 
 
   const { map: mapA } = arena({
     cols: 4, rows: 3,
-    buildings: [{ id: 'b-fallback', x: 300, y: 100, w: 140, h: 120 }],
-    roofs: [{ id: 'r-no-fit', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: noFitCells }],
+    buildings: [{ id: 'b-fallback1', x: 300, y: 100, w: 140, h: 120 }],
+    roofs: [{ id: 'r-no-fit3', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: noFitCells }],
   });
   const cacheA = new TileCache({ make: { graphics: () => ({}) } }, null, {});
   recordStatic(cacheA, mapA, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: resizedCatalog }, new Map(), () => {});
-  assert.equal(countGroup(cacheA, 'roof:r-no-fit'), noFitCells.length, 'resized 90x40 vent omitted instead of entering (2,1) recess');
-  assert.equal(countGroup(cacheA, 'roof:b-fallback'), 1, '140x120 fallback building omits resized 90x40 vent instead of overhanging');
+  assert.equal(countGroup(cacheA, 'roof:r-no-fit3'), noFitCells.length, 'resized 90x40 vent omitted instead of entering (2,1) recess');
+  assert.equal(countGroup(cacheA, 'roof:b-fallback1'), 1, '140x120 fallback building omits resized 90x40 vent instead of overhanging');
 
   const { map: mapB } = arena({
     cols: 4, rows: 3,
-    roofs: [{ id: 'r-shift', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: shiftedCells }],
+    roofs: [{ id: 'r-shift2', bounds: { x: 40, y: 100, w: 200, h: 120 }, origin: { x: 40, y: 100 }, cellSize: 40, cells: shiftedCells }],
   });
   const cacheB = new TileCache({ make: { graphics: () => ({}) } }, null, {});
   recordStatic(cacheB, mapB, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: resizedCatalog }, new Map(), () => {});
-  assert.equal(countGroup(cacheB, 'roof:r-shift'), shiftedCells.length + 1, 'resized 90x40 vent places onto covered (10,10)..(100,50) span');
-  const ventIds = [...cacheB.overheadByCell.values()].flatMap(m => m.get('roof:r-shift') || []);
+  assert.equal(countGroup(cacheB, 'roof:r-shift2'), shiftedCells.length + 1, 'resized 90x40 vent places onto covered (10,10)..(100,50) span');
+  const ventIds = [...cacheB.overheadByCell.values()].flatMap(m => m.get('roof:r-shift2') || []);
   const ventCalls = cacheB.overheadDrawings[ventIds[ventIds.length - 1]];
   const ventXs = ventCalls.filter(c => Array.isArray(c)).flat().map(p => p.x).filter(Number.isFinite);
   assert.ok(Math.min(...ventXs) >= 40 + 10 - 1 && Math.max(...ventXs) <= 40 + 10 + 90 + 1, 'vent draws inside resolved 90x40 box');

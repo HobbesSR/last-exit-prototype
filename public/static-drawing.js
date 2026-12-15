@@ -390,8 +390,13 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   };
   const ventBinding = ART_BINDINGS['roof.vent'], ventEntry = art.get(ventBinding.asset);
   const ventParams = resolveParams(ventEntry, ventBinding), ventSize = pointSize(ventEntry, ventParams);
-  const recordRoofVent = (box, key, resolved) => {
+  const recordRoofDetails = (key, resolved, bounds, box) => {
+    const { roofMarks } = resolved;
+    if (roofMarks.length) recordMarks(cache, art, roofMarks, ink, bounds, key);
     if (!box) return;
+    const sign = roofMarks.find(mark => mark.binding === 'roof.sign')?.box;
+    if (sign && box.x < sign.x + sign.w && box.x + box.w > sign.x
+      && box.y < sign.y + sign.h && box.y + box.h > sign.y) return;
     recordPoint(cache, ventEntry, ventBinding, { x: box.x + box.w / 2, y: box.y + box.h / 2 },
       { ink, surface: { rim: resolved.roofRim, vent: resolved.roofVent } }, box, ventParams, { group: key });
   };
@@ -419,8 +424,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       recordRoofPolygon(cache, key, boxOutline({ x: cx0, y: cy0, w: cs, h: cs }), skin, role, exposed);
     }
     if (primary && roof.cells.length) {
-      if (overhang > 0) recordRoofVent(declaredRoofVentBox(roof, ventSize), key, resolved);
-      if (resolved.roofMarks.length) recordMarks(cache, art, resolved.roofMarks, ink, { x: left, y: top, w: width, h: height }, key);
+      const vent = overhang > 0 && resolved.showVent ? declaredRoofVentBox(roof, ventSize) : null;
+      recordRoofDetails(key, resolved, { x: left, y: top, w: width, h: height }, vent);
     }
   }
   for (const building of map.buildings || []) {
@@ -435,8 +440,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
     const exposed = [o.n > 0, o.e > 0, o.s > 0, o.w > 0];
     recordRoofPolygon(cache, key, boxOutline(building), roofSkin(VISUAL_ROOF_OVERHANG), roofColorRole(resolved), exposed);
-    recordRoofVent(buildingRoofVentBox(building, ventSize), key, resolved);
-    if (resolved.roofMarks.length) recordMarks(cache, art, resolved.roofMarks, ink, { x: left, y: top, w: width, h: height }, key);
+    const vent = resolved.showVent ? buildingRoofVentBox(building, ventSize) : null;
+    recordRoofDetails(key, resolved, { x: left, y: top, w: width, h: height }, vent);
   }
   for (const d of map.decals || []) {
     if (d.marks !== 'window') continue;
