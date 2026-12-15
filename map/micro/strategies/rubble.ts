@@ -152,19 +152,21 @@ function sitePiles(brief: RegionBrief, canvas: SitingCanvas, density: number) {
     const [w, h] = random.next() < 0.5 ? [long, short] : [short, long];
     const box = { x: (x + random.next() * (1 - w)) * size, y: (y + random.next() * (1 - h)) * size,
       w: w * size, h: h * size };
-    if (!canvas.spaced(rect(box.x, box.y, box.w, box.h), CELL_SCALE.doorway * size)) continue;
-    const shape = tryPile(canvas, random, `rubble-pile-infill-${x}-${y}`, box, true);
+    const shape = tryPile(canvas, random, `rubble-pile-infill-${x}-${y}`, box, true, CELL_SCALE.doorway * size);
     if (shape) sited.push({ shape, squeeze: false });
   }
   return sited;
 }
 
-function tryPile(canvas: SitingCanvas, random: RegionRandom, label: string, box: Box, low: boolean): Shape | null {
+function tryPile(canvas: SitingCanvas, random: RegionRandom, label: string, box: Box, low: boolean, clearance = 0): Shape | null {
   const { x, y, w, h } = box;
+  // Infill has its own per-cell stream. Reject its full box before cutting corners.
+  if (clearance && !canvas.spaced(rect(x, y, w, h), clearance)) return null;
   const local = pileHull(random, w, h);
   const shape = transform(local, x, y);
+  // Consume the swatch even for low or rejected cluster pieces so later attempts keep their seed sequence.
   const appearance = selectRubbleDebrisAppearance(random.next());
-  if (!canvas.spaced(shape)) return null;
+  if (!clearance && !canvas.spaced(shape)) return null;
   const element = low ? lowPile(label, box, local) : {
     label, x, y, template: { w, h, parts: [{ part: 'obstacle' as const, shape: local, kind: 'ruin-wall' as const, appearance }] },
   };

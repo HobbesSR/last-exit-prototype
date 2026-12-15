@@ -44,7 +44,7 @@ export function obstacleShadow(o, buildingsById, pad = 0, footprint = false) {
   }
   let points;
   if (footprint || o.points?.length || o.kind === 'building' || o.kind === 'ruin-wall' ||
-      o.kind === 'pipe' || o.kind === 'hedge') points = outline(shapeOf(o));
+      o.kind === 'low-rubble' || o.kind === 'pipe' || o.kind === 'hedge') points = outline(shapeOf(o));
   else {
     // The outlined box: 2 units beyond the body, corner radius 6 (`drawObstacle`).
     const x = o.x - 2, y = o.y - 2, w = o.w + 4, h = o.h + 4;
