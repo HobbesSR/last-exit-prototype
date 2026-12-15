@@ -180,6 +180,17 @@ export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLi
         const pulse = 1 + (fuse & 2 ? 0.35 : 0.15);
         g.lineStyle(2, 0xff873e, 0.85);
         g.strokeCircle(body.x, body.y, shape.radius * pulse);
+        // Two fixed fans still identify a live fuse on the darker beat.
+        const start = shape.radius * 1.4;
+        const end = start + 8;
+        g.lineStyle(silhouetteWidth(zoom), 0xffe896, 1);
+        for (let side = -1; side <= 1; side += 2) {
+          g.lineBetween(body.x + side * start, body.y, body.x + side * end, body.y);
+          if (lod === 'high') {
+            g.lineBetween(body.x + side * start, body.y - 5, body.x + side * end, body.y - 9);
+            g.lineBetween(body.x + side * start, body.y + 5, body.x + side * end, body.y + 9);
+          }
+        }
       }
     } else {
       const width = lod === 'low' ? 2 : silhouetteWidth(zoom, minimumSpan(shape.vertices));
@@ -366,17 +377,24 @@ export function projectShots(projectiles, alpha) {
   return projectiles.map(b => ({ id: b.id, x: b.x + b.dx * alpha, y: b.y + b.dy * alpha, dx: b.dx, dy: b.dy, ...(b.tool ? { tool: b.tool } : {}) }));
 }
 
-export function drawShots(g, shots, { lit }) {
+export function drawShots(g, shots, view) {
+  const { lit, nearView, zoom = 1 } = view, lowLod = frameLod(view) !== 'high';
   for (const b of shots) {
     if (!lit(b.x, b.y)) continue;
-    drawEffect(g, SHOTS[b.tool] ?? SHOTS.tracer, b);
+    if (nearView && !nearView(b.x, b.y, Math.max(8, Math.abs(b.dx), Math.abs(b.dy)))) continue;
+    drawEffect(g, SHOTS[b.tool] ?? SHOTS.tracer, b, { lowLod, pen: silhouetteWidth(zoom) });
   }
 }
 
-export function drawEffects(g, effects, { lit, alpha }) {
+export function drawEffects(g, effects, view) {
+  const { lit, nearView, alpha, zoom = 1 } = view, lowLod = frameLod(view) !== 'high';
   for (const e of effects) {
     if (!lit(e.x, e.y)) continue;
-    drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, { remaining: effectRemaining(e.life, alpha), radius: e.radius });
+    if (nearView && !nearView(e.x, e.y, e.radius + 3)) continue;
+    const remaining = effectRemaining(e.life, alpha);
+    if (remaining > 0) {
+      drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, { remaining, radius: e.radius, lowLod, pen: silhouetteWidth(zoom) });
+    }
   }
 }
 

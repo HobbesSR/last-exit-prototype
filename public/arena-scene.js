@@ -402,6 +402,16 @@ export function makeArenaScene(api) {
         }
         if (p.revealed) { actor.ring.lineStyle(2, 0xff7769); actor.ring.strokeCircle(0, 0, 29); }
         if (p.shield) { actor.ring.lineStyle(2, 0x98ddff, 0.7); actor.ring.strokeCircle(0, 0, 23); }
+        // Pulse contact stays in the world. Read only the owner's actual status,
+        // including extensions, and clear these paired tabs on the first free frame.
+        if (own && p.status === 'active' && p.stun > 0) {
+          const offset = p.role === 'gladiator' ? 40 : 36;
+          actor.ring.lineStyle(4, 0xe4bdff);
+          for (let side = -1; side <= 1; side += 2) {
+            actor.ring.lineBetween(side * offset, -12, side * offset, -3);
+            actor.ring.lineBetween(side * offset, 3, side * offset, 12);
+          }
+        }
         const projector = own ? p.projector : null;
         if (projector?.shield > 0 && (projector.state === 'active' || projector.state === 'recovering')) {
           actor.ring.lineStyle(3, 0xb39aff, projector.state === 'recovering' ? 0.5 : 0.9);

@@ -163,6 +163,7 @@ test('explosive barrel carries profile and fuse through projection and wire code
       const g = {
         lineStyle: (w, color, alpha) => rings.push({ w, color, alpha }),
         strokeCircle: (x, y, r) => rings.push({ x, y, r }),
+        lineBetween: (x, y, x2, y2) => rings.push({ x, y, x2, y2 }),
         fillStyle: () => {},
         fillPoints: () => {},
         strokePoints: () => {},
@@ -180,7 +181,7 @@ test('explosive barrel carries profile and fuse through projection and wire code
     const litBarrelDraw = renderOne(litProjected);
     assert.notEqual(idleBarrelDraw.draws[0].tint, crateDraw.draws[0].tint, 'idle barrel has distinct tint from crate');
     assert.equal(idleBarrelDraw.rings.length, 0, 'idle barrel draws no warning ring');
-    assert.ok(litBarrelDraw.rings.length >= 2, 'lit barrel draws pulsing warning ring');
+    assert.equal(litBarrelDraw.rings.filter(mark => mark.x2 != null).length, 6, 'lit barrel has two fans');
 
     stepTick(session);
     const after = session.frames.frame();

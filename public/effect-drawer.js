@@ -20,16 +20,21 @@ export function sampleColour(track, age) {
   return track.at(-1)[1];
 }
 
+// Broken impact edge. Bake the three unequal groups once. The open gaps
+// distinguish spent contact from a continuous area that can still hurt.
+const fragments = [0, 0.34, 0.73, 1.09, 1.96, 2.31, 2.67, 3.75, 4.13, 4.47, 4.83, 5.18]
+  .map(angle => ({ x: Math.cos(angle), y: Math.sin(angle) }));
+
 // Layers are local to the supplied anchor. A line ends there and starts at the
 // authorized source, or trails along the projected velocity. No retained clock.
-export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle = 0, source, zoom = 1, lowLod, now } = {}) {
+export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle = 0, source, zoom = 1, lowLod, pen, now } = {}) {
   const { x, y } = point;
   for (const layer of layers) {
     if (layer.detail && lowLod) continue;
     const colour = sampleColour(layer.colour, 1 - remaining);
     const alpha = sampleTrack(layer.alpha ?? 1, remaining);
     const size = radius * sampleTrack(layer.scale ?? 1, remaining);
-    if (layer.width) g.lineStyle(layer.width / zoom, colour, alpha);
+    if (layer.width) g.lineStyle(pen && layer.pen ? pen : layer.width / zoom, colour, alpha);
     else g.fillStyle(colour, alpha);
     switch (layer.shape) {
       case 'disc':
@@ -46,6 +51,13 @@ export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle 
         g.fillTriangle(x, y,
           x + Math.cos(angle - layer.spread) * size, y + Math.sin(angle - layer.spread) * size,
           x + Math.cos(angle + layer.spread) * size, y + Math.sin(angle + layer.spread) * size);
+        break;
+      case 'fragments':
+        for (let i = 1; i < fragments.length; i++) {
+          if (i === 4 || i === 7) continue;
+          const a = fragments[i - 1], b = fragments[i];
+          g.lineBetween(x + a.x * size, y + a.y * size, x + b.x * size, y + b.y * size);
+        }
         break;
       case 'spokes': {
         let turn = angle;

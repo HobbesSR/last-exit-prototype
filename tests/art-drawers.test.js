@@ -9,6 +9,8 @@ const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
+const { drawEffect } = await import('../public/effect-drawer.js');
+const { EFFECTS, SHOTS } = await import('../public/effect-recipes.js');
 const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
@@ -81,6 +83,14 @@ test('Effect redraws a sought frame from its lifetime and omits hidden sources a
   assert.deepEqual(first.at(-2), ['lineStyle', [2, 0xffe08a, 0.625]]);
   assert.notDeepEqual(render(2), first);
   assert.deepEqual(render(8), first);
+  assert.deepEqual(render(0), []);
+  calls.length = 0;
+  drawEffects(g, [burst], { ...view, zoom: 0.2, lowLod: true });
+  assert.equal(calls.filter(([method]) => method === 'lineBetween').length, 9);
+  assert.equal(calls.some(([method]) => method === 'strokeCircle'), false, 'drop the decorative ring');
+  calls.length = 0;
+  drawEffects(g, [burst], { ...view, nearView: () => false });
+  assert.deepEqual(calls, []);
   calls.length = 0;
   const hidden = { ...burst, x: -5, kind: 'prop' };
   const bodies = new Map([[1, burst], [2, hidden]]);
@@ -89,6 +99,39 @@ test('Effect redraws a sought frame from its lifetime and omits hidden sources a
   drawTethers(g, [{ a: 1, b: 2 }], bodies, view);
   drawHookFlights(g, [{ a: 1, ...hidden }], bodies, view);
   assert.deepEqual(calls, []);
+});
+
+test('effect pen selection is explicit and independent of layer width', () => {
+  const { g, calls } = recorder();
+  const layers = [
+    { shape: 'ring', colour: 1, width: 3 },
+    { shape: 'ring', colour: 2, width: 4, pen: true },
+  ];
+  drawEffect(g, layers, { x: 0, y: 0 }, { pen: 7 });
+  assert.deepEqual(calls.filter(([method]) => method === 'lineStyle').map(([, args]) => args[0]), [3, 7]);
+  for (const [kind, index] of [['shock', 0], ['scan', 0], ['loot', 0], ['stun-pulse', 1],
+    ['dash', 1], ['explosion', 1], ['flash', 1], ['concussion', 1]]) {
+    assert.equal(EFFECTS[kind][index].pen, true);
+  }
+  assert.equal(EFFECTS.explosion[2].pen, undefined);
+  assert.equal(SHOTS.tracer[0].pen, true);
+});
+
+test('effect and shot detail follows the frame detail boundary', async () => {
+  const { FrameView } = await import('../public/frame-drawing.js');
+  const { g, calls } = recorder();
+  const view = new FrameView();
+  const burst = { kind: 'explosion', x: 5, y: 6, radius: 48, life: 8 };
+  const shot = { x: 5, y: 6, dx: 10, dy: 20 };
+  for (const [zoom, detail] of [[0.499, false], [0.5, true], [0.501, true]]) {
+    view.setCamera({ x: 0, y: 0, zoom }, 640, 360);
+    calls.length = 0;
+    drawEffects(g, [burst], view);
+    assert.equal(calls.some(([method]) => method === 'strokeCircle'), detail);
+    calls.length = 0;
+    drawShots(g, [shot], view);
+    assert.equal(calls.some(([method]) => method === 'fillCircle'), detail);
+  }
 });
 
 test('visible tethers, hook flights and shots draw their geometry', () => {
