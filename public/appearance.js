@@ -328,7 +328,8 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
   const baseFloor = desc?.floorMaterial ? resolveSwatch(desc.floorMaterial, ink.floor) : ink.floor;
   const baseRoof = desc?.roofPaint ? resolveSwatch(desc.roofPaint, ink.roof) : ink.roof;
   const baseRoofEave = desc?.roofPaint ? mix(baseRoof, ink.background, 0.42) : ink.roofEave;
-  const baseRoofRim = mix(baseRoof, U.structuralVoid, 0.64);
+  const rimPaint = resolveSwatch(desc?.roofRim, baseRoof);
+  const baseRoofRim = mix(rimPaint, U.structuralVoid, 0.64);
   const baseRoofRidge = mix(baseRoof, L.dirtyCream, 0.12);
 
   // 2. Wear / neglect transform on base material

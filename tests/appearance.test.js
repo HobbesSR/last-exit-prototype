@@ -119,6 +119,12 @@ test('resolveBuildingAppearance and resolveObstacleAppearance compose in fixed o
   const styledNoLight = resolveBuildingAppearance(building, mapAppearance, { palette: 'signature', lighting: false, wear: true });
   const styledNoWear = resolveBuildingAppearance(building, mapAppearance, { palette: 'signature', lighting: true, wear: false });
 
+  const tealRim = resolveBuildingAppearance({
+    ...building, appearance: { ...buildingAppearance, roofRim: 'storefrontTeal' },
+  }, mapAppearance, { palette: 'signature', lighting: false, wear: true });
+  assert.notEqual(styledNoLight.roofRim, tealRim.roofRim, 'contours preserve authored rim differences on identical roofs');
+  assert.equal(styledNoLight.roofFill, tealRim.roofFill);
+
   assert.notEqual(styledFull.roofFill, neutral.roofFill, 'authored legacy-teal roof differs from default theme roof');
   assert.notEqual(styledFull.roofFill, styledNoLight.roofFill, 'switching off lighting changes lit roof fill while retaining material identity');
   assert.notEqual(styledNoLight.roofFill, neutral.roofFill, 'with lighting off, legacy-teal roof retains its material identity');

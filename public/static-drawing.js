@@ -428,6 +428,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const pane = along ? { x: d.x, y: outside - 4, w: length, h: 8 }
       : { x: outside - 4, y: d.y, w: 8, h: length };
     const pad = 8;
+    // roofCover retains the group by reference, so its bounds include this pane too.
     const right = Math.max(group.bounds.x + group.bounds.w, pane.x + pane.w + pad);
     const bottom = Math.max(group.bounds.y + group.bounds.h, pane.y + pane.h + pad);
     group.bounds.x = Math.min(group.bounds.x, pane.x - pad);
