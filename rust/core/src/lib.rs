@@ -302,9 +302,9 @@ pub unsafe extern "C" fn visibility_polygon(
     unsafe { sight::visibility_polygon(&mut *index, &mut *gates, x, y, radius) }
 }
 
-/// A map's roof index and the output of its most recent fog query.
+/// A map's cover index and the output of its most recent fog query.
 pub struct FogQuery {
-    roofs: discovery::Roofs,
+    covers: discovery::Covers,
     output: Vec<f64>,
 }
 
@@ -320,14 +320,14 @@ pub unsafe extern "C" fn fog_query_new(
     building_count: usize,
 ) -> *mut FogQuery {
     // SAFETY: the caller's contract.
-    let roofs = unsafe {
-        discovery::Roofs::new(
+    let covers = unsafe {
+        discovery::Covers::new(
             items(roofs, roof_words),
             items(buildings, building_count * 5),
         )
     };
     Box::into_raw(Box::new(FogQuery {
-        roofs,
+        covers,
         output: Vec::new(),
     }))
 }
@@ -372,7 +372,7 @@ pub unsafe extern "C" fn fog_query_run(
             items(polygon, polygon_count * 4),
         )
     };
-    let eye_roof = query.roofs.roof_at(eye_x, eye_y);
+    let eye_roof = query.covers.roof_at(eye_x, eye_y);
     let (polygon, tests) = if index.is_null() {
         (supplied_polygon, 0)
     } else {
@@ -396,8 +396,7 @@ pub unsafe extern "C" fn fog_query_run(
         f64::from(tests),
     ]);
     for point in points.as_chunks::<2>().0 {
-        let target_roof = query.roofs.roof_at(point[0], point[1]);
-        let concealed = target_roof.is_some() && target_roof != eye_roof;
+        let concealed = query.covers.conceals_from(eye_roof, [point[0], point[1]]);
         let lit = discovery::lit_point(polygon, eye_x, eye_y, point[0], point[1]);
         let flags = u32::from(concealed) | (u32::from(lit) << 1);
         query.output.push(f64::from(flags));

@@ -4,7 +4,7 @@ import { gateShape, gatesNear } from './gate-index.ts';
 import { insideMap } from './playable-area.ts';
 import { itemsNear } from './simulation/ground-items.ts';
 import { ItemMemory, SeenCells, rememberedItems } from './simulation/bot-memory.ts';
-import { MAX_VIEW_HEIGHT, MAX_VIEW_WIDTH, roofTables } from './view.ts';
+import { MAX_VIEW_HEIGHT, MAX_VIEW_WIDTH, coverTables } from './view.ts';
 import { nextVersion } from './frame-layers.ts';
 import { count } from './profiler.ts';
 import { mapExits } from './map/world.ts';
@@ -104,7 +104,7 @@ export function discoveryTables(map: DiscoveryMap): DiscoveryTables {
   }
   const constants = Float64Array.of(cols, rows, DISCOVERY_CELL_SIZE, DISCOVERY_VIEW.halfWidth, DISCOVERY_VIEW.halfHeight, BEACON_RADIUS);
   const beacons = Float64Array.from(landmarks(map).flatMap(l => [l.x, l.y, cellIndexAt(map, l.x, l.y)]));
-  const { roofs, buildings } = roofTables(map);
+  const { roofs, buildings } = coverTables(map);
   return { constants, inside, landmarks: beacons, roofs, buildings };
 }
 

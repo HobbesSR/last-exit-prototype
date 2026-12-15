@@ -416,10 +416,12 @@ export function roofCellBorders(roof: Roof, cell: Cell, map: RoofMap): CellBorde
 }
 
 /**
- * Core roof tables. Roof rows carry id, bounds, grid origin, cell size and the cell coordinates;
- * buildings with no authored roof carry id and bounds. Equal IDs share a row key.
+ * The core's cover tables (15 "Covers"): every cover hides what is beneath it from eyes that are not
+ * revealing it, one rule for the renderer, minimap, discovery and bots (`Covers` in the core). Roof
+ * rows carry id, bounds, grid origin, cell size and the cell coordinates; buildings with no authored
+ * roof carry id and bounds. Equal IDs share a row key. Only a roof also selects the indoor camera.
  */
-export function roofTables(map: RoofMap): { roofs: Float64Array; buildings: Float64Array; members: (Roof | Building)[] } {
+export function coverTables(map: RoofMap): { roofs: Float64Array; buildings: Float64Array; members: (Roof | Building)[] } {
   const ids = new Map<string, number>(), members: (Roof | Building)[] = [];
   const key = (member: Roof | Building) => {
     const existing = ids.get(member.id);
@@ -542,13 +544,14 @@ export function stepRoofAlpha(alpha: number, revealed: boolean, dtMs: number): n
 }
 
 /**
- * Moves a crown's opacity toward `CANOPY_REVEALED_ALPHA` (revealed) or 1 (covered). It is the roof fade
- * over a shorter span, so a full fade also takes `ROOF_FADE_MS` and reverses the same way mid-fade.
+ * Moves a cover's opacity toward `revealedAlpha` (revealed) or 1 (covered): the roof fade over the span
+ * between them, so a full fade takes `ROOF_FADE_MS` whatever the span and reverses the same way
+ * mid-fade. A roof reveals to 0 (exactly `stepRoofAlpha`), a crown to `CANOPY_REVEALED_ALPHA`.
  */
-export function stepCanopyAlpha(alpha: number, revealed: boolean, dtMs: number): number {
-  const span = 1 - CANOPY_REVEALED_ALPHA;
-  const share = Math.min(1, Math.max(0, (alpha - CANOPY_REVEALED_ALPHA) / span));
-  return CANOPY_REVEALED_ALPHA + span * stepRoofAlpha(share, revealed, dtMs);
+export function stepCoverAlpha(alpha: number, revealed: boolean, dtMs: number, revealedAlpha = 0): number {
+  const span = 1 - revealedAlpha;
+  const share = Math.min(1, Math.max(0, (alpha - revealedAlpha) / span));
+  return revealedAlpha + span * stepRoofAlpha(share, revealed, dtMs);
 }
 
 type OpeningBox = { x: number; y: number; w: number; h: number };

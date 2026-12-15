@@ -37,9 +37,11 @@ struct Roof {
     cells: BTreeSet<(i64, i64)>,
 }
 
-/// The roof index: roofs, then the buildings no roof declares, each listed per bucket in map
-/// order. Roof and building ids are interned to integers by the adapter, so equal ids stay equal.
-pub struct Roofs {
+/// The cover index (`coverTables` in `shared/view.ts`): what hides the space beneath it from eyes
+/// that are not revealing it (15 "Covers"). Roofs, then the buildings no roof declares, each listed
+/// per bucket in map order. Roof and building ids are interned to integers by the adapter, so equal
+/// ids stay equal. Only a roof selects the indoor camera case (`roof_at`).
+pub struct Covers {
     roofs: Vec<Roof>,
     buildings: Vec<(u32, [f64; 4])>,
     roof_buckets: BTreeMap<(i64, i64), Vec<u32>>,
@@ -59,16 +61,22 @@ fn bucket_over(buckets: &mut BTreeMap<(i64, i64), Vec<u32>>, b: [f64; 4], item: 
     }
 }
 
-impl Roofs {
-    /// A roof or fallback building conceals its contents from eyes outside the same roof.
+impl Covers {
+    /// Whether a cover hides `target` from an eye at `eye`: a roof or fallback building conceals its
+    /// contents from eyes outside the same roof.
     pub fn conceals(&self, eye: [f64; 2], target: [f64; 2]) -> bool {
+        self.conceals_from(self.roof_at(eye[0], eye[1]), target)
+    }
+
+    /// `conceals` for an eye whose roof (`roof_at`) the caller already has.
+    pub fn conceals_from(&self, eye_roof: Option<u32>, target: [f64; 2]) -> bool {
         self.roof_at(target[0], target[1])
-            .is_some_and(|roof| self.roof_at(eye[0], eye[1]) != Some(roof))
+            .is_some_and(|roof| eye_roof != Some(roof))
     }
 
     /// `roofs`: per roof `id, x, y, w, h, originX, originY, cellSize, cellCount`, then the cells'
     /// `x, y`. `buildings`: `id, x, y, w, h` per building no roof declares.
-    pub fn new(roof_words: &[f64], building_words: &[f64]) -> Roofs {
+    pub fn new(roof_words: &[f64], building_words: &[f64]) -> Covers {
         let mut roofs = Vec::new();
         let mut roof_buckets = BTreeMap::new();
         let mut at = 0;
@@ -109,7 +117,7 @@ impl Roofs {
             );
             buildings.push((w[0] as u32, b));
         }
-        Roofs {
+        Covers {
             roofs,
             buildings,
             roof_buckets,
@@ -196,7 +204,7 @@ pub struct DiscoveryMap {
     inside: Vec<u8>,
     /// `x, y, cell` per landmark, in `landmarks()` order; the cell is -1 off the map.
     landmarks: Vec<[f64; 3]>,
-    roofs: Arc<Roofs>,
+    covers: Arc<Covers>,
     input: Vec<f64>,
     output: Vec<u32>,
 }
@@ -254,7 +262,7 @@ impl DiscoveryMap {
             beacon: constants[5],
             inside: inside.to_vec(),
             landmarks: landmarks.as_chunks::<3>().0.to_vec(),
-            roofs: Arc::new(Roofs::new(roofs, buildings)),
+            covers: Arc::new(Covers::new(roofs, buildings)),
             input: Vec::new(),
             output: Vec::new(),
         }
@@ -337,7 +345,7 @@ impl DiscoveryMap {
         out.push(0);
         if let (true, Some((index, gate_set))) = (sighted, sight.as_mut()) {
             let radius_sq = radius * radius;
-            let roofs = &self.roofs;
+            let covers = &self.covers;
             let mut eye_roof: Option<Option<u32>> = None;
             let mut built = false;
             let mut sees = |x: f64, y: f64| -> bool {
@@ -345,11 +353,9 @@ impl DiscoveryMap {
                 if dx * dx + dy * dy > radius_sq {
                     return false;
                 }
-                if let Some(target) = roofs.roof_at(x, y) {
-                    let eye = *eye_roof.get_or_insert_with(|| roofs.roof_at(ex, ey));
-                    if eye != Some(target) {
-                        return false;
-                    }
+                let eye = *eye_roof.get_or_insert_with(|| covers.roof_at(ex, ey));
+                if covers.conceals_from(eye, [x, y]) {
+                    return false;
                 }
                 if !built {
                     sight::visibility_polygon(index, gate_set, ex, ey, radius);
@@ -418,8 +424,8 @@ impl DiscoveryMap {
         [self.cols, self.rows, self.cell]
     }
 
-    pub(crate) fn roofs(&self) -> Arc<Roofs> {
-        self.roofs.clone()
+    pub(crate) fn covers(&self) -> Arc<Covers> {
+        self.covers.clone()
     }
 }
 
@@ -447,7 +453,7 @@ mod tests {
 
     #[test]
     fn a_roof_conceals_what_is_under_it_from_outside_only() {
-        let roofs = Roofs::new(
+        let roofs = Covers::new(
             &[
                 7.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 50.0, 1.0, 0.0, 0.0,
             ],

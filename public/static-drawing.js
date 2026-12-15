@@ -6,6 +6,7 @@ import { mix, groundShadowTiers } from './palette.js';
 import { recordRelinquishedGround } from './relinquished-cell-paint.js';
 import { resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_FLOOR } from './tile-cache.js';
+import { crownCover, roofCover } from './covers.js';
 import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowPad } from './ground-shadow.js';
 import { ART_BINDINGS, decalBinding, runAccent, runBinding } from './art-catalog.js';
 import { recordPoint, pointSize } from './point-drawer.js';
@@ -284,7 +285,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const box = bounds(shapeOf(o));
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
-  const canopies = [];
+  // Every cover's fade group, roofs and crowns alike (15 "Covers"); `fadeCovers` steps them each frame.
+  const covers = [];
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
   for (const [i, o] of map.obstacles.entries()) if (o.kind === 'tree' && o.r) {
     // The simulation still sees the original trunk circle. The wider crown is presentation only.
@@ -293,7 +295,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       { x: o.x - radius, y: o.y - radius, w: radius * 2, h: radius * 2 }, null, { group: key });
     const group = cache.group(key, 'canopy',
       { x: crownBounds.x - 1, y: crownBounds.y - 1, w: crownBounds.w + 2, h: crownBounds.h + 2 }, priorGroups.get(key));
-    canopies.push({ id, x: o.x, y: o.y, r: o.r, group });
+    covers.push(crownCover(group, o));
   }
   // Roofs on the overhead plane via the Polygon drawer (fill, eave, rim, ridges) and Point drawer (vents, signs, marks).
   const roofEntry = art.get(ART_BINDINGS.roof.asset);
@@ -330,7 +332,10 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const overhang = roof.overhang ?? ROOF_OVERHANG;
     const left = roof.bounds.x - overhang, top = roof.bounds.y - overhang;
     const width = roof.bounds.w + overhang * 2, height = roof.bounds.h + overhang * 2;
-    roofs.set(roof.id, cache.group(key, 'roof', { x: left, y: top, w: width, h: height }, priorGroups.get(key)));
+    const group = cache.group(key, 'roof', { x: left, y: top, w: width, h: height }, priorGroups.get(key));
+    roofs.set(roof.id, group);
+    covers.push(roofCover(group, { x: roof.bounds.x + roof.bounds.w / 2, y: roof.bounds.y + roof.bounds.h / 2 },
+      roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
     const recordRoof = (l, t, r, b) => cache.record(l, t, r, b, key);
     const skin = roofSkin(overhang), role = roofColorRole(resolved);
     for (const c of roof.cells) {
@@ -350,7 +355,10 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     const key = `roof:${building.id}`, o = roofOverhang(building, roofMembers.get(building.id) || [building]);
     // The roof overhangs its walls, except along an edge it shares with another room of its group.
     const left = building.x - o.w, top = building.y - o.n, width = building.w + o.w + o.e, height = building.h + o.n + o.s;
-    roofs.set(building.id, cache.group(key, 'roof', { x: left, y: top, w: width, h: height }, priorGroups.get(key)));
+    const group = cache.group(key, 'roof', { x: left, y: top, w: width, h: height }, priorGroups.get(key));
+    roofs.set(building.id, group);
+    covers.push(roofCover(group, { x: building.x + building.w / 2, y: building.y + building.h / 2 },
+      roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
     const recordRoof = (l, t, r, b) => cache.record(l, t, r, b, key);
     const exposed = [o.n > 0, o.e > 0, o.s > 0, o.w > 0];
     recordPolygon(recordRoof, boxOutline(building), roofSkin(ROOF_OVERHANG), roofColorRole(resolved), exposed);
@@ -387,7 +395,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   if (map.exit) {
     label(map.entry?.x || 340, (map.entry?.y || map.height / 2) - 70, 'CONTESTANT ENTRY', '#b4d6cf', 12);
   }
-  return { roofs, roofMembers, coveredBuildingIds, buildingsById, canopies };
+  return { roofs, roofMembers, buildingsById, covers };
 }
 
 /**

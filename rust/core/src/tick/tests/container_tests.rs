@@ -240,7 +240,7 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
         &[],
         buildings,
     );
-    let roofs = map.roofs();
+    let roofs = map.covers();
     let grid = [0; 5];
     scenario
         .bounds([0.0, 0.0], [768.0, 768.0])

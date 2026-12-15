@@ -1,4 +1,4 @@
-import { roofTables, type RoofMap } from './view.ts';
+import { coverTables, type RoofMap } from './view.ts';
 import { count } from './profiler.ts';
 import { initCore, type CoreExports } from './core.ts';
 import { gateTables, sightKey, sightTables, VISION, type SightCaster, type SightKey, type VisibilityPoint } from './sight.ts';
@@ -38,7 +38,7 @@ export interface FogCast {
   radius: World;
 }
 export interface FogResult {
-  roof: ReturnType<typeof roofTables>['members'][number] | null;
+  roof: ReturnType<typeof coverTables>['members'][number] | null;
   flags: Uint8Array;
   polygon: VisibilityPoint[];
 }
@@ -219,14 +219,14 @@ export function coreSight(core: CoreExports): CoreSight {
     return handle;
   }
 
-  const fogMaps = new WeakMap<RoofMap, { handle: Handle; members: ReturnType<typeof roofTables>['members'] }>();
+  const fogMaps = new WeakMap<RoofMap, { handle: Handle; members: ReturnType<typeof coverTables>['members'] }>();
   let fogInput = 0, fogCapacity = 0;
 
   function queryFog(map: RoofMap, eye: Vec2, points: readonly Vec2[], polygon: readonly VisibilityPoint[],
     index = 0, outdoorGates = 0, indoorGates = 0, outdoorRadius = 0, indoorRadius = 0): FogResult {
     let query = fogMaps.get(map);
     if (!query) {
-      const { roofs, buildings, members } = roofTables(map);
+      const { roofs, buildings, members } = coverTables(map);
       const handle = withBuffers([roofs, buildings], ([r, b]) =>
         core.fog_query_new(r, roofs.length, b, buildings.length / 5) >>> 0);
       query = { handle, members };

@@ -3354,7 +3354,7 @@ impl LiveMatch {
         let planner = super::bots::Planner::new(
             std::mem::take(&mut setup.bots),
             setup.entry_x,
-            handles.roofs.map(DiscoveryMap::roofs),
+            handles.roofs.map(DiscoveryMap::covers),
         );
         let radii = super::admission::Radii::of(&setup.bodies);
         let (mut scenario, rules, seed, time_limit) = setup.into_scenario(handles);
@@ -3387,8 +3387,8 @@ impl LiveMatch {
         self.game.bots.map.entry_x
     }
 
-    pub fn roofs(&self) -> Option<&crate::discovery::Roofs> {
-        self.game.bots.map.roofs.as_deref()
+    pub fn covers(&self) -> Option<&crate::discovery::Covers> {
+        self.game.bots.map.covers.as_deref()
     }
 
     pub(crate) fn set_navigation(
