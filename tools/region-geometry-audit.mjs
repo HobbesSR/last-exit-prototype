@@ -115,7 +115,10 @@ function pinches(access, blockers, small, large) {
 function worldDetour(map, origin, start, end, radius) {
   const world = p => ({ x: p.x + origin.x, y: p.y + origin.y });
   const reach = 30 * cellSize;
-  const bounds = { x: start.x - reach, y: start.y - reach, w: 2 * reach, h: 2 * reach };
+  const bounds = {
+    x: Math.min(start.x, end.x) - reach, y: Math.min(start.y, end.y) - reach,
+    w: Math.abs(end.x - start.x) + 2 * reach, h: Math.abs(end.y - start.y) + 2 * reach,
+  };
   const clear = (a, b) => sweptClear(map, world(a), world(b), radius);
   const route = createRegionRouteSearch({ bounds, cellSize: 12 }, [], start, radius, clear);
   return route(end);
