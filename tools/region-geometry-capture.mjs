@@ -1,4 +1,4 @@
-// Render the saved geometry comparison (42.98) through the production scene.
+// Render the adopted geometry (42.98) through the production scene.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
@@ -6,13 +6,12 @@ import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser
 const zoomArg = process.argv.indexOf('--zoom');
 const zoom = zoomArg < 0 ? 1.12 : Number(process.argv[zoomArg + 1]);
 if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('--zoom must be a positive number');
-const folder = 'test-results/integrated-geometry';
+const folder = 'test-results/issue-1895';
 const viewport = { width: 1920, height: 1080 };
 const clip = { x: 320, y: 144, width: 1280, height: 792 };
 const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2736], ['breach', 6450, 5650], ['field', 8568, 1056]];
 const views = {
-  default: joins,
-  trial: [...joins, ['service', 12240, 2304], ['park', 9360, 4992], ['works', 13224, 4704]],
+  default: [...joins, ['freight', 10464, 4944], ['service', 12240, 2304], ['park', 9360, 4992], ['works', 13224, 4704]],
   street: [['rail', 2460, 432], ['lots', 4788, 432]],
 };
 

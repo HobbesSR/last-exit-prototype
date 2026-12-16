@@ -212,11 +212,20 @@ export function discoverCordWitness(brief: RegionBrief, blockers: readonly Shape
         const parts = cached ?? cordRegionCache(brief);
         const eroded = parts.eroded ??= erodedDomain(domain, domain, radius);
         const dilations = parts.dilated ??= new WeakMap();
-        mesh = triangulateFreeSpaceByParts(eroded, nearby.flatMap(s => {
+        const dilated = nearby.flatMap(s => {
           let rings = dilations.get(s);
           if (!rings) dilations.set(s, rings = dilatedBlocker(transform(s, -box.x, -box.y), radius));
           return rings;
-        }), radius);
+        });
+        try {
+          mesh = triangulateFreeSpaceByParts(eroded, dilated, radius);
+        } catch (error) {
+          // At a near tangent, rounding the two offsets separately can leave a
+          // crossing one clip-grid step wide (#1895). Without a mesh we cannot
+          // prove this candidate. Let the coordinator try a smaller assembly.
+          if (!(error instanceof Error) || error.message !== 'Edge intersects already constrained edge') throw error;
+          return fail(node.reason);
+        }
       }
       const local = (p: Vec2): Vec2 => ({ x: p.x - mask.bounds.x, y: p.y - mask.bounds.y });
       // Match thorough validator's one-cell bounded entry policy and retain all its leads.

@@ -13,7 +13,7 @@ export interface CanvasAssembly {
   access?: readonly Shape[];
   /**
    * What later pieces keep their clearance from (`spaced`); defaults to each element's template
-   * box. World-absolute records, whose template box spans the region, pass their shapes.
+   * box. Use actual shapes for partial structures such as surviving house walls.
    */
   extents?: readonly Shape[];
 }

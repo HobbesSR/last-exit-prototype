@@ -149,7 +149,7 @@ function doorsteps(realization: BuildingRealization, w: number, h: number): Box[
 
 export const WAREHOUSE = Object.freeze<Placeable<WarehouseParams, WarehouseDetails>>({
   id: 'warehouse',
-  version: 'warehouse-2',
+  version: 'warehouse-3',
   summary: 'A roofed warehouse with two doors out, an office and store where they fit, and shelf islands on its floor.',
   params: [
     { name: 'w', summary: 'Width in cells.', kind: 'int', min: 5, max: 32 },

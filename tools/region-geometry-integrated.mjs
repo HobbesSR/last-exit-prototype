@@ -1,4 +1,4 @@
-// Joint adoption rehearsal, separate from the single-family probes in 42.98.
+// Audit production geometry across the live map and supplementary street.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { generate } from '../map/chain.ts';
@@ -15,18 +15,10 @@ import { sweptClear } from '../shared/movement.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 
 const seed = 4217;
-const output = 'test-results/integrated-geometry';
-const options = new Map([
-  ['rubble', 'rubblePiles'], ['ruins', 'ruinShells'], ['block', 'ruinShells'], ['depot', 'freightScale'],
-]);
+const output = 'test-results/issue-1895';
+const adopted = new Set(['rubble', 'ruins', 'block', 'depot']);
 const { contestant, gladiator } = defaultContent().actorPhysics.geometry;
 const radii = [contestant.bodyRadius, gladiator.bodyRadius];
-
-function rebuild(region) {
-  const { brief } = region;
-  const option = options.get(brief.type);
-  return option ? buildRegion({ ...brief, parameters: { ...brief.parameters, [option]: true } }) : region;
-}
 
 // Supplement the live sample with the four missing builders. End caps give
 // each of them two portals. This street has no roster or live loot roll.
@@ -112,7 +104,7 @@ async function audit(name, built, map) {
   for (const { portal, a, b } of built.pairs) {
     const { points, inward } = stands.get(portal);
     if (types.get(a) !== types.get(b)) unlike++;
-    if (options.has(types.get(a)) && options.has(types.get(b))) {
+    if (adopted.has(types.get(a)) && adopted.has(types.get(b))) {
       console.log(portal, types.get(a), types.get(b), world(points[0]));
     }
     for (const radius of radii) {
@@ -131,12 +123,9 @@ async function audit(name, built, map) {
 
 export function integratedGeometry() {
   const { results } = generate(seed, liveChainParams());
-  const baseline = composeRegions(results);
-  const candidate = composeRegions(results.map(rebuild));
-  assert.deepEqual(candidate.pairs, baseline.pairs);
-  const current = liveMapFromBuilt(seed, baseline);
-  const trial = liveMapFromBuilt(seed, candidate);
-  return { baseline, candidate, current, trial };
+  const built = composeRegions(results);
+  const map = liveMapFromBuilt(seed, built);
+  return { built, map };
 }
 
 if (import.meta.main) {
@@ -148,19 +137,8 @@ if (import.meta.main) {
   stampBuiltMap(context, strip, origin);
   await audit('street', strip, context.map);
 
-  const { baseline, candidate, current, trial } = integratedGeometry();
-  await audit('default', baseline, current);
-  await audit('trial', candidate, trial);
+  const { built, map } = integratedGeometry();
+  await audit('default', built, map);
 
-  // Content IDs shift with obstacle count. Compare locations in world space.
-  const positions = sites => new Set(sites.map(position));
-  for (const key of ['chargers', 'stations', 'exits', 'spawns', 'hunterSpawns']) {
-    assert.deepEqual(positions(current[key]), positions(trial[key]), key);
-  }
-  for (const key of ['items', 'containers']) {
-    const before = positions(current[key]);
-    const after = positions(trial[key]);
-    console.log(key, { before: before.size, after: after.size, shared: before.intersection(after).size });
-  }
   assert.deepEqual(covered, new Set(Object.keys(REGION_TYPES)));
 }

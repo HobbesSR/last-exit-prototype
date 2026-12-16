@@ -28,12 +28,10 @@ const seed = 4217;
 const shells = process.argv.includes('--ruins');
 const freight = process.argv.includes('--freight');
 const family = freight ? 'depot' : shells ? 'ruins' : 'rubble';
-const option = freight ? 'freightScale' : shells ? 'ruinShells' : 'rubblePiles';
 const output = freight ? 'test-results/freight-geometry' : shells ? 'test-results/ruin-geometry' : 'test-results/region-geometry';
 await mkdir(output, { recursive: true });
 const example = (type, shape = 'rectangle', offset = 0) =>
   ({ ...regionExample({ type, shape, seed: seed + offset }), cellSize });
-const trial = brief => ({ ...brief, parameters: { ...brief.parameters, [option]: true } });
 const solids = region => region.elements.flatMap(element => elementShapes(element));
 const { contestant, gladiator } = defaultContent().actorPhysics.geometry;
 const live = microMetrics({ cellSize });
@@ -50,9 +48,9 @@ function silhouettes(region) {
 }
 
 function panel(region, index) {
-  const label = region.brief.type + (region.brief.parameters?.[option] ? ' / trial' : '');
-  const yard = freight && index < 2;
-  const column = yard ? index * 2 : (freight ? index - 2 : index) % 4;
+  const label = region.brief.type;
+  const yard = freight && index === 0;
+  const column = yard ? 0 : (freight ? index - 1 : index) % 4;
   const top = freight ? (yard ? 65 : 450) : 65 + Math.floor(index / 4) * 256;
   return `<g transform="translate(${16 + column * 312} ${top})">
     <text y="16" fill="#e0e9eb">${label}</text>
@@ -65,9 +63,9 @@ function panel(region, index) {
 const regions = freight ? [] : Object.keys(REGION_TYPES).map(type => buildRegion(example(type)));
 if (freight) {
   const depot = { ...regionExample({ type: 'depot', width: 40, height: 28, seed }), cellSize };
-  regions.push(buildRegion(depot), buildRegion(trial(depot)),
+  regions.push(buildRegion(depot),
     ...['cover', 'compound', 'charging', 'transit'].map(type => buildRegion(example(type))));
-} else regions.splice(2, 0, buildRegion(trial(example(family))));
+}
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1256" height="${freight ? 710 : 1350}" font-family="sans-serif" font-size="16">
   <defs><pattern id="cells" width="48" height="48" patternUnits="userSpaceOnUse">
     <rect width="48" height="48" fill="#263743" stroke="#43545e" stroke-width="2"/>
@@ -205,85 +203,63 @@ function totals() {
     movementPinches: 0, cellPinches: 0, probes: 0, intercepts: 0,
   };
 }
-const before = totals(), after = totals();
+const sampledFamilies = totals();
 for (const { id } of REGION_SHAPES) for (let i = 0; i < 6; i++) {
   const brief = example(family, id, i);
-  const original = buildRegion(brief);
-  measure(original, before);
-  const candidate = buildRegion(trial(brief));
-  assert.deepEqual(candidate, buildRegion(trial(brief)));
-  if (freight) compareDepot(original, candidate);
-  measure(candidate, after);
+  const region = buildRegion(brief);
+  assert.deepEqual(region, buildRegion(brief));
+  measure(region, sampledFamilies);
 }
-console.log({ before, after });
-
-function compareDepot(original, candidate) {
-  const warehouses = r => r.elements.filter(e => e.label.startsWith('depot-warehouse-'));
-  assert.deepEqual(warehouses(candidate), warehouses(original));
-  if (!candidate.manifest.shippingContainers) assert.deepEqual(candidate.elements, original.elements);
-}
+console.log('Family samples', sampledFamilies);
 
 if (freight) {
   const block = regionExample({ type: 'block', width: 48, height: 44, seed: 1 });
   const small = totals();
-  for (const lot of planBlock(trial({ ...block, cellSize })).lots.filter(l => l.type === 'depot')) {
-    assert.equal(lot.parameters?.freightScale, undefined);
-    const candidate = buildRegion(lot);
-    compareDepot(candidate, buildRegion(trial(lot)));
-    measure(candidate, small);
+  for (const lot of planBlock({ ...block, cellSize }).lots.filter(l => l.type === 'depot')) {
+    measure(buildRegion(lot), small);
   }
   assert.ok(small.regions);
   console.log('Block depots', small);
-  const current = totals(), proposed = totals();
+  const yards = totals();
   for (let i = 0; i < 12; i++) {
     const brief = { ...regionExample({ type: 'depot', width: 40, height: 28, seed: seed + i }), cellSize };
-    const original = buildRegion(brief), candidate = buildRegion(trial(brief));
-    compareDepot(original, candidate);
-    measure(original, current, true);
-    measure(candidate, proposed, true);
+    measure(buildRegion(brief), yards, true);
   }
-  console.log('Yards', { current, proposed });
+  console.log('Yards', yards);
 }
 
 if (shells) {
-  const block = { ...regionExample({ type: 'block', width: 48, height: 44, seed: 1 }), cellSize };
-  const panels = [];
-  for (const brief of [block, trial(block)]) {
-    const lots = planBlock(brief).lots.filter(lot => lot.type === 'ruins');
-    const sampled = totals();
-    for (const lot of lots) measure(buildRegion(lot), sampled);
-    console.log('Delegated lots', lots.map(lot => lot.id), sampled);
-    const region = buildRegion(brief);
-    assert.deepEqual(validatePortalReach({ ...brief, blockers: solids(region) }, { search: 'thorough' }).errors, []);
-    const name = brief.parameters?.ruinShells ? 'block-trial' : 'block-default';
-    const plots = lots.map(lot => {
-      const box = createRegionMask(lot).bounds;
-      return `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="#365454"/>`;
-    });
-    panels.push(`<g transform="translate(${16 + panels.length * 592} 80) scale(.25)" fill="#b1c5c7">
-      <rect width="2304" height="2112" fill="#263743"/>
-      ${plots.join('\n      ')}
-      ${silhouettes(region)}
-    </g>`);
-    // Frame a single block for the renderer after validation. Its external portals have no peers here.
-    const frame = composeRegions([{ ...region, brief: { ...brief, portals: [] } }]);
-    const context = createGenerationContext(brief.seed);
-    const { width, height, origin } = builtMapFrame(frame);
-    Object.assign(context.map, { width, height, playableArea: builtPlayableArea(frame, origin) });
-    stampBuiltMap(context, frame, origin);
-    await writeFile(`${output}/${name}.json`, JSON.stringify(context.map));
-  }
-  await writeFile(`${output}/block.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="624" font-family="sans-serif" font-size="17">
+  const brief = { ...regionExample({ type: 'block', width: 48, height: 44, seed: 1 }), cellSize };
+  const lots = planBlock(brief).lots.filter(lot => lot.type === 'ruins');
+  const sampled = totals();
+  for (const lot of lots) measure(buildRegion(lot), sampled);
+  console.log('Delegated lots', lots.map(lot => lot.id), sampled);
+  const region = buildRegion(brief);
+  assert.deepEqual(validatePortalReach({ ...brief, blockers: solids(region) }, { search: 'thorough' }).errors, []);
+  const name = 'block-default';
+  const plots = lots.map(lot => {
+    const box = createRegionMask(lot).bounds;
+    return `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="#365454"/>`;
+  });
+  const panel = `<g transform="translate(16 80) scale(.25)" fill="#b1c5c7">
+    <rect width="2304" height="2112" fill="#263743"/>
+    ${plots.join('\n      ')}
+    ${silhouettes(region)}
+  </g>`;
+  // Frame a single block for the renderer after validation. Its external portals have no peers here.
+  const frame = composeRegions([{ ...region, brief: { ...brief, portals: [] } }]);
+  const context = createGenerationContext(brief.seed);
+  const { width, height, origin } = builtMapFrame(frame);
+  Object.assign(context.map, { width, height, playableArea: builtPlayableArea(frame, origin) });
+  stampBuiltMap(context, frame, origin);
+  await writeFile(`${output}/${name}.json`, JSON.stringify(context.map));
+  await writeFile(`${output}/block.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="620" height="624" font-family="sans-serif" font-size="17">
   <rect width="100%" height="100%" fill="#15232c"/>
   <g fill="#e0e9eb">
     <text x="16" y="30" font-size="21">Block   /   48 × 44 cells   /   seed 1</text>
-    <text x="608" y="30" fill="#9ee1ce">Three ruins lots in green</text>
-    <text x="904" y="30" fill="#ebaa52">Closed leaves</text>
-    <text x="1060" y="30">Doorway</text><path d="M1150 24h24" stroke="#e0e9eb" stroke-width="3"/>
-    <text x="16" y="64">Current   /   isolated rooms</text>
-    <text x="608" y="64">Trial   /   roofless houses</text>
+    <text x="16" y="64" fill="#9ee1ce">Ruins lots in green</text>
   </g>
-  ${panels.join('\n  ')}
+  ${panel}
 </svg>\n`);
 }
 
@@ -327,13 +303,13 @@ function rubbleCoverage(regions) {
 
 // Hold the actual layout fixed, including hints and margins. Check delegated lots separately.
 const chain = generate(seed, liveChainParams());
-for (const enabled of [false, true]) {
-  const results = chain.results.map(r => enabled && r.brief.type === family ? buildRegion(trial(r.brief)) : r);
+{
+  const results = chain.results;
   const built = composeRegions(results);
   const sample = results.filter(r => r.brief.type === family);
   assert.ok(sample.length);
   const map = liveMapFromBuilt(seed, built);
-  const name = enabled ? 'trial' : 'default';
+  const name = 'default';
   const ids = new Set(sample.map(r => r.brief.id));
   const seams = built.pairs.filter(pair => ids.has(pair.a) !== ids.has(pair.b));
   const { origin } = builtMapFrame(built);
@@ -359,8 +335,7 @@ for (const enabled of [false, true]) {
   const liveTotals = totals();
   for (const region of sample) {
     if (region.brief.portals.length) measure(region, liveTotals, false, { map, origin });
-    if (freight && enabled) {
-      compareDepot(chain.results.find(r => r.brief.id === region.brief.id), region);
+    if (freight) {
       for (const e of region.elements.filter(e => e.label === 'depot-shipping-container'))
         console.log(region.brief.id, 'load centre', e.x + origin.x + e.template.w / 2, e.y + origin.y + e.template.h / 2);
     }

@@ -49,8 +49,8 @@ test('concave compound offers exterior cover while preserving its ring and actua
   assert.ok(node.children?.some(child => child.actualBuilder === 'cover' && child.retained.elements.length > 0),
     'cover visibly occupies an accepted exterior patch');
   assert.equal(createHash('sha256').update(JSON.stringify(ring(node.retained))).digest('hex'),
-    'c07c9ff57951ac3244b43d4b38f3db24b0fe9c2cd61b72eb200ff0f5bd05fdd1',
-    'the original 17-piece ring stays fixed');
+    'b5479a496576506e864434ed961b7f6867e1143588c9690aeb25a4ad7c0e1c07',
+    'the 17-piece ring stays fixed with types-73 eaves and landings');
   assert.deepEqual(ring(flat), ring(node.retained));
   assert.deepEqual(node.retained.brief.portals.filter(portal => original.portals.some(p => p.id === portal.id))
     .sort((a, b) => a.id.localeCompare(b.id)), [...original.portals].sort((a, b) => a.id.localeCompare(b.id)));

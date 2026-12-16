@@ -36,9 +36,9 @@ test('plant infill preserves primary geometry with canonical candidate order', (
   assert.ok(crates(result).length > 0);
   assert.equal(result.manifest.infillCrates, crates(result).length);
   assert.deepEqual(crates(result).map(e => e.label), crates(result).map((_, i) => `plant-infill-crate-${i + 1}`));
-  // Primary elements are committed before the infill pass. Pinned at types-62, where pieces place
-  // against a live cord rather than frozen routes (#759).
-  assert.equal(digest(primary(result)), 'c00e2e91a3dcd82e23738ada964015969656cfce9d3cded887e4821fa16e0958');
+  // Primary elements are committed before the infill pass. Both pins include the
+  // types-73 shed eaves and door landings.
+  assert.equal(digest(primary(result)), 'c0e3043595679b8adc9443f5d0548ba51ceb714dced1dd2352a3486871233d7b');
 });
 
 test('crates occupy only machine-roll slots and keep lattice aisles, shed and pipe stubs clear', () => {
@@ -121,7 +121,7 @@ test('density zero keeps the optional shed but adds no crates, and small regions
   assert.equal(shed.manifest.infillCrates, 0);
   assert.equal(crates(shed).length, 0);
   assert.ok(shed.elements.some(e => e.label.startsWith('plant-shed-')));
-  assert.equal(digest(traces), 'f161c17d1ef774a0df94f5868e33f1088c8f7886b23391faa4fc5380ca3c0cda');
+  assert.equal(digest(traces), '3063454ff60750d51dae2277a9ae45130870939c4e041c4b1745b441c6aa6ed5');
   const thin = buildRegion({ ...brief(cellsOf(32, 9), 1, 0),
     portals: portals.map(portal => ({ ...portal, y: 3 })) });
   assert.equal(thin.elements.length, 0);

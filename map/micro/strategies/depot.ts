@@ -101,8 +101,6 @@ const CHANNEL = { axis: 1, phase: 2, site: 3, row: 4, length: 5, loot: 6, design
  * designs passed over with why. The manifest's `designed` counts warehouses of several spaces.
  */
 export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
-  const freightScale = brief.parameters?.freightScale;
-  if (freightScale !== undefined && typeof freightScale !== 'boolean') throw new TypeError('Depot freightScale must be true or false.');
   const density = fraction(brief, 'Depot', 'density', DEFAULT_DENSITY);
   const room = brief.parameters?.roomCells ?? DEFAULT_ROOM;
   if (typeof room !== 'number' || !Number.isInteger(room) || room < MIN_ROOM || room > MAX_ROOM)
@@ -183,9 +181,9 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     observe?.(trace);
   }
 
-  // Trial: one short sealed load in a warehouse yard, at most 5% of the fill.
+  // One short sealed load in a warehouse yard, at most 5% of the fill.
   // Only upgrade an accepted row roll. Keep the lane pitch and every warehouse site.
-  const allowFreight = freightScale && warehouses > 0 && cells.length >= 20 * SHORT_LOAD * SHIPPING_CONTAINER_WIDTH;
+  const allowFreight = warehouses > 0 && cells.length >= 20 * SHORT_LOAD * SHIPPING_CONTAINER_WIDTH;
   let freightIndex = -1;
   // Industrial crate rows packed along each lane, from its near end, around the warehouses. Each place
   // that fits a row is taken with chance `density`, and either way the next starts an aisle on.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CELL_SCALE } from '../map/kernel/scale.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
-import { createRegionMask, elementShapes, shapesOverlap, travelClear } from '../map/micro/geometry.ts';
+import { createRegionMask, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { circle, convex } from '../shared/shape.ts';
@@ -36,20 +36,8 @@ test('rubble keeps all portal stands and routes clear on rectangular and irregul
   }
 });
 
-test('density and squeeze share control deterministic debris', () => {
-  const empty = buildRegion(brief(7, false, { density: 0 }));
-  const broad = buildRegion(brief(7, false, { density: 1, squeezeShare: 0 }));
-  const tight = buildRegion(brief(7, false, { density: 1, squeezeShare: 1 }));
-  assert.equal(empty.elements.length, 0);
-  assert.ok(broad.elements.length > 0);
-  assert.equal(broad.manifest.squeezeDebris, 0);
-  assert.equal(tight.manifest.squeezeDebris, tight.elements.length);
-  assert.ok(tight.elements[0].template.parts[0].shape.w > broad.elements[0].template.parts[0].shape.w);
-  assert.throws(() => buildRegion(brief(7, false, { squeezeShare: 2 })), /squeezeShare/);
-});
-
 test('rubble rolls loot by zone and keeps every site clear of geometry', () => {
-  const input = brief(21, false, { density: 1, squeezeShare: 1 });
+  const input = brief(21, false, { density: 1 });
   const upper = input.cells.filter(c => c.y < 6), lower = input.cells.filter(c => c.y >= 6);
   input.zones = [{ tier: 2, bonus: 0, cells: upper },
     { tier: 5, bonus: 0, cells: lower }];
@@ -65,32 +53,9 @@ test('rubble rolls loot by zone and keeps every site clear of geometry', () => {
   assert.equal(result.manifest.loot, result.loot.length);
 });
 
-test('a 1.5-cell rubble gap passes a contestant body and refuses a hunter body', () => {
-  const input = brief(9, false, { density: 1, squeezeShare: 1 });
-  const result = buildRegion(input);
-  const shapes = blockers(result);
-  // Any neighbouring pair on a row whose gap a contestant crosses: the live cord decides which
-  // debris stands (#759), so the pair is found rather than pinned.
-  const gap = 1.5 * input.cellSize;
-  const mask = createRegionMask(input), clearance = microMetrics({ cellSize: input.cellSize, bodyProfile: 'cell' }).clearance;
-  const crossing = (left, right) => {
-    const x = (left.x + left.w + right.x) / 2;
-    return [{ x, y: left.y - 15 }, { x, y: left.y + left.h + 15 }];
-  };
-  const pairs = shapes.flatMap(left => shapes.filter(right => left.kind === 'rect' && right.kind === 'rect' && right.y === left.y
-    && right.x - (left.x + left.w) === gap).map(right => [left, right]));
-  const pair = pairs.find(([left, right]) => travelClear(mask, shapes, ...crossing(left, right), clearance.contestant));
-  assert.ok(pair, 'an interior pair of lattice debris remains');
-  const [a, b] = crossing(...pair);
-  assert.equal(travelClear(mask, shapes, a, b, clearance.contestant), true);
-  assert.equal(travelClear(mask, shapes, a, b, clearance.hunter), false);
-});
-
-test('opt-in rubble piles keep local convex geometry and the portal cord on a cut-out', () => {
+test('rubble piles keep local convex geometry and the portal cord on a cut-out', () => {
   const input = brief(9, true, { density: 1 });
-  const original = buildRegion(input);
-  assert.deepEqual(buildRegion({ ...input, parameters: { density: 1, rubblePiles: false } }).elements, original.elements);
-  const region = buildRegion({ ...input, parameters: { density: 1, rubblePiles: true } });
+  const region = buildRegion(input);
   const shapes = blockers(region), mask = createRegionMask(input);
   assert.ok(shapes.length > 0);
   assert.equal(region.manifest.rubblePiles, shapes.length);
@@ -118,7 +83,7 @@ function thinField(width) {
 
 test('a thin field missed by the cluster lattice gets spaced interior infill at full density', () => {
   const input = thinField(6);
-  const parameters = { density: 1, rubblePiles: true };
+  const parameters = { density: 1 };
   const region = buildRegion({ ...input, parameters });
   assert.equal(region.manifest.rubblePiles, 1);
   const [pile] = region.elements;
@@ -131,7 +96,7 @@ test('a thin field missed by the cluster lattice gets spaced interior infill at 
   assert.deepEqual(region.elements, buildRegion({
     ...input, parameters, cells: reversed, zones: [{ ...input.zones[0], cells: reversed }],
   }).elements);
-  assert.equal(buildRegion({ ...input, parameters: { density: 0, rubblePiles: true } }).manifest.rubblePiles, 0);
+  assert.equal(buildRegion({ ...input, parameters: { density: 0 } }).manifest.rubblePiles, 0);
 
   // A cluster at one end no longer spends the other end's infill allowance.
   const strip = thinField(10);

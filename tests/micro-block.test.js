@@ -17,23 +17,6 @@ const blockers = result => result.elements.flatMap(element => elementShapes(elem
 const key = c => `${c.x},${c.y}`;
 const sameRun = (p, q) => p.axis === q.axis && p.x === q.x && p.y === q.y && p.length === q.length;
 
-test('a block forwards ruinShells only to ruins lots', () => {
-  const input = { ...brief('field', 1, ...MASKS.field), parameters: { ruinShells: true } };
-  const { lots, alleys } = planBlock(input);
-  assert.ok(lots.some(lot => lot.type === 'ruins'));
-  assert.ok(lots.some(lot => lot.type !== 'ruins'));
-  for (const lot of lots) {
-    if (lot.type === 'ruins') assert.equal(lot.parameters?.ruinShells, true);
-    else assert.equal(lot.parameters?.ruinShells, undefined, lot.type);
-  }
-  assert.equal(alleys.parameters?.ruinShells, undefined);
-});
-
-test('a block rejects invalid ruinShells even when no lot fits', () => {
-  const input = { ...brief('thin', 1, cellsOf(20, 2), []), parameters: { ruinShells: 'true' } };
-  assert.throws(() => planBlock(input), /ruinShells/);
-});
-
 test('a block\'s children partition it, and every two that share a boundary have a portal between them', () => {
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS) {
     const input = brief(name, seed, cells, portals), { lots, alleys } = planBlock(input), children = [...lots, alleys];
