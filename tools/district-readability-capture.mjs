@@ -4,7 +4,8 @@ import { integratedGeometry } from './region-geometry-integrated.mjs';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
 const { trial: map } = integratedGeometry();
-const output = 'test-results/issue-1882';
+const integrated = process.argv.includes('--street');
+const output = integrated ? 'test-results/issue-1889' : 'test-results/issue-1882';
 await mkdir(output, { recursive: true });
 const palettes = ['signature', 'neonAftermath', 'sodiumGraveyard', 'deadMall', 'broadcastLockdown'];
 const themes = [...palettes, 'signature-control', 'signature-wash', 'signature-pavement'];
@@ -25,6 +26,66 @@ function controlMap(theme) {
     appearance.lighting.fields = appearance.lighting.fields.filter(field => field.id !== 'charging@162,24:charging-rig-wash');
   }
   return result;
+}
+
+async function waitForTiles(page) {
+  await page.waitForFunction(() => {
+    const { scene, camera } = window.fixture;
+    const v = scene.cameraView();
+    const { tiles, overheadTiles, groups } = scene.tileCache;
+    const ready = t => t.empty || t.resolution > 0;
+    return v.x === camera.x && v.y === camera.y && v.zoom === camera.zoom && tiles.size > 0 && [...tiles.values()].every(ready) && [...overheadTiles.values()].every(t => !groups.get(t.group).visible || ready(t));
+  }, null, { timeout: 60000 });
+}
+
+// Keep the existing district controls intact. Add a second, populated pass
+// on the same generated street, then restore the single-actor fixture.
+async function street(page) {
+  await page.evaluate(() => {
+    const f = window.fixture;
+    f.original = f.state;
+    const x = 8500, y = 2800;
+    const players = [[0, 0], [-180, 24, 'hook'], [-48, -96], [110, -134, 'hook'],
+      [-214, -130], [-18, -170], [128, 32], [44, -66]].map(([dx, dy, kit], seat) => ({
+      ...f.player, x: x + dx, y: y + dy, seat, id: 'street-' + seat, kit,
+      role: kit ? 'gladiator' : 'contestant', heading: dx > 0 ? Math.PI : 0, hp: 76,
+    }));
+    f.state = {
+      ...f.original, players, tick: 20,
+      bodies: [{ ...f.body, x: x + 65, y }, ...players.map(({ id, x, y }) => ({
+        id, actorId: id, kind: 'actor', x, y, angle: 0, generation: 1, shape: { kind: 'circle', radius: 16 },
+      }))],
+      traps: [{ id: 'fire', kind: 'flame', x: x - 230, y: y - 50, heading: -0.12, firing: true },
+        { id: 'mine', kind: 'mine', x: x - 82, y: y + 24 }],
+      items: [{ id: 'cell', kind: 'cell', x: x + 105, y: y - 64, charge: 1, capacity: 3 }],
+    };
+    f.camera = { x, y, zoom: 1.12 };
+    f.next = () => new Promise(resolve => f.game.events.once('postrender', resolve));
+  });
+  for (const zoom of zooms) {
+    await page.evaluate(async zoom => {
+      const f = window.fixture;
+      f.camera.zoom = zoom;
+      await f.next();
+      await f.next();
+    }, zoom);
+    await waitForTiles(page);
+    await page.screenshot({ path: output + '/street-' + zoom + '.png', clip: { x: 510, y: 290, width: 900, height: 500 } });
+  }
+  const samples = await page.evaluate(async () => {
+    const f = window.fixture;
+    const rows = [];
+    for (let i = 0; i <= 100; i++) {
+      f.camera.x = 8500 + 8 * (i <= 50 ? i : 100 - i);
+      await f.next();
+      const cache = f.scene.tileCache;
+      rows.push({ x: f.camera.x, tiles: cache.tiles.size, overhead: cache.overheadTiles.size,
+        textures: f.game.textures.getTextureKeys().length });
+    }
+    f.state = f.original;
+    return rows;
+  });
+  await writeFile(output + '/street-pan.json', JSON.stringify(samples, null, 2));
 }
 
 async function writeSheet(page, name, rows, paired = false) {
@@ -80,13 +141,14 @@ try {
       const body = { id: 'prop', kind: 'prop', x: 0, y: 0, angle: .25, generation: 1, shape: { kind: 'box', hx: 16, hy: 12 } };
       const state = { tick: 1, players: [player], bodies: [body], gates: map.gates, items: [], traps: [], projectiles: [], effects: [] };
       const fixture = window.fixture = { camera: { x: 0, y: 0, zoom: 1.12 }, player, body, state };
-      const scene = makeArenaScene({ sight: await initCoreSight(), map: () => map, state: () => state, self: () => null,
+      const scene = makeArenaScene({ sight: await initCoreSight(), map: () => map, state: () => fixture.state, self: () => null,
         playerId: () => 'director', directed: () => true, palette: () => theme, follow: () => null, replay: () => false,
         director: { step() {}, viewer: () => null, fog: () => false, frame: () => fixture.camera },
         onFrame() {}, onReady(scene) { fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => 0 });
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 1920, height: 1080, audio: { noAudio: true }, render: { preserveDrawingBuffer: true }, scene });
     }, { map: sceneMap, theme: control ? 'signature' : theme });
     await page.waitForFunction(() => window.fixture.scene?.ready);
+    if (integrated && theme === 'signature') await street(page);
     for (const [place, [x, y, shift]] of Object.entries(positions)) for (const zoom of zooms) {
       if (control && place !== 'bright') continue;
       if (control && theme !== 'signature-control' && zoom !== 1.12) continue;
@@ -97,13 +159,7 @@ try {
         Object.assign(f.body, { x: x + shift + 65, y: y + shift });
         f.state.tick++;
       }, { x, y, zoom, shift });
-      await page.waitForFunction(() => {
-        const { scene, camera } = window.fixture;
-        const v = scene.cameraView();
-        const { tiles, overheadTiles, groups } = scene.tileCache;
-        const ready = t => t.empty || t.resolution > 0;
-        return v.x === camera.x && v.y === camera.y && v.zoom === camera.zoom && tiles.size > 0 && [...tiles.values()].every(ready) && [...overheadTiles.values()].every(t => !groups.get(t.group).visible || ready(t));
-      }, null, { timeout: 60000 });
+      await waitForTiles(page);
       await page.waitForTimeout(500);
       const tiles = await page.evaluate(() => { const c = window.fixture.scene.tileCache; return { base: c.tiles.size, overhead: c.overheadTiles.size, visibleGroups: [...c.groups.values()].filter(g => g.visible).length }; });
       counts.push({ theme, place, zoom, ...tiles });
@@ -121,6 +177,7 @@ try {
     }
   }
   const sheet = await browser.newPage();
+  if (integrated) await writeSheet(sheet, 'street', zooms.map(zoom => ({ label: String(zoom), file: 'street-' + zoom })));
   for (const zoom of zooms) {
     for (const place of Object.keys(positions)) {
       const rows = palettes.map(label => ({ label, file: `${label}-${place}-${zoom}` }));
