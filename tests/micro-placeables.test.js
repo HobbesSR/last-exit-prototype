@@ -24,7 +24,7 @@ const PINNED = {
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
   warehouse: ['warehouse-3', '8cbdeb2b945ce2bd'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
-  'open-freight': ['open-freight-7', 'fe75bcdb770fa54d'],
+  'open-freight': ['open-freight-8', '3fc9712a8c26bf4d'],
   'shipping-container': ['shipping-container-1', '4aa75c01eaf70ebe'],
   house: ['house-2', 'cbff959a166f1b96'],
   'cover-piece': ['cover-piece-1', '86aac37c1290a2fa'],
@@ -242,7 +242,7 @@ test('open freight has a full independent roof and marks only open ends', () => 
     for (const end of ['start', 'end']) {
       const open = opening === 'both' || opening === end;
       if (open) {
-        const long = end === 'start' ? 0.25 : Number(length) - 2;
+        const long = end === 'start' ? 0 : Number(length) - 1.75;
         expectedParts.push(oriented(long, -0.25, 1.75, 0.25), oriented(long, 4, 1.75, 0.25));
       } else {
         const long = end === 'start' ? 0 : Number(length) - 0.25;
@@ -255,8 +255,9 @@ test('open freight has a full independent roof and marks only open ends', () => 
     const pivots = template.parts.filter(part => part.appearance?.freightHinge).map(part => {
       const corner = part.appearance.freightHinge;
       const b = bounds(part.shape);
-      const dx = b.w > b.h ? SIZE / 4 : 0;
-      const dy = b.h > b.w ? SIZE / 4 : 0;
+      const inset = part.appearance.freightFolded ? 0 : SIZE / 4;
+      const dx = b.w > b.h ? inset : 0;
+      const dy = b.h > b.w ? inset : 0;
       const x = b.x + (corner[1] === 'W' ? -dx : b.w + dx);
       const y = b.y + (corner[0] === 'N' ? -dy : b.h + dy);
       return alongX ? [x / SIZE, y / SIZE] : [y / SIZE, x / SIZE];
@@ -265,11 +266,6 @@ test('open freight has a full independent roof and marks only open ends', () => 
     const rotated = freight.rotate(params);
     assert.equal(rotated.alongX, !alongX);
     assert.equal(rotated.opening, !alongX && !['both', 'sealed'].includes(opening) ? (opening === 'start' ? 'end' : 'start') : opening);
-    if (sealed) {
-      assert.equal(template.roofs?.length ?? 0, 0);
-      assert.equal(template.decals?.length ?? 0, 0);
-      return;
-    }
     assert.ok(!template.encloses);
     assert.equal(template.roofs.length, 1);
     const roof = template.roofs[0];

@@ -543,6 +543,8 @@ export interface BuildingAppearance {
 export interface ObstacleAppearance {
   /** Corner of a fixed shipping container door nearest its pivot. */
   freightHinge?: 'NW' | 'NE' | 'SE' | 'SW' | undefined;
+  /** Folded leaves meet the pin directly. Closed leaves stop at the jamb. */
+  freightFolded?: boolean | undefined;
   material?: ColourName | undefined;
   /** Older spelling of `wear: 'weathered'`, still read. New data names the wear. */
   weathered?: boolean | undefined;

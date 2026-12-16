@@ -13,8 +13,8 @@ const ENDS = ['start', 'end', 'both', 'sealed'] as const;
 export interface OpenFreightParams extends ShippingContainerParams { opening: typeof ENDS[number] }
 
 export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
-  id: 'open-freight', version: 'open-freight-7',
-  summary: 'Shipping container with fixed double doors and a roof over searchable space.',
+  id: 'open-freight', version: 'open-freight-8',
+  summary: 'Shipping container with fixed double doors and a full-width roof.',
   params: [
     { name: 'length', summary: 'Length in cells.', kind: 'enum', values: SHIPPING_LENGTHS },
     { name: 'alongX', summary: 'Runs along x rather than y.', kind: 'boolean' },
@@ -50,20 +50,19 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
       const start = end === 'start';
       const open = opening === 'both' || end === opening;
       const leaf = width / 2 - wall;
-      // The closed face is flush with the shell. Turning it 270 degrees
-      // around the outside corner puts the jamb width along the side.
-      const folded = start ? wall : length - wall - leaf;
+      // Both fixed poses meet the end of the shell, including the folded pair.
+      const folded = start ? 0 : length - leaf;
       // Each leaf is a static blocker in its final pose, with no swept area.
       for (const low of [true, false]) {
         const shape = open
           ? box(folded, low ? -wall : width, leaf, wall)
           : box(start ? 0 : length - wall, low ? wall : width / 2, wall, leaf);
-        // The pin is one wall thickness past this corner along the leaf.
+        // The folded leaf touches the pin. Closed leaves fit between the posts.
         const north = alongX ? low !== open : start;
         const west = alongX ? start : low !== open;
         const freightHinge = north ? (west ? 'NW' : 'NE') : (west ? 'SW' : 'SE');
         parts.push({ part: 'obstacle', kind: 'container', shape,
-          appearance: { material: 'coolConcrete', wear: 'weathered', freightHinge } });
+          appearance: { material: 'coolConcrete', wear: 'weathered', freightHinge, freightFolded: open } });
       }
       if (!open) continue;
       const edge = start ? 0 : length - 1;
@@ -77,19 +76,19 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
         ...bounds(box(start ? -depth : length, wall, depth, width - 2 * wall)) });
     }
     const w = shell.w * cellSize, h = shell.h * cellSize;
+    const template: ElementTemplate = {
+      w, h, parts, decals,
+      roofs: [{ id: 'freight', cells, cellSize, thresholds, overhang: 0, appearance: { roofPaint: 'oxidizedMetal' } }],
+    };
     if (sealed) {
-      return { elements: [{ x: 0, y: 0, template: { w, h, parts } }], demand: { body: shell, clear: [] }, details: undefined };
+      return { elements: [{ x: 0, y: 0, template }], demand: { body: shell, clear: [] }, details: undefined };
     }
     // Reserve whole side cells for the folded leaves. Keep roof and deck
     // coordinates relative to the shell, including when rotated in the editor.
     const body = alongX ? { w: length, h: width + 2 } : { w: width + 2, h: length };
     const offset = alongX ? { x: 0, y: cellSize } : { x: cellSize, y: 0 };
     const deck = bounds(box(0, wall, length, width - 2 * wall));
-    const template: ElementTemplate = {
-      w, h, parts, decals,
-      appearance: { surfaces: [{ bounds: deck, material: 'slatePaving', weathered: true, curb: false }] },
-      roofs: [{ id: 'freight', cells, cellSize, thresholds, overhang: 0, appearance: { roofPaint: 'oxidizedMetal' } }],
-    };
+    template.appearance = { surfaces: [{ bounds: deck, material: 'slatePaving', weathered: true, curb: false }] };
     return { elements: [{ ...offset, template }], demand: { body, clear }, details: undefined };
   },
 });

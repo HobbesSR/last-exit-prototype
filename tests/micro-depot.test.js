@@ -70,6 +70,9 @@ test('a sealed load can replace a crate row without resiting warehouses or cutti
   const pilotLoads = pilot.elements.filter(e => e.label === 'depot-shipping-container');
   assert.equal(pilotLoads.length, 1);
   assert.deepEqual(cellBox(pilotLoads[0]), box);
+  const [roof] = pilotLoads[0].template.roofs;
+  assert.equal(roof.cells.length, box.w * box.h);
+  assert.deepEqual(roof.thresholds, []);
   const parts = pilotLoads[0].template.parts;
   assert.equal(parts.length, 7);
   const alongX = box.w > box.h;

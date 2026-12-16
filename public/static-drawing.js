@@ -372,6 +372,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const joined = [];
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
+    // Tuck the pin beneath both the post and the leaf.
+    if (o.appearance?.freightHinge) recordFreightHinge(cache, art, ink, o);
     const run = obstacleRun(o);
     if (run) {
       const binding = runBinding(run.kind, o.appearance?.theme ?? defaultRunTheme(o.kind, run.kind));
@@ -401,9 +403,6 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   }
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
-    // Freight emits posts before leaves. Seat the cap on the post and
-    // let the leaf cover the end of the strap.
-    if (o.appearance?.freightHinge) recordFreightHinge(cache, art, ink, o);
     const run = colliderRuns.get(o);
     if (run) {
       const resolved = resolveObstacleAppearance(o, map.appearance, artOpts);
@@ -636,15 +635,14 @@ function recordFreightHinge(cache, art, ink, leaf) {
   const thickness = Math.min(leaf.w, leaf.h);
   const half = thickness / 2;
   const west = corner[1] === 'W', north = corner[0] === 'N';
-  const dx = horizontal ? thickness : 0;
-  const dy = horizontal ? 0 : thickness;
+  const inset = leaf.appearance.freightFolded ? 0 : thickness;
+  const dx = horizontal ? inset : 0;
+  const dy = horizontal ? 0 : inset;
   const x = leaf.x + (west ? -dx : leaf.w + dx);
   const y = leaf.y + (north ? -dy : leaf.h + dy);
-  // Aim the strap at the centre of the near end of the leaf.
-  const angle = Math.atan2(north ? dy + half : -dy - half, west ? dx + half : -dx - half);
   const binding = ART_BINDINGS['freight.hinge'];
   recordPoint(cache, art.get(binding.asset), binding, { x, y }, { ink },
-    { x: x - half, y: y - half, w: half * 2, h: half * 2 }, null, { angle });
+    { x: x - half, y: y - half, w: thickness, h: thickness }, null);
 }
 
 /** One obstacle in `ink`, styled by its appearance when it or the map carries one. */
