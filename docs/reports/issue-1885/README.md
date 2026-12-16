@@ -12,14 +12,14 @@ for #1488. Held weapon artwork remains a separate decision under that issue.
 
 The 12 px one-ink sheet preserves the angled cell, broad level medkit, dash
 arrow, pulse burst, shield and concussion ring. The exact silhouettes are
-easier to distinguish at 1.12? than in the dense study. At 0.5? the production
-ground renderer shows state marks. At 0.49? it drops them while retaining
-badges and symbols. At 0.2? it still draws the individual images, while at
-0.19? the atlas supplies simplified kind and tier markers.
+easier to distinguish at 1.12× than in the dense study. At 0.5× the production
+ground renderer shows state marks. At 0.49× it drops them while retaining
+badges and symbols. At 0.2× it still draws the individual images, while at
+0.19× the atlas supplies simplified kind and tier markers.
 
 Run `node tools/pickup-capture.mjs` from the repository root after installing
 dependencies. It writes screenshots and timing JSON to
-`test-results/issue-1885/`. Compare the arena with the two slot strips at 1.12?.
+`test-results/issue-1885/`. Compare the arena with the two slot strips at 1.12×.
 Those strips use the production slot presentation, with a witness layout
 for icons and numbers. The ground scene supplies the tier and charge rows.
 The normal browser gates exercise the live HUD. To repeat the dense
@@ -28,11 +28,11 @@ output before running the candidate. The new screenshots are attached to
 the visual review queue.
 
 Baseline (70e63393) and candidate matched on the 240 placements, pool sizes
-and draw counts at every sampled zoom. At 0.5? there were four pickup texture
-keys and 540 foreground calls per frame. At 0.49? the foreground calls dropped
-to zero. At 0.19?, 240 atlas entries replaced the individual images. Whole-frame
+and draw counts at every sampled zoom. At 0.5× there were four pickup texture
+keys and 540 foreground calls per frame. At 0.49× the foreground calls dropped
+to zero. At 0.19×, 240 atlas entries replaced the individual images. Whole-frame
 `render.draw` median/p95 in ms was 3.4/4.8 baseline and 3.5/5.1 candidate at
-0.5?, 0.4/0.5 and 0.4/0.6 at 0.49?, and 0.2/0.3 in both runs at 0.19?.
+0.5×, 0.4/0.5 and 0.4/0.6 at 0.49×, and 0.2/0.3 in both runs at 0.19×.
 These measurements include the street and player, and the profiler includes
 warmup samples. The dense workload uses pistol, rifle, cell and medkit, so
 it does not measure SMG texture cost separately.
