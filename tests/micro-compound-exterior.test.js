@@ -12,8 +12,9 @@ import { circle, rect } from '../shared/shape.ts';
 import { brief, compoundBox, MASKS, SIZE } from './helpers/compound-fixtures.js';
 import { cellsOf } from './helpers/cells.js';
 
-const oldHashes = { field: 'f8b9c5f79df5e25ffbaff754c375169751ec5f3bb166eb6768683703d9259e76',
-  ell: '9e694bd6080b1e335c13f907e1a12054074e1339b0ca12abc32a32932c6a7ffc' };
+// The baseline includes the types-73 eaves and door landings.
+const oldHashes = { field: '8721487f2c84695567e3fabc7bbf9673de84fef9f7b234dba67277d49366c0ea',
+  ell: '50795dca9e39b980e582ebc14041d239f318c48d0b4443c6208f285db950cddb' };
 const make = name => brief(`exterior-${name}`, 1, ...MASKS[name]);
 function center(trace, space) {
   const xs = space.cells.map(c => c.x), ys = space.cells.map(c => c.y);
