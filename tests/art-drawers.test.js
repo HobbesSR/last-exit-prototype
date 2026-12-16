@@ -15,7 +15,7 @@ const { compileSvg } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
 const { resolveParams, polygonSkinWith } = await import('../public/art-params.js');
-const { fitPoint, recordPoint } = await import('../public/point-drawer.js');
+const { fitPoint, recordPoint, PointImages } = await import('../public/point-drawer.js');
 const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
 const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
 const { TileCache } = await import('../public/tile-cache.js');
@@ -611,6 +611,18 @@ test('Run rails meet at a non-right-angle corner and claim an aligned rotated co
 });
 
 const fullCatalog = compileCatalog((_id, svg) => readFileSync(new URL(`../public${svg}`, import.meta.url), 'utf8'));
+
+test('low LOD open door paints two jambs with a clear middle', () => {
+  const { g, calls } = recorder();
+  const texture = { getContext: () => g, add() {} };
+  const textures = { exists: () => false, createCanvas: () => texture };
+  const images = new PointImages({ textures }, null, null, fullCatalog);
+  images.texture(fullCatalog.get('gate-door-open'), 80, 14, { ink: themeColors('signature') }, 'low');
+  assert.deepEqual(calls.filter(([method]) => method === 'fillRect'), [
+    ['fillRect', [0, 0, 7, 14]],
+    ['fillRect', [73, 0, 7, 14]],
+  ]);
+});
 
 function setVentSpacing(t, every) {
   const binding = ART_BINDINGS['roof.vent'];

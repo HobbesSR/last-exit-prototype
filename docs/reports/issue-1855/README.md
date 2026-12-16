@@ -2,9 +2,18 @@
 
 Run `node tools/prop-contact-capture.mjs --zoom` at the report revision.
 For the baseline use a disposable checkout of 0f746660 and copy only
-this revision's tools/prop-contact-capture.mjs into it. Both runs write
-counts.json and dpr-<density>-<zoom>.png in test-results/issue-1855.
-The before- prefix identifies the baseline attachments.
+this revision's tools/prop-contact-capture.mjs into it. In that checkout
+run the following in PowerShell to keep the baseline separate.
+
+```powershell
+$env:PROP_CAPTURE_OUTPUT = 'test-results/issue-1855/before'
+node tools/prop-contact-capture.mjs --zoom
+Remove-Item Env:PROP_CAPTURE_OUTPUT
+```
+
+Each run writes counts.json and dpr-<density>-<zoom>.png. The default
+directory is test-results/issue-1855. The before- prefix identifies
+the baseline attachments.
 
 The directed Signature view uses a 1920 by 1080 CSS viewport at device
 pixel ratios 1 and 2. Browser screenshots preserve device pixels.

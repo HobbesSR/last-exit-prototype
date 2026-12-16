@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
 const sweep = process.argv.includes('--zoom');
-const output = sweep ? 'test-results/issue-1855' : process.env.PROP_CAPTURE_OUTPUT || 'test-results/issue-1880';
+const output = process.env.PROP_CAPTURE_OUTPUT || (sweep ? 'test-results/issue-1855' : 'test-results/issue-1880');
 await mkdir(output, { recursive: true });
 const results = [];
 const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
