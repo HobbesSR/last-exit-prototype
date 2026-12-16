@@ -2,6 +2,7 @@ import type { BuildingAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { commonGroundLoot } from '../common-ground.ts';
 
 /**
  * Authored minimal appearance descriptors for open plaza and asphalt parcels (`open`, 11.1 §5.5, 54).
@@ -56,10 +57,13 @@ export function createOpenParcelAppearance(options: TieredAppearanceOptions = {}
 
 /**
  * The `open` region type (54): the fill, and every decomposer's last resort (17 M24).
- * For now it builds nothing, so the region is pure open cells (17 M25). Every cell and
- * every inside segment stays passable, and it places no core elements and no loot. A brief
+ * It builds no geometry, so every cell and inside segment stays passable (17 M25).
+ * The ambient-cover pilot may add common loose loot. A brief
  * that lists core elements gets none, and the shortfall is the report's to name (51 stage 8).
  */
 export function buildOpen(brief: RegionBrief): BuiltRegion {
+  if (brief.parameters?.ambientCover === true) {
+    return builtRegion(brief, [], commonGroundLoot(brief, [], []));
+  }
   return builtRegion(brief, [], []);
 }

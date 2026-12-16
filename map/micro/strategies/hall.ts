@@ -1,20 +1,23 @@
+import { largestRectangle, connectedBays } from '../bays.ts';
 import { rect, bounds } from '../../../shared/shape.ts';
 import { HALL_PILLAR, HALL_PILLAR_INSET as INSET } from '../placeables/hall-pillar.ts';
 import { expectPlaced } from '../placeables/placeable.ts';
 import { unfilledRegion, liveCord, portalApproaches } from './scatter.ts';
 import { draw, rng } from '../random.ts';
-import { createAccessMask, createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
+import { createAccessMask, createFillMask, elementShapes } from '../geometry.ts';
 import { perimeterWalls } from '../perimeter-reach.ts';
 import { construct } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { ElementTemplate } from '../../../shared/map/element.ts';
-import type { BuiltRegion, RegionBrief, RegionMask } from '../types.ts';
+import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
+
+export { largestRectangle } from '../bays.ts';
 
 /**
  * Authored minimal appearance descriptors for pillar halls (`hall`, 11.1 §5.5, 54).
@@ -94,8 +97,6 @@ const WING_MARGIN = 2.5;
 /** Per-cell draw channels, so no choice shifts another. */
 const CHANNEL = { axis: 1, loot: 2, infill: 20, infillLength: 21, infillOffset: 22 };
 
-type Box = { x: number; y: number; w: number; h: number };
-
 /**
  * The `hall` region type (54): a staggered lattice of pillars that breaks sightlines without
  * blocking a walk. It has no decomposer.
@@ -144,7 +145,7 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
   if (local.kind !== 'rect') throw new Error('A hall pillar must be a rectangle.');
   const span = local.w;
 
-  const boxes = hallRectangles(mask, box), pillars: Shape[] = [];
+  const boxes = connectedBays(mask, box, MIN_SIDE), pillars: Shape[] = [];
   // Each pillar's bay and its part, local to the bay.
   const placed: { bay: number; part: ElementTemplate['parts'][number] }[] = [];
   for (const [index, wing] of boxes.entries()) {
@@ -235,32 +236,6 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
     infillCrates });
 }
 
-/** Partition residual fill into bays; only side-connected bays join the hall.
- * Thin necks and detached annexes retain the existing residual-infill policy.
- * Reserving whole rectangles (even route-only ones) prevents reclaiming an
- * intentionally clear part of the primary lattice as a new bay.
- */
-function hallRectangles(mask: RegionMask, primary: Box): Box[] {
-  const inside = (c: { x: number; y: number }, b: Box) => c.x >= b.x && c.x < b.x + b.w && c.y >= b.y && c.y < b.y + b.h;
-  let remaining = mask.cells.filter(c => !inside(c, primary));
-  const pending: Box[] = [];
-  while (remaining.length) {
-    const next = largestRectangle(createRegionMask({ cells: remaining, cellSize: mask.cellSize }), MIN_SIDE);
-    if (!next) break;
-    pending.push(next);
-    remaining = remaining.filter(c => !inside(c, next));
-  }
-  const connected = (a: Box, b: Box) =>
-    ((a.x + a.w === b.x || b.x + b.w === a.x) && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) >= CELL_SCALE.doorway)
-    || ((a.y + a.h === b.y || b.y + b.h === a.y) && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) >= CELL_SCALE.doorway);
-  const boxes = [primary];
-  for (;;) {
-    const index = pending.findIndex(b => boxes.some(a => connected(a, b)));
-    if (index < 0) return boxes;
-    boxes.push(pending.splice(index, 1)[0]!);
-  }
-}
-
 /**
  * How far each line of blocks is offset from the last, in cells: as near half a period as
  * whole cells allow, sharing no factor with the period. A stride that shares one visits only
@@ -276,31 +251,4 @@ export function staggerStride(spacing: number): number {
     const stride = tries.find(t => t > 0 && t < spacing && gcd(t, spacing) === 1);
     if (stride) return stride;
   }
-}
-
-/**
- * The owned rectangle of largest area, in cells, with both sides at least `least`, or nothing.
- * Ties go to the first in row order, so the choice doesn't depend on the brief's cell order.
- */
-export function largestRectangle(mask: Pick<RegionMask, 'cellSize' | 'bounds' | 'has'>, least: number): Box | undefined {
-  const size = mask.cellSize;
-  const x0 = Math.round(mask.bounds.x / size), y0 = Math.round(mask.bounds.y / size);
-  const w = Math.round(mask.bounds.w / size), h = Math.round(mask.bounds.h / size);
-  const heights = new Array<number>(w).fill(0);
-  let best: Box | undefined;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) heights[x] = mask.has(x0 + x, y0 + y) ? heights[x]! + 1 : 0;
-    // Every maximal rectangle ending on this row is the widest run at one bar's height.
-    const stack: number[] = [];
-    for (let x = 0; x <= w; x++) {
-      const height = x < w ? heights[x]! : 0;
-      while (stack.length && heights[stack[stack.length - 1]!]! >= height) {
-        const top = heights[stack.pop()!]!, left = stack.length ? stack[stack.length - 1]! + 1 : 0, width = x - left;
-        if (top >= least && width >= least && (!best || top * width > best.w * best.h))
-          best = { x: x0 + left, y: y0 + y - top + 1, w: width, h: top };
-      }
-      stack.push(x);
-    }
-  }
-  return best;
 }

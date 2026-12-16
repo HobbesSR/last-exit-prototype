@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildRegion } from '../map/micro/region-types.ts';
+import { createAccessMask, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
+import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
+import { microMetrics } from '../map/micro/metrics.ts';
+import { circle } from '../shared/shape.ts';
+import { cellsOf } from './helpers/cells.js';
+import { briefOf, MASKS, SIZE } from './helpers/region-masks.js';
+import { lootReachable, lootShape } from './helpers/loot-shape.js';
+
+function checkAccess(result) {
+  const { brief, elements, loot } = result;
+  const shapes = elements.flatMap(element => elementShapes(element));
+  const cases = loot.filter(site => site.kind).map(site => lootShape(site, 0));
+  assert.deepEqual(validatePortalReach({ ...brief, blockers: [...shapes, ...cases] }).errors, []);
+  const mask = createAccessMask(brief);
+  const from = portalStands(brief)[0].points[0];
+  const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'live' }).clearance.contestant;
+  for (const site of loot) assert.ok(lootReachable(mask, shapes, loot, from, site, radius));
+  return shapes;
+}
+
+test('pilot connective ground keeps routes and only scatters loose common supplies', () => {
+  for (const type of ['open', 'cover']) {
+    const input = briefOf(type)('field', 3, ...MASKS.field, { ambientCover: true });
+    const result = buildRegion(input);
+    const shapes = checkAccess(result);
+    if (type === 'open') assert.equal(shapes.length, 0);
+    assert.ok(result.loot.length);
+    for (const site of result.loot) {
+      assert.equal(site.kind, undefined);
+      assert.deepEqual(site.labels, ['ammo']);
+      if (type === 'cover') assert.ok(shapes.some(shape => shapesOverlap(circle(site.x, site.y, 2 * SIZE), shape)));
+    }
+  }
+});
+
+test('shipyard turns rows into both arms, keeps case access and leaves thin ground clear', () => {
+  const yard = briefOf('shipyard');
+  const input = yard('elbow', 7, cellsOf(36, 36, (x, y) => y < 15 || x < 15), [
+    { id: 'east', axis: 'v', x: 36, y: 4, length: 3 },
+    { id: 'south', axis: 'h', x: 2, y: 36, length: 4 },
+  ]);
+  const result = buildRegion(input);
+  assert.ok(result.elements.some(e => e.template.w > e.template.h));
+  assert.ok(result.elements.some(e => e.template.h > e.template.w));
+  assert.ok(result.manifest.through && result.loot.length);
+  assert.equal(result.loot.length, result.manifest.loads - result.manifest.sealed);
+  checkAccess(result);
+  assert.deepEqual(buildRegion({ ...input, cells: [...input.cells].reverse() }).elements, result.elements);
+  assert.equal(buildRegion(yard('thin', 7, cellsOf(25, 7), [])).elements.length, 0);
+});

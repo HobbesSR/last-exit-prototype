@@ -1,3 +1,4 @@
+import { connectedComponents } from '../decomposition/analysis.ts';
 import { compareCells } from '../../kernel/cell.ts';
 import { circle, rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
@@ -15,6 +16,7 @@ import type { ExecutionBuilder } from '../delegation-execute.ts';
 import { commitEach, createBuilderCanvas, mergeAssemblies } from '../canvas.ts';
 import type { BuilderCanvas, SitingCanvas } from '../canvas.ts';
 import { builtRegion } from '../result.ts';
+import { commonGroundLoot } from '../common-ground.ts';
 
 /**
  * Authored minimal appearance descriptors for tactical cover pockets (`cover`, 11.1 §5.5, 54).
@@ -154,6 +156,12 @@ function densityOf(brief: RegionBrief): number {
  */
 export function buildCover(brief: RegionBrief): BuiltRegion {
   // Walls go last, so the fallback still runs when the lattice placed nothing (#852).
+  if (brief.parameters?.ambientCover === true) {
+    const pockets = ambientCover(brief);
+    const result = withPerimeterWalls(brief, pockets, 'Cover');
+    const loot = commonGroundLoot(brief, result.elements, pockets.elements);
+    return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
+  }
   const result = withPerimeterWalls(brief, fallbackCover(brief, sitedCover(brief).region, densityOf(brief)), 'Cover');
   const loot = placeExplicitLoot(brief, result.elements, [
     ...(brief.cells.length >= 72
@@ -165,6 +173,53 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
       : []),
   ]);
   return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
+}
+
+/** Sparse, coordinated pockets that leave broad lanes between neighbouring arrangements. */
+function ambientCover(brief: RegionBrief): BuiltRegion {
+  const size = brief.cellSize, density = densityOf(brief);
+  const random = rng(brief.seed, `${brief.id}:ambient-cover`);
+  const routed = brief.portals.length <= ROUTED_PORTAL_LIMIT;
+  const boundary = boundaryBoxFilter(brief, AISLE);
+  const coordinator = routed ? liveCord(brief, 'Cover') : undefined;
+  const staged = coordinator?.stage();
+  const canvas: SitingCanvas = staged?.canvas ?? createBuilderCanvas(brief);
+  const layouts: readonly (readonly { piece: CoverPieceName; x: number; y: number; turned: boolean }[])[] = [
+    [{ piece: 'container', x: 0, y: 0, turned: false }, { piece: 'crate', x: 3, y: 2, turned: false }],
+    [{ piece: 'barrier', x: 0, y: 0, turned: false }, { piece: 'barrier', x: 3, y: 2, turned: true }],
+    [{ piece: 'crate', x: 0, y: 0, turned: false }, { piece: 'container', x: 2, y: 3, turned: true }],
+  ];
+  // Give each usable island its own anchors. A global lattice regularly misses
+  // the small L-shaped scraps between buildings or on either side of a clear run.
+  for (const island of connectedComponents(canvas.fill.cells)) {
+    const target = Math.ceil(island.length * density / 23);
+    let pockets = 0;
+    for (const slot of random.shuffle(island)) {
+      if (pockets >= target) break;
+      const layout = layouts[random.int(0, layouts.length - 1)]!;
+      const rotate = random.next() < 0.5;
+      const dx = random.next() < 0.5 ? -1 : 1;
+      const dy = random.next() < 0.5 ? -1 : 1;
+      let started = false;
+      for (const part of layout) {
+        const placed = expectPlaced(COVER_PIECE.build({
+          piece: part.piece, turned: rotate ? !part.turned : part.turned,
+          length: random.next(), offset: random.next(), appearance: selectCoverPieceAppearance(part.piece, random.next()),
+        }, size));
+        const x = slot.x + dx * (rotate ? part.y : part.x);
+        const y = slot.y + dy * (rotate ? part.x : part.y);
+        const { w, h } = placed.demand.body;
+        const box = rect(x * size, y * size, w * size, h * size);
+        if ((!routed && !boundary.fits({ x, y, w, h })) || !canvas.fits(box) || !canvas.spaced(box, AISLE * size)) break;
+        const elements = placedElements(placed, `ambient-${part.piece}-${canvas.elements.length + 1}`, x, y, size);
+        if (!canvas.commit({ elements })) break;
+        started = true;
+      }
+      if (started) pockets++;
+    }
+  }
+  staged?.flush();
+  return builtRegion(brief, [...(coordinator ?? canvas).elements], []);
 }
 
 /**

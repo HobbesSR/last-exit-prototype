@@ -1,7 +1,7 @@
 import { rect, transform } from '../../../shared/shape.ts';
 import { construct } from '../../../shared/shape-construction.ts';
 import type { BuildingObserver } from '../building/trace.ts';
-import { largestRectangle } from './hall.ts';
+import { largestRectangle } from '../bays.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { PLANT_MACHINE } from '../placeables/plant-machine.ts';
 import { PLANT_PIPE_RUN } from '../placeables/plant-pipe-run.ts';

@@ -32,6 +32,8 @@ export interface LootPlacementRequest {
   spots?: readonly LootSpotKind[];
   minPortalDistance?: number;
   minEnclosure?: number;
+  /** Restrict admissible sites to the builder's intended part of the region. */
+  accepts?: (candidate: LootCandidate) => boolean;
   /** Maximum sites to place for this request (default 1). */
   count?: number;
   /** Minimum world-unit spacing from already-placed loot sites in this field. */
@@ -450,6 +452,7 @@ export function createLootField(
       for (const candidate of spots(kind, request.container)) {
         if (added.length >= wanted) break;
         if (candidate.portalDistance < minDist || candidate.enclosure < minEnc) continue;
+        if (request.accepts && !request.accepts(candidate)) continue;
         if (placed.some(p => hypot(p.x - candidate.x, p.y - candidate.y) < sep)) continue;
         const serial = (tagCounts.get(request.id) ?? 0) + 1;
         tagCounts.set(request.id, serial);

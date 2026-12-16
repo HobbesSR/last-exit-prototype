@@ -1,6 +1,6 @@
 import { rect } from '../../../shared/shape.ts';
 import type { BuildingObserver } from '../building/trace.ts';
-import { largestRectangle } from './hall.ts';
+import { largestRectangle } from '../bays.ts';
 import { unfilledRegion, fraction, liveCord } from './scatter.ts';
 import { draw } from '../random.ts';
 import { createFillMask } from '../geometry.ts';

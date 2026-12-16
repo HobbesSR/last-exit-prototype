@@ -1,16 +1,19 @@
 // Render the adopted geometry (42.98) through the production scene.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { containerBody } from '../shared/simulation/containers.ts';
+import { readFile, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
 const zoomArg = process.argv.indexOf('--zoom');
 const zoom = zoomArg < 0 ? 1.12 : Number(process.argv[zoomArg + 1]);
 if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('--zoom must be a positive number');
-const folder = 'test-results/issue-1895';
+const pilots = process.argv.includes('--pilots');
+const folder = pilots ? 'test-results/issue-1837' : 'test-results/issue-1895';
 const viewport = { width: 1920, height: 1080 };
 const clip = { x: 320, y: 144, width: 1280, height: 792 };
 const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2736], ['breach', 6450, 5650], ['field', 8568, 1056]];
-const views = {
+const pilotViews = [['yard', 6510, 2620], ['cover', 12720, 2328]];
+const views = pilots ? { 'base-1': pilotViews, 'pilot-1': pilotViews } : {
   default: [...joins, ['freight', 10464, 4944], ['service', 12240, 2304], ['park', 9360, 4992], ['works', 13224, 4704]],
   street: [['rail', 2460, 432], ['lots', 4788, 432]],
 };
@@ -29,11 +32,14 @@ try {
   }));
   for (const [name, cameras] of Object.entries(views)) {
     const map = JSON.parse(await readFile(`${folder}/${name}.json`, 'utf8'));
+    const bodies = pilots ? map.containers.map(c => ({
+      ...containerBody(c), owner: { kind: 'container', variant: c.kind, opened: false },
+    })) : [];
     await page.goto(`${base}/geometry-fixture`);
-    await page.evaluate(async ({ map, viewport, zoom }) => {
+    await page.evaluate(async ({ map, viewport, zoom, bodies, items }) => {
       const { makeArenaScene } = await import('/arena-scene.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
-      const state = { tick: 1, players: [], gates: map.gates, items: [], traps: [], projectiles: [], effects: [] };
+      const state = { tick: 1, players: [], gates: map.gates, items, bodies, traps: [], projectiles: [], effects: [] };
       const fixture = window.fixture = { camera: { x: 0, y: 0, zoom } };
       const scene = makeArenaScene({
         sight: await initCoreSight(), map: () => map, state: () => state, self: () => null, playerId: () => 'self',
@@ -43,7 +49,7 @@ try {
       });
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, ...viewport, audio: { noAudio: true },
         render: { preserveDrawingBuffer: true }, scene });
-    }, { map, viewport, zoom });
+    }, { map, viewport, zoom, bodies, items: pilots ? map.items : [] });
     await page.waitForFunction(() => window.fixture.scene?.ready);
     console.log(name, await page.evaluate(() => {
       const { drawings, shadows } = window.fixture.scene.tileCache;
@@ -64,7 +70,36 @@ try {
           && [...overheadTiles.values()].every(tile => !groups.get(tile.group).visible || ready(tile));
       });
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      await page.screenshot({ path: `${folder}/42.98-join-${name}-${view}.png`, clip });
+      const prefix = pilots ? `pilot-${zoom}` : '42.98-join';
+      await page.screenshot({ path: `${folder}/${prefix}-${name}-${view}.png`, clip });
+    }
+  }
+  if (pilots) {
+    for (const [view] of pilotViews) {
+      const prefix = folder + '/pilot-' + zoom + '-';
+      const frames = await Promise.all(Object.keys(views).map(async name =>
+        'data:image/png;base64,' + (await readFile(prefix + name + '-' + view + '.png')).toString('base64')));
+      const sheet = await page.evaluate(async ({ frames, view, zoom, clip }) => {
+        const canvas = document.createElement('canvas');
+        const step = clip.height + 44;
+        canvas.width = clip.width;
+        canvas.height = step * frames.length;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#142230';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.font = 'bold 21px sans-serif';
+        ctx.fillStyle = '#f3e9cd';
+        const labels = view === 'yard' ? ['Market', 'Shipyard'] : ['Cover', 'Ambient cover'];
+        for (const [i, src] of frames.entries()) {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          ctx.fillText(labels[i] + '    /    seed 1    /    ' + zoom + 'x', 18, step * i + 29);
+          ctx.drawImage(image, 0, step * i + 44);
+        }
+        return canvas.toDataURL().split(',')[1];
+      }, { frames, view, zoom, clip });
+      await writeFile(prefix + view + '.png', Buffer.from(sheet, 'base64'));
     }
   }
   assert.deepEqual(errors, []);

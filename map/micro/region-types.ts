@@ -5,6 +5,7 @@ import { buildOpen } from './strategies/open.ts';
 import { buildRubble } from './strategies/rubble.ts';
 import { buildRuins } from './strategies/ruins.ts';
 import { buildHall } from './strategies/hall.ts';
+import { buildShipyard } from './strategies/shipyard.ts';
 import { buildMarket } from './strategies/market.ts';
 import { buildLandmark } from './strategies/landmark.ts';
 import { buildDepot } from './strategies/depot.ts';
@@ -50,6 +51,7 @@ export const REGION_TYPES: RegionTypeRegistry = Object.freeze({
   checkpoint: buildCheckpoint,
   park: buildPark,
   market: buildMarket,
+  shipyard: buildShipyard,
   landmark: buildLandmark,
 });
 

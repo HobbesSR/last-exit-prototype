@@ -1018,7 +1018,7 @@ const FIXED_ROLES = Object.freeze({
   'prop.shade': () => 0x365162,
   // Ground pickups (#1699; weapon tier & kind accents drive badge border and E6 LOD markers).
   'pickup.tier': c => c.tier?.rgb ?? PICKUP_KIND_COLOURS.weapon,
-  'pickup.kind': c => PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon,
+  'pickup.kind': c => c.kind === 'ammo' && c.tier?.tier === 0 ? c.tier.rgb : (PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon),
   'pickup.badge.fill': c => c.tier ? 0x192a37 : 0x28473f,
   'pickup.badge.border': c => c.tier?.rgb ?? PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon,
   'pickup.outline': () => 0x192a37,
