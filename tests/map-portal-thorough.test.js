@@ -137,3 +137,16 @@ test('map diagnosis uses the thorough search: an off-lattice route passes, a sep
   assert.deepEqual(diagnoseRegion({ brief, elements: wall(offLattice) }), []);
   assert.notDeepEqual(diagnoseRegion({ brief, elements: wall([rect(140, 0, 40, 240)]) }), []);
 });
+
+test('diagnosis can re-prove a tight turn around an inset post, but rejects a sealed neck', () => {
+  // Reduced from seed 20 without park tiles. The upper and lower arms of
+  // this C meet along a two-cell spine. Both portals face into the notch.
+  const brief = { cellSize: 48, cells: [...cells(0, 0, 8, 3), ...cells(6, 3, 2, 3), ...cells(0, 6, 8, 1)],
+    portals: [{ id: 'a', x: 3, y: 3, axis: 'h', length: 3 }, { id: 'b', x: 0, y: 6, axis: 'h', length: 6 }] };
+  const post = rect(336, 27, 36, 90);
+  const diagnose = shape => diagnoseRegion({ brief, elements: [
+    { x: 0, y: 0, template: { parts: [{ part: 'obstacle', shape }] } },
+  ] });
+  assert.deepEqual(diagnose(post), []);
+  assert.match(diagnose(rect(288, 192, 96, 12)).join(' '), /unreachable/);
+});
