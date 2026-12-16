@@ -167,7 +167,7 @@ async function writeSheet(page, name, rows, paired = false) {
 
 const lock = profile && await acquireMachineLock('bench');
 try {
-  map = integratedGeometry().trial;
+  map = integratedGeometry().map;
   const { base, browser, close } = await serveWithBrowser({ profileSummary: false, edge: false });
   try {
     await capture(base, browser);
