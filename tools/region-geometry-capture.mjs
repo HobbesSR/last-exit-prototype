@@ -39,11 +39,13 @@ try {
       ...containerBody(c), owner: { kind: 'container', variant: c.kind, opened: false },
     })) : [];
     await page.goto(`${base}/geometry-fixture`);
-    await page.evaluate(async ({ map, viewport, zoom, bodies, items }) => {
+    await page.evaluate(async ({ map, viewport, zoom, bodies, items, start }) => {
       const { makeArenaScene } = await import('/arena-scene.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
       const state = { tick: 1, players: [], gates: map.gates, items, bodies, traps: [], projectiles: [], effects: [] };
-      const fixture = window.fixture = { camera: { x: 0, y: 0, zoom } };
+      // Start at the first shot so the readiness check never waits on abandoned origin tiles.
+      const [, x, y] = start;
+      const fixture = window.fixture = { camera: { x, y, zoom } };
       const scene = makeArenaScene({
         sight: await initCoreSight(), map: () => map, state: () => state, self: () => null, playerId: () => 'self',
         palette: () => 'signature', directed: () => true, follow: () => fixture.eye, replay: () => false,
@@ -52,7 +54,7 @@ try {
       });
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, ...viewport, audio: { noAudio: true },
         render: { preserveDrawingBuffer: true }, scene });
-    }, { map, viewport, zoom, bodies, items: pilots ? map.items : [] });
+    }, { map, viewport, zoom, bodies, start: cameras[0], items: pilots ? map.items : [] });
     await page.waitForFunction(() => window.fixture.scene?.ready);
     console.log(name, await page.evaluate(() => {
       const { drawings, shadows } = window.fixture.scene.tileCache;

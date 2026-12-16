@@ -35,15 +35,20 @@ After saving seed 1, run the following for fogged views of the approach.
 ```sh
 node tools/region-geometry-capture.mjs --freight
 node tools/region-geometry-capture.mjs --freight --zoom 0.55
+node tools/region-geometry-capture.mjs --freight --zoom 0.2
 ```
 
-The two `pilot-<zoom>-freight.png` sheets stack approach, threshold and
+The three `pilot-<zoom>-freight.png` sheets stack approach, threshold and
 inside views. Each 960 by 480 crop follows a stationary contestant eye without an actor
 sprite. At y = 2736 the eye moves from x = 6770 in the aisle to 6696 just
 outside the east end, then 6450 inside. The capture waits for the long
 load's roof to be opaque, faded and faded respectively. Compare adjacent
-loads and the case against the player's sight at each position. The earlier
-unfogged comparison shows the deck with the roof fully revealed.
+loads and the case against the player's sight at each position. Check the
+black and yellow diagonals beside each hinge pin. The centre cell stays
+unpainted so the two patches leave a clear walking lane ([11.2](../../11.2-art-bible.md)). Look along each outside wall for a folded door, visible even while the roof
+covers the deck. At reduced zoom compare the closed pairs on the sealed
+load in the row above. The unfogged comparison shows the deck with the
+roof fully revealed.
 
 ## Wider sample
 

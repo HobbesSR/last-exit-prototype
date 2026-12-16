@@ -722,6 +722,15 @@
       ]
     },
     {
+      "asset": "decal-door-freight",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "decal-door-freight--resave--inkscape.svg",
+        "decal-door-freight--resave--plain.svg"
+      ]
+    },
+    {
       "asset": "decal-door-depot",
       "edit": "resave",
       "actions": [],

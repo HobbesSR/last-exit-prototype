@@ -1,24 +1,25 @@
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import { bounds } from '../../../shared/shape.ts';
-import type { SurfaceAppearance } from '../../../shared/types.ts';
+import type { Decal } from '../../../shared/types.ts';
+import { DECAL_REACH } from '../building/decals.ts';
 import { oriented } from './frame.ts';
 import type { Placeable } from './placeable.ts';
 import { SHIPPING_CONTAINER_WIDTH, SHIPPING_LENGTHS, type ShippingContainerParams } from './shipping-container.ts';
 
 /*
- * `open-freight`: the roofed, searchable form of a shipping container. Door leaves
- * are fixed against the sides. A closed end is a back wall, never a working gate.
+ * `open-freight`: shipyard loads have two fixed leaves at each end. The depot still uses
+ * the single solid shipping-container until the pilot is adopted.
  */
-const ENDS = ['start', 'end', 'both'] as const;
+const ENDS = ['start', 'end', 'both', 'sealed'] as const;
 export interface OpenFreightParams extends ShippingContainerParams { opening: typeof ENDS[number] }
 
 export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
-  id: 'open-freight', version: 'open-freight-2',
-  summary: 'Roofed shipping container with painted approaches to one or both ends.',
+  id: 'open-freight', version: 'open-freight-3',
+  summary: 'Shipping container with fixed double doors and a roof over searchable space.',
   params: [
     { name: 'length', summary: 'Length in cells.', kind: 'enum', values: SHIPPING_LENGTHS },
     { name: 'alongX', summary: 'Runs along x rather than y.', kind: 'boolean' },
-    { name: 'opening', summary: 'Open at the low coordinate, high coordinate or both.', kind: 'enum', values: ENDS },
+    { name: 'opening', summary: 'Open at the low coordinate, high coordinate, both or neither.', kind: 'enum', values: ENDS },
   ],
   examples: [
     { length: '10', alongX: true, opening: 'start' },
@@ -26,7 +27,7 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
     { length: '20', alongX: true, opening: 'both' },
   ],
   rotate(p) {
-    const reverse = !p.alongX && p.opening !== 'both';
+    const reverse = !p.alongX && (p.opening === 'start' || p.opening === 'end');
     return { ...p, alongX: !p.alongX, opening: reverse ? (p.opening === 'start' ? 'end' : 'start') : p.opening };
   },
   build({ length: choice, alongX, opening }, cellSize) {
@@ -37,37 +38,51 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
     for (const side of [0, width - wall]) {
       parts.push({ part: 'obstacle', shape: box(0, side, length, wall), kind: 'container' });
     }
-    if (opening !== 'both') {
-      const back = opening === 'start' ? length - wall : 0;
-      parts.push({ part: 'obstacle', shape: box(back, wall, wall, width - 2 * wall), kind: 'container' });
+    const sealed = opening === 'sealed';
+    if (sealed) {
+      parts.push({ part: 'obstacle', shape: box(wall, wall, length - 2 * wall, width - 2 * wall), kind: 'container' });
     }
-    const body = alongX ? { w: length, h: width } : { w: width, h: length };
-    const cells = Array.from({ length: body.w * body.h }, (_, i) => ({ x: i % body.w, y: Math.floor(i / body.w) }));
+    const shell = alongX ? { w: length, h: width } : { w: width, h: length };
+    const cells = Array.from({ length: shell.w * shell.h }, (_, i) => ({ x: i % shell.w, y: Math.floor(i / shell.w) }));
     const thresholds = [];
     const clear = [];
-    // Continue the folded leaves onto the apron as two painted corners. Leave
-    // the centre open, including when the roof hides the recessed deck.
-    const surfaces: SurfaceAppearance[] = [
-      { bounds: bounds(box(0, wall, length, width - 2 * wall)), material: 'slatePaving', weathered: true, curb: false },
-    ];
+    const decals: Decal[] = [];
     for (const end of ['start', 'end']) {
-      if (opening !== 'both' && end !== opening) continue;
       const start = end === 'start';
+      const open = opening === 'both' || end === opening;
+      const leaf = width / 2 - wall;
+      // A 270-degree fold parks both leaves outside, flush with the shell.
+      // Each leaf is a static blocker in its final pose, with no swept area.
+      for (const low of [true, false]) {
+        const shape = open
+          ? box(start ? 0 : length - leaf, low ? -wall : width, leaf, wall)
+          : box(start ? 0 : length - wall, low ? wall : width / 2, wall, leaf);
+        parts.push({ part: 'obstacle', kind: 'container', shape, appearance: { material: 'coolConcrete', wear: 'weathered' } });
+      }
+      if (!open) continue;
       const edge = start ? 0 : length - 1;
       thresholds.push(...cells.filter(cell => (alongX ? cell.x : cell.y) === edge));
       const apron = start ? -1 : length;
-      clear.push(alongX ? { x: apron, y: 0, w: 1, h: width } : { x: 0, y: apron, w: width, h: 1 });
-      const paint = { material: 'awningsYellow', curb: false } as const;
-      for (const side of [wall, width - wall - 0.16]) {
-        surfaces.push({ ...paint, bounds: bounds(box(start ? -1 : length - 1.5, side, 2.5, 0.16)) });
-        const inset = side === wall ? wall + 0.16 : side - 0.55;
-        surfaces.push({ ...paint, bounds: bounds(box(start ? -1 : length + 0.84, inset, 0.16, 0.55)) });
-      }
+      clear.push(alongX ? { x: apron, y: 1, w: 1, h: width } : { x: 1, y: apron, w: width, h: 1 });
+      // Flush roof: the full quarter-cell strip is visible outside the shell.
+      const side = alongX ? (start ? 'W' : 'E') : (start ? 'N' : 'S');
+      decals.push({ theme: 'freight', marks: 'door', side,
+        ...bounds(box(start ? -DECAL_REACH : length, 0, DECAL_REACH, width)) });
     }
+    const w = shell.w * cellSize, h = shell.h * cellSize;
+    if (sealed) {
+      return { elements: [{ x: 0, y: 0, template: { w, h, parts } }], demand: { body: shell, clear: [] }, details: undefined };
+    }
+    // Reserve whole side cells for the folded leaves. Keep roof and deck
+    // coordinates relative to the shell, including when rotated in the editor.
+    const body = alongX ? { w: length, h: width + 2 } : { w: width + 2, h: length };
+    const offset = alongX ? { x: 0, y: cellSize } : { x: cellSize, y: 0 };
+    const deck = bounds(box(0, wall, length, width - 2 * wall));
     const template: ElementTemplate = {
-      w: body.w * cellSize, h: body.h * cellSize, parts, appearance: { surfaces },
+      w, h, parts, decals,
+      appearance: { surfaces: [{ bounds: deck, material: 'slatePaving', weathered: true, curb: false }] },
       roofs: [{ id: 'freight', cells, cellSize, thresholds, overhang: 0, appearance: { roofPaint: 'oxidizedMetal' } }],
     };
-    return { elements: [{ x: 0, y: 0, template }], demand: { body, clear }, details: undefined };
+    return { elements: [{ ...offset, template }], demand: { body, clear }, details: undefined };
   },
 });

@@ -610,6 +610,15 @@
         }
       }
     },
+    "decal-door-freight": {
+      "svg": "/assets/art/decal-door-freight.svg",
+      "params": {
+        "point": {
+          "footprint.width": 192,
+          "footprint.height": 12
+        }
+      }
+    },
     "decal-door-depot": {
       "svg": "/assets/art/decal-door-depot.svg",
       "params": {
@@ -1286,6 +1295,15 @@
       "params": {
         "footprint.width": 44,
         "footprint.height": 24
+      }
+    },
+    "decal.door.freight": {
+      "asset": "decal-door-freight",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 192,
+        "footprint.height": 12
       }
     },
     "decal.door.depot": {

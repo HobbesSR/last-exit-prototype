@@ -24,7 +24,7 @@ const PINNED = {
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
   warehouse: ['warehouse-3', '8cbdeb2b945ce2bd'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
-  'open-freight': ['open-freight-2', '7bb8a32c0e2c7329'],
+  'open-freight': ['open-freight-3', '1b9ca6b430a9a239'],
   'shipping-container': ['shipping-container-1', '4aa75c01eaf70ebe'],
   house: ['house-2', 'cbff959a166f1b96'],
   'cover-piece': ['cover-piece-1', '86aac37c1290a2fa'],
@@ -226,12 +226,45 @@ test('open freight has a full independent roof and marks only open ends', () => 
     const { length, alongX, opening } = params;
     const built = freight.build(params, SIZE);
     const { template } = built.elements[0];
+    const sealed = opening === 'sealed';
+    const width = sealed ? 4 : 6;
+    assert.deepEqual(built.demand.body, alongX ? { w: Number(length), h: width } : { w: width, h: Number(length) });
+    assert.equal(built.elements[0].x, alongX || sealed ? 0 : SIZE);
+    assert.equal(built.elements[0].y, !alongX || sealed ? 0 : SIZE);
+    assert.equal(template.w, (alongX ? Number(length) : 4) * SIZE);
+    assert.equal(template.h, (alongX ? 4 : Number(length)) * SIZE);
+    const oriented = (long, cross, longSize, crossSize) => alongX
+      ? { x: long * SIZE, y: cross * SIZE, w: longSize * SIZE, h: crossSize * SIZE }
+      : { x: cross * SIZE, y: long * SIZE, w: crossSize * SIZE, h: longSize * SIZE };
+    const expectedParts = [];
+    expectedParts.push(oriented(0, 0, Number(length), 0.25), oriented(0, 3.75, Number(length), 0.25));
+    if (sealed) expectedParts.push(oriented(0.25, 0.25, Number(length) - 0.5, 3.5));
+    for (const end of ['start', 'end']) {
+      const open = opening === 'both' || opening === end;
+      const long = end === 'start' ? 0 : Number(length) - (open ? 1.75 : 0.25);
+      if (open) {
+        expectedParts.push(oriented(long, -0.25, 1.75, 0.25), oriented(long, 4, 1.75, 0.25));
+      } else {
+        expectedParts.push(oriented(long, 0.25, 0.25, 1.75), oriented(long, 2, 0.25, 1.75));
+      }
+    }
+    assert.ok(template.parts.every(part => part.part === 'obstacle' && part.kind === 'container'));
+    const sortBoxes = boxes => boxes.map(box => JSON.stringify(box)).sort();
+    assert.deepEqual(sortBoxes(template.parts.map(part => bounds(part.shape))), sortBoxes(expectedParts));
+    const rotated = freight.rotate(params);
+    assert.equal(rotated.alongX, !alongX);
+    assert.equal(rotated.opening, !alongX && !['both', 'sealed'].includes(opening) ? (opening === 'start' ? 'end' : 'start') : opening);
+    if (sealed) {
+      assert.equal(template.roofs?.length ?? 0, 0);
+      assert.equal(template.decals?.length ?? 0, 0);
+      return;
+    }
     assert.ok(!template.encloses);
     assert.equal(template.roofs.length, 1);
     const roof = template.roofs[0];
     assert.equal(roof.overhang, 0);
     const covered = new Set(roof.cells.map(c => `${c.x},${c.y}`));
-    const { w, h } = built.demand.body;
+    const w = alongX ? Number(length) : 4, h = alongX ? 4 : Number(length);
     assert.equal(covered.size, w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) assert.ok(covered.has(`${x},${y}`));
     const thresholds = new Set(roof.thresholds.map(c => `${c.x},${c.y}`));
@@ -244,19 +277,22 @@ test('open freight has a full independent roof and marks only open ends', () => 
         assert.equal(thresholds.has(cell), open);
         if (open) expected.push(cell);
       }
-      const markings = template.appearance.surfaces.filter(s => {
-        if (s.material !== 'awningsYellow') return false;
-        const b = s.bounds, low = alongX ? b.x : b.y, size = alongX ? b.w : b.h;
-        return end === 'start' ? low < 0 : low + size > Number(length) * SIZE;
-      });
-      assert.equal(markings.length > 0, open, `${end} exterior marking`);
+      const start = end === 'start';
+      const side = alongX ? (start ? 'W' : 'E') : (start ? 'N' : 'S');
+      const markings = template.decals.filter(d => d.side === side);
+      assert.equal(markings.length, open ? 1 : 0);
+      if (open) {
+        const d = markings[0];
+        assert.equal(d.theme, 'freight');
+        assert.equal(d.marks, 'door');
+        assert.equal(alongX ? d.h : d.w, 4 * SIZE);
+        assert.equal(alongX ? d.w : d.h, SIZE / 4);
+        assert.equal(alongX ? d.x : d.y, start ? -SIZE / 4 : Number(length) * SIZE);
+      }
     }
     assert.equal(thresholds.size, expected.length);
-    const rotated = freight.rotate(params);
-    assert.equal(rotated.alongX, !alongX);
-    assert.equal(rotated.opening, !alongX && opening !== 'both' ? (opening === 'start' ? 'end' : 'start') : opening);
   }
   for (const length of ['10', '20']) for (const alongX of [true, false]) {
-    for (const opening of ['start', 'end', 'both']) check({ length, alongX, opening });
+    for (const opening of ['start', 'end', 'both', 'sealed']) check({ length, alongX, opening });
   }
 });

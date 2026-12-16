@@ -5,7 +5,7 @@ import { createFillMask } from '../geometry.ts';
 import { createLootField } from '../loot.ts';
 import { OPEN_FREIGHT, type OpenFreightParams } from '../placeables/open-freight.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import { SHIPPING_CONTAINER, SHIPPING_CONTAINER_WIDTH as WIDTH } from '../placeables/shipping-container.ts';
+import { SHIPPING_CONTAINER_WIDTH as WIDTH } from '../placeables/shipping-container.ts';
 import { reachPerimeter } from '../perimeter-reach.ts';
 import { draw } from '../random.ts';
 import { builtRegion } from '../result.ts';
@@ -23,7 +23,7 @@ interface Load {
   y: number;
   alongX: boolean;
   length: number;
-  opening: OpenFreightParams['opening'] | 'sealed';
+  opening: OpenFreightParams['opening'];
 }
 
 /** Fit each arm on its own axis. Group short loads in pairs facing a shared apron.
@@ -95,16 +95,17 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
   for (const load of freightRows(brief)) {
     const { x, y, alongX, opening } = load;
     const length = load.length === LONG ? '20' : '10';
-    const placed = expectPlaced(opening === 'sealed'
-      ? SHIPPING_CONTAINER.build({ length, alongX }, size)
-      : OPEN_FREIGHT.build({ length, alongX, opening }, size));
+    const placed = expectPlaced(OPEN_FREIGHT.build({ length, alongX, opening }, size));
+    // Row coordinates locate the shell. Include the door margins in the fit.
+    const left = x - placed.elements[0]!.x / size;
+    const top = y - placed.elements[0]!.y / size;
     const { w, h } = placed.demand.body;
-    if (!stage.canvas.fits(rect(x * size, y * size, w * size, h * size))) continue;
-    const elements = placedElements(placed, `freight-${opening}-${offered.length + 1}`, x, y, size);
+    if (!stage.canvas.fits(rect(left * size, top * size, w * size, h * size))) continue;
+    const elements = placedElements(placed, `freight-${opening}-${offered.length + 1}`, left, top, size);
     const material = PAINT[Math.floor(draw(brief.seed, x, y, 5) * PAINT.length)]!;
     for (const { template } of elements) {
       for (const part of template.parts) {
-        if (part.part === 'obstacle') part.appearance = { material, wear: 'weathered' };
+        if (part.part === 'obstacle' && !part.appearance) part.appearance = { material, wear: 'weathered' };
       }
       for (const roof of template.roofs ?? []) roof.appearance = { roofPaint: material };
     }
