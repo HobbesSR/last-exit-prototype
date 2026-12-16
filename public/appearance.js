@@ -1078,7 +1078,6 @@ const FIXED_ROLES = Object.freeze({
   'decal.door.hut.inner': () => 0x90b5a3,
   'decal.door.freight.yellow': () => 0xe6b357,
   'decal.door.freight.black': () => 0x242427,
-  'freight.hinge.rim': () => 0x242427,
   'freight.hinge.steel': () => 0x6b7880,
   'freight.hinge.glint': () => 0xc0c8c6,
   'decal.door.depot.base': () => 0x9f7549,

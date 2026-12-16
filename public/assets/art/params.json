@@ -614,8 +614,8 @@
       "svg": "/assets/art/freight-hinge.svg",
       "params": {
         "point": {
-          "footprint.width": 18,
-          "footprint.height": 18
+          "footprint.width": 12,
+          "footprint.height": 12
         }
       }
     },
@@ -1311,8 +1311,8 @@
       "drawer": "point",
       "overrides": {},
       "params": {
-        "footprint.width": 18,
-        "footprint.height": 18
+        "footprint.width": 12,
+        "footprint.height": 12
       }
     },
     "decal.door.freight": {

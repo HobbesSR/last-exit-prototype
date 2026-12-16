@@ -122,7 +122,12 @@ export function rotateRegionElement(element, quarterTurns = 1, cellSize = 40) {
   const parts = source.parts.map(part => {
     if (part.part === 'obstacle') {
       const shape = rotateShape(part.shape);
-      return shape ? { ...part, shape } : null;
+      if (!shape) return null;
+      const hinge = part.appearance?.freightHinge;
+      if (!hinge) return { ...part, shape };
+      const corners = ['NW', 'NE', 'SE', 'SW'];
+      const freightHinge = corners[(corners.indexOf(hinge) + turns) % 4];
+      return { ...part, shape, appearance: { ...part.appearance, freightHinge } };
     }
     if (part.part === 'gate') return { ...part, ...point(part.x, part.y), w: turns % 2 ? part.h : part.w, h: turns % 2 ? part.w : part.h };
     if (part.part === 'reserve') return { ...part, ...box(part.x, part.y, part.w, part.h) };

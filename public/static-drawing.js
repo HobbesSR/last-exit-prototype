@@ -372,6 +372,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const joined = [];
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
+    // Record the pins before the jambs and door leaves cover their inner edges.
+    if (o.appearance?.freightHinge) recordFreightHinge(cache, art, ink, o);
     const run = obstacleRun(o);
     if (run) {
       const binding = runBinding(run.kind, o.appearance?.theme ?? defaultRunTheme(o.kind, run.kind));
@@ -436,22 +438,6 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       continue;
     }
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
-  }
-  // Place pins over both solids after all walls and leaves, under the fading roof.
-  for (const wall of map.obstacles) {
-    if (!wall.appearance?.freightHinges) continue;
-    const horizontal = wall.w > wall.h;
-    const thickness = Math.min(wall.w, wall.h);
-    const binding = ART_BINDINGS['freight.hinge'];
-    // Half a wall thickness beyond the end is the common pivot of the
-    // closed and folded rectangles. The housing laps both corners.
-    for (const start of [true, false]) {
-      const u = start ? -thickness / 2 : Math.max(wall.w, wall.h) + thickness / 2;
-      const x = wall.x + (horizontal ? u : thickness / 2);
-      const y = wall.y + (horizontal ? thickness / 2 : u);
-      recordPoint(cache, art.get(binding.asset), binding, { x, y }, { ink },
-        { x: x - thickness, y: y - thickness, w: thickness * 2, h: thickness * 2 });
-    }
   }
   // Every cover's fade group, roofs and crowns alike (15 "Covers"); `fadeCovers` steps them each frame.
   const covers = [];
@@ -641,6 +627,17 @@ function roofEaveRects(box, b, overhang) {
   if (corners.sw) rects.push({ x: cx0 - overhang, y: cy1, w: overhang, h: overhang });
   if (corners.se) rects.push({ x: cx1, y: cy1, w: overhang, h: overhang });
   return rects;
+}
+
+function recordFreightHinge(cache, art, ink, leaf) {
+  const corner = leaf.appearance.freightHinge;
+  const half = Math.min(leaf.w, leaf.h) / 2;
+  const x = leaf.x + (corner[1] === 'W' ? -half : leaf.w + half);
+  const y = leaf.y + (corner[0] === 'N' ? -half : leaf.h + half);
+  const angle = ['NW', 'NE', 'SE', 'SW'].indexOf(corner) * Math.PI / 2;
+  const binding = ART_BINDINGS['freight.hinge'];
+  recordPoint(cache, art.get(binding.asset), binding, { x, y }, { ink },
+    { x: x - half, y: y - half, w: half * 2, h: half * 2 }, null, { angle });
 }
 
 /** One obstacle in `ink`, styled by its appearance when it or the map carries one. */

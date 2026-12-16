@@ -13,7 +13,7 @@ const ENDS = ['start', 'end', 'both', 'sealed'] as const;
 export interface OpenFreightParams extends ShippingContainerParams { opening: typeof ENDS[number] }
 
 export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
-  id: 'open-freight', version: 'open-freight-4',
+  id: 'open-freight', version: 'open-freight-5',
   summary: 'Shipping container with fixed double doors and a roof over searchable space.',
   params: [
     { name: 'length', summary: 'Length in cells.', kind: 'enum', values: SHIPPING_LENGTHS },
@@ -35,7 +35,7 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
     const parts: ElementTemplate['parts'] = [];
     const wall = 0.25;
     for (const side of [0, width - wall]) {
-      parts.push({ part: 'obstacle', shape: box(0, side, length, wall), kind: 'container', appearance: { freightHinges: true } });
+      parts.push({ part: 'obstacle', shape: box(0, side, length, wall), kind: 'container' });
     }
     const sealed = opening === 'sealed';
     if (sealed) {
@@ -56,8 +56,13 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
         const shape = open
           ? box(start ? 0 : length - leaf, low ? -wall : width, leaf, wall)
           : box(start ? 0 : length - wall, low ? wall : width / 2, wall, leaf);
+        // The pivot lies half a wall thickness beyond both edges of this
+        // corner. Folding changes the corner but leaves the pivot in place.
+        const north = alongX ? low !== open : start;
+        const west = alongX ? start : low !== open;
+        const freightHinge = north ? (west ? 'NW' : 'NE') : (west ? 'SW' : 'SE');
         parts.push({ part: 'obstacle', kind: 'container', shape,
-          appearance: { material: 'coolConcrete', wear: 'weathered' } });
+          appearance: { material: 'coolConcrete', wear: 'weathered', freightHinge } });
       }
       if (!open) continue;
       const edge = start ? 0 : length - 1;
