@@ -16,7 +16,7 @@ import { buildRegion, REGION_TYPES_VERSION } from '../map/micro/region-types.ts'
 import { createFillMask, elementShapes } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
-import { largestRectangle } from '../map/micro/strategies/hall.ts';
+import { largestRectangle } from '../map/micro/bays.ts';
 import { planBlock } from '../map/micro/strategies/block.ts';
 
 const args = new Map(process.argv.slice(2).map(arg => {

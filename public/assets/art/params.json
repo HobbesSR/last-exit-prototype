@@ -610,6 +610,24 @@
         }
       }
     },
+    "freight-hinge": {
+      "svg": "/assets/art/freight-hinge.svg",
+      "params": {
+        "point": {
+          "footprint.width": 12,
+          "footprint.height": 12
+        }
+      }
+    },
+    "decal-door-freight": {
+      "svg": "/assets/art/decal-door-freight.svg",
+      "params": {
+        "point": {
+          "footprint.width": 168,
+          "footprint.height": 18
+        }
+      }
+    },
     "decal-door-depot": {
       "svg": "/assets/art/decal-door-depot.svg",
       "params": {
@@ -1286,6 +1304,24 @@
       "params": {
         "footprint.width": 44,
         "footprint.height": 24
+      }
+    },
+    "freight.hinge": {
+      "asset": "freight-hinge",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 12,
+        "footprint.height": 12
+      }
+    },
+    "decal.door.freight": {
+      "asset": "decal-door-freight",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 168,
+        "footprint.height": 18
       }
     },
     "decal.door.depot": {

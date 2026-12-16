@@ -266,6 +266,8 @@ function drawTierPips(graphics, tier, x, y) {
   }
 }
 
+const COMMON_PICKUP = Object.freeze({ tier: 0, rgb: 0x505050 });
+
 /** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and B6 backing badge. */
 export function drawItems(foreground, pickupImages, items, itemBodies, view, shadow, ink) {
   const { nearView, lit } = view, lod = frameLod(view);
@@ -282,7 +284,9 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
     const ix = itemBody ? itemBody.x : item.x, iy = itemBody ? itemBody.y : item.y;
     if (!nearView(ix, iy, 30)) continue;
     if (!lit(ix, iy)) continue;
-    const tier = weaponTier(item);
+    const tier = item.tier === 0
+      ? COMMON_PICKUP
+      : weaponTier(item);
     context.kind = item.kind; context.tier = tier;
     bindingOpts.weaponType = item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '') : undefined;
     bindingOpts.ammoFamily = item.kind === 'ammo' ? canonicalAmmoFamily(item.family ?? '') : undefined;
@@ -309,7 +313,7 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
         else foreground.strokeCircle(x, iy + rowY, 2);
       }
     }
-    if (tier) drawTierPips(foreground, tier.tier, ix, iy + 15);
+    if (tier && tier.tier > 0) drawTierPips(foreground, tier.tier, ix, iy + 15);
   }
   pickupImages.end();
 }

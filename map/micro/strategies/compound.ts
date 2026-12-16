@@ -1,5 +1,5 @@
 import type { Side } from '../port-terms.ts';
-import { largestRectangle } from './hall.ts';
+import { largestRectangle } from '../bays.ts';
 import { draw, rng } from '../random.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';

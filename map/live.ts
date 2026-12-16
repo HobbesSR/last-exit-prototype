@@ -1,6 +1,7 @@
 /** Convert a map from the generation chain (51) for live play. Gameplay placement policy belongs here, never in the server. */
 import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withoutOffParams } from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
+import { regionPilotLibrary } from './region-pilot-library.ts';
 import { composeRegions } from './micro/compose.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
@@ -53,9 +54,12 @@ export function generateLiveMap(
   seed: number,
   content: MatchContent = defaultContent(),
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
+  regionPilots = false,
 ): GameMap {
-  const chain = generate(seed, liveChainParams(content, size), undefined, DEFAULT_CELL_SIZE);
-  return liveMapFromBuilt(seed, composeRegions(chain.results), content);
+  const params = liveChainParams(content, size);
+  const library = regionPilots ? regionPilotLibrary(bundledLibrary(params)) : undefined;
+  const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
+  return liveMapFromBuilt(seed, composeRegions(chain.results), content, regionPilots);
 }
 
 /** The room seed a chain seed names: the number it spells exactly, when a room accepts it. */
@@ -110,10 +114,10 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
 }
 
 /** Accept completed region results; keep their geometry and site coordinates authoritative. */
-export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent()): GameMap {
+export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent(), regionPilots = false): GameMap {
   const context = createGenerationContext(seed), { map } = context;
   const { width, height, origin } = builtMapFrame(built);
-  map.width = width; map.height = height; map.generator = LIVE_MAP_VERSION;
+  map.width = width; map.height = height; map.generator = regionPilots ? LIVE_MAP_VERSION + '-region-pilots' : LIVE_MAP_VERSION;
   map.playableArea = builtPlayableArea(built, origin);
   stampBuiltMap(context, built, origin);
   // Navigation's top level, derived here and never saved (22.6).
@@ -148,8 +152,14 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   // Contestants start unarmed: chain-live-8 retired the starter pistols (17.8, #1677).
   // Every loot site names its table (#1468): a container is rolled when opened, a naked spawn point here.
   // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
-  const lootSites = built.regions.flatMap(r => r.loot);
+  const lootSites = built.regions.flatMap(region => region.loot);
   const catalogue = itemCatalogue(content);
+  // Trial tier 0 is a placement rule (#1826). Keep the starter draw's catalogue
+  // tiers intact and derive the connector label from that same rule.
+  const groundTier = (item: typeof catalogue[number], connector: boolean) =>
+    regionPilots && (item.id === 'bandage' || (connector && item.kind === 'ammo')) ? 0 : item.tier;
+  const groundCatalogue = regionPilots ? catalogue.map(item => groundTier(item, true) === 0
+    ? { ...item, labels: [...item.labels, 'common'] } : item) : catalogue;
   const hasTool = catalogue.some(item => item.kind === 'tool');
   const hasBatteryVariants = catalogue.filter(item => item.kind === 'battery').length > 1;
   const containers: Container[] = [];
@@ -168,7 +178,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels, ...(site.turn ? { turn: site.turn } : {}) });
       continue;
     }
-    const rolled = rollLoot(catalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
+    const rolled = rollLoot(groundCatalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
     if (!rolled) continue;
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'
@@ -178,7 +188,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       : undefined;
     if (!itemKind) continue;
     context.place(spot.x, spot.y, itemKind, {
-      tier: rolled.tier,
+      tier: groundTier(rolled, labels.includes('common')),
       ...(rolled.kind === 'weapon' ? { weaponType: rolled.weaponType, ...(rolled.tier > 1 ? { quality: rolled.tier } : {}) } : {}),
       ...(rolled.kind === 'battery' ? { charge: 0, ...(rolled.id !== 'cell' || hasBatteryVariants ? { capacity: rolled.capacity } : {}) } : {}),
       ...(rolled.kind === 'ammo' ? { family: rolled.family, count: rolled.count } : {}),

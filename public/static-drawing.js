@@ -372,6 +372,8 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const joined = [];
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
+    // Tuck the pin beneath both the post and the leaf.
+    if (o.appearance?.freightHinge) recordFreightHinge(cache, art, ink, o);
     const run = obstacleRun(o);
     if (run) {
       const binding = runBinding(run.kind, o.appearance?.theme ?? defaultRunTheme(o.kind, run.kind));
@@ -625,6 +627,22 @@ function roofEaveRects(box, b, overhang) {
   if (corners.sw) rects.push({ x: cx0 - overhang, y: cy1, w: overhang, h: overhang });
   if (corners.se) rects.push({ x: cx1, y: cy1, w: overhang, h: overhang });
   return rects;
+}
+
+function recordFreightHinge(cache, art, ink, leaf) {
+  const corner = leaf.appearance.freightHinge;
+  const horizontal = leaf.w > leaf.h;
+  const thickness = Math.min(leaf.w, leaf.h);
+  const half = thickness / 2;
+  const west = corner[1] === 'W', north = corner[0] === 'N';
+  const inset = leaf.appearance.freightFolded ? 0 : thickness;
+  const dx = horizontal ? inset : 0;
+  const dy = horizontal ? 0 : inset;
+  const x = leaf.x + (west ? -dx : leaf.w + dx);
+  const y = leaf.y + (north ? -dy : leaf.h + dy);
+  const binding = ART_BINDINGS['freight.hinge'];
+  recordPoint(cache, art.get(binding.asset), binding, { x, y }, { ink },
+    { x: x - half, y: y - half, w: thickness, h: thickness }, null);
 }
 
 /** One obstacle in `ink`, styled by its appearance when it or the map carries one. */

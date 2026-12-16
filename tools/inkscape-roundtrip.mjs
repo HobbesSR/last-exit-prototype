@@ -88,6 +88,8 @@ export const EDITS = [
   { asset: 'mark-scorch-group', edit: 'resave', actions: [] },
   { asset: 'decal-window', edit: 'resave', actions: [] },
   { asset: 'decal-door-hut', edit: 'resave', actions: [] },
+  { asset: 'freight-hinge', edit: 'resave', actions: [] },
+  { asset: 'decal-door-freight', edit: 'resave', actions: [] },
   { asset: 'decal-door-depot', edit: 'resave', actions: [] },
   { asset: 'decal-door-compound', edit: 'resave', actions: [] },
   { asset: 'decal-door-plain', edit: 'resave', actions: [] },

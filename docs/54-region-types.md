@@ -130,6 +130,7 @@ counts.
 | [`plant`](54.2-structures.md#plant) | structure | an industrial works: machinery blocks, pipe runs, long lines | — |
 | [`compound`](54.2-structures.md#compound) | structure | rooms around a walled court with few gates: a pocket with dead ends | — |
 | [`block`](54.3-district-and-drafted.md#block) | district | a city block that decomposes into the types above | — |
+| [`shipyard`](54.3-district-and-drafted.md#shipyard) | district, experimental | freight rows with short searches, through lanes and fenced approaches | none |
 | [`market`](54.3-district-and-drafted.md#market) | district | stall rows and narrow lanes: dense, low, sight-breaking cover | — |
 | [`landmark`](54.2-structures.md#landmark) | structure | one block-scale landmark whose former use reads from silhouette and layout | — |
 | [`arrival`](54.4-core-element-classes.md#arrival) | core element | the contestants' start | `spawn` × `contestantCount` |

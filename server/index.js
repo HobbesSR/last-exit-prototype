@@ -54,18 +54,19 @@ function printListeningUrls(host, port, policy) {
  * does not offer. `generateMap` replaces the worker, for tests that need to control generation. `mapPool` is how many maps
  * to keep ready per size (#266); none unless asked, so tests and benchmarks run without background generation.
  * `edgeLink` is the loopback TCP port (0 for any) where the Rust edge connects (24.5).
+ * `regionPilots` opts both map workers into the #1837 library for playtesting.
  * `content` supplies new rooms' content for tests. `contentId` pins a shipped set for rooms and map workers.
  */
-export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, mapPool = 0, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
+export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, regionPilots = false, devTools = process.env.DEV_TOOLS, generateMap, mapPool = 0, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
   if (content && contentId) throw new Error('Choose either content or contentId.');
   const selectedContent = contentId ? contentById(contentId) : undefined;
   profiler.enable(profile);
   const policy = devToolsPolicy(devTools);
   const replays = await createFileReplayStore(replayDir);
   // Maps are generated on a worker thread, so creating a room never stalls the others (#253).
-  const maps = generateMap ? null : createMapGenerator(selectedContent);
+  const maps = generateMap ? null : createMapGenerator(selectedContent, regionPilots);
   // The pool refills on its own worker, so a room asking for a particular seed never queues behind it.
-  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator(selectedContent) : null;
+  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator(selectedContent, regionPilots) : null;
   const pool = mapPool > 0 ? createMapPool({ generate: generateMap ?? poolMaps.generate, perSize: mapPool }) : null;
   const service = createRoomService({ replays, devTools: policy, content: selectedContent ? () => selectedContent : content, matchFactory, strictProtocol, threads: roomThreads, wireKey });
   const directory = createRoomDirectory({ host: service, generateMap: generateMap ?? maps.generate, pool, devTools: policy });
@@ -154,7 +155,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
-  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId });
+  const regionPilots = process.argv.includes('--region-pilots');
+  if (regionPilots) console.log('Region pilots enabled: ambient cover and shipyards (#1837).');
+  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionPilots });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');
   // The default starts at 3100, clear of the commonly taken 3000. An explicit PORT (e.g. a worktree's .env.local) is

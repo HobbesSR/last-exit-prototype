@@ -7,6 +7,7 @@
  */
 
 // Masks, shapes and routes.
+export { largestRectangle, connectedBays } from './bays.ts';
 export { createRegionMask, createFillMask, createAccessMask, capsule, elementShapes, createRegionRouteSearch, findRegionRoute, findRegionRoutes, shapesOverlap, shapesShareArea, travelClear, validShape } from './geometry.ts';
 export { createRouteClearance } from './route-clearance.ts';
 export { regionNotablePoints } from './notable-points.ts';

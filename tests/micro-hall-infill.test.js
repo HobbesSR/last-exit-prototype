@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { createAccessMask, createFillMask, elementShapes, shapesOverlap, findRegionRoute } from '../map/micro/geometry.ts';
-import { largestRectangle } from '../map/micro/strategies/hall.ts';
+import { largestRectangle } from '../map/micro/bays.ts';
 import { portalStands, hunterClearance, validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { circle, rect } from '../shared/shape.ts';

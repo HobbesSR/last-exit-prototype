@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { clearFootprint } from '../map/kernel/margins.ts';
 import { createFillMask, createRegionMask } from '../map/micro/geometry.ts';
-import { largestRectangle } from '../map/micro/strategies/hall.ts';
+import { largestRectangle } from '../map/micro/bays.ts';
 import { buildCompoundGeneration, diagnoseCompoundSiting } from '../map/micro/strategies/compound.ts';
 
 const fixture = () => JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/compound-340-brief.json.gz', import.meta.url))));

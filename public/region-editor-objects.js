@@ -14,6 +14,7 @@ export const PLACEABLE_CATALOG_META = Object.freeze({
   'hall-pillar': { family: 'Building', tags: ['pillar', 'hall'] },
   'cover-piece': { family: 'Cover', tags: ['cover', 'crate', 'barrier', 'depot'] },
   'container-row': { label: 'industrial crate row', family: 'Cover', tags: ['cover', 'line', 'crate', 'industrial', 'depot'] },
+  'open-freight': { family: 'Industrial', tags: ['shipping', 'open', 'container', 'depot', 'shipyard'] },
   'shipping-container': { family: 'Industrial', tags: ['freight', 'sealed', 'container', 'depot', 'shipyard'] },
   'rubble-debris': { family: 'Cover', tags: ['cover', 'ruins', 'squeeze'] },
   'fallen-slab': { family: 'Cover', tags: ['cover', 'ruins', 'slab'] },
@@ -121,7 +122,12 @@ export function rotateRegionElement(element, quarterTurns = 1, cellSize = 40) {
   const parts = source.parts.map(part => {
     if (part.part === 'obstacle') {
       const shape = rotateShape(part.shape);
-      return shape ? { ...part, shape } : null;
+      if (!shape) return null;
+      const hinge = part.appearance?.freightHinge;
+      if (!hinge) return { ...part, shape };
+      const corners = ['NW', 'NE', 'SE', 'SW'];
+      const freightHinge = corners[(corners.indexOf(hinge) + turns) % 4];
+      return { ...part, shape, appearance: { ...part.appearance, freightHinge } };
     }
     if (part.part === 'gate') return { ...part, ...point(part.x, part.y), w: turns % 2 ? part.h : part.w, h: turns % 2 ? part.w : part.h };
     if (part.part === 'reserve') return { ...part, ...box(part.x, part.y, part.w, part.h) };

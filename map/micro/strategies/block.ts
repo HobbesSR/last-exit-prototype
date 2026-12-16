@@ -7,7 +7,7 @@ import { buildCompound } from './compound.ts';
 import { buildCover } from './cover.ts';
 import { buildDepot } from './depot.ts';
 import { buildLandmark } from './landmark.ts';
-import { largestRectangle } from './hall.ts';
+import { largestRectangle } from '../bays.ts';
 import { buildHut } from './hut.ts';
 import type { BuildingObserver } from '../building/trace.ts';
 import { buildOpen } from './open.ts';

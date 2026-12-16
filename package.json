@@ -11,6 +11,7 @@
   "scripts": {
     "predev": "node tools/build-core.mjs",
     "dev": "node --env-file-if-exists=.env.local tools/dev.mjs --dev-tools=all",
+    "dev:preview": "npm run dev -- --region-pilots",
     "core:build": "node tools/build-core.mjs",
     "setup:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup-windows.ps1",
     "edge": "cargo run --release --manifest-path rust/Cargo.toml -p last-exit-edge --",

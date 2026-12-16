@@ -24,6 +24,7 @@ const PINNED = {
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
   warehouse: ['warehouse-3', '8cbdeb2b945ce2bd'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
+  'open-freight': ['open-freight-8', '3fc9712a8c26bf4d'],
   'shipping-container': ['shipping-container-1', '4aa75c01eaf70ebe'],
   house: ['house-2', 'cbff959a166f1b96'],
   'cover-piece': ['cover-piece-1', '86aac37c1290a2fa'],
@@ -217,4 +218,89 @@ test('hedge pocket is a connected enclosure with a centered east opening', () =>
   }
   assert.throws(() => buildPlaceable('park-hedge-pocket', null, SIZE), RangeError);
   assert.throws(() => buildPlaceable('park-hedge-pocket', { opening: 2 }, SIZE), RangeError);
+});
+
+test('open freight has a full independent roof and marks only open ends', () => {
+  const freight = PLACEABLES['open-freight'];
+  function check(params) {
+    const { length, alongX, opening } = params;
+    const built = freight.build(params, SIZE);
+    const { template } = built.elements[0];
+    const sealed = opening === 'sealed';
+    const width = sealed ? 4 : 6;
+    assert.deepEqual(built.demand.body, alongX ? { w: Number(length), h: width } : { w: width, h: Number(length) });
+    assert.equal(built.elements[0].x, alongX || sealed ? 0 : SIZE);
+    assert.equal(built.elements[0].y, !alongX || sealed ? 0 : SIZE);
+    assert.equal(template.w, (alongX ? Number(length) : 4) * SIZE);
+    assert.equal(template.h, (alongX ? 4 : Number(length)) * SIZE);
+    const oriented = (long, cross, longSize, crossSize) => alongX
+      ? { x: long * SIZE, y: cross * SIZE, w: longSize * SIZE, h: crossSize * SIZE }
+      : { x: cross * SIZE, y: long * SIZE, w: crossSize * SIZE, h: longSize * SIZE };
+    const expectedParts = [];
+    expectedParts.push(oriented(0, 0, Number(length), 0.25), oriented(0, 3.75, Number(length), 0.25));
+    if (sealed) expectedParts.push(oriented(0.25, 0.25, Number(length) - 0.5, 3.5));
+    for (const end of ['start', 'end']) {
+      const open = opening === 'both' || opening === end;
+      if (open) {
+        const long = end === 'start' ? 0 : Number(length) - 1.75;
+        expectedParts.push(oriented(long, -0.25, 1.75, 0.25), oriented(long, 4, 1.75, 0.25));
+      } else {
+        const long = end === 'start' ? 0 : Number(length) - 0.25;
+        expectedParts.push(oriented(long, 0.25, 0.25, 1.75), oriented(long, 2, 0.25, 1.75));
+      }
+    }
+    assert.ok(template.parts.every(part => part.part === 'obstacle' && part.kind === 'container'));
+    const sortBoxes = boxes => boxes.map(box => JSON.stringify(box)).sort();
+    assert.deepEqual(sortBoxes(template.parts.map(part => bounds(part.shape))), sortBoxes(expectedParts));
+    const pivots = template.parts.filter(part => part.appearance?.freightHinge).map(part => {
+      const corner = part.appearance.freightHinge;
+      const b = bounds(part.shape);
+      const inset = part.appearance.freightFolded ? 0 : SIZE / 4;
+      const dx = b.w > b.h ? inset : 0;
+      const dy = b.h > b.w ? inset : 0;
+      const x = b.x + (corner[1] === 'W' ? -dx : b.w + dx);
+      const y = b.y + (corner[0] === 'N' ? -dy : b.h + dy);
+      return alongX ? [x / SIZE, y / SIZE] : [y / SIZE, x / SIZE];
+    });
+    assert.deepEqual(pivots, [[0, 0], [0, 4], [Number(length), 0], [Number(length), 4]]);
+    const rotated = freight.rotate(params);
+    assert.equal(rotated.alongX, !alongX);
+    assert.equal(rotated.opening, !alongX && !['both', 'sealed'].includes(opening) ? (opening === 'start' ? 'end' : 'start') : opening);
+    assert.ok(!template.encloses);
+    assert.equal(template.roofs.length, 1);
+    const roof = template.roofs[0];
+    assert.equal(roof.overhang, 0);
+    const covered = new Set(roof.cells.map(c => `${c.x},${c.y}`));
+    const w = alongX ? Number(length) : 4, h = alongX ? 4 : Number(length);
+    assert.equal(covered.size, w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) assert.ok(covered.has(`${x},${y}`));
+    const thresholds = new Set(roof.thresholds.map(c => `${c.x},${c.y}`));
+    const expected = [];
+    for (const end of ['start', 'end']) {
+      const open = opening === 'both' || opening === end;
+      for (let side = 0; side < 4; side++) {
+        const long = end === 'start' ? 0 : Number(length) - 1;
+        const cell = alongX ? `${long},${side}` : `${side},${long}`;
+        assert.equal(thresholds.has(cell), open);
+        if (open) expected.push(cell);
+      }
+      const start = end === 'start';
+      const side = alongX ? (start ? 'W' : 'E') : (start ? 'N' : 'S');
+      const markings = template.decals.filter(d => d.side === side);
+      assert.equal(markings.length, open ? 1 : 0);
+      if (open) {
+        const d = markings[0];
+        assert.equal(d.theme, 'freight');
+        assert.equal(d.marks, 'door');
+        assert.equal(alongX ? d.h : d.w, 3.5 * SIZE);
+        assert.equal(alongX ? d.y : d.x, SIZE / 4);
+        assert.equal(alongX ? d.w : d.h, 3 * SIZE / 8);
+        assert.equal(alongX ? d.x : d.y, start ? -3 * SIZE / 8 : Number(length) * SIZE);
+      }
+    }
+    assert.equal(thresholds.size, expected.length);
+  }
+  for (const length of ['10', '20']) for (const alongX of [true, false]) {
+    for (const opening of ['start', 'end', 'both', 'sealed']) check({ length, alongX, opening });
+  }
 });
