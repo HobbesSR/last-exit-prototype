@@ -18,7 +18,7 @@ import { HALL_BUILDING_INTACT, HALL_PILLAR_APPEARANCE } from '../map/micro/strat
 
 import { INSIDE_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM, playerZoom } from '../shared/view.ts';
 
-const outDir = path.resolve('test-results/art-witness');
+const outDir = path.resolve(process.env.ART_WITNESS_OUTPUT || 'test-results/art-witness');
 await mkdir(outDir, { recursive: true });
 
 const toLuminance = hex => {

@@ -13,9 +13,16 @@ and mine PRs #1957 and #1958 are outside this pair.
   The trial map is the seed 4217 comparison in [42.98](../../42.98-region-geometry.md).
   Its geometry remains a proposal under #1895.
 - Use the [controlled street conditions](../../42.98-region-geometry.md#capture-conditions)
-  at both revisions. For these runs a temporary copy beside
-  tests/art-witness.browser.mjs used test-results/issue-1889
-  for outDir. Run that copy with Node. Each completed 41 captures,
+  at both revisions. Copy this report revision's `tests/art-witness.browser.mjs`
+  into each disposable checkout. It adds the output override used in
+  place of the temporary path edit in the original runs. In PowerShell run
+
+  ```powershell
+  $env:ART_WITNESS_OUTPUT = 'test-results/issue-1889'
+  npm.cmd run brief -- test:set client:art-witness --browser
+  ```
+
+  Each original run completed 41 captures,
   including the fogged exterior, interior and lighting and wear controls.
 - Both commands write under test-results/issue-1889 in each checkout.
   The before- prefix on attachments identifies the older checkout.
