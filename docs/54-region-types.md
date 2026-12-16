@@ -57,6 +57,13 @@ These hold for every entry in the catalogue's parts (54.1 to 54.4), so the entri
   treatments never change a region's collision geometry or its portal promise
   ([29.4](29.4-drawing.md)). How types tell districts and landmarks apart is
   11.1 §7's direction, staged in #586.
+- **Squeezes** (Corey, 2026-12-16, [17.2.12](17.2.12-region-design-notes.md#squeezes-across-builders-2026-12-16)):
+  no type owns the contestant-only passages of P-04 ([12](12-player-requirements.md)). Every
+  builder considers them as part of its theme and places them sparingly where they fit. A builder
+  may place none when no squeeze suits its theme or one would conflict with its strategy, and it
+  records why. A squeeze is a shortcut: the same place stays reachable by an ordinary route, and
+  the one promise above still holds for gladiators. Shared techniques are in
+  [#1967](/corey/astra_test/issues/1967). Macro-required squeezes stay deferred (17 M21, 16).
 
 ## How many portals a region has
 
@@ -156,7 +163,7 @@ table is the direction and the entry is the stand-in it replaces. Loot below fol
 | --- | --- | --- |
 | `open` | A special, safe connective region: no geometry, common-tier loot only. Its tiles match any perimeter (`any`). Ground aesthetics may vary. | [#1828](/corey/astra_test/issues/1828) |
 | `cover` | Open plus arena-generic ambient geometry, with sparse common loot beside it. Tiles are easy to match, generous with `any`, and need not state perimeter segments. Placement tries cover before open. Other glue regions of the same kind (easy-to-match tiles between larger structures) are expected. | [#1828](/corey/astra_test/issues/1828) |
-| `rubble` | Cover-like, with piles of irregular polygon rubble as static geometry and several skin strategies. Squeezes are no longer the purpose. The [adopted piles](42.98-region-geometry.md) produce some contestant-only lines. Decide where to design for P-04 ([12](12-player-requirements.md)) across rubble and ruins ([#1830](/corey/astra_test/issues/1830)) under [#1890](/corey/astra_test/issues/1890). | [#1829](/corey/astra_test/issues/1829) |
+| `rubble` | Cover-like, with piles of irregular polygon rubble as static geometry and several skin strategies. Squeezes are no longer the purpose. The [adopted piles](42.98-region-geometry.md) produce some contestant-only lines. Like every type, rubble may place deliberate squeezes where they fit (see "Squeezes" above, [#1967](/corey/astra_test/issues/1967)). | [#1829](/corey/astra_test/issues/1829) |
 | `ruins` | Demolished buildings: full layouts with intact and partial roofs, working, broken or absent doors, rubble, and squeezes. Lower-tier loot in rooms, an occasional star crate. Since #1895 the builder breaches roofless house plans and can leave low piles. | [#1830](/corey/astra_test/issues/1830) |
 | `hall` | Becomes an enclosed parking garage or covered car park with derelict vehicles. Until then, reduced low-tier loot with no weapons, tools or batteries. | [#1831](/corey/astra_test/issues/1831) |
 | `checkpoint` | Funnels into one barrier crossing: see-through concrete chicane, chain-link, impassable geometry from the choke to the region's top and bottom, loot only in the guard post. It holds the crossing of the map-wide contestant barrier line, which makes it the `barrier`-flagged type ([52](52-map-primitives-and-library.md#barrier-line-direction-2026-12-13)). Since `types-72` (#1656) the controlled crossing is the only path: `checkpoint-crossing` cuts the region with one gated line that every route crosses, and its rails and approach markers are `window`, high and already passing sight, shots and throws. Where it finds no cut it places only the post ([20.3.4](20.3.4-structure-builders.md)). The see-through chicane at the gate and the impassable geometry to the region's edges are still to come; the old chicane, built across the region from sight-blocking `ruin-wall`, was deleted. | [#1825](/corey/astra_test/issues/1825) |
