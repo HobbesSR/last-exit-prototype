@@ -7,13 +7,16 @@ import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser
 const zoomArg = process.argv.indexOf('--zoom');
 const zoom = zoomArg < 0 ? 1.12 : Number(process.argv[zoomArg + 1]);
 if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('--zoom must be a positive number');
-const pilots = process.argv.includes('--pilots');
+const freight = process.argv.includes('--freight');
+const pilots = freight || process.argv.includes('--pilots');
 const folder = pilots ? 'test-results/issue-1837' : 'test-results/issue-1895';
 const viewport = { width: 1920, height: 1080 };
-const clip = { x: 320, y: 144, width: 1280, height: 792 };
+const clip = freight ? { x: 480, y: 300, width: 960, height: 480 } : { x: 320, y: 144, width: 1280, height: 792 };
 const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2736], ['breach', 6450, 5650], ['field', 8568, 1056]];
 const pilotViews = [['yard', 6510, 2620], ['cover', 12720, 2328]];
-const views = pilots ? { 'base-1': pilotViews, 'pilot-1': pilotViews } : {
+// Follow the approach to the east end of seed 1's long through load.
+const approach = [['outside', 6770, 2736], ['threshold', 6696, 2736], ['inside', 6450, 2736]];
+const views = freight ? { 'pilot-1': approach } : pilots ? { 'base-1': pilotViews, 'pilot-1': pilotViews } : {
   default: [...joins, ['freight', 10464, 4944], ['service', 12240, 2304], ['park', 9360, 4992], ['works', 13224, 4704]],
   street: [['rail', 2460, 432], ['lots', 4788, 432]],
 };
@@ -43,8 +46,8 @@ try {
       const fixture = window.fixture = { camera: { x: 0, y: 0, zoom } };
       const scene = makeArenaScene({
         sight: await initCoreSight(), map: () => map, state: () => state, self: () => null, playerId: () => 'self',
-        palette: () => 'signature', directed: () => true, follow: () => null, replay: () => false,
-        director: { step() {}, viewer: () => null, fog: () => false, frame: () => fixture.camera },
+        palette: () => 'signature', directed: () => true, follow: () => fixture.eye, replay: () => false,
+        director: { step() {}, viewer: () => fixture.eye, fog: () => !!fixture.eye, followId: () => fixture.eye?.id, frame: () => fixture.camera },
         onFrame() {}, onReady(scene) { fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => 0,
       });
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, ...viewport, audio: { noAudio: true },
@@ -56,29 +59,38 @@ try {
       return { baseDrawings: drawings.length, zoomSensitive: drawings.filter(d => d.wall).length, shadows: shadows.length };
     }));
     for (const [view, x, y] of cameras) {
-      await page.evaluate(({ x, y }) => Object.assign(window.fixture.camera, { x, y }), { x, y });
-      await page.waitForFunction(() => {
+      await page.evaluate(({ x, y, freight }) => {
+        Object.assign(window.fixture.camera, { x, y });
+        if (freight) window.fixture.eye = { x, y, id: 'observer', role: 'contestant' };
+      }, { x, y, freight });
+      await page.waitForFunction(position => {
         const { scene, camera } = window.fixture;
         const view = scene.cameraView();
         if (view.x !== camera.x || view.y !== camera.y || view.zoom !== camera.zoom) return false;
-        // The unfogged director reveals every roof and crown, even off camera.
-        if (scene.covers.some(cover => cover.group.alpha !== cover.revealedAlpha)) return false;
+        if (position) {
+          if (!scene.eye || Math.abs(scene.eye.x - camera.x) > 1) return false;
+          const load = scene.covers.find(c => c.x === 6192 && c.y === 2736);
+          if (load?.group.alpha !== (position === 'outside' ? 1 : 0)) return false;
+        } else if (scene.covers.some(cover => cover.group.alpha !== cover.revealedAlpha)) return false;
         const { tiles, overheadTiles, groups } = scene.tileCache;
         const ready = tile => tile.empty || tile.resolution > 0;
         // TileCache only queues overhead art for visible groups.
         return tiles.size > 0 && [...tiles.values()].every(ready)
           && [...overheadTiles.values()].every(tile => !groups.get(tile.group).visible || ready(tile));
-      });
+      }, freight ? view : null);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const prefix = pilots ? `pilot-${zoom}` : '42.98-join';
       await page.screenshot({ path: `${folder}/${prefix}-${name}-${view}.png`, clip });
     }
   }
   if (pilots) {
-    for (const [view] of pilotViews) {
+    const sheets = freight ? ['freight'] : pilotViews.map(([view]) => view);
+    for (const view of sheets) {
       const prefix = folder + '/pilot-' + zoom + '-';
-      const frames = await Promise.all(Object.keys(views).map(async name =>
-        'data:image/png;base64,' + (await readFile(prefix + name + '-' + view + '.png')).toString('base64')));
+      const files = freight ? approach.map(([position]) => 'pilot-1-' + position)
+        : Object.keys(views).map(name => name + '-' + view);
+      const frames = await Promise.all(files.map(async file =>
+        'data:image/png;base64,' + (await readFile(prefix + file + '.png')).toString('base64')));
       const sheet = await page.evaluate(async ({ frames, view, zoom, clip }) => {
         const canvas = document.createElement('canvas');
         const step = clip.height + 44;
@@ -89,7 +101,8 @@ try {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.font = 'bold 21px sans-serif';
         ctx.fillStyle = '#f3e9cd';
-        const labels = view === 'yard' ? ['Market', 'Shipyard'] : ['Cover', 'Ambient cover'];
+        const labels = view === 'freight' ? ['Approach', 'Threshold', 'Inside']
+          : view === 'yard' ? ['Market', 'Shipyard'] : ['Cover', 'Ambient cover'];
         for (const [i, src] of frames.entries()) {
           const image = new Image();
           image.src = src;

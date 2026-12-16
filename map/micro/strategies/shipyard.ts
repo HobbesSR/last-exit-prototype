@@ -102,8 +102,11 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
     if (!stage.canvas.fits(rect(x * size, y * size, w * size, h * size))) continue;
     const elements = placedElements(placed, `freight-${opening}-${offered.length + 1}`, x, y, size);
     const material = PAINT[Math.floor(draw(brief.seed, x, y, 5) * PAINT.length)]!;
-    for (const element of elements) for (const part of element.template.parts) {
-      if (part.part === 'obstacle') part.appearance = { material, wear: 'weathered' };
+    for (const { template } of elements) {
+      for (const part of template.parts) {
+        if (part.part === 'obstacle') part.appearance = { material, wear: 'weathered' };
+      }
+      for (const roof of template.roofs ?? []) roof.appearance = { roofPaint: material };
     }
     if (stage.canvas.commit({ elements })) offered.push(load);
   }

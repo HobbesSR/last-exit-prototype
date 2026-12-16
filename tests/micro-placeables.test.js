@@ -24,7 +24,7 @@ const PINNED = {
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
   warehouse: ['warehouse-3', '8cbdeb2b945ce2bd'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
-  'open-freight': ['open-freight-1', '484d80c5656326c8'],
+  'open-freight': ['open-freight-2', '7bb8a32c0e2c7329'],
   'shipping-container': ['shipping-container-1', '4aa75c01eaf70ebe'],
   house: ['house-2', 'cbff959a166f1b96'],
   'cover-piece': ['cover-piece-1', '86aac37c1290a2fa'],
@@ -218,4 +218,45 @@ test('hedge pocket is a connected enclosure with a centered east opening', () =>
   }
   assert.throws(() => buildPlaceable('park-hedge-pocket', null, SIZE), RangeError);
   assert.throws(() => buildPlaceable('park-hedge-pocket', { opening: 2 }, SIZE), RangeError);
+});
+
+test('open freight has a full independent roof and marks only open ends', () => {
+  const freight = PLACEABLES['open-freight'];
+  function check(params) {
+    const { length, alongX, opening } = params;
+    const built = freight.build(params, SIZE);
+    const { template } = built.elements[0];
+    assert.ok(!template.encloses);
+    assert.equal(template.roofs.length, 1);
+    const roof = template.roofs[0];
+    assert.equal(roof.overhang, 0);
+    const covered = new Set(roof.cells.map(c => `${c.x},${c.y}`));
+    const { w, h } = built.demand.body;
+    assert.equal(covered.size, w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) assert.ok(covered.has(`${x},${y}`));
+    const thresholds = new Set(roof.thresholds.map(c => `${c.x},${c.y}`));
+    const expected = [];
+    for (const end of ['start', 'end']) {
+      const open = opening === 'both' || opening === end;
+      for (let side = 0; side < 4; side++) {
+        const long = end === 'start' ? 0 : Number(length) - 1;
+        const cell = alongX ? `${long},${side}` : `${side},${long}`;
+        assert.equal(thresholds.has(cell), open);
+        if (open) expected.push(cell);
+      }
+      const markings = template.appearance.surfaces.filter(s => {
+        if (s.material !== 'awningsYellow') return false;
+        const b = s.bounds, low = alongX ? b.x : b.y, size = alongX ? b.w : b.h;
+        return end === 'start' ? low < 0 : low + size > Number(length) * SIZE;
+      });
+      assert.equal(markings.length > 0, open, `${end} exterior marking`);
+    }
+    assert.equal(thresholds.size, expected.length);
+    const rotated = freight.rotate(params);
+    assert.equal(rotated.alongX, !alongX);
+    assert.equal(rotated.opening, !alongX && opening !== 'both' ? (opening === 'start' ? 'end' : 'start') : opening);
+  }
+  for (const length of ['10', '20']) for (const alongX of [true, false]) {
+    for (const opening of ['start', 'end', 'both']) check({ length, alongX, opening });
+  }
 });

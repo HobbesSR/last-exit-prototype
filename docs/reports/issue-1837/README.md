@@ -28,6 +28,25 @@ sheet, crop 400 by 216 pixels at the centre of each cover frame. Put 1.12
 on the left and 0.55 on the right, control above pilot. The original
 ammunition-only comparisons and initial measurements use commit 0c0e2ae1.
 
+## Freight roof follow-up
+
+After saving seed 1, run the following for fogged views of the approach.
+
+```sh
+node tools/region-geometry-capture.mjs --freight
+node tools/region-geometry-capture.mjs --freight --zoom 0.55
+```
+
+The two `pilot-<zoom>-freight.png` sheets stack approach, threshold and
+inside views. Each 960 by 480 crop follows a stationary contestant eye without an actor
+sprite. At y = 2736 the eye moves from x = 6770 in the aisle to 6696 just
+outside the east end, then 6450 inside. The capture waits for the long
+load's roof to be opaque, faded and faded respectively. Compare adjacent
+loads and the case against the player's sight at each position. The earlier
+unfogged comparison shows the deck with the roof fully revealed.
+
+## Wider sample
+
 Reproduce the wider sample, isolated footprint comparisons, two sensitivity
 runs and the timing order separately. Each map prints a JSON line.
 
