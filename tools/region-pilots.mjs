@@ -1,6 +1,6 @@
-// Matched live-map audit for #1828 and #1832. Run from the repository root.
+// Matched live-map audit for #1828, #1832 and #1836. Run from the repository root.
 // node tools/region-pilots.mjs --shapes
-// node tools/region-pilots.mjs [--bots] [--isolate] [--save] [--priority] [--sample] [--park-as-cover] 1 2 3
+// node tools/region-pilots.mjs [--bots] [--isolate] [--save] [--priority] [--sample] [--park-as-cover] [--previous] 1 2 3
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { generate, bundledLibrary } from '../map/chain.ts';
@@ -80,17 +80,17 @@ function shapes() {
     ['elbow', cellsOf(33, 33, (x, y) => x < 12 || y < 12), 33, 33],
     ['ring', cellsOf(30, 30, (x, y) => x < 8 || x >= 22 || y < 8 || y >= 22), 30, 30],
   ]) {
-    for (const type of ['open', 'cover', 'market', 'shipyard']) {
+    for (const type of ['open', 'cover', 'market', 'shipyard', 'hut']) {
       const brief = { id, type, seed: 7, cellSize: 48, cells, zones: [{ cells, tier: 3, bonus: 0 }],
-        parameters: { connectorPilot: type === 'open' || type === 'cover' },
+        parameters: { connectorPilot: type === 'open' || type === 'cover', hutPilot: type === 'hut' },
         portals: [{ id: 'east', axis: 'v', x: east, y: 2, length: 3 },
           { id: 'south', axis: 'h', x: 2, y: south, length: 3 }] };
       const result = buildRegion(brief);
       const blockers = result.elements.flatMap(e => elementShapes(e));
       assert.deepEqual(validatePortalReach({ ...brief, blockers }).errors, []);
-      if (type === 'shipyard') checkCases(result);
+      if (type === 'shipyard' || type === 'hut') checkCases(result);
       const rows = result.elements.map(e => e.template.w > e.template.h ? 'x' : 'y');
-      console.log(JSON.stringify({ id, type, cells: cells.length, pieces: rows.length, axes: [...new Set(rows)],
+      console.log(JSON.stringify({ id, type, cells: cells.length, pieces: rows.length, ...(type === 'hut' ? { houses: result.elements.filter(e => e.label.startsWith('hut-building')).length } : {}), axes: [...new Set(rows)],
         loot: result.loot.length, cases: result.loot.filter(s => s.kind).length, crossing: crossing(result) }));
     }
   }
@@ -104,7 +104,12 @@ const folder = 'test-results/issue-1837';
 if (flags.includes('--save')) mkdirSync(folder, { recursive: true });
 const params = liveChainParams();
 const base = bundledLibrary(params);
-const pilot = regionPilotLibrary(base, { coverPriority: flags.includes('--priority') });
+// Reproduce #1966's map layout for the original cameras and isolated comparisons.
+const previous = flags.some(flag => ['--previous', '--isolate', '--park-as-cover'].includes(flag));
+const pilot = regionPilotLibrary(base, { coverPriority: flags.includes('--priority'), keepPark: previous });
+if (previous) {
+  for (const type of ['hut', 'block']) pilot.cellClasses[type] = structuredClone(base.cellClasses[type]);
+}
 
 // Keep each park parcel and its seams. Replace only its builder to isolate the
 // cost of losing hedge routes before deciding whether to retire the tiles.
@@ -150,11 +155,19 @@ for (const seed of seeds) {
           if (trial.elements.length) delegated.active++;
         }
       }
-      if (!['park', 'market', 'shipyard', 'cover', 'open'].includes(brief.type)) continue;
+      if (!['park', 'market', 'shipyard', 'cover', 'open', 'hut'].includes(brief.type)) continue;
       const row = regions[brief.type] ??= { count: 0, cells: 0, fill: 0, active: 0, pieces: 0, loot: 0, stars: 0, through: 0, sealed: 0, long: 0, fences: 0, portals: 0, sites: 0 };
       row.count++;
       if (flags.includes('--sample')) {
-        if (brief.type === 'shipyard') checkCases(region);
+        if (brief.type === 'shipyard' || brief.type === 'hut') checkCases(region);
+        if (brief.type === 'hut') {
+          const houses = elements.filter(e => e.label.startsWith('hut-building'));
+          row.houses = (row.houses ?? 0) + houses.length;
+          if (!previous) {
+            row.indoor = (row.indoor ?? 0) + loot.filter(site => !site.labels.includes('common')).length;
+            assert.ok(houses.length <= 3 && loot.every(site => !site.kind));
+          }
+        }
         if (['cover', 'open'].includes(brief.type)) row.eligible = (row.eligible ?? 0) + Number(hasSupplySite(region));
       }
       row.portals += brief.portals.length;
@@ -176,6 +189,7 @@ for (const seed of seeds) {
       }
     }
     if (mode === 'pilot' || mode === 'yard') assert.ok(!regions.market);
+    if (mode === 'pilot' && !previous) assert.ok(!regions.park);
     for (const [type, values] of Object.entries(crossings)) {
       const ratios = values.filter(v => v !== null).sort((a, b) => a - b);
       crossings[type] = { reached: ratios.length, missed: values.length - ratios.length,

@@ -41,6 +41,8 @@ export interface LootPlacementRequest {
 }
 
 export interface LootFieldOptions {
+  /** Use the live contestant for walkability in tight interiors. Site footprints stay conservative. */
+  liveAccess?: boolean;
   coreElements?: readonly CoreElementSite[];
   avoid?: readonly Shape[];
   minSeparation?: number;
@@ -194,7 +196,9 @@ export function createLootField(
   const size = brief.cellSize;
   const mask: RegionMask = createRegionMask(brief);
   const metrics = microMetrics({ cellSize: size, bodyProfile: 'cell' });
-  const contestantRadius = metrics.body.contestant;
+  const contestantRadius = options.liveAccess
+    ? microMetrics({ cellSize: size, bodyProfile: 'live' }).clearance.contestant
+    : metrics.body.contestant;
   const lootRadius = metrics.lootRadius;
   const defaultSeparation = options.minSeparation ?? Math.max(size * 1.8, lootRadius * 3);
 

@@ -8,7 +8,8 @@ const zoomArg = process.argv.indexOf('--zoom');
 const zoom = zoomArg < 0 ? 1.12 : Number(process.argv[zoomArg + 1]);
 if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('--zoom must be a positive number');
 const freight = process.argv.includes('--freight');
-const pilots = freight || process.argv.includes('--pilots');
+const huts = process.argv.includes('--huts');
+const pilots = huts || freight || process.argv.includes('--pilots');
 const folder = pilots ? 'test-results/issue-1837' : 'test-results/issue-1895';
 const viewport = { width: 1920, height: 1080 };
 const clip = freight ? { x: 480, y: 300, width: 960, height: 480 } : { x: 320, y: 144, width: 1280, height: 792 };
@@ -16,10 +17,34 @@ const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2
 const pilotViews = [['yard', 6510, 2620], ['cover', 12720, 2328]];
 // Follow the approach to the east end of seed 1's long through load.
 const approach = [['outside', 6770, 2736], ['threshold', 6696, 2736], ['inside', 6450, 2736]];
-const views = freight ? { 'pilot-1': approach } : pilots ? { 'base-1': pilotViews, 'pilot-1': pilotViews } : {
+const views = huts ? {
+  'hut-before': [['field', 2648, 2576]],
+  'hut-after': [['field', 2648, 2576]],
+  'pilot-3': [['shop', 3600, 1824]],
+  'pilot-5': [['bare', 10968, 6720], ['approach', 10968, 6440], ['landing', 10968, 6600]],
+} : freight ? { 'pilot-1': approach } : pilots ? { 'base-1': pilotViews, 'pilot-1': pilotViews } : {
   default: [...joins, ['freight', 10464, 4944], ['service', 12240, 2304], ['park', 9360, 4992], ['works', 13224, 4704]],
   street: [['rail', 2460, 432], ['lots', 4788, 432]],
 };
+
+// Keep the same lot and first building for a matched geometry-only comparison.
+async function hutField(hutPilot) {
+  const { buildHut } = await import('../map/micro/strategies/hut.ts');
+  const { chainBrief } = await import('../tests/helpers/chain-briefs.js');
+  const { cellsOf } = await import('../tests/helpers/cells.js');
+  const { createGenerationContext } = await import('../shared/map/context.ts');
+  const { placeElement } = await import('../shared/map/element.ts');
+  const context = createGenerationContext(1);
+  const result = buildHut(chainBrief({ id: 'multi-hut', type: 'hut', seed: 1, cellSize: 48,
+    cells: cellsOf(32, 24), parameters: { hutPilot }, portals: [
+      { id: 'w', axis: 'v', x: 0, y: 8, length: 3 }, { id: 'e', axis: 'v', x: 32, y: 12, length: 3 }] }));
+  for (const e of result.elements) {
+    placeElement(context, e.template, e.x + 1880, e.y + 2000, { nodeId: 'field', locked: false });
+  }
+  // Borrow the live frame and off-camera objective metadata for the production scene.
+  const frame = JSON.parse(await readFile(`${folder}/pilot-3.json`, 'utf8'));
+  return { ...frame, ...context.map, width: frame.width, height: frame.height, appearance: {}, containers: [], physicsProps: [] };
+}
 
 const { base, browser, close } = await serveWithBrowser({ profileSummary: false, edge: false });
 try {
@@ -34,7 +59,7 @@ try {
       <script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>`,
   }));
   for (const [name, cameras] of Object.entries(views)) {
-    const map = JSON.parse(await readFile(`${folder}/${name}.json`, 'utf8'));
+    const map = name.startsWith('hut-') ? await hutField(name === 'hut-after') : JSON.parse(await readFile(`${folder}/${name}.json`, 'utf8'));
     const bodies = pilots ? map.containers.map(c => ({
       ...containerBody(c), owner: { kind: 'container', variant: c.kind, opened: false },
     })) : [];
@@ -61,31 +86,34 @@ try {
       return { baseDrawings: drawings.length, zoomSensitive: drawings.filter(d => d.wall).length, shadows: shadows.length };
     }));
     for (const [view, x, y] of cameras) {
-      await page.evaluate(({ x, y, freight }) => {
+      const follow = freight || view === 'landing' || view === 'approach';
+      await page.evaluate(({ x, y, follow }) => {
         Object.assign(window.fixture.camera, { x, y });
-        if (freight) window.fixture.eye = { x, y, id: 'observer', role: 'contestant' };
-      }, { x, y, freight });
+        if (follow) window.fixture.eye = { x, y, id: 'observer', role: 'contestant' };
+      }, { x, y, follow });
       await page.waitForFunction(position => {
         const { scene, camera } = window.fixture;
         const view = scene.cameraView();
         if (view.x !== camera.x || view.y !== camera.y || view.zoom !== camera.zoom) return false;
         if (position) {
-          if (!scene.eye || Math.abs(scene.eye.x - camera.x) > 1) return false;
-          const load = scene.covers.find(c => c.x === 6192 && c.y === 2736);
-          if (load?.group.alpha !== (position === 'outside' ? 1 : 0)) return false;
+          if (!scene.eye || Math.hypot(scene.eye.x - camera.x, scene.eye.y - camera.y) > 1) return false;
+          const roof = position === 'landing' || position === 'approach'
+            ? scene.covers.find(c => c.x === 10968 && c.y === 6720)
+            : scene.covers.find(c => c.x === 6192 && c.y === 2736);
+          if (roof?.group.alpha !== (position === 'outside' || position === 'approach' ? 1 : 0)) return false;
         } else if (scene.covers.some(cover => cover.group.alpha !== cover.revealedAlpha)) return false;
         const { tiles, overheadTiles, groups } = scene.tileCache;
         const ready = tile => tile.empty || tile.resolution > 0;
         // TileCache only queues overhead art for visible groups.
         return tiles.size > 0 && [...tiles.values()].every(ready)
           && [...overheadTiles.values()].every(tile => !groups.get(tile.group).visible || ready(tile));
-      }, freight ? view : null);
+      }, follow ? view : null);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const prefix = pilots ? `pilot-${zoom}` : '42.98-join';
       await page.screenshot({ path: `${folder}/${prefix}-${name}-${view}.png`, clip });
     }
   }
-  if (pilots) {
+  if (pilots && !huts) {
     const sheets = freight ? ['freight'] : pilotViews.map(([view]) => view);
     for (const view of sheets) {
       const prefix = folder + '/pilot-' + zoom + '-';

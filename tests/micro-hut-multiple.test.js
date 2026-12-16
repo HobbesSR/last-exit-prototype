@@ -78,6 +78,37 @@ test('each house uses its own design seed while the primary retains the legacy c
   'the repeated-dimension witness has different allocations');
 });
 
+test('pilot clusters three huts around reachable landings and delegates the remaining elbow to ambient cover', () => {
+  const brief = chainBrief({ id: 'multi-hut', type: 'hut', seed: 3, cellSize: 48, parameters: { hutPilot: true },
+    cells: cellsOf(20, 16, (x, y) => x < 14 || y >= 6), portals: [
+      { id: 'w', axis: 'v', x: 0, y: 5, length: 3 }, { id: 'e', axis: 'v', x: 20, y: 8, length: 3 }] });
+  const node = buildHutGeneration(brief);
+  checkGeometry(node);
+  const buildings = houses(node);
+  assert.equal(buildings.length, 3);
+  const [first] = buildings;
+  const gated = new Set();
+  for (const house of buildings) {
+    const { template, x, y } = house;
+    const dx = Math.max(0, first.x - x - template.w, x - first.x - first.template.w);
+    const dy = Math.max(0, first.y - y - template.h, y - first.y - first.template.h);
+    assert.ok(dx + dy <= 4 * brief.cellSize);
+    const trace = node.observerEvents.find(e => e.label === house.label);
+    const doors = trace.realization.openings.filter(o => o.kind === 'door');
+    const gates = template.parts.filter(p => p.part === 'gate');
+    const exterior = gates.filter(p => Math.min(p.x, p.y, template.w - p.x, template.h - p.y) < brief.cellSize);
+    gated.add(exterior.length);
+    assert.equal(gates.length - exterior.length, doors.length - 1);
+    assert.ok(template.roofs[0].thresholds.length);
+    assert.ok(template.decals.some(d => d.marks === 'door'));
+    assert.equal(node.retained.loot.filter(s => s.x > x && s.x < x + template.w && s.y > y && s.y < y + template.h).length, 1);
+  }
+  assert.deepEqual(gated, new Set([0, 1]));
+  assert.ok(node.retained.loot.every(s => !s.kind && ['starter', 'general'].includes(s.table)));
+  assert.ok(node.offers.length && node.offers.every(o => o.type === 'cover' && o.parameters.connectorPilot));
+  assert.ok(flattenDelegationResult(node).elements.some(e => e.label.includes('/ambient-')));
+});
+
 test('roomy hut places several spaced houses before yard handoff and preserves every entrance', () => {
   const brief = roomy(), node = buildHutGeneration(brief);
   assert.ok(houses(node).length > 1);

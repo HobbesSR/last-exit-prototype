@@ -1,4 +1,4 @@
-# Open, cover and shipyard comparisons
+# Region pilot comparisons
 
 Reproduce at the revision of this README linked from the visual review queue (#1939).
 The control is the bundled types-73 library from 51399764. Both panels use the
@@ -9,7 +9,7 @@ Windows, Node 24.15.0 and Chrome 158.0.8127.108.
 From the repository root after building the game core and edge:
 
 ```sh
-node tools/region-pilots.mjs --save --bots 1 11 9 4
+node tools/region-pilots.mjs --previous --save --bots 1 11 9 4
 node tools/region-geometry-capture.mjs --pilots
 node tools/region-geometry-capture.mjs --pilots --zoom 0.55
 ```
@@ -64,12 +64,12 @@ Reproduce the wider sample, isolated footprint comparisons, two sensitivity
 runs and the timing order separately. Each map prints a JSON line.
 
 ```sh
-node tools/region-pilots.mjs --sample 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+node tools/region-pilots.mjs --previous --sample 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
 node tools/region-pilots.mjs --shapes
-node tools/region-pilots.mjs --isolate --bots 9 11
-node tools/region-pilots.mjs --priority 1 11 9 4
-node tools/region-pilots.mjs --park-as-cover 1 11 9 4
-node tools/region-pilots.mjs 1 9 11 4
+node tools/region-pilots.mjs --previous --isolate --bots 9 11
+node tools/region-pilots.mjs --previous --priority 1 11 9 4
+node tools/region-pilots.mjs --previous --park-as-cover 1 11 9 4
+node tools/region-pilots.mjs --previous 1 9 11 4
 ```
 
 The bot run uses the existing full-match harness and joins actor bodies to
@@ -81,3 +81,28 @@ block planner's cover children separately. The isolation run switches only the g
 The shape run uses seed 7, two
 three-cell portals and a 48-unit cell. The priority run changes tile weights.
 The park run substitutes cover on park parcels. Both are diagnostic only.
+
+## Hut comparisons
+
+Run the earlier comparisons first because saved maps share seed filenames.
+The following commands reproduce the #1836 and #1828 trial in
+`test-results/issue-1837/`. See [42.99](../../42.99-region-pilots.md#huts-and-park-retirement)
+for route exposure and loot results.
+
+```sh
+node tools/region-pilots.mjs --sample 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+node tools/region-pilots.mjs --previous --sample --bots 1 9 11 2
+node tools/region-pilots.mjs --sample --bots 1 9 11 2
+node tools/region-pilots.mjs --shapes
+node tools/region-pilots.mjs --sample --save 3 5
+node tools/region-geometry-capture.mjs --huts --zoom 0.55
+node tools/region-geometry-capture.mjs --huts
+```
+
+- The two 0.55 field frames compare the same 32 by 24 lot, seed 1,
+  48-unit cells, with geometry only. The shared lane faces the first house.
+- At 1.12, seed 3 shows a gated shop and the item in its back room.
+  Seed 5's bare view exposes the full plan for reference. The approach
+  and landing follow a contestant from (10968,6440) to (10968,6600).
+  The roof fades at the ungated entry. The interior doors still hide
+  the side rooms and the bandage to the west.

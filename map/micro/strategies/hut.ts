@@ -138,8 +138,8 @@ export function selectStorefrontAppearance(roll: number, footprint?: { w?: numbe
   return createStorefrontAppearance({ roll, ...footprint });
 }
 
-const houseFor = (w: number, h: number, door: Side, spaces: number, size: number, seed: number, appearance?: BuildingAppearance): House | undefined => {
-  const result = HOUSE.build({ w, h, door, spaces, seed, ...(appearance ? { appearance } : {}) }, size);
+const houseFor = (w: number, h: number, door: Side, spaces: number, size: number, seed: number, ungated: boolean, appearance: BuildingAppearance): House | undefined => {
+  const result = HOUSE.build({ w, h, door, spaces, seed, ungated, appearance }, size);
   return 'refused' in result ? undefined : result;
 };
 
@@ -162,7 +162,8 @@ const houseFor = (w: number, h: number, door: Side, spaces: number, size: number
  * Repeat that design search for additional houses, with two-cell inter-house aisles and a
  * complete two-cell exterior access ring. Cumulative floods protect every earlier doorstep
  * as well as the portals. Stop at the first no-fit search or eight houses, then offer unused
- * yard lobes without changing the houses.
+ * yard lobes without changing the houses. The hut pilot instead clusters up to three,
+ * keeps supplies indoors and passes the ambient cover policy to accepted yards.
  *
  * A hut sites no core elements; any the brief
  * lists are left for the report to name (51 stage 8).
@@ -205,10 +206,13 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   const canvas = createBuilderCanvas(brief), sites: Site[] = [];
   // A bounded primary composition pass, before any yard is offered to cover.
   // Preserve the original first-house channels; each later house has its own.
-  for (let index = 0; index < MAX_HOUSES; index++) {
+  const pilot = brief.parameters?.hutPilot === true;
+  const limit = pilot ? 3 : MAX_HOUSES;
+  for (let index = 0; index < limit; index++) {
     const suffix = index ? `:house-${index}` : '';
     const seed = Math.floor(rng(brief.seed, `${brief.id}:hut-design${suffix}`).next() * 2 ** 31);
     const appearanceSeed = Math.floor(rng(brief.seed, `${brief.id}:hut-appearance${suffix}`).next() * 2 ** 31);
+    const ungated = pilot && rng(brief.seed, `${brief.id}:hut-entry${suffix}`).next() < 1 / 3;
     let site: Site | undefined;
     for (const { spaces, boxes } of LARGER) {
       const houses = new Map<string, House | null>();
@@ -221,7 +225,7 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
             h: h * size,
             door: side,
           });
-          houses.set(key, houseFor(w, h, side, spaces, size, seed, app) ?? null);
+          houses.set(key, houseFor(w, h, side, spaces, size, seed, ungated, app) ?? null);
         }
         return houses.get(key) ?? undefined;
       };
@@ -237,7 +241,7 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
           h: h * size,
           door: side,
         });
-        return houseFor(w, h, side, 1, size, seed, app);
+        return houseFor(w, h, side, 1, size, seed, ungated, app);
       }, sites, canvas);
     if (!site) break;
     const { design, allocation, realization } = site.house.details;
@@ -258,6 +262,18 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   const elements = [...canvas.elements];
   delegateYard(brief, sites, elements, context, observeYard);
   brief = context.brief;
+  if (pilot) {
+    // One search per retained roof. Never spend the yard's area on another case.
+    const loot = placeExplicitLoot(brief, elements, elements.map((house, index) => ({
+      id: 'supply',
+      table: rng(brief.seed, `${brief.id}:hut-supply-${index}`).next() < 0.2 ? 'general' : 'starter',
+      labels: ['consumable', 'weapon'],
+      spots: ['structure-centre', 'alcove', 'cover'],
+      accepts: point => point.underRoof && point.x > house.x && point.x < house.x + house.template.w
+        && point.y > house.y && point.y < house.y + house.template.h,
+    })), { liveAccess: true });
+    return builtRegion(brief, elements, loot);
+  }
   const multiRoom = sites.some(s => s.house.details.design.spaces.length > 1);
   const loot = placeExplicitLoot(brief, elements, [
     ...(multiRoom ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }] : []),
@@ -305,7 +321,8 @@ function peripheralOffers(brief: RegionBrief, reserved: Set<string>, diagnostics
     if (!complete) continue;
     diagnostics.considered++;
     if (patch.some(c => reserved.has(`${c.x},${c.y}`))) { diagnostics.filtered++; continue; }
-    offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'] });
+    offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'],
+      ...(brief.parameters?.hutPilot === true ? { parameters: { connectorPilot: true } } : {}) });
     if (offers.length === 36) break;
   }
   return offers;
@@ -350,9 +367,20 @@ function siteHut(brief: RegionBrief, mask: ReturnType<typeof createRegionMask>, 
     empty ??= label(() => false);
     const hinted = boxesAgainstHints(brief, w, h);
     const seen = new Set(hinted.map(box => key(box.x, box.y)));
-    const places = [...random.shuffle(hinted), ...random.shuffle(mask.rectangles(w, h))
+    let places = [...random.shuffle(hinted), ...random.shuffle(mask.rectangles(w, h))
       .map(box => ({ x: Math.round(box.x / mask.cellSize), y: Math.round(box.y / mask.cellSize) }))
       .filter(box => !seen.has(key(box.x, box.y)))];
+    // Keep the group around the first shop, even when a distant arm fits a larger house.
+    // Prefer facing walls across a two-cell lane. Seeded order breaks equal scores.
+    const anchor = brief.parameters?.hutPilot === true ? sites[0] : undefined;
+    if (anchor) {
+      const { w: aw, h: ah } = anchor.house.demand.body;
+      const distance = ({ x, y }: { x: number; y: number }) =>
+        Math.max(0, anchor.x - x - w, x - anchor.x - aw) + Math.max(0, anchor.y - y - h, y - anchor.y - ah);
+      const nearby = places.filter(place => distance(place) <= 2 * BODY);
+      nearby.sort((a, b) => distance(a) - distance(b));
+      places = nearby;
+    }
     for (const { x, y } of places) {
       let inFill = true;
       for (let j = y; j < y + h && inFill; j++) for (let i = x; i < x + w; i++) if (!mask.has(i, j)) { inFill = false; break; }
@@ -360,6 +388,11 @@ function siteHut(brief: RegionBrief, mask: ReturnType<typeof createRegionMask>, 
       const footprint = rect(x * mask.cellSize, y * mask.cellSize, w * mask.cellSize, h * mask.cellSize);
       if (!canvas.fits(footprint) || !canvas.spaced(footprint, BODY * mask.cellSize)) continue;
       const sides = random.shuffle(SIDES);
+      if (anchor) {
+        const { w: aw, h: ah } = anchor.house.demand.body;
+        const facing = { N: y >= anchor.y + ah, S: y + h <= anchor.y, E: x + w <= anchor.x, W: x >= anchor.x + aw };
+        sides.sort((a, b) => Number(facing[b]) - Number(facing[a]));
+      }
       const inBox = (i: number, j: number) => i >= x && i < x + w && j >= y && j < y + h;
       // A convex box with a clear ring a hunter wide can't divide the yard: a route through it goes round.
       let ring = true;
