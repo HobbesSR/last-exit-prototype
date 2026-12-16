@@ -237,6 +237,14 @@ const hexColor = c => `#${c.toString(16).padStart(6, '0')}`;
 
 function paintLowMarker(ctx, cw, ch, entry, context) {
   const outerHex = hexColor(resolveArtRole(entry.lod.outer, context));
+  if (entry.lod.shape === 'jambs') {
+    // The long edges of a hollow panel read as a closed leaf at a few pixels.
+    const width = Math.min(cw / 4, ch / 2);
+    ctx.fillStyle = outerHex;
+    ctx.fillRect(0, 0, width, ch);
+    ctx.fillRect(cw - width, 0, width, ch);
+    return;
+  }
   if (entry.lod.shape === 'ellipse') {
     const lineWidth = entry.lod.hollow ? Math.max(2, Math.min(cw, ch) * 0.18) : 0;
     ctx.beginPath();
