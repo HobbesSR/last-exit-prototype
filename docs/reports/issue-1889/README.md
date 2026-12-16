@@ -84,10 +84,63 @@ This pair shows similar steady frame work. Tile construction took
 assign that difference to a renderer change. Both include #1945.
 The earlier ground and body selection comparisons are historical.
 
+## Combined review before #1895
+
+The merged build at 854a2614 includes #1957 through #1961. Repeat
+the two commands above. For the extra controls and timed pan run
+`node tools/district-readability-capture.mjs --profile-street`.
+Use Chrome with WebGL 1 disjoint timer queries. In the older checkout
+copy street-profile.mjs alongside both district and geometry helpers.
+
+- Compare street-1.12 with street-idle. The double inset on the mine
+  below the red obstruction separates from the floor when idle. The
+  active cone tints it orange. At 0.5 the clue sits on the arc and at
+  0.2 the crowd covers the route. Keep immediate danger dominant.
+- In street-slots the four ground silhouettes match their slots in
+  order. The shorter two depend on the stock and grip shapes at this
+  size. The strip uses slotPresentation and touch styles, repositioned
+  for the crop. Items are posed for comparison. The held direction line
+  remains the reference under 11.2 pending Corey's call on #1488.
+- The controlled witness passed again. In control.png the middle
+  image puts the mine just left of the spider. On entry the roof
+  clears and the other contestant appears. The three native 400 x 300
+  centre crops come from theme-signature-fog-on, roof-exterior-signature
+  and roof-interior-signature.
+- [Replay and viewer knowledge](viewers.md) covers focus loss and
+  recovery. [The named crowd and corner trials](../issue-1855/README.md#named-crowd-and-corner-comparisons-on-854a2614)
+  cover the alternate marker floor and exposed turns.
+
+### GPU pan and texture payload
+
+Same seed and 1920 x 1080 camera on both revisions. The timer brackets
+Phaser game prerender to postrender on each of the 101 pan frames
+at 0.2. Query results are read after the pan. A disjoint sample aborts
+the run. Chrome used ANGLE D3D11 on an RTX 3090.
+
+| Measurement | 1948f9a8 | 854a2614 |
+| --- | ---: | ---: |
+| GPU median (ms) | 0.255 | 0.255 |
+| GPU p95 (ms) | 0.280 | 0.279 |
+| GPU max (ms) | 0.342 | 0.355 |
+| Peak texture payload (bytes) | 295,268,440 | 295,503,016 |
+| End payload (bytes) | 286,740,452 | 286,740,452 |
+| End live textures | 234 | 234 |
+| Other busy fraction | 0.1221 | 0.1080 |
+
+The probe counts level-zero RGBA8 texImage2D allocations, replacing
+the previous size on reupload and subtracting deletes from scene
+startup through pan completion. Both runs saw zero unsupported uploads.
+The peak includes transient tile builds. Driver overhead, mipmaps,
+renderbuffers, CPU copies and other contexts are outside this estimate.
+The paired GPU times are close on this machine. A single run per build
+cannot attribute the small peak difference to a specific change.
+
+See [large-map recording](roof-cost.md) for the separate CPU sample.
+
 ## Remaining coverage
 
-The [family inventory](../../42.98-region-geometry.md#combined-street-review-1889)
-and #1889 track the remaining decisions. Recheck the pending pickup
-and mine changes together, replay with player knowledge changes, roof
-recording time on large generated roofs, GPU duration and peak texture
-memory. Repeat on adopted geometry after #1895. Keep #1879 open.
+Keep the [family inventory](../../42.98-region-geometry.md#combined-street-review-1889)
+and #1889 open for human review, the unshipped convex prop fallback
+without contact shadow and the repeat on adopted geometry. The marker
+floor, joined corner treatment, held depiction and #1938 illustration
+studies have separate decisions. #1895 owns geometry and recaptures.

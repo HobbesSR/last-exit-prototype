@@ -4,7 +4,8 @@ import { acquireMachineLock } from '../tests/helpers/machine-lock.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
-const output = 'test-results/issue-1887';
+const markers = process.argv.includes('--markers');
+const output = markers ? 'test-results/issue-1855' : 'test-results/issue-1887';
 await mkdir(output, { recursive: true });
 const lock = await acquireMachineLock('bench');
 try {
@@ -26,6 +27,16 @@ async function captureOverlap(base, browser) {
     contentType: 'text/html',
     body: '<body style="margin:0"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>',
   }));
+  if (markers) {
+    // Trial only. Keep the actor atlas selection, label size and rings on the normal path.
+    const source = await readFile('public/arena-scene.js', 'utf8');
+    const line = 'this.marker = api.directed() ? markerScale(zoom) : 1;';
+    assert.ok(source.includes(line));
+    await page.route('**/arena-scene.js', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: source.replace(line, line + '\nif (window.fixture.compact && api.directed()) this.marker = Math.max(1, 0.45 / zoom);'),
+    }));
+  }
   await page.goto(`${base}/wall-fixture`);
   await page.evaluate(async () => {
     const { makeArenaScene } = await import('/arena-scene.js');
@@ -105,6 +116,26 @@ async function captureOverlap(base, browser) {
       return frames;
     };
   });
+  if (markers) {
+    const files = [];
+    for (const compact of [false, true]) {
+      await page.evaluate(compact => {
+        const f = window.fixture;
+        f.compact = compact;
+        for (const [id, actor] of f.scene.actors) actor.name.setText(id);
+      }, compact);
+      for (const zoom of [.5, .2, .16]) {
+        const name = (compact ? 'compact-' : 'current-') + zoom;
+        await capture(name, zoom, 3);
+        const scale = await page.evaluate(() => window.fixture.scene.marker);
+        assert.equal(scale, Math.max(1, (compact ? .45 : .8) / zoom));
+        files.push(name);
+      }
+    }
+    await sheet('markers', files, 350, 216, 3);
+    assert.deepEqual(errors, []);
+    return;
+  }
   const metrics = {};
   metrics.sweep = await page.evaluate(async () => {
     const f = window.fixture;

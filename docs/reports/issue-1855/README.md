@@ -57,3 +57,37 @@ The two jambs occupy one existing atlas slot and one placement.
 Tile readiness can vary between frames. These counts do not measure
 GPU duration or persistent memory. The default motion witness and
 its empty control are described in [#1880](../issue-1880/README.md).
+
+## Named crowd and corner comparisons on 854a2614
+
+Run `node tools/effect-overlap-capture.mjs --markers` and
+`node tools/corner-study.mjs`. Both write under test-results/issue-1855.
+The two studies answer different review questions.
+
+**Can you follow a name to its health bar?** In markers.png compare
+0.5, 0.2 and 0.16 from left to right at tick 3. The top row uses the
+adopted 0.8 floor. The bottom row tries 0.45 in the served scene only.
+Both retain the fixed 10 px name target, role rings and normal pen tier
+selection. The fixture uses its actor IDs as labels. Several are only
+one letter, so longer names could make the overlap worse.
+
+The lower row exposes much more of the active field at 0.5. At 0.2
+and 0.16 the names still sit across neighbouring bodies and the short
+bars are hard to assign. Reducing every marker also reduces the role
+rings and body details. Keep the 0.8 floor and follow for inspection.
+A label or bar priority rule would need a separate #1855 decision.
+
+**Can you see where the wall stops?** In corners.png the upper row
+squares the parcel hall and lid. The lower row uses the 11.2 drawing's
+6-unit eave, 3-unit lip and 2-unit wall return with round joins, plus
+the production box's 1.5-unit corner. Both rows use the same opening,
+inner step and camera scale of 1.12. Look at the upper right turn
+above the loading bay. The small curve takes the tip off the eave
+while keeping the long edge straight. The lid difference is slight.
+
+This is an SVG study of the art bible hall and tinted production lid
+layers. The 3 px hall pen and the lid's own SVG stroke stay fixed
+between rows. Prefer the softened joined outline for this hall.
+Keep the opening and inside junction exact. Applying that proposal to
+generated roofs needs an exposed-contour implementation and a seam
+check across cell boundaries before adoption.
