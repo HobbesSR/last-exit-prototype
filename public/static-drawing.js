@@ -372,8 +372,6 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const joined = [];
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
-    // Record the pins before the jambs and door leaves cover their inner edges.
-    if (o.appearance?.freightHinge) recordFreightHinge(cache, art, ink, o);
     const run = obstacleRun(o);
     if (run) {
       const binding = runBinding(run.kind, o.appearance?.theme ?? defaultRunTheme(o.kind, run.kind));
@@ -403,6 +401,9 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   }
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
+    // Freight emits posts before leaves. Seat the cap on the post and
+    // let the leaf cover the end of the strap.
+    if (o.appearance?.freightHinge) recordFreightHinge(cache, art, ink, o);
     const run = colliderRuns.get(o);
     if (run) {
       const resolved = resolveObstacleAppearance(o, map.appearance, artOpts);

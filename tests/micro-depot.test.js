@@ -75,7 +75,7 @@ test('a sealed load can replace a crate row without resiting warehouses or cutti
   const alongX = box.w > box.h;
   const leaves = parts.map(part => bounds(part.shape)).filter(b => alongX ? b.w === SIZE / 4 && b.h === 1.75 * SIZE : b.h === SIZE / 4 && b.w === 1.75 * SIZE);
   assert.equal(leaves.length, 4);
-  assert.deepEqual(leaves.map(b => alongX ? b.x : b.y).sort((a, b) => a - b), [0, 0, 9.75 * SIZE, 9.75 * SIZE]);
+  assert.deepEqual(leaves.map(b => alongX ? b.x : b.y).sort((a, b) => a - b), [0.25 * SIZE, 0.25 * SIZE, 9.5 * SIZE, 9.5 * SIZE]);
   assert.deepEqual(leaves.map(b => alongX ? b.y : b.x).sort((a, b) => a - b), [0.25 * SIZE, 0.25 * SIZE, 2 * SIZE, 2 * SIZE]);
   assert.deepEqual(pilot.elements.filter(e => e.label.startsWith('depot-row-')), result.elements.filter(e => e.label.startsWith('depot-row-')));
   assert.deepEqual(validatePortalReach({ ...pilotInput, blockers: blockers(pilot) }).errors, []);
