@@ -1,5 +1,36 @@
 # Dormant trap hardware
 
+## Concrete and asphalt follow-up
+
+The mine's outer ring now sits closer to the value of the housing, and the
+two slots are wider and farther apart. At 1.12? the paired cuts separate
+the mine from the ordinary drain stains on both sides of the seam. The
+runner and pickup draw the eye first. The cuts still read at 0.5? on a
+deliberate scan. At 0.16? the marker replaces the slots. The gray capture
+preserves the same distinction at play zoom. These are author observations.
+Player discovery and false alarms still need the human visual review.
+
+Run `node tools/trap-discovery-capture.mjs` after installing dependencies.
+For comparison, run that script with the two production art files from
+0f746660 and set `TRAP_CAPTURE_OUTPUT=test-results/issue-1875/baseline`.
+The script renders at native size through the production arena. The new
+captures are attached to the visual review queue. Earlier retained figures
+are linked below.
+
+The authored warning, firing and returned poses use the same camera, with
+an active flame laid over a second flame's warning. The actor stays above
+both. Reversing trap order changed seven pixels in the full 1000 ? 680
+frame in both versions. The returned rest frame matched the initial rest
+frame byte for byte despite advancing the tick. These are sampled renderer
+states. The visible arc shows the open-ground maximum, including behind
+the witness wall. The simulation's cover check still determines damage.
+
+Both versions used nine trap images through 0.2?. At 0.16? the pool used
+one image and five batched markers, with the rotating attachments dropped.
+The new mine uses the same parts and adds no placement or texture variant.
+
+## Earlier camera-pen comparison
+
 The mine's paired slots, spider eye and legs, and turret and flame mounts use the muted resting colors already present at the start of this change. The web remains a faint ring and spokes. These captures use the same directed gameplay scene, with a player, pickup, wall, two mines, a spider, a turret and four flame mounts. The right half has a cool district wash. They compare the original fixed outlines with the cached camera-scaled silhouette pen. Placement, culling, web, warning and firing behavior are unchanged.
 
 | View | Before | After |
