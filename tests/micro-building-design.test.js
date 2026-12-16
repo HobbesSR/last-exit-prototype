@@ -296,17 +296,18 @@ test('outside doors and windows get ground decals that reach past the roof, and 
     connection('b-win', 'window', { a: 'b', side: 'E' }), connection('b-open', 'open', { a: 'b', side: 'S' })]);
   const realization = realizeBuilding(design, allocation, { cellSize: 40, decalTheme: 'hut' });
   assert.deepEqual([realization.issues, realization.misses], [[], []]);
-  // A quarter cell shows beyond the 12-unit overhang; the interior door and the open side get none.
+  // A quarter cell shows beyond the 6-unit overhang; the interior door and the open side get none.
+  assert.equal(realization.template.roofs[0].overhang, 6);
   assert.deepEqual(realization.template.decals, [
-    { theme: 'hut', marks: 'door', side: 'N', x: 0, y: -22, w: 80, h: 22 },
-    { theme: 'hut', marks: 'window', side: 'E', x: 160, y: 40, w: 22, h: 80 },
+    { theme: 'hut', marks: 'door', side: 'N', x: 0, y: -16, w: 80, h: 16 },
+    { theme: 'hut', marks: 'window', side: 'E', x: 160, y: 40, w: 16, h: 80 },
   ]);
   assert.deepEqual(realizeBuilding(design, allocation, { cellSize: 40 }).template.decals.map(d => d.theme), ['plain', 'plain']);
   assert.equal(realizeBuilding(design, allocation, { cellSize: 40, decalTheme: false }).template.decals, undefined);
 
   const { pieces } = splitBuilding(realization, allocation, { cellSize: 40, roofed: ['a', 'b'] });
   assert.deepEqual(pieces.map(p => [p.space, p.template.decals]), [
-    ['a', [{ theme: 'hut', marks: 'door', side: 'N', x: 0, y: -22, w: 80, h: 22 }]],
-    ['b', [{ theme: 'hut', marks: 'window', side: 'E', x: 80, y: 40, w: 22, h: 80 }]],
+    ['a', [{ theme: 'hut', marks: 'door', side: 'N', x: 0, y: -16, w: 80, h: 16 }]],
+    ['b', [{ theme: 'hut', marks: 'window', side: 'E', x: 80, y: 40, w: 16, h: 80 }]],
   ], "each piece's decals, in its own frame");
 });

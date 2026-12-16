@@ -49,14 +49,12 @@ test('a sealed load can replace a crate row without resiting warehouses or cutti
   const cells = cellsOf(40, 28);
   const portals = [{ id: 'west', axis: 'v', x: 0, y: 10, length: 2 },
     { id: 'east', axis: 'v', x: 40, y: 10, length: 2 }];
-  const input = brief('freight', 4217, cells, portals, { freightScale: true });
+  const input = brief('freight', 4217, cells, portals);
   const result = buildRegion(input);
-  const original = buildRegion({ ...input, parameters: {} });
-  const explicitlyDisabled = buildRegion({ ...input, parameters: { freightScale: false } });
-  const warehouses = region => region.elements.filter(e => e.label.startsWith('depot-warehouse-'));
-  assert.ok(warehouses(result).length && result.manifest.rows);
-  assert.deepEqual(warehouses(result), warehouses(original));
-  assert.deepEqual({ ...explicitlyDisabled, brief: original.brief }, original);
+  const warehouses = result.elements.filter(e => e.label.startsWith('depot-warehouse-'));
+  assert.ok(result.manifest.rows);
+  // Warehouse sites from the same yard before freight adoption.
+  assert.deepEqual(warehouses.map(e => [e.x / SIZE, e.y / SIZE]), [[21, 8], [22, 17], [10, 20], [7, 5]]);
   const loads = result.elements.filter(e => e.label === 'depot-shipping-container');
   assert.equal(loads.length, 1);
   assert.equal(result.manifest.shippingContainers, 1);
@@ -69,8 +67,7 @@ test('a sealed load can replace a crate row without resiting warehouses or cutti
   assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
   // This narrower yard has room for a load, but it would take more than 5% of the fill.
   const small = brief('freight', 4217, cellsOf(32, 24), [portals[0], { ...portals[1], x: 32 }]);
-  assert.deepEqual(buildRegion({ ...small, parameters: { freightScale: true } }).elements, buildRegion(small).elements);
-  assert.throws(() => buildRegion({ ...input, parameters: { freightScale: 'true' } }), /freightScale/);
+  assert.ok(!buildRegion(small).elements.some(e => e.label === 'depot-shipping-container'));
 });
 
 test('warehouses are roofed designs, a way through with every space reached, and shelves on the floor', () => {

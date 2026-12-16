@@ -519,7 +519,7 @@ export const ROOF_REVEAL_RANGE = 32;
 /** How long a complete fade between covered and revealed takes; a partial fade takes its share. */
 export const ROOF_FADE_MS = 300;
 /** Roofs extend this far past the walls they cover, except where another room of the group abuts. */
-export const ROOF_OVERHANG = 12;
+export const ROOF_OVERHANG = 6;
 /** Extra camera zoom while the viewer stands inside a building. */
 export const INSIDE_ZOOM = 1.15;
 /** A tree canopy's visual radius as a multiple of its trunk obstacle radius. */

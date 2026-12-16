@@ -45,9 +45,7 @@ function obstaclePolygonBinding(o) {
   return o.points?.length ? ART_BINDINGS['polygon.plain'] : null;
 }
 const rectSide = ['N', 'E', 'S', 'W'];
-// Family 03 renderer proposal. Authored roof records and the shared contract remain intact.
-const VISUAL_ROOF_OVERHANG = 6;
-const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, VISUAL_ROOF_OVERHANG);
+const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, ROOF_OVERHANG);
 
 // Paint into the host tile first so its eave occludes the inner glass, even mid-fade.
 function recordExteriorPanes(cache, key, group, decals, reach, ink) {
@@ -519,16 +517,16 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     if (coveredBuildingIds.has(building.id)) continue;
     const resolved = resolveBuildingAppearance(building, map.appearance, artOpts);
     const key = `roof:${building.id}`, borders = plainBorders.get(building);
-    const reach = side => side.exposed.length ? VISUAL_ROOF_OVERHANG : 0;
+    const reach = side => side.exposed.length ? ROOF_OVERHANG : 0;
     const left = building.x - reach(borders.w), top = building.y - reach(borders.n);
     const width = building.w + reach(borders.w) + reach(borders.e), height = building.h + reach(borders.n) + reach(borders.s);
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
-    recordExteriorPanes(cache, key, group, exteriorPanes.get(building.id), VISUAL_ROOF_OVERHANG, ink);
+    recordExteriorPanes(cache, key, group, exteriorPanes.get(building.id), ROOF_OVERHANG, ink);
     roofs.set(building.id, group);
     covers.push(roofCover(group, { x: building.x + building.w / 2, y: building.y + building.h / 2 },
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
     const exposed = roofExposure(building, borders);
-    recordRoofPolygon(cache, key, boxOutline(building), roofSkin(VISUAL_ROOF_OVERHANG), roofColorRole(resolved), exposed);
+    recordRoofPolygon(cache, key, boxOutline(building), roofSkin(ROOF_OVERHANG), roofColorRole(resolved), exposed);
     const vent = showVent(building.id) ? buildingRoofVentBox(building, ventSize) : null;
     recordRoofDetails(key, resolved, vent);
   }
@@ -588,7 +586,7 @@ function recordGroundShadows(cache, map, ink, tiers, buildingsById, plainBorders
     let rects = eaves.get(building.id);
     if (!rects) {
       const borders = plainBorders.get(building);
-      const reach = VISUAL_ROOF_OVERHANG;
+      const reach = ROOF_OVERHANG;
       rects = borders.abutsN || borders.abutsE || borders.abutsS || borders.abutsW
         ? roofEaveRects(building, borders, reach)
         : [{ x: building.x - reach, y: building.y - reach, w: building.w + 2 * reach, h: building.h + 2 * reach }];

@@ -57,7 +57,7 @@ export const REGION_TYPES: RegionTypeRegistry = Object.freeze({
  * Names the content `REGION_TYPES` builds. Changes to strategy content bump it (51.12 "Saving").
  * Result metadata used solely for presentation is exempt (20.1).
  */
-export const REGION_TYPES_VERSION = 'types-72';
+export const REGION_TYPES_VERSION = 'types-73';
 
 /**
  * Dispatch a brief to its region type's strategy (51 stage 6). The brief is checked as

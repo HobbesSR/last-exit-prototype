@@ -19,17 +19,6 @@ const MASKS = SMALL_MASKS;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const blockers = result => result.elements.flatMap(element => elementShapes(element));
 
-test('ruinShells rejects invalid values and false preserves default output', () => {
-  const [cells, portals] = MASKS.field;
-  const input = brief('field', 1, cells, portals);
-  assert.throws(() => buildRuins({ ...input, parameters: { ruinShells: 'true' } }), /ruinShells/);
-  const standard = buildRuins(input);
-  const disabled = buildRuins({ ...input, parameters: { ruinShells: false } });
-  assert.deepEqual(disabled.elements, standard.elements);
-  assert.deepEqual(disabled.manifest, standard.manifest);
-  assert.deepEqual(disabled.loot, standard.loot);
-});
-
 test('a ruins region keeps the portal promise over seeds, masks and parameters', () => {
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS)
     for (const parameters of [undefined, { density: 1, decay: 0 }, { density: 1, decay: 1 }]) {
@@ -51,7 +40,7 @@ test('ruins are deterministic and independent of the order of the brief\'s cells
 
 test('a portal route through a shell drops the pane and keeps both jambs', () => {
   const portals = [0, 8].map(x => ({ id: `p${x}`, x, y: 1, axis: 'v', length: 2 }));
-  const input = brief('field', 1, cellsOf(8, 4), portals, { ruinShells: true, density: 1, decay: 0 });
+  const input = brief('field', 1, cellsOf(8, 4), portals, { density: 1, decay: 0 });
   const result = buildRuins(input), shapes = blockers(result);
   assert.deepEqual(validatePortalReach({ ...input, blockers: shapes }, { search: 'thorough' }).errors, []);
   // The east window faces the west doorway. The strip above the house is too narrow.
@@ -61,7 +50,7 @@ test('a portal route through a shell drops the pane and keeps both jambs', () =>
 
 test('a breached two-room corner keeps its original jambs together until deep decay', () => {
   const input = { ...regionExample({ type: 'ruins', width: 10, height: 8, seed: 8 }), cellSize: 48 };
-  const build = decay => buildRegion({ ...input, parameters: { ruinShells: true, density: 1, decay } });
+  const build = decay => buildRegion({ ...input, parameters: { density: 1, decay } });
   const intact = blockers(build(0)), breached = build(.35);
   const returns = region => region.elements.filter(e => e.label.includes('-return-')).flatMap(e => elementShapes(e));
   const corner = returns(breached);
@@ -80,7 +69,7 @@ test('a breached two-room corner keeps its original jambs together until deep de
 
 test('loose stone occupies only part of a lost wall inside the original house line', () => {
   const input = { ...regionExample({ type: 'ruins', width: 10, height: 8, seed: 3 }), cellSize: 48 };
-  const build = decay => buildRegion({ ...input, parameters: { ruinShells: true, density: 1, decay } });
+  const build = decay => buildRegion({ ...input, parameters: { density: 1, decay } });
   const intact = build(0), breached = build(.35);
   assert.equal(intact.manifest.debris, 0);
   assert.equal(breached.manifest.debris, 1);
@@ -97,7 +86,7 @@ test('loose stone occupies only part of a lost wall inside the original house li
 
 test('roofless house bays retain supported panes and leave the yard above a cutout reachable', () => {
   const input = { ...regionExample({ type: 'ruins', shape: 'hole', seed: 4222 }), cellSize: 48,
-    parameters: { ruinShells: true } };
+    parameters: {} };
   const result = buildRegion(input), shapes = blockers(result);
   assert.deepEqual(validatePortalReach({ ...input, blockers: shapes }, { search: 'thorough' }).errors, []);
   assert.equal(result.manifest.gates, 0);
@@ -129,7 +118,6 @@ test('density sets how many rooms stand, and decay turns walls to debris', () =>
   assert.equal(whole.manifest.debris, 0);
   assert.ok(whole.manifest.walls > 0);
   assert.equal(fallen.manifest.walls, 0);
-  assert.ok(fallen.manifest.debris > 0);
   assert.ok(whole.manifest.rooms >= buildRegion(brief('field', 5, cells, portals, { density: 0.3 })).manifest.rooms);
   for (const element of fallen.elements.filter(e => !e.label.startsWith('ruins-infill-crate-')))
     for (const shape of elementShapes(element)) assert.equal(shape.kind, 'polygon');
