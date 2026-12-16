@@ -13,7 +13,7 @@ const ENDS = ['start', 'end', 'both', 'sealed'] as const;
 export interface OpenFreightParams extends ShippingContainerParams { opening: typeof ENDS[number] }
 
 export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
-  id: 'open-freight', version: 'open-freight-6',
+  id: 'open-freight', version: 'open-freight-7',
   summary: 'Shipping container with fixed double doors and a roof over searchable space.',
   params: [
     { name: 'length', summary: 'Length in cells.', kind: 'enum', values: SHIPPING_LENGTHS },
@@ -39,7 +39,7 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
     }
     const sealed = opening === 'sealed';
     if (sealed) {
-      parts.push({ part: 'obstacle', shape: box(2 * wall, wall, length - 4 * wall, width - 2 * wall), kind: 'container' });
+      parts.push({ part: 'obstacle', shape: box(wall, wall, length - 2 * wall, width - 2 * wall), kind: 'container' });
     }
     const shell = alongX ? { w: length, h: width } : { w: width, h: length };
     const cells = Array.from({ length: shell.w * shell.h }, (_, i) => ({ x: i % shell.w, y: Math.floor(i / shell.w) }));
@@ -50,16 +50,15 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
       const start = end === 'start';
       const open = opening === 'both' || end === opening;
       const leaf = width / 2 - wall;
-      // Leave a square post at each corner. A 270-degree turn about its
-      // centre maps the recessed leaf exactly onto the outside of the wall.
-      const inset = start ? wall : length - wall - (open ? leaf : wall);
+      // The closed face is flush with the shell. Turning it 270 degrees
+      // around the outside corner puts the jamb width along the side.
+      const folded = start ? wall : length - wall - leaf;
       // Each leaf is a static blocker in its final pose, with no swept area.
       for (const low of [true, false]) {
         const shape = open
-          ? box(inset, low ? -wall : width, leaf, wall)
-          : box(inset, low ? wall : width / 2, wall, leaf);
-        // The pivot lies half a wall thickness beyond both edges of this
-        // corner. Folding changes the corner but leaves the pivot in place.
+          ? box(folded, low ? -wall : width, leaf, wall)
+          : box(start ? 0 : length - wall, low ? wall : width / 2, wall, leaf);
+        // The pin is one wall thickness past this corner along the leaf.
         const north = alongX ? low !== open : start;
         const west = alongX ? start : low !== open;
         const freightHinge = north ? (west ? 'NW' : 'NE') : (west ? 'SW' : 'SE');

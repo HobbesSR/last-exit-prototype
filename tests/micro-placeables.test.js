@@ -24,7 +24,7 @@ const PINNED = {
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
   warehouse: ['warehouse-3', '8cbdeb2b945ce2bd'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
-  'open-freight': ['open-freight-6', '257c234df44a9e3a'],
+  'open-freight': ['open-freight-7', 'fe75bcdb770fa54d'],
   'shipping-container': ['shipping-container-1', '4aa75c01eaf70ebe'],
   house: ['house-2', 'cbff959a166f1b96'],
   'cover-piece': ['cover-piece-1', '86aac37c1290a2fa'],
@@ -238,13 +238,14 @@ test('open freight has a full independent roof and marks only open ends', () => 
       : { x: cross * SIZE, y: long * SIZE, w: crossSize * SIZE, h: longSize * SIZE };
     const expectedParts = [];
     expectedParts.push(oriented(0, 0, Number(length), 0.25), oriented(0, 3.75, Number(length), 0.25));
-    if (sealed) expectedParts.push(oriented(0.5, 0.25, Number(length) - 1, 3.5));
+    if (sealed) expectedParts.push(oriented(0.25, 0.25, Number(length) - 0.5, 3.5));
     for (const end of ['start', 'end']) {
       const open = opening === 'both' || opening === end;
-      const long = end === 'start' ? 0.25 : Number(length) - 0.25 - (open ? 1.75 : 0.25);
       if (open) {
+        const long = end === 'start' ? 0.25 : Number(length) - 2;
         expectedParts.push(oriented(long, -0.25, 1.75, 0.25), oriented(long, 4, 1.75, 0.25));
       } else {
+        const long = end === 'start' ? 0 : Number(length) - 0.25;
         expectedParts.push(oriented(long, 0.25, 0.25, 1.75), oriented(long, 2, 0.25, 1.75));
       }
     }
@@ -254,12 +255,13 @@ test('open freight has a full independent roof and marks only open ends', () => 
     const pivots = template.parts.filter(part => part.appearance?.freightHinge).map(part => {
       const corner = part.appearance.freightHinge;
       const b = bounds(part.shape);
-      const x = b.x + (corner[1] === 'W' ? -SIZE / 8 : b.w + SIZE / 8);
-      const y = b.y + (corner[0] === 'N' ? -SIZE / 8 : b.h + SIZE / 8);
+      const dx = b.w > b.h ? SIZE / 4 : 0;
+      const dy = b.h > b.w ? SIZE / 4 : 0;
+      const x = b.x + (corner[1] === 'W' ? -dx : b.w + dx);
+      const y = b.y + (corner[0] === 'N' ? -dy : b.h + dy);
       return alongX ? [x / SIZE, y / SIZE] : [y / SIZE, x / SIZE];
     });
-    const far = Number(length) - 0.125;
-    assert.deepEqual(pivots, [[0.125, 0.125], [0.125, 3.875], [far, 0.125], [far, 3.875]]);
+    assert.deepEqual(pivots, [[0, 0], [0, 4], [Number(length), 0], [Number(length), 4]]);
     const rotated = freight.rotate(params);
     assert.equal(rotated.alongX, !alongX);
     assert.equal(rotated.opening, !alongX && !['both', 'sealed'].includes(opening) ? (opening === 'start' ? 'end' : 'start') : opening);

@@ -45,9 +45,9 @@ outside the east end, then 6450 inside. The capture waits for the long
 load's roof to be opaque, faded and faded respectively. Compare adjacent
 loads and the case against the player's sight at each position. Check the
 full-width black and yellow band. Its centre point faces into the load.
-The opaque roof covers the pin. As it fades, look for a small cap inset in
-the square end of each long wall. Both poses leave a quarter cell from
-the end of the shell to the nearest edge of the leaf. Look along
+The roof covers the inner part of each corner pin. Check that the closed
+pair lines up with the end of the shell. The folded pair starts a quarter
+cell along each wall after turning around those same corners. Look along
 each outside wall for a folded door, visible even while the roof
 covers the deck. At reduced zoom compare the closed pairs on the sealed
 load in the row above. The unfogged comparison shows the deck with the

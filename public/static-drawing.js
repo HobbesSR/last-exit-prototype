@@ -632,10 +632,16 @@ function roofEaveRects(box, b, overhang) {
 
 function recordFreightHinge(cache, art, ink, leaf) {
   const corner = leaf.appearance.freightHinge;
-  const half = Math.min(leaf.w, leaf.h) / 2;
-  const x = leaf.x + (corner[1] === 'W' ? -half : leaf.w + half);
-  const y = leaf.y + (corner[0] === 'N' ? -half : leaf.h + half);
-  const angle = ['NW', 'NE', 'SE', 'SW'].indexOf(corner) * Math.PI / 2;
+  const horizontal = leaf.w > leaf.h;
+  const thickness = Math.min(leaf.w, leaf.h);
+  const half = thickness / 2;
+  const west = corner[1] === 'W', north = corner[0] === 'N';
+  const dx = horizontal ? thickness : 0;
+  const dy = horizontal ? 0 : thickness;
+  const x = leaf.x + (west ? -dx : leaf.w + dx);
+  const y = leaf.y + (north ? -dy : leaf.h + dy);
+  // Aim the strap at the centre of the near end of the leaf.
+  const angle = Math.atan2(north ? dy + half : -dy - half, west ? dx + half : -dx - half);
   const binding = ART_BINDINGS['freight.hinge'];
   recordPoint(cache, art.get(binding.asset), binding, { x, y }, { ink },
     { x: x - half, y: y - half, w: half * 2, h: half * 2 }, null, { angle });
