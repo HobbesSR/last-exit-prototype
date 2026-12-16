@@ -34,6 +34,16 @@ crowd crops to `test-results/issue-1889` on the same production map.
   48-unit cell gives an 18-unit landing, of which 12 show beyond the eave.
   Compare the same view at 1.12× and 0.5×.
 
+### Landing comparison for review 1721
+
+Use the same seed 4217 map from `551b4969` and the geometry capture scene
+at (10798, 5128), 1.12×. Crop 456 × 216 around the camera centre. Compare
+the two south depot doors at y = 5136. For the alternate view only, extend
+their ground decals from 18 to 24 units towards the street before recording
+the scene. Keep the 6-unit eaves in both. Hold roof alpha at 1 for the first
+row and 0 for the second. Read the ribs exposed below the roof and the depth
+of the full tread at reveal. Corey selected the 18-unit landing.
+
 ## Access and site checks
 
 Both live radii passed all 553 joins and the 4,549 path witnesses on seed
