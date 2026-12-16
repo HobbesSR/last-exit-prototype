@@ -1,6 +1,6 @@
 # Replay with changing viewer knowledge
 
-The three 380 x 340 native crops in viewer.png share the held camera at
+The three 380 × 340 native crops in viewer.png share the held camera at
 (1000, 1000). Read left to right.
 
 1. At tick 0 the followed contestant sees a cell on the left, a mine
@@ -11,28 +11,23 @@ The three 380 x 340 native crops in viewer.png share the held camera at
 3. Toggle fog off at tick 5. All three world marks return. The missing
    subject stays absent.
 
-## Repeat the capture
+## Repeat both comparisons
 
-Use a disposable copy of 854a2614. In the routed replay fixture in
-`tests/browser.mjs`, immediately after `const state = fixtureState(tick)`
-inside `absentFrame`, add these authored marks to every frame.
+Run from the report checkout in a fresh PowerShell session.
 
-```js
-state.items.push({ id: 'trial-cell', kind: 'cell', x: 930, y: 1000, charge: 1, capacity: 3 });
-state.traps.push({ id: 'trial-mine', kind: 'mine', x: 1070, y: 1000 });
-state.effects.push({ id: 677, kind: 'explosion', x: 1000, y: 1080, life: 10, radius: 48 });
+```powershell
+$env:ART_WITNESS_OUTPUT = 'test-results/issue-1889'
+$env:ART_REPLAY_OUTPUT = $env:ART_WITNESS_OUTPUT
+npm.cmd run brief -- test:set client:art-witness rooms:browser --browser
 ```
 
-Take a Playwright page screenshot under `test-results/issue-1889/`
-after each of the existing checks named `first appearance`,
-`backward seek into absence` and `fog off keeps the held follow camera`.
-Use browser canvas to copy the centre 380 x 340 pixels of each frame
-side by side without scaling. Run
-`npm.cmd run brief -- test:set rooms:browser --browser`.
-The augmented browser flow passed in 142 s. The earlier full browser
-run was interrupted. The client set also passed all 296 tests,
-including effect redraw after seeking and hidden-source omission.
-
-This exercises the replay UI, focus, seek and fog on routed frames.
+The art witness writes control.png from the fogged exterior and the
+two roof states. ART_REPLAY_OUTPUT enables three screenshots and adds
+a cell at (930, 1000), mine at (1070, 1000) and explosion at
+(1000, 1080) to each routed absence frame in tests/browser.mjs.
 The repeated marks deliberately hold their state across the gap.
+The replay flow captures first appearance, the backward seek into
+absence and fog off at the held camera. Both flows use browser canvas
+to compose the native centre crops in tests/helpers/art-triptych.mjs.
+
 The playback study in [#1887](../issue-1887/README.md) covers expiry.

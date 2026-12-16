@@ -35,6 +35,8 @@ export function trackStreetTextures() {
 export async function profileStreet() {
   const f = window.fixture;
   const gl = f.game.renderer.gl;
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null;
   const timer = gl.getExtension('EXT_disjoint_timer_query');
   if (!timer) throw new Error('WebGL 1 disjoint timer required for --profile-street');
   const stats = window.streetTextures(gl);
@@ -61,5 +63,5 @@ export async function profileStreet() {
   });
   const { bytes, peak, unsupported } = stats;
   const sorted = ms.toSorted((a, b) => a - b);
-  return { ms, median: sorted[50], p95: sorted[95], max: sorted[100], bytes, peak, unsupported, live: stats.sizes.size };
+  return { renderer, ms, median: sorted[50], p95: sorted[95], max: sorted[100], bytes, peak, unsupported, live: stats.sizes.size };
 }

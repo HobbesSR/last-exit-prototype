@@ -39,9 +39,9 @@ reads weakly. Compare the separate #1958 study before judging that clue.
 
 The generated courtyard at (8500, 2800) holds eight actors, a loose
 crate, cell, mine and firing field in a directed view with fog off.
-These are authored placements. At 1.12x the bright arc remains distinct
-over the red obstruction, including in grayscale. At 0.5x the role
-rings start crossing the door surrounds. At 0.2x the previous green
+These are authored placements. At 1.12× the bright arc remains distinct
+over the red obstruction, including in grayscale. At 0.5× the role
+rings start crossing the door surrounds. At 0.2× the previous green
 rings crossed adjacent costumes. #1955 clears the costumes, but the
 crowd still hides most of the field. The enlarged markers show group
 location better than they show an escape route. Compare #1855 and
@@ -50,13 +50,13 @@ location better than they show an escape route. Compare #1855 and
 A fresh model reader identified YOU, the rightward route and active
 cone on the controlled street. The threshold was ambiguous. The reader
 found a circular clue on a second look in the generated courtyard
-but missed the mine on the controlled street. At 0.2x the group was
+but missed the mine on the controlled street. At 0.2× the group was
 clear and the route was lost. The generated director has no local
 player. Human identification and approval remain with Corey.
 
 The other district sheets pair five palettes with grayscale at the
 charger and quiet street with a single actor and prop. The populated
-0.2x pan advances eight units per rendered frame to x=8900 and back.
+0.2× pan advances eight units per rendered frame to x=8900 and back.
 At start, turn and return the cache held 40 base and 172 overhead
 tiles and the scene had 62 texture keys. These are counts of entries,
 including offscreen tiles, rather than rebuild or memory totals.
@@ -64,7 +64,7 @@ including offscreen tiles, rather than rebuild or memory totals.
 ## Matched crowd cost
 
 Run the headed [42.98 crowd command](../../42.98-region-geometry.md#crowd-cost)
-with `--seconds=12 --json` in each checkout. Both runs used 1920 x 1080,
+with `--seconds=12 --json` in each checkout. Both runs used 1920 × 1080,
 DPR 1, seed 4217 and idle actors. Both showed 11 actors, 5,758 sight
 triangles and 45 nonempty tile builds. Other-busy fractions were
 0.1778 and 0.1294, under the 0.25 threshold. A discarded current run
@@ -103,7 +103,7 @@ copy street-profile.mjs alongside both district and geometry helpers.
   remains the reference under 11.2 pending Corey's call on #1488.
 - The controlled witness passed again. In control.png the middle
   image puts the mine just left of the spider. On entry the roof
-  clears and the other contestant appears. The three native 400 x 300
+  clears and the other contestant appears. The three native 400 × 300
   centre crops come from theme-signature-fog-on, roof-exterior-signature
   and roof-interior-signature.
 - [Replay and viewer knowledge](viewers.md) covers focus loss and
@@ -112,28 +112,33 @@ copy street-profile.mjs alongside both district and geometry helpers.
 
 ### GPU pan and texture payload
 
-Same seed and 1920 x 1080 camera on both revisions. The timer brackets
+Same seed and 1920 × 1080 camera on both revisions. The timer brackets
 Phaser game prerender to postrender on each of the 101 pan frames
 at 0.2. Query results are read after the pan. A disjoint sample aborts
 the run. Chrome used ANGLE D3D11 on an RTX 3090.
 
-| Measurement | 1948f9a8 | 854a2614 |
-| --- | ---: | ---: |
-| GPU median (ms) | 0.255 | 0.255 |
-| GPU p95 (ms) | 0.280 | 0.279 |
-| GPU max (ms) | 0.342 | 0.355 |
-| Peak texture payload (bytes) | 295,268,440 | 295,503,016 |
-| End payload (bytes) | 286,740,452 | 286,740,452 |
-| End live textures | 234 | 234 |
-| Other busy fraction | 0.1221 | 0.1080 |
+| Measurement | 1948f9a8 | 854a2614 | 1948f9a8 repeat | 854a2614 repeat |
+| --- | ---: | ---: | ---: | ---: |
+| GPU median (ms) | 0.255 | 0.255 | 0.236 | 0.234 |
+| GPU p95 (ms) | 0.280 | 0.279 | 0.288 | 0.268 |
+| GPU max (ms) | 0.342 | 0.355 | 0.324 | 0.309 |
+| Peak texture payload (bytes) | 295,268,440 | 295,503,016 | 296,116,024 | 295,711,672 |
+| End payload (bytes) | 286,740,452 | 286,740,452 | 286,740,452 | 286,740,452 |
+| End live textures | 234 | 234 | 234 | 234 |
+| Other busy fraction | 0.1221 | 0.1080 | 0.0842 | 0.1157 |
 
 The probe counts level-zero RGBA8 texImage2D allocations, replacing
 the previous size on reupload and subtracting deletes from scene
-startup through pan completion. Both runs saw zero unsupported uploads.
+startup through pan completion. All four runs saw zero unsupported uploads.
 The peak includes transient tile builds. Driver overhead, mipmaps,
 renderbuffers, CPU copies and other contexts are outside this estimate.
-The paired GPU times are close on this machine. A single run per build
-cannot attribute the small peak difference to a specific change.
+The repeat ran the merged build first. Both gpu.json files recorded
+Chrome 158.0.8127.108 and the same ANGLE D3D11 RTX 3090 renderer.
+The renderer field is null when Chrome withholds the debug extension.
+The merged peak was 234,576 bytes higher in the first pair and 404,352
+bytes lower in the repeat. The difference changed sign and the final
+payload matched every time. These samples give no consistent evidence
+of a peak increase or enough data to isolate the effect of contention.
 
 See [large-map recording](roof-cost.md) for the separate CPU sample.
 

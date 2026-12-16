@@ -77,6 +77,7 @@ async function street(page) {
   }
   if (profile) {
     const result = await page.evaluate(profileStreet);
+    result.chrome = page.context().browser().version();
     result.contention = lock.contention();
     await writeFile(output + '/gpu.json', JSON.stringify(result, null, 2));
     await page.evaluate(() => {

@@ -25,7 +25,7 @@ texture resolution. Compare at native size.
 
 From left to right the controls are closed, open, open rotated a
 quarter turn and closed rotated a quarter turn. The wall above has
-a window and two open doors. At 0.20x the leaves still swing away.
+a window and two open doors. At 0.20× the leaves still swing away.
 At 0.19 and 0.16 the old hollow marker draws rails across the gap.
 At DPR 2 the vertical example even loses part of one rail.
 Two short amber jambs now leave an uninterrupted passage at either
@@ -35,7 +35,7 @@ the existing binding.
 
 ## Other transitions
 
-At 1.12x the small square in the prop row is 16 CSS pixels wide
+At 1.12× the small square in the prop row is 16 CSS pixels wide
 before its pen. Compare its straight edge to the large box and round
 prop. The large lid's clipped corners and the joined turn above it
 retain long straight edges. The turn has no visible pinhole. The
