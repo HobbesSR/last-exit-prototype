@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { discoverCordWitness } from '../map/micro/cord-witness.ts';
 import { createAccessMask, travelClear } from '../map/micro/geometry.ts';
 import { hunterClearance, portalStands, validatePortalReach } from '../map/micro/portals.ts';
-import { rect } from '../shared/shape.ts';
+import { polygon, rect } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
 
 function brief(portals = []) {
@@ -21,6 +21,19 @@ function assertSwept(b, blockers, result) {
     assert.ok(travelClear(mask, blockers, path[Math.max(i - 1, 0)], path[i], radius));
   for (const edge of result.witness.edges) assert.ok(travelClear(mask, blockers, edge.from, edge.to, radius));
 }
+
+test('a near-tangent pile refuses the candidate when rounded edges cross (sweep-50)', () => {
+  const b = { ...brief(portals.map(p => ({ ...p, y: 2 }))), cellSize: 48,
+    cells: cellsOf(10, 8, (x, y) => x < 6 || y < 5) };
+  const pile = polygon(222, 72, [
+    [21, 0], [31.5, 0], [42, 22.5], [42, 45], [26.25, 90], [5.25, 90], [0, 78.75], [0, 33.75],
+  ].map(([x, y]) => ({ x, y })));
+  const found = discoverCordWitness(b, [pile]);
+  assert.equal(found.ok, false);
+  assert.equal(found.reason, 'external');
+  assert.equal(found.counters.meshBuilds, 1);
+  assertSwept(b, [], discoverCordWitness(b, []));
+});
 
 test('cord mesh bends around an island and preserves valid previous paths', () => {
   const b = brief(portals), blockers = [rect(120, 64, 80, 128)];
