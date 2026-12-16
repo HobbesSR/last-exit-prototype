@@ -3,7 +3,7 @@
 ## Physics behavior baseline (#920)
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the default
-content's physics matches do as of the recapture — currently `content-19` under
+content's physics matches do as of the recapture — currently `content-20` under
 `last-exit-0.12-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
@@ -13,7 +13,7 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 - `bots` — 100-tick digest blocks over every snapshot (the private `physics` state included)
   and the `c0`, `g0` and directed projections of each seed's whole bot match. The cutover trace also
   hashes the core's opening snapshot and each completed tick, including its inbound queue and changes.
-  Seed 9 runs 3,529 ticks and seed 4217 runs 3,609.
+  Seed 9 runs 3,791 ticks and seed 4217 runs 3,354.
 - `scripted` — 20 labelled captures, each with a core snapshot, a recorded frame and four projections,
   from a scene on seed 4217's
   arena: two queued inputs, carried instances merged and used, a physical drop and its automatic
@@ -26,7 +26,36 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1671-combined-cut` closes the physics recapture batch (#1671) in one PR with the match-content
+Current checkpoint `1903-crowns-and-arenas` closes #1903. Captured on `551b4969`
+with `node tools/capture-physics-fixture.mjs --checkpoint=1903-crowns-and-arenas --refresh-arenas`.
+Both 12 × 6 arenas and their graphs use `chain-live-9` and `types-73` (#1963).
+Tree crowns conceal actors and containers (#1902), so the replay bot planner advances
+to 7 ([26.1](../../docs/26.1-schema-history.md#schema-23-bot-command-checkability-1321)).
+The archived map carries the geometry and the planner identifies changed bot decisions.
+The solver, recording schema and content retain their versions. Both bot traces run again,
+including seed 4217, previously skipped for crown concealment.
+
+`node tools/compare-physics-fixture.mjs <old> <new>` found changes at all 20 core
+captures and all 20 frame and view pairs. The ordered labels and their outcomes held.
+The kit healed 45 to 85 HP, the door stayed open while occupied and then closed,
+both deaths added eight blood drops each, and the player finished extraction at tick
+665 with 48 HP. `node tools/fixture-bot-escapes.mjs` on the old checkpoint at
+`7f43606c` (before #1902) and on this capture gave these exit indices in tick order.
+
+| Seed | Previous exit @ tick | New exit @ tick | New outcome |
+| --- | --- | --- | --- |
+| 9 | 0 @ 2895, 2 @ 2907, 1 @ 3038 | 0 @ 2902, 2 @ 3030, 1 @ 3791 | 3 escaped, 4 eliminated, 1 stranded |
+| 4217 | 0 @ 3939 | 0 @ 3088, 2 @ 3212, 1 @ 3354 | 3 escaped, 5 eliminated |
+
+With `--seeds=1-16` on freshly generated maps, escapes went from 22 to 27.
+Seeds 6, 8, 13 and 16 had no escapes before, and only seed 11 had none after.
+This compares the combined cut. The sample includes both sight and map changes.
+
+- Serialized arenas SHA-256 `22356d29fd24714c0fb59cfc2cdb24e1e8a2d1c82c29fdd3c491631fdfd5d6d5`.
+- Scripted JSON SHA-256 `bef57f3d929898fb581c2c95589971e446f2356044e8cccaafecd0375ed51073`.
+- Gzip SHA-256 `5e5e9dc7a651c8ddf971c009c014b135ca8fa36d92829518c771050b73b49a7b`.
+
+Previous checkpoint `1671-combined-cut` closes the physics recapture batch (#1671) in one PR with the match-content
 batch (#1788) and the region-types batch (#1656), as Corey decided on 2026-12-13
 ([31.3](../../docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)). It moves the content pin to `content-20`
 (manual tool pickup and the explosive barrel's rules) and regenerates both 12 × 6 arenas with `chain-live-9` and
