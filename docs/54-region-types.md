@@ -60,10 +60,11 @@ These hold for every entry in the catalogue's parts (54.1 to 54.4), so the entri
 - **Squeezes** (Corey, 2026-12-16, [17.2.12](17.2.12-region-design-notes.md#squeezes-across-builders-2026-12-16)):
   no type owns the contestant-only passages of P-04 ([12](12-player-requirements.md)). Every
   builder considers them as part of its theme and places them sparingly where they fit. A builder
-  may place none when no squeeze suits its theme or one would conflict with its strategy, and it
-  records why. A squeeze is a shortcut: the same place stays reachable by an ordinary route, and
-  the one promise above still holds for gladiators. Shared techniques are in
+  may place none when no squeeze suits its theme or one would conflict with its strategy. The one
+  promise above still holds for gladiators. A standard set of techniques is to be built in
   [#1967](/corey/astra_test/issues/1967). Macro-required squeezes stay deferred (17 M21, 16).
+  *Proposed:* a builder notes its squeeze choice, and its reason for placing none, in its
+  catalogue entry (54.1 to 54.4).
 
 ## How many portals a region has
 
