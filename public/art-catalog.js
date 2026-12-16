@@ -37,7 +37,7 @@ export const ART_ASSETS = Object.freeze({
   'run-ruin': { svg: '/assets/art/run-ruin.svg', roles: ['surface', 'surface.accent'], lod: { outer: 'surface.accent', inner: 'surface' } },
   'run-trim': { svg: '/assets/art/run-trim.svg', roles: ['material'], lod: { outer: 'material', inner: 'material' } },
   'gate-door-closed': { svg: '/assets/art/gate-door-closed.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.fill' } },
-  'gate-door-open': { svg: '/assets/art/gate-door-open.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { outer: 'gate.door.edge', inner: 'gate.door.detail', hollow: true } },
+  'gate-door-open': { svg: '/assets/art/gate-door-open.svg', roles: ['gate.door.fill', 'gate.door.edge', 'gate.door.detail'], lod: { shape: 'jambs', outer: 'gate.door.edge', inner: 'gate.door.detail', hollow: true } },
   'gate-exit-closed': { svg: '/assets/art/gate-exit-closed.svg', roles: ['gate.exit.body', 'gate.exit.edge'], lod: { outer: 'gate.exit.edge', inner: 'gate.exit.body' } },
   'gate-exit-unknown': { svg: '/assets/art/gate-exit-unknown.svg', roles: ['gate.exit.body', 'gate.exit.edge', 'gate.exit.veil', 'gate.exit.mark'], lod: { outer: 'gate.exit.mark', inner: 'gate.exit.veil' } },
   'gate-exit-open': { svg: '/assets/art/gate-exit-open.svg', roles: ['gate.exit.open'], lod: { outer: 'gate.exit.open', inner: 'gate.exit.open', hollow: true } },

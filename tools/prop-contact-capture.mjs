@@ -4,21 +4,23 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
-const output = process.env.PROP_CAPTURE_OUTPUT || 'test-results/issue-1880';
+const sweep = process.argv.includes('--zoom');
+const output = process.env.PROP_CAPTURE_OUTPUT || (sweep ? 'test-results/issue-1855' : 'test-results/issue-1880');
 await mkdir(output, { recursive: true });
 const results = [];
 const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
 const errors = [];
 try {
-  for (const sceneKind of ['audit', 'motion']) {
-    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  const scenes = sweep ? [['audit', 1], ['audit', 2]] : [['audit', 1], ['motion', 1]];
+  for (const [sceneKind, deviceScaleFactor] of scenes) {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor });
     collectBrowserErrors(page, errors, { consoleErrors: true });
     await page.route('**/wall-fixture', route => route.fulfill({
       contentType: 'text/html',
       body: '<body style="margin:0"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>',
     }));
     await page.goto(`${base}/wall-fixture`);
-    await page.evaluate(async sceneKind => {
+    await page.evaluate(async ({ sceneKind, sweep }) => {
       const { makeArenaScene } = await import('/arena-scene.js');
       const { createSnapshotBuffer } = await import('/snapshot-buffer.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
@@ -51,6 +53,15 @@ try {
           .map(([dx, w, h, angle], i) => ({ id: `p${i}`, kind: 'prop', x: 2500 + dx, y: 1468, angle: angle || 0, generation: 1,
             shape: h ? { kind: 'box', hx: w / 2, hy: h / 2 } : { kind: 'circle', radius: w / 2 } })),
       };
+      if (sweep) {
+        const door = state.gates[0];
+        state.gates.push(
+          { ...door, id: 'closed', x: 2410, y: 1650, open: false },
+          { ...door, id: 'open', x: 2500, y: 1650 },
+          { ...door, id: 'across', x: 2580, y: 1650, w: 12, h: 64, side: 'E' },
+          { ...door, id: 'shut', x: 2650, y: 1650, w: 12, h: 64, side: 'E', open: false },
+        );
+      }
       state.bodies.push({ id: 'cask', kind: 'prop', x: 2593, y: 1514, angle: .3, generation: 1,
         shape: { kind: 'circle', radius: 16 }, owner: { kind: 'prop', profile: 'explosive-barrel' } });
       if (sceneKind === 'audit') {
@@ -129,8 +140,36 @@ try {
         onFrame() {}, onReady(scene) { fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => -1.57 });
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 1920, height: 1080, audio: { noAudio: true },
         render: { preserveDrawingBuffer: true }, scene });
-    }, sceneKind);
+    }, { sceneKind, sweep });
     await page.waitForFunction(() => window.fixture.scene?.propImages?.used > 0);
+    if (sweep) {
+      const frames = await page.evaluate(async () => {
+        const f = window.fixture;
+        const samples = [];
+        for (const direction of [-1, 1]) {
+          for (let step = 0; step <= 113; step++) {
+            const zoom = (direction < 0 ? 129 - step : 16 + step) / 100;
+            const [frame] = await f.measure(zoom, [{ tick: 0 }], { x: 0, y: 0, width: 1, height: 1 }, false);
+            samples.push({ zoom, ...frame });
+          }
+        }
+        return samples;
+      });
+      results.push({ deviceScaleFactor, frames });
+      for (const zoom of [1.288, 1.12, .51, .5, .49, .21, .2, .19, .16]) {
+        await page.evaluate(async zoom => {
+          const f = window.fixture;
+          f.zoom = zoom;
+          for (let i = 0; i < 3; i++) await new Promise(resolve => f.game.events.once('postrender', resolve));
+        }, zoom);
+        const width = Math.ceil(560 * zoom / 2) * 2;
+        const height = Math.ceil(400 * zoom / 2) * 2;
+        await page.screenshot({ path: output + '/dpr-' + deviceScaleFactor + '-' + zoom + '.png',
+          clip: { x: 960 - width / 2, y: 540 - height / 2, width, height } });
+      }
+      await page.close();
+      continue;
+    }
     const clip = { x: 510, y: 315, width: 920, height: 450 };
     for (const zoom of [1.12, 0.5, 0.35, 0.2, 0.16]) {
       const steps = sceneKind === 'audit'
@@ -172,7 +211,7 @@ try {
     await page.close();
   }
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify(results, null, 2));
+  if (!sweep) console.log(JSON.stringify(results, null, 2));
   await writeFile(output + '/counts.json', JSON.stringify(results, null, 2) + '\n');
 } finally {
   await close();
