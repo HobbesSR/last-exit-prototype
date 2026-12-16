@@ -33,7 +33,7 @@ export function regionPilotLibrary(library: ChainLibrary, options: { coverPriori
   }
   for (const regionClass of ['open', 'cover']) {
     const definition = pilot.cellClasses[regionClass];
-    if (definition) definition.params = { ...definition.params, ambientCover: true };
+    if (definition) definition.params = { ...definition.params, connectorPilot: true };
   }
   if (options.coverPriority === true) {
     for (const tile of pilot.tiles) {

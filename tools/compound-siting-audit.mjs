@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { generate } from '../map/chain.ts';
 import { clearFootprint } from '../map/kernel/margins.ts';
 import { createFillMask, createRegionMask, elementShapes } from '../map/micro/geometry.ts';
-import { largestRectangle } from '../map/micro/strategies/hall.ts';
+import { largestRectangle } from '../map/micro/bays.ts';
 import { diagnoseCompoundSiting, buildCompoundGeneration } from '../map/micro/strategies/compound.ts';
 import { flattenDelegationResult } from '../map/micro/delegation-execute.ts';
 import { validatePortalReach, portalStands } from '../map/micro/portals.ts';

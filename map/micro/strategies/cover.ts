@@ -156,7 +156,7 @@ function densityOf(brief: RegionBrief): number {
  */
 export function buildCover(brief: RegionBrief): BuiltRegion {
   // Walls go last, so the fallback still runs when the lattice placed nothing (#852).
-  if (brief.parameters?.ambientCover === true) {
+  if (brief.parameters?.connectorPilot === true) {
     const pockets = ambientCover(brief);
     const result = withPerimeterWalls(brief, pockets, 'Cover');
     const loot = commonGroundLoot(brief, result.elements, pockets.elements);

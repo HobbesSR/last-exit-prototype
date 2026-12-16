@@ -152,15 +152,19 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   // Contestants start unarmed: chain-live-8 retired the starter pistols (17.8, #1677).
   // Every loot site names its table (#1468): a container is rolled when opened, a naked spawn point here.
   // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
-  const lootSites = built.regions.flatMap(region => region.loot.map(site => ({
-    site, common: region.brief.parameters?.ambientCover === true && (region.brief.type === 'cover' || region.brief.type === 'open'),
-  })));
+  const lootSites = built.regions.flatMap(region => region.loot);
   const catalogue = itemCatalogue(content);
+  // Trial tier 0 is a placement rule (#1826). Keep the starter draw's catalogue
+  // tiers intact and derive the connector label from that same rule.
+  const groundTier = (item: typeof catalogue[number], connector: boolean) =>
+    regionPilots && (item.id === 'bandage' || (connector && item.kind === 'ammo')) ? 0 : item.tier;
+  const groundCatalogue = regionPilots ? catalogue.map(item => groundTier(item, true) === 0
+    ? { ...item, labels: [...item.labels, 'common'] } : item) : catalogue;
   const hasTool = catalogue.some(item => item.kind === 'tool');
   const hasBatteryVariants = catalogue.filter(item => item.kind === 'battery').length > 1;
   const containers: Container[] = [];
   for (const [i, spot] of context.spots.entries()) {
-    const { site, common } = lootSites[i]!;
+    const site = lootSites[i]!;
     const id = site.id ?? `${spot.nodeId ?? 'region'}:loot-${i}`;
     const labels = [...(site.labels ?? [])];
     const table = site.table as LootTableName;
@@ -174,7 +178,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels, ...(site.turn ? { turn: site.turn } : {}) });
       continue;
     }
-    const rolled = rollLoot(catalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
+    const rolled = rollLoot(groundCatalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
     if (!rolled) continue;
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'
@@ -184,8 +188,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       : undefined;
     if (!itemKind) continue;
     context.place(spot.x, spot.y, itemKind, {
-      // Trial common ground membership is local to the pilot. Other ammo keeps its authored tier.
-      tier: common && rolled.kind === 'ammo' ? 0 : rolled.tier,
+      tier: groundTier(rolled, labels.includes('common')),
       ...(rolled.kind === 'weapon' ? { weaponType: rolled.weaponType, ...(rolled.tier > 1 ? { quality: rolled.tier } : {}) } : {}),
       ...(rolled.kind === 'battery' ? { charge: 0, ...(rolled.id !== 'cell' || hasBatteryVariants ? { capacity: rolled.capacity } : {}) } : {}),
       ...(rolled.kind === 'ammo' ? { family: rolled.family, count: rolled.count } : {}),

@@ -82,7 +82,7 @@ function shapes() {
   ]) {
     for (const type of ['open', 'cover', 'market', 'shipyard']) {
       const brief = { id, type, seed: 7, cellSize: 48, cells, zones: [{ cells, tier: 3, bonus: 0 }],
-        parameters: { ambientCover: type === 'open' || type === 'cover' },
+        parameters: { connectorPilot: type === 'open' || type === 'cover' },
         portals: [{ id: 'east', axis: 'v', x: east, y: 2, length: 3 },
           { id: 'south', axis: 'h', x: 2, y: south, length: 3 }] };
       const result = buildRegion(brief);
@@ -146,7 +146,7 @@ for (const seed of seeds) {
         for (const lot of lots.filter(l => l.type === 'cover')) {
           delegated.cover++;
           delegated.coverCells += lot.cells.length;
-          const trial = buildCover({ ...lot, parameters: { ...lot.parameters, ambientCover: true } });
+          const trial = buildCover({ ...lot, parameters: { ...lot.parameters, connectorPilot: true } });
           if (trial.elements.length) delegated.active++;
         }
       }
@@ -170,8 +170,8 @@ for (const seed of seeds) {
       row.stars += loot.filter(site => site.kind === 'starred-case').length;
       for (const k of ['through', 'sealed', 'long', 'fences']) row[k] += manifest[k] ?? 0;
       if (['pilot', 'ground'].includes(mode) && ['open', 'cover'].includes(brief.type)) {
-        assert.equal(brief.parameters.ambientCover, true);
-        assert.ok(loot.every(site => !site.kind && site.labels.join() === 'ammo'));
+        assert.equal(brief.parameters.connectorPilot, true);
+        assert.ok(loot.every(site => !site.kind && site.labels.join() === 'common'));
         if (brief.type === 'open') assert.equal(elements.length, 0);
       }
     }
@@ -181,8 +181,17 @@ for (const seed of seeds) {
       crossings[type] = { reached: ratios.length, missed: values.length - ratios.length,
         median: ratios[Math.floor(ratios.length / 2)], max: ratios.at(-1) };
     }
+    const common = map.items.filter(item => item.tier === 0);
+    assert.ok(common.every(item => item.kind === 'ammo' || item.kind === 'bandage'));
+    const bandages = map.items.filter(item => item.kind === 'bandage');
+    assert.ok(bandages.every(item => item.tier === (mode === 'base' ? 1 : 0)));
+    const connectors = map.items.filter(item => ['open', 'cover'].includes(types.get(item.nodeId)));
+    if (mode === 'pilot' || mode === 'ground') {
+      assert.ok(connectors.every(item => item.tier === 0), 'non-common connector drop');
+    }
+    const connectorBandages = connectors.filter(item => item.kind === 'bandage').length;
     const counts = { seed, mode, flags: flags.filter(arg => arg.startsWith('--')), ms, regions, crossings,
-      items: map.items.length, common: map.items.filter(i => i.tier === 0).length,
+      items: map.items.length, common: common.length, bandages: bandages.length, connectors: connectors.length, connectorBandages,
       weapons: map.items.filter(i => i.kind === 'weapon').length, containers: map.containers?.length ?? 0 };
     if (flags.includes('--sample')) {
       counts.routes = exposure(map, graph, types);

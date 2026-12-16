@@ -17,8 +17,6 @@ import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 
-export { largestRectangle } from '../bays.ts';
-
 /**
  * Authored minimal appearance descriptors for pillar halls (`hall`, 11.1 §5.5, 54).
  * Three visual decay tiers for the hall structure and its supporting pillars:

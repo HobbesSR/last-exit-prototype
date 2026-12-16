@@ -23,6 +23,11 @@ unopened cases present, no actors. The viewport is 1920 by 1080 at device scale
 (6510, 2620) for freight and (12720, 2328) for ambient cover. The reduced
 freight view includes the perimeter openings and one long through lane.
 
+The review follow-up centres on a tier 0 bandage in cover. For the detail
+sheet, crop 400 by 216 pixels at the centre of each cover frame. Put 1.12
+on the left and 0.55 on the right, control above pilot. The original
+ammunition-only comparisons and initial measurements use commit 0c0e2ae1.
+
 Reproduce the wider sample, isolated footprint comparisons, two sensitivity
 runs and the timing order separately. Each map prints a JSON line.
 

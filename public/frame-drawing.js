@@ -266,7 +266,7 @@ function drawTierPips(graphics, tier, x, y) {
   }
 }
 
-const COMMON_AMMO = Object.freeze({ tier: 0, rgb: 0x505050 });
+const COMMON_PICKUP = Object.freeze({ tier: 0, rgb: 0x505050 });
 
 /** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and B6 backing badge. */
 export function drawItems(foreground, pickupImages, items, itemBodies, view, shadow, ink) {
@@ -284,8 +284,8 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
     const ix = itemBody ? itemBody.x : item.x, iy = itemBody ? itemBody.y : item.y;
     if (!nearView(ix, iy, 30)) continue;
     if (!lit(ix, iy)) continue;
-    const tier = item.kind === 'ammo' && item.tier === 0
-      ? COMMON_AMMO
+    const tier = item.tier === 0
+      ? COMMON_PICKUP
       : weaponTier(item);
     context.kind = item.kind; context.tier = tier;
     bindingOpts.weaponType = item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '') : undefined;
