@@ -35,6 +35,8 @@ export function regionPilotLibrary(library: ChainLibrary, options: { coverPriori
     const definition = pilot.cellClasses[regionClass];
     if (definition) definition.params = { ...definition.params, connectorPilot: true };
   }
+  const depot = pilot.cellClasses.depot;
+  if (depot) depot.params = { ...depot.params, freightDoors: true };
   if (options.coverPriority === true) {
     for (const tile of pilot.tiles) {
       if (tile.id === 'cover-ground' || tile.id.startsWith('cover-ground-open-')) tile.weight = 1;

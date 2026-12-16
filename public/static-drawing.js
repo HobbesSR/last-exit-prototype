@@ -437,6 +437,22 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     }
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
+  // Place pins over both solids after all walls and leaves, under the fading roof.
+  for (const wall of map.obstacles) {
+    if (!wall.appearance?.freightHinges) continue;
+    const horizontal = wall.w > wall.h;
+    const thickness = Math.min(wall.w, wall.h);
+    const binding = ART_BINDINGS['freight.hinge'];
+    // Half a wall thickness beyond the end is the common pivot of the
+    // closed and folded rectangles. The housing laps both corners.
+    for (const start of [true, false]) {
+      const u = start ? -thickness / 2 : Math.max(wall.w, wall.h) + thickness / 2;
+      const x = wall.x + (horizontal ? u : thickness / 2);
+      const y = wall.y + (horizontal ? thickness / 2 : u);
+      recordPoint(cache, art.get(binding.asset), binding, { x, y }, { ink },
+        { x: x - thickness, y: y - thickness, w: thickness * 2, h: thickness * 2 });
+    }
+  }
   // Every cover's fade group, roofs and crowns alike (15 "Covers"); `fadeCovers` steps them each frame.
   const covers = [];
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);

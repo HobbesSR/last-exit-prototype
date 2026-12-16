@@ -65,6 +65,20 @@ test('a sealed load can replace a crate row without resiting warehouses or cutti
   for (let y = box.y - 2; y < box.y + box.h + 2; y++) for (let x = box.x - 2; x < box.x + box.w + 2; x++)
     assert.ok(access.has(x, y));
   assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
+  const pilotInput = brief('freight', 4217, cells, portals, { freightDoors: true });
+  const pilot = buildRegion(pilotInput);
+  const pilotLoads = pilot.elements.filter(e => e.label === 'depot-shipping-container');
+  assert.equal(pilotLoads.length, 1);
+  assert.deepEqual(cellBox(pilotLoads[0]), box);
+  const parts = pilotLoads[0].template.parts;
+  assert.equal(parts.length, 7);
+  const alongX = box.w > box.h;
+  const leaves = parts.map(part => bounds(part.shape)).filter(b => alongX ? b.w === SIZE / 4 && b.h === 1.75 * SIZE : b.h === SIZE / 4 && b.w === 1.75 * SIZE);
+  assert.equal(leaves.length, 4);
+  assert.deepEqual(leaves.map(b => alongX ? b.x : b.y).sort((a, b) => a - b), [0, 0, 9.75 * SIZE, 9.75 * SIZE]);
+  assert.deepEqual(leaves.map(b => alongX ? b.y : b.x).sort((a, b) => a - b), [0.25 * SIZE, 0.25 * SIZE, 2 * SIZE, 2 * SIZE]);
+  assert.deepEqual(pilot.elements.filter(e => e.label.startsWith('depot-row-')), result.elements.filter(e => e.label.startsWith('depot-row-')));
+  assert.deepEqual(validatePortalReach({ ...pilotInput, blockers: blockers(pilot) }).errors, []);
   // This narrower yard has room for a load, but it would take more than 5% of the fill.
   const small = brief('freight', 4217, cellsOf(32, 24), [portals[0], { ...portals[1], x: 32 }]);
   assert.ok(!buildRegion(small).elements.some(e => e.label === 'depot-shipping-container'));
@@ -156,6 +170,7 @@ test('a depot checks its parameters, and a region with no contained 10 × 10 goe
   assert.throws(() => buildRegion(brief('field', 1, cells, portals, { roomCells: 5 })), /roomCells/);
   assert.throws(() => buildRegion(brief('field', 1, cells, portals, { roomCells: 7.5 })), /roomCells/);
   assert.throws(() => buildRegion(brief('field', 1, cells, portals, { density: 2 })), /density/);
+  assert.throws(() => buildRegion(brief('field', 1, cells, portals, { freightDoors: 'yes' })), /freightDoors/);
   const empty = buildRegion(brief('field', 1, cells, portals, { density: 0 }));
   // Density sets the yard's warehouses and rows; barrels are placed apart from it (#1847, adopted in #1656).
   assert.deepEqual(empty.elements.filter(e => !e.label.startsWith('depot-explosive-barrel-')), []);

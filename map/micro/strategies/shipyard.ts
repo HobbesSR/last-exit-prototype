@@ -105,7 +105,7 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
     const material = PAINT[Math.floor(draw(brief.seed, x, y, 5) * PAINT.length)]!;
     for (const { template } of elements) {
       for (const part of template.parts) {
-        if (part.part === 'obstacle' && !part.appearance) part.appearance = { material, wear: 'weathered' };
+        if (part.part === 'obstacle') part.appearance = { material, wear: 'weathered', ...part.appearance };
       }
       for (const roof of template.roofs ?? []) roof.appearance = { roofPaint: material };
     }

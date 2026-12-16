@@ -44,11 +44,19 @@ sprite. At y = 2736 the eye moves from x = 6770 in the aisle to 6696 just
 outside the east end, then 6450 inside. The capture waits for the long
 load's roof to be opaque, faded and faded respectively. Compare adjacent
 loads and the case against the player's sight at each position. Check the
-black and yellow diagonals beside each hinge pin. The centre cell stays
-unpainted so the two patches leave a clear walking lane ([11.2](../../11.2-art-bible.md)). Look along each outside wall for a folded door, visible even while the roof
+full-width black and yellow band. Its centre point faces into the load.
+The roof hides the inner portion of each pin until it fades. Look along
+each outside wall for a folded door, visible even while the roof
 covers the deck. At reduced zoom compare the closed pairs on the sealed
 load in the row above. The unfogged comparison shows the deck with the
 roof fully revealed.
+
+The separate `pilot-0.85-upright-doors.png` is an isolated orientation check.
+Stamp four 10-cell `open-freight` templates with `alongX: false` and 48-unit
+cells in the order start, both, end, sealed. Space shell origins six cells
+apart and centre the camera on the group at 0.85 zoom. Use the same WebGL
+scene with roofs revealed, fog off and no cases. The pins align down each
+side in all four configurations.
 
 ## Wider sample
 

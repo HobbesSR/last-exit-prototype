@@ -541,6 +541,8 @@ export interface BuildingAppearance {
 }
 
 export interface ObstacleAppearance {
+  /** Fixed pivots at both ends of this shipping container side wall. */
+  freightHinges?: boolean | undefined;
   material?: ColourName | undefined;
   /** Older spelling of `wear: 'weathered'`, still read. New data names the wear. */
   weathered?: boolean | undefined;

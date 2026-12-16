@@ -24,7 +24,7 @@ const PINNED = {
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
   warehouse: ['warehouse-3', '8cbdeb2b945ce2bd'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
-  'open-freight': ['open-freight-3', '1b9ca6b430a9a239'],
+  'open-freight': ['open-freight-4', '61a197916b68bb7e'],
   'shipping-container': ['shipping-container-1', '4aa75c01eaf70ebe'],
   house: ['house-2', 'cbff959a166f1b96'],
   'cover-piece': ['cover-piece-1', '86aac37c1290a2fa'],
@@ -251,6 +251,8 @@ test('open freight has a full independent roof and marks only open ends', () => 
     assert.ok(template.parts.every(part => part.part === 'obstacle' && part.kind === 'container'));
     const sortBoxes = boxes => boxes.map(box => JSON.stringify(box)).sort();
     assert.deepEqual(sortBoxes(template.parts.map(part => bounds(part.shape))), sortBoxes(expectedParts));
+    const jambs = template.parts.filter(part => part.appearance?.freightHinges);
+    assert.deepEqual(jambs.map(part => bounds(part.shape)), expectedParts.slice(0, 2));
     const rotated = freight.rotate(params);
     assert.equal(rotated.alongX, !alongX);
     assert.equal(rotated.opening, !alongX && !['both', 'sealed'].includes(opening) ? (opening === 'start' ? 'end' : 'start') : opening);
@@ -285,9 +287,10 @@ test('open freight has a full independent roof and marks only open ends', () => 
         const d = markings[0];
         assert.equal(d.theme, 'freight');
         assert.equal(d.marks, 'door');
-        assert.equal(alongX ? d.h : d.w, 4 * SIZE);
-        assert.equal(alongX ? d.w : d.h, SIZE / 4);
-        assert.equal(alongX ? d.x : d.y, start ? -SIZE / 4 : Number(length) * SIZE);
+        assert.equal(alongX ? d.h : d.w, 3.5 * SIZE);
+        assert.equal(alongX ? d.y : d.x, SIZE / 4);
+        assert.equal(alongX ? d.w : d.h, 3 * SIZE / 8);
+        assert.equal(alongX ? d.x : d.y, start ? -3 * SIZE / 8 : Number(length) * SIZE);
       }
     }
     assert.equal(thresholds.size, expected.length);

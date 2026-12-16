@@ -132,7 +132,7 @@ const EXPECT = {
   ...Object.fromEntries([
     'mark-patch-repair', 'mark-pavement-crack', 'mark-vegetation-patch', 'mark-drain-stain',
     'mark-floor-stain', 'mark-faded-panel', 'mark-scorch-group',
-    'decal-window', 'decal-door-hut', 'decal-door-freight', 'decal-door-depot', 'decal-door-compound', 'decal-door-plain',
+    'decal-window', 'decal-door-hut', 'freight-hinge', 'decal-door-freight', 'decal-door-depot', 'decal-door-compound', 'decal-door-plain',
   ].map(id => [
     `${id}/resave`, (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
   ])),

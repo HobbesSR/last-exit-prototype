@@ -722,6 +722,15 @@
       ]
     },
     {
+      "asset": "freight-hinge",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "freight-hinge--resave--inkscape.svg",
+        "freight-hinge--resave--plain.svg"
+      ]
+    },
+    {
       "asset": "decal-door-freight",
       "edit": "resave",
       "actions": [],

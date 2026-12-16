@@ -1,20 +1,19 @@
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import { bounds } from '../../../shared/shape.ts';
 import type { Decal } from '../../../shared/types.ts';
-import { DECAL_REACH } from '../building/decals.ts';
 import { oriented } from './frame.ts';
 import type { Placeable } from './placeable.ts';
 import { SHIPPING_CONTAINER_WIDTH, SHIPPING_LENGTHS, type ShippingContainerParams } from './shipping-container.ts';
 
 /*
  * `open-freight`: shipyard loads have two fixed leaves at each end. The depot still uses
- * the single solid shipping-container until the pilot is adopted.
+ * the single solid shipping-container outside the pilot.
  */
 const ENDS = ['start', 'end', 'both', 'sealed'] as const;
 export interface OpenFreightParams extends ShippingContainerParams { opening: typeof ENDS[number] }
 
 export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
-  id: 'open-freight', version: 'open-freight-3',
+  id: 'open-freight', version: 'open-freight-4',
   summary: 'Shipping container with fixed double doors and a roof over searchable space.',
   params: [
     { name: 'length', summary: 'Length in cells.', kind: 'enum', values: SHIPPING_LENGTHS },
@@ -36,7 +35,7 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
     const parts: ElementTemplate['parts'] = [];
     const wall = 0.25;
     for (const side of [0, width - wall]) {
-      parts.push({ part: 'obstacle', shape: box(0, side, length, wall), kind: 'container' });
+      parts.push({ part: 'obstacle', shape: box(0, side, length, wall), kind: 'container', appearance: { freightHinges: true } });
     }
     const sealed = opening === 'sealed';
     if (sealed) {
@@ -57,17 +56,19 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
         const shape = open
           ? box(start ? 0 : length - leaf, low ? -wall : width, leaf, wall)
           : box(start ? 0 : length - wall, low ? wall : width / 2, wall, leaf);
-        parts.push({ part: 'obstacle', kind: 'container', shape, appearance: { material: 'coolConcrete', wear: 'weathered' } });
+        parts.push({ part: 'obstacle', kind: 'container', shape,
+          appearance: { material: 'coolConcrete', wear: 'weathered' } });
       }
       if (!open) continue;
       const edge = start ? 0 : length - 1;
       thresholds.push(...cells.filter(cell => (alongX ? cell.x : cell.y) === edge));
       const apron = start ? -1 : length;
       clear.push(alongX ? { x: apron, y: 1, w: 1, h: width } : { x: 1, y: apron, w: width, h: 1 });
-      // Flush roof: the full quarter-cell strip is visible outside the shell.
+      // The painted band spans the clear opening just outside the flush roof.
+      const depth = 3 / 8;
       const side = alongX ? (start ? 'W' : 'E') : (start ? 'N' : 'S');
       decals.push({ theme: 'freight', marks: 'door', side,
-        ...bounds(box(start ? -DECAL_REACH : length, 0, DECAL_REACH, width)) });
+        ...bounds(box(start ? -depth : length, wall, depth, width - 2 * wall)) });
     }
     const w = shell.w * cellSize, h = shell.h * cellSize;
     if (sealed) {
