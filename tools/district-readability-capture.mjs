@@ -1,10 +1,13 @@
+import { profileStreet, trackStreetTextures } from './street-profile.mjs';
+import { acquireMachineLock } from '../tests/helpers/machine-lock.js';
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { integratedGeometry } from './region-geometry-integrated.mjs';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
-const { trial: map } = integratedGeometry();
-const integrated = process.argv.includes('--street');
+let map;
+const profile = process.argv.includes('--profile-street');
+const integrated = profile || process.argv.includes('--street');
 const output = integrated ? 'test-results/issue-1889' : 'test-results/issue-1882';
 await mkdir(output, { recursive: true });
 const palettes = ['signature', 'neonAftermath', 'sodiumGraveyard', 'deadMall', 'broadcastLockdown'];
@@ -72,6 +75,45 @@ async function street(page) {
     await waitForTiles(page);
     await page.screenshot({ path: output + '/street-' + zoom + '.png', clip: { x: 510, y: 290, width: 900, height: 500 } });
   }
+  if (profile) {
+    const result = await page.evaluate(profileStreet);
+    result.chrome = page.context().browser().version();
+    result.contention = lock.contention();
+    await writeFile(output + '/gpu.json', JSON.stringify(result, null, 2));
+    await page.evaluate(() => {
+      const f = window.fixture;
+      f.camera.zoom = 1.12;
+      f.state.traps[0].firing = false;
+    });
+    await waitForTiles(page);
+    const clip = { x: 510, y: 290, width: 900, height: 500 };
+    await page.screenshot({ path: output + '/street-idle.png', clip });
+    await page.addStyleTag({ url: '/touch.css' });
+    await page.evaluate(async () => {
+      const { slotPresentation } = await import('/equipment-ui.js');
+      const f = window.fixture;
+      const slots = document.createElement('div');
+      slots.id = 'equipment-slots';
+      slots.style.cssText = 'top:716px;bottom:auto;color:white;font-family:Arial';
+      document.body.append(slots);
+      for (const [i, weaponType] of ['pistol', 'smg', 'shotgun', 'rifle'].entries()) {
+        const item = { id: 'trial-' + i, kind: 'weapon', weaponType, quality: i + 1, ammo: 5,
+          x: 8395 + 58 * i, y: 2855 };
+        f.state.items.push(item);
+        const slot = slotPresentation(item);
+        const button = document.createElement('button');
+        button.style.color = 'inherit';
+        if (slot.tier) button.style.setProperty('--weapon-tier-colour', slot.tier.colour);
+        button.innerHTML = slot.glyph + '<span class="slot-count">' + slot.count + '</span>';
+        slots.append(button);
+      }
+      await Promise.all([...slots.querySelectorAll('img')].map(image => image.decode()));
+      await f.next();
+      await f.next();
+    });
+    await page.screenshot({ path: output + '/street-slots.png', clip });
+    return;
+  }
   const samples = await page.evaluate(async () => {
     const f = window.fixture;
     const rows = [];
@@ -123,11 +165,24 @@ async function writeSheet(page, name, rows, paired = false) {
   await writeFile(`${output}/${name}.png`, Buffer.from(data, 'base64'));
 }
 
-const { base, browser, close } = await serveWithBrowser({ profileSummary: false, edge: false });
-const errors = [];
-const counts = [];
+const lock = profile && await acquireMachineLock('bench');
 try {
+  map = integratedGeometry().trial;
+  const { base, browser, close } = await serveWithBrowser({ profileSummary: false, edge: false });
+  try {
+    await capture(base, browser);
+  } finally {
+    await close();
+  }
+} finally {
+  if (lock) await lock.release();
+}
+
+async function capture(base, browser) {
+  const errors = [];
+  const counts = [];
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  if (profile) await page.addInitScript(trackStreetTextures);
   collectBrowserErrors(page, errors, { consoleErrors: true });
   await page.route('**/district-fixture', route => route.fulfill({ contentType: 'text/html', body: '<body style="margin:0"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>' }));
   for (const theme of themes) {
@@ -149,6 +204,10 @@ try {
     }, { map: sceneMap, theme: control ? 'signature' : theme });
     await page.waitForFunction(() => window.fixture.scene?.ready);
     if (integrated && theme === 'signature') await street(page);
+    if (profile) {
+      assert.deepEqual(errors, []);
+      return;
+    }
     for (const [place, [x, y, shift]] of Object.entries(positions)) for (const zoom of zooms) {
       if (control && place !== 'bright') continue;
       if (control && theme !== 'signature-control' && zoom !== 1.12) continue;
@@ -190,4 +249,4 @@ try {
   }
   await writeFile(`${output}/counts.json`, JSON.stringify({ chrome: browser.version(), counts }, null, 2) + '\n');
   assert.deepEqual(errors, []);
-} finally { await close(); }
+}

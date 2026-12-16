@@ -403,8 +403,15 @@ try {
   const firstPlace = { x: 1000, y: 1000 };
   const laterPlace = { x: savedRecording.map.width - 1000, y: savedRecording.map.height - 1000 };
   const otherPlace = { x: savedRecording.map.width / 2, y: savedRecording.map.height / 2 };
+  const captureReplay = process.env.ART_REPLAY_OUTPUT;
+  if (captureReplay) await mkdir(captureReplay, { recursive: true });
   const absentFrame = (tick, a, b) => {
     const state = fixtureState(tick);
+    if (captureReplay) {
+      state.items.push({ id: 'trial-cell', kind: 'cell', x: 930, y: 1000, charge: 1, capacity: 3 });
+      state.traps.push({ id: 'trial-mine', kind: 'mine', x: 1070, y: 1000 });
+      state.effects.push({ id: 677, kind: 'explosion', x: 1000, y: 1080, life: 10, radius: 48 });
+    }
     // A physics frame draws actors from their bodies, so a subject leaves or moves with its body too.
     const kept = id => (id !== absentA || a) && (id !== absentB || b);
     state.players = state.players.filter(p => kept(p.id));
@@ -475,6 +482,7 @@ try {
   await noAbsentSight('backward seek before first appearance');
   await page.locator('#replay-focus').selectOption(absentA);
   await centredAt(firstPlace, 'first appearance');
+  if (captureReplay) await page.screenshot({ path: path.join(captureReplay, 'replay-present.png') });
   await seekAbsent(5);
   await centredAt(firstPlace, 'middle absence');
   await noAbsentSight('middle absence');
@@ -491,10 +499,16 @@ try {
   await seekAbsent(5);
   await centredAt(firstPlace, 'backward seek rejects future position');
   await noAbsentSight('backward seek into absence');
+  if (captureReplay) await page.screenshot({ path: path.join(captureReplay, 'replay-absent.png') });
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('KeyV');
   await page.waitForFunction(() => window.arenaDebug().fog === false && window.arenaDebug().actors.some(actor => actor.visible) && window.minimapActorDots > 0);
   await centredAt(firstPlace, 'fog off keeps the held follow camera');
+  if (captureReplay) {
+    await page.screenshot({ path: path.join(captureReplay, 'replay-director.png') });
+    const { composeTriptych } = await import('./helpers/art-triptych.mjs');
+    await composeTriptych(page, captureReplay, 'viewer', ['replay-present', 'replay-absent', 'replay-director'], 380, 340);
+  }
   const omniscient = await page.evaluate(() => window.arenaDebug());
   assert.equal(omniscient.viewer, null);
   assert.equal(omniscient.vision, null);

@@ -2881,6 +2881,11 @@ try {
 </body>
 </html>\n`;
   await writeFile(path.join(outDir, 'index.html'), html);
+  if (process.env.ART_WITNESS_OUTPUT) {
+    const { composeTriptych } = await import('./helpers/art-triptych.mjs');
+    await composeTriptych(page, outDir, 'control',
+      ['theme-signature-fog-on', 'roof-exterior-signature', 'roof-interior-signature'], 400, 300);
+  }
 
   for (const c of comment6317Candidates) {
     // Pipes may retain edge-only-low-fill (42.45); every candidate must still separate at its edge.
