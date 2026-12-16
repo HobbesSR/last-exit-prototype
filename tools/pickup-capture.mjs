@@ -5,7 +5,7 @@ import { arena } from '../tests/helpers/arena.js';
 import { serveWithBrowser, collectBrowserErrors } from '../tests/helpers/browser.js';
 import { acquireMachineLock } from '../tests/helpers/machine-lock.js';
 
-const out = 'test-results/1885';
+const out = 'test-results/issue-1885';
 await mkdir(out, { recursive: true });
 const lock = await acquireMachineLock('bench');
 try {
@@ -80,6 +80,35 @@ async function run({ base, browser }) {
 
   const page = await open();
   try {
+    const comparison = [
+      { kind: 'weapon', weaponType: 'pistol', ammo: 18 },
+      { kind: 'weapon', weaponType: 'rifle', ammo: 0 },
+      { kind: 'cell', charge: 2, capacity: 3 },
+      { kind: 'med', count: 1 },
+      { kind: 'tool', tool: 'dash' },
+      { kind: 'tool', tool: 'grappling-hook' },
+      { kind: 'tool', tool: 'stun-pulse' },
+      { kind: 'weapon', weaponType: 'unknown', ammo: 7 },
+    ];
+    const showComparison = items => page.evaluate(items => {
+      const f = window.pickups;
+      f.state.items = items.map((item, i) => ({ ...item, id: i + 1, x: 380 + i * 70, y: 340 }));
+      f.state.bodies = [];
+      f.hud([...items, null]);
+    }, items);
+    await showComparison(comparison);
+    await capture(page, 'ground-inventory', { zoom: 1.12 });
+    await showComparison([
+      { kind: 'weapon', weaponType: 'pistol', quality: 1, ammo: 18 },
+      { kind: 'weapon', weaponType: 'smg', quality: 2, ammo: 30 },
+      { kind: 'weapon', weaponType: 'shotgun', quality: 3, ammo: 5 },
+      { kind: 'weapon', weaponType: 'rifle', quality: 4, ammo: 12 },
+      { kind: 'tool', tool: 'shield-projector' },
+      { kind: 'tool', tool: 'stun-pulse' },
+      { kind: 'tool', tool: 'concussion-grenade', count: 2 },
+      { kind: 'tool', tool: 'dash' },
+    ]);
+    await capture(page, 'weapon-tool-inventory', { zoom: 1.12 });
     const kinds = [
       {kind:'weapon',weaponType:'pistol',quality:1}, {kind:'weapon',weaponType:'rifle',quality:3},
       {kind:'cell',charge:2,capacity:3}, {kind:'med'}

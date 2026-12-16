@@ -1,8 +1,7 @@
 import { canonicalAmmoFamily, canonicalWeaponType } from '/shared/equipment.ts';
 import { SHIPPED_ITEMS } from '/shared/simulation/item-catalogue.ts';
 
-// Every view of a pickup, on the ground, in a slot or as a reserve chip, uses the same centered 64 × 64 source,
-// keyed by catalogue definition ID (29.4.1). Positions, counts and charge never change its pixels.
+// Original pickup art keyed by catalogue definition ID (29.4.1). Reserve ammo chips still use this set.
 const ART_IDS = ['pistol', 'rifle', 'shotgun', 'smg', 'cell', 'medkit', 'bandage', 'ammo-pistol', 'ammo-automatic', 'ammo-shotgun'];
 export const PICKUP_ART = new Map(ART_IDS.map(id => [id, { texture: `pickup-${id}`, url: `/assets/pickup-${id}.svg` }]));
 
