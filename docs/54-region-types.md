@@ -63,8 +63,9 @@ These hold for every entry in the catalogue's parts (54.1 to 54.4), so the entri
   may place none when no squeeze suits its theme or one would conflict with its strategy. The one
   promise above still holds for gladiators. A standard set of techniques is to be built in
   [#1967](/corey/astra_test/issues/1967). Macro-required squeezes stay deferred (17 M21, 16).
-  *Proposed:* a builder notes its squeeze choice, and its reason for placing none, in its
-  catalogue entry (54.1 to 54.4).
+  Each type's catalogue entry (54.1 to 54.4) states the role squeezes play in its generation,
+  including why it places none. This is design documentation, not builder metadata: placed
+  squeezes are measured from the geometry.
 
 ## How many portals a region has
 
