@@ -11,7 +11,7 @@ const viewport = { width: 1920, height: 1080 };
 const clip = { x: 320, y: 144, width: 1280, height: 792 };
 const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2736], ['breach', 6450, 5650], ['field', 8568, 1056]];
 const views = {
-  default: [...joins, ['service', 12240, 2304], ['park', 9360, 4992], ['works', 13224, 4704]],
+  default: [...joins, ['freight', 10464, 4944], ['service', 12240, 2304], ['park', 9360, 4992], ['works', 13224, 4704]],
   street: [['rail', 2460, 432], ['lots', 4788, 432]],
 };
 
