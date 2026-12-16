@@ -1,14 +1,16 @@
 // Reproduce the #1880 loose-prop evidence through the production arena scene.
-// Writes native crops to test-results. Each pair shows the initial and moved poses.
+// Native crops, contiguous interpolated movement and matched WebGL submission counts.
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
-await mkdir('test-results', { recursive: true });
+const output = process.env.PROP_CAPTURE_OUTPUT || 'test-results/issue-1880';
+await mkdir(output, { recursive: true });
+const results = [];
 const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
 const errors = [];
 try {
-  for (const sceneKind of ['audit', 'contact']) {
+  for (const sceneKind of ['audit', 'motion']) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     collectBrowserErrors(page, errors, { consoleErrors: true });
     await page.route('**/wall-fixture', route => route.fulfill({
@@ -18,6 +20,7 @@ try {
     await page.goto(`${base}/wall-fixture`);
     await page.evaluate(async sceneKind => {
       const { makeArenaScene } = await import('/arena-scene.js');
+      const { createSnapshotBuffer } = await import('/snapshot-buffer.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
       const map = {
         seed: 1, width: 5000, height: 3000, hazards: [], gaps: [], stations: [], sensors: [], gates: [], buildings: [],
@@ -28,7 +31,7 @@ try {
           { kind: 'ruin-wall', x: 2689, w: 71 },
         ].map((o, i) => ({ ...o, id: `w${i}`, h: 12, y: 1544 })).concat([{ id: 'foliage', kind: 'tree', x: 2650, y: 1430, r: 40 }]),
         appearance: {
-          ...(sceneKind === 'contact' ? { surfaces: [
+          ...(sceneKind === 'motion' ? { surfaces: [
             { id: 'light', bounds: { x: 2150, y: 1330, w: 800, h: 130 }, material: 'coolConcrete' },
             { id: 'dark', bounds: { x: 2150, y: 1460, w: 800, h: 130 }, material: 'nightAsphalt' },
           ] } : {}),
@@ -56,14 +59,71 @@ try {
       } else {
         state.gates = [];
         state.bodies = [];
-        for (let row = 0; row < 2; row++) for (let i = 0; i < 8; i++) {
+        for (let row = 0; row < 4; row++) for (let i = 0; i < 8; i++) {
           const shape = i % 3 === 0 ? { kind: 'circle', radius: 16 } :
             i % 3 === 1 ? { kind: 'box', hx: 16, hy: 12 } : { kind: 'box', hx: 52.5, hy: 8 };
-          state.bodies.push({ id: `r${row}-${i}`, kind: 'prop', x: 2200 + i * 85, y: 1400 + row * 130, angle: i * .21, generation: 1, shape });
+          state.bodies.push({ id: `r${row}-${i}`, kind: 'prop', x: 2190 + i * 86 + (row % 2) * 30, y: 1350 + row * 43, angle: i * .21, generation: 1, shape,
+            ...(i === 3 ? { owner: { kind: 'prop', profile: 'explosive-barrel' } } : {}) });
         }
       }
       const fixture = window.fixture = { state, zoom: 1.12 };
-      const scene = makeArenaScene({ sight: await initCoreSight(), map: () => map, state: () => state, self: () => null,
+      let now = 0;
+      let shown = state;
+      const buffer = createSnapshotBuffer({ hz: 30, delayTicks: 0, clock: () => now });
+      for (let tick = 0; tick <= 24; tick++) {
+        now = tick * 1000 / 30;
+        const t = tick / 24;
+        buffer.push({ ...state, tick, bodies: state.bodies.map(body => ({
+          ...body, x: body.x + 106 * t, y: body.y + 100 * t, angle: body.angle + Math.PI / 2 * t,
+        })) });
+      }
+      fixture.measure = (zoom, steps, clip, empty) => new Promise(resolve => {
+        fixture.zoom = zoom;
+        const { game } = fixture;
+        const gl = game.renderer.gl;
+        const methods = ['drawArrays', 'drawElements'];
+        const native = methods.map(name => gl[name]);
+        let calls = 0, vertices = 0;
+        methods.forEach((name, i) => {
+          gl[name] = function (...args) {
+            calls++;
+            vertices += args[i === 0 ? 2 : 1];
+            return native[i].apply(this, args);
+          };
+        });
+        const crop = document.createElement('canvas');
+        crop.width = clip.width;
+        crop.height = clip.height;
+        const ctx = crop.getContext('2d');
+        const frames = [];
+        const pre = () => {
+          now = steps[frames.length].tick * 1000 / 30;
+          shown = buffer.frame();
+          shown = { ...shown, tick: state.tick++, bodies: empty ? [] : shown.bodies };
+        };
+        const resetDraws = () => { calls = vertices = 0; };
+        const post = () => {
+          const { tick, capture } = steps[frames.length];
+          const pool = fixture.scene.propImages;
+          const frame = { tick, calls, vertices, placements: pool.used + pool.bobUsed, textures: pool.keys.size,
+            shadows: pool.states.filter(entry => entry.svis).length };
+          if (capture) {
+            ctx.drawImage(game.canvas, clip.x, clip.y, clip.width, clip.height, 0, 0, clip.width, clip.height);
+            frame.png = crop.toDataURL('image/png').split(',')[1];
+          }
+          frames.push(frame);
+          if (frames.length < steps.length) return;
+          game.events.off('prestep', pre);
+          game.events.off('prerender', resetDraws);
+          game.events.off('postrender', post);
+          methods.forEach((name, i) => { gl[name] = native[i]; });
+          resolve(frames);
+        };
+        game.events.on('prestep', pre);
+        game.events.on('prerender', resetDraws);
+        game.events.on('postrender', post);
+      });
+      const scene = makeArenaScene({ sight: await initCoreSight(), map: () => map, state: () => shown, self: () => null,
         playerId: () => 'director', directed: () => true, palette: () => 'signature', follow: () => null, replay: () => false,
         director: { step() {}, viewer: () => null, fog: () => false, frame: () => ({ x: 2500, y: 1500, zoom: fixture.zoom }) },
         onFrame() {}, onReady(scene) { fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => -1.57 });
@@ -71,42 +131,49 @@ try {
         render: { preserveDrawingBuffer: true }, scene });
     }, sceneKind);
     await page.waitForFunction(() => window.fixture.scene?.propImages?.used > 0);
-    const zooms = [1.12, .5, .35];
-    const clip = sceneKind === 'audit' ? { x: 568, y: 320, width: 752, height: 440 } : { x: 518, y: 290, width: 900, height: 500 };
-    const original = await page.evaluate(() => window.fixture.state.bodies);
-    for (const zoom of zooms) {
-      for (const moved of [false, true]) {
-        await page.evaluate(({ zoom, moved, sceneKind, original }) => {
-          const { state } = window.fixture;
-          window.fixture.zoom = zoom;
-          state.bodies = original;
-          if (moved) {
-            for (const body of state.bodies) {
-              if (sceneKind === 'audit') {
-                body.x += 10;
-                body.y += 20;
-              } else {
-                body.y += body.id.startsWith('r1-') ? -130 : 130;
-              }
-              body.angle += Math.PI / 2;
-            }
-          }
-          state.tick++;
-        }, { zoom, moved, sceneKind, original });
-        await page.waitForTimeout(600);
-        const counts = await page.evaluate(() => {
-          const pool = window.fixture.scene.propImages;
-          return { placements: pool.used, shadows: pool.states.filter(state => state.svis).length };
-        });
-        console.log({ sceneKind, zoom, moved, ...counts });
-        const prefix = sceneKind === 'audit' ? 'prop-audit' : 'prop-contact';
-        const suffix = moved ? '-turned' : '';
-        await page.screenshot({ path: `test-results/${prefix}-${zoom}${suffix}.png`, clip });
+    const clip = { x: 510, y: 315, width: 920, height: 450 };
+    for (const zoom of [1.12, 0.5, 0.35, 0.2, 0.16]) {
+      const steps = sceneKind === 'audit'
+        ? [{ tick: 0, capture: false }, { tick: 0, capture: true }]
+        : Array.from({ length: 48 }, (_, i) => ({ tick: i / 2, capture: [0, 11, 23, 35, 47].includes(i) }));
+      const measure = empty => page.evaluate(({ zoom, clip, steps, empty }) => window.fixture.measure(zoom, steps, clip, empty),
+        { zoom, clip, steps: empty ? steps.slice(0, 12).map(({ tick }) => ({ tick })) : steps, empty });
+      const frames = await measure(false);
+      const empty = sceneKind === 'motion' ? await measure(true) : [];
+      const captures = frames.filter(frame => frame.png);
+      for (const frame of captures) {
+        const name = [sceneKind, zoom, frame.tick].join('-');
+        await writeFile(output + '/' + name + '.png', Buffer.from(frame.png, 'base64'));
       }
+      if (captures.length > 1) {
+        const sheet = await page.evaluate(async ({ captures, clip }) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = clip.width * 2;
+          canvas.height = (clip.height + 24) * Math.ceil(captures.length / 2);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.font = '16px sans-serif';
+          for (const [i, frame] of captures.entries()) {
+            const image = new Image();
+            image.src = 'data:image/png;base64,' + frame.png;
+            await image.decode();
+            const x = (i % 2) * clip.width, y = Math.floor(i / 2) * (clip.height + 24);
+            ctx.fillText('Source tick ' + frame.tick, x + 8, y + 18);
+            ctx.drawImage(image, x, y + 24);
+          }
+          return canvas.toDataURL('image/png').split(',')[1];
+        }, { captures, clip });
+        await writeFile(output + '/' + sceneKind + '-' + zoom + '-sheet.png', Buffer.from(sheet, 'base64'));
+      }
+      const summarize = samples => Object.fromEntries(['placements', 'textures', 'shadows', 'calls', 'vertices']
+        .map(key => [key, [Math.min(...samples.map(frame => frame[key])), Math.max(...samples.map(frame => frame[key]))]]));
+      results.push({ sceneKind, zoom, rendered: summarize(frames.slice(1)), ...(empty.length && { empty: summarize(empty.slice(1)) }) });
     }
     await page.close();
   }
   assert.deepEqual(errors, []);
+  console.log(JSON.stringify(results, null, 2));
+  await writeFile(output + '/counts.json', JSON.stringify(results, null, 2) + '\n');
 } finally {
   await close();
 }
