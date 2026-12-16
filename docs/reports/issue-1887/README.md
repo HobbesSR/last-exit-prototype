@@ -39,7 +39,9 @@ and [29.4.1](../../29.4.1-svg-asset-strategy.md).
 
 ## Work at overlap
 
-All three wall-clock passes sampled each of 38 ticks, -6 through 31.
+In the recorded run all three passes sampled each of 38 ticks, -6
+through 31. Wall-clock playback can skip ticks on slower machines.
+Check `missingTicks` by zoom in playback.json before comparing peaks.
 Peak foreground command-buffer lengths were 449 at 1.12 and 0.50,
 390 at 0.20, falling to 45, 45 and 0 respectively after release.
 The peak includes two fields, three contacts, one projectile and the

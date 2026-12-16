@@ -7,9 +7,19 @@ import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser
 const output = 'test-results/issue-1887';
 await mkdir(output, { recursive: true });
 const lock = await acquireMachineLock('bench');
-const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
-const errors = [];
 try {
+  const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
+  try {
+    await captureOverlap(base, browser);
+  } finally {
+    await close();
+  }
+} finally {
+  await lock.release();
+}
+
+async function captureOverlap(base, browser) {
+  const errors = [];
   const page = await browser.newPage({ viewport: { width: 840, height: 420 }, deviceScaleFactor: 1 });
   collectBrowserErrors(page, errors, { consoleErrors: true });
   await page.route('**/wall-fixture', route => route.fulfill({
@@ -110,8 +120,13 @@ try {
     }
     return rows;
   });
+  metrics.missingTicks = {};
+  const expected = Array.from({ length: 38 }, (_, i) => i - 6);
   for (const zoom of [1.12, .5, .2]) {
-    metrics[zoom] = await page.evaluate(z => window.fixture.play(z), zoom);
+    const frames = await page.evaluate(z => window.fixture.play(z), zoom);
+    metrics[zoom] = frames;
+    const sampled = new Set(frames.map(frame => frame.tick));
+    metrics.missingTicks[zoom] = expected.filter(tick => !sampled.has(tick));
   }
   async function capture(name, zoom, tick, fog = false, lighting = true) {
     const visible = await page.evaluate(async ({ zoom, tick, fog, lighting }) => {
@@ -169,7 +184,4 @@ try {
     'zoom-0.19', 'zoom-0.16', 'spaced'], 400, 232, 3);
   await writeFile(output + '/playback.json', JSON.stringify(metrics, null, 2));
   assert.deepEqual(errors, []);
-} finally {
-  await close();
-  lock.release();
 }
