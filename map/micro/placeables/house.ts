@@ -124,7 +124,7 @@ export interface HouseParams {
 
 export const HOUSE = Object.freeze<Placeable<HouseParams, HouseDetails>>({
   id: 'house',
-  version: 'house-1',
+  version: 'house-2',
   summary: 'A roofed house of one to three spaces behind one outside door, demanding its doorstep.',
   params: [
     { name: 'w', summary: 'Width in cells.', kind: 'int', min: 3, max: 12 },

@@ -22,13 +22,13 @@ const MACHINERY = new Set(['index.ts', 'placeable.ts', 'frame.ts']);
  */
 const PINNED = {
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
-  warehouse: ['warehouse-2', '909410dc06fd461f'],
+  warehouse: ['warehouse-3', '8cbdeb2b945ce2bd'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
   'shipping-container': ['shipping-container-1', '4aa75c01eaf70ebe'],
-  house: ['house-1', 'c41930e3e9dfa4d7'],
+  house: ['house-2', 'cbff959a166f1b96'],
   'cover-piece': ['cover-piece-1', '86aac37c1290a2fa'],
   'wall-run': ['wall-run-1', 'b561356f4a5ad4c6'],
-  'compound-ring': ['compound-ring-1', '095003e5438bad82'],
+  'compound-ring': ['compound-ring-2', 'e68795382af1869e'],
   'checkpoint-barrier': ['checkpoint-barrier-1', 'de6b024a4cea7410'],
   'fallen-slab': ['fallen-slab-1', '714ae94d6dcc1fbb'],
   'hall-pillar': ['hall-pillar-1', 'f16b2fc1db46654b'],
@@ -38,7 +38,7 @@ const PINNED = {
   'park-hedge-block': ['park-hedge-block-1', '666797ec06bbb491'],
   'plant-machine': ['plant-machine-1', '8975ce930b7a04e3'],
   'plant-pipe-run': ['plant-pipe-run-1', '3c4eed0ac5a59880'],
-  'landmark-site': ['landmark-site-1', '61d8cac793f1e2d9'],
+  'landmark-site': ['landmark-site-2', '6c96be785dc15575'],
   'explosive-barrel': ['explosive-barrel-1', '907f9d69d632ed40'],
 };
 

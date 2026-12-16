@@ -44,7 +44,7 @@ export interface CompoundRingDetails {
 
 export const COMPOUND_RING = Object.freeze<Placeable<CompoundRingParams, CompoundRingDetails>>({
   id: 'compound-ring',
-  version: 'compound-ring-1',
+  version: 'compound-ring-2',
   summary: 'A roofed ring of rooms around a court, with gates on selected sides.',
   params: [
     { name: 'w', summary: 'Ring width in cells.', kind: 'int', min: 10, max: 24 },
