@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { regionResultContent } from '../../kernel/contract.ts';
 import { jsonFragment } from '../../micro/brief-link.ts';
 import { REGION_TYPES_VERSION } from '../../micro/region-types.ts';
 import type { BuildingTrace } from '../../micro/building/trace.ts';
@@ -15,7 +16,7 @@ import { composeContactSheet } from './render-schematic.ts';
 import type { ContactSheetTile } from './render-schematic.ts';
 import { WarmProductionRenderer } from './render-production.mts';
 import { computeRendererFingerprint, WarmBuilderWorker } from './worker-host.mts';
-import { executeBuildRequest, stableHash } from './worker.mts';
+import { stableHash } from './worker.mts';
 import type {
   CompareRankMetric,
   DiagnosticOutcome,
@@ -96,7 +97,82 @@ function isFailureOutcome(status: DiagnosticOutcome): boolean {
   return status === 'confirmed_failure' || status === 'inconclusive' || status === 'error';
 }
 
-function computeRankScore(metric: CompareRankMetric, before: WorkshopCaseMetrics, after: WorkshopCaseMetrics): number {
+interface EffectiveCaseInputs {
+  effectiveSeed: number;
+  effectiveParams: Record<string, string | number | boolean>;
+  effectiveBrief: RegionBrief;
+  briefHash: string;
+  contextHash: string;
+  cacheKey: string;
+}
+
+/** Resolve effective brief, briefHash, and visual/neighbor contextHash once for build, inspect, pin, and export. */
+function resolveEffectiveCase(
+  caseObj: WorkshopCase,
+  overrides: { seed?: number; parameters?: Record<string, string | number | boolean> } = {},
+): EffectiveCaseInputs {
+  const effectiveSeed = overrides.seed ?? caseObj.seed;
+  const effectiveParams = { ...caseObj.parameters, ...(overrides.parameters ?? {}) };
+  const effectiveBrief: RegionBrief = {
+    ...caseObj.brief,
+    seed: effectiveSeed,
+    ...(Object.keys(effectiveParams).length ? { parameters: effectiveParams } : {}),
+  };
+  const briefHash = stableHash(effectiveBrief);
+  const neighborDigest = (caseObj.neighbors ?? []).map((n) => ({
+    id: n.brief.id,
+    hash: stableHash(regionResultContent(n)),
+  }));
+  const contextHash = stableHash({ scale: caseObj.scale, neighbors: neighborDigest });
+  return {
+    effectiveSeed,
+    effectiveParams,
+    effectiveBrief,
+    briefHash,
+    contextHash,
+    cacheKey: `${caseObj.id}|${briefHash}|${contextHash}`,
+  };
+}
+
+function camerasEqual(a?: WorkshopCamera, b?: WorkshopCamera): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return a.x === b.x && a.y === b.y && a.zoom === b.zoom && a.width === b.width && a.height === b.height;
+}
+
+function visualSettingsMismatch(
+  beforeRender: WorkshopRenderOptions | undefined,
+  beforeCamera: Required<WorkshopCamera> | undefined,
+  afterRender: WorkshopRenderOptions,
+  explicitCamera: WorkshopCamera | undefined,
+): boolean {
+  if (beforeRender && afterRender.mode !== 'none' && beforeRender.mode !== 'none') {
+    if (beforeRender.mode !== afterRender.mode) return true;
+    if ((beforeRender.roofs ?? true) !== (afterRender.roofs ?? true)) return true;
+    if ((beforeRender.canopyFade ?? false) !== (afterRender.canopyFade ?? false)) return true;
+    if ((beforeRender.lighting ?? true) !== (afterRender.lighting ?? true)) return true;
+    if ((beforeRender.fog ?? false) !== (afterRender.fog ?? false)) return true;
+    if ((beforeRender.theme ?? 'signature') !== (afterRender.theme ?? 'signature')) return true;
+  }
+  if (explicitCamera && beforeCamera) {
+    if (explicitCamera.x !== undefined && explicitCamera.x !== beforeCamera.x) return true;
+    if (explicitCamera.y !== undefined && explicitCamera.y !== beforeCamera.y) return true;
+    if (explicitCamera.zoom !== undefined && explicitCamera.zoom !== beforeCamera.zoom) return true;
+    if (explicitCamera.width !== undefined && explicitCamera.width !== beforeCamera.width) return true;
+    if (explicitCamera.height !== undefined && explicitCamera.height !== beforeCamera.height) return true;
+  } else if (explicitCamera && beforeRender?.camera && !camerasEqual(explicitCamera, beforeRender.camera)) {
+    return true;
+  }
+  return false;
+}
+
+function computeRankScore(
+  metric: CompareRankMetric,
+  before: WorkshopCaseMetrics,
+  after: WorkshopCaseMetrics,
+  beforeTimings?: WorkshopCaseSummary['timings'],
+  afterTimings?: WorkshopCaseSummary['timings'],
+): number {
   if (metric === 'navigation' || metric === 'detour') {
     const detourDelta = Math.abs(after.maxDetourRatio - before.maxDetourRatio) * 100 +
       Math.abs(after.meanDetourRatio - before.meanDetourRatio) * 50;
@@ -107,6 +183,9 @@ function computeRankScore(metric: CompareRankMetric, before: WorkshopCaseMetrics
   if (metric === 'fill') return Number((Math.abs(after.freeShare - before.freeShare) * 100).toFixed(4));
   if (metric === 'elements') return Math.abs(after.elements - before.elements);
   if (metric === 'loot') return Math.abs(after.lootTotal - before.lootTotal) + Math.abs(after.lootReachable - before.lootReachable);
+  if (metric === 'buildMs' && beforeTimings && afterTimings) {
+    return Number(Math.abs(afterTimings.buildMs - beforeTimings.buildMs).toFixed(2));
+  }
   return 0;
 }
 
@@ -334,13 +413,8 @@ export class WorkshopSession {
     pngBytes?: Uint8Array;
   }> {
     const t0 = performance.now();
-    const effectiveSeed = options.seed ?? caseObj.seed;
-    const effectiveParams = { ...caseObj.parameters, ...(options.parameters ?? {}) };
-    const effectiveBrief: RegionBrief = {
-      ...caseObj.brief,
-      seed: effectiveSeed,
-      ...(Object.keys(effectiveParams).length ? { parameters: effectiveParams } : {}),
-    };
+    const resolved = resolveEffectiveCase(caseObj, { seed: options.seed, parameters: options.parameters });
+    const { effectiveSeed, effectiveParams, effectiveBrief, contextHash, cacheKey } = resolved;
     const renderOpts: WorkshopRenderOptions = options.render ?? { mode: 'none' };
     if (renderOpts.camera) this.setSelection({ camera: renderOpts.camera });
 
@@ -354,16 +428,13 @@ export class WorkshopSession {
     };
 
     const res = options.oneShot
-      ? {
-        ...executeBuildRequest({ ...workerReq, id: 0, op: 'build' }),
-        sourceFingerprint: this.worker.getFingerprint(),
-        reloaded: false,
-      }
+      ? await this.worker.buildOneShot(workerReq)
       : await this.worker.build(workerReq);
 
     const artifacts: WorkshopCaseSummary['artifacts'] = {};
     let renderMs = res.renderMs;
     let pngBytes: Uint8Array | undefined;
+    let resolvedCamera: Required<WorkshopCamera> | undefined;
     const prefix = safeName(options.artifactPrefix ?? caseObj.id);
 
     if (res.ok && res.built) {
@@ -389,6 +460,7 @@ export class WorkshopSession {
         fs.writeFileSync(out, prod.png);
         artifacts.productionPng = out;
         renderMs = prod.renderMs;
+        resolvedCamera = prod.camera;
         pngBytes = prod.png;
       }
     }
@@ -400,7 +472,7 @@ export class WorkshopSession {
         role: options.role ?? this.state.role,
         caseId: caseObj.id,
         label: caseObj.label,
-        camera: renderOpts.camera ?? this.state.camera,
+        camera: resolvedCamera ?? renderOpts.camera ?? this.state.camera,
       }),
       ...(caseObj.mapState ? { mapLab: await labLink(caseObj.mapState) } : {}),
     };
@@ -413,9 +485,11 @@ export class WorkshopSession {
       status,
       valid,
       briefHash: res.briefHash,
+      contextHash,
       resultHash: res.resultHash,
       regionTypesVersion: res.regionTypesVersion,
       sourceFingerprint: res.sourceFingerprint,
+      ...(resolvedCamera ? { resolvedCamera } : {}),
       ...(res.error ? { error: res.error } : {}),
       counts: {
         cells: caseObj.shapeStats.cells,
@@ -447,7 +521,7 @@ export class WorkshopSession {
       links,
     };
 
-    this.lastBuiltCache.set(caseObj.id, {
+    this.lastBuiltCache.set(cacheKey, {
       caseObj,
       built: res.built,
       diagnostics: res.diagnostics,
@@ -516,7 +590,8 @@ export class WorkshopSession {
     trace?: boolean;
   }): Promise<Record<string, unknown>> {
     const c = this.resolveCase(req);
-    const cached = this.lastBuiltCache.get(c.id);
+    const { cacheKey } = resolveEffectiveCase(c, { seed: req.seed, parameters: req.parameters });
+    const cached = this.lastBuiltCache.get(cacheKey);
     const needsRebuild = !cached || !cached.built || !cached.diagnostics || (req.trace && !cached.traces) ||
       cached.summary.sourceFingerprint !== this.worker.getFingerprint();
     const res = needsRebuild
@@ -567,6 +642,7 @@ export class WorkshopSession {
       cases[c.id] = {
         caseId: c.id,
         briefHash: built.summary.briefHash,
+        contextHash: built.summary.contextHash,
         resultHash: built.summary.resultHash,
         status: built.summary.status,
         valid: built.summary.valid,
@@ -575,7 +651,11 @@ export class WorkshopSession {
         diagnosticHighlights: built.summary.diagnosticHighlights,
         artifacts: pinArtifacts,
         routes: built.diagnostics?.routes.items ?? [],
-        renderOptions: render,
+        renderOptions: {
+          ...render,
+          ...(built.summary.resolvedCamera ? { camera: built.summary.resolvedCamera } : render.camera ? { camera: render.camera } : this.state.camera ? { camera: this.state.camera } : {}),
+        },
+        ...(built.summary.resolvedCamera ? { resolvedCamera: built.summary.resolvedCamera } : {}),
       };
     }
 
@@ -623,6 +703,8 @@ export class WorkshopSession {
     const missingInCurrent = [...pinIds].filter((id) => !currentIds.has(id));
     const missingInPin = [...currentIds].filter((id) => !pinIds.has(id));
     const staleCases: string[] = [];
+    const contextDriftCases: string[] = [];
+    const cameraMismatchCases: string[] = [];
 
     const diffs: WorkshopCaseDiff[] = [];
     const builtAfterPngs = new Map<string, Uint8Array>();
@@ -638,6 +720,10 @@ export class WorkshopSession {
       currentVersion = afterBuild.summary.regionTypesVersion;
       const staleBrief = before.briefHash !== afterBuild.summary.briefHash;
       if (staleBrief) staleCases.push(c.id);
+      const contextDrift = Boolean(before.contextHash && before.contextHash !== afterBuild.summary.contextHash);
+      if (contextDrift) contextDriftCases.push(c.id);
+      const cameraMismatch = visualSettingsMismatch(before.renderOptions, before.resolvedCamera, render, req.render?.camera);
+      if (cameraMismatch) cameraMismatchCases.push(c.id);
 
       const changedMetrics: Record<string, { before: number; after: number; delta: number }> = {};
       const metricKeys = Object.keys(before.metrics) as Array<keyof WorkshopCaseMetrics>;
@@ -648,11 +734,15 @@ export class WorkshopSession {
           changedMetrics[k] = { before: bv, after: av, delta: Number((av - bv).toFixed(4)) };
         }
       }
+      const timingDelta = Number((afterBuild.summary.timings.buildMs - before.timings.buildMs).toFixed(2));
+      if (rankMetric === 'buildMs' && timingDelta !== 0) {
+        changedMetrics.buildMs = { before: before.timings.buildMs, after: afterBuild.summary.timings.buildMs, delta: timingDelta };
+      }
       const resultHashChanged = before.resultHash !== afterBuild.summary.resultHash;
       const isNewFailure = !isFailureOutcome(before.status) && isFailureOutcome(afterBuild.summary.status);
       const isFixedFailure = isFailureOutcome(before.status) && !isFailureOutcome(afterBuild.summary.status);
-      const changed = resultHashChanged || before.status !== afterBuild.summary.status || Object.keys(changedMetrics).length > 0;
-      const rankScore = computeRankScore(rankMetric, before.metrics, afterBuild.summary.metrics) +
+      const changed = resultHashChanged || contextDrift || before.status !== afterBuild.summary.status || Object.keys(changedMetrics).length > 0;
+      const rankScore = computeRankScore(rankMetric, before.metrics, afterBuild.summary.metrics, before.timings, afterBuild.summary.timings) +
         (isNewFailure ? 1000 : 0) + (resultHashChanged ? 0.0001 : 0);
 
       diffs.push({
@@ -663,6 +753,8 @@ export class WorkshopSession {
         changed,
         resultHashChanged,
         staleBrief,
+        contextDrift,
+        cameraMismatch,
         beforeStatus: before.status,
         afterStatus: afterBuild.summary.status,
         isNewFailure,
@@ -696,8 +788,14 @@ export class WorkshopSession {
     if (render.mode !== 'none' && toVisualize.size > 0) {
       for (const [id, diff] of toVisualize) {
         const c = selected.find((x) => x.id === id)!;
+        // Reuse the pinned case's resolved camera unless caller explicitly overrode camera.
+        const pinnedCamera = diff.beforeSummary.resolvedCamera ?? diff.beforeSummary.renderOptions?.camera;
+        const caseRender: WorkshopRenderOptions = {
+          ...render,
+          ...(req.render?.camera ? { camera: req.render.camera } : pinnedCamera ? { camera: pinnedCamera } : {}),
+        };
         const rendered = await this.buildCase(c, {
-          render,
+          render: caseRender,
           artifactPrefix: `cmp-${safeName(req.pinName)}-${id}-after`,
         });
         const afterPngPath = rendered.summary.artifacts.productionPng ??
@@ -745,8 +843,10 @@ export class WorkshopSession {
       pinRegionTypesVersion: pin.regionTypesVersion,
       currentRegionTypesVersion: currentVersion,
       codeChanged: pin.sourceFingerprint !== currentFp || pin.regionTypesVersion !== currentVersion,
-      unchanged: changedCount === 0 && staleCases.length === 0 && missingInCurrent.length === 0 && missingInPin.length === 0,
+      unchanged: changedCount === 0 && staleCases.length === 0 && contextDriftCases.length === 0 && cameraMismatchCases.length === 0 && missingInCurrent.length === 0 && missingInPin.length === 0,
       staleCases,
+      contextDriftCases,
+      cameraMismatchCases,
       missingInCurrent,
       missingInPin,
       totalCompared: diffs.length,
@@ -771,12 +871,14 @@ export class WorkshopSession {
       ...(req.render ? { renderOptions: req.render } : {}),
       expected: {
         briefHash: built.summary.briefHash,
+        contextHash: built.summary.contextHash,
         resultHash: built.summary.resultHash,
         status: built.summary.status,
         valid: built.summary.valid,
         metrics: built.summary.metrics,
         regionTypesVersion: built.summary.regionTypesVersion,
         sourceFingerprint: built.summary.sourceFingerprint,
+        ...(built.summary.resolvedCamera ? { resolvedCamera: built.summary.resolvedCamera } : {}),
       },
       links: built.summary.links,
     };
@@ -793,6 +895,7 @@ export class WorkshopSession {
     provenance: WorkshopCase['provenance'];
     matchesExpected: boolean;
     briefMatches: boolean;
+    contextMatches: boolean;
     resultMatches: boolean;
     versionMatches: boolean;
     staleWarning?: string;
@@ -812,11 +915,13 @@ export class WorkshopSession {
     });
     const exp = parsed.expected;
     const briefMatches = !exp || exp.briefHash === built.summary.briefHash;
+    const contextMatches = !exp?.contextHash || exp.contextHash === built.summary.contextHash;
     const resultMatches = !exp || exp.resultHash === built.summary.resultHash;
     const versionMatches = !exp || exp.regionTypesVersion === built.summary.regionTypesVersion;
-    const matchesExpected = briefMatches && resultMatches && versionMatches;
+    const matchesExpected = briefMatches && contextMatches && resultMatches && versionMatches;
     const staleReasons: string[] = [];
     if (!briefMatches) staleReasons.push('brief hash differs from exported bundle');
+    if (!contextMatches) staleReasons.push(`visual/neighbor context hash differs (${exp?.contextHash} -> ${built.summary.contextHash})`);
     if (!versionMatches) staleReasons.push(`regionTypesVersion changed (${exp?.regionTypesVersion} -> ${built.summary.regionTypesVersion})`);
     if (!resultMatches) staleReasons.push(`rebuilt result hash differs (${exp?.resultHash} -> ${built.summary.resultHash})`);
 
@@ -825,6 +930,7 @@ export class WorkshopSession {
       provenance: parsed.case.provenance,
       matchesExpected,
       briefMatches,
+      contextMatches,
       resultMatches,
       versionMatches,
       ...(staleReasons.length ? { staleWarning: staleReasons.join('; ') } : {}),

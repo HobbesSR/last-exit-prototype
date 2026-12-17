@@ -1,13 +1,13 @@
 import { discoverCordWitness } from '../../micro/cord-witness.ts';
 import { measureFill } from '../../micro/fill.ts';
-import { createAccessMask, elementShapes, findRegionRoute } from '../../micro/geometry.ts';
+import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap } from '../../micro/geometry.ts';
 import { validateFillConstraints } from '../../micro/margins.ts';
 import { microMetrics } from '../../micro/metrics.ts';
 import { portalStands, validatePortalReach } from '../../micro/portals.ts';
 import type { PortalReachResult } from '../../micro/portals.ts';
 import type { BuildingTrace } from '../../micro/building/trace.ts';
 import type { BuiltRegion, RegionBrief } from '../../micro/types.ts';
-import { bounds } from '../../../shared/shape.ts';
+import { bounds, rect } from '../../../shared/shape.ts';
 import type { Vec2 } from '../../../shared/types.ts';
 import type {
   DiagnosticOutcome,
@@ -81,14 +81,22 @@ function measureOwnership(brief: RegionBrief, built: BuiltRegion): OwnershipSumm
     let outside = false;
     for (const s of shapes) {
       const b = bounds(s);
-      const cx0 = Math.floor((b.x + 1e-3) / cellSize);
-      const cy0 = Math.floor((b.y + 1e-3) / cellSize);
-      const cx1 = Math.floor((b.x + b.w - 1e-3) / cellSize);
-      const cy1 = Math.floor((b.y + b.h - 1e-3) / cellSize);
-      if (!owned.has(`${cx0},${cy0}`) && !owned.has(`${cx1},${cy1}`)) {
-        outside = true;
-        break;
+      const eps = 1e-3;
+      const cx0 = Math.floor((b.x + eps) / cellSize);
+      const cy0 = Math.floor((b.y + eps) / cellSize);
+      const cx1 = Math.floor((b.x + Math.max(eps, b.w - eps)) / cellSize);
+      const cy1 = Math.floor((b.y + Math.max(eps, b.h - eps)) / cellSize);
+      for (let cy = cy0; cy <= cy1 && !outside; cy++) {
+        for (let cx = cx0; cx <= cx1; cx++) {
+          if (owned.has(`${cx},${cy}`)) continue;
+          const cellRect = rect(cx * cellSize, cy * cellSize, cellSize, cellSize);
+          if (shapesOverlap(s, cellRect)) {
+            outside = true;
+            break;
+          }
+        }
       }
+      if (outside) break;
     }
     if (outside) outOfBoundsElements++;
   }

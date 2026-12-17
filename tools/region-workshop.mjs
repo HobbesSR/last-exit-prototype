@@ -22,7 +22,7 @@ import { SYNTHETIC_PRESETS } from '../map/tools/workshop/presets.ts';
 const USAGE = `Usage: node tools/region-workshop.mjs <command> [options]
 
 Commands:
-  discover  --type=junkyard [--synthetic] [--map-seeds=1,2,3] [--region-pilots] [--cache=DIR] [--file=PATH]
+  discover  --type=junkyard [--synthetic] [--map-seeds=1,2,3] [--cache=DIR] [--file=PATH]
             [--min-cells=N] [--max-cells=N] [--irregular] [--has-holes] [--min-portals=N]
             [--limit=N] [--gallery=NAME] [--session=ID]
   build     [--gallery=NAME] [--case=ID] [--type=T --preset=P --seed=N] [--brief=FILE]
@@ -112,7 +112,6 @@ try {
       sources.push({
         kind: 'map',
         seeds,
-        experiments: flags.get('region-pilots') === 'true' ? { regionPilots: true } : {},
       });
     }
     if (flags.has('cache')) {

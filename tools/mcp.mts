@@ -36,7 +36,7 @@ const library = { type: 'object', description: "a library for the generation cha
 const diagnose = { type: 'boolean', description: "also run the game's per-region portal check, about a minute a game map" };
 const experiments = {
   type: 'object',
-  description: "the Map Lab World tab's experiment toggles, each off when omitted: regionPilots (boolean), skeleton (kruskal, wilson or prim), skeletonExtraOpen (0, 0.15 or 0.3; 0.15 with a skeleton)",
+  description: "the Map Lab World tab's experiment toggles, each off when omitted: skeleton (kruskal, wilson or prim), skeletonExtraOpen (0, 0.15 or 0.3; 0.15 with a skeleton)",
 };
 
 const mapTools = [
@@ -107,11 +107,16 @@ const mapTools = [
 const tools = [...mapTools, ...WORKSHOP_TOOLS];
 const workshop = new WorkshopToolRegistry();
 
-function reply(id: Id, result: unknown): void {
-  process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
+function writeLine(payload: unknown): Promise<void> {
+  return new Promise((resolve) => {
+    process.stdout.write(`${JSON.stringify(payload)}\n`, () => resolve());
+  });
 }
-function error(id: Id, code: number, message: string): void {
-  process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code, message } })}\n`);
+function reply(id: Id, result: unknown): Promise<void> {
+  return writeLine({ jsonrpc: '2.0', id, result });
+}
+function error(id: Id, code: number, message: string): Promise<void> {
+  return writeLine({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 }
 /** Images a tool returns beside its JSON (22.8 rule 5). */
 interface Images { images: Uint8Array[]; value: unknown }
@@ -164,73 +169,76 @@ async function invoke(name: string, a: Args): Promise<unknown> {
 }
 
 export function startMcpServer(): void {
-  let inflight = 0;
-  let closing = false;
-  const finish = async () => {
-    if (closing && inflight === 0) {
-      await workshop.closeAll();
-      process.exit(0);
-    }
+  let queue: Promise<void> = Promise.resolve();
+  let closed = false;
+  const onSignal = () => {
+    void workshop.closeAll().finally(() => process.exit(0));
   };
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
   rl.on('close', () => {
-    closing = true;
-    void finish();
+    queue = queue.then(async () => {
+      if (closed) return;
+      closed = true;
+      process.off('SIGINT', onSignal);
+      process.off('SIGTERM', onSignal);
+      await workshop.closeAll();
+      // Do not call process.exit(): let Node drain queued stdout writes naturally.
+    });
   });
-  process.on('SIGINT', () => { void workshop.closeAll().finally(() => process.exit(0)); });
-  process.on('SIGTERM', () => { void workshop.closeAll().finally(() => process.exit(0)); });
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
 
   rl.on('line', (line: string) => {
-    let request: Request | undefined;
-    try {
-      if (Buffer.byteLength(line) > MAX_JSON_BYTES) throw new Error('request too large');
-      request = JSON.parse(line);
-      if (!request || request.jsonrpc !== '2.0' || typeof request.method !== 'string') {
-        error(request?.id, -32600, 'Invalid Request');
-        return;
-      }
-      const notification = request.id === undefined;
-      if (request.method === 'notifications/initialized') return;
-      if (request.method === 'initialize') {
-        if (!notification) reply(request.id, {
-          protocolVersion: '2025-03-26',
-          capabilities: { tools: {} },
-          serverInfo: { name: 'last-exit-tools', version: '0.3.0' },
-        });
-        return;
-      }
-      if (request.method === 'ping') {
-        if (!notification) reply(request.id, {});
-        return;
-      }
-      if (request.method === 'tools/list') {
-        if (!notification) reply(request.id, { tools });
-        return;
-      }
-      if (request.method === 'tools/call') {
-        const p = request.params;
-        if (!p || typeof p.name !== 'string' || (p.arguments !== undefined && (!p.arguments || typeof p.arguments !== 'object' || Array.isArray(p.arguments)))) {
-          if (!notification) error(request.id, -32602, 'Invalid params');
+    queue = queue.then(async () => {
+      let request: Request | undefined;
+      try {
+        if (Buffer.byteLength(line) > MAX_JSON_BYTES) throw new Error('request too large');
+        request = JSON.parse(line);
+        if (!request || request.jsonrpc !== '2.0' || typeof request.method !== 'string') {
+          await error(request?.id, -32600, 'Invalid Request');
           return;
         }
-        if (!notification) {
-          const id = request.id;
-          inflight++;
-          invoke(p.name, (p.arguments as Args) || {}).then(
-            (value) => reply(id, content(value)),
-            (e: unknown) => reply(id, content({ error: e instanceof Error ? e.message : String(e) }, true)),
-          ).finally(() => {
-            inflight--;
-            void finish();
+        const notification = request.id === undefined;
+        if (request.method === 'notifications/initialized') return;
+        if (request.method === 'initialize') {
+          if (!notification) await reply(request.id, {
+            protocolVersion: '2025-03-26',
+            capabilities: { tools: {} },
+            serverInfo: { name: 'last-exit-tools', version: '0.3.0' },
           });
+          return;
         }
-        return;
+        if (request.method === 'ping') {
+          if (!notification) await reply(request.id, {});
+          return;
+        }
+        if (request.method === 'tools/list') {
+          if (!notification) await reply(request.id, { tools });
+          return;
+        }
+        if (request.method === 'tools/call') {
+          const p = request.params;
+          if (!p || typeof p.name !== 'string' || (p.arguments !== undefined && (!p.arguments || typeof p.arguments !== 'object' || Array.isArray(p.arguments)))) {
+            if (!notification) await error(request.id, -32602, 'Invalid params');
+            return;
+          }
+          if (!notification) {
+            const id = request.id;
+            try {
+              const value = await invoke(p.name, (p.arguments as Args) || {});
+              await reply(id, content(value));
+            } catch (e) {
+              await reply(id, content({ error: e instanceof Error ? e.message : String(e) }, true));
+            }
+          }
+          return;
+        }
+        if (!notification) await error(request.id, -32601, 'Method not found');
+      } catch (e) {
+        if (request === undefined) await error(null, -32700, e instanceof Error ? e.message : 'Parse error');
+        else if (request.id !== undefined) await error(request.id, -32602, e instanceof Error ? e.message : 'Invalid Request');
       }
-      if (!notification) error(request.id, -32601, 'Method not found');
-    } catch (e) {
-      if (request === undefined) error(null, -32700, e instanceof Error ? e.message : 'Parse error');
-      else if (request.id !== undefined) error(request.id, -32602, e instanceof Error ? e.message : 'Invalid Request');
-    }
+    });
   });
 }
 

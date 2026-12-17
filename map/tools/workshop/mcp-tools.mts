@@ -51,7 +51,7 @@ const sessionIdProp = {
 export const WORKSHOP_TOOLS: McpToolDef[] = [
   {
     name: 'workshop_discover',
-    description: `Discover region cases from synthetic presets (${SYNTHETIC_PRESETS.map((p) => p.id).join(', ')}), one-time map generation (with optional regionPilots), cached sweep briefs, or saved files. Filter by type, size, irregularity, holes, portals, and parameters. Records coverage and can save a representative gallery.`,
+    description: `Discover region cases from synthetic presets (${SYNTHETIC_PRESETS.map((p) => p.id).join(', ')}), one-time map generation, cached sweep briefs, or saved files. Filter by type, size, irregularity, holes, portals, and parameters. Records coverage and can save a representative gallery.`,
     inputSchema: {
       type: 'object',
       required: ['sources'],

@@ -145,6 +145,22 @@ test('workshop diagnostics distinguish pass, thorough recovery, confirmed failur
   const failDiag = diagnoseWorkshopRegion(brief, obstructedBuilt);
   assert.equal(failDiag.outcome, 'confirmed_failure');
   assert.equal(failDiag.valid, false);
+
+  // 5. Partial boundary & interior hole ownership violations (review #1739 point 6)
+  const holeBrief = regionExample({ type: 'open', shape: 'hole', width: 24, height: 18, seed: 1 });
+  // Element starting inside owned cell (0,0) and extending past west boundary into (-1,0)
+  const partialExt = makeWall(-10, 10, 40, 20, 'partial-exterior');
+  // Hole in 24x18 is x=10..13, y=3..5 (world x=400..560, y=120..240); start inside owned (9,4) and cross into hole (10,4)
+  const partialHole = makeWall(9 * cellSize + 10, 4 * cellSize + 10, 50, 20, 'partial-hole');
+  const ownDiag = diagnoseWorkshopRegion(holeBrief, {
+    version: 'region-2',
+    brief: holeBrief,
+    elements: [partialExt, partialHole],
+    loot: [],
+    coreElements: [],
+    manifest: { cells: holeBrief.cells.length, elements: 2, loot: 0 },
+  });
+  assert.equal(ownDiag.ownership.outOfBoundsElements, 2, 'partial exterior and interior-hole overlaps must both be flagged');
 });
 
 test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, and portable export/replay', async () => {
@@ -182,7 +198,7 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
     assert.equal(warm.summaries[0].resultHash, oneShot.summaries[0].resultHash);
     assert.deepEqual(warm.summaries[0].metrics, oneShot.summaries[0].metrics);
 
-    // 3. Targeted inspection with opt-in trace
+    // 3. Targeted inspection with opt-in trace, plus seed/parameter/gallery-replacement cache safety (review #1739 point 3)
     const inspected = await session.inspect({
       gallery: 'jy-sample',
       caseId: 'synth-junkyard-typical-lot-4217',
@@ -190,17 +206,54 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
       trace: true,
     });
     assert.equal(inspected.caseId, 'synth-junkyard-typical-lot-4217');
+    assert.equal(inspected.summary.seed, 4217);
     assert.ok(inspected.inspection);
 
-    // 4. Pin with schematic renders
-    const { pin } = await session.pin({ name: 'baseline', gallery: 'jy-sample', render: { mode: 'schematic' } });
+    const inspectedSeed42 = await session.inspect({
+      gallery: 'jy-sample',
+      caseId: 'synth-junkyard-typical-lot-4217',
+      seed: 42,
+      target: { kind: 'route' },
+    });
+    assert.equal(inspectedSeed42.summary.seed, 42, 'inspect with seed override must not return cached seed 4217');
+
+    // 4. Pin with schematic renders (and attach a synthetic neighbor to verify context-drift detection, review #1739 point 4)
+    const galWithNeighbor = session.loadGallery('jy-sample');
+    const neighborBuilt = (await session.buildCase(galWithNeighbor.cases[0], { render: { mode: 'none' } })).built;
+    galWithNeighbor.cases[2].neighbors = [neighborBuilt];
+    session.saveGallery(galWithNeighbor);
+
+    const { pin, pinPath } = await session.pin({
+      name: 'baseline',
+      gallery: 'jy-sample',
+      render: { mode: 'schematic', camera: { zoom: 1.12 } },
+    });
     assert.equal(Object.keys(pin.cases).length, 3);
 
-    // 5. No-change compare
+    // 5. No-change compare (insensitive to timing noise) + explicit camera mismatch + buildMs ranking (review #1739 points 4 & 5)
     const noChange = await session.compare({ pinName: 'baseline', rankBy: 'navigation', top: 5 });
     assert.equal(noChange.comparison.unchanged, true);
     assert.equal(noChange.comparison.changedCount, 0);
     assert.equal(noChange.comparison.codeChanged, false);
+    assert.deepEqual(noChange.comparison.contextDriftCases, []);
+    assert.deepEqual(noChange.comparison.cameraMismatchCases, []);
+
+    const camMismatch = await session.compare({
+      pinName: 'baseline',
+      rankBy: 'navigation',
+      render: { mode: 'schematic', camera: { zoom: 2.0 } },
+    });
+    assert.equal(camMismatch.comparison.cameraMismatchCases.length, 3, 'explicit camera zoom change must be flagged');
+    assert.equal(camMismatch.comparison.unchanged, false);
+
+    // Simulate a pinned timing delta and verify buildMs ranking ranks it
+    const pinData = JSON.parse(fs.readFileSync(pinPath, 'utf8'));
+    pinData.cases['synth-junkyard-typical-lot-4217'].timings.buildMs += 50;
+    fs.writeFileSync(pinPath, JSON.stringify(pinData, null, 2));
+    const timingCmp = await session.compare({ pinName: 'baseline', rankBy: 'buildMs', top: 5, render: { mode: 'none' } });
+    assert.ok(timingCmp.comparison.topChanges.length >= 1, 'buildMs ranking must surface timing deltas');
+    assert.ok(timingCmp.comparison.topChanges[0].changedMetrics.buildMs, 'buildMs delta must be recorded in changedMetrics');
+    assert.ok(timingCmp.comparison.topChanges[0].rankScore > 0, 'buildMs rankScore must be positive');
 
     // 6. Simulate a code edit in the watched directory -> warm worker MUST reload
     await writeFile(sentinelFile, 'export const v = 2; // edited builder\n');
@@ -208,22 +261,26 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
     assert.equal(afterEdit.reloaded, true, 'warm worker must reload when watched source changes');
     assert.equal(session.worker.reloads, 2);
 
-    // 7. Known difference compare (change seed on one gallery case to simulate a layout/nav change)
+    // 7. Known difference compare (change seed on one gallery case & drop neighbors on another)
     const gal = session.loadGallery('jy-sample');
     gal.cases[1].seed = 4218;
     gal.cases[1].brief = { ...gal.cases[1].brief, seed: 4218 };
+    gal.cases[2].neighbors = [];
     session.saveGallery(gal);
 
     const diffCmp = await session.compare({ pinName: 'baseline', rankBy: 'navigation', top: 5, render: { mode: 'schematic' } });
     assert.equal(diffCmp.comparison.unchanged, false);
     assert.equal(diffCmp.comparison.codeChanged, true);
-    assert.ok(diffCmp.comparison.changedCount >= 1);
+    assert.ok(diffCmp.comparison.changedCount >= 2);
     assert.ok(diffCmp.comparison.staleCases.includes(gal.cases[1].id), 'modified brief must be flagged as stale');
+    assert.ok(diffCmp.comparison.contextDriftCases.includes(gal.cases[2].id), 'removed neighbors must be flagged as context drift');
     assert.ok(diffCmp.comparison.contactSheetPng && fs.existsSync(diffCmp.comparison.contactSheetPng));
     const sheetImg = decodePng(fs.readFileSync(diffCmp.comparison.contactSheetPng));
     assert.ok(sheetImg.width > 0 && sheetImg.height > 0);
 
-    // 8. Export portable case bundle & replay independently in reviewer session
+    // 8. Export portable case bundle (with neighbor context) & replay independently in reviewer session
+    gal.cases[2].neighbors = [neighborBuilt];
+    session.saveGallery(gal);
     const { bundlePath, bundle } = await session.exportCase({
       gallery: 'jy-sample',
       caseId: 'synth-junkyard-elbow-4217',
@@ -237,8 +294,19 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
     const replayed = await reviewer.replayCase({ bundlePath, oneShot: true });
     assert.equal(replayed.matchesExpected, true);
     assert.equal(replayed.briefMatches, true);
+    assert.equal(replayed.contextMatches, true);
     assert.equal(replayed.resultMatches, true);
     assert.equal(replayed.versionMatches, true);
+
+    // Strip neighbors from bundle and verify replay flags context drift (review #1739 point 4)
+    const strippedBundlePath = path.join(tmp, 'stripped-bundle.json');
+    const stripped = JSON.parse(fs.readFileSync(bundlePath, 'utf8'));
+    stripped.case.neighbors = [];
+    fs.writeFileSync(strippedBundlePath, JSON.stringify(stripped, null, 2));
+    const driftedReplay = await reviewer.replayCase({ bundlePath: strippedBundlePath, oneShot: true });
+    assert.equal(driftedReplay.contextMatches, false);
+    assert.equal(driftedReplay.matchesExpected, false);
+    assert.match(driftedReplay.staleWarning, /context hash differs/);
   } finally {
     await session.close();
     await reviewer.close();
@@ -291,6 +359,35 @@ test('unified MCP server (tools/mcp.mts) and CLI (tools/region-workshop.mjs) par
     assert.equal(mcpBuild.summaries[0].resultHash, cliBuild.summaries[0].resultHash);
     assert.deepEqual(mcpBuild.summaries[0].metrics, cliBuild.summaries[0].metrics);
     assert.equal(mcpBuild.summaries[0].status, cliBuild.summaries[0].status);
+
+    // Slow pipe reader on stdin EOF with large JSON responses must not truncate stdout (review #1739 point 1)
+    const slowReplies = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['tools/mcp.mts'], { stdio: ['pipe', 'pipe', 'pipe'] });
+      const chunks = [];
+      let stderr = '';
+      child.stdout.pause();
+      setTimeout(() => {
+        child.stdout.on('data', (d) => chunks.push(d));
+        child.stdout.resume();
+      }, 150);
+      child.stderr.on('data', (d) => { stderr += d.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code !== 0) return reject(new Error(`Slow-pipe MCP exited ${code}: ${stderr}`));
+        const text = Buffer.concat(chunks).toString('utf8').trim();
+        resolve(text.split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)));
+      });
+      const batch = [
+        { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+        { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'library_get', arguments: {} } },
+        { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'library_get', arguments: { params: { zoneWidth: 24, zoneHeight: 12 } } } },
+        { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'workshop_build', arguments: { sessionId, type: 'junkyard', preset: 'typical-lot', seed: 4217, render: { mode: 'schematic' } } } },
+      ];
+      for (const r of batch) child.stdin.write(JSON.stringify(r) + '\n');
+      child.stdin.end();
+    });
+    assert.equal(slowReplies.length, 4, 'all 4 large MCP replies must arrive intact under slow pipe reading');
+    assert.ok(slowReplies.find((r) => r.id === 4).result.content.some((c) => c.type === 'image'));
   } finally {
     await rm(sessionDir, { recursive: true, force: true });
   }

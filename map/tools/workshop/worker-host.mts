@@ -123,6 +123,28 @@ export class WarmBuilderWorker {
     return { ...res, sourceFingerprint: fingerprint, reloaded };
   }
 
+  /**
+   * Run a single build in a brand-new ephemeral worker isolate so one-shot parity
+   * and replay always execute fresh on-disk modules rather than the host's ESM cache.
+   */
+  async buildOneShot(req: Omit<WorkerBuildRequest, 'id' | 'op'>): Promise<WorkerBuildResponse & { sourceFingerprint: string; reloaded: boolean }> {
+    const fingerprint = this.getFingerprint();
+    const w = new Worker(WORKER_URL);
+    try {
+      const res = await new Promise<WorkerBuildResponse>((resolve, reject) => {
+        w.once('message', (msg: WorkerBuildResponse) => resolve(msg));
+        w.once('error', reject);
+        w.once('exit', (code) => {
+          if (code !== 0) reject(new Error(`One-shot workshop worker exited with code ${code}`));
+        });
+        w.postMessage({ ...req, id: 1, op: 'build' } satisfies WorkerBuildRequest);
+      });
+      return { ...res, sourceFingerprint: fingerprint, reloaded: true };
+    } finally {
+      await w.terminate().catch(() => {});
+    }
+  }
+
   async close(): Promise<void> {
     if (this.worker) {
       const w = this.worker;

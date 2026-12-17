@@ -210,9 +210,11 @@ export interface WorkshopCaseSummary {
   status: DiagnosticOutcome;
   valid: boolean;
   briefHash: string;
+  contextHash: string;
   resultHash: string | null;
   regionTypesVersion: string;
   sourceFingerprint: string;
+  resolvedCamera?: Required<WorkshopCamera>;
   error?: string;
   counts: {
     cells: number;
@@ -254,6 +256,7 @@ export interface WorkshopCaseSummary {
 export interface WorkshopPinCase {
   caseId: string;
   briefHash: string;
+  contextHash: string;
   resultHash: string | null;
   status: DiagnosticOutcome;
   valid: boolean;
@@ -263,6 +266,7 @@ export interface WorkshopPinCase {
   artifacts: WorkshopCaseSummary['artifacts'];
   routes: RouteMetric[];
   renderOptions?: WorkshopRenderOptions;
+  resolvedCamera?: Required<WorkshopCamera>;
 }
 
 export interface WorkshopPin {
@@ -287,6 +291,8 @@ export interface WorkshopCaseDiff {
   changed: boolean;
   resultHashChanged: boolean;
   staleBrief: boolean;
+  contextDrift: boolean;
+  cameraMismatch: boolean;
   beforeStatus: DiagnosticOutcome;
   afterStatus: DiagnosticOutcome;
   isNewFailure: boolean;
@@ -313,6 +319,8 @@ export interface WorkshopComparison {
   codeChanged: boolean;
   unchanged: boolean;
   staleCases: string[];
+  contextDriftCases: string[];
+  cameraMismatchCases: string[];
   missingInCurrent: string[];
   missingInPin: string[];
   totalCompared: number;
@@ -331,12 +339,14 @@ export interface WorkshopCaseBundle {
   renderOptions?: WorkshopRenderOptions;
   expected?: {
     briefHash: string;
+    contextHash: string;
     resultHash: string | null;
     status: DiagnosticOutcome;
     valid: boolean;
     metrics: WorkshopCaseMetrics;
     regionTypesVersion: string;
     sourceFingerprint: string;
+    resolvedCamera?: Required<WorkshopCamera>;
   };
   links: {
     microLab: string;
