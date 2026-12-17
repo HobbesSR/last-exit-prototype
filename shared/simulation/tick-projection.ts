@@ -162,6 +162,7 @@ export class TickProjection {
       }),
       projectiles: frame.projectiles.filter(p => shots.has(p.id)),
       effects: frame.effects.filter((_, i) => effects.has(i)),
+      openedTrunks: a.openedTrunks,
       blood: (frame.blood ?? []).filter(drop => blood.has(drop.id)),
       discovered: this.#remembers.get(slot) ? this.#discovered.get(slot)! : null,
       heard: this.#heard.get(slot)!,

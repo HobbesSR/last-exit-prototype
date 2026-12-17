@@ -985,7 +985,10 @@ impl Match {
                         if record.opened {
                             return None;
                         }
-                        let (at, angle) = bodies.container_pose(id)?;
+                        let (at, angle) = match record.kind {
+                            ContainerKind::Trunk { at, .. } => (at, 0.0),
+                            _ => bodies.container_pose(id)?,
+                        };
                         Some((
                             id,
                             discovery::RememberedContainer {

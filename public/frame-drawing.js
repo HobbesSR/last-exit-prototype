@@ -1,3 +1,5 @@
+import { TRUNK_LOOT_RADIUS, trunkSpill } from '/shared/map/trunk.ts';
+import { diskPenetration } from '/shared/shape-queries.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { defaultReach } from '/shared/simulation/content.ts';
 import { throwableTuning } from '/shared/simulation/item-catalogue.ts';
@@ -6,7 +8,7 @@ import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
 import { count } from '/shared/profiler.ts';
 import { pointIsLit, seesActor, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
-import { outline } from '/shared/shape.ts';
+import { outline, shapeOf } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
@@ -15,6 +17,7 @@ import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.j
 import { ART_BINDINGS, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 import { drawEffect, effectRemaining } from './effect-drawer.js';
 import { drawFlameField, flameField } from './flame-field.js';
+import { OPEN_HATCH } from './palette.js';
 import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB } from './effect-recipes.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
@@ -89,7 +92,15 @@ const reachOf = (reach, me) => defaultReach(reach, me?.role === 'gladiator' ? 'g
  * so the HUD never hints at a case the arena hides behind a wall or roof. A hint only: the core decides (#1468).
  */
 export function openableCase(cases, me) {
-  return cases.find(b => b.owner?.kind === 'container' && !b.owner.opened && Math.hypot(b.x - me.x, b.y - me.y) < reachOf('container', me));
+  let nearest, reach = reachOf('container', me);
+  for (const body of cases) {
+    if (body.owner?.kind !== 'container' || body.owner.opened) continue;
+    const distance = Math.hypot(body.x - me.x, body.y - me.y);
+    if (distance >= reach) continue;
+    nearest = body;
+    reach = distance;
+  }
+  return nearest;
 }
 
 /**
@@ -99,7 +110,7 @@ export function openableCase(cases, me) {
  * is selected; a tool of the held kind and tier only tops up a throwable stack with room. The simulation resolves
  * reach, obstruction and lockout.
  */
-export function pickupHint(items, itemBodies, me, view, manual) {
+export function pickupHint(items, itemBodies, me, view, manual, details = false) {
   if (!manual?.weapon && !manual?.tool || me?.role !== 'contestant' || me.status !== 'active' || !me.inventory) return null;
   const toolLayout = me.inventory.length === TOOL_LAYOUT_SLOT_COUNT;
   const ordinary = toolLayout ? me.inventory.slice(0, ORDINARY_SLOT_COUNT) : me.inventory;
@@ -128,33 +139,81 @@ export function pickupHint(items, itemBodies, me, view, manual) {
       nearestDistance = distance;
     }
   }
+  return details && nearest ? { label: nearest, distance: nearestDistance } : nearest;
+}
+
+/** Static trunk anchors are supplied by the map with their container indices. */
+export function staticUsePoints(containers = []) {
+  return containers.flatMap((container, index) => container.kind === 'trunk' || container.normal
+    ? [{ ...container, index: container.index ?? index }] : []);
+}
+
+// Use only bodies the arena draws. A hidden blocker must not give itself away via the HUD.
+function blockedSpill(point, bodies, gates, view) {
+  const { x, y } = trunkSpill(point);
+  for (const body of bodies.values()) {
+    if (body.owner?.kind !== 'prop') continue;
+    if (Math.hypot(body.x - x, body.y - y) > bodyRadius(body.shape) + TRUNK_LOOT_RADIUS) continue;
+    if (diskPenetration(x, y, TRUNK_LOOT_RADIUS, bodyShape(body))) return true;
+  }
+  return gates.some(gate => !gate.open && view.lit(gate.x, gate.y)
+    && diskPenetration(x, y, TRUNK_LOOT_RADIUS, shapeOf(gateShape(gate))));
+}
+
+export function nearbyTrunk(points, me, view, opened = [], bodies = [], gates = []) {
+  if (me.role !== 'contestant' || me.status !== 'active') return;
+  let nearest, reach = reachOf('container', me);
+  for (const p of points) {
+    const dx = me.x - p.x, dy = me.y - p.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance >= reach || dx * p.normal.x + dy * p.normal.y < 0 || opened.includes(p.index) || !view.lit(p.x, p.y)) continue;
+    if (blockedSpill(p, bodies, gates, view)) continue;
+    nearest = p;
+    reach = distance;
+  }
   return nearest;
 }
 
-/** Fixed interaction anchors survive without a movable loot body (#1978).
- * Sample just outside the solid face so the car cannot hide its own latch. */
-export function staticUsePoints(obstacles) {
-  const points = [];
-  for (const o of obstacles) {
-    if (o.interaction?.kind !== 'trunk') continue;
-    const [dx, dy] = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] }[o.interaction.side];
-    points.push({ id: o.id, dx, dy, x: o.x + o.w / 2 + dx * (o.w / 2 + 1),
-      y: o.y + o.h / 2 + dy * (o.h / 2 + 1) });
+/** Select the visible hint with the resolver's tier and distance order. */
+export function interactionHints(bodies, points, items, itemBodies, me, view, map, state, manual) {
+  if (me.role !== 'contestant' || me.status !== 'active') return {};
+  const distance = p => Math.hypot(me.x - p.x, me.y - p.y);
+  const cells = (me.inventory ?? []).filter(item => item?.kind === 'cell');
+  if (cells.some(cell => cell.charge >= 1) && mapExits(map).some((exit, index) =>
+    state.exitSlots?.[index] > 0 && distance(exit) < reachOf('extraction', me) && view.lit(exit.x, exit.y))) return {};
+  if (cells.some(cell => cell.charge < (cell.capacity ?? cell.quality ?? 1)) && map.chargers?.some(charger =>
+    distance(charger) < reachOf('charge', me) && view.lit(charger.x, charger.y))) return {};
+  const candidates = [];
+  const nearbyCase = openableCase(bodies.values(), me);
+  if (nearbyCase) candidates.push({ kind: 'case', distance: distance(nearbyCase) });
+  const gates = state.gates ?? map.gates ?? [];
+  const trunk = nearbyTrunk(points, me, view, state.openedTrunks, bodies, gates);
+  if (trunk) candidates.push({ kind: 'trunk', distance: distance(trunk) });
+  const pickup = pickupHint(items, itemBodies, me, view, manual, true);
+  if (pickup) candidates.push({ kind: 'pickup', ...pickup });
+  if (!candidates.length) return {};
+  for (const gate of gates) {
+    if ((!gate.open && (!gate.locked || me.keys > 0) || gate.open && gate.kind === 'door')
+      && distance(gate) < reachOf('gate', me) && view.lit(gate.x, gate.y))
+      candidates.push({ kind: 'gate', distance: distance(gate) });
   }
-  return points;
+  candidates.sort((a, b) => a.distance - b.distance);
+  return candidates[0] ?? {};
 }
 
-export function nearbyTrunk(points, me, view, map) {
-  if (me.role !== 'contestant' || me.status !== 'active') return;
-  const trunk = points.find(p => (me.x - p.x) * p.dx + (me.y - p.y) * p.dy >= 0
-    && Math.hypot(me.x - p.x, me.y - p.y) < reachOf('container', me) && view.lit(p.x, p.y));
-  if (!trunk) return;
-  // Keep USE in range of a real action. The preview needn't infer cell
-  // charge or undiscovered exit state. Transit is gladiator-only.
-  const distance = p => Math.hypot(me.x - p.x, me.y - p.y);
-  if (map.chargers?.some(p => distance(p) < reachOf('charge', me))
-    || mapExits(map).some(p => distance(p) < reachOf('extraction', me))) return;
-  return trunk;
+/** Mark an opened hatch at its visible rear face. */
+export function drawOpenedTrunks(g, points, opened, view) {
+  for (const point of points) {
+    if (!opened.includes(point.index) || !view.lit(point.x, point.y)
+      || !view.nearView(point.x, point.y, 20)) continue;
+    const { x, y, normal } = point;
+    const tx = -normal.y * OPEN_HATCH.halfWidth, ty = normal.x * OPEN_HATCH.halfWidth;
+    for (const { offset, width, colour } of OPEN_HATCH.strokes) {
+      const cx = x + normal.x * offset, cy = y + normal.y * offset;
+      g.lineStyle(width, colour, OPEN_HATCH.alpha);
+      g.lineBetween(cx - tx, cy - ty, cx + tx, cy + ty);
+    }
+  }
 }
 
 export function drawTethers(g, tethers, bodies, { fogged, lit, nearView, zoom = 1 }) {

@@ -32,6 +32,25 @@ fn add_container(scenario: &mut Scenario, id: ContainerId, x: f64, weights: [f64
     scenario.body(BodyId::Container(id), case);
 }
 
+fn add_trunk(scenario: &mut Scenario, at: Point, common: bool) {
+    scenario.state.containers.insert(
+        CASE,
+        Container {
+            kind: ContainerKind::Trunk {
+                at,
+                normal: [-1., 0.],
+                common,
+            },
+            opened: false,
+            roll: ContainerRoll {
+                key: "sedan".into(),
+                weights: WEAPONS,
+                labels: vec!["weapon".into()],
+            },
+        },
+    );
+}
+
 fn open(game: &mut Match, actor: ActorId, tick: Tick, target: Option<Target>) {
     submit(
         game,
@@ -119,6 +138,71 @@ fn an_opened_container_stays_and_cannot_be_opened_again() {
         assert_eq!(game.state().items.len(), 1);
     }
     assert!(game.position(BodyId::Container(CASE)).is_some());
+}
+
+#[test]
+fn a_trunk_rejects_the_wrong_side_and_consumes_an_empty_roll_once() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 40.0);
+    add_actor(&mut scenario, C, -40.0);
+    add_trunk(&mut scenario, [0., 0.], true);
+    let mut game = scenario.start(50, 10);
+    let target = Some(Target::Container(CASE));
+    open(&mut game, A, 1, target);
+    open(&mut game, C, 1, None);
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(rejected(&tick, A, target));
+    assert_eq!(opened(&tick), vec![(C, CASE)]);
+    assert!(game.state().items.is_empty());
+    open(&mut game, C, 2, target);
+    assert!(opened(&game.step(&Combat::default()).unwrap()).is_empty());
+}
+
+// Offset the box so it clips the loot disk while leaving the ray to the marker clear.
+fn obstruct_spill(scenario: &mut Scenario, [x, y]: Point) {
+    let mut obstruction = body(x);
+    obstruction.params.pose[1] = y + 8.0;
+    obstruction.params.kind = KIND_PROP;
+    obstruction.params.groups = (0x0004 << 16) | 0x0007;
+    obstruction.shape = SHAPE_BOX;
+    obstruction.dimensions = [4.0, 4.0];
+    scenario.body(BodyId::Prop(0), obstruction);
+}
+
+#[test]
+fn a_trunk_with_a_blocked_spill_rejects_an_in_range_interaction() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    add_trunk(&mut scenario, [55., 0.], false);
+    obstruct_spill(&mut scenario, [26., 0.]);
+    let mut game = scenario.start(50, 10);
+    let target = Some(Target::Container(CASE));
+    open(&mut game, A, 1, target);
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(rejected(&tick, A, target));
+    assert!(!game.state().containers[&CASE].opened);
+    assert!(game.state().items.is_empty());
+}
+
+#[test]
+fn a_contested_trunk_spills_once_behind_the_face_in_either_submission_order() {
+    let run = |order: [ActorId; 2]| {
+        let mut scenario = Scenario::default();
+        add_actor(&mut scenario, A, 0.);
+        add_actor(&mut scenario, C, 10.);
+        add_trunk(&mut scenario, [55., 0.], false);
+        let mut game = scenario.start(50, 10);
+        for id in order {
+            open(&mut game, id, 1, Some(Target::Container(CASE)));
+        }
+        let tick = game.step(&Combat::default()).unwrap();
+        assert_eq!(opened(&tick).len(), 1);
+        assert_eq!(game.state().items.len(), 1);
+        let item = game.state().items.values().next().unwrap();
+        assert_eq!(item.unplaced_at, Some([26., 0.]));
+        (opened(&tick), item.loot)
+    };
+    assert_eq!(run([A, C]), run([C, A]));
 }
 
 #[test]
@@ -266,6 +350,37 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
     start.dimensions[0] = 14.0;
     scenario.body(BodyId::Actor(A), start);
     scenario
+}
+
+#[test]
+fn a_bot_does_not_attempt_a_trunk_with_a_visible_blocked_spill() {
+    let mut scenario = bot_scenario(&[]);
+    add_trunk(&mut scenario, [190., 96.], false);
+    obstruct_spill(&mut scenario, [161., 96.]);
+    let mut game = scenario.start(50, 200);
+    let rules = Combat::default();
+    for _ in 0..100 {
+        let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        assert!(opened(&tick).is_empty());
+        assert!(!rejected(&tick, A, Some(Target::Container(CASE))));
+    }
+    assert!(!game.state().containers[&CASE].opened);
+}
+
+#[test]
+fn a_bot_discovers_and_opens_a_static_trunk_without_a_case_body() {
+    let mut scenario = bot_scenario(&[]);
+    add_trunk(&mut scenario, [190., 96.], false);
+    let mut game = scenario.start(50, 200);
+    assert!(game.memory[&A].containers.contains_key(&CASE));
+    let rules = Combat::default();
+    for _ in 0..100 {
+        let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        if opened(&tick) == vec![(A, CASE)] {
+            return;
+        }
+    }
+    panic!("bot failed to reach the trunk");
 }
 
 #[test]

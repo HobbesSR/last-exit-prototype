@@ -495,8 +495,8 @@ export function createHUDController(actions) {
       if (nearbyDoor) setText($('interact-label'), nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN');
       
       const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : 'Use / charge / extract / transit (E)';
-      // A loot case's hint comes from the arena's draw (`setCaseHint`), laid over this when no door claims the button (#1468).
-      interact = { label: $('interact-label').textContent, tip: interactTip, caseEligible: !gladiator && !nearbyDoor };
+      // The arena ranks visible containers and pickups against eligible doors (#1978).
+      interact = { label: $('interact-label').textContent, tip: interactTip, caseEligible: !gladiator };
       showInteract();
       
       setHidden($('sneak'), gladiator);
@@ -675,7 +675,7 @@ export function createHUDController(actions) {
     const [verb, noun] = (!onCase && interact.caseEligible && pickupHint || '').split(' ');
     if (trunkHint && interact.caseEligible && !onCase && !verb) {
       setText($('interact-label'), 'TRUNK');
-      $('interact').dataset.tip = 'Trunk (preview only)';
+      $('interact').dataset.tip = 'Open trunk (E)';
       return;
     }
     setText($('interact-label'), onCase ? 'OPEN' : verb || interact.label);

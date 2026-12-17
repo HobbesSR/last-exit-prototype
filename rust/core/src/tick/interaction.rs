@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::grid::Grid;
 use crate::math::hypot;
 
-use super::placement::rail_landing;
+use super::placement::{LOOT_RADIUS, rail_landing};
 use super::*;
 
 /// How near a sensor detects an actor's centre: a point's detection range, which no content states and no reach
@@ -433,12 +433,23 @@ impl InteractionRules {
                     if record.opened {
                         continue;
                     }
-                    let Some(at) = view.solved.position(BodyId::Container(container)) else {
-                        continue;
+                    let at = match record.kind {
+                        ContainerKind::Trunk { at, .. } => at,
+                        _ => {
+                            let Some(at) = view.solved.position(BodyId::Container(container))
+                            else {
+                                continue;
+                            };
+                            at
+                        }
                     };
                     let range = distance(origin, at);
                     if range < view.start.reaches().of(Reach::Container, id)
+                        && record.kind.accessible(origin)
                         && rewind.line_clear(origin, at)
+                        && record.kind.spill().is_none_or(|spill| {
+                            view.start.bodies.clear_disk(spill, LOOT_RADIUS, true, 0.0)
+                        })
                     {
                         consider(
                             Target::Container(container),
@@ -733,18 +744,26 @@ impl InteractionRules {
                     .facts
                     .push(Fact::ContainerOpened { actor, container });
                 let roll = &record.roll;
-                let at = stage
-                    .as_view()
-                    .solved
-                    .position(BodyId::Container(container))
-                    .expect("claimed container body");
-                if let Some((definition, item)) = loot::draw_loot(
-                    &items.catalogue,
-                    stage.seed as u32,
-                    &roll.key,
-                    &roll.weights,
-                    &roll.labels,
-                ) && let Some(loot) = loot::loot_of(&items.catalogue, definition, item)
+                let at = record.kind.spill().unwrap_or_else(|| {
+                    stage
+                        .as_view()
+                        .solved
+                        .position(BodyId::Container(container))
+                        .expect("claimed container body")
+                });
+                let draw = if matches!(record.kind, ContainerKind::Trunk { common: true, .. }) {
+                    loot::draw_common(&items.catalogue, stage.seed as u32, &roll.key, &roll.labels)
+                } else {
+                    loot::draw_loot(
+                        &items.catalogue,
+                        stage.seed as u32,
+                        &roll.key,
+                        &roll.weights,
+                        &roll.labels,
+                    )
+                };
+                if let Some((definition, item)) = draw
+                    && let Some(loot) = loot::loot_of(&items.catalogue, definition, item)
                 {
                     placement.reserved.insert(
                         SpawnKey {

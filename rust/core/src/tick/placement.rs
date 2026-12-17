@@ -7,7 +7,7 @@ use crate::physics::{BodyParams, KIND_PROP, LOOT_GROUP, SHAPE_CIRCLE};
 use super::interaction::RAIL_COOLDOWN;
 use super::*;
 
-const LOOT_RADIUS: f64 = 6.0;
+pub(super) const LOOT_RADIUS: f64 = 6.0;
 const DROP_CLEARANCE: f64 = 16.0;
 const PLACEMENT_CONTEST: u64 = 0x706c_6163_6500_0000;
 

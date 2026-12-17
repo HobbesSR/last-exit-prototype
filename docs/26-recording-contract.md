@@ -2,7 +2,7 @@
 
 | Child | Load for |
 | --- | --- |
-| [26.1](26.1-schema-history.md) | The per-schema change records, newest first: what each schema 4 to 45 added, its reader floor, and the adapter and wire versions it moved. Also the field-level definitions of the recorded commands, planner versions, tick-stamped input and cell-masked maps |
+| [26.1](26.1-schema-history.md) | The per-schema change records, newest first: what each schema 4 to 49 added, its reader floor, and the adapter and wire versions it moved. Also the field-level definitions of the recorded commands, planner versions, tick-stamped input and cell-masked maps |
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
 core tick and use the same archive contract below. Default content is `content-20` (#1788, adopting `content-manual-tool-pickup-1`'s `manualToolPickup` and `content-explosive-barrel-1`'s `explosiveBarrel` table over `content-19`, with no format change) over `content-19` (#1625, adopting the existing content experiments for size-based match/hazard timing, 15% bleed with a 2 HP floor, manual firearm pickup, automatic reload, death blood and gladiator blood investigation; #1741 adds opt-in `content-manual-tool-pickup-1` with `manualToolPickup` in setup tuning, bumping the adapter to 96 without changing stored frames or live wire) over `content-18` (#1590, adopting `content-tools-5`'s stage 8 tools; #1602 removed the ordinary `shield` consumable, bumping the adapter to 86, the wire to 29 and the schema to 43; #1614 adds `reloadsCompleted` to inventory state and player records, bumping the adapter to 87, the wire to 30 and the schema to 44; #1566 records the match's effective content in the replay setup, bumping the schema to 45; #1615 adds opt-in `content-auto-reload-1` with `autoReload` in setup tuning, bumping the adapter to 88 without changing stored frames or live wire) over `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
@@ -10,8 +10,8 @@ core tick and use the same archive contract below. Default content is `content-2
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **45**
-and `minSchema` 45 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **49**
+and `minSchema` 49 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
@@ -19,8 +19,10 @@ Storage-only changes must preserve frozen gameplay fixtures.
 
 Each schema's change record is in [26.1](26.1-schema-history.md), newest first. Where a record also defines a field's current meaning, one sentence of the rule is quoted here with its link.
 
-- <a id="schema-49-content-states-its-reaches-1982"></a>`setup.content` states its interaction `reaches`, with a `centre` or `edge` basis, and its `respawn` rules; an older archive replays with the centre values every match ran under. ([Schema 49: content states its reaches (#1982)](26.1-schema-history.md#schema-49-content-states-its-reaches-1982))
+- <a id="schema-50-content-states-its-reaches-1982"></a>`setup.content` states its interaction `reaches`, with a `centre` or `edge` basis, and its `respawn` rules; an older archive replays with the centre values every match ran under. ([Schema 50: content states its reaches (#1982)](26.1-schema-history.md#schema-50-content-states-its-reaches-1982))
+- [Schema 49: searchable static trunks (#1978)](26.1-schema-history.md#schema-49-searchable-static-trunks-1978)
 - <a id="schema-48-role-geometry-states-the-body-1982"></a>`setup.content`'s actor geometry states each role's head and body, and keeps the sizes that predate one size per role in `legacy`; a schema 45 to 47 archive's geometry is translated on replay. ([Schema 48: role geometry states the body (#1982)](26.1-schema-history.md#schema-48-role-geometry-states-the-body-1982))
+- [Schema 47: explosive barrels (#1739)](26.1-schema-history.md#schema-47-explosive-barrel-props-and-live-prop-owner-fields-1739)
 - <a id="schema-46-loot-container-turns-1798"></a>[Schema 46: loot container turns (#1798)](26.1-schema-history.md#schema-46-loot-container-turns-1798)
 - <a id="schema-45-effective-content-in-the-replay-setup-1566"></a>`setup.content` records the match's own content: every value of the `MatchContent` it was pinned to, as the match ran under it. ([Schema 45: effective content in the replay setup (#1566)](26.1-schema-history.md#schema-45-effective-content-in-the-replay-setup-1566))
 - <a id="schema-44-cumulative-reload-completion-counter-1614"></a>[Schema 44: cumulative reload completion counter (#1614)](26.1-schema-history.md#schema-44-cumulative-reload-completion-counter-1614)

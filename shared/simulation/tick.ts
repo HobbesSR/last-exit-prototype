@@ -24,7 +24,7 @@ export function createTickSession(game: Game, wire?: WireIds, navigation?: numbe
     const ids = match.ids;
     // The core decides what each player viewer may receive; the room assembles from the frames (27.2, #1357).
     const projection = new TickProjection(game, match, frames);
-    const view: ViewSource = { knowledge: projection, slotOf: id => { const word = ids.actorOfPlayer.get(id); return word === undefined ? undefined : ids.slotOfActor.get(word); } };
+    const view: ViewSource = { containers: game.map.containers, knowledge: projection, slotOf: id => { const word = ids.actorOfPlayer.get(id); return word === undefined ? undefined : ids.slotOfActor.get(word); } };
     registerViewSource(game, view);
     return { match, boundary: new TickBoundary(game, match, wire), frames, view, projection };
   } catch (error) { match.dispose(); throw error; }
