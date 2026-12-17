@@ -122,6 +122,7 @@ const MATCH_STATE: RecordDef = { fields: [
   { name: 'predictionTethered', type: 'bool', optional: true }, { name: 'hookActive', type: 'bool', optional: true },
   { name: 'self', type: 'Own', optional: true }, ...STATE_TAIL,
   // Present only while blood lies within reach, so a match without bleed sends what it did before (#1558 step 4).
+  { name: 'openedTrunks', type: list('uint'), optional: true },
   { name: 'blood', type: list('Blood'), optional: true }, { name: 'events', type: list('Event'), optional: true }, ROSTER_REVISION,
 ] };
 // The waiting yard's frame (shared/simulation/waiting.ts waitingView), in the match frame's shape.

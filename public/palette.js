@@ -1,6 +1,12 @@
 // Palettes for the arena renderer (11.1, 29.4). Presentation only: nothing here reaches the
 // simulation, the wire, a recording or a saved map, so switching a palette changes pixels and nothing else.
 
+/** Open rear hatch, in world units. */
+export const OPEN_HATCH = {
+  halfWidth: 12, alpha: 0.9,
+  strokes: [{ offset: 0, width: 4, colour: 0x222d2d }, { offset: 5, width: 2, colour: 0xb9c7b8 }],
+};
+
 /** Color Palette v1.0, 11.1's swatches as Corey supplied them; a test holds this equal to the document. */
 export const SWATCHES = Object.freeze({
   version: '1.0-working',

@@ -138,7 +138,7 @@ export interface TrapEntry { id: number; trap: Trap }
 
 /** What a container rolls when it opens: `ContainerRoll`. The key is its map ID and `weights` its table's tier weights at its place. */
 export interface ContainerRoll { key: string; weights: readonly [number, number, number, number, number]; labels: readonly string[] }
-export interface CoreContainer { kind: ContainerKind; opened: boolean; roll: ContainerRoll }
+export interface CoreContainer { kind: ContainerKind | 'trunk'; face?: { at: Point; normal: Point; common: boolean }; opened: boolean; roll: ContainerRoll }
 export interface ContainerEntry { id: number; container: CoreContainer }
 
 /**
@@ -499,7 +499,7 @@ const RELEASES: readonly HookRelease[] = ['cancelled', 'expired', 'obstructed', 
 const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container', 'blood'];
 const BODY_KINDS: readonly BodyKind[] = ['actor', 'item', 'prop', 'gate', 'geometry', 'container'];
 const TARGETS: readonly Target['kind'][] = ['extraction', 'station', 'gate', 'item', 'unresolved', 'container'];
-const CONTAINER_KINDS: readonly ContainerKind[] = ['gun-case', 'starred-case', 'ammo-canister'];
+const CONTAINER_KINDS: readonly CoreContainer['kind'][] = ['gun-case', 'starred-case', 'ammo-canister', 'trunk'];
 
 /** `actor_word` (`tick/order.rs`): `(kind << 32) | seat`, as a plain number. */
 export const actorWord = (kind: 'contestant' | 'gladiator', seat: number): number => (kind === 'contestant' ? 0 : 1) * 2 ** 32 + seat;
@@ -651,7 +651,12 @@ function putHook(w: Writer, e: HookEntry): void {
 function putContainer(w: Writer, e: ContainerEntry): void {
   const c = e.container, encoder = new TextEncoder();
   const text = (value: string) => { const bytes = encoder.encode(value); w.u32(bytes.length); for (const byte of bytes) w.u32(byte); };
-  w.u32(e.id); w.pick(CONTAINER_KINDS, c.kind, 'container kind'); w.flag(c.opened); w.raw(...c.roll.weights);
+  w.u32(e.id); w.pick(CONTAINER_KINDS, c.kind, 'container kind');
+  if (c.kind === 'trunk') {
+    if (!c.face) throw new RangeError('Missing trunk face');
+    w.point(c.face.at); w.point(c.face.normal); w.flag(c.face.common);
+  }
+  w.flag(c.opened); w.raw(...c.roll.weights);
   text(c.roll.key);
   w.u32(c.roll.labels.length);
   for (const label of c.roll.labels) text(label);
@@ -1118,10 +1123,12 @@ function getText(r: Reader): string {
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 function getContainer(r: Reader): ContainerEntry {
-  const id = r.u32(), kind = r.pick(CONTAINER_KINDS), opened = r.bool();
+  const id = r.u32(), kind = r.pick(CONTAINER_KINDS);
+  const face = kind === 'trunk' ? { at: r.point(), normal: r.point(), common: r.bool() } : undefined;
+  const opened = r.bool();
   const weights = [r.finite(), r.finite(), r.finite(), r.finite(), r.finite()] as const, key = getText(r);
   const labels = Array.from({ length: r.count(1) }, () => getText(r));
-  return { id, container: { kind, opened, roll: { key, weights, labels } } };
+  return { id, container: { kind, ...(face ? { face } : {}), opened, roll: { key, weights, labels } } };
 }
 function getChannelTarget(r: Reader): ChannelTarget {
   const tag = r.u32();
@@ -1443,7 +1450,7 @@ export function decodeMemory(words: ArrayLike<number>): Memory | null {
  */
 export interface Admission {
   actor: number; players: number[]; items: number[]; bodies: BodyRef[]; tethers: number[]; flights: number[]; traps: number[];
-  projectiles: number[]; effects: number[]; blood: number[]; total: number; discovered: number[]; heard: Cue[];
+  projectiles: number[]; effects: number[]; blood: number[]; openedTrunks: number[]; total: number; discovered: number[]; heard: Cue[];
 }
 /** `match_admit`'s words: the tick, then each viewer's admission in the order asked. */
 export function decodeAdmissions(words: ArrayLike<number>): { tick: Tick; admissions: Admission[] } {
@@ -1452,11 +1459,11 @@ export function decodeAdmissions(words: ArrayLike<number>): { tick: Tick; admiss
   for (let i = 0; i < count; i++) {
     const actor = r.actor(), players = Array.from({ length: r.count(1) }, () => r.actor()), items = ids();
     const bodies = Array.from({ length: r.count(2) }, () => r.body());
-    const tethers = ids(), flights = ids(), traps = ids(), projectiles = ids(), effects = ids(), blood = ids();
+    const tethers = ids(), flights = ids(), traps = ids(), projectiles = ids(), effects = ids(), blood = ids(), openedTrunks = ids();
     const total = r.finite(), discovered = ids();
     const heard: Cue[] = [];
     for (let n = r.count(CUE_STRIDE), c = 0; c < n; c++) heard.push({ at: r.point(), tick: r.u32(), until: r.u32() });
-    admissions.push({ actor, players, items, bodies, tethers, flights, traps, projectiles, effects, blood, total, discovered, heard });
+    admissions.push({ actor, players, items, bodies, tethers, flights, traps, projectiles, effects, blood, openedTrunks, total, discovered, heard });
   }
   if (!r.empty) r.fail('trailing words');
   return { tick, admissions };

@@ -19,7 +19,7 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  */
 
 /** Wire protocol version for server<->client WebSocket and HTTP messages. Version 32 adds optional explosive-barrel `profile` and `fuse` fields to `OwnerProp` (#1739). */
-export const WIRE_VERSION = 32;
+export const WIRE_VERSION = 33;
 
 export const MAX_MESSAGE_BYTES = 2048;
 export const MAX_BUFFERED_BYTES = 512 * 1024;

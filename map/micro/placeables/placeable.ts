@@ -38,7 +38,7 @@ export interface Placeable<P, D = undefined> {
 }
 
 /** A parameter described for validation and tools. Numbers are bounded inclusive. */
-export type ParamSpec = { name: string; summary: string } & (
+export type ParamSpec = { name: string; summary: string; optional?: boolean } & (
   | { kind: 'int' | 'number'; min: number; max: number }
   | { kind: 'boolean' }
   | { kind: 'enum'; values: readonly string[] });
@@ -95,6 +95,7 @@ export function placeableErrors(placeable: Placeable<any, unknown>, params: unkn
   for (const key of Object.keys(record)) if (!names.has(key)) errors.push(`${placeable.id} has no parameter ${key}.`);
   for (const spec of placeable.params) {
     const value = record[spec.name], name = `${placeable.id} ${spec.name}`;
+    if (value === undefined && spec.optional) continue;
     if (value === undefined) errors.push(`${name} is missing.`);
     else if (spec.kind === 'boolean') { if (typeof value !== 'boolean') errors.push(`${name} must be true or false.`); }
     else if (spec.kind === 'enum') { if (!spec.values.includes(value as string)) errors.push(`${name} must be one of ${spec.values.join(', ')}.`); }

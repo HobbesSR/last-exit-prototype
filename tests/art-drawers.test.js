@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
-const { staticUsePoints, nearbyTrunk, drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
+const { staticUsePoints, nearbyTrunk, interactionHints, drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
 const { drawEffect } = await import('../public/effect-drawer.js');
 const { EFFECTS, SHOTS, ROPE, HOOK } = await import('../public/effect-recipes.js');
@@ -915,17 +915,31 @@ test('a parked car casts one prop shadow fitted to the rotated bodywork', () => 
 });
 
 test('a static trunk offers its visible rear face to a nearby contestant', () => {
-  const points = staticUsePoints([{ id: 'sedan', x: 60, y: 80, w: 120, h: 58, interaction: { kind: 'trunk', side: 'W' } }]);
+  const points = staticUsePoints([{ id: 'sedan', kind: 'trunk', x: 59, y: 109, normal: { x: -1, y: 0 } }]);
   const me = { x: 30, y: 109, role: 'contestant', status: 'active' };
   const view = { lit: () => true };
-  const map = { exits: [], stations: [me] };
-  assert.equal(nearbyTrunk(points, me, view, map)?.id, 'sedan');
-  assert.equal(nearbyTrunk(points, me, view, { chargers: [me] }), undefined);
-  assert.equal(nearbyTrunk(points, me, view, { exits: [me] }), undefined);
-  assert.equal(nearbyTrunk(points, me, view, { exit: me }), undefined);
-  assert.equal(nearbyTrunk(points, me, { lit: () => false }, map), undefined);
-  assert.equal(nearbyTrunk(points, { ...me, x: 78, y: 60 }, view, map), undefined);
-  assert.equal(nearbyTrunk(points, { ...me, role: 'gladiator' }, view, map), undefined);
+  assert.equal(nearbyTrunk(points, me, view)?.id, 'sedan');
+  assert.equal(nearbyTrunk(points, me, view, [0]), undefined);
+  assert.equal(nearbyTrunk(points, me, { lit: () => false }), undefined);
+  assert.equal(nearbyTrunk(points, { ...me, x: 78, y: 60 }, view), undefined);
+  assert.equal(nearbyTrunk(points, { ...me, role: 'gladiator' }, view), undefined);
+});
+
+test('trunk hints respect competing interaction distance and charging eligibility', () => {
+  const points = staticUsePoints([{ kind: 'trunk', x: 40, y: 0, normal: { x: -1, y: 0 } }]);
+  const me = { x: 0, y: 0, role: 'contestant', status: 'active', inventory: [], keys: 0 };
+  const view = { lit: () => true, nearView: () => true };
+  const map = { exits: [], chargers: [{ x: 10, y: 0 }] };
+  const state = { gates: [], openedTrunks: [] };
+  const select = (cases, player = me) => interactionHints(cases, points, [], new Map(), player, view, map, state, {});
+  assert.equal(select([]).kind, 'trunk');
+  // Spill at (11, 0). The prop clips the six-unit disk without crossing the sight line.
+  const prop = { owner: { kind: 'prop' }, x: 11, y: 9, angle: 0, shape: { kind: 'box', hx: 4, hy: 4 } };
+  assert.equal(select([prop]).kind, undefined);
+  assert.equal(select([{ ...prop, y: 11 }]).kind, 'trunk');
+  assert.equal(select([{ ...prop, owner: { kind: 'item' } }]).kind, 'trunk');
+  assert.equal(select([{ x: 20, y: 0, owner: { kind: 'container', opened: false } }]).kind, 'case');
+  assert.equal(select([], { ...me, inventory: [{ kind: 'cell', charge: 0, capacity: 1 }] }).kind, undefined);
 });
 
 test('the tracked base casts one shadow and its raised boom fades over the aisle', () => {

@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, disposePhysics, setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
+import { createGame, disposePhysics, playerView, setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
 import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { initCore } from '../shared/core.ts';
 import { AMMO_ITEM_IDS, SHIPPED_ITEM_IDS, SHIPPED_ITEMS, expandWeaponTemplate, itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { drawLoot, rollLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
 import { encodeLootDraw } from '../shared/simulation/tick-codec.ts';
+import { trunkContainers } from '../shared/simulation/containers.ts';
+import { itemRoll } from '../shared/loot-tiers.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
@@ -97,6 +99,50 @@ test('a contestant opens a container through the match: the frames record it and
   setInput(s, a.id, { seq: 2, interact: true });
   step(s);
   assert.deepEqual(stateOf(s).containers, [{ opened: true }, { opened: false }]);
+});
+
+test('a static rear marker opens once, projects by map index and rolls only common loot', async t => {
+  const car = { id: 'yard:sedan', kind: 'container', x: 170, y: 170, w: 120, h: 60,
+    interaction: { kind: 'trunk', side: 'W', table: 'common' } };
+  const map = arena([container('other', 430, 320), ...trunkContainers([car])]);
+  map.obstacles.push(car);
+  const selected = { ...content(), itemIds: [...SHIPPED_ITEM_IDS, 'bandage', ...AMMO_ITEM_IDS] };
+  const s = await createGame(17, map, selected);
+  t.after(() => disposePhysics(s));
+  for (const p of s.players) { p.bot = false; p.input = {}; }
+  const { ids, setup } = matchSetup(s);
+  assert.equal(ids.containerIndex.get(car.id), 1);
+  assert.deepEqual(setup.bodies.filter(b => b.id.kind === 'container').map(b => b.id.id), [0]);
+  const [a] = s.players;
+  setInput(s, a.id, { seq: 1, interact: true, target: { kind: 'container', id: 1 } });
+  step(s);
+  const frame = snapshot(s);
+  assert.deepEqual(frame.openedTrunks, [1]);
+  assert.deepEqual(playerView(s, frame, a.id).openedTrunks, [1]);
+  const [drop] = stateOf(s).items;
+  assert.equal(drop.tier, 0);
+  const pool = itemCatalogue(selected).filter(item => item.id === 'bandage' || item.kind === 'ammo');
+  const expected = pool[Math.floor(itemRoll(17, JSON.stringify([car.id, 'item'])) * pool.length)];
+  assert.equal(drop.kind, expected.kind === 'cure' ? 'bandage' : expected.kind);
+  if (expected.kind === 'ammo') assert.deepEqual([drop.family, drop.count], [expected.family, expected.count]);
+  assert.deepEqual([drop.x, drop.y], [140, 200]);
+  setInput(s, a.id, { seq: 2, interact: true, target: { kind: 'container', id: 1 } });
+  step(s);
+  assert.deepEqual(snapshot(s).openedTrunks, [1]);
+});
+
+test('a wall between a contestant and the rear blocks an explicit search', async t => {
+  const car = { id: 'parking', kind: 'container', x: 175, y: 170, w: 120, h: 60,
+    interaction: { kind: 'trunk', side: 'W', table: 'general' } };
+  const map = arena(trunkContainers([car]));
+  map.obstacles.push(car, { id: 'wall', kind: 'ruin-wall', x: 155, y: 165, w: 5, h: 70 });
+  const s = await createGame(17, map, content());
+  t.after(() => disposePhysics(s));
+  for (const p of s.players) { p.bot = false; p.input = {}; }
+  setInput(s, s.players[0].id, { seq: 1, interact: true, target: { kind: 'container', id: 0 } });
+  step(s);
+  assert.deepEqual(stateOf(s).containers, [{ opened: false }]);
+  assert.deepEqual(stateOf(s).items, []);
 });
 
 test('a container hook equips in the Q slot, reels toward a wall and cancels on Q', async t => {
