@@ -511,12 +511,12 @@
         }
       }
     },
-    "yard-office": {
-      "svg": "/assets/art/yard-office.svg",
+    "derelict-car": {
+      "svg": "/assets/art/derelict-car.svg",
       "params": {
         "point": {
-          "footprint.width": 144,
-          "footprint.height": 38
+          "footprint.width": 120,
+          "footprint.height": 58
         }
       }
     },
@@ -1234,13 +1234,13 @@
         "footprint.height": 24
       }
     },
-    "roof.office": {
-      "asset": "yard-office",
+    "car.body": {
+      "asset": "derelict-car",
       "drawer": "point",
       "overrides": {},
       "params": {
-        "footprint.width": 144,
-        "footprint.height": 38
+        "footprint.width": 120,
+        "footprint.height": 58
       }
     },
     "crane.tracks": {

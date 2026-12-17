@@ -21,6 +21,7 @@ const MACHINERY = new Set(['index.ts', 'placeable.ts', 'frame.ts']);
  * and `REGION_TYPES_VERSION`, then update both here (20.8).
  */
 const PINNED = {
+  'derelict-car': ['derelict-car-1', 'a60178570fcd6b97'],
   'scrap-crane': ['scrap-crane-1', '1cc95ca18e36ea83'],
   salvage: ['salvage-1', '95a3245d88e07af0'],
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
@@ -323,4 +324,29 @@ test('salvage heaps are convex and touch neighboring cell boundaries', () => {
       }
     }
   }
+});
+
+
+test('derelict car rotates its body and reserves the rear approach', () => {
+  const car = PLACEABLES['derelict-car'];
+  const expected = [
+    ['E', 3, 2, { x: -1, y: 0, w: 1, h: 2 }, 'W'],
+    ['S', 2, 3, { x: 0, y: -1, w: 2, h: 1 }, 'N'],
+    ['W', 3, 2, { x: 3, y: 0, w: 1, h: 2 }, 'E'],
+    ['N', 2, 3, { x: 0, y: 3, w: 2, h: 1 }, 'S'],
+  ];
+  let params = { direction: 'E' };
+  for (const [direction, w, h, clear, side] of expected) {
+    assert.equal(params.direction, direction);
+    const result = car.build(params, SIZE);
+    assert.deepEqual(result.demand, { body: { w, h }, clear: [clear] });
+    const [part] = result.elements[0].template.parts;
+    assert.deepEqual(part.interaction, { kind: 'trunk', side });
+    assert.equal(part.appearance.car, direction);
+    const box = bounds(part.shape);
+    assert.ok(Math.abs(box.w - (w === 3 ? 2.5 : 1.2) * SIZE) < EPS);
+    assert.ok(Math.abs(box.h - (h === 3 ? 2.5 : 1.2) * SIZE) < EPS);
+    params = car.rotate(params);
+  }
+  assert.equal(params.direction, 'E');
 });

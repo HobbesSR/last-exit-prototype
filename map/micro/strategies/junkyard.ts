@@ -16,6 +16,7 @@ import { builtRegion } from '../result.ts';
 import { createSketch, sketchBandShapes } from '../sketch.ts';
 import { spareGround } from '../spare-ground.ts';
 import type { BuiltRegion, Cell, RegionBrief } from '../types.ts';
+import { fenceYard, siteCars, siteMounds } from './junkyard-floor.ts';
 import { siteCrane, siteOffice } from './junkyard-sites.ts';
 import { buildRefuse, growScrap } from './refuse.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
@@ -88,8 +89,10 @@ function sortBanks(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, a
   const size = brief.cellSize, near = portalSetback(brief, 1);
   const depth = alongX ? box.h : box.w;
   const roots: Cell[] = [];
-  const starts = frontStarts(hintsOfStrength(brief, 'strong'), yard.fill)
-    .filter(s => inside(box, s.cell) && (alongX ? s.inward.y : s.inward.x));
+  const key = (s: { cell: Cell; inward: Cell }) => cellKey(s.cell) + ':' + cellKey(s.inward);
+  const strong = new Set(frontStarts(hintsOfStrength(brief, 'strong'), yard.fill).filter(s => s.hinted).map(key));
+  const starts = frontStarts(brief, yard.fill)
+    .filter(s => inside(box, s.cell) && (s.hinted || (alongX ? s.inward.y : s.inward.x)));
   // An arm often meets a clear margin or another arm along its entire
   // long edge. Try an inset row there even without an exterior frontage.
   if (depth >= 7) {
@@ -100,17 +103,19 @@ function sortBanks(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, a
       starts.push({ cell, inward, hinted: false, beyond: 'clear' });
     }
   }
-  starts.sort((a, b) => Number(b.hinted) - Number(a.hinted)
+  starts.sort((a, b) => Number(strong.has(key(b))) - Number(strong.has(key(a)))
+      || Number(b.hinted) - Number(a.hinted)
       || draw(brief.seed, a.cell.x, a.cell.y, 32) - draw(brief.seed, b.cell.x, b.cell.y, 32));
   for (const { cell, inward } of starts) {
     if (near.has(cellKey(cell)) || roots.some(r => hypot(r.x - cell.x, r.y - cell.y) < 3.5)) continue;
-    const wanted = Math.ceil(depth * (.68 + draw(brief.seed, cell.x, cell.y, 33) * .3));
+    const reach = inward.x ? box.w : box.h;
+    const wanted = Math.ceil(reach * (.68 + draw(brief.seed, cell.x, cell.y, 33) * .3));
     const variant = Math.floor(draw(brief.seed, cell.x, cell.y, 34) * 3);
     const slope = (.14 + draw(brief.seed, cell.x, cell.y, 35) * .55) * (roots.length % 2 ? -1 : 1);
     const angle = atan2(inward.y, inward.x) + slope;
     const drift = draw(brief.seed, cell.x, cell.y, 36) - .5;
-    const start = { x: cell.x + .5 + inward.x * .12 + inward.y * drift,
-      y: cell.y + .5 + inward.y * .12 + inward.x * drift };
+    const start = { x: cell.x + .5 + inward.x * .36 + inward.y * drift,
+      y: cell.y + .5 + inward.y * .36 + inward.x * drift };
     const run = [];
     for (let i = 0; i < wanted; i++) {
       const centre = { x: (start.x + cos(angle) * i) * size, y: (start.y + sin(angle) * i) * size };
@@ -180,6 +185,11 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
   }
   sortingBay(brief, yard, box, alongX);
   if (mask.cells.length >= 140) siteCrane(brief, yard, arms);
+  if (mask.cells.length >= 100) {
+    fenceYard(brief, yard);
+    siteCars(brief, yard, arms);
+    siteMounds(brief, yard);
+  }
   arms.forEach((arm, i) => sortBanks(brief, yard, arm, i ? arm.w >= arm.h : alongX, i));
   if (!yard.elements.length) return buildRefuse(brief);
   handOffLobes(brief, yard, arms);
@@ -188,8 +198,8 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
 }
 
 export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({
-  junkyard: { version: 'sorting-floor-3', build: buildSortingFloor },
-  refuse: { version: 'refuse-3', build: buildRefuse },
+  junkyard: { version: 'sorting-floor-4', build: buildSortingFloor },
+  refuse: { version: 'refuse-4', build: buildRefuse },
 });
 
 export function buildJunkyard(brief: RegionBrief): BuiltRegion {

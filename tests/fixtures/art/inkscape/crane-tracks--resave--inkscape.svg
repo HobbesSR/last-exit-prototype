@@ -4,16 +4,16 @@
    width="96"
    height="96"
    version="1.1"
-   id="svg7"
+   id="svg9"
    sodipodi:docname="crane-tracks.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs7" />
+     id="defs9" />
   <sodipodi:namedview
-     id="namedview7"
+     id="namedview9"
      pagecolor="#ffffff"
      bordercolor="#000000"
      borderopacity="0.25"
@@ -31,69 +31,81 @@
   <g
      data-role="crane.steel"
      fill="#29333d"
-     id="g2">
+     id="g3">
     <rect
-       x="3"
-       y="3"
-       width="90"
-       height="19"
-       rx="5"
+       x="0"
+       y="0"
+       width="96"
+       height="21"
+       rx="7"
        id="rect1" />
     <rect
-       x="3"
-       y="74"
-       width="90"
-       height="19"
-       rx="5"
+       x="0"
+       y="75"
+       width="96"
+       height="21"
+       rx="7"
        id="rect2" />
+    <rect
+       x="15"
+       y="15"
+       width="66"
+       height="66"
+       rx="9"
+       id="rect3" />
   </g>
   <path
      data-stroke-role="crane.light"
      stroke="#cfc5af"
-     stroke-width="4"
-     stroke-opacity=".5"
+     stroke-width="5"
+     stroke-opacity=".55"
      fill="none"
-     d="M11 7 V18 M21 7 V18 M31 7 V18 M41 7 V18 M51 7 V18 M61 7 V18 M71 7 V18 M81 7 V18        M11 78 V89 M21 78 V89 M31 78 V89 M41 78 V89 M51 78 V89 M61 78 V89 M71 78 V89 M81 78 V89"
-     id="path2" />
+     d="M8 5 V16 M18 5 V16 M28 5 V16 M38 5 V16 M48 5 V16 M58 5 V16 M68 5 V16 M78 5 V16 M88 5 V16        M8 80 V91 M18 80 V91 M28 80 V91 M38 80 V91 M48 80 V91 M58 80 V91 M68 80 V91 M78 80 V91 M88 80 V91"
+     id="path3" />
   <circle
      data-role="crane.steel"
      fill="#29333d"
-     cx="48"
-     cy="48"
-     r="34"
-     id="circle2" />
+     cx="42"
+     cy="47"
+     r="36"
+     id="circle3" />
   <path
      data-role="crane.paint"
      fill="#c69a49"
-     d="M9 29 L18 19 H56 L68 31 V65 L56 77 H18 L9 67 Z"
-     id="path3" />
+     d="M11 36 L21 22 H53 L67 31 V65 L54 74 H21 L11 61 Z"
+     id="path4" />
   <path
      data-role="crane.steel"
      fill="#29333d"
-     d="M17 30 H28 V66 H17 Z M52 53 H89 V77 H52 Z"
-     id="path4" />
+     d="M20 35 H32 V39 H20 Z M20 44 H32 V48 H20 Z M20 53 H32 V57 H20 Z M52 51 H92 V73 L86 81 H52 Z"
+     id="path5" />
   <path
      data-role="crane.paint"
      fill="#c69a49"
-     d="M55 56 H85 V74 H55 Z"
-     id="path5" />
+     d="M56 55 H88 V71 L83 77 H56 Z"
+     id="path6" />
   <path
      data-role="crane.glass"
      fill="#69aaa3"
-     d="M69 56 H85 V74 H74 Z"
-     id="path6" />
+     d="M72 57 H86 V70 L81 75 H73 Z"
+     id="path7" />
+  <path
+     data-role="crane.light"
+     fill="#cfc5af"
+     d="M59 58 H68 V61 H59 Z M76 59 H84 L76 64 Z"
+     id="path8" />
   <circle
      data-role="crane.steel"
      fill="#29333d"
      cx="50"
      cy="43"
      r="14"
-     id="circle6" />
+     id="circle8" />
   <circle
      data-role="crane.light"
      fill="#cfc5af"
      cx="50"
      cy="43"
      r="7"
-     id="circle7" />
+     id="circle9" />
 </svg>

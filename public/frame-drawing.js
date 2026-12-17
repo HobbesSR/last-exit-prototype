@@ -126,6 +126,25 @@ export function pickupHint(items, itemBodies, me, view, manual) {
   return nearest;
 }
 
+/** Fixed interaction anchors survive without a movable loot body (#1978).
+ * Sample just outside the solid face so the car cannot hide its own latch. */
+export function staticUsePoints(obstacles) {
+  const points = [];
+  for (const o of obstacles) {
+    if (o.interaction?.kind !== 'trunk') continue;
+    const [dx, dy] = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] }[o.interaction.side];
+    points.push({ id: o.id, dx, dy, x: o.x + o.w / 2 + dx * (o.w / 2 + 1),
+      y: o.y + o.h / 2 + dy * (o.h / 2 + 1) });
+  }
+  return points;
+}
+
+export function nearbyTrunk(points, me, view) {
+  if (me.role !== 'contestant' || me.status !== 'active') return;
+  return points.find(p => (me.x - p.x) * p.dx + (me.y - p.y) * p.dy >= 0
+    && Math.hypot(me.x - p.x, me.y - p.y) < CONTAINER_REACH && view.lit(p.x, p.y));
+}
+
 export function drawTethers(g, tethers, bodies, { fogged, lit, nearView, zoom = 1 }) {
   if (!tethers.length) return;
   const options = { pen: silhouetteWidth(zoom), source: null };

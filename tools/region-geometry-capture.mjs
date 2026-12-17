@@ -20,8 +20,8 @@ const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2
 const pilotViews = [['yard', 6510, 2620], ['cover', 12720, 2328]];
 // Follow the approach to the east end of seed 1's long through load.
 const approach = [['outside', 6770, 2736], ['threshold', 6696, 2736], ['inside', 6450, 2736]];
-const salvageViews = [['office', 8460, 2800], ['crane', 7850, 2350],
-  ['under', 7632, 2376], ['step', 8064, 2304]];
+const salvageViews = [['office', 8580, 2180], ['crane', 7850, 2350],
+  ['under', 7632, 2376], ['cars', 8440, 2800], ['fence', 7310, 810], ['step', 8064, 2304]];
 const views = salvage ? { 'park-1': salvageViews, 'pilot-1': salvageViews } : yards ? {
   'hut-after': [['field', 2648, 2576]],
   'hut-elbow': [['field', 2192, 2312]],
@@ -100,10 +100,12 @@ try {
       ...containerBody(c), owner: { kind: 'container', variant: c.kind, opened: false },
     })) : [];
     await page.goto(`${base}/geometry-fixture`);
-    await page.evaluate(async ({ map, viewport, zoom, bodies, items, start }) => {
+    await page.evaluate(async ({ map, viewport, zoom, bodies, items, start, witness }) => {
       const { makeArenaScene } = await import('/arena-scene.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
       const state = { tick: 1, players: [], gates: map.gates, items, bodies, traps: [], projectiles: [], effects: [] };
+      if (witness) state.players.push({ id: 'visitor', name: '', role: 'contestant', x: 7632, y: 2350,
+        heading: 0, status: 'active', hp: 100, maxHp: 100 });
       // Start at the first shot so the readiness check never waits on abandoned origin tiles.
       const [, x, y] = start;
       const fixture = window.fixture = { camera: { x, y, zoom } };
@@ -115,14 +117,14 @@ try {
       });
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, ...viewport, audio: { noAudio: true },
         render: { preserveDrawingBuffer: true }, scene });
-    }, { map, viewport, zoom, bodies, start: cameras[0], items: pilots ? map.items : [] });
+    }, { map, viewport, zoom, bodies, start: cameras[0], witness: salvage && name === 'pilot-1', items: pilots ? map.items : [] });
     await page.waitForFunction(() => window.fixture.scene?.ready);
     console.log(name, await page.evaluate(() => {
       const { drawings, shadows } = window.fixture.scene.tileCache;
       return { baseDrawings: drawings.length, zoomSensitive: drawings.filter(d => d.wall).length, shadows: shadows.length };
     }));
     for (const [view, x, y] of cameras) {
-      const follow = (salvage && view !== 'step') || freight || view === 'landing' || view === 'approach';
+      const follow = (salvage && ['office', 'crane', 'under'].includes(view)) || freight || view === 'landing' || view === 'approach';
       await page.evaluate(({ x, y, follow }) => {
         Object.assign(window.fixture.camera, { x, y });
         window.fixture.eye = follow ? { x, y, id: 'observer', role: 'contestant' } : null;
@@ -135,9 +137,9 @@ try {
           if (!scene.eye || Math.hypot(scene.eye.x - camera.x, scene.eye.y - camera.y) > 1) return false;
           if (pilot && (position === 'crane' || position === 'under')) {
             const boom = scene.covers.find(c => c.group.layer === 'canopy' && Math.abs(c.x - 7632) < 48 && Math.abs(c.y - 2410) < 96);
-            if (!boom || boom.group.alpha !== (position === 'crane' ? 1 : boom.revealedAlpha)) return false;
+            if (!boom || boom.group.alpha !== (position === 'crane' ? .8 : .4)) return false;
           } else if (pilot && position === 'office') {
-            const roof = scene.covers.find(c => c.x === 8496 && c.y === 3048);
+            const roof = scene.covers.find(c => c.x === 8784 && c.y === 2136);
             if (!roof || roof.group.alpha !== 1) return false;
           } else if (!['office', 'under', 'crane'].includes(position)) {
             const roof = position === 'landing' || position === 'approach'
@@ -175,7 +177,7 @@ try {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.font = 'bold 21px sans-serif';
         ctx.fillStyle = '#f3e9cd';
-        const labels = ['office', 'crane', 'under', 'step'].includes(view) ? ['Park', 'Junkyard / Refuse']
+        const labels = ['office', 'crane', 'under', 'step', 'cars', 'fence'].includes(view) ? ['Park', 'Junkyard / Refuse']
           : view === 'freight' ? ['Approach', 'Threshold', 'Inside']
           : view === 'yard' ? ['Market', 'Shipyard'] : ['Cover', 'Ambient cover'];
         for (const [i, src] of frames.entries()) {

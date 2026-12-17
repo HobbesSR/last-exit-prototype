@@ -228,10 +228,18 @@ for (const seed of seeds) {
           const crane = elements.find(e => e.label === 'yard-crane');
           row.offices = (row.offices ?? 0) + Number(!!office);
           row.cranes = (row.cranes ?? 0) + Number(!!crane);
-          if (office || crane) console.log(JSON.stringify({ seed, lot: brief.id, cells: brief.cells.length,
+          const cars = elements.filter(e => e.label.startsWith('yard-car-'));
+          const breaches = elements.filter(e => e.label.startsWith('torn-panel-'));
+          const mounds = elements.filter(e => /^mound-\d+$/.test(e.label));
+          row.cars = (row.cars ?? 0) + cars.length;
+          row.breaches = (row.breaches ?? 0) + breaches.length;
+          row.mounds = (row.mounds ?? 0) + mounds.length;
+          const at = e => [Math.round(e.x), Math.round(e.y)];
+          if (office || crane || cars.length || breaches.length || mounds.length) console.log(JSON.stringify({ seed, lot: brief.id, cells: brief.cells.length,
             office: office && [office.x, office.y], crane: crane && [crane.x, crane.y],
+            cars: cars.map(at), breaches: breaches.map(at), mounds: mounds.map(at),
             delegated: region.relinquished?.length ?? 0, bay }));
-          const sorted = office || crane || bay || elements.some(e => e.label.startsWith('bank-'));
+          const sorted = office || crane || bay || cars.length || mounds.length || breaches.length || elements.some(e => e.label.startsWith('bank-'));
           row.sorted = (row.sorted ?? 0) + Number(!!sorted);
           row.transfers = (row.transfers ?? 0) + (region.relinquished?.length ?? 0);
           row.tall = (row.tall ?? 0) + elements.filter(e => e.template.parts.some(p => p.appearance?.salvage?.piece === 'tall')).length;

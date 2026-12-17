@@ -77,7 +77,7 @@ export const EDITS = [
   { asset: 'roof', edit: 'move-eave', actions: ['select-by-id:eave', 'transform-translate:0,1'] },
   { asset: 'roof-vent', edit: 'move-louvers', actions: ['select-by-id:louvers', 'transform-translate:0,1'] },
   { asset: 'roof-sign', edit: 'move-stripe', actions: ['select-by-id:stripe', 'transform-translate:0,-1'] },
-  { asset: 'yard-office', edit: 'resave', actions: [] },
+  { asset: 'derelict-car', edit: 'resave', actions: [] },
   { asset: 'crane-tracks', edit: 'resave', actions: [] },
   { asset: 'crane-boom', edit: 'resave', actions: [] },
   { asset: 'tree-canopy', edit: 'grow-mid', actions: ['select-by-id:mid', 'transform-scale:1.1'] },

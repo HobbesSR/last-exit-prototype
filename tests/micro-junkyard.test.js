@@ -44,12 +44,27 @@ test('connected arms share one yard, an accessible office and a passable boom', 
     const aisle = offset => ({ x: crane.x + size * (1 + dx * 2.5 + dy * offset),
       y: crane.y + size * (1 + dy * 2.5 - dx * offset) });
     assert.ok(travelClear(mask, blockers, aisle(-.5), aisle(.5), size * .4));
+    assert.ok(findRegionRoute(mask, blockers, entry, aisle(0), size * .4));
     for (const owner of [...owners, flat]) {
       assert.deepEqual(validateFillConstraints(owner.brief, owner.elements.flatMap(e => elementShapes(e, true))), []);
       assert.deepEqual(validatePortalReach({ ...owner.brief, blockers }, { search: 'thorough' }).errors, []);
     }
     assert.ok(flat.loot.length && flat.loot.every(s => !s.kind && s.labels.join() === 'common'));
-    if (masks === MASKS) assert.ok(node.retained.elements.some(e => e.label.startsWith('bay-')));
+    if (masks === MASKS) {
+      for (const prefix of ['bay-', 'yard-fence-', 'torn-panel-', 'mound-0-']) {
+        assert.ok(node.retained.elements.some(e => e.label.startsWith(prefix)), prefix);
+      }
+      const cars = flat.elements.filter(e => e.label.startsWith('yard-car-'));
+      assert.ok(cars.length);
+      for (const car of cars) {
+        const { interaction, shape } = car.template.parts[0];
+        assert.equal(interaction.kind, 'trunk');
+        const [dx, dy] = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] }[interaction.side];
+        const rear = { x: car.x + shape.x + shape.w / 2 + dx * 2 * size,
+          y: car.y + shape.y + shape.h / 2 + dy * 2 * size };
+        assert.ok(findRegionRoute(mask, blockers, entry, rear, size * .4));
+      }
+    }
     const parts = flat.elements.flatMap(e => e.template.parts).filter(p => p.appearance?.salvage);
     const banks = parts.filter(p => p.appearance.salvage.piece === 'bank');
     assert.ok(banks.length);

@@ -27,52 +27,81 @@ function* sites(box: CellBox, w: number, h: number, sides: Side[]) {
   }
 }
 
-/** Protect the approach to the office as well as the public through route. */
+/** Prefer a gatehouse beside a wide portal, looking into its approach.
+ * The side of a smaller working arm is a fallback when the gate is busy. */
 export function siteOffice(brief: RegionBrief, yard: ProspectiveParcels, arms: CellBox[]) {
   const size = brief.cellSize, radius = hunterClearance(size);
-  const stands = portalStands(brief).flatMap(s => s.points);
+  const gates = portalStands(brief).filter(g => g.points.length).sort((a, b) => b.portal.length - a.portal.length);
+  const stands = gates.flatMap(g => g.points);
   if (!stands.length) return;
+  const seed = Math.floor(rng(brief.seed, `${brief.id}:yard-office-plan`).next() * 2 ** 31);
   const office = (door: Side) => expectPlaced(HOUSE.build({
-    w: 4, h: 3, door, spaces: 1, seed: brief.seed,
+    w: 4, h: 3, door, spaces: 1, seed,
     appearance: {
       wallMaterial: 'oxidizedMetal', floorMaterial: 'concrete', roofPaint: 'oldAdvertBlue',
       roofRim: 'dirtyCream', interiorTrim: 'sodiumAmber',
-      roofSign: { design: 'office', color: 'structuralVoid', backing: 'sodiumAmber',
-        stripe: 'dirtyCream', dx: .5 * size, dy: .4 * size, w: 3 * size, h: .8 * size },
     },
   }, size));
   const plans = new Map<Side, ReturnType<typeof office>>();
-  const blockers = yard.elements.flatMap(e => elementShapes(e));
-  let attempts = 0;
   const sides = rng(brief.seed, 'yard-office').shuffle<Side>(['S', 'N', 'E', 'W']);
-  for (const arm of arms) for (const { x, y, side } of sites(arm, 4, 3, sides)) {
+  const candidates = [];
+  for (const { portal: p, inward } of gates) {
+    for (const setback of [2, 3]) {
+      if (p.axis === 'h') {
+        const y = p.y + inward.y * setback - (inward.y < 0 ? 3 : 0);
+        candidates.push({ x: p.x - 5, y, side: 'E' as const }, { x: p.x + p.length + 1, y, side: 'W' as const });
+      } else {
+        const x = p.x + inward.x * setback - (inward.x < 0 ? 4 : 0);
+        candidates.push({ x, y: p.y - 4, side: 'S' as const }, { x, y: p.y + p.length + 1, side: 'N' as const });
+      }
+    }
+  }
+  const fallback = arms.flatMap(arm => [...sites(arm, 4, 3, sides)]);
+  const distance = ({ x, y }: { x: number; y: number }) =>
+    Math.min(...stands.map(p => hypot(p.x - (x + 2) * size, p.y - (y + 1.5) * size)));
+  candidates.push(...fallback.sort((a, b) => distance(a) - distance(b)));
+  let attempts = 0;
+  for (const { x, y, side } of candidates) {
     const body = rect(x * size, y * size, 4 * size, 3 * size);
     if (!yard.fits(body) || !yard.spaced(body)) continue;
     if (!plans.has(side)) plans.set(side, office(side));
     const plan = plans.get(side)!;
     const step = plan.demand.clear[0]!;
     const target = { x: (x + step.x + step.w / 2) * size, y: (y + step.y + step.h / 2) * size };
-    const distance = (p: typeof target) => hypot(p.x - target.x, p.y - target.y);
-    const start = stands.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+    const front = rect((x + (side === 'E' ? 4 : side === 'W' ? -2 : 0)) * size,
+      (y + (side === 'S' ? 3 : side === 'N' ? -2 : 0)) * size,
+      (side === 'E' || side === 'W' ? 2 : 4) * size, (side === 'E' || side === 'W' ? 3 : 2) * size);
+    if (!yard.access.contains(front)) continue;
+    const toDoor = (p: typeof target) => hypot(p.x - target.x, p.y - target.y);
+    const start = stands.reduce((a, b) => toDoor(a) <= toDoor(b) ? a : b);
     if (++attempts > 6) return;
-    const route = findRegionRoute(yard.access, [...blockers, body], start, target, radius);
+    const route = findRegionRoute(yard.access, [body], start, target, radius);
     if (!route) continue;
     const access = route.slice(1).flatMap((p, i) => capsule(route[i]!, p, radius));
-    // Inset the landing at the wall to allow contact with its own jambs.
-    const pad = size * .01;
-    access.push(rect((x + step.x) * size + pad, (y + step.y) * size + pad,
-      step.w * size - 2 * pad, step.h * size - 2 * pad));
+    access.push(front);
     if (yard.commit({ elements: placedElements(plan, 'yard-office', x, y, size), access })) return;
   }
 }
 
 export function siteCrane(brief: RegionBrief, yard: ProspectiveParcels, arms: CellBox[]) {
-  const size = brief.cellSize;
+  const size = brief.cellSize, radius = hunterClearance(size);
+  const stands = portalStands(brief).flatMap(s => s.points);
+  if (!stands.length) return;
+  const blockers = yard.elements.flatMap(e => elementShapes(e));
+  let attempts = 0;
   const sides = rng(brief.seed, 'yard-crane').shuffle<Side>(['S', 'N', 'E', 'W']);
   for (const arm of arms) for (const { x, y, side } of sites(arm, 2, 2, sides)) {
     const crane = expectPlaced(SCRAP_CRANE.build({ direction: side }, size));
     const [base, ...access] = demandShapes(crane.demand, x, y, size);
     if (!yard.fits(base!) || !yard.spaced(base!) || !access.every(shape => yard.fill.contains(shape))) continue;
+    const clear = crane.demand.clear[0]!;
+    const target = { x: (x + clear.x + clear.w / 2) * size, y: (y + clear.y + clear.h / 2) * size };
+    const distance = (p: typeof target) => hypot(p.x - target.x, p.y - target.y);
+    const start = stands.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+    if (++attempts > 6) return;
+    const route = findRegionRoute(yard.access, [...blockers, base!], start, target, radius);
+    if (!route) continue;
+    access.push(...route.slice(1).flatMap((p, i) => capsule(route[i]!, p, radius)));
     const elements = placedElements(crane, 'yard-crane', x, y, size);
     if (yard.commit({ elements, access })) return;
   }

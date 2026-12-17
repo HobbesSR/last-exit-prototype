@@ -617,12 +617,12 @@
       ]
     },
     {
-      "asset": "yard-office",
+      "asset": "derelict-car",
       "edit": "resave",
       "actions": [],
       "files": [
-        "yard-office--resave--inkscape.svg",
-        "yard-office--resave--plain.svg"
+        "derelict-car--resave--inkscape.svg",
+        "derelict-car--resave--plain.svg"
       ]
     },
     {

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
-const { drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
+const { staticUsePoints, nearbyTrunk, drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
 const { drawEffect } = await import('../public/effect-drawer.js');
 const { EFFECTS, SHOTS, ROPE, HOOK } = await import('../public/effect-recipes.js');
@@ -18,6 +18,7 @@ const { resolveParams, polygonSkinWith } = await import('../public/art-params.js
 const { fitPoint, recordPoint, PointImages } = await import('../public/point-drawer.js');
 const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
 const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
+const { fadeCovers } = await import('../public/covers.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { ART_ASSETS, ART_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
 const { recordStatic, drawSalvageDetails } = await import('../public/static-drawing.js');
@@ -895,6 +896,16 @@ test('salvage production recording keeps detail inside the zoom-sensitive polygo
   }
 });
 
+test('a static trunk offers its visible rear face to a nearby contestant', () => {
+  const points = staticUsePoints([{ id: 'sedan', x: 60, y: 80, w: 120, h: 58, interaction: { kind: 'trunk', side: 'W' } }]);
+  const me = { x: 30, y: 109, role: 'contestant', status: 'active' };
+  const view = { lit: () => true };
+  assert.equal(nearbyTrunk(points, me, view)?.id, 'sedan');
+  assert.equal(nearbyTrunk(points, me, { lit: () => false }), undefined);
+  assert.equal(nearbyTrunk(points, { ...me, x: 78, y: 60 }, view), undefined);
+  assert.equal(nearbyTrunk(points, { ...me, role: 'gladiator' }, view), undefined);
+});
+
 test('the tracked base casts one shadow and its raised boom fades over the aisle', () => {
   for (const [crane, dx, dy] of [['E', 1, 0], ['S', 0, 1], ['W', -1, 0], ['N', 0, -1]]) {
     const obstacle = { id: 'tracks', kind: 'container', x: 160, y: 160, w: 80, h: 80, appearance: { crane } };
@@ -905,6 +916,12 @@ test('the tracked base casts one shadow and its raised boom fades over the aisle
     assert.equal(cache.shadows.length, 1);
     const boom = covers.find(c => c.group === cache.groups.get('boom:tracks'));
     assert.ok(boom && boom.group.layer === 'canopy');
+    const view = { fogged: true, nearView: () => true };
+    assert.equal(boom.group.alpha, .8);
+    for (const [offset, alpha] of [[120, .4], [-120, .8]]) {
+      fadeCovers([boom], { eye: { x: 200 + dx * offset, y: 200 + dy * offset } }, 1000, view);
+      assert.equal(boom.group.alpha, alpha);
+    }
     assert.ok(boom.reveals({ eye: { x: 200 + dx * 120, y: 200 + dy * 120 } }));
     assert.ok(!boom.reveals({ eye: { x: 200 - dx * 120, y: 200 - dy * 120 } }));
   }

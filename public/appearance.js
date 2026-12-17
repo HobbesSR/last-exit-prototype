@@ -395,7 +395,7 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
     const sx = Math.max(building.x + 12, Math.min(building.x + building.w - sw - 12, building.x + (rs.dx ?? 26)));
     const sy = Math.max(building.y + 12, Math.min(building.y + building.h - sh - 12, building.y + (rs.dy ?? 18)));
     roofSign = {
-      binding: rs.design === 'office' ? 'roof.office' : 'roof.sign',
+      binding: 'roof.sign',
       layer: 'commercial-sign',
       box: { x: sx, y: sy, w: sw, h: sh },
       angle: 0,
@@ -964,6 +964,10 @@ const FIXED_ROLES = Object.freeze({
   'effect.faded': () => 0x5d2729,
   'effect.old': () => 0x402322,
   'effect.mask': () => 0xffffff,
+  'car.enamel': () => L.weatheredCoral,
+  'car.tyre': c => c.ink?.outline ?? U.structuralVoid,
+  'car.glass': () => L.motelTurquoise,
+  'car.bumper': () => L.dirtyCream,
   'crane.steel': c => c.ink?.outline ?? U.structuralVoid,
   'crane.paint': () => L.awningsYellow,
   'crane.glass': c => c.ink?.glass ?? L.motelTurquoise,

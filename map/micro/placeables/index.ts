@@ -1,3 +1,4 @@
+import { DERELICT_CAR } from './derelict-car.ts';
 import { SCRAP_CRANE } from './scrap-crane.ts';
 import { SALVAGE } from './salvage.ts';
 import { OPEN_FREIGHT } from './open-freight.ts';
@@ -29,6 +30,7 @@ import type { Placeable, Placed, Refusal } from './placeable.ts';
  * a header comment, an entry here, and its version in `tests/micro-placeables.test.js`.
  */
 export const PLACEABLES: Readonly<Record<string, Placeable<any, unknown>>> = Object.freeze({
+  [DERELICT_CAR.id]: DERELICT_CAR,
   [SCRAP_CRANE.id]: SCRAP_CRANE,
   [SALVAGE.id]: SALVAGE,
   [WAREHOUSE.id]: WAREHOUSE,

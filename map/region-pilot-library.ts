@@ -49,6 +49,8 @@ export function regionPilotLibrary(library: ChainLibrary, options: { coverPriori
     const definition = pilot.cellClasses[regionClass];
     if (definition) definition.params = { ...definition.params, connectorPilot: true };
   }
+  const rubble = pilot.cellClasses.rubble;
+  if (rubble) rubble.params = { ...rubble.params, rubbleHints: true };
   const depot = pilot.cellClasses.depot;
   if (depot) depot.params = { ...depot.params, freightDoors: true };
   if (options.coverPriority === true) {

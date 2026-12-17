@@ -45,3 +45,13 @@ test('refuse handles a tiny lot and produces clustered low piles with occasional
   assert.ok(results.flatMap(result => result.elements).every(element => element.template.parts.every(part =>
     part.part === 'obstacle' && (part.kind === 'low-rubble' || part.kind === 'container'))));
 });
+
+test('refuse starts accumulations at weak and strong hinted edges', () => {
+  for (const strength of ['weak', 'strong']) {
+    const input = brief('hinted', 5, cellsOf(10, 10), []);
+    input.hints = [{ axis: 'h', x: 0, y: 0, length: 10, strength }];
+    const result = buildRefuse(input);
+    assert.ok(result.elements.length > 0);
+    assert.ok(result.elements[0].y < SIZE, strength);
+  }
+});

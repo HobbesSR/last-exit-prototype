@@ -51,5 +51,17 @@ const boards = [
   patch(timber, 1, [.28,.73], [.68,.18], [.78,.26], [.38,.81]),
 ];
 
+const stack = [
+  patch('outline', .82, [.06,.09], [.91,.06], [.96,.87], [.12,.94]),
+  patch(rust, 1, [.08,.14], [.78,.06], [.94,.32], [.72,.53], [.13,.42]),
+  patch(steel, 1, [.13,.54], [.5,.39], [.84,.49], [.91,.81], [.18,.88]),
+  patch('rockTop', .76, [.14,.16], [.78,.09], [.68,.16], [.25,.22]),
+  patch('outline', .85, [.23,.04], [.29,.04], [.38,.96], [.32,.96]),
+  patch('outline', .85, [.66,.04], [.72,.04], [.8,.92], [.74,.92]),
+  disc(U.structuralVoid, .55, .43, .22),
+  disc(steel, .55, .43, .12),
+  disc('outline', .55, .43, .07),
+];
+
 const heaps = [grille, tyre, boards];
-export const salvageRecipes = { bank: banks, heap: heaps, 'large-heap': heaps, tall: [appliance, appliance, appliance] };
+export const salvageRecipes = { bank: banks, heap: heaps, 'large-heap': heaps, tall: [appliance, appliance, stack] };

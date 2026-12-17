@@ -294,6 +294,7 @@ const ArenaScene = makeArenaScene({
     replayController.renderFrame();
   },
   onCaseHint: open => hudController.setCaseHint(open),
+  onTrunkHint: hint => hudController.setTrunkHint(hint),
   onPickupHint: hint => hudController.setPickupHint(hint),
   manualPickup: (() => {
     let lastId, manual = null;

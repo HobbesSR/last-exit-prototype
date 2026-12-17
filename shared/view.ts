@@ -618,13 +618,13 @@ export function stepRoofAlpha(alpha: number, revealed: boolean, dtMs: number): n
 }
 
 /**
- * Moves a cover's opacity toward `revealedAlpha` (revealed) or 1 (covered): the roof fade over the span
+ * Moves a cover's opacity toward `revealedAlpha` (revealed) or `coveredAlpha` (covered): the roof fade over the span
  * between them, so a full fade takes `ROOF_FADE_MS` whatever the span and reverses the same way
  * mid-fade. A roof reveals to 0 (exactly `stepRoofAlpha`), a crown to `CANOPY_REVEALED_ALPHA`.
  */
-export function stepCoverAlpha(alpha: number, revealed: boolean, dtMs: number, revealedAlpha = 0): number {
-  const span = 1 - revealedAlpha;
-  if (!(span > 0)) return 1;
+export function stepCoverAlpha(alpha: number, revealed: boolean, dtMs: number, revealedAlpha = 0, coveredAlpha = 1): number {
+  const span = coveredAlpha - revealedAlpha;
+  if (!(span > 0)) return coveredAlpha;
   const share = Math.min(1, Math.max(0, (alpha - revealedAlpha) / span));
   return revealedAlpha + span * stepRoofAlpha(share, revealed, dtMs);
 }

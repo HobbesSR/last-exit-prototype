@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 120 58"
+   width="120"
+   height="58"
+   version="1.1"
+   id="svg7"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs7" />
+  <rect
+     id="footprint"
+     x="0"
+     y="0"
+     width="120"
+     height="58"
+     fill="none" />
+  <path
+     data-role="car.tyre"
+     fill="#27313b"
+     d="M1 8 L8 3 H15 V0 H33 V3 H89 V0 H106 V3 L116 6 L120 13 V45 L114 54 L106 55 V58 H89 V55 H33 V58 H15 V55 H7 L1 50 Z"
+     id="path1" />
+  <path
+     data-role="car.enamel"
+     fill="#bd694e"
+     d="M5 10 L10 7 H107 L114 11 V46 L108 51 H9 L5 47 Z"
+     id="path2" />
+  <path
+     data-role="car.tyre"
+     fill="#27313b"
+     d="M29 9 L48 7 H70 L93 13 V45 L70 51 H48 L29 48 Z"
+     id="path3" />
+  <path
+     data-role="car.glass"
+     fill="#458d8c"
+     d="M33 14 L43 17 V41 L33 44 Z M74 16 L89 17 V41 L74 42 Z M39 10 H55 V13 H46 Z M59 10 H70 L82 13 H59 Z M39 48 L46 45 H55 V48 Z M59 45 H82 L70 48 H59 Z"
+     id="path4" />
+  <path
+     data-role="car.enamel"
+     fill="#bd694e"
+     d="M47 16 H70 V42 H47 Z"
+     id="path5" />
+  <path
+     data-role="car.tyre"
+     fill="#27313b"
+     d="M78 17 L81 26 L88 30 L81 28 L77 34 L79 26 Z M10 13 H13 V45 H10 Z M94 11 H104 L98 17 Z M59 35 L68 31 L67 39 L62 38 Z"
+     id="path6" />
+  <path
+     data-role="car.bumper"
+     fill="#d4c7ab"
+     d="M1 14 H5 V44 H1 Z M9 22 H15 V36 H9 Z M109 11 H115 V20 H109 Z M109 38 H115 V47 H109 Z M49 18 H67 L51 21 Z"
+     id="path7" />
+</svg>

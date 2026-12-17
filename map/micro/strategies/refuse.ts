@@ -2,6 +2,7 @@ import { rect, type Shape } from '../../../shared/shape.ts';
 import { atan2, cos, sin } from '../../../shared/math.ts';
 import { cellKey, compareCells } from '../../kernel/cell.ts';
 import { createFillMask, elementShapes, shapesShareArea } from '../geometry.ts';
+import { hintStrength, ownedOf, portalMargin, stretchesOf } from '../hints.ts';
 import { regionNotablePoints } from '../notable-points.ts';
 import { salvageAt } from '../placeables/salvage.ts';
 import type { SitingCanvas } from '../canvas.ts';
@@ -31,10 +32,19 @@ export function growScrap(brief: RegionBrief, canvas: SitingCanvas, piecesPerCel
   const nearCorner = new Set<string>();
   for (const corner of corners) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++)
     nearCorner.add(`${corner.point.x / size + x},${corner.point.y / size + y}`);
+  const hinted = new Map<string, { inward: { x: number; y: number }; rank: number }>();
+  const boundary = ownedOf(brief);
+  for (const hint of brief.hints ?? []) for (const stretch of stretchesOf(hint, boundary)) {
+    const key = cellKey(stretch.cell), rank = hintStrength(hint) === 'strong' ? 2 : 1;
+    if ((hinted.get(key)?.rank ?? 0) < rank) hinted.set(key, { inward: stretch.inward, rank });
+  }
+  const margin = new Set(portalMargin(brief, 2).map(cellKey));
   const candidates = random.shuffle(cells);
   // A few roots close to corners make accumulation against boundaries more likely.
   const preferred = new Set(candidates.filter(c => nearCorner.has(cellKey(c)) && random.next() < 0.16));
-  candidates.sort((a, b) => Number(preferred.has(b)) - Number(preferred.has(a)));
+  const priority = (c: typeof cells[number]) => (hinted.get(cellKey(c))?.rank ?? 0) * 2
+    + Number(preferred.has(c)) - (margin.has(cellKey(c)) ? 4 : 0);
+  candidates.sort((a, b) => priority(b) - priority(a));
   const target = Math.ceil(cells.length * piecesPerCell);
   let groups = 0, piles = 0, tall = 0;
   const shoulders = [];
@@ -57,7 +67,7 @@ export function growScrap(brief: RegionBrief, canvas: SitingCanvas, piecesPerCel
   // would cross the boundary, another accumulation or the live portal cord.
   for (const root of candidates) {
     if (piles >= target) break;
-    const inward = random.shuffle([{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }])
+    const inward = hinted.get(cellKey(root))?.inward ?? random.shuffle([{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }])
       .find(d => !owned.has(cellKey({ x: root.x - d.x, y: root.y - d.y })));
     let heading = inward ? atan2(inward.y, inward.x) + (random.next() - .5) * 1.5 : random.next() * Math.PI * 2;
     let tip = { x: (root.x + .35 + random.next() * .3) * size, y: (root.y + .35 + random.next() * .3) * size };

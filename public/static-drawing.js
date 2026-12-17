@@ -43,7 +43,7 @@ const wallBinding = o => ART_BINDINGS[o.kind === 'building' ? 'wall.building' : 
 function obstaclePolygonBinding(o) {
   if (o.kind === 'low-rubble') return ART_BINDINGS['rubble.low'];
   if (wall(o)) return wallBinding(o);
-  return o.points?.length || o.appearance?.crane ? ART_BINDINGS['polygon.plain'] : null;
+  return o.points?.length || o.appearance?.crane || o.appearance?.car ? ART_BINDINGS['polygon.plain'] : null;
 }
 const rectSide = ['N', 'E', 'S', 'W'];
 const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, ROOF_OVERHANG);
@@ -453,8 +453,13 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       const accent = focal && !o.points?.length && !o.r ? { edge: rectSide.indexOf(focal.side), alpha: focal.alpha } : null;
       const skin = skinFor(art, polygon.binding);
       const color = role => resolveArtRole(role, { ink, surface });
-      if (o.appearance?.crane) {
-        recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null);
+      if (o.appearance?.car) {
+        const angle = 'ESWN'.indexOf(o.appearance.car) * Math.PI / 2;
+        const car = ART_BINDINGS['car.body'];
+        // fitPoint stretches first and rotates around the footprint centre.
+        const box = o.w >= o.h ? o : { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w };
+        recordPoint(cache, art.get(car.asset), car, o, { ink }, box, null, { angle });
+      } else if (o.appearance?.crane) {
         const angle = 'ESWN'.indexOf(o.appearance.crane) * Math.PI / 2;
         const tracks = ART_BINDINGS['crane.tracks'], boom = ART_BINDINGS['crane.boom'];
         const key = 'boom:' + (o.id ?? covers.length);
@@ -516,7 +521,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const recordRoofDetails = (key, resolved, box, roof = null, cells = null) => {
     let sign;
     for (const mark of resolved.roofMarks) {
-      const isSign = mark.layer === 'commercial-sign';
+      const isSign = mark.binding === 'roof.sign';
       const clip = roof ? layout => clipRoofMark(roof, cells, isSign, layout) : null;
       const drawn = recordMark(cache, art, mark, ink, key, clip);
       if (drawn && isSign) sign = mark.box;
