@@ -751,7 +751,8 @@ export class WorkshopSession {
       if (staleBrief) staleCases.push(c.id);
       const contextDrift = Boolean(before.contextHash && before.contextHash !== afterBuild.summary.contextHash);
       if (contextDrift) contextDriftCases.push(c.id);
-      const cameraMismatch = visualSettingsMismatch(before.renderOptions, before.resolvedCamera, render, req.render?.camera);
+      const caseRender = resolveComparisonRender(before.renderOptions ?? pin.renderOptions, before.resolvedCamera, req.render);
+      const cameraMismatch = visualSettingsMismatch(before.renderOptions, before.resolvedCamera, caseRender, req.render?.camera);
       if (cameraMismatch) cameraMismatchCases.push(c.id);
 
       const changedMetrics: Record<string, { before: number; after: number; delta: number }> = {};
