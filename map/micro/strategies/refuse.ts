@@ -1,20 +1,27 @@
-import { rect } from '../../../shared/shape.ts';
+import { atan2, cos, sin } from '../../../shared/math.ts';
 import { cellKey, compareCells } from '../../kernel/cell.ts';
-import { createFillMask } from '../geometry.ts';
+import { createFillMask, elementShapes, shapesShareArea } from '../geometry.ts';
 import { regionNotablePoints } from '../notable-points.ts';
-import { SALVAGE } from '../placeables/salvage.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
+import { salvageAt } from '../placeables/salvage.ts';
+import type { ProspectiveParcels } from '../prospective-parcels.ts';
 import { rng } from '../random.ts';
 import { builtRegion } from '../result.ts';
-import type { BuiltRegion, Cell, RegionBrief } from '../types.ts';
-import { fraction, liveCord, sitePiecesPerCell, unfilledRegion } from './scatter.ts';
+import type { BuiltRegion, RegionBrief } from '../types.ts';
+import { fraction, liveCord, unfilledRegion } from './scatter.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
 
-/** Accumulations grow from scattered roots, with an aisle between separate piles. */
 export function buildRefuse(brief: RegionBrief): BuiltRegion {
   if (!createFillMask(brief).cells.length) return unfilledRegion(brief);
   const canvas = liveCord(brief, 'Refuse');
-  const random = rng(brief.seed, `${brief.id}:refuse`);
+  const density = fraction(brief, 'Refuse', 'density', 0.75);
+  const counts = growScrap(brief, canvas, density / 3.7);
+  const elements = [...canvas.elements];
+  return builtRegion(brief, elements, placeSalvageLoot(brief, elements), [], counts);
+}
+
+/** The same bent runs spill into gaps between sorting rows. */
+export function growScrap(brief: RegionBrief, canvas: ProspectiveParcels, piecesPerCell: number) {
+  const random = rng(brief.seed, `${brief.id}:windrows`);
   const size = brief.cellSize;
   const cells = [...canvas.fill.cells].sort(compareCells);
   const owned = new Set(cells.map(cellKey));
@@ -26,50 +33,73 @@ export function buildRefuse(brief: RegionBrief): BuiltRegion {
   // A few roots close to corners make accumulation against boundaries more likely.
   const preferred = new Set(candidates.filter(c => nearCorner.has(cellKey(c)) && random.next() < 0.16));
   candidates.sort((a, b) => Number(preferred.has(b)) - Number(preferred.has(a)));
-  const occupied: { cell: Cell; group: number }[] = [];
-  const density = fraction(brief, 'Refuse', 'density', 0.75);
-  const target = Math.ceil(cells.length * density / 32);
+  const target = Math.ceil(cells.length * piecesPerCell);
   let groups = 0, piles = 0, tall = 0;
+  const shoulders = [];
+  // Avoid a cord search for a piece that would overlap existing scrap.
+  const occupied = canvas.elements.flatMap(e => elementShapes(e));
+  function place(element: ReturnType<typeof salvageAt>, gap = 0) {
+    const areas = elementShapes(element);
+    const shape = areas[0]!;
+    if (!canvas.fits(shape) || (gap && !canvas.spaced(shape, gap))) return false;
+    if (occupied.some(other => shapesShareArea(shape, other))) return false;
+    if (!canvas.commit({ elements: [element], areas, extents: areas })) return false;
+    occupied.push(shape);
+    piles++;
+    return true;
+  }
+
+  // Use cells only to find seeds. Grow in world space until the next piece
+  // would cross the boundary, another accumulation or the live portal cord.
   for (const root of candidates) {
-    if (groups >= target) break;
-    if (occupied.some(o => Math.max(Math.abs(o.cell.x - root.x), Math.abs(o.cell.y - root.y)) < 4)) continue;
-    const frontier: Cell[] = [root];
-    const seen = new Set<string>();
-    const wanted = random.int(3, 8);
-    let placed = 0;
-    while (frontier.length && placed < wanted) {
-      const index = random.int(0, frontier.length - 1);
-      const cell = frontier.splice(index, 1)[0]!;
-      const key = cellKey(cell);
-      if (seen.has(key) || !owned.has(key)) continue;
-      seen.add(key);
-      if (occupied.some(o => o.group !== groups && Math.max(Math.abs(o.cell.x - cell.x), Math.abs(o.cell.y - cell.y)) < 3)) continue;
-      const isTall = random.next() < 0.1;
-      const large = !isTall && random.next() < 0.2;
-      const span = large ? 2 : 1;
-      const footprint = Array.from({ length: span * span }, (_, n) => ({ x: cell.x + n % span, y: cell.y + Math.floor(n / span) }));
-      if (footprint.some(c => !owned.has(cellKey(c)) || occupied.some(o => o.group !== groups
-        && Math.max(Math.abs(o.cell.x - c.x), Math.abs(o.cell.y - c.y)) < 3))) continue;
-      const box = rect(cell.x * size, cell.y * size, span * size, span * size);
-      if (!canvas.fits(box) || !canvas.spaced(box)) continue;
-      const piece = isTall ? 'tall' : large ? 'large-heap' : 'heap';
-      const built = expectPlaced(SALVAGE.build({ piece, variant: random.int(0, 2), turned: random.next() < 0.5 }, size));
-      const elements = placedElements(built, `refuse-${piece}-${piles + 1}`, cell.x, cell.y, size);
-      if (!canvas.commit({ elements })) continue;
-      occupied.push(...footprint.map(c => ({ cell: c, group: groups })));
-      piles++; placed++; if (isTall) tall++;
-      for (const c of footprint) frontier.push({ x: c.x + 1, y: c.y }, { x: c.x - 1, y: c.y },
-        { x: c.x, y: c.y + 1 }, { x: c.x, y: c.y - 1 });
+    if (piles >= target) break;
+    const inward = random.shuffle([{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }])
+      .find(d => !owned.has(cellKey({ x: root.x - d.x, y: root.y - d.y })));
+    let heading = inward ? atan2(inward.y, inward.x) + (random.next() - .5) * 1.5 : random.next() * Math.PI * 2;
+    let tip = { x: (root.x + .35 + random.next() * .3) * size, y: (root.y + .35 + random.next() * .3) * size };
+    let previous = 0;
+    const length = random.int(5, 12), kink = random.int(2, 5);
+    for (let step = 0; step < length && piles < target; step++) {
+      if (step === kink) heading += (random.next() < .5 ? -1 : 1) * (.6 + random.next() * .7);
+      const piece = random.next() < .095 ? 'tall' : step && random.next() < .18 ? 'large-heap' : 'heap';
+      const scale = size * (.78 + random.next() * .24);
+      const diameter = piece === 'large-heap' ? 2 * scale : piece === 'tall' ? .66 * scale : scale;
+      const variant = random.int(0, 2);
+      const angle = random.next() * Math.PI * 2;
+      const stride = (previous + diameter) * .54;
+      let placed = false;
+      for (const bend of step ? [0, .48, -.48] : [0]) {
+        const direction = heading + bend;
+        const centre = step ? { x: tip.x + cos(direction) * stride, y: tip.y + sin(direction) * stride } : tip;
+        const element = salvageAt(`refuse-${piece}-${piles + 1}`, piece, variant, centre, angle, scale);
+        if (!place(element, step ? 0 : size * .8)) continue;
+        if (!step) groups++;
+        if (piece !== 'tall') shoulders.push({ centre, diameter, direction });
+        if (piece === 'tall') tall++;
+        tip = centre;
+        previous = diameter;
+        heading = direction + (random.next() - .5) * .52;
+        placed = true;
+        break;
+      }
+      if (!placed) break;
     }
-    if (placed) groups++;
   }
-  if (!piles && target) {
-    piles = sitePiecesPerCell(canvas, random, 1, 2, 'refuse', roll => {
-      const variant = roll.int(0, 2);
-      return [{ name: 'heap', place: () => expectPlaced(SALVAGE.build({ piece: 'heap', variant, turned: false }, size)) }];
-    });
-    groups = piles;
+  // Thicken a few bends after establishing the long runs. A small discard
+  // catches against the flank without steering the next main pile.
+  const extras = Math.floor(piles / 6);
+  for (const { centre, diameter, direction } of random.shuffle(shoulders).slice(0, extras)) {
+    const angle = direction + (random.next() < .5 ? -1 : 1) * (1.2 + random.next() * .7);
+    const scale = (.5 + random.next() * .25) * size;
+    const distance = (diameter + scale) * .53;
+    const point = { x: centre.x + cos(angle) * distance, y: centre.y + sin(angle) * distance };
+    place(salvageAt(`flank-${piles}`, 'heap', random.int(0, 2), point, angle, scale));
   }
-  const elements = [...canvas.elements];
-  return builtRegion(brief, elements, placeSalvageLoot(brief, elements), [], { piles, groups, tall });
+  // A clipped or single-cell lot may have room for just a small discard.
+  if (!piles && target) for (const { x, y } of candidates) {
+    const centre = { x: (x + .5) * size, y: (y + .5) * size };
+    const element = salvageAt('refuse-heap-1', 'heap', random.int(0, 2), centre, random.next() * Math.PI, .64 * size);
+    if (canvas.commit({ elements: [element] })) return { piles: 1, groups: 1, tall: 0 };
+  }
+  return { piles, groups, tall };
 }

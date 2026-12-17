@@ -38,7 +38,13 @@ test('sorting banks leave connected side lots for Refuse and nested Junkyards', 
     assert.ok(flat.loot.length && flat.loot.every(s => !s.kind && s.labels.join() === 'common'));
     if (masks === MASKS) assert.ok(node.retained.elements.some(e => e.label.startsWith('bay-')));
     const parts = flat.elements.flatMap(e => e.template.parts);
-    assert.ok(parts.some(p => p.appearance.salvage.piece === 'bank'));
+    const banks = parts.filter(p => p.appearance.salvage.piece === 'bank');
+    assert.ok(banks.length);
+    for (const bank of banks) {
+      const [a, b] = bank.shape.points;
+      const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+      assert.ok(Math.min(dx, dy, Math.abs(dx - dy)) > 0.01, 'bank edge is off-axis and off-diagonal');
+    }
     for (const part of parts) {
       const expected = part.appearance.salvage.piece === 'tall' ? 'block' : 'pass';
       const { sight, shots, throws } = OBSTACLE_TYPES[part.kind];

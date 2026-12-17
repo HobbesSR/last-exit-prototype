@@ -20,7 +20,8 @@ const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2
 const pilotViews = [['yard', 6510, 2620], ['cover', 12720, 2328]];
 // Follow the approach to the east end of seed 1's long through load.
 const approach = [['outside', 6770, 2736], ['threshold', 6696, 2736], ['inside', 6450, 2736]];
-const salvageViews = [['banks', 6660, 4224], ['refuse', 5280, 3960], ['drive', 1248, 4130]];
+const salvageViews = [['banks', 6660, 4224], ['refuse', 5280, 3960], ['drive', 1248, 4130],
+  ['bend', 1335, 4508], ['bay', 1575, 3940]];
 const views = salvage ? { 'park-1': salvageViews, 'pilot-1': salvageViews } : yards ? {
   'hut-after': [['field', 2648, 2576]],
   'hut-elbow': [['field', 2192, 2312]],
@@ -166,7 +167,7 @@ try {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.font = 'bold 21px sans-serif';
         ctx.fillStyle = '#f3e9cd';
-        const labels = ['banks', 'refuse', 'drive'].includes(view) ? ['Park', 'Junkyard / Refuse']
+        const labels = ['banks', 'refuse', 'drive', 'bend', 'bay'].includes(view) ? ['Park', 'Junkyard / Refuse']
           : view === 'freight' ? ['Approach', 'Threshold', 'Inside']
           : view === 'yard' ? ['Market', 'Shipyard'] : ['Cover', 'Ambient cover'];
         for (const [i, src] of frames.entries()) {

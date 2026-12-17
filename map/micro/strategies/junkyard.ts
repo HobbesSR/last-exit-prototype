@@ -1,15 +1,14 @@
-import { hypot } from '../../../shared/math.ts';
+import { atan2, cos, hypot, sin } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import { cellKey } from '../../kernel/cell.ts';
 import { largestRectangle } from '../bays.ts';
 import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
 import { executeDelegation, flattenDelegationResult, type ExecutionContext, type ExecutionRegistry } from '../delegation-execute.ts';
 import { capsule, createFillMask, elementShapes, findRegionRoute } from '../geometry.ts';
-import { frontStarts, growFront, portalSetback } from '../growth.ts';
+import { frontStarts, portalSetback } from '../growth.ts';
 import { hintsOfStrength, type CellBox } from '../hints.ts';
 import { rankParcelFits, type ParcelFit } from '../parcel-fit.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import { SALVAGE } from '../placeables/salvage.ts';
+import { salvageAt } from '../placeables/salvage.ts';
 import { hunterClearance, portalStands } from '../portals.ts';
 import { createProspectiveParcels, type ProspectiveParcels } from '../prospective-parcels.ts';
 import { draw } from '../random.ts';
@@ -17,8 +16,7 @@ import { builtRegion } from '../result.ts';
 import { createSketch, sketchBandShapes } from '../sketch.ts';
 import { spareGround } from '../spare-ground.ts';
 import type { BuiltRegion, Cell, RegionBrief } from '../types.ts';
-import { latticeSlots } from './lattice.ts';
-import { buildRefuse } from './refuse.ts';
+import { buildRefuse, growScrap } from './refuse.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
 import { fraction, portalApproaches, unfilledRegion } from './scatter.ts';
 
@@ -30,17 +28,17 @@ const NEIGHBORS: ParcelFit[] = [
   { type: 'junkyard', minimum: [7, 12], preferred: [12, 18] },
 ];
 
-/** A two-cell service drive through the main sorting floor. On a deep lot
- * the two ends are offset so that banks on opposite sides can overlap. */
+/** A winding service drive through the main sorting floor. On a deep lot
+ * the middle crosses the floor so that banks on opposite sides can overlap. */
 function drive(box: CellBox, alongX: boolean, size: number, flip: boolean) {
   const length = alongX ? box.w : box.h, depth = alongX ? box.h : box.w;
-  const offset = depth < 7 ? 1 : Math.max(3, Math.floor(depth / 3));
-  const near = flip ? depth - offset : offset, far = depth < 7 ? near : depth - near;
+  const offset = depth < 7 ? 1.1 : Math.max(1.7, depth * .24);
+  const near = flip ? depth - offset : offset, far = depth - near;
   const point = (u: number, v: number) => ({
     x: (box.x + (alongX ? u : v)) * size, y: (box.y + (alongX ? v : u)) * size,
   });
-  const sketch = createSketch([{ kind: 'band', purpose: 'keep-clear', width: 2 * size,
-    points: [point(1, near), point(length / 3, near), point(2 * length / 3, far), point(length - 1, far)] }]);
+  const sketch = createSketch([{ kind: 'band', purpose: 'keep-clear', width: 1.35 * size,
+    points: [point(1, near), point(length * .28, near), point(length * .56, far), point(length * .74, far), point(length - 1, near)] }]);
   return sketch.primitives.flatMap(p => p.kind === 'band' ? sketchBandShapes(p) : []);
 }
 
@@ -59,17 +57,19 @@ function sortingBay(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, 
     const start = cell(0, flip ? 4 : 0);
     const envelope = rect(start.x * size, start.y * size, (alongX ? 7 : 5) * size, (alongX ? 5 : 7) * size);
     if (!yard.fits(envelope)) continue;
+    const centre = cell(3, 2);
+    const target = { x: (centre.x + .5) * size, y: (centre.y + .5) * size };
+    const lean = (flip ? -1 : 1) * (.07 + .08 * draw(brief.seed, centre.x, centre.y, 41));
     const row = (u: number, v: number) => {
       const c = cell(u, v);
       const corner = !v && (u === 0 || u === 6);
-      const built = expectPlaced(SALVAGE.build({ piece: corner ? 'heap' : 'bank',
-        variant: v ? 0 : 1, turned: v ? alongX : !alongX }, size));
-      return placedElements(built, `bay-${u}-${v}`, c.x, c.y, size);
+      const x = (c.x - centre.x) * size * .84, y = (c.y - centre.y) * size * .84;
+      const position = { x: target.x + x * cos(lean) - y * sin(lean), y: target.y + x * sin(lean) + y * cos(lean) };
+      const angle = lean + ((v ? alongX : !alongX) ? Math.PI / 2 : 0);
+      return salvageAt(`bay-${u}-${v}`, corner ? 'heap' : 'bank', v ? 0 : 1, position, angle, size * .83);
     };
-    const elements = Array.from({ length: 7 }, (_, u) => row(u, 0)).flat();
-    for (let v = 1; v < 5; v++) elements.push(...row(0, v), ...row(6, v));
-    const centre = cell(3, 2);
-    const target = { x: (centre.x + .5) * size, y: (centre.y + .5) * size };
+    const elements = Array.from({ length: 7 }, (_, u) => row(u, 0));
+    for (let v = 1; v < 5; v++) elements.push(row(0, v), row(6, v));
     const distance = (p: Cell) => hypot(p.x - target.x, p.y - target.y);
     const root = stands.reduce((a, b) => distance(a) < distance(b) ? a : b);
     const radius = hunterClearance(size);
@@ -81,54 +81,44 @@ function sortingBay(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, 
   return false;
 }
 
-/** Start at actual fill edges, with strong frontage first. Keep sorting
- * banks parallel and leave cross-cuts between their roots. */
+/** Lean successive fronts across the drive. Commit each bale against its
+ * true polygon, stopping at a crossing or a neighboring run. */
 function sortBanks(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, alongX: boolean) {
   const size = brief.cellSize, near = portalSetback(brief, 1);
   const depth = alongX ? box.h : box.w;
   const roots: Cell[] = [];
-  const admit = (c: Cell) => inside(box, c) && !near.has(cellKey(c))
-    && yard.fits(rect(c.x * size, c.y * size, size, size))
-    && yard.spaced(rect(c.x * size, c.y * size, size, size));
   const starts = frontStarts(hintsOfStrength(brief, 'strong'), yard.fill)
     .filter(s => inside(box, s.cell) && (alongX ? s.inward.y : s.inward.x))
     .sort((a, b) => Number(b.hinted) - Number(a.hinted)
       || draw(brief.seed, a.cell.x, a.cell.y, 32) - draw(brief.seed, b.cell.x, b.cell.y, 32));
   for (const { cell, inward } of starts) {
-    if (roots.some(r => Math.abs(alongX ? r.x - cell.x : r.y - cell.y) < 4)) continue;
-    const wanted = Math.round(depth * (0.55 + draw(brief.seed, cell.x, cell.y, 33) * 0.3));
-    if (growFront(yard, cell, inward, { admit, depth: wanted, attempts: 0 }).reach < 2) continue;
-    const front = growFront(yard, cell, inward, { admit, depth: wanted });
-    if (!front.handle) continue;
+    if (near.has(cellKey(cell)) || roots.some(r => hypot(r.x - cell.x, r.y - cell.y) < 3.5)) continue;
+    const wanted = Math.ceil(depth * (.68 + draw(brief.seed, cell.x, cell.y, 33) * .3));
     const variant = Math.floor(draw(brief.seed, cell.x, cell.y, 34) * 3);
-    const block = expectPlaced(SALVAGE.build({ piece: 'bank', variant, turned: alongX }, size));
-    const elements = front.cells.flatMap((c, i) =>
-      placedElements(block, `bank-${roots.length}-${i}`, c.x, c.y, size));
-    const populated = yard.populate(front.handle, { elements });
-    if (!populated.ok || !yard.settle(front.handle, 'populated').ok)
-      throw new Error(`Junkyard ${brief.id} could not settle its sorting bank.`);
-    roots.push(cell);
-  }
-  return roots.length;
-}
-
-function stageScrap(brief: RegionBrief, yard: ProspectiveParcels) {
-  const size = brief.cellSize, density = fraction(brief, 'Junkyard', 'density', 0.8);
-  const slots = latticeSlots(brief, yard.fill, 5, { x: 35, y: 36 });
-  for (const { x, y } of slots) {
-    if (draw(brief.seed, x, y, 37) >= density) continue;
-    const tall = draw(brief.seed, x, y, 38) < 0.3;
-    const piece = tall ? 'tall' : 'large-heap';
-    const block = expectPlaced(SALVAGE.build({ piece, variant: Math.floor(draw(brief.seed, x, y, 39) * 3),
-      turned: draw(brief.seed, x, y, 40) < 0.5 }, size));
-    const span = block.demand.body.w;
-    for (const c of [{ x, y }, { x: x + 1, y }, { x, y: y + 1 }]) {
-      const footprint = rect(c.x * size, c.y * size, span * size, span * size);
-      if (!yard.fits(footprint) || !yard.spaced(footprint)) continue;
-      const elements = placedElements(block, `sorted-${piece}-${x}-${y}`, c.x, c.y, size);
-      if (yard.commit({ elements })) break;
+    const slope = (.14 + draw(brief.seed, cell.x, cell.y, 35) * .55) * (roots.length % 2 ? -1 : 1);
+    const angle = atan2(inward.y, inward.x) + slope;
+    const drift = draw(brief.seed, cell.x, cell.y, 36) - .5;
+    const start = { x: cell.x + .5 + inward.x * .12 + inward.y * drift,
+      y: cell.y + .5 + inward.y * .12 + inward.x * drift };
+    const run = [];
+    for (let i = 0; i < wanted; i++) {
+      const centre = { x: (start.x + cos(angle) * i) * size, y: (start.y + sin(angle) * i) * size };
+      const bale = salvageAt(`bank-${roots.length}-${i}`, 'bank', variant, centre, angle, size * .97);
+      const [shape] = elementShapes(bale);
+      if (!shape || !yard.fits(shape) || !yard.spaced(shape)) break;
+      run.push(bale);
+    }
+    // Try shorter fronts if the full row would seal a portal.
+    while (run.length >= 2) {
+      const areas = run.flatMap(e => elementShapes(e));
+      if (yard.commit({ elements: run, areas, extents: areas })) {
+        roots.push(cell);
+        break;
+      }
+      run.pop();
     }
   }
+  return roots.length;
 }
 
 /** Split off side lobes only after the service lane and sorting banks are
@@ -148,7 +138,7 @@ function handOffLobes(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox
     if (++probes === 4) break;
   }
   // Also dress ground left over when a side lot has no safe handoff.
-  stageScrap(brief, yard);
+  growScrap(brief, yard, fraction(brief, 'Junkyard', 'density', .8) / 7);
   if (accepted && !yard.executeHandoffs().ok) throw new Error(`Junkyard ${brief.id} lost its verified handoff.`);
 }
 
@@ -173,8 +163,8 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
 }
 
 export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({
-  junkyard: { version: 'sorting-floor-1', build: buildSortingFloor },
-  refuse: { version: 'refuse-1', build: buildRefuse },
+  junkyard: { version: 'sorting-floor-2', build: buildSortingFloor },
+  refuse: { version: 'refuse-2', build: buildRefuse },
 });
 
 export function buildJunkyard(brief: RegionBrief): BuiltRegion {

@@ -110,14 +110,20 @@ function rubbleFaces(points, ink) {
 }
 
 // Static salvage marks sit inside the collision silhouette and are suppressed at distant LOD.
-// Coordinates follow the selected quarter turn, so the same art serves either bank direction.
+// Coordinates follow the placed angle, so the same art serves either bank direction.
 export function drawSalvageDetails(g, points, salvage, ink) {
-  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  // Recover the face box in local axes. A world AABB would stretch the
+  // straps and let them escape the silhouette on diagonal runs.
+  const angle = salvage.angle ?? (salvage.turned ? Math.PI / 2 : 0);
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const xs = points.map(p => p.x * c + p.y * s);
+  const ys = points.map(p => p.y * c - p.x * s);
   const left = Math.min(...xs), top = Math.min(...ys);
   const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
-  const at = (x, y) => salvage.turned
-    ? { x: left + (1 - y) * width, y: top + x * height }
-    : { x: left + x * width, y: top + y * height };
+  const at = (x, y) => {
+    const u = left + x * width, v = top + y * height;
+    return { x: u * c - v * s, y: u * s + v * c };
+  };
   for (const mark of salvageRecipes[salvage.piece]?.[salvage.variant] ?? []) {
     g.fillStyle(typeof mark.color === 'string' ? ink[mark.color] : mark.color, mark.alpha);
     if (mark.points) {

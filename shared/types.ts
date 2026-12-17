@@ -542,7 +542,7 @@ export interface BuildingAppearance {
 
 export interface ObstacleAppearance {
   /** Opt-in static art for authored salvage geometry. */
-  salvage?: { piece: 'bank' | 'heap' | 'large-heap' | 'tall'; variant: number; turned: boolean } | undefined;
+  salvage?: { piece: 'bank' | 'heap' | 'large-heap' | 'tall'; variant: number; turned: boolean; angle?: number } | undefined;
   /** Corner of a fixed shipping container door nearest its pivot. */
   freightHinge?: 'NW' | 'NE' | 'SE' | 'SW' | undefined;
   /** Folded leaves meet the pin directly. Closed leaves stop at the jamb. */

@@ -18,7 +18,7 @@ import { buildCover } from '../map/micro/strategies/cover.ts';
 import { createLootField } from '../map/micro/loot.ts';
 import { circle } from '../shared/shape.ts';
 import { lootShape, lootReachable } from '../tests/helpers/loot-shape.js';
-import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap, createFillMask } from '../map/micro/geometry.ts';
+import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap, createFillMask, travelClear } from '../map/micro/geometry.ts';
 import { bodyRelations } from '../shared/relational-frame.ts';
 import { createPortalPlanner, portalGraphOf, regionAt } from '../shared/navigation/portal-graph.ts';
 
@@ -58,6 +58,26 @@ function crossing({ brief, elements, loot }) {
   const route = findRegionRoute(createAccessMask(brief), shapes, from, to, radius);
   if (!route) return null;
   return route.slice(1).reduce((sum, p, i) => sum + distance(route[i], p), 0) / distance(from, to);
+}
+
+// Compare the same portal-centre pairs for each matched parcel. Only segments
+// whose swept disk stays inside the empty access mask enter the denominator.
+function permeability({ brief, elements, loot }) {
+  const points = portalStands(brief).map(s => s.points[Math.floor(s.points.length / 2)]).filter(Boolean);
+  const mask = createAccessMask(brief);
+  const radius = microMetrics({ cellSize: brief.cellSize, bodyProfile: 'live' }).clearance.hunter;
+  const blockers = elements.flatMap(element => elementShapes(element));
+  for (const site of loot) if (site.kind) blockers.push(lootShape(site, 0));
+  let comparable = 0, clear = 0, tested = 0;
+  for (let i = 0; i < points.length && tested < 12; i++) {
+    for (let j = i + 1; j < points.length && tested < 12; j++) {
+      tested++;
+      if (!travelClear(mask, [], points[i], points[j], radius)) continue;
+      comparable++;
+      if (travelClear(mask, blockers, points[i], points[j], radius)) clear++;
+    }
+  }
+  return { comparable, clear };
 }
 
 function exposure(map, graph, types) {
@@ -109,7 +129,13 @@ function shapes() {
           { id: 'south', axis: 'h', x: 2, y: south, length: 3 }] };
       const result = buildRegion(brief);
       const blockers = result.elements.flatMap(e => elementShapes(e));
-      assert.deepEqual(validatePortalReach({ ...brief, blockers }).errors, []);
+      // An angled opening may fall between samples. Keep the grid result
+      // visible and require a swept route from the thorough search on misses.
+      const grid = validatePortalReach({ ...brief, blockers });
+      const reach = grid.errors.length && ['junkyard', 'refuse'].includes(type)
+        ? validatePortalReach({ ...brief, blockers }, { search: 'thorough' }) : grid;
+      if (grid.errors.length) console.log(JSON.stringify({ id, type, gridMiss: grid.errors }));
+      assert.deepEqual(reach.errors, []);
       if (['shipyard', 'hut', 'junkyard', 'refuse'].includes(type)) checkCases(result);
       const rows = result.elements.map(e => e.template.w > e.template.h ? 'x' : 'y');
       console.log(JSON.stringify({ id, type, cells: cells.length, pieces: rows.length, ...(type === 'hut' ? { houses: result.elements.filter(e => /(^|\/)hut-building(-\d+)?$/.test(e.label)).length } : {}), axes: [...new Set(rows)],
@@ -184,6 +210,11 @@ for (const seed of seeds) {
       const row = regions[brief.type] ??= { count: 0, cells: 0, fill: 0, active: 0, pieces: 0, loot: 0, stars: 0, through: 0, sealed: 0, long: 0, fences: 0, portals: 0, sites: 0 };
       row.count++;
       if (flags.includes('--sample')) {
+        if (salvage && ['park', 'junkyard'].includes(brief.type)) {
+          const segments = permeability(region);
+          row.segmentsComparable = (row.segmentsComparable ?? 0) + segments.comparable;
+          row.segmentsClear = (row.segmentsClear ?? 0) + segments.clear;
+        }
         if (['shipyard', 'hut', 'junkyard'].includes(brief.type)) checkCases(region);
         if (brief.type === 'junkyard') {
           const bay = elements.some(e => e.label.startsWith('bay-'));

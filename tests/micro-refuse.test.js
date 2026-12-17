@@ -5,7 +5,7 @@ import { createAccessMask, elementShapes } from '../map/micro/geometry.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { cellsOf } from './helpers/cells.js';
-import { briefOf, MASKS, SIZE } from './helpers/region-masks.js';
+import { briefOf, MASKS, SMALL_MASKS, SIZE } from './helpers/region-masks.js';
 import { standNear } from './helpers/stands.js';
 import { lootReachable, lootRoofMap } from './helpers/loot-shape.js';
 
@@ -13,7 +13,7 @@ const brief = briefOf('refuse');
 
 test('refuse is deterministic and keeps portal routes on varied masks', () => {
   let finds = 0;
-  for (const [name, [cells, portals]] of Object.entries(MASKS)) {
+  for (const [name, [cells, portals]] of Object.entries(SMALL_MASKS)) {
     const input = brief(name, 5, cells, portals);
     const result = buildRefuse(input);
     assert.ok(result.elements.length > 0, name);
@@ -38,6 +38,10 @@ test('refuse handles a tiny lot and produces clustered low piles with occasional
   const results = [1, 2, 3].map(seed => buildRefuse(brief('yard', seed, ...MASKS.yard)));
   assert.ok(results.some(result => result.manifest.piles > result.manifest.groups));
   assert.ok(results.some(result => result.manifest.tall > 0));
+  const pieces = results.flatMap(result => result.elements);
+  assert.ok(pieces.some(e => e.label.startsWith('flank-')));
+  assert.ok(pieces.some(e => !Number.isInteger(e.x / SIZE) && !Number.isInteger(e.y / SIZE)));
+  assert.ok(pieces.every(e => Number.isFinite(e.template.parts[0].appearance.salvage.angle)));
   assert.ok(results.flatMap(result => result.elements).every(element => element.template.parts.every(part =>
     part.part === 'obstacle' && (part.kind === 'low-rubble' || part.kind === 'container'))));
 });

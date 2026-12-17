@@ -1,5 +1,7 @@
-import { polygon } from '../../../shared/shape.ts';
-import type { Placeable } from './placeable.ts';
+import { cos, sin } from '../../../shared/math.ts';
+import { bounds, polygon } from '../../../shared/shape.ts';
+import type { RegionElement } from '../types.ts';
+import { expectPlaced, type Placeable } from './placeable.ts';
 
 /*
  * `salvage`: low sorted scrap or accumulated refuse, and an occasional tall discarded object.
@@ -52,3 +54,21 @@ export const SALVAGE = Object.freeze<Placeable<SalvageParams>>({
       demand: { body: { w: span, h: span }, clear: [] }, details: undefined };
   },
 });
+
+/** Fit the registered piece to a free pose. The template bounds and the
+ * drawer's frame both follow the actual rotated collision polygon. */
+export function salvageAt(label: string, piece: SalvageParams['piece'], variant: number,
+  centre: { x: number; y: number }, angle: number, size: number): RegionElement {
+  const built = expectPlaced(SALVAGE.build({ piece, variant, turned: false }, size));
+  const part = built.elements[0]!.template.parts[0]!;
+  if (part.part !== 'obstacle' || part.shape.kind !== 'polygon') throw new Error('Expected polygonal salvage');
+  const c = cos(angle), s = sin(angle);
+  const points = part.shape.points.map(({ x, y }) => ({ x: x * c - y * s, y: x * s + y * c }));
+  const box = bounds(polygon(0, 0, points));
+  const shape = polygon(0, 0, points.map(p => ({ x: p.x - box.x, y: p.y - box.y })));
+  const appearance = { ...part.appearance, salvage: { piece, variant, turned: false, angle } };
+  return {
+    label, x: centre.x - box.w / 2, y: centre.y - box.h / 2,
+    template: { w: box.w, h: box.h, parts: [{ ...part, shape, appearance }] },
+  };
+}

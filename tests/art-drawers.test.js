@@ -858,6 +858,24 @@ test('salvage draws distinct fitted details in both orientations', () => {
     }
   }
 });
+test('diagonal bale straps follow the collision face', async () => {
+  const { salvageAt } = await import('../map/micro/placeables/salvage.ts');
+  const angle = .53;
+  const { template } = salvageAt('bale', 'bank', 0, { x: 90, y: 50 }, angle, 48);
+  const { shape, appearance } = template.parts[0];
+  const { g, calls } = recorder();
+  drawSalvageDetails(g, shape.points, appearance.salvage, themeColors('signature'));
+  const origin = shape.points[0];
+  const patches = calls.filter(([method]) => method === 'fillPoints');
+  assert.ok(patches.length);
+  for (const [, [points]] of patches) for (const p of points) {
+    const dx = p.x - origin.x, dy = p.y - origin.y;
+    const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+    const across = dy * Math.cos(angle) - dx * Math.sin(angle);
+    assert.ok(along > 0 && along < 48 && across > 0 && across < 48 * .6);
+  }
+});
+
 test('salvage production recording keeps detail inside the zoom-sensitive polygon', () => {
   for (const piece of ['bank', 'heap', 'tall']) {
     const appearance = { material: 'oxidizedMetal', salvage: { piece, variant: 0, turned: false } };
