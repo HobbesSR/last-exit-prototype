@@ -140,6 +140,32 @@ function camerasEqual(a?: WorkshopCamera, b?: WorkshopCamera): boolean {
   return a.x === b.x && a.y === b.y && a.zoom === b.zoom && a.width === b.width && a.height === b.height;
 }
 
+/**
+ * Shared render/camera resolution for `compare` and `replay` (#1977, review #1744).
+ * Starts from the saved render options and saved resolved camera, overlaying only
+ * explicitly supplied fields from `overrideRender`, so a zoom-only override preserves
+ * center and viewport and an omitted override never falls back to the reviewer's session camera.
+ */
+function resolveComparisonRender(
+  savedRender: WorkshopRenderOptions | undefined,
+  savedCamera: Required<WorkshopCamera> | undefined,
+  overrideRender: WorkshopRenderOptions | undefined,
+): WorkshopRenderOptions {
+  const baseRender: WorkshopRenderOptions = savedRender ?? { mode: 'none' };
+  const merged: WorkshopRenderOptions = overrideRender
+    ? { ...baseRender, ...overrideRender }
+    : { ...baseRender };
+  const baseCamera = savedCamera ?? savedRender?.camera;
+  const overrideCamera = overrideRender?.camera;
+  if (baseCamera || overrideCamera) {
+    merged.camera = {
+      ...(baseCamera ?? {}),
+      ...(overrideCamera ?? {}),
+    };
+  }
+  return merged;
+}
+
 function visualSettingsMismatch(
   beforeRender: WorkshopRenderOptions | undefined,
   beforeCamera: Required<WorkshopCamera> | undefined,
@@ -403,6 +429,8 @@ export class WorkshopSession {
       captureTrace?: boolean;
       artifactPrefix?: string;
       oneShot?: boolean;
+      /** When false (used by compare and replay), never fall back to or mutate session camera. */
+      useSessionCamera?: boolean;
     } = {},
   ): Promise<{
     summary: WorkshopCaseSummary;
@@ -415,8 +443,9 @@ export class WorkshopSession {
     const t0 = performance.now();
     const resolved = resolveEffectiveCase(caseObj, { seed: options.seed, parameters: options.parameters });
     const { effectiveSeed, effectiveParams, effectiveBrief, contextHash, cacheKey } = resolved;
+    const useSessionCamera = options.useSessionCamera !== false;
     const renderOpts: WorkshopRenderOptions = options.render ?? { mode: 'none' };
-    if (renderOpts.camera) this.setSelection({ camera: renderOpts.camera });
+    if (useSessionCamera && renderOpts.camera) this.setSelection({ camera: renderOpts.camera });
 
     const workerReq = {
       brief: effectiveBrief,
@@ -453,7 +482,7 @@ export class WorkshopSession {
       if (renderOpts.mode === 'production') {
         const prod = await this.productionRenderer.renderRegion(res.built, {
           neighbors: caseObj.neighbors,
-          render: { ...renderOpts, camera: renderOpts.camera ?? this.state.camera },
+          render: { ...renderOpts, camera: renderOpts.camera ?? (useSessionCamera ? this.state.camera : undefined) },
           fingerprint: computeRendererFingerprint(this.rootDir),
         });
         const out = path.join(this.artifactsDir, `${prefix}-production.png`);
@@ -788,14 +817,15 @@ export class WorkshopSession {
     if (render.mode !== 'none' && toVisualize.size > 0) {
       for (const [id, diff] of toVisualize) {
         const c = selected.find((x) => x.id === id)!;
-        // Reuse the pinned case's resolved camera unless caller explicitly overrode camera.
-        const pinnedCamera = diff.beforeSummary.resolvedCamera ?? diff.beforeSummary.renderOptions?.camera;
-        const caseRender: WorkshopRenderOptions = {
-          ...render,
-          ...(req.render?.camera ? { camera: req.render.camera } : pinnedCamera ? { camera: pinnedCamera } : {}),
-        };
+        // Start from the pinned case's saved render & resolved camera; overlay only explicit fields.
+        const caseRender = resolveComparisonRender(
+          diff.beforeSummary.renderOptions ?? pin.renderOptions,
+          diff.beforeSummary.resolvedCamera,
+          req.render,
+        );
         const rendered = await this.buildCase(c, {
           render: caseRender,
+          useSessionCamera: false,
           artifactPrefix: `cmp-${safeName(req.pinName)}-${id}-after`,
         });
         const afterPngPath = rendered.summary.artifacts.productionPng ??
@@ -868,7 +898,14 @@ export class WorkshopSession {
       version: WORKSHOP_CASE_VERSION,
       exportedAt: new Date().toISOString(),
       case: c,
-      ...(req.render ? { renderOptions: req.render } : {}),
+      ...(req.render
+        ? {
+          renderOptions: {
+            ...req.render,
+            ...(built.summary.resolvedCamera ? { camera: built.summary.resolvedCamera } : req.render.camera ? { camera: req.render.camera } : this.state.camera ? { camera: this.state.camera } : {}),
+          },
+        }
+        : {}),
       expected: {
         briefHash: built.summary.briefHash,
         contextHash: built.summary.contextHash,
@@ -896,6 +933,7 @@ export class WorkshopSession {
     matchesExpected: boolean;
     briefMatches: boolean;
     contextMatches: boolean;
+    framingMatches: boolean;
     resultMatches: boolean;
     versionMatches: boolean;
     staleWarning?: string;
@@ -908,20 +946,26 @@ export class WorkshopSession {
     if (parsed.version !== WORKSHOP_CASE_VERSION) {
       throw new Error(`Unsupported case bundle version ${String((parsed as unknown as Record<string, unknown>).version)}; expected ${WORKSHOP_CASE_VERSION}`);
     }
+    const exp = parsed.expected;
+    const replayRender = resolveComparisonRender(parsed.renderOptions, exp?.resolvedCamera, req.render);
     const built = await this.buildCase(parsed.case, {
-      render: req.render ?? parsed.renderOptions ?? { mode: 'none' },
+      render: replayRender,
+      useSessionCamera: false,
       oneShot: req.oneShot === true,
       artifactPrefix: `replay-${safeName(parsed.case.id)}`,
     });
-    const exp = parsed.expected;
     const briefMatches = !exp || exp.briefHash === built.summary.briefHash;
     const contextMatches = !exp?.contextHash || exp.contextHash === built.summary.contextHash;
+    const framingMismatch = visualSettingsMismatch(parsed.renderOptions, exp?.resolvedCamera, replayRender, req.render?.camera) ||
+      Boolean(exp?.resolvedCamera && built.summary.resolvedCamera && !camerasEqual(exp.resolvedCamera, built.summary.resolvedCamera));
+    const framingMatches = !framingMismatch;
     const resultMatches = !exp || exp.resultHash === built.summary.resultHash;
     const versionMatches = !exp || exp.regionTypesVersion === built.summary.regionTypesVersion;
-    const matchesExpected = briefMatches && contextMatches && resultMatches && versionMatches;
+    const matchesExpected = briefMatches && contextMatches && framingMatches && resultMatches && versionMatches;
     const staleReasons: string[] = [];
     if (!briefMatches) staleReasons.push('brief hash differs from exported bundle');
     if (!contextMatches) staleReasons.push(`visual/neighbor context hash differs (${exp?.contextHash} -> ${built.summary.contextHash})`);
+    if (!framingMatches) staleReasons.push('camera/visual framing differs from exported bundle');
     if (!versionMatches) staleReasons.push(`regionTypesVersion changed (${exp?.regionTypesVersion} -> ${built.summary.regionTypesVersion})`);
     if (!resultMatches) staleReasons.push(`rebuilt result hash differs (${exp?.resultHash} -> ${built.summary.resultHash})`);
 
@@ -931,6 +975,7 @@ export class WorkshopSession {
       matchesExpected,
       briefMatches,
       contextMatches,
+      framingMatches,
       resultMatches,
       versionMatches,
       ...(staleReasons.length ? { staleWarning: staleReasons.join('; ') } : {}),

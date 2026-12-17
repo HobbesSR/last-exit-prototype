@@ -307,6 +307,57 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
     assert.equal(driftedReplay.contextMatches, false);
     assert.equal(driftedReplay.matchesExpected, false);
     assert.match(driftedReplay.staleWarning, /context hash differs/);
+
+    // 9. Cross-session production camera handoff & zoom-only override (review #1744)
+    const receivedCameras = [];
+    const stubPng = renderSchematicPng(neighborBuilt).png;
+    const stubRenderRegion = async (_built, opts) => {
+      const cam = opts.render.camera ?? {};
+      const resolved = {
+        x: cam.x ?? 640,
+        y: cam.y ?? 520,
+        zoom: cam.zoom ?? 1.12,
+        width: cam.width ?? 1280,
+        height: cam.height ?? 792,
+      };
+      receivedCameras.push({ requested: cam, resolved });
+      return { png: stubPng, camera: resolved, renderMs: 1 };
+    };
+    session.productionRenderer.renderRegion = stubRenderRegion;
+    reviewer.productionRenderer.renderRegion = stubRenderRegion;
+
+    // Author session camera at zoom 1.12, export without explicit camera on renderOptions
+    session.setSelection({ camera: { zoom: 1.12 } });
+    const { bundlePath: prodBundlePath, bundle: prodBundle } = await session.exportCase({
+      gallery: 'jy-sample',
+      caseId: 'synth-junkyard-typical-lot-4217',
+      render: { mode: 'production' },
+    });
+    assert.equal(prodBundle.expected.resolvedCamera.zoom, 1.12);
+    assert.equal(prodBundle.expected.resolvedCamera.x, 640);
+
+    // Reviewer session has a different session camera (zoom 2.0): replay without override MUST use author's 1.12
+    reviewer.setSelection({ camera: { zoom: 2.0 } });
+    const prodReplay = await reviewer.replayCase({ bundlePath: prodBundlePath, oneShot: true });
+    assert.equal(prodReplay.summary.resolvedCamera.zoom, 1.12, 'replay must use exported resolved camera, not reviewer session camera');
+    assert.equal(prodReplay.summary.resolvedCamera.x, 640);
+    assert.equal(prodReplay.framingMatches, true);
+    assert.equal(prodReplay.matchesExpected, true);
+    assert.equal(reviewer.getSelection().camera.zoom, 2.0, 'replay must not mutate reviewer session camera');
+
+    // Intentional zoom-only override preserves exported center/viewport and flags framing mismatch
+    const overrideReplay = await reviewer.replayCase({
+      bundlePath: prodBundlePath,
+      render: { mode: 'production', camera: { zoom: 2.0 } },
+      oneShot: true,
+    });
+    assert.equal(overrideReplay.summary.resolvedCamera.zoom, 2.0);
+    assert.equal(overrideReplay.summary.resolvedCamera.x, 640, 'zoom-only override must preserve exported center x');
+    assert.equal(overrideReplay.summary.resolvedCamera.y, 520, 'zoom-only override must preserve exported center y');
+    assert.equal(overrideReplay.summary.resolvedCamera.width, 1280, 'zoom-only override must preserve exported viewport width');
+    assert.equal(overrideReplay.framingMatches, false);
+    assert.equal(overrideReplay.matchesExpected, false);
+    assert.match(overrideReplay.staleWarning, /camera\/visual framing differs/);
   } finally {
     await session.close();
     await reviewer.close();
