@@ -1006,7 +1006,7 @@ fn intent(
                     0.0
                 };
             if score > best
-                && occupy(ctx, at, ctx.rules.sizes.contestant.hurt, false)
+                && occupy(ctx, at, ctx.rules.sizes.actor(id).hurt, false)
                 && reach_clear_with_gates(
                     ctx.view.sight,
                     ctx.view.sight_gates,
