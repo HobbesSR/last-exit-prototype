@@ -10,8 +10,8 @@ import { SCALE, type Scale } from './scale.ts';
 export interface RoleGeometry {
   headRadius: number;
   bodyRadius: number;
-  /** The sizes that predate one size per role (#1982); each replaces the value that `bodyRadius` would give. */
-  legacy?: { hurtRadius: number; hitRadius: number; navigationClearance: number };
+  /** The sizes that predate one size per role (#1982); each one present replaces the value the body would give. */
+  legacy?: { hurtRadius?: number; hitRadius?: number; navigationClearance?: number };
 }
 
 /** Every size one role has, in world units. */

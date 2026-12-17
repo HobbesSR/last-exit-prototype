@@ -13,7 +13,7 @@ export function validateActorPhysics(profile: ActorPhysics, map: Omit<GameMap, '
     if (g.bodyRadius >= g.headRadius) throw new RangeError('narrow body required');
     // The sizes that predate one size per role (#1982), when a set keeps them, are as positive as the rest.
     if (g.legacy !== undefined && !(typeof g.legacy === 'object' && g.legacy !== null
-      && [g.legacy.hurtRadius, g.legacy.hitRadius, g.legacy.navigationClearance].every(n => Number.isFinite(n) && n > 0 && n <= 100000)))
+      && [g.legacy.hurtRadius, g.legacy.hitRadius, g.legacy.navigationClearance].every(n => n === undefined || Number.isFinite(n) && n > 0 && n <= 100000)))
       throw new RangeError('invalid actor physics profile');
   }
   const ids = new Set<string>();

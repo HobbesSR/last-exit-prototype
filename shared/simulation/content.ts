@@ -7,9 +7,10 @@ import { actorSizes, type ActorSizes, type RoleGeometry } from '../config/body.t
 // with the offending key in the message.
 type Files = typeof CONTENT_FILES;
 type UnknownKeys = { [Id in keyof Files]: Exclude<keyof Files[Id], keyof MatchContent | 'extends'> }[keyof Files];
-type Geometry = Files['content-6']['actorPhysics']['geometry'];
-type UnknownGeometryKeys = { [R in keyof Geometry]: Exclude<keyof Geometry[R], keyof RoleGeometry>
-  | Exclude<keyof Geometry[R]['legacy'], keyof NonNullable<RoleGeometry['legacy']>> }[keyof Geometry];
+type GeometryKeys<G> = { [R in keyof G]: Exclude<keyof G[R], keyof RoleGeometry>
+  | (G[R] extends { legacy: infer L } ? Exclude<keyof L, keyof NonNullable<RoleGeometry['legacy']>> : never) }[keyof G];
+// Every file that states role geometry is checked, not only content-6 (review 1745).
+type UnknownGeometryKeys = { [Id in keyof Files]: Files[Id] extends { actorPhysics: { geometry: infer G } } ? GeometryKeys<G> : never }[keyof Files];
 type NoKeys<K> = [K] extends [never] ? true : K;
 /** `true` while every content file's keys are known; otherwise the unknown keys, which `true` cannot satisfy. */
 export const CONTENT_KEYS_CHECKED: [NoKeys<UnknownKeys>, NoKeys<UnknownGeometryKeys>] = [true, true];
