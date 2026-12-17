@@ -10,7 +10,10 @@ const geometry = {
 
 test('geometry is a detached, deeply frozen display projection included in described content', () => {
   const content = structuredClone(defaultContent());
-  content.actorPhysics = { geometry: structuredClone(geometry), acceleration: 180, braking: 220 };
+  // The content states a head and body and a legacy hurt radius; the descriptor carries the hurt radius the sizes derive.
+  const stated = role => ({ headRadius: geometry[role].headRadius, bodyRadius: geometry[role].bodyRadius,
+    legacy: { hurtRadius: geometry[role].hurtRadius, hitRadius: 15, navigationClearance: 14 } });
+  content.actorPhysics = { geometry: { contestant: stated('contestant'), gladiator: stated('gladiator') }, acceleration: 180, braking: 220 };
   const described = describeContent(content);
   assert.deepEqual(described.actorGeometry, geometry);
   assert.equal(Object.hasOwn(described, 'actorPhysics'), false);

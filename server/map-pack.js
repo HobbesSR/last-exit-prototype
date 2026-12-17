@@ -2,6 +2,7 @@ import { serialize, deserialize } from 'node:v8';
 import { attachPortalGraph, portalGraphOf } from '../shared/navigation/portal-graph.ts';
 import { adoptPackedTiles } from '../shared/free-space.ts';
 import { freeTilesFor } from '../shared/navigation/knowledge.ts';
+import { defaultActorSizes } from '../shared/simulation/content.ts';
 import { packRuntimeNavigation } from './runtime-map-write.js';
 
 // A generated map as bytes, so it can cross threads without any thread in between decoding it (#1089).
@@ -24,10 +25,10 @@ export function packMap(map, tiles = []) {
   return { kind: PACKED, bytes: owned(serialize({ map, navigation: portalGraphOf(map) ?? null })), tiles };
 }
 
-/** Write the flat handoff from generated tiles. Deferred maps pack only the gladiator layer here. */
-export function packRuntimeMap(map, { deferContestant = true } = {}) {
+/** Write the flat handoff from generated tiles, at `sizes` (the shipped default's unless a caller names others). Deferred maps pack only the gladiator layer here. */
+export function packRuntimeMap(map, { deferContestant = true, sizes = defaultActorSizes() } = {}) {
   const navigation = portalGraphOf(map) ?? null;
-  const layers = (deferContestant ? ['gladiator'] : ['gladiator', 'contestant']).map(role => freeTilesFor(map, role, false));
+  const layers = (deferContestant ? ['gladiator'] : ['gladiator', 'contestant']).map(role => freeTilesFor(map, sizes[role], false));
   const envelope = deferContestant ? { map, deferContestant } : { map };
   return { kind: PACKED, bytes: owned(serialize(envelope)), tiles: [],
     runtimeNavigation: packRuntimeNavigation(map, layers, { compact: deferContestant }) };

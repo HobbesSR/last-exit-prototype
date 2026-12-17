@@ -10,7 +10,7 @@ import { composeRegions } from '../../map/micro/compose.ts';
 import { builtMapCollision, builtMapFrame } from '../../map/micro/adapter.ts';
 import { generateLiveMap, liveChainParams } from '../../map/live.ts';
 import { createGame, disposePhysics } from '../../shared/simulation.ts';
-import { defaultContent } from '../../shared/simulation/content.ts';
+import { defaultActorSizes, defaultContent } from '../../shared/simulation/content.ts';
 import { DEFAULT_CELL_SIZE } from '../../map/engines.ts';
 import { buildPortalGraph } from '../../map/navigation.ts';
 
@@ -26,7 +26,7 @@ test('on a live map every promised pair connects over the mesh, and routes stay 
   const from = sites.find(s => s.kind === 'spawn'), to = sites.find(s => s.kind === 'exit');
   const full = { x: 0, y: 0, width: Math.ceil(collision.width / TILE), height: Math.ceil(collision.height / TILE) };
   for (const role of ['contestant', 'gladiator']) {
-    const reach = meshReach(collision, role, graph), planner = createPortalPlanner(graph, reach);
+    const reach = meshReach(collision, defaultActorSizes()[role], graph), planner = createPortalPlanner(graph, reach);
     assert.ok(planner.tables.every(table => !table.includes(Infinity)), `${role}: every portal reaches every other in its region`);
     assert.deepEqual(standJoins(graph, reach), [], `${role}: every portal's stands join`);
     assert.deepEqual(reach.defects, [], `${role}: collision accepts every path the mesh found`);

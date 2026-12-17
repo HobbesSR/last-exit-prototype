@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createPortalPlanner, regionAt, standJoins } from '../shared/navigation/portal-graph.ts';
 import { gridReach } from '../map/tools/grid-level.ts';
 import { meshReach } from '../shared/navigation/mesh-level.ts';
+import { defaultActorSizes } from '../shared/simulation/content.ts';
 import { gridRoute } from '../map/tools/route.ts';
 import { canOccupy, sweptClear, TILE } from '../shared/movement.ts';
 
@@ -73,7 +74,7 @@ test('a detour past today\'s search box is found through the portal around the w
     obstacles: [{ id: 'wall', kind: 'wall', x: 12 * CELL - 16, y: 0, w: 16, h: 2352 }] };
   const graph = strip([12, 12], height, [{ a: 0, b: 1, x: 12 * CELL, y: 2500 }]);
   const from = { x: 480, y: 120 }, to = { x: 700, y: 120 };
-  for (const reach of [meshReach(map, 'contestant', graph), gridReach(map, 'contestant', graph)]) {
+  for (const reach of [meshReach(map, defaultActorSizes().contestant, graph), gridReach(map, 'contestant', graph)]) {
     const route = createPortalPlanner(graph, reach).route(from, to);
     assert.equal(route.status, 'complete');
     assert.deepEqual(route.waypoints[0], { x: 576, y: 2500 });

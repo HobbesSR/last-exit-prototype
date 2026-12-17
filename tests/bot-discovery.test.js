@@ -5,7 +5,7 @@ import { createGame, disposePhysics, setInput, snapshot, playerView } from '../s
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
 import { canOccupy, sweptClear } from '../shared/movement.ts';
 import { cellIndexAt, createDiscovery, discover, attachDiscovery } from '../shared/discovery.ts';
-import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { contentById, defaultActorSizes, defaultContent } from '../shared/simulation/content.ts';
 import { arena } from './helpers/arena.js';
 import { generatedMap } from './helpers/room-harness.js';
 import { everywhere, now, stagePhysics } from './helpers/scenario.js';
@@ -115,13 +115,13 @@ test('a contestant routes over unknown ground with the same intent until it surv
   const worlds = [];
   for (const obstacles of [[wall], []]) {
     const { map } = arena({ cols: 32, rows: 10, items: [{ ...cell }], obstacles });
-    adoptPackedTiles(map, packedTilesFor(structuredClone(map), 'contestant'));
+    adoptPackedTiles(map, packedTilesFor(structuredClone(map), defaultActorSizes().contestant));
     const { s, players: [bot] } = await stagePhysics(map, { actors: [
       { role: 'contestant', x: 5200, y: 960 }, { role: 'contestant', bot: false, x: 6000, y: 1660 },
     ] });
     t.after(() => disposePhysics(s));
     const { match, boundary } = startGame(s);
-    const support = createKnowledgePlanner(s.map, 'contestant').support(cellIndexAt(s.map, 3360, 960));
+    const support = createKnowledgePlanner(s.map, defaultActorSizes().contestant).support(cellIndexAt(s.map, 3360, 960));
     const learnedLayout = () => {
       const { discovered, surveyed } = match.memory(bot.id);
       return support.every(index => discovered.includes(index) || surveyed.includes(index));

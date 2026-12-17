@@ -6,6 +6,7 @@
  */
 import { hypot } from '../../shared/math.ts';
 import { circle } from '../../shared/shape.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import type { Vec2 } from '../../shared/types.ts';
 import { STARTER_TOOLS_PARAMETER, type CoreElementSite } from '../kernel/contract.ts';
 import { createRegionMask, elementShapes, shapesOverlap, travelClear } from './geometry.ts';
@@ -27,8 +28,6 @@ const WIDE_DIRECTIONS: readonly (readonly [number, number])[] = [
 const RING_STEP = 36;
 /** A ground pickup's clearance, as the game places one (`createGenerationContext`'s `place`). */
 const PICKUP_CLEARANCE = 24;
-/** The walk from the spawn is swept at a contestant's combat radius. */
-const WALK_RADIUS = 12;
 /** Distance kept from every other guarantee site and from each other, as the game spaces pickups. */
 const SPACING = 55;
 
@@ -75,7 +74,8 @@ export function siteStarterTools(brief: RegionBrief, spawn: Vec2 | undefined, co
     if (reserved.some(site => hypot(site.x - point.x, site.y - point.y) < SPACING)) continue;
     const body = circle(point.x, point.y, PICKUP_CLEARANCE);
     if (!mask.contains(body) || blockers.some(blocker => shapesOverlap(body, blocker))) continue;
-    if (!travelClear(mask, blockers, spawn, point, WALK_RADIUS)) continue;
+    // The walk from the spawn is swept at a contestant's combat radius.
+    if (!travelClear(mask, blockers, spawn, point, defaultActorSizes().contestant.hurt)) continue;
     sites.push({ kind: 'starter-tool', ...point });
     reserved.push(point);
     if (sites.length === count) return sites;

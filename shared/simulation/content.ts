@@ -1,5 +1,19 @@
 import type { MapSize, MatchContent, Tick } from '../types.ts';
-import { CONTENT_SETS } from '../config/content.ts';
+import { CONTENT_FILES, CONTENT_SETS } from '../config/content.ts';
+import { actorSizes, type ActorSizes, type RoleGeometry } from '../config/body.ts';
+
+// Compile-time key checks on the content files (review 1742 on #1985): a file whose top-level keys are not
+// `MatchContent` keys, or whose role geometry names a size `RoleGeometry` does not have, fails `npm run typecheck`
+// with the offending key in the message.
+type Files = typeof CONTENT_FILES;
+type UnknownKeys = { [Id in keyof Files]: Exclude<keyof Files[Id], keyof MatchContent | 'extends'> }[keyof Files];
+type GeometryKeys<G> = { [R in keyof G]: Exclude<keyof G[R], keyof RoleGeometry>
+  | (G[R] extends { legacy: infer L } ? Exclude<keyof L, keyof NonNullable<RoleGeometry['legacy']>> : never) }[keyof G];
+// Every file that states role geometry is checked, not only content-6 (review 1745).
+type UnknownGeometryKeys = { [Id in keyof Files]: Files[Id] extends { actorPhysics: { geometry: infer G } } ? GeometryKeys<G> : never }[keyof Files];
+type NoKeys<K> = [K] extends [never] ? true : K;
+/** `true` while every content file's keys are known; otherwise the unknown keys, which `true` cannot satisfy. */
+export const CONTENT_KEYS_CHECKED: [NoKeys<UnknownKeys>, NoKeys<UnknownGeometryKeys>] = [true, true];
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
 /*
@@ -70,6 +84,7 @@ function deepFreeze<T>(value: T): T {
 //   (11 actors and 117 items) at tick 0, so no player could drop anything. The hook tuning is provisional. Contestants
 //   know what they have discovered (15); bots plan over free-space tiles (22.6, #424), spreading a repath over ticks and
 //   repairing a change near them at once (#470, #948).
+//   Each role's `legacy` geometry block holds the sizes that predate one size per role (#1982): hurt, hit and navigation clearance.
 // content-7: gladiators plan trips across regions over the portal graph, a leg at a time (#682).
 // content-8: gunfire is heard (#684). Placeholders, deliberately detuned (17.3 #26): ranges far beyond a fair game's, so
 //   gladiators hear shots on today's maps, set by `tools/navigation/hunter-report.mjs` (42.22); four seconds' fade.
@@ -134,6 +149,15 @@ export function recordedContent(content: MatchContent): MatchContent {
 /** A match's own copy of the shipped default content. */
 export function defaultContent(): MatchContent {
   return contentById(CONTENT_ID);
+}
+
+/** Every size of both roles in a content set's actor physics (52 "Units and scale", #1982). */
+export const contentSizes = (content: Pick<MatchContent, 'actorPhysics'>): ActorSizes => actorSizes(content.actorPhysics.geometry);
+
+let shipped: ActorSizes | undefined;
+/** The shipped default content's role sizes, for callers that have no match: map tools, Map Lab, generation metrics. */
+export function defaultActorSizes(): ActorSizes {
+  return shipped ??= contentSizes(defaultContent());
 }
 
 export type MapSizeInput = MapSize | { zoneWidth: number; zoneHeight: number };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { initCore } from '../shared/core.ts';
 import { contestantKnowledge, createKnowledgePlanner, ROUTE_BUDGET } from '../shared/navigation/knowledge.ts';
 import { createDiscovery } from '../shared/discovery.ts';
-import { navigationClearance } from '../shared/map/navigation.ts';
+import { defaultActorSizes } from '../shared/simulation/content.ts';
 import { packRuntimeMap, unpackMap } from '../server/map-pack.js';
 import { prepareRuntimeNavigation } from '../server/runtime-map.js';
 import { legGoal, abandonLeg } from '../shared/simulation/bot-routes.ts';
@@ -60,10 +60,10 @@ function compare(core, pointer, map, role, known, start, end, budget = ROUTE_BUD
   new Uint8Array(core.memory.buffer, bytes, input.length).set(input);
   let handle = 0;
   try {
-    handle = core.core_route_start(pointer, navigationClearance(role), start.x, start.y, end.x, end.y,
+    handle = core.core_route_start(pointer, defaultActorSizes()[role].clearance, start.x, start.y, end.x, end.y,
       budget, known.keys, known.revision, bytes, input.length);
     assert.ok(handle);
-    const search = createKnowledgePlanner(map, role).search(known, start, end, budget);
+    const search = createKnowledgePlanner(map, defaultActorSizes()[role]).search(known, start, end, budget);
     let expected, actual;
     do {
       expected = search.advance(7);
@@ -85,7 +85,7 @@ test('Rust knowledge search matches the JS information witness and sliced result
     const maps = twins.map(map => unpackMap(packRuntimeMap(map, { deferContestant })));
     const prepared = [];
     try {
-      for (const map of maps) prepared.push(await prepareRuntimeNavigation(map));
+      for (const map of maps) prepared.push(await prepareRuntimeNavigation(map, undefined, defaultActorSizes()));
       for (const role of ['contestant', 'gladiator']) {
         for (const gates of [{}, { d1: { open: true, locked: false } }, { d1: { open: false, locked: false } }, { d1: { open: false, locked: true } }]) {
           for (const keys of [0, 1]) {
@@ -128,7 +128,7 @@ test('packed low rubble keeps bot routes blocked like pipe for both roles', asyn
   assert.equal(maps[1].obstacles[0].kind, 'low-rubble');
   const prepared = [];
   try {
-    for (const map of maps) prepared.push(await prepareRuntimeNavigation(map));
+    for (const map of maps) prepared.push(await prepareRuntimeNavigation(map, undefined, defaultActorSizes()));
     for (const role of ['contestant', 'gladiator']) {
       const known = knowledge(cells, {}, 0, 1);
       const routes = maps.map((map, i) => compare(core, prepared[i].pointer, map, role, known, from, goal));
@@ -146,7 +146,7 @@ test('Rust corridor legs follow the JS cached portal corridor', async () => {
   for (const graph of [true, false]) {
     const { map: source, crossings } = arena({ cols: 16, rows: 6, ...(graph ? { corridor: { gaps: [1, 4, 2] } } : {}) });
     const map = unpackMap(packRuntimeMap(source));
-    const { pointer, release } = await prepareRuntimeNavigation(map);
+    const { pointer, release } = await prepareRuntimeNavigation(map, undefined, defaultActorSizes());
     const corridor = core.core_corridor_new(pointer);
     const output = core.core_alloc(16);
     assert.ok(corridor);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { defaultActorSizes } from '../shared/simulation/content.ts';
 import { checkRoute, contestantKnowledge, createKnowledgePlanner, frozenKnowledge, packedTilesFor } from '../shared/navigation/knowledge.ts';
 import { adoptPackedTiles, freeSpaceTile } from '../shared/free-space.ts';
 import { createDiscovery, discover, discoveryGrid, observeGate } from '../shared/discovery.ts';
@@ -65,7 +66,7 @@ test('a tile depends only on the geometry within its reach, not on the obstacle 
 });
 
 test('a tile is known only when every cell its reach touches is: a partly supported tile is not', () => {
-  const planner = createKnowledgePlanner(twinA, 'contestant');
+  const planner = createKnowledgePlanner(twinA, defaultActorSizes().contestant);
   assert.deepEqual(planner.support(5 * COLS + 5).sort((a, b) => a - b), [4 * COLS + 4, 4 * COLS + 5, 4 * COLS + 6, 5 * COLS + 4, 5 * COLS + 5, 5 * COLS + 6, 6 * COLS + 4, 6 * COLS + 5, 6 * COLS + 6]);
   const block = planner.support(5 * COLS + 5);
   assert.ok(planner.tile(knowing(block).knowledge, 5 * COLS + 5));
@@ -80,18 +81,18 @@ test('information test: twins identical in what a bot knows plan identically, th
   const beacon = 6 * COLS + 20;
   for (const gates of [{}, { d1: { open: true, locked: false } }, { d1: { open: false, locked: true } }]) for (const keys of [0, 1]) {
     const plans = [twinA, twinB].map(map => {
-      const planner = createKnowledgePlanner(map, 'contestant'), { knowledge } = knowing([...leftHalf, beacon], { gates, keys });
+      const planner = createKnowledgePlanner(map, defaultActorSizes().contestant), { knowledge } = knowing([...leftHalf, beacon], { gates, keys });
       return goals.map(goal => planner.route(knowledge, from, goal)).concat([planner.route(knowledge, from, goals[1], 40)]);
     });
     assert.deepEqual(plans[1], plans[0], JSON.stringify({ gates, keys }));
   }
-  const statuses = [twinA, twinB].map(map => createKnowledgePlanner(map, 'contestant').route(knowing(everything, { gates: { d1: { open: true, locked: false } } }).knowledge, from, { x: 4300, y: 1152 }).status);
+  const statuses = [twinA, twinB].map(map => createKnowledgePlanner(map, defaultActorSizes().contestant).route(knowing(everything, { gates: { d1: { open: true, locked: false } } }).knowledge, from, { x: 4300, y: 1152 }).status);
   assert.deepEqual(statuses, ['complete', 'no-known-route'], 'the twins differ behind discovery');
 });
 
 test('information test through discovery: the same walk observes the same, so it plans the same', () => {
   const plans = [twinA, twinB].map(map => {
-    const memory = createDiscovery(), planner = createKnowledgePlanner(map, 'contestant'), out = [];
+    const memory = createDiscovery(), planner = createKnowledgePlanner(map, defaultActorSizes().contestant), out = [];
     for (const eye of [{ x: 300, y: 1152 }, { x: 800, y: 1100 }, { x: 1300, y: 1152 }]) {
       discover(sight, memory, map, eye, undefined, true);
       out.push(planner.route(contestantKnowledge(memory, 0), eye, { x: 4300, y: 1152 }));
@@ -103,7 +104,7 @@ test('information test through discovery: the same walk observes the same, so it
 });
 
 test('with nothing known a route is a straight speculation, and the prefix is the start alone', () => {
-  const route = createKnowledgePlanner(twinA, 'contestant').route(knowing([]).knowledge, { x: 300, y: 1152 }, { x: 4300, y: 1152 });
+  const route = createKnowledgePlanner(twinA, defaultActorSizes().contestant).route(knowing([]).knowledge, { x: 300, y: 1152 }, { x: 4300, y: 1152 });
   assert.equal(route.status, 'speculative');
   assert.equal(route.length, 4000);
   assert.deepEqual(route.prefix, [{ x: 300, y: 1152 }]);
@@ -111,7 +112,7 @@ test('with nothing known a route is a straight speculation, and the prefix is th
 
 test('an isolated beacon is a disconnected fact: the route there is speculative from the frontier on', () => {
   const near = cellsWhere(col => col < 4), beacon = 6 * COLS + 20;
-  const route = createKnowledgePlanner(twinA, 'contestant').route(knowing([...near, beacon]).knowledge, { x: 300, y: 1152 }, { x: 20.5 * S, y: 6.5 * S });
+  const route = createKnowledgePlanner(twinA, defaultActorSizes().contestant).route(knowing([...near, beacon]).knowledge, { x: 300, y: 1152 }, { x: 20.5 * S, y: 6.5 * S });
   assert.equal(route.status, 'speculative');
   // Known tiles are those whose whole support is known: columns 0 to 2. The prefix stops at their edge.
   assert.equal(route.prefix.at(-1).x, 3 * S);
@@ -120,7 +121,7 @@ test('an isolated beacon is a disconnected fact: the route there is speculative 
 
 test('doors are edge states: unobserved ones are optimistic, locked ones spend keys, one at a time', () => {
   const map = field({ obstacles: [...wallWithDoorway('w1', 960), ...wallWithDoorway('w2', 1920)], gates: [door('d1', 960, 1152), door('d2', 1920, 1152)] });
-  const planner = createKnowledgePlanner(map, 'contestant'), from = { x: 300, y: 1152 }, to = { x: 2500, y: 1152 };
+  const planner = createKnowledgePlanner(map, defaultActorSizes().contestant), from = { x: 300, y: 1152 }, to = { x: 2500, y: 1152 };
   const plan = (gates, keys = 0) => planner.route(knowing(everything, { gates, keys }).knowledge, from, to);
   const open = { open: true, locked: false }, shut = { open: false, locked: false }, locked = { open: false, locked: true };
 
@@ -142,7 +143,7 @@ test('doors are edge states: unobserved ones are optimistic, locked ones spend k
 
 test('a stale door observation stands until the door is seen again, and the earlier route is then stale', () => {
   const map = field({ obstacles: wallWithDoorway('w1', 960), gates: [door('d1', 960, 1152, { open: true })] });
-  const planner = createKnowledgePlanner(map, 'contestant'), from = { x: 300, y: 1152 }, to = { x: 1500, y: 1152 };
+  const planner = createKnowledgePlanner(map, defaultActorSizes().contestant), from = { x: 300, y: 1152 }, to = { x: 1500, y: 1152 };
   const { memory } = knowing(everything, { gates: { d1: { open: false, locked: true } } });
   const before = planner.route(contestantKnowledge(memory, 0), from, to);
   assert.equal(before.status, 'no-known-route', 'it plans with the lock it saw, not the live door');
@@ -157,7 +158,7 @@ test('a stale door observation stands until the door is seen again, and the earl
 
 test('known dead ends: a goal walled in on known ground has no route, but unknown ground keeps hope', () => {
   const room = [box('n', 1900, 900, 300, 12), box('s', 1900, 1300, 300, 12), box('w', 1900, 900, 12, 412), box('e', 2188, 900, 12, 412)];
-  const map = field({ obstacles: room }), planner = createKnowledgePlanner(map, 'contestant');
+  const map = field({ obstacles: room }), planner = createKnowledgePlanner(map, defaultActorSizes().contestant);
   const from = { x: 300, y: 1152 }, inside = { x: 2050, y: 1100 };
   assert.equal(planner.route(knowing(everything).knowledge, from, inside).status, 'no-known-route');
   const hope = planner.route(knowing(cellsWhere(col => col < 11)).knowledge, from, inside);
@@ -166,7 +167,7 @@ test('known dead ends: a goal walled in on known ground has no route, but unknow
 
 test('bots with different memories plan apart, and one\'s plan never changes the other\'s knowledge', () => {
   const map = field({ obstacles: wallWithDoorway('w1', 960), gates: [door('d1', 960, 1152, { locked: true })] });
-  const planner = createKnowledgePlanner(map, 'contestant'), from = { x: 300, y: 1152 }, to = { x: 1500, y: 1152 };
+  const planner = createKnowledgePlanner(map, defaultActorSizes().contestant), from = { x: 300, y: 1152 }, to = { x: 1500, y: 1152 };
   const first = knowing(everything, { gates: { d1: { open: false, locked: true } } }), second = knowing(everything);
   const before = structuredClone([...second.memory.gates]);
   assert.equal(planner.route(first.knowledge, from, to).status, 'no-known-route');
@@ -175,7 +176,7 @@ test('bots with different memories plan apart, and one\'s plan never changes the
 });
 
 test('repeated invalidation: each discovery makes the last route stale, until the route is confirmed', () => {
-  const memory = createDiscovery(), planner = createKnowledgePlanner(twinA, 'contestant'), goal = { x: 4300, y: 1152 };
+  const memory = createDiscovery(), planner = createKnowledgePlanner(twinA, defaultActorSizes().contestant), goal = { x: 4300, y: 1152 };
   memory.gates = new Map([['d1', { open: true, locked: false }]]);
   let previous = null;
   const statuses = [];
@@ -191,7 +192,7 @@ test('repeated invalidation: each discovery makes the last route stale, until th
 });
 
 test('a budget is a count of expansions: exhausted, the search reports where it got, the same every time', () => {
-  const planner = createKnowledgePlanner(twinA, 'contestant'), { knowledge } = knowing(everything, { gates: { d1: { open: true, locked: false } } });
+  const planner = createKnowledgePlanner(twinA, defaultActorSizes().contestant), { knowledge } = knowing(everything, { gates: { d1: { open: true, locked: false } } });
   const runs = [0, 1].map(() => planner.route(knowledge, { x: 300, y: 1152 }, { x: 4300, y: 1152 }, 30));
   assert.equal(runs[0].status, 'budget-exhausted');
   assert.equal(runs[0].expansions, 30, 'it never spends more than its budget');
@@ -207,7 +208,7 @@ test('a budget is a count of expansions: exhausted, the search reports where it 
 });
 
 test('a search advanced a slice at a time expands the same places and returns the same route as one run whole (#470)', () => {
-  const planner = createKnowledgePlanner(twinA, 'contestant'), from = { x: 300, y: 1152 }, to = { x: 4300, y: 1152 };
+  const planner = createKnowledgePlanner(twinA, defaultActorSizes().contestant), from = { x: 300, y: 1152 }, to = { x: 4300, y: 1152 };
   for (const [known, budget] of [[everything, undefined], [cellsWhere(col => col < 11), undefined], [everything, 30]]) {
     const { knowledge } = knowing(known, { gates: { d1: { open: true, locked: false } } });
     const whole = planner.route(knowledge, from, to, budget), search = planner.search(knowledge, from, to, budget);
@@ -248,7 +249,7 @@ test('information test on a live map: obstacles out of every known cell, removed
   assert.ok(twin.obstacles.length < map.obstacles.length / 2, 'most of the map is hidden, and differs');
   const goals = [map.exit, ...map.chargers.slice(0, 3), { x: spawn.x + 2000, y: spawn.y + 300 }];
   const plans = [map, twin].map(m => {
-    const planner = createKnowledgePlanner(m, 'contestant');
+    const planner = createKnowledgePlanner(m, defaultActorSizes().contestant);
     return goals.map(goal => planner.route(contestantKnowledge(memory, 0), spawn, goal));
   });
   assert.deepEqual(plans[1], plans[0]);
@@ -258,7 +259,7 @@ test('information test on a live map: obstacles out of every known cell, removed
 test('tiles packed on one copy of a map and adopted by another are the tiles it would build, and plan the same', () => {
   // Doors, so some tiles carry gate sets; a wall, so triangles vary. The worker packs a gladiator's (22.6.3, "Bot adoption").
   const map = field({ obstacles: wallWithDoorway('w', 12 * S), gates: [door('d', 12 * S - 6, 1104, { locked: true })] });
-  const packed = structuredClone(packedTilesFor(map, 'gladiator')), adopted = structuredClone(map), built = structuredClone(map);
+  const packed = structuredClone(packedTilesFor(map, defaultActorSizes().gladiator)), adopted = structuredClone(map), built = structuredClone(map);
   adoptPackedTiles(adopted, packed);
   const { cols, rows, size } = discoveryGrid(map);
   for (let cell = 0; cell < cols * rows; cell++) {
@@ -269,6 +270,6 @@ test('tiles packed on one copy of a map and adopted by another are the tiles it 
   }
   assert.ok(freeSpaceTile(adopted, { x: 0, y: 0, w: S, h: S }, 14).points.buffer !== packed.floats.buffer, 'another body builds its own');
   const all = { known: () => true, door: () => ({ open: false, locked: true }), keys: 1, revision: 0 };
-  const [a, b] = [adopted, built].map(m => createKnowledgePlanner(m, 'gladiator').route(all, { x: 300, y: 300 }, { x: 4300, y: 2000 }));
+  const [a, b] = [adopted, built].map(m => createKnowledgePlanner(m, defaultActorSizes().gladiator).route(all, { x: 300, y: 300 }, { x: 4300, y: 2000 }));
   assert.equal(a.status, 'complete'); assert.deepEqual(a, b);
 });

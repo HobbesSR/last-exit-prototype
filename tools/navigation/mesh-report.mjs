@@ -13,6 +13,7 @@ import { DEFAULT_CELL_SIZE } from '../../map/engines.ts';
 import { buildPortalGraph } from '../../map/navigation.ts';
 import { createPortalPlanner, regionTables, standJoins } from '../../shared/navigation/portal-graph.ts';
 import { meshReach, regionMeshes } from '../../shared/navigation/mesh-level.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { gridReach, stepsLength } from '../../map/tools/grid-level.ts';
 import { gridRoute } from '../../map/tools/route.ts';
 import { TILE } from '../../shared/movement.ts';
@@ -65,10 +66,10 @@ function measureMap(size, seed) {
     for (const openDoors of [false, true]) {
       gc();
       const heapBefore = process.memoryUsage().heapUsed;
-      const meshes = time(() => regionMeshes(collision, role, graph, openDoors));
+      const meshes = time(() => regionMeshes(collision, defaultActorSizes()[role], graph, openDoors));
       gc();
       const heapAfter = process.memoryUsage().heapUsed;
-      const reach = meshReach(collision, role, graph, openDoors);
+      const reach = meshReach(collision, defaultActorSizes()[role], graph, openDoors);
       const tabled = time(() => regionTables(graph, reach));
       const joined = time(() => standJoins(graph, reach));
       const grid = gridReach(collision, role, graph, openDoors);

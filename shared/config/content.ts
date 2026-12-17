@@ -40,7 +40,8 @@ import setExplosiveBarrel1 from './content/content-explosive-barrel-1.json' with
 import set20 from './content/content-20.json' with { type: 'json' };
 
 /** The files, by id. A file's `id` must be the name it is listed under. */
-const FILES: Readonly<Record<string, unknown>> = {
+/** Typed as imported, so `simulation/content.ts` can check every file's keys at compile time (review 1742). */
+export const CONTENT_FILES = {
   'content-6': set6,
   'content-7': set7,
   'content-8': set8,
@@ -111,4 +112,4 @@ export function buildContentSets(files: Readonly<Record<string, unknown>>): Read
 }
 
 /** Every shipped set, built and deeply frozen. */
-export const CONTENT_SETS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = deepFreeze(buildContentSets(FILES));
+export const CONTENT_SETS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = deepFreeze(buildContentSets(CONTENT_FILES));

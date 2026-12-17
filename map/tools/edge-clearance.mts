@@ -19,7 +19,8 @@ import { boundarySamplesOf } from './navigation-structure.ts';
 import { composeRegions } from '../micro/compose.ts';
 import { builtMapCollision, builtMapFrame } from '../micro/adapter.ts';
 import { hintStrength, type HintStrength } from '../micro/hints.ts';
-import { navigationClearance, navigationMap } from '../../shared/map/navigation.ts';
+import { navigationMap } from '../../shared/map/navigation.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { sweptClear } from '../../shared/movement.ts';
 import { bounds, transform, type Shape } from '../../shared/shape.ts';
 import { segmentShapeDistance } from '../../shared/shape-queries.ts';
@@ -77,7 +78,7 @@ function measure(map: ToolMap) {
   const guaranteed = new Set(built.regions.flatMap(r => [...r.brief.portals, ...(r.brief.internalGuaranteed ?? [])].flatMap(runKeys)));
   const alongLine = (key: string, d: number) => { const [axis, rest] = key.split(':'); const [x, y] = rest!.split(',').map(Number);
     return axis === 'h' ? `h:${x! + d},${y}` : `v:${x},${y! + d}`; };
-  const bodies = (['contestant', 'gladiator'] as const).map(role => ({ body: (role === 'gladiator' ? 'hunter' : role) as Body, clearance: navigationClearance(role) }));
+  const bodies = (['contestant', 'gladiator'] as const).map(role => ({ body: (role === 'gladiator' ? 'hunter' : role) as Body, clearance: defaultActorSizes()[role].clearance }));
 
   interface Sample { region: number; type: string; cls: Cls; hinted: '' | HintStrength; key: string; across: number;
     fill: boolean; result: Record<Body, { blocked: boolean; own: boolean; other: boolean; why: Why | null }> }

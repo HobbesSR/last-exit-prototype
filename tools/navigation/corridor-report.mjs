@@ -7,7 +7,7 @@
 // node tools/navigation/corridor-report.mjs [output.json]   SIZES=12x6:3,24x12:2,36x18:2  TABLES=1 times measured tables
 import { writeFileSync } from 'node:fs';
 import { generateLiveMap, liveZoneSize } from '../../map/live.ts';
-import { contentById } from '../../shared/simulation/content.ts';
+import { contentById, defaultActorSizes } from '../../shared/simulation/content.ts';
 import { prebuiltTiles } from '../../shared/simulation/bot-routes.ts';
 import { adoptPackedTiles } from '../../shared/free-space.ts';
 import { createKnowledgePlanner } from '../../shared/navigation/knowledge.ts';
@@ -26,7 +26,7 @@ for (const { size, seeds } of SIZES) for (let seed = 1; seed <= seeds; seed++) {
   const [zoneWidth, zoneHeight] = size.split('x').map(Number), content = contentById('content-7');
   const generating = performance.now(), map = generateLiveMap(seed, content, liveZoneSize({ zoneWidth, zoneHeight })), generationMs = performance.now() - generating;
   for (const tiles of prebuiltTiles(map, content)) adoptPackedTiles(map, tiles);
-  const graph = portalGraphOf(map), tiles = createKnowledgePlanner(map, 'gladiator'), portals = createPortalPlanner(graph, straightReach, 'straight');
+  const graph = portalGraphOf(map), tiles = createKnowledgePlanner(map, defaultActorSizes().gladiator), portals = createPortalPlanner(graph, straightReach, 'straight');
   const gates = new Map(map.gates.map(g => [g.id, g]));
   const knowledge = { known: () => true, door: id => { const g = gates.get(id); return g && { open: g.open, locked: !!g.locked }; }, keys: 0, revision: 0 };
   const landmarks = [...map.hunterSpawns ?? [], ...map.stations, map.exit].map(({ x, y }) => ({ x, y }));
@@ -52,7 +52,7 @@ for (const { size, seeds } of SIZES) for (let seed = 1; seed <= seeds; seed++) {
     ratios.push(length / whole.length);
   }
   let tablesMs = null;
-  if (process.env.TABLES === '1') { const started = performance.now(); regionTables(graph, meshReach(map, 'gladiator', graph)); tablesMs = performance.now() - started; }
+  if (process.env.TABLES === '1') { const started = performance.now(); regionTables(graph, meshReach(map, defaultActorSizes().gladiator, graph)); tablesMs = performance.now() - started; }
   const row = { size, seed, trips: trips.length, compared: ratios.length, failures, ratio: { median: median(ratios), p90: [...ratios].sort((a, b) => a - b)[Math.floor(0.9 * ratios.length)], max: Math.max(...ratios) },
     over10: ratios.filter(r => r > 1.1).length, expansions: { whole: fullExpansions, corridor: corridorExpansions }, queryMs: queryMs / Math.max(1, trips.length), tablesMs, generationMs };
   rows.push(row);
