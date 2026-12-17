@@ -16,7 +16,7 @@ const YIELD_TIMEOUT: Tick = 90;
 const HISTORY_LIMIT: usize = 24;
 const HISTORY_STEP: f64 = 16.0;
 
-fn origin(shape: &Shape) -> Point {
+pub(super) fn origin(shape: &Shape) -> Point {
     match shape {
         Shape::Circle { x, y, .. } | Shape::Rect { x, y, .. } | Shape::Polygon { x, y, .. } => {
             [*x, *y]

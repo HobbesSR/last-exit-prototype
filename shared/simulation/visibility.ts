@@ -80,6 +80,7 @@ export interface ViewSource {
   slotOf(id: PlayerId): PlayerIdx | undefined;
   knowledge: ViewKnowledge;
   /** The ground list `framedItems` may use the item grid of, besides a frame store's: the unstarted game's own. */
+  containers?: Game['map']['containers'];
   ground?: readonly GroundItem[] | undefined;
 }
 const sources = new WeakMap<Game, ViewSource>();
@@ -96,7 +97,7 @@ export function viewSourceOf(s: Game): ViewSource {
       discovered: slot => s.players[slot]?.discovery?.discovered ?? null,
       heard: (slot, tick) => { const p = s.players[slot]; return p ? heardBy(p, tick) : []; },
     },
-    ground: s.items,
+    containers: s.map.containers, ground: s.items,
   };
 }
 /**
@@ -132,6 +133,7 @@ export interface ViewDecision extends AuthorizedPresentation {
   effects: readonly Effect[];
   /** Blood landing within reach (#1558 step 4). Which decals the viewer has seen is its client's to decide (15). */
   blood: readonly BloodDrop[];
+  openedTrunks: readonly number[];
   /** The viewer's discovered cells in the order learned, or null when it keeps none. */
   discovered: Iterable<number> | null;
   /** The cues the viewer hears at the frame's tick. */
@@ -167,6 +169,10 @@ function decideByRules(source: ViewSource, read: ReadFrame, viewer: FramePlayer 
     players: authorized, items,
     ...(frame.bodies ? authorizePresentation(frame, viewer, new Set(authorized.map(p => p.playerIdx)), items, inRange) : { bodies: [], tethers: [], hookFlights: undefined }),
     traps: (frame.traps || []).filter(inRange), projectiles: frame.projectiles.filter(inRange), effects: frame.effects.filter(inRange),
+    openedTrunks: (frame.openedTrunks ?? []).filter(index => {
+      const c = source.containers?.[index];
+      return c?.kind === 'trunk' && inRange(c);
+    }),
     blood: (frame.blood ?? []).filter(drop => !viewer || distance(viewer, drop) < POTENTIAL),
     // Discovery stays out of snapshots, so the knowledge cache is its only source; heard gunfire likewise, read at the
     // frame's tick, which a player's own view is never behind.
@@ -204,6 +210,7 @@ export function assembleView(read: ReadFrame, viewer: FramePlayer | undefined, d
     players: d.players.filter(p => p !== viewer).map(p => projectPlayer(p)),
     items: d.items.map(item => { const projected = projectedItem(item, wire, projectedItems); return itemBodies.has(item.id) ? omitPose(projected) : projected; }), gates: frame.gates,
     traps: d.traps.map(trap => trapFields(trap)), projectiles: d.projectiles.map(shot => projectileFields(shot, wire)),
+    ...(d.openedTrunks.length ? { openedTrunks: d.openedTrunks } : {}),
     effects: d.effects.map(effect => effectFields(effect, wire)), ...(d.blood.length ? { blood: d.blood.map(drop => bloodFields(drop, wire)) } : {}),
     events: frame.events?.filter(event => {
       if (event.kind === 'shield_cracked' || event.kind === 'stun_pulse') return event.actor.playerIdx === viewer?.playerIdx;

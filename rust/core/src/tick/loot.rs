@@ -67,6 +67,26 @@ pub fn draw_loot<'a>(
         .copied()
 }
 
+/// Tier zero is a placement rule (#1826). Filter before drawing, without changing
+/// the match catalogue or admitting a higher tier through sparse-table fallback.
+pub(super) fn draw_common<'a>(
+    catalogue: &'a ItemCatalogue,
+    seed: u32,
+    key: &str,
+    labels: &[String],
+) -> Option<(&'a str, &'a ItemDefinition)> {
+    let pool: Vec<_> = catalogue
+        .iter()
+        .filter(|(id, item)| {
+            (*id == "bandage" || matches!(item.tuning, ItemTuning::Ammo { .. }))
+                && (labels.is_empty() || item.labels.iter().any(|label| labels.contains(label)))
+        })
+        .collect();
+    let roll = item_roll(seed, &format!("[\"{key}\",\"item\"]"));
+    pool.get((roll * pool.len() as f64).floor() as usize)
+        .copied()
+}
+
 /// What a drawn definition lies on the ground as. A weapon carries its tier as its quality and the content's initial
 /// rounds, a battery an empty charge and a consumable one use; the grappling hook becomes a tool.
 pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Option<Loot> {

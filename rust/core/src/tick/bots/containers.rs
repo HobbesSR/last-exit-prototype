@@ -1,5 +1,38 @@
+use super::super::placement::LOOT_RADIUS;
 use super::*;
 use crate::swept::segment_shape_distance;
+
+fn surveyed(ctx: &Context<'_>, actor: ActorId, patch: [Point; 2]) -> bool {
+    let grid = ctx.grid();
+    let memory = &ctx.memory[&actor];
+    let [min, max] = patch.map(|point| grid.cell_at(point));
+    min.zip(max).is_some_and(|(min, max)| {
+        (min / grid.cols..=max / grid.cols).all(|y| {
+            (min % grid.cols..=max % grid.cols)
+                .all(|x| memory.surveyed.contains(&((y * grid.cols + x) as u32)))
+        })
+    })
+}
+
+fn spill_blocked(ctx: &Context<'_>, actor: ActorId, pos: Point, kind: ContainerKind) -> bool {
+    let Some(spill) = kind.spill() else {
+        return false;
+    };
+    // The resolver sees every blocker. Steering knows surveyed terrain, remembered
+    // gates and only the props visible to this bot, just as in dynamic avoidance.
+    let patch = [
+        [spill[0] - LOOT_RADIUS, spill[1] - LOOT_RADIUS],
+        [spill[0] + LOOT_RADIUS, spill[1] + LOOT_RADIUS],
+    ];
+    if surveyed(ctx, actor, patch) && !ctx.swept_clear(Some(actor), spill, spill, LOOT_RADIUS) {
+        return true;
+    }
+    ctx.actor_bodies.overlaps_solid_prop(LOOT_RADIUS, spill)
+        && ctx.bodies.solid_props.iter().any(|shape| {
+            segment_shape_distance(spill, spill, shape) <= LOOT_RADIUS
+                && ctx.visible_point(pos, dynamic::origin(shape))
+        })
+}
 
 #[derive(Default)]
 pub(super) struct Approach {
@@ -17,19 +50,28 @@ impl Approach {
         id: ContainerId,
         case: discovery::RememberedContainer,
     ) -> Option<Point> {
+        if spill_blocked(ctx, actor, pos, case.kind) {
+            return None;
+        }
         if self.case != Some((id, case)) {
             *self = Self {
                 case: Some((id, case)),
                 ..Self::default()
             };
         }
-        let shape = ctx.actor_bodies.container_shape(id, case.at, case.angle)?;
+        let shape = ctx.actor_bodies.container_shape(id, case.at, case.angle);
+        if shape.is_none() && !matches!(case.kind, ContainerKind::Trunk { .. }) {
+            return None;
+        }
         let radius = ctx.clearance(actor);
         let can_stand = |point: Point| {
-            if segment_shape_distance(point, point, &shape) < radius {
+            if shape
+                .as_ref()
+                .is_some_and(|shape| segment_shape_distance(point, point, shape) < radius)
+                || !case.kind.accessible(point)
+            {
                 return false;
             }
-            let grid = ctx.grid();
             let memory = &ctx.memory[&actor];
             // Geometry is read only where the full standing disc and interaction ray are surveyed.
             let patch_known = [
@@ -42,14 +84,7 @@ impl Approach {
                     point[1].max(case.at[1]) + radius,
                 ],
             ];
-            let [min, max] = patch_known.map(|at| grid.cell_at(at));
-            let known = min.zip(max).is_some_and(|(min, max)| {
-                (min / grid.cols..=max / grid.cols).all(|y| {
-                    (min % grid.cols..=max % grid.cols)
-                        .all(|x| memory.surveyed.contains(&((y * grid.cols + x) as u32)))
-                })
-            });
-            if !known {
+            if !surveyed(ctx, actor, patch_known) {
                 return true;
             }
             ctx.swept_clear(Some(actor), point, point, radius)
@@ -98,15 +133,21 @@ impl Approach {
     }
 }
 
-pub(super) fn can_open(ctx: &Context<'_>, pos: Point, id: ContainerId) -> bool {
-    ctx.actor_bodies.container_pose(id).is_some_and(|(at, _)| {
-        distance(pos, at) < interaction::CONTAINER_REACH
-            && ctx.visible_point(pos, at)
-            && ctx
-                .view
-                .state
-                .containers
-                .get(&id)
-                .is_some_and(|case| !case.opened)
-    })
+pub(super) fn can_open(ctx: &Context<'_>, actor: ActorId, pos: Point, id: ContainerId) -> bool {
+    let Some(case) = ctx.view.state.containers.get(&id) else {
+        return false;
+    };
+    if case.opened || !case.kind.accessible(pos) || spill_blocked(ctx, actor, pos, case.kind) {
+        return false;
+    }
+    let at = match case.kind {
+        ContainerKind::Trunk { at, .. } => at,
+        _ => {
+            let Some((at, _)) = ctx.actor_bodies.container_pose(id) else {
+                return false;
+            };
+            at
+        }
+    };
+    distance(pos, at) < interaction::CONTAINER_REACH && ctx.visible_point(pos, at)
 }

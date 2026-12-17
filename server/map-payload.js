@@ -45,6 +45,12 @@ async function prepare(value, pause) {
 
 export async function prepareMapPayload(map, pause) {
   const fixed = new Map();
+  const trunks = (map.containers ?? []).flatMap((c, index) => c.kind === 'trunk'
+    ? [{ index, id: c.id, x: c.x, y: c.y, normal: c.normal }] : []);
+  const publicTrunks = trunks.length ? await prepare(trunks, pause) : null;
+  const publicObstacles = map.obstacles?.some(o => o.interaction)
+    ? await prepare(map.obstacles.map(o => o.interaction
+      ? { ...o, interaction: { kind: o.interaction.kind, side: o.interaction.side } } : o), pause) : null;
   for (const key of Object.keys(map)) if (!STATIC.has(key) && !DYNAMIC.has(key) && !warnedFields.has(key)) {
     warnedFields.add(key);
     if (process.env.NODE_ENV !== 'production') console.warn(`[map-payload] uncached map field: ${key}`);
@@ -70,9 +76,16 @@ export async function prepareMapPayload(map, pause) {
           (publicMap || cached.traps === source.traps && cached.physicsProps === source.physicsProps)) return cached.value;
       const copy = {}, parts = [];
       for (const key of Object.keys(source)) {
-        // Containers are server-side: players learn of one only through its projected body, and never its roll (#1468).
-        if (publicMap && (key === 'physicsProps' || key === 'containers')) continue;
-        const prepared = fixed.get(key);
+        // Static markers are public geometry. Keep the rolls and moving cases private.
+        if (publicMap && key === 'containers') {
+          if (publicTrunks) {
+            copy.trunks = publicTrunks.value;
+            parts.push(`"trunks":${publicTrunks.json}`);
+          }
+          continue;
+        }
+        if (publicMap && key === 'physicsProps') continue;
+        const prepared = publicMap && key === 'obstacles' && publicObstacles ? publicObstacles : fixed.get(key);
         const value = prepared ? prepared.value : key === 'items' || key === 'gates'
           ? Object.freeze(source[key].map(record => deeplyFrozen(record) ? record : freeze(structuredClone(record))))
           : freeze(structuredClone(source[key]));

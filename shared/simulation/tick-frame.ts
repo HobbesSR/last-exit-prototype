@@ -93,7 +93,7 @@ export class TickFrames {
   readonly s: Game;
   readonly match: TickMatch;
   readonly ctx: Context;
-  readonly #shapes: { actor: Record<'contestant' | 'gladiator', Shape>; loot: Shape; props: Shape[]; containers: Shape[] };
+  readonly #shapes: { actor: Record<'contestant' | 'gladiator', Shape>; loot: Shape; props: Shape[]; containers: (Shape | undefined)[] };
   #tick: Tick;
   /** The last actor record received per actor word, and where each actor last stood. */
   readonly #actors = new Map<number, Actor>();
@@ -154,7 +154,7 @@ export class TickFrames {
     this.#propProfiles = authored.map(p => p.profile);
     this.#shapes = { actor: { contestant: frozenShape(t.actor.contestant.shape), gladiator: frozenShape(t.actor.gladiator.shape) },
       loot: frozenShape(t.loot.shape), props: [...authored.map(p => p.spec.shape), ...extraPropShapes].map(frozenShape),
-      containers: (s.map.containers ?? []).map(c => frozenShape({ kind: 'box', hx: CONTAINER_BODIES[c.kind].hx, hy: CONTAINER_BODIES[c.kind].hy } as BodyShape)) };
+      containers: (s.map.containers ?? []).map(c => c.kind === 'trunk' ? undefined : frozenShape({ kind: 'box', hx: CONTAINER_BODIES[c.kind].hx, hy: CONTAINER_BODIES[c.kind].hy } as BodyShape)) };
     const snap = match.snapshot(), at = poseMap(snap.poses);
     this.#tick = snap.tick;
     for (const e of snap.state.actors) {
@@ -215,6 +215,12 @@ export class TickFrames {
   take(t: DecodedTick, presented: Presented = PRESENTS_NOTHING): void {
     const ctx = this.ctx, c = t.changes, tick = t.tick, ground = this.#ground as Game, at = poseMap(c.poses);
     this.#tick = tick;
+    for (const { fact } of c.events) {
+      if (fact.kind === 'placed' && fact.source.kind === 'container' && fact.placed.kind === 'item'
+          && this.s.map.containers?.[fact.source.id]?.table === 'common') {
+        ctx.metadata.set(fact.placed.id, { tier: 0 });
+      }
+    }
     for (const [word, seat] of this.#seats) if (seat.tick <= tick) this.#seats.delete(word);
     for (const e of c.actors) { this.#actors.set(e.word, e.actor); this.#carried(e.actor); }
     // A gate record that names a gate without changing it keeps the published list shared.
@@ -312,6 +318,8 @@ export class TickFrames {
 
   /** The frame of the match's last completed tick. */
   frame(): Snapshot {
+    const openedTrunks = this.#opened.flatMap((open, index) =>
+      open && this.s.map.containers?.[index]?.kind === 'trunk' ? [index] : []);
     const s = this.s, presentation = this.presentation(), records = this.records();
     const ground = publishItems(this.#ground as Game), items = compactItems(ground, presentation.bodies);
     shareItemPublication(ground, items);
@@ -323,6 +331,7 @@ export class TickFrames {
     const frame = { version: s.version, duration: s.timeLimit, tick: this.#tick,
       phase: this.#phase, hazardX: this.#hazardX, slots: this.#slots, exitSlots: this.#exitSlots, serial: stage.serial, players, items, gates: this.#publishedGates(),
       traps: records.traps, projectiles: records.projectiles, effects: stage.effects.map(e => ({ ...e })) as Effect[],
+      ...(openedTrunks.length ? { openedTrunks } : {}),
       events: structuredClone(stage.events) as GameEvent[], ...(this.#blood.length ? { blood: this.#blood } : {}),
       ...(this.#itemSerial !== undefined ? { itemSerial: this.#itemSerial } : {}),
       physicsProfile: presentation.physicsProfile, bodies: presentation.bodies, tethers: presentation.tethers, hookFlights: presentation.hookFlights,
@@ -533,7 +542,7 @@ export class TickFrames {
       }
       case 'container': {
         const shape = this.#shapes.containers[body.id], kind = this.s.map.containers?.[body.id]?.kind;
-        if (!shape || !kind) throw new RangeError(`tick-frame: container ${body.id} is not on the map`);
+        if (!shape || !kind || kind === 'trunk') throw new RangeError(`tick-frame: container ${body.id} is not on the map`);
         return { kind: 'prop', shape, owner: { kind: 'container', containerId: body.id, variant: kind, opened: this.#opened[body.id] ?? false } };
       }
       default: return null;

@@ -324,7 +324,9 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
     id: { kind: 'prop', id: i },
     body: setupBody(spec.collisionProfile === 'loot' ? spec : { ...spec, queryGroup: 'solidProp' }),
   }));
-  mapContainers.forEach((container, i) => bodies.push({ id: { kind: 'container', id: i }, body: setupBody(containerBody(container)) }));
+  mapContainers.forEach((container, i) => {
+    if (container.kind !== 'trunk') bodies.push({ id: { kind: 'container', id: i }, body: setupBody(containerBody(container)) });
+  });
   // A gate's body is its closed shape, as `uploadGateBodies` builds it; the new tick removes an open gate's.
   s.gates.forEach((gate, i) => bodies.push({ id: { kind: 'gate', id: i }, body: setupBody({ ...physicsGate({ ...gate, open: false }), queryGroup: 'gate' }) }));
   geometry.forEach((g, i) => bodies.push({ id: { kind: 'geometry', id: i }, body: setupBody({ ...g, mapGeometry: true, queryGroup: geometryGroup(g.id) }) }));
@@ -348,7 +350,8 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
     ...s.map.stations.map(st => ({ kind: 'transit' as const, position: pointOf(st) }))].map((station, id) => ({ id, station }));
 
   const containers: ContainerEntry[] = mapContainers.map((c, id) => ({ id, container: { kind: c.kind, opened: false,
-    roll: { key: c.id, weights: siteWeights(s.map, c), labels: [...c.labels] } } }));
+    ...(c.kind === 'trunk' ? { face: { at: pointOf(c), normal: pointOf(c.normal), common: c.table === 'common' } } : {}),
+    roll: { key: c.id, weights: c.table === 'common' ? [0, 0, 0, 0, 0] : siteWeights(s.map, { ...c, table: c.table }), labels: [...c.labels] } } }));
   const barrels: BarrelEntry[] = s.content.explosiveBarrel
     ? props.flatMap((p, id) => ('profile' in p && p.profile === 'explosive-barrel') ? [{ id, barrel: { fuse: null, igniter: null } }] : [])
     : [];
