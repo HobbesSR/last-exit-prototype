@@ -768,6 +768,33 @@ fn projectiles_use_role_specific_hit_radii_in_the_live_tick() {
 }
 
 #[test]
+fn a_shot_contacts_the_hit_radius_the_combat_rules_carry() {
+    // Sizes unlike the shipped ones, so a core still holding its own copies would hit at the old edges.
+    let mut sizes = ActorSizes::default();
+    sizes.contestant.hit = 20.0;
+    sizes.gladiator.hit = 10.0;
+    for (target, inside, outside) in [(C, 19.0, 21.0), (B, 9.0, 11.0)] {
+        let fire = |offset: f64| {
+            let mut scenario = Scenario::default();
+            scenario.state.actors.insert(A, actor(Presence::Eliminated));
+            add(&mut scenario, target, 50.0, 90.0, None);
+            keep_open(&mut scenario);
+            let (id, proj) = shot(1, [0.0, offset], [100.0, 0.0]);
+            scenario.state.projectiles.insert(id, proj);
+            let mut game = scenario.start(7, 10);
+            let rules = Combat {
+                sizes,
+                ..Combat::default()
+            };
+            let tick = game.step(&rules).unwrap();
+            has(&tick, hit_target(A, target))
+        };
+        assert!(fire(inside), "{target:?} hit at offset {inside}");
+        assert!(!fire(outside), "{target:?} missed at offset {outside}");
+    }
+}
+
+#[test]
 fn projectile_sees_gate_changes_and_ignores_props_and_containers() {
     let mut scenario = Scenario::default();
     scenario.state.actors.insert(A, actor(Presence::Active));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
-import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { contentById, contentSizes, defaultContent } from '../shared/simulation/content.ts';
 import { describeContent } from '../shared/presentation.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
 import { matchSetup, TickMatch, createTickMatch } from '../shared/simulation/tick-match.ts';
@@ -56,6 +56,11 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     assert.deepEqual(setup.state.traps[1].trap.kind, { kind: 'spider', home: [1260, 310], target: null });
     assert.equal(setup.state.traps[0].trap.readyAt, s.tick + 3);
     assert.equal(setup.tuning.items.drops.dropReserve, 48);
+    // The core takes each role's hurt, hit and clearance from the content, with no copy of its own (#1982 step 3b).
+    const sizes = contentSizes(s.content);
+    for (const role of ['contestant', 'gladiator']) {
+      assert.deepEqual(setup.tuning.sizes[role], { hurt: sizes[role].hurt, hit: sizes[role].hit, clearance: sizes[role].clearance }, role);
+    }
     assert.deepEqual(setup.tuning.catalogue.map(item => item.id), s.content.itemIds);
     const rifle = setup.tuning.catalogue.find(item => item.id === 'rifle');
     assert.equal(rifle.tier, 1);

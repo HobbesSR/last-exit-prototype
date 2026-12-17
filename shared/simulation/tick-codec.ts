@@ -414,7 +414,12 @@ export interface Tuning {
     /** The share of the flame's and the hazard wall's damage dealt as burn (#1558 step 5). Absent: none. */
     burn?: { flame: number; wall: number } | null;
   };
+  /** Each role's sizes from its content (`contentSizes`, #1982): the core reads them in place of any copy of its own. */
+  sizes: { contestant: TuningSizes; gladiator: TuningSizes };
 }
+
+/** The sizes the core takes beyond the physics body: what movement and combat occupy, what a shot contacts, what a route clears. */
+export interface TuningSizes { hurt: number; hit: number; clearance: number }
 
 export interface MatchSetup {
   seed: number;
@@ -817,6 +822,8 @@ function putTuning(w: Writer, t: Tuning): void {
   // Absent when no share burns, as the core writes it, so a setup without burn round-trips to the same words.
   const burn = hz.burn && (hz.burn.flame || hz.burn.wall) ? hz.burn : null;
   w.option(2, burn, b => w.raw(b.flame, b.wall));
+  // Each role's sizes close the tuning, contestant then gladiator, each hurt, hit, clearance (`get_tuning`).
+  for (const role of [t.sizes.contestant, t.sizes.gladiator]) w.raw(role.hurt, role.hit, role.clearance);
 }
 
 function putBodies(w: Writer, bodies: readonly BodyRow[]): void {

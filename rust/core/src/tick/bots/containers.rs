@@ -24,7 +24,7 @@ impl Approach {
             };
         }
         let shape = ctx.actor_bodies.container_shape(id, case.at, case.angle)?;
-        let radius = clearance(actor);
+        let radius = ctx.clearance(actor);
         let can_stand = |point: Point| {
             if segment_shape_distance(point, point, &shape) < radius {
                 return false;

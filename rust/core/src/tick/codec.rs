@@ -2850,6 +2850,10 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     // Burn shares (#1558 step 5): absent for content without burn, so its setup is all-zero shares.
     let burn = (hz.burn != BurnShares::default()).then_some(hz.burn);
     put_option(w, 2, burn, |w, burn| w.extend([burn.flame, burn.wall]));
+    // Each role's sizes (#1982 step 3b), last: contestant then gladiator, each hurt, hit, clearance.
+    for role in [combat.sizes.contestant, combat.sizes.gladiator] {
+        w.extend([role.hurt, role.hit, role.clearance]);
+    }
 }
 
 #[allow(clippy::field_reassign_with_default)]
@@ -3051,7 +3055,23 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
             })?
             .unwrap_or_default(),
     };
+    let role = |r: &mut Reader| -> Result<RoleSizes> {
+        let sizes = RoleSizes {
+            hurt: r.finite()?,
+            hit: r.finite()?,
+            clearance: r.finite()?,
+        };
+        if sizes.hurt <= 0.0 || sizes.hit <= 0.0 || sizes.clearance <= 0.0 {
+            return r.fail("role sizes must be positive");
+        }
+        Ok(sizes)
+    };
+    let sizes = ActorSizes {
+        contestant: role(r)?,
+        gladiator: role(r)?,
+    };
     Ok(Combat {
+        sizes,
         movement,
         rules,
         items,

@@ -214,10 +214,21 @@ impl Context<'_> {
         self.bodies.position(BodyId::Actor(id))
     }
 
+    /// The physics body's radius; with no body spec (a bot arranged without one), the role's hurt radius.
     fn radius(&self, id: ActorId) -> f64 {
         self.actor_bodies
             .actor_spec(id)
-            .map_or(12.0, |spec| spec.dimensions[0])
+            .map_or(self.rules.sizes.actor(id).hurt, |spec| spec.dimensions[0])
+    }
+
+    /// The room a route keeps from geometry for this actor's role (52, #1982).
+    fn clearance(&self, id: ActorId) -> f64 {
+        self.rules.sizes.actor(id).clearance
+    }
+
+    /// The body a route plans for: the role's hurt radius, which `clearance` exceeds by a margin.
+    fn route_body_radius(&self, id: ActorId) -> f64 {
+        self.rules.sizes.actor(id).hurt
     }
 
     fn wall(&self) -> f64 {
@@ -346,18 +357,6 @@ fn active_status(actor: &Actor, status: Status, tick: Tick) -> bool {
     })
 }
 
-fn clearance(id: ActorId) -> f64 {
-    if id.kind == ActorKind::Contestant {
-        14.0
-    } else {
-        25.0
-    }
-}
-
-fn route_body_radius(id: ActorId) -> f64 {
-    clearance(id) - 2.0
-}
-
 fn occupy(ctx: &Context<'_>, p: Point, radius: f64, ignore_gates: bool) -> bool {
     ctx.actor_bodies
         .can_occupy(p, radius, ignore_gates, ctx.view.bounds)
@@ -372,7 +371,7 @@ fn standing(ctx: &Context<'_>, id: ActorId, at: Point) -> Point {
     {
         return at;
     }
-    let radius = clearance(id);
+    let radius = ctx.clearance(id);
     let reach = if memory.is_some() {
         96.0 - radius
     } else {
@@ -403,8 +402,8 @@ fn passed(ctx: &Context<'_>, id: ActorId, at: Point, waypoint: Point, next: Poin
     if d >= 11.0 {
         return false;
     }
-    let radius = route_body_radius(id);
-    if distance(at, closest(at, waypoint, next)) > clearance(id) - radius {
+    let radius = ctx.route_body_radius(id);
+    if distance(at, closest(at, waypoint, next)) > ctx.clearance(id) - radius {
         return false;
     }
     let t = (24.0 / distance(at, next).max(1e-9)).min(1.0);
@@ -878,8 +877,8 @@ fn intent(
         };
         let status = bot.route.repath(
             Rc::clone(nav),
-            clearance(id),
-            route_body_radius(id),
+            ctx.clearance(id),
+            ctx.route_body_radius(id),
             knowledge,
             memory.map_or(&no_doors, |m| &m.gates),
             gate_positions,
@@ -943,7 +942,8 @@ fn intent(
     }
     let direct = distance(pos, target) < 55.0 && ctx.line(pos, target);
     let waypoint = if search.is_some()
-        || direct && (case_goal.is_none() || ctx.swept_clear(Some(id), pos, target, clearance(id)))
+        || direct
+            && (case_goal.is_none() || ctx.swept_clear(Some(id), pos, target, ctx.clearance(id)))
     {
         target
     } else {
@@ -1006,7 +1006,7 @@ fn intent(
                     0.0
                 };
             if score > best
-                && occupy(ctx, at, 12.0, false)
+                && occupy(ctx, at, ctx.rules.sizes.contestant.hurt, false)
                 && reach_clear_with_gates(
                     ctx.view.sight,
                     ctx.view.sight_gates,

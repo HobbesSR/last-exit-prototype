@@ -77,7 +77,8 @@ use std::slice;
 /// 94: `match_bot_traces` diagnostic export (#1628).
 /// 95: `ItemTuning::Tool` carries authored tool `cooldown` ticks through the setup catalogue (#1646).
 /// 96: `ItemRules.manual_tool_pickup` in setup tuning (#1741).
-pub const ADAPTER_VERSION: u32 = 96;
+/// 97: each role's hurt, hit and clearance sizes close the setup tuning, replacing the core's own copies (#1982).
+pub const ADAPTER_VERSION: u32 = 97;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

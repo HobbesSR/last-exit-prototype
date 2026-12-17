@@ -134,7 +134,7 @@ fn dash(ctx: &Context<'_>, id: ActorId, actor: &Actor, situation: &Situation, in
         Some(id),
         pos,
         [pos[0] + x * reach, pos[1] + y * reach],
-        clearance(id),
+        ctx.clearance(id),
     );
     let retreat =
         situation.threatened && actor.vitals.health.current < actor.vitals.health.max * 0.5;

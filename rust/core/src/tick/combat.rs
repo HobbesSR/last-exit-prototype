@@ -67,6 +67,8 @@ impl Default for CombatRules {
 /// The staged tick's movement, combat, inventory, interaction, hazard and admission rules.
 #[derive(Default)]
 pub struct Combat {
+    /// Each role's hurt, hit and clearance sizes, from the match's content (52, #1982).
+    pub sizes: ActorSizes,
     pub movement: Movement,
     pub rules: CombatRules,
     pub items: ItemRules,
@@ -223,7 +225,8 @@ impl Combat {
             CombatIntent::Movement(movement) => Some(movement),
             _ => None,
         });
-        self.movement.resolve_into(view, movement, effects);
+        self.movement
+            .resolve_into(view, &self.sizes, movement, effects);
         self.items.resolve_into(
             view,
             intents.iter().filter_map(|intent| match *intent {
@@ -246,6 +249,7 @@ impl Combat {
         barrels::resolve_into(view, self.rules.explosive_barrel, effects);
         projectile::resolve_into(
             view,
+            &self.sizes,
             &self.items.catalogue,
             self.rules.explosive_barrel,
             effects,
