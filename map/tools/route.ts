@@ -2,7 +2,8 @@ import PF from 'pathfinding';
 import { canOccupy, sweptClear, TILE } from '../../shared/movement.ts';
 import { count, start, stop } from '../../shared/profiler.ts';
 import { hypot } from '../../shared/math.ts';
-import { navigationClearance, navigationMap } from '../../shared/map/navigation.ts';
+import { navigationMap } from '../../shared/map/navigation.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import type { CollisionMap, DoorPermission, Obstacle, Role, Vec2, World } from '../../shared/types.ts';
 
 declare const brand: unique symbol;
@@ -77,7 +78,7 @@ export function navigationGrid(map: CollisionMap, role: Role, bounds: TileRect =
   if (!cached.grids.has(key)) {
     start('sim.navGridRebuild'); count('work.navGridRebuild');
     const navMap = navigationMap(map, openDoors);
-    const matrix = Array.from({ length: bounds.height }, (_, y) => Array.from({ length: bounds.width }, (_, x) => canOccupy(navMap, (x + bounds.x + 0.5) * TILE, (y + bounds.y + 0.5) * TILE, navigationClearance(role)) ? 0 : 1));
+    const matrix = Array.from({ length: bounds.height }, (_, y) => Array.from({ length: bounds.width }, (_, x) => canOccupy(navMap, (x + bounds.x + 0.5) * TILE, (y + bounds.y + 0.5) * TILE, defaultActorSizes()[role].clearance) ? 0 : 1));
     if (cached.grids.size >= 60) cached.grids.delete(cached.grids.keys().next().value!);
     cached.grids.set(key, matrix); stop('sim.navGridRebuild');
   }
@@ -89,7 +90,7 @@ export function navigationGrid(map: CollisionMap, role: Role, bounds: TileRect =
  * matrix with, for a search that reads only some tiles of a large rectangle. Not cached.
  */
 export function tileWalkable(map: CollisionMap, role: Role, openDoors: DoorPermission = false): (x: number, y: number) => boolean {
-  const navMap = navigationMap(map, openDoors), clearance = navigationClearance(role);
+  const navMap = navigationMap(map, openDoors), clearance = defaultActorSizes()[role].clearance;
   return (x, y) => canOccupy(navMap, (x + 0.5) * TILE, (y + 0.5) * TILE, clearance);
 }
 
@@ -97,7 +98,7 @@ export function tileWalkable(map: CollisionMap, role: Role, openDoors: DoorPermi
  * Whether a body can travel straight between two points, swept (22.6, "Safety"): at navigation
  * clearance unless a smaller radius, such as the body's own, is given.
  */
-export function moveClear(map: CollisionMap, role: Role, openDoors: DoorPermission = false, radius: World = navigationClearance(role)): (a: Vec2, b: Vec2) => boolean {
+export function moveClear(map: CollisionMap, role: Role, openDoors: DoorPermission = false, radius: World = defaultActorSizes()[role].clearance): (a: Vec2, b: Vec2) => boolean {
   const navMap = navigationMap(map, openDoors);
   return (a, b) => sweptClear(navMap, a, b, radius);
 }
@@ -138,7 +139,7 @@ function stepClear(map: CollisionMap, openDoors: DoorPermission, from: Vec2, to:
 export function straightenPath(map: CollisionMap, role: Role, origin: Vec2, path: TileStep[], openDoors: DoorPermission = false, span: World = STRAIGHTEN_SPAN): TileStep[] {
   if (path.length < 2) return path;
   count('work.pathStraighten');
-  const navMap = navigationMap(map, openDoors), clearance = navigationClearance(role);
+  const navMap = navigationMap(map, openDoors), clearance = defaultActorSizes()[role].clearance;
   const kept: TileStep[] = [];
   let from = origin, index = 0, travelled = 0;
   while (index < path.length && travelled < span) {

@@ -417,8 +417,9 @@ admits a contestant and not a hunter.
 
 **This section is the one statement of body scale in the docs**, and other
 files link here rather than restating numbers (Corey, 2026-09-29, M5). In
-code, the one source is `CELL_SCALE` in `map/kernel/scale.ts`, in the
-shared map space (51 C0):
+code, the one source is [`shared/config/scale.json`](../shared/config/scale.json), read at run time
+(#1982). `shared/config/scale.ts` checks it, and the shared map space's `CELL_SCALE`
+(`map/kernel/scale.ts`, 51 C0) reads its `cells`:
 
 | Quantity | Cells |
 | --- | --- |
@@ -435,12 +436,18 @@ from `CELL_SCALE` and `MIN_PORTAL_LENGTH`. They were the SDK's values. mapgen's 
 sweep baseline (17 M5).
 
 The [region examples](../map/micro/region-examples.ts) use 40 units per
-cell. The [game chain](../map/engines.ts) uses 48 by default. At that scale
+cell. The [game chain](../map/engines.ts) uses 48 by default, the scale file's
+`worldUnitsPerCell`. At that scale
 a two-cell door spans 96 units. The SDK's [live metrics](../map/micro/metrics.ts)
 use the retained 12 and 23 radii and [navigation](../shared/map/navigation.ts)
 pads those to 14 and 25. Check actual passage against the smaller movement
 discs in [14](14-match-rules.md#character-profile-439). A 1.5-cell gap
 admits both moving bodies at the game scale ([42.98](42.98-region-geometry.md)).
+
+The live bodies are to follow this scale (Corey, 2026-12-17,
+[17.3](17.3-product-gameplay.md) item 28): collision bodies of 1.25 and 1.75 cells
+across, hits following the body, and art drawn around it. Until
+[#1982](/corey/astra_test/issues/1982) lands, the world-unit sizes above stay live.
 
 ## Coordinates
 

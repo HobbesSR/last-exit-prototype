@@ -1,0 +1,5 @@
+{
+  "id": "content-11",
+  "extends": "content-10",
+  "hunting": "sweep"
+}

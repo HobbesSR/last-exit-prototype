@@ -7,10 +7,10 @@ import { initCore } from '../shared/core.ts';
 import { packedTilesFor } from '../shared/navigation/knowledge.ts';
 import { portalGraphOf } from '../shared/navigation/portal-graph.ts';
 import { createRuntimeNavigation } from '../shared/navigation/runtime-map.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { defaultActorSizes, defaultContent } from '../shared/simulation/content.ts';
 import { arena } from './helpers/arena.js';
 
-const tiles = map => ['gladiator', 'contestant'].map(role => packedTilesFor(map, role));
+const tiles = map => ['gladiator', 'contestant'].map(role => packedTilesFor(map, defaultActorSizes()[role]));
 
 // Read the flat sections independently to check the archive against the package the planner receives.
 function archivedGraphSections(bytes) {
@@ -84,18 +84,18 @@ test('Rust rejects malformed flat packages and accepts graphless ones', async ()
   const directory = new DataView(badPoint.runtimeNavigation.buffer);
   // The graphless directory's tile points are section 5, after the header and four layer sections.
   directory.setUint16(directory.getUint32(8 + 5 * 8, true), 0xffff, true);
-  await assert.rejects(prepareRuntimeNavigation(unpackMap(badPoint)), /Invalid runtime navigation \(core\)/);
+  await assert.rejects(prepareRuntimeNavigation(unpackMap(badPoint), undefined, defaultActorSizes()), /Invalid runtime navigation \(core\)/);
 
   const { map: corridor } = arena({ cols: 4, rows: 2, corridor: { gaps: [0] } });
   const badGraph = packRuntimeMap(corridor, { deferContestant: false });
   const graphDirectory = new DataView(badGraph.runtimeNavigation.buffer);
   graphDirectory.setInt32(graphDirectory.getUint32(8 + 3 * 8, true), -2, true);
-  await assert.rejects(prepareRuntimeNavigation(unpackMap(badGraph)), /Invalid runtime navigation \(core\)/);
+  await assert.rejects(prepareRuntimeNavigation(unpackMap(badGraph), undefined, defaultActorSizes()), /Invalid runtime navigation \(core\)/);
 
   for (const deferContestant of [false, true]) {
     const decoded = unpackMap(packRuntimeMap(map, { deferContestant }));
-    await assert.rejects(prepareRuntimeNavigation(decoded, null), /conflicts with pending runtime navigation/);
-    const { pointer, release, portalGraph } = await prepareRuntimeNavigation(decoded);
+    await assert.rejects(prepareRuntimeNavigation(decoded, null, defaultActorSizes()), /conflicts with pending runtime navigation/);
+    const { pointer, release, portalGraph } = await prepareRuntimeNavigation(decoded, undefined, defaultActorSizes());
     try {
       assert.equal(portalGraphOf(decoded), undefined);
       assert.equal(portalGraph, null, 'the graphless package records an explicit null');
@@ -104,7 +104,7 @@ test('Rust rejects malformed flat packages and accepts graphless ones', async ()
   }
 
   const { map: fractional } = arena({ cols: 3, rows: 2, cellSize: 192.125 });
-  const direct = createRuntimeNavigation(await initCore(), fractional);
+  const direct = createRuntimeNavigation(await initCore(), fractional, defaultActorSizes());
   try { assert.ok(direct.pointer, 'fractional bounds can still use the eager upload'); }
   finally { direct.release(); }
 });

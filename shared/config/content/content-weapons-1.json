@@ -1,0 +1,124 @@
+{
+  "id": "content-weapons-1",
+  "extends": "content-14",
+  "itemIds": [
+    "pistol",
+    "rifle",
+    "shotgun",
+    "cell",
+    "medkit",
+    "ammo-pistol",
+    "ammo-automatic",
+    "ammo-shotgun",
+    "smg",
+    "pistol-tier-2",
+    "pistol-tier-3",
+    "pistol-tier-4",
+    "pistol-tier-5",
+    "rifle-tier-2",
+    "rifle-tier-3",
+    "rifle-tier-4",
+    "rifle-tier-5",
+    "shotgun-tier-2",
+    "shotgun-tier-3",
+    "shotgun-tier-4",
+    "shotgun-tier-5",
+    "smg-tier-2",
+    "smg-tier-3",
+    "smg-tier-4",
+    "smg-tier-5"
+  ],
+  "weapons": {
+    "pistol": {
+      "name": "Pistol",
+      "ammo": 48,
+      "maxAmmo": 192,
+      "cooldown": 8,
+      "damage": 10,
+      "speed": 35,
+      "life": 24,
+      "spread": [
+        0
+      ]
+    },
+    "rifle": {
+      "name": "Rifle",
+      "ammo": 90,
+      "maxAmmo": 360,
+      "cooldown": 4,
+      "damage": 6,
+      "speed": 44,
+      "life": 28,
+      "spread": [
+        0
+      ]
+    },
+    "shotgun": {
+      "name": "Shotgun",
+      "ammo": 24,
+      "maxAmmo": 96,
+      "cooldown": 18,
+      "damage": 7,
+      "speed": 30,
+      "life": 12,
+      "spread": [
+        -0.18,
+        -0.09,
+        0,
+        0.09,
+        0.18
+      ]
+    },
+    "smg": {
+      "name": "SMG",
+      "ammo": 24,
+      "maxAmmo": 120,
+      "cooldown": 3,
+      "damage": 4,
+      "speed": 36,
+      "life": 11,
+      "spread": [
+        0
+      ],
+      "bloom": 0.06
+    }
+  },
+  "hearing": {
+    "ticks": 80,
+    "ranges": {
+      "pistol": 8000,
+      "rifle": 10000,
+      "shotgun": 12000,
+      "smg": 8000
+    }
+  },
+  "reloading": {
+    "weapons": {
+      "pistol": {
+        "family": "pistol",
+        "magazine": 12,
+        "reloadTicks": 20
+      },
+      "rifle": {
+        "family": "automatic",
+        "magazine": 30,
+        "reloadTicks": 30
+      },
+      "shotgun": {
+        "family": "shotgun",
+        "magazine": 6,
+        "reloadTicks": 30
+      },
+      "smg": {
+        "family": "automatic",
+        "magazine": 24,
+        "reloadTicks": 24
+      }
+    },
+    "reserves": {
+      "pistol": 72,
+      "automatic": 120,
+      "shotgun": 30
+    }
+  }
+}

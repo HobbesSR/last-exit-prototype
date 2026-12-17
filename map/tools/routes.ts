@@ -6,8 +6,9 @@
 import type { BuiltMap } from "../kernel/contract.ts";
 import { builtMapCollision, builtMapFrame } from "../micro/adapter.ts";
 import type { RegionElement } from "../micro/types.ts";
-import { bodyRadius, sweptClear, TILE } from "../../shared/movement.ts";
-import { navigationClearance, navigationMap } from "../../shared/map/navigation.ts";
+import { sweptClear, TILE } from "../../shared/movement.ts";
+import { navigationMap } from "../../shared/map/navigation.ts";
+import { defaultActorSizes } from "../../shared/simulation/content.ts";
 import { createKnowledgePlanner, type KnownRouteStatus } from "../../shared/navigation/knowledge.ts";
 import { gridRoute, navigationGrid, straightenPath, type TileCount, type TileIndex, type TileRect, type TileStep } from "./route.ts";
 import type { CollisionMap, Role, Vec2 } from "../../shared/types.ts";
@@ -86,10 +87,10 @@ function meshRoutes(map: CollisionMap, from: Vec2, to: Vec2, local: (p: Vec2) =>
   const navMap = navigationMap(map, true);
   const knowledge = { known: () => true, door: () => ({ open: true, locked: false }), keys: 0, revision: 0 };
   const route = (role: Role): BodyRoute => {
-    const clearance = navigationClearance(role);
-    if (![from, to].every(p => sweptClear(navMap, p, p, bodyRadius({ role }))))
+    const clearance = defaultActorSizes()[role].clearance;
+    if (![from, to].every(p => sweptClear(navMap, p, p, defaultActorSizes()[role].hurt)))
       return { role, clearance, status: "invalid-endpoint", points: [], length: null, walked: null };
-    const result = createKnowledgePlanner(map, role).route(knowledge, from, to);
+    const result = createKnowledgePlanner(map, defaultActorSizes()[role]).route(knowledge, from, to);
     // A budget-limited prefix is not a measured route to the target.
     if (result.status !== "complete")
       return { role, clearance, status: result.status, points: [], length: null, walked: null };
@@ -114,7 +115,7 @@ function meshRoutes(map: CollisionMap, from: Vec2, to: Vec2, local: (p: Vec2) =>
 const centre = ([x, y]: TileStep): Vec2 => ({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE });
 
 function bodyRoute(map: CollisionMap, role: Role, from: Vec2, to: Vec2, steps: TileStep[] | null, local: (p: Vec2) => Vec2): BodyRoute {
-  const clearance = navigationClearance(role);
+  const clearance = defaultActorSizes()[role].clearance;
   if (!steps) return { role, clearance, status: "not-found", points: [], length: null, walked: null };
   const points = [from, ...straightenPath(map, role, from, steps, true, Infinity).map(centre), to];
   return { role, clearance, status: "complete", points: points.map(local), length: polyline([from, ...steps.map(centre), to]), walked: polyline(points) };

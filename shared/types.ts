@@ -8,6 +8,7 @@
 //     arithmetically on nearly every line; branding them would demand a cast per expression and
 //     buy less than the named parameter and field types already give.
 
+import type { RoleGeometry } from './config/body.ts';
 import type { ColourName, PieceName, RunKind, ThemeName, WearName } from './appearance-names.ts';
 
 declare const brand: unique symbol;
@@ -177,9 +178,12 @@ export interface TrapContent {
 }
 
 export interface ActorGeometry {
-  contestant: { headRadius: number; bodyRadius: number; hurtRadius: number };
-  gladiator: { headRadius: number; bodyRadius: number; hurtRadius: number };
+  contestant: RoleGeometry;
+  gladiator: RoleGeometry;
 }
+/** The sizes a display draws for one role: the head, the physics body and the radius combat treats it as (#1982). */
+export interface PresentedRoleGeometry { headRadius: number; bodyRadius: number; hurtRadius: number }
+export interface PresentedGeometry { contestant: PresentedRoleGeometry; gladiator: PresentedRoleGeometry }
 export interface ActorPhysics {
   geometry: ActorGeometry;
   acceleration: number;
@@ -358,7 +362,7 @@ export interface MatchContent {
  * strings because a descriptor may name content this build does not ship.
  */
 export interface ContentPresentation {
-  actorGeometry?: ActorGeometry | undefined;
+  actorGeometry?: PresentedGeometry | undefined;
   contentId: string;
   weapons: { id: string; name: string; ammo: number }[];
   kits: { id: string; name: string; skill: string; color?: number | undefined }[];

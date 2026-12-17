@@ -4,6 +4,7 @@ import { createPortalPlanner, portalGraphOf, regionAt, type PortalGraph, type Re
 import { count } from '../profiler.ts';
 import type { BuildingId, CollisionMap, Gate, GateId, Game, MatchContent, Player, Vec2 } from '../types.ts';
 import { hypot } from '../math.ts';
+import { contentSizes } from './content.ts';
 
 // What remains of the TypeScript bot planner (22.6): the tiles and gate tables a match prepares, which the core's planner
 // reads (`rust/core/src/tick/bots/`), and a gladiator's portal legs, which `tools/runtime-map-measure.mjs` and the
@@ -14,8 +15,8 @@ import { hypot } from '../math.ts';
  * beside it and the room to adopt (`adoptPackedTiles`). A gladiator plans over the whole map, so
  * its first plan reads every tile; a contestant reads only what it has discovered, a few at a time.
  */
-export function prebuiltTiles(map: CollisionMap, _content: MatchContent): PackedTiles[] {
-  return [packedTilesFor(map, 'gladiator')];
+export function prebuiltTiles(map: CollisionMap, content: MatchContent): PackedTiles[] {
+  return [packedTilesFor(map, contentSizes(content).gladiator)];
 }
 
 export interface BotGateIndex {

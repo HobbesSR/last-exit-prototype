@@ -1,0 +1,10 @@
+{
+  "worldUnitsPerCell": 48,
+  "cells": {
+    "contestantRadius": 0.625,
+    "hunterRadius": 0.875,
+    "doorway": 2,
+    "squeeze": 1.5,
+    "clearanceMargin": 0.05
+  }
+}

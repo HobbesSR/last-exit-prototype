@@ -5,7 +5,8 @@ import { GAME_ENGINES } from '../map/engines.ts';
 import { mapViews } from '../map/macro/src/chain/map.ts';
 import { measureRoutes } from '../map/tools/routes.ts';
 import { builtMapCollision, builtMapFrame } from '../map/micro/adapter.ts';
-import { bodyRadius, sweptClear } from '../shared/movement.ts';
+import { sweptClear } from '../shared/movement.ts';
+import { defaultActorSizes } from '../shared/simulation/content.ts';
 import { navigationMap } from '../shared/map/navigation.ts';
 
 /** The Map Lab's contestant and hunter routes through a built map (53.1.1, "Routes"; #204). */
@@ -62,7 +63,7 @@ test('mesh measures body-specific, collision-clear routes and marks hunter-block
     assert.deepEqual(route.points.at(-1), to);
     assert.equal(route.walked, route.length);
     for (let i = 1; i < route.points.length; i++)
-      assert.ok(sweptClear(collision, world(route.points[i - 1]), world(route.points[i]), bodyRadius(route)), 'the drawn route is traversable');
+      assert.ok(sweptClear(collision, world(route.points[i - 1]), world(route.points[i]), defaultActorSizes()[route.role].hurt), 'the drawn route is traversable');
   }
   for (const run of measure.squeezes) for (let i = 1; i < run.length; i++)
     assert.equal(sweptClear(collision, world(run[i - 1]), world(run[i]), measure.hunter.clearance), false);

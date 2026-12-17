@@ -1,18 +1,13 @@
+import { SCALE } from '../../shared/config/scale.ts';
+
 /**
- * Body scale and passage widths in cells: the one source both levels read (docs 52,
- * "Units and scale"; 17 M5). A contestant is more than 1 cell and less than 1.5 across,
+ * Body scale and passage widths in cells, as `shared/config/scale.json` states them (docs 52,
+ * "Units and scale"; 17 M5; #1982). A contestant is more than 1 cell and less than 1.5 across,
  * a hunter more than 1.5 and less than 2, and 2 cells is a doorway, so a 1.5-cell
  * squeeze admits a contestant and not a hunter. The live match's world-unit profile is
- * separate and stays in navigation.ts.
+ * still separate, in navigation.ts, until #1982 derives it from this scale.
  */
-export const CELL_SCALE = Object.freeze({
-  contestantRadius: 0.625,
-  hunterRadius: 0.875,
-  doorway: 2,
-  squeeze: 1.5,
-  /** Room a body keeps from geometry, beyond its radius. */
-  clearanceMargin: 0.05,
-});
+export const CELL_SCALE = SCALE.cells;
 
 /**
  * A cell is a whole number of world units (52, "Coordinates"), so cell arithmetic and

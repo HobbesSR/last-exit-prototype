@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { CELL_SCALE, MIN_PORTAL_LENGTH } from '../map/kernel/scale.ts';
+import { readScale, SCALE } from '../shared/config/scale.ts';
+import { DEFAULT_CELL_SIZE } from '../map/engines.ts';
 import { boundaryRuns } from '../map/kernel/run.ts';
 import { RUN_CASES, runCaseParts } from '../map/kernel/run-cases.ts';
 import { microMetrics } from '../map/micro/sdk.ts';
@@ -16,6 +18,22 @@ test('the cell profile reads body scale from the shared map space', () => {
   assert.equal(metrics.squeeze, 40 * CELL_SCALE.squeeze);
   assert.equal(metrics.clearance.hunter, 40 * (CELL_SCALE.hunterRadius + CELL_SCALE.clearanceMargin));
   assert.equal(MIN_PORTAL_LENGTH, 2);
+});
+
+test('the kernel and live maps read the scale file (#1982)', () => {
+  assert.equal(CELL_SCALE, SCALE.cells);
+  assert.equal(DEFAULT_CELL_SIZE, SCALE.worldUnitsPerCell);
+  assert.ok(Object.isFrozen(SCALE) && Object.isFrozen(SCALE.cells));
+});
+
+test('the scale reader refuses values that break 52\'s order or are not scale values', () => {
+  const good = { worldUnitsPerCell: 48, cells: { contestantRadius: 0.625, hunterRadius: 0.875, doorway: 2, squeeze: 1.5, clearanceMargin: 0.05 } };
+  assert.deepEqual(readScale(good), good);
+  const bad = (change, message) => assert.throws(() => readScale(change(structuredClone(good))), message);
+  bad(s => { s.worldUnitsPerCell = 47.5; return s; }, /worldUnitsPerCell/);
+  bad(s => { delete s.cells.squeeze; return s; }, /cells\.squeeze/);
+  bad(s => { s.cells.squeeze = 1.8; return s; }, /order/);
+  bad(s => { s.cells.extra = 1; return s; }, /cells\.extra is not a scale value/);
 });
 
 for (const runCase of RUN_CASES) test(`runs: ${runCase.name}`, () => {
@@ -50,13 +68,24 @@ test('the import scan sees every import form', () => {
   ]);
 });
 
-// The space imports only itself, so a consumer at either level pulls in nothing else.
-test('the shared map space imports nothing outside itself', () => {
-  const files = readdirSync('map/kernel');
+// The space imports only itself and the game's configuration, so a consumer at either level pulls in nothing else.
+test('the shared map space imports nothing outside itself but the configuration', () => {
+  const files = readdirSync('map/kernel'), config = readdirSync('shared/config');
   assert.ok(files.includes('contract.ts'));
   for (const file of files) {
-    const allowed = path => /^\.\/[\w-]+\.ts$/.test(path) && files.includes(path.slice(2));
+    const allowed = path => /^\.\/[\w-]+\.ts$/.test(path) && files.includes(path.slice(2))
+      || /^\.\.\/\.\.\/shared\/config\/[\w-]+\.ts$/.test(path) && config.includes(path.split("/").pop());
     assert.deepEqual(importedModules(readFileSync(`map/kernel/${file}`, 'utf8')).filter(path => !allowed(path)), [], file);
+  }
+});
+
+// The configuration imports only itself and its JSON, so the kernel may read it (50, #1982).
+test('the configuration imports nothing outside itself', () => {
+  const files = readdirSync('shared/config'), sets = readdirSync('shared/config/content');
+  for (const file of files.filter(f => f.endsWith('.ts'))) {
+    const allowed = path => /^\.\/[\w-]+\.(ts|json)$/.test(path) && files.includes(path.slice(2))
+      || /^\.\/content\/[\w-]+\.json$/.test(path) && sets.includes(path.slice(10));
+    assert.deepEqual(importedModules(readFileSync(`shared/config/${file}`, 'utf8')).filter(path => !allowed(path)), [], file);
   }
 });
 

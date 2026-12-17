@@ -10,7 +10,7 @@ import { contestantKnowledge, createKnowledgePlanner, freeTilesFor } from '../sh
 import { packRuntimeNavigation } from '../server/runtime-map-write.js';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
 import { legGoal } from '../shared/simulation/bot-routes.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { defaultActorSizes, defaultContent } from '../shared/simulation/content.ts';
 import { acquireMachineLock } from '../tests/helpers/machine-lock.js';
 
 const [, , sizeName, seedArg, compactArg] = process.argv;
@@ -52,7 +52,7 @@ async function firstPlans(envelope, layers, content) {
     const results = {};
     for (const role of ['gladiator', 'contestant']) {
       const bot = game.players.find(player => player.role === role);
-      const planner = createKnowledgePlanner(game.map, role);
+      const planner = createKnowledgePlanner(game.map, defaultActorSizes()[role]);
       const knowledge = role === 'contestant' ? contestantKnowledge(bot.discovery, bot.keys) : {
         known: () => true, keys: bot.keys, revision: 0,
         door: id => game.map.gates.find(gate => gate.id === id),
@@ -80,7 +80,7 @@ try {
   const layers = [], builtLayers = [];
   for (const role of ['gladiator', 'contestant']) {
     started = performance.now();
-    const { tiles, clearance, size: cellSize } = freeTilesFor(map, role);
+    const { tiles, clearance, size: cellSize } = freeTilesFor(map, defaultActorSizes()[role]);
     builtLayers.push({ tiles, clearance, size: cellSize, cols });
     ms[`${role}Build`] = performance.now() - started;
     started = performance.now();

@@ -1,0 +1,5 @@
+{
+  "id": "content-20",
+  "extends": "content-explosive-barrel-1",
+  "manualToolPickup": true
+}

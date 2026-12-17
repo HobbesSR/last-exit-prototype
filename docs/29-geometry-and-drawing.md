@@ -95,9 +95,8 @@ and was retired in #975 when the waiting yard moved onto Rapier). Since #1184 it
   (#1612) share one geometry.
 - **Each index is built from the obstacle list** through `shared/obstacle-cache.ts`, on demand or
   prepared ahead in bounded batches (`prepareMovementGeometry`, `prepareSightIndex`).
-- **Actor tuning stays here:** `bodyRadius`, `movementSpeed` and `TILE`. They are the radius and
-  displacement collision consumes, no port needs them apart, and the rules module that might hold
-  them loads the whole content set.
+- **Actor tuning stays here:** `movementSpeed` and `TILE`, the displacement collision consumes. A role's
+  radius comes from the match content through `roleSizes` (`shared/config/body.ts`, #1982).
 
 Bodies are circles: a contestant has radius 12, a gladiator 23, a projectile its own. World geometry
 is any shape. Every test is therefore circle-against-shape, dispatched by `separate()`.

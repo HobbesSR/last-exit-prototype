@@ -1,0 +1,8 @@
+{
+  "id": "content-15",
+  "extends": "content-weapons-1",
+  "itemTiers": {
+    "medkit": 1,
+    "cell": 3
+  }
+}

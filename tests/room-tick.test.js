@@ -388,6 +388,21 @@ test('a replay rebuilds under the content values it recorded, not the shipped se
   await assert.rejects(reconstructReplayStart(legacySetup({ ...archive, schema: 44 })), /opening frame differs at (slots|exitSlots)/);
 });
 
+test('a schema 47 replay has its actor geometry translated to one size per role (#1982)', async t => {
+  const { archive } = await openingArchive(t);
+  const stored = structuredClone(archive.setup);
+  for (const role of ['contestant', 'gladiator']) {
+    const { legacy, ...rest } = stored.content.actorPhysics.geometry[role];
+    stored.content.actorPhysics.geometry[role] = { ...rest, hurtRadius: legacy.hurtRadius };
+  }
+  const old = { ...archive, schema: 47, setup: stored };
+  assert.deepEqual(old.setup.content.actorPhysics.geometry.contestant, { headRadius: 14.109375, bodyRadius: 11.2875, hurtRadius: 12 });
+  const rebuilt = await reconstructReplayStart(old);
+  t.after(() => rebuilt.dispose());
+  assert.deepEqual(rebuilt.recordingSetup(), archive.setup, 'the old shape is read as the new one, with the sizes it ran under');
+  assert.deepEqual(rebuilt.recordingSetup().content.actorPhysics.geometry.gladiator.legacy, { hurtRadius: 23, hitRadius: 26, navigationClearance: 25 });
+});
+
 test('a graphless replay restores the opening seats and measurements and reports missing setup', async t => {
   const { archive, room, playerId } = await openingArchive(t);
   assert.equal(archive.setup.portalGraph, null);

@@ -1,0 +1,35 @@
+{
+  "id": "content-19",
+  "extends": "content-match-timing-1",
+  "bleed": {
+    "intervalTicks": 10,
+    "share": 0.15,
+    "floor": 2,
+    "weapons": {
+      "pistol": 6,
+      "rifle": 3,
+      "shotgun": 2,
+      "smg": 2
+    },
+    "melee": 10,
+    "bloodTicks": 1200,
+    "flight": {
+      "flightTicks": 4,
+      "nearDistance": 20,
+      "farDistance": 44,
+      "arcRadians": 1.5707963267948966
+    }
+  },
+  "manualWeaponPickup": true,
+  "autoReload": true,
+  "deathBlood": {
+    "lifetime": 1200,
+    "count": 8,
+    "flightTicks": 6,
+    "nearDistance": 16,
+    "farDistance": 56,
+    "minFullness": 0.4,
+    "maxFullness": 1
+  },
+  "bloodSearch": true
+}

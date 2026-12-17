@@ -8,7 +8,7 @@ import { changeSeat, wholeMap } from '../shared/simulation/state.ts';
 import { MAX_REWIND_TICKS, viewLagFrom } from '../shared/simulation/rewind.ts';
 import { clearRoute } from '../shared/simulation/geometry.ts';
 import { generateLiveMap } from '../map/live.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { contentSizes, defaultContent } from '../shared/simulation/content.ts';
 import { describeContent } from '../shared/presentation.ts';
 import { setImmediate as preparationPause } from 'node:timers/promises';
 import { prepareMapPayload } from './map-payload.js';
@@ -118,7 +118,7 @@ export async function createMatch(seed, size, map, content = defaultContent(), {
   map ??= generateLiveMap(seed, content, size);
   // Match setup replaces authored loot labels and splits weapon magazines before publication.
   const setupItems = structuredClone(map.items);
-  const navigation = await prepareRuntimeNavigation(map, archivedGraph);
+  const navigation = await prepareRuntimeNavigation(map, archivedGraph, contentSizes(content));
   let game;
   try {
     game = await createGame(seed, map, content, () => preparationPause(), size, timeLimit);

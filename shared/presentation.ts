@@ -1,6 +1,6 @@
-import { contentById, matchDuration, type MapSizeInput } from './simulation/content.ts';
+import { contentById, contentSizes, matchDuration, type MapSizeInput } from './simulation/content.ts';
 import { assertEnumKeys, KITS, WEAPONS } from './enum-tables.ts';
-import type { ContentPresentation, MatchContent, RecordingPresentation } from './types.ts';
+import type { ContentPresentation, MatchContent, RecordingPresentation, Role } from './types.ts';
 
 /**
  * The display side of a match's content (22.7): a plain, frozen descriptor a browser can label a
@@ -25,6 +25,12 @@ const copyGeometry = (geometry: NonNullable<ContentPresentation['actorGeometry']
   gladiator: { headRadius: geometry.gladiator.headRadius, bodyRadius: geometry.gladiator.bodyRadius, hurtRadius: geometry.gladiator.hurtRadius },
 });
 
+/** The descriptor's geometry for content: the head, the body and the hurt radius combat uses (#1982). */
+function describeGeometry(content: MatchContent): NonNullable<ContentPresentation['actorGeometry']> {
+  const sizes = contentSizes(content), role = (r: Role) => ({ headRadius: sizes[r].head, bodyRadius: sizes[r].body, hurtRadius: sizes[r].hurt });
+  return copyGeometry({ contestant: role('contestant'), gladiator: role('gladiator') });
+}
+
 /** Describe content for display in the declared vocabulary order. */
 export function describeContent(content: MatchContent, size?: MapSizeInput): ContentPresentation {
   assertEnumKeys(content.weapons, WEAPONS, 'weapon');
@@ -39,7 +45,7 @@ export function describeContent(content: MatchContent, size?: MapSizeInput): Con
     kits: KITS.filter(id => Object.hasOwn(content.kits, id)).map(id => ({ id, name: content.kits[id].name, skill: content.kits[id].skill, color: content.kits[id].color })),
     capacity: { contestant: content.roster.contestants.length, gladiator: content.roster.gladiators.length },
     durationTicks: matchDuration(content, size),
-    actorGeometry: copyGeometry(content.actorPhysics.geometry),
+    actorGeometry: describeGeometry(content),
   });
 }
 

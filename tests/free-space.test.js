@@ -4,7 +4,7 @@ import { dilatedBlocker, erodedDomain, freePaths, locate, mapFreeSpace, triangul
 import { circle, rect } from '../shared/shape.ts';
 import { meshReach, regionDomain } from '../shared/navigation/mesh-level.ts';
 import { gridReach } from '../map/tools/grid-level.ts';
-import { navigationClearance } from '../shared/map/navigation.ts';
+import { defaultActorSizes } from '../shared/simulation/content.ts';
 import { canOccupy, sweptClear } from '../shared/movement.ts';
 import { arena } from './helpers/arena.js';
 
@@ -40,12 +40,12 @@ test('the passages archived 42.1 found the 24- and 40-unit grids disconnect are 
     const map = scene(8, 4, [{ id: 'a', kind: 'wall', x: 180, y: 0, w: 10, h: 48 - gap / 2 }, { id: 'b', kind: 'wall', x: 180, y: 48 + gap / 2, w: 10, h: 192 - 48 - gap / 2 }]);
     const graph = strip([8], 4), from = { x: 130, y: 130 }, to = { x: 230, y: 130 };
     assert.deepEqual(gridReach(map, role, graph)(from, [to], 0), [null], `${role}: the grid misses the gap`);
-    const reach = meshReach(map, role, graph), [length] = reach(from, [to], 0);
+    const reach = meshReach(map, defaultActorSizes()[role], graph), [length] = reach(from, [to], 0);
     assert.ok(length > Math.hypot(100, 0) && length < 260, `${role}: through the gap, ${length}`);
     assert.deepEqual(reach.defects, []);
-    const space = mapFreeSpace(map, 'patch', regionDomain(graph, 0), navigationClearance(role));
+    const space = mapFreeSpace(map, 'patch', regionDomain(graph, 0), defaultActorSizes()[role].clearance);
     const path = freePaths(space, from, [to], 0)[0];
-    assert.ok(sweepsClear(map, path, navigationClearance(role)), `${role}: every segment sweeps clear`);
+    assert.ok(sweepsClear(map, path, defaultActorSizes()[role].clearance), `${role}: every segment sweeps clear`);
     assert.ok(path.points.some(p => p.y < 48 + gap / 2 && p.x > 170 && p.x < 200), `${role}: the path goes through the gap`);
   }
 });
@@ -55,7 +55,7 @@ test('a gap narrower than the body is closed, however near it comes', () => {
   for (const [role, gap] of [['contestant', 27], ['gladiator', 49]]) {
     const map = scene(8, 4, [{ id: 'a', kind: 'wall', x: 180, y: 0, w: 10, h: 96 - gap / 2 }, { id: 'b', kind: 'wall', x: 180, y: 96 + gap / 2, w: 10, h: 96 - gap / 2 }]);
     const graph = strip([8], 4);
-    assert.deepEqual(meshReach(map, role, graph)({ x: 100, y: 96 }, [{ x: 280, y: 96 }], 0), [null], role);
+    assert.deepEqual(meshReach(map, defaultActorSizes()[role], graph)({ x: 100, y: 96 }, [{ x: 280, y: 96 }], 0), [null], role);
   }
 });
 
@@ -63,18 +63,18 @@ test('a path never crosses a wall thinner than the gap between two clear points 
   const map = scene(4, 4, [{ id: 'thin', kind: 'wall', x: 38, y: 0, w: 4, h: 192 }]);
   const graph = strip([4], 4), from = { x: 20, y: 100 }, to = { x: 100, y: 100 };
   assert.ok(canOccupy(map, from.x, from.y, 14) && canOccupy(map, to.x, to.y, 14), 'both points are clear');
-  assert.deepEqual(meshReach(map, 'contestant', graph)(from, [to], 0), [null]);
+  assert.deepEqual(meshReach(map, defaultActorSizes().contestant, graph)(from, [to], 0), [null]);
 });
 
 test('a round obstacle is rounded by its analytic circle, not its outline', () => {
   const map = scene(8, 6, [{ id: 'tree', kind: 'tree', x: 192, y: 144, w: 80, h: 80, r: 40 }]);
   const graph = strip([8], 6), from = { x: 60, y: 144 }, to = { x: 330, y: 144 };
   for (const role of ['contestant', 'gladiator']) {
-    const clearance = navigationClearance(role), space = mapFreeSpace(map, 'trees', regionDomain(graph, 0), clearance);
+    const clearance = defaultActorSizes()[role].clearance, space = mapFreeSpace(map, 'trees', regionDomain(graph, 0), clearance);
     const path = freePaths(space, from, [to], 0)[0];
     assert.ok(path.points.length > 2, `${role}: the path bends around the tree`);
     assert.ok(sweepsClear(map, path, clearance), `${role}: every segment sweeps clear of the circle`);
-    const reach = meshReach(map, role, graph), [length] = reach(from, [to], 0);
+    const reach = meshReach(map, defaultActorSizes()[role], graph), [length] = reach(from, [to], 0);
     assert.ok(Math.abs(length - path.length) < 1e-9 && length > to.x - from.x);
     assert.deepEqual(reach.defects, []);
   }
@@ -85,7 +85,7 @@ test('a body pressed against a wall connects at its own radius, never through th
   const map = scene(6, 4, [{ id: 'wall', kind: 'wall', x: 140, y: 0, w: 12, h: 150 }]);
   const graph = strip([6], 4), pressed = { x: 127, y: 60 }, beyond = { x: 200, y: 60 }, near = { x: 60, y: 60 };
   assert.ok(canOccupy(map, pressed.x, pressed.y, 12) && !canOccupy(map, pressed.x, pressed.y, 14));
-  const reach = meshReach(map, 'contestant', graph);
+  const reach = meshReach(map, defaultActorSizes().contestant, graph);
   const [toNear, toBeyond] = reach(pressed, [near, beyond], 0);
   assert.ok(Math.abs(toNear - 67) < 2, `straight back from the wall, ${toNear}`);
   assert.ok(toBeyond > 2 * (150 - 60), `around the wall's end, not through it, ${toBeyond}`);
@@ -100,14 +100,14 @@ test('a closed door blocks, and opening it rebuilds only the meshes it borders',
   const domains = [0, 1, 2].map(r => regionDomain(graph, r)), meshes = () => domains.map((d, r) => mapFreeSpace(map, `r${r}`, d, 14));
   const closed = meshes();
   assert.equal(locate(closed[0], { x: 192, y: 96 }), -1, 'the closed door is solid');
-  assert.deepEqual(meshReach(map, 'contestant', graph, false)(from, [to], 0), [null]);
+  assert.deepEqual(meshReach(map, defaultActorSizes().contestant, graph, false)(from, [to], 0), [null]);
   door.open = true;
   const opened = meshes();
   assert.notEqual(opened[0], closed[0]);
   assert.notEqual(opened[1], closed[1]);
   assert.equal(opened[2], closed[2], 'a region the door does not border keeps its mesh');
   assert.ok(locate(opened[0], { x: 192, y: 96 }) >= 0);
-  const [length] = meshReach(map, 'contestant', graph, false)(from, [to], 0);
+  const [length] = meshReach(map, defaultActorSizes().contestant, graph, false)(from, [to], 0);
   assert.ok(Math.abs(length - 144) < 1e-6, `straight through the doorway, ${length}`);
 });
 

@@ -1,4 +1,5 @@
 import { bodyRelations } from '../../shared/relational-frame.ts';
+import { contentSizes } from '../../shared/simulation/content.ts';
 import { JELLY, PhysicsLab, sceneConfig, TICK_HZ, TICK_MS } from './physics-lab-model.js';
 import { SQUISH } from './squish-shell.js';
 
@@ -88,11 +89,13 @@ function draw() {
     ctx.fillStyle = `rgba(255, 252, 230, ${0.15 + 0.7 * index / Math.max(1, path.length - 1)})`;
     ctx.beginPath(); ctx.arc(point.x, point.y, 2.5, 0, Math.PI * 2); ctx.fill();
   });
+  const actorSizes = contentSizes(lab.config.content);
   for (const body of frame.bodies ?? []) {
     if (body.kind === 'actor') {
       const player = frame.players.find(p => p.playerIdx === body.owner.playerIdx);
       const geometry = lab.config.content.actorPhysics.geometry[player?.role ?? 'contestant'];
-      shape({ ...body, shape: { kind: 'circle', radius: geometry.hurtRadius } }, '#ff80bb', body.sleeping);
+      const sizes = actorSizes[player?.role ?? 'contestant'];
+      shape({ ...body, shape: { kind: 'circle', radius: sizes.hurt } }, '#ff80bb', body.sleeping);
       shape({ ...body, shape: { kind: 'circle', radius: geometry.headRadius } }, '#5be1d8', body.sleeping);
       shape(body, '#ffbc54', body.sleeping);
       ctx.fillStyle = player?.id === lab.selected ? '#fff' : '#d1e3d8';

@@ -3,7 +3,7 @@ import { finite } from './numbers.ts';
 import { shapeOf, bounds, nearBounds, rect } from './shape.ts';
 import { diskPenetration, prepare, segmentShapeDistance, type Prepared } from './shape-queries.ts';
 import type { Bounded, Shape } from './shape.ts';
-import type { Box, CollisionMap, Obstacle, Player, Vec2, World } from './types.ts';
+import type { Box, CollisionMap, Obstacle, Vec2, World } from './types.ts';
 import { hypot } from './math.ts';
 import { BUCKET, bucketBox, cellsAlong, flatGrid } from './buckets.ts';
 import { gateIndex, gateShape, gatesNear } from './gate-index.ts';
@@ -166,8 +166,6 @@ export function sweptClear(map: CollisionMap, a: Vec2, b: Vec2, radius: World): 
   }
   return !blocked;
 }
-/** A player's collision radius: what movement slides and what a placed body must fit. */
-export const bodyRadius = (p: Pick<Player, 'role'>): World => p.role === 'gladiator' ? 23 : 12;
 /** Movement distance in world units per legacy tick. Scale the base before modifiers to retain
  * the existing floating-point order when a caller needs units per second. */
 export const MOVEMENT_SPEED = Object.freeze({ contestant: 9, gladiator: 8, contestantBoost: 1.45, gladiatorBoost: 1.5, stun: 0.35, sneak: 0.55 });
