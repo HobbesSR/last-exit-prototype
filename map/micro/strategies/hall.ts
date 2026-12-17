@@ -13,6 +13,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
@@ -229,9 +230,12 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
     { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 6) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ]);
-  return builtRegion(brief, elements, loot, [], { pillars: keptPillars.length, hintWalls: hintWalls.length,
-    ...(hall.some(e => e.label !== 'hall') ? { wings: hall.filter(e => e.label !== 'hall').length } : {}),
-    infillCrates });
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, loot, [], { pillars: keptPillars.length, hintWalls: hintWalls.length,
+      ...(hall.some(e => e.label !== 'hall') ? { wings: hall.filter(e => e.label !== 'hall').length } : {}),
+      infillCrates }),
+    { basis: 'sdk-witness', note: 'live cord preserves portal reach' },
+  );
 }
 
 /**

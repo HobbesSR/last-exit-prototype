@@ -9,6 +9,7 @@ import { SHIPPING_CONTAINER_WIDTH as WIDTH } from '../placeables/shipping-contai
 import { reachPerimeter } from '../perimeter-reach.ts';
 import { draw } from '../random.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import { liveCord, portalApproaches, unfilledRegion } from './scatter.ts';
 
@@ -122,9 +123,12 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
     avoid: [...portalApproaches(brief, 'Shipyard'), ...bypass],
   });
   const elements = [...coordinator.elements];
-  return builtRegion(brief, elements, freightLoot(brief, elements, loads), [], {
-    fences: fence.elements.length, loads: loads.length, sealed: loads.filter(l => l.opening === 'sealed').length,
-    through: loads.filter(l => l.opening === 'both').length,
-    long: loads.filter(l => l.length === LONG).length,
-  });
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, freightLoot(brief, elements, loads), [], {
+      fences: fence.elements.length, loads: loads.length, sealed: loads.filter(l => l.opening === 'sealed').length,
+      through: loads.filter(l => l.opening === 'both').length,
+      long: loads.filter(l => l.length === LONG).length,
+    }),
+    { basis: 'sdk-witness', note: 'live cord preserves portal reach' },
+  );
 }

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { briefErrors, buildRegion } from '../map/micro/region-types.ts';
+import { builtRegion } from '../map/micro/result.ts';
+import { attestPortalConnectivity } from '../map/micro/attestation.ts';
 import { canonicalDelegationBrief, canonicalPreparedDelegationBrief, prepareDelegation } from '../map/micro/delegation.ts';
 
 const brief = () => ({
@@ -41,9 +43,9 @@ test('dispatch preserves input order while delegation alone canonicalizes and de
     portals: [{ id: 'short', axis: 'h', x: 0, y: 0, length: 1 }] };
   const before = structuredClone(input);
   assert.deepEqual(briefErrors(input), []);
-  const dispatched = buildRegion(input, { open: b => b });
-  assert.deepEqual(dispatched, before);
-  assert.notEqual(dispatched, input);
+  const dispatched = buildRegion(input, { open: b => attestPortalConnectivity(builtRegion(b, [], [])) });
+  assert.deepEqual(dispatched.brief, before);
+  assert.notEqual(dispatched.brief, input);
   const canonical = canonicalDelegationBrief(input);
   assert.deepEqual(canonical.cells, [...cells].reverse());
   assert.equal(canonical.zones.length, 1);

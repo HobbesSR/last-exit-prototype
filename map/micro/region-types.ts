@@ -1,4 +1,5 @@
 import { briefShapeErrors } from './brief-validation.ts';
+import { withBuilderInvocation } from './attestation.ts';
 import { buildCover } from './strategies/cover.ts';
 import { buildHut } from './strategies/hut.ts';
 import { buildOpen } from './strategies/open.ts';
@@ -65,14 +66,15 @@ export const REGION_TYPES_VERSION = 'types-74';
 
 /**
  * Dispatch a brief to its region type's strategy (51 stage 6). The brief is checked as
- * input. The result is not: a builder's promise is its own to check (51 principle 9).
- * `observe` is passed to the strategy, which may report the buildings it made.
+ * input, and the builder must explicitly attest portal connectivity for its final brief
+ * and geometry (20.1). `observe` is passed to the strategy, which may report the buildings it made.
  */
 export function buildRegion(brief: RegionBrief, registry: RegionTypeRegistry = REGION_TYPES, observe?: BuildingObserver): BuiltRegion {
   const errors = briefErrors(brief);
   if (errors.length) throw new Error(`Invalid brief: ${errors.join(' ')}`);
   if (!Object.hasOwn(registry, brief.type)) throw new Error(`Unknown region type ${brief.type}.`);
-  return registry[brief.type]!(structuredClone(brief), observe);
+  const briefClone = structuredClone(brief);
+  return withBuilderInvocation(brief.type, brief, () => registry[brief.type]!(briefClone, observe));
 }
 
 /** Direct-dispatch diagnostics; delegation owns its own margin defaults (20.1). */

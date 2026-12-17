@@ -19,6 +19,7 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
 
@@ -291,6 +292,9 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
     { id: 'supply', table: 'general', labels: ['battery', 'consumable'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 2, 6) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ]);
-  return builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates,
-    ...(explosiveBarrels ? { explosiveBarrels } : {}) });
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates,
+      ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
+    { basis: 'sdk-witness', note: 'live cord or boundary aisle preserves portal reach' },
+  );
 }

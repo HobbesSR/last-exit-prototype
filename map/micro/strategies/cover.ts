@@ -15,6 +15,7 @@ import type { ExecutionBuilder } from '../delegation-execute.ts';
 import { commitEach, createBuilderCanvas, mergeAssemblies } from '../canvas.ts';
 import type { BuilderCanvas, SitingCanvas } from '../canvas.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { commonGroundLoot } from '../common-ground.ts';
 
 /**
@@ -83,7 +84,12 @@ export function previewedCoverExecution(): ExecutionBuilder {
 }
 
 function coverExecution(build: (brief: RegionBrief) => BuiltRegion): ExecutionBuilder {
-  return { version: COVER_EXECUTOR_VERSION, build,
+  return { version: COVER_EXECUTOR_VERSION,
+    build: (brief, context) => {
+      const result = build(brief);
+      return context ? context.attest(result, { basis: 'sdk-witness', note: 'cover child attestation' })
+        : attestPortalConnectivity(result, { basis: 'sdk-witness', note: 'cover child attestation' });
+    },
     receiving: brief => build(brief).elements.length ? null : 'cover has no usable placement in the inherited fill' };
 }
 
@@ -119,7 +125,10 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
   const pockets = ambientCover(brief);
   const result = withPerimeterWalls(brief, pockets, 'Cover');
   const loot = commonGroundLoot(brief, result.elements, pockets.elements);
-  return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
+  return attestPortalConnectivity({ ...result, loot, manifest: { ...result.manifest, loot: loot.length } }, {
+    basis: 'sdk-witness',
+    note: 'ambient cover with live cord or boundary aisle',
+  });
 }
 
 /** Sparse, coordinated pockets that leave broad lanes between neighbouring arrangements. */

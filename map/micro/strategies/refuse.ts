@@ -8,6 +8,7 @@ import { salvageAt } from '../placeables/salvage.ts';
 import type { SitingCanvas } from '../canvas.ts';
 import { rng } from '../random.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { fraction, liveCord, unfilledRegion } from './scatter.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
@@ -18,7 +19,10 @@ export function buildRefuse(brief: RegionBrief): BuiltRegion {
   const density = fraction(brief, 'Refuse', 'density', 0.75);
   const counts = growScrap(brief, canvas, density / 3.7);
   const elements = [...canvas.elements];
-  return builtRegion(brief, elements, placeSalvageLoot(brief, elements), [], counts);
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, placeSalvageLoot(brief, elements), [], counts),
+    { basis: 'sdk-witness', note: 'live cord preserves portal reach' },
+  );
 }
 
 /** The same bent runs spill into gaps between sorting rows. */

@@ -5,8 +5,10 @@ import { canonicalDelegationBrief, canonicalPreparedDelegationBrief, DELEGATION_
 import type { DelegationAlgorithmVersion, PatchOffer, PatchPreparationPolicy, PreparedDelegation } from './delegation.ts';
 import type { BuildingObserver, BuildingTrace } from './building/trace.ts';
 import type { BuiltRegion } from './types.ts';
-import { sameDelegationJSON } from './delegation-json.ts';
 import { builtRegion } from './result.ts';
+import { attestInvocation, attestPortalConnectivity, beginBuilderInvocation, endBuilderInvocation,
+  invalidateBuilderInvocation, verifyBuilderInvocation, withBuilderInvocation, withSpeculativePreparation,
+  type PortalConnectivityAttestation } from './attestation.ts';
 
 /** Physical patch execution is separate from the brief preparation SDK and production registry. */
 export { DELEGATION_ALGORITHM_VERSION } from './delegation.ts';
@@ -19,6 +21,8 @@ export interface ExecutionContext {
   delegate(offers: readonly PatchOffer[], policyData?: ExecutionPolicyData): DelegationDispatch;
   /** Abandon this invocation, including previous children and observer events. */
   empty(reason: string): never;
+  /** Affirm portal connectivity for this invocation's current brief and final result. */
+  attest(result: BuiltRegion, attestation?: PortalConnectivityAttestation): BuiltRegion;
 }
 export interface ExecutionBuilder {
   version: string;
@@ -78,7 +82,9 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algo
   const emptyNode = (input: RegionBrief, depth: number, reason: string, kind: FallbackKind): DelegationExecutionNode => ({
     version: algorithmVersion, input: structuredClone(input), depth,
     requestedBuilder: input.type, actualBuilder: 'empty', builderVersion: algorithmVersion,
-    retained: builtRegion(input, [], []), fallbackReason: reason, fallbackKind: kind,
+    retained: withBuilderInvocation('empty', input, () =>
+      attestPortalConnectivity(builtRegion(input, [], []), { basis: 'trivial', note: reason })),
+    fallbackReason: reason, fallbackKind: kind,
   });
   const remember = (type: string): ExecutionBuilder => {
     if (!Object.hasOwn(registry, type)) throw new Error(`Unknown execution builder ${type}.`);
@@ -106,12 +112,13 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algo
     let offers: PatchOffer[] | undefined, policyData: ExecutionPolicyData | undefined;
     let terminal: EmptyHandoff | undefined;
     const events: BuildingTrace[] = [];
+    const invocation = beginBuilderInvocation(brief.type, brief);
     const prepare = (requested: readonly PatchOffer[], policy: ExecutionPolicyData = {}) => prepareCanonicalDelegation(brief, requested, {
       ...policy,
       receiving(child, offer) {
         if (depth >= maxDepth || offer.type === 'empty') return null;
         const receiver = remember(offer.type).receiving;
-        return receiver ? receiver(child, offer) : null;
+        return receiver ? withSpeculativePreparation(() => receiver(child, offer)) : null;
       },
     }, algorithmVersion);
     const context: ExecutionContext = {
@@ -125,6 +132,8 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algo
         if (terminal) throw terminal;
         if (dispatched || offers) throw new Error('A builder may delegate one patch batch per invocation.');
         if (!Array.isArray(requested)) throw new Error('Delegation offers must be an array.');
+        // Invalidate any pre-delegation attestation before dispatching or updating the brief.
+        invalidateBuilderInvocation(invocation);
         offers = structuredClone(requested);
         policyData = structuredClone(policy);
         // Let preparation validate the complete offer's ordinary input and policy. The
@@ -144,6 +153,7 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algo
         // It never dispatches it, and the builder can still use the retained region.
         const children = dispatch(prepared.children.map(child => child.brief), depth + 1);
         current = prepared.retained;
+        invalidateBuilderInvocation(invocation, current);
         dispatched = { prepared, children };
         return structuredClone(dispatched);
       },
@@ -152,6 +162,10 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algo
         if (typeof reason !== 'string' || !reason) throw new Error('Empty fallback needs a nonempty reason.');
         terminal = new EmptyHandoff(reason);
         throw terminal;
+      },
+      attest(result, attestation) {
+        if (terminal) throw terminal;
+        return attestInvocation(invocation, result, attestation);
       },
     };
     let retained: BuiltRegion;
@@ -170,9 +184,10 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algo
       }
       return abandoned;
     }
-    if (!retained || retained.version !== 'region-2' || !retained.brief
-      || !sameDelegationJSON(retained.brief, current))
-      throw new Error(`Builder ${brief.type} must return a result for its retained brief.`);
+    finally {
+      endBuilderInvocation(invocation);
+    }
+    verifyBuilderInvocation(invocation, retained);
     const node: DelegationExecutionNode = {
       version: algorithmVersion, input: inputBrief, depth,
       requestedBuilder: brief.type, actualBuilder: brief.type, builderVersion: entry.version,

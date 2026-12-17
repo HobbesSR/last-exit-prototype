@@ -20,6 +20,7 @@ import { createBuilderCanvas } from '../canvas.ts';
 import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
 import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { buildCompoundCourt } from './compound-court.ts';
 import { buildCompoundExterior } from './compound-exterior.ts';
@@ -259,9 +260,12 @@ export function buildCompound(brief: RegionBrief, observe?: BuildingObserver): B
   const node = buildCompoundGeneration(brief, observe ? { observe } : {});
   const result = flattenDelegationResult(node);
   // These counters describe the retained ring, rather than cover geometry.
-  return { ...result, brief, manifest: { ...result.manifest,
+  return attestPortalConnectivity({ ...result, brief, manifest: { ...result.manifest,
     ...(node.retained.manifest.rooms === undefined ? {} : { rooms: node.retained.manifest.rooms }),
-    ...(node.retained.manifest.compoundGates === undefined ? {} : { compoundGates: node.retained.manifest.compoundGates }) } };
+    ...(node.retained.manifest.compoundGates === undefined ? {} : { compoundGates: node.retained.manifest.compoundGates }) } }, {
+    basis: 'sdk-witness',
+    note: 'flattened attested compound delegation',
+  });
 }
 
 /** Detached observations of the optional yard delegation attempt. */
@@ -347,7 +351,10 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
     { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 8) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'] },
   ]);
-  return builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length });
+  return context.attest(builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length }), {
+    basis: 'sdk-witness',
+    note: 'retained cord witness',
+  });
 }
 
 /** Try a capped number of yard boxes, allowing the coordinator to move yard cords. */

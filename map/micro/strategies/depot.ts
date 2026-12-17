@@ -17,6 +17,7 @@ import type { Placed } from '../placeables/placeable.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
@@ -261,7 +262,10 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['structure-centre', 'hallway-end', 'alcove'] },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ]);
-  return builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates,
-    ...(shippingContainers ? { shippingContainers } : {}),
-    ...(explosiveBarrels ? { explosiveBarrels } : {}) });
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates,
+      ...(shippingContainers ? { shippingContainers } : {}),
+      ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
+    { basis: 'sdk-witness', note: 'live cord and clearance preserve portal reach' },
+  );
 }
