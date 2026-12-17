@@ -90,7 +90,7 @@ function shapes() {
       assert.deepEqual(validatePortalReach({ ...brief, blockers }).errors, []);
       if (type === 'shipyard' || type === 'hut') checkCases(result);
       const rows = result.elements.map(e => e.template.w > e.template.h ? 'x' : 'y');
-      console.log(JSON.stringify({ id, type, cells: cells.length, pieces: rows.length, ...(type === 'hut' ? { houses: result.elements.filter(e => e.label.startsWith('hut-building')).length } : {}), axes: [...new Set(rows)],
+      console.log(JSON.stringify({ id, type, cells: cells.length, pieces: rows.length, ...(type === 'hut' ? { houses: result.elements.filter(e => /(^|\/)hut-building(-\d+)?$/.test(e.label)).length } : {}), axes: [...new Set(rows)],
         loot: result.loot.length, cases: result.loot.filter(s => s.kind).length, crossing: crossing(result) }));
     }
   }
@@ -161,11 +161,13 @@ for (const seed of seeds) {
       if (flags.includes('--sample')) {
         if (brief.type === 'shipyard' || brief.type === 'hut') checkCases(region);
         if (brief.type === 'hut') {
-          const houses = elements.filter(e => e.label.startsWith('hut-building'));
+          const houses = elements.filter(e => /(^|\/)hut-building(-\d+)?$/.test(e.label));
           row.houses = (row.houses ?? 0) + houses.length;
           if (!previous) {
             row.indoor = (row.indoor ?? 0) + loot.filter(site => !site.labels.includes('common')).length;
-            assert.ok(houses.length <= 3 && loot.every(site => !site.kind));
+            const clusters = 1 + (region.relinquished ?? []).filter(r => r.to.type === 'hut').length;
+            row.clusters = (row.clusters ?? 0) + clusters;
+            assert.ok(houses.length <= 3 * clusters && loot.every(site => !site.kind));
           }
         }
         if (['cover', 'open'].includes(brief.type)) row.eligible = (row.eligible ?? 0) + Number(hasSupplySite(region));

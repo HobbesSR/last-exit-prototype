@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHutGeneration, HUT_EXECUTION_REGISTRY, createStorefrontAppearance } from '../map/micro/strategies/hut.ts';
+import { validateBriefPartition } from '../map/micro/delegation.ts';
 import { flattenDelegationResult } from '../map/micro/delegation-execute.ts';
 import { saveDelegationSnapshot, readDelegationSnapshot } from '../map/micro/delegation-snapshot.ts';
 import { createAccessMask, elementShapes } from '../map/micro/geometry.ts';
@@ -107,6 +108,40 @@ test('pilot clusters three huts around reachable landings and delegates the rema
   assert.ok(node.retained.loot.every(s => !s.kind && ['starter', 'general'].includes(s.table)));
   assert.ok(node.offers.length && node.offers.every(o => o.type === 'cover' && o.parameters.connectorPilot));
   assert.ok(flattenDelegationResult(node).elements.some(e => e.label.includes('/ambient-')));
+});
+
+test('a delegated hut keeps a lane on either side of the handoff order and can delegate to open and cover', () => {
+  const brief = { ...roomy(), cellSize: 48, parameters: { hutPilot: true } };
+  const attempts = [];
+  const node = buildHutGeneration(brief, { observeYard: event => attempts.push(event) });
+  const cluster = node.children.find(child => child.actualBuilder === 'hut');
+  const lane = cluster.children.find(child => child.actualBuilder === 'open');
+  assert.ok(cluster.children.some(child => child.actualBuilder === 'cover'));
+  const index = node.children.indexOf(cluster);
+  assert.ok(index > 0 && index < node.children.length - 1, 'exercise siblings before and after the hut');
+  const siblings = node.children.filter(child => child !== cluster);
+  for (const sibling of siblings) {
+    for (const cell of sibling.input.cells) {
+      assert.ok(cluster.input.cells.every(c => Math.max(Math.abs(c.x - cell.x), Math.abs(c.y - cell.y)) > 2),
+        'leave two cells between a delegated hut and its siblings');
+    }
+  }
+  assert.equal(lane.children, undefined);
+  assert.equal(lane.retained.elements.length, 0);
+  for (const event of attempts) {
+    assert.ok(event.probed <= 8);
+    assert.equal(new Set(event.probes.map(probe => probe.key)).size, event.probed);
+  }
+  for (const group of [node, cluster]) {
+    checkGeometry(group);
+    assert.ok(houses(group).length > 0 && houses(group).length <= 3);
+    assert.equal(group.retained.loot.length, houses(group).length);
+    const owners = [group.retained.brief, ...group.children.map(child => child.input)];
+    assert.deepEqual(validateBriefPartition(group.input, owners), []);
+    assert.ok(group.children.every(child => child.input.cells.length < group.input.cells.length));
+  }
+  const snapshot = saveDelegationSnapshot(node, { omitResults: true });
+  assert.deepEqual(readDelegationSnapshot(snapshot, HUT_EXECUTION_REGISTRY), node);
 });
 
 test('roomy hut places several spaced houses before yard handoff and preserves every entrance', () => {
