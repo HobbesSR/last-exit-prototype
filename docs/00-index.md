@@ -87,6 +87,7 @@ holds, in its parent; the numbers in brackets are those children.
 ### 5x — Map generation
 
 19 and 20 are the micro half of map generation, numbered before this area existed.
+For a region, building or placeable, use the [builder art reading guide](20.9-builder-structure.md#choose-the-art-sheets) to select the relevant 11.2 sheets.
 
 | File | Holds |
 | --- | --- |

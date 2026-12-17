@@ -1,0 +1,94 @@
+# Junkyard and Refuse compared with Park
+
+Use the revision containing this report, based on ce44435a (types-73,
+chain-live-9). The visual queue pins the exact revision. From the repository
+root with the normal browser dependencies installed, run
+
+```sh
+node tools/region-pilots.mjs --sample --salvage --save 1 9 11 2
+node tools/region-pilots.mjs --salvage --shapes
+node tools/region-geometry-capture.mjs --salvage
+node tools/region-geometry-capture.mjs --salvage --zoom 0.5
+node tools/region-geometry-capture.mjs --salvage --zoom 0.2
+```
+
+Files go to `test-results/issue-1974/`. The control keeps Park with the
+other pilots on. Both sides use the same seed, authored opportunities,
+live scale (48) and preview item schedule. The old suppression trial
+is in [42.99](../../42.99-region-pilots.md). To sample that recipe use
+`node tools/region-pilots.mjs --sample --omit-park 1 9 11 2`.
+
+## Four paired live maps
+
+Counts refer to the original lots, including any children. A sorting lot
+built at least one bank or bay. All other lots used whole-lot Refuse.
+Paired columns show Park first, then the pilot.
+
+| Seed | Lots | Cells | Sorting | Bays | Handoffs | Tall / all scrap | Loot sites | Hunter probe successes | Median route / straight distance |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 61 | 4608 | 11 | 1 | 6 | 82 / 567 | 88 / 17 | 32 / 42 | 1.00 / 1.17 |
+| 9 | 62 | 3708 | 6 | 1 | 6 | 60 / 472 | 48 / 11 | 32 / 36 | 1.00 / 1.00 |
+| 11 | 64 | 4608 | 10 | 0 | 7 | 77 / 575 | 72 / 16 | 35 / 43 | 1.10 / 1.11 |
+| 2 | 62 | 3564 | 11 | 0 | 8 | 50 / 457 | 55 / 16 | 37 / 45 | 1.08 / 1.00 |
+
+Every map passed diagnosis. The fixed hunter probe connects a middle
+stand of the first portal to the farthest other middle stand at least
+three cells away. The half-cell search succeeded in 136/166 Park and
+166/166 pilot crossings. A miss is inconclusive about the full portal
+contract. Medians include successes only. Both recipes touched these
+lots on all 96 sampled spawn-to-exit plans. These are planner routes.
+Live pursuit and whether players read height correctly remain playtest calls.
+
+The pilot placed 60 common loose supplies across 56 lots, with no cases.
+Every site had contestant access from a portal. Across each entire map,
+loose weapons dropped from 122 to 72, 105 to 75, 132 to 91 and 118 to 87.
+Item counts depend on placeholder rates and the rest of the generation
+sequence. They are observations for #820.
+
+All 2071 isolated pilot polygons blocked both live body radii at centre.
+Sight across the centre, projectile occupancy and the throw query group
+agreed for 1802 low and 269 opaque objects. This checks the collision
+queries. The study did not simulate grenade trajectories.
+
+## Shape and cost checks
+
+The thin strip, short lot, field, elbow and ring use seed 7 and matched
+east and south portals. All 15 builds passed portal validation. The field,
+elbow and ring hunter probes took 1.42, 1.39 and 1.39 times the direct
+distance in Junkyard and 1.39, 1.39 and 1.55 in Refuse. Separate small
+and large L-shaped contract tests exercise both receiving types and
+reconstruction from snapshots with results omitted.
+
+The four generation and live conversion samples took 30.7 seconds for
+Park and 33.4 seconds for the pilot in aggregate, in a shared development
+environment with other tests running. The preview built more individual
+pieces (2071 versus 1487). On seed 1 the production static recorder
+counted 5028 / 4327 base drawings, 2931 / 2580 zoom-sensitive drawings
+and 2755 / 2748 shadows across the whole map. These counts measure
+recorded work.
+
+Run the whole-arena control first, then repeat without the last switch.
+
+```sh
+npm run bench:client -- --prebuild --region-pilots --seed=1 --seconds=5 --tile-build --viewport=1920x1080 --dpr=1 --spectator --keep-park
+```
+
+Sequential headless Chrome runs at DPR 1 built 104 / 99 tiles in 441 / 426 ms
+total. Tile p95 rose from 18.8 to 24.8 ms. Frame JavaScript p95 was
+1.8 / 1.7 ms and draw submission p95 was 0.6 / 0.7 ms. The pilot averaged
+339 projected bodies versus 409 in the control. Treat these short runs as
+whole-map observations with different loot loads. They cannot isolate the
+cost of a heap or measure GPU execution.
+
+## Images
+
+Chrome 158, signature palette, 1920 × 1080 at DPR 1, production scene,
+fixed directed camera, fog off, roofs revealed, 1280 × 792 crops.
+The sheets put Park above the proposed pilot at the same coordinates.
+At 1.12× inspect the open bay and supply in `drive`, the staggered ends in
+`banks` and the irregular clumps in `refuse`. At 0.5× and 0.2×,
+the face marks disappear, leaving the bay mouth and bypass visible.
+The cream squares distinguish opaque appliances from low brown scrap.
+The narrow ends and pickup also separate in grayscale. Large low heaps
+occupy more ground than an appliance. Whether players correctly anticipate
+which pieces stop a shot remains an in-game question for #1965.

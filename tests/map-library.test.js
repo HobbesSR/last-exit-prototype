@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateLibrary } from '../map/macro/src/chain/library.ts';
-import { regionPilotLibrary } from '../map/region-pilot-library.ts';
 import { REGION_TYPES } from '../map/micro/region-types.ts';
 import { CHAIN_LIBRARIES, validateLibrary as validateGameLibrary } from '../map/chain.ts';
+import { regionPilotLibrary } from '../map/region-pilot-library.ts';
 
 /**
  * B4 (#97): the chain's bundled libraries are valid for the game. Maps built from them,
@@ -25,16 +25,22 @@ test('each bundled library is valid for the game under matched passability (#849
   }
 });
 
-test('region pilot removes park tiles and their dependent set pieces at every map size', () => {
+test('region pilot preserves every park tile and dependent set piece as junkyard at every map size', () => {
   for (const library of CHAIN_LIBRARIES) {
     const pilot = regionPilotLibrary(library);
     const parkTiles = library.tiles.filter(tile => tile.defaultCellClass === 'park' || Object.values(tile.legend ?? {}).includes('park'));
     assert.ok(parkTiles.length);
-    assert.equal(pilot.tiles.length, library.tiles.length - parkTiles.length);
-    assert.ok(pilot.tiles.every(tile => tile.defaultCellClass !== 'park' && !Object.values(tile.legend ?? {}).includes('park')));
-    const pieces = lib => lib.setPieces.filter(p => p.id.startsWith('park-')).map(p => p.id).sort();
-    assert.deepEqual(pieces(pilot), []);
-    assert.deepEqual(pieces(regionPilotLibrary(library, { keepPark: true })), ['park-green', 'park-square']);
+    assert.equal(pilot.tiles.length, library.tiles.length);
+    assert.equal(pilot.tiles.filter(tile => tile.defaultCellClass === 'junkyard'
+      || Object.values(tile.legend ?? {}).includes('junkyard')).length, parkTiles.length);
+    assert.equal(pilot.cellClasses.junkyard.regionType, 'junkyard');
+    assert.equal(pilot.cellClasses.park, undefined);
+    const suppressed = regionPilotLibrary(library, { omitPark: true });
+    assert.equal(suppressed.tiles.length, library.tiles.length - parkTiles.length);
+    assert.ok(!suppressed.setPieces.some(p => p.id.startsWith('park-')));
+    const pieces = lib => lib.setPieces.filter(p => p.id.startsWith('junkyard-')).map(p => p.id).sort();
+    assert.deepEqual(pieces(pilot), ['junkyard-green', 'junkyard-square']);
+    assert.ok(regionPilotLibrary(library, { keepPark: true }).setPieces.some(p => p.id.startsWith('park-')));
     assert.deepEqual(validateGameLibrary(pilot).errors, []);
     assert.equal(pilot.cellClasses.hut.params.hutPilot, true);
     assert.equal(pilot.cellClasses.block.params.hutPilot, true);

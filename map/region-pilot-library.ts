@@ -1,10 +1,18 @@
 import type { ChainLibrary } from './macro/src/chain/library.ts';
 
 /** Opt-in region pilots over the supplied library, preserving its authored seams and envelopes. */
-export function regionPilotLibrary(library: ChainLibrary, options: { coverPriority?: boolean; keepPark?: boolean } = {}): ChainLibrary {
+export function regionPilotLibrary(library: ChainLibrary, options: { coverPriority?: boolean; keepPark?: boolean; omitPark?: boolean } = {}): ChainLibrary {
   const pilot = structuredClone(library);
-  const rename = (id: string): string => id.replaceAll('market', 'shipyard');
-  if (!options.keepPark) removePark(pilot);
+  const salvage = !options.keepPark && !options.omitPark;
+  const rename = (id: string): string => id.replace(/(^|-)(market|park)(?=-|$)/g, (token, prefix, name) => {
+    if (name === 'market') return prefix + 'shipyard';
+    return salvage ? prefix + 'junkyard' : token;
+  });
+  if (options.omitPark) removePark(pilot);
+  if (salvage && pilot.cellClasses.park) {
+    pilot.cellClasses.junkyard = { ...pilot.cellClasses.park, regionType: 'junkyard' };
+    delete pilot.cellClasses.park;
+  }
   for (const regionClass of ['hut', 'block']) {
     const definition = pilot.cellClasses[regionClass];
     if (definition) definition.params = { ...definition.params, hutPilot: true };

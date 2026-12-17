@@ -3,6 +3,7 @@ import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/play
 import { roofGroups, buildingRoofBorders, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds, clipPolygonToRect } from '/shared/shape.ts';
+import { salvageRecipes } from './salvage-recipes.js';
 import { mix, groundShadowTiers } from './palette.js';
 import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_FLOOR } from './tile-cache.js';
@@ -106,6 +107,26 @@ function rubbleFaces(points, ink) {
     g.fillStyle(ink.rock, .86);
     g.fillPoints(shade, true);
   };
+}
+
+// Static salvage marks sit inside the collision silhouette and are suppressed at distant LOD.
+// Coordinates follow the selected quarter turn, so the same art serves either bank direction.
+export function drawSalvageDetails(g, points, salvage, ink) {
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
+  const at = (x, y) => salvage.turned
+    ? { x: left + (1 - y) * width, y: top + x * height }
+    : { x: left + x * width, y: top + y * height };
+  for (const mark of salvageRecipes[salvage.piece]?.[salvage.variant] ?? []) {
+    g.fillStyle(typeof mark.color === 'string' ? ink[mark.color] : mark.color, mark.alpha);
+    if (mark.points) {
+      g.fillPoints(mark.points.map(([x, y]) => at(x, y)), true);
+    } else {
+      const centre = at(mark.x, mark.y);
+      g.fillCircle(centre.x, centre.y, Math.min(width, height) * mark.radius);
+    }
+  }
 }
 
 function recordPolygon(record, points, skin, color, exposed, options) {
@@ -425,8 +446,11 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       const accent = focal && !o.points?.length && !o.r ? { edge: rectSide.indexOf(focal.side), alpha: focal.alpha } : null;
       const skin = skinFor(art, polygon.binding);
       const color = role => resolveArtRole(role, { ink, surface });
-      if (o.kind === 'low-rubble') {
-        recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, rubbleFaces(polygon.points, ink));
+      if (o.kind === 'low-rubble' || o.appearance?.salvage) {
+        const faces = o.appearance?.salvage
+          ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)
+          : rubbleFaces(polygon.points, ink);
+        recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, faces);
       } else if (wall(o)) recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), accent);
       else recordPolygon(objects, polygon.points, skin, color, obstacleEdges.get(o), { accent });
       continue;

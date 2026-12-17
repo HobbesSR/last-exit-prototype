@@ -6,7 +6,7 @@ import { chainBrief, chainFixtures, reorderedBrief } from './helpers/chain-brief
 import { assertStripsBuild, contractTests } from './helpers/builder-contract.js';
 
 /** The builder contract (tests/helpers/builder-contract.js) for every type but the scatter types on a live cord. */
-const CORD_TYPES = ['rubble', 'park', 'plant'];
+const CORD_TYPES = ['rubble', 'park', 'plant', 'junkyard', 'refuse'];
 contractTests(Object.keys(REGION_TYPES).filter(type => !CORD_TYPES.includes(type)));
 
 test('a reordered brief lists the same cells in another order, so the order check is not vacuous', () => {

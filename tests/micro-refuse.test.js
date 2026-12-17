@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildRefuse } from '../map/micro/strategies/refuse.ts';
+import { createAccessMask, elementShapes } from '../map/micro/geometry.ts';
+import { microMetrics } from '../map/micro/metrics.ts';
+import { validatePortalReach } from '../map/micro/portals.ts';
+import { cellsOf } from './helpers/cells.js';
+import { briefOf, MASKS, SIZE } from './helpers/region-masks.js';
+import { standNear } from './helpers/stands.js';
+import { lootReachable, lootRoofMap } from './helpers/loot-shape.js';
+
+const brief = briefOf('refuse');
+
+test('refuse is deterministic and keeps portal routes on varied masks', () => {
+  let finds = 0;
+  for (const [name, [cells, portals]] of Object.entries(MASKS)) {
+    const input = brief(name, 5, cells, portals);
+    const result = buildRefuse(input);
+    assert.ok(result.elements.length > 0, name);
+    assert.deepEqual(validatePortalReach({ ...input, blockers: result.elements.flatMap(elementShapes) }, { search: 'thorough' }).errors, [], name);
+    const shapes = result.elements.flatMap(elementShapes), near = standNear(input);
+    const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'live' }).clearance.contestant;
+    for (const site of result.loot) {
+      finds++;
+      assert.ok(lootReachable(createAccessMask(input), shapes, result.loot, near(site), site, radius, lootRoofMap(result.elements)), name);
+    }
+    const reversed = structuredClone(input);
+    reversed.cells.reverse();
+    reversed.zones[0].cells.reverse();
+    assert.deepEqual(buildRefuse(reversed).elements, result.elements, name);
+  }
+  assert.ok(finds > 0);
+});
+
+test('refuse handles a tiny lot and produces clustered low piles with occasional tall pieces', () => {
+  const tiny = brief('tiny', 1, cellsOf(1, 1), []);
+  assert.doesNotThrow(() => buildRefuse(tiny));
+  const results = [1, 2, 3].map(seed => buildRefuse(brief('yard', seed, ...MASKS.yard)));
+  assert.ok(results.some(result => result.manifest.piles > result.manifest.groups));
+  assert.ok(results.some(result => result.manifest.tall > 0));
+  assert.ok(results.flatMap(result => result.elements).every(element => element.template.parts.every(part =>
+    part.part === 'obstacle' && (part.kind === 'low-rubble' || part.kind === 'container'))));
+});

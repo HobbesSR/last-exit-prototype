@@ -51,4 +51,4 @@ an authored sample, including the turn, rather than a simulation time series.
 These cases need only the current sample. Keep the existing Effect drawer
 until a design needs independently moving pieces that cannot be recovered
 from the source and its age. The proposed steam and debris in
-[11.2](../../11.2-art-bible.md#particles-trails-and-atmosphere) remain studies.
+[11.2.6](../../11.2.6-effects.md#particles-trails-and-atmosphere) remain studies.

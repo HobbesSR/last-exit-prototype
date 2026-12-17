@@ -156,7 +156,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
   const regionPilots = process.argv.includes('--region-pilots');
-  if (regionPilots) console.log('Region pilots enabled: ambient cover, shipyards and clustered huts, parks retired (#1837).');
+  if (regionPilots) console.log('Region pilots enabled: ambient cover, shipyards, clustered huts and junkyards with refuse fallback (#1974).');
   const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionPilots });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');

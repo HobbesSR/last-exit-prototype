@@ -21,6 +21,7 @@ const MACHINERY = new Set(['index.ts', 'placeable.ts', 'frame.ts']);
  * and `REGION_TYPES_VERSION`, then update both here (20.8).
  */
 const PINNED = {
+  salvage: ['salvage-1', '95a3245d88e07af0'],
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
   warehouse: ['warehouse-3', '8cbdeb2b945ce2bd'],
   'container-row': ['container-row-1', '9840d185b0ad635e'],
@@ -302,5 +303,23 @@ test('open freight has a full independent roof and marks only open ends', () => 
   }
   for (const length of ['10', '20']) for (const alongX of [true, false]) {
     for (const opening of ['start', 'end', 'both', 'sealed']) check({ length, alongX, opening });
+  }
+});
+
+test('salvage heaps are convex and touch neighboring cell boundaries', () => {
+  for (const piece of ['heap', 'large-heap']) for (let variant = 0; variant < 3; variant++) {
+    for (const turned of [false, true]) {
+      const placed = buildPlaceable('salvage', { piece, variant, turned }, SIZE);
+      const part = placed.elements[0].template.parts[0], points = part.shape.points;
+      const span = placed.demand.body.w * SIZE;
+      assert.equal(part.kind, 'low-rubble');
+      assert.deepEqual(part.appearance.salvage, { piece, variant, turned });
+      assert.deepEqual([Math.min(...points.map(p => p.x)), Math.max(...points.map(p => p.x)),
+        Math.min(...points.map(p => p.y)), Math.max(...points.map(p => p.y))], [0, span, 0, span]);
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length], c = points[(i + 2) % points.length];
+        assert.ok((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > 0);
+      }
+    }
   }
 });

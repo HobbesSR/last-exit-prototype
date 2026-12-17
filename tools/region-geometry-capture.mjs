@@ -8,10 +8,11 @@ const zoomArg = process.argv.indexOf('--zoom');
 const zoom = zoomArg < 0 ? 1.12 : Number(process.argv[zoomArg + 1]);
 if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('--zoom must be a positive number');
 const freight = process.argv.includes('--freight');
+const salvage = process.argv.includes('--salvage');
 const yards = process.argv.includes('--yards');
 const huts = yards || process.argv.includes('--huts');
-const pilots = huts || freight || process.argv.includes('--pilots');
-const folder = yards ? 'test-results/issue-1970' : pilots ? 'test-results/issue-1837' : 'test-results/issue-1895';
+const pilots = salvage || huts || freight || process.argv.includes('--pilots');
+const folder = salvage ? 'test-results/issue-1974' : yards ? 'test-results/issue-1970' : pilots ? 'test-results/issue-1837' : 'test-results/issue-1895';
 await mkdir(folder, { recursive: true });
 const viewport = { width: 1920, height: 1080 };
 const clip = freight ? { x: 480, y: 300, width: 960, height: 480 } : { x: 320, y: 144, width: 1280, height: 792 };
@@ -19,7 +20,8 @@ const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2
 const pilotViews = [['yard', 6510, 2620], ['cover', 12720, 2328]];
 // Follow the approach to the east end of seed 1's long through load.
 const approach = [['outside', 6770, 2736], ['threshold', 6696, 2736], ['inside', 6450, 2736]];
-const views = yards ? {
+const salvageViews = [['banks', 6660, 4224], ['refuse', 5280, 3960], ['drive', 1248, 4130]];
+const views = salvage ? { 'park-1': salvageViews, 'pilot-1': salvageViews } : yards ? {
   'hut-after': [['field', 2648, 2576]],
   'hut-elbow': [['field', 2192, 2312]],
   'hut-ring': [['field', 2120, 2240]],
@@ -147,7 +149,7 @@ try {
     }
   }
   if (pilots && !huts) {
-    const sheets = freight ? ['freight'] : pilotViews.map(([view]) => view);
+    const sheets = freight ? ['freight'] : (salvage ? salvageViews : pilotViews).map(([view]) => view);
     for (const view of sheets) {
       const prefix = folder + '/pilot-' + zoom + '-';
       const files = freight ? approach.map(([position]) => 'pilot-1-' + position)
@@ -164,7 +166,8 @@ try {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.font = 'bold 21px sans-serif';
         ctx.fillStyle = '#f3e9cd';
-        const labels = view === 'freight' ? ['Approach', 'Threshold', 'Inside']
+        const labels = ['banks', 'refuse', 'drive'].includes(view) ? ['Park', 'Junkyard / Refuse']
+          : view === 'freight' ? ['Approach', 'Threshold', 'Inside']
           : view === 'yard' ? ['Market', 'Shipyard'] : ['Cover', 'Ambient cover'];
         for (const [i, src] of frames.entries()) {
           const image = new Image();

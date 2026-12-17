@@ -102,7 +102,7 @@ are below.
 
 | Child | Load for |
 | --- | --- |
-| [42.99](42.99-region-pilots.md) | Open and cover, shipyards, hut yards, park removal and loot pacing (#1837) |
+| [42.99](42.99-region-pilots.md) | Open and cover, shipyards, hut yards, Park replacement and loot pacing (#1837) |
 | [42.98](42.98-region-geometry.md) | Region silhouettes, rubble, ruins, freight and combined crossing checks (#1890) |
 | [42.35](42.35-seam-pitch-probe.md) | Macro-only portal-pitch and hinted cap clipping probe: connectivity and hunter turning limits (#761) |
 | [42.42](42.42-connectivity-skeleton-experiment.md) | Pre-fill connectivity skeleton: spanning trees, sealed pocket prevention, built detour (#883) |
