@@ -7,6 +7,7 @@ import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { listen } from './helpers/listen.js';
 import { roomPolicyMap } from './helpers/room-harness.js';
 import { contentById } from '../shared/simulation/content.ts';
+import { describeContent } from '../shared/presentation.ts';
 import { PHYSICS_VERSION } from '../shared/simulation.ts';
 
 const scratch = path.resolve('test-results');
@@ -17,7 +18,7 @@ const replayDir = await mkdtemp(path.join(scratch, 'physics-geometry-'));
 const { server, base, browser } = await serveWithBrowser({ replayDir, content: () => contentById('content-6'),
   generateMap: seed => roomPolicyMap(seed), devTools: 'all', profileSummary: false });
 const errors = [];
-const expected = contentById('content-6').actorPhysics.geometry.contestant;
+const expected = describeContent(contentById('content-6')).actorGeometry.contestant;
 const color = { headRadius: 0x79d7ff, bodyRadius: 0xffd46d, hurtRadius: 0xff6d9a };
 function checkCircles(frame) {
   assert.equal(frame.geometry.visible, true);

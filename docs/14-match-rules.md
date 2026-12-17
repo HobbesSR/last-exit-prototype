@@ -257,6 +257,10 @@ stand with tuning deferred.
 | Contestant | 14.109375 | 11.2875 | 12 |
 | Gladiator | 20.3125 | 16.25 | 23 |
 
+A content set states each role's head and body. The other sizes derive from the body (`roleSizes`,
+`shared/config/body.ts`, #1982) unless the set keeps them in `legacy`, as every shipped set does: the
+retained combat radius above, shot contact 15 and 26, and navigation clearance 14 and 25.
+
 Nominal head circles are measured from contestant.svg (21 at display scale
 43/64) and warden.svg (25 at 65/80), without outline or equipment protrusions.
 Bodies use 0.8 of those radii. Combat retains its existing attack-specific

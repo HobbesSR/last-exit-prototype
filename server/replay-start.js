@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, canonicalWeaponType, reserveForFamily } from '../shared/equipment.ts';
-import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, ROLE_GEOMETRY_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { mapExits } from '../shared/map/world.ts';
 import { contentById, recordedContent } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
@@ -39,10 +39,26 @@ function exitSlotsOpening(state, map, content) {
   return { ...rest, exitSlots: mapExits(map).map(() => content.exitSlots), players };
 }
 
+/**
+ * A schema 45 to 47 archive's actor geometry in schema 48's shape (26, #1982): the stored hurt radius, and the hit radius and
+ * navigation clearance those matches ran with, become `legacy`. Only the contestant and gladiator lines are touched.
+ */
+function roleGeometry(stored) {
+  const old = { contestant: { hit: 15, clearance: 14 }, gladiator: { hit: 26, clearance: 25 } };
+  const geometry = {};
+  for (const role of ['contestant', 'gladiator']) {
+    const { headRadius, bodyRadius, hurtRadius } = stored[role];
+    geometry[role] = { headRadius, bodyRadius, legacy: { hurtRadius, hitRadius: old[role].hit, navigationClearance: old[role].clearance } };
+  }
+  return geometry;
+}
+
 /** A schema 45 archive's own content: required, and the set its header names (26). */
 function recordedReplayContent(archive) {
   if (archive.setup.content === undefined) throw new RangeError('Missing replay setup.content');
-  const content = recordedContent(archive.setup.content);
+  const stored = archive.setup.content;
+  const content = recordedContent(archive.schema < ROLE_GEOMETRY_SCHEMA && stored?.actorPhysics?.geometry
+    ? { ...stored, actorPhysics: { ...stored.actorPhysics, geometry: roleGeometry(stored.actorPhysics.geometry) } } : stored);
   if (content.id !== archive.contentId) throw new RangeError(`Replay setup.content is ${content.id}, not ${archive.contentId}`);
   return content;
 }

@@ -148,12 +148,12 @@
       "contestant": {
         "headRadius": 14.109375,
         "bodyRadius": 11.2875,
-        "hurtRadius": 12
+        "legacy": { "hurtRadius": 12, "hitRadius": 15, "navigationClearance": 14 }
       },
       "gladiator": {
         "headRadius": 20.3125,
         "bodyRadius": 16.25,
-        "hurtRadius": 23
+        "legacy": { "hurtRadius": 23, "hitRadius": 26, "navigationClearance": 25 }
       }
     },
     "acceleration": 3600,

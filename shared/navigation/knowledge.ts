@@ -1,7 +1,7 @@
 import { discoveryGrid } from '../discovery.ts';
 import { closestOnSegment, entry, freeSpaceTile, freeSpaceTileReader, packTiles, pullTaut, tileReach, type FreeTile, type FreeTileReuse, type PackedTiles } from '../free-space.ts';
-import { navigationClearance } from '../map/navigation.ts';
-import type { Box, CollisionMap, DiscoveryMemory, GateId, GateObservation, Role, Vec2, World } from '../types.ts';
+import type { RoleSizes } from '../config/body.ts';
+import type { Box, CollisionMap, DiscoveryMemory, GateId, GateObservation, Vec2, World } from '../types.ts';
 import { Heap } from './portal-graph.ts';
 import { hypot } from '../math.ts';
 
@@ -107,8 +107,8 @@ interface State {
 }
 
 /** Every discovery-grid tile for a clearance, in row-major order. Flat uploads can skip retaining new tiles. */
-export function freeTilesFor(map: CollisionMap, role: Role, cacheTiles = true, reuse?: FreeTileReuse) {
-  const { cols, rows, size } = discoveryGrid(map), clearance = navigationClearance(role);
+export function freeTilesFor(map: CollisionMap, sizes: RoleSizes, cacheTiles = true, reuse?: FreeTileReuse) {
+  const { cols, rows, size } = discoveryGrid(map), clearance = sizes.clearance;
   const read = freeSpaceTileReader(map, clearance, cacheTiles, reuse);
   const tiles = Array.from({ length: cols * rows }, (_, cell) => read(boxOfCell(map, size, cols, cell)));
   return { clearance, size, cols, tiles };
@@ -120,14 +120,14 @@ function boxOfCell(map: CollisionMap, size: World, cols: number, cell: number): 
 }
 
 /** Keep the worker handoff used by the current room planner (22.6.3, "Bot adoption"). */
-export function packedTilesFor(map: CollisionMap, role: Role): PackedTiles {
-  const { tiles, clearance, size, cols } = freeTilesFor(map, role);
+export function packedTilesFor(map: CollisionMap, sizes: RoleSizes): PackedTiles {
+  const { tiles, clearance, size, cols } = freeTilesFor(map, sizes);
   return packTiles(tiles, clearance, size, cols);
 }
 
 /** Plans for one body over the knowledge a caller supplies at each query; the map is read only through known tiles. */
-export function createKnowledgePlanner(map: CollisionMap, role: Role) {
-  const clearance = navigationClearance(role), { cols, rows, size } = discoveryGrid(map);
+export function createKnowledgePlanner(map: CollisionMap, sizes: RoleSizes) {
+  const clearance = sizes.clearance, { cols, rows, size } = discoveryGrid(map);
   const reach = tileReach(clearance);
   const boxOf = (cell: number) => boxOfCell(map, size, cols, cell);
   const cellAt = (p: Vec2) => p.x < 0 || p.y < 0 || p.x >= map.width || p.y >= map.height ? -1 : Math.floor(p.y / size) * cols + Math.floor(p.x / size);

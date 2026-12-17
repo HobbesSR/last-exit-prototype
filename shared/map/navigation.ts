@@ -1,12 +1,4 @@
-import type { CollisionMap, DoorPermission, Gate, Obstacle, Role, World } from '../types.ts';
-
-/**
- * The clearance a planned route requires, padded past the body radius in `movement.ts` so a route is
- * not planned flush against a wall. Both the walkability grid and the straightening that follows it
- * read this one value: smoothing against a narrower radius would cut the very corners the grid was
- * built to keep clear of.
- */
-export const navigationClearance = (role: Role): World => role === 'gladiator' ? 25 : 14;
+import type { CollisionMap, DoorPermission, Gate, Obstacle } from '../types.ts';
 
 interface NavigationCache {
   /** Gate open/locked states, so a door change rebuilds rather than serving a stale grid. */

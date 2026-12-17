@@ -14,6 +14,7 @@ import { authoredProps, templatesOf } from './body-templates.ts';
 import { checkContainerIds, containerBody } from './containers.ts';
 import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
+import { contentSizes } from './content.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
 import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
@@ -468,7 +469,7 @@ export class TickMatch {
       throw new Error(`tick-match: the core refused the match setup${detail}`);
     }
     try {
-      const local = navigation === undefined ? createRuntimeNavigation(core, map) : undefined;
+      const local = navigation === undefined ? createRuntimeNavigation(core, map, contentSizes(s.content)) : undefined;
       try {
         const candidate = navigation ?? local?.pointer;
         if (candidate && !matchCore.match_set_navigation(pointer, candidate))

@@ -25,8 +25,8 @@ function readRecordingGraph(graph) {
   });
 }
 
-/** Prepare both navigation layers before the room is ready. */
-export async function prepareRuntimeNavigation(map, archivedGraph) {
+/** Prepare both navigation layers before the room is ready, at the match content's role `sizes` (#1982). */
+export async function prepareRuntimeNavigation(map, archivedGraph, sizes) {
   if (archivedGraph !== undefined && hasRuntimeNavigation(map)) {
     throw new RangeError('Replay setup.portalGraph conflicts with pending runtime navigation');
   }
@@ -35,10 +35,10 @@ export async function prepareRuntimeNavigation(map, archivedGraph) {
   let portalGraph;
   const capture = bytes => { portalGraph = recordingGraph(bytes); };
   const contestant = pending?.deferContestant
-    ? () => packRuntimeNavigation(map, [freeTilesFor(map, 'contestant', false)], { compact: true, includeGraph: false })
+    ? () => packRuntimeNavigation(map, [freeTilesFor(map, sizes.contestant, false)], { compact: true, includeGraph: false })
     : undefined;
   const navigation = pending
-    ? uploadRuntimeNavigation(core, map, pending.bytes, contestant, capture)
-    : createRuntimeNavigation(core, map, capture, readRecordingGraph(archivedGraph));
+    ? uploadRuntimeNavigation(core, map, sizes, pending.bytes, contestant, capture)
+    : createRuntimeNavigation(core, map, sizes, capture, readRecordingGraph(archivedGraph));
   return { ...navigation, portalGraph };
 }

@@ -3,8 +3,9 @@ import { composeRegions } from '../micro/compose.ts';
 import { builtMapCollision, builtMapFrame } from '../micro/adapter.ts';
 import { buildPortalGraph } from '../navigation.ts';
 import { entry, freePaths, locate, mapFreeSpace, type FreeSpace, type FreePath } from '../../shared/free-space.ts';
-import { navigationClearance, navigationMap } from '../../shared/map/navigation.ts';
-import { bodyRadius, sweptClear } from '../../shared/movement.ts';
+import { navigationMap } from '../../shared/map/navigation.ts';
+import { sweptClear } from '../../shared/movement.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { regionAt, type PortalGraph } from '../../shared/navigation/portal-graph.ts';
 import { regionDomain } from '../../shared/navigation/mesh-level.ts';
 import { bounds, clipPolygonToRect, rect, transform, type Shape } from '../../shared/shape.ts';
@@ -198,7 +199,7 @@ export function measureNavigationStructure(map: ToolMap) {
       nonGuaranteedBoundaryShare: perimeter ? 1 - passable / perimeter : null };
   });
   const roles = (['contestant', 'gladiator'] as const).map(role => {
-    const clearance = navigationClearance(role), radius = bodyRadius({ role });
+    const { clearance, hurt: radius } = defaultActorSizes()[role];
     // Same eroded mesh and swept-path implementation as navigation; global domain removes representative-portal stretch.
     const space = mapFreeSpace(nav, 'navigation-structure whole map', [{ x: 0, y: 0, w: nav.width, h: nav.height }], clearance);
     const pockets = measureMeshPockets(space, size / 2, 2 * size, 4 * size * size);

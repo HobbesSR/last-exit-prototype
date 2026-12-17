@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { deserialize, serialize } from 'node:v8';
 import { packTiles, unpackTile } from '../../shared/free-space.ts';
-import { navigationClearance } from '../../shared/map/navigation.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { freeTilesFor } from '../../shared/navigation/knowledge.ts';
 import { uploadRuntimeNavigation } from '../../shared/navigation/runtime-map.ts';
 import { packRuntimeNavigation } from '../../shared/navigation/runtime-map-write.ts';
@@ -49,9 +49,9 @@ export function buildTileRevision(map, previous) {
   const shapes = map.obstacles.map(obstacle => digest(JSON.stringify(shapeOf(obstacle))).toString('base64'));
   return tileRoles.map((role, layer) => {
     const old = previous?.[layer], keys = [];
-    const clearance = navigationClearance(role);
+    const clearance = defaultActorSizes()[role].clearance;
     let hits = 0;
-    const tiles = freeTilesFor(map, role, false, (box, { window, obstacles, ground, doors }) => {
+    const tiles = freeTilesFor(map, defaultActorSizes()[role], false, (box, { window, obstacles, ground, doors }) => {
       // Sorting keeps multiplicity and permits reorderings without changing the key.
       const blockers = obstacles.map(index => shapes[index]).sort();
       const key = digest(JSON.stringify([box, window, clearance, blockers, ground, doors])).toString('base64');
@@ -92,7 +92,7 @@ export function packTileRevisionNavigation(map, layers) {
 export function prepareTileRevisionNavigation(core, map, file) {
   const revision = buildTileRevision(map, decodeTileRevision(readTileRevision(file)));
   const [primary, contestant] = packTileRevisionNavigation(map, revision.map(entry => entry.layer));
-  const handle = uploadRuntimeNavigation(core, map, primary, () => contestant);
+  const handle = uploadRuntimeNavigation(core, map, defaultActorSizes(), primary, () => contestant);
   try {
     writeTileRevision(file, revision);
     return handle;

@@ -6,8 +6,10 @@ import { readdirSync } from 'node:fs';
 import { createGameRecord, disposePhysics, step, snapshot, joinGame, setInput } from '../shared/simulation.ts';
 import { changeSeat } from '../shared/simulation/state.ts';
 import { actorBaseTint, CONTESTANT_IDENTITY_COLORS } from '../public/appearance.js';
-import { defaultContent, contentById, CONTENT_ID, matchDuration } from '../shared/simulation/content.ts';
+import { defaultContent, contentById, contentSizes, CONTENT_ID, matchDuration } from '../shared/simulation/content.ts';
 import { CONTENT_SETS, buildContentSets } from '../shared/config/content.ts';
+import { roleSizes } from '../shared/config/body.ts';
+import { SCALE } from '../shared/config/scale.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
 import { createMatch } from '../server/match.js';
 import { WEAPONS } from '../shared/equipment.ts';
@@ -68,6 +70,19 @@ test('content-19 adopts the playtest rules together (#1625)', () => {
   assert.equal(content.manualWeaponPickup, true);
   assert.equal(content.autoReload, true);
   assert.equal(content.bloodSearch, true);
+});
+
+test('a role has one stated size and the rest derive from it, unless the set keeps its legacy sizes (#1982)', () => {
+  const margin = SCALE.cells.clearanceMargin * SCALE.worldUnitsPerCell;
+  const derived = roleSizes({ headRadius: 20, bodyRadius: 15 });
+  assert.deepEqual({ ...derived }, { head: 20, body: 15, hurt: 15, hit: 15, clearance: 15 + margin });
+  assert.ok(Object.isFrozen(derived));
+  assert.equal(roleSizes({ headRadius: 20, bodyRadius: 15 }, { ...SCALE, cells: { ...SCALE.cells, clearanceMargin: 1 } }).clearance, 15 + SCALE.worldUnitsPerCell, 'the margin is the scale\'s');
+  const legacy = roleSizes({ headRadius: 20, bodyRadius: 15, legacy: { hurtRadius: 17, hitRadius: 19, navigationClearance: 21 } });
+  assert.deepEqual({ ...legacy }, { head: 20, body: 15, hurt: 17, hit: 19, clearance: 21 });
+  // The shipped sets state the legacy block, so the sizes the game has always run on are what they derive.
+  const sizes = contentSizes(defaultContent());
+  assert.deepEqual([sizes.contestant, sizes.gladiator].map(({ hurt, hit, clearance }) => [hurt, hit, clearance]), [[12, 15, 14], [23, 26, 25]]);
 });
 
 test('shipped content ids return independent deeply frozen copies, and retired ids none', () => {

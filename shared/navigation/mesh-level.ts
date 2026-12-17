@@ -1,7 +1,8 @@
-import { bodyRadius, sweptClear } from '../movement.ts';
-import { navigationClearance, navigationMap } from '../map/navigation.ts';
+import { sweptClear } from '../movement.ts';
+import { navigationMap } from '../map/navigation.ts';
+import type { RoleSizes } from '../config/body.ts';
 import { freePaths, mapFreeSpace, type FreeSpace } from '../free-space.ts';
-import type { Box, CollisionMap, DoorPermission, Role, Vec2, World } from '../types.ts';
+import type { Box, CollisionMap, DoorPermission, Vec2, World } from '../types.ts';
 import { REGION_MARGIN, type PortalGraph, type Reach } from './portal-graph.ts';
 
 /**
@@ -23,8 +24,8 @@ export type MeshReach = Reach & { defects: MeshDefect[] };
  * own collision radius, since the body is already there (#421's rule). A path collision refuses
  * is recorded in `defects` and counts as unreached; it is not repaired by another search.
  */
-export function meshReach(map: CollisionMap, role: Role, graph: PortalGraph, openDoors: DoorPermission = true): MeshReach {
-  const navMap = navigationMap(map, openDoors), clearance = navigationClearance(role), body = bodyRadius({ role });
+export function meshReach(map: CollisionMap, sizes: RoleSizes, graph: PortalGraph, openDoors: DoorPermission = true): MeshReach {
+  const navMap = navigationMap(map, openDoors), clearance = sizes.clearance, body = sizes.hurt;
   const strict = new Set(graph.portals.flatMap(p => [p, ...p.stands]).map(p => `${p.x},${p.y}`));
   const radiusOf = (p: Vec2) => strict.has(`${p.x},${p.y}`) ? clearance : body;
   const domains = new Map<number, Box[]>();
@@ -68,8 +69,8 @@ export function meshReach(map: CollisionMap, role: Role, graph: PortalGraph, ope
 }
 
 /** Every region's mesh for one body, built now if not already: what a planner's tables will search. */
-export function regionMeshes(map: CollisionMap, role: Role, graph: PortalGraph, openDoors: DoorPermission = true): FreeSpace[] {
-  const navMap = navigationMap(map, openDoors), clearance = navigationClearance(role);
+export function regionMeshes(map: CollisionMap, sizes: RoleSizes, graph: PortalGraph, openDoors: DoorPermission = true): FreeSpace[] {
+  const navMap = navigationMap(map, openDoors), clearance = sizes.clearance;
   return graph.regions.map((_, region) => mapFreeSpace(navMap, `region ${region}`, regionDomain(graph, region), clearance));
 }
 

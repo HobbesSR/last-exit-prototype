@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { deserialize, serialize } from 'node:v8';
 import { initCore } from '../../shared/core.ts';
 import { freeTilesFor } from '../../shared/navigation/knowledge.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { attachPortalGraph } from '../../shared/navigation/portal-graph.ts';
 import { uploadRuntimeNavigation } from '../../shared/navigation/runtime-map.ts';
 import { runtimePortalGraphSections } from '../../shared/navigation/runtime-map-write.ts';
@@ -42,10 +43,10 @@ function prepare({ map, graph }, core, { oldFile, newFile, changes } = {}) {
     const previous = oldFile && measure(phases, 'decode', () => decodeTileRevision(saved));
     const revision = (oldFile || newFile) && measure(phases, 'tilesAndKeys', () => buildTileRevision(map, previous));
     const layers = revision ? revision.map(entry => entry.layer)
-      : measure(phases, 'tiles', () => tileRoles.map(role => freeTilesFor(map, role, false)));
+      : measure(phases, 'tiles', () => tileRoles.map(role => freeTilesFor(map, defaultActorSizes()[role], false)));
     const bytes = measure(phases, 'runtimePack', () => packTileRevisionNavigation(map, layers));
     measure(phases, 'upload', () => {
-      uploadRuntimeNavigation(core, map, bytes[0], () => bytes[1], primary => {
+      uploadRuntimeNavigation(core, map, defaultActorSizes(), bytes[0], () => bytes[1], primary => {
         runtimePortalGraphSections(primary)?.map(section => Buffer.from(section.buffer, section.byteOffset, section.byteLength).toString('base64'));
       }).release();
     });

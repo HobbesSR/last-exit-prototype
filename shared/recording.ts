@@ -42,10 +42,18 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * Schema 45 (#1566) adds the match's effective content to the replay setup (`setup.content`).
  * Schema 46 (#1798) adds an optional quarter `turn` to the map's loot containers, the angle their bodies start at.
  * Schema 47 (#1739) adds explosive barrel state (`barrels`), `BarrelExploded` facts, and optional `profile`/`fuse` on prop owners.
+ * Schema 48 (#1982) changes the shape of `setup.content`'s actor geometry to one size per role: a stated head and body, and a
+ * `legacy` block of the sizes that predate it (see `ROLE_GEOMETRY_SCHEMA`).
  */
-export const SCHEMA = 47;
+export const SCHEMA = 48;
 /** The first schema whose replay setup carries the match's effective content values (26, #1566). */
 export const CONTENT_SETUP_SCHEMA = 45;
+/**
+ * The first schema whose recorded content states each role's geometry as `{ headRadius, bodyRadius, legacy? }` (26, #1982).
+ * Schemas 45 to 47 stored `{ headRadius, bodyRadius, hurtRadius }`; replay translates them, naming the hit radius and
+ * navigation clearance those matches ran with in `legacy`.
+ */
+export const ROLE_GEOMETRY_SCHEMA = 48;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**

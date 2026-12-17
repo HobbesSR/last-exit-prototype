@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PHYSICS_VERSION, createGame, disposePhysics,
   setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, contentSizes } from '../shared/simulation/content.ts';
 import { teleport } from '../shared/simulation/dev.ts';
 import { setDoor } from '../shared/simulation/doors.ts';
 import { openArea } from './helpers/arena.js';
@@ -45,14 +45,14 @@ test('content-6 pins measured narrow bodies and keeps the hurt radius', async ()
     assert.throws(() => { p2.map.motorSurfaces = []; }, TypeError, 'an absent floor list is pinned too');
     step(p2);
     assert.deepEqual([body(p2, 'c0').shape.radius, body(p2, 'g0').shape.radius], [11.2875, 16.25]);
-    assert.deepEqual([p2.content.actorPhysics.geometry.contestant.hurtRadius,
-      p2.content.actorPhysics.geometry.gladiator.hurtRadius], [12, 23]);
+    const sizes = contentSizes(p2.content);
+    assert.deepEqual([sizes.contestant.hurt, sizes.gladiator.hurt], [12, 23]);
   } finally { disposePhysics(p2); }
 });
 
 test('invalid physical tuning is refused and caller edits cannot retune an admitted match', async () => {
   for (const change of [p => p.maxSpeed = NaN, p => p.geometry.contestant.bodyRadius = 30,
-    p => p.geometry.gladiator.hurtRadius = 16]) {
+    p => p.geometry.gladiator.legacy.hurtRadius = -1, p => p.geometry.contestant.legacy = { hurtRadius: 12 }]) {
     const { map, content } = parts(1); change(content.actorPhysics);
     await assert.rejects(createGame(439, map, content), /actor physics|narrow body/);
   }

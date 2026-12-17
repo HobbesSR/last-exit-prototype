@@ -10,14 +10,13 @@ import { initCore } from '../../shared/core.ts';
 import { discoveryGrid } from '../../shared/discovery.ts';
 import { adoptPackedTiles, freeSpaceTileReader, packTiles, tileReach } from '../../shared/free-space.ts';
 import { gateShape } from '../../shared/gate-index.ts';
-import { navigationClearance } from '../../shared/map/navigation.ts';
 import { freeTilesFor } from '../../shared/navigation/knowledge.ts';
 import { attachPortalGraph, portalGraphOf } from '../../shared/navigation/portal-graph.ts';
 import { uploadRuntimeNavigation } from '../../shared/navigation/runtime-map.ts';
 import { packRuntimeNavigation, runtimePortalGraphSections } from '../../shared/navigation/runtime-map-write.ts';
 import { playableAreaOf } from '../../shared/playable-area.ts';
 import { outline, shapeOf } from '../../shared/shape.ts';
-import { defaultContent } from '../../shared/simulation/content.ts';
+import { defaultActorSizes, defaultContent } from '../../shared/simulation/content.ts';
 import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 
 const roles = ['gladiator', 'contestant'];
@@ -64,7 +63,7 @@ function inputKeys(map) {
     .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const boxes = cellBoxes(map);
   return roles.map(role => {
-    const clearance = navigationClearance(role), reach = tileReach(clearance), widen = clearance + 0.2;
+    const clearance = defaultActorSizes()[role].clearance, reach = tileReach(clearance), widen = clearance + 0.2;
     const zones = doors.map(({ id, x, y, w, h }) => ({ id, x: x - widen, y: y - widen, w: w + 2 * widen, h: h + 2 * widen }));
     return boxes.map(box => {
       const x = box.x - reach, y = box.y - reach, w = box.w + 2 * reach, h = box.h + 2 * reach;
@@ -116,7 +115,7 @@ function measure(phases, name, fn) {
 function saveRevision(map, file) {
   const phases = {};
   const keys = measure(phases, 'keys', () => inputKeys(map));
-  const layers = roles.map(role => freeTilesFor(map, role, false));
+  const layers = roles.map(role => freeTilesFor(map, defaultActorSizes()[role], false));
   const bytes = measure(phases, 'packWrite', () => {
     const packed = layers.map(({ tiles, clearance, size, cols }) => packTiles(tiles, clearance, size, cols));
     const bytes = serialize({ keys, packed });
@@ -133,12 +132,12 @@ function prepare(map, core, file) {
     const keys = file ? measure(phases, 'keys', () => inputKeys(map)) : undefined;
     const cache = file ? measure(phases, 'read', () => deserialize(readFileSync(file))) : undefined;
     const layers = measure(phases, 'tiles', () => {
-      if (!cache) return roles.map(role => freeTilesFor(map, role, false));
+      if (!cache) return roles.map(role => freeTilesFor(map, defaultActorSizes()[role], false));
       const carrier = { ...map, obstacles: [], gates: [] };
       for (const packed of cache.packed) adoptPackedTiles(carrier, packed);
       const { size, cols } = discoveryGrid(map), boxes = cellBoxes(map);
       return roles.map((role, layer) => {
-        const clearance = navigationClearance(role);
+        const clearance = defaultActorSizes()[role].clearance;
         const read = freeSpaceTileReader(map, clearance, false);
         const restore = freeSpaceTileReader(carrier, clearance, false);
         const tiles = boxes.map((box, cell) => {
@@ -154,7 +153,7 @@ function prepare(map, core, file) {
     const bytes = measure(phases, 'runtimePack', () => layers.map((layer, index) =>
       packRuntimeNavigation(map, [layer], { compact: true, includeGraph: index === 0 })));
     measure(phases, 'upload', () => {
-      const handle = uploadRuntimeNavigation(core, map, bytes[0], () => bytes[1], primary => {
+      const handle = uploadRuntimeNavigation(core, map, defaultActorSizes(), bytes[0], () => bytes[1], primary => {
         const graph = runtimePortalGraphSections(primary);
         graph?.map(section => Buffer.from(section.buffer, section.byteOffset, section.byteLength).toString('base64'));
       });
