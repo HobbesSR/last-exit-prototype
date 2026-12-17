@@ -8,7 +8,7 @@ import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
 import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
 import { regionExample, REGION_SHAPES } from '/map/micro/region-examples.ts';
 import { drawAllocation, drawDesignGraph, drawOpenings, drawSpans, guidanceNotMet, traceSummary } from '/map/micro/building/draw.ts';
-import { briefFromFragment } from '/map/micro/brief-link.ts';
+import { briefFromFragment, jsonFromFragment } from '/map/micro/brief-link.ts';
 import { firstDifference } from '/map/micro/difference.ts';
 import { canOccupy } from '/shared/movement.ts';
 import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
@@ -466,6 +466,9 @@ $('import').addEventListener('change', async event => {
       const errors = authoredReferenceErrors(importBuiltRegion(data));
       if (errors.length) throw new Error(errors.join(' '));
       showImported(buildRegionState(data, []), `Loaded ${file.name} as an authored snapshot.`);
+    } else if (data?.version === 'region-workshop-case-1' && data.case?.brief) {
+      const state = buildBriefState(data.case.brief);
+      showImported(state, `Loaded workshop case ${data.case.label || data.case.id || file.name}.`);
     } else if (data?.version === 'region-2' || (data && !data.version && typeof data.type === 'string' && Array.isArray(data.zones))) {
       const state = buildBriefState(data.version ? data.brief : data);
       const difference = data.version ? firstDifference(state.result, data) : null;
@@ -475,12 +478,21 @@ $('import').addEventListener('change', async event => {
   } catch (error) { $('status').textContent = `Import rejected: ${error.message}`; }
   finally { event.target.value = ''; }
 });
-/** A link's brief, from the Map Lab's drill-down (20.5). */
+/** A link's brief (`#brief=`) or workshop state (`#state=`), from Map Lab or Region Workshop (20.5, 22.8). */
 async function openLinked() {
   try {
     const brief = await briefFromFragment(location.hash);
-    if (!brief) return false;
-    showImported(buildBriefState(brief), 'Opened from a link.');
+    if (brief) {
+      showImported(buildBriefState(brief), 'Opened from a link.');
+      return true;
+    }
+    const ws = await jsonFromFragment('state', location.hash);
+    if (!ws || typeof ws !== 'object') return false;
+    if (ws.tool !== 'region-workshop') return false;
+    if (ws.version !== 1) throw new Error(`unsupported workshop state version ${JSON.stringify(ws.version)}`);
+    if (!ws.brief || !Array.isArray(ws.brief.cells)) throw new Error('workshop state is missing brief');
+    if ((ws.role === 'contestant' || ws.role === 'gladiator') && $('role')) $('role').value = ws.role;
+    showImported(buildBriefState(ws.brief), ws.label ? `Opened workshop case: ${ws.label}.` : 'Opened from a workshop link.');
     return true;
   } catch (error) { $('status').textContent = `Import rejected: the link's brief can't be read (${error.message}).`; return false; }
 }

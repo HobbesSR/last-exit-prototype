@@ -2,7 +2,7 @@
   "mcpServers": {
     "map-tools": {
       "command": "node",
-      "args": ["map/tools/mcp.mts"]
+      "args": ["tools/mcp.mts"]
     }
   }
 }
