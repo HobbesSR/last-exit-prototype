@@ -1489,3 +1489,49 @@ fn an_edge_gate_reach_adds_the_actors_radius_and_a_centre_reach_does_not() {
         "the limit is exclusive, as it was"
     );
 }
+
+/// A gladiator bot at the origin, a closed door `distance` away, under `reaches`: whether the bot's first tick opens it.
+fn bot_opens_door(reaches: Reaches, distance: f64) -> bool {
+    let mut scenario = Scenario::default();
+    scenario.reaches(reaches);
+    scenario.planner(bots::Planner::new(
+        bots::Settings {
+            roster: vec![(B, false, true, 1)],
+            ..bots::Settings::default()
+        },
+        0.0,
+        None,
+    ));
+    let mut record = actor(Presence::Active);
+    record.bot = true;
+    scenario.state.actors.insert(B, record);
+    scenario.body(BodyId::Actor(B), body(0.0));
+    let gate = GateId(0);
+    scenario.state.gates.insert(
+        gate,
+        Gate {
+            building: None,
+            open: false,
+            locked: false,
+            door: true,
+            position: [distance, 0.0],
+        },
+    );
+    scenario.gate_box_body(gate, [distance - 5.0, -20.0, 10.0, 40.0]);
+    let mut game = scenario.start(50, 300);
+    let rules = Combat::default();
+    game.step_with_bots(&rules, Some(&rules)).unwrap();
+    game.state().gates[&gate].open
+}
+
+#[test]
+fn a_bot_uses_the_matchs_gate_reach() {
+    // The shipped gate reach is 85 from the centre; with the gladiator's hurt radius of 23 it is 108 from the edge.
+    let edge = Reaches {
+        basis: Basis::Edge,
+        ..Reaches::default()
+    };
+    assert!(bot_opens_door(Reaches::default(), 80.0), "centre: 80 < 85");
+    assert!(!bot_opens_door(Reaches::default(), 95.0), "centre: 95 > 85");
+    assert!(bot_opens_door(edge, 95.0), "edge: 95 < 108");
+}

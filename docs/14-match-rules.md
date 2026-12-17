@@ -280,6 +280,17 @@ local dynamic overlay uses observed physical bodies; see
 route that a narrower physical body can traverse. Physics is already required
 in every match; production capacity qualification remains open (F-14).
 
+## Interaction reaches
+
+A content set states its reaches in `reaches` and its respawn rules in `respawn` (#1982). Every shipped set states the
+values the code held, measured between centres (`basis: "centre"`): gate 85, extraction 65, charge 70, pickup 45,
+transit 70, container 60, melee 86, warden 130, specter 450 and stun pulse 30; respawn keeps 400 units from the wall
+and hazards, 1,000 from active contestants, and a 25-unit station clearance. Under `basis: "edge"` a reach is the
+gap between bodies: a check adds the actor's hurt radius, and the target's where the target is an actor; a trap's
+range adds only its target's radius. Corey chose edge measurement for bigger bodies ([17.3](17.3-product-gameplay.md)
+item 28); the body-scale set will use it. `reachLimit` (`shared/config/reach.ts`) and the core's `reach_limit` hold
+the rule, and bots use the same limits as the core. All values are placeholders.
+
 ## Power cells
 
 Each cell occupies one of the six ordinary equipment slots and never stacks; carrying several costs several slots. Keys remain separate. A battery holds whole charges, up to its capacity (1 for the shipped battery). Charging and escaping are channels (F-22, #1538): press E in reach, then hold still for `channelTicks` (60, three seconds). Moving, including being pushed, leaving reach or a stun interrupts a channel and loses its progress; damage does not. A completed channel at a charger adds one charge. One at an exit spends one charge, from the carried battery with the fewest charges, and escapes. A channel at an exit stops as soon as another contestant spends that exit's slot. E picks the nearest exit in reach with a free slot. Stations can charge multiple contestants. Elimination drops the battery with its charges. The live chain places no traps. When chain trap authoring returns, traps keep at least 850 units from chargers, so required stationary charging is not automatically covered by a trap; implementing spacing across regions is deferred with chain trap authoring ([16](16-deferred.md), [17.2.6](17.2.6-catalogue-questions.md) M22).

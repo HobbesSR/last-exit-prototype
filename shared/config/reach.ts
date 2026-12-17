@@ -1,5 +1,5 @@
 /**
- * How far an actor reaches (14 "Interaction reaches", 52 "Units and scale", #1982). A content set states each interaction
+ * How far an actor reaches (14 "Interaction reaches", #1982). A content set states each interaction
  * reach as a distance in world units, with a `basis` that says what it is measured from: `centre` compares the distance
  * between centres with the reach itself, as every shipped set plays; `edge` lets the reach be the gap between the bodies'
  * edges, so a bigger body reaches as far past its own skin as a smaller one. `reachLimit` is the one place the radii
