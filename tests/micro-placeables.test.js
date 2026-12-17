@@ -326,7 +326,6 @@ test('salvage heaps are convex and touch neighboring cell boundaries', () => {
   }
 });
 
-
 test('derelict car rotates its body and reserves the rear approach', () => {
   const car = PLACEABLES['derelict-car'];
   const expected = [
@@ -349,4 +348,15 @@ test('derelict car rotates its body and reserves the rear approach', () => {
     params = car.rotate(params);
   }
   assert.equal(params.direction, 'E');
+});
+
+test('derelict car retains the selected trunk table when rotated', () => {
+  const car = PLACEABLES['derelict-car'];
+  for (const table of ['general', 'starter', 'common']) {
+    let params = { direction: 'E', table };
+    for (let turn = 0; turn < 4; turn++) {
+      assert.equal(car.build(params, SIZE).elements[0].template.parts[0].interaction.table, table);
+      params = car.rotate(params);
+    }
+  }
 });

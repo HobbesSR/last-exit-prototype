@@ -8,18 +8,23 @@ import type { Placeable } from './placeable.ts';
  */
 const DIRECTIONS: readonly Side[] = ['E', 'S', 'W', 'N'];
 
-export const DERELICT_CAR = Object.freeze<Placeable<{ direction: Side }>>({
+export const DERELICT_CAR = Object.freeze<Placeable<{ direction: Side; table?: 'general' | 'starter' | 'common' }>>({
   id: 'derelict-car', version: 'derelict-car-1',
   summary: 'Derelict sedan with a clear approach to its trunk.',
-  params: [{ name: 'direction', summary: 'Direction of the front.', kind: 'enum', values: DIRECTIONS }],
+  params: [
+    { name: 'direction', summary: 'Direction of the front.', kind: 'enum', values: DIRECTIONS },
+    { name: 'table', summary: 'Trunk loot table.', kind: 'enum', values: ['general', 'starter', 'common'], optional: true },
+  ],
   examples: DIRECTIONS.map(direction => ({ direction })),
-  rotate: ({ direction }) => ({ direction: DIRECTIONS[(DIRECTIONS.indexOf(direction) + 1) % 4]! }),
-  build({ direction }, size) {
+  rotate: ({ direction, table }) => ({ direction: DIRECTIONS[(DIRECTIONS.indexOf(direction) + 1) % 4]!, ...(table ? { table } : {}) }),
+  build({ direction, table }, size) {
     const horizontal = direction === 'E' || direction === 'W';
     const body = horizontal ? { w: 3, h: 2 } : { w: 2, h: 3 };
+    // The spill centre is 30 units out from a face inset by a quarter cell.
+    const depth = table ? Math.max(1, Math.ceil(42 / size - .25)) : 1;
     const clear = {
-      E: { x: -1, y: 0, w: 1, h: 2 }, W: { x: 3, y: 0, w: 1, h: 2 },
-      S: { x: 0, y: -1, w: 2, h: 1 }, N: { x: 0, y: 3, w: 2, h: 1 },
+      E: { x: -depth, y: 0, w: depth, h: 2 }, W: { x: 3, y: 0, w: depth, h: 2 },
+      S: { x: 0, y: -depth, w: 2, h: depth }, N: { x: 0, y: 3, w: 2, h: depth },
     };
     const rear = { E: 'W', S: 'N', W: 'E', N: 'S' } as const;
     const w = body.w * size, h = body.h * size;
@@ -29,7 +34,7 @@ export const DERELICT_CAR = Object.freeze<Placeable<{ direction: Side }>>({
       part: 'obstacle' as const, kind: 'container' as const,
       shape: rect((w - carWidth) / 2, (h - carHeight) / 2, carWidth, carHeight),
       appearance: { material: 'metal' as const, car: direction },
-      interaction: { kind: 'trunk' as const, side: rear[direction] },
+      interaction: { kind: 'trunk' as const, side: rear[direction], ...(table ? { table } : {}) },
     }] };
     return { elements: [{ x: 0, y: 0, template }], details: undefined,
       demand: { body, clear: [clear[direction]] } };

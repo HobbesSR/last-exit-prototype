@@ -30,7 +30,7 @@ interface Shape { inventorySlots: number; reserves: boolean }
 
 /** What the mapping needs besides the core's records: the IDs and what the start fixed. */
 export interface Context {
-  ids: MatchIds; metadata: ReadonlyMap<number, Metadata>; shapes: ReadonlyMap<number, Shape>;
+  ids: MatchIds; metadata: Map<number, Metadata>; shapes: ReadonlyMap<number, Shape>;
   grid: { cols: number; rows: number };
   /** Whether the content keeps discovery. Off, contestants keep no memory, as the old game attaches none. */
   discovery: boolean;

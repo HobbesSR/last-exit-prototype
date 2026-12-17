@@ -13,8 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::output::{Changes, Discontinuity, Pose};
 use super::presentation::Presentation;
 use super::{
-    ActorId, ActorKind, BloodId, BodyId, BodySpec, ContainerId, Entity, HookId, HookPhase, ItemId,
-    Point, Presence, ProjectileId, State, Status, TrapId,
+    ActorId, ActorKind, BloodId, BodyId, BodySpec, ContainerId, ContainerKind, Entity, HookId,
+    HookPhase, ItemId, Point, Presence, ProjectileId, State, Status, TrapId,
 };
 use crate::math::hypot;
 use crate::physics::{SHAPE_BOX, SHAPE_CIRCLE};
@@ -287,6 +287,7 @@ pub struct Admitted {
     pub effects: Vec<u32>,
     /// Blood whose landing point is within reach, ascending; the viewer's client decides which it has seen (15).
     pub blood: Vec<BloodId>,
+    pub opened_trunks: Vec<ContainerId>,
 }
 
 impl Presentation {
@@ -412,6 +413,16 @@ impl Presentation {
             projectiles,
             effects,
             blood,
+            opened_trunks: state
+                .containers
+                .iter()
+                .filter_map(|(&id, case)| match case.kind {
+                    ContainerKind::Trunk { at, .. } if case.opened && near(Some(at), 0.0) => {
+                        Some(id)
+                    }
+                    _ => None,
+                })
+                .collect(),
         }
     }
 }

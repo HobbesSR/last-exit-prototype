@@ -433,8 +433,9 @@ export interface GroundItem<I extends ItemKey = ItemId> extends ItemIdentity<I> 
 // ---------------------------------------------------------------------------
 
 export interface Obstacle extends Box {
-  /** Static use point on a face of this body. The trunk is a preview-only target. */
-  interaction?: { kind: 'trunk'; side: 'E' | 'S' | 'W' | 'N' } | undefined;
+  /** Static use point on a face of this body. A marker without a table is inert. */
+  interaction?: { kind: 'trunk'; side: 'E' | 'S' | 'W' | 'N';
+    table?: 'general' | 'starter' | 'common'; labels?: readonly string[] } | undefined;
   id: ObstacleId;
   kind: ObstacleKind;
   /** Radius, for the circular obstacle form the collision code still supports. */
@@ -740,16 +741,19 @@ export type ContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
  * A builder-placed loot container (F-24, #1468). A contestant opens it once, instantly, and it stays, shown open.
  * Its contents are rolled when it opens, from its named tier table at its position and the union of its labels (F-25).
  */
-export interface Container extends Vec2 {
+interface ContainerSite extends Vec2 {
   id: ContainerId;
-  kind: ContainerKind;
-  table: import('./simulation/loot-tables.ts').LootTableName;
   labels: readonly string[];
   /** Quarter turns clockwise its body starts at (#1798); absent is 0. Its footprint turns with it (`map/kernel/contract.ts`). */
   turn?: 0 | 1 | 2 | 3 | undefined;
   /** The region that placed it, when one did. */
   nodeId?: NodeId | undefined;
 }
+
+export type Container = ContainerSite & (
+  | { kind: ContainerKind; table: import('./simulation/loot-tables.ts').LootTableName }
+  | { kind: 'trunk'; normal: Vec2; table: import('./simulation/loot-tables.ts').LootTableName | 'common' }
+);
 
 export interface Trap extends Vec2 {
   id: TrapId;
@@ -1142,6 +1146,8 @@ export interface Snapshot<I extends ItemKey = ItemId> {
   events: GameEvent[];
   /** Blood in flight and landed, in ID order: present only while there is some, so content without bleed is unchanged. */
   blood?: BloodDrop[];
+  /** Map container indices for opened static trunks in the projected area. */
+  openedTrunks?: number[];
 }
 
 /**

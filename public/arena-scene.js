@@ -20,7 +20,7 @@ import { coverFrame, fadeCovers } from './covers.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
 import { actorCostume, actorPenTier, loadActorArt, registerActorFrames } from './actor-art.js';
 import {
-  FrameView, visibleBodies, openableCase, pickupHint, staticUsePoints, nearbyTrunk, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
+  FrameView, visibleBodies, staticUsePoints, interactionHints, drawOpenedTrunks, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
 
@@ -166,7 +166,7 @@ export function makeArenaScene(api) {
       this.labels.forEach(l => l.destroy()); this.labels = [];
       const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, art: this.art },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
-      this.usePoints = staticUsePoints(map.obstacles);
+      this.usePoints = staticUsePoints(map.trunks ?? map.containers);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.buildingsById = recorded.buildingsById; this.covers = recorded.covers;
     }
@@ -489,6 +489,8 @@ export function makeArenaScene(api) {
         ...(state.hookFlights ?? []), ...(state.traps ?? []), ...this.shots, ...state.effects,
         // Each exit's pad: whether it is lit decides if a fogged view learns that it is spent (15).
         ...mapExits(map),
+        // Classify static interaction points in the same fog pass as moving cases.
+        ...this.usePoints, ...(map.chargers ?? []), ...(state.gates ?? map.gates ?? []),
         // Where blood lands: whether it is lit decides if a fogged view learns of the decal (15, #1558). Blood in flight
         // is lit where it is now, as a shot is.
         ...(state.blood ?? []), ...this.bloodFlights,
@@ -544,20 +546,20 @@ export function makeArenaScene(api) {
       count('work.sightTriangles', view.sight?.points.length ?? 0);
       // The open hint follows this draw's visibility (#1468): a case the drawn player could open among the cases shown,
       // never the admitted bodies. The HUD hears only when it changes.
-      const hintCase = !api.directed() && self ? openableCase([...bodies.values()], self) : undefined;
-      const caseHint = hintCase !== undefined;
+      const hint = !api.directed() && self
+        ? interactionHints(bodies.values(), this.usePoints, state.items, itemBodies, self, view, map, state, api.manualPickup?.()) : {};
+      const caseHint = hint.kind === 'case';
+      const trunk = hint.kind === 'trunk';
+      const pickHint = hint.kind === 'pickup' ? hint.label : null;
       if (caseHint !== this.caseHint) { this.caseHint = caseHint; api.onCaseHint?.(caseHint); }
-      const pickHint = !api.directed() && self
-        ? pickupHint(state.items, itemBodies, self, view, api.manualPickup?.()) : null;
-      const trunk = !api.directed() && self && !caseHint && !pickHint
-        ? nearbyTrunk(this.usePoints, self, view, map) : undefined;
-      if (trunk !== this.trunk) { this.trunk = trunk; api.onTrunkHint?.(!!trunk); }
+      if (trunk !== this.trunk) { this.trunk = trunk; api.onTrunkHint?.(trunk); }
       if (pickHint !== this.pickupHint) { this.pickupHint = pickHint; api.onPickupHint?.(pickHint); }
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       const shadow = { color: this.colors.groundShadow, tiers: groundShadowTiers(this.paletteId) };
       start('render.props'); drawProps(g, this.propImages, bodies, state.items || [], canonicalFields, artOpts, eventLights, view, shadow); stop('render.props');
+      drawOpenedTrunks(g, this.usePoints, state.openedTrunks ?? [], view);
       start('render.cases'); drawContainers(this.caseImages, bodies, view, shadow, this.colors); stop('render.cases');
       start('render.gates'); drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors); stop('render.gates');
       start('render.items'); drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors); stop('render.items');

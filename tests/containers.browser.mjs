@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { contentById } from '../shared/simulation/content.ts';
+import { trunkContainers } from '../shared/simulation/containers.ts';
 import { arena } from './helpers/arena.js';
 
 // The loot container drawing (#1468; #1698 Point pilot): both kinds, closed and opened and turned, drawn through the
@@ -13,6 +14,10 @@ await mkdir('test-results', { recursive: true });
 const caseMap = () => {
   const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 900, y: 300 }] });
   map.containers = [{ id: 'case-a', x: 540, y: 300, kind: 'gun-case', table: 'starter', labels: ['weapon'] }];
+  const car = { id: 'sedan', kind: 'container', x: 342, y: 271, w: 120, h: 58,
+    appearance: { material: 'metal', car: 'W' }, interaction: { kind: 'trunk', side: 'E', table: 'common' } };
+  map.obstacles.push(car);
+  map.containers.push(...trunkContainers([car]));
   return map;
 };
 const { server, base, browser } = await serveWithBrowser({ replayDir: 'test-results/containers-browser-replays', roomThreads: false,
@@ -134,7 +139,13 @@ try {
   await live.waitForFunction(() => window.arenaDebug().phase === 'live' && window.arenaDebug().me?.id, null, { timeout: 120000 });
   const button = () => live.evaluate(() => ({ label: document.getElementById('interact-label').textContent,
     tip: document.getElementById('interact').dataset.tip, hint: window.arenaDebug().caseHint }));
+  // The rear is three units closer than the case. Opening it leaves that case available.
+  await live.waitForFunction(() => document.getElementById('interact').dataset.tip === 'Open trunk (E)', null, { timeout: 10000 });
+  assert.deepEqual(await button(), { label: 'TRUNK', tip: 'Open trunk (E)', hint: false });
+  await live.screenshot({ path: 'test-results/trunk-closed.png' });
+  await live.keyboard.press('e');
   await live.waitForFunction(() => window.arenaDebug().caseHint && document.getElementById('interact-label').textContent === 'OPEN', null, { timeout: 10000 });
+  await live.screenshot({ path: 'test-results/trunk-open.png' });
   const shown = await button();
   assert.deepEqual(shown, { label: 'OPEN', tip: 'Open case (E)', hint: true });
   await live.keyboard.press('e');

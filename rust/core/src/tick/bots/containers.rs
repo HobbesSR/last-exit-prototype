@@ -23,10 +23,17 @@ impl Approach {
                 ..Self::default()
             };
         }
-        let shape = ctx.actor_bodies.container_shape(id, case.at, case.angle)?;
+        let shape = ctx.actor_bodies.container_shape(id, case.at, case.angle);
+        if shape.is_none() && !matches!(case.kind, ContainerKind::Trunk { .. }) {
+            return None;
+        }
         let radius = clearance(actor);
         let can_stand = |point: Point| {
-            if segment_shape_distance(point, point, &shape) < radius {
+            if shape
+                .as_ref()
+                .is_some_and(|shape| segment_shape_distance(point, point, shape) < radius)
+                || !case.kind.accessible(point)
+            {
                 return false;
             }
             let grid = ctx.grid();
@@ -99,14 +106,20 @@ impl Approach {
 }
 
 pub(super) fn can_open(ctx: &Context<'_>, pos: Point, id: ContainerId) -> bool {
-    ctx.actor_bodies.container_pose(id).is_some_and(|(at, _)| {
-        distance(pos, at) < interaction::CONTAINER_REACH
-            && ctx.visible_point(pos, at)
-            && ctx
-                .view
-                .state
-                .containers
-                .get(&id)
-                .is_some_and(|case| !case.opened)
-    })
+    let Some(case) = ctx.view.state.containers.get(&id) else {
+        return false;
+    };
+    if case.opened || !case.kind.accessible(pos) {
+        return false;
+    }
+    let at = match case.kind {
+        ContainerKind::Trunk { at, .. } => at,
+        _ => {
+            let Some((at, _)) = ctx.actor_bodies.container_pose(id) else {
+                return false;
+            };
+            at
+        }
+    };
+    distance(pos, at) < interaction::CONTAINER_REACH && ctx.visible_point(pos, at)
 }

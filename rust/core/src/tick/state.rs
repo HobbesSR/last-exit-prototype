@@ -326,11 +326,38 @@ pub struct Transit {
 }
 
 /// How a container looks (17.8 LR8).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ContainerKind {
     GunCase,
     StarredCase,
     AmmoCanister,
+    /// Fixed rear marker, outward cardinal unit vector and optional tier-zero restriction.
+    Trunk {
+        at: Point,
+        normal: Point,
+        common: bool,
+    },
+}
+
+impl ContainerKind {
+    pub(super) fn spill(self) -> Option<Point> {
+        // The marker sits one unit beyond the face. Aim 30 units behind the car.
+        match self {
+            Self::Trunk { at, normal, .. } => {
+                Some([at[0] + 29.0 * normal[0], at[1] + 29.0 * normal[1]])
+            }
+            _ => None,
+        }
+    }
+
+    pub(super) fn accessible(self, origin: Point) -> bool {
+        match self {
+            Self::Trunk { at, normal, .. } => {
+                (origin[0] - at[0]) * normal[0] + (origin[1] - at[1]) * normal[1] >= 0.0
+            }
+            _ => true,
+        }
+    }
 }
 
 /// What a container rolls when it opens (F-24, F-25): its map ID keys the draw, `weights` are its named table's tier

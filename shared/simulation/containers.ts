@@ -1,8 +1,25 @@
 import type { BodySpec } from '../physics/types.ts';
 import { ACTOR_MASS } from './body-templates.ts';
-import type { Container, ContainerId, ContainerKind } from '../types.ts';
+import type { Container, ContainerId, ContainerKind, Obstacle } from '../types.ts';
 
-// Loot containers in a match (#1468, 17.8 LR8). A container is a pushable dynamic body like a crate prop, which an
+// Append after moving cases so their existing IDs and body order are stable.
+type Trunk = Extract<Container, { kind: 'trunk' }>;
+export function trunkContainers(obstacles: readonly Obstacle[]): Trunk[] {
+  const normals = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] } as const;
+  const trunks: Trunk[] = [];
+  for (const o of obstacles) {
+    const use = o.interaction;
+    if (use?.kind !== 'trunk' || !use.table) continue;
+    const [x, y] = normals[use.side];
+    trunks.push({ id: String(o.id) as ContainerId, kind: 'trunk', normal: { x, y },
+      x: o.x + o.w / 2 + x * (o.w / 2 + 1), y: o.y + o.h / 2 + y * (o.h / 2 + 1),
+      table: use.table, labels: use.labels ?? (use.table === 'common' ? []
+        : ['weapon', 'tool', 'health', 'ammo', 'battery']) });
+  }
+  return trunks;
+}
+
+// Loot containers in a match (#1468, 17.8 LR8). A case is a pushable dynamic body like a crate prop, which an
 // actor opens once through the core's interact and which then stays, shown open. Its contents are rolled by the core
 // when it opens (`rust/core/src/tick/loot.rs`).
 
@@ -27,7 +44,7 @@ export const CONTAINER_BODIES: Readonly<Record<ContainerKind, { hx: number; hy: 
  * A container's body spec at its authored place: a dynamic box in the prop collision group, at its turn's angle. The box
  * keeps its local extents; only the angle turns (20.8, #1798).
  */
-export function containerBody(container: Container): BodySpec {
+export function containerBody(container: Exclude<Container, { kind: 'trunk' }>): BodySpec {
   const profile = CONTAINER_BODIES[container.kind];
   if (!profile) throw new RangeError(`tick-match: container ${container.id} has an unknown kind ${String(container.kind)}`);
   return { id: `container:${container.id}`, kind: 'prop', shape: { kind: 'box', hx: profile.hx, hy: profile.hy }, x: container.x, y: container.y, angle: (container.turn ?? 0) * (Math.PI / 2),

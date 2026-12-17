@@ -638,6 +638,11 @@ pub(super) fn choose(
                                 && super::tools::any_supported_tool(item_rules, &equip.inventory))
                     }
                     ContainerKind::GunCase => free_slots > 0,
+                    ContainerKind::Trunk { .. } => {
+                        free_slots > 0
+                            || equip.wants_bandage
+                            || carried_ammo_room(ctx, &equip.inventory, None)
+                    }
                 }) && case.at[0] > ctx.wall() + 100.0
                     && in_loot_range(target, case.at)
                     && pursuit

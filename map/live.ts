@@ -5,7 +5,7 @@ import { composeRegions } from './micro/compose.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { canOccupy } from '../shared/movement.ts';
-import { CONTAINER_BODIES, checkContainerIds } from '../shared/simulation/containers.ts';
+import { CONTAINER_BODIES, checkContainerIds, trunkContainers } from '../shared/simulation/containers.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
@@ -53,10 +53,16 @@ export function generateLiveMap(
   seed: number,
   content: MatchContent = defaultContent(),
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
+  searchableTrunks = false,
 ): GameMap {
   const params = liveChainParams(content, size);
-  const chain = generate(seed, params, undefined, DEFAULT_CELL_SIZE);
-  return liveMapFromBuilt(seed, composeRegions(chain.results), content);
+  const library = searchableTrunks ? structuredClone(bundledLibrary(params)) : undefined;
+  const yard = library?.cellClasses.junkyard;
+  if (yard) yard.params = { ...yard.params, searchableTrunks: true };
+  const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
+  const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
+  if (searchableTrunks) map.generator = LIVE_MAP_VERSION + '-trunks';
+  return map;
 }
 
 /** The room seed a chain seed names: the number it spells exactly, when a room accepts it. */
@@ -192,6 +198,11 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       ...(spot.buildingId ? { buildingId: spot.buildingId } : {}),
       ...(spot.nodeId ? { nodeId: spot.nodeId } : {}),
     }, 0);
+  }
+  for (const trunk of trunkContainers(map.obstacles)) {
+    const x = trunk.x + 29 * trunk.normal.x, y = trunk.y + 29 * trunk.normal.y;
+    if (!canOccupy(map, x, y, 12)) throw new Error(`Live trunk ${trunk.id} has an obstructed spill at ${x},${y}.`);
+    containers.push(trunk);
   }
   if (containers.length) {
     checkContainerIds(containers);
