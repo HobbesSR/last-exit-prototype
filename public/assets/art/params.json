@@ -511,6 +511,33 @@
         }
       }
     },
+    "yard-office": {
+      "svg": "/assets/art/yard-office.svg",
+      "params": {
+        "point": {
+          "footprint.width": 144,
+          "footprint.height": 38
+        }
+      }
+    },
+    "crane-tracks": {
+      "svg": "/assets/art/crane-tracks.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 96
+        }
+      }
+    },
+    "crane-boom": {
+      "svg": "/assets/art/crane-boom.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 96
+        }
+      }
+    },
     "tree-canopy": {
       "svg": "/assets/art/tree-canopy.svg",
       "params": {
@@ -1205,6 +1232,33 @@
       "params": {
         "footprint.width": 120,
         "footprint.height": 24
+      }
+    },
+    "roof.office": {
+      "asset": "yard-office",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 144,
+        "footprint.height": 38
+      }
+    },
+    "crane.tracks": {
+      "asset": "crane-tracks",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 96
+      }
+    },
+    "crane.boom": {
+      "asset": "crane-boom",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 96
       }
     },
     "canopy": {

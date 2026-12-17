@@ -617,6 +617,33 @@
       ]
     },
     {
+      "asset": "yard-office",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "yard-office--resave--inkscape.svg",
+        "yard-office--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "crane-tracks",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "crane-tracks--resave--inkscape.svg",
+        "crane-tracks--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "crane-boom",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "crane-boom--resave--inkscape.svg",
+        "crane-boom--resave--plain.svg"
+      ]
+    },
+    {
       "asset": "tree-canopy",
       "edit": "grow-mid",
       "actions": [

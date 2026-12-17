@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 144 38"
+   width="144"
+   height="38"
+   version="1.1"
+   id="svg3"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs3" />
+  <rect
+     id="footprint"
+     width="144"
+     height="38"
+     x="0"
+     y="0"
+     fill="none" />
+  <rect
+     data-role="sign.backing"
+     x="0"
+     y="0"
+     width="144"
+     height="38"
+     fill="#c69a49"
+     id="rect1" />
+  <rect
+     data-role="sign.face"
+     x="3"
+     y="3"
+     width="138"
+     height="32"
+     fill="#29333d"
+     id="rect2" />
+  <g
+     data-role="sign.stripe"
+     fill="#cfc5af"
+     id="g3">
+    <path
+       d="M12 8 H29 V30 H12 Z M35 8 H51 V13 H40 V17 H49 V22 H40 V30 H35 Z M56 8 H72 V13 H61 V17 H70 V22 H61 V30 H56 Z"
+       id="path2" />
+    <path
+       d="M77 8 H83 V30 H77 Z M89 8 H106 V15 H101 V13 H94 V25 H101 V23 H106 V30 H89 Z M112 8 H130 V13 H117 V17 H128 V21 H117 V25 H130 V30 H112 Z"
+       id="path3" />
+  </g>
+  <rect
+     data-role="sign.face"
+     x="17"
+     y="13"
+     width="7"
+     height="12"
+     fill="#29333d"
+     id="rect3" />
+</svg>

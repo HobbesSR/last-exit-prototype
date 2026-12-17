@@ -103,7 +103,7 @@ try {
     if (o.seed === undefined) throw new Error('generate requires --seed');
     const cellSize = o.cellSize === undefined ? undefined : Number(o.cellSize);
     if (o.region !== undefined && o.png === undefined && o.svg === undefined) throw new Error('--region chooses what --png or --svg draws');
-    const toggled = o.regionPilots !== undefined || o.skeleton !== undefined || o.skeletonExtraOpen !== undefined;
+    const toggled = flag(o.regionPilots) || o.skeleton !== undefined || o.skeletonExtraOpen !== undefined;
     if (toggled && o.library !== undefined) throw new Error('the experiment toggles apply to the bundled library; drop --library or the toggles');
     const experiments = mapExperiments({
       regionPilots: flag(o.regionPilots),

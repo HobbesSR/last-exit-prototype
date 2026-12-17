@@ -16,6 +16,7 @@ export const PLACEABLE_CATALOG_META = Object.freeze({
   'container-row': { label: 'industrial crate row', family: 'Cover', tags: ['cover', 'line', 'crate', 'industrial', 'depot'] },
   'open-freight': { family: 'Industrial', tags: ['shipping', 'open', 'container', 'depot', 'shipyard'] },
   'shipping-container': { family: 'Industrial', tags: ['freight', 'sealed', 'container', 'depot', 'shipyard'] },
+  'scrap-crane': { family: 'Industrial', tags: ['junkyard', 'scrap', 'magnet', 'boom', 'machine'] },
   salvage: { family: 'Cover', tags: ['junkyard', 'refuse', 'scrap', 'heap', 'bank', 'appliance'] },
   'rubble-debris': { family: 'Cover', tags: ['cover', 'ruins', 'squeeze'] },
   'fallen-slab': { family: 'Cover', tags: ['cover', 'ruins', 'slab'] },

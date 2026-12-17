@@ -44,6 +44,7 @@ export function regionPilotLibrary(library: ChainLibrary, options: { coverPriori
     pieceClass.id = rename(pieceClass.id);
     pieceClass.setPieces = pieceClass.setPieces.map(rename);
   }
+  if (salvage) addJunkyardPieces(pilot);
   for (const regionClass of ['open', 'cover']) {
     const definition = pilot.cellClasses[regionClass];
     if (definition) definition.params = { ...definition.params, connectorPilot: true };
@@ -77,4 +78,30 @@ function removePark(pilot: ChainLibrary): void {
     pieceClass.setPieces = pieceClass.setPieces.filter(id => !removedPieces.has(id));
   }
   pilot.setPieceClasses = pilot.setPieceClasses.filter(pieceClass => pieceClass.setPieces.length > 0);
+}
+
+// Reuse the authored inward-facing seams. Every arm is at least two tiles wide,
+// so each slot has a corresponding authored corner, edge, or interior set.
+function addJunkyardPieces(pilot: ChainLibrary): void {
+  const shapes = [
+    { id: 'junkyard-elbow', rows: ['###...', '###...', '###...', '######', '######', '######'] },
+    { id: 'junkyard-step', rows: ['###...', '###...', '######', '######', '...###', '...###'] },
+    { id: 'junkyard-court', rows: ['##..##', '##..##', '##..##', '######', '######', '######'] },
+  ];
+  const availableSets = new Set(pilot.tileSets.map(set => set.id));
+  const existingPieces = new Set(pilot.setPieces.map(piece => piece.id));
+  const classes = pilot.setPieceClasses.filter(pieceClass => pieceClass.setPieces.includes('junkyard-square'));
+  if (!classes.length) return;
+  for (const shape of shapes) {
+    if (existingPieces.has(shape.id)) continue;
+    const tiles = shape.rows.flatMap((row, dy) => [...row].flatMap((cell, dx) => {
+      if (cell !== '#') return [];
+      const directions = [[0, -1, 'n'], [1, 0, 'e'], [0, 1, 's'], [-1, 0, 'w']] as const;
+      const inward = directions.filter(([x, y]) => shape.rows[dy + y]?.[dx + x] === '#').map(([, , direction]) => direction).join('');
+      return [{ dx, dy, tileSetId: `junkyard-ground-inward-${inward}-tiles` }];
+    }));
+    if (!tiles.every(tile => availableSets.has(tile.tileSetId))) continue;
+    pilot.setPieces.push({ id: shape.id, primaryRegionClass: 'junkyard', tiles });
+    for (const pieceClass of classes) pieceClass.setPieces.push(shape.id);
+  }
 }

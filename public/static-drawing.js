@@ -7,7 +7,7 @@ import { salvageRecipes } from './salvage-recipes.js';
 import { mix, groundShadowTiers } from './palette.js';
 import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_FLOOR } from './tile-cache.js';
-import { crownCover, roofCover } from './covers.js';
+import { boomCover, crownCover, roofCover } from './covers.js';
 import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowPad } from './ground-shadow.js';
 import { ART_BINDINGS, decalBinding, runAccent, runBinding } from './art-catalog.js';
 import { recordPoint, pointSize } from './point-drawer.js';
@@ -43,7 +43,7 @@ const wallBinding = o => ART_BINDINGS[o.kind === 'building' ? 'wall.building' : 
 function obstaclePolygonBinding(o) {
   if (o.kind === 'low-rubble') return ART_BINDINGS['rubble.low'];
   if (wall(o)) return wallBinding(o);
-  return o.points?.length ? ART_BINDINGS['polygon.plain'] : null;
+  return o.points?.length || o.appearance?.crane ? ART_BINDINGS['polygon.plain'] : null;
 }
 const rectSide = ['N', 'E', 'S', 'W'];
 const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, ROOF_OVERHANG);
@@ -397,6 +397,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   }
   const polygons = new Map();
   const joined = [];
+  const covers = [];
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
     // Tuck the pin beneath both the post and the leaf.
@@ -452,7 +453,17 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       const accent = focal && !o.points?.length && !o.r ? { edge: rectSide.indexOf(focal.side), alpha: focal.alpha } : null;
       const skin = skinFor(art, polygon.binding);
       const color = role => resolveArtRole(role, { ink, surface });
-      if (o.kind === 'low-rubble' || o.appearance?.salvage) {
+      if (o.appearance?.crane) {
+        recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null);
+        const angle = 'ESWN'.indexOf(o.appearance.crane) * Math.PI / 2;
+        const tracks = ART_BINDINGS['crane.tracks'], boom = ART_BINDINGS['crane.boom'];
+        const key = 'boom:' + (o.id ?? covers.length);
+        recordPoint(cache, art.get(tracks.asset), tracks, o, { ink }, o, null, { angle });
+        const reach = recordPoint(cache, art.get(boom.asset), boom, o, { ink }, o, null, { angle, group: key });
+        const group = cache.group(key, 'canopy', { x: reach.x - 1, y: reach.y - 1,
+          w: reach.w + 2, h: reach.h + 2 }, priorGroups.get(key));
+        covers.push(boomCover(group, reach));
+      } else if (o.kind === 'low-rubble' || o.appearance?.salvage) {
         const faces = o.appearance?.salvage
           ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)
           : rubbleFaces(polygon.points, ink);
@@ -470,7 +481,6 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
   // Every cover's fade group, roofs and crowns alike (15 "Covers"); `fadeCovers` steps them each frame.
-  const covers = [];
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
   for (const [i, o] of map.obstacles.entries()) if (o.kind === 'tree' && o.r) {
     // The trunk stays the collision and line-of-sight shape. The wider crown is a cover: drawn here,
@@ -506,7 +516,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const recordRoofDetails = (key, resolved, box, roof = null, cells = null) => {
     let sign;
     for (const mark of resolved.roofMarks) {
-      const isSign = mark.binding === 'roof.sign';
+      const isSign = mark.layer === 'commercial-sign';
       const clip = roof ? layout => clipRoofMark(roof, cells, isSign, layout) : null;
       const drawn = recordMark(cache, art, mark, ink, key, clip);
       if (drawn && isSign) sign = mark.box;

@@ -1,9 +1,10 @@
+import { rect, type Shape } from '../../../shared/shape.ts';
 import { atan2, cos, sin } from '../../../shared/math.ts';
 import { cellKey, compareCells } from '../../kernel/cell.ts';
 import { createFillMask, elementShapes, shapesShareArea } from '../geometry.ts';
 import { regionNotablePoints } from '../notable-points.ts';
 import { salvageAt } from '../placeables/salvage.ts';
-import type { ProspectiveParcels } from '../prospective-parcels.ts';
+import type { SitingCanvas } from '../canvas.ts';
 import { rng } from '../random.ts';
 import { builtRegion } from '../result.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
@@ -20,7 +21,8 @@ export function buildRefuse(brief: RegionBrief): BuiltRegion {
 }
 
 /** The same bent runs spill into gaps between sorting rows. */
-export function growScrap(brief: RegionBrief, canvas: ProspectiveParcels, piecesPerCell: number) {
+export function growScrap(brief: RegionBrief, canvas: SitingCanvas, piecesPerCell: number,
+  accepts?: (shape: Shape) => boolean) {
   const random = rng(brief.seed, `${brief.id}:windrows`);
   const size = brief.cellSize;
   const cells = [...canvas.fill.cells].sort(compareCells);
@@ -37,11 +39,13 @@ export function growScrap(brief: RegionBrief, canvas: ProspectiveParcels, pieces
   let groups = 0, piles = 0, tall = 0;
   const shoulders = [];
   // Avoid a cord search for a piece that would overlap existing scrap.
-  const occupied = canvas.elements.flatMap(e => elementShapes(e));
+  const occupied = canvas.elements.flatMap(e => e.template.encloses
+    ? [rect(e.x, e.y, e.template.w, e.template.h)] : elementShapes(e));
   function place(element: ReturnType<typeof salvageAt>, gap = 0) {
     const areas = elementShapes(element);
     const shape = areas[0]!;
     if (!canvas.fits(shape) || (gap && !canvas.spaced(shape, gap))) return false;
+    if (accepts && !accepts(shape)) return false;
     if (occupied.some(other => shapesShareArea(shape, other))) return false;
     if (!canvas.commit({ elements: [element], areas, extents: areas })) return false;
     occupied.push(shape);
@@ -61,7 +65,7 @@ export function growScrap(brief: RegionBrief, canvas: ProspectiveParcels, pieces
     const length = random.int(5, 12), kink = random.int(2, 5);
     for (let step = 0; step < length && piles < target; step++) {
       if (step === kink) heading += (random.next() < .5 ? -1 : 1) * (.6 + random.next() * .7);
-      const piece = random.next() < .095 ? 'tall' : step && random.next() < .18 ? 'large-heap' : 'heap';
+      const piece = random.next() < .095 ? 'tall' : step && cells.length >= 36 && random.next() < .18 ? 'large-heap' : 'heap';
       const scale = size * (.78 + random.next() * .24);
       const diameter = piece === 'large-heap' ? 2 * scale : piece === 'tall' ? .66 * scale : scale;
       const variant = random.int(0, 2);
@@ -99,7 +103,7 @@ export function growScrap(brief: RegionBrief, canvas: ProspectiveParcels, pieces
   if (!piles && target) for (const { x, y } of candidates) {
     const centre = { x: (x + .5) * size, y: (y + .5) * size };
     const element = salvageAt('refuse-heap-1', 'heap', random.int(0, 2), centre, random.next() * Math.PI, .64 * size);
-    if (canvas.commit({ elements: [element] })) return { piles: 1, groups: 1, tall: 0 };
+    if (place(element)) return { piles: 1, groups: 1, tall: 0 };
   }
   return { piles, groups, tall };
 }

@@ -1,6 +1,6 @@
 // Covers on the client (15 "Covers", 29.4): roofs and tree crowns fade the same way. The static drawing
 // records one cover per roof group and per crown; the frame steps them all with `fadeCovers`.
-import { roofRevealed, canopyRevealed, stepCoverAlpha, openingDistance, CANOPY_REVEALED_ALPHA } from '/shared/view.ts';
+import { roofRevealed, canopyRevealed, stepCoverAlpha, openingDistance, CANOPY_REVEAL_RANGE, CANOPY_REVEALED_ALPHA } from '/shared/view.ts';
 
 /**
  * A frame's view of the covers: the eye, the roof group it stands in and the buildings' openings,
@@ -24,6 +24,14 @@ export function roofCover(group, centre, members, inside) {
 /** A tree crown's cover: revealed with the eye under or near it, and thinned to `CANOPY_REVEALED_ALPHA`. */
 export function crownCover(group, tree) {
   return { group, x: tree.x, y: tree.y, revealedAlpha: CANOPY_REVEALED_ALPHA, reveals: frame => canopyRevealed(tree, frame.eye) };
+}
+
+/** A raised boom thins at the same range as a crown. Its open truss never conceals a target. */
+export function boomCover(group, box) {
+  const x = box.x + box.w / 2, y = box.y + box.h / 2;
+  return { group, x, y, revealedAlpha: CANOPY_REVEALED_ALPHA,
+    reveals: ({ eye }) => Math.hypot(Math.max(0, Math.abs(eye.x - x) - box.w / 2),
+      Math.max(0, Math.abs(eye.y - y) - box.h / 2)) <= CANOPY_REVEAL_RANGE };
 }
 
 /**

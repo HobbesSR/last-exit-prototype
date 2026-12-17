@@ -894,3 +894,18 @@ test('salvage production recording keeps detail inside the zoom-sensitive polygo
     assert.equal(detailed.calls.some(([method]) => method === 'fillCircle'), piece === 'tall');
   }
 });
+
+test('the tracked base casts one shadow and its raised boom fades over the aisle', () => {
+  for (const [crane, dx, dy] of [['E', 1, 0], ['S', 0, 1], ['W', -1, 0], ['N', 0, -1]]) {
+    const obstacle = { id: 'tracks', kind: 'container', x: 160, y: 160, w: 80, h: 80, appearance: { crane } };
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [obstacle] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    const ink = themeColors('signature');
+    const { covers } = recordStatic(cache, map, { ink, palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    assert.equal(cache.shadows.length, 1);
+    const boom = covers.find(c => c.group === cache.groups.get('boom:tracks'));
+    assert.ok(boom && boom.group.layer === 'canopy');
+    assert.ok(boom.reveals({ eye: { x: 200 + dx * 120, y: 200 + dy * 120 } }));
+    assert.ok(!boom.reveals({ eye: { x: 200 - dx * 120, y: 200 - dy * 120 } }));
+  }
+});

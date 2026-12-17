@@ -506,6 +506,7 @@ export interface SurfaceAppearance {
 }
 
 export interface BuildingRoofSignAppearance {
+  design?: 'office' | undefined;
   color?: ColourName | undefined;
   backing?: ColourName | undefined;
   stripe?: ColourName | undefined;
@@ -541,6 +542,8 @@ export interface BuildingAppearance {
 }
 
 export interface ObstacleAppearance {
+  /** Direction of the raised scrap crane boom from its solid tracked base. */
+  crane?: 'E' | 'S' | 'W' | 'N' | undefined;
   /** Opt-in static art for authored salvage geometry. */
   salvage?: { piece: 'bank' | 'heap' | 'large-heap' | 'tall'; variant: number; turned: boolean; angle?: number } | undefined;
   /** Corner of a fixed shipping container door nearest its pivot. */

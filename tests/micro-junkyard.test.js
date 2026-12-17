@@ -5,9 +5,9 @@ import { buildRefuse } from '../map/micro/strategies/refuse.ts';
 import { executeDelegation, executionLeaves, flattenDelegationResult } from '../map/micro/delegation-execute.ts';
 import { saveDelegationSnapshot, readDelegationSnapshot } from '../map/micro/delegation-snapshot.ts';
 import { validateBriefPartition } from '../map/micro/delegation.ts';
-import { validatePortalReach } from '../map/micro/portals.ts';
+import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
-import { elementShapes } from '../map/micro/geometry.ts';
+import { createAccessMask, elementShapes, findRegionRoute, travelClear } from '../map/micro/geometry.ts';
 import { OBSTACLE_TYPES } from '../shared/obstacle-types.ts';
 import { briefOf, MASKS, SMALL_MASKS } from './helpers/region-masks.js';
 import { cellsOf } from './helpers/cells.js';
@@ -23,21 +23,34 @@ test('small Junkyard uses Refuse over the original brief without inventing a sea
   assert.equal(result.relinquished?.length ?? 0, 0);
 });
 
-test('sorting banks leave connected side lots for Refuse and nested Junkyards', () => {
-  for (const [masks, type] of [[SMALL_MASKS, 'refuse'], [MASKS, 'junkyard']]) {
+test('connected arms share one yard, an accessible office and a passable boom', () => {
+  for (const masks of [SMALL_MASKS, MASKS]) {
     const input = brief('ell', 5, ...masks.ell);
     const node = executeDelegation(input, JUNKYARD_REGISTRY);
     const owners = executionLeaves(node), flat = flattenDelegationResult(node);
-    assert.ok(node.children.some(child => child.retained.brief.type === type));
+    assert.equal(owners.length, 1);
+    const office = flat.elements.find(e => e.label === 'yard-office');
+    assert.ok(office?.template.encloses && office.template.roofs.length);
+    const crane = flat.elements.find(e => e.label === 'yard-crane');
+    assert.ok(crane?.template.parts[0].appearance.crane);
     assert.deepEqual(validateBriefPartition(input, owners.map(o => o.brief)), []);
     const blockers = flat.elements.flatMap(e => elementShapes(e));
+    const mask = createAccessMask(input), size = input.cellSize;
+    const entry = portalStands(input)[0].points[0];
+    const centre = { x: office.x + size * 2, y: office.y + size * 1.5 };
+    assert.ok(findRegionRoute(mask, blockers, entry, centre, size * .4));
+    const direction = crane.template.parts[0].appearance.crane;
+    const [dx, dy] = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] }[direction];
+    const aisle = offset => ({ x: crane.x + size * (1 + dx * 2.5 + dy * offset),
+      y: crane.y + size * (1 + dy * 2.5 - dx * offset) });
+    assert.ok(travelClear(mask, blockers, aisle(-.5), aisle(.5), size * .4));
     for (const owner of [...owners, flat]) {
       assert.deepEqual(validateFillConstraints(owner.brief, owner.elements.flatMap(e => elementShapes(e, true))), []);
       assert.deepEqual(validatePortalReach({ ...owner.brief, blockers }, { search: 'thorough' }).errors, []);
     }
     assert.ok(flat.loot.length && flat.loot.every(s => !s.kind && s.labels.join() === 'common'));
     if (masks === MASKS) assert.ok(node.retained.elements.some(e => e.label.startsWith('bay-')));
-    const parts = flat.elements.flatMap(e => e.template.parts);
+    const parts = flat.elements.flatMap(e => e.template.parts).filter(p => p.appearance?.salvage);
     const banks = parts.filter(p => p.appearance.salvage.piece === 'bank');
     assert.ok(banks.length);
     for (const bank of banks) {

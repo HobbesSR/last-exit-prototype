@@ -48,9 +48,12 @@ test('macro margins keep inherited internal clear strips distinct from retained 
 
 test('a useful island bends the cord; a separating cut fails atomically', () => {
   const b = brief({portals}), c = ready(b), before = c.witness;
-  const claim = c.tryClaim([rect(120,64,80,128)]);
+  const island = rect(120,64,80,128);
+  assert.equal(c.clearsCord(island), false);
+  const claim = c.tryClaim([island]);
   assert.equal(claim.ok, true, JSON.stringify(claim));
   assert.notDeepEqual(c.witness, before);
+  assert.equal(c.clearsCord(island), true);
   assert.ok(c.witness.paths.some(p => p.length > 2));
   const assembly = { elements: [element(128,80)] };
   assert.deepEqual(c.populate(claim.handle, assembly), {ok:true});

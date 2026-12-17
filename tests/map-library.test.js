@@ -39,7 +39,11 @@ test('region pilot preserves every park tile and dependent set piece as junkyard
     assert.equal(suppressed.tiles.length, library.tiles.length - parkTiles.length);
     assert.ok(!suppressed.setPieces.some(p => p.id.startsWith('park-')));
     const pieces = lib => lib.setPieces.filter(p => p.id.startsWith('junkyard-')).map(p => p.id).sort();
-    assert.deepEqual(pieces(pilot), ['junkyard-green', 'junkyard-square']);
+    const expected = ['junkyard-green', 'junkyard-square'];
+    if (library.setPieceClasses.some(c => c.setPieces.includes('park-square'))) {
+      expected.push('junkyard-court', 'junkyard-elbow', 'junkyard-step');
+    }
+    assert.deepEqual(pieces(pilot), expected.sort());
     assert.ok(regionPilotLibrary(library, { keepPark: true }).setPieces.some(p => p.id.startsWith('park-')));
     assert.deepEqual(validateGameLibrary(pilot).errors, []);
     assert.equal(pilot.cellClasses.hut.params.hutPilot, true);

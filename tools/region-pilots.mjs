@@ -168,7 +168,12 @@ if (flags.includes('--park-as-cover')) {
 
 const variants = new Map([['base', base], ['pilot', pilot]]);
 if (flags.includes('--sample') || flags.includes('--park-as-cover')) variants.delete('base');
-if (salvage) variants.set('park', regionPilotLibrary(base, { keepPark: true }));
+if (salvage) {
+  // Keep the same set-piece draw and seam choices on both sides.
+  const control = structuredClone(pilot);
+  control.cellClasses.junkyard = structuredClone(base.cellClasses.park);
+  variants.set('park', control);
+}
 if (flags.includes('--isolate')) {
   const ground = structuredClone(base), yard = structuredClone(pilot);
   for (const type of ['open', 'cover']) {
@@ -219,10 +224,17 @@ for (const seed of seeds) {
         if (brief.type === 'junkyard') {
           const bay = elements.some(e => e.label.startsWith('bay-'));
           row.bays = (row.bays ?? 0) + Number(bay);
-          const sorted = bay || elements.some(e => e.label.startsWith('bank-'));
-          row.sorted = (row.sorted ?? 0) + Number(sorted);
+          const office = elements.find(e => e.label === 'yard-office');
+          const crane = elements.find(e => e.label === 'yard-crane');
+          row.offices = (row.offices ?? 0) + Number(!!office);
+          row.cranes = (row.cranes ?? 0) + Number(!!crane);
+          if (office || crane) console.log(JSON.stringify({ seed, lot: brief.id, cells: brief.cells.length,
+            office: office && [office.x, office.y], crane: crane && [crane.x, crane.y],
+            delegated: region.relinquished?.length ?? 0, bay }));
+          const sorted = office || crane || bay || elements.some(e => e.label.startsWith('bank-'));
+          row.sorted = (row.sorted ?? 0) + Number(!!sorted);
           row.transfers = (row.transfers ?? 0) + (region.relinquished?.length ?? 0);
-          row.tall = (row.tall ?? 0) + elements.filter(e => e.template.parts.some(p => p.kind === 'container')).length;
+          row.tall = (row.tall ?? 0) + elements.filter(e => e.template.parts.some(p => p.appearance?.salvage?.piece === 'tall')).length;
           assert.ok(loot.every(site => !site.kind && site.labels.join() === 'common'));
         }
         if (brief.type === 'hut') {

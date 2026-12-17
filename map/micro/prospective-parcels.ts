@@ -222,6 +222,9 @@ export function createProspectiveParcels(input: RegionBrief, options: ParcelOpti
       return { ok: true as const, dispatch };
     },
     get revision() { return revision; },
+    /** Cheap siting filter for optional infill that should leave the current paths in place.
+     * A miss may still admit a reroute. Only commit proves and publishes the assembly. */
+    clearsCord(shape: Shape): boolean { return witnessStandsClear([shape]); },
     get witness(): CordWitness { return structuredClone(witness); },
     get elements() { return structuredClone(canvas.elements); },
     get fill() { return masksOf().fill; },

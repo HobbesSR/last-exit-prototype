@@ -16,6 +16,7 @@ import { builtRegion } from '../result.ts';
 import { createSketch, sketchBandShapes } from '../sketch.ts';
 import { spareGround } from '../spare-ground.ts';
 import type { BuiltRegion, Cell, RegionBrief } from '../types.ts';
+import { siteCrane, siteOffice } from './junkyard-sites.ts';
 import { buildRefuse, growScrap } from './refuse.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
 import { fraction, portalApproaches, unfilledRegion } from './scatter.ts';
@@ -83,13 +84,23 @@ function sortingBay(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, 
 
 /** Lean successive fronts across the drive. Commit each bale against its
  * true polygon, stopping at a crossing or a neighboring run. */
-function sortBanks(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, alongX: boolean) {
+function sortBanks(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, alongX: boolean, arm: number) {
   const size = brief.cellSize, near = portalSetback(brief, 1);
   const depth = alongX ? box.h : box.w;
   const roots: Cell[] = [];
   const starts = frontStarts(hintsOfStrength(brief, 'strong'), yard.fill)
-    .filter(s => inside(box, s.cell) && (alongX ? s.inward.y : s.inward.x))
-    .sort((a, b) => Number(b.hinted) - Number(a.hinted)
+    .filter(s => inside(box, s.cell) && (alongX ? s.inward.y : s.inward.x));
+  // An arm often meets a clear margin or another arm along its entire
+  // long edge. Try an inset row there even without an exterior frontage.
+  if (depth >= 7) {
+    for (let i = 1; i < (alongX ? box.w : box.h) - 1; i += 2) for (const sign of [-1, 1]) {
+      const inset = sign > 0 ? 1 : depth - 2;
+      const cell = { x: box.x + (alongX ? i : inset), y: box.y + (alongX ? inset : i) };
+      const inward = { x: alongX ? 0 : sign, y: alongX ? sign : 0 };
+      starts.push({ cell, inward, hinted: false, beyond: 'clear' });
+    }
+  }
+  starts.sort((a, b) => Number(b.hinted) - Number(a.hinted)
       || draw(brief.seed, a.cell.x, a.cell.y, 32) - draw(brief.seed, b.cell.x, b.cell.y, 32));
   for (const { cell, inward } of starts) {
     if (near.has(cellKey(cell)) || roots.some(r => hypot(r.x - cell.x, r.y - cell.y) < 3.5)) continue;
@@ -103,7 +114,7 @@ function sortBanks(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, a
     const run = [];
     for (let i = 0; i < wanted; i++) {
       const centre = { x: (start.x + cos(angle) * i) * size, y: (start.y + sin(angle) * i) * size };
-      const bale = salvageAt(`bank-${roots.length}-${i}`, 'bank', variant, centre, angle, size * .97);
+      const bale = salvageAt(`bank-${arm}-${roots.length}-${i}`, 'bank', variant, centre, angle, size * .97);
       const [shape] = elementShapes(bale);
       if (!shape || !yard.fits(shape) || !yard.spaced(shape)) break;
       run.push(bale);
@@ -118,27 +129,30 @@ function sortBanks(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox, a
       run.pop();
     }
   }
-  return roots.length;
 }
 
 /** Split off side lobes only after the service lane and sorting banks are
  * established. Reuse the same live cord for the retained and new portals. */
-function handOffLobes(brief: RegionBrief, yard: ProspectiveParcels, box: CellBox) {
+function handOffLobes(brief: RegionBrief, yard: ProspectiveParcels, arms: CellBox[]) {
   const reserved = portalSetback(brief, 1);
-  for (const c of yard.fill.cells) if (inside(box, c)) reserved.add(cellKey(c));
+  for (const c of yard.fill.cells) if (arms.some(box => inside(box, c))) reserved.add(cellKey(c));
   let accepted = 0, probes = 0;
   for (const parcel of spareGround(yard.fill.cells, reserved, 3)) {
     const [choice] = rankParcelFits(parcel.box, NEIGHBORS);
     if (!choice) continue;
     const { x, y, w, h } = parcel.box;
     const offer = { type: choice.type, key: `side-${x}-${y}-${w}-${h}`,
-      cells: parcel.cells.filter(c => inside(parcel.box, c)) };
+      cells: parcel.cells };
     const tried = yard.probeHandoff([offer], { externalPortals: 'retained' });
     if (tried.ok && yard.acceptHandoff(tried.proposal).ok) accepted++;
     if (++probes === 4) break;
   }
   // Also dress ground left over when a side lot has no safe handoff.
-  growScrap(brief, yard, fraction(brief, 'Junkyard', 'density', .8) / 7);
+  // The final spill can be proved together. Rebuilding a free-space mesh
+  // for each discard dominates the cost of the larger set pieces.
+  const spill = yard.stage();
+  growScrap(brief, spill.canvas, fraction(brief, 'Junkyard', 'density', .8) / 7, yard.clearsCord);
+  spill.flush();
   if (accepted && !yard.executeHandoffs().ok) throw new Error(`Junkyard ${brief.id} lost its verified handoff.`);
 }
 
@@ -155,16 +169,27 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
     fixedAccess: [...portalApproaches(brief, 'Junkyard'), ...lane] });
   if (!created.ok) throw new Error(`Junkyard ${brief.id} cannot reserve its service lane (${created.reason}).`);
   const yard = created.coordinator;
-  const bay = sortingBay(brief, yard, box, alongX);
-  if (!sortBanks(brief, yard, box, alongX) && !bay) return buildRefuse(brief);
-  handOffLobes(brief, yard, box);
+  // Keep connected working arms in one operation. The largest rectangle
+  // determines the drive, not the boundary of the business.
+  const arms = [box];
+  if (mask.cells.length >= 100) {
+    const reserved = new Set(mask.cells.filter(c => inside(box, c)).map(cellKey));
+    const sides = spareGround(mask.cells, reserved, 5).filter(p => Math.max(p.box.w, p.box.h) >= 7);
+    arms.push(...sides.slice(0, 2).map(p => p.box));
+    siteOffice(brief, yard, [...arms.slice(1), box]);
+  }
+  sortingBay(brief, yard, box, alongX);
+  if (mask.cells.length >= 140) siteCrane(brief, yard, arms);
+  arms.forEach((arm, i) => sortBanks(brief, yard, arm, i ? arm.w >= arm.h : alongX, i));
+  if (!yard.elements.length) return buildRefuse(brief);
+  handOffLobes(brief, yard, arms);
   const retained = context.brief, elements = [...yard.elements];
   return builtRegion(retained, elements, placeSalvageLoot(retained, elements));
 }
 
 export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({
-  junkyard: { version: 'sorting-floor-2', build: buildSortingFloor },
-  refuse: { version: 'refuse-2', build: buildRefuse },
+  junkyard: { version: 'sorting-floor-3', build: buildSortingFloor },
+  refuse: { version: 'refuse-3', build: buildRefuse },
 });
 
 export function buildJunkyard(brief: RegionBrief): BuiltRegion {

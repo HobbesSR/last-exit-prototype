@@ -20,8 +20,8 @@ const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2
 const pilotViews = [['yard', 6510, 2620], ['cover', 12720, 2328]];
 // Follow the approach to the east end of seed 1's long through load.
 const approach = [['outside', 6770, 2736], ['threshold', 6696, 2736], ['inside', 6450, 2736]];
-const salvageViews = [['banks', 6660, 4224], ['refuse', 5280, 3960], ['drive', 1248, 4130],
-  ['bend', 1335, 4508], ['bay', 1575, 3940]];
+const salvageViews = [['office', 8460, 2800], ['crane', 7850, 2350],
+  ['under', 7632, 2376], ['step', 8064, 2304]];
 const views = salvage ? { 'park-1': salvageViews, 'pilot-1': salvageViews } : yards ? {
   'hut-after': [['field', 2648, 2576]],
   'hut-elbow': [['field', 2192, 2312]],
@@ -122,28 +122,36 @@ try {
       return { baseDrawings: drawings.length, zoomSensitive: drawings.filter(d => d.wall).length, shadows: shadows.length };
     }));
     for (const [view, x, y] of cameras) {
-      const follow = freight || view === 'landing' || view === 'approach';
+      const follow = (salvage && view !== 'step') || freight || view === 'landing' || view === 'approach';
       await page.evaluate(({ x, y, follow }) => {
         Object.assign(window.fixture.camera, { x, y });
-        if (follow) window.fixture.eye = { x, y, id: 'observer', role: 'contestant' };
+        window.fixture.eye = follow ? { x, y, id: 'observer', role: 'contestant' } : null;
       }, { x, y, follow });
-      await page.waitForFunction(position => {
+      await page.waitForFunction(({ position, pilot }) => {
         const { scene, camera } = window.fixture;
         const view = scene.cameraView();
         if (view.x !== camera.x || view.y !== camera.y || view.zoom !== camera.zoom) return false;
         if (position) {
           if (!scene.eye || Math.hypot(scene.eye.x - camera.x, scene.eye.y - camera.y) > 1) return false;
-          const roof = position === 'landing' || position === 'approach'
-            ? scene.covers.find(c => c.x === 10968 && c.y === 6720)
-            : scene.covers.find(c => c.x === 6192 && c.y === 2736);
-          if (roof?.group.alpha !== (position === 'outside' || position === 'approach' ? 1 : 0)) return false;
+          if (pilot && (position === 'crane' || position === 'under')) {
+            const boom = scene.covers.find(c => c.group.layer === 'canopy' && Math.abs(c.x - 7632) < 48 && Math.abs(c.y - 2410) < 96);
+            if (!boom || boom.group.alpha !== (position === 'crane' ? 1 : boom.revealedAlpha)) return false;
+          } else if (pilot && position === 'office') {
+            const roof = scene.covers.find(c => c.x === 8496 && c.y === 3048);
+            if (!roof || roof.group.alpha !== 1) return false;
+          } else if (!['office', 'under', 'crane'].includes(position)) {
+            const roof = position === 'landing' || position === 'approach'
+              ? scene.covers.find(c => c.x === 10968 && c.y === 6720)
+              : scene.covers.find(c => c.x === 6192 && c.y === 2736);
+            if (roof?.group.alpha !== (position === 'outside' || position === 'approach' ? 1 : 0)) return false;
+          }
         } else if (scene.covers.some(cover => cover.group.alpha !== cover.revealedAlpha)) return false;
         const { tiles, overheadTiles, groups } = scene.tileCache;
         const ready = tile => tile.empty || tile.resolution > 0;
         // TileCache only queues overhead art for visible groups.
         return tiles.size > 0 && [...tiles.values()].every(ready)
           && [...overheadTiles.values()].every(tile => !groups.get(tile.group).visible || ready(tile));
-      }, follow ? view : null);
+      }, { position: follow ? view : null, pilot: salvage && name === 'pilot-1' });
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const prefix = yards ? `yard-${zoom}` : pilots ? `pilot-${zoom}` : '42.98-join';
       await page.screenshot({ path: `${folder}/${prefix}-${name}-${view}.png`, clip });
@@ -167,7 +175,7 @@ try {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.font = 'bold 21px sans-serif';
         ctx.fillStyle = '#f3e9cd';
-        const labels = ['banks', 'refuse', 'drive', 'bend', 'bay'].includes(view) ? ['Park', 'Junkyard / Refuse']
+        const labels = ['office', 'crane', 'under', 'step'].includes(view) ? ['Park', 'Junkyard / Refuse']
           : view === 'freight' ? ['Approach', 'Threshold', 'Inside']
           : view === 'yard' ? ['Market', 'Shipyard'] : ['Cover', 'Ambient cover'];
         for (const [i, src] of frames.entries()) {
