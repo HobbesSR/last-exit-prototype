@@ -1,23 +1,29 @@
 // Render the adopted geometry (42.98) through the production scene.
 import assert from 'node:assert/strict';
 import { containerBody } from '../shared/simulation/containers.ts';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
 const zoomArg = process.argv.indexOf('--zoom');
 const zoom = zoomArg < 0 ? 1.12 : Number(process.argv[zoomArg + 1]);
 if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('--zoom must be a positive number');
 const freight = process.argv.includes('--freight');
-const huts = process.argv.includes('--huts');
+const yards = process.argv.includes('--yards');
+const huts = yards || process.argv.includes('--huts');
 const pilots = huts || freight || process.argv.includes('--pilots');
-const folder = pilots ? 'test-results/issue-1837' : 'test-results/issue-1895';
+const folder = yards ? 'test-results/issue-1970' : pilots ? 'test-results/issue-1837' : 'test-results/issue-1895';
+await mkdir(folder, { recursive: true });
 const viewport = { width: 1920, height: 1080 };
 const clip = freight ? { x: 480, y: 300, width: 960, height: 480 } : { x: 320, y: 144, width: 1280, height: 792 };
 const joins = [['yard', 12240, 4896], ['houses', 5760, 5616], ['block', 10656, 2736], ['breach', 6450, 5650], ['field', 8568, 1056]];
 const pilotViews = [['yard', 6510, 2620], ['cover', 12720, 2328]];
 // Follow the approach to the east end of seed 1's long through load.
 const approach = [['outside', 6770, 2736], ['threshold', 6696, 2736], ['inside', 6450, 2736]];
-const views = huts ? {
+const views = yards ? {
+  'hut-after': [['field', 2648, 2576]],
+  'hut-elbow': [['field', 2192, 2312]],
+  'hut-ring': [['field', 2120, 2240]],
+} : huts ? {
   'hut-before': [['field', 2648, 2576]],
   'hut-after': [['field', 2648, 2576]],
   'pilot-3': [['shop', 3600, 1824]],
@@ -28,21 +34,48 @@ const views = huts ? {
 };
 
 // Keep the same lot and first building for a matched geometry-only comparison.
-async function hutField(hutPilot) {
+async function hutField(name) {
   const { buildHut } = await import('../map/micro/strategies/hut.ts');
   const { chainBrief } = await import('../tests/helpers/chain-briefs.js');
   const { cellsOf } = await import('../tests/helpers/cells.js');
   const { createGenerationContext } = await import('../shared/map/context.ts');
   const { placeElement } = await import('../shared/map/element.ts');
   const context = createGenerationContext(1);
-  const result = buildHut(chainBrief({ id: 'multi-hut', type: 'hut', seed: 1, cellSize: 48,
-    cells: cellsOf(32, 24), parameters: { hutPilot }, portals: [
-      { id: 'w', axis: 'v', x: 0, y: 8, length: 3 }, { id: 'e', axis: 'v', x: 32, y: 12, length: 3 }] }));
+  const elbow = name === 'hut-elbow', side = elbow ? 33 : 30;
+  const lot = elbow || name === 'hut-ring' ? {
+    id: elbow ? 'elbow' : 'ring', seed: 7,
+    cells: cellsOf(side, side, (x, y) => elbow ? x < 12 || y < 12 : x < 8 || x >= 22 || y < 8 || y >= 22),
+    portals: [{ id: 'east', axis: 'v', x: side, y: 2, length: 3 }, { id: 'south', axis: 'h', x: 2, y: side, length: 3 }],
+  } : {
+    id: 'multi-hut', seed: 1, cells: cellsOf(32, 24),
+    portals: [{ id: 'w', axis: 'v', x: 0, y: 8, length: 3 }, { id: 'e', axis: 'v', x: 32, y: 12, length: 3 }],
+  };
+  const start = performance.now();
+  const result = buildHut(chainBrief({ ...lot, type: 'hut', cellSize: 48, parameters: { hutPilot: name !== 'hut-before' } }));
+  if (yards) {
+    const ms = Math.round(performance.now() - start);
+    const { diagnoseRegion } = await import('../map/micro/diagnose.ts');
+    const { portalStands } = await import('../map/micro/portals.ts');
+    const { microMetrics } = await import('../map/micro/metrics.ts');
+    const { createAccessMask, elementShapes, findRegionRoute } = await import('../map/micro/geometry.ts');
+    const errors = diagnoseRegion(result);
+    if (errors.length) throw new Error(errors.join('\n'));
+    const mask = createAccessMask(result.brief), from = portalStands(result.brief)[0].points[0];
+    const blockers = result.elements.flatMap(e => elementShapes(e));
+    const radius = microMetrics({ cellSize: 48, bodyProfile: 'live' }).clearance.contestant;
+    for (const site of result.loot) {
+      if (site.kind || !findRegionRoute(mask, blockers, from, site, radius))
+        throw new Error(`Expected reachable loose supply in ${name} at ${site.x},${site.y}`);
+    }
+    console.log({ name, ms, loot: result.loot.length, transfers: result.relinquished?.map(r => [r.from.type, r.to.type, r.cells.length]) });
+  }
+  // Keep both oversized arms inside the borrowed ground frame.
+  const inset = elbow || name === 'hut-ring' ? 480 : 0;
   for (const e of result.elements) {
-    placeElement(context, e.template, e.x + 1880, e.y + 2000, { nodeId: 'field', locked: false });
+    placeElement(context, e.template, e.x + 1880 - inset, e.y + 2000 - inset, { nodeId: 'field', locked: false });
   }
   // Borrow the live frame and off-camera objective metadata for the production scene.
-  const frame = JSON.parse(await readFile(`${folder}/pilot-3.json`, 'utf8'));
+  const frame = JSON.parse(await readFile('test-results/issue-1837/pilot-3.json', 'utf8'));
   return { ...frame, ...context.map, width: frame.width, height: frame.height, appearance: {}, containers: [], physicsProps: [] };
 }
 
@@ -59,7 +92,7 @@ try {
       <script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>`,
   }));
   for (const [name, cameras] of Object.entries(views)) {
-    const map = name.startsWith('hut-') ? await hutField(name === 'hut-after') : JSON.parse(await readFile(`${folder}/${name}.json`, 'utf8'));
+    const map = name.startsWith('hut-') ? await hutField(name) : JSON.parse(await readFile(`${folder}/${name}.json`, 'utf8'));
     const bodies = pilots ? map.containers.map(c => ({
       ...containerBody(c), owner: { kind: 'container', variant: c.kind, opened: false },
     })) : [];
@@ -109,7 +142,7 @@ try {
           && [...overheadTiles.values()].every(tile => !groups.get(tile.group).visible || ready(tile));
       }, follow ? view : null);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      const prefix = pilots ? `pilot-${zoom}` : '42.98-join';
+      const prefix = yards ? `yard-${zoom}` : pilots ? `pilot-${zoom}` : '42.98-join';
       await page.screenshot({ path: `${folder}/${prefix}-${name}-${view}.png`, clip });
     }
   }

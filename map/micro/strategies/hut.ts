@@ -14,6 +14,9 @@ import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
+import { buildOpen } from './open.ts';
+import { spareGround } from '../spare-ground.ts';
+import { rankParcelFits, type ParcelFit } from '../parcel-fit.ts';
 import type { PatchOffer } from '../delegation.ts';
 import { delegateYardCandidates, yardDiagnostics, yardExtentBoxes } from '../yard-handoff.ts';
 import type { YardDiagnostics } from '../yard-handoff.ts';
@@ -184,30 +187,46 @@ export interface HutExecutionOptions extends ExecutionOptions {
 }
 /** Owning generation object for inspection and versioned snapshot recovery (20.7). */
 export function buildHutGeneration(brief: RegionBrief, options: HutExecutionOptions = {}) {
-  // Preparation rechecks receivers as interfaces change. Reuse only an exact
-  // interface's cover preview within this invocation, including for dispatch.
+  // Cumulative probes recheck earlier children. Share a verdict only for
+  // an identical prepared interface during this one generation.
   const { observeYard, ...executionOptions } = options;
-  return executeDelegation(brief, { ...HUT_EXECUTION_REGISTRY,
-    hut: { ...HUT_EXECUTION_REGISTRY.hut!, build: (b, c, observe) => buildRetainedHut(b, c, observe, observeYard) },
-    cover: previewedCoverExecution() }, executionOptions);
+  const entrances = new Map<string, string | null>();
+  return executeDelegation(brief, {
+    ...HUT_EXECUTION_REGISTRY,
+    hut: {
+      ...HUT_EXECUTION_REGISTRY.hut!,
+      build: (b, c, observe) => buildRetainedHut(b, c, observe, observeYard),
+      receiving(child) {
+        const key = JSON.stringify(child);
+        const cached = entrances.get(key);
+        if (cached !== undefined) return cached;
+        const verdict = acceptsHut(child);
+        entrances.set(key, verdict);
+        return verdict;
+      },
+    },
+    cover: previewedCoverExecution(),
+  }, executionOptions);
 }
 
 export const HUT_EXECUTION_REGISTRY: ExecutionRegistry = Object.freeze({
-  hut: { version: 'hut-yard-4', build: buildRetainedHut },
+  hut: { version: 'hut-yard-5', build: buildRetainedHut, receiving: acceptsHut },
+  open: { version: 'open-yard-1', build: child => buildOpen(child) },
   cover: COVER_EXECUTION,
 });
 
-function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe?: BuildingObserver, observeYard?: HutExecutionOptions['observeYard']): BuiltRegion {
+// Test the actual inherited entrance without recursively populating the yard.
+function acceptsHut(child: RegionBrief): string | null {
+  return planHouses(child, 1).sites.length ? null : 'no reachable hut entrance';
+}
+
+function planHouses(brief: RegionBrief, limit: number, observe?: BuildingObserver) {
   const size = brief.cellSize, mask = createFillMask(brief), accessMask = createAccessMask(brief);
-  if (!mask.cells.length) {
-    observeYard?.(yardDiagnostics(brief.id, 'no-fill'));
-    return context.empty('hut has no usable fill');
-  }
   const canvas = createBuilderCanvas(brief), sites: Site[] = [];
   // A bounded primary composition pass, before any yard is offered to cover.
   // Preserve the original first-house channels; each later house has its own.
   const pilot = brief.parameters?.hutPilot === true;
-  const limit = pilot ? 3 : MAX_HOUSES;
+  if (!mask.cells.length) return { sites, canvas, noFill: true };
   for (let index = 0; index < limit; index++) {
     const suffix = index ? `:house-${index}` : '';
     const seed = Math.floor(rng(brief.seed, `${brief.id}:hut-design${suffix}`).next() * 2 ** 31);
@@ -255,6 +274,16 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
     sites.push(site);
     observe?.({ label, origin: { x: element.x, y: element.y }, cellSize: size, design, allocation, realization });
   }
+  return { sites, canvas, noFill: false };
+}
+
+function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe?: BuildingObserver, observeYard?: HutExecutionOptions['observeYard']): BuiltRegion {
+  const pilot = brief.parameters?.hutPilot === true;
+  const { sites, canvas, noFill } = planHouses(brief, pilot ? 3 : MAX_HOUSES, observe);
+  if (noFill) {
+    observeYard?.(yardDiagnostics(brief.id, 'no-fill'));
+    return context.empty('hut has no usable fill');
+  }
   if (!sites.length) {
     observeYard?.(yardDiagnostics(brief.id, 'no-house'));
     return context.empty('hut has no house with a reachable doorstep');
@@ -286,13 +315,69 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
 
 type Site = { x: number; y: number; house: House; steps: string[] };
 
-/** Try a capped number of peripheral boxes, allowing the coordinator to move yard cords. */
+/** Let the coordinator move yard cords around each proposed transfer. */
 function delegateYard(brief: RegionBrief, sites: Site[], elements: RegionElement[], context: ExecutionContext, observe?: HutExecutionOptions['observeYard']): void {
+  const pilot = brief.parameters?.hutPilot === true;
   delegateYardCandidates<'no-fill' | 'no-house'>(brief, context, {
     retainedBoxes: sites.map(site => ({ x: site.x, y: site.y, ...site.house.demand.body })),
     steps: sites.flatMap(site => site.steps.map(step => step.split(',').map(Number) as [number, number])), elements, label: 'hut',
-    offersFor: (reserved, diagnostics) => peripheralOffers(brief, reserved, diagnostics), observe,
+    ...(pilot ? { replanBudget: 8 } : {}),
+    offersFor: (reserved, diagnostics) => pilot
+      ? neighborhoodOffers(brief, sites, reserved, diagnostics)
+      : peripheralOffers(brief, reserved, diagnostics),
+    observe,
   });
+}
+
+// Long strips stay clear, ordinary pockets take ambient cover, and a broad
+// yard can support another independent group of houses across a lane.
+const NEIGHBORS: ParcelFit[] = [
+  { type: 'hut', minimum: [9, 12], preferred: [14, 20] },
+  { type: 'cover', minimum: [3, 4], preferred: [6, 9] },
+  { type: 'open', minimum: [3, 8], preferred: [3, 16], maximum: [5, 64] },
+];
+
+function neighborhoodOffers(brief: RegionBrief, sites: Site[], reserved: Set<string>, diagnostics: HutYardDiagnostics): PatchOffer[] {
+  const clear = new Set(reserved);
+  // Keep a two-cell approach on the inside of every retained seam.
+  for (const portal of brief.portals) {
+    for (let i = 0; i < portal.length; i++) for (let j = -BODY; j < BODY; j++) {
+      const x = portal.x + (portal.axis === 'h' ? i : j);
+      const y = portal.y + (portal.axis === 'h' ? j : i);
+      clear.add(`${x},${y}`);
+    }
+  }
+  // Reserve planned circulation too. A child building must not close the lane between clusters.
+  for (const { x, y, house } of sites) {
+    const { w, h } = house.demand.body;
+    for (let j = y - BODY; j < y + h + BODY; j++)
+      for (let i = x - BODY; i < x + w + BODY; i++) clear.add(`${i},${j}`);
+  }
+  const offers: PatchOffer[] = [];
+  const parcels = spareGround(brief.cells, clear, 3);
+  // A compact lot can still take small cover beside a wall inside the setback
+  // reserved for neighboring buildings. Keep the original hard exclusions.
+  if (!parcels.length && !diagnostics.accepted) return peripheralOffers(brief, reserved, diagnostics);
+  for (const { box, cells } of parcels) {
+    // A full-span box can sever the retained yard. Try a bypass along each
+    // side in order of area retained by the prospective child.
+    const { x, y, w, h } = box;
+    const candidates = [
+      box, { x, y, w: w - BODY, h }, { x: x + BODY, y, w: w - BODY, h },
+      { x, y, w, h: h - BODY }, { x, y: y + BODY, w, h: h - BODY },
+    ].sort((a, b) => b.w * b.h - a.w * a.h);
+    for (const candidate of candidates) {
+      const { x, y, w, h } = candidate;
+      const [choice] = rankParcelFits(candidate, NEIGHBORS);
+      if (!choice || w * h >= brief.cells.length) continue;
+      const patch = cells.filter(c => c.x >= x && c.x < x + w && c.y >= y && c.y < y + h);
+      diagnostics.considered++;
+      offers.push({ key: `yard:${x},${y},${w},${h}:${choice.type}`, type: choice.type, cells: patch,
+        parameters: choice.type === 'hut' ? { hutPilot: true } : { connectorPilot: true },
+        reasonTags: ['unused-yard-lobe'] });
+    }
+  }
+  return offers;
 }
 
 /**
