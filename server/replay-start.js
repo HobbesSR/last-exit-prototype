@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, canonicalWeaponType, reserveForFamily } from '../shared/equipment.ts';
-import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, ROLE_GEOMETRY_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, REACHES_SCHEMA, ROLE_GEOMETRY_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { mapExits } from '../shared/map/world.ts';
 import { contentById, recordedContent } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
@@ -56,7 +56,7 @@ function roleGeometry(stored) {
 
 /**
  * The interaction reaches and respawn rules every match ran under before content stated them (26, #1982): all measured from
- * centres. An archive whose `setup.content` carries neither (recorded before step 3c of #1982) replays with these.
+ * centres. An archive older than `REACHES_SCHEMA` replays with these.
  */
 const LEGACY_REACHES = Object.freeze({
   basis: 'centre', gate: 85, extraction: 65, charge: 70, pickup: 45, transit: 70, container: 60, melee: 86, warden: 130,
@@ -71,7 +71,7 @@ function recordedReplayContent(archive) {
   if (archive.schema < ROLE_GEOMETRY_SCHEMA && stored?.actorPhysics?.geometry) {
     stored = { ...stored, actorPhysics: { ...stored.actorPhysics, geometry: roleGeometry(stored.actorPhysics.geometry) } };
   }
-  if (stored && typeof stored === 'object' && stored.reaches === undefined && stored.respawn === undefined) {
+  if (archive.schema < REACHES_SCHEMA && stored && typeof stored === 'object') {
     stored = { ...stored, reaches: { ...LEGACY_REACHES }, respawn: { ...LEGACY_RESPAWN } };
   }
   const content = recordedContent(stored);

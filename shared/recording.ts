@@ -44,8 +44,9 @@ export const EXIT_SLOTS_SCHEMA = 31;
  * Schema 47 (#1739) adds explosive barrel state (`barrels`), `BarrelExploded` facts, and optional `profile`/`fuse` on prop owners.
  * Schema 48 (#1982) changes the shape of `setup.content`'s actor geometry to one size per role: a stated head and body, and a
  * `legacy` block of the sizes that predate it (see `ROLE_GEOMETRY_SCHEMA`).
+ * Schema 49 (#1982) adds `reaches` (with their centre or edge `basis`) and `respawn` to `setup.content` (see `REACHES_SCHEMA`).
  */
-export const SCHEMA = 48;
+export const SCHEMA = 49;
 /** The first schema whose replay setup carries the match's effective content values (26, #1566). */
 export const CONTENT_SETUP_SCHEMA = 45;
 /**
@@ -54,6 +55,11 @@ export const CONTENT_SETUP_SCHEMA = 45;
  * navigation clearance those matches ran with in `legacy`.
  */
 export const ROLE_GEOMETRY_SCHEMA = 48;
+/**
+ * The first schema whose recorded content states its interaction `reaches` and `respawn` rules (26, #1982). Replay gives an
+ * older archive the centre-measured values every match ran under before.
+ */
+export const REACHES_SCHEMA = 49;
 /** The opt-in tick's spent-queue archive format (26). */
 export const TICK_RECORDING_SCHEMA = SCHEMA;
 /**

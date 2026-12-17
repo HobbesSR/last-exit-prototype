@@ -408,7 +408,8 @@ test('an archive recorded before content stated its reaches replays with the cen
   const stored = structuredClone(archive.setup);
   delete stored.content.reaches;
   delete stored.content.respawn;
-  const rebuilt = await reconstructReplayStart({ ...archive, setup: stored });
+  // Schema 48 predates the blocks (`REACHES_SCHEMA`), so replay supplies them.
+  const rebuilt = await reconstructReplayStart({ ...archive, schema: 48, setup: stored });
   t.after(() => rebuilt.dispose());
   assert.deepEqual(rebuilt.recordingSetup(), archive.setup, 'the missing blocks are the shipped values, from centres');
   assert.equal(rebuilt.recordingSetup().content.reaches.basis, 'centre');

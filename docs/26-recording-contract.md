@@ -19,6 +19,7 @@ Storage-only changes must preserve frozen gameplay fixtures.
 
 Each schema's change record is in [26.1](26.1-schema-history.md), newest first. Where a record also defines a field's current meaning, one sentence of the rule is quoted here with its link.
 
+- <a id="schema-49-content-states-its-reaches-1982"></a>`setup.content` states its interaction `reaches`, with a `centre` or `edge` basis, and its `respawn` rules; an older archive replays with the centre values every match ran under. ([Schema 49: content states its reaches (#1982)](26.1-schema-history.md#schema-49-content-states-its-reaches-1982))
 - <a id="schema-48-role-geometry-states-the-body-1982"></a>`setup.content`'s actor geometry states each role's head and body, and keeps the sizes that predate one size per role in `legacy`; a schema 45 to 47 archive's geometry is translated on replay. ([Schema 48: role geometry states the body (#1982)](26.1-schema-history.md#schema-48-role-geometry-states-the-body-1982))
 - <a id="schema-46-loot-container-turns-1798"></a>[Schema 46: loot container turns (#1798)](26.1-schema-history.md#schema-46-loot-container-turns-1798)
 - <a id="schema-45-effective-content-in-the-replay-setup-1566"></a>`setup.content` records the match's own content: every value of the `MatchContent` it was pinned to, as the match ran under it. ([Schema 45: effective content in the replay setup (#1566)](26.1-schema-history.md#schema-45-effective-content-in-the-replay-setup-1566))
