@@ -83,14 +83,14 @@ export const SETS = {
       'map-passable-margins', 'map-placement-trace', 'map-portal-thorough', 'map-skeleton', 'map-sparse-sides', 'map-sweep', 'map-tools', 'portal-graph'],
     slow: ['map-library', 'map-macro-sizes', 'map-clear-tiles', 'map-container', 'map-sweep-replay', 'map-lab-routes', 'map-tools', 'map-chain-sweep', 'portal-graph'],
     browser: ['lab', 'placement', 'placeables'],
-    sources: ['map/macro/**', 'map/kernel/**', 'map/tools/**', 'map/*.ts'],
+    sources: ['map/macro/**', 'map/kernel/**', 'shared/config/**', 'map/tools/**', 'map/*.ts'],
   },
   micro: {
     about: 'region builders and their machinery and the micro labs; select one type with micro:<type> (also npm run test:micro)',
     fast: ['micro-*', 'element', 'region-examples', 'appearance-descriptor'],
     slow: ['micro-*'],
     browser: ['micro-lab', 'region-explorer', 'decomposition-lab', 'generation-demo'],
-    sources: ['map/micro/**', 'map/kernel/**', 'public/micro-lab*', 'public/region-editor*', 'public/decomposition-*', 'public/generation-demo*'],
+    sources: ['map/micro/**', 'map/kernel/**', 'shared/config/**', 'public/micro-lab*', 'public/region-editor*', 'public/decomposition-*', 'public/generation-demo*'],
   },
 };
 

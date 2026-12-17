@@ -80,6 +80,8 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
   // The game client maps bare `sat` through an import map. Only the dev labs, whose workers cannot use
   // one, need the imports rewritten, so a server without dev tools serves the shared modules untouched.
   app.use('/shared', serveSharedModules(path.join(ROOT, 'shared'), policy !== 'none'));
+  // The configuration those modules read at run time (#1982), as JSON modules.
+  app.get(/^\/shared\/config\/[\w-]+\.json$/, (req, res) => res.type('application/json').sendFile(path.join(ROOT, req.path)));
 
   // Local physics diagnostics are developer-only even via their static filenames.
   app.use(['/dev/physics', '/dev/physics-lab.html', '/dev/physics-lab.js', '/dev/physics-lab-model.js', '/dev/squish-shell.js'],

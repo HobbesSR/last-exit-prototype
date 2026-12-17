@@ -134,7 +134,8 @@ The completed migration ledger is retained in
   - Macro and micro don't import each other, except that macro may call the
     SDK. Both import the kernel (M1). They meet in `map/chain.ts` and `map/engines.ts`; the tools reuse that assembly.
     A test keeps each half from importing the other outside the SDK exception.
-  - The kernel imports nothing outside itself, and a test holds it to that.
+  - The kernel imports nothing outside itself except the game's configuration in `shared/config/`, which in
+    turn imports only its own modules and JSON (#1982). A test holds both to that.
   - `map/` builds on the game's portable core in `shared/` (geometry, element
     vocabulary, and micro's live-game adapters). `shared/` never imports
     `map/`, and a test holds that too.
