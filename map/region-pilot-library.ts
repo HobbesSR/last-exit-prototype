@@ -1,10 +1,18 @@
 import type { ChainLibrary } from './macro/src/chain/library.ts';
 
 /** Opt-in region pilots over the supplied library, preserving its authored seams and envelopes. */
-export function regionPilotLibrary(library: ChainLibrary, options: { coverPriority?: boolean; keepPark?: boolean } = {}): ChainLibrary {
+export function regionPilotLibrary(library: ChainLibrary, options: { coverPriority?: boolean; keepPark?: boolean; omitPark?: boolean } = {}): ChainLibrary {
   const pilot = structuredClone(library);
-  const rename = (id: string): string => id.replaceAll('market', 'shipyard');
-  if (!options.keepPark) removePark(pilot);
+  const salvage = !options.keepPark && !options.omitPark;
+  const rename = (id: string): string => id.replace(/(^|-)(market|park)(?=-|$)/g, (token, prefix, name) => {
+    if (name === 'market') return prefix + 'shipyard';
+    return salvage ? prefix + 'junkyard' : token;
+  });
+  if (options.omitPark) removePark(pilot);
+  if (salvage && pilot.cellClasses.park) {
+    pilot.cellClasses.junkyard = { ...pilot.cellClasses.park, regionType: 'junkyard' };
+    delete pilot.cellClasses.park;
+  }
   for (const regionClass of ['hut', 'block']) {
     const definition = pilot.cellClasses[regionClass];
     if (definition) definition.params = { ...definition.params, hutPilot: true };
@@ -36,10 +44,13 @@ export function regionPilotLibrary(library: ChainLibrary, options: { coverPriori
     pieceClass.id = rename(pieceClass.id);
     pieceClass.setPieces = pieceClass.setPieces.map(rename);
   }
+  if (salvage) addJunkyardPieces(pilot);
   for (const regionClass of ['open', 'cover']) {
     const definition = pilot.cellClasses[regionClass];
     if (definition) definition.params = { ...definition.params, connectorPilot: true };
   }
+  const rubble = pilot.cellClasses.rubble;
+  if (rubble) rubble.params = { ...rubble.params, rubbleHints: true };
   const depot = pilot.cellClasses.depot;
   if (depot) depot.params = { ...depot.params, freightDoors: true };
   if (options.coverPriority === true) {
@@ -69,4 +80,30 @@ function removePark(pilot: ChainLibrary): void {
     pieceClass.setPieces = pieceClass.setPieces.filter(id => !removedPieces.has(id));
   }
   pilot.setPieceClasses = pilot.setPieceClasses.filter(pieceClass => pieceClass.setPieces.length > 0);
+}
+
+// Reuse the authored inward-facing seams. Every arm is at least two tiles wide,
+// so each slot has a corresponding authored corner, edge, or interior set.
+function addJunkyardPieces(pilot: ChainLibrary): void {
+  const shapes = [
+    { id: 'junkyard-elbow', rows: ['###...', '###...', '###...', '######', '######', '######'] },
+    { id: 'junkyard-step', rows: ['###...', '###...', '######', '######', '...###', '...###'] },
+    { id: 'junkyard-court', rows: ['##..##', '##..##', '##..##', '######', '######', '######'] },
+  ];
+  const availableSets = new Set(pilot.tileSets.map(set => set.id));
+  const existingPieces = new Set(pilot.setPieces.map(piece => piece.id));
+  const classes = pilot.setPieceClasses.filter(pieceClass => pieceClass.setPieces.includes('junkyard-square'));
+  if (!classes.length) return;
+  for (const shape of shapes) {
+    if (existingPieces.has(shape.id)) continue;
+    const tiles = shape.rows.flatMap((row, dy) => [...row].flatMap((cell, dx) => {
+      if (cell !== '#') return [];
+      const directions = [[0, -1, 'n'], [1, 0, 'e'], [0, 1, 's'], [-1, 0, 'w']] as const;
+      const inward = directions.filter(([x, y]) => shape.rows[dy + y]?.[dx + x] === '#').map(([, , direction]) => direction).join('');
+      return [{ dx, dy, tileSetId: `junkyard-ground-inward-${inward}-tiles` }];
+    }));
+    if (!tiles.every(tile => availableSets.has(tile.tileSetId))) continue;
+    pilot.setPieces.push({ id: shape.id, primaryRegionClass: 'junkyard', tiles });
+    for (const pieceClass of classes) pieceClass.setPieces.push(shape.id);
+  }
 }

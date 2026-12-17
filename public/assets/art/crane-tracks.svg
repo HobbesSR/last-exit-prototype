@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <rect id="footprint" x="0" y="0" width="96" height="96" fill="none"/>
+  <g data-role="crane.steel" fill="#29333d">
+    <rect x="0" y="0" width="96" height="21" rx="7"/>
+    <rect x="0" y="75" width="96" height="21" rx="7"/>
+    <rect x="15" y="15" width="66" height="66" rx="9"/>
+  </g>
+  <path data-stroke-role="crane.light" stroke="#cfc5af" stroke-width="5" stroke-opacity=".55" fill="none"
+    d="M8 5 V16 M18 5 V16 M28 5 V16 M38 5 V16 M48 5 V16 M58 5 V16 M68 5 V16 M78 5 V16 M88 5 V16
+       M8 80 V91 M18 80 V91 M28 80 V91 M38 80 V91 M48 80 V91 M58 80 V91 M68 80 V91 M78 80 V91 M88 80 V91"/>
+  <circle data-role="crane.steel" fill="#29333d" cx="42" cy="47" r="36"/>
+  <path data-role="crane.paint" fill="#c69a49" d="M11 36 L21 22 H53 L67 31 V65 L54 74 H21 L11 61 Z"/>
+  <path data-role="crane.steel" fill="#29333d" d="M20 35 H32 V39 H20 Z M20 44 H32 V48 H20 Z M20 53 H32 V57 H20 Z M52 51 H92 V73 L86 81 H52 Z"/>
+  <path data-role="crane.paint" fill="#c69a49" d="M56 55 H88 V71 L83 77 H56 Z"/>
+  <path data-role="crane.glass" fill="#69aaa3" d="M72 57 H86 V70 L81 75 H73 Z"/>
+  <path data-role="crane.light" fill="#cfc5af" d="M59 58 H68 V61 H59 Z M76 59 H84 L76 64 Z"/>
+  <circle data-role="crane.steel" fill="#29333d" cx="50" cy="43" r="14"/>
+  <circle data-role="crane.light" fill="#cfc5af" cx="50" cy="43" r="7"/>
+</svg>

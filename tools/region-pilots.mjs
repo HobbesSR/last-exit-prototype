@@ -1,5 +1,6 @@
 // Matched live-map audit for #1828, #1832 and #1836. Run from the repository root.
-// node tools/region-pilots.mjs --shapes
+// node tools/region-pilots.mjs --shapes [--salvage]
+// node tools/region-pilots.mjs --sample --salvage --save 1 9 11 2
 // node tools/region-pilots.mjs [--bots] [--isolate] [--save] [--priority] [--sample] [--park-as-cover] [--previous] 1 2 3
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -17,9 +18,30 @@ import { buildCover } from '../map/micro/strategies/cover.ts';
 import { createLootField } from '../map/micro/loot.ts';
 import { circle } from '../shared/shape.ts';
 import { lootShape, lootReachable } from '../tests/helpers/loot-shape.js';
-import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap, createFillMask } from '../map/micro/geometry.ts';
+import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap, createFillMask, travelClear } from '../map/micro/geometry.ts';
 import { bodyRelations } from '../shared/relational-frame.ts';
 import { createPortalPlanner, portalGraphOf, regionAt } from '../shared/navigation/portal-graph.ts';
+
+import { canOccupy } from '../shared/movement.ts';
+import { lineClear } from '../shared/sight.ts';
+import { obstacleQueryGroup } from '../shared/obstacle-types.ts';
+
+function checkSalvage(map) {
+  const { contestant, hunter } = microMetrics({ cellSize: 48 }).body;
+  for (const obstacle of map.obstacles) {
+    const mark = obstacle.appearance?.salvage;
+    if (!mark) continue;
+    const { x, y, w, h } = obstacle;
+    const centre = { x: x + w / 2, y: y + h / 2 };
+    const low = mark.piece !== 'tall';
+    // Isolate the actual placed polygon so neighbors cannot intercept the probe.
+    const scene = { playableArea: map.playableArea, obstacles: [obstacle], gates: [] };
+    for (const radius of [contestant, hunter]) assert.equal(canOccupy(scene, centre.x, centre.y, radius), false);
+    assert.equal(canOccupy(scene, centre.x, centre.y, 1, false, true), low);
+    assert.equal(lineClear(scene, { x: x - 2, y: centre.y }, { x: x + w + 2, y: centre.y }), low);
+    assert.equal(obstacleQueryGroup(obstacle.kind), low ? 'seeThrough' : 'obstacle');
+  }
+}
 
 // A fixed crossing per region. Compare against a straight line for the same
 // two stands. The half-cell search is a clearance witness, not a shortest path.
@@ -36,6 +58,26 @@ function crossing({ brief, elements, loot }) {
   const route = findRegionRoute(createAccessMask(brief), shapes, from, to, radius);
   if (!route) return null;
   return route.slice(1).reduce((sum, p, i) => sum + distance(route[i], p), 0) / distance(from, to);
+}
+
+// Compare the same portal-centre pairs for each matched parcel. Only segments
+// whose swept disk stays inside the empty access mask enter the denominator.
+function permeability({ brief, elements, loot }) {
+  const points = portalStands(brief).map(s => s.points[Math.floor(s.points.length / 2)]).filter(Boolean);
+  const mask = createAccessMask(brief);
+  const radius = microMetrics({ cellSize: brief.cellSize, bodyProfile: 'live' }).clearance.hunter;
+  const blockers = elements.flatMap(element => elementShapes(element));
+  for (const site of loot) if (site.kind) blockers.push(lootShape(site, 0));
+  let comparable = 0, clear = 0, tested = 0;
+  for (let i = 0; i < points.length && tested < 12; i++) {
+    for (let j = i + 1; j < points.length && tested < 12; j++) {
+      tested++;
+      if (!travelClear(mask, [], points[i], points[j], radius)) continue;
+      comparable++;
+      if (travelClear(mask, blockers, points[i], points[j], radius)) clear++;
+    }
+  }
+  return { comparable, clear };
 }
 
 function exposure(map, graph, types) {
@@ -80,15 +122,21 @@ function shapes() {
     ['elbow', cellsOf(33, 33, (x, y) => x < 12 || y < 12), 33, 33],
     ['ring', cellsOf(30, 30, (x, y) => x < 8 || x >= 22 || y < 8 || y >= 22), 30, 30],
   ]) {
-    for (const type of ['open', 'cover', 'market', 'shipyard', 'hut']) {
+    for (const type of flags.includes('--salvage') ? ['park', 'junkyard', 'refuse'] : ['open', 'cover', 'market', 'shipyard', 'hut']) {
       const brief = { id, type, seed: 7, cellSize: 48, cells, zones: [{ cells, tier: 3, bonus: 0 }],
         parameters: { connectorPilot: type === 'open' || type === 'cover', hutPilot: type === 'hut' },
         portals: [{ id: 'east', axis: 'v', x: east, y: 2, length: 3 },
           { id: 'south', axis: 'h', x: 2, y: south, length: 3 }] };
       const result = buildRegion(brief);
       const blockers = result.elements.flatMap(e => elementShapes(e));
-      assert.deepEqual(validatePortalReach({ ...brief, blockers }).errors, []);
-      if (type === 'shipyard' || type === 'hut') checkCases(result);
+      // An angled opening may fall between samples. Keep the grid result
+      // visible and require a swept route from the thorough search on misses.
+      const grid = validatePortalReach({ ...brief, blockers });
+      const reach = grid.errors.length && ['junkyard', 'refuse'].includes(type)
+        ? validatePortalReach({ ...brief, blockers }, { search: 'thorough' }) : grid;
+      if (grid.errors.length) console.log(JSON.stringify({ id, type, gridMiss: grid.errors }));
+      assert.deepEqual(reach.errors, []);
+      if (['shipyard', 'hut', 'junkyard', 'refuse'].includes(type)) checkCases(result);
       const rows = result.elements.map(e => e.template.w > e.template.h ? 'x' : 'y');
       console.log(JSON.stringify({ id, type, cells: cells.length, pieces: rows.length, ...(type === 'hut' ? { houses: result.elements.filter(e => /(^|\/)hut-building(-\d+)?$/.test(e.label)).length } : {}), axes: [...new Set(rows)],
         loot: result.loot.length, cases: result.loot.filter(s => s.kind).length, crossing: crossing(result) }));
@@ -100,13 +148,14 @@ const flags = process.argv.slice(2);
 const seeds = flags.filter(arg => !arg.startsWith('--')).map(Number);
 if (flags.includes('--shapes')) shapes();
 else if (!seeds.length) seeds.push(1);
-const folder = 'test-results/issue-1837';
+const salvage = flags.includes('--salvage');
+const folder = salvage ? 'test-results/issue-1974' : 'test-results/issue-1837';
 if (flags.includes('--save')) mkdirSync(folder, { recursive: true });
 const params = liveChainParams();
 const base = bundledLibrary(params);
 // Reproduce #1966's map layout for the original cameras and isolated comparisons.
 const previous = flags.some(flag => ['--previous', '--isolate', '--park-as-cover'].includes(flag));
-const pilot = regionPilotLibrary(base, { coverPriority: flags.includes('--priority'), keepPark: previous });
+const pilot = regionPilotLibrary(base, { coverPriority: flags.includes('--priority'), keepPark: previous, omitPark: flags.includes('--omit-park') });
 if (previous) {
   for (const type of ['hut', 'block']) pilot.cellClasses[type] = structuredClone(base.cellClasses[type]);
 }
@@ -119,6 +168,12 @@ if (flags.includes('--park-as-cover')) {
 
 const variants = new Map([['base', base], ['pilot', pilot]]);
 if (flags.includes('--sample') || flags.includes('--park-as-cover')) variants.delete('base');
+if (salvage) {
+  // Keep the same set-piece draw and seam choices on both sides.
+  const control = structuredClone(pilot);
+  control.cellClasses.junkyard = structuredClone(base.cellClasses.park);
+  variants.set('park', control);
+}
 if (flags.includes('--isolate')) {
   const ground = structuredClone(base), yard = structuredClone(pilot);
   for (const type of ['open', 'cover']) {
@@ -136,6 +191,7 @@ for (const seed of seeds) {
     const built = composeRegions(generate(seed, params, library).results);
     const map = liveMapFromBuilt(seed, built, undefined, mode !== 'base');
     const ms = Math.round(performance.now() - start);
+    if (salvage && mode === 'pilot') checkSalvage(map);
     const issues = diagnoseBuiltMap(built);
     assert.deepEqual(issues, [], `seed ${seed} ${mode} ${JSON.stringify(issues.slice(0, 3))}`);
     const graph = portalGraphOf(map);
@@ -155,11 +211,40 @@ for (const seed of seeds) {
           if (trial.elements.length) delegated.active++;
         }
       }
-      if (!['park', 'market', 'shipyard', 'cover', 'open', 'hut'].includes(brief.type)) continue;
+      if (!['park', 'junkyard', 'market', 'shipyard', 'cover', 'open', 'hut'].includes(brief.type)) continue;
       const row = regions[brief.type] ??= { count: 0, cells: 0, fill: 0, active: 0, pieces: 0, loot: 0, stars: 0, through: 0, sealed: 0, long: 0, fences: 0, portals: 0, sites: 0 };
       row.count++;
       if (flags.includes('--sample')) {
-        if (brief.type === 'shipyard' || brief.type === 'hut') checkCases(region);
+        if (salvage && ['park', 'junkyard'].includes(brief.type)) {
+          const segments = permeability(region);
+          row.segmentsComparable = (row.segmentsComparable ?? 0) + segments.comparable;
+          row.segmentsClear = (row.segmentsClear ?? 0) + segments.clear;
+        }
+        if (['shipyard', 'hut', 'junkyard'].includes(brief.type)) checkCases(region);
+        if (brief.type === 'junkyard') {
+          const bay = elements.some(e => e.label.startsWith('bay-'));
+          row.bays = (row.bays ?? 0) + Number(bay);
+          const office = elements.find(e => e.label === 'yard-office');
+          const crane = elements.find(e => e.label === 'yard-crane');
+          row.offices = (row.offices ?? 0) + Number(!!office);
+          row.cranes = (row.cranes ?? 0) + Number(!!crane);
+          const cars = elements.filter(e => e.label.startsWith('yard-car-'));
+          const breaches = elements.filter(e => e.label.startsWith('torn-panel-'));
+          const mounds = elements.filter(e => /^mound-\d+$/.test(e.label));
+          row.cars = (row.cars ?? 0) + cars.length;
+          row.breaches = (row.breaches ?? 0) + breaches.length;
+          row.mounds = (row.mounds ?? 0) + mounds.length;
+          const at = e => [Math.round(e.x), Math.round(e.y)];
+          if (office || crane || cars.length || breaches.length || mounds.length) console.log(JSON.stringify({ seed, lot: brief.id, cells: brief.cells.length,
+            office: office && [office.x, office.y], crane: crane && [crane.x, crane.y],
+            cars: cars.map(at), breaches: breaches.map(at), mounds: mounds.map(at),
+            delegated: region.relinquished?.length ?? 0, bay }));
+          const sorted = office || crane || bay || cars.length || mounds.length || breaches.length || elements.some(e => e.label.startsWith('bank-'));
+          row.sorted = (row.sorted ?? 0) + Number(!!sorted);
+          row.transfers = (row.transfers ?? 0) + (region.relinquished?.length ?? 0);
+          row.tall = (row.tall ?? 0) + elements.filter(e => e.template.parts.some(p => p.appearance?.salvage?.piece === 'tall')).length;
+          assert.ok(loot.every(site => !site.kind && site.labels.join() === 'common'));
+        }
         if (brief.type === 'hut') {
           const houses = elements.filter(e => /(^|\/)hut-building(-\d+)?$/.test(e.label));
           row.houses = (row.houses ?? 0) + houses.length;
@@ -201,7 +286,7 @@ for (const seed of seeds) {
     assert.ok(common.every(item => item.kind === 'ammo' || item.kind === 'bandage'));
     const bandages = map.items.filter(item => item.kind === 'bandage');
     assert.ok(bandages.every(item => item.tier === (mode === 'base' ? 1 : 0)));
-    const connectors = map.items.filter(item => ['open', 'cover'].includes(types.get(item.nodeId)));
+    const connectors = map.items.filter(item => ['open', 'cover', 'junkyard'].includes(types.get(item.nodeId)));
     if (mode === 'pilot' || mode === 'ground') {
       assert.ok(connectors.every(item => item.tier === 0), 'non-common connector drop');
     }

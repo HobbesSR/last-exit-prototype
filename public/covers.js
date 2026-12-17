@@ -26,16 +26,25 @@ export function crownCover(group, tree) {
   return { group, x: tree.x, y: tree.y, revealedAlpha: CANOPY_REVEALED_ALPHA, reveals: frame => canopyRevealed(tree, frame.eye) };
 }
 
+/** Visual fade only. The open truss remains translucent even on the first frame. */
+export function boomCover(group, box) {
+  const x = box.x + box.w / 2, y = box.y + box.h / 2;
+  const coveredAlpha = .8, revealedAlpha = .4;
+  group.alpha = Math.max(revealedAlpha, Math.min(coveredAlpha, group.alpha));
+  return { group, x, y, coveredAlpha, revealedAlpha,
+    reveals: ({ eye }) => Math.abs(eye.x - x) <= box.w / 2 && Math.abs(eye.y - y) <= box.h / 2 };
+}
+
 /**
  * Step every cover's fade (15 "Covers"): roofs and tree crowns alike. A cover is revealed when the view
- * is unfogged or its `reveals` holds for the frame, and fades between covered (opaque) and its
+ * is unfogged or its `reveals` holds for the frame, and fades between its covered opacity and its
  * `revealedAlpha` at the roof rate. This is cosmetic: concealment is decided by the core. Every cover
  * on the map steps, near the view or not, so this grows with map size.
  */
 export function fadeCovers(covers, frame, fadeMs, view) {
   for (const cover of covers) {
     const revealed = !view.fogged || !!frame.eye && cover.reveals(frame);
-    cover.group.alpha = stepCoverAlpha(cover.group.alpha, revealed, fadeMs, cover.revealedAlpha);
+    cover.group.alpha = stepCoverAlpha(cover.group.alpha, revealed, fadeMs, cover.revealedAlpha, cover.coveredAlpha);
     cover.group.visible = cover.group.alpha > 0 && view.nearView(cover.x, cover.y);
   }
 }

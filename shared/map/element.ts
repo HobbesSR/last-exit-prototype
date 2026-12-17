@@ -1,7 +1,7 @@
 import { transform } from '../shape.ts';
 import type { Shape } from '../shape.ts';
 import type { BaseGenerationContext } from './context.ts';
-import type { Box, Cell, Building, BuildingAppearance, BuildingId, Decal, ElementAppearance, GateId, NodeId, ObstacleAppearance, ObstacleKind, PhysicsPropProfile, Vec2, World } from '../types.ts';
+import type { Box, Cell, Building, BuildingAppearance, BuildingId, Decal, ElementAppearance, GateId, NodeId, Obstacle, ObstacleAppearance, ObstacleKind, PhysicsPropProfile, Vec2, World } from '../types.ts';
 
 /**
  * A placeable element: one named assembly of geometry — a building, a cover cluster, a checkpoint —
@@ -15,7 +15,7 @@ import type { Box, Cell, Building, BuildingAppearance, BuildingId, Decal, Elemen
  * treats the stage order.
  */
 export type ElementPart =
-  | { part: 'obstacle'; shape: Shape; kind: ObstacleKind; appearance?: ObstacleAppearance | undefined }
+  | { part: 'obstacle'; shape: Shape; kind: ObstacleKind; interaction?: Obstacle['interaction']; appearance?: ObstacleAppearance | undefined }
   | { part: 'gate'; x: World; y: World; w: World; h: World }
   /** A candidate loot position, offered to the objectives stage rather than filled here. */
   | { part: 'spot'; x: World; y: World }
@@ -162,6 +162,7 @@ export function placeElement(context: BaseGenerationContext, template: ElementTe
     if (part.part === 'obstacle') {
       shape(transform(part.shape, x, y), part.kind, {
         ...owner,
+        ...(part.interaction ? { interaction: part.interaction } : {}),
         ...(part.appearance ? { appearance: part.appearance } : {}),
       });
     }

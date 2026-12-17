@@ -617,6 +617,33 @@
       ]
     },
     {
+      "asset": "derelict-car",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "derelict-car--resave--inkscape.svg",
+        "derelict-car--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "crane-tracks",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "crane-tracks--resave--inkscape.svg",
+        "crane-tracks--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "crane-boom",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "crane-boom--resave--inkscape.svg",
+        "crane-boom--resave--plain.svg"
+      ]
+    },
+    {
       "asset": "tree-canopy",
       "edit": "grow-mid",
       "actions": [

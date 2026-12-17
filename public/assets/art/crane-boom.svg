@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 96" width="240" height="96">
+  <!-- Anchor the open truss to the pivot on the tracked body. -->
+  <rect id="footprint" x="0" y="0" width="96" height="96" fill="none"/>
+  <path data-stroke-role="crane.steel" fill="none" stroke="#29333d" stroke-width="8"
+    d="M50 31 L208 36 L208 50 L50 55 Z M53 32 L75 54 L96 33 L117 53 L138 34 L159 52 L178 36 L196 50"/>
+  <path data-stroke-role="crane.paint" fill="none" stroke="#c69a49" stroke-width="4"
+    d="M50 31 L208 36 L208 50 L50 55 Z M53 32 L75 54 L96 33 L117 53 L138 34 L159 52 L178 36 L196 50"/>
+  <circle data-role="crane.steel" cx="50" cy="43" r="12" fill="#29333d"/>
+  <circle data-role="crane.light" cx="50" cy="43" r="6" fill="#cfc5af"/>
+  <circle data-role="crane.steel" cx="210" cy="43" r="20" fill="#29333d"/>
+  <circle data-role="crane.paint" cx="210" cy="43" r="16" fill="#c69a49"/>
+  <circle data-role="crane.steel" cx="210" cy="43" r="10" fill="#29333d"/>
+  <path data-stroke-role="crane.light" stroke="#cfc5af" stroke-width="4" fill="none" d="M204 43 H216"/>
+</svg>

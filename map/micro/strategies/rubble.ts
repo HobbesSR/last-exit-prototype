@@ -1,5 +1,6 @@
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { latticeSlots } from './lattice.ts';
+import { boxesAgainstHints, ownedOf, stretchesOf } from '../hints.ts';
 import type { SitingCanvas } from '../canvas.ts';
 import { lowPile, pileHull } from './pile.ts';
 import { rect, transform } from '../../../shared/shape.ts';
@@ -90,6 +91,10 @@ function sitePiles(brief: RegionBrief, canvas: SitingCanvas, density: number) {
   const period = band + CELL_SCALE.doorway;
   const slots = latticeSlots(brief, canvas.fill, period, { x: 801, y: 802 });
   const sited: Shape[] = [];
+  const hinted = brief.parameters?.rubbleHints === true;
+  const owned = hinted ? ownedOf(brief) : null;
+  const edges = owned ? (brief.hints ?? []).flatMap(hint => stretchesOf(hint, owned)) : [];
+  const candidates = new Map<string, ReturnType<typeof boxesAgainstHints>>();
   for (const slot of slots) {
     const random = rng(brief.seed, `${brief.id}:piles:${slot.x}:${slot.y}`);
     if (random.next() >= density) continue;
@@ -97,8 +102,20 @@ function sitePiles(brief: RegionBrief, canvas: SitingCanvas, density: number) {
     for (let i = 0; i < count; i++) {
       const long = random.int(7, 15) / 8, short = random.int(5, 7) / 8;
       const [w, h] = random.next() < 0.5 ? [long, short] : [short, long];
-      const x = (slot.x + random.int(0, (band - w) * 8) / 8) * size;
-      const y = (slot.y + random.int(0, (band - h) * 8) / 8) * size;
+      let x = (slot.x + random.int(0, (band - w) * 8) / 8) * size;
+      let y = (slot.y + random.int(0, (band - h) * 8) / 8) * size;
+      if (i === 0 && edges.length) {
+        const key = Math.ceil(w) + 'x' + Math.ceil(h);
+        if (!candidates.has(key)) candidates.set(key, boxesAgainstHints(brief, Math.ceil(w), Math.ceil(h)));
+        const box = candidates.get(key)!.find(box =>
+          box.x >= slot.x && box.y >= slot.y && box.x + box.w <= slot.x + band && box.y + box.h <= slot.y + band);
+        if (box) {
+          const edge = edges.find(({ cell }) =>
+            cell.x >= box.x && cell.x < box.x + box.w && cell.y >= box.y && cell.y < box.y + box.h);
+          x = (box.x + (edge?.inward.x === -1 ? box.w - w : 0)) * size;
+          y = (box.y + (edge?.inward.y === -1 ? box.h - h : 0)) * size;
+        }
+      }
       const label = `rubble-pile-${slot.x}-${slot.y}-${i}`;
       const shape = tryPile(canvas, random, label, { x, y, w: w * size, h: h * size },
         draw(brief.seed, slot.x, slot.y, 810 + i) < .65);

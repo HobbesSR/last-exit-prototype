@@ -7,6 +7,7 @@
  */
 
 // Masks, shapes and routes.
+export { frontStarts, growFront, portalSetback } from './growth.ts';
 export { spareGround, type SpareParcel } from './spare-ground.ts';
 export { rankParcelFits, type ParcelFit } from './parcel-fit.ts';
 export { largestRectangle, connectedBays } from './bays.ts';

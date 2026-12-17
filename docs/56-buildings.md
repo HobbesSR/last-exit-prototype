@@ -24,6 +24,11 @@ complete. Marked proposals are not requirements until Corey adopts them.
 
 > **A semantic element occupying some space, with constraints and interfaces to other semantic elements.**
 
+For an approach, read [11.2](11.2-art-bible.md),
+[11.2.2](11.2.2-walls-and-runs.md) for openings and
+[11.2.3](11.2.3-buildings-and-roofs.md) for entrance and roof joins.
+Use the [builder art reading guide](20.9-builder-structure.md#choose-the-art-sheets) for other visible families.
+
 ## The one requirement
 
 A building owes its region exactly what any strategy owes: the portal

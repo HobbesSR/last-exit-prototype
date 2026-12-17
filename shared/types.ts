@@ -433,6 +433,8 @@ export interface GroundItem<I extends ItemKey = ItemId> extends ItemIdentity<I> 
 // ---------------------------------------------------------------------------
 
 export interface Obstacle extends Box {
+  /** Static use point on a face of this body. The trunk is a preview-only target. */
+  interaction?: { kind: 'trunk'; side: 'E' | 'S' | 'W' | 'N' } | undefined;
   id: ObstacleId;
   kind: ObstacleKind;
   /** Radius, for the circular obstacle form the collision code still supports. */
@@ -541,6 +543,12 @@ export interface BuildingAppearance {
 }
 
 export interface ObstacleAppearance {
+  /** Nose direction. The static interaction lives on the opposite side. */
+  car?: 'E' | 'S' | 'W' | 'N' | undefined;
+  /** Direction of the raised scrap crane boom from its solid tracked base. */
+  crane?: 'E' | 'S' | 'W' | 'N' | undefined;
+  /** Opt-in static art for authored salvage geometry. */
+  salvage?: { piece: 'bank' | 'heap' | 'large-heap' | 'tall'; variant: number; turned: boolean; angle?: number } | undefined;
   /** Corner of a fixed shipping container door nearest its pivot. */
   freightHinge?: 'NW' | 'NE' | 'SE' | 'SW' | undefined;
   /** Folded leaves meet the pin directly. Closed leaves stop at the jamb. */

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
-const { drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
+const { staticUsePoints, nearbyTrunk, drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
 const { drawEffect } = await import('../public/effect-drawer.js');
 const { EFFECTS, SHOTS, ROPE, HOOK } = await import('../public/effect-recipes.js');
@@ -18,9 +18,10 @@ const { resolveParams, polygonSkinWith } = await import('../public/art-params.js
 const { fitPoint, recordPoint, PointImages } = await import('../public/point-drawer.js');
 const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
 const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
+const { fadeCovers } = await import('../public/covers.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { ART_ASSETS, ART_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
-const { recordStatic } = await import('../public/static-drawing.js');
+const { recordStatic, drawSalvageDetails } = await import('../public/static-drawing.js');
 const { themeColors } = await import('../public/palette.js');
 const { arena } = await import('./helpers/arena.js');
 const { compileAuthoredReference } = await import('../map/micro/authored-reference.ts');
@@ -838,4 +839,112 @@ test('window decals on an uncovered wall, a shared edge and an exposed multi-cel
   assert.deepEqual(record([decal]), [ground, overhead + 1], 'ends flush at the neighbor and spans two cells');
   assert.deepEqual(record([{ ...decal, x: 160 }]), [ground, overhead], 'partial abutment cannot project onto a neighbor');
   assert.deepEqual(record([{ ...decal, x: 320 }]), [ground + 1, overhead], 'one ground spill away from roofs');
+});
+
+test('salvage draws distinct fitted details in both orientations', () => {
+  const points = [{ x: 10, y: 20 }, { x: 50, y: 20 }, { x: 50, y: 60 }, { x: 10, y: 60 }];
+  const ink = themeColors('prototype');
+  for (const piece of ['bank', 'heap', 'large-heap', 'tall']) for (const turned of [false, true]) {
+    for (const variant of [0, 1, 2]) {
+      const { g, calls } = recorder();
+      drawSalvageDetails(g, points, { piece, variant, turned }, ink);
+      assert.ok(calls.some(([method]) => method === 'fillPoints'));
+      const round = piece === 'tall' || (piece !== 'bank' && variant === 1);
+      assert.equal(calls.some(([method]) => method === 'fillCircle'), round);
+      for (const [method, args] of calls) {
+        if (method === 'fillPoints') for (const { x, y } of args[0]) {
+          assert.ok(x >= 10 && x <= 50 && y >= 20 && y <= 60);
+        }
+      }
+    }
+  }
+});
+test('diagonal bale straps follow the collision face', async () => {
+  const { salvageAt } = await import('../map/micro/placeables/salvage.ts');
+  const angle = .53;
+  const { template } = salvageAt('bale', 'bank', 0, { x: 90, y: 50 }, angle, 48);
+  const { shape, appearance } = template.parts[0];
+  const { g, calls } = recorder();
+  drawSalvageDetails(g, shape.points, appearance.salvage, themeColors('signature'));
+  const origin = shape.points[0];
+  const patches = calls.filter(([method]) => method === 'fillPoints');
+  assert.ok(patches.length);
+  for (const [, [points]] of patches) for (const p of points) {
+    const dx = p.x - origin.x, dy = p.y - origin.y;
+    const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+    const across = dy * Math.cos(angle) - dx * Math.sin(angle);
+    assert.ok(along > 0 && along < 48 && across > 0 && across < 48 * .6);
+  }
+});
+
+test('salvage production recording keeps detail inside the zoom-sensitive polygon', () => {
+  for (const piece of ['bank', 'heap', 'tall']) {
+    const appearance = { material: 'oxidizedMetal', salvage: { piece, variant: 0, turned: false } };
+    const obstacle = { id: piece, kind: piece === 'tall' ? 'container' : 'low-rubble', x: 20, y: 20, w: 40, h: 40,
+      points: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }, { x: 0, y: 40 }], appearance };
+    const { map } = arena({ cols: 4, rows: 3, obstacles: [obstacle] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    const ink = themeColors('signature');
+    recordStatic(cache, map, { ink, palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    const wall = cache.drawings.find(entry => entry.wall)?.wall;
+    assert.ok(wall);
+    const detailed = recorder(), distant = recorder();
+    wall.draw(detailed.g, 3, false, true);
+    wall.draw(distant.g, 3, false, false);
+    assert.ok(detailed.calls.length > distant.calls.length, `${piece} detail is omitted at distance`);
+    assert.equal(detailed.calls.some(([method]) => method === 'fillCircle'), piece === 'tall');
+  }
+});
+
+test('a parked car casts one prop shadow fitted to the rotated bodywork', () => {
+  for (const car of ['E', 'S', 'W', 'N']) {
+    const horizontal = car === 'E' || car === 'W';
+    const w = horizontal ? 120 : 58, h = horizontal ? 58 : 120;
+    const obstacle = { id: 'sedan', kind: 'container', x: 160, y: 160, w, h, appearance: { car } };
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [obstacle] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    const ink = themeColors('signature');
+    recordStatic(cache, map, { ink, palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    assert.equal(cache.shadows.length, 1);
+    assert.equal(cache.shadowTier[0], 'prop');
+    const calls = cache.shadows[0];
+    const points = calls.filter((_, i) => calls[i - 1] === 'fillPoints').flatMap(([polygon]) => polygon);
+    assert.ok(points.length > 4);
+    assert.ok(points.every(p => p.x >= 159.99 && p.x <= 160.01 + w && p.y >= 159.99 && p.y <= 160.01 + h));
+  }
+});
+
+test('a static trunk offers its visible rear face to a nearby contestant', () => {
+  const points = staticUsePoints([{ id: 'sedan', x: 60, y: 80, w: 120, h: 58, interaction: { kind: 'trunk', side: 'W' } }]);
+  const me = { x: 30, y: 109, role: 'contestant', status: 'active' };
+  const view = { lit: () => true };
+  const map = { exits: [], stations: [me] };
+  assert.equal(nearbyTrunk(points, me, view, map)?.id, 'sedan');
+  assert.equal(nearbyTrunk(points, me, view, { chargers: [me] }), undefined);
+  assert.equal(nearbyTrunk(points, me, view, { exits: [me] }), undefined);
+  assert.equal(nearbyTrunk(points, me, view, { exit: me }), undefined);
+  assert.equal(nearbyTrunk(points, me, { lit: () => false }, map), undefined);
+  assert.equal(nearbyTrunk(points, { ...me, x: 78, y: 60 }, view, map), undefined);
+  assert.equal(nearbyTrunk(points, { ...me, role: 'gladiator' }, view, map), undefined);
+});
+
+test('the tracked base casts one shadow and its raised boom fades over the aisle', () => {
+  for (const [crane, dx, dy] of [['E', 1, 0], ['S', 0, 1], ['W', -1, 0], ['N', 0, -1]]) {
+    const obstacle = { id: 'tracks', kind: 'container', x: 160, y: 160, w: 80, h: 80, appearance: { crane } };
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [obstacle] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    const ink = themeColors('signature');
+    const { covers } = recordStatic(cache, map, { ink, palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    assert.equal(cache.shadows.length, 1);
+    const boom = covers.find(c => c.group === cache.groups.get('boom:tracks'));
+    assert.ok(boom && boom.group.layer === 'canopy');
+    const view = { fogged: true, nearView: () => true };
+    assert.equal(boom.group.alpha, .8);
+    for (const [offset, alpha] of [[120, .4], [-120, .8]]) {
+      fadeCovers([boom], { eye: { x: 200 + dx * offset, y: 200 + dy * offset } }, 1000, view);
+      assert.equal(boom.group.alpha, alpha);
+    }
+    assert.ok(boom.reveals({ eye: { x: 200 + dx * 120, y: 200 + dy * 120 } }));
+    assert.ok(!boom.reveals({ eye: { x: 200 - dx * 120, y: 200 - dy * 120 } }));
+  }
 });

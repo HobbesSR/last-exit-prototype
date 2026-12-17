@@ -107,6 +107,10 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   assert.throws(() => stateOf('lab', {}, { lanes: true }), /unknown experiment lanes/);
   assert.throws(() => stateOf('lab', {}, { skeletonExtraOpen: 0.3 }), /goes with a skeleton/);
   // The toggles are the World tab's: a stated "off" clears a library's own skeleton.
+  const preview = stateOf('salvage', {}, { regionPilots: true });
+  assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(preview)), preview);
+  assert.equal(experimentLibrary(CHAIN_LIBRARY, preview.experiments).cellClasses.junkyard.regionType, 'junkyard');
+  assert.throws(() => stateOf('salvage', {}, { regionPilots: 'on' }), /boolean/);
   const toggled = experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, { skeleton: 'prim', skeletonExtraOpen: 0.3 });
   assert.deepEqual(toggled.connectivitySkeleton, { algorithm: 'prim', extraOpenShare: 0.3, shortcutPriority: true });
   assert.equal(experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, {}).connectivitySkeleton, undefined);

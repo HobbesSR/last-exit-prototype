@@ -1,4 +1,5 @@
-import { PICKUP_REACH } from '/shared/simulation/rules.ts';
+import { mapExits } from '/shared/map/world.ts';
+import { CHARGE_REACH, EXTRACTION_REACH, PICKUP_REACH } from '/shared/simulation/rules.ts';
 import { throwableTuning } from '/shared/simulation/item-catalogue.ts';
 import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
@@ -124,6 +125,32 @@ export function pickupHint(items, itemBodies, me, view, manual) {
     }
   }
   return nearest;
+}
+
+/** Fixed interaction anchors survive without a movable loot body (#1978).
+ * Sample just outside the solid face so the car cannot hide its own latch. */
+export function staticUsePoints(obstacles) {
+  const points = [];
+  for (const o of obstacles) {
+    if (o.interaction?.kind !== 'trunk') continue;
+    const [dx, dy] = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] }[o.interaction.side];
+    points.push({ id: o.id, dx, dy, x: o.x + o.w / 2 + dx * (o.w / 2 + 1),
+      y: o.y + o.h / 2 + dy * (o.h / 2 + 1) });
+  }
+  return points;
+}
+
+export function nearbyTrunk(points, me, view, map) {
+  if (me.role !== 'contestant' || me.status !== 'active') return;
+  const trunk = points.find(p => (me.x - p.x) * p.dx + (me.y - p.y) * p.dy >= 0
+    && Math.hypot(me.x - p.x, me.y - p.y) < CONTAINER_REACH && view.lit(p.x, p.y));
+  if (!trunk) return;
+  // Keep USE in range of a real action. The preview needn't infer cell
+  // charge or undiscovered exit state. Transit is gladiator-only.
+  const distance = p => Math.hypot(me.x - p.x, me.y - p.y);
+  if (map.chargers?.some(p => distance(p) < CHARGE_REACH)
+    || mapExits(map).some(p => distance(p) < EXTRACTION_REACH)) return;
+  return trunk;
 }
 
 export function drawTethers(g, tethers, bodies, { fogged, lit, nearView, zoom = 1 }) {

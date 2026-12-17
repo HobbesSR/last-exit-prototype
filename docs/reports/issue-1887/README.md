@@ -11,7 +11,7 @@ reads left to right, top to bottom. The crops preserve source pixels.
 The scene uses authored snapshots at 20 Hz with zero fractional tick.
 Positions, field switches and the successful stun are inputs. This checks
 presentation against those inputs. Simulation admission, cover damage
-and delivery jitter need a match replay. See [11.2](../../11.2-art-bible.md#family-06--effects)
+and delivery jitter need a match replay. See [11.2.6](../../11.2.6-effects.md#family-06--effects)
 and [29.4.1](../../29.4.1-svg-asset-strategy.md).
 
 - **overlap.png** shows ticks -4, 0, 5 and 12 at 1.12x. The six-tick

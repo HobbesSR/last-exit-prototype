@@ -20,7 +20,7 @@ import { coverFrame, fadeCovers } from './covers.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
 import { actorCostume, actorPenTier, loadActorArt, registerActorFrames } from './actor-art.js';
 import {
-  FrameView, visibleBodies, openableCase, pickupHint, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
+  FrameView, visibleBodies, openableCase, pickupHint, staticUsePoints, nearbyTrunk, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
 
@@ -166,6 +166,7 @@ export function makeArenaScene(api) {
       this.labels.forEach(l => l.destroy()); this.labels = [];
       const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, art: this.art },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
+      this.usePoints = staticUsePoints(map.obstacles);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.buildingsById = recorded.buildingsById; this.covers = recorded.covers;
     }
@@ -548,6 +549,9 @@ export function makeArenaScene(api) {
       if (caseHint !== this.caseHint) { this.caseHint = caseHint; api.onCaseHint?.(caseHint); }
       const pickHint = !api.directed() && self
         ? pickupHint(state.items, itemBodies, self, view, api.manualPickup?.()) : null;
+      const trunk = !api.directed() && self && !caseHint && !pickHint
+        ? nearbyTrunk(this.usePoints, self, view, map) : undefined;
+      if (trunk !== this.trunk) { this.trunk = trunk; api.onTrunkHint?.(!!trunk); }
       if (pickHint !== this.pickupHint) { this.pickupHint = pickHint; api.onPickupHint?.(pickHint); }
       drawTethers(g, state.tethers || [], bodies, view);
       drawHookFlights(g, state.hookFlights || [], bodies, view);

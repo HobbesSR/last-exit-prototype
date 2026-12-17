@@ -9,6 +9,9 @@ buildings, and 57 the proposed ground system and terrain themes. Micro generatio
 existed, so its files keep their numbers: 19 (decomposition design) and 20
 (bounded micro generation).
 
+For the visible result of a region, building or placeable, follow the
+[builder art reading guide](20.9-builder-structure.md#choose-the-art-sheets) from the player experience to the relevant art sheets.
+
 ## Two projects, one problem
 
 The game at the repository root and the map generator in `map/macro/` were built

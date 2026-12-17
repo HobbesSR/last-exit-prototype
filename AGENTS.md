@@ -61,6 +61,10 @@ for lead ownership, model routing and the worker brief.
   never imports `map/`. `map/kernel/` imports nothing outside itself.
 - Read [50](docs/50-map-generation.md) for map generation. Follow the nested
   `AGENTS.md` when working in `map/macro/`.
+- For visual region, building or placeable work, follow the
+  [builder art reading guide](docs/20.9-builder-structure.md#choose-the-art-sheets).
+  Read 11.2 and the relevant family sheets before drawing or judging a layout.
+  Name the sheets in handoffs and reopen them on resume or after compaction.
 - Run Cargo from the [Rust workspace](docs/27-rust-path.md#the-workspace) in `rust/`.
 - Edit `AGENTS.md` for agent instructions. `CLAUDE.md` files only import it.
 

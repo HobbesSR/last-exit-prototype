@@ -230,7 +230,7 @@ export function createHUDController(actions) {
     if (e.target.closest('[data-tip]')) e.preventDefault();
   });
   /** The interact button's last full render (label, tip, whether a case hint may take it) and the arena's case hint. */
-  let interact = null, caseHint = false, pickupHint = null;
+  let interact = null, caseHint = false, pickupHint = null, trunkHint = false;
   // `presentation` is the displayed match's content descriptor, null when unknown; `hz` its tick rate.
   function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
     const me = state.players.find(p => p.id === playerId) || (view === 'replay' ? state.players[0] : null);
@@ -671,12 +671,18 @@ export function createHUDController(actions) {
     const onCase = caseHint && interact.caseEligible;
     // `pickupHint` reads like 'TAKE tool': the label is the verb, the tip names the item.
     const [verb, noun] = (!onCase && interact.caseEligible && pickupHint || '').split(' ');
+    if (trunkHint && interact.caseEligible && !onCase && !verb) {
+      setText($('interact-label'), 'TRUNK');
+      $('interact').dataset.tip = 'Trunk (preview only)';
+      return;
+    }
     setText($('interact-label'), onCase ? 'OPEN' : verb || interact.label);
     const tip = onCase ? 'Open case (E)' : verb ? `${verb === 'TAKE' ? 'Take' : 'Swap'} ${noun} (E)` : interact.tip;
     if ($('interact').dataset.tip !== tip) $('interact').dataset.tip = tip;
   }
   return {
     drawMinimap,
+    setTrunkHint(value) { if (trunkHint === value) return; trunkHint = value; showInteract(); },
     /** Whether the arena's latest draw shows an unopened case the player could open (#1468). */
     setCaseHint(value) { if (caseHint === value) return; caseHint = value; showInteract(); },
     /** The arena's E hint for a firearm or tool only E takes (#1607, #1741), such as 'TAKE tool', or null. */

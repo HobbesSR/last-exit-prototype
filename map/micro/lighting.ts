@@ -6,7 +6,7 @@ import { rng } from './random.ts';
 export const REGIONAL_LIGHTING_VERSION = 'district-light-1';
 const TINTS = ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan'] as const;
 const THEMES: Readonly<Record<string, number>> = {
-  park: 3, plant: 3, rubble: 2, ruins: 2, checkpoint: 2, departure: 2,
+  park: 3, junkyard: 3, refuse: 3, plant: 3, rubble: 2, ruins: 2, checkpoint: 2, departure: 2,
   market: 1, shipyard: 2, charging: 1, landmark: 1, compound: 0, hut: 0, depot: 0, transit: 0, arrival: 0,
 };
 
