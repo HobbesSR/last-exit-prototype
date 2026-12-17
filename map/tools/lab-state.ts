@@ -4,7 +4,6 @@
  * this region in focus" and the lab opens it. It runs in Node and the browser alike. The
  * experiment toggles are applied here, once, so the lab, CLI and MCP build the same map.
  */
-import { regionPilotLibrary } from '../region-pilot-library.ts';
 import { jsonFragment, jsonFromFragment } from '../micro/brief-link.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
@@ -22,7 +21,6 @@ const DEFAULT_EXTRA_OPEN = 0.15;
 
 /** The World tab's library-level experiment toggles; each is off when omitted. */
 export interface MapExperiments {
-  regionPilots?: boolean;
   /** The connectivity skeleton (#883, 42.42). */
   skeleton?: SkeletonAlgorithm;
   /** With `skeleton`, the share of other seams also forced open. */
@@ -47,15 +45,12 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
   // Checkpoint lane ends became the bundled library's own in #1656, so an older link's toggle is ignored.
-  const { checkpointEnds: _adopted, ...toggles } = value;
-  const known = ['skeleton', 'skeletonExtraOpen', 'regionPilots'];
+  const { checkpointEnds: _adopted, regionPilots: _pilots, ...toggles } = value;
+  const known = ['skeleton', 'skeletonExtraOpen'];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
   const { skeleton, skeletonExtraOpen } = toggles;
   const result: MapExperiments = {};
-  if (toggles.regionPilots !== undefined && typeof toggles.regionPilots !== 'boolean')
-    throw new Error('experiments.regionPilots must be a boolean');
-  if (toggles.regionPilots) result.regionPilots = true;
   if (skeleton !== undefined && skeleton !== 'off') {
     if (!SKELETON_ALGORITHMS.includes(skeleton as SkeletonAlgorithm)) throw new Error(`experiments.skeleton must be off or one of ${SKELETON_ALGORITHMS.join(', ')}`);
     result.skeleton = skeleton as SkeletonAlgorithm;
@@ -74,7 +69,7 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
  */
 export function experimentLibrary({ connectivitySkeleton: _, ...library }: ChainLibrary, experiments: MapExperiments = {}): ChainLibrary {
   return {
-    ...(experiments.regionPilots ? regionPilotLibrary(library) : library),
+    ...library,
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
 }

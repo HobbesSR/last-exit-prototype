@@ -78,8 +78,7 @@ test('inherited fill and portal obligations survive fallback; large portal sets 
       zones: [{ tier: 2, bonus: 0, cells }] });
     const result = COVER_EXECUTION.build(brief);
     assert.deepEqual(result, buildCover(brief));
-    if (id === 'two') assert.ok(result.elements.length, 'the routed region places cover');
-    else assert.equal(result.elements.length, 0, 'the high-portal region keeps no fallback, so its work stays bounded');
+    assert.ok(result.elements.length, `${id}: the region places cover`);
     assert.deepEqual(validateFillConstraints(brief, blockers(result)), []);
     assert.deepEqual(validatePortalReach({ ...brief, blockers: blockers(result) }).errors, []);
   }

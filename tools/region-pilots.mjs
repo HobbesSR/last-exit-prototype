@@ -1,12 +1,11 @@
 // Matched live-map audit for #1828, #1832 and #1836. Run from the repository root.
 // node tools/region-pilots.mjs --shapes [--salvage]
 // node tools/region-pilots.mjs --sample --salvage --save 1 9 11 2
-// node tools/region-pilots.mjs [--bots] [--isolate] [--save] [--priority] [--sample] [--park-as-cover] [--previous] 1 2 3
+// node tools/region-pilots.mjs [--bots] [--save] [--sample] 1 2 3
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { generate, bundledLibrary } from '../map/chain.ts';
 import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
-import { regionPilotLibrary } from '../map/region-pilot-library.ts';
 import { composeRegions } from '../map/micro/compose.ts';
 import { diagnoseBuiltMap } from '../map/micro/diagnose.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
@@ -122,9 +121,9 @@ function shapes() {
     ['elbow', cellsOf(33, 33, (x, y) => x < 12 || y < 12), 33, 33],
     ['ring', cellsOf(30, 30, (x, y) => x < 8 || x >= 22 || y < 8 || y >= 22), 30, 30],
   ]) {
-    for (const type of flags.includes('--salvage') ? ['park', 'junkyard', 'refuse'] : ['open', 'cover', 'market', 'shipyard', 'hut']) {
+    for (const type of flags.includes('--salvage') ? ['park', 'junkyard', 'refuse'] : ['open', 'cover', 'shipyard', 'hut']) {
       const brief = { id, type, seed: 7, cellSize: 48, cells, zones: [{ cells, tier: 3, bonus: 0 }],
-        parameters: { connectorPilot: type === 'open' || type === 'cover', hutPilot: type === 'hut' },
+        parameters: {},
         portals: [{ id: 'east', axis: 'v', x: east, y: 2, length: 3 },
           { id: 'south', axis: 'h', x: 2, y: south, length: 3 }] };
       const result = buildRegion(brief);
@@ -152,46 +151,22 @@ const salvage = flags.includes('--salvage');
 const folder = salvage ? 'test-results/issue-1974' : 'test-results/issue-1837';
 if (flags.includes('--save')) mkdirSync(folder, { recursive: true });
 const params = liveChainParams();
-const base = bundledLibrary(params);
-// Reproduce #1966's map layout for the original cameras and isolated comparisons.
-const previous = flags.some(flag => ['--previous', '--isolate', '--park-as-cover'].includes(flag));
-const pilot = regionPilotLibrary(base, { coverPriority: flags.includes('--priority'), keepPark: previous, omitPark: flags.includes('--omit-park') });
-if (previous) {
-  for (const type of ['hut', 'block']) pilot.cellClasses[type] = structuredClone(base.cellClasses[type]);
-}
-
-// Keep each park parcel and its seams. Replace only its builder to isolate the
-// cost of losing hedge routes before deciding whether to retire the tiles.
-if (flags.includes('--park-as-cover')) {
-  pilot.cellClasses.park = structuredClone(pilot.cellClasses.cover);
-}
-
-const variants = new Map([['base', base], ['pilot', pilot]]);
-if (flags.includes('--sample') || flags.includes('--park-as-cover')) variants.delete('base');
+const library = bundledLibrary(params);
+const variants = new Map([['live', library]]);
 if (salvage) {
-  // Keep the same set-piece draw and seam choices on both sides.
-  const control = structuredClone(pilot);
-  control.cellClasses.junkyard = structuredClone(base.cellClasses.park);
+  // Restore Park on identical seams to measure the lost hedge turns.
+  const control = structuredClone(library);
+  control.cellClasses.junkyard.regionType = 'park';
   variants.set('park', control);
-}
-if (flags.includes('--isolate')) {
-  const ground = structuredClone(base), yard = structuredClone(pilot);
-  for (const type of ['open', 'cover']) {
-    ground.cellClasses[type] = structuredClone(pilot.cellClasses[type]);
-    yard.cellClasses[type] = structuredClone(base.cellClasses[type]);
-  }
-  variants.clear();
-  variants.set('ground', ground);
-  variants.set('yard', yard);
 }
 
 for (const seed of seeds) {
   for (const [mode, library] of variants) {
     const start = performance.now();
     const built = composeRegions(generate(seed, params, library).results);
-    const map = liveMapFromBuilt(seed, built, undefined, mode !== 'base');
+    const map = liveMapFromBuilt(seed, built);
     const ms = Math.round(performance.now() - start);
-    if (salvage && mode === 'pilot') checkSalvage(map);
+    if (salvage && mode === 'live') checkSalvage(map);
     const issues = diagnoseBuiltMap(built);
     assert.deepEqual(issues, [], `seed ${seed} ${mode} ${JSON.stringify(issues.slice(0, 3))}`);
     const graph = portalGraphOf(map);
@@ -207,11 +182,11 @@ for (const seed of seeds) {
         for (const lot of lots.filter(l => l.type === 'cover')) {
           delegated.cover++;
           delegated.coverCells += lot.cells.length;
-          const trial = buildCover({ ...lot, parameters: { ...lot.parameters, connectorPilot: true } });
+          const trial = buildCover(lot);
           if (trial.elements.length) delegated.active++;
         }
       }
-      if (!['park', 'junkyard', 'market', 'shipyard', 'cover', 'open', 'hut'].includes(brief.type)) continue;
+      if (!['park', 'junkyard', 'shipyard', 'cover', 'open', 'hut'].includes(brief.type)) continue;
       const row = regions[brief.type] ??= { count: 0, cells: 0, fill: 0, active: 0, pieces: 0, loot: 0, stars: 0, through: 0, sealed: 0, long: 0, fences: 0, portals: 0, sites: 0 };
       row.count++;
       if (flags.includes('--sample')) {
@@ -248,12 +223,10 @@ for (const seed of seeds) {
         if (brief.type === 'hut') {
           const houses = elements.filter(e => /(^|\/)hut-building(-\d+)?$/.test(e.label));
           row.houses = (row.houses ?? 0) + houses.length;
-          if (!previous) {
-            row.indoor = (row.indoor ?? 0) + loot.filter(site => !site.labels.includes('common')).length;
-            const clusters = 1 + (region.relinquished ?? []).filter(r => r.to.type === 'hut').length;
-            row.clusters = (row.clusters ?? 0) + clusters;
-            assert.ok(houses.length <= 3 * clusters && loot.every(site => !site.kind));
-          }
+          row.indoor = (row.indoor ?? 0) + loot.filter(site => !site.labels.includes('common')).length;
+          const clusters = 1 + (region.relinquished ?? []).filter(r => r.to.type === 'hut').length;
+          row.clusters = (row.clusters ?? 0) + clusters;
+          assert.ok(houses.length <= 3 * clusters && loot.every(site => !site.kind));
         }
         if (['cover', 'open'].includes(brief.type)) row.eligible = (row.eligible ?? 0) + Number(hasSupplySite(region));
       }
@@ -269,14 +242,13 @@ for (const seed of seeds) {
       row.loot += loot.length;
       row.stars += loot.filter(site => site.kind === 'starred-case').length;
       for (const k of ['through', 'sealed', 'long', 'fences']) row[k] += manifest[k] ?? 0;
-      if (['pilot', 'ground'].includes(mode) && ['open', 'cover'].includes(brief.type)) {
-        assert.equal(brief.parameters.connectorPilot, true);
+      if (['open', 'cover'].includes(brief.type)) {
         assert.ok(loot.every(site => !site.kind && site.labels.join() === 'common'));
         if (brief.type === 'open') assert.equal(elements.length, 0);
       }
     }
-    if (mode === 'pilot' || mode === 'yard') assert.ok(!regions.market);
-    if (mode === 'pilot' && !previous) assert.ok(!regions.park);
+    assert.ok(!regions.market);
+    if (mode === 'live') assert.ok(!regions.park);
     for (const [type, values] of Object.entries(crossings)) {
       const ratios = values.filter(v => v !== null).sort((a, b) => a - b);
       crossings[type] = { reached: ratios.length, missed: values.length - ratios.length,
@@ -285,11 +257,9 @@ for (const seed of seeds) {
     const common = map.items.filter(item => item.tier === 0);
     assert.ok(common.every(item => item.kind === 'ammo' || item.kind === 'bandage'));
     const bandages = map.items.filter(item => item.kind === 'bandage');
-    assert.ok(bandages.every(item => item.tier === (mode === 'base' ? 1 : 0)));
+    assert.ok(bandages.every(item => item.tier === 0));
     const connectors = map.items.filter(item => ['open', 'cover', 'junkyard'].includes(types.get(item.nodeId)));
-    if (mode === 'pilot' || mode === 'ground') {
-      assert.ok(connectors.every(item => item.tier === 0), 'non-common connector drop');
-    }
+    assert.ok(connectors.every(item => item.tier === 0), 'non-common connector drop');
     const connectorBandages = connectors.filter(item => item.kind === 'bandage').length;
     const counts = { seed, mode, flags: flags.filter(arg => arg.startsWith('--')), ms, regions, crossings,
       items: map.items.length, common: common.length, bandages: bandages.length, connectors: connectors.length, connectorBandages,
@@ -299,8 +269,7 @@ for (const seed of seeds) {
       counts.delegated = delegated;
     }
     if (flags.includes('--save')) {
-      const suffix = flags.filter(arg => ['--priority', '--park-as-cover'].includes(arg)).join('');
-      writeFileSync(`${folder}/${mode}-${seed}${suffix}.json`, JSON.stringify(map));
+      writeFileSync(`${folder}/${mode}-${seed}.json`, JSON.stringify(map));
     }
     if (flags.includes('--bots')) {
       const { botTrace } = await import('../tests/characterization-physics-scenarios.js');

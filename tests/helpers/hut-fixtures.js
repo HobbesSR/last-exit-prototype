@@ -1,3 +1,4 @@
+import { rng } from '../../map/micro/random.ts';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../../map/micro/region-types.ts';
 import { validatePortalReach } from '../../map/micro/portals.ts';
@@ -37,7 +38,12 @@ export function assertSmallHouses(seeds) {
     const building = house(result);
     assert.ok(building, at);
     assert.deepEqual(validatePortalReach({ ...result.brief, blockers: blockers(result) }).errors, [], at);
-    assert.ok(building.template.parts.some(part => part.part === 'gate'), at);
+    const gated = rng(seed, 'one-space:hut-entry').next() >= 1 / 3;
+    const { parts, w: width, h: height } = building.template;
+    // A bare entrance can still have a gate between rooms.
+    const exteriorGate = parts.some(p => p.part === 'gate' &&
+      Math.min(p.x, p.y, width - p.x, height - p.y) < cellSize / 2);
+    assert.equal(exteriorGate, gated, at);
     assert.ok(building.template.parts.some(part => part.kind === 'window'), at);
     assert.deepEqual(buildRegion({ ...result.brief, cells: [...cells].reverse() }).elements, result.elements, at);
   }

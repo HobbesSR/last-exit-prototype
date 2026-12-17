@@ -9,15 +9,15 @@
   "includes": [
     {
       "name": "common-primitives",
-      "version": 8
+      "version": 9
     },
     {
       "name": "common-set-pieces",
-      "version": 8
+      "version": 9
     },
     {
       "name": "district-set-pieces",
-      "version": 7
+      "version": 8
     }
   ],
   "tiles": [
@@ -142,7 +142,7 @@
       "placementRule": "enormous",
       "quota": 3,
       "setPieces": [
-        "market-district",
+        "shipyard-district",
         "industrial-estate",
         "downtown",
         "garrison",
@@ -154,11 +154,12 @@
       "placementRule": "medium",
       "quota": 12,
       "setPieces": [
-        "market-square",
+        "shipyard-square",
         "plant-works",
         "city-block",
-        "covered-market",
-        "depot-yard"
+        "covered-shipyard",
+        "depot-yard",
+        "shipyard-long"
       ]
     },
     {
@@ -167,23 +168,26 @@
       "quota": 32,
       "setPieces": [
         "walled-base",
-        "market-row",
+        "shipyard-row",
         "checkpoint-lane",
-        "market-court",
+        "shipyard-court",
         "barracks",
         "pillar-hall",
         "pillar-hall-winged",
         "plant-row",
-        "park-square",
+        "junkyard-square",
         "depot-sheds",
         "ruins-lot",
         "plant-tower",
-        "park-green",
+        "junkyard-green",
         "depot-lot",
         "cover-yard",
         "plant-yard",
         "rubble-strip",
-        "rubble-court"
+        "rubble-court",
+        "junkyard-elbow",
+        "junkyard-step",
+        "junkyard-court"
       ]
     },
     {

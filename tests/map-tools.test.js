@@ -61,7 +61,15 @@ test('a batch reports its sample size, and diagnoses on request', () => {
 });
 
 test('a picture draws every builder loot and container site, focuses on a region, and is the same bytes each time', () => {
-  const { results } = generate('mcp', SMALL), sites = results.flatMap(result => result.loot);
+  // Small playgrounds now supply loose items. Exercise case markers on the same sites.
+  const sample = () => {
+    const { results } = generate('mcp', SMALL);
+    const sites = results.flatMap(result => result.loot);
+    assert.ok(sites.length > Object.keys(CONTAINER_COLOURS).length);
+    Object.keys(CONTAINER_COLOURS).forEach((kind, index) => { sites[index].kind = kind; });
+    return results;
+  };
+  const results = sample(), sites = results.flatMap(result => result.loot);
   const whole = picture(results), colour = hex => whole.shapes.filter(shape => shape.fill.join() === rgb(hex).join()).length;
   // One fill per container; one dot per naked point and one on each starred case.
   for (const kind of Object.keys(CONTAINER_COLOURS)) assert.equal(colour(CONTAINER_COLOURS[kind]), sites.filter(site => site.kind === kind).length, kind);
@@ -70,7 +78,7 @@ test('a picture draws every builder loot and container site, focuses on a region
   assert.equal(Object.values(whole.summary.loot).reduce((a, b) => a + b, 0), sites.length);
   const png = picturePng(whole);
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
-  assert.deepEqual(png, picturePng(picture(generate('mcp', SMALL).results)));
+  assert.deepEqual(png, picturePng(picture(sample())));
   assert.match(pictureSvg(whole), /^<svg [^>]*width="\d+" height="\d+"/);
   // A focused picture summarizes that region alone, in a frame around it.
   const focus = results.find(result => result.loot.length), focused = picture(results, { region: focus.brief.id });
@@ -107,10 +115,6 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   assert.throws(() => stateOf('lab', {}, { lanes: true }), /unknown experiment lanes/);
   assert.throws(() => stateOf('lab', {}, { skeletonExtraOpen: 0.3 }), /goes with a skeleton/);
   // The toggles are the World tab's: a stated "off" clears a library's own skeleton.
-  const preview = stateOf('salvage', {}, { regionPilots: true });
-  assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(preview)), preview);
-  assert.equal(experimentLibrary(CHAIN_LIBRARY, preview.experiments).cellClasses.junkyard.regionType, 'junkyard');
-  assert.throws(() => stateOf('salvage', {}, { regionPilots: 'on' }), /boolean/);
   const toggled = experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, { skeleton: 'prim', skeletonExtraOpen: 0.3 });
   assert.deepEqual(toggled.connectivitySkeleton, { algorithm: 'prim', extraOpenShare: 0.3, shortcutPriority: true });
   assert.equal(experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, {}).connectivitySkeleton, undefined);

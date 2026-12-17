@@ -4,10 +4,9 @@ import { circle, rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { elementShapes, findRegionRoute, shapesOverlap } from '../geometry.ts';
-import { draw, rng } from '../random.ts';
+import { rng } from '../random.ts';
 import { boundaryBoxFilter, boxesAgainstHints, hintedCells } from '../hints.ts';
-import { ROUTED_PORTAL_LIMIT, liveCord, portalApproaches, sitePiecesPerCell, withPerimeterWalls } from './scatter.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
+import { ROUTED_PORTAL_LIMIT, liveCord, portalApproaches, withPerimeterWalls } from './scatter.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { COVER_PIECE, COVER_PIECES, type CoverPieceName } from '../placeables/cover-piece.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
@@ -61,11 +60,11 @@ export function selectCoverPieceAppearance(piece: CoverPieceName, roll = 0): Obs
  * The cover receiver implementation (20.7); bump it when receiver output changes. The aggregate
  * `REGION_TYPES_VERSION` tracks a separate contract and does not move this.
  */
-export const COVER_EXECUTOR_VERSION = 'cover-receiver-infill-1';
+export const COVER_EXECUTOR_VERSION = 'cover-receiver-infill-2';
 
 /**
- * Cover as a delegation receiver: a child's cover is `buildCover`'s, small-region fallback
- * included, and it accepts an inherited interface when its build there has a usable placement.
+ * Cover as a delegation receiver: a child uses the same ambient pockets
+ * and accepts an inherited interface when its build there has a usable placement.
  * Registries name this entry for direct snapshot recovery.
  */
 export const COVER_EXECUTION: ExecutionBuilder = Object.freeze(coverExecution(buildCover));
@@ -88,35 +87,6 @@ function coverExecution(build: (brief: RegionBrief) => BuiltRegion): ExecutionBu
     receiving: brief => build(brief).elements.length ? null : 'cover has no usable placement in the inherited fill' };
 }
 
-/**
- * Single pieces sited cell by cell (`sitePiecesPerCell`), when the lattice placed none. A failed
- * large piece can give way to a crate at the same site. Every demand is checked in full; a
- * fractional remnant of a barrier or container is never placed. Loot keeps its standing room.
- */
-function fallbackCover(brief: RegionBrief, lattice: BuiltRegion, density: number): BuiltRegion {
-  // Above this limit the lattice's boundary policy bounds route work, so there is no fallback.
-  if (lattice.elements.length || density === 0 || brief.portals.length > ROUTED_PORTAL_LIMIT) return lattice;
-  const size = brief.cellSize;
-  // Sited on a draft of a live cord, and committed as far as the cord allows (#787).
-  const coordinator = liveCord(brief, 'Cover'), staged = coordinator.stage();
-  sitePiecesPerCell(staged.canvas, rng(brief.seed, `${brief.id}:cover-receiver-infill`), density, AISLE, 'cover', random => {
-    const pick = random.next(), turned = random.next() < 0.5, length = random.next(), offset = random.next();
-    let first = PIECES[0]!;
-    for (let sum = 0, i = 0; i < PIECES.length; i++) if (pick < (sum += PIECES[i]!.weight)) { first = PIECES[i]!; break; }
-    return [first, ...PIECES.filter(other => other !== first)].map(piece => ({ name: piece.name,
-      place: () => expectPlaced(COVER_PIECE.build({ piece: piece.name, turned, length, offset, appearance: selectCoverPieceAppearance(piece.name, pick) }, size)) }));
-  });
-  staged.flush();
-  const canvas = coordinator;
-  if (!canvas.elements.length) return lattice;
-  const loot = lattice.loot.filter(site => {
-    const x = Math.floor(site.x / size), y = Math.floor(site.y / size);
-    const stand = rect((x - 1) * size, (y - 1) * size, 3 * size, 3 * size);
-    return canvas.elements.every(element => !shapesOverlap(stand, rect(element.x, element.y, element.template.w, element.template.h)));
-  });
-  return builtRegion(brief, [...canvas.elements], loot);
-}
-
 /** Cells between slots, one tile, so pieces read as sited rather than strewn. */
 const PERIOD = 6;
 /**
@@ -126,7 +96,6 @@ const AISLE = CELL_SCALE.doorway;
 const DENSITY = 0.55;
 /** The most pieces in one slot's cluster. */
 const CLUSTER = 3;
-const CHANNEL = { loot: 701 };
 
 /** The pieces a cluster draws from (`COVER_PIECE`), with their footprints in cells and their chance. */
 const PIECES = ([['crate', 0.5], ['barrier', 0.35], ['container', 0.15]] as const)
@@ -141,37 +110,15 @@ function densityOf(brief: RegionBrief): number {
 /**
  * The `cover` region type (54): small cover scattered on open ground, with no decomposer.
  *
- * Slots lie on a lattice `PERIOD` cells apart. A slot is taken with chance `density`, by a
- * cluster of up to `CLUSTER` crates, barriers and the odd industrial crate, at jittered spots in it.
- * Neighbouring slots keep an aisle between clusters. Candidate boxes stay owned and clear
- * of portal approaches. Up to `ROUTED_PORTAL_LIMIT` portals nothing else is reserved between them: clusters are
- * sited on a draft of a live cord (20.10), which commits as many pieces as keep a hunter cord
- * to every portal stand, and a refused piece is passed over (#787). Past that, boxes keep an
- * aisle from the boundary instead. Hinted runs guide
- * the first piece in each eligible slot. When the lattice places nothing, as in a one-tile
- * region, single pieces are sited cell by cell instead (#717). A region too small for a piece stays clear.
- *
- * Cover sites
+ * Seed pockets independently on each island of usable fill. A live cord protects
+ * hunter routes up to ROUTED_PORTAL_LIMIT portals. Above it, keep a clear boundary
+ * aisle instead. Common supplies use the pockets as anchors. Cover sites
  * no core elements; any the brief lists are left for the report to name (51 stage 8).
  */
 export function buildCover(brief: RegionBrief): BuiltRegion {
-  // Walls go last, so the fallback still runs when the lattice placed nothing (#852).
-  if (brief.parameters?.connectorPilot === true) {
-    const pockets = ambientCover(brief);
-    const result = withPerimeterWalls(brief, pockets, 'Cover');
-    const loot = commonGroundLoot(brief, result.elements, pockets.elements);
-    return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
-  }
-  const result = withPerimeterWalls(brief, fallbackCover(brief, sitedCover(brief).region, densityOf(brief)), 'Cover');
-  const loot = placeExplicitLoot(brief, result.elements, [
-    ...(brief.cells.length >= 72
-      ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove'] as const, minEnclosure: 2, count: areaLootCount(brief.cells.length, 450, 1, 3) }]
-      : []),
-    ...(brief.cells.length >= 144 || (brief.cells.length >= 24 && draw(brief.seed, 0, 0, CHANNEL.loot) < 0.35)
-      ? [{ id: 'supply', table: 'general' as const, labels: ['weapon', 'consumable', 'battery'], spots: ['alcove', 'cover'] as const, minEnclosure: 1, count: areaLootCount(brief.cells.length, 220, 1, 5) },
-        { id: 'loose-ammo', table: 'starter' as const, labels: ['ammo'], spots: ['alcove', 'cover'] as const, minEnclosure: 1 }]
-      : []),
-  ]);
+  const pockets = ambientCover(brief);
+  const result = withPerimeterWalls(brief, pockets, 'Cover');
+  const loot = commonGroundLoot(brief, result.elements, pockets.elements);
   return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
 }
 
@@ -223,8 +170,8 @@ function ambientCover(brief: RegionBrief): BuiltRegion {
 }
 
 /**
- * `buildCover`'s region before its fallback. Exported for tools that tell lattice cover from
- * fallback cover (#749).
+ * Lattice cover for builders that filter pieces around their own sites. Distinct from
+ * the ambient pockets used on open ground (#1965).
  */
 export function sitedCover(brief: RegionBrief): { region: BuiltRegion } {
   const density = densityOf(brief), size = brief.cellSize;
@@ -309,7 +256,7 @@ export interface CoverFacilityOptions {
 }
 
 /**
- * `buildCover`'s pieces, less any that would claim a site's standing room. A piece
+ * Lattice pieces, less any that would claim a site's standing room. A piece
  * that would cut a site's route from `root` is dropped too, so a core element region keeps
  * its sites reachable from its first portal. Dropping cover can't break a portal route.
  */

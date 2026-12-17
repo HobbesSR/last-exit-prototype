@@ -21,9 +21,9 @@ function checkAccess(result) {
   return shapes;
 }
 
-test('pilot connective ground keeps routes and only scatters loose common supplies', () => {
+test('connective ground keeps routes and only scatters loose common supplies', () => {
   for (const type of ['open', 'cover']) {
-    const input = briefOf(type)('field', 3, ...MASKS.field, { connectorPilot: true });
+    const input = briefOf(type)('field', 3, ...MASKS.field);
     const result = buildRegion(input);
     const shapes = checkAccess(result);
     if (type === 'open') assert.equal(shapes.length, 0);

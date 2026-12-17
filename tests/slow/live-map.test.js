@@ -65,7 +65,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-9');
+  assert.equal(map.generator, 'chain-live-10');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
@@ -116,6 +116,7 @@ test('each live site and item keeps its own source region and place', () => {
     for (const site of sites) assert.ok(regions.get(site.nodeId)?.coreElements.some(source => source.kind === kind && world(source) === `${site.x},${site.y}`),
       `${kind} at ${site.x},${site.y} is a ${kind} of ${site.nodeId}`);
   }
+  let commonSites = 0;
   for (const item of map.items) {
     const region = regions.get(item.nodeId);
     assert.ok(region, `${item.id} names its region`);
@@ -124,7 +125,16 @@ test('each live site and item keeps its own source region and place', () => {
       ? region.coreElements.find(site => site.kind === 'starter-tool' && world(site) === `${item.x},${item.y}`)
       : region.loot.find(spot => world(spot) === `${item.x},${item.y}`);
     assert.ok(source, `${item.id} at ${item.x},${item.y} is a ${item.kind === 'tool' ? 'starter tool' : 'loot'} site of ${item.nodeId}`);
+    if (item.kind === 'bandage') assert.equal(item.tier, 0);
+    if (item.kind === 'med') assert.equal(item.tier, 1);
+    if (item.kind === 'ammo') assert.equal(item.tier === 0, source.labels?.includes('common') ?? false);
+    if (source.labels?.includes('common')) {
+      commonSites++;
+      assert.ok(['ammo', 'bandage'].includes(item.kind));
+      assert.equal(item.tier, 0);
+    }
   }
+  assert.ok(commonSites > 0);
   assert.ok(map.items.some(item => item.kind !== 'tool'), 'region loot is retained');
   assert.ok(map.containers.length > 0, 'region containers are retained');
   for (const container of map.containers) {

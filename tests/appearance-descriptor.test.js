@@ -6,7 +6,7 @@ import { placeElement } from '../shared/map/element.ts';
 import { WAREHOUSE } from '../map/micro/placeables/warehouse.ts';
 import { HOUSE } from '../map/micro/placeables/house.ts';
 import { buildBlock } from '../map/micro/strategies/block.ts';
-import { buildMarket, MARKET_STALL_PRESETS } from '../map/micro/strategies/market.ts';
+import { MARKET_STALL, MARKET_STALL_PRESETS } from '../map/micro/placeables/market-stall.ts';
 import { buildCompound, createCompoundAppearance, COMPOUND_RESIDENTIAL_PRESETS } from '../map/micro/strategies/compound.ts';
 import { rng } from '../map/micro/random.ts';
 import { buildPlant, PLANT_SHED_APPEARANCE } from '../map/micro/strategies/plant.ts';
@@ -219,7 +219,7 @@ test('existing depot region strategy adopts DEPOT_WAREHOUSE_APPEARANCE on all pl
 
   // Stamp into a context and check the resulting map
   const ctx = createGenerationContext(12345);
-  for (const elem of region.elements) {
+  for (const elem of warehouseElements) {
     placeElement(ctx, elem.template, elem.x, elem.y, { nodeId: 'test-node' });
   }
 
@@ -524,7 +524,7 @@ test('omitted and unknown appearance values use documented neutral fallbacks', (
   assert.ok(groundUnknown.length > 0);
 });
 
-test('market region strategy adopts fabric awnings across decay tiers', () => {
+test('market stalls render fabric awnings across decay tiers', () => {
   const allowedKeys = new Set(['floorMaterial', 'wallMaterial', 'roofPaint', 'roofRim', 'interiorTrim', 'roofSign', 'neglect']);
   for (const preset of MARKET_STALL_PRESETS) {
     for (const k of Object.keys(preset)) {
@@ -532,21 +532,15 @@ test('market region strategy adopts fabric awnings across decay tiers', () => {
     }
   }
 
-  // A chain-like brief, not a generated map's: building a map is slow-tier work (31, #1071).
-  const region = buildMarket(chainBrief({ type: 'market', cells: cellsOf(24, 24), parameters: { spacing: 6, roofed: true } }));
-  assert.ok(region.elements.length > 0, 'market produces stall elements');
-
-  // Stalls have appearance on roofs
-  const stallsWithApp = region.elements.filter(e => e.template.roofs?.some(r => r.appearance));
-  assert.ok(stallsWithApp.length > 0, 'market stalls have appearance on their awning roofs');
-
-
-  // Stamping into context resolves cleanly
   const ctx = createGenerationContext(24680);
-  for (const elem of region.elements) {
-    placeElement(ctx, elem.template, elem.x, elem.y, { nodeId: 'market-node' });
+  for (const [index, appearance] of MARKET_STALL_PRESETS.entries()) {
+    const stall = MARKET_STALL.build({ length: 4, alongX: true, flipped: false, roofed: true, appearance }, 48);
+    for (const elem of stall.elements) {
+      placeElement(ctx, elem.template, index * 240, 0, { nodeId: 'market-node' });
+    }
   }
-  assert.ok(ctx.map.roofs && ctx.map.roofs.length > 0, 'market emits roofs into map');
+  assert.equal(ctx.map.roofs.length, MARKET_STALL_PRESETS.length);
+  assert.ok(ctx.map.roofs.every(roof => roof.appearance));
   for (const roof of ctx.map.roofs) {
     const resolved = resolveBuildingAppearance({ id: roof.id, ...roof.bounds, appearance: roof.appearance }, ctx.map.appearance, { palette: 'signature' });
     assert.ok(resolved.roofFill > 0, 'market stall awning resolves non-zero roof fill');

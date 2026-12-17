@@ -9,7 +9,7 @@ export const byType = new Map();
 for (const entry of briefs) byType.set(entry.brief.type, [...byType.get(entry.brief.type) ?? [], entry]);
 
 /** Types whose briefs are checked in a file of their own, to keep each under the slow tier's 60 s (31, #849). */
-export const OWN_FILE = new Set(['park']);
+export const OWN_FILE = new Set(['junkyard']);
 const BUILDS_NOTHING = new Set(['open']);
 
 /** Each of a type's briefs builds, keeps its geometry in the fill and counts every cell (the contract's checks). */

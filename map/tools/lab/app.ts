@@ -146,14 +146,12 @@ function chosenExperiments(): MapExperiments {
   const skeleton = select("skeleton").value;
   return mapExperiments({
     skeleton,
-    regionPilots: select("regionPilots").value === "on",
     ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
   });
 }
 
 /** Set the World tab's experiment controls to `experiments`, each off when omitted. */
 function fillExperiments(experiments: MapExperiments): void {
-  select("regionPilots").value = experiments.regionPilots ? "on" : "off";
   select("skeleton").value = experiments.skeleton ?? "off";
   select("skeletonExtraOpen").disabled = experiments.skeleton === undefined;
   // The menu's values are written as authored ("0.30"), so match by number.
@@ -231,7 +229,6 @@ $("solveRandom").onclick = () => {
 function useRoomRecipe(): void {
   fillParams(liveChainParams());
   select("librarySource").value = "bundled";
-  select("regionPilots").value = "off";
   select("skeleton").value = "off";
   select("skeletonExtraOpen").disabled = true;
   if (liveSeed(input("seed").value) === null)

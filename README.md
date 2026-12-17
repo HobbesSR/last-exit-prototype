@@ -34,8 +34,6 @@ npm run dev
 
 Open the URL printed by the server—normally `http://127.0.0.1:3100` (or the next free port up to `3109`). Setting `PORT` in the environment or in an untracked `.env.local` beside `package.json` binds that exact port and stops if it is busy (`PORT=0` picks any free port). Keep the server running while playing; `Ctrl+C` stops it and finalizes active recordings.
 
-Run `npm run dev:preview` to play all compatible experiments in the current content batch before recapture. See [playtest settings](docs/22.3-server.md#region-playtests).
-
 Opening the base URL creates a private lobby. Choose your role and kit, share the arena link, and move around the waiting yard while the arena generates. Click **Start match** when ready. Bots fill unclaimed slots. Use **Lobbies → Auto** for shared matchmaking. [Lobbies and the waiting yard](docs/22.5-lobbies-and-matchmaking.md#before-the-match-starts)
 
 ### Playing on a Local Network (LAN)

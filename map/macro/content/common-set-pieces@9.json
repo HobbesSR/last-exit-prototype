@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "name": "common-set-pieces",
-  "version": 8,
+  "version": 9,
   "includes": [
     {
       "name": "common-primitives",
-      "version": 8
+      "version": 9
     }
   ],
   "setPieces": [
@@ -388,260 +388,260 @@
       "primaryRegionClass": "rubble"
     },
     {
-      "id": "market-square",
+      "id": "shipyard-square",
       "tiles": [
         {
           "dx": 0,
           "dy": 0,
-          "tileSetId": "market-ground-inward-es-tiles"
+          "tileSetId": "shipyard-ground-inward-es-tiles"
         },
         {
           "dx": 1,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 2,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 3,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 4,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 5,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 6,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 7,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 8,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 9,
           "dy": 0,
-          "tileSetId": "market-ground-inward-sw-tiles-sp-27"
+          "tileSetId": "shipyard-ground-inward-sw-tiles-sp-27"
         },
         {
           "dx": 0,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nes-tiles-sp-28"
+          "tileSetId": "shipyard-ground-inward-nes-tiles-sp-28"
         },
         {
           "dx": 1,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 7,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 8,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 9,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nsw-tiles-sp-29"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles-sp-29"
         },
         {
           "dx": 0,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nes-tiles"
+          "tileSetId": "shipyard-ground-inward-nes-tiles"
         },
         {
           "dx": 1,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 7,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 8,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 9,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nsw-tiles"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles"
         },
         {
           "dx": 0,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nes-tiles-sp-28"
+          "tileSetId": "shipyard-ground-inward-nes-tiles-sp-28"
         },
         {
           "dx": 1,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 7,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 8,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 9,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nsw-tiles-sp-29"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles-sp-29"
         },
         {
           "dx": 0,
           "dy": 4,
-          "tileSetId": "market-ground-inward-ne-tiles"
+          "tileSetId": "shipyard-ground-inward-ne-tiles"
         },
         {
           "dx": 1,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 2,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 3,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 4,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 5,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 6,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 7,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 8,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 9,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nw-tiles-sp-31"
+          "tileSetId": "shipyard-ground-inward-nw-tiles-sp-31"
         }
       ],
-      "primaryRegionClass": "market"
+      "primaryRegionClass": "shipyard"
     },
     {
       "id": "plant-works",
@@ -1136,255 +1136,255 @@
       "primaryRegionClass": "block"
     },
     {
-      "id": "covered-market",
+      "id": "covered-shipyard",
       "tiles": [
         {
           "dx": 0,
           "dy": 0,
-          "tileSetId": "market-ground-inward-es-tiles"
+          "tileSetId": "shipyard-ground-inward-es-tiles"
         },
         {
           "dx": 1,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 2,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 3,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 4,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 5,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 6,
           "dy": 0,
-          "tileSetId": "market-ground-inward-sw-tiles"
+          "tileSetId": "shipyard-ground-inward-sw-tiles"
         },
         {
           "dx": 0,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nes-tiles-sp-28"
+          "tileSetId": "shipyard-ground-inward-nes-tiles-sp-28"
         },
         {
           "dx": 1,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nsw-tiles-sp-29"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles-sp-29"
         },
         {
           "dx": 0,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nes-tiles"
+          "tileSetId": "shipyard-ground-inward-nes-tiles"
         },
         {
           "dx": 1,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nsw-tiles"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles"
         },
         {
           "dx": 0,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nes-tiles-sp-28"
+          "tileSetId": "shipyard-ground-inward-nes-tiles-sp-28"
         },
         {
           "dx": 1,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nsw-tiles-sp-29"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles-sp-29"
         },
         {
           "dx": 0,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nes-tiles"
+          "tileSetId": "shipyard-ground-inward-nes-tiles"
         },
         {
           "dx": 1,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nsw-tiles"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles"
         },
         {
           "dx": 0,
           "dy": 5,
-          "tileSetId": "market-ground-inward-nes-tiles-sp-28"
+          "tileSetId": "shipyard-ground-inward-nes-tiles-sp-28"
         },
         {
           "dx": 1,
           "dy": 5,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 5,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 5,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 5,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 5,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 5,
-          "tileSetId": "market-ground-inward-nsw-tiles-sp-29"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles-sp-29"
         },
         {
           "dx": 0,
           "dy": 6,
-          "tileSetId": "market-ground-inward-ne-tiles"
+          "tileSetId": "shipyard-ground-inward-ne-tiles"
         },
         {
           "dx": 1,
           "dy": 6,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 2,
           "dy": 6,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 3,
           "dy": 6,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 4,
           "dy": 6,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 5,
           "dy": 6,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 6,
           "dy": 6,
-          "tileSetId": "market-ground-inward-nw-tiles"
+          "tileSetId": "shipyard-ground-inward-nw-tiles"
         }
       ],
-      "primaryRegionClass": "market"
+      "primaryRegionClass": "shipyard"
     },
     {
       "id": "depot-yard",
@@ -1849,190 +1849,190 @@
       "primaryRegionClass": "compound"
     },
     {
-      "id": "market-row",
+      "id": "shipyard-row",
       "tiles": [
         {
           "dx": 0,
           "dy": 0,
-          "tileSetId": "market-ground-inward-es-tiles"
+          "tileSetId": "shipyard-ground-inward-es-tiles"
         },
         {
           "dx": 1,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 2,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 3,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 4,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 5,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 6,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 7,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 8,
           "dy": 0,
-          "tileSetId": "market-ground-inward-sw-tiles"
+          "tileSetId": "shipyard-ground-inward-sw-tiles"
         },
         {
           "dx": 0,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nes-tiles-sp-28"
+          "tileSetId": "shipyard-ground-inward-nes-tiles-sp-28"
         },
         {
           "dx": 1,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 7,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 8,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nsw-tiles-sp-29"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles-sp-29"
         },
         {
           "dx": 0,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nes-tiles"
+          "tileSetId": "shipyard-ground-inward-nes-tiles"
         },
         {
           "dx": 1,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 7,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 8,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nsw-tiles"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles"
         },
         {
           "dx": 0,
           "dy": 3,
-          "tileSetId": "market-ground-inward-ne-tiles-sp-59"
+          "tileSetId": "shipyard-ground-inward-ne-tiles-sp-59"
         },
         {
           "dx": 1,
           "dy": 3,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 2,
           "dy": 3,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 3,
           "dy": 3,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 4,
           "dy": 3,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 5,
           "dy": 3,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 6,
           "dy": 3,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 7,
           "dy": 3,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 8,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nw-tiles-sp-60"
+          "tileSetId": "shipyard-ground-inward-nw-tiles-sp-60"
         }
       ],
-      "primaryRegionClass": "market"
+      "primaryRegionClass": "shipyard"
     },
     {
       "id": "checkpoint-lane",
@@ -2221,185 +2221,185 @@
       "primaryRegionClass": "checkpoint"
     },
     {
-      "id": "market-court",
+      "id": "shipyard-court",
       "tiles": [
         {
           "dx": 0,
           "dy": 0,
-          "tileSetId": "market-ground-inward-es-tiles"
+          "tileSetId": "shipyard-ground-inward-es-tiles"
         },
         {
           "dx": 1,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 2,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 3,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 4,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles"
+          "tileSetId": "shipyard-ground-inward-esw-tiles"
         },
         {
           "dx": 5,
           "dy": 0,
-          "tileSetId": "market-ground-inward-esw-tiles-sp-26"
+          "tileSetId": "shipyard-ground-inward-esw-tiles-sp-26"
         },
         {
           "dx": 6,
           "dy": 0,
-          "tileSetId": "market-ground-inward-sw-tiles"
+          "tileSetId": "shipyard-ground-inward-sw-tiles"
         },
         {
           "dx": 0,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nes-tiles-sp-28"
+          "tileSetId": "shipyard-ground-inward-nes-tiles-sp-28"
         },
         {
           "dx": 1,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 1,
-          "tileSetId": "market-ground-inward-nsw-tiles-sp-29"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles-sp-29"
         },
         {
           "dx": 0,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nes-tiles"
+          "tileSetId": "shipyard-ground-inward-nes-tiles"
         },
         {
           "dx": 1,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 2,
-          "tileSetId": "market-ground-inward-nsw-tiles"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles"
         },
         {
           "dx": 0,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nes-tiles-sp-28"
+          "tileSetId": "shipyard-ground-inward-nes-tiles-sp-28"
         },
         {
           "dx": 1,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nesw-tiles"
+          "tileSetId": "shipyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 6,
           "dy": 3,
-          "tileSetId": "market-ground-inward-nsw-tiles-sp-29"
+          "tileSetId": "shipyard-ground-inward-nsw-tiles-sp-29"
         },
         {
           "dx": 0,
           "dy": 4,
-          "tileSetId": "market-ground-inward-ne-tiles"
+          "tileSetId": "shipyard-ground-inward-ne-tiles"
         },
         {
           "dx": 1,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 2,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 3,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 4,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles"
+          "tileSetId": "shipyard-ground-inward-new-tiles"
         },
         {
           "dx": 5,
           "dy": 4,
-          "tileSetId": "market-ground-inward-new-tiles-sp-30"
+          "tileSetId": "shipyard-ground-inward-new-tiles-sp-30"
         },
         {
           "dx": 6,
           "dy": 4,
-          "tileSetId": "market-ground-inward-nw-tiles"
+          "tileSetId": "shipyard-ground-inward-nw-tiles"
         }
       ],
-      "primaryRegionClass": "market"
+      "primaryRegionClass": "shipyard"
     },
     {
       "id": "barracks",
@@ -2820,90 +2820,90 @@
       "primaryRegionClass": "plant"
     },
     {
-      "id": "park-square",
+      "id": "junkyard-square",
       "tiles": [
         {
           "dx": 0,
           "dy": 0,
-          "tileSetId": "park-ground-inward-es-tiles"
+          "tileSetId": "junkyard-ground-inward-es-tiles"
         },
         {
           "dx": 1,
           "dy": 0,
-          "tileSetId": "park-ground-inward-esw-tiles-sp-74"
+          "tileSetId": "junkyard-ground-inward-esw-tiles-sp-74"
         },
         {
           "dx": 2,
           "dy": 0,
-          "tileSetId": "park-ground-inward-esw-tiles"
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
         },
         {
           "dx": 3,
           "dy": 0,
-          "tileSetId": "park-ground-inward-sw-tiles-sp-75"
+          "tileSetId": "junkyard-ground-inward-sw-tiles-sp-75"
         },
         {
           "dx": 0,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nes-tiles-sp-76"
+          "tileSetId": "junkyard-ground-inward-nes-tiles-sp-76"
         },
         {
           "dx": 1,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nsw-tiles-sp-77"
+          "tileSetId": "junkyard-ground-inward-nsw-tiles-sp-77"
         },
         {
           "dx": 0,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nes-tiles"
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
         },
         {
           "dx": 1,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nsw-tiles"
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
         },
         {
           "dx": 0,
           "dy": 3,
-          "tileSetId": "park-ground-inward-ne-tiles-sp-78"
+          "tileSetId": "junkyard-ground-inward-ne-tiles-sp-78"
         },
         {
           "dx": 1,
           "dy": 3,
-          "tileSetId": "park-ground-inward-new-tiles-sp-79"
+          "tileSetId": "junkyard-ground-inward-new-tiles-sp-79"
         },
         {
           "dx": 2,
           "dy": 3,
-          "tileSetId": "park-ground-inward-new-tiles"
+          "tileSetId": "junkyard-ground-inward-new-tiles"
         },
         {
           "dx": 3,
           "dy": 3,
-          "tileSetId": "park-ground-inward-nw-tiles-sp-80"
+          "tileSetId": "junkyard-ground-inward-nw-tiles-sp-80"
         }
       ],
-      "primaryRegionClass": "park"
+      "primaryRegionClass": "junkyard"
     },
     {
       "id": "depot-sheds",
@@ -3204,130 +3204,130 @@
       "primaryRegionClass": "plant"
     },
     {
-      "id": "park-green",
+      "id": "junkyard-green",
       "tiles": [
         {
           "dx": 0,
           "dy": 0,
-          "tileSetId": "park-ground-inward-es-tiles"
+          "tileSetId": "junkyard-ground-inward-es-tiles"
         },
         {
           "dx": 1,
           "dy": 0,
-          "tileSetId": "park-ground-inward-esw-tiles-sp-74"
+          "tileSetId": "junkyard-ground-inward-esw-tiles-sp-74"
         },
         {
           "dx": 2,
           "dy": 0,
-          "tileSetId": "park-ground-inward-esw-tiles"
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
         },
         {
           "dx": 3,
           "dy": 0,
-          "tileSetId": "park-ground-inward-esw-tiles-sp-74"
+          "tileSetId": "junkyard-ground-inward-esw-tiles-sp-74"
         },
         {
           "dx": 4,
           "dy": 0,
-          "tileSetId": "park-ground-inward-esw-tiles"
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
         },
         {
           "dx": 5,
           "dy": 0,
-          "tileSetId": "park-ground-inward-sw-tiles-sp-75"
+          "tileSetId": "junkyard-ground-inward-sw-tiles-sp-75"
         },
         {
           "dx": 0,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nes-tiles-sp-76"
+          "tileSetId": "junkyard-ground-inward-nes-tiles-sp-76"
         },
         {
           "dx": 1,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 1,
-          "tileSetId": "park-ground-inward-nsw-tiles-sp-77"
+          "tileSetId": "junkyard-ground-inward-nsw-tiles-sp-77"
         },
         {
           "dx": 0,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nes-tiles"
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
         },
         {
           "dx": 1,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 2,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 3,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 4,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nesw-tiles"
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
         },
         {
           "dx": 5,
           "dy": 2,
-          "tileSetId": "park-ground-inward-nsw-tiles"
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
         },
         {
           "dx": 0,
           "dy": 3,
-          "tileSetId": "park-ground-inward-ne-tiles-sp-78"
+          "tileSetId": "junkyard-ground-inward-ne-tiles-sp-78"
         },
         {
           "dx": 1,
           "dy": 3,
-          "tileSetId": "park-ground-inward-new-tiles-sp-79"
+          "tileSetId": "junkyard-ground-inward-new-tiles-sp-79"
         },
         {
           "dx": 2,
           "dy": 3,
-          "tileSetId": "park-ground-inward-new-tiles"
+          "tileSetId": "junkyard-ground-inward-new-tiles"
         },
         {
           "dx": 3,
           "dy": 3,
-          "tileSetId": "park-ground-inward-new-tiles-sp-79"
+          "tileSetId": "junkyard-ground-inward-new-tiles-sp-79"
         },
         {
           "dx": 4,
           "dy": 3,
-          "tileSetId": "park-ground-inward-new-tiles"
+          "tileSetId": "junkyard-ground-inward-new-tiles"
         },
         {
           "dx": 5,
           "dy": 3,
-          "tileSetId": "park-ground-inward-nw-tiles-sp-80"
+          "tileSetId": "junkyard-ground-inward-nw-tiles-sp-80"
         }
       ],
-      "primaryRegionClass": "park"
+      "primaryRegionClass": "junkyard"
     },
     {
       "id": "depot-lot",
@@ -3777,6 +3777,595 @@
           "dx": 2,
           "dy": 2,
           "tileSetId": "cover-grounds-sp-25"
+        }
+      ]
+    },
+    {
+      "id": "junkyard-elbow",
+      "primaryRegionClass": "junkyard",
+      "tiles": [
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-es-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-sw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-sw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-ne-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-nw-tiles"
+        }
+      ]
+    },
+    {
+      "id": "junkyard-step",
+      "primaryRegionClass": "junkyard",
+      "tiles": [
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-es-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-sw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-sw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-ne-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-ne-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-nw-tiles"
+        }
+      ]
+    },
+    {
+      "id": "junkyard-court",
+      "primaryRegionClass": "junkyard",
+      "tiles": [
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-es-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-sw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-es-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 0,
+          "tileSetId": "junkyard-ground-inward-sw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 1,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 2,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-esw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 3,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nesw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 4,
+          "tileSetId": "junkyard-ground-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-ne-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-new-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 5,
+          "tileSetId": "junkyard-ground-inward-nw-tiles"
+        }
+      ]
+    },
+    {
+      "id": "shipyard-long",
+      "primaryRegionClass": "shipyard",
+      "tiles": [
+        {
+          "dx": 0,
+          "dy": 0,
+          "tileSetId": "shipyard-long-inward-es-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 0,
+          "tileSetId": "shipyard-long-inward-esw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 0,
+          "tileSetId": "shipyard-long-inward-esw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 0,
+          "tileSetId": "shipyard-long-inward-esw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 0,
+          "tileSetId": "shipyard-long-inward-esw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 0,
+          "tileSetId": "shipyard-long-inward-esw-tiles"
+        },
+        {
+          "dx": 6,
+          "dy": 0,
+          "tileSetId": "shipyard-long-inward-esw-tiles"
+        },
+        {
+          "dx": 7,
+          "dy": 0,
+          "tileSetId": "shipyard-long-inward-sw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 1,
+          "tileSetId": "shipyard-long-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 1,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 1,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 1,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 1,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 1,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 6,
+          "dy": 1,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 7,
+          "dy": 1,
+          "tileSetId": "shipyard-long-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 2,
+          "tileSetId": "shipyard-long-inward-nes-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 2,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 2,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 2,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 2,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 2,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 6,
+          "dy": 2,
+          "tileSetId": "shipyard-long-inward-nesw-tiles"
+        },
+        {
+          "dx": 7,
+          "dy": 2,
+          "tileSetId": "shipyard-long-inward-nsw-tiles"
+        },
+        {
+          "dx": 0,
+          "dy": 3,
+          "tileSetId": "shipyard-long-inward-ne-tiles"
+        },
+        {
+          "dx": 1,
+          "dy": 3,
+          "tileSetId": "shipyard-long-inward-new-tiles"
+        },
+        {
+          "dx": 2,
+          "dy": 3,
+          "tileSetId": "shipyard-long-inward-new-tiles"
+        },
+        {
+          "dx": 3,
+          "dy": 3,
+          "tileSetId": "shipyard-long-inward-new-tiles"
+        },
+        {
+          "dx": 4,
+          "dy": 3,
+          "tileSetId": "shipyard-long-inward-new-tiles"
+        },
+        {
+          "dx": 5,
+          "dy": 3,
+          "tileSetId": "shipyard-long-inward-new-tiles"
+        },
+        {
+          "dx": 6,
+          "dy": 3,
+          "tileSetId": "shipyard-long-inward-new-tiles"
+        },
+        {
+          "dx": 7,
+          "dy": 3,
+          "tileSetId": "shipyard-long-inward-nw-tiles"
         }
       ]
     }

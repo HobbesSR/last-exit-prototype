@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "common-primitives",
-  "version": 8,
+  "version": 9,
   "cellClasses": {
     "open": {
       "regionType": "open"
@@ -33,8 +33,8 @@
     "block": {
       "regionType": "block"
     },
-    "market": {
-      "regionType": "market"
+    "shipyard": {
+      "regionType": "shipyard"
     },
     "plant": {
       "regionType": "plant"
@@ -42,8 +42,8 @@
     "checkpoint": {
       "regionType": "checkpoint"
     },
-    "park": {
-      "regionType": "park",
+    "junkyard": {
+      "regionType": "junkyard",
       "params": {
         "perimeterWalls": true
       }
@@ -872,8 +872,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -1121,8 +1121,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4156,8 +4156,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-es",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-es",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4239,8 +4239,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-esw",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-esw",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4322,8 +4322,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-ne",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-ne",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4405,8 +4405,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nes",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nes",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4488,8 +4488,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nesw",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nesw",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4571,8 +4571,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-new",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-new",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4654,8 +4654,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nsw",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nsw",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4737,8 +4737,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nw",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nw",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -4820,8 +4820,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-sw",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-sw",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -6397,8 +6397,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-es",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-es",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -6480,8 +6480,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-esw",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-esw",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -6563,8 +6563,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-ne",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-ne",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -6646,8 +6646,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-nes",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-nes",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -6729,8 +6729,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-nesw",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-nesw",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -6812,8 +6812,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-new",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-new",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -6895,8 +6895,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-nsw",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-nsw",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -6978,8 +6978,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-nw",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-nw",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -7061,8 +7061,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-sw",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-sw",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -8893,8 +8893,8 @@
       }
     },
     {
-      "id": "park-corner",
-      "defaultCellClass": "park",
+      "id": "junkyard-corner",
+      "defaultCellClass": "junkyard",
       "orientations": [
         0,
         90,
@@ -8978,8 +8978,8 @@
       }
     },
     {
-      "id": "park-edge",
-      "defaultCellClass": "park",
+      "id": "junkyard-edge",
+      "defaultCellClass": "junkyard",
       "orientations": [
         0,
         90,
@@ -9063,8 +9063,8 @@
       }
     },
     {
-      "id": "park-through",
-      "defaultCellClass": "park",
+      "id": "junkyard-through",
+      "defaultCellClass": "junkyard",
       "orientations": [
         0,
         90,
@@ -10761,8 +10761,8 @@
       "weight": 0.45
     },
     {
-      "id": "park-ground-open-n",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-n",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -10843,8 +10843,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-e",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-e",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -10925,8 +10925,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-s",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-s",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -11007,8 +11007,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-w",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-w",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -11089,8 +11089,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-ne",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-ne",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -11171,8 +11171,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-ns",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-ns",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -11253,8 +11253,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-nw",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-nw",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -11335,8 +11335,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-es",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-es",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -11417,8 +11417,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-ew",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-ew",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -11499,8 +11499,8 @@
       "weight": 0.045
     },
     {
-      "id": "park-ground-open-sw",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-open-sw",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -17236,8 +17236,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-esw-sp-n",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-esw-sp-n",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -17319,8 +17319,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-sw-sp-n",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-sw-sp-n",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -17402,8 +17402,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nes-sp-w",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nes-sp-w",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -17485,8 +17485,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nsw-sp-e",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nsw-sp-e",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -17568,8 +17568,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-new-sp-s",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-new-sp-s",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -17651,8 +17651,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nw-sp-s",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nw-sp-s",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -19975,8 +19975,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-ne-sp-w",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-ne-sp-w",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -20058,8 +20058,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nw-sp-e",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nw-sp-e",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -21220,8 +21220,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-esw-sp-n",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-esw-sp-n",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -21303,8 +21303,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-sw-sp-n",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-sw-sp-n",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -21386,8 +21386,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-nes-sp-w",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-nes-sp-w",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -21469,8 +21469,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-nsw-sp-e",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-nsw-sp-e",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -21552,8 +21552,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-ne-sp-w",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-ne-sp-w",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -21635,8 +21635,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-new-sp-s",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-new-sp-s",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -21718,8 +21718,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-nw-sp-es",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-nw-sp-es",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -22880,8 +22880,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-sw-sp-en",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-sw-sp-en",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -22963,8 +22963,8 @@
       "fillable": false
     },
     {
-      "id": "park-ground-inward-es-sp-w",
-      "defaultCellClass": "park",
+      "id": "junkyard-ground-inward-es-sp-w",
+      "defaultCellClass": "junkyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -23046,8 +23046,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-nw-sp-es",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-nw-sp-es",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -23544,8 +23544,8 @@
       "fillable": false
     },
     {
-      "id": "market-ground-inward-es-sp-n",
-      "defaultCellClass": "market",
+      "id": "shipyard-ground-inward-es-sp-n",
+      "defaultCellClass": "shipyard",
       "segments": {
         "h:0,0": {
           "passability": "not-passable-hint"
@@ -24621,6 +24621,753 @@
       ],
       "weight": 1,
       "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-es",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "passable"
+        },
+        "h:0,4": {
+          "passability": "passable"
+        },
+        "h:0,5": {
+          "passability": "passable"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "passable"
+        },
+        "v:0,4": {
+          "passability": "passable"
+        },
+        "v:0,5": {
+          "passability": "passable"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-esw",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "passable"
+        },
+        "h:0,4": {
+          "passability": "passable"
+        },
+        "h:0,5": {
+          "passability": "passable"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-sw",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "passable"
+        },
+        "h:0,4": {
+          "passability": "passable"
+        },
+        "h:0,5": {
+          "passability": "passable"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "passable"
+        },
+        "v:6,4": {
+          "passability": "passable"
+        },
+        "v:6,5": {
+          "passability": "passable"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-nes",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "passable"
+        },
+        "v:0,4": {
+          "passability": "passable"
+        },
+        "v:0,5": {
+          "passability": "passable"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-nesw",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-nsw",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "passable"
+        },
+        "v:6,4": {
+          "passability": "passable"
+        },
+        "v:6,5": {
+          "passability": "passable"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-ne",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "passable"
+        },
+        "h:6,4": {
+          "passability": "passable"
+        },
+        "h:6,5": {
+          "passability": "passable"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "passable"
+        },
+        "v:0,4": {
+          "passability": "passable"
+        },
+        "v:0,5": {
+          "passability": "passable"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-new",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "passable"
+        },
+        "h:6,4": {
+          "passability": "passable"
+        },
+        "h:6,5": {
+          "passability": "passable"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "shipyard-long-inward-nw",
+      "defaultCellClass": "shipyard",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "passable"
+        },
+        "v:6,4": {
+          "passability": "passable"
+        },
+        "v:6,5": {
+          "passability": "passable"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "passable"
+        },
+        "h:6,4": {
+          "passability": "passable"
+        },
+        "h:6,5": {
+          "passability": "passable"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
     }
   ],
   "tileSets": [
@@ -24679,9 +25426,9 @@
       ]
     },
     {
-      "id": "market-grounds",
+      "id": "shipyard-grounds",
       "members": [
-        "market-ground"
+        "shipyard-ground"
       ]
     },
     {
@@ -24697,9 +25444,9 @@
       ]
     },
     {
-      "id": "park-grounds",
+      "id": "junkyard-grounds",
       "members": [
-        "park-ground"
+        "junkyard-ground"
       ]
     },
     {
@@ -24889,57 +25636,57 @@
       ]
     },
     {
-      "id": "market-ground-inward-es-tiles",
+      "id": "shipyard-ground-inward-es-tiles",
       "members": [
-        "market-ground-inward-es"
+        "shipyard-ground-inward-es"
       ]
     },
     {
-      "id": "market-ground-inward-esw-tiles",
+      "id": "shipyard-ground-inward-esw-tiles",
       "members": [
-        "market-ground-inward-esw"
+        "shipyard-ground-inward-esw"
       ]
     },
     {
-      "id": "market-ground-inward-ne-tiles",
+      "id": "shipyard-ground-inward-ne-tiles",
       "members": [
-        "market-ground-inward-ne"
+        "shipyard-ground-inward-ne"
       ]
     },
     {
-      "id": "market-ground-inward-nes-tiles",
+      "id": "shipyard-ground-inward-nes-tiles",
       "members": [
-        "market-ground-inward-nes"
+        "shipyard-ground-inward-nes"
       ]
     },
     {
-      "id": "market-ground-inward-nesw-tiles",
+      "id": "shipyard-ground-inward-nesw-tiles",
       "members": [
-        "market-ground-inward-nesw"
+        "shipyard-ground-inward-nesw"
       ]
     },
     {
-      "id": "market-ground-inward-new-tiles",
+      "id": "shipyard-ground-inward-new-tiles",
       "members": [
-        "market-ground-inward-new"
+        "shipyard-ground-inward-new"
       ]
     },
     {
-      "id": "market-ground-inward-nsw-tiles",
+      "id": "shipyard-ground-inward-nsw-tiles",
       "members": [
-        "market-ground-inward-nsw"
+        "shipyard-ground-inward-nsw"
       ]
     },
     {
-      "id": "market-ground-inward-nw-tiles",
+      "id": "shipyard-ground-inward-nw-tiles",
       "members": [
-        "market-ground-inward-nw"
+        "shipyard-ground-inward-nw"
       ]
     },
     {
-      "id": "market-ground-inward-sw-tiles",
+      "id": "shipyard-ground-inward-sw-tiles",
       "members": [
-        "market-ground-inward-sw"
+        "shipyard-ground-inward-sw"
       ]
     },
     {
@@ -25051,57 +25798,57 @@
       ]
     },
     {
-      "id": "park-ground-inward-es-tiles",
+      "id": "junkyard-ground-inward-es-tiles",
       "members": [
-        "park-ground-inward-es"
+        "junkyard-ground-inward-es"
       ]
     },
     {
-      "id": "park-ground-inward-esw-tiles",
+      "id": "junkyard-ground-inward-esw-tiles",
       "members": [
-        "park-ground-inward-esw"
+        "junkyard-ground-inward-esw"
       ]
     },
     {
-      "id": "park-ground-inward-ne-tiles",
+      "id": "junkyard-ground-inward-ne-tiles",
       "members": [
-        "park-ground-inward-ne"
+        "junkyard-ground-inward-ne"
       ]
     },
     {
-      "id": "park-ground-inward-nes-tiles",
+      "id": "junkyard-ground-inward-nes-tiles",
       "members": [
-        "park-ground-inward-nes"
+        "junkyard-ground-inward-nes"
       ]
     },
     {
-      "id": "park-ground-inward-nesw-tiles",
+      "id": "junkyard-ground-inward-nesw-tiles",
       "members": [
-        "park-ground-inward-nesw"
+        "junkyard-ground-inward-nesw"
       ]
     },
     {
-      "id": "park-ground-inward-new-tiles",
+      "id": "junkyard-ground-inward-new-tiles",
       "members": [
-        "park-ground-inward-new"
+        "junkyard-ground-inward-new"
       ]
     },
     {
-      "id": "park-ground-inward-nsw-tiles",
+      "id": "junkyard-ground-inward-nsw-tiles",
       "members": [
-        "park-ground-inward-nsw"
+        "junkyard-ground-inward-nsw"
       ]
     },
     {
-      "id": "park-ground-inward-nw-tiles",
+      "id": "junkyard-ground-inward-nw-tiles",
       "members": [
-        "park-ground-inward-nw"
+        "junkyard-ground-inward-nw"
       ]
     },
     {
-      "id": "park-ground-inward-sw-tiles",
+      "id": "junkyard-ground-inward-sw-tiles",
       "members": [
-        "park-ground-inward-sw"
+        "junkyard-ground-inward-sw"
       ]
     },
     {
@@ -25399,39 +26146,39 @@
       ]
     },
     {
-      "id": "market-ground-inward-esw-tiles-sp-26",
+      "id": "shipyard-ground-inward-esw-tiles-sp-26",
       "members": [
-        "market-ground-inward-esw-sp-n"
+        "shipyard-ground-inward-esw-sp-n"
       ]
     },
     {
-      "id": "market-ground-inward-sw-tiles-sp-27",
+      "id": "shipyard-ground-inward-sw-tiles-sp-27",
       "members": [
-        "market-ground-inward-sw-sp-n"
+        "shipyard-ground-inward-sw-sp-n"
       ]
     },
     {
-      "id": "market-ground-inward-nes-tiles-sp-28",
+      "id": "shipyard-ground-inward-nes-tiles-sp-28",
       "members": [
-        "market-ground-inward-nes-sp-w"
+        "shipyard-ground-inward-nes-sp-w"
       ]
     },
     {
-      "id": "market-ground-inward-nsw-tiles-sp-29",
+      "id": "shipyard-ground-inward-nsw-tiles-sp-29",
       "members": [
-        "market-ground-inward-nsw-sp-e"
+        "shipyard-ground-inward-nsw-sp-e"
       ]
     },
     {
-      "id": "market-ground-inward-new-tiles-sp-30",
+      "id": "shipyard-ground-inward-new-tiles-sp-30",
       "members": [
-        "market-ground-inward-new-sp-s"
+        "shipyard-ground-inward-new-sp-s"
       ]
     },
     {
-      "id": "market-ground-inward-nw-tiles-sp-31",
+      "id": "shipyard-ground-inward-nw-tiles-sp-31",
       "members": [
-        "market-ground-inward-nw-sp-s"
+        "shipyard-ground-inward-nw-sp-s"
       ]
     },
     {
@@ -25597,15 +26344,15 @@
       ]
     },
     {
-      "id": "market-ground-inward-ne-tiles-sp-59",
+      "id": "shipyard-ground-inward-ne-tiles-sp-59",
       "members": [
-        "market-ground-inward-ne-sp-w"
+        "shipyard-ground-inward-ne-sp-w"
       ]
     },
     {
-      "id": "market-ground-inward-nw-tiles-sp-60",
+      "id": "shipyard-ground-inward-nw-tiles-sp-60",
       "members": [
-        "market-ground-inward-nw-sp-e"
+        "shipyard-ground-inward-nw-sp-e"
       ]
     },
     {
@@ -25687,45 +26434,45 @@
       ]
     },
     {
-      "id": "park-ground-inward-esw-tiles-sp-74",
+      "id": "junkyard-ground-inward-esw-tiles-sp-74",
       "members": [
-        "park-ground-inward-esw-sp-n"
+        "junkyard-ground-inward-esw-sp-n"
       ]
     },
     {
-      "id": "park-ground-inward-sw-tiles-sp-75",
+      "id": "junkyard-ground-inward-sw-tiles-sp-75",
       "members": [
-        "park-ground-inward-sw-sp-n"
+        "junkyard-ground-inward-sw-sp-n"
       ]
     },
     {
-      "id": "park-ground-inward-nes-tiles-sp-76",
+      "id": "junkyard-ground-inward-nes-tiles-sp-76",
       "members": [
-        "park-ground-inward-nes-sp-w"
+        "junkyard-ground-inward-nes-sp-w"
       ]
     },
     {
-      "id": "park-ground-inward-nsw-tiles-sp-77",
+      "id": "junkyard-ground-inward-nsw-tiles-sp-77",
       "members": [
-        "park-ground-inward-nsw-sp-e"
+        "junkyard-ground-inward-nsw-sp-e"
       ]
     },
     {
-      "id": "park-ground-inward-ne-tiles-sp-78",
+      "id": "junkyard-ground-inward-ne-tiles-sp-78",
       "members": [
-        "park-ground-inward-ne-sp-w"
+        "junkyard-ground-inward-ne-sp-w"
       ]
     },
     {
-      "id": "park-ground-inward-new-tiles-sp-79",
+      "id": "junkyard-ground-inward-new-tiles-sp-79",
       "members": [
-        "park-ground-inward-new-sp-s"
+        "junkyard-ground-inward-new-sp-s"
       ]
     },
     {
-      "id": "park-ground-inward-nw-tiles-sp-80",
+      "id": "junkyard-ground-inward-nw-tiles-sp-80",
       "members": [
-        "park-ground-inward-nw-sp-es"
+        "junkyard-ground-inward-nw-sp-es"
       ]
     },
     {
@@ -25807,21 +26554,21 @@
       ]
     },
     {
-      "id": "market-ground-inward-sw-tiles-sp-94",
+      "id": "shipyard-ground-inward-sw-tiles-sp-94",
       "members": [
-        "market-ground-inward-sw-sp-en"
+        "shipyard-ground-inward-sw-sp-en"
       ]
     },
     {
-      "id": "park-ground-inward-es-tiles-sp-95",
+      "id": "junkyard-ground-inward-es-tiles-sp-95",
       "members": [
-        "park-ground-inward-es-sp-w"
+        "junkyard-ground-inward-es-sp-w"
       ]
     },
     {
-      "id": "market-ground-inward-nw-tiles-sp-96",
+      "id": "shipyard-ground-inward-nw-tiles-sp-96",
       "members": [
-        "market-ground-inward-nw-sp-es"
+        "shipyard-ground-inward-nw-sp-es"
       ]
     },
     {
@@ -25855,9 +26602,9 @@
       ]
     },
     {
-      "id": "market-ground-inward-es-tiles-sp-102",
+      "id": "shipyard-ground-inward-es-tiles-sp-102",
       "members": [
-        "market-ground-inward-es-sp-n"
+        "shipyard-ground-inward-es-sp-n"
       ]
     },
     {
@@ -25930,6 +26677,60 @@
       "id": "hall-ground-inward-nw-tiles-sp-114",
       "members": [
         "hall-ground-inward-nw-sp-es"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-es-tiles",
+      "members": [
+        "shipyard-long-inward-es"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-esw-tiles",
+      "members": [
+        "shipyard-long-inward-esw"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-sw-tiles",
+      "members": [
+        "shipyard-long-inward-sw"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-nes-tiles",
+      "members": [
+        "shipyard-long-inward-nes"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-nesw-tiles",
+      "members": [
+        "shipyard-long-inward-nesw"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-nsw-tiles",
+      "members": [
+        "shipyard-long-inward-nsw"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-ne-tiles",
+      "members": [
+        "shipyard-long-inward-ne"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-new-tiles",
+      "members": [
+        "shipyard-long-inward-new"
+      ]
+    },
+    {
+      "id": "shipyard-long-inward-nw-tiles",
+      "members": [
+        "shipyard-long-inward-nw"
       ]
     }
   ]

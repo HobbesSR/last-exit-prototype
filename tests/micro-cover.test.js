@@ -2,6 +2,7 @@ import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
+import { sitedCover } from '../map/micro/strategies/cover.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { bounds } from '../shared/shape.ts';
@@ -43,7 +44,7 @@ test('cover comes in clusters, each boxed with an aisle and clear of portals', (
   const gap = (a, b) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
   const join = (a, b) => { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of [1, 2, 3]) {
-    const result = buildRegion(brief(name, seed, cells, portals, { parameters: { density: 1 } }));
+    const result = sitedCover(brief(name, seed, cells, portals, { parameters: { density: 1 } })).region;
     const owned = new Set(cells.map(c => `${c.x},${c.y}`));
     const reserved = new Set(portalMargin(result.brief, 1).map(c => `${c.x},${c.y}`));
     // Merge pieces closer than a door into boxes until every two boxes are a door apart.

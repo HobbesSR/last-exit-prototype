@@ -2,9 +2,9 @@
 import diamond12x6 from '../../content/diamond-12x6.json' with { type: 'json' };
 import diamond24x12 from '../../content/diamond-24x12.json' with { type: 'json' };
 import diamond36x18 from '../../content/diamond-36x18.json' with { type: 'json' };
-import commonPrimitives from '../../content/common-primitives@8.json' with { type: 'json' };
-import commonSetPieces from '../../content/common-set-pieces@8.json' with { type: 'json' };
-import districtSetPieces from '../../content/district-set-pieces@7.json' with { type: 'json' };
+import commonPrimitives from '../../content/common-primitives@9.json' with { type: 'json' };
+import commonSetPieces from '../../content/common-set-pieces@9.json' with { type: 'json' };
+import districtSetPieces from '../../content/district-set-pieces@8.json' with { type: 'json' };
 import { checkpointEndsLibrary } from './checkpoint-ends.ts';
 import { resolveLibrary } from './library.ts';
 import type { ChainLibrary } from './library.ts';
@@ -12,8 +12,8 @@ import { DEFAULT_CHAIN_PARAMS } from './placement.ts';
 import type { ChainParams } from './types.ts';
 
 const MODULES = {
-  'common-primitives@8': commonPrimitives, 'common-set-pieces@8': commonSetPieces,
-  'district-set-pieces@7': districtSetPieces,
+  'common-primitives@9': commonPrimitives, 'common-set-pieces@9': commonSetPieces,
+  'district-set-pieces@8': districtSetPieces,
 };
 
 /** The authored libraries as their modules resolve, before the bundled variants below apply. */

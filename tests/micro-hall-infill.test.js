@@ -67,14 +67,7 @@ test('single-portal side lobe remains accessible; rectangular halls and fallback
   assert.equal(fallback.elements.length, 0);
 });
 
-test('market uses its own stalls rather than hall residual infill', () => {
-  const result = buildRegion(brief(cells, { type: 'market', parameters: { roofed: true } }));
-  assert.ok(result.manifest.stalls > 0);
-  assert.equal(result.manifest.awnings, result.manifest.stalls);
-  assert.equal(result.manifest.infillCrates, undefined);
-  assert.equal(crates(result).length, 0);
-  assert.ok(result.elements.every(element => element.label.startsWith('market-stall-')));
-});
+
 
 test('the primary rectangle stays reserved around a lone pillar the cord bends round', () => {
   const input = brief(narrow, { hints: [], parameters: { spacing: 100 }, portals: [

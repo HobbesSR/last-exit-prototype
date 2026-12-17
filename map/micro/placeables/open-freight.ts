@@ -6,8 +6,7 @@ import type { Placeable } from './placeable.ts';
 import { SHIPPING_CONTAINER_WIDTH, SHIPPING_LENGTHS, type ShippingContainerParams } from './shipping-container.ts';
 
 /*
- * `open-freight`: shipyard loads have two fixed leaves at each end. The depot still uses
- * the single solid shipping-container outside the pilot.
+ * `open-freight`: shipyard loads have two fixed leaves at each end. The depot uses sealed loads.
  */
 const ENDS = ['start', 'end', 'both', 'sealed'] as const;
 export interface OpenFreightParams extends ShippingContainerParams { opening: typeof ENDS[number] }

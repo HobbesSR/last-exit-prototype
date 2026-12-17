@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { validateLibrary } from '../map/macro/src/chain/library.ts';
 import { REGION_TYPES } from '../map/micro/region-types.ts';
 import { CHAIN_LIBRARIES, validateLibrary as validateGameLibrary } from '../map/chain.ts';
-import { regionPilotLibrary } from '../map/region-pilot-library.ts';
 
 /**
  * B4 (#97): the chain's bundled libraries are valid for the game. Maps built from them,
@@ -25,29 +24,18 @@ test('each bundled library is valid for the game under matched passability (#849
   }
 });
 
-test('region pilot preserves every park tile and dependent set piece as junkyard at every map size', () => {
+test('every bundled size offers salvage and freight destinations in place of parks and markets', () => {
   for (const library of CHAIN_LIBRARIES) {
-    const pilot = regionPilotLibrary(library);
-    const parkTiles = library.tiles.filter(tile => tile.defaultCellClass === 'park' || Object.values(tile.legend ?? {}).includes('park'));
-    assert.ok(parkTiles.length);
-    assert.equal(pilot.tiles.length, library.tiles.length);
-    assert.equal(pilot.tiles.filter(tile => tile.defaultCellClass === 'junkyard'
-      || Object.values(tile.legend ?? {}).includes('junkyard')).length, parkTiles.length);
-    assert.equal(pilot.cellClasses.junkyard.regionType, 'junkyard');
-    assert.equal(pilot.cellClasses.park, undefined);
-    const suppressed = regionPilotLibrary(library, { omitPark: true });
-    assert.equal(suppressed.tiles.length, library.tiles.length - parkTiles.length);
-    assert.ok(!suppressed.setPieces.some(p => p.id.startsWith('park-')));
-    const pieces = lib => lib.setPieces.filter(p => p.id.startsWith('junkyard-')).map(p => p.id).sort();
-    const expected = ['junkyard-green', 'junkyard-square'];
-    if (library.setPieceClasses.some(c => c.setPieces.includes('park-square'))) {
-      expected.push('junkyard-court', 'junkyard-elbow', 'junkyard-step');
+    for (const type of ['junkyard', 'shipyard']) {
+      assert.equal(library.cellClasses[type].regionType, type);
+      assert.ok(library.tiles.some(tile => tile.defaultCellClass === type));
+      assert.ok(library.setPieces.some(piece => piece.primaryRegionClass === type));
     }
-    assert.deepEqual(pieces(pilot), expected.sort());
-    assert.ok(regionPilotLibrary(library, { keepPark: true }).setPieces.some(p => p.id.startsWith('park-')));
-    assert.deepEqual(validateGameLibrary(pilot).errors, []);
-    assert.equal(pilot.cellClasses.hut.params.hutPilot, true);
-    assert.equal(pilot.cellClasses.block.params.hutPilot, true);
-    assert.equal(library.cellClasses.hut.params?.hutPilot, undefined);
+    assert.equal(library.cellClasses.park, undefined);
+    assert.equal(library.cellClasses.market, undefined);
+    const pieces = library.setPieceClasses.flatMap(group => group.setPieces);
+    if (pieces.includes('junkyard-square')) {
+      for (const shape of ['court', 'elbow', 'step']) assert.ok(pieces.includes('junkyard-' + shape));
+    }
   }
 });

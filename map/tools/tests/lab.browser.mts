@@ -2198,10 +2198,10 @@ try {
   assert.deepEqual(await page.evaluate(() => (window as any).chainLab.snapshot().library), CHAIN_LIBRARY);
   await page.locator("#worldTab").click();
   await page.locator("#librarySource").selectOption("draft");
-  const drafted = await generateIn("from-draft");
-  const endsMap = generate("from-draft", undefined, CHAIN_LIBRARY);
+  const drafted = await generateIn("from-draft-1");
+  const endsMap = generate("from-draft-1", undefined, CHAIN_LIBRARY);
   assert.equal(drafted.regions, endsMap.results.length);
-  const endsSave = await save("#saveJson", "from-draft.json");
+  const endsSave = await save("#saveJson", "from-draft-1.json");
   assert.equal(await readFile(endsSave, "utf8"), chainMapToJson(endsMap), "the save retains the draft library");
   await page.locator("#solveTab").click();
   await page.locator("#solveRecord").click();
@@ -2301,7 +2301,7 @@ try {
   const checkpointDrill = await drillInto(checkpointBrief);
   assert.equal(checkpointDrill.drill.difference, null);
   await drillPage.locator("#load").setInputFiles(endsSave);
-  await drillShown("from-draft");
+  await drillShown("from-draft-1");
   const endsBrief = mapViews(endsMap).briefs.find(brief => brief.type === "checkpoint")!;
   assert.ok(endsBrief.portals.length > 1 && endsBrief.portals.every(portal => portal.axis === "v"));
   const endsDrill = await drillInto(endsBrief);
@@ -2312,7 +2312,7 @@ try {
 
   // A state link (22.8 rule 3, #1674) opens its seed with its toggles, and selects and frames its
   // region; Copy link gives the same state back. The CLI and MCP make the link.
-  const linked = stateOf("sweep-12", {}, { skeleton: "prim", regionPilots: true }, {});
+  const linked = stateOf("sweep-12", {}, { skeleton: "prim" }, {});
   const linkedMap = generate("sweep-12", undefined, experimentLibrary(CHAIN_LIBRARY, linked.experiments));
   const linkedBrief = linkedMap.results.find((result) => result.brief.type === "checkpoint")!.brief;
   // A field a newer lab wrote is kept through the browser round trip (22.8 rule 2).
@@ -2328,7 +2328,6 @@ try {
   assert.equal(stateView.error, "");
   assert.equal(stateView.regions, linkedMap.results.length, "the link's toggles build the same map as the core");
   assert.equal(await statePage.locator("#skeleton").inputValue(), "prim");
-  assert.equal(await statePage.locator("#regionPilots").inputValue(), "on");
   assert.equal(stateView.drill.id, linkedBrief.id, "the link's region is selected");
   assert.equal(stateView.drill.difference, null);
   assert.notEqual(stateView.zoom, "100%", "the link frames its region rather than the whole map");
@@ -2336,7 +2335,6 @@ try {
   // A recipe edited but not generated is not the shown map, so Copy link still describes the map (review 1443).
   await statePage.locator("#seed").fill("edited-not-generated");
   await statePage.locator("#skeleton").selectOption("off");
-  await statePage.locator("#regionPilots").selectOption("off");
   const copyLink = async () => {
     const before = await statePage.locator("#linkNote").textContent();
     await openActionMenu(statePage, "copyLink");
@@ -2349,7 +2347,7 @@ try {
   await statePage.screenshot({ path: `${OUT}/state-link.png` });
   // A loaded save carries its own library, so it has no link.
   await statePage.locator("#load").setInputFiles(endsSave);
-  await statePage.waitForFunction(() => (window as any).mapLab.snapshot().seed === "from-draft" && !(window as any).mapLab.snapshot().busy, null, { timeout: 60000 });
+  await statePage.waitForFunction(() => (window as any).mapLab.snapshot().seed === "from-draft-1" && !(window as any).mapLab.snapshot().busy, null, { timeout: 60000 });
   assert.match(await copyLink() ?? "", /No link: a loaded map carries its own library/);
   await statePage.close();
   // A link this lab can't open builds nothing, and its refusal stays in view.
