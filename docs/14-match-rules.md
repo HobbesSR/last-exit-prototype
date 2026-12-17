@@ -361,7 +361,7 @@ A shorter custom match gives the wall at least half of the ticks after the openi
 
 ## Live chain maps
 
-Live matches use `chain-live-9` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-10` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
@@ -371,6 +371,11 @@ hunter starts, the charger and six distributed transit stations (52, 54).
 Missing, extra or obstructed required starts/exits fail explicitly. The adapter
 also refuses absent charging or the wrong transit count; it supplies no corner
 fallbacks. Stations retain their owning region IDs.
+
+On open ground, cover and salvage lots, common loose supplies are ammunition
+and bandages. These drops and all loose bandages carry explicit tier 0.
+Medkits stay at tier 1. The placement rule is independent of container rolls
+([17.8](17.8-loot-rework.md#region-loot-direction-corey-2026-12-12), #1965).
 
 Combat radii remain 12 for contestants and 23 for hunters; physics movement
 bodies use the narrower [character profile](#character-profile-439).

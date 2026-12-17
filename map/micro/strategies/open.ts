@@ -58,12 +58,9 @@ export function createOpenParcelAppearance(options: TieredAppearanceOptions = {}
 /**
  * The `open` region type (54): the fill, and every decomposer's last resort (17 M24).
  * It builds no geometry, so every cell and inside segment stays passable (17 M25).
- * The connector pilot may add common loose loot. A brief
+ * Open ground may carry common loose loot. A brief
  * that lists core elements gets none, and the shortfall is the report's to name (51 stage 8).
  */
 export function buildOpen(brief: RegionBrief): BuiltRegion {
-  if (brief.parameters?.connectorPilot === true) {
-    return builtRegion(brief, [], commonGroundLoot(brief, [], []));
-  }
-  return builtRegion(brief, [], []);
+  return builtRegion(brief, [], commonGroundLoot(brief, [], []));
 }

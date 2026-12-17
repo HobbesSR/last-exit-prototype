@@ -9,11 +9,11 @@
   "includes": [
     {
       "name": "common-primitives",
-      "version": 8
+      "version": 9
     },
     {
       "name": "common-set-pieces",
-      "version": 8
+      "version": 9
     }
   ],
   "tiles": [
@@ -138,10 +138,10 @@
       "placementRule": "enormous",
       "quota": 3,
       "setPieces": [
-        "market-square",
+        "shipyard-square",
         "plant-works",
         "city-block",
-        "covered-market",
+        "covered-shipyard",
         "depot-yard"
       ]
     },
@@ -151,12 +151,13 @@
       "quota": 4,
       "setPieces": [
         "walled-base",
-        "market-row",
+        "shipyard-row",
         "checkpoint-lane",
-        "market-court",
+        "shipyard-court",
         "barracks",
         "pillar-hall",
-        "pillar-hall-winged"
+        "pillar-hall-winged",
+        "shipyard-long"
       ]
     },
     {
@@ -165,16 +166,19 @@
       "quota": 10,
       "setPieces": [
         "plant-row",
-        "park-square",
+        "junkyard-square",
         "depot-sheds",
         "ruins-lot",
         "plant-tower",
-        "park-green",
+        "junkyard-green",
         "depot-lot",
         "cover-yard",
         "plant-yard",
         "rubble-strip",
-        "rubble-court"
+        "rubble-court",
+        "junkyard-elbow",
+        "junkyard-step",
+        "junkyard-court"
       ]
     },
     {

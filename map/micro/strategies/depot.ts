@@ -9,7 +9,7 @@ import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { SitingCanvas } from '../canvas.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
-import { SHIPPING_CONTAINER, SHIPPING_LENGTHS, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
+import { SHIPPING_LENGTHS, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
 import { OPEN_FREIGHT } from '../placeables/open-freight.ts';
 import { CONTAINER_ROW } from '../placeables/container-row.ts';
 import { expectPlaced, placedElements } from '../placeables/placeable.ts';
@@ -103,8 +103,6 @@ const CHANNEL = { axis: 1, phase: 2, site: 3, row: 4, length: 5, loot: 6, design
  */
 export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
   const density = fraction(brief, 'Depot', 'density', DEFAULT_DENSITY);
-  const freightDoors = brief.parameters?.freightDoors ?? false;
-  if (typeof freightDoors !== 'boolean') throw new RangeError('Depot freightDoors must be a boolean.');
   const room = brief.parameters?.roomCells ?? DEFAULT_ROOM;
   if (typeof room !== 'number' || !Number.isInteger(room) || room < MIN_ROOM || room > MAX_ROOM)
     throw new RangeError(`Depot roomCells must be a whole number of cells from ${MIN_ROOM} to ${MAX_ROOM}.`);
@@ -204,7 +202,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
           freightIndex = rows;
           length = SHORT_LOAD;
           const params = { length: SHIPPING_LENGTHS[0], alongX };
-          const load = freightDoors ? OPEN_FREIGHT.build({ ...params, opening: 'sealed' }, size) : SHIPPING_CONTAINER.build(params, size);
+          const load = OPEN_FREIGHT.build({ ...params, opening: 'sealed' }, size);
           place(rowStage.canvas, 'depot-shipping-container', u, v, expectPlaced(load));
         } else {
           place(rowStage.canvas, `depot-row-${rows + 1}`, u, v, expectPlaced(CONTAINER_ROW.build({ length, alongX }, size)));

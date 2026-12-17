@@ -6,7 +6,6 @@ import { buildRubble } from './strategies/rubble.ts';
 import { buildRuins } from './strategies/ruins.ts';
 import { buildHall } from './strategies/hall.ts';
 import { buildShipyard } from './strategies/shipyard.ts';
-import { buildMarket } from './strategies/market.ts';
 import { buildLandmark } from './strategies/landmark.ts';
 import { buildDepot } from './strategies/depot.ts';
 import { buildPlant } from './strategies/plant.ts';
@@ -54,7 +53,6 @@ export const REGION_TYPES: RegionTypeRegistry = Object.freeze({
   park: buildPark,
   junkyard: buildJunkyard,
   refuse: buildRefuse,
-  market: buildMarket,
   shipyard: buildShipyard,
   landmark: buildLandmark,
 });
@@ -63,7 +61,7 @@ export const REGION_TYPES: RegionTypeRegistry = Object.freeze({
  * Names the content `REGION_TYPES` builds. Changes to strategy content bump it (51.12 "Saving").
  * Result metadata used solely for presentation is exempt (20.1).
  */
-export const REGION_TYPES_VERSION = 'types-73';
+export const REGION_TYPES_VERSION = 'types-74';
 
 /**
  * Dispatch a brief to its region type's strategy (51 stage 6). The brief is checked as

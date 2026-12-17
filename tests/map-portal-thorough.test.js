@@ -4,6 +4,7 @@ import { validatePortalReach, portalStands, hunterClearance } from '../map/micro
 import { createAccessMask, travelClear } from '../map/micro/geometry.ts';
 import { applyClearConstraints, clearFootprint } from '../map/kernel/margins.ts';
 import { rect } from '../shared/shape.ts';
+import { discoverCordWitness, SCATTER_CORD_BUDGET } from '../map/micro/cord-witness.ts';
 import { diagnoseRegion } from '../map/micro/diagnose.ts';
 
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
@@ -149,4 +150,22 @@ test('diagnosis can re-prove a tight turn around an inset post, but rejects a se
   ] });
   assert.deepEqual(diagnose(post), []);
   assert.match(diagnose(rect(288, 192, 96, 12)).join(' '), /unreachable/);
+});
+
+test('dense diagnosis recovers a narrow passage and rechecks the final wall (#1965)', () => {
+  const brief = base();
+  // The first batch steers the hunter above the lower wall. Adding the upper
+  // wall leaves a 74.25-unit gap for a diameter of 74, too tight for a fresh mesh.
+  const lower = Array.from({ length: 64 }, (_, i) => rect(140, 128 + i * 1.75, 10, 1.75));
+  const walls = height => [...lower, rect(140, 0, 10, height)];
+  const diagnose = blockers => diagnoseRegion({ brief, elements: [{
+    x: 0, y: 0, template: { parts: blockers.map(shape => ({ part: 'obstacle', kind: 'wall', shape })) },
+  }] });
+  const open = walls(53.75);
+  assert.equal(validatePortalReach({ ...brief, blockers: open }, { search: 'thorough' }).valid, false);
+  const empty = discoverCordWitness(brief, [], [], undefined, SCATTER_CORD_BUDGET);
+  assert.ok(empty.ok);
+  assert.equal(discoverCordWitness(brief, open, [], empty.witness, SCATTER_CORD_BUDGET).ok, false);
+  assert.deepEqual(diagnose(open), []);
+  assert.match(diagnose(walls(55)).join(' '), /unreachable/);
 });

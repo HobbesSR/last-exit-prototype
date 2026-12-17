@@ -25,7 +25,6 @@ try {
   assert.ok((await debug()).portalRoutes.length > 0, 'game builders expose sampled hunter routes for the clearance overlay');
   assert.deepEqual(await page.locator('#builder option').evaluateAll(options => options.map(option => option.value)),
     Object.keys(REGION_TYPES).sort().map(type => `region:${type}`));
-  assert.equal(await page.locator('#builder option[value="region:market"]').textContent(), 'Market');
   // Exercise the catalogue through the browser module loader, including core-site builders.
   for (const type of Object.keys(REGION_TYPES)) {
     await selectBuilder(type);
@@ -33,24 +32,23 @@ try {
   }
   // Each shape must produce its own build: compare with a direct one, whose cells differ from the
   // previous shape's, so a control that stopped regenerating cannot pass on the prior result.
-  await selectBuilder('market');
+  await selectBuilder('shipyard');
   let previousCells = (await debug()).result.brief.cells;
   for (const [option, shape] of [['l', 'l'], ['hole', 'hole'], ['neck', 'neck'], ['cross', 'cross'], ['rect', 'rectangle'], ['stair', 'stair']]) {
     await page.getByLabel('Region shape', { exact: true }).selectOption(option);
     await page.getByRole('button', { name: 'Generate region', exact: true }).click();
-    const expected = JSON.parse(JSON.stringify(buildRegion(regionExample({ type: 'market', shape }))));
+    const expected = JSON.parse(JSON.stringify(buildRegion(regionExample({ type: 'shipyard', shape }))));
     assert.notDeepEqual(expected.brief.cells, previousCells, `${shape} has its own cells`);
     assert.deepEqual((await debug()).result, expected, `${shape} control builds its own region`);
+    previousCells = expected.brief.cells;
     if (shape === 'l' || shape === 'rectangle') {
-      assert.ok(expected.manifest.stalls > 0, `${shape} has market stalls`);
-      assert.equal(expected.manifest.awnings, expected.manifest.stalls);
+      assert.ok(expected.manifest.loads > 0);
       await page.getByLabel('Show roofs', { exact: true }).check();
-      assert.equal((await debug()).drawn.roofCells,
-        expected.elements.reduce((n, element) => n + element.template.roofs.reduce((m, roof) => m + roof.cells.length, 0), 0));
-      await page.screenshot({ path: `test-results/534-market-${shape === 'l' ? 'l' : 'rectangle'}.png` });
+      const roofs = expected.elements.flatMap(element => element.template.roofs ?? []);
+      assert.ok(roofs.length > 0);
+      assert.equal((await debug()).drawn.roofCells, roofs.reduce((n, roof) => n + roof.cells.length, 0));
       await page.getByLabel('Show roofs', { exact: true }).uncheck();
     }
-    previousCells = expected.brief.cells;
   }
   // Exercise production SDK allocation through the browser's module loader and
   // actual region controls, including the formerly empty neck witness (#580).

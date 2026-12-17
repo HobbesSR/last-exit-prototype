@@ -8,7 +8,7 @@ import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { arena } from './helpers/arena.js';
 import { SWATCHES, THEMES, contrast, mix, css, G } from '../public/palette.js';
 import { MATERIAL_SWATCH } from '../public/appearance.js';
-import { MARKET_STALL_INTACT, MARKET_STALL_WEATHERED, MARKET_STALL_DAMAGED } from '../map/micro/strategies/market.ts';
+import { MARKET_STALL_INTACT, MARKET_STALL_WEATHERED, MARKET_STALL_DAMAGED } from '../map/micro/placeables/market-stall.ts';
 import { createCompoundAppearance, COMPOUND_RESIDENTIAL_INTACT, COMPOUND_RESIDENTIAL_WEATHERED, COMPOUND_RESIDENTIAL_DAMAGED } from '../map/micro/strategies/compound.ts';
 import { PLANT_SHED_APPEARANCE } from '../map/micro/strategies/plant.ts';
 import { PARK_PAVILION_INTACT, PARK_HEDGE_INTACT, PARK_TREE_APPEARANCE } from '../map/micro/strategies/park.ts';

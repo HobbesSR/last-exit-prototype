@@ -1,3 +1,4 @@
+// The fixed cameras use archived input maps from c8862190 (before #1965).
 // Render the adopted geometry (42.98) through the production scene.
 import assert from 'node:assert/strict';
 import { containerBody } from '../shared/simulation/containers.ts';
@@ -27,7 +28,6 @@ const views = salvage ? { 'park-1': salvageViews, 'pilot-1': salvageViews } : ya
   'hut-elbow': [['field', 2192, 2312]],
   'hut-ring': [['field', 2120, 2240]],
 } : huts ? {
-  'hut-before': [['field', 2648, 2576]],
   'hut-after': [['field', 2648, 2576]],
   'pilot-3': [['shop', 3600, 1824]],
   'pilot-5': [['bare', 10968, 6720], ['approach', 10968, 6440], ['landing', 10968, 6600]],
@@ -36,7 +36,7 @@ const views = salvage ? { 'park-1': salvageViews, 'pilot-1': salvageViews } : ya
   street: [['rail', 2460, 432], ['lots', 4788, 432]],
 };
 
-// Keep the same lot and first building for a matched geometry-only comparison.
+// Render current huts against the archived ground frame.
 async function hutField(name) {
   const { buildHut } = await import('../map/micro/strategies/hut.ts');
   const { chainBrief } = await import('../tests/helpers/chain-briefs.js');
@@ -54,7 +54,7 @@ async function hutField(name) {
     portals: [{ id: 'w', axis: 'v', x: 0, y: 8, length: 3 }, { id: 'e', axis: 'v', x: 32, y: 12, length: 3 }],
   };
   const start = performance.now();
-  const result = buildHut(chainBrief({ ...lot, type: 'hut', cellSize: 48, parameters: { hutPilot: name !== 'hut-before' } }));
+  const result = buildHut(chainBrief({ ...lot, type: 'hut', cellSize: 48 }));
   if (yards) {
     const ms = Math.round(performance.now() - start);
     const { diagnoseRegion } = await import('../map/micro/diagnose.ts');

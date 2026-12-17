@@ -232,7 +232,8 @@ try {
     assert.equal(cells, building.template.w * building.template.h / trace.cellSize ** 2);
     expected.allocation.cells += cells;
     expected.spans.spans += trace.realization.boundaries.reduce((sum, boundary) => sum + boundary.spans.length, 0);
-    expected.openings.openings += building.template.parts.filter(part => part.part === 'gate' || part.kind === 'window').length;
+    // Ungated exterior doors are also drawn on the openings overlay.
+    expected.openings.openings += trace.realization.openings.length;
     expected.graph.nodes += trace.design.spaces.length;
     expected.graph.edges += trace.design.connections.length;
     expected.graph.warnings += trace.design.connections.filter(c => !placed.has(c.id)).length;

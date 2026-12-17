@@ -32,7 +32,7 @@ const CORE = {
   transit: { warp: 1 },
 };
 
-const STRUCTURE_TYPES = new Set(['hut', 'depot', 'compound', 'ruins', 'checkpoint', 'plant', 'hall', 'market', 'landmark']);
+const STRUCTURE_TYPES = new Set(['depot', 'compound', 'ruins', 'checkpoint', 'plant', 'hall', 'landmark']);
 
 test('every container body fits inside its kind\'s authored footprint', () => {
   // Builders reserve footprints, not bodies (#1535); a body tuned past its footprint needs a footprint change.
@@ -56,10 +56,12 @@ test('a turned container swaps its footprint on odd turns and starts its unturne
 
 test('SDK longer-path spot helpers find structure centres, alcoves and hallway ends clear of walls and gates', () => {
   const hutBrief = chainBrief({
-    id: 'sdk-hut', seed: 7, type: 'hut', cells: cellsOf(14, 10),
+    id: 'sdk-hut', seed: 7, type: 'hut', cells: cellsOf(24, 24),
     portals: [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }],
   });
   const hut = buildRegion(hutBrief);
+  assert.ok(hut.loot.length > 0, 'hut places indoor supplies');
+  assert.ok(hut.loot.every(site => !site.kind), 'hut supplies are loose');
   const field = createLootField(hutBrief, hut.elements);
   const centres = findStructureCentres(field, 'gun-case');
   assert.ok(centres.length > 0, 'hut exposes structure centres for gun cases');
@@ -96,10 +98,6 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
     const checked = checkBrief(brief);
     assert.deepEqual(checked.found, [], `${type} ${fixture.name}: ${checked.found.join('; ')}`);
     const result = checked.result;
-    if (type === 'open') {
-      assert.equal(result.loot.length, 0, 'open places no loot');
-      continue;
-    }
     const blockers = result.elements.flatMap(e => elementShapes(e, true));
     for (const site of result.loot) {
       assert.ok(typeof site.id === 'string' && site.id.length > 0, `${type} site has id`);

@@ -33,18 +33,18 @@ function cached(dir, type) {
 before(async () => { await captureBriefs(baseline, captured, 2); });
 after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
-// The current quick game case supplies populated market stalls; it no longer
+// The current quick game case supplies populated shipyard loads; it no longer
 // supplies plant machines. Keep the same generic replay/feature/refusal checks.
 test('rebuilding unchanged builders finds nothing, and counts the type\'s own features', async () => {
-  const markets = Object.values(index(captured).maps).reduce((n, m) => n + (m.types.market ?? 0), 0);
-  assert.ok(markets > 0, 'the quick cases hold a market');
-  const report = await replayBriefs(baseline, ['market'], { dir: captured, jobs: 2 });
-  assert.equal(report.regions, markets);
+  const shipyards = Object.values(index(captured).maps).reduce((n, m) => n + (m.types.shipyard ?? 0), 0);
+  assert.ok(shipyards > 0, 'the quick cases hold a shipyard');
+  const report = await replayBriefs(baseline, ['shipyard'], { dir: captured, jobs: 2 });
+  assert.equal(report.regions, shipyards);
   assert.deepEqual([report.drift, report.threw, report.brokenPromises], [[], [], []]);
   assert.equal(replayFailed(report), false);
-  const { records } = cached(captured, 'market');
-  assert.deepEqual(Object.keys(report.features.market), Object.keys(records[0].manifest).filter((k) => !SHARED_MANIFEST.includes(k)));
-  assert.ok(report.features.market.stalls.total > 0);
+  const { records } = cached(captured, 'shipyard');
+  assert.deepEqual(Object.keys(report.features.shipyard), Object.keys(records[0].manifest).filter((k) => !SHARED_MANIFEST.includes(k)));
+  assert.ok(report.features.shipyard.loads.total > 0);
   assert.equal(report.reachChecked, 0, 'nothing drifted, so nothing needed the portal check');
 });
 
@@ -53,9 +53,7 @@ test('a manifest begins with the shared counts, so what follows is the type\'s o
   assert.deepEqual(Object.keys(records[0].manifest).slice(0, SHARED_MANIFEST.length), [...SHARED_MANIFEST]);
 });
 
-// The replay machinery's own cases tamper with a cheap type: a market's thorough portal check
-// costs about 0.7 s a region, and these cases are about the replay, not the type (#807). They
-// used huts, which the matched libraries rarely place (#849); transit stations are as small.
+// Use a small transit region to exercise the replay machinery and portal checks.
 test('a region whose result moved is named by map and region, with the counts that moved', async () => {
   const dir = copy(), { key, records, save } = cached(dir, 'transit');
   const { brief, manifest } = records[0];
@@ -87,9 +85,9 @@ test('a region that throws is named and the rest are still rebuilt', async () =>
 test('a cache the baseline has moved past, or none at all, is refused', async () => {
   const [key] = keys;
   for (const view of ['briefs', 'results'])
-    await assert.rejects(replayBriefs(withEntry(key, { [view]: 'moved' }), ['market'], { dir: captured, jobs: 2 }), /briefs cache is stale.*recapture/s, view);
-  await assert.rejects(replayBriefs({ ...baseline, entries: { ...baseline.entries, extra: baseline.entries[key] } }, ['market'], { dir: captured }), /stale/);
-  await assert.rejects(replayBriefs(baseline, ['market'], { dir: tempDir() }), /no briefs cache/);
+    await assert.rejects(replayBriefs(withEntry(key, { [view]: 'moved' }), ['shipyard'], { dir: captured, jobs: 2 }), /briefs cache is stale.*recapture/s, view);
+  await assert.rejects(replayBriefs({ ...baseline, entries: { ...baseline.entries, extra: baseline.entries[key] } }, ['shipyard'], { dir: captured }), /stale/);
+  await assert.rejects(replayBriefs(baseline, ['shipyard'], { dir: tempDir() }), /no briefs cache/);
 });
 
 /** A copy of the cache whose index says it holds none of `types`. */
@@ -102,29 +100,29 @@ function without(...types) {
 const typesHeld = (dir) => new Set(Object.values(index(dir).maps).flatMap((map) => Object.keys(map.types)));
 
 test('a type the cache holds no region of is refused rather than passing on nothing', async () => {
-  await assert.rejects(replayBriefs(baseline, ['market'], { dir: without('market') }), /holds no region of type market/);
+  await assert.rejects(replayBriefs(baseline, ['shipyard'], { dir: without('shipyard') }), /holds no region of type shipyard/);
   await assert.rejects(replayBriefs(baseline, [], { dir: captured }), /no region type to replay/);
 });
 
 test('each requested strategy needs a region of its own, so one cannot pass for another', async () => {
-  const other = [...typesHeld(captured)].find((type) => !['hall', 'market'].includes(type));
-  assert.ok(other, 'the quick cases hold a type besides market and the hall pair');
-  const dir = without('market');
-  await assert.rejects(replayBriefs(baseline, ['market', other], { dir }), /holds no region of type market$/);
-  await assert.rejects(replayBriefs(baseline, [other, 'market'], { dir }), /holds no region of type market$/);
+  const other = [...typesHeld(captured)].find((type) => !['hall', 'shipyard'].includes(type));
+  assert.ok(other, 'the quick cases hold a type besides shipyard and the hall pair');
+  const dir = without('shipyard');
+  await assert.rejects(replayBriefs(baseline, ['shipyard', other], { dir }), /holds no region of type shipyard$/);
+  await assert.rejects(replayBriefs(baseline, [other, 'shipyard'], { dir }), /holds no region of type shipyard$/);
   assert.equal((await replayBriefs(baseline, [other], { dir, jobs: 2 })).types[0], other, 'the others are still replayable');
 });
 
-test('hall and market replay independently, each requiring its own cached regions', async () => {
-  assert.ok(typesHeld(captured).has('market'), 'the quick cases hold a market');
+test('hall and shipyard replay independently, each requiring its own cached regions', async () => {
+  assert.ok(typesHeld(captured).has('shipyard'), 'the quick cases hold a shipyard');
   assert.deepEqual(typesToReplay('hall'), ['hall']);
-  assert.deepEqual(typesToReplay('market'), ['market']);
+  assert.deepEqual(typesToReplay('shipyard'), ['shipyard']);
   const dir = without('hall');
-  await assert.rejects(replayBriefs(baseline, ['hall', 'market'], { dir, jobs: 2 }), /holds no region of type hall$/);
-  const markets = Object.values(index(dir).maps).reduce((n, m) => n + (m.types.market ?? 0), 0);
-  const report = await replayBriefs(baseline, ['market'], { dir, jobs: 2 });
-  assert.deepEqual([report.types, report.regions, report.drift], [['market'], markets, []]);
-  await assert.rejects(replayBriefs(baseline, ['market'], { dir: without('market') }), /holds no region of type market$/);
+  await assert.rejects(replayBriefs(baseline, ['hall', 'shipyard'], { dir, jobs: 2 }), /holds no region of type hall$/);
+  const shipyards = Object.values(index(dir).maps).reduce((n, m) => n + (m.types.shipyard ?? 0), 0);
+  const report = await replayBriefs(baseline, ['shipyard'], { dir, jobs: 2 });
+  assert.deepEqual([report.types, report.regions, report.drift], [['shipyard'], shipyards, []]);
+  await assert.rejects(replayBriefs(baseline, ['shipyard'], { dir: without('shipyard') }), /holds no region of type shipyard$/);
 });
 
 /** The cheap playground maps alone, with one hash that this tree can't reproduce. */
@@ -157,7 +155,7 @@ test('capture will not empty a directory that holds other files', async () => {
 
 test('types select independent strategies, and an unknown one is refused', () => {
   assert.deepEqual(typesToReplay('hall'), ['hall']);
-  assert.deepEqual(typesToReplay('market, plant'), ['plant', 'market']);
+  assert.deepEqual(typesToReplay('shipyard, plant'), ['plant', 'shipyard']);
   assert.throws(() => typesToReplay('plant,nope'), /unknown region type nope; the types are .*plant/);
   assert.throws(() => typesToReplay(' , '), /names no region type/);
 });

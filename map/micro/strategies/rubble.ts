@@ -91,9 +91,8 @@ function sitePiles(brief: RegionBrief, canvas: SitingCanvas, density: number) {
   const period = band + CELL_SCALE.doorway;
   const slots = latticeSlots(brief, canvas.fill, period, { x: 801, y: 802 });
   const sited: Shape[] = [];
-  const hinted = brief.parameters?.rubbleHints === true;
-  const owned = hinted ? ownedOf(brief) : null;
-  const edges = owned ? (brief.hints ?? []).flatMap(hint => stretchesOf(hint, owned)) : [];
+  const owned = ownedOf(brief);
+  const edges = (brief.hints ?? []).flatMap(hint => stretchesOf(hint, owned));
   const candidates = new Map<string, ReturnType<typeof boxesAgainstHints>>();
   for (const slot of slots) {
     const random = rng(brief.seed, `${brief.id}:piles:${slot.x}:${slot.y}`);

@@ -11,7 +11,7 @@ import { packMap, packedTransfer } from './map-pack.js';
 parentPort.on('message', ({ id, seed, size }) => {
   try {
     const content = workerData.content ?? defaultContent();
-    const map = generateLiveMap(seed, content, size, workerData.regionPilots);
+    const map = generateLiveMap(seed, content, size);
     const packed = packMap(map, prebuiltTiles(map, content));
     parentPort.postMessage({ id, packed }, packedTransfer(packed));
   } catch (error) { parentPort.postMessage({ id, error: error instanceof Error ? error.message : String(error) }); }

@@ -19,7 +19,7 @@ function region(id, seed, type, cells, extra = {}) {
 
 function fixture(seedOffset = 0) {
   const regions = [];
-  const types = ['market', 'park', 'depot', 'plant', 'ruins', 'transit', 'landmark', 'compound', 'rubble', 'arrival', 'checkpoint', 'hut'];
+  const types = ['park', 'depot', 'plant', 'ruins', 'transit', 'landmark', 'compound', 'rubble', 'arrival', 'checkpoint', 'hut'];
   for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) {
     const index = y * 4 + x;
     if (x === 1 && y === 0) continue;

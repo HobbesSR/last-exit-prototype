@@ -1,4 +1,4 @@
-import { discoverCordWitness } from './cord-witness.ts';
+import { discoverCordWitness, SCATTER_CORD_BUDGET } from './cord-witness.ts';
 import { elementShapes } from './geometry.ts';
 import { validateFillConstraints } from './margins.ts';
 import { validatePortalReach } from './portals.ts';
@@ -27,8 +27,19 @@ export function diagnoseRegion({ brief, elements }: Pick<BuiltRegion, 'brief' | 
   // Recover the empty lot's paths independently and re-sweep them against every
   // final obstacle. Only a complete witness for all stands answers a route miss.
   if (reach.failures.length === reach.errors.length && reach.failures.every(f => f.reason === 'unreachable')) {
-    const empty = discoverCordWitness(brief, []);
-    if (empty.ok && discoverCordWitness(brief, blockers, [], empty.witness).ok) return fill;
+    const budget = SCATTER_CORD_BUDGET;
+    let cord = discoverCordWitness(brief, [], [], undefined, budget);
+    if (cord.ok && discoverCordWitness(brief, blockers, [], cord.witness, budget).ok) return fill;
+    // Dense yards can lose a useful turn when every obstacle enters the mesh
+    // at once. Recover intermediate paths in at most eight bounded searches.
+    // Pass the full prefix each time so every reused path is swept again.
+    const stride = Math.max(64, Math.ceil(blockers.length / 8));
+    if (blockers.length > stride) {
+      for (let start = 0; cord.ok && start < blockers.length; start += stride) {
+        cord = discoverCordWitness(brief, blockers.slice(0, start + stride), [], cord.witness, budget);
+      }
+      if (cord.ok) return fill;
+    }
   }
   return [...fill, ...reach.errors];
 }

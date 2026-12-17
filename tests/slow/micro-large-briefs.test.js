@@ -15,8 +15,8 @@ import { OWN_FILE, briefs, byType, checkLargeBriefs } from '../helpers/large-bri
  * element types are no larger at the larger sizes), so the core count check reads zero; the
  * game-size library maps and the builder contract cover siting. The portal
  * promise is left to the type's own files and the sweep's diagnosis: on these briefs the
- * thorough search costs up to 80 s where the build costs one. Park's brief is checked in
- * tests/slow/micro-large-briefs-park.test.js, to keep each file under 60 s (#849).
+ * thorough search costs up to 80 s where the build costs one. Junkyard's briefs are checked in
+ * tests/slow/micro-large-briefs-junkyard.test.js, to keep each file under 60 s (#849).
  */
 for (const [type, entries] of byType) if (!OWN_FILE.has(type)) test(`large briefs: ${type} builds what the larger sizes hand it`, () => checkLargeBriefs(type, entries));
 

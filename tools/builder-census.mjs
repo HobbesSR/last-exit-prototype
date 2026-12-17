@@ -3,12 +3,10 @@
  * #749: per-builder census over the real briefs of the #716/#717 panel, size-{12,24,36}-{1,2,3}.
  * Per type: region sizes, how many regions hold no collision geometry, how much fill obstacles
  * cover, and how much of each region clear margins take. Per mechanism:
- * how often it fires, from manifests, element labels, and two observers where those can't tell
- * (cover's lattice from its #717 fallback; hut and compound yard handoff outcomes).
+ * how often it fires, from manifests, element labels and yard handoff observers.
  *
- * Builders are not rerun for the census itself: `generate` already built every brief once, and the
- * maps are cached in test-results/ under a digest of every generation input. No navigation, map
- * checks or timing.
+ * Maps are cached under a digest of every generation input. Only density probes
+ * and observed hut and compound handoffs rerun builders.
  * Usage: node tools/builder-census.mjs [outDir]
  */
 import { execFileSync } from 'node:child_process';
@@ -18,7 +16,6 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { generate } from '../map/tools/core.ts';
 import { buildRegion, REGION_TYPES_VERSION } from '../map/micro/region-types.ts';
 import { elementShapes, createRegionMask } from '../map/micro/geometry.ts';
-import { sitedCover } from '../map/micro/strategies/cover.ts';
 import { buildHutGeneration } from '../map/micro/strategies/hut.ts';
 import { buildCompoundGeneration } from '../map/micro/strategies/compound.ts';
 import { captureSourceProvenance } from './lib/source-provenance.mjs';
@@ -94,11 +91,11 @@ for (const width of [12, 24, 36]) for (const n of [1, 2, 3]) {
     // Label families: regions holding each, so delegated and decomposed children show by builder.
     for (const f of new Set(region.elements.map(e => family(e.label)))) bump(t.mechanisms, f);
 
-    // Outcomes the result can't show.
     const outcome = o => bump(t.outcomes, o);
     if (brief.type === 'cover') {
-      const lattice = sitedCover(brief).region.elements.length;
-      outcome(lattice ? 'lattice' : region.elements.length ? 'fallback' : brief.portals.length > 32 ? 'empty, >32 portals' : 'empty');
+      // Perimeter walls can survive even when no pocket fits.
+      const ambient = region.elements.some(element => element.label.startsWith('ambient-'));
+      outcome(ambient ? 'ambient' : region.elements.length ? 'perimeter only' : 'empty');
     }
     if (brief.type === 'park') {
       const m = region.manifest;

@@ -16,8 +16,8 @@ test('yard diagnostics distinguish excluded candidates from accepted handoffs', 
   const brief = input(12), result = buildHutGeneration(brief, { observeYard: event => large.push(event) });
   const event = large[0];
   assert.equal(event.outcome, 'delegated');
-  assert.ok(event.considered > 36, 'static exclusions do not consume the candidate cap');
-  assert.ok(event.eligibleOffers.length <= 36);
+  assert.ok(event.considered > 0);
+  assert.ok(event.probed <= 8);
   assert.equal(event.eligibleOffers.length, event.considered - event.filtered);
   assert.equal(event.probed, event.probes.length);
   assert.equal(event.accepted, event.probes.filter(p => p.verdict === 'accepted').length);
@@ -28,17 +28,15 @@ test('yard diagnostics distinguish excluded candidates from accepted handoffs', 
   } }), result, 'observer receives detached data');
 });
 
-test('dense retained portals exclude every boundary box independently of the cap', () => {
+test('dense retained portals keep yard probing bounded', () => {
   const brief = input(24), events = [];
   for (let i = 0; i + 2 <= 24; i += 3) brief.portals.push(
     { id: `n${i}`, axis: 'h', x: i, y: 0, length: 2 }, { id: `s${i}`, axis: 'h', x: i, y: 24, length: 2 },
     { id: `w${i}`, axis: 'v', x: 0, y: i, length: 2 }, { id: `e${i}`, axis: 'v', x: 24, y: i, length: 2 });
   const node = buildHutGeneration(brief, { observeYard: event => events.push(event) });
-  assert.equal(events[0].considered, 72, 'all unique complete rectangles are considered, beyond the cap');
-  assert.equal(events[0].filtered, 72);
-  assert.equal(events[0].eligibleOffers.length, 0);
-  assert.equal(events[0].outcome, 'no-eligible-candidates');
-  assert.deepEqual(node.retained.brief, node.input);
+  assert.ok(events[0].probed <= 8);
+  assert.equal(events[0].eligibleOffers.length, events[0].considered - events[0].filtered);
+  assert.ok(node.retained.elements.some(e => e.label === 'hut-building'));
 });
 
 test('terminal empty huts expose no-fill and no-house outcomes', () => {

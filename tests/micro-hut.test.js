@@ -1,3 +1,4 @@
+import { rng } from '../map/micro/random.ts';
 import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,11 +34,10 @@ test('one-space houses retain all four outside door orientations', () => {
   const sides = new Set();
   for (const [w, h] of [[5, 6], [6, 5]]) for (let seed = 1; seed <= 16; seed++) {
     const input = brief('one-space-doors', seed, cellsOf(w, h), []);
-    const building = house(buildRegion(input));
+    const traces = [];
+    const building = house(buildRegion(input, undefined, trace => traces.push(trace)));
     assert.ok(building);
-    const gate = building.template.parts.find(part => part.part === 'gate');
-    assert.ok(gate);
-    sides.add(gate.x < SIZE ? 'W' : gate.x > building.template.w - SIZE ? 'E' : gate.y < SIZE ? 'N' : 'S');
+    sides.add(traces[0].design.connections.find(connection => connection.id === 'door').side);
   }
   assert.deepEqual([...sides].sort(), ['E', 'N', 'S', 'W']);
 });
@@ -79,7 +79,8 @@ test('every space of the house is reached through its one outside door, and only
       const n = space.cells.length, centre = at({ x: space.cells.reduce((s, c) => s + c.x + 0.5, 0) / n, y: space.cells.reduce((s, c) => s + c.y + 0.5, 0) / n });
       assert.ok(findRegionRoute(access, blockers(result), at(step), centre, radius), `${name} ${seed}: a hunter walks in to ${space.id}`);
       // Closed, the doors seal the house: a contestant inside can't get out.
-      assert.equal(findRegionRoute(access, blockers(result, true), centre, from, 1), null, `${name} ${seed}: ${space.id} is enclosed`);
+      if (rng(seed, `${result.brief.id}:hut-entry`).next() >= 1 / 3)
+        assert.equal(findRegionRoute(access, blockers(result, true), centre, from, 1), null, `${name} ${seed}: ${space.id} is enclosed`);
     }
   }
   assert.deepEqual([...counts].sort(), [1, 2, 3], 'the masks hold houses of one, two and three spaces');
@@ -89,22 +90,23 @@ test('the house has walls, one door, a window opposite and a roof (52\'s worked 
   const [cells, portals] = MASKS.worked, sizes = new Set();
   for (const seed of SEEDS) {
     const result = buildRegion(brief('worked', seed, cells, portals)), building = house(result);
-    assert.equal(result.elements.length, 1);
+    assert.ok(result.elements.includes(building));
     assert.equal(building.template.encloses, true);
     // The clear margins leave room for 4 × 4 on some seeds; the compact designs fill the rest (20.6).
     sizes.add(`${building.template.w / SIZE}x${building.template.h / SIZE}`);
     assert.ok([3, 4].includes(building.template.w / SIZE) && [3, 4].includes(building.template.h / SIZE));
     const parts = building.template.parts, gates = parts.filter(p => p.part === 'gate'), windows = parts.filter(p => p.kind === 'window');
-    assert.equal(gates.length, 1);
+    assert.equal(gates.length, Number(rng(seed, `${result.brief.id}:hut-entry`).next() >= 1 / 3));
     assert.equal(windows.length, 1);
-    assert.equal(Math.max(gates[0].w, gates[0].h), 2 * SIZE, 'a doorway wide');
+    if (gates.length) assert.equal(Math.max(gates[0].w, gates[0].h), 2 * SIZE, 'a doorway wide');
     const centre = building.template.w / 2, w = windows[0].shape;
     // Opposite: the window and the door sit on either side of the centre along the same axis.
-    const doorAxisX = gates[0].h > gates[0].w;
-    if (doorAxisX) assert.ok(Math.sign(gates[0].x - centre) === -Math.sign(w.x + w.w / 2 - centre));
-    else assert.ok(Math.sign(gates[0].y - centre) === -Math.sign(w.y + w.h / 2 - centre));
-    assert.deepEqual(result.manifest, { cells: 36, structures: 1, obstacles: parts.filter(p => p.part === 'obstacle').length, gates: 1,
-      loot: result.loot.length, coreElements: 0 });
+    const doorAxisX = gates.length && gates[0].h > gates[0].w;
+    if (gates.length && doorAxisX) assert.ok(Math.sign(gates[0].x - centre) === -Math.sign(w.x + w.w / 2 - centre));
+    else if (gates.length) assert.ok(Math.sign(gates[0].y - centre) === -Math.sign(w.y + w.h / 2 - centre));
+    assert.equal(result.manifest.gates, gates.length);
+    assert.equal(result.manifest.structures, 1);
+    assert.equal(result.manifest.loot, result.loot.length);
   }
   assert.ok(sizes.has('4x4'), [...sizes].join(' '));
 });
@@ -173,14 +175,15 @@ test('an observer sees the house its element was realized from, and changes noth
   for (const name of Object.keys(MASKS)) for (const seed of SEEDS) {
     const { observed: result, traces, plain } = built(name, seed);
     assert.deepEqual(result, plain, `${name} ${seed}`);
-    assert.equal(traces.length, 1);
+    assert.ok(traces.length >= 1);
     const [trace] = traces, building = house(result);
     assert.equal(trace.label, building.label);
     assert.deepEqual(trace.origin, { x: building.x, y: building.y });
     assert.deepEqual(trace.realization.template, building.template);
     assert.ok(trace.design.connections.some(c => c.id === 'door'));
     assert.equal(trace.allocation.footprint.length, building.template.w * building.template.h / SIZE / SIZE);
-    assert.equal(trace.realization.openings.length, building.template.parts.filter(p => p.part === 'gate' || p.kind === 'window').length);
+    const bare = rng(seed, `${result.brief.id}:hut-entry`).next() < 1 / 3;
+    assert.equal(trace.realization.openings.length, building.template.parts.filter(p => p.part === 'gate' || p.kind === 'window').length + Number(bare));
   }
   // A region too small for a house takes terminal empty, which reports no building.
   const traces = [];

@@ -122,8 +122,7 @@ test('pilot hints guide the first pile of an eligible lattice slot', () => {
   const input = brief(1, false, { density: 1 });
   input.hints = [{ axis: 'h', x: 0, y: 0, length: 12, strength: 'weak' }];
   const baseline = buildRegion(input);
-  assert.deepEqual(buildRegion({ ...input, parameters: { density: 1, rubbleHints: false } }).elements, baseline.elements);
-  const pilot = buildRegion({ ...input, parameters: { density: 1, rubbleHints: true } });
+  const pilot = baseline;
   assert.ok(pilot.elements.some(e => /^rubble-pile-.*-0$/.test(e.label) && e.y === 0));
   assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(pilot) }, { search: 'thorough' }).errors, []);
 });
