@@ -1,9 +1,14 @@
 import type { ChainLibrary } from './macro/src/chain/library.ts';
 
 /** Opt-in region pilots over the supplied library, preserving its authored seams and envelopes. */
-export function regionPilotLibrary(library: ChainLibrary, options: { coverPriority?: boolean } = {}): ChainLibrary {
+export function regionPilotLibrary(library: ChainLibrary, options: { coverPriority?: boolean; keepPark?: boolean } = {}): ChainLibrary {
   const pilot = structuredClone(library);
   const rename = (id: string): string => id.replaceAll('market', 'shipyard');
+  if (!options.keepPark) removePark(pilot);
+  for (const regionClass of ['hut', 'block']) {
+    const definition = pilot.cellClasses[regionClass];
+    if (definition) definition.params = { ...definition.params, hutPilot: true };
+  }
   if (pilot.cellClasses.market) {
     pilot.cellClasses.shipyard = { ...pilot.cellClasses.market, regionType: 'shipyard' };
     delete pilot.cellClasses.market;
@@ -43,4 +48,25 @@ export function regionPilotLibrary(library: ChainLibrary, options: { coverPriori
     }
   }
   return pilot;
+}
+
+// Drop the whole authored piece even if a mixed slot could still draw a non-park tile.
+function removePark(pilot: ChainLibrary): void {
+  const parkTiles = new Set(pilot.tiles.filter(tile =>
+    tile.defaultCellClass === 'park' || Object.values(tile.legend ?? {}).includes('park')
+  ).map(tile => tile.id));
+  const parkSets = new Set(pilot.tileSets.filter(set =>
+    set.members.some(id => parkTiles.has(id))
+  ).map(set => set.id));
+  const removedPieces = new Set(pilot.setPieces.filter(piece =>
+    piece.tiles.some(slot => parkSets.has(slot.tileSetId))
+  ).map(piece => piece.id));
+  pilot.tiles = pilot.tiles.filter(tile => !parkTiles.has(tile.id));
+  for (const set of pilot.tileSets) set.members = set.members.filter(id => !parkTiles.has(id));
+  pilot.tileSets = pilot.tileSets.filter(set => set.members.length > 0);
+  pilot.setPieces = pilot.setPieces.filter(piece => !removedPieces.has(piece.id));
+  for (const pieceClass of pilot.setPieceClasses) {
+    pieceClass.setPieces = pieceClass.setPieces.filter(id => !removedPieces.has(id));
+  }
+  pilot.setPieceClasses = pilot.setPieceClasses.filter(pieceClass => pieceClass.setPieces.length > 0);
 }

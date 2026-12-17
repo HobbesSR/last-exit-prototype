@@ -16,6 +16,8 @@ import { marksOpening, openingDecals } from './decals.ts';
 import type { BuildingRoofGroups } from './groups.ts';
 
 export interface BuildingRealizationOptions {
+  /** Keep outside doorways, their landing decals and roof reveals, but omit the interactive leaves. */
+  ungatedExterior?: boolean;
   cellSize: number;
   /** In cells; at most one cell, so inward perimeter walls remain contained. */
   thickness?: number;
@@ -127,6 +129,7 @@ export function realizeBuilding(design: BuildingDesign, allocation: BuildingAllo
     const emitted = emitWallRun({ ...wall.run, x: wall.run.x - x0 - wall.extendStart, y: wall.run.y - y0, length: wall.run.length + wall.extendStart + wall.extendEnd },
       { cellSize: options.cellSize, thickness, offset: wall.offset, trimStart: wall.trimStart, trimEnd: wall.trimEnd, openings });
     for (const part of emitted) {
+      if (options.ungatedExterior && wall.side !== null && part.part === 'gate') continue;
       (part.part === 'gate' ? gates : parts).push(part);
       (part.part === 'gate' ? gateOwners : partOwners).push({ a: wall.a, b: wall.b });
     }

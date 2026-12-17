@@ -286,6 +286,7 @@ export function planBlock(brief: RegionBrief, options: BlockPlanningOptions = {}
     const portals = corner.map((side): Portal => ({ id: unique(`lot-${k + 1}-${side}`), ...run(lot, side) }));
     frontages.push(...portals);
     return { id: `${brief.id}/lot-${k + 1}`, seed: childSeed(lot.x, lot.y), type, cellSize: size, cells, zones: restrict(cells), portals,
+      ...(type === 'hut' && brief.parameters?.hutPilot === true ? { parameters: { hutPilot: true } } : {}),
       ...(brief.hints ? { hints: clipHints(brief.hints, brief.cells, cells) } : {}) };
   });
   const alleyCells = mask.cells.filter(c => !claimed.has(`${c.x},${c.y}`)).map(c => ({ x: c.x, y: c.y }));

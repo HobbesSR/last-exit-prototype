@@ -1,3 +1,4 @@
+import { discoverCordWitness } from './cord-witness.ts';
 import { elementShapes } from './geometry.ts';
 import { validateFillConstraints } from './margins.ts';
 import { validatePortalReach } from './portals.ts';
@@ -19,7 +20,17 @@ export function diagnoseRegion({ brief, elements }: Pick<BuiltRegion, 'brief' | 
   // Doors don't block a hunter, but they are geometry, so they must stay in the fill.
   const blockers = elements.flatMap(element => elementShapes(element));
   const placed = elements.flatMap(element => elementShapes(element, true));
-  return [...validateFillConstraints(brief, placed), ...validatePortalReach({ ...brief, blockers }, { search: 'thorough' }).errors];
+  const fill = validateFillConstraints(brief, placed);
+  const reach = validatePortalReach({ ...brief, blockers }, { search: 'thorough' });
+  if (reach.valid) return fill;
+  // A pile can change mesh triangulation without blocking the original turn (#1836).
+  // Recover the empty lot's paths independently and re-sweep them against every
+  // final obstacle. Only a complete witness for all stands answers a route miss.
+  if (reach.failures.length === reach.errors.length && reach.failures.every(f => f.reason === 'unreachable')) {
+    const empty = discoverCordWitness(brief, []);
+    if (empty.ok && discoverCordWitness(brief, blockers, [], empty.witness).ok) return fill;
+  }
+  return [...fill, ...reach.errors];
 }
 
 /**
