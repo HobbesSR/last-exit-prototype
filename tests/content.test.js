@@ -2,10 +2,12 @@ import { renderedPlayerView as playerView } from './helpers/relational.js';
 import { identifyItems } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { createGameRecord, disposePhysics, step, snapshot, joinGame, setInput } from '../shared/simulation.ts';
 import { changeSeat } from '../shared/simulation/state.ts';
 import { actorBaseTint, CONTESTANT_IDENTITY_COLORS } from '../public/appearance.js';
 import { defaultContent, contentById, CONTENT_ID, matchDuration } from '../shared/simulation/content.ts';
+import { CONTENT_SETS, buildContentSets } from '../shared/config/content.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
 import { createMatch } from '../server/match.js';
 import { WEAPONS } from '../shared/equipment.ts';
@@ -343,4 +345,20 @@ test('matchDuration resolves per-size overrides by stated size and falls back to
   assert.equal(matchSetup(match.diagnosticState).setup.timeLimit, 540 * 20);
   assert.equal(match.snapshot().duration, 540 * 20);
   assert.equal(match.presentation.durationTicks, 540 * 20);
+});
+
+test('every content file is loaded, and a set builds as object spread over its parent (#1982)', () => {
+  const files = readdirSync('shared/config/content').map(f => f.replace(/\.json$/, '')).sort();
+  assert.deepEqual(Object.keys(CONTENT_SETS).sort(), files, 'a file the loader does not import, or an import without a file');
+  for (const id of files) assert.equal(contentById(id).id, id);
+  assert.ok(files.includes(CONTENT_ID));
+  // An override keeps an existing key's position and replaces its whole value; a new key appends.
+  const built = buildContentSets({
+    a: { id: 'a', x: { deep: 1, more: 2 }, y: 1 },
+    b: { id: 'b', extends: 'a', y: 2, x: { deep: 3 }, z: 4 },
+  });
+  assert.equal(JSON.stringify(built.b), '{"id":"b","x":{"deep":3},"y":2,"z":4}');
+  assert.throws(() => buildContentSets({ a: { id: 'a', extends: 'nope' } }), /unknown set/);
+  assert.throws(() => buildContentSets({ a: { id: 'a', extends: 'b' }, b: { id: 'b', extends: 'a' } }), /cycle/);
+  assert.throws(() => buildContentSets({ a: { id: 'other' } }), /names itself/);
 });

@@ -1,0 +1,5 @@
+{
+  "id": "content-auto-reload-1",
+  "extends": "content-18",
+  "autoReload": true
+}

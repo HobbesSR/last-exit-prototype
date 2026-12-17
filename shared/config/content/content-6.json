@@ -1,0 +1,200 @@
+{
+  "id": "content-6",
+  "itemIds": [
+    "pistol",
+    "rifle",
+    "shotgun",
+    "cell",
+    "medkit"
+  ],
+  "roster": {
+    "contestants": [
+      "Mica",
+      "Juno",
+      "Patch",
+      "Pip",
+      "Nova",
+      "Rook",
+      "Echo",
+      "Sol"
+    ],
+    "gladiators": [
+      {
+        "name": "IRONCLAD",
+        "kit": "warden"
+      },
+      {
+        "name": "VESPER",
+        "kit": "specter"
+      },
+      {
+        "name": "BLAZE",
+        "kit": "striker"
+      }
+    ]
+  },
+  "weapons": {
+    "pistol": {
+      "name": "Pistol",
+      "ammo": 48,
+      "maxAmmo": 192,
+      "cooldown": 8,
+      "damage": 10,
+      "speed": 35,
+      "life": 24,
+      "spread": [
+        0
+      ]
+    },
+    "rifle": {
+      "name": "Rifle",
+      "ammo": 90,
+      "maxAmmo": 360,
+      "cooldown": 4,
+      "damage": 6,
+      "speed": 44,
+      "life": 28,
+      "spread": [
+        0
+      ]
+    },
+    "shotgun": {
+      "name": "Shotgun",
+      "ammo": 24,
+      "maxAmmo": 96,
+      "cooldown": 18,
+      "damage": 7,
+      "speed": 30,
+      "life": 12,
+      "spread": [
+        -0.18,
+        -0.09,
+        0,
+        0.09,
+        0.18
+      ]
+    }
+  },
+  "kits": {
+    "warden": {
+      "name": "Warden",
+      "color": 16739184,
+      "damage": 24,
+      "cooldown": 110,
+      "skill": "Shockwave"
+    },
+    "specter": {
+      "name": "Specter",
+      "color": 11770623,
+      "damage": 19,
+      "cooldown": 150,
+      "skill": "Pulse scan"
+    },
+    "striker": {
+      "name": "Striker",
+      "color": 16759394,
+      "damage": 29,
+      "cooldown": 95,
+      "skill": "Overdrive"
+    },
+    "hook": {
+      "name": "Hook",
+      "color": 7855581,
+      "damage": 24,
+      "cooldown": 140,
+      "skill": "Hook / release"
+    }
+  },
+  "traps": {
+    "mine": {
+      "trigger": 65,
+      "blast": 120,
+      "damage": 45
+    },
+    "turret": {
+      "range": 650,
+      "cooldown": 35,
+      "speed": 24,
+      "damage": 12,
+      "life": 30
+    },
+    "flame": {
+      "cycle": 160,
+      "warnAt": 80,
+      "fireAt": 120,
+      "interval": 5,
+      "range": 240,
+      "cone": 0.8,
+      "damage": 6
+    },
+    "spider": {
+      "leash": 360,
+      "acquire": 240,
+      "step": 5,
+      "grapple": 150,
+      "cooldown": 50,
+      "stun": 30,
+      "damage": 10
+    }
+  },
+  "durationTicks": 12000,
+  "channelTicks": 60,
+  "exitSlots": 1,
+  "gladiatorRespawnTicks": 400,
+  "hazardGraceTicks": 1200,
+  "discovery": true,
+  "actorPhysics": {
+    "geometry": {
+      "contestant": {
+        "headRadius": 14.109375,
+        "bodyRadius": 11.2875,
+        "hurtRadius": 12
+      },
+      "gladiator": {
+        "headRadius": 20.3125,
+        "bodyRadius": 16.25,
+        "hurtRadius": 23
+      }
+    },
+    "acceleration": 3600,
+    "braking": 3600,
+    "maxImpulse": 600,
+    "maxSpeed": 600
+  },
+  "itemInstances": {
+    "groundCapacity": 65536
+  },
+  "worldPhysics": {
+    "loot": {
+      "radius": 6,
+      "mass": 0.2,
+      "linearDamping": 5,
+      "angularDamping": 5,
+      "dropSpeed": 60
+    },
+    "prop": {
+      "hx": 24,
+      "hy": 12,
+      "mass": 2,
+      "friction": 0.4,
+      "linearDamping": 2,
+      "angularDamping": 2
+    },
+    "maxImpulse": 300,
+    "dropReserve": 48
+  },
+  "hook": {
+    "range": 500,
+    "speed": 900,
+    "maxForce": 6000,
+    "stiffness": 120,
+    "damping": 30,
+    "pullSpeed": 240,
+    "durationTicks": 60,
+    "cooldownTicks": 140,
+    "standoff": 55,
+    "targetDistance": 35,
+    "breakDistance": 550
+  },
+  "dynamicNavigation": true
+}

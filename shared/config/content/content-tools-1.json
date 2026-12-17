@@ -1,0 +1,33 @@
+{
+  "id": "content-tools-1",
+  "extends": "content-17",
+  "itemIds": [
+    "pistol",
+    "rifle",
+    "shotgun",
+    "cell",
+    "medkit",
+    "ammo-pistol",
+    "ammo-automatic",
+    "ammo-shotgun",
+    "smg",
+    "pistol-tier-2",
+    "pistol-tier-3",
+    "pistol-tier-4",
+    "pistol-tier-5",
+    "rifle-tier-2",
+    "rifle-tier-3",
+    "rifle-tier-4",
+    "rifle-tier-5",
+    "shotgun-tier-2",
+    "shotgun-tier-3",
+    "shotgun-tier-4",
+    "shotgun-tier-5",
+    "smg-tier-2",
+    "smg-tier-3",
+    "smg-tier-4",
+    "smg-tier-5",
+    "bandage",
+    "grappling-hook"
+  ]
+}

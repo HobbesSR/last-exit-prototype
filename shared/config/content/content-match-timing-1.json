@@ -1,0 +1,10 @@
+{
+  "id": "content-match-timing-1",
+  "extends": "content-18",
+  "durationTicksBySize": {
+    "12x6": 7200,
+    "24x12": 10800,
+    "36x18": 14400
+  },
+  "hazardCloseLeadTicks": 600
+}

@@ -1,0 +1,12 @@
+{
+  "id": "content-8",
+  "extends": "content-7",
+  "hearing": {
+    "ticks": 80,
+    "ranges": {
+      "pistol": 8000,
+      "rifle": 10000,
+      "shotgun": 12000
+    }
+  }
+}
