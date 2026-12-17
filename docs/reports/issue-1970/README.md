@@ -31,16 +31,19 @@ the cutout of the elbow are outside the brief.
 
 | Lot | Houses before / now | Reachable supplies before / now | Current root transfers in cells |
 | --- | ---: | ---: | --- |
-| Field | 3 / 5 | 5 / 6 | 300 hut, 48 open, 68 cover |
+| Field | 3 / 5 | 5 / 5 | 300 hut, 100 cover |
 | Elbow | 3 / 4 | 3 / 4 | 150 hut, 60 open, 30 cover |
 | Ring | 3 / 3 | 3 / 5 | 300 cover |
 
 The original field passed 380 cells to four cover parcels. Now a pair of
-houses sits on the far side of a lane from the original group. The second cluster passes
-110 of its 300 cells to cover. The elbow's second cluster passes 61 cells
-onward. Each descendant owns part of its parent's transfer. Counting those
-cells again would inflate the totals. The ring retained a bypass after
-full-width offers failed the access check.
+houses sits on the far side of a lane from the original group. The parent
+keeps two cells between the hut parcel and each sibling, including cover
+accepted before the hut. The second cluster passes 110 of its 300 cells to
+cover and 27 to Open. All five supplies are indoors. The elbow's second
+cluster passes 61 cells onward. Each descendant owns part of its parent's
+transfer. Counting those cells again would inflate the totals. The ring
+retained a bypass after full-width offers failed the access check. Six
+probes were refused and two were accepted within its eight-probe budget.
 
 The separate raw shape probes (thin, short, field, elbow and ring) yielded
 1, 2, 6, 4 and 3 houses. Each group holds up to three. All five crossings
@@ -61,6 +64,6 @@ ring order using the same script and the hut and yard-handoff modules from
 each revision. In a fresh Node process per revision, repeat that sequence
 four times without rendering, dropping the first sequence. Time only the
 build and flattening. Median milliseconds for c858e4b0 / this revision
-were 186 / 255, 130 / 183 and 127 / 214. These oversized lots cost more
+were 186 / 247, 130 / 183 and 127 / 205. These oversized lots cost more
 to prepare and route. A single generation caches the first-house decision
 for each identical received brief, including its portal layout.

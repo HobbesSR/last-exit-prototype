@@ -29,7 +29,7 @@ export function delegateYardCandidates<O extends string>(brief: RegionBrief, con
   retainedBoxes: Box[]; steps: [number, number][]; elements: RegionElement[]; label: string;
   /** Re-measure after each transfer, within a single total probe budget. */
   replanBudget?: number;
-  offersFor: (reserved: Set<string>, diagnostics: YardDiagnostics<O>) => PatchOffer[];
+  offersFor: (reserved: Set<string>, diagnostics: YardDiagnostics<O>, accepted: readonly PatchOffer[]) => PatchOffer[];
   observe?: ((diagnostics: YardDiagnostics<O>) => void) | undefined;
 }): void {
   const { retainedBoxes: boxes, steps, elements, label, offersFor, observe } = options;
@@ -53,7 +53,8 @@ export function delegateYardCandidates<O extends string>(brief: RegionBrief, con
     const cell = owned.has(before.x, before.y) ? before : after;
     reserved.add(`${cell.x},${cell.y}`);
   }
-  let offers = offersFor(reserved, diagnostics);
+  const accepted: PatchOffer[] = [];
+  let offers = offersFor(reserved, diagnostics, accepted);
   diagnostics.eligibleOffers = [...offers];
   if (!offers.length) { report('no-eligible-candidates'); return; }
   const fixedAccess = steps.map(([x, y]) => rect(x * size, y * size, BODY * size, BODY * size));
@@ -69,7 +70,6 @@ export function delegateYardCandidates<O extends string>(brief: RegionBrief, con
   const settled = coordinator.settle(claim.handle, 'populated');
   if (!settled.ok) { report('settle', settled.reason); return; }
 
-  let accepted = false;
   const transferred = new Set<string>();
   const attempted = new Set<string>();
   while (offers.length && diagnostics.probed < (options.replanBudget ?? Infinity)) {
@@ -86,12 +86,12 @@ export function delegateYardCandidates<O extends string>(brief: RegionBrief, con
     }
     const acceptance = coordinator.acceptHandoff(proposal.proposal);
     if (acceptance.ok) {
-      accepted = true;
+      accepted.push(offer);
       diagnostics.accepted++;
       diagnostics.probes.push({ key: offer.key, verdict: 'accepted' });
       for (const c of offer.cells) transferred.add(`${c.x},${c.y}`);
       if (options.replanBudget && diagnostics.probed < options.replanBudget) {
-        offers = offersFor(new Set([...reserved, ...transferred]), diagnostics)
+        offers = offersFor(new Set([...reserved, ...transferred]), diagnostics, accepted)
           .filter(candidate => !attempted.has(candidate.key));
         diagnostics.eligibleOffers.push(...offers);
       }
@@ -100,8 +100,8 @@ export function delegateYardCandidates<O extends string>(brief: RegionBrief, con
       diagnostics.refusals[acceptance.reason] = (diagnostics.refusals[acceptance.reason] ?? 0) + 1;
     }
   }
-  if (accepted && !coordinator.executeHandoffs().ok) throw new Error(`Verified ${label} handoff could not execute.`);
-  report(accepted ? 'delegated' : 'all-refused');
+  if (accepted.length && !coordinator.executeHandoffs().ok) throw new Error(`Verified ${label} handoff could not execute.`);
+  report(accepted.length ? 'delegated' : 'all-refused');
 }
 
 /** Corner and centered edge boxes in their original interleaved order. */

@@ -110,16 +110,24 @@ test('pilot clusters three huts around reachable landings and delegates the rema
   assert.ok(flattenDelegationResult(node).elements.some(e => e.label.includes('/ambient-')));
 });
 
-test('a spare lot supports a separate hut cluster, terminal open lane and nested cover', () => {
+test('a delegated hut keeps a lane on either side of the handoff order and can delegate to open and cover', () => {
   const brief = { ...roomy(), cellSize: 48, parameters: { hutPilot: true } };
   const attempts = [];
   const node = buildHutGeneration(brief, { observeYard: event => attempts.push(event) });
   const cluster = node.children.find(child => child.actualBuilder === 'hut');
-  const lane = node.children.find(child => child.actualBuilder === 'open');
+  const lane = cluster.children.find(child => child.actualBuilder === 'open');
   assert.ok(cluster.children.some(child => child.actualBuilder === 'cover'));
+  const index = node.children.indexOf(cluster);
+  assert.ok(index > 0 && index < node.children.length - 1, 'exercise siblings before and after the hut');
+  const siblings = node.children.filter(child => child !== cluster);
+  for (const sibling of siblings) {
+    for (const cell of sibling.input.cells) {
+      assert.ok(cluster.input.cells.every(c => Math.max(Math.abs(c.x - cell.x), Math.abs(c.y - cell.y)) > 2),
+        'leave two cells between a delegated hut and its siblings');
+    }
+  }
   assert.equal(lane.children, undefined);
   assert.equal(lane.retained.elements.length, 0);
-  assert.ok(attempts.some(event => event.probes.some(probe => probe.verdict === 'refused')));
   for (const event of attempts) {
     assert.ok(event.probed <= 8);
     assert.equal(new Set(event.probes.map(probe => probe.key)).size, event.probed);

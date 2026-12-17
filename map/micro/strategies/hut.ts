@@ -1,7 +1,7 @@
 import type { Side } from '../port-terms.ts';
 import { rect } from '../../../shared/shape.ts';
 import { rng } from '../random.ts';
-import { createAccessMask, createFillMask, createRegionMask } from '../geometry.ts';
+import { boxesOverlap, createAccessMask, createFillMask, createRegionMask } from '../geometry.ts';
 import { portalEntranceBlocks, portalStands } from '../portals.ts';
 import { hunterBlockFits, floodHunterYard } from '../yard.ts';
 import { boxesAgainstHints } from '../hints.ts';
@@ -322,8 +322,8 @@ function delegateYard(brief: RegionBrief, sites: Site[], elements: RegionElement
     retainedBoxes: sites.map(site => ({ x: site.x, y: site.y, ...site.house.demand.body })),
     steps: sites.flatMap(site => site.steps.map(step => step.split(',').map(Number) as [number, number])), elements, label: 'hut',
     ...(pilot ? { replanBudget: 8 } : {}),
-    offersFor: (reserved, diagnostics) => pilot
-      ? neighborhoodOffers(brief, sites, reserved, diagnostics)
+    offersFor: (reserved, diagnostics, accepted) => pilot
+      ? neighborhoodOffers(brief, sites, reserved, diagnostics, accepted)
       : peripheralOffers(brief, reserved, diagnostics),
     observe,
   });
@@ -337,7 +337,8 @@ const NEIGHBORS: ParcelFit[] = [
   { type: 'open', minimum: [3, 8], preferred: [3, 16], maximum: [5, 64] },
 ];
 
-function neighborhoodOffers(brief: RegionBrief, sites: Site[], reserved: Set<string>, diagnostics: HutYardDiagnostics): PatchOffer[] {
+function neighborhoodOffers(brief: RegionBrief, sites: Site[], reserved: Set<string>, diagnostics: HutYardDiagnostics,
+  accepted: readonly PatchOffer[]): PatchOffer[] {
   const clear = new Set(reserved);
   // Keep a two-cell approach on the inside of every retained seam.
   for (const portal of brief.portals) {
@@ -348,11 +349,17 @@ function neighborhoodOffers(brief: RegionBrief, sites: Site[], reserved: Set<str
     }
   }
   // Reserve planned circulation too. A child building must not close the lane between clusters.
-  for (const { x, y, house } of sites) {
-    const { w, h } = house.demand.body;
+  function reserveLane({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
     for (let j = y - BODY; j < y + h + BODY; j++)
       for (let i = x - BODY; i < x + w + BODY; i++) clear.add(`${i},${j}`);
   }
+  for (const { x, y, house } of sites) reserveLane({ x, y, ...house.demand.body });
+  // All offers here are rectangles. Protect a hut whether it comes first or last.
+  const siblings = accepted.map(({ cells, type }) => {
+    const box = createRegionMask({ cells, cellSize: 1 }).bounds;
+    if (type === 'hut') reserveLane(box);
+    return box;
+  });
   const offers: PatchOffer[] = [];
   const parcels = spareGround(brief.cells, clear, 3);
   // A compact lot can still take small cover beside a wall inside the setback
@@ -370,6 +377,8 @@ function neighborhoodOffers(brief: RegionBrief, sites: Site[], reserved: Set<str
       const { x, y, w, h } = candidate;
       const [choice] = rankParcelFits(candidate, NEIGHBORS);
       if (!choice || w * h >= brief.cells.length) continue;
+      if (choice.type === 'hut' && siblings.some(box => boxesOverlap(box,
+        { x: x - BODY, y: y - BODY, w: w + 2 * BODY, h: h + 2 * BODY }))) continue;
       const patch = cells.filter(c => c.x >= x && c.x < x + w && c.y >= y && c.y < y + h);
       diagnostics.considered++;
       offers.push({ key: `yard:${x},${y},${w},${h}:${choice.type}`, type: choice.type, cells: patch,
