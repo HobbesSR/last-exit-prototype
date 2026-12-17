@@ -47,6 +47,7 @@ function roleGeometry(stored) {
   const old = { contestant: { hit: 15, clearance: 14 }, gladiator: { hit: 26, clearance: 25 } };
   const geometry = {};
   for (const role of ['contestant', 'gladiator']) {
+    if (!stored[role] || typeof stored[role] !== 'object') throw new RangeError(`Replay setup.content has no ${role} geometry`);
     const { headRadius, bodyRadius, hurtRadius } = stored[role];
     geometry[role] = { headRadius, bodyRadius, legacy: { hurtRadius, hitRadius: old[role].hit, navigationClearance: old[role].clearance } };
   }

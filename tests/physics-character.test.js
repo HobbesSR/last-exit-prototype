@@ -52,7 +52,7 @@ test('content-6 pins measured narrow bodies and keeps the hurt radius', async ()
 
 test('invalid physical tuning is refused and caller edits cannot retune an admitted match', async () => {
   for (const change of [p => p.maxSpeed = NaN, p => p.geometry.contestant.bodyRadius = 30,
-    p => p.geometry.gladiator.legacy.hurtRadius = -1, p => p.geometry.contestant.legacy = { hurtRadius: 12 }]) {
+    p => p.geometry.gladiator.legacy.hurtRadius = -1, p => p.geometry.contestant.legacy = { hurtRadius: 'twelve' }]) {
     const { map, content } = parts(1); change(content.actorPhysics);
     await assert.rejects(createGame(439, map, content), /actor physics|narrow body/);
   }
