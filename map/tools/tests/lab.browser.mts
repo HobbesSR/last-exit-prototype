@@ -2198,10 +2198,10 @@ try {
   assert.deepEqual(await page.evaluate(() => (window as any).chainLab.snapshot().library), CHAIN_LIBRARY);
   await page.locator("#worldTab").click();
   await page.locator("#librarySource").selectOption("draft");
-  const drafted = await generateIn("from-draft");
-  const endsMap = generate("from-draft", undefined, CHAIN_LIBRARY);
+  const drafted = await generateIn("from-draft-1");
+  const endsMap = generate("from-draft-1", undefined, CHAIN_LIBRARY);
   assert.equal(drafted.regions, endsMap.results.length);
-  const endsSave = await save("#saveJson", "from-draft.json");
+  const endsSave = await save("#saveJson", "from-draft-1.json");
   assert.equal(await readFile(endsSave, "utf8"), chainMapToJson(endsMap), "the save retains the draft library");
   await page.locator("#solveTab").click();
   await page.locator("#solveRecord").click();
@@ -2301,7 +2301,7 @@ try {
   const checkpointDrill = await drillInto(checkpointBrief);
   assert.equal(checkpointDrill.drill.difference, null);
   await drillPage.locator("#load").setInputFiles(endsSave);
-  await drillShown("from-draft");
+  await drillShown("from-draft-1");
   const endsBrief = mapViews(endsMap).briefs.find(brief => brief.type === "checkpoint")!;
   assert.ok(endsBrief.portals.length > 1 && endsBrief.portals.every(portal => portal.axis === "v"));
   const endsDrill = await drillInto(endsBrief);
@@ -2347,7 +2347,7 @@ try {
   await statePage.screenshot({ path: `${OUT}/state-link.png` });
   // A loaded save carries its own library, so it has no link.
   await statePage.locator("#load").setInputFiles(endsSave);
-  await statePage.waitForFunction(() => (window as any).mapLab.snapshot().seed === "from-draft" && !(window as any).mapLab.snapshot().busy, null, { timeout: 60000 });
+  await statePage.waitForFunction(() => (window as any).mapLab.snapshot().seed === "from-draft-1" && !(window as any).mapLab.snapshot().busy, null, { timeout: 60000 });
   assert.match(await copyLink() ?? "", /No link: a loaded map carries its own library/);
   await statePage.close();
   // A link this lab can't open builds nothing, and its refusal stays in view.

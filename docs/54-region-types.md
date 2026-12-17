@@ -2,7 +2,7 @@
 
 Status: every type in the catalogue below has a strategy registered in
 `REGION_TYPES` (`map/micro/region-types.ts`), and the shipped libraries use
-them all. Each type now has its own strategy, including `market` (#534).
+them for authored briefs, except retired Market. The bundled library uses `shipyard` in place of `market` and Junkyard and Refuse in place of Park (#1965).
 First drafted 2026-10-02 (B2, #85). Corey's answers to its questions,
 17 M18 to M25, are recorded in 17 and applied here. The catalogue itself stayed
 deferred (M18): B3 and B4 built its minimal set to hook the chain up top to
@@ -15,8 +15,7 @@ each layout region of that class (51 stage 6). The game's example builders (reti
 in #483, in git history) and mapgen's six are material for these types, not
 constraints (51 track B).
 
-The optional [Junkyard and Refuse experiment](54.2-structures.md#junkyard-and-refuse)
-uses Park's authored opportunities (#1974). Its adoption belongs to #1965.
+[Junkyard and Refuse](54.2-structures.md#junkyard-and-refuse) use Park's former bundled opportunities (#1974, #1965). Park remains authorable.
 
 ## What every type shares
 
@@ -102,7 +101,7 @@ table above.
 *Observation:* sampled long paths are close to straight in #688's three-size
 baseline ([42.23](42.23-navigation-structure.md)); it does not establish the
 cause. Most builders keep a complete clear ring around every piece and space
-pieces apart: hut's additional houses, market's stalls, depot's warehouses and
+pieces apart: hut's additional houses, shipyard's loads, depot's warehouses and
 rows, and the hint-aware box filter in `map/micro/hints.ts`. A walker can pass on
 either side of any isolated convex piece, so many pieces add little detour and no
 dead ends. That ring is a builder choice, not an obligation of the contract; Corey
@@ -137,16 +136,15 @@ counts.
 | [`ruins`](54.1-ground-and-friction.md#ruins) | friction | broken walls and part-buildings: maze-like friction and partial sight | — |
 | [`hall`](54.1-ground-and-friction.md#hall) | friction | a pillared lattice that breaks sight without blocking a walk | — |
 | [`checkpoint`](54.2-structures.md#checkpoint) | friction | a controlled crossing: a barrier line closed side to side, one gate, a guard post at it | — |
-| [`junkyard`](54.2-structures.md#junkyard-and-refuse) | friction | pilot sorting banks, open service drive and recovery bay | — |
-| [`refuse`](54.2-structures.md#junkyard-and-refuse) | friction | pilot clusters of mostly low discarded material | — |
+| [`junkyard`](54.2-structures.md#junkyard-and-refuse) | friction | sorting banks, open service drive and recovery bay | — |
+| [`refuse`](54.2-structures.md#junkyard-and-refuse) | friction | clusters of mostly low discarded material | — |
 | [`park`](54.2-structures.md#park) | friction | overgrown ground: tree clumps and hedge runs with door-wide gaps, soft cover, open sight | — |
 | [`hut`](54.2-structures.md#hut) | structure | one building in its yard: walls, door, windows, roof | — |
 | [`depot`](54.2-structures.md#depot) | structure | warehouses, industrial crate aisles and sealed freight in large yards | — |
 | [`plant`](54.2-structures.md#plant) | structure | an industrial works: machinery blocks, pipe runs, long lines | — |
 | [`compound`](54.2-structures.md#compound) | structure | rooms around a walled court with few gates: a pocket with dead ends | — |
 | [`block`](54.3-district-and-drafted.md#block) | district | a city block that decomposes into the types above | — |
-| [`shipyard`](54.3-district-and-drafted.md#shipyard) | district, experimental | freight rows with short searches, through lanes and fenced approaches | none |
-| [`market`](54.3-district-and-drafted.md#market) | district | stall rows and narrow lanes: dense, low, sight-breaking cover | — |
+| [`shipyard`](54.3-district-and-drafted.md#shipyard) | district | freight rows with short searches, through lanes and fenced approaches | none |
 | [`landmark`](54.2-structures.md#landmark) | structure | one block-scale landmark whose former use reads from silhouette and layout | — |
 | [`arrival`](54.4-core-element-classes.md#arrival) | core element | the contestants' start | `spawn` × `contestantCount` |
 | [`departure`](54.4-core-element-classes.md#departure) | core element | extraction and the hunters' start | `exit` × `exitCount`, `hunter-spawn` × `hunterCount` |
@@ -175,7 +173,7 @@ table is the direction and the entry is the stand-in it replaces. Loot below fol
 | `ruins` | Demolished buildings: full layouts with intact and partial roofs, working, broken or absent doors, rubble, and squeezes. Lower-tier loot in rooms, an occasional star crate. Since #1895 the builder breaches roofless house plans and can leave low piles. | [#1830](/corey/astra_test/issues/1830) |
 | `hall` | Becomes an enclosed parking garage or covered car park with derelict vehicles. Until then, reduced low-tier loot with no weapons, tools or batteries. | [#1831](/corey/astra_test/issues/1831) |
 | `checkpoint` | Funnels into one barrier crossing: see-through concrete chicane, chain-link, impassable geometry from the choke to the region's top and bottom, loot only in the guard post. It holds the crossing of the map-wide contestant barrier line, which makes it the `barrier`-flagged type ([52](52-map-primitives-and-library.md#barrier-line-direction-2026-12-13)). Since `types-72` (#1656) the controlled crossing is the only path: `checkpoint-crossing` cuts the region with one gated line that every route crosses, and its rails and approach markers are `window`, high and already passing sight, shots and throws. Where it finds no cut it places only the post ([20.3.4](20.3.4-structure-builders.md)). The see-through chicane at the gate and the impassable geometry to the region's edges are still to come; the old chicane, built across the region from sight-blocking `ruin-wall`, was deleted. | [#1825](/corey/astra_test/issues/1825) |
-| `park` | Retain the builder. The #1974 preview uses Junkyard and Refuse for the same navigational role and authored opportunities. | [#1828](/corey/astra_test/issues/1828) |
+| `park` | Retain the builder. The bundled library uses Junkyard and Refuse for the same navigational role and authored opportunities. | [#1828](/corey/astra_test/issues/1828) |
 | `hut` | Small: at most three clustered huts, then leftover cells go to a sub-region generator. Doorways may have no interactable door. Low-tier loot. Handing yard cells to `cover` is built (hut is the first delegation adopter, [20.7](20.7-builder-delegation.md)); what changes is the cap (8 today) and how much is handed off. | [#1836](/corey/astra_test/issues/1836) |
 | `depot` | A compound: loading or parking area, possibly fenced, shipping containers, stacked boxes or racks, small offices, forklifts and vehicles. Good loot, including weapons, tools and batteries. Today's depot already builds warehouses (an office and a store, shelving down the floor) and industrial crate rows. Large yards can hold one short sealed load (#1895). | [#1833](/corey/astra_test/issues/1833) |
 | `plant` | Labyrinthine, with an automatically placed charging station, an extra charger beside the map's `charging` regions (Corey, 2026-12-13). Little, basic loot; star crates only sometimes, in choice spots. | [#1834](/corey/astra_test/issues/1834) |
@@ -193,7 +191,7 @@ Builder mechanics are in [20.3](20.3-builders-decomposition.md).
 | --- | --- |
 | [54.1](54.1-ground-and-friction.md) | The `open` ground and the friction types: `cover`, `rubble`, `ruins` and `hall`. |
 | [54.2](54.2-structures.md) | The structure section: `checkpoint`, `park`, `junkyard`, `refuse`, `hut`, `depot`, `plant`, `compound` and `landmark`. The catalogue table lists `checkpoint` and `park` in the friction family; their entries sit in this section. |
-| [54.3](54.3-district-and-drafted.md) | The `block` district, which decomposes into the other types, and `market` stall rows. |
+| [54.3](54.3-district-and-drafted.md) | The `block` district, which decomposes into the other types, and `shipyard` freight rows. |
 | [54.4](54.4-core-element-classes.md) | The core element classes: `arrival`, `departure`, `charging` and `transit`. |
 
 ## Today's names
@@ -215,7 +213,7 @@ The old names come back like this (17.2.7):
 | `tree`, `park` | `park` |
 | `hut` | `hut` |
 | `depot` | `depot` |
-| `market` | `market` |
+| `market` | `shipyard` |
 | `industrial` | `depot` for its sheds, `plant` for its works |
 | `military` | `compound` for its walled bases, `checkpoint` for its chokes |
 
@@ -235,7 +233,7 @@ above).
 | `depot` | `example-depot` (built, #159) | — |
 | `compound` | `example-courtyard`, 19's ring example (built, #160) | `courtyard`, `compound` |
 | `block` | `decomposition/example.ts`, the retired `realize.ts` (#483, in git history) and `negotiate.ts` (built on spacing instead, #161) | — |
-| `market` | Dedicated `market-stall` rows and awnings (#534) | Former stand-in: `pillar-hall` via `hall` |
+| `market` | Retired in #1965, replaced by Shipyard | Formerly `market-stall` rows and awnings (#534) |
 | `plant` | `depot`'s warehouse for its shed (built, #219) | — |
 | `checkpoint` | `cover`'s barriers and `depot`'s warehouse for its post (built, #220) | — |
 | `park` | `cover`'s spacing, its clusters' aisles (built, #221) | `open-field` |
@@ -314,7 +312,7 @@ These landing links preserve bookmarks into the former single file.
 
 <a id="drafted-types"></a>
 
-- Former drafted types: [54.3](54.3-district-and-drafted.md#market); `market` now has its own builder.
+- Retired Market: [54.3](54.3-district-and-drafted.md#market).
 
 <a id="market"></a>
 

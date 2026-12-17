@@ -65,11 +65,12 @@ test('item rolls are keyed by seed and id, not by order', () => {
   assert.notEqual(itemRoll(9, rollId), itemRoll(10, rollId));
 });
 
-test('a live chain map: loot carries its definition\'s tier, and only a tiered weapon takes that tier as its quality', () => {
+test('live ground loot applies common tiers and only a tiered weapon takes its tier as quality', () => {
   const map = generatedMap(), loot = map.items.filter(item => item.nodeId);
   assert.ok(loot.length > 0, 'the map has generated loot'); // its amount is placeholder tuning (#1126), never asserted
-  // Explicit loot (#1468 slice 3): the zone weights which tier is rolled (LR6), and the item keeps the tier of the
-  // definition drawn (LR5), not its zone's column.
+  // #1965 places bandages and common-site ammo at tier zero. A Block may
+  // contain both delegated Cover and ordinary loot. The live-map slow test
+  // checks the site labels before the arena drops that information.
   const definitions = itemCatalogue(defaultContent()), defines = item => def =>
     item.kind === 'tool' ? def.kind === 'tool' && def.id === item.tool
       : item.kind === 'weapon' ? def.kind === 'weapon' && def.weaponType === item.weaponType
@@ -77,7 +78,11 @@ test('a live chain map: loot carries its definition\'s tier, and only a tiered w
       : item.kind === 'cell' ? def.kind === 'battery'
       : item.kind === 'bandage' ? def.kind === 'cure'
         : item.kind === 'med' ? def.id === 'medkit' : def.kind === 'consumable' && def.id !== 'medkit';
-  for (const item of loot) assert.ok(definitions.some(def => defines(item)(def) && def.tier === item.tier), `${item.id} (${item.kind}, tier ${item.tier})`);
+  for (const item of loot) {
+    const common = item.kind === 'bandage' || (item.kind === 'ammo' && item.tier === 0);
+    assert.ok(definitions.some(def => defines(item)(def) && (common ? 0 : def.tier) === item.tier),
+      `${item.id} (${item.kind}, tier ${item.tier})`);
+  }
   const plain = createGameRecord(9, structuredClone(map), defaultContent());
   assert.ok(plain.items.every(i => i.quality === undefined || i.kind === 'weapon' && i.tier > 1 && i.quality === i.tier));
   // Starter pistols were retired (#1677); starter tools sit within STARTER_RESERVE of spawns (#1679).

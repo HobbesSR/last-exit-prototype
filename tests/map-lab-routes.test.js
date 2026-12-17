@@ -21,12 +21,12 @@ test('route lengths on a small playground are pinned', () => {
     hunter: [rounded(measure.hunter.length), rounded(measure.hunter.walked)],
     squeezes: measure.squeezes.map((run) => run.length),
   }, {
-    // types-73 rubble piles change both paths and merge several squeeze runs.
-    contestant: [4370.352, 4222.296],
-    hunter: [4667.939, 4410.151],
-    squeezes: [1, 1, 3, 2, 2],
+    // types-74 replaces hedge turns with salvage and ambient cover.
+    contestant: [4391.96, 4241.462],
+    hunter: [4455.391, 4287.291],
+    squeezes: [1, 2, 2],
   });
-  assert.equal(rounded(measure.ratio), 1.068);
+  assert.equal(rounded(measure.ratio), 1.014);
   for (const route of [measure.contestant, measure.hunter]) {
     assert.deepEqual(route.points[0], measure.from);
     assert.deepEqual(route.points.at(-1), measure.to);

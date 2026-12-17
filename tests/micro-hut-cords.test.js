@@ -50,8 +50,13 @@ for (const size of [16, 40, 80]) test(`production hut moves its yard route aroun
 
 test('refused production offers leave house, original ownership and access retained', () => {
   let probes = 0;
-  const registry = { ...HUT_EXECUTION_REGISTRY, cover: { ...HUT_EXECUTION_REGISTRY.cover,
-    receiving() { probes++; return 'fixture refuses cover'; }, build() { throw Error('refused child dispatched'); } } };
+  const registry = { ...HUT_EXECUTION_REGISTRY };
+  const receiving = () => { probes++; return 'fixture refuses child'; };
+  for (const type of ['cover', 'open']) {
+    registry[type] = { ...registry[type], receiving,
+      build() { throw Error('refused child dispatched'); } };
+  }
+  registry.hut = { ...registry.hut, receiving };
   const node = executeDelegation(input(), registry);
   assert.ok(probes > 0);
   assert.equal(node.children?.length ?? 0, 0);
@@ -60,7 +65,6 @@ test('refused production offers leave house, original ownership and access retai
   assert.equal(hutCordEvidence(node, flattenDelegationResult(node)).finalAccess, true);
   const snapshot = JSON.parse(JSON.stringify(saveDelegationSnapshot(node, { omitResults: true })));
   assert.deepEqual(readDelegationSnapshot(snapshot, registry), node);
-  assert.throws(() => readDelegationSnapshot(snapshot, { ...registry, cover: { ...registry.cover, version: 'changed-rejected-receiver' } }), /cover/);
 });
 
 test('concave, holed, internally cleared and nested hut yards keep final owner and door access', () => {

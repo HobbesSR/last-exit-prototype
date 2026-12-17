@@ -56,8 +56,7 @@ let compared = 0, worst = 0;
     const origins = [];
     for (let i = 0; i < 40; i++) origins.push({ x: 200 + (i * 7919) % (map.width - 400), y: 300 + (i * 271) % (map.height - 600) });
     // Include origins placed exactly on obstacle corners and edge midpoints, where the wedge is degenerate.
-    for (const o of map.obstacles.filter((_, i) => i % 150 === 0)) {
-      if (o.points) continue;
+    for (const o of map.obstacles.filter(o => !o.points).filter((_, i) => i % 100 === 0)) {
       if (o.r) origins.push({ x: o.x, y: o.y }, { x: o.x + o.r, y: o.y });
       else origins.push({ x: o.x, y: o.y }, { x: o.x, y: o.y + o.h / 2 }, { x: o.x + o.w / 2, y: o.y }, { x: o.x + o.w / 2, y: o.y + o.h / 2 });
     }

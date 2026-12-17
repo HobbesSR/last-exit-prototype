@@ -23,30 +23,12 @@ import { cliArgs } from './helpers/args.js';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { buildCore } from '../tools/build-core.mjs';
 
-import { bundledLibrary, generate } from '../map/chain.ts';
-import { composeRegions } from '../map/micro/compose.ts';
-import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
-import { regionPilotLibrary } from '../map/region-pilot-library.ts';
-import { prebuiltTiles } from '../shared/simulation/bot-routes.ts';
-import { packMap } from '../server/map-pack.js';
-
 const args = cliArgs();
-if (args.has('keep-park') && !args.has('region-pilots')) throw new Error('--keep-park requires --region-pilots');
-if (args.has('region-pilots') && !args.has('prebuild')) throw new Error('--region-pilots requires --prebuild');
 const seconds = Number(args.get('seconds') ?? 12);
 const [viewportWidth, viewportHeight] = (args.get('viewport') ?? '1440x1000').split('x').map(Number);
 const deviceScaleFactor = Number(args.get('dpr') ?? 1);
 const contentId = args.get('content') ?? defaultContent().id;
 const seed = args.get('seed') ?? 4217;
-
-// Match the Park control in tools/region-pilots.mjs without changing live worker options.
-function prebuildParkControl(seed, content, size) {
-  const params = liveChainParams(content, size);
-  const library = regionPilotLibrary(bundledLibrary(params), { keepPark: true });
-  const built = composeRegions(generate(seed, params, library).results);
-  const map = liveMapFromBuilt(seed, built, content, true);
-  return packMap(map, prebuiltTiles(map, content));
-}
 
 // Isolate steady-state rendering from long lobby waits on large maps. Use the same
 // worker and packed representation as the room directory, before any client joins.
@@ -54,11 +36,9 @@ async function prebuildMap() {
   const size = roomSize({ size: args.get('size') });
   if (!size || !Number.isSafeInteger(Number(seed))) throw new Error('Prebuild needs an authored size and integer seed');
   const content = contentById(contentId);
-  const generator = createMapGenerator(content, args.has('region-pilots'));
+  const generator = createMapGenerator(content);
   try {
-    const packed = args.has('keep-park')
-      ? prebuildParkControl(Number(seed), content, size)
-      : await generator.generate(Number(seed), size);
+    const packed = await generator.generate(Number(seed), size);
     return (requestedSeed, requestedSize) => {
       if (requestedSeed !== Number(seed) || requestedSize.zoneWidth !== size.zoneWidth || requestedSize.zoneHeight !== size.zoneHeight) {
         throw new Error('Room differs from prebuilt map');
