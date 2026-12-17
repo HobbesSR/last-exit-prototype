@@ -157,7 +157,7 @@ impl Search {
         if tick >= self.until || distance(pos, self.centre) > SEARCH_RADIUS {
             return None;
         }
-        let safe = |at: Point| at[0] > ctx.wall() + clearance(id);
+        let safe = |at: Point| at[0] > ctx.wall() + ctx.clearance(id);
         if let Some(waypoint) = &mut self.waypoint {
             let remaining = distance(pos, waypoint.at);
             if waypoint.closest - remaining >= 16.0 {
@@ -180,7 +180,7 @@ impl Search {
                 .find(|&at| {
                     safe(at)
                         && distance(pos, at) > ARRIVE
-                        && ctx.swept_clear(Some(id), pos, at, clearance(id))
+                        && ctx.swept_clear(Some(id), pos, at, ctx.clearance(id))
                 });
             if let Some(at) = next {
                 self.waypoint = Some(Waypoint {

@@ -375,6 +375,7 @@ impl Movement {
     pub fn resolve_into<C, P>(
         &self,
         view: &ResolveView<'_>,
+        sizes: &ActorSizes,
         intents: impl IntoIterator<Item = MovementIntent>,
         effects: &mut Effects<C, P>,
     ) {
@@ -384,7 +385,7 @@ impl Movement {
         for (&id, &record) in &view.start.state.hooks {
             let result = match record.phase {
                 HookPhase::Flying { .. } | HookPhase::GrappleFlying { .. } => {
-                    hook::sweep(self.hook_tuning(record), view, record)
+                    hook::sweep(self.hook_tuning(record), view, sizes, record)
                 }
                 HookPhase::Pulling { .. } if view.solved.tether_broke(id) => {
                     Err(HookRelease::Separation)
@@ -422,7 +423,7 @@ impl Movement {
                     effects.facts.push(Fact::HookFired {
                         owner: launch.owner,
                     });
-                    match hook::sweep(self.hook_tuning(launch), view, launch) {
+                    match hook::sweep(self.hook_tuning(launch), view, sizes, launch) {
                         Ok(next) => {
                             effects.new_hooks.insert(launch.owner, next);
                             attached(&mut effects.facts, next);
@@ -468,7 +469,12 @@ impl Mechanics for Movement {
         intents: &[Self::Intent],
     ) -> Effects<Self::Claim, Self::Placement> {
         let mut effects = Effects::default();
-        self.resolve_into(&view, intents.iter().copied(), &mut effects);
+        self.resolve_into(
+            &view,
+            &ActorSizes::default(),
+            intents.iter().copied(),
+            &mut effects,
+        );
         effects
     }
 

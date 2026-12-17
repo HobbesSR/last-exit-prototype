@@ -6,7 +6,8 @@ use crate::physics::{DT, SUBSTEPS};
 use super::solve::TetherEnd;
 use super::sweep::first_actor_contact;
 use super::{
-    BodyId, Hook, HookPhase, HookRelease, IntakeView, Point, ResolveView, Tether, actor_word,
+    ActorSizes, BodyId, Hook, HookPhase, HookRelease, IntakeView, Point, ResolveView, Tether,
+    actor_word,
 };
 
 const TICK_SECONDS: f64 = DT * SUBSTEPS as f64;
@@ -159,6 +160,7 @@ pub(super) fn prepare(
 pub(super) fn sweep(
     tuning: &HookTuning,
     view: &ResolveView<'_>,
+    sizes: &ActorSizes,
     mut hook: Hook,
 ) -> Result<Hook, HookRelease> {
     if let HookPhase::GrappleFlying {
@@ -223,7 +225,7 @@ pub(super) fn sweep(
     let wall = view.start.solid_contact(position, end);
     let contest = CONTACT_CONTEST ^ actor_word(hook.owner);
     if let Some((target, _)) =
-        first_actor_contact(view, Some(hook.owner), position, end, wall, contest)
+        first_actor_contact(view, sizes, Some(hook.owner), position, end, wall, contest)
     {
         if target.kind == hook.owner.kind {
             return Err(HookRelease::FriendlyContact);

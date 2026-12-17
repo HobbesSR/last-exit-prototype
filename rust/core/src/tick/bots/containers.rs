@@ -63,7 +63,7 @@ impl Approach {
         if shape.is_none() && !matches!(case.kind, ContainerKind::Trunk { .. }) {
             return None;
         }
-        let radius = clearance(actor);
+        let radius = ctx.clearance(actor);
         let can_stand = |point: Point| {
             if shape
                 .as_ref()

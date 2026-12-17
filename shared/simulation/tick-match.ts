@@ -141,7 +141,7 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
 }
 
 function tuningOf(s: Game): Tuning {
-  const c = s.content, a = c.actorPhysics, h = c.hook, t = c.traps;
+  const c = s.content, a = c.actorPhysics, h = c.hook, t = c.traps, sizes = contentSizes(c);
   // The fixed table includes codes for kits this content may not offer.
   const kit = (k: Kit) => c.kits[k] ?? { damage: 0, cooldown: 0 };
   return {
@@ -192,6 +192,10 @@ function tuningOf(s: Game): Tuning {
       flame: { ...t.flame },
       spider: { ...t.spider },
       burn: c.burn ? { flame: c.burn.flame, wall: c.burn.wall } : null,
+    },
+    sizes: {
+      contestant: { hurt: sizes.contestant.hurt, hit: sizes.contestant.hit, clearance: sizes.contestant.clearance },
+      gladiator: { hurt: sizes.gladiator.hurt, hit: sizes.gladiator.hit, clearance: sizes.gladiator.clearance },
     },
   };
 }

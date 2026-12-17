@@ -1,12 +1,7 @@
 //! Swept contact against the frozen actors' solved paths (27.2 A6, R6).
 use crate::physics::SUBSTEPS;
 
-use super::{ActorId, ActorKind, BodyId, Path, Point, ResolveView, actor_word, contest_score};
-
-/// `actorHitRadius` (`swept.ts`).
-fn hit_radius(gladiator: bool) -> f64 {
-    if gladiator { 26.0 } else { 15.0 }
-}
+use super::{ActorId, ActorSizes, BodyId, Path, Point, ResolveView, actor_word, contest_score};
 
 /// `impact` (`swept.ts`): the first relative disk intersection of a moving point and a moving
 /// actor, including an initial overlap.
@@ -51,9 +46,11 @@ fn path_contact(from: Point, to: Point, path: &Path, radius: f64) -> Option<f64>
     None
 }
 
-/// Return the first actor hit before geometry; policy such as friendly fire belongs to the caller.
+/// Return the first actor hit before geometry, contacting each at its role's hit radius (`sizes`); policy such as
+/// friendly fire belongs to the caller.
 pub(super) fn first_actor_contact(
     view: &ResolveView<'_>,
+    sizes: &ActorSizes,
     owner: Option<ActorId>,
     from: Point,
     to: Point,
@@ -68,8 +65,7 @@ pub(super) fn first_actor_contact(
         let Some(path) = view.solved.path(BodyId::Actor(id)) else {
             continue;
         };
-        let Some(toi) = path_contact(from, to, &path, hit_radius(id.kind == ActorKind::Gladiator))
-        else {
+        let Some(toi) = path_contact(from, to, &path, sizes.actor(id).hit) else {
             continue;
         };
         // Rapier/Parry's `cast_disk` (`geometry_toi`) can land 1-2 ULPs above `path_contact`'s
@@ -125,6 +121,7 @@ pub(super) fn first_barrel_contact(
 
 #[cfg(test)]
 mod tests {
+    use super::super::ActorKind;
     use super::*;
 
     #[test]
@@ -153,12 +150,16 @@ mod tests {
     fn a_shot_hurts_inside_the_old_hit_envelope_and_not_outside_it() {
         // Wider than the movement bodies (about 11 and 16): the contestant's 15 and the gladiator's 26.
         let path = [[50.0, 0.0]; SUBSTEPS + 1];
-        for (gladiator, inside, outside) in [(false, 14.0, 16.0), (true, 25.0, 27.0)] {
+        let sizes = ActorSizes::default();
+        for (kind, inside, outside) in [
+            (ActorKind::Contestant, 14.0, 16.0),
+            (ActorKind::Gladiator, 25.0, 27.0),
+        ] {
             let reach = |offset: f64| {
-                path_contact([0.0, offset], [100.0, offset], &path, hit_radius(gladiator))
+                path_contact([0.0, offset], [100.0, offset], &path, sizes.of(kind).hit)
             };
-            assert!(reach(inside).is_some(), "gladiator {gladiator}: {inside}");
-            assert!(reach(outside).is_none(), "gladiator {gladiator}: {outside}");
+            assert!(reach(inside).is_some(), "{kind:?}: {inside}");
+            assert!(reach(outside).is_none(), "{kind:?}: {outside}");
         }
     }
 }

@@ -1221,6 +1221,19 @@ fn sample_setup() -> Setup {
     ]);
     movement.boost_duration = 61;
     let combat = Combat {
+        // Neither role at the shipped sizes, so the words cannot match a default by accident.
+        sizes: ActorSizes {
+            contestant: RoleSizes {
+                hurt: 11.5,
+                hit: 14.25,
+                clearance: 13.75,
+            },
+            gladiator: RoleSizes {
+                hurt: 22.5,
+                hit: 27.0,
+                clearance: 24.5,
+            },
+        },
         movement,
         rules,
         items: ItemRules {
@@ -1358,6 +1371,31 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         }
     );
     assert_eq!(back.wall, Some((960.0, 5, 20)));
+    assert_eq!(back.combat.sizes, setup.combat.sizes);
+}
+
+#[test]
+fn setup_rejects_a_role_size_that_is_not_positive() {
+    for (gladiator, field) in [
+        (false, 0),
+        (false, 1),
+        (false, 2),
+        (true, 0),
+        (true, 1),
+        (true, 2),
+    ] {
+        let mut setup = sample_setup();
+        let role = if gladiator {
+            &mut setup.combat.sizes.gladiator
+        } else {
+            &mut setup.combat.sizes.contestant
+        };
+        *[&mut role.hurt, &mut role.hit, &mut role.clearance][field] = 0.0;
+        let Err(error) = Setup::decode(&setup.encode()) else {
+            panic!("accepted a zero size: gladiator {gladiator}, field {field}");
+        };
+        assert_eq!(error.what, "role sizes must be positive");
+    }
 }
 
 #[test]

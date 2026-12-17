@@ -5,9 +5,9 @@ use crate::math::hypot;
 use super::combat::{Blast, ExplosiveBarrelRules, extend, hit, resolve_blast};
 use super::sweep::{first_actor_contact, first_barrel_contact};
 use super::{
-    ActorId, BodyId, DamageKind, Effects, Entity, Fact, ItemCatalogue, Lifecycle, Presence,
-    Projectile, ProjectileId, ResolveView, SpawnKey, Status, ThrowableTuning, ToolKind, actor_word,
-    contest_score,
+    ActorId, ActorSizes, BodyId, DamageKind, Effects, Entity, Fact, ItemCatalogue, Lifecycle,
+    Presence, Projectile, ProjectileId, ResolveView, SpawnKey, Status, ThrowableTuning, ToolKind,
+    actor_word, contest_score,
 };
 
 const CONTACT_CONTEST: u64 = 0x7072_6f6a_6563_7469;
@@ -132,6 +132,7 @@ fn sweep_grenade<C, P>(
 // None means the projectile was consumed or has completed its final sweep.
 fn sweep<C, P>(
     view: &ResolveView<'_>,
+    sizes: &ActorSizes,
     catalogue: &ItemCatalogue,
     barrel_rules: Option<ExplosiveBarrelRules>,
     effects: &mut Effects<C, P>,
@@ -164,7 +165,7 @@ fn sweep<C, P>(
         Entity::Actor(actor) => Some(actor),
         _ => None,
     };
-    let actor_hit = first_actor_contact(view, owner, from, to, wall, contest);
+    let actor_hit = first_actor_contact(view, sizes, owner, from, to, wall, contest);
     let barrel_ceiling = actor_hit.map_or(wall, |(_, toi)| toi);
     if let Some(rules) = barrel_rules
         && !view.start.state.barrels.is_empty()
@@ -198,6 +199,7 @@ fn sweep<C, P>(
 
 pub(super) fn resolve_into<C, P>(
     view: &ResolveView<'_>,
+    sizes: &ActorSizes,
     catalogue: &ItemCatalogue,
     barrel_rules: Option<ExplosiveBarrelRules>,
     effects: &mut Effects<C, P>,
@@ -205,6 +207,7 @@ pub(super) fn resolve_into<C, P>(
     for (&id, &projectile) in &view.start.state.projectiles {
         match sweep(
             view,
+            sizes,
             catalogue,
             barrel_rules,
             effects,
@@ -220,6 +223,7 @@ pub(super) fn resolve_into<C, P>(
     for (&(actor, ordinal), &projectile) in view.launched_projectiles {
         if let Some(projectile) = sweep(
             view,
+            sizes,
             catalogue,
             barrel_rules,
             effects,
