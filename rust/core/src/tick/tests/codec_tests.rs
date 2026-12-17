@@ -1220,19 +1220,40 @@ fn sample_setup() -> Setup {
         surface(0, 5.0, Some(2.0)),
     ]);
     movement.boost_duration = 61;
+    // Neither role at the shipped sizes, so the words cannot match a default by accident.
+    let sizes = ActorSizes {
+        contestant: RoleSizes {
+            hurt: 11.5,
+            hit: 14.25,
+            clearance: 13.75,
+        },
+        gladiator: RoleSizes {
+            hurt: 22.5,
+            hit: 27.0,
+            clearance: 24.5,
+        },
+    };
     let combat = Combat {
-        // Neither role at the shipped sizes, so the words cannot match a default by accident.
-        sizes: ActorSizes {
-            contestant: RoleSizes {
-                hurt: 11.5,
-                hit: 14.25,
-                clearance: 13.75,
-            },
-            gladiator: RoleSizes {
-                hurt: 22.5,
-                hit: 27.0,
-                clearance: 24.5,
-            },
+        sizes,
+        // Edge, and every reach and respawn rule off its shipped value, in field order.
+        reaches: Reaches {
+            basis: Basis::Edge,
+            gate: 81.5,
+            extraction: 62.25,
+            charge: 73.0,
+            pickup: 41.5,
+            transit: 67.75,
+            container: 58.0,
+            melee: 88.5,
+            warden: 126.0,
+            specter: 441.5,
+            stun_pulse: 33.25,
+            sizes,
+        },
+        respawn: Respawn {
+            hazard_margin: 411.5,
+            contestant_distance: 987.25,
+            clearance: 27.5,
         },
         movement,
         rules,
@@ -1372,6 +1393,56 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     );
     assert_eq!(back.wall, Some((960.0, 5, 20)));
     assert_eq!(back.combat.sizes, setup.combat.sizes);
+    assert_eq!(back.combat.reaches, setup.combat.reaches);
+    assert_eq!(back.combat.respawn, setup.combat.respawn);
+    assert_eq!(back.combat.reaches.sizes, back.combat.sizes);
+}
+
+#[test]
+fn the_scenario_takes_its_reaches_from_the_setup() {
+    let setup = sample_setup();
+    let (scenario, ..) = setup.into_scenario(Handles::default());
+    assert_eq!(scenario.reaches, sample_setup().combat.reaches);
+}
+
+#[test]
+fn setup_rejects_a_reach_or_respawn_rule_that_is_not_positive() {
+    // Each of the ten reaches, then each of the three respawn rules.
+    for index in 0..13 {
+        let mut setup = sample_setup();
+        let reaches = &mut setup.combat.reaches;
+        let respawn = &mut setup.combat.respawn;
+        let field = [
+            &mut reaches.gate,
+            &mut reaches.extraction,
+            &mut reaches.charge,
+            &mut reaches.pickup,
+            &mut reaches.transit,
+            &mut reaches.container,
+            &mut reaches.melee,
+            &mut reaches.warden,
+            &mut reaches.specter,
+            &mut reaches.stun_pulse,
+            &mut respawn.hazard_margin,
+            &mut respawn.contestant_distance,
+            &mut respawn.clearance,
+        ]
+        .into_iter()
+        .nth(index)
+        .unwrap();
+        *field = 0.0;
+        let Err(error) = Setup::decode(&setup.encode()) else {
+            panic!("accepted a zero reach or respawn rule: index {index}");
+        };
+        assert_eq!(
+            error.what,
+            if index < 10 {
+                "reaches must be positive"
+            } else {
+                "respawn rules must be positive"
+            }
+        );
+    }
 }
 
 #[test]

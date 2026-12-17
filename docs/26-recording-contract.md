@@ -19,6 +19,7 @@ Storage-only changes must preserve frozen gameplay fixtures.
 
 Each schema's change record is in [26.1](26.1-schema-history.md), newest first. Where a record also defines a field's current meaning, one sentence of the rule is quoted here with its link.
 
+- <a id="schema-50-content-states-its-reaches-1982"></a>`setup.content` states its interaction `reaches`, with a `centre` or `edge` basis, and its `respawn` rules; an older archive replays with the centre values every match ran under. ([Schema 50: content states its reaches (#1982)](26.1-schema-history.md#schema-50-content-states-its-reaches-1982))
 - [Schema 49: searchable static trunks (#1978)](26.1-schema-history.md#schema-49-searchable-static-trunks-1978)
 - <a id="schema-48-role-geometry-states-the-body-1982"></a>`setup.content`'s actor geometry states each role's head and body, and keeps the sizes that predate one size per role in `legacy`; a schema 45 to 47 archive's geometry is translated on replay. ([Schema 48: role geometry states the body (#1982)](26.1-schema-history.md#schema-48-role-geometry-states-the-body-1982))
 - [Schema 47: explosive barrels (#1739)](26.1-schema-history.md#schema-47-explosive-barrel-props-and-live-prop-owner-fields-1739)

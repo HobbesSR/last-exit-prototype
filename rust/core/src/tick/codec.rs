@@ -2877,6 +2877,27 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
     for role in [combat.sizes.contestant, combat.sizes.gladiator] {
         w.extend([role.hurt, role.hit, role.clearance]);
     }
+    // Interaction reaches and respawn rules (#1982 step 3c), after the sizes `Edge` adds: the basis, then the ten
+    // reaches in `Reaches` field order, then the respawn margin, contestant distance and clearance.
+    let reaches = &combat.reaches;
+    w.flag(reaches.basis == Basis::Edge);
+    w.extend([
+        reaches.gate,
+        reaches.extraction,
+        reaches.charge,
+        reaches.pickup,
+        reaches.transit,
+        reaches.container,
+        reaches.melee,
+        reaches.warden,
+        reaches.specter,
+        reaches.stun_pulse,
+    ]);
+    w.extend([
+        combat.respawn.hazard_margin,
+        combat.respawn.contestant_distance,
+        combat.respawn.clearance,
+    ]);
 }
 
 #[allow(clippy::field_reassign_with_default)]
@@ -3093,8 +3114,57 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
         contestant: role(r)?,
         gladiator: role(r)?,
     };
+    let basis = if r.bool()? {
+        Basis::Edge
+    } else {
+        Basis::Centre
+    };
+    let reaches = Reaches {
+        basis,
+        gate: r.finite()?,
+        extraction: r.finite()?,
+        charge: r.finite()?,
+        pickup: r.finite()?,
+        transit: r.finite()?,
+        container: r.finite()?,
+        melee: r.finite()?,
+        warden: r.finite()?,
+        specter: r.finite()?,
+        stun_pulse: r.finite()?,
+        sizes,
+    };
+    if [
+        reaches.gate,
+        reaches.extraction,
+        reaches.charge,
+        reaches.pickup,
+        reaches.transit,
+        reaches.container,
+        reaches.melee,
+        reaches.warden,
+        reaches.specter,
+        reaches.stun_pulse,
+    ]
+    .iter()
+    .any(|&reach| reach <= 0.0)
+    {
+        return r.fail("reaches must be positive");
+    }
+    let respawn = Respawn {
+        hazard_margin: r.finite()?,
+        contestant_distance: r.finite()?,
+        clearance: r.finite()?,
+    };
+    if respawn.hazard_margin <= 0.0
+        || respawn.contestant_distance <= 0.0
+        || respawn.clearance <= 0.0
+    {
+        return r.fail("respawn rules must be positive");
+    }
     Ok(Combat {
         sizes,
+        reaches,
+        respawn,
         movement,
         rules,
         items,
@@ -3352,6 +3422,7 @@ impl Setup {
             scenario.body(id, spec);
         }
         scenario.floor_drag(self.combat.movement.floor_drag());
+        scenario.reaches(self.combat.reaches);
         for area in self.hazard_areas {
             scenario.hazard_area(area);
         }

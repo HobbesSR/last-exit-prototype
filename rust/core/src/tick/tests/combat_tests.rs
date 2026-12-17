@@ -861,3 +861,32 @@ fn projectile_sees_gate_changes_and_ignores_props_and_containers() {
     });
     assert!(hit, "shot sees opened gate and passes prop/container");
 }
+
+/// A gladiator warden at the origin swinging at a contestant `distance` away, under `reaches`; whether it hits.
+fn melee_hits(reaches: Reaches, distance: f64) -> bool {
+    let mut scenario = Scenario::default();
+    scenario.reaches(reaches);
+    add(&mut scenario, B, 0.0, 100.0, Some(Kit::Warden));
+    add(&mut scenario, A, distance, 100.0, None);
+    let mut game = scenario.start(20, 10);
+    submit(&mut game, B, 1, 1, attack(0.0));
+    let tick = game.step(&Combat::default()).unwrap();
+    has(&tick, hit_target(B, A))
+}
+
+#[test]
+fn an_edge_melee_reach_adds_both_actors_radii() {
+    // The shipped melee reach is 86; from the edges it is 86 + 23 (the gladiator) + 12 (the contestant) = 121.
+    let edge = Reaches {
+        basis: Basis::Edge,
+        ..Reaches::default()
+    };
+    assert!(!melee_hits(Reaches::default(), 100.0), "centre: 100 > 86");
+    assert!(melee_hits(edge, 100.0), "edge: 100 < 121");
+    assert!(melee_hits(Reaches::default(), 85.0));
+    assert!(melee_hits(edge, 120.0));
+    assert!(
+        !melee_hits(edge, 121.0),
+        "the limit is exclusive, as it was"
+    );
+}

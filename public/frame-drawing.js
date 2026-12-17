@@ -1,7 +1,7 @@
 import { TRUNK_LOOT_RADIUS, trunkSpill } from '/shared/map/trunk.ts';
 import { diskPenetration } from '/shared/shape-queries.ts';
 import { mapExits } from '/shared/map/world.ts';
-import { CHARGE_REACH, EXTRACTION_REACH, GATE_REACH, PICKUP_REACH } from '/shared/simulation/rules.ts';
+import { defaultReach } from '/shared/simulation/content.ts';
 import { throwableTuning } from '/shared/simulation/item-catalogue.ts';
 import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
@@ -80,15 +80,19 @@ export function visibleBodies(state, playersById, viewer, view) {
   }).map(body => [body.id, body]));
 }
 
-/** How near a contestant's centre must be to a container's to open it: the core's `CONTAINER_REACH` (#1468). */
-export const CONTAINER_REACH = 60;
+/**
+ * How near `me`'s centre must be to a point to reach it for `reach`, as the core limits it (#1468, #1982). The client has only
+ * the presentation descriptor, not the content (#1566), so these hints use the shipped default content's reaches and sizes;
+ * a match whose content differs shows a hint the core may then refuse.
+ */
+const reachOf = (reach, me) => defaultReach(reach, me?.role === 'gladiator' ? 'gladiator' : 'contestant');
 
 /**
  * The unopened loot container a contestant could open, among the cases this view decided to show (`visibleBodies`),
  * so the HUD never hints at a case the arena hides behind a wall or roof. A hint only: the core decides (#1468).
  */
 export function openableCase(cases, me) {
-  let nearest, reach = CONTAINER_REACH;
+  let nearest, reach = reachOf('container', me);
   for (const body of cases) {
     if (body.owner?.kind !== 'container' || body.owner.opened) continue;
     const distance = Math.hypot(body.x - me.x, body.y - me.y);
@@ -124,7 +128,7 @@ export function pickupHint(items, itemBodies, me, view, manual, details = false)
     const capacity = throwableTuning(item.tool)?.stackCapacity;
     return capacity !== undefined && (held.count ?? 0) < capacity ? 'TAKE tool' : null;
   };
-  let nearest = null, nearestDistance = PICKUP_REACH;
+  let nearest = null, nearestDistance = reachOf('pickup', me);
   for (const item of items) {
     const label = hint(item);
     if (!label) continue;
@@ -158,7 +162,7 @@ function blockedSpill(point, bodies, gates, view) {
 
 export function nearbyTrunk(points, me, view, opened = [], bodies = [], gates = []) {
   if (me.role !== 'contestant' || me.status !== 'active') return;
-  let nearest, reach = CONTAINER_REACH;
+  let nearest, reach = reachOf('container', me);
   for (const p of points) {
     const dx = me.x - p.x, dy = me.y - p.y;
     const distance = Math.hypot(dx, dy);
@@ -176,9 +180,9 @@ export function interactionHints(bodies, points, items, itemBodies, me, view, ma
   const distance = p => Math.hypot(me.x - p.x, me.y - p.y);
   const cells = (me.inventory ?? []).filter(item => item?.kind === 'cell');
   if (cells.some(cell => cell.charge >= 1) && mapExits(map).some((exit, index) =>
-    state.exitSlots?.[index] > 0 && distance(exit) < EXTRACTION_REACH && view.lit(exit.x, exit.y))) return {};
+    state.exitSlots?.[index] > 0 && distance(exit) < reachOf('extraction', me) && view.lit(exit.x, exit.y))) return {};
   if (cells.some(cell => cell.charge < (cell.capacity ?? cell.quality ?? 1)) && map.chargers?.some(charger =>
-    distance(charger) < CHARGE_REACH && view.lit(charger.x, charger.y))) return {};
+    distance(charger) < reachOf('charge', me) && view.lit(charger.x, charger.y))) return {};
   const candidates = [];
   const nearbyCase = openableCase(bodies.values(), me);
   if (nearbyCase) candidates.push({ kind: 'case', distance: distance(nearbyCase) });
@@ -190,7 +194,7 @@ export function interactionHints(bodies, points, items, itemBodies, me, view, ma
   if (!candidates.length) return {};
   for (const gate of gates) {
     if ((!gate.open && (!gate.locked || me.keys > 0) || gate.open && gate.kind === 'door')
-      && distance(gate) < GATE_REACH && view.lit(gate.x, gate.y))
+      && distance(gate) < reachOf('gate', me) && view.lit(gate.x, gate.y))
       candidates.push({ kind: 'gate', distance: distance(gate) });
   }
   candidates.sort((a, b) => a.distance - b.distance);

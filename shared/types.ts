@@ -9,6 +9,7 @@
 //     buy less than the named parameter and field types already give.
 
 import type { RoleGeometry } from './config/body.ts';
+import type { ReachRules, RespawnRules } from './config/reach.ts';
 import type { ColourName, PieceName, RunKind, ThemeName, WearName } from './appearance-names.ts';
 
 declare const brand: unique symbol;
@@ -223,6 +224,14 @@ export interface MatchContent {
   /** Names the content set in a recording header. Changes when any value below changes. */
   id: string;
   actorPhysics: ActorPhysics;
+  /**
+   * How far an actor reaches to interact or strike, and from what (14, 52, #1982). `basis: 'centre'` compares the
+   * distance between centres with each reach, as every shipped set does; `'edge'` measures the gap between edges.
+   * Trap ranges (`traps`) obey the same basis.
+   */
+  reaches: ReachRules;
+  /** Where a gladiator may respawn (14 "Gladiators"). */
+  respawn: RespawnRules;
   worldPhysics: WorldPhysics;
   hook: { range: number; speed: number; maxForce: number; stiffness: number; damping: number;
     pullSpeed: number; durationTicks: number; cooldownTicks: number; standoff: number; targetDistance: number; breakDistance: number };

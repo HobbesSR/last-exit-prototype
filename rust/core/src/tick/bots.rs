@@ -752,7 +752,7 @@ fn intent(
             goal_kind = GoalKind::Transit;
             if ctx.settings.selectable_transit
                 && actor.deadlines.transit_ready_at <= tick
-                && distance(pos, from) < 70.0
+                && distance(pos, from) < ctx.view.reaches().of(Reach::Transit, id)
             {
                 transit = Some(to);
             }
@@ -805,7 +805,7 @@ fn intent(
                     objectives::visible_manual_pickup(ctx, id, pos, item_id)
                         .map(|at| (at, upgrades::Upgrade::FreeSlot))
                 })
-            && distance(pos, at) < items::REACH
+            && distance(pos, at) < ctx.view.reaches().of(Reach::Pickup, id)
             && reach_clear_with_gates(
                 ctx.view.sight,
                 ctx.view.sight_gates,
@@ -1064,7 +1064,7 @@ fn intent(
     // Stand at a charger or an exit to channel there. A nomination masks targetless selection, so keep the charging
     // priority from InteractionRules::select when a loot target is nominated.
     let charger_reach = if nomination.is_some() {
-        interaction::CHARGE_REACH
+        ctx.view.reaches().of(Reach::Charge, id)
     } else {
         55.0
     };
@@ -1113,13 +1113,22 @@ fn intent(
         let attack_range = if contestant {
             attack_range(ctx, actor, input.slot.unwrap_or(actor.inventory.selected))
         } else {
-            86.0
+            ctx.view
+                .reaches()
+                .between(Reach::Melee, id.kind, enemy.kind)
         };
         input.attack = !ally_in_line && d < attack_range && ctx.line(pos, at);
+        // A kit skill is tried a margin inside its reach, which an edge basis widens with both bodies.
         input.skill = d < if !contestant && actor.kit == Some(Kit::Specter) {
-            320.0
+            ctx.view
+                .reaches()
+                .between(Reach::Specter, id.kind, enemy.kind)
+                - SPECTER_SKILL_MARGIN
         } else {
-            125.0
+            ctx.view
+                .reaches()
+                .between(Reach::Warden, id.kind, enemy.kind)
+                - WARDEN_SKILL_MARGIN
         };
     }
     if contestant {
@@ -1158,7 +1167,7 @@ fn intent(
                         ctx.cell_at(exit.position)
                             .is_some_and(|cell| m.discovered.contains(&cell))
                     })
-                    && distance(pos, exit.position) < interaction::EXTRACTION_REACH
+                    && distance(pos, exit.position) < ctx.view.reaches().of(Reach::Extraction, id)
                     && ctx.line(pos, exit.position)
             });
         if !extracting {
@@ -1170,7 +1179,9 @@ fn intent(
         .state
         .gates
         .iter()
-        .filter(|(_, g)| !g.open && distance(pos, g.position) < 85.0)
+        .filter(|(_, g)| {
+            !g.open && distance(pos, g.position) < ctx.view.reaches().of(Reach::Gate, id)
+        })
         .min_by(|a, b| distance(pos, a.1.position).total_cmp(&distance(pos, b.1.position)))
         .map(|(&gate, _)| gate);
     // With a threat in sight or while escaping a lit barrel, an untargeted E could start a channel: the core prefers
@@ -1206,6 +1217,10 @@ fn intent(
 }
 
 /// Below this share of its base, a contestant's burnt maximum health makes it cautious (B-08). An agent's placeholder.
+/// How far inside the warden and specter reaches a gladiator bot tries its kit skill: 125 and 320 under the shipped
+/// centre reaches of 130 and 450.
+const WARDEN_SKILL_MARGIN: f64 = 5.0;
+const SPECTER_SKILL_MARGIN: f64 = 130.0;
 const BURNT_CAUTION: f64 = 0.75;
 
 /// Whether burn has cut the maximum health below [`BURNT_CAUTION`] of what it would be without burn (B-08).

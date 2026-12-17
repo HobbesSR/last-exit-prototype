@@ -9,9 +9,6 @@ use super::*;
 
 pub(super) const LOOT_RADIUS: f64 = 6.0;
 const DROP_CLEARANCE: f64 = 16.0;
-const RESPAWN_CLEARANCE: f64 = 25.0;
-const RESPAWN_WALL_MARGIN: f64 = 400.0;
-const RESPAWN_CONTESTANT_DISTANCE: f64 = 1000.0;
 const PLACEMENT_CONTEST: u64 = 0x706c_6163_6500_0000;
 
 enum Request {
@@ -55,6 +52,7 @@ pub(super) fn place(
     state: &mut State,
     view: ClaimView<'_>,
     items: &ItemRules,
+    respawn: &Respawn,
     placement: Placement<DropRequest>,
     commit: &mut Commit,
 ) -> BTreeMap<SpawnKey, Spawn> {
@@ -118,7 +116,7 @@ pub(super) fn place(
                 };
                 let radius = body.radius();
                 let to = match arrival {
-                    ActorArrival::Respawn => respawn_position(&field, radius),
+                    ActorArrival::Respawn => respawn_position(&field, respawn, radius),
                     ActorArrival::Arrival { at, .. } => {
                         nearest_position(at, |point| field.clear(point, radius))
                     }
@@ -268,16 +266,16 @@ fn resting_pose([x, y]: Point, angle: f64) -> [f64; 6] {
     [x, y, angle, 0.0, 0.0, 0.0]
 }
 
-fn respawn_position(field: &Field<'_>, radius: f64) -> Option<Point> {
+fn respawn_position(field: &Field<'_>, rules: &Respawn, radius: f64) -> Option<Point> {
     let safe = |point: Point| {
         field
             .state
             .hazard_x
-            .is_none_or(|wall| point[0] > wall + RESPAWN_WALL_MARGIN)
+            .is_none_or(|wall| point[0] > wall + rules.hazard_margin)
             && field
                 .contestants
                 .iter()
-                .all(|&at| distance(point, at) > RESPAWN_CONTESTANT_DISTANCE)
+                .all(|&at| distance(point, at) > rules.contestant_distance)
     };
     let mut origins: Vec<_> = field
         .state
@@ -286,7 +284,7 @@ fn respawn_position(field: &Field<'_>, radius: f64) -> Option<Point> {
         .filter(|(_, station)| {
             station.kind == StationKind::Transit
                 && safe(station.position)
-                && field.geometry_clear(station.position, RESPAWN_CLEARANCE)
+                && field.geometry_clear(station.position, rules.clearance)
         })
         .collect();
     origins.sort_unstable_by(|(id_a, a), (id_b, b)| {

@@ -2,6 +2,7 @@ import { formatEvent } from '/shared/events.ts';
 import { playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
 import { nearbyGate } from '/shared/gate-query.ts';
 import { INITIAL_ESCAPE_SLOTS } from '/shared/simulation/rules.ts';
+import { defaultReach } from '/shared/simulation/content.ts';
 import { seesActor } from '/shared/view.ts';
 import { carriedCell, reserveForFamily, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { ammoArt } from './pickup-art.js';
@@ -489,7 +490,8 @@ export function createHUDController(actions) {
       
       setText($('interact-label'), gladiator ? (me.railCd ? `${(me.railCd / rate).toFixed(1)}s` : 'RAIL') : 'USE');
       // A proximity hint in map order, deliberately not the simulation's nearest-gate choice (22.7).
-      const nearbyDoor = nearbyGate(arenaMap, me, { accepts: g => g.kind === 'door', order: 'map' });
+      // The client has no match content yet (#1566), so the hint's reach is the shipped default content's.
+      const nearbyDoor = nearbyGate(arenaMap, me, { accepts: g => g.kind === 'door', order: 'map', reach: defaultReach('gate', me.role) });
       if (nearbyDoor) setText($('interact-label'), nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN');
       
       const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : 'Use / charge / extract / transit (E)';

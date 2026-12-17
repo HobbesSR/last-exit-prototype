@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, setInput, snapshot, step } from '../shared/simulation.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, contentReach } from '../shared/simulation/content.ts';
 import { queueInput, consumeInput } from '../shared/simulation/input.ts';
 import { transitOptions } from '../shared/simulation/transit.ts';
 import { openField } from './helpers/arena.js';
@@ -34,8 +34,8 @@ test('content-10 is content-9 with selectable transit, tuned to be instant', () 
 test('a gladiator may transit to any station ahead, by name', async () => {
   const { s, g, send } = await scene();
   try {
-    assert.deepEqual(transitOptions(s, g).ahead.map(st => st.id), ['st1', 'st2', 'st3']);
-    assert.equal(transitOptions(s, g).next.id, 'st1');
+    assert.deepEqual(transitOptions(s, g, contentReach(s.content, 'transit', 'gladiator')).ahead.map(st => st.id), ['st1', 'st2', 'st3']);
+    assert.equal(transitOptions(s, g, contentReach(s.content, 'transit', 'gladiator')).next.id, 'st1');
     send({ transit: 'st3' });
     assert.deepEqual([now(s, g).x, Math.round(now(s, g).y), now(s, g).railCd, now(s, g).status, rails(s)], [5000, 576, 180, 'active', 2]);
   } finally { disposePhysics(s); }

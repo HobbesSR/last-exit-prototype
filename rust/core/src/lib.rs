@@ -79,7 +79,8 @@ use std::slice;
 /// 96: `ItemRules.manual_tool_pickup` in setup tuning (#1741).
 /// 97: static trunk marker, outward normal and common draw in container rows (#1978).
 /// 98: each role's hurt, hit and clearance sizes close the setup tuning, replacing the core's own copies (#1982).
-pub const ADAPTER_VERSION: u32 = 98;
+/// 99: interaction reaches, their basis and the respawn rules follow the sizes in the setup tuning (#1982).
+pub const ADAPTER_VERSION: u32 = 99;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

@@ -108,13 +108,14 @@ impl Approach {
         if self.stand.is_some_and(can_stand) {
             return self.stand;
         }
+        let reach = ctx.view.reaches().of(Reach::Container, actor);
         // Sample several rings so a short side, narrow approach or rotated case can be reached.
         self.stand = [0.9, 0.7, 0.5]
             .into_iter()
             .flat_map(|scale| {
                 (0..16).map(move |step| {
                     let angle = f64::from(step) * (std::f64::consts::TAU / 16.0);
-                    let range = interaction::CONTAINER_REACH * scale;
+                    let range = reach * scale;
                     [
                         case.at[0] + range * cos(angle),
                         case.at[1] + range * sin(angle),
@@ -149,5 +150,5 @@ pub(super) fn can_open(ctx: &Context<'_>, actor: ActorId, pos: Point, id: Contai
             at
         }
     };
-    distance(pos, at) < interaction::CONTAINER_REACH && ctx.visible_point(pos, at)
+    distance(pos, at) < ctx.view.reaches().of(Reach::Container, actor) && ctx.visible_point(pos, at)
 }

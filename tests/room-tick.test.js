@@ -403,6 +403,18 @@ test('a schema 47 replay has its actor geometry translated to one size per role 
   assert.deepEqual(rebuilt.recordingSetup().content.actorPhysics.geometry.gladiator.legacy, { hurtRadius: 23, hitRadius: 26, navigationClearance: 25 });
 });
 
+test('an archive recorded before content stated its reaches replays with the centre reaches it ran under (#1982)', async t => {
+  const { archive } = await openingArchive(t);
+  const stored = structuredClone(archive.setup);
+  delete stored.content.reaches;
+  delete stored.content.respawn;
+  // Schema 48 predates the blocks (`REACHES_SCHEMA`), so replay supplies them.
+  const rebuilt = await reconstructReplayStart({ ...archive, schema: 48, setup: stored });
+  t.after(() => rebuilt.dispose());
+  assert.deepEqual(rebuilt.recordingSetup(), archive.setup, 'the missing blocks are the shipped values, from centres');
+  assert.equal(rebuilt.recordingSetup().content.reaches.basis, 'centre');
+});
+
 test('a graphless replay restores the opening seats and measurements and reports missing setup', async t => {
   const { archive, room, playerId } = await openingArchive(t);
   assert.equal(archive.setup.portalGraph, null);

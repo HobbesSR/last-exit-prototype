@@ -231,3 +231,26 @@ fn spider_sees_gate_toggles_and_ignores_solid_props() {
         "spider advances past opened gate and ignores solid prop"
     );
 }
+
+#[test]
+fn an_edge_trap_range_adds_only_the_targets_radius() {
+    // The flame's range is 240; its origin is a point, so only the contestant's 12 is added.
+    let hit_at = |reaches: Reaches, x: f64| {
+        let mut scenario = Scenario::default();
+        scenario.reaches(reaches);
+        add_actor(&mut scenario, A, [x, 0.0], 90.0);
+        scenario.state.traps.insert(TRAP, flame(120));
+        let mut game = scenario.start(2, 20);
+        for _ in 0..4 {
+            game.step(&Combat::default()).unwrap();
+        }
+        hit(&game.step(&Combat::default()).unwrap(), A)
+    };
+    let edge = Reaches {
+        basis: Basis::Edge,
+        ..Reaches::default()
+    };
+    assert!(!hit_at(Reaches::default(), 245.0), "centre: 245 > 240");
+    assert!(hit_at(edge, 245.0), "edge: 245 < 240 + 12");
+    assert!(!hit_at(edge, 252.0), "the limit is exclusive, as it was");
+}

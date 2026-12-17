@@ -2,6 +2,7 @@ import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, EffectKind, Kit, ToolKind, WeaponType } from '../types.ts';
 import { TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
+import type { ReachRules, RespawnRules } from '../config/reach.ts';
 
 // The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.3 "Live adapter (3d.1)"). Every
 // constant here has the Rust name and value, and every row is written and read in the order its module documentation gives.
@@ -416,6 +417,9 @@ export interface Tuning {
   };
   /** Each role's sizes from its content (`contentSizes`, #1982): the core reads them in place of any copy of its own. */
   sizes: { contestant: TuningSizes; gladiator: TuningSizes };
+  /** Every interaction reach, its basis and the respawn rules from the content (#1982 step 3c): the core reads them in place of any copy of its own. */
+  reaches: ReachRules;
+  respawn: RespawnRules;
 }
 
 /** The sizes the core takes beyond the physics body: what movement and combat occupy, what a shot contacts, what a route clears. */
@@ -829,6 +833,11 @@ function putTuning(w: Writer, t: Tuning): void {
   w.option(2, burn, b => w.raw(b.flame, b.wall));
   // Each role's sizes close the tuning, contestant then gladiator, each hurt, hit, clearance (`get_tuning`).
   for (const role of [t.sizes.contestant, t.sizes.gladiator]) w.raw(role.hurt, role.hit, role.clearance);
+  // Then the reaches and the respawn rules: the basis as a flag, the ten reaches in `Reaches` field order, the three respawn rules.
+  const { reaches: r, respawn } = t;
+  w.flag(r.basis === 'edge');
+  w.raw(r.gate, r.extraction, r.charge, r.pickup, r.transit, r.container, r.melee, r.warden, r.specter, r.stunPulse);
+  w.raw(respawn.hazardMargin, respawn.contestantDistance, respawn.clearance);
 }
 
 function putBodies(w: Writer, bodies: readonly BodyRow[]): void {

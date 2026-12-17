@@ -2,62 +2,76 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, snapshot, stateOf, step, setInput } from '../shared/simulation.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { contentReach, defaultContent } from '../shared/simulation/content.ts';
+import { reachLimit } from '../shared/config/reach.ts';
 import { nearbyGate } from '../shared/gate-query.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { setDoor } from '../shared/simulation/doors.ts';
 import { sightOf } from '../shared/simulation/sight-runtime.ts';
-import { GATE_REACH, RESPAWN_CLEARANCE_RADIUS, RESPAWN_HAZARD_MARGIN } from '../shared/simulation/rules.ts';
 import { openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
 
 const gate = (id, x, y, extra = {}) => ({ id, x, y, w: 26, h: 54, open: false, locked: false, kind: 'door', ...extra });
 const area = (gates, obstacles = []) => ({ width: 4000, height: 4000, obstacles, gates });
 const any = () => true;
+const { reaches: REACHES, respawn: RESPAWN } = defaultContent();
+const GATE_REACH = contentReach(defaultContent(), 'gate', 'contestant');
+const RESPAWN_HAZARD_MARGIN = RESPAWN.hazardMargin, RESPAWN_CLEARANCE_RADIUS = RESPAWN.clearance;
 
 test('a gate is reachable strictly inside the reach, with only itself ignored for sight', () => {
   const at = { x: 1000, y: 1000 };
   for (const [offset, found] of [[GATE_REACH - 0.001, true], [GATE_REACH, false], [GATE_REACH + 0.001, false]]) {
     const map = area([gate('g', 1000 + offset, 1000)]);
-    assert.equal(nearbyGate(map, at, { accepts: any, order: 'nearest' })?.id, found ? 'g' : undefined, `offset ${offset}`);
-    assert.equal(nearbyGate(map, at, { accepts: any, order: 'map' })?.id, found ? 'g' : undefined, `offset ${offset}`);
+    assert.equal(nearbyGate(map, at, { accepts: any, order: 'nearest', reach: GATE_REACH })?.id, found ? 'g' : undefined, `offset ${offset}`);
+    assert.equal(nearbyGate(map, at, { accepts: any, order: 'map', reach: GATE_REACH })?.id, found ? 'g' : undefined, `offset ${offset}`);
   }
   const walled = area([gate('g', 1070, 1000)], [{ id: 'wall', x: 1030, y: 950, w: 10, h: 100 }]);
-  assert.equal(nearbyGate(walled, at, { accepts: any, order: 'nearest' }), undefined, 'a wall blocks the line');
+  assert.equal(nearbyGate(walled, at, { accepts: any, order: 'nearest', reach: GATE_REACH }), undefined, 'a wall blocks the line');
   const behind = area([gate('far', 1080, 1000), gate('near', 1040, 1000, { w: 10, h: 100 })]);
-  assert.equal(nearbyGate(behind, at, { accepts: g => g.id === 'far', order: 'nearest' }), undefined, 'another closed gate blocks the line');
+  assert.equal(nearbyGate(behind, at, { accepts: g => g.id === 'far', order: 'nearest', reach: GATE_REACH }), undefined, 'another closed gate blocks the line');
   behind.gates[1].open = true;
-  assert.equal(nearbyGate(behind, at, { accepts: g => g.id === 'far', order: 'nearest' })?.id, 'far', 'an open one does not');
+  assert.equal(nearbyGate(behind, at, { accepts: g => g.id === 'far', order: 'nearest', reach: GATE_REACH })?.id, 'far', 'an open one does not');
 });
 
 test('nearest keeps map order among equal distances; map order takes the first qualifying gate', () => {
   const at = { x: 1000, y: 1000 };
   const gates = [gate('far', 1000, 1070), gate('east', 1040, 1000), gate('west', 960, 1000)];
   const map = area(gates);
-  assert.equal(nearbyGate(map, at, { accepts: any, order: 'nearest' }).id, 'east');
-  assert.equal(nearbyGate(map, at, { accepts: any, order: 'map' }).id, 'far');
+  assert.equal(nearbyGate(map, at, { accepts: any, order: 'nearest', reach: GATE_REACH }).id, 'east');
+  assert.equal(nearbyGate(map, at, { accepts: any, order: 'map', reach: GATE_REACH }).id, 'far');
   assert.deepEqual(map.gates.map(g => g.id), ['far', 'east', 'west'], 'the gate array is not sorted in place');
-  assert.equal(nearbyGate(map, at, { accepts: any, order: 'nearest' }), gates[1], 'the original gate, not a copy');
+  assert.equal(nearbyGate(map, at, { accepts: any, order: 'nearest', reach: GATE_REACH }), gates[1], 'the original gate, not a copy');
   map.gates = [...gates].reverse();
-  assert.equal(nearbyGate(map, at, { accepts: any, order: 'nearest' }).id, 'west');
-  assert.equal(nearbyGate(map, at, { accepts: g => g.kind === 'door' && g.id !== 'west', order: 'map' }).id, 'east');
+  assert.equal(nearbyGate(map, at, { accepts: any, order: 'nearest', reach: GATE_REACH }).id, 'west');
+  assert.equal(nearbyGate(map, at, { accepts: g => g.kind === 'door' && g.id !== 'west', order: 'map', reach: GATE_REACH }).id, 'east');
 });
 
 // On the shipped content and its engine (#920): one player of `role` on open ground with everything else far off,
 // all played by the test. The engine pins the map's gates and obstacles at creation, so each case builds its own.
 const y = 576;
-async function arena({ gates = [], obstacles = [], stations = [], role = 'contestant' } = {}) {
+async function arena({ gates = [], obstacles = [], stations = [], role = 'contestant', content = defaultContent() } = {}) {
   const { map } = openField(4000, { gates, obstacles, stations });
   const at = { x: 3000, y }, park = [{ x: 200, y: 200 }, { x: 200, y: 900 }];
   const actors = role === 'contestant'
     ? [{ role: 'contestant', bot: false, ...at }, { role: 'contestant', bot: false, ...park[0] }, { role: 'gladiator', bot: false, ...park[1] }]
     : [{ role: 'gladiator', bot: false, ...at }, { role: 'contestant', bot: false, ...park[0] }, { role: 'contestant', bot: false, ...park[1] }];
-  const { s, players } = await stagePhysics(map, { content: defaultContent(), actors });
+  const { s, players } = await stagePhysics(map, { content, actors });
   for (const q of s.players) q.input = {};
   return { s, p: players[0] };
 }
 const press = (s, p, values) => { setInput(s, p.id, { seq: p.lastSeq + 1, ...values }); step(s); };
 const dispose = async (made, body) => { try { await body(made); } finally { disposePhysics(made.s); } };
+
+test('an edge basis lets the core reach a door from beyond the centre reach (#1982 step 3c)', async () => {
+  // A door 90 from the contestant's centre: past the shipped 85, inside 85 + 12 (its hurt radius) from its edge.
+  for (const [basis, opens] of [['centre', false], ['edge', true]]) {
+    const shipped = defaultContent(), content = { ...shipped, reaches: { ...shipped.reaches, basis } };
+    await dispose(await arena({ gates: [gate('door', 3090, y)], content }), ({ s, p }) => {
+      press(s, p, { interact: true });
+      assert.equal(stateOf(s).gates[0].open, opens, basis);
+    });
+  }
+});
 
 test('the nearest gate takes the interaction even when it cannot be used', async () => {
   await dispose(await arena({ gates: [gate('locked', 3040, y, { locked: true }), gate('free', 3060, y)] }), ({ s, p }) => {
@@ -157,4 +171,16 @@ test('respawn needs the 25-unit clearance, not the gladiator body', async () => 
       assert.equal(now(s, g).status, returns ? 'active' : 'respawning', `gap ${gap}`);
     });
   }
+});
+
+test('a reach limit is the reach from centres and grows by the radii from edges', () => {
+  assert.deepEqual([REACHES.basis, REACHES.gate, REACHES.melee], ['centre', 85, 86], 'the shipped set plays from centres');
+  assert.equal(reachLimit(86, 'centre', 12, 23), 86);
+  assert.equal(reachLimit(86, 'edge', 12, 23), 121);
+  assert.equal(reachLimit(45, 'edge', 12), 57);
+  const content = defaultContent(), edge = { actorPhysics: content.actorPhysics, reaches: { ...content.reaches, basis: 'edge' } };
+  assert.equal(contentReach(content, 'melee', 'gladiator', 'contestant'), 86);
+  assert.equal(contentReach(edge, 'melee', 'gladiator', 'contestant'), 86 + 23 + 12, 'both hurt radii');
+  assert.equal(contentReach(edge, 'pickup', 'contestant'), 45 + 12, 'only the actor, which has a point to reach');
+  assert.equal(nearbyGate(area([gate('g', 1000 + 90, 1000)]), { x: 1000, y: 1000 }, { accepts: any, order: 'map', reach: contentReach(edge, 'gate', 'contestant') })?.id, 'g', 'a gate 90 away is within 85 + 12');
 });

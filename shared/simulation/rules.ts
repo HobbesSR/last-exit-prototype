@@ -39,21 +39,6 @@ export const GLADIATOR_RESPAWN_TICKS: Tick = shipped.gladiatorRespawnTicks;
 export const HAZARD_GRACE_TICKS: Tick = shipped.hazardGraceTicks;
 export const KITS: MatchContent['kits'] = structuredClone(shipped.kits);
 
-// Interaction reaches, compared strictly (`distance < reach`). Charging and transit share a value but
-// are separate policies.
-export const GATE_REACH = 85;
-export const EXTRACTION_REACH = 65;
-export const CHARGE_REACH = 70;
-export const PICKUP_REACH = 45;
-export const TRANSIT_REACH = 70;
-
-// Where a gladiator may respawn: strictly beyond the hazard by the margin, strictly farther than the
-// distance from every active contestant, and with room for this radius. The radius is its own rule,
-// wider than the 23-unit gladiator body.
-export const RESPAWN_HAZARD_MARGIN = 400;
-export const RESPAWN_CONTESTANT_DISTANCE = 1000;
-export const RESPAWN_CLEARANCE_RADIUS = 25;
-
 /** A player's name is cut to this many UTF-16 code units. */
 export const MAX_PLAYER_NAME = 16;
 /** Roles in roster and identifier order. */
