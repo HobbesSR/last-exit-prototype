@@ -76,22 +76,14 @@ export const COVER_EXECUTION: ExecutionBuilder = Object.freeze(coverExecution(bu
  */
 export function previewedCoverExecution(): ExecutionBuilder {
   const previews = new Map<string, BuiltRegion>();
-  return {
-    version: COVER_EXECUTOR_VERSION,
-    build: child => {
-      const key = JSON.stringify(child);
-      const cached = previews.get(key);
-      if (cached) return attestPortalConnectivity(cached);
-      const built = buildCover(child);
-      previews.set(key, built);
-      return built;
-    },
-    receiving: child => {
-      const key = JSON.stringify(child);
-      if (!previews.has(key)) previews.set(key, buildCover(child));
-      return previews.get(key)!.elements.length ? null : 'cover has no usable placement in the inherited fill';
-    },
-  };
+  return coverExecution(child => {
+    const key = JSON.stringify(child);
+    const cached = previews.get(key);
+    if (cached) return attestPortalConnectivity(cached);
+    const built = buildCover(child);
+    previews.set(key, built);
+    return built;
+  });
 }
 
 function coverExecution(build: (brief: RegionBrief) => BuiltRegion): ExecutionBuilder {
