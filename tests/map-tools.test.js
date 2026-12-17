@@ -214,7 +214,9 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
   const replies = new Map(first.out.trim().split('\n').map(line => JSON.parse(line)).map(m => [m.id, m]));
   const body = id => JSON.parse(replies.get(id).result.content[0].text);
   assert.ok(replies.get(1).result.capabilities.tools);
-  assert.deepEqual(replies.get(2).result.tools.map(tool => tool.name), ['map_generate', 'region_build', 'map_validate', 'library_validate', 'map_batch', 'library_get']);
+  const toolNames = replies.get(2).result.tools.map(tool => tool.name);
+  assert.deepEqual(toolNames.slice(0, 6), ['map_generate', 'region_build', 'map_validate', 'library_validate', 'map_batch', 'library_get']);
+  assert.ok(toolNames.includes('workshop_discover') && toolNames.includes('workshop_compare'));
   const generated = body(3);
   assert.equal(generated.map.wire, 8);
   assert.deepEqual(generated.defects, []);
