@@ -195,10 +195,7 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
   if (!yard.elements.length) return buildRefuse(brief);
   handOffLobes(brief, yard, arms);
   const retained = context.brief, elements = [...yard.elements];
-  return context.attest(builtRegion(retained, elements, placeSalvageLoot(retained, elements)), {
-    basis: 'sdk-witness',
-    note: 'live cord witness',
-  });
+  return context.attest(builtRegion(retained, elements, placeSalvageLoot(retained, elements)));
 }
 
 export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({
@@ -209,8 +206,5 @@ export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({
 export function buildJunkyard(brief: RegionBrief): BuiltRegion {
   // Chain saves reconstruct the supplied layout brief, before canonicalization.
   const result = flattenDelegationResult(executeDelegation(brief, JUNKYARD_REGISTRY));
-  return attestPortalConnectivity({ ...result, brief }, {
-    basis: 'sdk-witness',
-    note: 'flattened attested junkyard delegation',
-  });
+  return attestPortalConnectivity({ ...result, brief });
 }

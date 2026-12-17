@@ -295,6 +295,5 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates,
       ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
-    { basis: 'sdk-witness', note: 'live cord or boundary aisle preserves portal reach' },
   );
 }

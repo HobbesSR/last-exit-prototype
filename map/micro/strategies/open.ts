@@ -63,8 +63,5 @@ export function createOpenParcelAppearance(options: TieredAppearanceOptions = {}
  * that lists core elements gets none, and the shortfall is the report's to name (51 stage 8).
  */
 export function buildOpen(brief: RegionBrief): BuiltRegion {
-  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], [])), {
-    basis: 'trivial',
-    note: 'open ground places no colliders',
-  });
+  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], [])));
 }

@@ -127,12 +127,7 @@ const BARREL_CHANNEL = 11;
  */
 export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
   const { elements, keepClear, manifest } = buildCheckpointCrossing(brief, CHECKPOINT_POST_INTACT, observe);
-  if (!elements.length) {
-    return attestPortalConnectivity(builtRegion(brief, [], [], [], manifest), {
-      basis: 'trivial',
-      note: 'no checkpoint crossing geometry placed',
-    });
-  }
+  if (!elements.length) return attestPortalConnectivity(builtRegion(brief, [], [], [], manifest));
   const size = brief.cellSize;
   const layout = elements.flatMap(element => elementShapes(element));
   const canvas = createBuilderCanvas(brief, [...keepClear, ...layout]);
@@ -157,7 +152,6 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
   return attestPortalConnectivity(
     builtRegion(brief, placed, checkpointLoot(brief, placed), [], { ...manifest,
       ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
-    { basis: 'sdk-witness', note: 'checkpoint crossing and barrels preserve portal reach' },
   );
 }
 

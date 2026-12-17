@@ -76,20 +76,26 @@ export const COVER_EXECUTION: ExecutionBuilder = Object.freeze(coverExecution(bu
  */
 export function previewedCoverExecution(): ExecutionBuilder {
   const previews = new Map<string, BuiltRegion>();
-  return coverExecution(child => {
-    const key = JSON.stringify(child);
-    if (!previews.has(key)) previews.set(key, buildCover(child));
-    return previews.get(key)!;
-  });
+  return {
+    version: COVER_EXECUTOR_VERSION,
+    build: child => {
+      const key = JSON.stringify(child);
+      const cached = previews.get(key);
+      if (cached) return attestPortalConnectivity(cached);
+      const built = buildCover(child);
+      previews.set(key, built);
+      return built;
+    },
+    receiving: child => {
+      const key = JSON.stringify(child);
+      if (!previews.has(key)) previews.set(key, buildCover(child));
+      return previews.get(key)!.elements.length ? null : 'cover has no usable placement in the inherited fill';
+    },
+  };
 }
 
 function coverExecution(build: (brief: RegionBrief) => BuiltRegion): ExecutionBuilder {
-  return { version: COVER_EXECUTOR_VERSION,
-    build: (brief, context) => {
-      const result = build(brief);
-      return context ? context.attest(result, { basis: 'sdk-witness', note: 'cover child attestation' })
-        : attestPortalConnectivity(result, { basis: 'sdk-witness', note: 'cover child attestation' });
-    },
+  return { version: COVER_EXECUTOR_VERSION, build,
     receiving: brief => build(brief).elements.length ? null : 'cover has no usable placement in the inherited fill' };
 }
 
@@ -125,10 +131,7 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
   const pockets = ambientCover(brief);
   const result = withPerimeterWalls(brief, pockets, 'Cover');
   const loot = commonGroundLoot(brief, result.elements, pockets.elements);
-  return attestPortalConnectivity({ ...result, loot, manifest: { ...result.manifest, loot: loot.length } }, {
-    basis: 'sdk-witness',
-    note: 'ambient cover with live cord or boundary aisle',
-  });
+  return attestPortalConnectivity({ ...result, loot, manifest: { ...result.manifest, loot: loot.length } });
 }
 
 /** Sparse, coordinated pockets that leave broad lanes between neighbouring arrangements. */

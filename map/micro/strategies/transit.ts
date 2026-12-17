@@ -159,6 +159,5 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
 
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {}),
-    { basis: 'sdk-witness', note: 'cover and guards preserve portal routes' },
   );
 }

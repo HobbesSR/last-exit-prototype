@@ -332,6 +332,5 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   ]);
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates }),
-    { basis: 'sdk-witness', note: 'live cord preserves portal reach' },
   );
 }

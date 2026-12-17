@@ -188,8 +188,5 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ], { coreElements });
 
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, coreElements), {
-    basis: 'construction',
-    note: 'cover sited around reachable points from portal root',
-  });
+  return attestPortalConnectivity(builtRegion(brief, elements, loot, coreElements));
 }

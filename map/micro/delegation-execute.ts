@@ -7,8 +7,7 @@ import type { BuildingObserver, BuildingTrace } from './building/trace.ts';
 import type { BuiltRegion } from './types.ts';
 import { builtRegion } from './result.ts';
 import { attestInvocation, attestPortalConnectivity, beginBuilderInvocation, endBuilderInvocation,
-  invalidateBuilderInvocation, verifyBuilderInvocation, withBuilderInvocation, withSpeculativePreparation,
-  type PortalConnectivityAttestation } from './attestation.ts';
+  invalidateBuilderInvocation, verifyBuilderInvocation, withBuilderInvocation, withSpeculativePreparation } from './attestation.ts';
 
 /** Physical patch execution is separate from the brief preparation SDK and production registry. */
 export { DELEGATION_ALGORITHM_VERSION } from './delegation.ts';
@@ -22,7 +21,7 @@ export interface ExecutionContext {
   /** Abandon this invocation, including previous children and observer events. */
   empty(reason: string): never;
   /** Affirm portal connectivity for this invocation's current brief and final result. */
-  attest(result: BuiltRegion, attestation?: PortalConnectivityAttestation): BuiltRegion;
+  attest(result: BuiltRegion): BuiltRegion;
 }
 export interface ExecutionBuilder {
   version: string;
@@ -82,8 +81,7 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algo
   const emptyNode = (input: RegionBrief, depth: number, reason: string, kind: FallbackKind): DelegationExecutionNode => ({
     version: algorithmVersion, input: structuredClone(input), depth,
     requestedBuilder: input.type, actualBuilder: 'empty', builderVersion: algorithmVersion,
-    retained: withBuilderInvocation('empty', input, () =>
-      attestPortalConnectivity(builtRegion(input, [], []), { basis: 'trivial', note: reason })),
+    retained: withBuilderInvocation('empty', input, () => attestPortalConnectivity(builtRegion(input, [], []))),
     fallbackReason: reason, fallbackKind: kind,
   });
   const remember = (type: string): ExecutionBuilder => {
@@ -163,9 +161,9 @@ function executionDispatcher(registry: ExecutionRegistry, maxDepth: number, algo
         terminal = new EmptyHandoff(reason);
         throw terminal;
       },
-      attest(result, attestation) {
+      attest(result) {
         if (terminal) throw terminal;
-        return attestInvocation(invocation, result, attestation);
+        return attestInvocation(invocation, result);
       },
     };
     let retained: BuiltRegion;

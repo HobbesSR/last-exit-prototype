@@ -90,10 +90,7 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
     { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) => build(child, childObserve) }]));
   registry.open = { version: 'block-child-1', build: (child: RegionBrief) => buildOpen(child) };
   const result = flattenDelegationPartition(dispatchDelegationPartition(brief, [...plan.lots, plan.alleys], registry, observe ? { observe } : {}));
-  return attestPortalConnectivity({ ...result, brief: structuredClone(brief) }, {
-    basis: 'construction',
-    note: 'partitioned into attested lots and open alleys',
-  });
+  return attestPortalConnectivity({ ...result, brief: structuredClone(brief) });
 }
 
 /**

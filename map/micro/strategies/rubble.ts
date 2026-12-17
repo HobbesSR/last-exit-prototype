@@ -84,7 +84,6 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
     : [];
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
-    { basis: 'sdk-witness', note: 'live cord preserves portal reach' },
   );
 }
 

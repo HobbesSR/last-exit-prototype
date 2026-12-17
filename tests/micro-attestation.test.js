@@ -47,7 +47,7 @@ test('speculative or reused attestation cannot sign off a different result or in
   const speculativeRegistry = {
     custom: brief => {
       const speculative = builtRegion(brief, [], []);
-      attestPortalConnectivity(speculative, { basis: 'construction' });
+      attestPortalConnectivity(speculative);
       return builtRegion(brief, [wallElement('other', 40, 0, 40, 40)], []);
     },
   };
@@ -60,7 +60,7 @@ test('speculative or reused attestation cannot sign off a different result or in
   const reuseRegistry = {
     custom: brief => {
       if (!cached) {
-        cached = attestPortalConnectivity(builtRegion(brief, [], []), { basis: 'trivial' });
+        cached = attestPortalConnectivity(builtRegion(brief, [], []));
       }
       return cached;
     },
@@ -78,7 +78,7 @@ test('stale parent attestation after delegation is rejected', () => {
       version: 'p-1',
       build(brief, context) {
         const preSplit = builtRegion(brief, [], []);
-        context.attest(preSplit, { basis: 'construction' });
+        context.attest(preSplit);
         context.delegate([{ key: 'east', type: 'open', cells: cells(8, 0, 4, 6) }]);
         // Forgot to re-attest for the post-split retained brief (which now has a paired crossing).
         return builtRegion(context.brief, [], []);
@@ -101,14 +101,14 @@ test('missing nested sign-off at depth 2 and in initial partitions is rejected',
       version: 'p-1',
       build(_brief, context) {
         context.delegate([{ key: 'outer', type: 'child', cells: cells(8, 0, 6, 4) }]);
-        return context.attest(builtRegion(context.brief, [], []), { basis: 'construction' });
+        return context.attest(builtRegion(context.brief, [], []));
       },
     },
     child: {
       version: 'c-1',
       build(_brief, context) {
         context.delegate([{ key: 'inner', type: 'leaf', cells: cells(10, 0, 4, 2) }]);
-        return context.attest(builtRegion(context.brief, [], []), { basis: 'construction' });
+        return context.attest(builtRegion(context.brief, [], []));
       },
     },
     leaf: {
@@ -146,10 +146,7 @@ test('builder-specific reasoning without SDK validation succeeds and false promi
     custom: brief => {
       // Places obstacles only outside the middle y=[2,4) portal band by construction, without calling validatePortalReach.
       const topCrate = wallElement('top-crate', 200, 0, 40, 40);
-      return attestPortalConnectivity(builtRegion(brief, [topCrate], []), {
-        basis: 'construction',
-        note: 'middle portal corridor kept clear by construction',
-      });
+      return attestPortalConnectivity(builtRegion(brief, [topCrate], []));
     },
   };
   const honest = buildRegion(makeBrief('honest', 'custom'), honestRegistry);
@@ -166,7 +163,7 @@ test('builder-specific reasoning without SDK validation succeeds and false promi
           { key: 'east-lot', type: 'open', cells: cells(8, 0, 4, 3) },
         ]);
         assert.equal(dispatch.prepared.children.length, 2);
-        return context.attest(builtRegion(context.brief, [], []), { basis: 'construction' });
+        return context.attest(builtRegion(context.brief, [], []));
       },
     },
     liar: {
@@ -174,7 +171,7 @@ test('builder-specific reasoning without SDK validation succeeds and false promi
       build(brief, context) {
         // Blocks x=5..6 across y=0..3 inside liar's fill, severing its crossings at x=4 and x=8.
         const blocker = wallElement('seal', 200, 0, 40, 120);
-        return context.attest(builtRegion(brief, [blocker], []), { basis: 'custom' });
+        return context.attest(builtRegion(brief, [blocker], []));
       },
     },
     open: { version: 'o-1', build: REGION_TYPES.open },
@@ -210,7 +207,7 @@ test('builder-specific reasoning without SDK validation succeeds and false promi
 test('post-attestation mutation, brief mutation and speculative preparation cannot sign off a result', () => {
   const mutatedResultRegistry = {
     custom: brief => {
-      const res = attestPortalConnectivity(builtRegion(brief, [], []), { basis: 'trivial' });
+      const res = attestPortalConnectivity(builtRegion(brief, [], []));
       res.elements.push(wallElement('sneaky', 200, 0, 40, 240));
       return res;
     },
@@ -223,7 +220,7 @@ test('post-attestation mutation, brief mutation and speculative preparation cann
   const mutatedBriefRegistry = {
     custom: brief => {
       brief.portals = [];
-      return attestPortalConnectivity(builtRegion(brief, [], []), { basis: 'trivial' });
+      return attestPortalConnectivity(builtRegion(brief, [], []));
     },
   };
   assert.throws(
@@ -243,10 +240,10 @@ test('post-attestation mutation, brief mutation and speculative preparation cann
     probe: {
       version: 'pr-1',
       receiving: child => {
-        attestPortalConnectivity(builtRegion(child, [], []), { basis: 'trivial' });
+        attestPortalConnectivity(builtRegion(child, [], []));
         return 'rejected';
       },
-      build: brief => attestPortalConnectivity(builtRegion(brief, [], []), { basis: 'trivial' }),
+      build: brief => attestPortalConnectivity(builtRegion(brief, [], [])),
     },
   };
   assert.throws(
@@ -266,11 +263,20 @@ test('trivial open, explicit empty, depth fallback and builder-empty paths succe
       version: 'p-1',
       build(_brief, context) {
         context.delegate([{ key: 'lobe', type: 'unregistered', cells: cells(8, 0, 4, 4) }]);
-        return context.attest(builtRegion(context.brief, [], []), { basis: 'construction' });
+        return context.attest(builtRegion(context.brief, [], []));
       },
     },
   };
   const bounded = executeDelegation(makeBrief('depth-1', 'parent', 16, 6), depthFallbackRegistry, { maxDepth: 0 });
   assert.equal(bounded.children[0].fallbackKind, 'depth-limit');
   assert.equal(bounded.children[0].actualBuilder, 'empty');
+
+  // Unattested return with a mismatched brief reports missing attestation (not stale).
+  const forgotWrongBrief = {
+    custom: brief => builtRegion({ ...brief, portals: [] }, [], []),
+  };
+  assert.throws(
+    () => buildRegion(makeBrief('forgot-wrong-brief', 'custom'), forgotWrongBrief),
+    error => error instanceof BuilderContractError && /missing portal-connectivity attestation/.test(error.message),
+  );
 });

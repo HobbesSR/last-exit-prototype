@@ -21,7 +21,6 @@ export function buildRefuse(brief: RegionBrief): BuiltRegion {
   const elements = [...canvas.elements];
   return attestPortalConnectivity(
     builtRegion(brief, elements, placeSalvageLoot(brief, elements), [], counts),
-    { basis: 'sdk-witness', note: 'live cord preserves portal reach' },
   );
 }
 

@@ -266,6 +266,5 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates,
       ...(shippingContainers ? { shippingContainers } : {}),
       ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
-    { basis: 'sdk-witness', note: 'live cord and clearance preserve portal reach' },
   );
 }

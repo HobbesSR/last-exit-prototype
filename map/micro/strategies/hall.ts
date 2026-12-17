@@ -234,7 +234,6 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
     builtRegion(brief, elements, loot, [], { pillars: keptPillars.length, hintWalls: hintWalls.length,
       ...(hall.some(e => e.label !== 'hall') ? { wings: hall.filter(e => e.label !== 'hall').length } : {}),
       infillCrates }),
-    { basis: 'sdk-witness', note: 'live cord preserves portal reach' },
   );
 }
 

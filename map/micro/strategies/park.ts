@@ -239,7 +239,6 @@ export function buildPark(brief: RegionBrief): BuiltRegion {
   ]);
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { trees, clumps, ...(pocket.envelope ? { pockets: 1 } : {}), ...(grown ?? {}) }),
-    { basis: 'sdk-witness', note: 'live cord or boundary aisle preserves portal reach' },
   );
 }
 

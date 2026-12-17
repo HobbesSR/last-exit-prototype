@@ -262,10 +262,7 @@ export function buildCompound(brief: RegionBrief, observe?: BuildingObserver): B
   // These counters describe the retained ring, rather than cover geometry.
   return attestPortalConnectivity({ ...result, brief, manifest: { ...result.manifest,
     ...(node.retained.manifest.rooms === undefined ? {} : { rooms: node.retained.manifest.rooms }),
-    ...(node.retained.manifest.compoundGates === undefined ? {} : { compoundGates: node.retained.manifest.compoundGates }) } }, {
-    basis: 'sdk-witness',
-    note: 'flattened attested compound delegation',
-  });
+    ...(node.retained.manifest.compoundGates === undefined ? {} : { compoundGates: node.retained.manifest.compoundGates }) } });
 }
 
 /** Detached observations of the optional yard delegation attempt. */
@@ -351,10 +348,7 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
     { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 8) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'] },
   ]);
-  return context.attest(builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length }), {
-    basis: 'sdk-witness',
-    note: 'retained cord witness',
-  });
+  return context.attest(builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length }));
 }
 
 /** Try a capped number of yard boxes, allowing the coordinator to move yard cords. */

@@ -161,8 +161,5 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
     { id: 'starter', table: 'starter', labels: ['weapon', 'consumable'], spots: ['alcove', 'cover'], count: Math.min(2, Math.max(1, Math.floor(points.length / 4))) },
   ], { coreElements: sited });
 
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, sited), {
-    basis: 'construction',
-    note: 'cover sited around reachable points from portal root',
-  });
+  return attestPortalConnectivity(builtRegion(brief, elements, loot, sited));
 }

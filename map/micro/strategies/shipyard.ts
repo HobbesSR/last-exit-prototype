@@ -129,6 +129,5 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
       through: loads.filter(l => l.opening === 'both').length,
       long: loads.filter(l => l.length === LONG).length,
     }),
-    { basis: 'sdk-witness', note: 'live cord preserves portal reach' },
   );
 }

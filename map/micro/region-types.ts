@@ -74,7 +74,7 @@ export function buildRegion(brief: RegionBrief, registry: RegionTypeRegistry = R
   if (errors.length) throw new Error(`Invalid brief: ${errors.join(' ')}`);
   if (!Object.hasOwn(registry, brief.type)) throw new Error(`Unknown region type ${brief.type}.`);
   const briefClone = structuredClone(brief);
-  return withBuilderInvocation(brief.type, brief, () => registry[brief.type]!(briefClone, observe));
+  return withBuilderInvocation(brief.type, brief, () => registry[brief.type]!(briefClone, observe), { omitUndefined: true });
 }
 
 /** Direct-dispatch diagnostics; delegation owns its own margin defaults (20.1). */
